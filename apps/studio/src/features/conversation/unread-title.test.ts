@@ -182,6 +182,21 @@ test('in the call all along, what came is new, not missed (demo finding 7)', () 
   assert.equal(awayWords(1, true), '1 new message')
 })
 
+test('a first read while hidden retains the current call for later unread messages', () => {
+  const initial = nextUnseen(null, before, true, 'me', true)
+  assert.equal(initial.counted.size, 0)
+  const caught = nextUnseen(initial, after, true, 'me', true)
+  assert.deepEqual(nextUnseen(caught, after, false, 'me', true).away, {
+    ids: ['a', 'b'],
+    reached: false,
+    inRoom: true,
+  })
+
+  const outside = nextUnseen(null, before, true, 'me', false)
+  const joined = nextUnseen(outside, after, true, 'me', true)
+  assert.deepEqual(nextUnseen(joined, after, false, 'me', true).away, { ids: ['a', 'b'], reached: false })
+})
+
 test('out of the call for any read while hidden, or back after leaving, it came while away', () => {
   assert.deepEqual(backInCall([true, true, false, true]).away, { ids: ['a', 'b'], reached: false })
   assert.deepEqual(backInCall([true, true, true, false]).away, { ids: ['a', 'b'], reached: false })

@@ -19,6 +19,8 @@ export interface SheetContext {
   lobby: readonly LobbyEntry[]
   /** Whether the viewer is in the room's call: Invite then opens on its guests (invite-members.md). */
   inCall?: boolean
+  /** Role feedback for a change that closes Invite. */
+  showRoleNotice?: ((message: string) => void) | undefined
 }
 
 export const membershipKey = (projectId: string, viewer: string) => ['membership', projectId, viewer] as const

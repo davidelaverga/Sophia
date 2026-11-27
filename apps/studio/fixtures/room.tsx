@@ -39,6 +39,7 @@ import { PersonalLocked, forgetPersonalReads } from '../src/app/account-cache.ts
 import { setSignedIn } from '../src/app/signed-in.ts'
 import { lockKey, OPEN } from '../src/features/personal/lock.ts'
 import { useLock } from '../src/features/personal/useLock.ts'
+import { Toast, useToast } from '../src/app/Toast.tsx'
 import { messagesKey } from '../src/features/conversations/conversation-list.ts'
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -2034,6 +2035,7 @@ const CALL_SHUTS = query.get('padlock') === 'call'
 if (query.get('padlock') === 'shut') localStorage.setItem(lockKey(accountOf(identity)), 'you')
 
 function Project({ background }: { background: boolean }) {
+  const toast = useToast()
   const [view, setView] = useState<View>(viewOf(query.get('place')))
   const [privacy, setPrivacy] = useState(false)
   const [inCall, setInCall] = useState(false)
@@ -2058,6 +2060,7 @@ function Project({ background }: { background: boolean }) {
         onLeave={nothing}
         onWork={() => served.push('went:work')}
         onSignOut={nothing}
+        showRoleNotice={toast.show}
         joinOnOpen={query.get('call') === 'on'}
         onCall={(call) => setInCall(call !== null)}
         background={background}
@@ -2069,6 +2072,7 @@ function Project({ background }: { background: boolean }) {
           ) : undefined
         }
       />
+      <Toast notice={toast.notice} onHide={toast.hide} />
     </PersonalLocked.Provider>
   )
 }

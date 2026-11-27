@@ -8,7 +8,7 @@ export interface RowNote {
   text: string
   polite?: boolean
   /** A role change landed: said under the select that changed. */
-  saved?: boolean
+  savedRole?: Role
 }
 
 type Role = Membership['role']
@@ -23,7 +23,7 @@ const AS_ROLE: Readonly<Record<Role, string>> = { viewer: 'a viewer', editor: 'a
 export const savedNote = (name: string, role: Role): RowNote => ({
   text: `${name} is now ${AS_ROLE[role]}.`,
   polite: true,
-  saved: true,
+  savedRole: role,
 })
 export const SAVED_MS = 2_500
 

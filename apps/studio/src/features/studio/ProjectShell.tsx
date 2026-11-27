@@ -228,6 +228,7 @@ interface Props {
   /** Back to the projects, in Work: where a closed door sends you. */
   onWork: () => void
   onSignOut: () => void
+  showRoleNotice?: (message: string) => void
   /** Out of sight while its call goes on: nothing here is on screen or takes a key. */
   background?: boolean
   /** The project the address names (false: a call's project kept on screen while another opens; Codex on #242). */
@@ -631,6 +632,7 @@ export function ProjectShell(props: Props) {
   const viewer = { me: membership?.actorId ?? null, plans: work.plans, reads: snapshot }
   const { whileAway, callEnded, waiting } = useBeyondTheView(props, snapshot.data, room, blocked, viewer)
   const at = shellAt({ view, inviting, shown: !!shown, blocked: !!blocked, membership })
+  const inviteFrom = shown && { projectId, identity, membership, shown, room, showRoleNotice: props.showRoleNotice }
   useProjectKeys({ onLeave, onWork, invite, search, show: onShow }, at)
   return (
     <CallKeptInReach room={room} background={!!props.background}>
@@ -647,9 +649,7 @@ export function ProjectShell(props: Props) {
         />
         <UnderTheBar shell={props} {...{ loaded, blocked, room, snapshot: snapshot.data }} />
         <CommandsHost onSearch={SEARCHABLE && shown ? search : undefined} />
-        {at.inviting && shown && (
-          <LazyInvite from={{ projectId, identity, membership, shown, room }} onClose={() => setInviting(false)} />
-        )}
+        {at.inviting && inviteFrom && <LazyInvite from={inviteFrom} onClose={() => setInviting(false)} />}
         {blocked ? (
           <AccessNotice
             {...{ blocked, callEnded }}
@@ -710,7 +710,7 @@ function HeadActions(props: { may: boolean; projectId: string; go: { invite: () 
   )
 }
 
-interface InviteFrom extends Pick<SheetContext, 'projectId' | 'identity' | 'membership'> {
+interface InviteFrom extends Pick<SheetContext, 'projectId' | 'identity' | 'membership' | 'showRoleNotice'> {
   shown: Snapshot
   room: ProjectRoom
 }

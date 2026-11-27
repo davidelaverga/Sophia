@@ -974,6 +974,7 @@ function rolePut(project: Project, actorId: string, init: RequestInit | undefine
       headers: { 'content-type': 'application/json' },
     })
   roles.set(actorId, next)
+  if (actorId === membership.actorId) project.role = next
   served.push(`role:${actorId}:${next}`)
   return json({ actorId, role: next, revision: 2, cursor: String(project.revision) })
 }
