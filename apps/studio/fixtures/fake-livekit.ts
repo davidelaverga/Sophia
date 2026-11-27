@@ -100,7 +100,7 @@ const noBackgrounds = new URLSearchParams(window.location.search).get('backgroun
 export const backgroundsSupported = (): boolean => !noBackgrounds
 
 /** `devices=blocked`: the browser refuses access, so no device can be listed (call-devices.md). */
-const devicesBlocked = new URLSearchParams(window.location.search).get('devices') === 'blocked'
+const deviceFixture = new URLSearchParams(window.location.search).get('devices')
 
 /**
  * `part=gone`: LiveKit's part of the Studio is gone from the host, as after a deploy (stale-part-call.md). As the build's
@@ -137,7 +137,10 @@ const DEVICES: Record<DeviceKind, MediaDevice[]> = {
 /** The devices of a kind, as LiveKit lists them; refused, as a blocked permission rejects. */
 export function listDevices(kind: DeviceKind): Promise<MediaDevice[]> {
   if (partGone) return gone()
-  return devicesBlocked ? Promise.reject(blocked()) : Promise.resolve(DEVICES[kind])
+  if (deviceFixture === 'blocked') return Promise.reject(blocked())
+  if (deviceFixture === 'slow-camera' && kind === 'videoinput')
+    return new Promise((resolve) => setTimeout(() => resolve(DEVICES[kind]), 60_000))
+  return Promise.resolve(DEVICES[kind])
 }
 
 /** A device switch, as the connection records it; `refuse=switch` refuses it, as a device in use does. */

@@ -126,7 +126,8 @@ function Meter({ level }: { level: number }) {
 
 export function DeviceCheck({ list, onChoose, onJoin, onClose }: Props) {
   const [chosen, setChosen] = useState(chosenDevices)
-  const found = useDevices(true, KINDS, list)
+  const devices = useDevices(true, KINDS, list)
+  const stale = KINDS.some((kind) => devices[kind]?.state === 'stale')
   const { preview, level } = useDevicePreview(chosen)
   // As the join would start: the microphone as last chosen on this device, the camera off.
   const [media, setMedia] = useState<Chosen>(() => ({ mic: micOnJoin(), camera: false }))
@@ -143,20 +144,25 @@ export function DeviceCheck({ list, onChoose, onJoin, onClose }: Props) {
           {KINDS.filter((k) => k !== 'audiooutput' || canChooseOutput()).map((kind) => (
             <div key={kind} className="device-row">
               <span className="device-row-label">{KIND_WORD[kind]}</span>
-              <DeviceChoice kind={kind} found={found} chosen={chosen[kind]} onChoose={(id) => choose(kind, id)} />
+              <DeviceChoice
+                kind={kind}
+                result={devices[kind]}
+                chosen={chosen[kind]}
+                onChoose={(id) => choose(kind, id)}
+              />
               {kind === 'audioinput' && <Meter level={level} />}
             </div>
           ))}
         </div>
         {/* Their part gone after a deploy (stale-part-call.md): said once here, and Reload in Join's place, since a
             join could never succeed in this tab (review P3, 2026-10-22). */}
-        {found.state === 'stale' && (
+        {stale && (
           <p className="device-check-stale" role="status">
             {STALE_PART}
           </p>
         )}
         <div className="device-check-foot">
-          {found.state === 'stale' ? (
+          {stale ? (
             <Button kind="primary" onClick={() => window.location.reload()}>
               Reload
             </Button>
