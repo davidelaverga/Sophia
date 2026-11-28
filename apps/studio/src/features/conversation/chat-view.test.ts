@@ -6,6 +6,7 @@ import { receiveCaption } from './captions.ts'
 import {
   chatEntry,
   chatLine,
+  chatStartWords,
   chatTimeline,
   DELIVERY_NOT_CONFIRMED,
   footError,
@@ -259,4 +260,12 @@ it('Open asks the viewer for the file Download saves: its version and its format
     versionId: 'v3',
     format: 'markdown',
   })
+})
+
+it('the way in says it joins the room while out of the call, and what the others see (chat-start-says-join.md)', () => {
+  const note = 'Others see you in the room. Your microphone stays off.'
+  assert.deepEqual(chatStartWords(false, false), { label: 'Join in text to chat with Sophia', note })
+  assert.deepEqual(chatStartWords(false, true), { label: 'Connecting to Sophia…', note })
+  assert.deepEqual(chatStartWords(true, false), { label: 'Chat with Sophia', note: null })
+  assert.deepEqual(chatStartWords(true, true), { label: 'Connecting to Sophia…', note: null })
 })

@@ -3,7 +3,7 @@
 // which (docs/plans/room-discussion.md). Until her conversation is open, the way in (Chat with Sophia) sits above it
 // (chat-view.ts). Whatever comes and goes (the consent, the status line, an error) sits above too, so the bar keeps
 // its place, level with the dock. Enter sends; Shift+Enter starts a new line.
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Snapshot, SophiaPresence } from '@sophia/contracts'
 import { Icon, Tip } from '@sophia/ui'
@@ -12,6 +12,7 @@ import { startChat } from './chat-start.ts'
 import {
   chatEntry,
   chatLine,
+  chatStartWords,
   DELIVERY_NOT_CONFIRMED,
   footError,
   waitsOnRoom,
@@ -161,19 +162,40 @@ function useChatSend({ snapshot, room, draft, onDraft }: Props) {
 interface StartProps {
   starting: boolean
   /**
-   * The project has loaded and no join is under way: until then the button waits (a second join for the same person
-   * would make LiveKit drop the first).
+   * The room: the button waits until the project has loaded and while a join is under way (a second join for the same
+   * person would make LiveKit drop the first).
    */
-  ready: boolean
+  room: Pick<ProjectRoom, 'ready' | 'status'>
+  /** This person is in the call: then there is nothing to join, and nothing to warn of. */
+  inRoom: boolean
   onStart: () => void
 }
 
-/** The way in, above the message bar: it joins in text mode and asks Sophia into the conversation. */
-function ChatStart({ starting, ready, onStart }: StartProps) {
+/**
+ * The way in, above the message bar: it joins in text mode and asks Sophia into the conversation. Out of the call it
+ * says it joins, and its line, read with it, what the others see (chatStartWords).
+ */
+function ChatStart({ starting, room, inRoom, onStart }: StartProps) {
+  const ready = room.ready && room.status !== 'joining'
+  const { label, note } = chatStartWords(inRoom, starting)
+  const noteId = useId()
   return (
-    <button type="button" className="pill warm chat-start" disabled={starting || !ready} onClick={onStart}>
-      {starting ? 'Connecting to Sophia…' : 'Chat with Sophia'}
-    </button>
+    <div className="chat-way">
+      <button
+        type="button"
+        className="pill warm chat-start"
+        disabled={starting || !ready}
+        aria-describedby={note ? noteId : undefined}
+        onClick={onStart}
+      >
+        {label}
+      </button>
+      {note && (
+        <p id={noteId} className="chat-start-note">
+          {note}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -480,9 +502,7 @@ export function Composer(props: Props) {
         held={target.held}
         onMove={target.moveToRoom}
       />
-      {!bar && (
-        <ChatStart starting={starting} ready={room.ready && room.status !== 'joining'} onStart={() => void begin()} />
-      )}
+      {!bar && <ChatStart starting={starting} room={room} inRoom={inRoom} onStart={() => void begin()} />}
       <AboveBar reply={reply} mentions={mentions} />
       <MessageBar
         field={field}
