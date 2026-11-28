@@ -42,7 +42,9 @@ test('discussion · out of Sophia’s conversation, the bar writes to the room, 
   page,
 }) => {
   await enter(page, 'people=2&floor=1')
-  await expect(page.getByRole('button', { name: 'Chat with Sophia' })).toBeVisible()
+  // In the call there is nothing to join: the way in keeps its words, with no line under it (chat-start-says-join.md).
+  await expect(page.getByRole('button', { name: 'Chat with Sophia', exact: true })).toBeVisible()
+  await expect(page.locator('.chat-start-note')).toHaveCount(0)
   await expect(target(page)).toHaveText('To the room')
   await expect(bar(page)).toHaveAttribute('placeholder', 'Message the room…')
   await bar(page).fill('The deck is in Resources.')
@@ -297,7 +299,7 @@ test('discussion · offline, a held message keeps its words after a Join pressed
   const held =
     'You’re offline, so “Once only.” isn’t confirmed. Send it again once you’re back; it won’t be written twice.'
   await expect(line).toHaveText([held])
-  await page.getByRole('button', { name: 'Chat with Sophia' }).click()
+  await page.getByRole('button', { name: 'Join in text to chat with Sophia' }).click()
   // The room's line says the join waits for the network; the held message keeps the words Luis chose.
   await expect(line).toHaveText(['You’re offline. Join once you’re back.', held])
   // The line above the bar says it; its row keeps its words, with no Try again while offline (chat-pace.md).
@@ -405,7 +407,7 @@ test('discussion · back in Sophia’s conversation, the bar is hers again; an e
   // Nothing written: nothing is held, and the bar writes to the room meanwhile.
   await expect(target(page)).toHaveText(/^To the room/)
   await expect(page.getByText('Sophia can’t take this message now.', { exact: false })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Chat with Sophia' }).click()
+  await page.getByRole('button', { name: 'Join in text to chat with Sophia' }).click()
   await expect(target(page)).toHaveText(/^To Sophia/)
 })
 
@@ -422,7 +424,7 @@ test('discussion · a message moved to the room, then Sophia’s conversation ag
   await page.getByRole('button', { name: 'Move it to the room' }).click()
   await bar(page).press('Enter')
   await expect(discussion(page).getByText('Meant for Sophia, sent to the room.')).toBeVisible()
-  await page.getByRole('button', { name: 'Chat with Sophia' }).click()
+  await page.getByRole('button', { name: 'Join in text to chat with Sophia' }).click()
   await expect(target(page)).toHaveText(/^To Sophia/)
 })
 

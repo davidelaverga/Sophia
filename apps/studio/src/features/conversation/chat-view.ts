@@ -146,6 +146,17 @@ export function chatEntry(inRoom: boolean, presence: SophiaPresence | undefined)
   return inRoom && !!presence && presence.exchange !== 'none' ? 'bar' : 'start'
 }
 
+/**
+ * The way in's words (chat-start-says-join.md). Out of the call it joins the room, so it says so before the press, and
+ * a line under it says what that means for the others and the microphone (P1-2 of the independent evaluation). In the
+ * call there is nothing to join: it only opens Sophia's conversation.
+ */
+export function chatStartWords(inRoom: boolean, starting: boolean): { label: string; note: string | null } {
+  const note = inRoom ? null : 'Others see you in the room. Your microphone stays off.'
+  if (starting) return { label: 'Connecting to Sophia…', note }
+  return { label: inRoom ? 'Chat with Sophia' : 'Join in text to chat with Sophia', note }
+}
+
 /** A typed message the room never answered: it may have arrived, and it isn't sent again unless the person does. */
 export const DELIVERY_NOT_CONFIRMED = 'Not confirmed: your message may have arrived. Nothing is sent again on its own.'
 

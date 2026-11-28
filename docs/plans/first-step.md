@@ -14,8 +14,8 @@
 
 - **While the project is new** (`isNew`: the ledger holds nothing, `readState: 'empty'`; no goal; nobody in the call),
   Sophia's line says «A new project» and «Start by telling Sophia what it's for.», with two presses under it:
-  «Talk it through» joins the room, as the dock does; «Write to Sophia» opens the chat, where «Chat with Sophia» starts
-  the typed conversation.
+  «Talk it through» joins the room, as the dock does; «Write to Sophia» opens the chat, where «Join in text to chat with
+  Sophia» starts the typed conversation and says what joining means (`chat-start-says-join.md`).
 - Once anything is recorded, a goal exists or the call begins, the room says what it said before.
 - The ledger is read with the brief's own query (viewer, cursor), so the step goes as soon as the first note lands.
 

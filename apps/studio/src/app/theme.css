@@ -2836,11 +2836,22 @@ img.avatar {
 }
 /* Before Sophia's conversation is open, the way in sits above the message bar (which writes to the room meanwhile),
    dressed like Speak with Sophia in the dock, its spoken twin. */
+.chat-way {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
 .chat-start {
   width: 100%;
   height: 48px;
-  margin-bottom: 8px;
   border-radius: var(--r-4);
+}
+/* Out of the call, what pressing it means, under it and read with it (chat-start-says-join.md). */
+.chat-start-note {
+  margin: 0 2px;
+  color: var(--text-3);
+  font-size: var(--type-small);
+  line-height: var(--lh-small);
 }
 /* The message bar: the words and their Send in one field, as a chat has it. Built like the dock (5 px around 36 px
    controls), so one line of text makes it the dock's height. */

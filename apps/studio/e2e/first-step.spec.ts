@@ -8,7 +8,10 @@ test('first step · a new project says to tell Sophia what it is for, with both 
   await expect(stage).toContainText('A new project')
   await expect(stage).toContainText('Start by telling Sophia what it’s for.')
   await stage.getByRole('button', { name: 'Write to Sophia' }).click()
-  await expect(page.getByRole('button', { name: 'Chat with Sophia' })).toBeVisible()
+  // Out of the call, the chat's way in says it joins the room, and what that means (chat-start-says-join.md).
+  const join = page.getByRole('button', { name: 'Join in text to chat with Sophia' })
+  await expect(join).toBeVisible()
+  await expect(join).toHaveAccessibleDescription('Others see you in the room. Your microphone stays off.')
 })
 
 test('first step · «Talk it through» joins the room, and the step goes', async ({ page }) => {
