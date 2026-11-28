@@ -1113,7 +1113,7 @@
   gap: 8px;
   padding: 4px 28px 20px;
 }
-.conv-compose > * {
+:is(.conv-compose, .conv-compose-surface:not([data-addressed])) > * {
   width: 100%;
   max-width: 760px;
   margin-inline: auto;
@@ -1543,6 +1543,10 @@
 /* The addressed draft keeps its independent references inside the writing surface. */
 .conv-compose-surface {
   min-width: 0;
+}
+/* Keep the field, quick asks and hint in the form's original grid when addressing is off. */
+.conv-compose-surface:not([data-addressed]) {
+  display: contents;
 }
 .conv-compose-surface[data-addressed] {
   padding: 10px;

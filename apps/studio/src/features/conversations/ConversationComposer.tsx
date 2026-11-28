@@ -363,8 +363,9 @@ function focusQuickRetry(form: HTMLFormElement | null): void {
 const contextReadOnly = ({ context, held }: Props) =>
   context.reply?.label === null || !visibleArtifact(context.artifact) || (!!context.artifact.versionId && held !== null)
 
-function ComposeContext({ props, mentions }: { props: Props; mentions: ReactNode }) {
+function ComposeContext({ props, mentions, addressed }: { props: Props; mentions: ReactNode; addressed: boolean }) {
   const { reply, artifact, onArtifact } = props.context
+  if (!addressed && !reply && !artifact.versionId && !onArtifact) return null
   return (
     <div className="conv-compose-context">
       <ReplyContext reply={reply} />
@@ -411,7 +412,7 @@ export function ConversationComposer(props: Props) {
     >
       {props.notice && <p className="conv-note conv-notice">{props.notice}</p>}
       <div className="conv-compose-surface" data-addressed={addressed || undefined}>
-        <ComposeContext props={props} mentions={mentions} />
+        <ComposeContext props={props} mentions={mentions} addressed={addressed} />
         <FieldBox draft={draft} onDraft={onDraft} grows={grows} readOnly={contextReadOnly(props)} next={next}>
           <AskSophia
             addressed={addressed}
