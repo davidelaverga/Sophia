@@ -24,6 +24,7 @@ import { SophiaLight } from '../light/SophiaLight.tsx'
 import { roomForMark } from '../light/threshold.ts'
 import { followPointer } from '../resources/motion.ts'
 import { useDictation } from './dictation.ts'
+import { FIRST_RUN } from './first-run.ts'
 import { moveInIndex } from './index-keys.ts'
 import type { Need } from './needs-you.ts'
 import { NeedsYou } from './NeedsYou.tsx'
@@ -656,6 +657,9 @@ function useFocusAfterFirstRun(home: RefObject<HTMLDivElement | null>, running: 
   }, [running])
 }
 
+/** While the first run shows, her sentence under the greeting says what Sophia is (first-run-says-sophia.md). */
+const FIRST_RUN_SAYS = [{ text: FIRST_RUN.lede }]
+
 export function Welcome(props: Props) {
   const [talk, setTalk] = useState<Talk>({ writing: false })
   const line = useRef<HTMLElement | null>(null)
@@ -676,7 +680,7 @@ export function Welcome(props: Props) {
           hello={props.hello}
           name={props.name}
           date={props.date}
-          says={firstRun ? [] : props.says}
+          says={firstRun ? FIRST_RUN_SAYS : props.says}
           actions={props.actions}
         />
         {props.invited}

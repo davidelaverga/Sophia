@@ -130,6 +130,11 @@ export const endedElsewhere = (e: { key: string | null; newValue: string | null 
 
 /** Its words, as approved. */
 export const FIRST_RUN = {
+  /**
+   * What Sophia is, under the greeting on every step, in her sentence's place (first-run-says-sophia.md): the sign-in's
+   * and the guest door's «think together». Luis's words, 2026-11-28.
+   */
+  lede: 'Sophia is an AI teammate. Each project is a room where your team and Sophia think together.',
   skip: 'Skip',
   name: { title: 'What should people in your projects call you?', field: 'Your name', go: 'Continue' },
   how: {
