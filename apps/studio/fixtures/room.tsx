@@ -2072,7 +2072,8 @@ function Project({ background }: { background: boolean }) {
           ) : undefined
         }
       />
-      <Toast notice={toast.notice} onHide={toast.hide} />
+      {/* Only where calls shut the padlock: the room's own pages keep their one toast (toast-over-sheet.spec.ts). */}
+      {CALL_SHUTS && <Toast notice={toast.notice} onHide={toast.hide} />}
     </PersonalLocked.Provider>
   )
 }

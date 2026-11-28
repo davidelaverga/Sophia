@@ -37,3 +37,8 @@ covering Chat and People.
 
 - CI is the record for the spec (the Playwright guard refuses while Opera is open).
 - Luis decides P2-4's second half, opening the padlock when the call ends. It would undo `lock.ts`'s rule.
+- CI on 3172338b5 failed in two places, both from this change, now fixed:
+  - The room fixture's new toast doubled `.toast` on the room's own pages (`toast-over-sheet.spec.ts`). It now shows
+    only under `padlock=call`.
+  - `app-auth.spec.ts` (a call dropped out of sight) asserted that no toast was shown while the join's own notice was
+    still up. It now asserts nothing else is shown.
