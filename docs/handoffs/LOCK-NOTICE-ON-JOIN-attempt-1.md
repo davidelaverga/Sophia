@@ -4,7 +4,7 @@ Goal and attempt: LOCK-NOTICE-ON-JOIN (`docs/plans/lock-notice-on-join.md`; Luis
 attempt 1.
 Human owner / executor resource: Luis (review and integration) / Claude Code (Opus 5.5) in the desktop app.
 Native session: this Claude Code session; its id is not recorded in the repository.
-Starting worktree/commit: `D:\\Descargas\\SophiaV4\\Sophia-ui-mejoras`, branch `ui/lock-notice-on-join` from
+Starting worktree/commit: `D:\Descargas\SophiaV4\Sophia-ui-mejoras`, branch `ui/lock-notice-on-join` from
 `origin/main` `15b49462a`.
 Changed files:
 - `lock.ts` and its test;
