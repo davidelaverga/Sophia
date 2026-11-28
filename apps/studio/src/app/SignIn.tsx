@@ -40,11 +40,14 @@ const AT_REST: ScreenLight = { mode: 'rest', attention: null }
 
 export function Centered({
   title,
+  above,
   children,
   busy,
   light = AT_REST,
 }: {
   title: string
+  /** A label over the title, read before it (the guest's wait: how long, guest-wait-says-more.md). */
+  above?: React.ReactNode
   children?: React.ReactNode
   busy?: boolean
   light?: ScreenLight
@@ -65,6 +68,7 @@ export function Centered({
         <span className="mark-word">Sophia</span>
       </div>
       <div className="screen-body">
+        {above}
         <h1 className="screen-title arrive">{title}</h1>
         {children}
       </div>

@@ -80,11 +80,39 @@ test('join · blocked: it says they can’t join, with no door left to try', asy
   await expect(page.getByRole('button', { name: /Ask again|Ask to come in|Try again/ })).toHaveCount(0)
 })
 
+test('join · the wait says how long from a minute on, and who sees the knock after two (guest-wait-says-more.md)', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.goto('/join.html?session=1')
+  await knockAs(page, 'Ana Ruiz')
+  await expect(page.getByRole('heading', { name: 'Waiting to be let in, Ana Ruiz' })).toBeVisible()
+  const waited = page.locator('.join-waited')
+  const noAnswer = page.getByText('No answer yet. Members see your knock when they open the project.')
+  await expect(waited).toHaveCount(0)
+  await expect(noAnswer).toHaveCount(0)
+  // The project in the text's ink, not in quotes; the one way out, a press of the kit.
+  await expect(page.locator('.join-place')).toHaveText('Fixture project')
+  await expect(page.getByRole('button', { name: 'Stop waiting' })).toHaveClass(/\bpill\b/)
+  await page.clock.fastForward('01:05')
+  await expect(waited).toHaveText('Waiting · 1 min')
+  await expect(noAnswer).toHaveCount(0)
+  await page.clock.fastForward('01:00')
+  await expect(waited).toHaveText('Waiting · 2 min')
+  await expect(noAnswer).toBeVisible()
+  // Read before the title, as it is seen.
+  const order = await page.locator('.screen-body').evaluate((body) => [...body.children].map((el) => el.tagName))
+  expect(order.slice(0, 2)).toEqual(['P', 'H1'])
+})
+
 test('join · a session the invitation names is said under it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/join.html?session=1')
   const line = page.locator('.join-session')
   await expect(line).toContainText('Pilot review')
+  // Today needs no saying beside its hours; when it starts is set apart, in the text's ink (guest-wait-says-more.md).
+  await expect(line).not.toContainText('Today')
+  await expect(line.locator('.join-session-when')).toHaveText(/^starts in /)
   // A sentence on one line: not the capitals of a label.
   await expect(line).toHaveCSS('text-transform', 'none')
   const lines = await line.evaluate((el) =>

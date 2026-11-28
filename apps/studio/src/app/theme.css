@@ -2580,10 +2580,29 @@ img.avatar {
 }
 /* The session an invitation names: a quiet sentence, on one line where it fits (it was a mono line in capitals that
    broke in two at 1440 px). The room's own session line keeps its label. */
+/* The session's line on the door: the text's size, since when it starts is what a guest most needs to know, and that
+   part in the text's ink (guest-wait-says-more.md). */
 .join-session {
   color: var(--halo-text);
-  font-size: var(--type-small);
   text-wrap: balance;
+}
+.join-session-when {
+  color: var(--text);
+}
+/* The project the guest waits at, in the text's ink rather than in quotes. */
+.join-place {
+  color: var(--text);
+  font-weight: 500;
+}
+/* How long the guest has waited: a label over the title, as Home's date sits over its greeting. Above
+   `.screen-body p`, which would set it in the text's size. The second ink, not Home's third: here it sits in the
+   light's halo, where the third measured 4.25 : 1 (guest-wait-says-more.md). */
+.screen-body p.join-waited {
+  margin: 0;
+  font: 500 var(--type-label) / var(--lh-small) var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
 }
 /*
  * What Sophia made, born in the room (docs/plans/room-made-object.md, made-fits.md): one row under her line, in the
