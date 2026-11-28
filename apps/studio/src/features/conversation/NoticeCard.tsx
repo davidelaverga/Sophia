@@ -88,11 +88,18 @@ function NoticeActions({ delivered, identity, show }: { delivered: Delivered; id
   const client = useQueryClient()
   const { artifactId, primary, markdown, page } = delivered
   const owner = artifactId ? { client, artifactId } : undefined
-  const open = viewer && artifactId ? (file: File) => viewer.open(noticeOpenRequest(artifactId, file)) : null
+  const open =
+    viewer && artifactId
+      ? (file: File, trigger: HTMLButtonElement) => viewer.open(noticeOpenRequest(artifactId, file), trigger)
+      : null
   const download = () => (primary ? save(identity.token, primary, show, owner) : Promise.resolve())
   return (
     <div className="chat-notice-actions">
-      <button type="button" onClick={() => primary && open?.(primary)} aria-disabled={!open || !primary || undefined}>
+      <button
+        type="button"
+        onClick={(event) => primary && open?.(primary, event.currentTarget)}
+        aria-disabled={!open || !primary || undefined}
+      >
         Open
       </button>
       <button type="button" className="ghost" onClick={() => void download()} aria-disabled={!primary || undefined}>
@@ -100,7 +107,7 @@ function NoticeActions({ delivered, identity, show }: { delivered: Delivered; id
         Download
       </button>
       {markdown && open && (
-        <button type="button" className="ghost" onClick={() => open(markdown)}>
+        <button type="button" className="ghost" onClick={(event) => open(markdown, event.currentTarget)}>
           Markdown
         </button>
       )}
@@ -108,7 +115,7 @@ function NoticeActions({ delivered, identity, show }: { delivered: Delivered; id
         <button
           type="button"
           className="ghost"
-          onClick={() => (open ? open(page) : void save(identity.token, page, show, owner))}
+          onClick={(event) => (open ? open(page, event.currentTarget) : void save(identity.token, page, show, owner))}
         >
           HTML page
         </button>

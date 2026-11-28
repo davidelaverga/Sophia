@@ -153,8 +153,9 @@ interface Props {
 function useOpener() {
   const opener = useRef<HTMLElement | null>(null)
   const [asked, setAsked] = useState(0)
-  const noteOpener = useCallback(() => {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  const noteOpener = useCallback((returnFocus?: HTMLElement) => {
+    const active = document.activeElement
+    opener.current = returnFocus ?? (active instanceof HTMLElement ? active : null)
     setAsked((n) => n + 1)
   }, [])
   return { opener, asked, noteOpener }
@@ -170,8 +171,8 @@ export function DocumentViewerProvider(props: Props) {
   if (!link && section) setSection(null)
   const { noteOpener, ...openedBy } = useOpener()
   const open = useCallback(
-    (r: OpenRequest) => {
-      noteOpener()
+    (r: OpenRequest, returnFocus?: HTMLElement) => {
+      noteOpener(returnFocus)
       closePanel()
       setTab(r.tab ?? 'document')
       // A first open is an intent of its own (Back closes it); another report replaces the one on screen. A section is
