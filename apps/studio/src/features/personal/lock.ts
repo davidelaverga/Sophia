@@ -29,6 +29,12 @@ export function storedLock(value: string | null): Lock {
 /** What a call that begins, or moves to another project, stores: a lock the person set stays theirs. */
 export const onCallStart = (stored: string | null): string => (stored === null || stored === 'room' ? 'room' : stored)
 
+/**
+ * A call that begins finds the padlock open: its lock is news, and the toast says so once (lock-notice-on-join.md).
+ * One already shut, by an earlier call or by the person, says nothing.
+ */
+export const callFindsOpen = (stored: string | null): boolean => stored === null
+
 type Kept = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 export interface LockStore {

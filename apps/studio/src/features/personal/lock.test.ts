@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { lockedBy, lockStore, onCallStart, OPEN, storedLock } from './lock.ts'
+import { callFindsOpen, lockedBy, lockStore, onCallStart, OPEN, storedLock } from './lock.ts'
 
 const ROOM = { locked: true, by: 'room' } as const
 const YOU = { locked: true, by: 'you' } as const
@@ -42,6 +42,13 @@ describe('the personal padlock', () => {
     assert.equal(onCallStart('room'), 'room')
     assert.equal(onCallStart('you'), 'you')
     assert.equal(onCallStart('locked'), 'locked')
+  })
+
+  it('tells of a call only the lock it puts on an open padlock', () => {
+    assert.equal(callFindsOpen(null), true)
+    assert.equal(callFindsOpen('room'), false, 'an earlier call, or a move to another project, already shut it')
+    assert.equal(callFindsOpen('you'), false, 'the person shut it')
+    assert.equal(callFindsOpen('locked'), false)
   })
 
   it('keeps one stored value for every tab, and tells this tab’s readers of each change', () => {

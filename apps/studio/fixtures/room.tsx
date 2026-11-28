@@ -163,6 +163,7 @@ import { demoResources, demoServedGoals } from './demo-work.ts'
 import { bootTheme } from '../src/app/theme.ts'
 import { startCrashReports } from '../src/app/crash-report.ts'
 import { SkipLink } from '../src/app/SkipLink.tsx'
+import { Toast, useToast } from '../src/app/Toast.tsx'
 
 // As App sets for whoever is signed in (signed-in.ts): this page's one account, so a write that outlives its part (a
 // message act's preview, R-C3-ACT-01) sees it as still signed in.
@@ -2028,7 +2029,8 @@ function mentionedEvent(id: string, revision: number) {
 
 /** The padlock's control for a check (window.fixture.setPadlock), set once the page's padlock is mounted. */
 const padlock = { set: (_locked: boolean) => {} }
-// `padlock=call`: a call that begins shuts the padlock, as SignedIn's does (useLock); otherwise this page's calls leave it.
+// `padlock=call`: a call that begins shuts the padlock, as SignedIn's does (useLock), and the toast says so when it was
+// open (lock-notice-on-join.md); otherwise this page's calls leave it.
 const CALL_SHUTS = query.get('padlock') === 'call'
 // `padlock=shut`: the page opens with the padlock already shut on this device, as it was left (lock.ts's stored value).
 if (query.get('padlock') === 'shut') localStorage.setItem(lockKey(accountOf(identity)), 'you')
@@ -2039,7 +2041,8 @@ function Project({ background }: { background: boolean }) {
   const [inCall, setInCall] = useState(false)
   // The personal padlock as SignedIn holds it, on the same device storage (another tab's lock reaches it too), and what
   // it forgets while shut (SignedIn's useForgetWhileLocked).
-  const [lock, setLock] = useLock(accountOf(identity), CALL_SHUTS && inCall ? PROJECT : null)
+  const toast = useToast()
+  const [lock, setLock] = useLock(accountOf(identity), CALL_SHUTS && inCall ? PROJECT : null, toast.show)
   padlock.set = (locked) => setLock(locked ? { locked: true, by: 'you' } : OPEN)
   useEffect(() => {
     if (lock.locked) forgetPersonalReads(queryClient)
@@ -2069,6 +2072,7 @@ function Project({ background }: { background: boolean }) {
           ) : undefined
         }
       />
+      <Toast notice={toast.notice} onHide={toast.hide} />
     </PersonalLocked.Provider>
   )
 }
