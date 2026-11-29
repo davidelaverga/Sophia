@@ -63,6 +63,24 @@ test('times · the room’s messages and the turns with Sophia stand in one orde
   expect(message).toBeGreaterThan(turn)
 })
 
+test('times · a turn with Sophia stays the same line when a room message lands after it (Codex P2 on #585)', async ({
+  page,
+}) => {
+  await enter(page, 'people=2&exchange=open')
+  const bar = page.locator('#converse-draft')
+  await bar.fill('Kept, to Sophia')
+  await bar.press('Enter')
+  const line = discussion(page).locator('.call-line').filter({ hasText: 'Kept, to Sophia' })
+  await expect(line).toBeVisible()
+  // Marked on the element itself: a line drawn anew would come back without it.
+  await line.evaluate((li) => li.setAttribute('data-probe', 'kept'))
+  await page.getByRole('button', { name: /Send to the room instead/ }).click()
+  await bar.fill('A message after it')
+  await bar.press('Enter')
+  await expect(discussion(page).locator('.contribution').filter({ hasText: 'A message after it' })).toBeVisible()
+  await expect(line).toHaveAttribute('data-probe', 'kept')
+})
+
 test('times · a typed turn with Sophia says when, and its link opens in a new tab with no opener', async ({ page }) => {
   await enter(page, 'exchange=open')
   const bar = page.locator('#converse-draft')

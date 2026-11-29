@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { dayBreaks, goesOn, todayAfter, turnSlots } from './chat-days.ts'
+import { dayBreaks, goesOn, slotDays, todayAfter, turnSlots } from './chat-days.ts'
 
 const local = (day: number, hour: number) => new Date(2026, 9, day, hour, 5).toISOString()
 const NOW = new Date(2026, 9, 15, 18, 0).getTime()
@@ -61,22 +61,39 @@ describe('the call’s lines among the discussion (chat-one-timeline.md)', () =>
 
   it('puts a turn said before a message before it, in time, and the rest after the last', () => {
     const turns = [turn('23:42'), turn('23:44')]
-    const slots = turnSlots([localAt('23:40'), localAt('23:43')], turns, atOf, now)
+    const slots = turnSlots([localAt('23:40'), localAt('23:43')], turns, atOf)
     assert.deepEqual(slots.before, [[], [turns[0]]])
     assert.deepEqual(slots.after, [turns[1]])
   })
 
   it('puts the discussion first at the same moment, and takes none before a time that isn’t one', () => {
     const turns = [turn('23:43')]
-    assert.deepEqual(turnSlots([localAt('23:43')], turns, atOf, now).after, turns)
-    assert.deepEqual(turnSlots(['not a time'], turns, atOf, now).before, [[]])
+    assert.deepEqual(turnSlots([localAt('23:43')], turns, atOf).after, turns)
+    assert.deepEqual(turnSlots(['not a time'], turns, atOf).before, [[]])
   })
 
-  it('opens the first turns on Today only after a message of another day', () => {
-    const turns = [turn('23:42')]
-    assert.equal(turnSlots([localAt('22:00', '2026-11-27')], turns, atOf, now).today, 1)
-    assert.equal(turnSlots([localAt('22:00')], turns, atOf, now).today, -1)
-    assert.equal(turnSlots([], turns, atOf, now).today, -1, 'nothing above them to tell apart')
-    assert.equal(turnSlots([localAt('22:00', '2026-11-27'), localAt('23:50')], turns, atOf, now).today, 1)
+  it('opens the call’s first lines on Today after a message of another day, and that message’s day stays its own', () => {
+    const first = turn('23:42')
+    const times = [localAt('22:00', '2026-11-27')]
+    const days = slotDays(times, turnSlots(times, [first], atOf), atOf, now)
+    assert.deepEqual(days.said, ['Yesterday'])
+    assert.equal(days.turns.get(first), 'Today')
+  })
+
+  it('says no day above the list’s first line when it is one of the call’s, nor within a day', () => {
+    const turns = [turn('23:42'), turn('23:44')]
+    assert.equal(slotDays([], turnSlots([], turns, atOf), atOf, now).turns.size, 0)
+    const times = [localAt('22:00')]
+    const days = slotDays(times, turnSlots(times, turns, atOf), atOf, now)
+    assert.deepEqual(days.said, ['Today'])
+    assert.equal(days.turns.size, 0)
+  })
+
+  it('keeps a call line from before midnight yesterday’s, and the message after midnight opens Today (Codex P2 on #585)', () => {
+    const late = turn('23:55', '2026-11-27')
+    const times = [localAt('23:00', '2026-11-27'), localAt('00:03')]
+    const days = slotDays(times, turnSlots(times, [late], atOf), atOf, now)
+    assert.deepEqual(days.said, ['Yesterday', 'Today'])
+    assert.equal(days.turns.has(late), false)
   })
 })

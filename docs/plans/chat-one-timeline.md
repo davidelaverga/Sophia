@@ -50,3 +50,19 @@ On `main`, it was drawn below everything said in the room, however much later th
   - the Today line now opens the turns inside the list.
 - `voice-chat.spec.ts` reads the one list.
 - CI is the record (the Playwright guard refuses while Opera is open).
+
+## Follow-ups (Codex P2s on #585; Luis 2026-11-29, «Yes, fix them»)
+
+- **A call line keeps its place in React as a message lands after it.**
+  - Runs of call lines were wrapped (`CallRun`), and the list had two child arrays, the messages' and the trailing
+    lines'. Each array is its own key scope, so a line moving from the trailing run to before the new message was
+    drawn anew. A focused card lost its focus, and a download's answer reached an unmounted card.
+  - Now every item is in one array, keyed by its own line (`callLines`).
+  - Fixture: the turn's element was marked, then a room message sent. Before: a new element, without the mark. After:
+    the same element (`sameNode: true`).
+- **Day lines from each line's own time** (`slotDays`, `chat-days.ts`).
+  - The day breaks are read over the merged order, by each message's and each call line's time, instead of assuming
+    the first call run is today's.
+  - A call line from 23:55 yesterday stays yesterday's, and a message at 00:03 opens «Today».
+  - The list's very first line, if it is one of the call's, still says no day (nothing above it to tell apart).
+  - `turnSlots` no longer decides «Today».
