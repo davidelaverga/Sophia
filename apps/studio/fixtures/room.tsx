@@ -2072,7 +2072,8 @@ function Project({ background }: { background: boolean }) {
           ) : undefined
         }
       />
-      <Toast notice={toast.notice} onHide={toast.hide} />
+      {/* Geometry checks mount a test notice directly, so the fixture renders this toast only while it has one. */}
+      {toast.notice && <Toast notice={toast.notice} onHide={toast.hide} />}
     </PersonalLocked.Provider>
   )
 }
