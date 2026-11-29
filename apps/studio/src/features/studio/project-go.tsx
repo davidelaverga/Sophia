@@ -4,7 +4,7 @@
 // open; the view takes it once, so Back or a later visit opens nothing by itself.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { View } from '../../app/route.ts'
-import { VISION } from '../../app/vision.ts'
+import { CONVERSATIONS } from '../../app/vision.ts'
 import { ADDRESS_NAMED } from '../resources/useAddressed.ts'
 import { GOAL, showInAddress, TASK } from '../resources/link.ts'
 
@@ -31,11 +31,12 @@ export const useProjectGo = (): ((to: Arrival) => void) | null => useContext(Pro
 
 /**
  * Asks Sophia in a new conversation, its question the words given (docs/plans/ask-instead.md): only inside a project's
- * shell with Conversations among its views (the vision flag); null elsewhere, so nothing is offered that leads nowhere.
+ * shell with Conversations among its views (saved conversations served, or the vision flag; ask-sophia-served.md); null
+ * elsewhere, so nothing is offered that leads nowhere.
  */
 export function useAskSophia(): ((question: string) => void) | null {
   const go = useProjectGo()
-  if (!go || !VISION) return null
+  if (!go || !CONVERSATIONS) return null
   return (question) => go({ view: 'conversations', ask: question })
 }
 
