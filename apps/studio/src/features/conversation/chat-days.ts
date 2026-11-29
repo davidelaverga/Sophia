@@ -16,6 +16,31 @@ export function dayBreaks(times: readonly string[], now: number): Array<string |
 }
 
 /**
+ * Where the call's lines with Sophia stand among the discussion (chat-one-timeline.md): before each discussion line, the
+ * call's lines said before it, in time; after the last, the rest. Both are already in time order; a line of each at the
+ * same moment puts the discussion's first, and a discussion time that isn't one takes none before it. `today` is the
+ * slot whose lines open on «Today»: the first that holds any, when the discussion line before it is of another day.
+ */
+export function turnSlots<T>(
+  said: readonly string[],
+  turns: readonly T[],
+  atOf: (turn: T) => number,
+  now: number,
+): { before: T[][]; after: T[]; today: number } {
+  let next = 0
+  const before = said.map((at) => {
+    const time = Date.parse(at)
+    const start = next
+    for (let turn = turns[next]; turn !== undefined && atOf(turn) < time; turn = turns[next]) next += 1
+    return turns.slice(start, next)
+  })
+  const after = turns.slice(next)
+  const first = [...before, after].findIndex((slot) => slot.length > 0)
+  const today = first > 0 && todayAfter(said[first - 1], now) ? first : -1
+  return { before, after, today }
+}
+
+/**
  * Whether this session's lines (the turns with Sophia, today's) need «Today» above them: the discussion before them
  * ends on another day. With no discussion, nothing is above them to tell apart.
  */

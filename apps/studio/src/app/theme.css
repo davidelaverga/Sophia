@@ -6245,12 +6245,11 @@ button.contribution-quote:hover {
   color: var(--text-3);
   font-size: var(--type-small);
 }
-.chat-messages {
-  display: grid;
-  gap: 18px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* The call's lines with Sophia stand among the discussion, in time (chat-one-timeline.md): a card keeps the 18 px the
+   turns had between them (the list's 6 px gap and 12 more), and the line after a card starts as far from it. */
+.discussion > .call-line,
+.discussion > .call-line + li {
+  margin-top: 12px;
 }
 .chat-message {
   padding: 12px 16px;

@@ -6,7 +6,6 @@ import { expect, test, type Page } from '@playwright/test'
 const leave = (page: Page) => page.getByRole('button', { name: 'Leave the room' })
 const chatToggle = (page: Page) => page.getByRole('button', { name: /^Chat/ }).first()
 const discussion = (page: Page) => page.getByRole('list', { name: 'Recent discussion' })
-const withSophia = (page: Page) => page.getByRole('list', { name: 'Conversation with Sophia' })
 
 async function enter(page: Page, query: string) {
   await page.goto(`/room.html?call=on&${query}`)
@@ -37,7 +36,31 @@ test('times · after a discussion that ended yesterday, the turns with Sophia op
   await expect(discussion(page).locator('.chat-day')).toHaveText(['Yesterday'])
   await page.locator('#converse-draft').fill('Where were we?')
   await page.locator('#converse-draft').press('Enter')
-  await expect(page.locator('.conversation-history > .chat-day')).toHaveText('Today')
+  // The turn stands among the discussion now, in time (chat-one-timeline.md): «Today» opens it, after yesterday's.
+  await expect(discussion(page).locator('.chat-day')).toHaveText(['Yesterday', 'Today'])
+  await expect(discussion(page).locator('.call-line').first().locator('.chat-day')).toHaveText('Today')
+})
+
+test('times · the room’s messages and the turns with Sophia stand in one order, the time they were said (chat-one-timeline.md)', async ({
+  page,
+}) => {
+  await enter(page, 'people=2&exchange=open')
+  const bar = page.locator('#converse-draft')
+  await bar.fill('First, to Sophia')
+  await bar.press('Enter')
+  await expect(discussion(page).locator('.call-line')).toContainText(['First, to Sophia'])
+  await page.getByRole('button', { name: /Send to the room instead/ }).click()
+  await bar.fill('Then, to the room')
+  await bar.press('Enter')
+  await expect(discussion(page).locator('.contribution').filter({ hasText: 'Then, to the room' })).toBeVisible()
+  // Said later, drawn later: the room's message comes after the turn, not above it.
+  const order = await discussion(page)
+    .locator(':scope > li')
+    .evaluateAll((lines) => lines.map((li) => li.textContent))
+  const turn = order.findIndex((t) => t.includes('First, to Sophia'))
+  const message = order.findIndex((t) => t.includes('Then, to the room'))
+  expect(turn).toBeGreaterThanOrEqual(0)
+  expect(message).toBeGreaterThan(turn)
 })
 
 test('times · a typed turn with Sophia says when, and its link opens in a new tab with no opener', async ({ page }) => {
@@ -45,7 +68,7 @@ test('times · a typed turn with Sophia says when, and its link opens in a new t
   const bar = page.locator('#converse-draft')
   await bar.fill('The notes are at https://example.org/notes')
   await bar.press('Enter')
-  const mine = withSophia(page).locator('.chat-message.user').last()
+  const mine = discussion(page).locator('.chat-message.user').last()
   await expect(mine.locator('time')).toHaveText(/^\d{2}:\d{2}$/)
   // When it was sent, by the clock: not its place among the chat's arrivals (Codex P1 on #360).
   const sent = Date.parse((await mine.locator('time').getAttribute('datetime')) ?? '')

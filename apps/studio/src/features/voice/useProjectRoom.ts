@@ -47,6 +47,8 @@ export interface ProjectRoom {
   notices: ChatNoticeItem[]
   /** Live captions of what is said aloud, for this page only (CX-0023): they never mark Chat as something new. */
   captions: CaptionTurn[]
+  /** When a chat line arrived, by the clock (Arrivals' timeOf): its place among the discussion (chat-one-timeline.md). */
+  arrivedAt?: (at: number) => number
   textMode: boolean
   /** Text mode as it is this moment, for code that awaited (a chat start, once its join settled): `textMode` is the render's. */
   textModeNow: () => boolean
@@ -521,6 +523,7 @@ function useConversation(connection: { current: RoomConnection | null }, silence
   }
   return {
     ...typedChat,
+    arrivedAt: arrival.timeOf,
     captions: live.captions,
     onCaption: live.onCaption,
     captionsLost: live.interrupted,
@@ -594,6 +597,7 @@ function conversationParts(c: ReturnType<typeof useConversation>) {
     chat,
     notices,
     captions,
+    arrivedAt: c.arrivedAt,
     reactions,
     react,
     mutedHint,
