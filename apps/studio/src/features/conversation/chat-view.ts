@@ -10,10 +10,23 @@ import type { CaptionTurn } from './captions.ts'
  */
 export interface Arrivals {
   next: () => number
+  /**
+   * When an arrival came, by the clock (ms): its place in time among the room's discussion (chat-one-timeline.md). A
+   * place between two (a caption put just before the reply it precedes) reads the one after it; one never stamped, NaN.
+   */
+  timeOf: (at: number) => number
 }
-export function arrivals(): Arrivals {
+export function arrivals(clock: () => number = Date.now): Arrivals {
   let count = 0
-  return { next: () => (count += 1) }
+  const times = new Map<number, number>()
+  return {
+    next: () => {
+      count += 1
+      times.set(count, clock())
+      return count
+    },
+    timeOf: (at) => times.get(Math.ceil(at)) ?? Number.NaN,
+  }
 }
 
 export interface ChatTurn {
@@ -119,6 +132,15 @@ export type ChatEntryItem =
   | { type: 'turn'; turn: ChatTurn }
   | { type: 'notice'; notice: ChatNoticeItem }
   | { type: 'caption'; caption: CaptionTurn }
+
+/**
+ * When one of the call's lines came, by the clock, its place in time among the discussion (chat-one-timeline.md): a
+ * typed turn when it was sent; a result's card or something said aloud when it arrived (`timeOf`, the arrivals' clock).
+ */
+export function entryAt(entry: ChatEntryItem, timeOf: (at: number) => number): number {
+  if (entry.type === 'turn') return entry.turn.sentAt
+  return timeOf(entry.type === 'notice' ? entry.notice.at : entry.caption.at)
+}
 
 /** The chat in the order it arrived: typed turns, result cards and what was said aloud (CX-0023), as one timeline. */
 export function chatTimeline(

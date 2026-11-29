@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { dayBreaks, goesOn, todayAfter } from './chat-days.ts'
+import { dayBreaks, goesOn, todayAfter, turnSlots } from './chat-days.ts'
 
 const local = (day: number, hour: number) => new Date(2026, 9, day, hour, 5).toISOString()
 const NOW = new Date(2026, 9, 15, 18, 0).getTime()
@@ -48,5 +48,35 @@ describe('a message that goes on the one before (chat-pace.md)', () => {
 
   it('a time that isn’t one never groups', () => {
     assert.deepEqual(goesOn([said('ana', 'soon'), said('ana', 'soon')], [null, null], none), [false, false])
+  })
+})
+
+const atOf = (t: { at: number }) => t.at
+/** A local time on 28 November 2026 (or `day`), as the discussion holds it. */
+const localAt = (hm: string, day = '2026-11-28') => `${day}T${hm}:00`
+const turn = (hm: string, day = '2026-11-28') => ({ at: Date.parse(localAt(hm, day)) })
+
+describe('the call’s lines among the discussion (chat-one-timeline.md)', () => {
+  const now = Date.parse('2026-11-28T23:50:00')
+
+  it('puts a turn said before a message before it, in time, and the rest after the last', () => {
+    const turns = [turn('23:42'), turn('23:44')]
+    const slots = turnSlots([localAt('23:40'), localAt('23:43')], turns, atOf, now)
+    assert.deepEqual(slots.before, [[], [turns[0]]])
+    assert.deepEqual(slots.after, [turns[1]])
+  })
+
+  it('puts the discussion first at the same moment, and takes none before a time that isn’t one', () => {
+    const turns = [turn('23:43')]
+    assert.deepEqual(turnSlots([localAt('23:43')], turns, atOf, now).after, turns)
+    assert.deepEqual(turnSlots(['not a time'], turns, atOf, now).before, [[]])
+  })
+
+  it('opens the first turns on Today only after a message of another day', () => {
+    const turns = [turn('23:42')]
+    assert.equal(turnSlots([localAt('22:00', '2026-11-27')], turns, atOf, now).today, 1)
+    assert.equal(turnSlots([localAt('22:00')], turns, atOf, now).today, -1)
+    assert.equal(turnSlots([], turns, atOf, now).today, -1, 'nothing above them to tell apart')
+    assert.equal(turnSlots([localAt('22:00', '2026-11-27'), localAt('23:50')], turns, atOf, now).today, 1)
   })
 })
