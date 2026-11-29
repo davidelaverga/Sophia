@@ -29,7 +29,7 @@ import type { Replying } from './ReplyingTo.tsx'
 import { RichText } from '../../app/RichText.tsx'
 import { clock } from '../../app/time-words.ts'
 import { useNow } from '../../app/use-now.ts'
-import { dayBreaks, goesOn, turnSlots } from './chat-days.ts'
+import { goesOn, slotDays, turnSlots } from './chat-days.ts'
 import { AwayDivider, useWhileAway, type AwayMark } from './WhileAway.tsx'
 
 interface Props {
@@ -99,14 +99,20 @@ interface CallContext {
   names: ReadonlyMap<string, string>
 }
 
-/** A run of the call's lines between two of the discussion's; the first opens on «Today» where it must. */
-function CallRun({ run, today, call }: { run: readonly ChatEntryItem[]; today: boolean; call: CallContext }) {
-  return run.map((entry, i) => (
-    <li key={entryKey(entry)} className="call-line">
-      {today && i === 0 && <span className="chat-day">Today</span>}
-      <CallLine entry={entry} {...call} />
-    </li>
-  ))
+/**
+ * A run of the call's lines between two of the discussion's, as list items keyed by their own lines: drawn straight
+ * into the list (no wrapper), so a line keeps its place in React when a message lands after it (Codex P2 on #585).
+ */
+function callLines(run: readonly ChatEntryItem[], days: ReadonlyMap<ChatEntryItem, string>, call: CallContext) {
+  return run.map((entry) => {
+    const day = days.get(entry)
+    return (
+      <li key={entryKey(entry)} className="call-line">
+        {day && <span className="chat-day">{day}</span>}
+        <CallLine entry={entry} {...call} />
+      </li>
+    )
+  })
 }
 
 export function Conversation(props: Props) {
@@ -422,28 +428,31 @@ function Discussion(props: DiscussionProps) {
   const now = useNow()
   const items = discussionItems(entries, withdrawn)
   if (items.length === 0 && timeline.length === 0) return null
-  const { days, goes, slots } = layoutOf({ items, timeline, arrivedAt }, now, { replies, gaps, away })
+  const { days, turnDays, goes, slots } = layoutOf({ items, timeline, arrivedAt }, now, { replies, gaps, away })
   const here = new Set(entries.map((e) => e.id))
   // Each message's own author name for an author the call doesn't know (A17): outside a call, no «A member».
   const names = withAuthors(known, [...entries, ...withdrawn])
   return (
     <ol className="discussion" aria-label="Recent discussion">
-      {items.map((item, i) => [
-        <CallRun key={`run-${item.id}`} run={slots.before[i] ?? []} today={slots.today === i} call={call} />,
-        item.type === 'withdrawn' ? (
-          <Withdrawn key={item.id} withdrawn={item.withdrawn} day={days[i]} me={me} names={names} />
-        ) : (
-          <Contribution
-            key={item.id}
-            {...props}
-            entry={item.entry}
-            line={{ day: days[i] ?? null, goes: goes[i] ?? false, here, names }}
-          />
-        ),
-        // The gap's line, after the message it follows (A38).
-        gaps.after.includes(item.id) ? <GapLine key={`gap-${item.id}`} gaps={gaps} after={item.id} /> : null,
-      ])}
-      <CallRun run={slots.after} today={slots.today === items.length} call={call} />
+      {/* One array, one key scope: a call line keeps its place in React as it moves past a message (Codex P2 on #585). */}
+      {[
+        ...items.flatMap((item, i) => [
+          ...callLines(slots.before[i] ?? [], turnDays, call),
+          item.type === 'withdrawn' ? (
+            <Withdrawn key={item.id} withdrawn={item.withdrawn} day={days[i]} me={me} names={names} />
+          ) : (
+            <Contribution
+              key={item.id}
+              {...props}
+              entry={item.entry}
+              line={{ day: days[i] ?? null, goes: goes[i] ?? false, here, names }}
+            />
+          ),
+          // The gap's line, after the message it follows (A38).
+          gaps.after.includes(item.id) ? <GapLine key={`gap-${item.id}`} gaps={gaps} after={item.id} /> : null,
+        ]),
+        ...callLines(slots.after, turnDays, call),
+      ]}
     </ol>
   )
 }
@@ -490,8 +499,8 @@ function Contribution(
 
 /**
  * Where each line of the discussion and of the call goes (chat-one-timeline.md): the call's lines among the discussion
- * in time; a day's line where a day starts (a run that opens on «Today» takes it from the message after it); and a
- * message after one of the call's lines starts again rather than running on.
+ * in time; a day's line where a day starts, by each line's own time, message or call line (slotDays); and a message
+ * after one of the call's lines starts again rather than running on.
  */
 function layoutOf(
   lines: {
@@ -505,10 +514,11 @@ function layoutOf(
   const { items, timeline, arrivedAt } = lines
   const said = items.map((e) => e.createdAt)
   const timeOf = arrivedAt ?? (() => Number.NaN)
-  const slots = turnSlots(said, timeline, (entry) => entryAt(entry, timeOf), now)
-  const days = dayBreaks(said, now).map((day, i) => (i === slots.today ? null : day))
+  const atOf = (entry: ChatEntryItem) => entryAt(entry, timeOf)
+  const slots = turnSlots(said, timeline, atOf)
+  const { said: days, turns: turnDays } = slotDays(said, slots, atOf, now)
   const goes = goesOnBefore(items, days, apart, (i) => (slots.before[i]?.length ?? 0) > 0)
-  return { days, goes, slots }
+  return { days, turnDays, goes, slots }
 }
 
 /** Reply to a message (A20), named for its author. */
