@@ -25,3 +25,8 @@ letters and an ellipsis instead of 0 px. The views' row scrolls with its fades i
 ## Remaining obligations
 
 - CI is the record for the spec (the Playwright guard refuses while Opera is open).
+- CI on 6b59cc4f7 failed `type-rem-fit.spec.ts` at 150 % on Work and Goals: the page was 45 px past the window, because
+  the 10ch floor grows with the text and the views keep their width at 1241 px and up. The floor is now 72 px. Measured
+  in the fixture at 1280 and 1024, at 100 %, 125 % and 150 %: no overflow. The same run's `signed-in-later.spec.ts:128`
+  and `runtime-unit` (a media-bridge holder timing) failures also struck #582's first run and passed on its rerun: not
+  this change.

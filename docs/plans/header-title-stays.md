@@ -18,26 +18,37 @@
 
 ## Change
 
-- At 901 px and up, `.project-name` keeps `min-width: 10ch`: its first letters and the ellipsis stay («Onboardi…»).
+- At 901 px and up, `.project-name` keeps `min-width: 72px`: its first letters and the ellipsis stay («Onboa…»). The
+  floor is in px, not ch. Attempt 1's 10ch grew with the browser's text: at 150 % it was 131 px and, where the views
+  keep their width (1241 px and up), it put the page 42 px past the window (CI, `type-rem-fit.spec.ts`, Work and
+  Goals). 72 px stays put.
 - Under 1241 px the views' row gives the room instead, scrolling with its fades. The current view stays clear of them
   (`ViewNav`'s own rule).
 - At 1241 px and up nothing changes: the seven views still stand whole.
 
-## Measured (fixture, in the call, on Updates)
+## Measured (fixture)
 
-| Width | Title (words) | Views' row | Current view | Header overflow |
-| ----- | ------------- | ---------- | ------------ | --------------- |
-| 901   | 87 (69) px    | 202 / 500  | clear        | 0               |
-| 1024  | 87 (69) px    | 318 / 500  | clear        | 0               |
-| 1180  | 87 (69) px    | 464 / 500  | clear        | 0               |
-| 1241  | 109 (91) px   | 500 / 500  | clear        | 0               |
-| 1280  | 117 (99) px   | 500 / 500  | clear        | 0               |
+In the call, on Updates:
 
-Before, at 1024 the title was 0 px. In light at 1024, the words measure 69 px at 16.09 : 1. At 390 px the header is
-its own two-row layout (under 900 px), which this rule doesn't touch.
+| Width | Text  | Title (words) | Views' row | Current view | Overflow |
+| ----- | ----- | ------------- | ---------- | ------------ | -------- |
+| 1024  | 100 % | 72 (54) px    | 334 / 500  | clear        | 0        |
+| 1024  | 150 % | 72 (54) px    | 312 / 499  | clear        | 0        |
+
+At 1280 px, on Work and Goals:
+
+| Text  | Title (words) | Views' row | Current view | Overflow                   |
+| ----- | ------------- | ---------- | ------------ | -------------------------- |
+| 100 % | 103 (85) px   | 500 / 500  | clear        | 0                          |
+| 125 % | 72 (54) px    | 500 / 500  | clear        | 0                          |
+| 150 % | 72 (54) px    | 499 / 499  | clear        | 0 (was 42 px with 10ch)    |
+
+- Before the change, the title was 0 px at 1024 in the call.
+- In light at 1024 the words measure at 16.09 : 1.
+- At 390 px the header is its own two-row layout (under 900 px), which this rule doesn't touch.
 
 ## Checks
 
-- `widths.spec.ts`: at 1024 in the call, the title's words are at least 56 px and folded, the header fits, and the
+- `widths.spec.ts`: at 1024 in the call, the title's words are at least 48 px and folded, the header fits, and the
   current view is clear of the fades. Against the old CSS the words measured 0, so the check fails there. CI is the
   record (the Playwright guard refuses while Opera is open).

@@ -238,8 +238,8 @@ test('widths · at 1024 in a call the project title folds to its first letters, 
   await page.evaluate(() => document.fonts.ready)
   const words = page.locator('.topbar .project-name-text')
   const width = await words.evaluate((el) => el.getBoundingClientRect().width)
-  // Its first letters and the ellipsis: 69 px measured, against 0 before.
-  expect(width).toBeGreaterThanOrEqual(56)
+  // Its first letters and the ellipsis: 54 px of words in a 72 px title, against 0 before.
+  expect(width).toBeGreaterThanOrEqual(48)
   expect(await words.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
   expect(await page.locator('.topbar').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   // The views' row gives the room instead, scrolling under its fades, the current view still clear of them.
