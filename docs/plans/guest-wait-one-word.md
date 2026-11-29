@@ -37,9 +37,19 @@
 | Light | 1280 × 800 | same                                                 | none     |
 | Dark  | 390 × 844  | same                                                 | none     |
 
-The other kinds' notes are unchanged: «expires in 20 min», «Asked 10 min ago», «Yesterday». The local stack could
-not be started again to watch a live knock under a minute: its dev database stopped on a role left by the earlier run
-(`sophia_conversation_assembler exists with unexpected memberships`). The unit checks hold that case.
+The other kinds' notes are unchanged: «expires in 20 min», «Asked 10 min ago», «Yesterday».
+
+Live, on the local stack with every feature on (after its dev database container was reset, Luis's yes), a guest
+knocked at 18:43:10:
+
+| Seconds after the knock | Home's row                         | The room's door card |
+| ----------------------- | ---------------------------------- | -------------------- |
+| 4                       | … · Just now                       | —                    |
+| 8                       | —                                  | Ana Ruiz · just now  |
+| 52                      | … · Just now                       | —                    |
+| 75                      | … · Waiting 1 min                  | —                    |
+
+Before the change, Home said «Waiting 1 min» from the first seconds.
 
 ## Checks
 

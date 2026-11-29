@@ -29,8 +29,9 @@ Before, Home showed the service's «Waiting 1 min» from the first second. The g
   under their mutants.
 - Format, types and lint are clean.
 
+- Live on the local stack (its dev database container reset at Luis's yes): a guest's knock read «Just now» on Home at 4
+  and 52 s, matching the door card's «just now», and «Waiting 1 min» at 75 s.
+
 ## Remaining obligations
 
 - CI is the record for `home-needs.spec.ts` (the Playwright guard refuses while Opera is open).
-- The local stack did not restart: its dev database stops on a role left by the earlier run. Resetting the
-  `sophia-dev-pg` container is Luis's call.
