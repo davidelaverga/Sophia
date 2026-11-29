@@ -21,6 +21,9 @@ Pure rules: `features/personal/first-run.ts` (`firstRunShows`, `firstRunHolds`, 
 
 ## The steps
 
+Over all three, her sentence under the greeting says what Sophia is: «Sophia is an AI teammate. Each project is a
+room where your team and Sophia think together.» (`first-run-says-sophia.md`).
+
 1. **Name** · «What should people in your projects call you?» · field «Your name», prefilled with the account's name
    (the profile's name, else the provider's, never an email) · «Continue» saves it, «Skip» moves on without saving.
    Skipped when the profile says the person already **chose** their name (`Profile.chosen`, A32), and when this server
