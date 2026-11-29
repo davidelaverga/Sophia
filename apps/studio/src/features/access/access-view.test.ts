@@ -11,6 +11,8 @@ import {
   clock,
   countdown,
   NO_ANSWER_AFTER,
+  OPENING_MS,
+  openingHold,
   sessionNote,
   waitWords,
   doorNote,
@@ -355,5 +357,13 @@ describe('the guest’s wait', () => {
 
   it('says nothing of a time it can’t read', () => {
     assert.deepEqual(waitWords('not a time', after(10 * 60_000)), { waited: null, noAnswer: null })
+  })
+})
+
+describe('the let-in', () => {
+  it('holds while the mark forms, and not at all with less motion asked for', () => {
+    assert.equal(openingHold(false), OPENING_MS)
+    assert.ok(OPENING_MS >= 1150, 'the mark’s gesture (Threshold.tsx) ends inside it')
+    assert.equal(openingHold(true), 0)
   })
 })

@@ -254,6 +254,15 @@ export function sessionNote(
 
 const TODAY = 'Today · '
 
+/**
+ * How long the let-in holds while her light forms the mark, before the room (guest-light-opens.md): the mark's own
+ * gesture (Threshold.tsx, 1.15 s) and a beat to see it. With less motion asked for the mark is simply there, and
+ * the room comes at once.
+ */
+export const OPENING_MS = 1600
+
+export const openingHold = (reduced: boolean): number => (reduced ? 0 : OPENING_MS)
+
 /** From when the guest's wait says the no-answer line. */
 export const NO_ANSWER_AFTER = 2 * MINUTE
 

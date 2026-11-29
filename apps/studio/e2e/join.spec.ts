@@ -66,6 +66,27 @@ test('join · a knock waits, by name, until someone lets them in; then the room'
   await expect.poll(async () => (await asked(page)).some((p) => p.endsWith('/room-token'))).toBe(true)
 })
 
+test('join · while waiting her light breathes as at the door; let in, it forms the mark, then the room (guest-light-opens.md)', async ({
+  page,
+}) => {
+  await page.goto('/join.html')
+  await knockAs(page, 'Ana Ruiz')
+  const light = page.locator('.screen .light')
+  await expect(page.getByRole('heading', { name: 'Waiting to be let in, Ana Ruiz' })).toBeVisible()
+  await expect(light).toHaveAttribute('data-waiting', '')
+  await expect(light).not.toHaveAttribute('data-mark')
+  await page.evaluate(() => window.joinFixture?.answer('admit'))
+  // The same screen: the light carries on, no longer waiting, and the mark forms where it rests.
+  await expect(page.getByRole('heading', { name: 'You’ve been let in' })).toBeVisible({ timeout: 8000 })
+  await expect(light).toHaveAttribute('data-mark', /\d+ \d+ \d+/)
+  await expect(light).not.toHaveAttribute('data-waiting')
+  await expect(page.locator('.screen .threshold')).toBeVisible()
+  await expect(page).toHaveTitle('You’re let in · Sophia')
+  // Then the room.
+  await expect(page.getByRole('button', { name: 'Join the room' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'You’ve been let in' })).toHaveCount(0)
+})
+
 test('join · not let in this time: it says so, and offers to ask again', async ({ page }) => {
   await page.goto('/join.html?answer=deny')
   await knockAs(page, 'Ana Ruiz')

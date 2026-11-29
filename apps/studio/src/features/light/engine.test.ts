@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it } from 'node:test'
-import { LightEngine, type LightMode } from './engine.ts'
+import { LightEngine, waitTarget, type LightMode } from './engine.ts'
 
 // Her light draws with WebGL in the room only (docs/plans/light-webgl-room.md). The page's pieces are stood in for: a
 // canvas whose WebGL context takes every call (or refuses one check, as a GPU that can't compile the light), counts its
@@ -341,5 +341,14 @@ describe('a result arriving while the floor travels blooms once it has landed (o
     framesFor(1.6, 60)
     assert.ok(largestFrom(sizes, landed) < 1.03, `after the landing: ${String(largestFrom(sizes, landed))}`)
     light.stop()
+  })
+})
+
+describe('at the door (guest-light-opens.md)', () => {
+  it('breathes as at the door only while a guest waits and she rests', () => {
+    assert.equal(waitTarget({ mode: 'rest', waiting: true }), 1)
+    assert.equal(waitTarget({ mode: 'rest' }), 0)
+    assert.equal(waitTarget({ mode: 'rest', waiting: false }), 0)
+    assert.equal(waitTarget({ mode: 'listen', waiting: true }), 0, 'in a live room her breath is the room’s')
   })
 })
