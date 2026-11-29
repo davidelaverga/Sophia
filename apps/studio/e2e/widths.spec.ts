@@ -227,6 +227,36 @@ test('widths @phone · the nav’s first word starts at the page gutter, as the 
   expect(Math.abs((read?.word ?? NaN) - (read?.gutter ?? 0))).toBeLessThanOrEqual(0.5)
 })
 
+test('widths · at 1024 in a call the project title folds to its first letters, never to nothing (header-title-stays.md)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  // In the call, on another view: the room's dock stands in the header beside Search and Invite.
+  await page.goto('/room.html?demo=1&place=updates&call=on&people=2')
+  await drawn(page, DRAWN.updates)
+  await expect(page.locator('.topbar .mini-dock')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const read = await page.evaluate(() => {
+    const bar = document.querySelector('.topbar')
+    const words = bar?.querySelector('.project-name-text') ?? bar?.querySelector('.project-name')
+    const nav = bar?.querySelector('.view-nav')
+    const here = nav?.querySelector('[aria-current="page"]')?.getBoundingClientRect()
+    const row = nav?.getBoundingClientRect()
+    return {
+      words: Math.round(words?.getBoundingClientRect().width ?? 0),
+      folded: words ? words.scrollWidth > words.clientWidth : null,
+      barFits: bar ? bar.scrollWidth <= bar.clientWidth : null,
+      hereClear: here && row ? here.left >= row.left - 1 && here.right <= row.right + 1 : null,
+    }
+  })
+  // Its first letters and the ellipsis: 69 px measured, against 0 before.
+  expect(read.words).toBeGreaterThanOrEqual(56)
+  expect(read.folded).toBe(true)
+  expect(read.barFits).toBe(true)
+  // The views' row gives the room instead, scrolling under its fades, the current view still clear of them.
+  expect(read.hereClear).toBe(true)
+})
+
 test('widths · at 1280 a long project title gives way before the views do (Codex P2 on #259)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/room.html?demo=1&place=updates')
