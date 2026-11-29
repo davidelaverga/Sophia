@@ -1,7 +1,7 @@
 // Sophia's light as one fragment shader. Distances are in units of the light's radius, so the same light
 // fills a room or sits in a video tile. It draws light only: the canvas is composited with `screen`, so
 // where there is no light the page shows through and no edge is ever visible.
-import { BREATH, TAIL, WORK } from './shape.ts'
+import { BREATH, WORK } from './shape.ts'
 import { UMBRAL, type UmbralHalf } from './threshold.ts'
 
 /** A number as GLSL reads it: always with its decimals. */
@@ -100,8 +100,6 @@ void main() {
   float core = exp(-pow(r / (size * 0.16), 2.0));
   float bloom = exp(-pow(r / (size * 0.55 * edge), 1.35));
   float air = exp(-r / (size * 1.7 * edge)) * (0.3 + haze);
-  // While a guest waits, her own light's tail reaches the screen's edge (shape.ts's tailOf), past the words' ground.
-  float tail = exp(-r / (size * ${f(TAIL.reach)})) * smoothstep(${f(TAIL.from)}, ${f(TAIL.to)}, r / size) * ${f(TAIL.strength)} * u_wait;
 
   float rr = length(p);
   float ang = atan(p.y, p.x);
@@ -133,7 +131,7 @@ void main() {
       shafts = mix(bloomCol, u_core, 0.35 * exp(-far / 6.0)) * seen * streak * fall * u_occlude * u_intensity * 0.5;
     }
   }
-  vec3 light = (airCol * (air * 0.13 + tail) * energy + bloomCol * bloom * energy * 0.62) * shade + u_core * core * energy * 1.25
+  vec3 light = (airCol * air * energy * 0.13 + bloomCol * bloom * energy * 0.62) * shade + u_core * core * energy * 1.25
     + bloomCol * (sweep * 0.4 + cone * 0.6) * u_intensity + shafts;
   vec3 col = 1.0 - exp(-light * 1.3);
   col += (hash(frag + fract(u_time)) - 0.5) * (1.5 / 255.0);

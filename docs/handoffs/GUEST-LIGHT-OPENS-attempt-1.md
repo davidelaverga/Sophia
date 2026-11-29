@@ -17,7 +17,7 @@ Studio only.
 
 ## Outcome
 
-While a guest waits, her light breathes deeper and slower: 9 % every 9 s, instead of 3.5 % every 7.4 s. Let in, the
+While a guest waits, her light breathes deeper and slower: 6 % every 9 s, instead of 3.5 % every 7.4 s. Let in, the
 same screen holds 1.6 s while the light forms Umbral, then the room. With less motion asked for, neither moves, and
 the room comes at once.
 
@@ -36,6 +36,7 @@ the room comes at once.
 
 - Stacked on #582. Retarget to `main` once #582 merges.
 - CI is the record for the spec (the Playwright guard refuses while Opera is open).
-- Direction 3, her own tail to the edges, was added at Luis's «A, her own tail». While waiting, the edges go from 4–6 to
-  22 and the corners from 4 to 16–19 (blue). The worst text contrast is 5.39 : 1. A first shape that lit the corners
-  more than the haze was measured and replaced.
+- Direction 3, her light's tail to the edges, was built and taken out at Luis's word: the halo was too large, and the
+  tail left a flat 19–21/255 band (banding) and lifted the haze's blotches. The breath went from 9 % to 6 %. Measured
+  after: the profile falls to 6/255 with no rise, the longest flat step is 11 px, and the worst text contrast is
+  5.45 : 1.
