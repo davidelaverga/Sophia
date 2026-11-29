@@ -18,7 +18,8 @@ A note carried from Personal lands in the project (`sophia.personal_releases`), 
 - **A read that fails:** «What was carried in can’t be read now.», with Try again. A later read that fails keeps what was read, saying «This may be out of date.», with Try again.
 - **While it is read:** nothing shows, so the reports don't jump.
 
-**The data is the existing project list** (`GET /api/v1/projects`, each project's `releases`), read as Personal's Work reads it. It needs no new API. **Only under the vision flag.**
+**The data is the existing project list** (`GET /api/v1/projects`, each project's `releases`), read as Personal's Work reads it. It needs no new API. **Served, so shown without the vision flag** (2026-11-29, `carried-in-served.md`; it was first
+built under it).
 
 ## Checks (written first)
 
