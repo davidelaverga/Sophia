@@ -56,7 +56,7 @@ export interface NeedsRead {
 }
 
 /** Home reads what needs the person under either flag: the vision flag's fixtures, or A15 served (attention). */
-const NEEDS_SHOWN = VISION || ATTENTION
+export const NEEDS_SHOWN = VISION || ATTENTION
 
 /** This page's order of reads and refusals (never the clock): a read set out before a refusal is older than it. */
 let order = 0

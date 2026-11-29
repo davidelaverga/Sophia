@@ -80,6 +80,9 @@ export function needNote(need: Need, now: Date): { text: string; tone: NeedTone 
 }
 
 /** "3 things need you"; "Nothing needs you right now" when none. */
+/** In Needs you's place while the personal padlock is shut: nothing is read then (lock-says-why.md). */
+export const NEEDS_LOCKED = 'Locked with your personal space.'
+
 export const needsLabel = (count: number) => {
   if (count === 0) return 'Nothing needs you right now'
   return count === 1 ? '1 thing needs you' : `${String(count)} things need you`

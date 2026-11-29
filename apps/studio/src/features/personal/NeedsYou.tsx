@@ -4,7 +4,7 @@ import { Icon } from '@sophia/ui'
 import type { ComponentProps } from 'react'
 import { followPointer } from '../resources/motion.ts'
 import { moveInIndex } from './index-keys.ts'
-import { NEED_WORDS, needNote, needsLabel, needsOrder, type Need, type NeedKind } from './needs-you.ts'
+import { NEED_WORDS, NEEDS_LOCKED, needNote, needsLabel, needsOrder, type Need, type NeedKind } from './needs-you.ts'
 
 type IconName = ComponentProps<typeof Icon>['name']
 
@@ -70,6 +70,26 @@ export function NeedsYou({ needs, now, onOpen }: Props) {
           ))}
         </ol>
       )}
+    </section>
+  )
+}
+
+/**
+ * Needs you's place while the personal padlock is shut (lock-says-why.md): nothing is read then, since the read carries
+ * Sophia's replies (needs-api.md), so the section says so, with Unlock, instead of leaving without a word.
+ */
+export function NeedsLocked({ onUnlock }: { onUnlock: () => void }) {
+  return (
+    <section className="hw-section hw-needs" aria-labelledby="hw-needs-h">
+      <h3 id="hw-needs-h" className="hw-label" tabIndex={-1}>
+        Needs you
+      </h3>
+      <p className="hw-quiet hw-needs-locked">
+        {NEEDS_LOCKED}{' '}
+        <button type="button" className="text-button" onClick={onUnlock}>
+          Unlock
+        </button>
+      </p>
     </section>
   )
 }

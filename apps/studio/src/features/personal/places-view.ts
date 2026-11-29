@@ -97,6 +97,11 @@ export const EDGE_TIP = {
 /** Confirming it's the same person before the personal space opens again. */
 export const UNLOCK = {
   title: 'Unlock your personal space',
+  /** Why it is shut, above the way to confirm (lock-says-why.md). */
+  why: {
+    room: 'It locked when you joined a room, so nothing private shows on a shared screen.',
+    you: 'You locked it.',
+  },
   withPasskey: 'Confirm it’s you with your passkey.',
   plain: 'Confirm it’s you.',
   otherAccount: 'That was another account. Your personal space stays locked.',

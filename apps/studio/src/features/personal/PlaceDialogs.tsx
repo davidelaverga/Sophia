@@ -16,7 +16,15 @@ import {
 import { Sheet } from '../../app/Sheet.tsx'
 import type { Checked } from '../../app/unlock-check.ts'
 import { placeLanding, placesAccount } from './focus.ts'
-import { codeButton, otherWaysNote, otherWaysShown, PRIVACY_RULES, UNLOCK, type OtherWaysShown } from './places-view.ts'
+import {
+  codeButton,
+  otherWaysNote,
+  otherWaysShown,
+  PRIVACY_RULES,
+  UNLOCK,
+  type LockedBy,
+  type OtherWaysShown,
+} from './places-view.ts'
 
 /** Dev identities have nothing to check: a short pause, so the press still answers. */
 const DEV_PAUSE_MS = 600
@@ -281,11 +289,15 @@ interface UnlockProps {
   me: string | null
   /** In a call: a provider, which leaves this page, isn't offered. */
   inCall: boolean
+  /** Why it is shut, said above the way to confirm (lock-says-why.md); null when that isn't known. */
+  lockedBy: LockedBy | null
   onUnlocked: () => void
+  /** How privacy works, in place of this sheet (the two are one sheet at a time). */
+  onPrivacy: () => void
   onClose: () => void
 }
 
-export function UnlockSheet({ me, inCall, onUnlocked, onClose }: UnlockProps) {
+export function UnlockSheet({ me, inCall, lockedBy, onUnlocked, onPrivacy, onClose }: UnlockProps) {
   const loading = useUnlockWays()
   const { ways } = loading
   const [asked, setAsked] = useState(false)
@@ -296,6 +308,7 @@ export function UnlockSheet({ me, inCall, onUnlocked, onClose }: UnlockProps) {
   const shown = otherWaysShown({ ways, failed: loading.failed, asked: asked || !passkey })
   return (
     <Sheet id="c-unlock-h" title={UNLOCK.title} onClose={onClose} returnTo={placeLanding}>
+      {lockedBy && <p className="sheet-lead">{UNLOCK.why[lockedBy]}</p>}
       <p className="sheet-lead">{passkey ? UNLOCK.withPasskey : UNLOCK.plain}</p>
       {passkey && (
         <button
@@ -316,6 +329,9 @@ export function UnlockSheet({ me, inCall, onUnlocked, onClose }: UnlockProps) {
         onAsk={() => setAsked(true)}
       />
       <Outcome error={error} dev={!!ways?.dev} />
+      <button className="text-button unlock-privacy" type="button" onClick={onPrivacy}>
+        How privacy works
+      </button>
     </Sheet>
   )
 }
@@ -332,13 +348,21 @@ export function PlaceDialogs(props: {
   layers: DialogLayers
   me: string | null
   inCall: boolean
+  lockedBy: LockedBy | null
   onUnlocked: () => void
 }) {
-  const { layers, me, inCall, onUnlocked } = props
+  const { layers, me, inCall, lockedBy, onUnlocked } = props
   return (
     <>
       {layers.unlock && (
-        <UnlockSheet me={me} inCall={inCall} onUnlocked={onUnlocked} onClose={() => layers.setUnlock(null)} />
+        <UnlockSheet
+          {...{ me, inCall, lockedBy, onUnlocked }}
+          onPrivacy={() => {
+            layers.setUnlock(null)
+            layers.setPrivacy(true)
+          }}
+          onClose={() => layers.setUnlock(null)}
+        />
       )}
       {layers.privacy && <PrivacySheet onClose={() => layers.setPrivacy(false)} />}
     </>

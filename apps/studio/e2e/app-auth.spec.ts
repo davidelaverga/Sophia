@@ -1912,7 +1912,11 @@ test('places · a call dropped out of sight comes back on its own: the places’
   await page.waitForTimeout(600)
   await expect(callPill).toBeVisible()
   // The join's own notice may still be up (lock-notice-on-join.md): nothing else, and nothing saying the call ended.
-  await expect(shownToast(page).filter({ hasNotText: 'Your personal space locked when you joined.' })).toHaveCount(0)
+  await expect(
+    shownToast(page).filter({
+      hasNotText: 'Your personal space locked, so nothing private shows if you share your screen.',
+    }),
+  ).toHaveCount(0)
   expect(await roomTokens(page)).toBe(joins + 1)
 })
 

@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 // Joining a room shuts the personal padlock (lock.ts), and since lock-notice-on-join.md the toast says so, once: only
 // when this join found it open. `padlock=call` makes the room fixture's calls shut it, as SignedIn's do (useLock).
 const ROOM = '/room.html?people=2&padlock=call'
-const SAID = 'Your personal space locked when you joined.'
+const SAID = 'Your personal space locked, so nothing private shows if you share your screen.'
 
 const join = (page: Page) =>
   page.getByRole('navigation', { name: 'Room controls' }).getByRole('button', { name: /^Join the room/ })
