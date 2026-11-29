@@ -5689,10 +5689,15 @@ button.contribution-quote:hover {
   }
 }
 /* With a header wide enough for the room's dock, a long project title gives way before the views: the nav keeps its
-   width and the title folds to an ellipsis first (Codex P2 on #259). */
+   width and the title folds to an ellipsis first (Codex P2 on #259). It folds, never goes: at 1024 px with the room's
+   dock in the header it fell to 0 px and the page no longer said which project it was (header-title-stays.md); its
+   first letters and the ellipsis stay, and under 1241 px the views' row scrolls with its fades instead. In px, not ch:
+   with the browser's text at 150 % a floor of 10ch grew to 131 px and, where the views keep their width (1241 up), put
+   the page 42 px past the window (type-rem-fit). 72 px holds still as text grows. */
 @media (min-width: 901px) {
   .project-name {
     flex-shrink: 100;
+    min-width: 72px;
   }
 }
 /* Where the seven views are meant to stand whole (1241 px and up: docs/plans/nav-fits-1280.md), the nav keeps its own
