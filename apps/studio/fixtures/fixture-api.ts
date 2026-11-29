@@ -1209,7 +1209,9 @@ export function needsAnswer(now = Date.now(), mentions = false) {
       }),
       need('guest:g1', 'guest', 'Marco Pereira is in the lobby', {
         detail: 'Waiting 2 min',
-        at: at(-2),
+        // Two and a half minutes back: Home says a guest's wait from the knock on its own clock (guest-wait-one-word.md),
+        // and the Home fixture's clock stands still at its first moment while this one runs on: «Waiting 2 min» still.
+        at: at(-2.5),
         ref: needRef('lobby_entry', 'g1'),
       }),
       need('decision:d1', 'decision', 'Ship the retry with the hotfix?', {

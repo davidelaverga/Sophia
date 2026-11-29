@@ -38,4 +38,5 @@ It also:
 ## Remaining obligations
 
 - CI is the record for the spec (the Playwright guard refuses while Opera is open).
-- Home's «At the door» waits on the API's `GET /api/v1/me/needs` (`contract_only`).
+- Home's «At the door» is served (`GET /api/v1/me/needs`, A15). It shows with `VITE_SOPHIA_ATTENTION=1`. The first
+  version of this record said it waited on the API; corrected 2026-11-29 (`guest-wait-one-word.md`).

@@ -1,6 +1,6 @@
 // What needs you on Home (docs/plans/home-needs-you.md): one list over the places a person would otherwise visit to
 // learn nothing is waiting. No API serves it yet: the Studio shows it behind the vision flag, on fixture data.
-import { about } from '../../app/time-words.ts'
+import { about, lasted } from '../../app/time-words.ts'
 
 export type NeedKind = 'decision' | 'permission' | 'review' | 'guest' | 'reply' | 'mention'
 
@@ -15,6 +15,8 @@ export interface Need {
   expiresAt: string | null
   /** A word on it when nothing expires: who asks, how long a guest has waited. */
   detail: string | null
+  /** A guest's knock (the need's `at`): Home says the wait from it on its own clock, as it says expiries (guestWaited). */
+  since?: string | null
 }
 
 /** The row's one action, for screen readers and touch. */
@@ -43,6 +45,18 @@ export function needsOrder(needs: readonly Need[]): Need[] {
 export const untilWords = (at: number, now: number): string =>
   at - now < 60_000 ? 'in a moment' : `in ${about(at - now)}`
 
+/**
+ * How long a guest has waited, as the room's door says it (LobbyPanel's waitedFor; guest-wait-one-word.md): «Just now»
+ * under a minute, then «Waiting 2 min». The service clamps its own words to «Waiting 1 min» from the first second, so
+ * Home and the door told one guest's wait two ways. Read on Home's clock (the service's, through its skew), as Home
+ * reads an expiry. A time that isn't one says nothing (the service's words stand).
+ */
+export function guestWaited(since: string, now: number): string | null {
+  const waited = now - Date.parse(since)
+  if (Number.isNaN(waited)) return null
+  return waited < 60_000 ? 'Just now' : `Waiting ${lasted(waited)}`
+}
+
 export type NeedTone = 'soon' | 'late' | 'quiet'
 
 const toneOf = (left: number | null): NeedTone => {
@@ -55,8 +69,13 @@ const toneOf = (left: number | null): NeedTone => {
 export function needNote(need: Need, now: Date): { text: string; tone: NeedTone } {
   const at = expiry(need)
   const left = at === null ? null : at - now.getTime()
+  const waited = need.kind === 'guest' && need.since ? guestWaited(need.since, now.getTime()) : null
   const when =
-    at === null || left === null ? need.detail : left <= 0 ? 'expired' : `expires ${untilWords(at, now.getTime())}`
+    at === null || left === null
+      ? (waited ?? need.detail)
+      : left <= 0
+        ? 'expired'
+        : `expires ${untilWords(at, now.getTime())}`
   return { text: [need.project, when].filter((p) => p !== null && p !== '').join(' · '), tone: toneOf(left) }
 }
 

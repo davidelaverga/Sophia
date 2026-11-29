@@ -30,9 +30,13 @@
 - The words come from pure functions in `access-view.ts`, with tests: `waitWords` (how long, and the no-answer
   line) and `sessionNote` (the session's line). `Centered` takes a label over the title (`above`), read before it.
 
-Not done: Home's «At the door» (the hosts' half of P2-13). Home's «What needs you» already has a guest row («Let
-in»). It reads `GET /api/v1/me/needs`, which is `contract_only` in the contract and sits behind the vision flag.
-That is the API's to serve.
+Home's «At the door» (the hosts' half of P2-13) needs no Studio change. Home's «What needs you» has a guest row («Let
+in»), and it reads `GET /api/v1/me/needs`, which the API serves (`apps/api/src/routes/needs.ts`, A15; the contract's
+`contract_only` mark is stale). It shows where the build sets `VITE_SOPHIA_ATTENTION=1` (or the vision flag).
+
+Correction, 2026-11-29: this note first said the route was the API's still to serve. It was measured on the local stack
+with every feature on: a guest's knock reached Home as «Ana Ruiz · Waiting 1 min · Let in». See
+`guest-wait-one-word.md` for how that row now says the wait.
 
 ## Measured (fixtures, after, with a knock 2 min old)
 
