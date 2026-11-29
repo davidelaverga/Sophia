@@ -1049,7 +1049,8 @@ function Knowledge(props: Pick<BodyProps, 'projectId' | 'identity' | 'membership
         projectId={projectId}
         identity={identity}
         canEdit={canInvite(membership)}
-        carriedIn={VISION ? <CarriedIn projectId={projectId} identity={identity} cursor={snapshot?.cursor} /> : null}
+        // Served (the project list's releases), so shown without the vision flag (carried-in-served.md).
+        carriedIn={<CarriedIn projectId={projectId} identity={identity} cursor={snapshot?.cursor} />}
       />
       {VISION && (
         <Connections

@@ -1,7 +1,7 @@
 // What was carried in from Personal (docs/plans/project-carried-in.md, Davide's chapter 1, the project's side): in
 // Knowledge, the notes members carried to this project, exactly as carried, with who and when, and nothing else of
 // anyone's Personal. Read from the project list (`GET /api/v1/projects`, each project's releases), as Personal's Work
-// reads it. Only under the vision flag.
+// reads it. Served, so shown without the vision flag (carried-in-served.md).
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useRef } from 'react'
 import type { ProjectRelease } from '@sophia/contracts'
