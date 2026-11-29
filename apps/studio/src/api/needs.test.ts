@@ -28,8 +28,14 @@ describe('what needs the person, from the wire', () => {
         project: 'Product launch',
         expiresAt: '2026-10-11T10:20:00Z',
         detail: null,
+        since: null,
       },
     ])
+  })
+  it('keeps a guest’s knock, so Home says the wait as the room’s door does (guest-wait-one-word.md)', () => {
+    const guest = wire({ id: 'guest:g1', kind: 'guest', expiresAt: null, detail: 'Waiting 1 min' })
+    assert.equal(needsOf({ needs: [guest] })[0]?.since, '2026-10-11T09:00:00Z')
+    assert.equal(needsOf({ needs: [wire()] })[0]?.since, null, 'another kind keeps none')
   })
   it('lives where its kind says: Tasks, Resources, the room; a reply, or anything without a project, in the personal space', () => {
     assert.deepEqual(whereOf(wire()), { projectId: P, view: 'work', at: { decisionId: 'd1' } })

@@ -24,7 +24,10 @@ export const listNeeds = (token: string, signal?: AbortSignal): Promise<NeedList
 export const markNeedSeen = (token: string, id: string): Promise<void> =>
   callApi(`/api/v1/me/needs/${encodeURIComponent(id)}/seen`, { token, method: 'POST' }, () => undefined)
 
-/** The wire's needs as Home shows them: the project by its title, the rest as they are. */
+/**
+ * The wire's needs as Home shows them: the project by its title, the rest as they are; a guest's knock kept, so Home
+ * says the wait as the room's door does (guest-wait-one-word.md).
+ */
 export const needsOf = (list: Pick<NeedList, 'needs'>): Need[] =>
   list.needs.map((n) => ({
     id: n.id,
@@ -33,6 +36,7 @@ export const needsOf = (list: Pick<NeedList, 'needs'>): Need[] =>
     project: n.projectTitle,
     expiresAt: n.expiresAt,
     detail: n.detail,
+    since: n.kind === 'guest' ? n.at : null,
   }))
 
 /** The view a need lives in, by its kind: a decision in Tasks, a permission in Resources (its request, where the owner answers it in the tool), a guest at the room (a reply lives in the personal space). */
