@@ -3,7 +3,7 @@
 // them to the project. The token stays in the fragment and reaches the API only in request bodies.
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { Field } from '@sophia/ui'
+import { Button, Field } from '@sophia/ui'
 import type { InvitationPreview, LobbyEntry } from '@sophia/contracts'
 import { acceptInvitation, getLobbyEntry, knockRoom, previewInvitation } from '../../api/access.ts'
 import { ApiError } from '../../api/client.ts'
@@ -17,11 +17,11 @@ import {
   acceptFailure,
   askAgainIn,
   clock,
-  countdown,
   DOOR_CLOSED,
   freshJoinToken,
   readJoinToken,
-  sessionLabel,
+  sessionNote,
+  waitWords,
   withoutToken,
 } from './access-view.ts'
 import { GuestRoom, VisitEnd } from './GuestRoom.tsx'
@@ -138,9 +138,10 @@ function Unreachable({ onRetry }: { onRetry: () => void }) {
 function SessionNote({ preview }: { preview: InvitationPreview }) {
   const now = useNow(30_000)
   if (!preview.session) return null
+  const { what, when } = sessionNote(preview.session, now)
   return (
     <p className="join-session">
-      {preview.session.title} · {sessionLabel(preview.session, now)} · {countdown(preview.session, now)}
+      {what} · <span className="join-session-when">{when}</span>
     </p>
   )
 }
@@ -335,6 +336,7 @@ interface WaitingProps {
  */
 function Waiting({ preview, token, entry, accessToken, anonymous, onIn, onLeave }: WaitingProps) {
   const { current, setCurrent, misses } = useOwnEntry(entry, accessToken, onIn)
+  const { waited, noAnswer } = waitWords(current.requestedAt, useNow(30_000))
   useDocumentTitle(TITLE[current.status] ?? null)
   if (current.status === 'blocked') return <Blocked preview={preview} anonymous={anonymous} />
   if (current.status === 'denied') {
@@ -346,17 +348,28 @@ function Waiting({ preview, token, entry, accessToken, anonymous, onIn, onLeave 
     return <Declined preview={preview} entry={current} onAskAgain={askAgain} onLeave={onLeave} />
   }
   return (
-    <Centered title={`Waiting to be let in, ${current.displayName}`} busy>
+    <Centered
+      title={`Waiting to be let in, ${current.displayName}`}
+      above={waited && <WaitedFor words={waited} />}
+      busy
+    >
       <p>
-        You’re in the lobby of “{preview.projectTitle}”. Keep this tab open: it changes the moment someone lets you in.
+        You’re in the lobby of <strong className="join-place">{preview.projectTitle}</strong>. Keep this tab open: it
+        changes the moment someone lets you in.
       </p>
+      {noAnswer && <p>{noAnswer}</p>}
       {misses >= MISSES_TO_SAY && <p className="form-error">Can’t reach Sophia right now. Still trying…</p>}
       <SessionNote preview={preview} />
-      <button type="button" className="text-button" onClick={onLeave}>
+      <Button kind="pill" onClick={onLeave}>
         Stop waiting
-      </button>
+      </Button>
     </Centered>
   )
+}
+
+/** How long the guest has waited, over the title: it moves each minute, unannounced (not a live region). */
+function WaitedFor({ words }: { words: string }) {
+  return <p className="join-waited">{words}</p>
 }
 
 /** Seconds left before asking again, ticking each second while there are any. */
