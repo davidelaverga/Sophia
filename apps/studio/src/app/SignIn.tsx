@@ -34,6 +34,8 @@ export interface ScreenLight {
   attention: Point | null
   pull?: Point | null
   formed?: { from: Point | null }
+  /** A guest waits at the door: she breathes deeper and slower (guest-light-opens.md). */
+  waiting?: boolean
 }
 
 const AT_REST: ScreenLight = { mode: 'rest', attention: null }
@@ -62,6 +64,7 @@ export function Centered({
         screen
         pull={light.pull ?? null}
         formed={light.formed ?? null}
+        waiting={light.waiting ?? false}
       />
       <div className="screen-mark">
         <Mark />

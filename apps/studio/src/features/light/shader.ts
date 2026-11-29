@@ -1,11 +1,13 @@
 // Sophia's light as one fragment shader. Distances are in units of the light's radius, so the same light
 // fills a room or sits in a video tile. It draws light only: the canvas is composited with `screen`, so
 // where there is no light the page shows through and no edge is ever visible.
-import { WORK } from './shape.ts'
+import { BREATH, WORK } from './shape.ts'
 import { UMBRAL, type UmbralHalf } from './threshold.ts'
 
 /** A number as GLSL reads it: always with its decimals. */
 const f = (n: number) => n.toFixed(2)
+/** The breath's numbers want a third place: 0.035 would round to 0.04. */
+const f3 = (n: number) => n.toFixed(3)
 /** A half of Umbral as coverage, its edges soft by `SOFT` grid units on either side. */
 const SOFT = 1.2
 const half = (h: UmbralHalf, side: 1 | -1) =>
@@ -23,7 +25,7 @@ precision highp float;
 precision mediump float;
 #endif
 uniform vec2 u_center, u_dir;
-uniform float u_time, u_radius, u_intensity, u_listen, u_think, u_speak, u_work, u_amp, u_swell, u_lean, u_reduced, u_flow, u_ignite;
+uniform float u_time, u_radius, u_intensity, u_listen, u_think, u_speak, u_work, u_amp, u_swell, u_lean, u_reduced, u_flow, u_ignite, u_wait;
 uniform vec3 u_halo, u_core, u_cool, u_ember;
 // The formed mark (Threshold.tsx): its centre and size in canvas pixels, where the light stands behind it on the
 // mark's 48 grid, and how far the mark has formed (0 = no mark, no rays and no cost).
@@ -88,7 +90,9 @@ void main() {
   float haze = fbm3(vec3(dir * 1.7, log(max(r, 0.012)) * 1.3 + u_flow) + vec3(0.0, 0.0, t * 0.015));
   float iris = fbm3(vec3(dir * 2.6, t * 0.55)) - 0.5;
 
-  float breath = 1.0 + 0.035 * sin(t * 0.85) * u_listen;
+  // Her breath (shape.ts's breathOf): faint at rest, deeper and slower while a guest waits at the door.
+  float breath = 1.0 + ${f3(BREATH.rest.depth)} * sin(t * ${f3(BREATH.rest.rate)}) * u_listen * (1.0 - u_wait)
+    + ${f3(BREATH.wait.depth)} * sin(t * ${f3(BREATH.wait.rate)}) * u_wait;
   float size = mix(1.0, ${f(WORK.size)}, u_work) * breath * (1.0 + 0.24 * u_amp * u_speak) * (1.0 + 0.16 * u_swell) * u_ignite;
   float edge = 1.0 + iris * 0.6 * u_amp * u_speak;
   float energy = u_intensity * (1.0 - ${f(1 - WORK.energy)} * u_work) * (1.0 - 0.22 * u_think) * (1.0 + 0.4 * u_amp * u_speak + 0.55 * u_swell);

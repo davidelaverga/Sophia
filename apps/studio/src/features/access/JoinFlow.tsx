@@ -12,13 +12,14 @@ import { EMAIL_NOT_CONFIRMED, FIRST_EMAIL_NOT_CONFIRMED } from '../../app/auth-w
 import { SIGN_OUT_FAILED } from '../../app/sign-out.ts'
 import { useDocumentTitle } from '../../app/document-title.ts'
 import { devIdentities, type Identity } from '../../app/dev-identity.ts'
-import { Centered, CodeForm, HomeLink, LegalLine, sendInTime, SlowNote } from '../../app/SignIn.tsx'
+import { Centered, CodeForm, HomeLink, LegalLine, sendInTime, SlowNote, type ScreenLight } from '../../app/SignIn.tsx'
 import {
   acceptFailure,
   askAgainIn,
   clock,
   DOOR_CLOSED,
   freshJoinToken,
+  openingHold,
   readJoinToken,
   sessionNote,
   waitWords,
@@ -163,7 +164,8 @@ function useKnock(token: string, identity: Identity | null) {
       const accessToken = await guestAccessToken(identity)
       const entry = await knockRoom(accessToken, token, name)
       forgetJoinToken()
-      setState({ step: entry.status === 'admitted' ? 'in' : 'waiting', entry, accessToken })
+      // Let in at once or later, the wait's screen opens the door: her light forms the mark, then the room.
+      setState({ step: 'waiting', entry, accessToken })
     } catch (err: unknown) {
       setState({ step: 'name', error: err instanceof Error ? err.message : 'Could not knock.' })
     }
@@ -295,6 +297,26 @@ const MISSES_TO_SAY = 3
 const TITLE: Partial<Record<LobbyEntry['status'], string>> = {
   waiting: 'Waiting to be let in · Sophia',
   denied: 'Not let in yet · Sophia',
+  admitted: 'You’re let in · Sophia',
+}
+
+/** While the guest waits, her light at rest breathes deeper and slower (guest-light-opens.md). */
+const WAITING_LIGHT: ScreenLight = { mode: 'rest', attention: null, waiting: true }
+/** Let in, the same light condenses into the mark, as a sign-in once through does, before the room. */
+const OPENING_LIGHT: ScreenLight = { mode: 'rest', attention: null, formed: { from: null } }
+
+/** Let in: the mark forms on the wait's own screen, then the room comes (none of it with less motion asked for). */
+function useOpening(opening: LobbyEntry | null, onIn: (e: LobbyEntry) => void) {
+  const latest = useRef(onIn)
+  useEffect(() => {
+    latest.current = onIn
+  })
+  useEffect(() => {
+    if (!opening) return undefined
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const t = setTimeout(() => latest.current(opening), openingHold(reduced))
+    return () => clearTimeout(t)
+  }, [opening])
 }
 
 /** The guest's own entry, polled with the session's current token, so a wait longer than a token's life still ends. */
@@ -335,9 +357,13 @@ interface WaitingProps {
  * waiting. No wait is a screen without a way out.
  */
 function Waiting({ preview, token, entry, accessToken, anonymous, onIn, onLeave }: WaitingProps) {
-  const { current, setCurrent, misses } = useOwnEntry(entry, accessToken, onIn)
+  const [opening, setOpening] = useState<LobbyEntry | null>(entry.status === 'admitted' ? entry : null)
+  const { current, setCurrent, misses } = useOwnEntry(entry, accessToken, setOpening)
+  useOpening(opening, onIn)
   const { waited, noAnswer } = waitWords(current.requestedAt, useNow(30_000))
-  useDocumentTitle(TITLE[current.status] ?? null)
+  useDocumentTitle(TITLE[opening ? 'admitted' : current.status] ?? null)
+  // The same screen, so the light carries on from breathing to forming the mark instead of starting again.
+  if (opening) return <Centered title="You’ve been let in" light={OPENING_LIGHT} />
   if (current.status === 'blocked') return <Blocked preview={preview} anonymous={anonymous} />
   if (current.status === 'denied') {
     const askAgain = async () => {
@@ -351,6 +377,7 @@ function Waiting({ preview, token, entry, accessToken, anonymous, onIn, onLeave 
     <Centered
       title={`Waiting to be let in, ${current.displayName}`}
       above={waited && <WaitedFor words={waited} />}
+      light={WAITING_LIGHT}
       busy
     >
       <p>
