@@ -36,9 +36,14 @@
 When the drawing was offered, it said «a ~6 s cycle». The rest breath was already 7.4 s, so 6 s would have been faster,
 not slower. It is 9 s.
 
-Not done: 3 · depth in the void (a faint wash beyond the halo). It was held for last, being the nearest to the «cheap
-glow» Luis turned down for the stage.
-
+- **3 · Her own tail, to the edges** (Luis, over three drawn ways to give the void depth: «A, her own tail»).
+  - While a guest waits, the same light's air gains a tail (`shape.ts`'s `TAIL`, `tailOf`; `u_wait` in the shader).
+  - It comes in past 1.2 radii, so the words keep their ground. It is fullest at 2 radii and falls off over 1.6 from
+    there, so the void fills toward the edge and still darkens into the corners.
+  - No new element or colour: it is her air colour, and it rises and falls with the same `wait` spring. Let in, it
+    gathers back as the mark forms.
+  - A first shape (full from 2.4 radii, falling over 4.5) lit the corners brighter than the haze around her, 55 against
+    27 in blue, like a frame. It was measured and replaced.
 ## Measured (fixtures, after)
 
 - **Dark, 1280 × 800, waiting, a knock 2 min old.** Over 12 s, the halo's reach below its centre (to blue under 40)
@@ -60,10 +65,26 @@ glow» Luis turned down for the stage.
   - Then the room's «Join the room».
   - No horizontal scroll.
 
+- **Dark, 1280 × 800, the tail** (the light canvas's own pixel, blue channel, brightest over 12 s):
+
+  | Point           | At rest | Waiting |
+  | --------------- | ------- | ------- |
+  | Beside the halo | —       | 52      |
+  | Mid-left        | 14      | 26      |
+  | Edges           | 4–6     | 22      |
+  | Corners         | 4       | 16–19   |
+  | Bottom          | 8       | 23      |
+
+  - The worst text contrast with the tail and the breath together is 5.39 : 1 (the label). The body is at 6.62 : 1.
+  - On a 390 × 844 phone, the edge and the top corner sit at 21–24 and the bottom at 4 (the light rests high there).
+    The worst text contrast is 5.47 : 1. No horizontal scroll.
+
 ## Checks
 
 - `shape.test.ts`: the breath at rest (3.5 %, 7.4 s) and at the door (9 %, 9 s, the faint one handed over), and the
   shader drawing the same numbers to the third place.
+- `shape.test.ts`: the tail leaves the words' ground, only falls past its fullest, keeps the corners darker than the
+  haze, is none unless waiting, and the shader draws its numbers. The gate was seen failing under its mutant.
 - `engine.test.ts`: `waitTarget` is 1 only while waiting at rest.
 - `access-view.test.ts`: `openingHold` holds past the mark's gesture, and 0 with less motion.
 - Each was seen failing under its mutant.

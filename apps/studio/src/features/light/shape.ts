@@ -38,6 +38,23 @@ export function breathOf(t: number, listen: number, wait: number): number {
   return 1 + rest + BREATH.wait.depth * Math.sin(t * BREATH.wait.rate) * wait
 }
 
+/**
+ * Her light's own tail while a guest waits (guest-light-opens.md): a haze of her air that comes in past 1.2 radii (the
+ * words under her keep their ground), is fullest at 2 and falls off over 1.6 radii from there, so the void fills toward
+ * the screen's edge and still darkens into the corners. It rises and falls with `wait`.
+ */
+export const TAIL = { reach: 1.6, from: 1.2, to: 2.0, strength: 0.22 } as const
+
+const smooth = (a: number, b: number, x: number) => {
+  const k = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return k * k * (3 - 2 * k)
+}
+
+/** The tail's light at `r` radii from her centre (before her energy and colour), `wait` 0…1. */
+export function tailOf(r: number, wait: number): number {
+  return Math.exp(-r / TAIL.reach) * smooth(TAIL.from, TAIL.to, r) * TAIL.strength * wait
+}
+
 const px = (v: number) => `${String(Math.round(v))}px`
 const k = (v: number) => String(Math.round(v * 100) / 100)
 

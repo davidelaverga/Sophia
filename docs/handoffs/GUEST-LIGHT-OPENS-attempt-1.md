@@ -36,4 +36,6 @@ the room comes at once.
 
 - Stacked on #582. Retarget to `main` once #582 merges.
 - CI is the record for the spec (the Playwright guard refuses while Opera is open).
-- Direction 3 (depth in the void) is not done; Luis's to call.
+- Direction 3, her own tail to the edges, was added at Luis's «A, her own tail». While waiting, the edges go from 4–6 to
+  22 and the corners from 4 to 16–19 (blue). The worst text contrast is 5.39 : 1. A first shape that lit the corners
+  more than the haze was measured and replaced.

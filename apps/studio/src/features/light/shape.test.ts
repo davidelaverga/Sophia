@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { FRAGMENT_SHADER } from './shader.ts'
-import { BREATH, breathOf, paperHalo, shapeOf, WORK } from './shape.ts'
+import { BREATH, breathOf, paperHalo, shapeOf, TAIL, tailOf, WORK } from './shape.ts'
 
 // Her light's shape (docs/plans/light-room-paper.md; informe-25 X1, X2): busy, never out; the canvas and the paper halo
 // read the same springs.
@@ -77,5 +77,24 @@ describe('her breath (guest-light-opens.md)', () => {
       assert.ok(FRAGMENT_SHADER.includes(n.toFixed(3)), `the shader draws ${String(n)}`)
     }
     assert.match(FRAGMENT_SHADER, /u_wait/)
+  })
+})
+
+describe('her tail while a guest waits (guest-light-opens.md)', () => {
+  it('leaves the words’ ground alone, is fullest at two radii, and darkens into the corners', () => {
+    assert.equal(tailOf(0.5, 1), 0, 'under the words, nothing')
+    assert.ok(tailOf(1.3, 1) < tailOf(2, 1) / 4, `near the words: ${String(tailOf(1.3, 1))}`)
+    assert.ok(tailOf(2, 1) > tailOf(2.4, 1) && tailOf(2.4, 1) > tailOf(3, 1), 'past its fullest it only falls')
+    assert.ok(tailOf(3, 1) < tailOf(2, 1) * 0.6, 'the corners stay darker than the haze around her')
+  })
+
+  it('is none unless a guest waits', () => {
+    for (const r of [1.5, 2.4, 3]) assert.equal(tailOf(r, 0), 0)
+  })
+
+  it('is drawn by the shader with the same numbers', () => {
+    for (const n of [TAIL.reach, TAIL.from, TAIL.to, TAIL.strength]) {
+      assert.ok(FRAGMENT_SHADER.includes(n.toFixed(2)), `the shader draws ${String(n)}`)
+    }
   })
 })
