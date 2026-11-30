@@ -22,6 +22,8 @@ It then took the ways it learnt: no passkey, so Google and the code. Every open 
   say it has one.
   - While they load, nothing leads. The sheet says «Confirm it’s you.» and waits with the existing «Loading…».
   - Ways that couldn't load leave the passkey to try where the site offers one, as before.
+  - Over ways known from before, too: a refresh that fails still leaves the passkey to try, since one may have been
+    added since (Codex P2 on #593).
 - **The ways each account was last known to have are kept for the page's life** (`KNOWN_WAYS`, in memory, never
   stored). The next open shows them at once and reads them again behind.
 - `passkeyAtFirst` becomes `passkeyOffered`: what the site can offer, the fallback only.

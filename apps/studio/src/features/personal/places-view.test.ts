@@ -331,6 +331,11 @@ describe('unlocking', () => {
     // Ways that couldn't load leave the passkey to try, where this site offers one, as before.
     assert.equal(leadsWithPasskey({ ways: null, failed: true, offered: true }), true)
     assert.equal(leadsWithPasskey({ ways: null, failed: true, offered: false }), false)
+    // Codex P2 on #593: ways known from before (no passkey) and a refresh that fails still leave the passkey to try,
+    // since one may have been added since.
+    assert.equal(leadsWithPasskey({ ways: { passkey: false }, failed: true, offered: true }), true)
+    assert.equal(leadsWithPasskey({ ways: { passkey: true }, failed: true, offered: false }), true)
+    assert.equal(leadsWithPasskey({ ways: { passkey: false }, failed: true, offered: false }), false)
   })
 
   it('offers the other ways on request, says so while they load, and says at once when they couldn’t', () => {
