@@ -27,21 +27,32 @@ export interface UnlockWays {
 
 const DEV_WAYS: UnlockWays = { dev: true, passkey: true, providers: ['google'], email: null }
 
-/** Whether a passkey is offered before the account's ways have loaded: locally, and where passkeys work on this site. */
-export const passkeyAtFirst = !supabase || passkeysOffered
+/**
+ * Whether this site can offer a passkey at all (locally, and where passkeys work here): what the unlock sheet falls back
+ * to when the account's ways couldn't load. It never leads with one on a guess (unlock-no-flicker.md).
+ */
+export const passkeyOffered = !supabase || passkeysOffered
 
 const isProvider = (value: unknown): value is OAuthProvider =>
   typeof value === 'string' && oauthProviders.some((p) => p === value)
 
 /** The ways this account can confirm it's them here. A read that failed throws: "no passkey" is never a guess. */
-export async function unlockWays(): Promise<UnlockWays> {
+export async function unlockWays(me: string | null): Promise<UnlockWays> {
   if (!supabase) return DEV_WAYS
-  const { data, error } = await supabase.auth.getUser()
+  const token = (await supabase.auth.getSession()).data.session?.access_token
+  if (!token || !me) throw new Error(CHECK_WORDS.notConfirmed)
+  const { data, error } = await supabase.auth.getUser(token)
   if (error) throw error
+  if (data.user.id !== me) throw new Error(CHECK_WORDS.notConfirmed)
+  const passkey = passkeysOffered && (await listPasskeys()).length > 0
+  // The passkey listing follows the current session. Discard it if the session has changed during the read.
+  if ((await supabase.auth.getSession()).data.session?.access_token !== token) {
+    throw new Error(CHECK_WORDS.notConfirmed)
+  }
   const signedWith: unknown = data.user.app_metadata.providers
   return {
     dev: false,
-    passkey: passkeysOffered && (await listPasskeys()).length > 0,
+    passkey,
     providers: Array.isArray(signedWith) ? signedWith.filter(isProvider) : [],
     email: data.user.email ?? null,
   }

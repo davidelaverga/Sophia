@@ -1,11 +1,11 @@
 // The places' two sheets besides your data (direction C): confirming it's you before your personal space opens again,
 // and how privacy works. They are the Studio's sheet (app/Sheet.tsx), like Passkeys: modal, closed with Esc or Close.
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { PROVIDER_NAME } from '../../app/auth.ts'
 import { CodeField } from '../../app/CodeField.tsx'
 import { orLate } from '../../app/deadline.ts'
 import {
-  passkeyAtFirst,
+  passkeyOffered,
   sendUnlockCode,
   unlockWays,
   unlockWithCode,
@@ -18,6 +18,7 @@ import type { Checked } from '../../app/unlock-check.ts'
 import { placeLanding, placesAccount } from './focus.ts'
 import {
   codeButton,
+  leadsWithPasskey,
   otherWaysNote,
   otherWaysShown,
   PRIVACY_RULES,
@@ -29,8 +30,14 @@ import {
 /** Dev identities have nothing to check: a short pause, so the press still answers. */
 const DEV_PAUSE_MS = 600
 
-/** How long the ways may take to load before the sheet says they couldn't (the passkey works meanwhile). */
+/** How long the ways may take to load before the sheet says they couldn't (then the passkey is left to try). */
 const WAYS_MS = 20_000
+
+/**
+ * The ways each account was last known to have, for as long as the page lives: the sheet opens on them at once the next
+ * time, and reads them again behind (unlock-no-flicker.md). Never stored: nothing of it outlives the page.
+ */
+const KNOWN_WAYS = new Map<string, UnlockWays>()
 
 export function PrivacySheet({ onClose }: { onClose: () => void }) {
   return (
@@ -225,8 +232,8 @@ function Outcome({ error, dev }: { error: string | null; dev: boolean }) {
  * How this person can confirm it's them: loading, loaded, or that they couldn't load (a failure, or no answer in
  * WAYS_MS), with a way to load them again. Only the latest load counts.
  */
-function useUnlockWays() {
-  const [ways, setWays] = useState<UnlockWays | null>(null)
+function useUnlockWays(me: string | null) {
+  const [ways, setWays] = useState<UnlockWays | null>(() => (me ? (KNOWN_WAYS.get(me) ?? null) : null))
   const [failed, setFailed] = useState(false)
   const loads = useRef(0)
   const load = useCallback(() => {
@@ -235,12 +242,19 @@ function useUnlockWays() {
     setFailed(false)
     const settle = (loaded: UnlockWays | 'late' | null) => {
       if (mine !== loads.current) return
-      if (loaded && loaded !== 'late') setWays(loaded)
-      else setFailed(true)
+      if (loaded && loaded !== 'late') {
+        setWays(loaded)
+        if (me) KNOWN_WAYS.set(me, loaded)
+      } else setFailed(true)
     }
-    void orLate(unlockWays(), WAYS_MS).then(settle, () => settle(null))
-  }, [])
-  useEffect(load, [load])
+    void orLate(unlockWays(me), WAYS_MS).then(settle, () => settle(null))
+  }, [me])
+  useLayoutEffect(() => {
+    load()
+    return () => {
+      loads.current += 1
+    }
+  }, [load])
   return { ways, failed, load }
 }
 
@@ -298,13 +312,13 @@ interface UnlockProps {
 }
 
 export function UnlockSheet({ me, inCall, lockedBy, onUnlocked, onPrivacy, onClose }: UnlockProps) {
-  const loading = useUnlockWays()
+  const loading = useUnlockWays(me)
   const { ways } = loading
   const [asked, setAsked] = useState(false)
   const { busy, error, check } = useCheck(ways, onUnlocked)
-  // Every time it opens with the passkey first, also while the ways load; the other ways stay one press away. Where no
-  // passkey can be offered, the other ways are what it waits for.
-  const passkey = ways?.passkey ?? passkeyAtFirst
+  // The passkey first where the account has one, the other ways one press away; while the ways load, nothing is offered
+  // first and the sheet waits (unlock-no-flicker.md). Where no passkey can be offered, the other ways are what it waits for.
+  const passkey = leadsWithPasskey({ ways, failed: loading.failed, offered: passkeyOffered })
   const shown = otherWaysShown({ ways, failed: loading.failed, asked: asked || !passkey })
   return (
     <Sheet id="c-unlock-h" title={UNLOCK.title} onClose={onClose} returnTo={placeLanding}>
@@ -356,6 +370,7 @@ export function PlaceDialogs(props: {
     <>
       {layers.unlock && !layers.privacy && (
         <UnlockSheet
+          key={me}
           {...{ me, inCall, lockedBy, onUnlocked }}
           onPrivacy={() => layers.setPrivacy(true)}
           onClose={() => layers.setUnlock(null)}

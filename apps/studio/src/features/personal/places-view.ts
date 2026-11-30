@@ -121,6 +121,18 @@ export const UNLOCK = {
  */
 export type OtherWaysShown = 'ask' | 'loading' | 'ways' | 'failed'
 
+/**
+ * Whether the unlock sheet leads with the passkey (unlock-no-flicker.md): once the account's ways say it has one. While
+ * they load nothing is offered first (the sheet waits, «Loading…»), so an account without a passkey never sees «Use
+ * passkey» turn into another way. Ways that couldn't load leave the passkey to try where the site offers one, also over
+ * ways known from before (Codex P2 on #593: a passkey added since would otherwise be hidden).
+ */
+export const leadsWithPasskey = (s: {
+  ways: { passkey: boolean } | null
+  failed: boolean
+  offered: boolean
+}): boolean => (s.failed ? s.offered || s.ways?.passkey === true : s.ways?.passkey === true)
+
 export function otherWaysShown(s: {
   ways: { passkey: boolean } | null
   failed: boolean
