@@ -2169,6 +2169,25 @@ async function openYourData(page: Page, loaded = false) {
   return sheet
 }
 
+test('your data · the privacy explanation returns to the pending Unlock sheet', async ({ context }) => {
+  const page = await yourData(context)
+  const data = await openYourData(page)
+  const other = await context.newPage()
+  await other.goto(`${APP}/favicon.svg`)
+  await other.evaluate((key) => localStorage.setItem(key, 'you'), `sophia.personal.lock.v1.${DAVIDE.id}`)
+  await data.getByRole('button', { name: 'Unlock to copy or delete' }).click()
+  const unlock = page.getByRole('dialog', { name: 'Unlock your personal space' })
+  await expect(unlock.getByText('You locked it.')).toBeVisible()
+  await unlock.getByRole('button', { name: 'How privacy works' }).click()
+  const privacy = page.getByRole('dialog', { name: 'How privacy works' })
+  await expect(privacy).toBeVisible()
+  await expect(unlock).toHaveCount(0)
+  await privacy.getByRole('button', { name: 'Close' }).click()
+  await expect(privacy).toHaveCount(0)
+  await expect(unlock.getByText('You locked it.')).toBeVisible()
+  await expect(data).toHaveCount(0)
+})
+
 for (const promise of [true, false]) {
   const way = promise ? 'handed as a promise' : 'written once fetched'
 
