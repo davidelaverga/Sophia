@@ -41,7 +41,7 @@ describe('the attention flag (A15, A34)', () => {
   })
 
   it('opens Home’s needs, by default beside the vision flag', () => {
-    assert.deepEqual(uses('features/personal/useNeeds.ts'), ['const NEEDS_SHOWN = VISION || ATTENTION'])
+    assert.deepEqual(uses('features/personal/useNeeds.ts'), ['export const NEEDS_SHOWN = VISION || ATTENTION'])
     assert.match(read('features/personal/useNeeds.ts'), /const \{ enabled = NEEDS_SHOWN, locked = false \} = options/)
   })
 

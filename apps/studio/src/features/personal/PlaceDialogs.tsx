@@ -352,19 +352,31 @@ export function PlaceDialogs(props: {
   onUnlocked: () => void
 }) {
   const { layers, me, inCall, lockedBy, onUnlocked } = props
+  // How privacy works, from the unlock sheet, is a detour (Codex P2 on #594): the unlock waits, its `after` with it,
+  // and comes back when the privacy sheet closes.
+  const [waiting, setWaiting] = useState<DialogLayers['unlock']>(null)
   return (
     <>
       {layers.unlock && (
         <UnlockSheet
           {...{ me, inCall, lockedBy, onUnlocked }}
           onPrivacy={() => {
+            setWaiting(layers.unlock)
             layers.setUnlock(null)
             layers.setPrivacy(true)
           }}
           onClose={() => layers.setUnlock(null)}
         />
       )}
-      {layers.privacy && <PrivacySheet onClose={() => layers.setPrivacy(false)} />}
+      {layers.privacy && (
+        <PrivacySheet
+          onClose={() => {
+            layers.setPrivacy(false)
+            if (waiting) layers.setUnlock(waiting)
+            setWaiting(null)
+          }}
+        />
+      )}
     </>
   )
 }

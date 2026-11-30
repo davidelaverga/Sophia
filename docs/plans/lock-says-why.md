@@ -28,7 +28,9 @@
   - shut by a call (`UNLOCK.why.room`): «It locked when you joined a room, so nothing private shows on a shared screen.»
   - shut by the person (`UNLOCK.why.you`): «You locked it.»
 
-  At its foot, «How privacy works» opens the existing privacy sheet in its place (one sheet at a time).
+  At its foot, «How privacy works» opens the existing privacy sheet in its place (one sheet at a time). It is a detour,
+  not a cancel: the unlock waits, with what it was opened for, and comes back when the privacy sheet closes (Codex P2 on
+  #594; `CONTRIBUTING.md`'s sheet handoff). Not seen live: the local stack had stopped. Type-checked and linted.
 - **Home** keeps Needs you's place while the padlock is shut, where the section is shown at all (the vision or the
   attention flag, `NEEDS_SHOWN`):
   - its label, «Needs you»;
@@ -45,6 +47,7 @@
   - the section says «Locked with your personal space.»;
   - Unlock presses unlock.
 - `places-view.test.ts`: `UNLOCK.why`.
+- `attention.test.ts`: the flag's reader line in `useNeeds.ts` is now `export const NEEDS_SHOWN` (CI on 5e7d712e8).
 
 ## Live (local stack, real API)
 
