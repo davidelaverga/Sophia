@@ -338,6 +338,11 @@ describe('unlocking', () => {
     assert.equal(leadsWithPasskey({ ways: { passkey: false }, failed: true, offered: false }), false)
   })
 
+  it('says why the space is shut, above the way to confirm (lock-says-why.md)', () => {
+    assert.equal(UNLOCK.why.room, 'It locked when you joined a room, so nothing private shows on a shared screen.')
+    assert.equal(UNLOCK.why.you, 'You locked it.')
+  })
+
   it('offers the other ways on request, says so while they load, and says at once when they couldn’t', () => {
     const withPasskey = { passkey: true }
     assert.equal(otherWaysShown({ ways: null, failed: false, asked: false }), 'ask')

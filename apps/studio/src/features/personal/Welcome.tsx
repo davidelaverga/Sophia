@@ -27,7 +27,7 @@ import { useDictation } from './dictation.ts'
 import { FIRST_RUN } from './first-run.ts'
 import { moveInIndex } from './index-keys.ts'
 import type { Need } from './needs-you.ts'
-import { NeedsYou } from './NeedsYou.tsx'
+import { NeedsLocked, NeedsYou } from './NeedsYou.tsx'
 
 /** Now on the service's clock: the needs' expiries compare on it (A15's `readAt`), not on the browser's. */
 const onService = (now: Date, skew = 0): Date => (skew === 0 ? now : new Date(now.getTime() + skew))
@@ -82,6 +82,8 @@ interface Props {
    * light alone. The opener comes with the items, so no row is ever offered that leads nowhere.
    */
   needs?: { items: readonly Need[]; open: (need: Need) => void; skew?: number } | undefined
+  /** Needs you is shown here but the padlock is shut: its place says so, with Unlock (lock-says-why.md). */
+  needsLocked?: boolean
   /** The invitations waiting for the person (InvitedBand, A16): right under the greeting; nothing when none waits. */
   invited?: ReactNode
   /**
@@ -670,8 +672,10 @@ export function Welcome(props: Props) {
   const home = useRef<HTMLDivElement>(null)
   useFocusAfterFirstRun(home, firstRun !== null)
   useNeedsFocus(home, oneColumn)
-  const needs = props.needs && (
+  const needs = props.needs ? (
     <NeedsYou needs={props.needs.items} now={onService(props.now, props.needs.skew)} onOpen={props.needs.open} />
+  ) : (
+    props.needsLocked && <NeedsLocked onUnlock={props.actions.unlock} />
   )
   return (
     <div className="hw" ref={home}>

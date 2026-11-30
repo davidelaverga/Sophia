@@ -1912,7 +1912,11 @@ test('places · a call dropped out of sight comes back on its own: the places’
   await page.waitForTimeout(600)
   await expect(callPill).toBeVisible()
   // The join's own notice may still be up (lock-notice-on-join.md): nothing else, and nothing saying the call ended.
-  await expect(shownToast(page).filter({ hasNotText: 'Your personal space locked when you joined.' })).toHaveCount(0)
+  await expect(
+    shownToast(page).filter({
+      hasNotText: 'Your personal space locked, so nothing private shows if you share your screen.',
+    }),
+  ).toHaveCount(0)
   expect(await roomTokens(page)).toBe(joins + 1)
 })
 
@@ -2164,6 +2168,25 @@ async function openYourData(page: Page, loaded = false) {
   await expect(sheet.locator('#c-data-copy')).toHaveText('Copy everything as text')
   return sheet
 }
+
+test('your data · the privacy explanation returns to the pending Unlock sheet', async ({ context }) => {
+  const page = await yourData(context)
+  const data = await openYourData(page)
+  const other = await context.newPage()
+  await other.goto(`${APP}/favicon.svg`)
+  await other.evaluate((key) => localStorage.setItem(key, 'you'), `sophia.personal.lock.v1.${DAVIDE.id}`)
+  await data.getByRole('button', { name: 'Unlock to copy or delete' }).click()
+  const unlock = page.getByRole('dialog', { name: 'Unlock your personal space' })
+  await expect(unlock.getByText('You locked it.')).toBeVisible()
+  await unlock.getByRole('button', { name: 'How privacy works' }).click()
+  const privacy = page.getByRole('dialog', { name: 'How privacy works' })
+  await expect(privacy).toBeVisible()
+  await expect(unlock).toHaveCount(0)
+  await privacy.getByRole('button', { name: 'Close' }).click()
+  await expect(privacy).toHaveCount(0)
+  await expect(unlock.getByText('You locked it.')).toBeVisible()
+  await expect(data).toHaveCount(0)
+})
 
 for (const promise of [true, false]) {
   const way = promise ? 'handed as a promise' : 'written once fetched'
