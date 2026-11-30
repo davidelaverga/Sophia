@@ -1,6 +1,6 @@
 // The places' two sheets besides your data (direction C): confirming it's you before your personal space opens again,
 // and how privacy works. They are the Studio's sheet (app/Sheet.tsx), like Passkeys: modal, closed with Esc or Close.
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { PROVIDER_NAME } from '../../app/auth.ts'
 import { CodeField } from '../../app/CodeField.tsx'
 import { orLate } from '../../app/deadline.ts'
@@ -246,9 +246,14 @@ function useUnlockWays(me: string | null) {
         if (me) KNOWN_WAYS.set(me, loaded)
       } else setFailed(true)
     }
-    void orLate(unlockWays(), WAYS_MS).then(settle, () => settle(null))
+    void orLate(unlockWays(me), WAYS_MS).then(settle, () => settle(null))
   }, [me])
-  useEffect(load, [load])
+  useLayoutEffect(() => {
+    load()
+    return () => {
+      loads.current += 1
+    }
+  }, [load])
   return { ways, failed, load }
 }
 
@@ -354,7 +359,7 @@ export function PlaceDialogs(props: {
   return (
     <>
       {layers.unlock && (
-        <UnlockSheet me={me} inCall={inCall} onUnlocked={onUnlocked} onClose={() => layers.setUnlock(null)} />
+        <UnlockSheet key={me} me={me} inCall={inCall} onUnlocked={onUnlocked} onClose={() => layers.setUnlock(null)} />
       )}
       {layers.privacy && <PrivacySheet onClose={() => layers.setPrivacy(false)} />}
     </>
