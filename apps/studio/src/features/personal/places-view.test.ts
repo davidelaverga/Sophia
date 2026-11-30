@@ -23,6 +23,7 @@ import {
   homeRows,
   otherWaysNote,
   otherWaysShown,
+  leadsWithPasskey,
   rowNote,
   sophiaSays,
   homeNextAsk,
@@ -321,6 +322,22 @@ describe('your data', () => {
 })
 
 describe('unlocking', () => {
+  it('leads with the passkey only once the account is known to have one, never on a guess (unlock-no-flicker.md)', () => {
+    // While the ways load, nothing is offered first: the sheet used to say «Use passkey», then change to Google 0.4 s
+    // later for an account without one.
+    assert.equal(leadsWithPasskey({ ways: null, failed: false, offered: true }), false)
+    assert.equal(leadsWithPasskey({ ways: { passkey: true }, failed: false, offered: true }), true)
+    assert.equal(leadsWithPasskey({ ways: { passkey: false }, failed: false, offered: true }), false)
+    // Ways that couldn't load leave the passkey to try, where this site offers one, as before.
+    assert.equal(leadsWithPasskey({ ways: null, failed: true, offered: true }), true)
+    assert.equal(leadsWithPasskey({ ways: null, failed: true, offered: false }), false)
+    // Codex P2 on #593: ways known from before (no passkey) and a refresh that fails still leave the passkey to try,
+    // since one may have been added since.
+    assert.equal(leadsWithPasskey({ ways: { passkey: false }, failed: true, offered: true }), true)
+    assert.equal(leadsWithPasskey({ ways: { passkey: true }, failed: true, offered: false }), true)
+    assert.equal(leadsWithPasskey({ ways: { passkey: false }, failed: true, offered: false }), false)
+  })
+
   it('offers the other ways on request, says so while they load, and says at once when they couldn’t', () => {
     const withPasskey = { passkey: true }
     assert.equal(otherWaysShown({ ways: null, failed: false, asked: false }), 'ask')
