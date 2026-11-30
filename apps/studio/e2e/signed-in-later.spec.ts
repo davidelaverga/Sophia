@@ -144,6 +144,8 @@ test('later · with a session kept, the signed-in Studio is asked for beside the
   } finally {
     release()
   }
+  // The assertion concerns the signed-in shell after the released app modules have loaded.
+  await page.waitForLoadState('domcontentloaded')
   await expect(page.getByRole('button', { name: 'Account' }).first()).toBeVisible()
 })
 
