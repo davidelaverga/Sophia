@@ -82,6 +82,17 @@ describe('google identity', () => {
     assert.match(button, /onToken\.current\(credential, pair\.raw\)/)
   })
 
+  it('admits only a current Google callback and allows an accepted retry in the same slot', () => {
+    const button = read('./GoogleButton.tsx')
+    assert.match(button, /const stillCurrent = \(\) => !gone && slot\.current === place/)
+    assert.match(
+      button,
+      /callback: \(\{ credential \}\) => \{\s*if \(!stillCurrent\(\) \|\| inFlight\.current\) return\s*inFlight\.current = true/,
+    )
+    assert.match(button, /if \(slot\.current !== place\) return\s*inFlight\.current = false\s*setBusy\(false\)/)
+    assert.match(button, /return \(\) => \{\s*gone = true\s*\}/)
+  })
+
   it('stands in a sheet as tall as the sheet’s pills: medium, large for a finger', () => {
     assert.equal(buttonOptions(false, 320).size, 'large')
     assert.equal(buttonOptions(true, 320, 'medium').size, 'medium')

@@ -78,6 +78,7 @@ export function GoogleButton(props: GoogleButtonProps) {
   const paper = usePaper()
   const [shown, setShown] = useState<Shown>('waiting')
   const [busy, setBusy] = useState(false)
+  const inFlight = useRef(false)
   // Each try gets a fresh nonce: after a refusal the button is drawn again.
   const [attempt, setAttempt] = useState(0)
   // The latest `onToken`, so a new one each render doesn't draw Google's button again.
@@ -90,20 +91,26 @@ export function GoogleButton(props: GoogleButtonProps) {
     let gone = false
     const place = slot.current
     const clientId = googleClientId
+    const stillCurrent = () => !gone && slot.current === place
     const again = () => {
+      // A refused request can retry in the same slot after a redraw, even if its SDK callback is retired.
+      if (slot.current !== place) return
+      inFlight.current = false
       setBusy(false)
       setAttempt((n) => n + 1)
     }
     if (place && clientId)
       void Promise.all([endsWithin(googleIdentity(), LOAD_MS, 'late'), nonce()]).then(
         ([google, pair]) => {
-          if (gone) return
+          if (!stillCurrent()) return
           google.initialize({
             client_id: clientId,
             nonce: pair.hashed,
             auto_select: false,
             ...(hint ? { login_hint: hint } : {}),
             callback: ({ credential }) => {
+              if (!stillCurrent() || inFlight.current) return
+              inFlight.current = true
               setBusy(true)
               void onToken.current(credential, pair.raw).then((used) => used === 'again' && again(), again)
             },
@@ -114,7 +121,7 @@ export function GoogleButton(props: GoogleButtonProps) {
           setShown('shown')
         },
         () => {
-          if (!gone) setShown('failed')
+          if (stillCurrent()) setShown('failed')
         },
       )
     return () => {
