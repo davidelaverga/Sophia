@@ -2047,6 +2047,26 @@ img.avatar {
   opacity: 1;
   border-color: rgb(var(--halo-text-rgb) / 0.55);
 }
+/* Google's own button (google-identity-button.md): its column is as wide as Google draws it, first in the row; the
+   other tiles share the rest. Held at the tile's height until it comes, quieter while its sign-in goes through. */
+.providers:has(> .google-own[data-shown='shown']) {
+  grid-template-columns: max-content;
+}
+/* Google's large button is 40 px: the row's other tiles take its height from the start (no shift as it comes), so the
+   row reads as one line. */
+.providers:has(> .google-own) .provider {
+  height: 40px;
+}
+.google-own {
+  display: grid;
+  align-items: center;
+  min-height: 40px;
+  transition: opacity var(--motion-fast);
+}
+.google-own[aria-busy='true'] {
+  opacity: 0.55;
+  pointer-events: none;
+}
 /* Passkeys sheet: one row per saved passkey, the key mark leading. */
 .passkey-list {
   display: grid;

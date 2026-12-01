@@ -7,6 +7,11 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string
   /** Account providers enabled in Supabase Auth, comma-separated: "google,github". Empty offers email only. */
   readonly VITE_AUTH_PROVIDERS?: string
+  /**
+   * The Google OAuth web client Supabase Auth accepts ID tokens from: set, Google's own button signs in on the page
+   * (docs/plans/google-identity-button.md); unset, the Google tile leaves for Supabase.
+   */
+  readonly VITE_GOOGLE_CLIENT_ID?: string
   /** Supabase Auth's passkey Relying Party ID ("sophia-ei.com"): passkeys are offered only on that domain. */
   readonly VITE_PASSKEY_RP_ID?: string
   /** API origin for a deployed Studio (e.g. https://sophia-next-api.onrender.com); empty in development. */
