@@ -12,6 +12,16 @@ describe('what a check of the padlock comes to', () => {
     assert.equal(checked('code', answer(ME), ME), 'confirmed')
     assert.equal(checked('passkey', answer('c3d4'), ME), 'other_account')
     assert.equal(checked('code', answer('c3d4'), ME), 'other_account')
+    assert.equal(checked('google', answer(ME), ME), 'confirmed')
+    assert.equal(checked('google', answer('c3d4'), ME), 'other_account')
+  })
+
+  it('says Google’s token wasn’t taken in the sheet’s words, never as a passkey', () => {
+    const refusedToken = { name: 'AuthApiError', code: 'bad_jwt', status: 400 }
+    assert.deepEqual(checked('google', answer(null, refusedToken), ME), failed(CHECK_WORDS.notConfirmed))
+    assert.deepEqual(checked('google', answer(null, { name: 'NotAllowedError' }), ME), failed(CHECK_WORDS.notConfirmed))
+    assert.deepEqual(checked('google', answer(null, { status: 0 }), ME), failed(CHECK_WORDS.network))
+    assert.deepEqual(checked('google', answer(null, { status: 429 }), ME), failed(CHECK_WORDS.tooMany))
   })
 
   it('never says another account when nobody came back, or when the person can’t be read', () => {

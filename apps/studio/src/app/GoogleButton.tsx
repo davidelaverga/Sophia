@@ -1,10 +1,18 @@
-// Google's own button in the provider row (docs/plans/google-identity-button.md). Google draws it and hands back its ID
-// token, which signs in here; no page leaves. Until Google's script comes the place is held; if it doesn't, the
-// Studio's own tile (`fallback`) is back and leaves for Google as before.
+// Google's own button, in the sign-in row (google-identity-button.md) or in a sheet (google-identity-unlock.md).
+// Google draws it and hands back its ID token, which `onToken` uses here; no page leaves. Until Google's script comes
+// the place is held; if it doesn't, the Studio's own control (`fallback`) is back and leaves for Google as before.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { googleClientId, signInWithGoogleToken } from './auth.ts'
+import { googleClientId } from './auth.ts'
 import { endsWithin } from './deadline.ts'
-import { buttonOptions, GIS_SCRIPT, nonce, shareOf, type GoogleId } from './google-identity.ts'
+import {
+  buttonOptions,
+  buttonSize,
+  COARSE_POINTER,
+  GIS_SCRIPT,
+  nonce,
+  shareOf,
+  type GoogleId,
+} from './google-identity.ts'
 import { usePaper } from './theme.ts'
 
 /** How long Google's script may take before the Studio's own tile is back. */
@@ -48,19 +56,44 @@ function shareIn(slot: HTMLElement): number {
 
 type Shown = 'waiting' | 'shown' | 'failed'
 
-export function GoogleButton(props: { fallback: ReactNode; onError: (message: string | null) => void }) {
-  const { onError } = props
+/**
+ * What became of a token: `done` keeps the button waiting (signed in, the screen moves on); `again` draws it again with
+ * a fresh nonce, for another try.
+ */
+export type TokenUsed = 'done' | 'again'
+
+interface GoogleButtonProps {
+  /** The sign-in row (Google's large button, the tile's share of the row) or a sheet (as tall as its pills, full width). */
+  place: 'row' | 'sheet'
+  /** The address Google offers first, where the person is known. */
+  hint?: string | null
+  fallback: ReactNode
+  /** Google's ID token and the raw nonce whose hash Google was given. */
+  onToken: (token: string, nonce: string) => Promise<TokenUsed>
+}
+
+export function GoogleButton(props: GoogleButtonProps) {
+  const { place: where, hint = null } = props
   const slot = useRef<HTMLDivElement>(null)
   const paper = usePaper()
   const [shown, setShown] = useState<Shown>('waiting')
   const [busy, setBusy] = useState(false)
   // Each try gets a fresh nonce: after a refusal the button is drawn again.
   const [attempt, setAttempt] = useState(0)
+  // The latest `onToken`, so a new one each render doesn't draw Google's button again.
+  const onToken = useRef(props.onToken)
+  useEffect(() => {
+    onToken.current = props.onToken
+  })
 
   useEffect(() => {
     let gone = false
     const place = slot.current
     const clientId = googleClientId
+    const again = () => {
+      setBusy(false)
+      setAttempt((n) => n + 1)
+    }
     if (place && clientId)
       void Promise.all([endsWithin(googleIdentity(), LOAD_MS, 'late'), nonce()]).then(
         ([google, pair]) => {
@@ -69,19 +102,15 @@ export function GoogleButton(props: { fallback: ReactNode; onError: (message: st
             client_id: clientId,
             nonce: pair.hashed,
             auto_select: false,
+            ...(hint ? { login_hint: hint } : {}),
             callback: ({ credential }) => {
               setBusy(true)
-              onError(null)
-              // Signed in, the auth listener moves the screen on; refused, the button comes back for another try.
-              signInWithGoogleToken(credential, pair.raw).catch((error: unknown) => {
-                setBusy(false)
-                onError(error instanceof Error ? error.message : 'Couldn’t open Google.')
-                setAttempt((n) => n + 1)
-              })
+              void onToken.current(credential, pair.raw).then((used) => used === 'again' && again(), again)
             },
           })
+          const width = where === 'row' ? shareIn(place) : place.clientWidth
           place.replaceChildren()
-          google.renderButton(place, buttonOptions(paper, shareIn(place)))
+          google.renderButton(place, buttonOptions(paper, width, buttonSize(where, matchMedia(COARSE_POINTER).matches)))
           setShown('shown')
         },
         () => {
@@ -91,8 +120,8 @@ export function GoogleButton(props: { fallback: ReactNode; onError: (message: st
     return () => {
       gone = true
     }
-  }, [paper, attempt, onError])
+  }, [paper, attempt, where, hint])
 
   if (shown === 'failed') return props.fallback
-  return <div ref={slot} className="google-own" data-shown={shown} aria-busy={busy} />
+  return <div ref={slot} className="google-own" data-place={where} data-shown={shown} aria-busy={busy} />
 }
