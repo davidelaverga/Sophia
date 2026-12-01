@@ -1,14 +1,16 @@
 // The places' two sheets besides your data (direction C): confirming it's you before your personal space opens again,
 // and how privacy works. They are the Studio's sheet (app/Sheet.tsx), like Passkeys: modal, closed with Esc or Close.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { PROVIDER_NAME } from '../../app/auth.ts'
+import { googleClientId, PROVIDER_NAME, type OAuthProvider } from '../../app/auth.ts'
 import { CodeField } from '../../app/CodeField.tsx'
 import { orLate } from '../../app/deadline.ts'
+import { GoogleButton } from '../../app/GoogleButton.tsx'
 import {
   passkeyOffered,
   sendUnlockCode,
   unlockWays,
   unlockWithCode,
+  unlockWithGoogle,
   unlockWithPasskey,
   unlockWithProvider,
   type UnlockWays,
@@ -175,7 +177,8 @@ function EmailCode(props: { ways: UnlockWays; me: string | null; busy: Busy; che
 
 /**
  * The ways besides a passkey. In a call a provider isn't offered: signing in again leaves this page, and the call
- * can't come along; the sheet says how to use it instead, and says so when there is no other way at all.
+ * can't come along; the sheet says how to use it instead, and says so when there is no other way at all. Google, given
+ * its client id, is Google's own button, checked on the page (google-identity-unlock.md).
  */
 function OtherWays(props: { ways: UnlockWays; me: string | null; busy: Busy; check: Check; inCall: boolean }) {
   const { ways, me, busy, check, inCall } = props
@@ -184,19 +187,29 @@ function OtherWays(props: { ways: UnlockWays; me: string | null; busy: Busy; che
   const providers = inCall ? [] : ways.providers
   const code = !!ways.email || ways.dev
   const note = otherWaysNote({ providers: ways.providers.map((p) => PROVIDER_NAME[p]), code }, inCall)
+  const pill = (p: OAuthProvider) => (
+    <button
+      key={p}
+      className="pill"
+      type="button"
+      onClick={() => void check('provider', (signal) => unlockWithProvider(p, signal))}
+    >
+      {busy === 'provider' ? `Checking with ${PROVIDER_NAME[p]}…` : `Continue with ${PROVIDER_NAME[p]}`}
+    </button>
+  )
+  // Confirmed, the sheet goes; anything else draws Google's button again for another try.
+  const withGoogle = (token: string, nonce: string) =>
+    check('provider', () => unlockWithGoogle(me, ways.google, token, nonce)).then(() => 'again' as const)
   return (
     <div ref={box} className="unlock-ways">
       {note && <p className="muted">{note}</p>}
-      {providers.map((p) => (
-        <button
-          key={p}
-          className="pill"
-          type="button"
-          onClick={() => void check('provider', (signal) => unlockWithProvider(p, signal))}
-        >
-          {busy === 'provider' ? `Checking with ${PROVIDER_NAME[p]}…` : `Continue with ${PROVIDER_NAME[p]}`}
-        </button>
-      ))}
+      {providers.map((p) =>
+        p === 'google' && googleClientId ? (
+          <GoogleButton key={p} place="sheet" hint={ways.email} fallback={pill(p)} onToken={withGoogle} />
+        ) : (
+          pill(p)
+        ),
+      )}
       {code && <EmailCode ways={ways} me={me} busy={busy} check={check} />}
     </div>
   )

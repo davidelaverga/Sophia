@@ -2,19 +2,21 @@
 // Auth the checks are real: the passkey, the provider they signed in with, or a code sent to their email, and each must
 // come back as the signed-in person; anyone else is refused and the side stays shut.
 //
-// A passkey or a code is checked on a client of its own (checkClient), never the app's: it stores nothing and
-// refreshes nothing, so the app's session and the other tabs hear nothing of it, and the session the check got is ended
-// as soon as it answered (scope local: that one only). Only the network is bounded, each request on its own; the
-// passkey prompt is the person's, and the browser ends it at its own timeout. A provider's check crosses a page load on
-// the app's own client, so it must come back as a NEW sign-in of the same account: returning with Back proves nothing.
+// A passkey, a code or Google's ID token (from Google's own button, google-identity-unlock.md) is checked on a client
+// of its own (checkClient), never the app's: it stores nothing and refreshes nothing, so the app's session and the
+// other tabs hear nothing of it, and the session the check got is ended as soon as it answered (scope local: that one
+// only). Only the network is bounded, each request on its own; the passkey prompt is the person's, and the browser
+// ends it at its own timeout. A provider's check that leaves crosses a page load on the app's own client, so it must
+// come back as a NEW sign-in of the same account: returning with Back proves nothing.
 // Locally, dev identities have nothing to check, and the sheet says so.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { providerCheckPassed } from './auth-callback.ts'
 import { sendFailure } from './auth-words.ts'
 import { authProject, listPasskeys, oauthProviders, passkeysOffered, supabase, type OAuthProvider } from './auth.ts'
 import { boundedFetch } from './bounded-fetch.ts'
+import { googleAccountOf, tokenSubject } from './google-identity.ts'
 import { leaveFor, PENDING, signedInNow } from './provider-leave.ts'
-import { checked, CHECK_WORDS, type CheckError, type Checked } from './unlock-check.ts'
+import { checked, CHECK_WORDS, type CheckError, type Checked, type CheckKind } from './unlock-check.ts'
 
 export interface UnlockWays {
   /** Dev identities: nothing is checked. */
@@ -23,9 +25,11 @@ export interface UnlockWays {
   providers: OAuthProvider[]
   /** Where a code can be sent, or null when the account has no email. */
   email: string | null
+  /** The Google account the person signed in with: another one's token is refused before it is sent. */
+  google: string | null
 }
 
-const DEV_WAYS: UnlockWays = { dev: true, passkey: true, providers: ['google'], email: null }
+const DEV_WAYS: UnlockWays = { dev: true, passkey: true, providers: ['google'], email: null, google: null }
 
 /**
  * Whether this site can offer a passkey at all (locally, and where passkeys work here): what the unlock sheet falls back
@@ -55,6 +59,7 @@ export async function unlockWays(me: string | null): Promise<UnlockWays> {
     passkey,
     providers: Array.isArray(signedWith) ? signedWith.filter(isProvider) : [],
     email: data.user.email ?? null,
+    google: googleAccountOf(data.user.identities),
   }
 }
 
@@ -86,7 +91,7 @@ interface Answer {
   error: (CheckError & { name: string }) | null
 }
 
-function check(kind: 'passkey' | 'code', me: string | null, verify: (auth: SupabaseClient['auth']) => Promise<Answer>) {
+function check(kind: CheckKind, me: string | null, verify: (auth: SupabaseClient['auth']) => Promise<Answer>) {
   const client = checkClient()
   if (!client) return Promise.resolve<Checked>('confirmed')
   const run = ended.then(async (): Promise<Checked> => {
@@ -111,6 +116,18 @@ export const unlockWithPasskey = (me: string | null, signal: AbortSignal): Promi
 
 export const unlockWithCode = (me: string | null, email: string, code: string): Promise<Checked> =>
   check('code', me, (auth) => auth.verifyOtp({ email, token: code, type: 'email' }))
+
+/**
+ * Google's ID token from its own button, with the raw nonce its hash was given to Google for. A token naming another
+ * Google account than the person's is refused here and never sent, so trying one makes no account; the rest is
+ * exchanged on the checks' own client and must come back as the signed-in person.
+ */
+export function unlockWithGoogle(me: string | null, google: string | null, token: string, nonce: string) {
+  const account = tokenSubject(token)
+  if (!account) return Promise.resolve<Checked>({ failed: CHECK_WORDS.notConfirmed })
+  if (google && account !== google) return Promise.resolve<Checked>('other_account')
+  return check('google', me, (auth) => auth.signInWithIdToken({ provider: 'google', token, nonce }))
+}
 
 /** A code by email to an account that already exists (it never creates one), sent from the checks' own client. */
 export async function sendUnlockCode(email: string): Promise<void> {

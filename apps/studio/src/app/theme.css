@@ -2067,6 +2067,16 @@ img.avatar {
   opacity: 0.55;
   pointer-events: none;
 }
+/* In a sheet it stands as the sheet's pills do, the sheet's full width (google-identity-unlock.md): Google's medium
+   button, 32 px, and its large one, 40, where the pills grow for a finger. */
+.google-own[data-place='sheet'] {
+  min-height: 32px;
+}
+@media (pointer: coarse) {
+  .google-own[data-place='sheet'] {
+    min-height: 40px;
+  }
+}
 /* Passkeys sheet: one row per saved passkey, the key mark leading. */
 .passkey-list {
   display: grid;

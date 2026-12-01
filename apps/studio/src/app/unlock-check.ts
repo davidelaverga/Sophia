@@ -30,11 +30,15 @@ const closed = (e: CheckError) =>
 /** No answer came back, or the Auth service couldn't give one (auth-js retries those). */
 const unanswered = (e: CheckError) => e.name === 'AuthRetryableFetchError' || e.status === 0
 
-function refused(kind: 'passkey' | 'code', e: CheckError): Checked {
+/** What was checked: the passkey, a code by email, or Google's ID token from its own button. */
+export type CheckKind = 'passkey' | 'code' | 'google'
+
+function refused(kind: CheckKind, e: CheckError): Checked {
   if (kind === 'passkey' && closed(e)) return 'dismissed'
   if (unanswered(e)) return { failed: CHECK_WORDS.network }
   if (e.status === 429 || e.code === 'over_request_rate_limit') return { failed: CHECK_WORDS.tooMany }
   if (kind === 'code') return { failed: CHECK_WORDS.code }
+  if (kind === 'google') return { failed: CHECK_WORDS.notConfirmed }
   return { failed: e.code === 'webauthn_challenge_expired' ? CHECK_WORDS.expired : CHECK_WORDS.passkey }
 }
 
@@ -43,7 +47,7 @@ function refused(kind: 'passkey' | 'code', e: CheckError): Checked {
  * token, read without the network).
  */
 export function checked(
-  kind: 'passkey' | 'code',
+  kind: CheckKind,
   answer: { user: string | null; error: CheckError | null },
   me: string | null,
 ): Checked {
