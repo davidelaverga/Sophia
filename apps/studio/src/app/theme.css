@@ -2063,6 +2063,11 @@ img.avatar {
   min-height: 40px;
   transition: opacity var(--motion-fast);
 }
+/* Google's personal button (photo, name) is an iframe whose page is light. An iframe that inherits the room's dark
+   scheme gets an opaque white backdrop around it; with the scheme of its own page, the backdrop is transparent. */
+.google-own iframe {
+  color-scheme: light;
+}
 .google-own[aria-busy='true'] {
   opacity: 0.55;
   pointer-events: none;

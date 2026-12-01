@@ -92,6 +92,10 @@ describe('google identity', () => {
     assert.match(read('./theme.css'), /@media \(pointer: coarse\) \{\s*\.pill,\s*\.round \{\s*min-height: 40px;/)
   })
 
+  it('keeps Google’s personal button free of a white backdrop in the room', () => {
+    assert.match(read('./theme.css'), /\.google-own iframe \{\s*color-scheme: light;\s*\}/)
+  })
+
   it('reads the Google account a token names, and nothing from anything else', () => {
     assert.equal(tokenSubject(token({ sub: '1098', email: 'ana@example.test', name: 'Ána ✓' })), '1098')
     assert.equal(tokenSubject(token({ email: 'ana@example.test' })), null)
