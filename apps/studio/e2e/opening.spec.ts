@@ -173,7 +173,8 @@ test('opening · with less motion asked for, nothing arrives or flies: it is the
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await countWarmReads(page)
   await watch(page)
-  await page.goto(`${PAGE}?code=returned`)
+  // The cover can finish before unrelated resources let the window load. Observe it from navigation commit.
+  await page.goto(`${PAGE}?code=returned`, { waitUntil: 'commit' })
   await expect.poll(() => up(page)).toBe(true)
   const moving = await page
     .locator('#entry .entry-lockup')
