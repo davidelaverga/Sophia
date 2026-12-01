@@ -10,10 +10,15 @@ Changed files: `apps/studio/src/app/theme.css`, `google-identity.test.ts`, the p
 
 - Google's iframe takes the light scheme of its own page, so the room no longer paints a white rectangle around
   Google's personal button.
+- Beside Google's shown button, the row's other tiles wear Google's fill, ink, edge and 4 px corners, with its hover
+  and press layers (Luis's choice after the measured mismatch).
 
 ## Evidence
 
-- `google-identity.test.ts`: 12 of 12 pass. Prettier is clean.
+- Studio unit tests: 2743 of 2745 pass; the two that fail are the Windows-only path tests. Prettier and `pnpm lint`
+  are clean.
+- Measured on the app fixture at `localhost:5173`, 1280×800 and 390×844: GitHub's tile and Google's button read
+  `#202124`, no edge, 4 px in the room; white, `#dadce0`, 4 px on paper; 40 px tall, no horizontal overflow.
 - On `localhost:5173` (dark): Google's iframe computes `color-scheme: light`. A probe iframe in the room is white with
   the inherited scheme and transparent with `light`.
 
