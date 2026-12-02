@@ -27,10 +27,14 @@ test('back · Chat opened by a mention’s address stays closed after a report o
   const entry = page.locator(`[data-message="${MENTIONED_IN}"]`)
   await expect(entry).toBeInViewport()
   await page.evaluate(() => window.fixture?.notice())
+  // Safari can activate a button with the pointer without giving it focus.
   await page
     .getByRole('group', { name: 'Research report ready' })
     .getByRole('button', { name: 'Open', exact: true })
-    .click()
+    .evaluate((button: HTMLButtonElement) => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      button.click()
+    })
   const pane = page.getByRole('complementary').filter({ has: page.locator('#report-pane-title') })
   await expect(pane).toBeVisible()
   await expect(entry).toBeHidden() // the chat gave way to the report

@@ -15,7 +15,8 @@ export interface OpenRequest {
 }
 
 export interface ViewerApi {
-  open: (request: OpenRequest) => void
+  /** Supply a return target when opening removes the original control. */
+  open: (request: OpenRequest, returnFocus?: HTMLElement) => void
   /** The report on screen now, or null: what was opened elsewhere needn't be offered again. */
   shown: string | null
   /**
