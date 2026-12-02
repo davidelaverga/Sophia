@@ -4559,6 +4559,10 @@ button.contribution-quote:hover {
     opacity var(--motion-base) var(--ease),
     transform var(--motion-base) var(--ease);
 }
+.toast > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .toast[data-shown] {
   opacity: 1;
   pointer-events: auto;
@@ -8471,9 +8475,11 @@ button.contribution-quote:hover {
   grid-column: 1 / -1;
   margin: 0;
 }
-/* A role's «Saved», for a moment, under the select that changed (focus-kept.md). */
+/* The role confirmation sits under the select and wraps long member names. */
 .in-project-people .row-saved {
   justify-self: end;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
 }
 /* A role change on its way: the select waits, keeping the focus (aria-disabled), and reads as waiting. */
 .in-project-role select[aria-disabled='true'] {

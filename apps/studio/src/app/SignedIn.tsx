@@ -236,6 +236,7 @@ interface ShellsProps {
   asks: OpenAsks
   onCall: (projectId: string, next: ProjectCall | null, note?: string | null) => void
   onSignOut: () => void
+  showRoleNotice: ShowToast
 }
 
 function ProjectShells(props: ShellsProps) {
@@ -259,6 +260,7 @@ function ProjectShells(props: ShellsProps) {
               onLeave={leave}
               onWork={() => goTo('work')}
               onSignOut={onSignOut}
+              showRoleNotice={props.showRoleNotice}
               background={id !== onScreen}
               routed={id === route.projectId}
               onCall={(next, note) => onCall(id, next, note)}
@@ -376,6 +378,7 @@ function SignedIn(props: SignedInProps) {
         asks={join}
         onCall={reportCall}
         onSignOut={out.signOut}
+        showRoleNotice={toast.show}
       />
       {!project && (
         <Places

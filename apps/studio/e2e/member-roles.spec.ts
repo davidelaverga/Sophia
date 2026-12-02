@@ -63,6 +63,28 @@ test('roles · a change that lands says who has which role now beside its select
   await expect(row.getByRole('status')).toHaveCount(0, { timeout: 6_000 })
 })
 
+for (const reply of ['receipt', 'lost reply', 'lost reply and failed member read'] as const) {
+  test(`roles · stepping down to Viewer closes Invite and confirms the change (${reply})`, async ({ page }) => {
+    const list = await inProject(page)
+    const marco = list.getByRole('combobox', { name: 'Role of Marco' })
+    await marco.selectOption('admin')
+    await expect(marco).toHaveValue('admin')
+    const mine = list.getByRole('combobox', { name: 'Your role' })
+    const name = (await list.getByText(/ · you$/u).innerText()).replace(/ · you$/u, '')
+    const lost = reply !== 'receipt'
+    if (lost)
+      await page.evaluate(
+        (failRead) => window.fixture?.loseNextSaveReply(true, { failRead }),
+        reply === 'lost reply and failed member read',
+      )
+    await mine.selectOption('viewer')
+    await expect(list).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Invite', exact: true })).toHaveCount(0)
+    const note = lost ? 'Saved. The reply was slow, so we checked.' : `${name} is now a viewer.`
+    await expect(page.getByRole('status').filter({ hasText: note })).toBeVisible()
+  })
+}
+
 test('roles · an editor sees who is in the project and their roles, with nothing to change', async ({ page }) => {
   await page.goto('/room.html?demo=1&role=editor')
   await drawn(page, DRAWN.room)

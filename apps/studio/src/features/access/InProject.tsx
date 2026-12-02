@@ -2,9 +2,9 @@
 // role, you marked. An admin changes a role from its select, admin included, so the admin role can be handed over;
 // a project keeps an admin, and a refusal is said on the row while the select shows the role that stands. A change whose
 // reply was lost is read again, and the row says whether it landed (docs/plans/save-reply-lost.md).
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import type { ProjectMember, ProjectMembers } from '@sophia/contracts'
+import type { Membership, ProjectMember, ProjectMembers } from '@sophia/contracts'
 import { ConfirmButton } from '@sophia/ui'
 import { changeMemberRole, getProjectMembers, removeMember } from '../../api/client.ts'
 import { replyLost } from '../../api/reply-lost.ts'
@@ -46,6 +46,24 @@ interface Rows {
 }
 
 const UNCHANGED = 'Couldn’t change the role.'
+const SLOW_ROLE: RowNote = { text: 'Saved. The reply was slow, so we checked.', polite: true }
+const unconfirmedRole = (): RowNote => ({
+  text: 'Role change saved. The selected role could not be confirmed.',
+  polite: true,
+})
+
+/** Match the acknowledgement to the list the role control is showing. */
+function observedRoleNote(
+  client: QueryClient,
+  key: QueryKey,
+  receipt: Pick<ProjectMember, 'actorId' | 'role'>,
+): RowNote {
+  const list = client.getQueryState<ProjectMembers>(key)
+  const current = list?.data?.members.find((person) => person.actorId === receipt.actorId)
+  return list?.status === 'success' && current?.role === receipt.role
+    ? savedNote(memberName(current.name), receipt.role)
+    : unconfirmedRole()
+}
 
 /**
  * After a lost reply, what stands says whether the role changed: the member's role as sent, or not; with the members
@@ -60,9 +78,7 @@ async function roleChecked(
     const read = await getProjectMembers(identity.token, projectId)
     const landed = read.members.find((m) => m.actorId === actorId)?.role === role
     return {
-      note: landed
-        ? { text: 'Saved. The reply was slow, so we checked.', polite: true }
-        : { text: 'The role wasn’t changed. Try again.' },
+      note: landed ? SLOW_ROLE : { text: 'The role wasn’t changed. Try again.' },
       read,
     }
   } catch {
@@ -91,8 +107,7 @@ function useRows() {
       return { busy, notes }
     })
   /** A role change landed: the row is free and says who has which role now, for a moment; no refusal from before stays (role-notes.ts). */
-  const saved = (actorId: string, name: string, role: Role) => {
-    const note = savedNote(name, role)
+  const saved = (actorId: string, note: RowNote) => {
     setRows((r) => {
       const busy = new Set(r.busy)
       busy.delete(actorId)
@@ -105,27 +120,47 @@ function useRows() {
 
 /** A role change in flight, and what its row says; reads the members and one's own membership again after. */
 function useRoleChange(context: SheetContext) {
-  const { projectId, identity } = context
+  const { projectId, identity, membership, showRoleNotice } = context
   const client = useQueryClient()
   const { rows, begin, end, saved } = useRows()
   const membersKey = ['members', projectId, identity.name]
+  const ownMembershipKey = membershipKey(projectId, identity.name)
   const readAgain = () =>
     Promise.all([
       client.invalidateQueries({ queryKey: membersKey }),
-      client.invalidateQueries({ queryKey: membershipKey(projectId, identity.name) }),
+      client.invalidateQueries({ queryKey: ownMembershipKey }),
     ])
+  const ownViewerConfirmed = () => {
+    const own = client.getQueryState<Membership>(ownMembershipKey)
+    return own?.status === 'success' && own.data?.role === 'viewer'
+  }
   const change = (member: ProjectMember) => (role: Role) => {
     begin(member.actorId)
     changeMemberRole(identity.token, projectId, member.actorId, role).then(
-      async () => {
-        saved(member.actorId, memberName(member.name), role)
+      async (receipt) => {
+        // A later change may already be visible to this reader. Confirm against the same list as the select.
         await readAgain()
+        if (receipt.actorId === membership?.actorId && receipt.role === 'viewer' && showRoleNotice) {
+          // The role controls are already gone. The project shell can still report the observed change.
+          const note = ownViewerConfirmed() ? savedNote(memberName(member.name), receipt.role) : unconfirmedRole()
+          end(member.actorId)
+          showRoleNotice(note.text)
+          return
+        }
+        saved(member.actorId, observedRoleNote(client, membersKey, receipt))
       },
       async (err: unknown) => {
         if (!replyLost(err)) return end(member.actorId, { text: err instanceof Error ? err.message : UNCHANGED })
         const { note, read } = await roleChecked(context, member.actorId, role)
         // The select reads the role that stands before the line is said, never beside the old one.
         if (read) client.setQueryData(membersKey, read)
+        if (member.actorId === membership?.actorId && role === 'viewer' && showRoleNotice) {
+          await readAgain()
+          const confirmed = ownViewerConfirmed()
+          end(member.actorId, confirmed ? null : note)
+          if (confirmed) showRoleNotice(SLOW_ROLE.text)
+          return
+        }
         end(member.actorId, note)
         await readAgain()
       },
@@ -153,8 +188,8 @@ function useRoleChange(context: SheetContext) {
 
 function RowSaid({ note }: { note: RowNote }) {
   return note.polite ? (
-    // Saved sits under the select that changed; a longer status line reads from the row's start.
-    <p className={note.saved ? 'sheet-status row-saved' : 'sheet-status'} role="status">
+    // A named role confirmation sits under its select.
+    <p className={note.savedRole ? 'sheet-status row-saved' : 'sheet-status'} role="status">
       {note.text}
     </p>
   ) : (
@@ -203,7 +238,7 @@ export function InProject({ context }: { context: SheetContext }) {
                   onConfirm={remove(m)}
                 />
               )}
-              {note && <RowSaid note={note} />}
+              {note && (!note.savedRole || note.savedRole === m.role) && <RowSaid note={note} />}
             </li>
           )
         })}

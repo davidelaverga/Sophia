@@ -39,6 +39,7 @@ import { PersonalLocked, forgetPersonalReads } from '../src/app/account-cache.ts
 import { setSignedIn } from '../src/app/signed-in.ts'
 import { lockKey, OPEN } from '../src/features/personal/lock.ts'
 import { useLock } from '../src/features/personal/useLock.ts'
+import { Toast, useToast } from '../src/app/Toast.tsx'
 import { messagesKey } from '../src/features/conversations/conversation-list.ts'
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -163,7 +164,6 @@ import { demoResources, demoServedGoals } from './demo-work.ts'
 import { bootTheme } from '../src/app/theme.ts'
 import { startCrashReports } from '../src/app/crash-report.ts'
 import { SkipLink } from '../src/app/SkipLink.tsx'
-import { Toast, useToast } from '../src/app/Toast.tsx'
 
 // As App sets for whoever is signed in (signed-in.ts): this page's one account, so a write that outlives its part (a
 // message act's preview, R-C3-ACT-01) sees it as still signed in.
@@ -2061,6 +2061,7 @@ function Project({ background }: { background: boolean }) {
         onLeave={nothing}
         onWork={() => served.push('went:work')}
         onSignOut={nothing}
+        showRoleNotice={toast.show}
         joinOnOpen={query.get('call') === 'on'}
         onCall={(call) => setInCall(call !== null)}
         background={background}
@@ -2072,8 +2073,8 @@ function Project({ background }: { background: boolean }) {
           ) : undefined
         }
       />
-      {/* Only where calls shut the padlock: the room's own pages keep their one toast (toast-over-sheet.spec.ts). */}
-      {CALL_SHUTS && <Toast notice={toast.notice} onHide={toast.hide} />}
+      {/* Keep the live region for padlock checks. Other fixtures mount it for a real notice only. */}
+      {(CALL_SHUTS || toast.notice) && <Toast notice={toast.notice} onHide={toast.hide} />}
     </PersonalLocked.Provider>
   )
 }

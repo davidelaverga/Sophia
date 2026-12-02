@@ -110,7 +110,13 @@ export function nextUnseen(
   const came = was?.hidden
     ? cameWhileAway(was.away, withUnseen(was.counted, entries, was.seen, me), inCall && was.inRoom === true)
     : (was?.away ?? null)
-  return { seen: new Set(entries.map((e) => e.id)), counted: new Map(), hidden, away: unanswered(came, entries, me) }
+  return {
+    seen: new Set(entries.map((e) => e.id)),
+    counted: new Map(),
+    hidden,
+    away: unanswered(came, entries, me),
+    ...(hidden && inCall ? { inRoom: true } : {}),
+  }
 }
 
 /** The divider of the absence its first message names was seen; another absence's is left as it is. */
