@@ -48,6 +48,8 @@ export interface SegmentedProps<K extends string> {
   items: readonly SegmentedItem<K>[]
   value: K
   onChange: (id: K) => void
+  /** Keep the pressed option focused when the browser does not focus buttons on pointer activation. */
+  focusOnPress?: boolean
   size?: SegmentedSize
   className?: string
   /** An id for each press (a tab a panel names). */
@@ -58,7 +60,7 @@ const dataAttrs = (data: Record<string, string | undefined> | undefined): Record
   Object.fromEntries(Object.entries(data ?? {}).map(([k, v]) => [`data-${k}`, v]))
 
 export function Segmented<K extends string>(props: SegmentedProps<K>) {
-  const { role, label, describedBy, items, value, onChange, size, className, idFor } = props
+  const { role, label, describedBy, items, value, onChange, focusOnPress, size, className, idFor } = props
   const box = useSlidingThumb<HTMLDivElement>(value)
   const presses = useRef(new Map<K, HTMLButtonElement>())
   const moving = roves(role)
@@ -94,7 +96,10 @@ export function Segmented<K extends string>(props: SegmentedProps<K>) {
           hold={(el) => {
             if (el) presses.current.set(item.id, el)
           }}
-          onPress={() => onChange(item.id)}
+          onPress={() => {
+            if (focusOnPress) presses.current.get(item.id)?.focus({ preventScroll: true })
+            onChange(item.id)
+          }}
         />
       ))}
     </div>

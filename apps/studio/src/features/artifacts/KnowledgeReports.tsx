@@ -177,6 +177,7 @@ function FormatFilter({ format, onFormat }: { format: Format; onFormat: (format:
     <Segmented
       role="group"
       label="Format"
+      focusOnPress
       items={FORMATS.map(([value, label]) => ({ id: value, label }))}
       value={format}
       onChange={onFormat}
