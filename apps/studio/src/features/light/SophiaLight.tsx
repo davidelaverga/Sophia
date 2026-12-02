@@ -21,6 +21,8 @@ interface Props extends LightInput {
   pull?: Point | null
   /** Someone is through (the threshold): the light condenses where it rests and Umbral forms there, rising from `from`. */
   formed?: { from: Point | null } | null
+  /** A guest waits at the door: at rest she breathes deeper and slower (guest-light-opens.md). */
+  waiting?: boolean | undefined
   /**
    * A screen without a room (sign-in, the home, an invitation): the light is the first child of `.screen` and its
    * words are the `.screen-body` beside it. The light rests higher and smaller when they would not fit under it.
@@ -111,11 +113,11 @@ function boxData(
   mode: LightMode,
   attention: Point | null,
   mark: MarkAt | null,
-  presence: Props['presence'],
-  sound: Props['sound'],
+  { presence, sound, waiting }: { [K in 'presence' | 'sound' | 'waiting']: Props[K] },
 ) {
   return {
     'data-mode': mode,
+    'data-waiting': waiting ? '' : undefined,
     'data-attention': attention ? `${String(Math.round(attention.x))} ${String(Math.round(attention.y))}` : undefined,
     'data-mark': mark ? `${String(Math.round(mark.x))} ${String(Math.round(mark.y))} ${String(mark.size)}` : undefined,
     'data-presence': presence ?? undefined,
@@ -133,6 +135,7 @@ export function SophiaLight({
   screen = false,
   pull = null,
   formed = null,
+  waiting,
   presence,
   sound,
   ref,
@@ -172,9 +175,9 @@ export function SophiaLight({
     const shaped = base ? shapedTarget(base, pull, formed !== null) : placed
     const through = formed ? base : null
     const mark = through ? { x: through.x, y: through.y, size: markSize(through.radius) } : null
-    engine.current?.update({ mode, target: shaped, attention, working, mark, voice, hearing })
+    engine.current?.update({ mode, target: shaped, attention, working, mark, voice, hearing, waiting })
     setRestsAt((was) => (sameRest(was, through) ? was : through))
-  }, [mode, target, rest, attention, working, voice, hearing, pull, formed, shaping, size])
+  }, [mode, target, rest, attention, working, voice, hearing, pull, formed, shaping, size, waiting])
 
   useImperativeHandle(
     ref,
@@ -183,7 +186,7 @@ export function SophiaLight({
   )
 
   return (
-    <div ref={box} className="light" aria-hidden {...boxData(mode, attention, markAt, presence, sound)}>
+    <div ref={box} className="light" aria-hidden {...boxData(mode, attention, markAt, { presence, sound, waiting })}>
       {/* The WebGL light is the room's: on paper no canvas, so no context held for a light never drawn there. */}
       {!paper && <canvas ref={glCanvas} className="light-gl" />}
       <canvas ref={traceCanvas} className="light-trace" />

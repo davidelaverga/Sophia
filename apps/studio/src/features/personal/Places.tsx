@@ -30,7 +30,7 @@ import { NOTICE } from './notice-view.ts'
 import { PlaceDialogs } from './PlaceDialogs.tsx'
 import { PlacesBar, type InCall } from './PlacesBar.tsx'
 import { PersonalSpace } from './PersonalSpace.tsx'
-import { useNeeds } from './useNeeds.ts'
+import { NEEDS_SHOWN, useNeeds } from './useNeeds.ts'
 import { turnShown } from './turn-shown.ts'
 import type { NeedAt } from '../../api/needs.ts'
 import { usePresses, type Presses } from './presses.ts'
@@ -492,7 +492,7 @@ function Home({ v }: { v: View }) {
   const says = useHomeSays(v, answers)
   const first = useHomeFirstRun(v)
   return (
-    <div className="c-home" data-place-view="home" data-content hidden={!v.shown.includes('home')}>
+    <main className="c-home" data-place-view="home" data-content hidden={!v.shown.includes('home')}>
       {first.pending && <span hidden data-guide="held" />}
       <Welcome
         hello={greeting(now.getHours(), null, fresh)}
@@ -509,7 +509,7 @@ function Home({ v }: { v: View }) {
         now={now}
         inCallProject={props.call?.projectId ?? null}
         all={allProjects(projects)}
-        locked={props.lock.locked}
+        {...{ locked: props.lock.locked, needsLocked: NEEDS_SHOWN && props.lock.locked }}
         answers={answers}
         hidden={!v.shown.includes('home')}
         here={placeAt(v.shown) === 'home'}
@@ -530,7 +530,7 @@ function Home({ v }: { v: View }) {
           updates: (projectId) => props.onOpenView(projectId, 'updates', {}),
         }}
       />
-    </div>
+    </main>
   )
 }
 
@@ -627,7 +627,13 @@ function Sheets({ v }: { v: View }) {
   const { identity } = props
   return (
     <>
-      <PlaceDialogs layers={layers} me={tokenSubject(identity.token)} inCall={!!props.call} onUnlocked={nav.unlocked} />
+      <PlaceDialogs
+        layers={layers}
+        me={tokenSubject(identity.token)}
+        inCall={!!props.call}
+        lockedBy={lockedBy(props.lock)}
+        onUnlocked={nav.unlocked}
+      />
       {layers.data && (
         <DataSheet
           name={identity.name}

@@ -24,9 +24,10 @@ import { SophiaLight } from '../light/SophiaLight.tsx'
 import { roomForMark } from '../light/threshold.ts'
 import { followPointer } from '../resources/motion.ts'
 import { useDictation } from './dictation.ts'
+import { FIRST_RUN } from './first-run.ts'
 import { moveInIndex } from './index-keys.ts'
 import type { Need } from './needs-you.ts'
-import { NeedsYou } from './NeedsYou.tsx'
+import { NeedsLocked, NeedsYou } from './NeedsYou.tsx'
 
 /** Now on the service's clock: the needs' expiries compare on it (A15's `readAt`), not on the browser's. */
 const onService = (now: Date, skew = 0): Date => (skew === 0 ? now : new Date(now.getTime() + skew))
@@ -81,6 +82,8 @@ interface Props {
    * light alone. The opener comes with the items, so no row is ever offered that leads nowhere.
    */
   needs?: { items: readonly Need[]; open: (need: Need) => void; skew?: number } | undefined
+  /** Needs you is shown here but the padlock is shut: its place says so, with Unlock (lock-says-why.md). */
+  needsLocked?: boolean
   /** The invitations waiting for the person (InvitedBand, A16): right under the greeting; nothing when none waits. */
   invited?: ReactNode
   /**
@@ -163,7 +166,7 @@ function Greeting({ hello, name, date, says, actions }: Pick<Props, 'hello' | 'n
   return (
     <header className="hw-head">
       <p className="hw-date">{date}</p>
-      <h2 className="hw-hello">
+      <h1 className="hw-hello">
         {name ? (
           <>
             <span>{hello},</span>
@@ -172,7 +175,7 @@ function Greeting({ hello, name, date, says, actions }: Pick<Props, 'hello' | 'n
         ) : (
           <span>{hello}.</span>
         )}
-      </h2>
+      </h1>
       {says.length > 0 && !news && <p className="hw-says">{words}</p>}
       {/* Mounted all along, so news is announced as it comes, never taking the focus. With nothing to say it holds her
           sentence's place, so nothing below moves when one comes or goes with Home open (home-no-false-claim.md);
@@ -656,6 +659,9 @@ function useFocusAfterFirstRun(home: RefObject<HTMLDivElement | null>, running: 
   }, [running])
 }
 
+/** While the first run shows, her sentence under the greeting says what Sophia is (first-run-says-sophia.md). */
+const FIRST_RUN_SAYS = [{ text: FIRST_RUN.lede }]
+
 export function Welcome(props: Props) {
   const [talk, setTalk] = useState<Talk>({ writing: false })
   const line = useRef<HTMLElement | null>(null)
@@ -666,8 +672,10 @@ export function Welcome(props: Props) {
   const home = useRef<HTMLDivElement>(null)
   useFocusAfterFirstRun(home, firstRun !== null)
   useNeedsFocus(home, oneColumn)
-  const needs = props.needs && (
+  const needs = props.needs ? (
     <NeedsYou needs={props.needs.items} now={onService(props.now, props.needs.skew)} onOpen={props.needs.open} />
+  ) : (
+    props.needsLocked && <NeedsLocked onUnlock={props.actions.unlock} />
   )
   return (
     <div className="hw" ref={home}>
@@ -676,7 +684,7 @@ export function Welcome(props: Props) {
           hello={props.hello}
           name={props.name}
           date={props.date}
-          says={firstRun ? [] : props.says}
+          says={firstRun ? FIRST_RUN_SAYS : props.says}
           actions={props.actions}
         />
         {props.invited}

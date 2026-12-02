@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { FRAGMENT_SHADER } from './shader.ts'
-import { paperHalo, shapeOf, WORK } from './shape.ts'
+import { BREATH, breathOf, paperHalo, shapeOf, WORK } from './shape.ts'
 
 // Her light's shape (docs/plans/light-room-paper.md; informe-25 X1, X2): busy, never out; the canvas and the paper halo
 // read the same springs.
@@ -50,5 +50,32 @@ describe('her light’s shape', () => {
     // At rest she leans a fifth as far; not leaning, no direction.
     assert.equal(of({ dirX: -0.8, lean: 0.2 })['--ldx'], '-0.16')
     assert.deepEqual([of({ dirX: 0.9, lean: 0 })['--ldx'], of({ dirY: -0.5, lean: 0 })['--ldy']], ['0', '0'])
+  })
+})
+
+/** The largest and smallest her breath makes her over 40 s, sampled finely. */
+function range(listen: number, wait: number) {
+  const sizes = Array.from({ length: 40 * 50 }, (_, i) => breathOf(i / 50, listen, wait))
+  return { most: Math.max(...sizes), least: Math.min(...sizes) }
+}
+
+describe('her breath (guest-light-opens.md)', () => {
+  it('at rest breathes 3.5 % every 7.4 s, as before', () => {
+    const { most, least } = range(1, 0)
+    assert.ok(Math.abs(most - 1.035) < 0.001 && Math.abs(least - 0.965) < 0.001, `${String(least)}…${String(most)}`)
+    assert.ok(Math.abs((2 * Math.PI) / BREATH.rest.rate - 7.39) < 0.01)
+  })
+
+  it('while a guest waits, breathes 6 % every 9 s, and the faint breath is handed over', () => {
+    const { most, least } = range(1, 1)
+    assert.ok(Math.abs(most - 1.06) < 0.001 && Math.abs(least - 0.94) < 0.001, `${String(least)}…${String(most)}`)
+    assert.ok(Math.abs((2 * Math.PI) / BREATH.wait.rate - 8.98) < 0.01)
+  })
+
+  it('is drawn by the shader with the same numbers, to the third place', () => {
+    for (const n of [BREATH.rest.depth, BREATH.rest.rate, BREATH.wait.depth, BREATH.wait.rate]) {
+      assert.ok(FRAGMENT_SHADER.includes(n.toFixed(3)), `the shader draws ${String(n)}`)
+    }
+    assert.match(FRAGMENT_SHADER, /u_wait/)
   })
 })

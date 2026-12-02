@@ -22,6 +22,8 @@ export interface LightFrame {
   lean: number
   flow: number
   ignite: number
+  /** How far she breathes as at the door, 0…1 (shape.ts's breathOf). */
+  wait: number
   /** The formed mark, in CSS pixels of the box (size 0 without one), and how far it has formed, 0…1. */
   markX: number
   markY: number
@@ -45,6 +47,7 @@ const SCALARS = [
   'flow',
   'ignite',
   'occlude',
+  'wait',
 ] as const
 const UNIFORMS = [
   ...SCALARS,

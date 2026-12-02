@@ -1,14 +1,16 @@
 // The places' two sheets besides your data (direction C): confirming it's you before your personal space opens again,
 // and how privacy works. They are the Studio's sheet (app/Sheet.tsx), like Passkeys: modal, closed with Esc or Close.
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { PROVIDER_NAME } from '../../app/auth.ts'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { googleClientId, PROVIDER_NAME, type OAuthProvider } from '../../app/auth.ts'
 import { CodeField } from '../../app/CodeField.tsx'
 import { orLate } from '../../app/deadline.ts'
+import { GoogleButton } from '../../app/GoogleButton.tsx'
 import {
-  passkeyAtFirst,
+  passkeyOffered,
   sendUnlockCode,
   unlockWays,
   unlockWithCode,
+  unlockWithGoogle,
   unlockWithPasskey,
   unlockWithProvider,
   type UnlockWays,
@@ -16,13 +18,28 @@ import {
 import { Sheet } from '../../app/Sheet.tsx'
 import type { Checked } from '../../app/unlock-check.ts'
 import { placeLanding, placesAccount } from './focus.ts'
-import { codeButton, otherWaysNote, otherWaysShown, PRIVACY_RULES, UNLOCK, type OtherWaysShown } from './places-view.ts'
+import {
+  codeButton,
+  leadsWithPasskey,
+  otherWaysNote,
+  otherWaysShown,
+  PRIVACY_RULES,
+  UNLOCK,
+  type LockedBy,
+  type OtherWaysShown,
+} from './places-view.ts'
 
 /** Dev identities have nothing to check: a short pause, so the press still answers. */
 const DEV_PAUSE_MS = 600
 
-/** How long the ways may take to load before the sheet says they couldn't (the passkey works meanwhile). */
+/** How long the ways may take to load before the sheet says they couldn't (then the passkey is left to try). */
 const WAYS_MS = 20_000
+
+/**
+ * The ways each account was last known to have, for as long as the page lives: the sheet opens on them at once the next
+ * time, and reads them again behind (unlock-no-flicker.md). Never stored: nothing of it outlives the page.
+ */
+const KNOWN_WAYS = new Map<string, UnlockWays>()
 
 export function PrivacySheet({ onClose }: { onClose: () => void }) {
   return (
@@ -160,7 +177,8 @@ function EmailCode(props: { ways: UnlockWays; me: string | null; busy: Busy; che
 
 /**
  * The ways besides a passkey. In a call a provider isn't offered: signing in again leaves this page, and the call
- * can't come along; the sheet says how to use it instead, and says so when there is no other way at all.
+ * can't come along; the sheet says how to use it instead, and says so when there is no other way at all. Google, given
+ * its client id, is Google's own button, checked on the page (google-identity-unlock.md).
  */
 function OtherWays(props: { ways: UnlockWays; me: string | null; busy: Busy; check: Check; inCall: boolean }) {
   const { ways, me, busy, check, inCall } = props
@@ -169,19 +187,29 @@ function OtherWays(props: { ways: UnlockWays; me: string | null; busy: Busy; che
   const providers = inCall ? [] : ways.providers
   const code = !!ways.email || ways.dev
   const note = otherWaysNote({ providers: ways.providers.map((p) => PROVIDER_NAME[p]), code }, inCall)
+  const pill = (p: OAuthProvider) => (
+    <button
+      key={p}
+      className="pill"
+      type="button"
+      onClick={() => void check('provider', (signal) => unlockWithProvider(p, signal))}
+    >
+      {busy === 'provider' ? `Checking with ${PROVIDER_NAME[p]}…` : `Continue with ${PROVIDER_NAME[p]}`}
+    </button>
+  )
+  // Confirmed, the sheet goes; anything else draws Google's button again for another try.
+  const withGoogle = (token: string, nonce: string) =>
+    check('provider', () => unlockWithGoogle(me, ways.google, token, nonce)).then(() => 'again' as const)
   return (
     <div ref={box} className="unlock-ways">
       {note && <p className="muted">{note}</p>}
-      {providers.map((p) => (
-        <button
-          key={p}
-          className="pill"
-          type="button"
-          onClick={() => void check('provider', (signal) => unlockWithProvider(p, signal))}
-        >
-          {busy === 'provider' ? `Checking with ${PROVIDER_NAME[p]}…` : `Continue with ${PROVIDER_NAME[p]}`}
-        </button>
-      ))}
+      {providers.map((p) =>
+        p === 'google' && googleClientId ? (
+          <GoogleButton key={p} place="sheet" hint={ways.email} fallback={pill(p)} onToken={withGoogle} />
+        ) : (
+          pill(p)
+        ),
+      )}
       {code && <EmailCode ways={ways} me={me} busy={busy} check={check} />}
     </div>
   )
@@ -217,8 +245,8 @@ function Outcome({ error, dev }: { error: string | null; dev: boolean }) {
  * How this person can confirm it's them: loading, loaded, or that they couldn't load (a failure, or no answer in
  * WAYS_MS), with a way to load them again. Only the latest load counts.
  */
-function useUnlockWays() {
-  const [ways, setWays] = useState<UnlockWays | null>(null)
+function useUnlockWays(me: string | null) {
+  const [ways, setWays] = useState<UnlockWays | null>(() => (me ? (KNOWN_WAYS.get(me) ?? null) : null))
   const [failed, setFailed] = useState(false)
   const loads = useRef(0)
   const load = useCallback(() => {
@@ -227,12 +255,19 @@ function useUnlockWays() {
     setFailed(false)
     const settle = (loaded: UnlockWays | 'late' | null) => {
       if (mine !== loads.current) return
-      if (loaded && loaded !== 'late') setWays(loaded)
-      else setFailed(true)
+      if (loaded && loaded !== 'late') {
+        setWays(loaded)
+        if (me) KNOWN_WAYS.set(me, loaded)
+      } else setFailed(true)
     }
-    void orLate(unlockWays(), WAYS_MS).then(settle, () => settle(null))
-  }, [])
-  useEffect(load, [load])
+    void orLate(unlockWays(me), WAYS_MS).then(settle, () => settle(null))
+  }, [me])
+  useLayoutEffect(() => {
+    load()
+    return () => {
+      loads.current += 1
+    }
+  }, [load])
   return { ways, failed, load }
 }
 
@@ -281,21 +316,26 @@ interface UnlockProps {
   me: string | null
   /** In a call: a provider, which leaves this page, isn't offered. */
   inCall: boolean
+  /** Why it is shut, said above the way to confirm (lock-says-why.md); null when that isn't known. */
+  lockedBy: LockedBy | null
   onUnlocked: () => void
+  /** How privacy works, in place of this sheet (the two are one sheet at a time). */
+  onPrivacy: () => void
   onClose: () => void
 }
 
-export function UnlockSheet({ me, inCall, onUnlocked, onClose }: UnlockProps) {
-  const loading = useUnlockWays()
+export function UnlockSheet({ me, inCall, lockedBy, onUnlocked, onPrivacy, onClose }: UnlockProps) {
+  const loading = useUnlockWays(me)
   const { ways } = loading
   const [asked, setAsked] = useState(false)
   const { busy, error, check } = useCheck(ways, onUnlocked)
-  // Every time it opens with the passkey first, also while the ways load; the other ways stay one press away. Where no
-  // passkey can be offered, the other ways are what it waits for.
-  const passkey = ways?.passkey ?? passkeyAtFirst
+  // The passkey first where the account has one, the other ways one press away; while the ways load, nothing is offered
+  // first and the sheet waits (unlock-no-flicker.md). Where no passkey can be offered, the other ways are what it waits for.
+  const passkey = leadsWithPasskey({ ways, failed: loading.failed, offered: passkeyOffered })
   const shown = otherWaysShown({ ways, failed: loading.failed, asked: asked || !passkey })
   return (
     <Sheet id="c-unlock-h" title={UNLOCK.title} onClose={onClose} returnTo={placeLanding}>
+      {lockedBy && <p className="sheet-lead">{UNLOCK.why[lockedBy]}</p>}
       <p className="sheet-lead">{passkey ? UNLOCK.withPasskey : UNLOCK.plain}</p>
       {passkey && (
         <button
@@ -316,6 +356,9 @@ export function UnlockSheet({ me, inCall, onUnlocked, onClose }: UnlockProps) {
         onAsk={() => setAsked(true)}
       />
       <Outcome error={error} dev={!!ways?.dev} />
+      <button className="text-button unlock-privacy" type="button" onClick={onPrivacy}>
+        How privacy works
+      </button>
     </Sheet>
   )
 }
@@ -332,13 +375,19 @@ export function PlaceDialogs(props: {
   layers: DialogLayers
   me: string | null
   inCall: boolean
+  lockedBy: LockedBy | null
   onUnlocked: () => void
 }) {
-  const { layers, me, inCall, onUnlocked } = props
+  const { layers, me, inCall, lockedBy, onUnlocked } = props
   return (
     <>
-      {layers.unlock && (
-        <UnlockSheet me={me} inCall={inCall} onUnlocked={onUnlocked} onClose={() => layers.setUnlock(null)} />
+      {layers.unlock && !layers.privacy && (
+        <UnlockSheet
+          key={me}
+          {...{ me, inCall, lockedBy, onUnlocked }}
+          onPrivacy={() => layers.setPrivacy(true)}
+          onClose={() => layers.setUnlock(null)}
+        />
       )}
       {layers.privacy && <PrivacySheet onClose={() => layers.setPrivacy(false)} />}
     </>

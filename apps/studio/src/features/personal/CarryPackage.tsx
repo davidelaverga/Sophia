@@ -3,7 +3,7 @@
 // written before anything goes; the conversation stays here. Each note is the existing carry, one write each, in
 // order: one that fails stops the package, says how many went (and why), and Try again carries the rest. What goes is
 // fixed as Carry is pressed: a carried note leaves the notes, so the package counts from that batch, not the list.
-// Under the vision flag.
+// Served: each write is POST /personal/notes/{id}/carry or POST /personal/releases/{id}/take-back (carry-package-served.md).
 import { useEffect, useRef, useState } from 'react'
 import type { PersonalNote, ProjectSummary } from '@sophia/contracts'
 import { ApiError } from '../../api/client.ts'

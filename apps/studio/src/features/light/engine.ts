@@ -49,7 +49,13 @@ export interface LightInput {
   voice?: (() => number) | null
   /** How loud the one she listens to is, 0…1, read once a frame while she listens (orb-hears.md); absent, nothing. */
   hearing?: (() => number) | null
+  /** A guest waits at the door: at rest she breathes deeper and slower (guest-light-opens.md). */
+  waiting?: boolean | undefined
 }
+
+/** How far she breathes as at the door: fully while a guest waits and she rests, else not at all. */
+export const waitTarget = (input: Pick<LightInput, 'mode' | 'waiting'>): number =>
+  input.waiting === true && input.mode === 'rest' ? 1 : 0
 
 type SpringName =
   | 'listen'
@@ -69,6 +75,7 @@ type SpringName =
   | 'occlude'
   | 'sourceX'
   | 'sourceY'
+  | 'wait'
 type Springs = Record<SpringName, Spring>
 
 function createSprings(reduced: boolean): Springs {
@@ -94,6 +101,7 @@ function createSprings(reduced: boolean): Springs {
     occlude: spring(0, reduced ? 12 : 1.9),
     sourceX: spring(BEHIND.x, turn),
     sourceY: spring(BEHIND.y, turn),
+    wait: spring(0, slow),
   }
 }
 
@@ -142,6 +150,7 @@ function setTargets(s: Springs, input: LightInput, width: number, height: number
   s.ignite.target = 1
   s.workLine.target = input.working ? 1 : 0
   s.lean.target = input.mode === 'listen' || input.mode === 'speak' ? 1 : 0.2
+  s.wait.target = waitTarget(input)
 }
 
 /** A direction toward `look`, up to length 1 at one and a half radii away. */
@@ -179,6 +188,7 @@ function toFrame(s: Springs, time: number, flow: number, mark: MarkAt | null, am
     swell: v('swell'),
     lean: v('lean'),
     ignite: v('ignite'),
+    wait: v('wait'),
   }
 }
 

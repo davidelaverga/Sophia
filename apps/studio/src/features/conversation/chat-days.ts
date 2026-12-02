@@ -16,6 +16,60 @@ export function dayBreaks(times: readonly string[], now: number): Array<string |
 }
 
 /**
+ * Where the call's lines with Sophia stand among the discussion (chat-one-timeline.md): before each discussion line, the
+ * call's lines said before it, in time; after the last, the rest. Both are already in time order; a line of each at the
+ * same moment puts the discussion's first, and a discussion time that isn't one takes none before it.
+ */
+export function turnSlots<T>(
+  said: readonly string[],
+  turns: readonly T[],
+  atOf: (turn: T) => number,
+): { before: T[][]; after: T[] } {
+  let next = 0
+  const before = said.map((at) => {
+    const time = Date.parse(at)
+    const start = next
+    for (let turn = turns[next]; turn !== undefined && atOf(turn) < time; turn = turns[next]) next += 1
+    return turns.slice(start, next)
+  })
+  return { before, after: turns.slice(next) }
+}
+
+/** A clock time as the day lines read it; one that isn't a time reads as none. */
+const isoOf = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toISOString() : '')
+
+/**
+ * The day lines of the discussion and the call's lines together, in the order they are drawn (chat-one-timeline.md):
+ * the line that opens a day says it by its own time, a message or one of the call's lines, so a page left open past
+ * midnight keeps yesterday's lines yesterday's (Codex P2 on #585). The list's very first line, if it is one of the
+ * call's, says none: nothing above it to tell apart.
+ */
+export function slotDays<T>(
+  said: readonly string[],
+  slots: { before: readonly (readonly T[])[]; after: readonly T[] },
+  atOf: (turn: T) => number,
+  now: number,
+): { said: Array<string | null>; turns: Map<T, string> } {
+  const order: Array<{ at: string; said: number } | { at: string; turn: T }> = []
+  said.forEach((at, i) => {
+    for (const turn of slots.before[i] ?? []) order.push({ at: isoOf(atOf(turn)), turn })
+    order.push({ at, said: i })
+  })
+  for (const turn of slots.after) order.push({ at: isoOf(atOf(turn)), turn })
+  const days = dayBreaks(
+    order.map((line) => line.at),
+    now,
+  )
+  const out = { said: said.map((): string | null => null), turns: new Map<T, string>() }
+  order.forEach((line, k) => {
+    const day = days[k] ?? null
+    if ('said' in line) out.said[line.said] = day
+    else if (day !== null && k > 0) out.turns.set(line.turn, day)
+  })
+  return out
+}
+
+/**
  * Whether this session's lines (the turns with Sophia, today's) need «Today» above them: the discussion before them
  * ends on another day. With no discussion, nothing is above them to tell apart.
  */

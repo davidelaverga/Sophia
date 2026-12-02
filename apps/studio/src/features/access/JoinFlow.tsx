@@ -3,7 +3,7 @@
 // them to the project. The token stays in the fragment and reaches the API only in request bodies.
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { Field } from '@sophia/ui'
+import { Button, Field } from '@sophia/ui'
 import type { InvitationPreview, LobbyEntry } from '@sophia/contracts'
 import { acceptInvitation, getLobbyEntry, knockRoom, previewInvitation } from '../../api/access.ts'
 import { ApiError } from '../../api/client.ts'
@@ -12,16 +12,17 @@ import { EMAIL_NOT_CONFIRMED, FIRST_EMAIL_NOT_CONFIRMED } from '../../app/auth-w
 import { SIGN_OUT_FAILED } from '../../app/sign-out.ts'
 import { useDocumentTitle } from '../../app/document-title.ts'
 import { devIdentities, type Identity } from '../../app/dev-identity.ts'
-import { Centered, CodeForm, HomeLink, LegalLine, sendInTime, SlowNote } from '../../app/SignIn.tsx'
+import { Centered, CodeForm, HomeLink, LegalLine, sendInTime, SlowNote, type ScreenLight } from '../../app/SignIn.tsx'
 import {
   acceptFailure,
   askAgainIn,
   clock,
-  countdown,
   DOOR_CLOSED,
   freshJoinToken,
+  openingHold,
   readJoinToken,
-  sessionLabel,
+  sessionNote,
+  waitWords,
   withoutToken,
 } from './access-view.ts'
 import { GuestRoom, VisitEnd } from './GuestRoom.tsx'
@@ -138,9 +139,10 @@ function Unreachable({ onRetry }: { onRetry: () => void }) {
 function SessionNote({ preview }: { preview: InvitationPreview }) {
   const now = useNow(30_000)
   if (!preview.session) return null
+  const { what, when } = sessionNote(preview.session, now)
   return (
     <p className="join-session">
-      {preview.session.title} · {sessionLabel(preview.session, now)} · {countdown(preview.session, now)}
+      {what} · <span className="join-session-when">{when}</span>
     </p>
   )
 }
@@ -162,7 +164,8 @@ function useKnock(token: string, identity: Identity | null) {
       const accessToken = await guestAccessToken(identity)
       const entry = await knockRoom(accessToken, token, name)
       forgetJoinToken()
-      setState({ step: entry.status === 'admitted' ? 'in' : 'waiting', entry, accessToken })
+      // Let in at once or later, the wait's screen opens the door: her light forms the mark, then the room.
+      setState({ step: 'waiting', entry, accessToken })
     } catch (err: unknown) {
       setState({ step: 'name', error: err instanceof Error ? err.message : 'Could not knock.' })
     }
@@ -294,6 +297,26 @@ const MISSES_TO_SAY = 3
 const TITLE: Partial<Record<LobbyEntry['status'], string>> = {
   waiting: 'Waiting to be let in · Sophia',
   denied: 'Not let in yet · Sophia',
+  admitted: 'You’re let in · Sophia',
+}
+
+/** While the guest waits, her light at rest breathes deeper and slower (guest-light-opens.md). */
+const WAITING_LIGHT: ScreenLight = { mode: 'rest', attention: null, waiting: true }
+/** Let in, the same light condenses into the mark, as a sign-in once through does, before the room. */
+const OPENING_LIGHT: ScreenLight = { mode: 'rest', attention: null, formed: { from: null } }
+
+/** Let in: the mark forms on the wait's own screen, then the room comes (none of it with less motion asked for). */
+function useOpening(opening: LobbyEntry | null, onIn: (e: LobbyEntry) => void) {
+  const latest = useRef(onIn)
+  useEffect(() => {
+    latest.current = onIn
+  })
+  useEffect(() => {
+    if (!opening) return undefined
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const t = setTimeout(() => latest.current(opening), openingHold(reduced))
+    return () => clearTimeout(t)
+  }, [opening])
 }
 
 /** The guest's own entry, polled with the session's current token, so a wait longer than a token's life still ends. */
@@ -334,8 +357,13 @@ interface WaitingProps {
  * waiting. No wait is a screen without a way out.
  */
 function Waiting({ preview, token, entry, accessToken, anonymous, onIn, onLeave }: WaitingProps) {
-  const { current, setCurrent, misses } = useOwnEntry(entry, accessToken, onIn)
-  useDocumentTitle(TITLE[current.status] ?? null)
+  const [opening, setOpening] = useState<LobbyEntry | null>(entry.status === 'admitted' ? entry : null)
+  const { current, setCurrent, misses } = useOwnEntry(entry, accessToken, setOpening)
+  useOpening(opening, onIn)
+  const { waited, noAnswer } = waitWords(current.requestedAt, useNow(30_000))
+  useDocumentTitle(TITLE[opening ? 'admitted' : current.status] ?? null)
+  // The same screen, so the light carries on from breathing to forming the mark instead of starting again.
+  if (opening) return <Centered title="You’ve been let in" light={OPENING_LIGHT} />
   if (current.status === 'blocked') return <Blocked preview={preview} anonymous={anonymous} />
   if (current.status === 'denied') {
     const askAgain = async () => {
@@ -346,17 +374,29 @@ function Waiting({ preview, token, entry, accessToken, anonymous, onIn, onLeave 
     return <Declined preview={preview} entry={current} onAskAgain={askAgain} onLeave={onLeave} />
   }
   return (
-    <Centered title={`Waiting to be let in, ${current.displayName}`} busy>
+    <Centered
+      title={`Waiting to be let in, ${current.displayName}`}
+      above={waited && <WaitedFor words={waited} />}
+      light={WAITING_LIGHT}
+      busy
+    >
       <p>
-        You’re in the lobby of “{preview.projectTitle}”. Keep this tab open: it changes the moment someone lets you in.
+        You’re in the lobby of <strong className="join-place">{preview.projectTitle}</strong>. Keep this tab open: it
+        changes the moment someone lets you in.
       </p>
+      {noAnswer && <p>{noAnswer}</p>}
       {misses >= MISSES_TO_SAY && <p className="form-error">Can’t reach Sophia right now. Still trying…</p>}
       <SessionNote preview={preview} />
-      <button type="button" className="text-button" onClick={onLeave}>
+      <Button kind="pill" onClick={onLeave}>
         Stop waiting
-      </button>
+      </Button>
     </Centered>
   )
+}
+
+/** How long the guest has waited, over the title: it moves each minute, unannounced (not a live region). */
+function WaitedFor({ words }: { words: string }) {
+  return <p className="join-waited">{words}</p>
 }
 
 /** Seconds left before asking again, ticking each second while there are any. */

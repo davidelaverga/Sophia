@@ -2,7 +2,6 @@
 // Everything here is the person's alone; the only way out of it is carrying a note, one at a time. Until the space has
 // loaded nothing is offered (no introduction, no ways to start, no field): a first conversation offered over one that
 // is still loading would read as the old one gone.
-import { VISION } from '../../app/vision.ts'
 import {
   useCallback,
   useEffect,
@@ -344,9 +343,9 @@ function Head({
   const ticked = useTicked(count)
   return (
     <header className="c3-head" inert={under}>
-      <h2 id="c-p-h" tabIndex={-1}>
+      <h1 id="c-p-h" tabIndex={-1}>
         You and Sophia
-      </h2>
+      </h1>
       <div className="c3-head-acts">
         {count !== undefined && <FindToggle find={find} />}
         {onTalk && (
@@ -626,16 +625,13 @@ function Notes({ props, actions, under }: { props: Props; actions: ReturnType<ty
       memory={props.extras?.memory}
       under={under}
       away={props.hidden}
-      pack={
-        VISION
-          ? {
-              carry: props.writes.carry,
-              takeBack: props.writes.takeBack,
-              onCarried: props.onCarried,
-              here: props.writes.here,
-            }
-          : undefined
-      }
+      // Served (each note its own carry and take-back), so offered without the vision flag (carry-package-served.md).
+      pack={{
+        carry: props.writes.carry,
+        takeBack: props.writes.takeBack,
+        onCarried: props.onCarried,
+        here: props.writes.here,
+      }}
     />
   )
 }
@@ -686,7 +682,7 @@ export function PersonalSpace(props: Props) {
     />
   )
   return (
-    <section
+    <main
       className={`c3-space you${waiting ? ' speaking' : ''}${listening ? ' listening' : ''}`}
       data-place-view="personal"
       data-content
@@ -716,6 +712,6 @@ export function PersonalSpace(props: Props) {
         <Notes props={props} actions={actions} under={talk.talking} />
       </div>
       <Edge edge={props.edge} onCross={props.onCross} />
-    </section>
+    </main>
   )
 }

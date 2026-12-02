@@ -7,6 +7,11 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string
   /** Account providers enabled in Supabase Auth, comma-separated: "google,github". Empty offers email only. */
   readonly VITE_AUTH_PROVIDERS?: string
+  /**
+   * The Google OAuth web client Supabase Auth accepts ID tokens from: set, Google's own button signs in on the page
+   * (docs/plans/google-identity-button.md); unset, the Google tile leaves for Supabase.
+   */
+  readonly VITE_GOOGLE_CLIENT_ID?: string
   /** Supabase Auth's passkey Relying Party ID ("sophia-ei.com"): passkeys are offered only on that domain. */
   readonly VITE_PASSKEY_RP_ID?: string
   /** API origin for a deployed Studio (e.g. https://sophia-next-api.onrender.com); empty in development. */
@@ -17,6 +22,7 @@ interface ImportMetaEnv {
   readonly VITE_SOPHIA_MANAGED_EXPLORE?: string
   readonly VITE_SOPHIA_PREVIEW_ORIGIN?: string
   readonly VITE_SOPHIA_CONVERSATIONS?: string
+  readonly VITE_SOPHIA_CONVERSATION_INPUT_ADDRESSING?: string
   /** "1" where A15's needs and A34's Updates are served: they show without the vision flag (app/attention.ts). */
   readonly VITE_SOPHIA_ATTENTION?: string
   /** "1" once A36's message corrections and withdrawals are deployed: the chat offers them (app/message-acts.ts). */

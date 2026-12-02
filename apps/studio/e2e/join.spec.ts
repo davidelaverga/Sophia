@@ -66,6 +66,27 @@ test('join · a knock waits, by name, until someone lets them in; then the room'
   await expect.poll(async () => (await asked(page)).some((p) => p.endsWith('/room-token'))).toBe(true)
 })
 
+test('join · while waiting her light breathes as at the door; let in, it forms the mark, then the room (guest-light-opens.md)', async ({
+  page,
+}) => {
+  await page.goto('/join.html')
+  await knockAs(page, 'Ana Ruiz')
+  const light = page.locator('.screen .light')
+  await expect(page.getByRole('heading', { name: 'Waiting to be let in, Ana Ruiz' })).toBeVisible()
+  await expect(light).toHaveAttribute('data-waiting', '')
+  await expect(light).not.toHaveAttribute('data-mark')
+  await page.evaluate(() => window.joinFixture?.answer('admit'))
+  // The same screen: the light carries on, no longer waiting, and the mark forms where it rests.
+  await expect(page.getByRole('heading', { name: 'You’ve been let in' })).toBeVisible({ timeout: 8000 })
+  await expect(light).toHaveAttribute('data-mark', /\d+ \d+ \d+/)
+  await expect(light).not.toHaveAttribute('data-waiting')
+  await expect(page.locator('.screen .threshold')).toBeVisible()
+  await expect(page).toHaveTitle('You’re let in · Sophia')
+  // Then the room.
+  await expect(page.getByRole('button', { name: 'Join the room' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'You’ve been let in' })).toHaveCount(0)
+})
+
 test('join · not let in this time: it says so, and offers to ask again', async ({ page }) => {
   await page.goto('/join.html?answer=deny')
   await knockAs(page, 'Ana Ruiz')
@@ -80,11 +101,39 @@ test('join · blocked: it says they can’t join, with no door left to try', asy
   await expect(page.getByRole('button', { name: /Ask again|Ask to come in|Try again/ })).toHaveCount(0)
 })
 
+test('join · the wait says how long from a minute on, and who sees the knock after two (guest-wait-says-more.md)', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.goto('/join.html?session=1')
+  await knockAs(page, 'Ana Ruiz')
+  await expect(page.getByRole('heading', { name: 'Waiting to be let in, Ana Ruiz' })).toBeVisible()
+  const waited = page.locator('.join-waited')
+  const noAnswer = page.getByText('No answer yet. Members see your knock when they open the project.')
+  await expect(waited).toHaveCount(0)
+  await expect(noAnswer).toHaveCount(0)
+  // The project in the text's ink, not in quotes; the one way out, a press of the kit.
+  await expect(page.locator('.join-place')).toHaveText('Fixture project')
+  await expect(page.getByRole('button', { name: 'Stop waiting' })).toHaveClass(/\bpill\b/)
+  await page.clock.fastForward('01:05')
+  await expect(waited).toHaveText('Waiting · 1 min')
+  await expect(noAnswer).toHaveCount(0)
+  await page.clock.fastForward('01:00')
+  await expect(waited).toHaveText('Waiting · 2 min')
+  await expect(noAnswer).toBeVisible()
+  // Read before the title, as it is seen.
+  const order = await page.locator('.screen-body').evaluate((body) => [...body.children].map((el) => el.tagName))
+  expect(order.slice(0, 2)).toEqual(['P', 'H1'])
+})
+
 test('join · a session the invitation names is said under it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/join.html?session=1')
   const line = page.locator('.join-session')
   await expect(line).toContainText('Pilot review')
+  // Today needs no saying beside its hours; when it starts is set apart, in the text's ink (guest-wait-says-more.md).
+  await expect(line).not.toContainText('Today')
+  await expect(line.locator('.join-session-when')).toHaveText(/^starts in /)
   // A sentence on one line: not the capitals of a label.
   await expect(line).toHaveCSS('text-transform', 'none')
   const lines = await line.evaluate((el) =>

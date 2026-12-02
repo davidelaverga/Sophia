@@ -10,10 +10,23 @@ import type { CaptionTurn } from './captions.ts'
  */
 export interface Arrivals {
   next: () => number
+  /**
+   * When an arrival came, by the clock (ms): its place in time among the room's discussion (chat-one-timeline.md). A
+   * place between two (a caption put just before the reply it precedes) reads the one after it; one never stamped, NaN.
+   */
+  timeOf: (at: number) => number
 }
-export function arrivals(): Arrivals {
+export function arrivals(clock: () => number = Date.now): Arrivals {
   let count = 0
-  return { next: () => (count += 1) }
+  const times = new Map<number, number>()
+  return {
+    next: () => {
+      count += 1
+      times.set(count, clock())
+      return count
+    },
+    timeOf: (at) => times.get(Math.ceil(at)) ?? Number.NaN,
+  }
 }
 
 export interface ChatTurn {
@@ -120,6 +133,15 @@ export type ChatEntryItem =
   | { type: 'notice'; notice: ChatNoticeItem }
   | { type: 'caption'; caption: CaptionTurn }
 
+/**
+ * When one of the call's lines came, by the clock, its place in time among the discussion (chat-one-timeline.md): a
+ * typed turn when it was sent; a result's card or something said aloud when it arrived (`timeOf`, the arrivals' clock).
+ */
+export function entryAt(entry: ChatEntryItem, timeOf: (at: number) => number): number {
+  if (entry.type === 'turn') return entry.turn.sentAt
+  return timeOf(entry.type === 'notice' ? entry.notice.at : entry.caption.at)
+}
+
 /** The chat in the order it arrived: typed turns, result cards and what was said aloud (CX-0023), as one timeline. */
 export function chatTimeline(
   turns: readonly ChatTurn[],
@@ -144,6 +166,17 @@ export type ChatEntry = 'start' | 'bar'
  */
 export function chatEntry(inRoom: boolean, presence: SophiaPresence | undefined): ChatEntry {
   return inRoom && !!presence && presence.exchange !== 'none' ? 'bar' : 'start'
+}
+
+/**
+ * The way in's words (chat-start-says-join.md). Out of the call it joins the room, so it says so before the press, and
+ * a line under it says what that means for the others and the microphone (P1-2 of the independent evaluation). In the
+ * call there is nothing to join: it only opens Sophia's conversation.
+ */
+export function chatStartWords(inRoom: boolean, starting: boolean): { label: string; note: string | null } {
+  const note = inRoom ? null : 'Others see you in the room. Your microphone stays off.'
+  if (starting) return { label: 'Connecting to Sophia…', note }
+  return { label: inRoom ? 'Chat with Sophia' : 'Join in text to chat with Sophia', note }
 }
 
 /** A typed message the room never answered: it may have arrived, and it isn't sent again unless the person does. */

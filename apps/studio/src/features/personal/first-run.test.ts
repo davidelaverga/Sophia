@@ -204,6 +204,10 @@ describe('where its end is remembered', () => {
 
 describe('its words, as approved', () => {
   it('says each step as Luis approved it', () => {
+    assert.equal(
+      FIRST_RUN.lede,
+      'Sophia is an AI teammate. Each project is a room where your team and Sophia think together.',
+    )
     assert.equal(FIRST_RUN.name.title, 'What should people in your projects call you?')
     assert.equal(FIRST_RUN.name.field, 'Your name')
     assert.equal(FIRST_RUN.name.go, 'Continue')

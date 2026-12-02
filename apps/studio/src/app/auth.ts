@@ -26,6 +26,7 @@ import { linkAcceptance, type LinkAcceptance } from './link-accept.ts'
 import { passkeysWorkOn } from './passkey-domain.ts'
 import { profileFromMetadata, providerOf } from './profile.ts'
 import { forgetPendingUnlock, pendingUnlock, refuseOtherAccount } from './provider-leave.ts'
+import { googleClientIdOf } from './google-identity.ts'
 import { endSession, signedOutAfter, type Ended } from './sign-out.ts'
 import { keepReturnAnchor, returnAnchorAfter } from './return-anchor.ts'
 import { tokenRenewal } from './token-renewal.ts'
@@ -388,6 +389,25 @@ export async function addPasskey(): Promise<boolean> {
 
 export async function removePasskey(id: string): Promise<void> {
   const { error } = await auth().passkey.delete({ passkeyId: id })
+  if (error) throw error
+}
+
+/**
+ * Google's own button signs in on the page (VITE_GOOGLE_CLIENT_ID, google-identity-button.md): Google's screen then names
+ * the Studio's address, not the Auth service's. Only where Google is offered and the client id is one.
+ */
+export const googleClientId = oauthProviders.includes('google')
+  ? googleClientIdOf(import.meta.env.VITE_GOOGLE_CLIENT_ID)
+  : null
+
+/**
+ * Google's button handed back its ID token: the Auth service checks it (Google's signature, this client, the nonce's
+ * hash) and signs in, and the auth listener says so. `nonce` is the raw value whose SHA-256 Google was given.
+ */
+export async function signInWithGoogleToken(token: string, nonce: string): Promise<void> {
+  if (!supabase) throw new Error('Supabase Auth is not configured')
+  forgetPendingUnlock() // a sign-in of the person's own, as for the redirect
+  const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token, nonce })
   if (error) throw error
 }
 

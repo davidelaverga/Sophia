@@ -22,10 +22,16 @@ async function homeAsToday(page: Page) {
   ).toBeVisible()
 }
 
+/** What Sophia is, said under the greeting while the first run shows. */
+const lede = (page: Page) =>
+  page.getByText('Sophia is an AI teammate. Each project is a room where your team and Sophia think together.')
+
 test('home first run · name, a team, the project: saved, created, opened with Invite people', async ({ page }) => {
   await page.goto('/home.html?projects=none&first=new')
   const name = step(page, NAME)
   await expect(name).toBeVisible()
+  // Under the greeting, on every step, it says what Sophia is (first-run-says-sophia.md); Home as today doesn't.
+  await expect(lede(page)).toBeVisible()
   const field = name.getByRole('textbox', { name: 'Your name' })
   await expect(field).toHaveValue('Luis Pérez')
   await field.fill('Luis')
@@ -39,6 +45,7 @@ test('home first run · name, a team, the project: saved, created, opened with I
   await how.getByRole('button', { name: /With a team/ }).click()
   const project = step(page, PROJECT)
   await expect(project.getByRole('textbox', { name: 'Project name' })).toBeFocused()
+  await expect(lede(page)).toBeVisible()
   const title = project.getByRole('textbox', { name: 'Project name' })
   await title.fill('Onboarding pilot')
   await title.press('Enter')
@@ -48,6 +55,7 @@ test('home first run · name, a team, the project: saved, created, opened with I
   // Ended: the next load is Home as today.
   await page.reload()
   await homeAsToday(page)
+  await expect(lede(page)).toHaveCount(0)
 })
 
 test('home first run · a chosen name is not asked again; on your own, no Invite', async ({ page }) => {

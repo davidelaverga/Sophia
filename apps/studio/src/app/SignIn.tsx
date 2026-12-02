@@ -34,17 +34,22 @@ export interface ScreenLight {
   attention: Point | null
   pull?: Point | null
   formed?: { from: Point | null }
+  /** A guest waits at the door: she breathes deeper and slower (guest-light-opens.md). */
+  waiting?: boolean
 }
 
 const AT_REST: ScreenLight = { mode: 'rest', attention: null }
 
 export function Centered({
   title,
+  above,
   children,
   busy,
   light = AT_REST,
 }: {
   title: string
+  /** A label over the title, read before it (the guest's wait: how long, guest-wait-says-more.md). */
+  above?: React.ReactNode
   children?: React.ReactNode
   busy?: boolean
   light?: ScreenLight
@@ -59,12 +64,14 @@ export function Centered({
         screen
         pull={light.pull ?? null}
         formed={light.formed ?? null}
+        waiting={light.waiting ?? false}
       />
       <div className="screen-mark">
         <Mark />
         <span className="mark-word">Sophia</span>
       </div>
       <div className="screen-body">
+        {above}
         <h1 className="screen-title arrive">{title}</h1>
         {children}
       </div>

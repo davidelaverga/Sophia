@@ -2047,6 +2047,36 @@ img.avatar {
   opacity: 1;
   border-color: rgb(var(--halo-text-rgb) / 0.55);
 }
+/* Google's own button (google-identity-button.md): its column is as wide as Google draws it, first in the row; the
+   other tiles share the rest. Held at the tile's height until it comes, quieter while its sign-in goes through. */
+.providers:has(> .google-own[data-shown='shown']) {
+  grid-template-columns: max-content;
+}
+/* Google's large button is 40 px: the row's other tiles take its height from the start (no shift as it comes), so the
+   row reads as one line. */
+.providers:has(> .google-own) .provider {
+  height: 40px;
+}
+.google-own {
+  display: grid;
+  align-items: center;
+  min-height: 40px;
+  transition: opacity var(--motion-fast);
+}
+.google-own[aria-busy='true'] {
+  opacity: 0.55;
+  pointer-events: none;
+}
+/* In a sheet it stands as the sheet's pills do, the sheet's full width (google-identity-unlock.md): Google's medium
+   button, 32 px, and its large one, 40, where the pills grow for a finger. */
+.google-own[data-place='sheet'] {
+  min-height: 32px;
+}
+@media (pointer: coarse) {
+  .google-own[data-place='sheet'] {
+    min-height: 40px;
+  }
+}
 /* Passkeys sheet: one row per saved passkey, the key mark leading. */
 .passkey-list {
   display: grid;
@@ -2580,10 +2610,29 @@ img.avatar {
 }
 /* The session an invitation names: a quiet sentence, on one line where it fits (it was a mono line in capitals that
    broke in two at 1440 px). The room's own session line keeps its label. */
+/* The session's line on the door: the text's size, since when it starts is what a guest most needs to know, and that
+   part in the text's ink (guest-wait-says-more.md). */
 .join-session {
   color: var(--halo-text);
-  font-size: var(--type-small);
   text-wrap: balance;
+}
+.join-session-when {
+  color: var(--text);
+}
+/* The project the guest waits at, in the text's ink rather than in quotes. */
+.join-place {
+  color: var(--text);
+  font-weight: 500;
+}
+/* How long the guest has waited: a label over the title, as Home's date sits over its greeting. Above
+   `.screen-body p`, which would set it in the text's size. The second ink, not Home's third: here it sits in the
+   light's halo, where the third measured 4.25 : 1 (guest-wait-says-more.md). */
+.screen-body p.join-waited {
+  margin: 0;
+  font: 500 var(--type-label) / var(--lh-small) var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
 }
 /*
  * What Sophia made, born in the room (docs/plans/room-made-object.md, made-fits.md): one row under her line, in the
@@ -2836,11 +2885,22 @@ img.avatar {
 }
 /* Before Sophia's conversation is open, the way in sits above the message bar (which writes to the room meanwhile),
    dressed like Speak with Sophia in the dock, its spoken twin. */
+.chat-way {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
 .chat-start {
   width: 100%;
   height: 48px;
-  margin-bottom: 8px;
   border-radius: var(--r-4);
+}
+/* Out of the call, what pressing it means, under it and read with it (chat-start-says-join.md). */
+.chat-start-note {
+  margin: 0 2px;
+  color: var(--text-3);
+  font-size: var(--type-small);
+  line-height: var(--lh-small);
 }
 /* The message bar: the words and their Send in one field, as a chat has it. Built like the dock (5 px around 36 px
    controls), so one line of text makes it the dock's height. */
@@ -4470,6 +4530,15 @@ button.contribution-quote:hover {
   pointer-events: auto;
   transform: translate(-50%, 0);
 }
+/* A phone's room keeps its corner (Chat, People, Brief) just above the dock (the stage's own query, min-height 720 px):
+   the toast rises over it, by the corner's 52 px and a gap, rather than covering Chat and People for its 8 s
+   (lock-notice-on-join.md: every join that locks the personal space now says so). The page's height stands in for the
+   stage's, so a phone a little shorter may lift it where the corner stayed up top: higher, never over a control. */
+@media (max-width: 560px) and (min-height: 720px) {
+  :root:has(.room-stage > .stage-corner) .toast {
+    bottom: calc(var(--floor) + 64px + 52px + 12px);
+  }
+}
 /* While a sheet is open the notice stands clear of it (docs/plans/toast-over-sheet.md): centred in what the panel
    (min(420px, 100%)) leaves on the left, and no wider. The command palette shares the veil's class and is no sheet
    (Codex on #293). */
@@ -5654,10 +5723,15 @@ button.contribution-quote:hover {
   }
 }
 /* With a header wide enough for the room's dock, a long project title gives way before the views: the nav keeps its
-   width and the title folds to an ellipsis first (Codex P2 on #259). */
+   width and the title folds to an ellipsis first (Codex P2 on #259). It folds, never goes: at 1024 px with the room's
+   dock in the header it fell to 0 px and the page no longer said which project it was (header-title-stays.md); its
+   first letters and the ellipsis stay, and under 1241 px the views' row scrolls with its fades instead. In px, not ch:
+   with the browser's text at 150 % a floor of 10ch grew to 131 px and, where the views keep their width (1241 up), put
+   the page 42 px past the window (type-rem-fit). 72 px holds still as text grows. */
 @media (min-width: 901px) {
   .project-name {
     flex-shrink: 100;
+    min-width: 72px;
   }
 }
 /* Where the seven views are meant to stand whole (1241 px and up: docs/plans/nav-fits-1280.md), the nav keeps its own
@@ -6190,6 +6264,11 @@ button.contribution-quote:hover {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* An empty state straight in the panel (People before anyone is in the call) starts where the tabs and its rows do,
+   not at the panel's edge (docs/plans/panel-empty-edge.md). */
+.side-panel-body > .empty {
+  padding-inline: var(--panel-pad);
+}
 .side-panel-body .mission {
   padding: var(--panel-pad);
   border-radius: 0;
@@ -6224,12 +6303,11 @@ button.contribution-quote:hover {
   color: var(--text-3);
   font-size: var(--type-small);
 }
-.chat-messages {
-  display: grid;
-  gap: 18px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* The call's lines with Sophia stand among the discussion, in time (chat-one-timeline.md): a card keeps the 18 px the
+   turns had between them (the list's 6 px gap and 12 more), and the line after a card starts as far from it. */
+.discussion > .call-line,
+.discussion > .call-line + li {
+  margin-top: 12px;
 }
 .chat-message {
   padding: 12px 16px;

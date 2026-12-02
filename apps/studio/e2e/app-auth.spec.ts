@@ -861,7 +861,7 @@ test('browser-account · another account at the same address sends its own Unarc
   const page = await signedInTab(context, DAVIDE, { [OTHER_PART]: '{}' })
   await page.goto(`${APP}/app.html`)
   await expect(account(page)).toBeVisible()
-  const work = page.locator('section[data-place-view="work"]')
+  const work = page.locator('[data-place-view="work"]')
   const unarchive = async () => {
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -1001,7 +1001,7 @@ test('browser-account · past five projects, Work finds one by its title and ord
   await page.goto(`${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   await page.keyboard.press('w')
-  const work = page.locator('section[data-place-view="work"]')
+  const work = page.locator('[data-place-view="work"]')
   const titles = work.locator('.c3-proj h3')
   const field = work.getByRole('searchbox', { name: 'Find a project' })
   await expect(titles).toHaveCount(7)
@@ -1080,7 +1080,7 @@ test('reliability · the project list answered twice by a proxy’s 502 page loa
   await page.goto(`${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   await page.keyboard.press('w')
-  const work = page.locator('section[data-place-view="work"]')
+  const work = page.locator('[data-place-view="work"]')
   // TanStack's own waits, 1 s then 2 s, and the list; well before the list's 20 s interval would read it again.
   await expect(work.locator('.c3-proj h3')).toHaveCount(7, { timeout: 8000 })
   await expect(work.getByRole('alert')).toHaveCount(0)
@@ -1115,11 +1115,11 @@ test('reliability · a new project answered by a proxy’s 504 page is sent agai
   await page.goto(`${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   await page.keyboard.press('w')
-  const work = page.locator('section[data-place-view="work"]')
+  const work = page.locator('[data-place-view="work"]')
   await expect(work.locator('.c3-proj h3')).toHaveCount(7)
   await work.getByRole('button', { name: 'New project' }).click()
   const form = work.locator('form.c3-newproj')
-  await form.getByLabel('Project title').fill('Harbour pilot')
+  await form.getByLabel('Project name').fill('Harbour pilot')
   const start = form.locator('button[type="submit"]')
   await start.click()
   await expect.poll(() => keys.length).toBe(1)
@@ -1748,6 +1748,53 @@ async function inCallAtHome(context: BrowserContext) {
   return page
 }
 
+test('places · going Home during a call keeps the unsaved Brief direction on return', async ({ context }) => {
+  await serve(context)
+  const page = await signedInTab(context, DAVIDE)
+  await page.goto(`${APP}/p/${WORK_PROJECT}/studio?work=lost`)
+  const dock = page.getByRole('navigation', { name: 'Room controls' })
+  await dock.getByRole('button', { name: 'Join the room' }).click()
+  await expect(dock.getByRole('button', { name: 'Leave the room' })).toBeVisible()
+  const brief = page.locator('.panel-toggles [data-panel="brief"]')
+  await brief.click()
+  await page.getByRole('button', { name: /^(Add|Edit) direction$/ }).click()
+  const direction = page.getByRole('textbox', { name: 'Direction', exact: true })
+  const draft = 'Fictional unsaved direction'
+  await direction.fill(draft)
+
+  await page.locator('header.topbar').getByRole('button', { name: 'Home', exact: true }).click()
+  const call = page.getByRole('group', { name: 'Your call', exact: true })
+  await expect(call).toBeVisible()
+  await expect(page.getByRole('main')).toHaveCount(1)
+  await call.getByRole('button', { name: 'In Fixture project', exact: true }).click()
+
+  await expect(dock.getByRole('button', { name: 'Leave the room' })).toBeVisible()
+  if ((await brief.getAttribute('aria-pressed')) !== 'true') await brief.click()
+  await expect(direction).toHaveValue(draft)
+  await expect(page.getByRole('main')).toHaveCount(1)
+})
+
+test('places · Back during a call closes the room’s portaled attendance sheet', async ({ context }) => {
+  await serve(context)
+  const page = await signedInTab(context, DAVIDE)
+  await page.goto(`${APP}?work=lost&people=9&video=screen`)
+  await page.getByRole('button', { name: /^Fixture project.*Open$/ }).click()
+  const dock = page.getByRole('navigation', { name: 'Room controls' })
+  await expect(dock).toBeVisible()
+  await dock.getByRole('button', { name: 'Join the room' }).click()
+  await page.getByRole('button', { name: /more in the call/ }).click()
+  const attendance = page.getByRole('dialog', { name: 'In the call', exact: true })
+  await expect(attendance).toBeVisible()
+
+  await page.goBack()
+  const call = page.getByRole('group', { name: 'Your call', exact: true })
+  await expect(call).toBeVisible()
+  await expect(attendance).toHaveCount(0)
+  await call.getByRole('button', { name: 'In Fixture project', exact: true }).click()
+  await expect(dock.getByRole('button', { name: 'Leave the room' })).toBeVisible()
+  await expect(attendance).toHaveCount(0)
+})
+
 /** From the places, ⌘K «Open <title>»; its project is on screen once any call before it has gone. */
 async function openFromPlaces(page: Page, title: string, projectId: string) {
   await page.keyboard.press('ControlOrMeta+k')
@@ -1864,7 +1911,12 @@ test('places · a call dropped out of sight comes back on its own: the places’
   // Fixed wait kept: negative check: the call pill stays and no toast comes
   await page.waitForTimeout(600)
   await expect(callPill).toBeVisible()
-  await expect(shownToast(page)).toHaveCount(0)
+  // The join's own notice may still be up (lock-notice-on-join.md): nothing else, and nothing saying the call ended.
+  await expect(
+    shownToast(page).filter({
+      hasNotText: 'Your personal space locked, so nothing private shows if you share your screen.',
+    }),
+  ).toHaveCount(0)
   expect(await roomTokens(page)).toBe(joins + 1)
 })
 
@@ -2116,6 +2168,25 @@ async function openYourData(page: Page, loaded = false) {
   await expect(sheet.locator('#c-data-copy')).toHaveText('Copy everything as text')
   return sheet
 }
+
+test('your data · the privacy explanation returns to the pending Unlock sheet', async ({ context }) => {
+  const page = await yourData(context)
+  const data = await openYourData(page)
+  const other = await context.newPage()
+  await other.goto(`${APP}/favicon.svg`)
+  await other.evaluate((key) => localStorage.setItem(key, 'you'), `sophia.personal.lock.v1.${DAVIDE.id}`)
+  await data.getByRole('button', { name: 'Unlock to copy or delete' }).click()
+  const unlock = page.getByRole('dialog', { name: 'Unlock your personal space' })
+  await expect(unlock.getByText('You locked it.')).toBeVisible()
+  await unlock.getByRole('button', { name: 'How privacy works' }).click()
+  const privacy = page.getByRole('dialog', { name: 'How privacy works' })
+  await expect(privacy).toBeVisible()
+  await expect(unlock).toHaveCount(0)
+  await privacy.getByRole('button', { name: 'Close' }).click()
+  await expect(privacy).toHaveCount(0)
+  await expect(unlock.getByText('You locked it.')).toBeVisible()
+  await expect(data).toHaveCount(0)
+})
 
 for (const promise of [true, false]) {
   const way = promise ? 'handed as a promise' : 'written once fetched'

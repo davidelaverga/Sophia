@@ -6,6 +6,8 @@ import { ErasureWaits } from './copy.ts'
 
 export const NOTICE = {
   locked: 'Your personal space is locked. Opening it asks you to confirm it’s you.',
+  /** A call that began shut a padlock that was open (lock-notice-on-join.md); Luis's words, 2026-11-28. */
+  lockedOnJoin: 'Your personal space locked, so nothing private shows if you share your screen.',
   kept: 'Kept',
   carried: (project: string) => `Carried to ${project}`,
   takenBack: 'Back in your notes',

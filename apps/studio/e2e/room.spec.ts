@@ -177,7 +177,7 @@ test('BASE-03 @phone · leaving, a lost connection and the way back stay in reac
   const foot = panel.locator('.composer .outcome') // the chat's foot says it while the chat is in view
   await expect(foot).toHaveText(lost)
   await expect(foot).toBeInViewport()
-  await expect(panel.getByRole('button', { name: /^Chat with Sophia/ })).toBeInViewport()
+  await expect(panel.getByRole('button', { name: 'Join in text to chat with Sophia' })).toBeInViewport()
   await tab(page, 'Brief').click()
   const line = page.getByRole('complementary', { name: 'Brief' }).locator('.side-panel-note') // the panel's own line
   await expect(line).toHaveText(lost)
@@ -205,7 +205,7 @@ test('BASE-03 @phone · after a lost call, Chat with Sophia in the open panel br
   const panel = page.getByRole('complementary', { name: 'Chat' })
   await dropForGood(page) // the connection is lost while the panel covers the room
   const before = (await asked(page)).length
-  await panel.getByRole('button', { name: /^Chat with Sophia/ }).tap()
+  await panel.getByRole('button', { name: 'Join in text to chat with Sophia' }).tap()
   await expect(panel.getByRole('button', { name: 'Microphone' })).toHaveAttribute('aria-pressed', 'false')
   await expect(panel.getByRole('button', { name: /^Text mode/ })).toBeInViewport()
   await expect(panel.locator('.composer .outcome')).toHaveCount(0) // the lost call is no longer said
@@ -714,7 +714,7 @@ test('BASE-03 · offline, Chat with Sophia from rest asks for nothing, and the c
   await page.goto('/room.html')
   await toggle(page, 'Chat').click()
   const panel = page.getByRole('complementary', { name: 'Chat' })
-  const start = panel.getByRole('button', { name: /^Chat with Sophia/ })
+  const start = panel.getByRole('button', { name: 'Join in text to chat with Sophia' })
   await expect(start).toBeEnabled()
   await context.setOffline(true)
   const foot = panel.locator('.composer .outcome')

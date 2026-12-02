@@ -28,7 +28,8 @@ A note can already be carried from Personal to a project, one at a time, exactly
 
 **Take back is honest:** «Taken back from Product launch.» only when every release came back. Otherwise it says what is still in the project, with Try again. A take-back with no answer may have come back: asked again, it goes under the same key, so the API answers as it did. The focus goes to what the package says after each step.
 
-**Only under the vision flag.** Without it, the notes keep their single Carry as today.
+**Served, so shown without the vision flag** (2026-11-29, `carry-package-served.md`). It was first built under the vision
+flag; both writes it uses are served.
 
 ## Out of scope
 

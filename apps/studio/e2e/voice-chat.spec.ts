@@ -177,7 +177,8 @@ const say = (page: Page, ...packets: ChatCaption[]) =>
   page.evaluate((list) => {
     for (const p of list) window.fixture?.caption(p)
   }, packets)
-const conversation = (page: Page) => page.getByRole('list', { name: 'Conversation with Sophia' })
+// The call's lines stand in the chat's one list, among the discussion (chat-one-timeline.md); none here.
+const conversation = (page: Page) => page.getByRole('list', { name: 'Recent discussion' })
 const lines = (page: Page) => conversation(page).getByRole('listitem')
 const messageBar = (page: Page) => page.getByRole('textbox', { name: 'Message Sophia', exact: true })
 

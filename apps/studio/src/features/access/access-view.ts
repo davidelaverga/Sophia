@@ -4,7 +4,7 @@ import type { Invitation, LobbyEntry, Membership, RoomSession, SessionCreate } f
 import type { AdmissionState } from '../../api/useAdmission.ts'
 import type { AuthState } from '../../app/auth.ts'
 import { OTHER_BROWSER_NOTICE } from '../../app/auth-callback.ts'
-import { ago, dayOf, inTime } from '../../app/time-words.ts'
+import { ago, dayOf, inTime, lasted } from '../../app/time-words.ts'
 
 /**
  * Where the Invite sheet opens (docs/plans/invite-members.md): an admin out of a call adds a teammate; in a call the
@@ -236,6 +236,47 @@ export function sessionLabel(
         ? 'Tomorrow'
         : new Intl.DateTimeFormat('en-US', { ...zone, weekday: 'short', month: 'short', day: 'numeric' }).format(start)
   return `${name} · ${time.format(start)}${RANGE_DASH}${time.format(new Date(session.endsAt))}`
+}
+
+/**
+ * The session's line on the door's screens (guest-wait-says-more.md): its title and hours, the day only when it isn't
+ * today, then when it starts, which the screen sets in the text's ink.
+ */
+export function sessionNote(
+  session: Pick<RoomSession, 'title' | 'startsAt' | 'endsAt'>,
+  now: number,
+  timeZone?: string,
+): { what: string; when: string } {
+  const label = sessionLabel(session, now, timeZone)
+  const hours = label.startsWith(TODAY) ? label.slice(TODAY.length) : label
+  return { what: `${session.title} · ${hours}`, when: countdown(session, now) }
+}
+
+const TODAY = 'Today · '
+
+/**
+ * How long the let-in holds while her light forms the mark, before the room (guest-light-opens.md): the mark's own
+ * gesture (Threshold.tsx, 1.15 s) and a beat to see it. With less motion asked for the mark is simply there, and
+ * the room comes at once.
+ */
+export const OPENING_MS = 1600
+
+export const openingHold = (reduced: boolean): number => (reduced ? 0 : OPENING_MS)
+
+/** From when the guest's wait says the no-answer line. */
+export const NO_ANSWER_AFTER = 2 * MINUTE
+
+/**
+ * What the guest's wait says of itself (guest-wait-says-more.md; Luis's words, 2026-11-28): how long, from a minute on,
+ * and, from two without an answer, who sees the knock. The page can't know who is inside (the guest reads only its own
+ * entry), so it says only what is always true: the project's members see the knock when they open it.
+ */
+export function waitWords(requestedAt: string, now: number): { waited: string | null; noAnswer: string | null } {
+  const ms = now - Date.parse(requestedAt)
+  return {
+    waited: ms >= MINUTE ? `Waiting · ${lasted(ms)}` : null,
+    noAnswer: ms >= NO_ANSWER_AFTER ? 'No answer yet. Members see your knock when they open the project.' : null,
+  }
 }
 
 /** A session from the form's local date and time (the browser's zone), lasting `minutes`. */

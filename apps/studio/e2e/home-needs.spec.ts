@@ -188,11 +188,18 @@ test('home · needs you when a later read fails: the rows read last stay, and th
   await expect(rows).toHaveCount(4)
 })
 
-test('home · needs you behind a shut padlock: nothing is read, nothing is shown', async ({ page }) => {
+test('home · needs you behind a shut padlock: nothing is read, and its place says so, with Unlock', async ({
+  page,
+}) => {
   await page.goto(`${PAGE}?needs=api&locked=1`)
   await expect(page.getByText('Product launch').first()).toBeVisible()
   await expect(list(page)).toHaveCount(0)
   expect(await page.evaluate(() => window.homeFixture?.needsReads() ?? -1)).toBe(0)
+  // lock-says-why.md: the section stays, said, instead of leaving without a word.
+  const locked = page.getByRole('region', { name: 'Needs you' })
+  await expect(locked).toContainText('Locked with your personal space.')
+  await locked.getByRole('button', { name: 'Unlock' }).click()
+  expect(await pressed(page)).toEqual(['unlock'])
 })
 
 test('home · needs you refused after a good read: the rows read before are not shown (Codex on #245)', async ({

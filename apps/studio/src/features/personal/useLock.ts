@@ -1,10 +1,11 @@
 // The padlock for the signed-in person (lock.ts): one stored value per device, and every tab shows what it says. Every
 // call shuts it, also one that moves to another project without a pause; a call's end opens nothing; only the person
-// opens it again, after confirming it's them.
+// opens it again, after confirming it's them. A call that shuts it while open says so, once (lock-notice-on-join.md).
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { orLate } from '../../app/deadline.ts'
 import { unlockAfterRedirect } from '../../app/reauth.ts'
-import { lockKey, lockStore, onCallStart, storedLock, type Lock } from './lock.ts'
+import { callFindsOpen, lockKey, lockStore, onCallStart, storedLock, type Lock } from './lock.ts'
+import { NOTICE } from './notice-view.ts'
 
 /** The browser's storage, or null where even asking for it throws (the padlock then starts shut: lockStore). */
 function deviceStorage(): Storage | null {
@@ -16,11 +17,15 @@ function deviceStorage(): Storage | null {
 }
 
 /**
- * `account`: whose padlock (accountOf). `room`: the project whose room holds this tab's call, or null. Also returns the
- * padlock as stored this moment, for work that ends later (a copy): a lock written anywhere counts at once, before this
- * page draws it.
+ * `account`: whose padlock (accountOf). `room`: the project whose room holds this tab's call, or null. `say`: the toast,
+ * told when that call shuts a padlock that was open. Also returns the padlock as stored this moment, for work that ends
+ * later (a copy): a lock written anywhere counts at once, before this page draws it.
  */
-export function useLock(account: string, room: string | null): readonly [Lock, (next: Lock) => void, () => boolean] {
+export function useLock(
+  account: string,
+  room: string | null,
+  say?: (message: string) => void,
+): readonly [Lock, (next: Lock) => void, () => boolean] {
   const key = lockKey(account)
   const store = useMemo(() => lockStore(key, deviceStorage()), [key])
   // Read again on this tab's own writes, on another tab's (the storage event; a null key is storage cleared), and when
@@ -47,10 +52,17 @@ export function useLock(account: string, room: string | null): readonly [Lock, (
   const set = useCallback((next: Lock) => store.write(next.locked ? next.by : null), [store])
   const lockedNow = useCallback(() => storedLock(store.read()).locked, [store])
   const lastRoom = useRef<string | null>(null)
+  const told = useRef(say)
+  useEffect(() => {
+    told.current = say
+  })
   useEffect(() => {
     const was = lastRoom.current
     lastRoom.current = room
-    if (room !== null && room !== was) store.write(onCallStart(store.read()))
+    if (room === null || room === was) return
+    const before = store.read()
+    store.write(onCallStart(before))
+    if (callFindsOpen(before)) told.current?.(NOTICE.lockedOnJoin)
   }, [room, store])
   return [storedLock(stored), set, lockedNow] as const
 }

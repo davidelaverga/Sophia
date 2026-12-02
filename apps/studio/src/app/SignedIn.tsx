@@ -353,7 +353,7 @@ function SignedIn(props: SignedInProps) {
   const ended = useRef<OnEnded | null>(null)
   const [call, reportCall, leaveFor] = useCall(ended, identity)
   const join = useJoinRequest(route.projectId)
-  const [lock, setLock, lockedNow] = useLock(accountOf(identity), call?.projectId ?? null)
+  const [lock, setLock, lockedNow] = useLock(accountOf(identity), call?.projectId ?? null, toast.show)
   const project = route.projectId
   const openProject = opening(join.ask, open, join.askInvite)
   useProviderReturn({ call, project, place: route.place, setLock, goTo, say: toast.show })

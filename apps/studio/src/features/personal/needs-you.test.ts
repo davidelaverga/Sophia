@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { needNote, needsLabel, needsOrder, untilWords, type Need } from './needs-you.ts'
+import { guestWaited, needNote, needsLabel, needsOrder, untilWords, type Need } from './needs-you.ts'
 
 const NOW = new Date('2026-10-11T10:00:00Z')
 const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000).toISOString()
@@ -64,5 +64,27 @@ describe('what needs you on Home', () => {
       '1 thing needs you',
       '3 things need you',
     ])
+  })
+})
+
+describe('a guest’s wait on Home, as the room’s door says it (guest-wait-one-word.md)', () => {
+  const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString()
+
+  it('says «Just now» under a minute, then how long, never the service’s clamped «1 min»', () => {
+    assert.equal(guestWaited(ago(20_000), NOW.getTime()), 'Just now')
+    assert.equal(guestWaited(ago(59_999), NOW.getTime()), 'Just now')
+    assert.equal(guestWaited(ago(60_000), NOW.getTime()), 'Waiting 1 min')
+    assert.equal(guestWaited(ago(12 * 60_000 + 5_000), NOW.getTime()), 'Waiting 12 min')
+    assert.equal(guestWaited('not a time', NOW.getTime()), null)
+  })
+
+  it('takes the knock over the service’s words for a guest only', () => {
+    const guest = need('g', { kind: 'guest', detail: 'Waiting 1 min', since: ago(20_000) })
+    assert.deepEqual(needNote(guest, NOW), { text: 'Launch plan · Just now', tone: 'quiet' })
+    const asked = need('p', { kind: 'permission', detail: 'Asked 10 min ago', since: ago(20_000) })
+    assert.equal(needNote(asked, NOW).text, 'Launch plan · Asked 10 min ago')
+    // A knock time that isn't one leaves the service's words.
+    const odd = need('h', { kind: 'guest', detail: 'Waiting 3 min', since: 'soon' })
+    assert.equal(needNote(odd, NOW).text, 'Launch plan · Waiting 3 min')
   })
 })

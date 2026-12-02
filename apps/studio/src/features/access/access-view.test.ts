@@ -10,6 +10,11 @@ import {
   clashWith,
   clock,
   countdown,
+  NO_ANSWER_AFTER,
+  OPENING_MS,
+  openingHold,
+  sessionNote,
+  waitWords,
   doorNote,
   firstInviteTab,
   formSlot,
@@ -189,6 +194,17 @@ describe('room access, as the Studio shows it', () => {
     )
   })
 
+  it('says a session on the door without «Today», and when it starts apart', () => {
+    const now = at('2026-10-01T12:00:00Z')
+    const today = { ...session('a', '2026-10-01T15:00:00Z', '2026-10-01T16:00:00Z'), title: 'Pilot review' }
+    assert.deepEqual(sessionNote(today, now, 'UTC'), {
+      what: 'Pilot review · 15:00\u00a0–\u2060\u00a016:00',
+      when: 'starts in 3 h',
+    })
+    const later = { ...session('b', '2026-10-02T09:30:00Z', '2026-10-02T10:30:00Z'), title: 'Kickoff' }
+    assert.equal(sessionNote(later, now, 'UTC').what, 'Kickoff · Tomorrow · 09:30\u00a0–\u2060\u00a010:30')
+  })
+
   it('holds its range together: no line breaks inside «15:00 – 16:00»', () => {
     const label = sessionLabel(
       session('a', '2026-10-01T15:00:00Z', '2026-10-01T16:00:00Z'),
@@ -318,5 +334,36 @@ describe('audienceMoved (role-follows-audience.md)', () => {
     assert.equal(audienceMoved(4, 4), false)
     // An older snapshot answered late never reads as a change.
     assert.equal(audienceMoved(4, 3), false)
+  })
+})
+
+describe('the guest’s wait', () => {
+  const asked = '2026-10-01T12:00:00Z'
+  const after = (ms: number) => Date.parse(asked) + ms
+
+  it('says how long only from a minute on', () => {
+    assert.equal(waitWords(asked, after(59_000)).waited, null)
+    assert.equal(waitWords(asked, after(60_000)).waited, 'Waiting · 1 min')
+    assert.equal(waitWords(asked, after(12 * 60_000 + 5_000)).waited, 'Waiting · 12 min')
+  })
+
+  it('says who sees the knock only after two minutes without an answer', () => {
+    assert.equal(waitWords(asked, after(NO_ANSWER_AFTER - 1)).noAnswer, null)
+    assert.equal(
+      waitWords(asked, after(NO_ANSWER_AFTER)).noAnswer,
+      'No answer yet. Members see your knock when they open the project.',
+    )
+  })
+
+  it('says nothing of a time it can’t read', () => {
+    assert.deepEqual(waitWords('not a time', after(10 * 60_000)), { waited: null, noAnswer: null })
+  })
+})
+
+describe('the let-in', () => {
+  it('holds while the mark forms, and not at all with less motion asked for', () => {
+    assert.equal(openingHold(false), OPENING_MS)
+    assert.ok(OPENING_MS >= 1150, 'the mark’s gesture (Threshold.tsx) ends inside it')
+    assert.equal(openingHold(true), 0)
   })
 })

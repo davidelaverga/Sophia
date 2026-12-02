@@ -665,7 +665,7 @@ function Home() {
         </button>
       )}
       {TURNS && <FixtureLog hidden={TURNS === 'hidden'} />}
-      <div className="c-home" data-place-view="home" hidden={away}>
+      <main className="c-home" data-place-view="home" hidden={away}>
         {first.pending && <span hidden data-guide="held" />}
         <Welcome
           hello={greeting(NOW.getHours(), null, false)}
@@ -686,14 +686,14 @@ function Home() {
           inCallProject={inCall}
           all={allProjects(projects)}
           locked={locked}
-          {...{ hidden: away, here: !away, invited: INVITED_BAND, answers }}
+          {...{ hidden: away, here: !away, invited: INVITED_BAND, answers, needsLocked: viaApi && locked }}
           firstRun={firstRun}
           needs={
             fromApi.seen ?? (needs ? { items: needs, open: (need) => pressed.push(`need ${need.id}`) } : undefined)
           }
           actions={ACTIONS}
         />
-      </div>
+      </main>
     </div>
   )
 }

@@ -97,6 +97,11 @@ export const EDGE_TIP = {
 /** Confirming it's the same person before the personal space opens again. */
 export const UNLOCK = {
   title: 'Unlock your personal space',
+  /** Why it is shut, above the way to confirm (lock-says-why.md). */
+  why: {
+    room: 'It locked when you joined a room, so nothing private shows on a shared screen.',
+    you: 'You locked it.',
+  },
   withPasskey: 'Confirm it’s you with your passkey.',
   plain: 'Confirm it’s you.',
   otherAccount: 'That was another account. Your personal space stays locked.',
@@ -115,6 +120,18 @@ export const UNLOCK = {
  * once when there is no passkey), or that they couldn't load, as soon as that happens and before any press.
  */
 export type OtherWaysShown = 'ask' | 'loading' | 'ways' | 'failed'
+
+/**
+ * Whether the unlock sheet leads with the passkey (unlock-no-flicker.md): once the account's ways say it has one. While
+ * they load nothing is offered first (the sheet waits, «Loading…»), so an account without a passkey never sees «Use
+ * passkey» turn into another way. Ways that couldn't load leave the passkey to try where the site offers one, also over
+ * ways known from before (Codex P2 on #593: a passkey added since would otherwise be hidden).
+ */
+export const leadsWithPasskey = (s: {
+  ways: { passkey: boolean } | null
+  failed: boolean
+  offered: boolean
+}): boolean => (s.failed ? s.offered || s.ways?.passkey === true : s.ways?.passkey === true)
 
 export function otherWaysShown(s: {
   ways: { passkey: boolean } | null

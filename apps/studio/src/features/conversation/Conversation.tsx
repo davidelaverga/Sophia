@@ -13,7 +13,7 @@ import { snapshotKey } from '../studio/useProjectFeed.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import type { ProjectRoom } from '../voice/useProjectRoom.ts'
 import { captionText, type CaptionTurn } from './captions.ts'
-import { chatTimeline, type ChatEntryItem, type ChatTurn } from './chat-view.ts'
+import { chatTimeline, entryAt, type ChatEntryItem, type ChatTurn } from './chat-view.ts'
 import { Composer } from './Composer.tsx'
 import { authorLabel, withAuthors } from './conversation-view.ts'
 import { EarlierLine, useEarlierDiscussion } from './EarlierDiscussion.tsx'
@@ -22,14 +22,14 @@ import { MentionedLine, useMemberNames } from './MentionPicker.tsx'
 import { ADDRESS_WORDS, JUMP_FAILED, needFor, type AddressState, type Waiting } from './mention-view.ts'
 import { useMentionsSeen, useMessageAddressed, useMyMentions } from './useMentionAttention.ts'
 import type { Earlier } from './EarlierDiscussion.tsx'
-import { actsOf, discussionItems, lastSaidAt } from './message-acts.ts'
+import { actsOf, discussionItems } from './message-acts.ts'
 import { NoticeCard } from './NoticeCard.tsx'
 import { quoteOf } from './replies.ts'
 import type { Replying } from './ReplyingTo.tsx'
 import { RichText } from '../../app/RichText.tsx'
 import { clock } from '../../app/time-words.ts'
 import { useNow } from '../../app/use-now.ts'
-import { dayBreaks, goesOn, todayAfter } from './chat-days.ts'
+import { goesOn, slotDays, turnSlots } from './chat-days.ts'
 import { AwayDivider, useWhileAway, type AwayMark } from './WhileAway.tsx'
 
 interface Props {
@@ -77,26 +77,42 @@ function useFollowing(room: ProjectRoom, discussion: Snapshot['discussion'] | un
   return { history, following, onScroll }
 }
 
-/** The call's lines with Sophia: turns, notices and captions, in order. */
-function Timeline(props: {
-  timeline: ReturnType<typeof chatTimeline>
+/** One of the call's lines with Sophia (a turn, a result's card, something said aloud), among the discussion. */
+function CallLine(props: {
+  entry: ChatEntryItem
   projectId: string
   identity: Props['identity']
   me: string
   names: ReadonlyMap<string, string>
 }) {
-  const { timeline, projectId, identity, me, names } = props
-  return (
-    <ol className="chat-messages" aria-label="Conversation with Sophia">
-      {timeline.map((entry) => (
-        <li key={entryKey(entry)}>
-          {entry.type === 'turn' && <Turn turn={entry.turn} />}
-          {entry.type === 'notice' && <NoticeCard notice={entry.notice} projectId={projectId} identity={identity} />}
-          {entry.type === 'caption' && <Caption caption={entry.caption} me={me} names={names} />}
-        </li>
-      ))}
-    </ol>
-  )
+  const { entry, projectId, identity, me, names } = props
+  if (entry.type === 'turn') return <Turn turn={entry.turn} />
+  if (entry.type === 'notice') return <NoticeCard notice={entry.notice} projectId={projectId} identity={identity} />
+  return <Caption caption={entry.caption} me={me} names={names} />
+}
+
+/** What the call's lines need to be drawn: the project and viewer (a result's card), and the names (what was said). */
+interface CallContext {
+  projectId: string
+  identity: Props['identity']
+  me: string
+  names: ReadonlyMap<string, string>
+}
+
+/**
+ * A run of the call's lines between two of the discussion's, as list items keyed by their own lines: drawn straight
+ * into the list (no wrapper), so a line keeps its place in React when a message lands after it (Codex P2 on #585).
+ */
+function callLines(run: readonly ChatEntryItem[], days: ReadonlyMap<ChatEntryItem, string>, call: CallContext) {
+  return run.map((entry) => {
+    const day = days.get(entry)
+    return (
+      <li key={entryKey(entry)} className="call-line">
+        {day && <span className="chat-day">{day}</span>}
+        <CallLine entry={entry} {...call} />
+      </li>
+    )
+  })
 }
 
 export function Conversation(props: Props) {
@@ -135,11 +151,12 @@ export function Conversation(props: Props) {
           replies={replies.of}
           onReply={VISION ? setReplying : undefined}
           away={away.divider}
+          timeline={timeline}
+          arrivedAt={room.arrivedAt}
+          call={{ projectId, identity, me, names }}
         />
         <div className="pending-slot" ref={setPendingSlot} />
         {VISION && discussion.length > 0 && <RepliesState failed={replies.failed} onRetry={replies.retry} />}
-        <TodayLine lastAt={lastSaidAt(earlier.entries, earlier.withdrawn)} shown={timeline.length > 0} />
-        {timeline.length > 0 && <Timeline {...{ timeline, projectId, identity, me, names }} />}
       </div>
       <Composer
         projectId={projectId}
@@ -341,12 +358,6 @@ function Caption({ caption, me, names }: { caption: CaptionTurn; me: string; nam
   )
 }
 
-/** «Today» above the turns with Sophia, when the discussion before them ends on another day. */
-function TodayLine({ lastAt, shown }: { lastAt: string | undefined; shown: boolean }) {
-  const now = useNow()
-  return shown && todayAfter(lastAt, now) ? <span className="chat-day">Today</span> : null
-}
-
 /** When, on a 24-hour clock, as a `<time>`: by the author's name. */
 function At({ at, className }: { at: Date; className: string }) {
   if (Number.isNaN(at.getTime())) return null
@@ -405,70 +416,109 @@ interface DiscussionProps {
   gaps: Earlier['gaps']
   /** What came while the tab was hidden: the divider above the first drawn of it (WhileAway.tsx). */
   away: AwayMark | null
+  /** The call's lines with Sophia (turns, results, what was said aloud), drawn among the discussion in time. */
+  timeline: readonly ChatEntryItem[]
+  /** When a line of the call arrived, by the clock (the room's arrivals); unknown, the call's lines go after the rest. */
+  arrivedAt: ((at: number) => number) | undefined
+  call: CallContext
 }
 
 function Discussion(props: DiscussionProps) {
-  const { entries, withdrawn, acts, named, me, names: known, replies, onReply, gaps, away } = props
+  const { entries, withdrawn, me, names: known, replies, gaps, away, timeline, call, arrivedAt } = props
   const now = useNow()
-  if (entries.length === 0 && withdrawn.length === 0) return null
   const items = discussionItems(entries, withdrawn)
-  const days = dayBreaks(
-    items.map((e) => e.createdAt),
-    now,
-  )
+  if (items.length === 0 && timeline.length === 0) return null
+  const { days, turnDays, goes, slots } = layoutOf({ items, timeline, arrivedAt }, now, { replies, gaps, away })
   const here = new Set(entries.map((e) => e.id))
-  const goes = goesOnBefore(items, days, { replies, gaps, away })
   // Each message's own author name for an author the call doesn't know (A17): outside a call, no «A member».
   const names = withAuthors(known, [...entries, ...withdrawn])
   return (
     <ol className="discussion" aria-label="Recent discussion">
-      {items.map((item, i) => {
-        // The gap's line, after the message it follows (A38).
-        const gapLine = gaps.after.includes(item.id) ? <GapLine key="gap" gaps={gaps} after={item.id} /> : null
-        if (item.type === 'withdrawn')
-          return [<Withdrawn key={item.id} withdrawn={item.withdrawn} day={days[i]} me={me} names={names} />, gapLine]
-        const { entry } = item
-        const author = authorLabel(entry.actorId, me, names)
-        const answers = replies.get(entry.id)
-        // Main's formatting (#384, RichText) inside C3's acts and mention line.
-        const words = (
-          <span className="contribution-text">
-            <RichText text={entry.text} />
-          </span>
-        )
-        return [
-          <li
-            key={entry.id}
-            className="contribution"
-            data-goes-on={goes[i] || undefined}
-            {...entryAttrs(entry, named.waiting, !!onReply)}
-          >
-            {days[i] && <span className="chat-day">{days[i]}</span>}
-            {away?.id === entry.id && <AwayDivider words={away.words} />}
-            {answers && <Quote answers={answers} here={here.has(answers.id)} me={me} names={names} />}
-            <span className={goes[i] ? 'contribution-author sr-only' : 'contribution-author'}>{author}</span>
-            <At at={new Date(entry.createdAt)} className="contribution-at" />
-            {acts && <EditedMark entry={entry} />}
-            {acts ? (
-              <MessageActions {...acts} entry={entry} acts={actsOf(entry, me)}>
-                {words}
-              </MessageActions>
-            ) : (
-              words
-            )}
-            <MentionedLine ids={entry.mentions} me={me} byId={named.byId} known={named.known} />
-            {onReply && (
-              <ReplyPress
-                author={author}
-                onPress={() => onReply({ id: entry.id, author, quote: quoteOf(entry.text) })}
-              />
-            )}
-          </li>,
-          gapLine,
-        ]
-      })}
+      {/* One array, one key scope: a call line keeps its place in React as it moves past a message (Codex P2 on #585). */}
+      {[
+        ...items.flatMap((item, i) => [
+          ...callLines(slots.before[i] ?? [], turnDays, call),
+          item.type === 'withdrawn' ? (
+            <Withdrawn key={item.id} withdrawn={item.withdrawn} day={days[i]} me={me} names={names} />
+          ) : (
+            <Contribution
+              key={item.id}
+              {...props}
+              entry={item.entry}
+              line={{ day: days[i] ?? null, goes: goes[i] ?? false, here, names }}
+            />
+          ),
+          // The gap's line, after the message it follows (A38).
+          gaps.after.includes(item.id) ? <GapLine key={`gap-${item.id}`} gaps={gaps} after={item.id} /> : null,
+        ]),
+        ...callLines(slots.after, turnDays, call),
+      ]}
     </ol>
   )
+}
+
+/** A message of the discussion: its day, who and when, what it answers, its words and acts, whom it names. */
+function Contribution(
+  props: DiscussionProps & {
+    entry: DiscussionEntry
+    line: { day: string | null; goes: boolean; here: ReadonlySet<string>; names: ReadonlyMap<string, string> }
+  },
+) {
+  const { entry, line, acts, named, me, replies, onReply, away } = props
+  const { day, goes, here, names } = line
+  const author = authorLabel(entry.actorId, me, names)
+  const answers = replies.get(entry.id)
+  // Main's formatting (#384, RichText) inside C3's acts and mention line.
+  const words = (
+    <span className="contribution-text">
+      <RichText text={entry.text} />
+    </span>
+  )
+  return (
+    <li className="contribution" data-goes-on={goes || undefined} {...entryAttrs(entry, named.waiting, !!onReply)}>
+      {day && <span className="chat-day">{day}</span>}
+      {away?.id === entry.id && <AwayDivider words={away.words} />}
+      {answers && <Quote answers={answers} here={here.has(answers.id)} me={me} names={names} />}
+      <span className={goes ? 'contribution-author sr-only' : 'contribution-author'}>{author}</span>
+      <At at={new Date(entry.createdAt)} className="contribution-at" />
+      {acts && <EditedMark entry={entry} />}
+      {acts ? (
+        <MessageActions {...acts} entry={entry} acts={actsOf(entry, me)}>
+          {words}
+        </MessageActions>
+      ) : (
+        words
+      )}
+      <MentionedLine ids={entry.mentions} me={me} byId={named.byId} known={named.known} />
+      {onReply && (
+        <ReplyPress author={author} onPress={() => onReply({ id: entry.id, author, quote: quoteOf(entry.text) })} />
+      )}
+    </li>
+  )
+}
+
+/**
+ * Where each line of the discussion and of the call goes (chat-one-timeline.md): the call's lines among the discussion
+ * in time; a day's line where a day starts, by each line's own time, message or call line (slotDays); and a message
+ * after one of the call's lines starts again rather than running on.
+ */
+function layoutOf(
+  lines: {
+    items: ReturnType<typeof discussionItems>
+    timeline: readonly ChatEntryItem[]
+    arrivedAt: DiscussionProps['arrivedAt']
+  },
+  now: number,
+  apart: { replies: DiscussionProps['replies']; gaps: Earlier['gaps']; away: AwayMark | null },
+) {
+  const { items, timeline, arrivedAt } = lines
+  const said = items.map((e) => e.createdAt)
+  const timeOf = arrivedAt ?? (() => Number.NaN)
+  const atOf = (entry: ChatEntryItem) => entryAt(entry, timeOf)
+  const slots = turnSlots(said, timeline, atOf)
+  const { said: days, turns: turnDays } = slotDays(said, slots, atOf, now)
+  const goes = goesOnBefore(items, days, apart, (i) => (slots.before[i]?.length ?? 0) > 0)
+  return { days, turnDays, goes, slots }
 }
 
 /** Reply to a message (A20), named for its author. */
@@ -494,6 +544,7 @@ function goesOnBefore(
   items: ReturnType<typeof discussionItems>,
   days: readonly (string | null)[],
   apart: { replies: DiscussionProps['replies']; gaps: Earlier['gaps']; away: AwayMark | null },
+  afterCall: (i: number) => boolean,
 ) {
   const lines = items.map((item) => ({
     type: item.type,
@@ -505,7 +556,8 @@ function goesOnBefore(
     const before = items[i - 1]
     return (
       (item?.type === 'entry' && (apart.replies.has(item.id) || apart.away?.id === item.id)) ||
-      (before !== undefined && apart.gaps.after.includes(before.id))
+      (before !== undefined && apart.gaps.after.includes(before.id)) ||
+      afterCall(i)
     )
   })
 }

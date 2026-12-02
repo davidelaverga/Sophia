@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import { it } from 'node:test'
+import { describe, it } from 'node:test'
 import type { SophiaPresence } from '@sophia/contracts'
 import type { ChatCaption, ChatNotice } from '@sophia/contracts/room-chat'
 import { receiveCaption } from './captions.ts'
 import {
   chatEntry,
   chatLine,
+  chatStartWords,
   chatTimeline,
   DELIVERY_NOT_CONFIRMED,
   footError,
@@ -18,6 +19,8 @@ import {
   waitsOnRoom,
   type ChatMoment,
   type ChatTurn,
+  arrivals,
+  entryAt,
 } from './chat-view.ts'
 const turn: ChatTurn = {
   id: 'a',
@@ -258,5 +261,35 @@ it('Open asks the viewer for the file Download saves: its version and its format
     artifactId: 'a1',
     versionId: 'v3',
     format: 'markdown',
+  })
+})
+
+it('the way in says it joins the room while out of the call, and what the others see (chat-start-says-join.md)', () => {
+  const note = 'Others see you in the room. Your microphone stays off.'
+  assert.deepEqual(chatStartWords(false, false), { label: 'Join in text to chat with Sophia', note })
+  assert.deepEqual(chatStartWords(false, true), { label: 'Connecting to Sophia…', note })
+  assert.deepEqual(chatStartWords(true, false), { label: 'Chat with Sophia', note: null })
+  assert.deepEqual(chatStartWords(true, true), { label: 'Connecting to Sophia…', note: null })
+})
+
+/** An arrival's clock for the checks: the count in seconds. */
+const timeOf = (at: number) => at * 1000
+
+describe('the call’s lines in time (chat-one-timeline.md)', () => {
+  it('stamps each arrival with the clock, and reads a place between two as the one after it', () => {
+    let now = 1000
+    const counted = arrivals(() => now)
+    const first = counted.next()
+    now = 5000
+    const second = counted.next()
+    assert.equal(counted.timeOf(first), 1000)
+    assert.equal(counted.timeOf(second), 5000)
+    assert.equal(counted.timeOf(second - 0.5), 5000, 'a caption put before the reply it precedes')
+    assert.ok(Number.isNaN(counted.timeOf(9)), 'never stamped')
+  })
+
+  it('places a typed turn by when it was sent, and a card or caption by when it arrived', () => {
+    assert.equal(entryAt({ type: 'turn', turn: { ...turn, at: 3, sentAt: 42 } }, timeOf), 42)
+    assert.equal(entryAt({ type: 'caption', caption: { id: 'c', at: 4 } as never }, timeOf), 4000)
   })
 })
