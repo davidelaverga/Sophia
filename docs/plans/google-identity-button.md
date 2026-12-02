@@ -50,3 +50,21 @@
   and the source: the token exchange, the fallback, the flag).
 - `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm test`; measured in the pane at 1280×800 and 390×844, dark and
   light, on localhost:5173 (an authorized origin).
+
+## Follow-up: the personal button's backdrop
+
+> 2026-12-01 · Luis, after the release, on the live sign-in: «No se ve estético». Google's personal button (photo,
+> name, address) stood inside a white rectangle in the room.
+
+- **Measured:** the personal button is an iframe whose page is light. An iframe that inherits the room's
+  `color-scheme: dark` gets an opaque white backdrop (a light probe iframe in the room: white with the inherited
+  scheme, transparent with `color-scheme: light`). Google's plain button is drawn in the page, not an iframe, so it
+  never showed this.
+- **Change:** `.google-own iframe { color-scheme: light; }`. On paper the root is already light: nothing changes.
+- **Then, Luis:** «ese negro no es el mismo que el de GitHub», and the corners differ. Measured in the room: GitHub's
+  tile `rgba(12,11,17,0.74)` with a 14 % hairline and 8 px corners; Google's dark button `#202124`, no edge, 4 px. On
+  paper: white, `#dadce0` edge, 4 px. GIS offers no other fill or radius.
+- **Chosen (Luis):** beside Google's shown button the row's other tiles wear Google's fill, ink, edge and 4 px corners
+  (`--r-1`), with GIS's hover and press layers (white 8 %/12 % in the room; blue 8 %/10 % and a `#d2e3fc` edge on
+  paper). When Google's script doesn't come, the tiles keep the Studio's material.
+- **Not in this piece:** Google's own button keeps Google's look. GIS has no option to turn the personal button off.

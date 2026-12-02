@@ -103,6 +103,28 @@ describe('google identity', () => {
     assert.match(read('./theme.css'), /@media \(pointer: coarse\) \{\s*\.pill,\s*\.round \{\s*min-height: 40px;/)
   })
 
+  it('keeps Google’s personal button free of a white backdrop in the room', () => {
+    assert.match(read('./theme.css'), /\.google-own iframe \{\s*color-scheme: light;\s*\}/)
+  })
+
+  it('dresses the row’s other tiles in Google’s fill, edge and corners beside Google’s button', () => {
+    const css = read('./theme.css')
+    const shown = String.raw`\.providers:has\(> \.google-own\[data-shown='shown'\]\)`
+    assert.match(css, new RegExp(`${shown} \\{\\s*--google-fill: #202124;\\s*--google-ink: #e8eaed;`))
+    assert.match(
+      css,
+      new RegExp(
+        `\\[data-theme='light'\\] ${shown} \\{\\s*--google-fill: #ffffff;\\s*--google-ink: #3c4043;\\s*--google-edge: #dadce0;`,
+      ),
+    )
+    assert.match(
+      css,
+      new RegExp(
+        `${shown} \\.provider \\{\\s*border-radius: var\\(--r-1\\);\\s*border-color: var\\(--google-edge\\);\\s*background: var\\(--google-fill\\);`,
+      ),
+    )
+  })
+
   it('reads the Google account a token names, and nothing from anything else', () => {
     assert.equal(tokenSubject(token({ sub: '1098', email: 'ana@example.test', name: 'Ána ✓' })), '1098')
     assert.equal(tokenSubject(token({ email: 'ana@example.test' })), null)

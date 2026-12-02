@@ -2063,6 +2063,44 @@ img.avatar {
   min-height: 40px;
   transition: opacity var(--motion-fast);
 }
+/* Beside Google's own button the row's other tiles wear Google's: its fill, its edge and its 4 px corners, read from
+   GIS's dark (`filled_black`) and outlined button, with the same hover and press layers. Google's can't wear the
+   Studio's, so the row is one material this way (Luis, 2026-12-01). */
+.providers:has(> .google-own[data-shown='shown']) {
+  --google-fill: #202124;
+  --google-ink: #e8eaed;
+  --google-edge: transparent;
+  --google-hover-edge: transparent;
+  --google-hover: rgb(255 255 255 / 0.08);
+  --google-press: rgb(255 255 255 / 0.12);
+}
+:root[data-theme='light'] .providers:has(> .google-own[data-shown='shown']) {
+  --google-fill: #ffffff;
+  --google-ink: #3c4043;
+  --google-edge: #dadce0;
+  --google-hover-edge: #d2e3fc;
+  --google-hover: rgb(66 133 244 / 0.08);
+  --google-press: rgb(66 133 244 / 0.1);
+}
+.providers:has(> .google-own[data-shown='shown']) .provider {
+  border-radius: var(--r-1);
+  border-color: var(--google-edge);
+  background: var(--google-fill);
+  box-shadow: none;
+  color: var(--google-ink);
+}
+.providers:has(> .google-own[data-shown='shown']) .provider:hover:not(:disabled) {
+  border-color: var(--google-hover-edge);
+  background: linear-gradient(var(--google-hover), var(--google-hover)) var(--google-fill);
+}
+.providers:has(> .google-own[data-shown='shown']) .provider:active:not(:disabled) {
+  background: linear-gradient(var(--google-press), var(--google-press)) var(--google-fill);
+}
+/* Google's personal button (photo, name) is an iframe whose page is light. An iframe that inherits the room's dark
+   scheme gets an opaque white backdrop around it; with the scheme of its own page, the backdrop is transparent. */
+.google-own iframe {
+  color-scheme: light;
+}
 .google-own[aria-busy='true'] {
   opacity: 0.55;
   pointer-events: none;
