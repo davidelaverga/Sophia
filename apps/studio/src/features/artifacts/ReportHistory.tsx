@@ -96,7 +96,14 @@ function VersionRow({ version, before, own, shown, onShow, onCompare }: RowProps
           type="button"
           className="text-button"
           aria-disabled={shown || undefined}
-          onClick={shown ? undefined : onShow}
+          onClick={
+            shown
+              ? undefined
+              : (event) => {
+                  event.currentTarget.focus({ preventScroll: true })
+                  onShow()
+                }
+          }
         >
           {shown ? 'On screen' : 'Show this version'}
         </button>
