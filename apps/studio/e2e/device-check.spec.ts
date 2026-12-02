@@ -108,6 +108,36 @@ const pictureTracks = (page: Page) =>
     .locator('video.device-preview-video')
     .evaluate((v: HTMLVideoElement) => (v.srcObject instanceof MediaStream ? v.srcObject.getVideoTracks().length : 0))
 
+test('check · a slow camera leaves the microphone usable and appears when the browser answers', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/room.html?devices=slow-camera')
+  await dock(page).getByRole('button', { name: 'Check audio and video', exact: true }).click()
+
+  await expect(sheet(page).getByRole('button', { name: 'Camera: Finding…' })).toBeVisible()
+  const microphone = sheet(page).getByRole('button', { name: /^Microphone: Default/ })
+  await expect(microphone).toBeVisible()
+  await microphone.click()
+  await sheet(page).getByRole('menuitemradio', { name: 'USB headset' }).click()
+  await expect(sheet(page).getByRole('button', { name: 'Microphone: USB headset' })).toBeVisible()
+
+  await page.clock.fastForward(10_000)
+  const camera = sheet(page).getByRole('button', { name: /^Camera:/ })
+  await expect(camera).toHaveAccessibleName('Camera: Still waiting')
+  await expect(sheet(page).getByRole('button', { name: 'Join the room' })).toBeEnabled()
+
+  await camera.click()
+  const cameraMenu = sheet(page).getByRole('menu', { name: 'Camera' })
+  await expect(cameraMenu.getByRole('menuitem', { name: /Still waiting/ })).toBeFocused()
+  await page.clock.fastForward(51_000)
+  await expect(camera).toHaveAccessibleName('Camera: FaceTime HD Camera')
+  await expect(cameraMenu.getByRole('menuitemradio', { name: 'FaceTime HD Camera' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(cameraMenu.getByRole('menuitemradio', { name: 'Desk camera' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(camera).toHaveAccessibleName('Camera: Desk camera')
+  await expect(camera).toBeFocused()
+})
+
 test('check · before joining, the camera’s picture, a meter that moves with the voice, and the devices to choose', async ({
   page,
 }) => {

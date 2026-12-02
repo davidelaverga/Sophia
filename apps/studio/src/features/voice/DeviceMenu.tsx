@@ -17,66 +17,94 @@ import {
 } from './device-preference.ts'
 import { refusalOf } from './part-gone.ts'
 
-/** What the menu found: still reading, refused, its part gone after a deploy (stale-part-call.md), or each kind's devices. */
-export type Found =
+/** Each device kind answers independently. The browser may leave a permission prompt unanswered. */
+type DeviceResult =
   | { state: 'reading' }
+  | { state: 'waiting' }
   | { state: 'refused' }
   | { state: 'stale' }
-  | { state: 'found'; devices: Partial<Record<DeviceKind, MediaDevice[]>> }
+  | { state: 'found'; devices: MediaDevice[] }
+
+const READING = { state: 'reading' } as const
+const WAITING = { state: 'waiting' } as const
+const WAITING_NOTICE_MS = 8_000
+type DeviceResults = Partial<Record<DeviceKind, DeviceResult>>
 
 /** How a kind's devices are listed: the room's own (useProjectRoom). */
 export type List = (kind: DeviceKind) => Promise<MediaDevice[]>
 
-/** The devices of these kinds; refused where the browser keeps access back, stale where their part is gone. */
-async function readDevices(kinds: readonly DeviceKind[], list: List): Promise<Found> {
+/** Refused where the browser keeps access back, stale where their part is gone. */
+async function readDevice(kind: DeviceKind, list: List): Promise<DeviceResult> {
   try {
-    const lists = await Promise.all(kinds.map((k) => list(k)))
-    return { state: 'found', devices: Object.fromEntries(kinds.map((k, i) => [k, lists[i] ?? []])) }
+    return { state: 'found', devices: await list(kind) }
   } catch (err: unknown) {
     return { state: refusalOf(err, newVersion) }
   }
 }
 
 /** Read while open, and again when a device is plugged in or out. */
-export function useDevices(open: boolean, kinds: readonly DeviceKind[], list: List): Found {
-  const [found, setFound] = useState<Found>({ state: 'reading' })
+export function useDevices(open: boolean, kinds: readonly DeviceKind[], list: List): DeviceResults {
+  const [results, setResults] = useState<DeviceResults>({})
   useEffect(() => {
     if (!open) return undefined
-    let live = true
-    const read = () =>
-      void readDevices(kinds, list).then((f) => {
-        if (live) setFound(f)
+    let newestRead = 0
+    const read = () => {
+      const request = ++newestRead
+      for (const kind of kinds) {
+        void readDevice(kind, list).then((result) => {
+          if (request === newestRead) setResults((current) => ({ ...current, [kind]: result }))
+        })
+      }
+    }
+    const waitingNotice = setTimeout(() => {
+      setResults((current) => {
+        const unanswered = kinds.filter((kind) => !current[kind])
+        if (unanswered.length === 0) return current
+        const next = { ...current }
+        for (const kind of unanswered) next[kind] = WAITING
+        return next
       })
+    }, WAITING_NOTICE_MS)
     read()
     // An insecure page has no mediaDevices: nothing is plugged in or out there to hear of.
     const media = 'mediaDevices' in navigator ? navigator.mediaDevices : null
     media?.addEventListener('devicechange', read)
     return () => {
-      live = false
+      newestRead += 1
+      clearTimeout(waitingNotice)
       media?.removeEventListener('devicechange', read)
-      setFound({ state: 'reading' })
+      setResults({})
     }
   }, [open, kinds, list])
-  return found
+  return results
 }
 
 /** A line in the menu that says something and offers nothing to press. */
 const Said = ({ children }: { children: string }) => <MenuItem disabled>{children}</MenuItem>
 
+/** Replacing a focused pending row can return focus to the page. Put it back on the selected or first item. */
+function restoreDeviceMenuFocus(panel: HTMLDivElement | null) {
+  if (!panel || document.activeElement !== document.body) return
+  const item =
+    panel.querySelector<HTMLElement>('[aria-checked="true"]') ?? panel.querySelector<HTMLElement>('[role^="menuitem"]')
+  item?.focus()
+}
+
 interface KindProps {
   kind: DeviceKind
-  found: Found
+  result: DeviceResult | undefined
   /** The device chosen of this kind, if any. */
   chosen: string | undefined
   onChoose: (id: string) => void
 }
 
-function KindItems({ kind, found, chosen, onChoose }: KindProps) {
-  if (found.state === 'reading') return <Said>Finding devices…</Said>
-  if (found.state === 'stale') return <Said>Reload this tab to choose one</Said>
-  if (found.state === 'refused')
+function KindItems({ kind, result = READING, chosen, onChoose }: KindProps) {
+  if (result.state === 'reading') return <Said>Finding devices…</Said>
+  if (result.state === 'waiting') return <Said>Still waiting. Check for a browser permission prompt.</Said>
+  if (result.state === 'stale') return <Said>Reload this tab to choose one</Said>
+  if (result.state === 'refused')
     return <Said>{`Allow the ${KIND_WORD[kind].toLowerCase()} in your browser’s site settings to choose one`}</Said>
-  const devices = found.devices[kind] ?? []
+  const devices = result.devices
   if (devices.length === 0) return <Said>{`No ${KIND_WORD[kind].toLowerCase()} found`}</Said>
   const inUse = deviceInUse(devices, chosen)
   return devices.map((d) => (
@@ -179,15 +207,11 @@ export function DeviceMenu({ kinds, label, list, onChoose, background, mirror, i
   const [open, setOpen] = useState(false)
   const menu = usePopover(open, () => setOpen(false))
   const shown = kinds.filter((k) => k !== 'audiooutput' || canChooseOutput())
-  const found = useDevices(open, kinds, list)
+  const results = useDevices(open, kinds, list)
   const can = useCanDraw(open, background)
-  // The devices arrive after the menu opened on «Finding devices…», which goes with the focus it held: it moves to the
-  // device in use, so the arrows and Escape still work from the menu.
   useEffect(() => {
-    const panel = menu.panel.current
-    if (!panel || found.state === 'reading' || panel.contains(document.activeElement)) return
-    panel.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"]')?.focus()
-  }, [found, can, menu.panel])
+    restoreDeviceMenuFocus(menu.panel.current)
+  }, [results, can, menu.panel])
   const closeThen = (act: () => void) => {
     menu.opener.current?.focus()
     setOpen(false)
@@ -214,7 +238,12 @@ export function DeviceMenu({ kinds, label, list, onChoose, background, mirror, i
             <Fragment key={kind}>
               {i > 0 && <MenuSep />}
               <MenuHead>{KIND_WORD[kind]}</MenuHead>
-              <KindItems kind={kind} found={found} chosen={chosenDevices()[kind]} onChoose={(id) => choose(kind, id)} />
+              <KindItems
+                kind={kind}
+                result={results[kind]}
+                chosen={chosenDevices()[kind]}
+                onChoose={(id) => choose(kind, id)}
+              />
             </Fragment>
           ))}
           {background && (
@@ -232,8 +261,9 @@ export function DeviceMenu({ kinds, label, list, onChoose, background, mirror, i
 }
 
 /** What a kind's row says before a device can be named. */
-const UNNAMED: Record<Found['state'], string> = {
+const UNNAMED: Record<DeviceResult['state'], string> = {
   reading: 'Finding…',
+  waiting: 'Still waiting',
   refused: 'Not allowed',
   stale: 'Needs a reload',
   found: 'None found',
@@ -243,12 +273,15 @@ const UNNAMED: Record<Found['state'], string> = {
  * One kind's device, named, in the check before joining (device-check.md): a press opens the kit's menu to choose
  * another, the one in use marked.
  */
-export function DeviceChoice({ kind, found, chosen, onChoose }: KindProps) {
+export function DeviceChoice({ kind, result = READING, chosen, onChoose }: KindProps) {
   const [open, setOpen] = useState(false)
   const menu = usePopover(open, () => setOpen(false))
-  const devices = found.state === 'found' ? (found.devices[kind] ?? []) : []
+  useEffect(() => {
+    restoreDeviceMenuFocus(menu.panel.current)
+  }, [result, menu.panel])
+  const devices = result.state === 'found' ? result.devices : []
   const inUse = deviceInUse(devices, chosen)
-  const name = devices.find((d) => d.id === inUse)?.label ?? UNNAMED[found.state]
+  const name = devices.find((d) => d.id === inUse)?.label ?? UNNAMED[result.state]
   const choose = (id: string) => {
     menu.opener.current?.focus()
     setOpen(false)
@@ -270,7 +303,7 @@ export function DeviceChoice({ kind, found, chosen, onChoose }: KindProps) {
       </button>
       {open && (
         <Menu popover={menu} label={KIND_WORD[kind]} side="bottom" align="start" className="device-list">
-          <KindItems kind={kind} found={found} chosen={chosen} onChoose={choose} />
+          <KindItems kind={kind} result={result} chosen={chosen} onChoose={choose} />
         </Menu>
       )}
     </div>
