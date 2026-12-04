@@ -23,6 +23,7 @@
     "playwright.search.config.ts",
     "playwright.reliability.config.ts",
     "playwright.managed-explore.config.ts",
+    "playwright.melih-pilot.config.ts",
     "fixtures/**/*.ts",
     "fixtures/**/*.tsx",
     "e2e/**/*.ts",
