@@ -44,3 +44,20 @@ outside this local repair.
 
 Coordinator hands the immutable local SHA to the independent source reviewer and browser tester. No push or merge is
 requested.
+
+## Revision after independent review and browser failure
+
+Initial head `9048cf802981bd019663567797e965f49a7d716b`, tree
+`77ff06739b7752998058b238addff83a5e9a3ce9`, received **CHANGES** from source review and **FAIL** from the
+independent Chrome tester. The reviewer found missing fallback metadata and unscoped work queued for a later popstate.
+The tester preserved repeated cases where a citation after Enlarge or return to the panel did not scroll. An author
+run also observed a click miss while the panel animation was still moving the iframe horizontally.
+
+The revision keeps the existing review explanation, limitations and revision action around the explicit fallback.
+The browser's entry key, or the viewer's marker for History API browsers, now ties the close override, kept fragment
+and any deferred action to the intended entry. Rejection, a different navigation or disposal clears that pending work.
+HTML report panels fade without translating or scaling the iframe's click targets. The report's live geometry is
+checked before clicks during both viewer size changes.
+
+The focused suite adds cases for rejected and superseded traversals, an intended traversal that opens the requested
+goal, and fallback metadata, controls and focus. The independent failed receipts remain attached to the initial head.

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test, type Frame, type Page } from '@playwright/test'
 import { demoPage } from '../fixtures/demo-page.ts'
 import { DEMO_TITLE } from '../fixtures/demo.ts'
-import { versionId } from '../fixtures/report-data.ts'
+import { REPORT, versionId } from '../fixtures/report-data.ts'
 
 const ORIGIN = 'http://127.0.0.1:5199'
 const opener = (page: Page) => page.getByRole('button', { name: `Open ${DEMO_TITLE}, HTML page` })
@@ -24,6 +24,7 @@ test.beforeEach(async ({ context }) => {
 async function open(page: Page) {
   await page.goto('/room.html?demo=1&place=knowledge')
   await search(page).fill('Pilot readout')
+  await expect(page.locator('.knowledge .report-card')).toHaveCount(1)
   const shelf = page.url()
   await opener(page).click()
   await expect(title(page)).toBeFocused()
@@ -96,10 +97,12 @@ test('citation in Enlarge permits one return to the panel and another citation b
   const side = page.url()
   await pane(page).getByRole('button', { name: 'Enlarge' }).click()
   await expect(pane(page)).toHaveAttribute('data-size', 'full')
+  expect(await pane(page).evaluate((node) => getComputedStyle(node).transform)).toBe('none')
   await cite(page)
   await pane(page).getByRole('button', { name: 'Back to side panel' }).click()
   await expect(page).toHaveURL(side)
   await expect(pane(page)).toHaveAttribute('data-size', 'side')
+  expect(await pane(page).evaluate((node) => getComputedStyle(node).transform)).toBe('none')
   await cite(page)
   await close(page)
   await expect(page).toHaveURL(shelf)
@@ -162,4 +165,105 @@ test('only the frame copy rewrites links, and inspecting the HTML loads no resou
     entity: null,
   })
   expect(requests).toEqual([])
+})
+
+test('the fallback replaces the frame while keeping the review, design limitations and revision action', async ({
+  page,
+}) => {
+  await page.goto('/room.html')
+  const fixture = `/@fs${fileURLToPath(new URL('../fixtures/html-citation-preview.tsx', import.meta.url))}`
+  await page.evaluate(async (path) => {
+    const module: unknown = await import(path)
+    const show: unknown =
+      typeof module === 'object' && module !== null ? Reflect.get(module, 'showUnavailableCitationPreview') : null
+    if (typeof show !== 'function') throw new Error('the HTML preview fixture is missing')
+    Reflect.apply(show, undefined, [])
+  }, fixture)
+  await expect(page.getByText('Its visual review still had findings', { exact: false })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Limitations of the design' })).toContainText('Fixture limitation')
+  await expect(page.getByRole('button', { name: 'Revise with Sophia…' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Read as Markdown' })).toBeVisible()
+  await expect(page.locator('.report-html-frame')).toHaveCount(0)
+})
+
+/** Pause the viewer's traversal without changing the browser's real entries or manual Back. */
+async function holdReportTraversal(page: Page) {
+  await page.addInitScript(() => {
+    Reflect.defineProperty(window.navigation, 'traverseTo', {
+      value: () => {
+        const { promise, reject } = Promise.withResolvers<never>()
+        Reflect.set(window, 'rejectReportStep', () => reject(new DOMException('Interrupted', 'AbortError')))
+        return { committed: promise, finished: promise }
+      },
+    })
+  })
+}
+
+async function deepReport(page: Page, place: 'knowledge' | 'work') {
+  await page.goto(`/room.html?demo=1&place=${place}&report=${REPORT}&version=${versionId(2)}&format=html`)
+  await expect(html(page)).toBeVisible()
+  const side = page.url()
+  await pane(page).getByRole('button', { name: 'Enlarge' }).click()
+  await expect(pane(page)).toHaveAttribute('data-size', 'full')
+  return side
+}
+
+const stepHeld = (page: Page) =>
+  expect.poll(() => page.evaluate(() => typeof Reflect.get(window, 'rejectReportStep'))).toBe('function')
+
+test('a rejected Close cannot erase the deep-linked report on a later manual Back', async ({ page }) => {
+  await holdReportTraversal(page)
+  const side = await deepReport(page, 'knowledge')
+  await close(page)
+  await stepHeld(page)
+  await page.evaluate(() => {
+    const reject: unknown = Reflect.get(window, 'rejectReportStep')
+    if (typeof reject !== 'function') throw new Error('no traversal was held')
+    Reflect.apply(reject, undefined, [])
+  })
+  await page.goBack()
+  await expect(page).toHaveURL(side)
+  await expect(pane(page)).toHaveAttribute('data-size', 'side')
+})
+
+test('an unrelated Back discards the pending close and its action', async ({ page }) => {
+  await holdReportTraversal(page)
+  const side = await deepReport(page, 'work')
+  const full = page.url()
+  const goal = 'Roll the new onboarding out to every region'
+  await page.getByRole('group', { name: 'What it was made for' }).getByRole('button', { name: goal }).click()
+  await stepHeld(page)
+  await page.evaluate(() => {
+    const unrelated = new URL(location.href)
+    unrelated.searchParams.set('other', '1')
+    history.pushState(null, '', unrelated)
+  })
+  await page.goBack()
+  await expect(page).toHaveURL(full)
+  await expect(pane(page)).toHaveAttribute('data-size', 'full')
+  await expect(page.getByRole('dialog', { name: goal })).toHaveCount(0)
+  await page.goBack()
+  await expect(page).toHaveURL(side)
+  await expect(pane(page)).toHaveAttribute('data-size', 'side')
+  await expect(page.getByRole('dialog', { name: goal })).toHaveCount(0)
+})
+
+test('Close focuses Knowledge search when the report card is no longer in the results', async ({ page }) => {
+  const shelf = await open(page)
+  await search(page).fill('nothing matches this fixture')
+  await expect(opener(page)).toHaveCount(0)
+  await close(page)
+  await expect(page).toHaveURL(shelf)
+  await expect(pane(page)).toHaveCount(0)
+  await expect(search(page)).toBeFocused()
+})
+
+test('a close followed by an action opens the goal when its intended entry is reached', async ({ page }) => {
+  const side = await deepReport(page, 'work')
+  const goal = 'Roll the new onboarding out to every region'
+  await page.getByRole('group', { name: 'What it was made for' }).getByRole('button', { name: goal }).click()
+  await expect(page.getByRole('dialog', { name: goal })).toBeVisible()
+  await expect(pane(page)).toHaveCount(0)
+  expect(new URL(page.url()).pathname).toBe(new URL(side).pathname)
+  expect(new URL(page.url()).searchParams.has('report')).toBe(false)
 })

@@ -1,4 +1,5 @@
-// A designed HTML version (SDD-01): a display copy of the checked page, in an isolated frame. The frame is sandboxed with no permission at all (no scripts, no same origin, no forms, no popups, no top
+// A designed HTML version (SDD-01): a display copy of the checked page, in an isolated frame. The frame is sandboxed
+// with no permission at all (no scripts, no same origin, no forms, no popups, no top
 // navigation), so the page cannot run, reach Studio's DOM, cookies or storage, or send anything; its own Content
 // Security Policy, written by the compiler, refuses every load besides. It is never parsed into Studio's DOM and never
 // passes through MarkdownView. Above it, in Studio's words, how it was reviewed and what it says it could not do.
@@ -58,9 +59,7 @@ function HtmlUnavailable({ hasPdf, onReadAs }: Pick<Props, 'hasPdf' | 'onReadAs'
 
 export function HtmlView({ html, title, rendition, full, revise, hasPdf, onReadAs }: Props) {
   const page = useMemo(() => framed(html), [html])
-  if (page === null || (page !== html && !ownHistory())) {
-    return <HtmlUnavailable hasPdf={hasPdf} onReadAs={onReadAs} />
-  }
+  const canShow = page !== null && (page === html || ownHistory() !== null)
   const limits = rendition.limitations ?? []
   return (
     <div className="report-html" data-full={full || undefined}>
@@ -80,13 +79,17 @@ export function HtmlView({ html, title, rendition, full, revise, hasPdf, onReadA
           </ul>
         </section>
       )}
-      <iframe
-        className="report-html-frame"
-        title={`${title}, designed page`}
-        sandbox=""
-        referrerPolicy="no-referrer"
-        srcDoc={page}
-      />
+      {canShow ? (
+        <iframe
+          className="report-html-frame"
+          title={`${title}, designed page`}
+          sandbox=""
+          referrerPolicy="no-referrer"
+          srcDoc={page}
+        />
+      ) : (
+        <HtmlUnavailable hasPdf={hasPdf} onReadAs={onReadAs} />
+      )}
     </div>
   )
 }

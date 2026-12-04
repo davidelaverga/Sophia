@@ -7,9 +7,11 @@
 
 /** What of the Navigation API the viewer's steps need: its entries, the current one among them, and a step to one. */
 interface OwnNavigation {
-  readonly currentEntry: { readonly index: number } | null
+  readonly currentEntry: { readonly index: number; readonly key: string } | null
   entries: () => readonly { readonly key: string }[]
   traverseTo: (key: string) => { committed?: Promise<unknown>; finished?: Promise<unknown> }
+  addEventListener?: EventTarget['addEventListener']
+  removeEventListener?: EventTarget['removeEventListener']
 }
 
 /** Where to read the Navigation API from: the window, which may have it, or only part of it, or none. */
@@ -28,21 +30,27 @@ export function ownHistory(scope: Scope = window): OwnNavigation | null {
   return whole(scope.navigation) ? scope.navigation : null
 }
 
-/**
- * The step back over `n` of the page's own history entries: through the Navigation API, straight to the entry `n` back,
- * whatever the page's frames added; `history.go` where the browser has no such API, since no frame then moves (HtmlView).
- * Null where the API can't reach the entry `n` back: the viewer then changes its address in place.
- */
-export function stepBack(n: number, scope: Scope = window): (() => void) | null {
-  const nav = ownHistory(scope)
-  if (!nav) return () => window.history.go(-n)
-  const at = nav.currentEntry?.index ?? -1
-  const to = at >= n ? nav.entries()[at - n] : undefined
+export interface ReportTraversal {
+  landed: () => boolean
+  run: (cancel: () => void) => void
+}
+
+/** Use the browser's entry key where available, or match the viewer's marker for History API steps. */
+export function stepBack(steps: number, fallback: (() => boolean) | null): ReportTraversal | null {
+  const nav = ownHistory()
+  if (!nav) return fallback ? { landed: fallback, run: () => window.history.go(-steps) } : null
+  const to = nav.entries()[(nav.currentEntry?.index ?? -1) - steps]
   if (!to) return null
-  return () => {
-    const { committed, finished } = nav.traverseTo(to.key)
-    // A step another navigation overtakes is that navigation's to report, not this one's.
-    committed?.catch(() => undefined)
-    finished?.catch(() => undefined)
+  return {
+    landed: () => nav.currentEntry?.key === to.key,
+    run: (cancel) => {
+      try {
+        const { committed, finished } = nav.traverseTo(to.key)
+        committed?.catch(cancel)
+        finished?.catch(cancel)
+      } catch {
+        cancel()
+      }
+    },
   }
 }
