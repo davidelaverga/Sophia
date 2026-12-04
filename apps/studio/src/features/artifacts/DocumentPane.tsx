@@ -27,6 +27,7 @@ import { useSectionArrival, type SectionAsk } from './useSectionArrival.ts'
 import { offerWords } from './live-version.ts'
 import { useLiveVersion, type LiveChanges, type Shown } from './useLiveVersion.ts'
 import type { ShowRender } from '../voice/ShowEveryone.tsx'
+import type { ViewerOpener } from './viewer-context.ts'
 import type { ReportLink, ViewerFormat, ViewerTab } from './report-link.ts'
 import {
   currentOffer,
@@ -63,7 +64,7 @@ interface Props {
   identity: Identity
   link: ReportLink
   /** What opened the report, as the viewer read it at the click; null for a deep link. */
-  opener: React.RefObject<HTMLElement | null>
+  opener: React.RefObject<ViewerOpener | null>
   /** How many times a report was asked for: the one on screen asked for again keeps this pane (useFocusHandoff). */
   asked: number
   tab: ViewerTab
@@ -342,7 +343,7 @@ const focused = () => (document.activeElement instanceof HTMLElement ? document.
  * Focus moves to the title on open. On close it returns to what opened the pane, or to the toggle of the side panel
  * that held it (focusReturn), unless it already went somewhere: the side panel opening in the pane's place moves it in.
  */
-function useFocusHandoff(opener: React.RefObject<HTMLElement | null>, asked: number) {
+function useFocusHandoff(opener: React.RefObject<ViewerOpener | null>, asked: number) {
   const title = useRef<HTMLHeadingElement>(null)
   // What had the focus as the pane came, read once and never the pane's own title (an effect run twice, as React's
   // development mode does, would read the title it just focused).
@@ -355,7 +356,8 @@ function useFocusHandoff(opener: React.RefObject<HTMLElement | null>, asked: num
       // Read at the close, on purpose: the same report opened again from elsewhere names its latest opener; one that
       // left the page (a sheet closed for the report) gives way to what had the focus as it was last asked for.
       // oxlint-disable-next-line react-hooks/exhaustive-deps
-      const from = returnFrom(opener.current, atMount.current)
+      const target = opener.current
+      const from = returnFrom(typeof target === 'function' ? target() : target, atMount.current)
       const free = focusFree(document.activeElement, document.body)
       focusReturn(free, from, from ? panelToggleOf(from) : null, shownNow)?.focus({ preventScroll: true })
     }
@@ -396,7 +398,7 @@ function useCitation(tab: ViewerTab, onTab: (tab: ViewerTab) => void) {
 
 /** What the pane does around what it shows: the version it pins, its keys, the focus and its top's height. */
 function usePaneBehaviour(
-  { link, opener, asked, onVersion, onStepDown, onEnlarge }: Props,
+  { link, opener, asked, onVersion, onFormat, onStepDown, onEnlarge }: Props,
   data: PaneData,
   showing: (to: string) => void,
 ) {
@@ -446,7 +448,11 @@ function usePaneBehaviour(
         }
       : null
   // Whether the version on screen is the report's current one: only that one is shown to everyone.
-  return { title, top: usePaneTop(), offer, recover, onCurrent: current === null }
+  const readAs = (format: ViewerFormat) => {
+    onFormat(format)
+    toTitle()
+  }
+  return { title, top: usePaneTop(), offer, recover, readAs, onCurrent: current === null }
 }
 
 export function DocumentPane(props: Props) {
@@ -456,7 +462,7 @@ export function DocumentPane(props: Props) {
   // A section asked for (a search hit's): its heading, once its version's Markdown is on screen.
   useSectionArrival(props.section, { text: data.parsed, inSight: data.shown.inSight, versionId: data.version?.id })
   const live = useLiveVersion(pane, data.shown, data.versions.data)
-  const { title, top, offer, recover, onCurrent } = usePaneBehaviour(props, data, live.showing)
+  const { title, top, offer, recover, readAs, onCurrent } = usePaneBehaviour(props, data, live.showing)
   const width = usePaneWidth()
   const status = useTransientStatus()
   const client = useQueryClient()
@@ -503,6 +509,7 @@ export function DocumentPane(props: Props) {
         changes={live.changes}
         tasks={tasks.list}
         revise={revise}
+        onReadAs={readAs}
       />
       <PaneStatus {...status} withheld={data.refused} />
       <PassageBar pane={pane} version={data.version} viewer={{ ...props, onSeeTasks: () => choose('tasks') }} />
@@ -583,6 +590,7 @@ interface BodyProps {
   tasks: ReactNode
   /** «Revise with Sophia…» over the designed page, or null (useRevise). */
   revise: ReactNode
+  onReadAs: (format: ViewerFormat) => void
 }
 
 /**
@@ -660,7 +668,9 @@ function PaneBody(props: BodyProps) {
  * an isolated frame, never in MarkdownView or the Studio's own DOM, or the Markdown read in the reading voice (with
  * what changed in a version that arrived live).
  */
-function DocumentView(props: Pick<BodyProps, 'data' | 'full' | 'onCite' | 'changes' | 'revise' | 'identity'>) {
+function DocumentView(
+  props: Pick<BodyProps, 'data' | 'full' | 'onCite' | 'changes' | 'revise' | 'identity' | 'onReadAs'>,
+) {
   const { data, full, onCite, changes } = props
   // What it was made for stands above the PDF and the designed page too (Codex P2 on #383); the Markdown says it in its
   // own flow, after the note on a missing format.
@@ -676,18 +686,28 @@ function DocumentView(props: Pick<BodyProps, 'data' | 'full' | 'onCite' | 'chang
     return (
       <>
         {origin}
-        <HtmlTab data={data} full={full} revise={props.revise} />
+        <HtmlTab data={data} full={full} revise={props.revise} onReadAs={props.onReadAs} />
       </>
     )
   return <DocumentTab data={data} onCite={onCite} changes={changes} identity={props.identity} />
 }
 
-function TabContent({ tab, data, full, identity, focusSource, onCite, onVersion, changes, tasks, revise }: BodyProps) {
+function TabContent({
+  tab,
+  data,
+  full,
+  identity,
+  focusSource,
+  onCite,
+  onVersion,
+  changes,
+  tasks,
+  revise,
+  onReadAs,
+}: BodyProps) {
   return (
     <>
-      {tab === 'document' && (
-        <DocumentView data={data} full={full} onCite={onCite} changes={changes} revise={revise} identity={identity} />
-      )}
+      {tab === 'document' && <DocumentView {...{ data, full, onCite, changes, revise, identity, onReadAs }} />}
       {tab === 'sources' && (
         <SourcesTab
           identity={identity}
@@ -1033,7 +1053,7 @@ function PdfTab({ data, full }: { data: PaneData; full: boolean }) {
 }
 
 /** The version's designed page, once its bytes matched the rendition's hash. */
-function HtmlTab({ data, full, revise }: { data: PaneData; full: boolean; revise: ReactNode }) {
+function HtmlTab({ data, full, revise, onReadAs }: Pick<BodyProps, 'data' | 'full' | 'revise' | 'onReadAs'>) {
   if (data.html.isError) {
     return (
       <p className="muted" role="alert">
@@ -1051,6 +1071,8 @@ function HtmlTab({ data, full, revise }: { data: PaneData; full: boolean; revise
       rendition={data.page}
       full={full}
       revise={revise}
+      hasPdf={viewerFormats(data.version).includes('pdf')}
+      onReadAs={onReadAs}
     />
   )
 }

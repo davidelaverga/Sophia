@@ -182,6 +182,15 @@
   border-left: 0;
   animation: rp-enlarge var(--motion-base) var(--ease);
 }
+/* A moving parent also moves the iframe's hit targets. Keep citation links under the pointer while the pane fades. */
+.report-pane:has(.report-html-frame) {
+  animation-name: rp-fade;
+}
+@keyframes rp-fade {
+  from {
+    opacity: 0.6;
+  }
+}
 @keyframes rp-slide {
   from {
     transform: translateX(24px);

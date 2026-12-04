@@ -5,14 +5,16 @@
 import type { TaskPerson } from './PassageTask.tsx'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Identity } from '../../app/dev-identity.ts'
+import { ADDRESS_MOVED } from '../../app/route.ts'
 import { ShortcutScope } from '../../app/shortcuts.ts'
 import { DocumentPane } from './DocumentPane.tsx'
 import type { ShowRender } from '../voice/ShowEveryone.tsx'
 import type { Passage } from './PassageBar.tsx'
 import type { SectionAsk } from './useSectionArrival.ts'
 import { openedLink, readReportLink, withReportLink, type ReportLink, type ViewerTab } from './report-link.ts'
-import { ViewerContext, type OpenRequest, type ViewerApi } from './viewer-context.ts'
+import { ViewerContext, type OpenRequest, type ViewerApi, type ViewerOpener } from './viewer-context.ts'
 import { keptFragment } from '../resources/useAddressed.ts'
+import { ownHistory, stepBack, type ReportTraversal } from './own-history.ts'
 import './artifacts.css'
 
 export { useDocumentViewer, type OpenRequest } from './viewer-context.ts'
@@ -23,86 +25,149 @@ const urlWith = (link: ReportLink | null) =>
   `${window.location.pathname}${withReportLink(window.location.search, link)}${window.location.hash}`
 const withFragment = (hash: string) => `${window.location.pathname}${window.location.search}${hash}`
 
-/**
- * How many of the viewer's own intents (open, enlarge) the current history entry stands on: each entry the viewer
- * pushes carries its depth in `history.state`. An entry anyone else wrote (the router's, a deep link) carries none,
- * so Back from it is never the viewer's to take.
- */
-function viewerDepth(): number {
-  const state: unknown = window.history.state
-  if (typeof state !== 'object' || state === null || !('sophiaReport' in state)) return 0
-  return typeof state.sophiaReport === 'number' ? state.sophiaReport : 0
+function reportState() {
+  const value: unknown = window.history.state
+  const state = value !== null && typeof value === 'object' ? value : {}
+  const depth: unknown = Reflect.get(state, 'sophiaReport')
+  const entry: unknown = Reflect.get(state, 'reportEntry')
+  const parents: unknown = Reflect.get(state, 'reportParents')
+  return {
+    state,
+    depth: typeof depth === 'number' ? depth : 0,
+    entry: typeof entry === 'string' ? entry : null,
+    parents: Array.isArray(parents) ? parents.filter((parent): parent is string => typeof parent === 'string') : [],
+  }
+}
+
+/** Mark the entry being left so a History API step can recognise its exact destination too. */
+function pushReport(next: ReportLink | null) {
+  const { state, depth, entry, parents } = reportState()
+  const key = entry ?? globalThis.crypto.randomUUID()
+  if (entry === null) window.history.replaceState({ ...state, reportEntry: key }, '')
+  window.history.pushState({ sophiaReport: depth + 1, reportParents: [...parents, key] }, '', urlWith(next))
+}
+
+type AfterClose = () => void
+type CloseReport = (after?: AfterClose) => void
+
+interface PendingReportStep {
+  landed: () => boolean
+  clearFragment: () => void
+  landing: { link: ReportLink | null } | null
+  after: AfterClose | undefined
+}
+
+/** A traversal owns its deferred work until that entry is reached or another navigation takes over. */
+function useReportTraversal(setLink: (link: ReportLink | null) => void) {
+  const pending = useRef<PendingReportStep | null>(null)
+  const cancel = useCallback(() => {
+    pending.current?.clearFragment()
+    pending.current = null
+  }, [])
+
+  useEffect(() => {
+    const navigation = ownHistory()
+    const onEntryChange = () => {
+      if (pending.current && !pending.current.landed()) cancel()
+    }
+    const onPop = () => {
+      const current = pending.current
+      if (!current?.landed()) {
+        cancel()
+        setLink(here())
+        return
+      }
+      const kept = keptFragment.take()
+      cancel()
+      if (current.landing) window.history.replaceState(null, '', urlWith(current.landing.link))
+      if (kept !== null) window.history.replaceState(window.history.state, '', withFragment(kept))
+      setLink(current.landing ? current.landing.link : here())
+      current.after?.()
+    }
+    navigation?.addEventListener?.('currententrychange', onEntryChange)
+    window.addEventListener('popstate', onPop)
+    window.addEventListener(ADDRESS_MOVED, cancel)
+    window.addEventListener('pagehide', cancel)
+    return () => {
+      navigation?.removeEventListener?.('currententrychange', onEntryChange)
+      window.removeEventListener('popstate', onPop)
+      window.removeEventListener(ADDRESS_MOVED, cancel)
+      window.removeEventListener('pagehide', cancel)
+      cancel()
+    }
+  }, [setLink, cancel])
+
+  const begin = useCallback(
+    (step: ReportTraversal, landing: PendingReportStep['landing'], after?: AfterClose) => {
+      cancel()
+      const current = {
+        landed: step.landed,
+        clearFragment: keptFragment.note(window.location.hash, step.landed),
+        landing,
+        after,
+      }
+      pending.current = current
+      step.run(() => {
+        if (pending.current === current) cancel()
+      })
+    },
+    [cancel],
+  )
+  return { begin, cancel }
 }
 
 /** The open report as the address bar holds it, and the history entries the viewer added for it. */
 function useReportHistory(projectId: string) {
   const [link, setLink] = useState<ReportLink | null>(here)
-  // Where a Back must land when the viewer added fewer entries than the step needs (a deep link then enlarged).
-  const landing = useRef<{ link: ReportLink | null } | null>(null)
-  useEffect(() => {
-    const onPop = () => {
-      const then = landing.current
-      landing.current = null
-      if (then) window.history.replaceState(null, '', urlWith(then.link))
-      // The viewer's own step Back: the fragment on screen when it stepped, so only the report changes.
-      const kept = keptFragment.take()
-      if (kept !== null) window.history.replaceState(window.history.state, '', withFragment(kept))
-      setLink(then ? then.link : here())
-    }
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-  }, [])
-  // Another project: the router dropped the report's parameters. The project back in sight after the places, where it
-  // was kept for its call: the address is the places' then, and a report it no longer names stays closed (LFE-02.1).
+  const { begin, cancel } = useReportTraversal(setLink)
+  // When a kept project comes back into sight, read the address for that view.
   const inSight = useContext(ShortcutScope)
   useEffect(() => {
     if (inSight) setLink(here())
   }, [projectId, inSight])
 
-  const write = useCallback((next: ReportLink | null, push: boolean) => {
-    if (push) window.history.pushState({ sophiaReport: viewerDepth() + 1 }, '', urlWith(next))
-    else window.history.replaceState(next ? window.history.state : null, '', urlWith(next))
-    setLink(next)
-  }, [])
-
-  /** Back as far as `steps` of the viewer's own entries, or in place when the current entry is not one of them. */
-  const back = useCallback(
-    (steps: number, otherwise: ReportLink | null) => {
-      const n = Math.min(steps, viewerDepth())
-      if (n === 0) {
-        write(otherwise, false)
-        return
-      }
-      if (n < steps) landing.current = { link: otherwise }
-      // Where the step lands: its depth among the viewer's entries (an entry of anyone else's is 0).
-      const lands = viewerDepth() - n
-      keptFragment.note(window.location.hash, () => viewerDepth() === lands)
-      window.history.go(-n)
+  const write = useCallback(
+    (next: ReportLink | null, push: boolean) => {
+      cancel()
+      if (push) pushReport(next)
+      else window.history.replaceState(next ? window.history.state : null, '', urlWith(next))
+      setLink(next)
     },
-    [write],
+    [cancel],
   )
-  /** Out of the address in the link's entry, not one of the viewer's own: a later close never steps back over it. */
-  const leave = useCallback((push: boolean) => {
-    if (push) window.history.pushState(null, '', urlWith(null))
-    else window.history.replaceState(null, '', urlWith(null))
-    setLink(null)
-  }, [])
+  const back = useCallback(
+    (steps: number, otherwise: ReportLink | null, after?: AfterClose) => {
+      const { depth, parents } = reportState()
+      const n = Math.min(steps, depth)
+      const target = parents.at(-n)
+      const step = n === 0 ? null : stepBack(n, target ? () => reportState().entry === target : null)
+      if (step) begin(step, n < steps ? { link: otherwise } : null, after)
+      else {
+        write(otherwise, false)
+        after?.()
+      }
+    },
+    [begin, write],
+  )
+  const leave = useCallback(
+    (push: boolean) => {
+      cancel()
+      if (push) window.history.pushState(null, '', urlWith(null))
+      else window.history.replaceState(null, '', urlWith(null))
+      setLink(null)
+    },
+    [cancel],
+  )
   return { link, write, back, leave }
 }
 
-/**
- * Leaving the report for elsewhere in the project: where it covers the page (a phone, the full page) it closes first.
- * Closing steps Back over the viewer's own entries: what comes after waits for that, or Back would take it away.
- */
-function useLeaveFor(link: ReportLink | null, close: () => void) {
+/** In a covering pane, wait for the viewer's intended close before opening something underneath it. */
+function useLeaveFor(link: ReportLink | null, close: CloseReport) {
   return useCallback(
-    (after: () => void) => {
+    (after: AfterClose) => {
       const covers = link?.size === 'full' || window.matchMedia('(width <= 760px)').matches
-      if (!link || !covers) return after()
-      const depth = viewerDepth()
-      if (depth > 0) window.addEventListener('popstate', () => after(), { once: true })
-      close()
-      if (depth === 0) after()
+      if (link && covers) close(after)
+      else after()
     },
     [link, close],
   )
@@ -112,7 +177,7 @@ function useLeaveFor(link: ReportLink | null, close: () => void) {
 function useViewerApi(
   open: ViewerApi['open'],
   link: ReportLink | null,
-  close: () => void,
+  close: CloseReport,
   leave: ViewerApi['leave'],
 ): ViewerApi {
   const leaveFor = useLeaveFor(link, close)
@@ -151,9 +216,9 @@ interface Props {
  * goes back to if that opener leaves the page (Codex P2 on #448).
  */
 function useOpener() {
-  const opener = useRef<HTMLElement | null>(null)
+  const opener = useRef<ViewerOpener | null>(null)
   const [asked, setAsked] = useState(0)
-  const noteOpener = useCallback((returnFocus?: HTMLElement) => {
+  const noteOpener = useCallback((returnFocus?: ViewerOpener) => {
     const active = document.activeElement
     opener.current = returnFocus ?? (active instanceof HTMLElement ? active : null)
     setAsked((n) => n + 1)
@@ -171,7 +236,7 @@ export function DocumentViewerProvider(props: Props) {
   if (!link && section) setSection(null)
   const { noteOpener, ...openedBy } = useOpener()
   const open = useCallback(
-    (r: OpenRequest, returnFocus?: HTMLElement) => {
+    (r: OpenRequest, returnFocus?: ViewerOpener) => {
       noteOpener(returnFocus)
       closePanel()
       setTab(r.tab ?? 'document')
@@ -182,7 +247,8 @@ export function DocumentViewerProvider(props: Props) {
     },
     [closePanel, link, noteOpener, write],
   )
-  const close = useCallback(() => back(link?.size === 'full' ? 2 : 1, null), [back, link?.size])
+  const steps = link?.size === 'full' ? 2 : 1
+  const close = useCallback((after?: AfterClose) => back(steps, null, after), [back, steps])
   const api = useViewerApi(open, link, close, leave)
   // One pane at a time, by what changed: the side panel opened over the report, so the report gives way; a report came
   // (Back or Forward) while the panel was open, so the panel gives way.
@@ -210,7 +276,7 @@ export function DocumentViewerProvider(props: Props) {
           onFormat={(format) => write({ ...link, format }, false)}
           onEnlarge={() => write({ ...link, size: 'full' }, true)}
           onStepDown={() => (link.size === 'full' ? back(1, { ...link, size: 'side' }) : close())}
-          onClose={close}
+          onClose={() => close()}
           onChat={openChat}
           chatUnread={chatUnread ?? false}
           call={call}

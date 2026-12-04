@@ -89,8 +89,12 @@ let noted: { hash: string; landed: () => boolean } | null = null
  * the step was to land (`landed`), and gone at the next move either way, so it outlives no step (review on this branch).
  */
 export const keptFragment = {
-  note: (hash: string, landed: () => boolean): void => {
-    noted = { hash, landed }
+  note: (hash: string, landed: () => boolean): (() => void) => {
+    const current = { hash, landed }
+    noted = current
+    return () => {
+      if (noted === current) noted = null
+    }
   },
   /** The address's fragment, or the one noted for it while a step is writing it. */
   of: (hash: string): string => (noted?.landed() ? noted.hash : hash),
