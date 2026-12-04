@@ -14,9 +14,11 @@ export interface OpenRequest {
   section?: string
 }
 
+export type ViewerOpener = HTMLElement | (() => HTMLElement | null)
+
 export interface ViewerApi {
-  /** Supply a return target when opening removes the original control. */
-  open: (request: OpenRequest, returnFocus?: HTMLElement) => void
+  /** Supply a return target, or resolve it on close when the opening control can be replaced. */
+  open: (request: OpenRequest, returnFocus?: ViewerOpener) => void
   /** The report on screen now, or null: what was opened elsewhere needn't be offered again. */
   shown: string | null
   /**

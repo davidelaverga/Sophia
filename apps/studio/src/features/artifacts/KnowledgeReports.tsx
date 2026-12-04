@@ -297,6 +297,16 @@ function RefusedCard({ card, identity }: Pick<CardProps, 'card' | 'identity'>) {
   )
 }
 
+/** A search can replace the cards while a report is open. Return to its replacement or to the same shelf's search. */
+function coverOpener(button: HTMLButtonElement, artifactId: string): () => HTMLElement | null {
+  const shelf = button.closest('.knowledge')
+  const cover = `[data-report-cover-for="${CSS.escape(artifactId)}"]`
+  return () => {
+    if (button.isConnected) return button
+    return shelf?.querySelector<HTMLElement>(cover) ?? shelf?.querySelector<HTMLElement>('input[type=search]') ?? null
+  }
+}
+
 function ShownCard({ card, showProject, editable, identity }: CardProps) {
   const viewer = useDocumentViewer()
   const client = useQueryClient()
@@ -311,9 +321,13 @@ function ShownCard({ card, showProject, editable, identity }: CardProps) {
           <button
             type="button"
             className="report-cover-open"
+            data-report-cover-for={card.artifactId}
             aria-label={`Open ${card.title}, HTML page`}
-            onClick={() =>
-              viewer?.open({ artifactId: card.artifactId, versionId: card.currentVersionId, format: 'html' })
+            onClick={(event) =>
+              viewer?.open(
+                { artifactId: card.artifactId, versionId: card.currentVersionId, format: 'html' },
+                coverOpener(event.currentTarget, card.artifactId),
+              )
             }
           >
             <span className="report-cover-tag">HTML</span>
