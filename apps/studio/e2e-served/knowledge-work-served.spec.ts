@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test'
 
 function need(name: string): string {
   const value = process.env[`SOPHIA_KNOWLEDGE_WORK_${name}`]
@@ -49,13 +49,30 @@ async function openQuestion(page: Page, draft: string, text: string) {
 async function sourcesInWork(page: Page, words: string) {
   const answer = page.locator('.conv-msg.sophia').filter({ hasText: words })
   const knowledge = answer.getByRole('link', { name: 'Knowledge passage' })
-  const code = answer.getByRole('link', { name: /GitHub fixture/ })
+  const code = answer.getByRole('button', { name: /GitHub fixture/ })
   await expect(knowledge).toHaveAttribute('href', new RegExp(`version=${seed.versionId}&passage=\\d+\\.\\d+\\.\\d+`))
-  await expect(code).toHaveAttribute(
-    'href',
-    /https:\/\/github\.com\/sophia-fixtures\/render-flow\/blob\/9d41c423bb1f8edf72386fe00182790e1ea3a157\/src\/report-flow\.ts#L2-L5$/u,
-  )
+  await expect(code).toBeVisible()
   return { knowledge, code }
+}
+
+async function openGitHubSource(page: Page, code: Locator) {
+  const source = page.waitForResponse(
+    (response) => response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/source-excerpt'),
+  )
+  await code.click()
+  expect((await source).status()).toBe(200)
+  const sheet = page.getByRole('dialog', { name: 'GitHub fixture source' })
+  await expect(sheet).toContainText('9d41c423bb1f8edf72386fe00182790e1ea3a157')
+  await expect(sheet).toContainText('src/report-flow.ts · lines 2–5')
+  await expect(sheet).toContainText(
+    'https://github.com/sophia-fixtures/render-flow/blob/9d41c423bb1f8edf72386fe00182790e1ea3a157/src/report-flow.ts#L2-L5',
+  )
+  await expect(sheet.getByLabel('Source excerpt')).toContainText(
+    'Studio submits an authenticated report request to the API.',
+  )
+  await expect(sheet.getByRole('link')).toHaveCount(0)
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  await expect(code).toBeFocused()
 }
 
 test('served Work · the named conversation saves the answer and both sources across reload', async ({ page }) => {
@@ -76,10 +93,8 @@ test('served Work · the named conversation saves the answer and both sources ac
   await expect(page.getByText(text, { exact: true })).toHaveCount(1)
   await expect(compose(page)).toHaveValue(draft)
   expect(writes).toEqual([endpoint])
-  const github = await code.getAttribute('href')
-  const attempted = page.context().waitForEvent('request', (request) => request.url() === github)
-  await code.click()
-  expect((await attempted).url()).toBe(github)
+  await openGitHubSource(page, code)
+  await openGitHubSource(page, code)
   await knowledge.click()
   await expect(page.locator('.md [data-linked]')).toBeFocused()
   await expect(page.locator('.md [data-linked]')).toContainText(seed.passage)

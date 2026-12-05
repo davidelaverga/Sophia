@@ -965,7 +965,7 @@ function MessageItem(props: {
         <div className="conv-msg-body">
           <MessageWords words={words} sophia={sophia} />
           {sophia && at}
-          <WorkMessageEvidence message={m} projectId={props.withdraw.projectId} />
+          <WorkMessageEvidence message={m} work={props.withdraw} />
           {ended && <p className="conv-ask-ended">{ended}</p>}
           {side && acts}
         </div>

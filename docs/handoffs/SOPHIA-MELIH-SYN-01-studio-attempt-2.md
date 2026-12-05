@@ -24,15 +24,16 @@ idempotency key in the open sheet or through the normal conversation's **Send** 
 local held-write restore refuses a malformed passage rather than recovering it as a legacy record-only send.
 
 A stored Sophia reply exposes **Knowledge passage** and **GitHub fixture** links. The first reopens the exact version
-and locator. The second requires the receipt's SHA, path and lines to match an HTTPS GitHub permalink. The Studio
-uses the server's receipt projection and normal authorization reads. No Work request goes through Room Chat.
+and locator. **GitHub fixture** opens a source sheet using a fresh authenticated GET for that saved answer. It checks
+the returned receipt against the stored coordinates and displays the bounded excerpt with the canonical permalink
+as text. Closing discards the excerpt. No Work request goes through Room Chat.
 
 ## Author check and seed requirements
 
 Run the following against the ordinary loopback Studio build connected to its real local API and disposable
 PostgreSQL database, using the API lane's synthetic seed. The test expects the normal **Synthetic report delivery**
 thread, its editor identity, a published two-day v1 report and the normal fixture range 2–5. It blocks all nonlocal
-requests, including the GitHub click after recording its destination. It drops a single browser response only after
+requests and verifies that repeated GitHub fixture clicks read the authenticated local API. It drops a single browser response only after
 the real API accepts it to exercise reload recovery. No provider, GitHub service or hosted data is required.
 
 ```sh

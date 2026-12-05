@@ -1820,8 +1820,16 @@
   font-size: var(--type-small);
   overflow-wrap: anywhere;
 }
-.work-source-commit {
-  display: block;
-  color: var(--text-2);
-  font-family: var(--mono);
+.work-source-excerpt {
+  overflow-wrap: anywhere;
+}
+.work-source-excerpt dd {
+  margin: 0 0 8px;
+}
+.work-source-excerpt pre {
+  overflow-x: auto;
+  padding: 12px;
+  background: var(--plane-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
 }
