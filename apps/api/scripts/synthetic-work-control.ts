@@ -38,9 +38,42 @@ async function evidence(db: pg.Pool, projectId: string): Promise<void> {
   console.log(JSON.stringify({ work: rows, counts: counts.rows[0] }))
 }
 
+/** Probe the formatter used by native Work context, without admitting or launching a native attempt. */
+async function context(db: pg.Pool, projectId: string, answerId: string): Promise<void> {
+  const { rows } = await db.query<{
+    sawNeutralMarker: boolean
+    sawDerivedAnswer: boolean
+    assemblerCanReadSidecar: boolean
+  }>(
+    `SELECT position('Source-bound Work reply.' in native.o_text)>0 AS "sawNeutralMarker",
+       coalesce(position(sophia.conversation_context_quoted(b.body) in native.o_text)>0,false) AS "sawDerivedAnswer",
+       has_table_privilege('sophia_conversation_assembler','sophia.conversation_source_bound_replies','SELECT')
+        OR has_function_privilege('sophia_conversation_assembler','sophia.read_source_bound_work(uuid,uuid)','EXECUTE') AS "assemblerCanReadSidecar"
+      FROM sophia.conversation_source_bound_replies b JOIN sophia.conversation_replies r
+        ON r.project_id=b.project_id AND r.id=b.reply_id
+      JOIN sophia.conversation_messages m ON m.project_id=r.project_id AND m.id=r.answer_id AND m.body IS NOT NULL
+      CROSS JOIN LATERAL sophia.conversation_context_message(
+        jsonb_populate_record(r,jsonb_build_object('cutoff_seq',m.seq+1)),m.id,false
+      ) native
+      WHERE b.project_id=$1 AND m.id=$2`,
+    [projectId, answerId],
+  )
+  if (!rows[0]) throw new Error('Synthetic Work answer unavailable for the context probe')
+  console.log(JSON.stringify(rows[0]))
+}
+
 async function mode(db: pg.Pool, projectId: string, arg: string | undefined): Promise<void> {
   if (!arg || !modes.includes(arg)) throw new Error('Unknown synthetic provider mode')
   await db.query('UPDATE sophia.synthetic_work_repositories SET mode=$2 WHERE project_id=$1', [projectId, arg])
+}
+
+function setMembership(db: pg.Pool, session: SyntheticWorkSession, active: boolean) {
+  const editorId = session.identities.find(({ role }) => role === 'editor')?.actorId
+  if (!editorId) throw new Error('Synthetic editor missing')
+  return db.query(
+    'UPDATE sophia.project_members SET active=$3,revision=revision+1 WHERE project_id=$1 AND actor_id=$2 AND active<>$3',
+    [session.project.projectId, editorId, active],
+  )
 }
 
 async function changeScope(db: pg.Pool, session: SyntheticWorkSession, action: string, allow: boolean) {
@@ -86,7 +119,7 @@ async function changeScope(db: pg.Pool, session: SyntheticWorkSession, action: s
 const [path, action, arg] = process.argv.slice(2)
 if (!path || !action)
   throw new Error(
-    'Usage: synthetic-work-control.ts <session> <evidence|publish-v2|mode|github|repo|ref|grant|knowledge|digest> [value]',
+    'Usage: synthetic-work-control.ts <session> <evidence|context|publish-v2|mode|member|github|repo|ref|grant|knowledge|digest> [value]',
   )
 const session = readSession(path)
 const db = new pg.Pool({ connectionString: session.ownerUrl })
@@ -98,8 +131,10 @@ try {
   )
   if (!scope.rows[0]?.ok) throw new Error('Synthetic Work fixture not found')
   if (action === 'evidence') await evidence(db, projectId)
+  else if (action === 'context' && arg) await context(db, projectId, arg)
   else if (action === 'publish-v2') await publishWorkV2(db, session)
   else if (action === 'mode') await mode(db, projectId, arg)
+  else if ((arg === 'allow' || arg === 'deny') && action === 'member') await setMembership(db, session, arg === 'allow')
   else if (arg === 'allow' || arg === 'deny') await changeScope(db, session, action, arg === 'allow')
   else throw new Error('Expected allow or deny for a scope control')
 } finally {

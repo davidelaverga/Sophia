@@ -418,6 +418,19 @@ it('opens the exact saved code citation with fresh authority and keeps the origi
     assert.equal(blocked.statusCode, status, role)
     assert.doesNotMatch(blocked.body, /excerpt|published to production/)
   }
+  const setMemberActive = (active: boolean) =>
+    owner.query('UPDATE sophia.project_members SET active=$3,revision=revision+1 WHERE project_id=$1 AND actor_id=$2', [
+      projectId,
+      auth.actors.editor,
+      active,
+    ])
+  await setMemberActive(false)
+  assert.equal((await openCode(answerId)).statusCode, 422)
+  const fromAdmin = (await history('admin')).json<ConversationMessagePage>().messages.find((m) => m.id === answerId)
+  assert.equal(fromAdmin?.text, null)
+  assert.equal(fromAdmin?.sourceReceipts, undefined)
+  await setMemberActive(true)
+  assert.equal((await openCode(answerId)).statusCode, 200)
   await setActive(false)
   const revoked = await openCode(answerId)
   assert.equal(revoked.statusCode, 422)

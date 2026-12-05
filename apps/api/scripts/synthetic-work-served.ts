@@ -8,6 +8,7 @@ import { createPool, checkRoleSafety } from '@sophia/persistence'
 import { createTestDatabase } from '@sophia/test-support'
 import pg from 'pg'
 import { buildApp } from '../src/app.ts'
+import type { FastifyInstance } from 'fastify'
 import { seedSyntheticWork, syntheticWorkAuth } from './synthetic-work-seed.ts'
 import { localFixtureDatabase, privateSessionPath, type SyntheticWorkSession } from './synthetic-work-session.ts'
 
@@ -76,23 +77,25 @@ const studioPort = portOf(values['studio-port'])
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 if (execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim())
   throw new Error('Use a clean fixture integration checkout')
-const output = mkdtempSync(join(dirname(sessionPath), 'studio-'))
 const db = await createTestDatabase(undefined, { assembler: false })
 const owner = new pg.Pool({ connectionString: db.ownerUrl })
 const pool = createPool(db.apiUrl)
-const auth = await syntheticWorkAuth()
-const app = buildApp({
-  pool,
-  verifyActor: auth.verifyActor,
-  commit,
-  conversations: true,
-  conversationInputs: true,
-  conversationInputAddressing: true,
-  syntheticSourceBoundWork: true,
-})
 let studio: ChildProcess | undefined
+let app: FastifyInstance | undefined
+let output: string | undefined
 let wroteSession = false
 try {
+  output = mkdtempSync(join(dirname(sessionPath), 'studio-'))
+  const auth = await syntheticWorkAuth()
+  app = buildApp({
+    pool,
+    verifyActor: auth.verifyActor,
+    commit,
+    conversations: true,
+    conversationInputs: true,
+    conversationInputAddressing: true,
+    syntheticSourceBoundWork: true,
+  })
   await checkRoleSafety(pool)
   const fixture = await seedSyntheticWork(owner, pool, db.ownerUrl, auth.actors)
   const apiOrigin = await app.listen({ host: '127.0.0.1', port: apiPort })
@@ -119,10 +122,13 @@ try {
   })
   if (typeof code === 'number') process.exitCode = code
 } finally {
-  await app.close()
-  await pool.end()
-  await owner.end()
-  await db.drop()
-  if (wroteSession) rmSync(sessionPath, { force: true })
-  rmSync(output, { recursive: true, force: true })
+  try {
+    await app?.close()
+    await pool.end()
+    await owner.end()
+    await db.drop()
+  } finally {
+    if (wroteSession) rmSync(sessionPath, { force: true })
+    if (output) rmSync(output, { recursive: true, force: true })
+  }
 }
