@@ -3,6 +3,7 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createPool, checkRoleSafety } from '@sophia/persistence'
 import { createTestDatabase } from '@sophia/test-support'
@@ -45,26 +46,12 @@ function launchStudio(session: SyntheticWorkSession, output: string, port: numbe
   const env = studioEnvironment(session)
   const cwd = join(process.cwd(), 'apps/studio')
   const vite = join(cwd, 'node_modules/vite/bin/vite.js')
-  execFileSync(process.execPath, [vite, 'build', '--mode', 'development', '--outDir', output], {
-    cwd,
-    env,
-    stdio: 'inherit',
-  })
+  const config = fileURLToPath(new URL('./synthetic-work-vite.config.ts', import.meta.url))
+  const options = ['--config', config, '--mode', 'development', '--outDir', output]
+  execFileSync(process.execPath, [vite, 'build', ...options], { cwd, env, stdio: 'inherit' })
   return spawn(
     process.execPath,
-    [
-      vite,
-      'preview',
-      '--mode',
-      'development',
-      '--outDir',
-      output,
-      '--host',
-      '127.0.0.1',
-      '--port',
-      String(port),
-      '--strictPort',
-    ],
+    [vite, 'preview', ...options, '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
     { cwd, env, stdio: 'inherit' },
   )
 }
