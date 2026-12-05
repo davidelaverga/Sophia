@@ -463,8 +463,44 @@ describe('withdrawal and erasure', () => {
   })
 })
 
-/** A security-definer function's expected API grant, no worker or public grant, and its fixed search path. */
-const definer = (api: boolean) => [api, false, false, true, 'search_path=pg_catalog, sophia, pg_temp']
+/** A security-definer function's API grant, denied worker/assembler/public execution, and fixed search path. */
+const definer = (api: boolean) => [api, false, false, false, true, 'search_path=pg_catalog, sophia, pg_temp']
+
+async function assertInputWriterPrivileges(record: string, sendWrapper: string, directWriters: readonly string[]) {
+  const apiWriters = [sendWrapper, ...directWriters]
+  const acl = await owner<{
+    sig: string
+    api: boolean
+    worker: boolean
+    assembler: boolean
+    pub: boolean
+    definer: boolean
+    config: string
+    body: string
+  }>(
+    `SELECT p.oid::regprocedure::text AS sig, has_function_privilege('sophia_api',p.oid,'EXECUTE') AS api,
+            has_function_privilege('sophia_worker',p.oid,'EXECUTE') AS worker,
+            has_function_privilege('sophia_conversation_assembler',p.oid,'EXECUTE') AS assembler,
+            has_function_privilege('public',p.oid,'EXECUTE') AS pub, p.prosecdef AS definer,
+            array_to_string(p.proconfig, ',') AS config, p.prosrc AS body
+       FROM pg_proc p WHERE p.oid = ANY($1::regprocedure[])`,
+    [[record, ...apiWriters]],
+  )
+  const privilegesBySignature = new Map(
+    acl.map((f) => [f.sig, [f.api, f.worker, f.assembler, f.pub, f.definer, f.config]]),
+  )
+  assert.equal(privilegesBySignature.size, acl.length, 'Duplicate signatures in the input writer ACL')
+  assert.deepEqual(
+    privilegesBySignature,
+    new Map([[record, definer(false)], ...apiWriters.map((writer) => [writer, definer(true)] as const)]),
+  )
+  const wrapper = acl.find((f) => f.sig === sendWrapper)
+  assert.equal(
+    wrapper?.body.trim().replace(/\s+/gu, ' '),
+    'SELECT sophia.send_conversation_addressed_input(p_conversation,p_key,p_contract,p_text,p_name,p_mentions, ' +
+      'p_reply_target,p_artifact_version,NULL::jsonb)',
+  )
+}
 
 describe('who reads input metadata, and who may write it', () => {
   const readAs = (actor: string, projectId: string) =>
@@ -521,7 +557,7 @@ describe('who reads input metadata, and who may write it', () => {
   it('only an internal helper inserts input rows, no login may call it, and only the four input writers reach it', async () => {
     const inserting = await owner<{ sig: string }>(
       `SELECT p.oid::regprocedure::text AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-        WHERE n.nspname='sophia' AND p.prosrc ~ 'INSERT INTO sophia\\.saved_conversation_inputs' ORDER BY 1`,
+        WHERE n.nspname='sophia' AND p.prosrc ~ 'INSERT INTO sophia\\.saved_conversation_inputs'`,
     )
     const RECORD = 'sophia.conversation_input_record(uuid,text,text,jsonb,sophia.conversation_messages,text)'
     assert.deepEqual(
@@ -530,37 +566,17 @@ describe('who reads input metadata, and who may write it', () => {
     )
     const callers = await owner<{ sig: string }>(
       `SELECT p.oid::regprocedure::text AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-        WHERE n.nspname='sophia' AND p.prosrc ~ 'conversation_input_record\\(' ORDER BY 1`,
+        WHERE n.nspname='sophia' AND p.prosrc ~ 'conversation_input_record\\('`,
     )
+    const SEND_WRAPPER = 'sophia.send_conversation_addressed_input(uuid,text,text,text,text,jsonb,uuid,uuid)'
     const WRITERS = [
-      'sophia.send_conversation_addressed_input(uuid,text,text,text,text,jsonb,uuid,uuid)',
+      'sophia.send_conversation_addressed_input(uuid,text,text,text,text,jsonb,uuid,uuid,jsonb)',
       'sophia.send_conversation_input(uuid,text,text,text,text)',
       'sophia.start_conversation_addressed_input(uuid,text,text,text,text,text,jsonb,uuid)',
       'sophia.start_conversation_input(uuid,text,text,text,text,text)',
     ]
-    assert.deepEqual(
-      callers.map((r) => r.sig),
-      WRITERS,
-    )
-    const acl = await owner<{
-      sig: string
-      api: boolean
-      worker: boolean
-      pub: boolean
-      definer: boolean
-      config: string
-    }>(
-      `SELECT p.oid::regprocedure::text AS sig, has_function_privilege('sophia_api',p.oid,'EXECUTE') AS api,
-              has_function_privilege('sophia_worker',p.oid,'EXECUTE') AS worker,
-              has_function_privilege('public',p.oid,'EXECUTE') AS pub, p.prosecdef AS definer,
-              array_to_string(p.proconfig, ',') AS config
-         FROM pg_proc p WHERE p.oid = ANY($1::regprocedure[]) ORDER BY 1`,
-      [[RECORD, ...WRITERS]],
-    )
-    assert.deepEqual(
-      acl.map((f) => [f.sig, f.api, f.worker, f.pub, f.definer, f.config]),
-      [[RECORD, ...definer(false)], ...WRITERS.map((writer) => [writer, ...definer(true)])],
-    )
+    assert.deepEqual(callers.map((r) => r.sig).toSorted(), WRITERS.toSorted())
+    await assertInputWriterPrivileges(RECORD, SEND_WRAPPER, WRITERS)
   })
 })
 

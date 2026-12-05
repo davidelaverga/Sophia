@@ -2722,12 +2722,50 @@ const LATER_0067 = {
   ],
   triggers: ['conversation_grants.conversation_grants_execution_kept'],
 }
-const notLater = (kind: 'columns' | 'constraints' | 'triggers', name: string) => (row: Record<string, unknown>) =>
-  !LATER_0067[kind].includes(`${String(row.relname)}.${String(row[name])}`)
+const WORK_0145 = { relation: 'conversation_source_bound_replies', scrubTrigger: 'scrub_source_bound_work' } as const
+
+const notLater = (kind: 'columns' | 'constraints' | 'triggers', name: string) => (row: Record<string, unknown>) => {
+  const qualified = `${String(row.relname)}.${String(row[name])}`
+  return (
+    !LATER_0067[kind].includes(qualified) &&
+    (kind !== 'triggers' || qualified !== `conversation_messages.${WORK_0145.scrubTrigger}`)
+  )
+}
+
+async function assertWork0145Additions(c: pg.Client) {
+  const { rows: sidecar } = await c.query(
+    `SELECT t.relkind AS kind,t.relrowsecurity AS rls,
+       ARRAY(SELECT name FROM unnest(ARRAY['sophia_api','sophia_worker','sophia_conversation_assembler','public']) AS r(name)
+         WHERE has_table_privilege(r.name::name,t.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')) AS grants
+      FROM pg_class t WHERE t.oid=to_regclass($1)`,
+    [`sophia.${WORK_0145.relation}`],
+  )
+  assert.deepEqual(sidecar, [{ kind: 'r', rls: true, grants: [] }])
+  const { rows: trigger } = await c.query(
+    `SELECT g.tgenabled AS enabled,g.tgisinternal AS internal,pg_get_triggerdef(g.oid,true) AS definition,
+            p.prosecdef AS definer,p.proconfig AS config
+      FROM pg_trigger g JOIN pg_proc p ON p.oid=g.tgfoid
+      WHERE g.tgrelid='sophia.conversation_messages'::regclass AND g.tgname=$1`,
+    [WORK_0145.scrubTrigger],
+  )
+  assert.deepEqual(trigger, [
+    {
+      enabled: 'O',
+      internal: false,
+      definition:
+        'CREATE TRIGGER scrub_source_bound_work AFTER UPDATE OF body ON sophia.conversation_messages ' +
+        'FOR EACH ROW WHEN (old.body IS NOT NULL AND new.body IS NULL AND new.reply_id IS NOT NULL) ' +
+        'EXECUTE FUNCTION sophia.scrub_source_bound_work()',
+      definer: true,
+      config: ['search_path=pg_catalog, sophia, pg_temp'],
+    },
+  ])
+}
 
 async function promotedRelations(c: pg.Client) {
+  const laterRelations = [...LATER_0067.relations, WORK_0145.relation].map((r) => `'${r}'`).join(',')
   const selected = `n.nspname='sophia' AND t.relname LIKE 'conversation_%'
-    AND t.relname NOT IN ('conversation_executions','conversation_cancellations',${LATER_0067.relations.map((r) => `'${r}'`).join(',')})`
+    AND t.relname NOT IN ('conversation_executions','conversation_cancellations',${laterRelations})`
   const result: Record<string, unknown> = {}
   result.constraints = (
     await c.query(`SELECT t.relname,k.conname,k.contype,k.convalidated,
@@ -2811,6 +2849,8 @@ describe('CON migration preservation (real PostgreSQL)', () => {
   })
 
   it('preserves promoted columns, constraints, indexes, triggers and RLS against the sealed candidate tables', async () => {
+    // 0145's sidecar and withdrawal trigger postdate the sealed candidates. Check them before comparing the older schema.
+    await assertWork0145Additions(owner)
     const baseline = await createConversationCandidateDatabase()
     const c = new pg.Client({ connectionString: baseline.ownerUrl })
     await c.connect()

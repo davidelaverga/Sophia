@@ -6,10 +6,10 @@
 // also kept in the tab (held-in-tab.ts), so a reload offers it again under its key (reliability-held-on-reload.md);
 // each draft with words, and its «Ask Sophia», too, so a reload finds it in its composer (drafts-survive-reload.md).
 import { useMemo, useSyncExternalStore } from 'react'
+import type { KnowledgePassage } from '@sophia/contracts'
 import type { ConversationAsk, ConversationStarted, ConversationSummary, MessageAsk } from '../../api/conversations.ts'
 import { DRAFT_MOST, keepHeld, keepTabDrafts, readHeld, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
 import type { DecisionAsk, ProposedMark } from './decide.ts'
-import { readKnowledgePassage } from '../../api/knowledge-work.ts'
 import type { Held } from './held-write.ts'
 import { keptMentions } from '../conversation/mention-view.ts'
 
@@ -209,7 +209,7 @@ function heldAskFrom(value: Record<string, unknown>): MessageAsk | null {
   const ask: MessageAsk = { text, askSophia, ...(addressingVersion === 1 ? { addressingVersion } : {}) }
   if (target !== undefined) ask.replyToMessageId = target
   if (artifactVersionId !== undefined) {
-    if (addressingVersion !== 1 || !versionId(artifactVersionId)) return null
+    if (addressingVersion !== 1 || !isUuid(artifactVersionId)) return null
     ask.artifactVersionId = artifactVersionId
   }
   return restoreHeldDetails(ask, value)
@@ -226,6 +226,29 @@ function restoreHeldPassage(ask: MessageAsk, stored: unknown): boolean {
   ask.knowledgePassage = passage
   return true
 }
+
+/** Restore exact passage coordinates without bringing the signed-in API client into the draft store. */
+function readKnowledgePassage(value: unknown): KnowledgePassage | null {
+  if (!isRecord(value) || value.version !== 1 || !isUuid(value.artifactId) || !isUuid(value.artifactVersionId))
+    return null
+  const at = value.locator
+  if (
+    !isRecord(at) ||
+    !locatorIndex(at.block, 0, 9999) ||
+    !locatorIndex(at.word, 0, 99999) ||
+    !locatorIndex(at.count, 1, 60)
+  )
+    return null
+  return {
+    version: 1,
+    artifactId: value.artifactId,
+    artifactVersionId: value.artifactVersionId,
+    locator: { block: at.block, word: at.word, count: at.count },
+  }
+}
+
+const locatorIndex = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
 
 function restoreHeldMentions(ask: MessageAsk, stored: unknown): boolean {
   if (stored === undefined) return true
@@ -319,20 +342,20 @@ function draftsInTab(
   }
 }
 
-const versionId = (value: unknown): value is string =>
+const isUuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
 
 function readStartArtifact(value: unknown): StartArtifactDrafts {
   if (!isRecord(value) || !isRecord(value.drafts)) return EMPTY_ARTIFACT_DRAFTS
   const drafts = Object.entries(value.drafts).flatMap(([scope, fields]) => {
-    if ((scope !== GENERAL && !versionId(scope)) || !isRecord(fields)) return []
+    if ((scope !== GENERAL && !isUuid(scope)) || !isRecord(fields)) return []
     const { title, text, askSophia } = fields
     if (typeof title !== 'string' || typeof text !== 'string' || typeof askSophia !== 'boolean') return []
     if (title.length > DRAFT_MOST || text.length > DRAFT_MOST) return []
     return [[scope, { title, text, askSophia }] as const]
   })
   return {
-    versionId: versionId(value.versionId) ? value.versionId : null,
+    versionId: isUuid(value.versionId) ? value.versionId : null,
     drafts: Object.fromEntries(drafts.slice(0, DRAFTS_MOST)),
   }
 }
@@ -361,7 +384,7 @@ function readReplyDrafts(value: unknown): Kept['replyDrafts'] {
       )
       const artifact = state.artifactVersionId
       const selected = typeof state.selected === 'string' ? state.selected : null
-      return [[id, { selected, drafts, ...(versionId(artifact) ? { artifactVersionId: artifact } : {}) }]]
+      return [[id, { selected, drafts, ...(isUuid(artifact) ? { artifactVersionId: artifact } : {}) }]]
     }),
   )
 }
