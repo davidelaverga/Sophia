@@ -215,7 +215,9 @@ test('served Work · a fresh excerpt denial hides cached source material before 
   try {
     const refused = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/source-excerpt'))
     await opened.click()
-    expect((await refused).status()).toBe(404)
+    const refusal = await refused
+    expect(refusal.status()).toBe(422)
+    expect(await refusal.json()).toMatchObject({ code: 'not_found' })
     const sheet = page.getByRole('dialog', { name: 'GitHub fixture source' })
     await expect(sheet.getByRole('alert')).toHaveText('This saved source can no longer be read.')
     await expect(sheet.getByLabel('Source excerpt')).toHaveCount(0)

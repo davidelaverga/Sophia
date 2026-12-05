@@ -120,7 +120,7 @@ type ExcerptRead =
 const linesOf = (github: WorkGitHubSourceReceipt): string =>
   github.startLine === github.endLine ? String(github.startLine) : `${github.startLine}–${github.endLine}`
 
-/** A 404 deliberately conceals revoked access as well as a lost source. Fence both views before asking again. */
+/** The API conceals revoked access as a lost source. Fence both views before asking again. */
 export function refreshAfterSourceRefusal(client: QueryClient, work: WorkLocation): void {
   const account = accountOf(work.identity)
   const history = { queryKey: messagesKey(work.conversationId, account), exact: true }
@@ -154,7 +154,8 @@ export function refreshAfterSourceRefusal(client: QueryClient, work: WorkLocatio
 }
 
 const sourceRefusal = (error: unknown) =>
-  error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404)
+  error instanceof ApiError &&
+  (error.code === 'not_found' || error.status === 401 || error.status === 403 || error.status === 404)
 
 export function useWorkSource(work: WorkLocation, messages: readonly ConversationMessage[]) {
   const client = useQueryClient()
