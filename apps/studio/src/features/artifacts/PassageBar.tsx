@@ -4,7 +4,7 @@
 // «Task», under the vision flag, makes it an owned task (PassageTask.tsx).
 // The words are the member's selection, never paraphrased, and go to the shared brief only by their press.
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { ArtifactVersion, KnowledgePassage, MissionReceipt, MissionWithdrawalRequest } from '@sophia/contracts'
 import { getMission, previewMissionWithdrawal, recordMissionEntry, withdrawMissionEntry } from '../../api/mission.ts'
 import { useAdmission } from '../../api/useAdmission.ts'
@@ -32,6 +32,7 @@ export interface SelectedWorkPassage {
 
 /** The selected passage, and where it is in the pane: its top and bottom, its middle, and the top of the pane's body. */
 interface Spot {
+  versionId: string
   text: string
   /** Where it is, for a link to it (passage-link.ts): its first block's words it touches; null when it touches none. */
   locator: Locator | null
@@ -44,6 +45,9 @@ interface Spot {
 
 /** Blocks MarkdownView renders side by side: a passage across two keeps a space between them. */
 const BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote'
+
+/** Work's canonical resolver counts headings and quote containers but resolves only their representable blocks. */
+const WORK_BLOCKS = 'p, li, td, th, pre'
 
 /** The selected words as the member sees them: a citation's number is not in them, and blocks keep a space between. */
 function wordsOf(range: Range): string | null {
@@ -81,7 +85,8 @@ function placedIn(md: Element, range: Range): Pick<Spot, 'locator' | 'quote'> {
   const shape = blockText(block)
   const at = offsetsIn(shape, block, range)
   const locator = at ? locate(index, shape.text, at.from, at.to) : null
-  if (!locator || locator.word > 99999 || !block.contains(range.endContainer)) return { ...absent, locator }
+  if (!locator || !block.matches(WORK_BLOCKS) || locator.word > 99999 || !block.contains(range.endContainer))
+    return { ...absent, locator }
   const exact = findLocated([shape.text], { ...locator, block: 0 })
   return { locator, quote: exact ? shape.text.slice(exact.start, exact.end) : null }
 }
@@ -91,16 +96,19 @@ function placedIn(md: Element, range: Range): Pick<Spot, 'locator' | 'quote'> {
  * scrolled under the head or past the foot, nothing is offered.
  */
 function selectedIn(pane: HTMLElement | null): Spot | null {
-  const range = pane ? rangeIn(pane) : null
-  const passage = range ? wordsOf(range) : null
-  const md = pane?.querySelector('.report-pane-body .md')
-  if (!pane || !range || !passage || !md) return null
+  if (!pane) return null
+  const range = rangeIn(pane)
+  const md = pane.querySelector<HTMLElement>('.report-pane-body .md')
+  if (!range || !md) return null
+  const passage = wordsOf(range)
+  const versionId = md.dataset.reportVersion
+  if (!passage || !versionId) return null
   const at = range.getBoundingClientRect()
   const frame = pane.getBoundingClientRect()
   const floor = (pane.querySelector('.report-pane-body')?.getBoundingClientRect().top ?? frame.top) - frame.top
   const spot = { top: at.top - frame.top, bottom: at.bottom - frame.top, middle: at.left + at.width / 2 - frame.left }
   if (spot.bottom < floor || spot.top > frame.height) return null
-  return { text: passage, ...placedIn(md, range), ...spot, floor }
+  return { versionId, text: passage, ...placedIn(md, range), ...spot, floor }
 }
 
 /** The selection's range, when it lies in the report's text. */
@@ -113,8 +121,16 @@ function rangeIn(pane: HTMLElement): Range | null {
 }
 
 /** The selection as it moves, read once a frame. */
-function useSpot(pane: RefObject<HTMLElement | null>): Spot | null {
+function useSpot(pane: RefObject<HTMLElement | null>, version: ArtifactVersion | undefined): Spot | null {
+  const versionId = version?.id
   const [spot, setSpot] = useState<Spot | null>(null)
+  const capturedFor = useRef(versionId)
+  useLayoutEffect(() => {
+    if (capturedFor.current === versionId) return
+    capturedFor.current = versionId
+    const selection = window.getSelection()
+    if (selection?.anchorNode && pane.current?.contains(selection.anchorNode)) selection.removeAllRanges()
+  }, [pane, versionId])
   useEffect(() => {
     let frame = 0
     const read = () => {
@@ -131,7 +147,7 @@ function useSpot(pane: RefObject<HTMLElement | null>): Spot | null {
       window.removeEventListener('resize', read)
     }
   }, [pane])
-  return spot
+  return spot?.versionId === versionId ? spot : null
 }
 
 /**
@@ -301,8 +317,8 @@ function placedTools(
 export function PassageBar({ pane, version, viewer }: Props) {
   const { projectId, identity, onAsk } = viewer
   const source = sourceOf(version)
-  const spot = useSpot(pane)
-  const work = useWorkTools(version, spot, source, viewer)
+  const spot = useSpot(pane, version)
+  const work = workTools(version, spot, source, viewer)
   const bar = useRef<HTMLDivElement>(null)
   usePlaced(bar, pane, spot)
   const allowed = useNoteAllowed(projectId, identity, !!spot)
@@ -368,41 +384,30 @@ function PassageTools({
   )
 }
 
-function useWorkTools(
+function workTools(
   version: ArtifactVersion | undefined,
   spot: Spot | null,
   source: PassageSource | null,
   { projectId, onAskInWork }: Props['viewer'],
-) {
-  const [unplaced, setUnplaced] = useState(false)
-  const notice =
-    unplaced && !spot ? (
-      <p className="passage-kept" role="status">
-        Select text within one paragraph or heading to ask in Work.
-      </p>
-    ) : null
-  const tools: Tool[] = []
-  if (onAskInWork && version?.projectId === projectId && source && spot) {
-    tools.push({
-      label: 'Ask in Work',
-      act: () => {
-        if (!spot.locator || !spot.quote) return setUnplaced(true)
-        setUnplaced(false)
-        onAskInWork({
-          reference: {
-            version: 1,
-            artifactId: version.artifactId,
-            artifactVersionId: version.id,
-            locator: spot.locator,
-          },
-          quote: spot.quote,
-          title: source.title,
-          versionNumber: source.version,
-        })
-      },
-    })
+): { tools: Tool[]; notice: ReactNode } {
+  if (!onAskInWork || version?.projectId !== projectId || !source || !spot) return { tools: [], notice: null }
+  const { locator, quote } = spot
+  if (!locator || !quote)
+    return {
+      tools: [],
+      notice: (
+        <p className="passage-kept" role="status">
+          Select text within one paragraph, list item, table cell, or code block to ask in Work.
+        </p>
+      ),
+    }
+  const passage: SelectedWorkPassage = {
+    reference: { version: 1, artifactId: version.artifactId, artifactVersionId: version.id, locator },
+    quote,
+    title: source.title,
+    versionNumber: source.version,
   }
-  return { tools, notice }
+  return { tools: [{ label: 'Ask in Work', act: () => onAskInWork(passage) }], notice: null }
 }
 
 const ACTION_LABEL = { retry: 'Try again', undo: 'Undo', 'retry-undo': 'Try again' } as const

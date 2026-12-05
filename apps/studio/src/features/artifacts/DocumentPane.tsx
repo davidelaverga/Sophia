@@ -1123,6 +1123,8 @@ function DocumentTab({ data, onCite, changes, identity }: DocumentTabProps) {
         </p>
       )}
       <MarkdownView
+        key={data.version.id}
+        versionId={data.version.id}
         indexed
         marks={changes.marks}
         report={data.parsed}

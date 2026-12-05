@@ -39,7 +39,7 @@ import { ConversationComposer } from './ConversationComposer.tsx'
 import { HeldConversationRetry, HeldRetryRefusal } from './HeldConversationRetry.tsx'
 import { useComposerMentions } from './composer-mentions.tsx'
 import { dropUnfollowed, readFromOf, shows } from './followed-thread.ts'
-import { WorkMessageEvidence } from './WorkSourceLinks.tsx'
+import { useWorkSource, WorkMessageEvidence, type OpenWorkSource } from './WorkSourceLinks.tsx'
 import { isAddressedWrite, type Held } from './held-write.ts'
 import { replyWait } from './list-data.ts'
 import {
@@ -708,6 +708,7 @@ interface MessagesProps {
 function Messages(props: MessagesProps) {
   const { read, me, onAnswered, onGrown } = props
   const messages = read.data?.pages.toReversed().flatMap((p) => p.messages) ?? []
+  const source = useWorkSource(props.withdraw, messages)
   const waiting = useReplyWait(messages, props.awaiting, readFromOf(read.data, props.awaiting.messageId), onAnswered)
   // Grown at its end (a message, or the wait): an earlier page read above leaves where the reader is.
   const newest = messages.at(-1)?.id
@@ -744,8 +745,10 @@ function Messages(props: MessagesProps) {
           onQuote={props.onQuote}
           onReply={props.onReply}
           withdraw={props.withdraw}
+          onReadSource={source.open}
         />
       )}
+      {source.sheet}
       {waiting && (
         <p className="conv-note conv-answering" role="status">
           <span className="conv-glyph" aria-hidden>
@@ -817,6 +820,7 @@ function MessageList(props: {
   onQuote: ((quote: string) => void) | null
   onReply: ((id: string) => void) | undefined
   withdraw: Withdraw
+  onReadSource: OpenWorkSource
 }) {
   const { messages, me, first, propose } = props
   const now = Date.now()
@@ -836,6 +840,7 @@ function MessageList(props: {
           onQuote={props.onQuote}
           onReply={props.onReply}
           withdraw={props.withdraw}
+          onReadSource={props.onReadSource}
           pressed={pressed === m.id}
           onPress={(row) => {
             setPressed(m.id)
@@ -929,6 +934,7 @@ function MessageItem(props: {
   onQuote: ((quote: string) => void) | null
   onReply: ((id: string) => void) | undefined
   withdraw: Withdraw
+  onReadSource: OpenWorkSource
   pressed: boolean
   onPress: (row: HTMLLIElement | null) => void
 }) {
@@ -965,7 +971,7 @@ function MessageItem(props: {
         <div className="conv-msg-body">
           <MessageWords words={words} sophia={sophia} />
           {sophia && at}
-          <WorkMessageEvidence message={m} work={props.withdraw} />
+          <WorkMessageEvidence message={m} projectId={props.withdraw.projectId} onReadSource={props.onReadSource} />
           {ended && <p className="conv-ask-ended">{ended}</p>}
           {side && acts}
         </div>
