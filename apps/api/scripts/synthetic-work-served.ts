@@ -89,6 +89,7 @@ try {
   const session: SyntheticWorkSession = {
     ...fixture,
     ownerUrl: db.ownerUrl,
+    apiUrl: db.apiUrl,
     databaseName: new URL(db.ownerUrl).pathname.slice(1),
     commit,
     apiOrigin,

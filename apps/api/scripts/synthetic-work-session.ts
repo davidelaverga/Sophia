@@ -8,6 +8,7 @@ export interface SyntheticWorkSession extends SyntheticWorkFixture {
   apiOrigin: string
   studioOrigin: string
   ownerUrl: string
+  apiUrl: string
   databaseName: string
   identities: Awaited<ReturnType<typeof syntheticWorkAuth>>['identities']
 }

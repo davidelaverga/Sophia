@@ -1,8 +1,15 @@
 // Private synthetic test data. API calls use the restricted pool and the ordinary verified actor.
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { SignJWT } from 'jose'
 import type pg from 'pg'
-import { startAddressedConversationInput, withActor } from '@sophia/persistence'
+import {
+  acceptRoomInvitation,
+  createRoomInvitation,
+  readMembership,
+  removeMember,
+  startAddressedConversationInput,
+  withActor,
+} from '@sophia/persistence'
 import { seedProject } from '@sophia/test-support'
 import { createActorVerifier } from '../src/auth.ts'
 import { syntheticGitHubTarget } from '../src/synthetic-github-source.ts'
@@ -13,6 +20,7 @@ export const sampleQuestion =
   'How does a Studio request become a rendered report, and which commit contains the change?'
 export const sampleLocator = { block: 2, word: 0, count: 10 }
 const issuer = 'http://127.0.0.1/synthetic-work-auth'
+const editorEmail = 'synthetic-work-editor@sophia.test'
 
 export async function syntheticWorkAuth() {
   const secret = randomBytes(40).toString('hex')
@@ -28,7 +36,11 @@ export async function syntheticWorkAuth() {
       name: role === 'editor' ? 'Synthetic Member' : `Synthetic ${role}`,
       role,
       actorId: actor,
-      token: await new SignJWT({ role: 'authenticated', is_anonymous: role === 'guest' })
+      token: await new SignJWT({
+        role: 'authenticated',
+        is_anonymous: role === 'guest',
+        ...(role === 'editor' ? { email: editorEmail } : {}),
+      })
         .setProtectedHeader({ alg: 'HS256' })
         .setIssuer(issuer)
         .setSubject(actor)
@@ -137,6 +149,41 @@ export async function seedSyntheticWork(owner: pg.Pool, apiPool: pg.Pool, ownerU
 }
 
 export type SyntheticWorkFixture = Awaited<ReturnType<typeof seedSyntheticWork>>
+
+/** Remove as the seeded admin, or invite as the admin and accept as the original editor. No invitation is delivered. */
+export async function setSyntheticWorkMembership(
+  pool: pg.Pool,
+  { projectId, adminId, editorId }: { projectId: string; adminId: string; editorId: string },
+  active: boolean,
+): Promise<void> {
+  const membership = await withActor(pool, editorId, 'read', (client) => readMembership(client, projectId))
+  if (membership && membership.role !== 'editor') throw new Error('Synthetic editor has a different project role')
+  if (Boolean(membership) === active) return
+  if (!active) {
+    await withActor(pool, adminId, 'write', (client) => removeMember(client, projectId, editorId, randomUUID()))
+    return
+  }
+
+  const tokenSha256 = createHash('sha256').update(randomBytes(32)).digest()
+  await withActor(pool, adminId, 'write', (client) =>
+    createRoomInvitation(client, {
+      projectId,
+      id: randomUUID(),
+      idempotencyKey: randomUUID(),
+      tokenSha256,
+      request: {
+        kind: 'member',
+        role: 'editor',
+        email: editorEmail,
+        sessionId: null,
+        expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+        maxUses: 1,
+        inviterName: 'Synthetic admin',
+      },
+    }),
+  )
+  await withActor(pool, editorId, 'write', (client) => acceptRoomInvitation(client, tokenSha256, editorEmail))
+}
 
 /** One transaction publishes the contradictory candidate. The same ordinary project feed drives the viewer's reread. */
 export async function publishWorkV2(owner: pg.Pool, fixture: SyntheticWorkFixture): Promise<void> {

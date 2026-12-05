@@ -2,7 +2,8 @@
 // Change only the named, isolated synthetic session. Controls live outside the browser-facing API.
 import { lstatSync, readFileSync } from 'node:fs'
 import pg from 'pg'
-import { fixtureMarkdown, publishWorkV2 } from './synthetic-work-seed.ts'
+import { checkRoleSafety, createPool } from '@sophia/persistence'
+import { fixtureMarkdown, publishWorkV2, setSyntheticWorkMembership } from './synthetic-work-seed.ts'
 import { localFixtureDatabase, privateSessionPath, type SyntheticWorkSession } from './synthetic-work-session.ts'
 import { syntheticGitHubTarget } from '../src/synthetic-github-source.ts'
 
@@ -67,13 +68,21 @@ async function mode(db: pg.Pool, projectId: string, arg: string | undefined): Pr
   await db.query('UPDATE sophia.synthetic_work_repositories SET mode=$2 WHERE project_id=$1', [projectId, arg])
 }
 
-function setMembership(db: pg.Pool, session: SyntheticWorkSession, active: boolean) {
+async function setMembership(session: SyntheticWorkSession, active: boolean): Promise<void> {
+  const adminId = session.identities.find(({ role }) => role === 'admin')?.actorId
   const editorId = session.identities.find(({ role }) => role === 'editor')?.actorId
-  if (!editorId) throw new Error('Synthetic editor missing')
-  return db.query(
-    'UPDATE sophia.project_members SET active=$3,revision=revision+1 WHERE project_id=$1 AND actor_id=$2 AND active<>$3',
-    [session.project.projectId, editorId, active],
-  )
+  if (!adminId || !editorId) throw new Error('Synthetic Project admin or editor missing')
+  const ownerUrl = new URL(session.ownerUrl)
+  const apiUrl = localFixtureDatabase(session.apiUrl, /^sophia_t_[0-9a-f]{12}$/)
+  if (apiUrl.host !== ownerUrl.host || apiUrl.pathname !== ownerUrl.pathname || apiUrl.search !== ownerUrl.search)
+    throw new Error('Mismatched fixture API database')
+  const pool = createPool(apiUrl.href)
+  try {
+    await checkRoleSafety(pool)
+    await setSyntheticWorkMembership(pool, { projectId: session.project.projectId, adminId, editorId }, active)
+  } finally {
+    await pool.end()
+  }
 }
 
 async function changeScope(db: pg.Pool, session: SyntheticWorkSession, action: string, allow: boolean) {
@@ -134,7 +143,7 @@ try {
   else if (action === 'context' && arg) await context(db, projectId, arg)
   else if (action === 'publish-v2') await publishWorkV2(db, session)
   else if (action === 'mode') await mode(db, projectId, arg)
-  else if ((arg === 'allow' || arg === 'deny') && action === 'member') await setMembership(db, session, arg === 'allow')
+  else if ((arg === 'allow' || arg === 'deny') && action === 'member') await setMembership(session, arg === 'allow')
   else if (arg === 'allow' || arg === 'deny') await changeScope(db, session, action, arg === 'allow')
   else throw new Error('Expected allow or deny for a scope control')
 } finally {

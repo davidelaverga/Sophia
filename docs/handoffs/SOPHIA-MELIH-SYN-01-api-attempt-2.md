@@ -35,7 +35,7 @@ Use `node apps/api/scripts/synthetic-work-control.ts <private-session.json> <act
 | --- | --- |
 | `publish-v2` | Publish v2 and advance the ordinary project feed. V1 stays readable until separately revoked. |
 | `mode` | `normal`, `provider_denied`, `timeout`, `rate_limited`, `no_supporting_lines`, or `instruction`. Use a new input for each scenario. |
-| `member`, `github`, `repo`, `ref`, `grant`, `knowledge`, `digest` | `allow` or `deny`. The member control changes only the synthetic editor in this project. Repository binding and grant changes invalidate their old authority. `knowledge` and `digest` target v1. |
+| `member`, `github`, `repo`, `ref`, `grant`, `knowledge`, `digest` | `allow` or `deny`. The member control uses the seeded admin to remove or invite the synthetic editor, who accepts locally. The control leaves Work grants alone. Repository binding and grant changes invalidate their old authority. `knowledge` and `digest` target v1. |
 | `context <answerId>` | Read-only proof using the native conversation formatter. It reports whether the neutral marker or derived text entered the projection, and whether the assembler can read the protected sidecar. There is no native dispatch. |
 | `evidence` | Redacted input, message, reply and answer IDs, outcome, retrieval count, receipt coordinates, and outbox, reservation and native-attempt counts. |
 

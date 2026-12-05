@@ -24,6 +24,7 @@ import {
   sampleLocator,
   sampleQuestion,
   seedSyntheticWork,
+  setSyntheticWorkMembership,
   syntheticWorkAuth,
   type SyntheticWorkFixture,
 } from '../scripts/synthetic-work-seed.ts'
@@ -419,11 +420,7 @@ it('opens the exact saved code citation with fresh authority and keeps the origi
     assert.doesNotMatch(blocked.body, /excerpt|published to production/)
   }
   const setMemberActive = (active: boolean) =>
-    owner.query('UPDATE sophia.project_members SET active=$3,revision=revision+1 WHERE project_id=$1 AND actor_id=$2', [
-      projectId,
-      auth.actors.editor,
-      active,
-    ])
+    setSyntheticWorkMembership(pool, { projectId, adminId: auth.actors.admin, editorId: auth.actors.editor }, active)
   await setMemberActive(false)
   assert.equal((await openCode(answerId)).statusCode, 422)
   const fromAdmin = (await history('admin')).json<ConversationMessagePage>().messages.find((m) => m.id === answerId)
