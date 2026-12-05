@@ -7,6 +7,18 @@ export type SourceBoundFailure = 'denied' | 'source_unavailable' | 'source_chang
 export type SyntheticWorkMode =
   'normal' | 'instruction' | 'provider_denied' | 'timeout' | 'rate_limited' | 'no_supporting_lines'
 
+export interface GitHubContentsWorkSource {
+  provider: 'github_contents_loopback_v1'
+  connectionId: string
+  repositoryId: string
+  repository: string
+  commitSha: string
+  path: string
+  startLine: number
+  endLine: number
+  blobSha: string
+}
+
 type SourceBoundPreparation =
   | { status: SourceBoundFailure }
   | {
@@ -15,6 +27,7 @@ type SourceBoundPreparation =
       markdown: string
       mode: SyntheticWorkMode
       knowledge: WorkKnowledgeSourceReceipt
+      github?: GitHubContentsWorkSource
     }
 
 export type SourceBoundResult =
@@ -25,12 +38,25 @@ export async function prepareSourceBoundWork(
   inputId: string,
   repositoryId: string,
   commitSha: string,
+  allowContents = false,
 ): Promise<SourceBoundPreparation | null> {
-  const { rows } = await client.query<{ result: SourceBoundPreparation | null }>(
-    'SELECT sophia.prepare_source_bound_work($1,$2,$3) AS result',
-    [inputId, repositoryId, commitSha],
-  )
+  const sql = allowContents
+    ? 'SELECT sophia.prepare_source_bound_work($1,$2,$3,true) AS result'
+    : 'SELECT sophia.prepare_source_bound_work($1,$2,$3) AS result'
+  const { rows } = await client.query<{ result: SourceBoundPreparation | null }>(sql, [
+    inputId,
+    repositoryId,
+    commitSha,
+  ])
   return onlyRow(rows, 'prepare_source_bound_work').result
+}
+
+export async function lockWorkGitHubConnection(client: pg.PoolClient, projectId: string, connectionId: string) {
+  const { rows } = await client.query<{ source: GitHubContentsWorkSource | null }>(
+    'SELECT sophia.lock_work_github_connection($1,$2) AS source',
+    [projectId, connectionId],
+  )
+  return onlyRow(rows, 'lock_work_github_connection').source
 }
 
 export async function markSourceBoundRead(client: pg.PoolClient, inputId: string): Promise<void> {

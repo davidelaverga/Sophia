@@ -13,6 +13,7 @@ import {
 import { seedProject } from '@sophia/test-support'
 import { createActorVerifier } from '../src/auth.ts'
 import { syntheticGitHubTarget } from '../src/synthetic-github-source.ts'
+import { pinnedGitHubContentsTarget } from '../src/project-github-contents.ts'
 
 export const workTitle = 'Synthetic report delivery'
 export const reportTitle = 'Synthetic Studio report turnaround'
@@ -88,14 +89,39 @@ async function seedVersions(owner: pg.Pool, project: Project, admin: string) {
   return { artifactId, first, second }
 }
 
-async function enableWork(owner: pg.Pool, projectId: string, actors: FixtureActors): Promise<void> {
+const contentsConnectionName = 'Sophia public source (loopback P7)'
+
+async function seedContentsConnection(owner: pg.Pool, projectId: string) {
+  const { repositoryId, repository, commitSha, path, startLine, endLine, blobSha } = pinnedGitHubContentsTarget
+  const connectionId = randomUUID()
+  await owner.query(
+    `INSERT INTO sophia.project_work_github_connections
+     (project_id, connection_id, name, repository_id, repository, commit_sha, path, start_line, end_line, blob_sha)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [
+      projectId,
+      connectionId,
+      contentsConnectionName,
+      repositoryId,
+      repository,
+      commitSha,
+      path,
+      startLine,
+      endLine,
+      blobSha,
+    ],
+  )
+  return { connectionId, name: contentsConnectionName }
+}
+
+async function enableWork(owner: pg.Pool, projectId: string, actors: FixtureActors, useGitHubContents: boolean) {
   const { repositoryId, commitSha } = syntheticGitHubTarget
   await owner.query("SELECT sophia.set_conversation_settings($1, 'enabled', 'Synthetic Work rehearsal')", [projectId])
   await owner.query('SELECT sophia.conversation_new_lineage($1,$2::jsonb)', [
     projectId,
     {
       unit: 'calls_tokens',
-      routeId: 'local-synthetic-work',
+      routeId: useGitHubContents ? 'local-github-contents-work' : 'local-synthetic-work',
       credentialRef: 'fixture-no-credential',
       ownerResourceRef: 'fixture-no-provider',
       approvalRef: `synthetic-work-${randomUUID()}`,
@@ -107,21 +133,29 @@ async function enableWork(owner: pg.Pool, projectId: string, actors: FixtureActo
       subjects: [actors.admin, actors.editor],
     },
   ])
+  if (useGitHubContents) return seedContentsConnection(owner, projectId)
   await owner.query(
     "INSERT INTO sophia.synthetic_work_repositories(project_id,repository_id,commit_sha,mode) VALUES($1,$2,$3,'normal')",
     [projectId, repositoryId, commitSha],
   )
+  return null
 }
 
-export async function seedSyntheticWork(owner: pg.Pool, apiPool: pg.Pool, ownerUrl: string, actors: FixtureActors) {
+export async function seedSyntheticWork(
+  owner: pg.Pool,
+  apiPool: pg.Pool,
+  ownerUrl: string,
+  actors: FixtureActors,
+  useGitHubContents = false,
+) {
   const project = await seedProject(ownerUrl, {
-    title: 'Synthetic Work project',
+    title: useGitHubContents ? 'P7 GitHub Contents project' : 'Synthetic Work project',
     admin: actors.admin,
     editors: [actors.editor],
     viewers: [actors.viewer],
   })
   const foreign = await seedProject(ownerUrl, { title: 'Separate synthetic project', admin: actors.outsider })
-  await enableWork(owner, project.projectId, actors)
+  const connection = await enableWork(owner, project.projectId, actors, useGitHubContents)
   const report = await seedVersions(owner, project, actors.admin)
   const foreignReport = await seedVersions(owner, foreign, actors.outsider)
   const conversation = await withActor(apiPool, actors.editor, 'write', (client) =>
@@ -145,10 +179,19 @@ export async function seedSyntheticWork(owner: pg.Pool, apiPool: pg.Pool, ownerU
     report,
     foreignReport,
     foreignProjectId: foreign.projectId,
+    ...(connection ? { connection } : {}),
   }
 }
 
 export type SyntheticWorkFixture = Awaited<ReturnType<typeof seedSyntheticWork>>
+
+export async function setWorkGitHubConnection(owner: pg.Pool, projectId: string, active: boolean): Promise<void> {
+  await owner.query(
+    `UPDATE sophia.project_work_github_connections SET active=$2,connection_id=gen_random_uuid()
+     WHERE project_id=$1 AND active<>$2`,
+    [projectId, active],
+  )
+}
 
 /** Remove as the seeded admin, or invite as the admin and accept as the original editor. No invitation is delivered. */
 export async function setSyntheticWorkMembership(

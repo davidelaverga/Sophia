@@ -31,6 +31,7 @@ import {
   type ConversationReceipt,
 } from '@sophia/persistence'
 import { sourceBoundWorkReadRoute } from '../source-bound-work-reply.ts'
+import type { ProjectGitHubContents } from '../project-github-contents.ts'
 import { namesOf } from './profile.ts'
 import { idempotencyHeader, projectParams, UUID_PATTERN } from './schemas.ts'
 
@@ -93,10 +94,10 @@ async function written(c: pg.PoolClient, r: ConversationReceipt): Promise<Conver
 
 export function projectConversationRoutes(
   app: FastifyInstance,
-  deps: { pool: pg.Pool; sourceBoundWork?: boolean },
+  deps: { pool: pg.Pool; sourceBoundWork?: boolean; projectGitHubContents?: ProjectGitHubContents | undefined },
 ): void {
   readRoutes(app, deps)
-  if (deps.sourceBoundWork) sourceBoundWorkReadRoute(app, deps.pool)
+  if (deps.sourceBoundWork) sourceBoundWorkReadRoute(app, deps.pool, deps.projectGitHubContents)
   writeRoutes(app, deps)
   removalRoutes(app, deps)
 }
