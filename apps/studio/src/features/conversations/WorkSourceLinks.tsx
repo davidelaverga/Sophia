@@ -1,9 +1,14 @@
-import type { ConversationMessage, WorkGitHubSourceReceipt, WorkSourceReceipts } from '@sophia/contracts'
+import type {
+  ConversationMessage,
+  WorkGitHubSourceReceipt,
+  WorkSourceExcerpt,
+  WorkSourceReceipts,
+} from '@sophia/contracts'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ApiError } from '../../api/client.ts'
-import { readWorkSourceExcerpt, type WorkSourceExcerpt } from '../../api/knowledge-work.ts'
+import { readWorkSourceExcerpt } from '../../api/knowledge-work.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { Sheet } from '../../app/Sheet.tsx'
@@ -102,9 +107,10 @@ function WorkSourceLinks({
         <a href={knowledgeHref}>Knowledge passage</a>
       </li>
       <li>
-        {githubSourceHref(github) ? (
+        {hasGitHubProvenance(github) && githubSourceHref(github) ? (
           <button type="button" className="text-button" onClick={() => onReadSource(github)}>
-            GitHub fixture · {github.path} · lines {linesOf(github)}
+            {isGitHubFixture(github.provider) ? 'GitHub fixture' : 'GitHub source'} · {github.path} · lines{' '}
+            {linesOf(github)}
           </button>
         ) : (
           <span>GitHub citation unavailable</span>
@@ -119,6 +125,15 @@ type ExcerptRead =
 
 const linesOf = (github: WorkGitHubSourceReceipt): string =>
   github.startLine === github.endLine ? String(github.startLine) : `${github.startLine}–${github.endLine}`
+
+const isGitHubFixture = (provider: WorkGitHubSourceReceipt['provider']): boolean => provider === 'synthetic_github_v1'
+
+function hasGitHubProvenance(github: WorkGitHubSourceReceipt): boolean {
+  return (
+    isGitHubFixture(github.provider) ||
+    (github.connectionId !== undefined && github.blobSha !== undefined && github.httpStatus === 200)
+  )
+}
 
 /** The API conceals revoked access as a lost source. Fence both views before asking again. */
 export function refreshAfterSourceRefusal(client: QueryClient, work: WorkLocation): void {
@@ -159,7 +174,11 @@ const sourceRefusal = (error: unknown) =>
 
 export function useWorkSource(work: WorkLocation, messages: readonly ConversationMessage[]) {
   const client = useQueryClient()
-  const [read, setRead] = useState<{ answerId: string; result: ExcerptRead } | null>(null)
+  const [read, setRead] = useState<{
+    answerId: string
+    provider: WorkGitHubSourceReceipt['provider']
+    result: ExcerptRead
+  } | null>(null)
   const inFlight = useRef<AbortController | null>(null)
   useEffect(() => () => inFlight.current?.abort(), [])
   const close = () => {
@@ -171,7 +190,7 @@ export function useWorkSource(work: WorkLocation, messages: readonly Conversatio
     if (inFlight.current) return
     const controller = new AbortController()
     inFlight.current = controller
-    const show = (result: ExcerptRead) => setRead({ answerId, result })
+    const show = (result: ExcerptRead) => setRead({ answerId, provider: receipt.provider, result })
     show({ state: 'loading' })
     void readWorkSourceExcerpt(work.identity.token, work.conversationId, answerId, receipt, controller.signal).then(
       (data) => {
@@ -189,14 +208,14 @@ export function useWorkSource(work: WorkLocation, messages: readonly Conversatio
   useEffect(() => {
     if (!read || stillServed || read.result.state === 'denied') return
     inFlight.current?.abort()
-    setRead({ answerId: read.answerId, result: { state: 'denied' } })
+    setRead({ ...read, result: { state: 'denied' } })
   }, [read, stillServed])
   const sheet =
     read &&
     createPortal(
       <Sheet
         id="work-github-excerpt"
-        title="GitHub fixture source"
+        title={isGitHubFixture(read.provider) ? 'GitHub fixture source' : 'GitHub source'}
         onClose={close}
         returnTo={() => document.querySelector<HTMLElement>('.conv-open .conv-head h3')}
       >
@@ -212,8 +231,10 @@ function ExcerptContents({ read }: { read: ExcerptRead }) {
   if (read.state === 'denied') return <p role="alert">This saved source can no longer be read.</p>
   if (read.state !== 'ready') return <p role="alert">This saved source is unavailable. Close and try again.</p>
   const { github, excerpt } = read.data
+  const fixture = isGitHubFixture(github.provider)
   return (
     <div className="work-source-excerpt">
+      {!fixture && <p>Local GitHub Contents simulation · HTTP {github.httpStatus}</p>}
       <p>
         {github.path} · lines {linesOf(github)}
       </p>
@@ -222,7 +243,19 @@ function ExcerptContents({ read }: { read: ExcerptRead }) {
         <dd>
           <code>{github.commitSha}</code>
         </dd>
-        <dt>Fixture permalink</dt>
+        {!fixture && (
+          <>
+            <dt>Git blob</dt>
+            <dd>
+              <code>{github.blobSha}</code>
+            </dd>
+            <dt>Retrieved</dt>
+            <dd>
+              <time dateTime={github.fetchedAt}>{github.fetchedAt}</time>
+            </dd>
+          </>
+        )}
+        <dt>{fixture ? 'Fixture permalink' : 'GitHub permalink'}</dt>
         <dd>
           <code>{github.permalink}</code>
         </dd>
