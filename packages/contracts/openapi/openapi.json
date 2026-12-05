@@ -20433,7 +20433,7 @@
         },
         "responses": {
           "202": {
-            "description": "Recorded: the input is retained and nothing follows from it (effect none)",
+            "description": "Saved input receipt. A source-bound Send additionally records its Work reply separately in message.ask. Only a committed answer message establishes an answered reply.",
             "content": {
               "application/json": {
                 "schema": {
@@ -40335,6 +40335,9 @@
                 "type": "null"
               }
             ]
+          },
+          "sourceReceipts": {
+            "$ref": "#/components/schemas/WorkSourceReceipts"
           }
         },
         "required": [
@@ -47652,6 +47655,9 @@
             "format": "uuid",
             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "description": "Optional exact published version from the same project. Stored with the key and rechecked before a fresh write."
+          },
+          "knowledgePassage": {
+            "$ref": "#/components/schemas/KnowledgePassage"
           }
         },
         "required": [
@@ -47661,7 +47667,18 @@
           "mentions",
           "replyToMessageId"
         ],
-        "description": "Record one automatic input and its structured address for later observation. The server resolves membership, target visibility and author."
+        "description": "Record one automatic input and its structured address for later observation. The server resolves membership, target visibility and author.",
+        "not": {
+          "type": "object",
+          "properties": {
+            "artifactVersionId": {},
+            "knowledgePassage": {}
+          },
+          "required": [
+            "artifactVersionId",
+            "knowledgePassage"
+          ]
+        }
       },
       "ConversationArtifactVersion": {
         "type": "object",
@@ -49436,6 +49453,175 @@
             }
           }
         }
+      },
+      "KnowledgePassageLocator": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "block": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999
+          },
+          "word": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99999
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          }
+        },
+        "required": [
+          "block",
+          "word",
+          "count"
+        ],
+        "description": "A zero-based block and first word with a count of whole words in the pinned Markdown version."
+      },
+      "KnowledgePassage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "artifactId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "artifactVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "locator": {
+            "$ref": "#/components/schemas/KnowledgePassageLocator"
+          }
+        },
+        "required": [
+          "version",
+          "artifactId",
+          "artifactVersionId",
+          "locator"
+        ],
+        "description": "An explicit request to answer from one exact published Knowledge passage and the selected project repository."
+      },
+      "WorkKnowledgeSourceReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "artifactId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "artifactVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "locator": {
+            "$ref": "#/components/schemas/KnowledgePassageLocator"
+          }
+        },
+        "required": [
+          "projectId",
+          "artifactId",
+          "artifactVersionId",
+          "locator"
+        ],
+        "description": "The exact verified Knowledge source for one saved Work reply."
+      },
+      "WorkGitHubSourceReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "repositoryId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "commitSha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "startLine": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "endLine": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "fetchedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "permalink": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://github[.]com/"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "synthetic_github_v1"
+            ]
+          }
+        },
+        "required": [
+          "repositoryId",
+          "commitSha",
+          "path",
+          "startLine",
+          "endLine",
+          "fetchedAt",
+          "permalink",
+          "provider"
+        ],
+        "description": "Exact code coordinates observed through the named provider. Synthetic receipts identify fixture transport."
+      },
+      "WorkSourceReceipts": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "knowledge": {
+            "$ref": "#/components/schemas/WorkKnowledgeSourceReceipt"
+          },
+          "github": {
+            "$ref": "#/components/schemas/WorkGitHubSourceReceipt"
+          }
+        },
+        "required": [
+          "version",
+          "knowledge",
+          "github"
+        ],
+        "description": "Authorized citations for the saved Sophia answer linked through replyTo."
       }
     }
   }
