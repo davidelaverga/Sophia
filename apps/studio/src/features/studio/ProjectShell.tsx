@@ -13,7 +13,7 @@ import { routePath, type View, viewsShown } from '../../app/route.ts'
 import { CommandsHost } from '../../app/CommandsHost.tsx'
 import { useCommands, useOffered } from '../../app/useCommands.ts'
 import { ATTENTION } from '../../app/attention.ts'
-import { CONVERSATIONS, VISION } from '../../app/vision.ts'
+import { CONVERSATIONS, KNOWLEDGE_WORK, VISION } from '../../app/vision.ts'
 import { SEARCHABLE } from '../../api/search.ts'
 import { hintBefore } from '../conversation/message-before.ts'
 import { ProjectGoProvider, useArrival } from './project-go.tsx'
@@ -23,6 +23,8 @@ import { INVITE_TABS } from '../access/access-view.ts'
 import { paramIn } from '../../app/address-param.ts'
 import { ArchivedLine } from './Archive.tsx'
 import { canInvite, useProjectMembership, type SheetContext } from '../access/useAccess.ts'
+import { WorkPassageDestination } from '../conversations/WorkPassageDestination.tsx'
+import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
 import { DocumentViewerProvider } from '../artifacts/DocumentViewer.tsx'
 import { InPlaceLinks } from './InPlaceLinks.tsx'
 import { KnowledgeReports } from '../artifacts/KnowledgeReports.tsx'
@@ -951,8 +953,20 @@ interface ViewerProps extends BodyProps {
  * (a phone, the full page), its head carries the call's switches and note, as the side panel's does (LFE-02.1). Inside
  * it, a link to this project in a message is followed here, a report's in the viewer (studio-links-in-place.md).
  */
-function WithViewer({ projectId, identity, view, room, panel, looking, snapshot, onShow, children }: ViewerProps) {
+function WithViewer({
+  projectId,
+  identity,
+  view,
+  room,
+  panel,
+  looking,
+  snapshot,
+  onShow,
+  membership,
+  children,
+}: ViewerProps) {
   const studio = view === 'studio'
+  const { askInWork, destination } = useWorkPassageEntry({ projectId, identity, view, membership })
   return (
     <DocumentViewerProvider
       projectId={projectId}
@@ -962,6 +976,7 @@ function WithViewer({ projectId, identity, view, room, panel, looking, snapshot,
       closePanel={() => panel.show(null)}
       openChat={studio ? () => panel.toggle('chat') : undefined}
       askAbout={studio ? panel.ask : undefined}
+      askInWork={askInWork}
       people={studio && isInCall(room) ? taskPeople(room.participants) : undefined}
       cursor={snapshot?.cursor}
       show={studio ? showRenderOf(snapshot, room, { projectId, identity }) : undefined}
@@ -974,8 +989,26 @@ function WithViewer({ projectId, identity, view, room, panel, looking, snapshot,
       <InPlaceLinks projectId={projectId} view={view} onShow={onShow}>
         {children}
       </InPlaceLinks>
+      {destination}
     </DocumentViewerProvider>
   )
+}
+
+function useWorkPassageEntry({
+  projectId,
+  identity,
+  view,
+  membership,
+}: Pick<ViewerProps, 'projectId' | 'identity' | 'view' | 'membership'>) {
+  const [passage, setPassage] = useState<SelectedWorkPassage | null>(null)
+  const enabled = KNOWLEDGE_WORK && view === 'knowledge' && canInvite(membership)
+  return {
+    askInWork: enabled ? setPassage : undefined,
+    destination:
+      enabled && passage ? (
+        <WorkPassageDestination {...{ projectId, identity, passage }} onClose={() => setPassage(null)} />
+      ) : null,
+  }
 }
 
 /** Tasks beside its pulse; with a plan, Tasks takes the page's width and its pulse goes under. */

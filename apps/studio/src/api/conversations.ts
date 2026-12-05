@@ -19,6 +19,7 @@ import type {
   ConversationStarted as LegacyConversationStarted,
   ConversationSummary,
   ConversationWithdrawal,
+  KnowledgePassage,
 } from '@sophia/contracts'
 import {
   parseConversationArtifactVersion,
@@ -31,7 +32,7 @@ import {
   parseConversationStarted,
   parseConversationWithdrawal,
 } from '@sophia/contracts/validate'
-import { callApi } from './client.ts'
+import { ApiError, callApi } from './client.ts'
 
 export type {
   ConversationErasure,
@@ -50,9 +51,10 @@ interface WriteAddressing {
 }
 
 export type ConversationAsk = ConversationStart & WriteAddressing
-export type MessageAsk = ConversationSend & WriteAddressing & { replyToMessageId?: string | null }
+export type MessageAsk = ConversationSend &
+  WriteAddressing & { replyToMessageId?: string | null; knowledgePassage?: KnowledgePassage }
 export type ConversationStarted = LegacyConversationStarted | (ConversationInputStarted & { reply: null })
-export type MessageSent = ConversationMessageSent | (ConversationInputRecorded & { reply: null })
+export type MessageSent = ConversationMessageSent | (ConversationInputRecorded & { reply: ConversationReply | null })
 /** A page of a conversation's messages, oldest first; `before` reads the page before it. */
 export type MessagePage = ConversationMessagePage
 
@@ -128,8 +130,19 @@ export async function sendConversationMessage(
   token: string,
   conversationId: string,
   key: string,
-  { text, askSophia, addressingVersion, replyToMessageId = null, mentions = [], artifactVersionId }: MessageAsk,
+  {
+    text,
+    askSophia,
+    addressingVersion,
+    replyToMessageId = null,
+    mentions = [],
+    artifactVersionId,
+    knowledgePassage,
+  }: MessageAsk,
 ): Promise<MessageSent> {
+  if (knowledgePassage && (addressingVersion !== 1 || artifactVersionId)) {
+    throw new ApiError(422, 'validation', 'The selected passage requires addressed Work Send.', 'never')
+  }
   const conversation = `/api/v1/conversations/${conversationId}` as const
   if (addressingVersion === 1) {
     const body = {
@@ -139,13 +152,14 @@ export async function sendConversationMessage(
       mentions,
       replyToMessageId,
       ...(artifactVersionId ? { artifactVersionId } : {}),
+      ...(knowledgePassage ? { knowledgePassage } : {}),
     } satisfies AddressedConversationInputSend
     const saved = await callApi(
       `${conversation}/inputs/addressed`,
       { token, key, body },
       parseConversationInputRecorded,
     )
-    return { ...saved, reply: null }
+    return { ...saved, reply: knowledgePassage ? saved.message.ask : null }
   }
   return callApi(`${conversation}/messages`, { token, key, body: { text, askSophia } }, parseConversationMessageSent)
 }

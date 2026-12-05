@@ -5,14 +5,14 @@
 // The words are the member's selection, never paraphrased, and go to the shared brief only by their press.
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import type { ArtifactVersion, MissionReceipt, MissionWithdrawalRequest } from '@sophia/contracts'
+import type { ArtifactVersion, KnowledgePassage, MissionReceipt, MissionWithdrawalRequest } from '@sophia/contracts'
 import { getMission, previewMissionWithdrawal, recordMissionEntry, withdrawMissionEntry } from '../../api/mission.ts'
 import { useAdmission } from '../../api/useAdmission.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { modalOnScreen } from '../../app/shortcuts.ts'
 import { forgetReach, missionKey } from '../mission/mission-view.ts'
 import { LinkedLine, useLinkCopy } from './PassageLink.tsx'
-import { locate, locatorParam, PASSAGE_BLOCKS, type Locator } from './passage-link.ts'
+import { findLocated, locate, locatorParam, PASSAGE_BLOCKS, type Locator } from './passage-link.ts'
 import { usePassageTask, type TaskPerson } from './PassageTask.tsx'
 import { blockText, type BlockText } from '../voice/useVoiceTrail.ts'
 import { keptLine, keptText, passageText, undoable, type Check, type PassageSource } from './passage.ts'
@@ -23,11 +23,19 @@ export interface Passage {
   source: PassageSource
 }
 
+export interface SelectedWorkPassage {
+  reference: KnowledgePassage
+  quote: string
+  title: string
+  versionNumber: number
+}
+
 /** The selected passage, and where it is in the pane: its top and bottom, its middle, and the top of the pane's body. */
 interface Spot {
   text: string
   /** Where it is, for a link to it (passage-link.ts): its first block's words it touches; null when it touches none. */
   locator: Locator | null
+  quote: string | null
   top: number
   bottom: number
   middle: number
@@ -64,14 +72,18 @@ function offsetsIn(shape: BlockText, block: HTMLElement, range: Range): { from: 
  * Where a selection is, for a link: in the block it begins in, every word it touches from where it begins to where it
  * ends (or the block's end, when it goes on into the next).
  */
-function locatorOf(md: Element, range: Range): Locator | null {
+function placedIn(md: Element, range: Range): Pick<Spot, 'locator' | 'quote'> {
+  const absent = { locator: null, quote: null }
   const start = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement
   const block = start?.closest<HTMLElement>(PASSAGE_BLOCKS)
   const index = block ? [...md.querySelectorAll(PASSAGE_BLOCKS)].indexOf(block) : -1
-  if (!block || index < 0) return null
+  if (!block || index < 0) return absent
   const shape = blockText(block)
   const at = offsetsIn(shape, block, range)
-  return at ? locate(index, shape.text, at.from, at.to) : null
+  const locator = at ? locate(index, shape.text, at.from, at.to) : null
+  if (!locator || locator.word > 99999 || !block.contains(range.endContainer)) return { ...absent, locator }
+  const exact = findLocated([shape.text], { ...locator, block: 0 })
+  return { locator, quote: exact ? shape.text.slice(exact.start, exact.end) : null }
 }
 
 /**
@@ -88,7 +100,7 @@ function selectedIn(pane: HTMLElement | null): Spot | null {
   const floor = (pane.querySelector('.report-pane-body')?.getBoundingClientRect().top ?? frame.top) - frame.top
   const spot = { top: at.top - frame.top, bottom: at.bottom - frame.top, middle: at.left + at.width / 2 - frame.left }
   if (spot.bottom < floor || spot.top > frame.height) return null
-  return { text: passage, locator: locatorOf(md, range), ...spot, floor }
+  return { text: passage, ...placedIn(md, range), ...spot, floor }
 }
 
 /** The selection's range, when it lies in the report's text. */
@@ -259,6 +271,7 @@ interface Props {
     identity: Identity
     /** In the room: puts the passage in the chat's message and opens Chat. Absent elsewhere, so Ask isn't offered. */
     onAsk: ((passage: Passage) => void) | undefined
+    onAskInWork?: ((passage: SelectedWorkPassage) => void) | undefined
     /** The members in the call, whom a task may be for; none out of a call. */
     people?: readonly TaskPerson[] | undefined
     /** Opens the Tasks tab, from the line a task made leaves. */
@@ -289,6 +302,7 @@ export function PassageBar({ pane, version, viewer }: Props) {
   const { projectId, identity, onAsk } = viewer
   const source = sourceOf(version)
   const spot = useSpot(pane)
+  const work = useWorkTools(version, spot, source, viewer)
   const bar = useRef<HTMLDivElement>(null)
   usePlaced(bar, pane, spot)
   const allowed = useNoteAllowed(projectId, identity, !!spot)
@@ -299,6 +313,7 @@ export function PassageBar({ pane, version, viewer }: Props) {
   // Link is offered wherever the version is known: no chat or brief needed to point a teammate at a passage.
   const linkable = version && spot?.locator ? { version, at: spot.locator } : null
   const tools: Tool[] = [
+    ...work.tools,
     ...(onAsk ? [{ label: 'Ask Sophia', className: 'passage-ask', act: onAsk }] : []),
     ...(keeps ? [{ label: 'Keep', act: (p: Passage) => kept.keep(keptText(p.text, p.source)) }] : []),
     ...placedTools(linkable, link, task),
@@ -310,6 +325,7 @@ export function PassageBar({ pane, version, viewer }: Props) {
       {offered && <PassageTools bar={bar} tools={tools} passage={offered} />}
       <KeptLine {...kept} />
       <LinkedLine copied={link.copied} />
+      {work.notice}
       {task.node}
     </>
   )
@@ -350,6 +366,43 @@ function PassageTools({
       ))}
     </div>
   )
+}
+
+function useWorkTools(
+  version: ArtifactVersion | undefined,
+  spot: Spot | null,
+  source: PassageSource | null,
+  { projectId, onAskInWork }: Props['viewer'],
+) {
+  const [unplaced, setUnplaced] = useState(false)
+  const notice =
+    unplaced && !spot ? (
+      <p className="passage-kept" role="status">
+        Select text within one paragraph or heading to ask in Work.
+      </p>
+    ) : null
+  const tools: Tool[] = []
+  if (onAskInWork && version?.projectId === projectId && source && spot) {
+    tools.push({
+      label: 'Ask in Work',
+      act: () => {
+        if (!spot.locator || !spot.quote) return setUnplaced(true)
+        setUnplaced(false)
+        onAskInWork({
+          reference: {
+            version: 1,
+            artifactId: version.artifactId,
+            artifactVersionId: version.id,
+            locator: spot.locator,
+          },
+          quote: spot.quote,
+          title: source.title,
+          versionNumber: source.version,
+        })
+      },
+    })
+  }
+  return { tools, notice }
 }
 
 const ACTION_LABEL = { retry: 'Try again', undo: 'Undo', 'retry-undo': 'Try again' } as const

@@ -9,7 +9,7 @@ import { ADDRESS_MOVED } from '../../app/route.ts'
 import { ShortcutScope } from '../../app/shortcuts.ts'
 import { DocumentPane } from './DocumentPane.tsx'
 import type { ShowRender } from '../voice/ShowEveryone.tsx'
-import type { Passage } from './PassageBar.tsx'
+import type { Passage, SelectedWorkPassage } from './PassageBar.tsx'
 import type { SectionAsk } from './useSectionArrival.ts'
 import { openedLink, readReportLink, withReportLink, type ReportLink, type ViewerTab } from './report-link.ts'
 import { ViewerContext, type OpenRequest, type ViewerApi, type ViewerOpener } from './viewer-context.ts'
@@ -205,6 +205,7 @@ interface Props {
   cursor?: string | undefined
   /** In the room: a passage of the report, asked about in the chat (PassageBar). */
   askAbout?: ((passage: Passage) => void) | undefined
+  askInWork?: ((passage: SelectedWorkPassage) => void) | undefined
   /** In a call: the members in it, whom a task may be for (PassageTask). */
   people?: readonly TaskPerson[] | undefined
   children: ReactNode
@@ -266,9 +267,7 @@ export function DocumentViewerProvider(props: Props) {
       {link && (
         <DocumentPane
           key={link.artifactId}
-          projectId={projectId}
-          identity={identity}
-          link={link}
+          {...{ projectId, identity, link }}
           {...openedBy}
           tab={tab}
           onTab={setTab}
@@ -282,6 +281,7 @@ export function DocumentViewerProvider(props: Props) {
           call={call}
           note={note ?? null}
           onAsk={askAbout}
+          onAskInWork={props.askInWork}
           people={props.people}
           cursor={props.cursor}
           show={props.show}
