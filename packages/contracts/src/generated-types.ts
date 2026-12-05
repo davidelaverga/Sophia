@@ -434,6 +434,7 @@ export type KnowledgePassage = { "version": 1; "artifactId": string; "artifactVe
 export type WorkKnowledgeSourceReceipt = { "projectId": string; "artifactId": string; "artifactVersionId": string; "locator": KnowledgePassageLocator; };
 export type WorkGitHubSourceReceipt = { "repositoryId": string; "commitSha": string; "path": string; "startLine": number; "endLine": number; "fetchedAt": string; "permalink": string; "provider": "synthetic_github_v1"; };
 export type WorkSourceReceipts = { "version": 1; "knowledge": WorkKnowledgeSourceReceipt; "github": WorkGitHubSourceReceipt; };
+export type WorkSourceExcerpt = { "github": WorkGitHubSourceReceipt; "excerpt": string; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -680,4 +681,5 @@ export interface Operations {
   "recordFounderBuildReturn": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}/returns"; request: FounderBuildReturnRequest; response: FounderBuildReturn; };
   "readFounderBuildVerification": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}/verifications"; request: undefined; response: FounderBuildVerificationAccess; };
   "recordFounderBuildVerification": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}/verifications"; request: FounderBuildVerificationRequest; response: FounderBuildVerification; };
+  "getWorkSourceExcerpt": { method: "GET"; path: "/api/v1/conversations/{conversationId}/messages/{answerId}/source-excerpt"; request: undefined; response: WorkSourceExcerpt; };
 }

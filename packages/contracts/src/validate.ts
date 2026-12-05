@@ -64,6 +64,7 @@ import {
   validateSourceReviewAvailability,
   validateConversationList,
   validateConversationMessagePage,
+  validateWorkSourceExcerpt,
   validateConversationStarted,
   validateConversationMessageSent,
   validateConversationInputStarted,
@@ -184,6 +185,7 @@ export const parseWorkResult = parser('WorkResult', validateWorkResult)
 export const parseSourceReviewProposal = parser('SourceReviewProposal', validateSourceReviewProposal)
 export const parseSourceReviewAvailability = parser('SourceReviewAvailability', validateSourceReviewAvailability)
 export const parseConversationList = parser('ConversationList', validateConversationList)
+export const parseWorkSourceExcerpt = parser('WorkSourceExcerpt', validateWorkSourceExcerpt)
 export const parseConversationMessagePage = parser('ConversationMessagePage', validateConversationMessagePage)
 export const parseConversationStarted = parser('ConversationStarted', validateConversationStarted)
 export const parseConversationMessageSent = parser('ConversationMessageSent', validateConversationMessageSent)

@@ -578,3 +578,4 @@ export {
   type ManagedExploreRetentionResult,
 } from './managed-explore-retention.ts'
 export { recordManagedExploreWorkerReadiness } from './managed-explore-worker-readiness.ts'
+export * from './source-bound-work-reply.ts'

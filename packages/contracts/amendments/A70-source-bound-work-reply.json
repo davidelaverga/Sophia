@@ -192,7 +192,117 @@
     {
       "op": "replace",
       "path": "/paths/~1api~1v1~1conversations~1{conversationId}~1inputs~1addressed/post/responses/202/description",
-      "value": "Saved input receipt. A source-bound Send additionally records its Work reply separately in message.ask. Only a committed answer message establishes an answered reply."
+      "value": "The recorded input receipt and the current reply projection. On an explicit source-bound Send, message.ask identifies a separate reply. pending or running means accepted, answered requires the committed answerId, blocked has source_unavailable, source_changed, or denied, and failed with reason retryable indicates a temporary failure. The original key recovers the same input and reply without rerunning retrieval."
+    },
+    {
+      "op": "replace",
+      "path": "/components/schemas/ConversationInputRef/description",
+      "value": "This receipt describes only the saved input. recorded and effect none describe input recording itself. An explicit source-bound Send reports its separate Work reply in message.ask."
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/WorkSourceExcerpt",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["github", "excerpt"],
+        "properties": {
+          "github": {
+            "$ref": "#/components/schemas/WorkGitHubSourceReceipt"
+          },
+          "excerpt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12288
+          }
+        },
+        "description": "The exact bounded synthetic GitHub excerpt reopened through the saved reply under current project authority."
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1conversations~1{conversationId}~1messages~1{answerId}~1source-excerpt",
+      "value": {
+        "get": {
+          "operationId": "getWorkSourceExcerpt",
+          "summary": "Open the exact synthetic code citation for a saved Work answer",
+          "tags": ["conversations"],
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "x-sophia-implementation": "implemented",
+          "x-sophia-release-goal": "SOPHIA-MELIH-SYN-01",
+          "parameters": [
+            {
+              "name": "conversationId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "name": "answerId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Currently authorized exact fixture bytes and the stored GitHub source receipt",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WorkSourceExcerpt"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Authentication required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Not permitted",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Local synthetic citation opening is disabled"
+            },
+            "422": {
+              "description": "The exact answer or source is unavailable to this recipient",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

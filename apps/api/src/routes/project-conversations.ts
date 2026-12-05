@@ -30,6 +30,7 @@ import {
   withdrawConversationMessage,
   type ConversationReceipt,
 } from '@sophia/persistence'
+import { sourceBoundWorkReadRoute } from '../source-bound-work-reply.ts'
 import { namesOf } from './profile.ts'
 import { idempotencyHeader, projectParams, UUID_PATTERN } from './schemas.ts'
 
@@ -90,18 +91,26 @@ async function written(c: pg.PoolClient, r: ConversationReceipt): Promise<Conver
   return { message, sophia: r.sophia, reply }
 }
 
-export function projectConversationRoutes(app: FastifyInstance, deps: { pool: pg.Pool }): void {
+export function projectConversationRoutes(
+  app: FastifyInstance,
+  deps: { pool: pg.Pool; sourceBoundWork?: boolean },
+): void {
   readRoutes(app, deps)
+  if (deps.sourceBoundWork) sourceBoundWorkReadRoute(app, deps.pool)
   writeRoutes(app, deps)
   removalRoutes(app, deps)
 }
 
 /** The list and a conversation's pages: members, viewers included. */
-function readRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }): void {
+function readRoutes(
+  app: FastifyInstance,
+  { pool, sourceBoundWork }: { pool: pg.Pool; sourceBoundWork?: boolean },
+): void {
   app.get<{ Params: { projectId: string } }>(
     '/api/v1/projects/:projectId/conversations',
     { schema: { params: projectParams, response: { 200: { $ref: 'ConversationList#' } } } },
-    async (req) => withActor(pool, req.actorId, 'read', (c) => readConversationList(c, req.params.projectId)),
+    async (req) =>
+      withActor(pool, req.actorId, 'read', (c) => readConversationList(c, req.params.projectId, sourceBoundWork)),
   )
 
   app.get<{ Params: { conversationId: string }; Querystring: { before?: string } }>(
@@ -115,7 +124,7 @@ function readRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }): void {
     },
     async (req) =>
       withActor(pool, req.actorId, 'read', (c) =>
-        readConversationPage(c, req.params.conversationId, req.query.before ?? null),
+        readConversationPage(c, req.params.conversationId, req.query.before ?? null, sourceBoundWork),
       ),
   )
 
@@ -132,7 +141,13 @@ function readRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }): void {
     },
     async (req) =>
       withActor(pool, req.actorId, 'read', (c) =>
-        readProjectConversationPage(c, req.params.projectId, req.params.conversationId, req.query.before ?? null),
+        readProjectConversationPage(
+          c,
+          req.params.projectId,
+          req.params.conversationId,
+          req.query.before ?? null,
+          sourceBoundWork,
+        ),
       ),
   )
 }
