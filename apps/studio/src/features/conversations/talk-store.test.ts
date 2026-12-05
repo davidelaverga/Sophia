@@ -415,6 +415,35 @@ describe('messages held with no reply, kept in the tab (reliability-held-on-relo
     }
   })
 
+  it('retains the exact Knowledge passage and key after reload, without changing another draft', () => {
+    const items = inTab()
+    try {
+      forgetKept()
+      const knowledgePassage = {
+        version: 1 as const,
+        artifactId: '00000000-0000-4000-8000-000000006010',
+        artifactVersionId: '00000000-0000-4000-8000-000000006011',
+        locator: { block: 1, word: 2, count: 6 },
+      }
+      const ask = { ...ASK, addressingVersion: 1 as const, mentions: [], replyToMessageId: null, knowledgePassage }
+      changeKept(TAB_PLACE, (was) => ({
+        ...was,
+        drafts: { c1: 'Unrelated draft' },
+        holds: { c1: { key: 'k1', ask, sending: true } },
+      }))
+      forgetKept()
+      assert.deepEqual(keptAt(TAB_PLACE)?.holds.c1, { key: 'k1', ask, sending: false })
+      assert.equal(keptAt(TAB_PLACE)?.drafts.c1, 'Unrelated draft')
+
+      forgetKept()
+      const corrupt = { ...ask, knowledgePassage: { ...knowledgePassage, locator: { block: 1, word: 2, count: 61 } } }
+      items.set(TAB_KEY, JSON.stringify({ c1: { key: 'k1', ask: corrupt } }))
+      assert.equal(keptAt(TAB_PLACE)?.holds.c1, undefined)
+    } finally {
+      outOfTab()
+    }
+  })
+
   it('reads nothing back from an entry that isn’t a held message', () => {
     const items = inTab()
     try {

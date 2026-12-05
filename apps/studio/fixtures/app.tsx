@@ -27,14 +27,16 @@ import { begin } from '../src/app/entry.ts'
 import '../src/app/theme.css'
 import { conversations, conversationMission, messagesOf } from './conversation-data.ts'
 import { attentionAnswer } from './attention-data.ts'
-import { dropStream, installFixtureApi, unexpected } from './fixture-api.ts'
+import { dropStream, installFixtureApi, publish, unexpected } from './fixture-api.ts'
 import { SOPHIAS_DESCRIPTION, TITLE } from './report-data.ts'
 import { SOURCE_REVIEW } from './source-review-data.ts'
+import { PILOT_MEMBER, pilotKnowledgeRead } from './melih-pilot-data.ts'
 import { goal } from './work-data.ts'
 import { bootTheme } from '../src/app/theme.ts'
 
 declare global {
   interface Window {
+    melihPilotFixture?: { publishV2: () => void }
     appFixture?: {
       proposals: readonly { key: string; body: unknown }[]
       /** Each API request, as `METHOD /path by <the subject its token names, or nobody>`. */
@@ -60,6 +62,7 @@ declare global {
   }
 }
 
+const PILOT_KEY = 'fixture.app.melih-syn-01'
 const WORK_KEY = 'fixture.app.work'
 const ATTENTION_KEY = 'fixture.app.attention'
 const SENT_KEY = 'fixture.app.proposals'
@@ -130,6 +133,13 @@ const tokenRefused = () =>
     }),
     { status: 401, headers: { 'content-type': 'application/json' } },
   )
+
+/** Admit only the named synthetic member's reads while the pilot fixtures are active. */
+function pilotAnswer(published: 1 | 2, request: ReturnType<typeof described>): Response | null {
+  if (request.by !== PILOT_MEMBER.id) return tokenRefused()
+  if (request.method !== 'GET') return Response.json({ code: 'pilot_fixture_read_only' }, { status: 405 })
+  return pilotKnowledgeRead(published, request.url)
+}
 
 /** The proposals the fixture's service was sent before a reload of the tab. */
 const sentBefore = (): { key: string; body: unknown }[] =>
@@ -207,7 +217,11 @@ if (new URLSearchParams(window.location.search).get('first') === '1') sessionSto
 if (new URLSearchParams(window.location.search).get('cites') === 'input') {
   sessionStorage.setItem(CITED_OPTIONS_KEY, 'cites=input')
 }
-if (sessionStorage.getItem(WORK_KEY) === 'lost') {
+if (new URLSearchParams(window.location.search).get('pilot') === 'melih-syn-01') {
+  if (!sessionStorage.getItem(PILOT_KEY)) sessionStorage.setItem(PILOT_KEY, '1')
+}
+const pilot = sessionStorage.getItem(PILOT_KEY)
+if (pilot || sessionStorage.getItem(WORK_KEY) === 'lost') {
   const proposals = { lose: 1, how: 'lost' as const, sent: sentBefore(), held: [] }
   const asked = before(ASKED_KEY).map(String)
   const unexpectedBefore = before(UNEXPECTED_KEY).map(String)
@@ -217,8 +231,10 @@ if (sessionStorage.getItem(WORK_KEY) === 'lost') {
     sessionStorage.setItem(UNEXPECTED_KEY, JSON.stringify([...unexpectedBefore, ...unexpected]))
   })
   const network = window.fetch.bind(window)
-  installFixtureApi({
-    revision: 1,
+  let published: 1 | 2 = pilot === '2' ? 2 : 1
+  const project: Parameters<typeof installFixtureApi>[0] = {
+    revision: published,
+    ...(pilot && { role: PILOT_MEMBER.role }),
     exchange: false,
     messages: [],
     goals: [goal],
@@ -247,7 +263,8 @@ if (sessionStorage.getItem(WORK_KEY) === 'lost') {
       receipts: new Map(),
     },
     missionPlus: conversationMission(),
-  })
+  }
+  installFixtureApi(project)
   if (sessionStorage.getItem(PROJECTS_KEY) === 'two') withSecondProject()
   if (sessionStorage.getItem(FIRST_KEY) === '1') withFirstRun()
   const fixture = window.fetch
@@ -284,6 +301,25 @@ if (sessionStorage.getItem(WORK_KEY) === 'lost') {
       return new Promise<Response>((answer) => holding.waiting.push(() => void fixture(input, init).then(answer)))
     }
     return fixture(input, init)
+  }
+  if (pilot) {
+    const traced = window.fetch
+    window.fetch = (input, init) => {
+      const request = described(input, init)
+      if (leavesThePage(request.pathname)) return traced(input, init)
+      const answer = pilotAnswer(published, request)
+      if (!answer) return traced(input, init)
+      asked.push(`${request.method} ${request.pathname} by ${request.by}`)
+      return Promise.resolve(answer)
+    }
+    window.melihPilotFixture = {
+      publishV2: () => {
+        if (published === 2) return
+        published = 2
+        sessionStorage.setItem(PILOT_KEY, '2')
+        publish(project)
+      },
+    }
   }
   window.appFixture = {
     proposals: proposals.sent,

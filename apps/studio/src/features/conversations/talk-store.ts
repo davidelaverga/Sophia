@@ -9,6 +9,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 import type { ConversationAsk, ConversationStarted, ConversationSummary, MessageAsk } from '../../api/conversations.ts'
 import { DRAFT_MOST, keepHeld, keepTabDrafts, readHeld, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
 import type { DecisionAsk, ProposedMark } from './decide.ts'
+import { readKnowledgePassage } from '../../api/knowledge-work.ts'
 import type { Held } from './held-write.ts'
 import { keptMentions } from '../conversation/mention-view.ts'
 
@@ -211,7 +212,19 @@ function heldAskFrom(value: Record<string, unknown>): MessageAsk | null {
     if (addressingVersion !== 1 || !versionId(artifactVersionId)) return null
     ask.artifactVersionId = artifactVersionId
   }
-  return restoreHeldMentions(ask, value.mentions) ? ask : null
+  return restoreHeldDetails(ask, value)
+}
+
+function restoreHeldDetails(ask: MessageAsk, value: Record<string, unknown>): MessageAsk | null {
+  return restoreHeldPassage(ask, value.knowledgePassage) && restoreHeldMentions(ask, value.mentions) ? ask : null
+}
+
+function restoreHeldPassage(ask: MessageAsk, stored: unknown): boolean {
+  if (stored === undefined) return true
+  const passage = readKnowledgePassage(stored)
+  if (!passage || ask.addressingVersion !== 1 || ask.artifactVersionId || ask.replyToMessageId !== null) return false
+  ask.knowledgePassage = passage
+  return true
 }
 
 function restoreHeldMentions(ask: MessageAsk, stored: unknown): boolean {
@@ -233,7 +246,7 @@ function heldReplyTarget(version: unknown, target: unknown): string | null | und
 function heldStartFrom(value: unknown): Held<ConversationAsk> | null {
   if (!isRecord(value) || !isRecord(value.ask) || typeof value.ask.title !== 'string') return null
   const held = heldFrom(value)
-  if (held?.ask.addressingVersion !== 1) return null
+  if (held?.ask.addressingVersion !== 1 || held.ask.knowledgePassage) return null
   return { ...held, ask: { ...held.ask, title: value.ask.title } }
 }
 

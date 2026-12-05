@@ -34,11 +34,12 @@ import {
   replyEndWords,
   type ReadPages,
 } from './conversation-list.ts'
-import { usesAddressedInput } from '../../app/vision.ts'
+import { KNOWLEDGE_WORK, usesAddressedInput } from '../../app/vision.ts'
 import { ConversationComposer } from './ConversationComposer.tsx'
 import { HeldConversationRetry, HeldRetryRefusal } from './HeldConversationRetry.tsx'
 import { useComposerMentions } from './composer-mentions.tsx'
 import { dropUnfollowed, readFromOf, shows } from './followed-thread.ts'
+import { useWorkSource, WorkMessageEvidence, type OpenWorkSource } from './WorkSourceLinks.tsx'
 import { isAddressedWrite, type Held } from './held-write.ts'
 import { replyWait } from './list-data.ts'
 import {
@@ -281,7 +282,7 @@ function HeldSendRetry({
       send={(key, ask) => sendConversationMessage(identity.token, conversationId, key, ask)}
       onRecorded={(_, ask) => {
         if (props.gone()) return
-        if (mentions.clearIf(mentions.ids, ask.text)) clear(ask.text)
+        if (!ask.knowledgePassage && mentions.clearIf(mentions.ids, ask.text)) clear(ask.text)
         void query.invalidateQueries({ queryKey: messagesKey(conversationId, account) })
         void query.invalidateQueries({ queryKey: listKey(projectId, account) })
       }}
@@ -573,6 +574,14 @@ function Output({ output }: { output: ConversationSummary['output'] }) {
  * before that no view followed as the feed moved is let go as it opens, before it is shown (followed-thread.ts); each
  * read notes where the feed stood as it set out, on its newest page.
  */
+function pendingWorkInterval(status: string, messages: readonly ConversationMessage[] | undefined) {
+  return KNOWLEDGE_WORK &&
+    status === 'success' &&
+    messages?.some(({ ask }) => ask?.state === 'pending' || ask?.state === 'running')
+    ? 2000
+    : false
+}
+
 function useTranscript(
   projectId: string,
   conversationId: string,
@@ -610,6 +619,7 @@ function useTranscript(
     },
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.before,
+    refetchInterval: (query) => pendingWorkInterval(query.state.status, query.state.data?.pages[0]?.messages),
     // Refused, it is not asked again: the reader isn't a current member (PR #199 r4239161783).
     retry: (failures, err) => failures < 1 && !isRefusal(err),
   })
@@ -698,6 +708,7 @@ interface MessagesProps {
 function Messages(props: MessagesProps) {
   const { read, me, onAnswered, onGrown } = props
   const messages = read.data?.pages.toReversed().flatMap((p) => p.messages) ?? []
+  const source = useWorkSource(props.withdraw, messages)
   const waiting = useReplyWait(messages, props.awaiting, readFromOf(read.data, props.awaiting.messageId), onAnswered)
   // Grown at its end (a message, or the wait): an earlier page read above leaves where the reader is.
   const newest = messages.at(-1)?.id
@@ -734,8 +745,10 @@ function Messages(props: MessagesProps) {
           onQuote={props.onQuote}
           onReply={props.onReply}
           withdraw={props.withdraw}
+          onReadSource={source.open}
         />
       )}
+      {source.sheet}
       {waiting && (
         <p className="conv-note conv-answering" role="status">
           <span className="conv-glyph" aria-hidden>
@@ -807,6 +820,7 @@ function MessageList(props: {
   onQuote: ((quote: string) => void) | null
   onReply: ((id: string) => void) | undefined
   withdraw: Withdraw
+  onReadSource: OpenWorkSource
 }) {
   const { messages, me, first, propose } = props
   const now = Date.now()
@@ -826,6 +840,7 @@ function MessageList(props: {
           onQuote={props.onQuote}
           onReply={props.onReply}
           withdraw={props.withdraw}
+          onReadSource={props.onReadSource}
           pressed={pressed === m.id}
           onPress={(row) => {
             setPressed(m.id)
@@ -919,6 +934,7 @@ function MessageItem(props: {
   onQuote: ((quote: string) => void) | null
   onReply: ((id: string) => void) | undefined
   withdraw: Withdraw
+  onReadSource: OpenWorkSource
   pressed: boolean
   onPress: (row: HTMLLIElement | null) => void
 }) {
@@ -955,6 +971,7 @@ function MessageItem(props: {
         <div className="conv-msg-body">
           <MessageWords words={words} sophia={sophia} />
           {sophia && at}
+          <WorkMessageEvidence message={m} projectId={props.withdraw.projectId} onReadSource={props.onReadSource} />
           {ended && <p className="conv-ask-ended">{ended}</p>}
           {side && acts}
         </div>

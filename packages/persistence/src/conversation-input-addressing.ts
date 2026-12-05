@@ -50,6 +50,7 @@ export function sendAddressedConversationInput(
   body: AddressedConversationInputSend,
   name: string | null,
 ): Promise<ConversationInputReceipt> {
+  if (body.knowledgePassage) return sendSourceBoundInput(client, conversationId, key, body, name)
   return addressedInputReceipt(
     client,
     'send_conversation_addressed_input',
@@ -65,6 +66,33 @@ export function sendAddressedConversationInput(
     ],
     body.artifactVersionId,
   )
+}
+
+/** The same idempotency namespace, with the exact source reference added by 0145. */
+async function sendSourceBoundInput(
+  client: pg.PoolClient,
+  conversationId: string,
+  key: string,
+  body: AddressedConversationInputSend,
+  name: string | null,
+): Promise<ConversationInputReceipt> {
+  const { rows } = await client.query<{ receipt: unknown }>(
+    'SELECT sophia.send_conversation_addressed_input($1,$2,$3,$4,$5,$6::jsonb,$7::uuid,$8::uuid,$9::jsonb) AS receipt',
+    [
+      conversationId,
+      key,
+      body.interactionContract,
+      body.text,
+      name,
+      JSON.stringify(body.mentions),
+      body.replyToMessageId,
+      body.artifactVersionId ?? null,
+      JSON.stringify(body.knowledgePassage),
+    ],
+  )
+  const { receipt } = onlyRow(rows, 'send_conversation_addressed_input')
+  if (!isInputReceipt(receipt)) throw new Error('Addressed input writer returned an unexpected receipt')
+  return receipt
 }
 
 export async function readConversationArtifactVersion(

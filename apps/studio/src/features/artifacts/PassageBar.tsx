@@ -4,15 +4,15 @@
 // «Task», under the vision flag, makes it an owned task (PassageTask.tsx).
 // The words are the member's selection, never paraphrased, and go to the shared brief only by their press.
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import type { ArtifactVersion, MissionReceipt, MissionWithdrawalRequest } from '@sophia/contracts'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import type { ArtifactVersion, KnowledgePassage, MissionReceipt, MissionWithdrawalRequest } from '@sophia/contracts'
 import { getMission, previewMissionWithdrawal, recordMissionEntry, withdrawMissionEntry } from '../../api/mission.ts'
 import { useAdmission } from '../../api/useAdmission.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { modalOnScreen } from '../../app/shortcuts.ts'
 import { forgetReach, missionKey } from '../mission/mission-view.ts'
 import { LinkedLine, useLinkCopy } from './PassageLink.tsx'
-import { locate, locatorParam, PASSAGE_BLOCKS, type Locator } from './passage-link.ts'
+import { findLocated, locate, locatorParam, PASSAGE_BLOCKS, type Locator } from './passage-link.ts'
 import { usePassageTask, type TaskPerson } from './PassageTask.tsx'
 import { blockText, type BlockText } from '../voice/useVoiceTrail.ts'
 import { keptLine, keptText, passageText, undoable, type Check, type PassageSource } from './passage.ts'
@@ -23,11 +23,20 @@ export interface Passage {
   source: PassageSource
 }
 
+export interface SelectedWorkPassage {
+  reference: KnowledgePassage
+  quote: string
+  title: string
+  versionNumber: number
+}
+
 /** The selected passage, and where it is in the pane: its top and bottom, its middle, and the top of the pane's body. */
 interface Spot {
+  versionId: string
   text: string
   /** Where it is, for a link to it (passage-link.ts): its first block's words it touches; null when it touches none. */
   locator: Locator | null
+  quote: string | null
   top: number
   bottom: number
   middle: number
@@ -36,6 +45,9 @@ interface Spot {
 
 /** Blocks MarkdownView renders side by side: a passage across two keeps a space between them. */
 const BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote'
+
+/** Work's canonical resolver counts headings and quote containers but resolves only their representable blocks. */
+const WORK_BLOCKS = 'p, li, td, th, pre'
 
 /** The selected words as the member sees them: a citation's number is not in them, and blocks keep a space between. */
 function wordsOf(range: Range): string | null {
@@ -64,14 +76,19 @@ function offsetsIn(shape: BlockText, block: HTMLElement, range: Range): { from: 
  * Where a selection is, for a link: in the block it begins in, every word it touches from where it begins to where it
  * ends (or the block's end, when it goes on into the next).
  */
-function locatorOf(md: Element, range: Range): Locator | null {
+function placedIn(md: Element, range: Range): Pick<Spot, 'locator' | 'quote'> {
+  const absent = { locator: null, quote: null }
   const start = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement
   const block = start?.closest<HTMLElement>(PASSAGE_BLOCKS)
   const index = block ? [...md.querySelectorAll(PASSAGE_BLOCKS)].indexOf(block) : -1
-  if (!block || index < 0) return null
+  if (!block || index < 0) return absent
   const shape = blockText(block)
   const at = offsetsIn(shape, block, range)
-  return at ? locate(index, shape.text, at.from, at.to) : null
+  const locator = at ? locate(index, shape.text, at.from, at.to) : null
+  if (!locator || !block.matches(WORK_BLOCKS) || locator.word > 99999 || !block.contains(range.endContainer))
+    return { ...absent, locator }
+  const exact = findLocated([shape.text], { ...locator, block: 0 })
+  return { locator, quote: exact ? shape.text.slice(exact.start, exact.end) : null }
 }
 
 /**
@@ -79,16 +96,19 @@ function locatorOf(md: Element, range: Range): Locator | null {
  * scrolled under the head or past the foot, nothing is offered.
  */
 function selectedIn(pane: HTMLElement | null): Spot | null {
-  const range = pane ? rangeIn(pane) : null
-  const passage = range ? wordsOf(range) : null
-  const md = pane?.querySelector('.report-pane-body .md')
-  if (!pane || !range || !passage || !md) return null
+  if (!pane) return null
+  const range = rangeIn(pane)
+  const md = pane.querySelector<HTMLElement>('.report-pane-body .md')
+  if (!range || !md) return null
+  const passage = wordsOf(range)
+  const versionId = md.dataset.reportVersion
+  if (!passage || !versionId) return null
   const at = range.getBoundingClientRect()
   const frame = pane.getBoundingClientRect()
   const floor = (pane.querySelector('.report-pane-body')?.getBoundingClientRect().top ?? frame.top) - frame.top
   const spot = { top: at.top - frame.top, bottom: at.bottom - frame.top, middle: at.left + at.width / 2 - frame.left }
   if (spot.bottom < floor || spot.top > frame.height) return null
-  return { text: passage, locator: locatorOf(md, range), ...spot, floor }
+  return { versionId, text: passage, ...placedIn(md, range), ...spot, floor }
 }
 
 /** The selection's range, when it lies in the report's text. */
@@ -101,8 +121,16 @@ function rangeIn(pane: HTMLElement): Range | null {
 }
 
 /** The selection as it moves, read once a frame. */
-function useSpot(pane: RefObject<HTMLElement | null>): Spot | null {
+function useSpot(pane: RefObject<HTMLElement | null>, version: ArtifactVersion | undefined): Spot | null {
+  const versionId = version?.id
   const [spot, setSpot] = useState<Spot | null>(null)
+  const capturedFor = useRef(versionId)
+  useLayoutEffect(() => {
+    if (capturedFor.current === versionId) return
+    capturedFor.current = versionId
+    const selection = window.getSelection()
+    if (selection?.anchorNode && pane.current?.contains(selection.anchorNode)) selection.removeAllRanges()
+  }, [pane, versionId])
   useEffect(() => {
     let frame = 0
     const read = () => {
@@ -119,7 +147,7 @@ function useSpot(pane: RefObject<HTMLElement | null>): Spot | null {
       window.removeEventListener('resize', read)
     }
   }, [pane])
-  return spot
+  return spot?.versionId === versionId ? spot : null
 }
 
 /**
@@ -259,6 +287,7 @@ interface Props {
     identity: Identity
     /** In the room: puts the passage in the chat's message and opens Chat. Absent elsewhere, so Ask isn't offered. */
     onAsk: ((passage: Passage) => void) | undefined
+    onAskInWork?: ((passage: SelectedWorkPassage) => void) | undefined
     /** The members in the call, whom a task may be for; none out of a call. */
     people?: readonly TaskPerson[] | undefined
     /** Opens the Tasks tab, from the line a task made leaves. */
@@ -288,7 +317,8 @@ function placedTools(
 export function PassageBar({ pane, version, viewer }: Props) {
   const { projectId, identity, onAsk } = viewer
   const source = sourceOf(version)
-  const spot = useSpot(pane)
+  const spot = useSpot(pane, version)
+  const work = workTools(version, spot, source, viewer)
   const bar = useRef<HTMLDivElement>(null)
   usePlaced(bar, pane, spot)
   const allowed = useNoteAllowed(projectId, identity, !!spot)
@@ -299,6 +329,7 @@ export function PassageBar({ pane, version, viewer }: Props) {
   // Link is offered wherever the version is known: no chat or brief needed to point a teammate at a passage.
   const linkable = version && spot?.locator ? { version, at: spot.locator } : null
   const tools: Tool[] = [
+    ...work.tools,
     ...(onAsk ? [{ label: 'Ask Sophia', className: 'passage-ask', act: onAsk }] : []),
     ...(keeps ? [{ label: 'Keep', act: (p: Passage) => kept.keep(keptText(p.text, p.source)) }] : []),
     ...placedTools(linkable, link, task),
@@ -310,6 +341,7 @@ export function PassageBar({ pane, version, viewer }: Props) {
       {offered && <PassageTools bar={bar} tools={tools} passage={offered} />}
       <KeptLine {...kept} />
       <LinkedLine copied={link.copied} />
+      {work.notice}
       {task.node}
     </>
   )
@@ -350,6 +382,32 @@ function PassageTools({
       ))}
     </div>
   )
+}
+
+function workTools(
+  version: ArtifactVersion | undefined,
+  spot: Spot | null,
+  source: PassageSource | null,
+  { projectId, onAskInWork }: Props['viewer'],
+): { tools: Tool[]; notice: ReactNode } {
+  if (!onAskInWork || version?.projectId !== projectId || !source || !spot) return { tools: [], notice: null }
+  const { locator, quote } = spot
+  if (!locator || !quote)
+    return {
+      tools: [],
+      notice: (
+        <p className="passage-kept" role="status">
+          Select text within one paragraph, list item, table cell, or code block to ask in Work.
+        </p>
+      ),
+    }
+  const passage: SelectedWorkPassage = {
+    reference: { version: 1, artifactId: version.artifactId, artifactVersionId: version.id, locator },
+    quote,
+    title: source.title,
+    versionNumber: source.version,
+  }
+  return { tools: [{ label: 'Ask in Work', act: () => onAskInWork(passage) }], notice: null }
 }
 
 const ACTION_LABEL = { retry: 'Try again', undo: 'Undo', 'retry-undo': 'Try again' } as const

@@ -32,6 +32,7 @@ import {
   type ReadPages,
 } from './conversation-list.ts'
 import { isAddressedWrite, useHeldWrite, type Held } from './held-write.ts'
+import { passageWriteFailure } from './WorkPassageQuestion.tsx'
 import { setListsData } from './list-data.ts'
 import type { Suggestion } from './next-ask.ts'
 import { useNextAsk, type NextAskSource } from './useNextAsk.ts'
@@ -120,7 +121,11 @@ export function writeFailure(err: ApiError): string {
 function useMessageReceipt(props: Props) {
   const { identity, conversationId, held, onHeld } = props
   const { artifact } = props.context
-  const refusal = { words: props.refused, onWords: props.onRefused, say: writeFailure }
+  const refusal = {
+    words: props.refused,
+    onWords: props.onRefused,
+    say: held?.ask.knowledgePassage ? passageWriteFailure : writeFailure,
+  }
   return useHeldWrite<MessageAsk, MessageSent>(
     held,
     onHeld,
@@ -136,7 +141,8 @@ function useMessageReceipt(props: Props) {
 
 /** The message's write: the held intent again, or the draft as a new one; the draft cleared only if unchanged. */
 function useMessageWrite(props: Props, addressed: boolean) {
-  const { projectId, me, conversationId, identity, draft, onClearIf, onSent } = props
+  const { projectId, me, conversationId, identity, draft, onSent } = props
+  const clear = props.held?.ask.knowledgePassage ? undefined : props.onClearIf
   const { reply, artifact, slot } = props.context
   const mentions = useComposerMentions(
     { projectId, me, conversationId, identity, slot },
@@ -190,7 +196,7 @@ function useMessageWrite(props: Props, addressed: boolean) {
     void queryClient.invalidateQueries({ queryKey: LISTS })
     onSent(sent)
     // Asked of the view: this field may be gone by now, and the words written since are the view's.
-    if (fromDraft) clearAcceptedDraft(sent.message.text ?? text, onClearIf, addressed ? mentions : null)
+    if (fromDraft) clearAcceptedDraft(sent.message.text ?? text, clear, addressed ? mentions : null)
     return true
   }
   const go = async () => {
@@ -206,10 +212,10 @@ function useMessageWrite(props: Props, addressed: boolean) {
 
 function clearAcceptedDraft(
   text: string,
-  clear: Props['onClearIf'],
+  clear: Props['onClearIf'] | undefined,
   mentions: ReturnType<typeof useComposerMentions> | null,
 ) {
-  if (mentions && !mentions.clearIf(mentions.ids, text)) return
+  if (!clear || (mentions && !mentions.clearIf(mentions.ids, text))) return
   clear(text)
 }
 

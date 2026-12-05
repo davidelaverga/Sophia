@@ -38,6 +38,8 @@ import { Rows } from './ConversationRows.tsx'
 import { isAddressedWrite, type Held } from './held-write.ts'
 import { HeldRetryRefusal } from './HeldConversationRetry.tsx'
 import { HeldStartRetry, NewConversation } from './NewConversation.tsx'
+import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
+import { WorkPassageQuestion } from './WorkPassageQuestion.tsx'
 import { ContextToggle, OpenConversation } from './OpenConversation.tsx'
 import { ProjectContext } from './ProjectContext.tsx'
 import { listWithout, type Erase } from './EraseHere.tsx'
@@ -234,13 +236,19 @@ function useArrivals(
   start: ReturnType<typeof useStart>,
   screen: { show: () => void; back: () => void },
 ) {
+  const [passage, setPassage] = useState<{ conversationId: string; source: SelectedWorkPassage } | null>(null)
   // One asked for from elsewhere (a report's source, project-go.tsx): open, and shown on a phone too. Words to ask Sophia
   // (a search that found nothing) open the new conversation's form with them, for a member; a viewer sees the list.
   useArrival('conversations', (to) => {
     // Words to ask wait for the membership: a member gets the form, a confirmed viewer the list (Codex on #267).
     if ('ask' in to && writer === undefined) return false
-    if (!('ask' in to)) ask(to.conversationId)
-    else if (writer) {
+    if (!('ask' in to)) {
+      if (to.passage) {
+        start.close()
+        setPassage({ conversationId: to.conversationId, source: to.passage })
+      }
+      ask(to.conversationId)
+    } else if (writer) {
       beginOn(talk, to.ask)
       if (!start.starting) start.toggle()
       // Already open, the form is not mounted anew, so its own focus does not run: its question takes the focus, after
@@ -253,6 +261,7 @@ function useArrivals(
     else screen.back()
     return undefined
   })
+  return { passage, closePassage: () => setPassage(null) }
 }
 
 export function ConversationsView({ projectId, identity, membership, cursor }: Props) {
@@ -269,7 +278,7 @@ export function ConversationsView({ projectId, identity, membership, cursor }: P
     panes.show()
   })
   useStanding(projectId, identity, talk, reader, start.land)
-  useArrivals(ask, writer, talk, start, panes)
+  const { passage, closePassage } = useArrivals(ask, writer, talk, start, panes)
   // The one open, unless the form for a new one is in its place; neither while fenced (its fields kept meanwhile).
   const starting = writer === true && start.starting
   const shown = starting ? undefined : open
@@ -311,7 +320,31 @@ export function ConversationsView({ projectId, identity, membership, cursor }: P
         onClose={panes.closeContext}
       />
       {panes.context && <div className="conv-scrim" aria-hidden onClick={panes.closeContext} />}
+      <PassageArrival {...{ projectId, identity, shown, passage, fenced, reader, talk, onClose: closePassage }} />
     </section>
+  )
+}
+
+function PassageArrival(props: {
+  projectId: string
+  identity: Identity
+  shown: ConversationSummary | undefined
+  passage: NonNullable<ReturnType<typeof useArrivals>['passage']> | null
+  fenced: boolean
+  reader: ReturnType<typeof useReader>
+  talk: ReturnType<typeof useTalk>
+  onClose: () => void
+}) {
+  const { shown, passage, fenced, reader, talk, projectId, identity, onClose } = props
+  if (fenced || !shown || passage?.conversationId !== shown.id) return null
+  return (
+    <WorkPassageQuestion
+      {...{ projectId, identity, onClose }}
+      conversation={shown}
+      passage={passage.source}
+      canSend={reader.writer === true && reader.list.isSuccess}
+      {...talk.of(shown.id)}
+    />
   )
 }
 

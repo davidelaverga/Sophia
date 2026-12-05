@@ -82,6 +82,7 @@ const EXPORTS = [
   'SourceReviewProposal',
   'SourceReviewAvailability',
   'ConversationList',
+  'WorkSourceExcerpt',
   'ConversationMessagePage',
   'ConversationStarted',
   'ConversationMessageSent',
