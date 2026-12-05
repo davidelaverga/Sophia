@@ -67,6 +67,14 @@
       }
     },
     {
+      "op": "add",
+      "path": "/components/schemas/WorkGitHubSourceReceipt/else",
+      "value": {
+        "type": "object",
+        "properties": { "connectionId": false, "blobSha": false, "httpStatus": false }
+      }
+    },
+    {
       "op": "replace",
       "path": "/components/schemas/WorkSourceExcerpt/description",
       "value": "The exact bounded GitHub source excerpt freshly opened through the saved reply under current project authority, with the original retrieval receipt."

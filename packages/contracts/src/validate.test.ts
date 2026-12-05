@@ -10,6 +10,7 @@ import {
   parseProjectCreated,
   parseReceipt,
   parseSnapshot,
+  parseWorkSourceExcerpt,
 } from './validate.ts'
 
 const P = '6f1f3a52-4b8e-4c62-9d7e-0a1b2c3d4e5f'
@@ -74,6 +75,19 @@ const event = {
   summaryCode: 'review_requested',
 }
 
+const workGitHubCoordinates = {
+  repositoryId: '1386374983',
+  commitSha: '6e06ddd870221dc0360d807a664ad8193578eb2a',
+  path: 'apps/studio/src/api/conversation.ts',
+  startLine: 28,
+  endLine: 34,
+  fetchedAt: '2026-12-05T22:42:28.859Z',
+  permalink:
+    'https://github.com/davidelaverga/Sophia/blob/6e06ddd870221dc0360d807a664ad8193578eb2a/apps/studio/src/api/conversation.ts#L28-L34',
+}
+const contentsProvenance = { connectionId: G, blobSha: '5002090855b58bd0212c14b846b7f8a8b743e148', httpStatus: 200 }
+const workExcerpt = 'export const requestRendition = ('
+
 /** The ContractViolation a parse throws, for asserting on its details. */
 function violation(parse: () => unknown): ContractViolation {
   try {
@@ -86,6 +100,30 @@ function violation(parse: () => unknown): ContractViolation {
 }
 
 describe('@sophia/contracts/validate', () => {
+  it('accepts a synthetic Work source and rejects each Contents-only receipt field', () => {
+    const github = { ...workGitHubCoordinates, provider: 'synthetic_github_v1' }
+    const response = { github, excerpt: workExcerpt }
+    assert.deepEqual(parseWorkSourceExcerpt(response), response)
+    for (const [field, value] of Object.entries(contentsProvenance)) {
+      assert.throws(
+        () => parseWorkSourceExcerpt({ ...response, github: { ...github, [field]: value } }),
+        ContractViolation,
+        field,
+      )
+    }
+  })
+
+  it('accepts a complete loopback Work source and requires every Contents receipt field', () => {
+    const github = { ...workGitHubCoordinates, provider: 'github_contents_loopback_v1', ...contentsProvenance }
+    const response = { github, excerpt: workExcerpt }
+    assert.deepEqual(parseWorkSourceExcerpt(response), response)
+    for (const field of Object.keys(contentsProvenance)) {
+      const incomplete = Object.fromEntries(Object.entries(github).filter(([name]) => name !== field))
+      const error = violation(() => parseWorkSourceExcerpt({ ...response, github: incomplete }))
+      assert.ok(error.issues.includes(field), field)
+    }
+  })
+
   it('returns values that match the contract unchanged', () => {
     assert.deepEqual(parseSnapshot(snapshot), snapshot)
     assert.deepEqual(parseReceipt(receipt), receipt)

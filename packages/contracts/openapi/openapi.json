@@ -49733,6 +49733,14 @@
             "blobSha",
             "httpStatus"
           ]
+        },
+        "else": {
+          "type": "object",
+          "properties": {
+            "connectionId": false,
+            "blobSha": false,
+            "httpStatus": false
+          }
         }
       },
       "WorkSourceReceipts": {
