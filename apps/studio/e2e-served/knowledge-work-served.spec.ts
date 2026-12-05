@@ -199,8 +199,8 @@ test('served Work · a fresh excerpt denial hides cached source material before 
   await expect(opened).toBeVisible()
   await expect(row).toContainText('five days')
   await openGitHubSource(page, opened)
-  const historyPath = `/api/v1/conversations/${seed.conversationId}/messages`
   const listPath = `/api/v1/projects/${seed.projectId}/conversations`
+  const historyPath = `${listPath}/${seed.conversationId}/messages`
   const rereads = new Set<string>()
   const gate = Promise.withResolvers<void>()
   await page.route(
@@ -227,10 +227,13 @@ test('served Work · a fresh excerpt denial hides cached source material before 
     await expect.poll(() => [...rereads].toSorted()).toEqual([historyPath, listPath].toSorted())
     const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === historyPath)
     gate.resolve()
-    expect((await refreshed).status()).toBe(200)
+    const history = await refreshed
+    expect(history.status()).toBe(200)
+    expect(await history.text()).not.toContain('five days')
     await sheet.getByRole('button', { name: 'Close' }).click()
     await expect(page.getByRole('heading', { name: seed.title })).toBeFocused()
     await page.reload()
+    await expect(page.getByText('Discuss how the selected report was rendered.', { exact: true })).toBeVisible()
     await expect(page.getByRole('list', { name: 'Sources for this answer' })).toHaveCount(0)
     await expect(answer).toHaveCount(0)
   } finally {
