@@ -81,10 +81,19 @@ function contentsWorkExplanation(excerpt: string): string | null {
   return 'Studio’s requestRendition calls the rendition route with the project ID and native task ID in the path. It passes the token and idempotency key to the API client.'
 }
 
-function answer(knowledge: Prepared['knowledge'], passage: string, code: GitHubSourceRead): SourceBoundResult {
+function answer(
+  knowledge: Prepared['knowledge'],
+  passage: string,
+  code: GitHubSourceRead,
+  provider?: ProjectGitHubContents['provider'],
+): SourceBoundResult {
   if (code.status === 'denied') return { status: 'denied' }
-  if (code.status === 'unavailable')
-    return { status: code.reason === 'timeout' || code.reason === 'rate_limited' ? 'retryable' : 'source_unavailable' }
+  if (code.status === 'unavailable') {
+    // The public pilot has already consumed its only retrieval slot. Its audit retains the transport cause.
+    const retryable =
+      provider !== publicContentsProvider && (code.reason === 'timeout' || code.reason === 'rate_limited')
+    return { status: retryable ? 'retryable' : 'source_unavailable' }
+  }
   const explanation =
     code.receipt.provider === 'synthetic_github_v1'
       ? syntheticWorkExplanation(code.excerpt)
@@ -118,7 +127,8 @@ async function fromSources(
     if (contents?.provider !== prepared.github.provider || !isPinnedGitHubContentsSource(prepared.github))
       return { status: 'denied' }
     await markSourceBoundRead(client, inputId)
-    return answer(knowledge, passage, await contents.read(prepared.github, { kind: 'retrieval', projectId, ...send }))
+    const code = await contents.read(prepared.github, { kind: 'retrieval', projectId, ...send })
+    return answer(knowledge, passage, code, contents.provider)
   }
   const { repositoryId, commitSha, path } = syntheticGitHubTarget
   const scope = { projectId, actorId }

@@ -46,7 +46,7 @@ after(async () => {
   await db?.drop()
 })
 
-async function replaceHttpsWithLocalStub(t: TestContext, status: () => number) {
+async function replaceHttpsWithLocalStub(t: TestContext, status: () => number | 'timeout') {
   const blob = readPinnedGitBlob()
   const { path, blobSha } = pinnedGitHubContentsTarget
   const body = JSON.stringify({
@@ -60,8 +60,10 @@ async function replaceHttpsWithLocalStub(t: TestContext, status: () => number) {
   const server = createServer((request, response) => {
     assert.equal(request.method, 'GET')
     assert.equal(request.url, expected.pathname + expected.search)
+    const outcome = status()
+    if (outcome === 'timeout') return
     response
-      .writeHead(status(), {
+      .writeHead(outcome, {
         'content-type': 'application/json',
         'x-ratelimit-limit': '60',
         'x-ratelimit-remaining': '59',
@@ -248,6 +250,30 @@ it('consumes a redirected retrieval attempt without following it or retrying und
     'retrieval-outcome.json',
   ])
 })
+
+for (const [status, auditCause] of [
+  [429, 'rate_limited'],
+  ['timeout', 'timeout'],
+] as const) {
+  it(`persists a terminal Work outcome on public retrieval ${auditCause}`, async (t) => {
+    const httpsMock = await replaceHttpsWithLocalStub(t, () => status)
+    const pilot = await setup(t)
+    const key = randomUUID()
+    const submitted = saved(await send(pilot, key))
+    assert.equal(submitted.message.ask?.state, 'blocked')
+    assert.equal(submitted.message.ask.reason, 'source_unavailable')
+    assert.equal(submitted.message.ask.answerId, null)
+    const page = (await history(pilot)).json<ConversationMessagePage>()
+    const persisted = page.messages.find(({ id }) => id === submitted.message.id)
+    assert.deepEqual(persisted?.ask, submitted.message.ask)
+    assert.ok(page.messages.every(({ sourceReceipts }) => sourceReceipts === undefined))
+    assert.deepEqual(saved(await send(pilot, key)), submitted)
+    assert.equal(saved(await send(pilot)).message.ask?.reason, 'denied')
+    assert.equal(httpsMock.mock.callCount(), 1)
+    assert.match(pilot.audit('retrieval-outcome'), new RegExp(`"status":"${auditCause}"`, 'u'))
+    assert.ok(!readdirSync(pilot.auditDirectory).includes('reopen-attempt.json'))
+  })
+}
 
 it('consumes a failed reopen and exposes its rate response without another attempt', async (t) => {
   let status = 200
