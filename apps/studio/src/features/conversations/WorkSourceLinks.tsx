@@ -18,6 +18,20 @@ import { passageLink } from '../artifacts/passage-link.ts'
 import { listKey, messagesKey, NOT_ASSESSED, type ReadPages } from './conversation-list.ts'
 import { setListsData } from './list-data.ts'
 
+const GITHUB_PRESENTATION = {
+  synthetic_github_v1: { label: 'GitHub fixture', title: 'GitHub fixture source', transport: null },
+  github_contents_loopback_v1: {
+    label: 'GitHub source',
+    title: 'GitHub source',
+    transport: 'Local GitHub Contents simulation',
+  },
+  github_contents_public_https_v1: {
+    label: 'Public GitHub source',
+    title: 'Public GitHub source',
+    transport: 'Anonymous GitHub Contents HTTPS read',
+  },
+} satisfies Record<WorkGitHubSourceReceipt['provider'], { label: string; title: string; transport: string | null }>
+
 /** The receipt's link must name its own immutable GitHub coordinates. */
 function githubSourceHref(receipt: WorkGitHubSourceReceipt): string | null {
   const { permalink, commitSha, path, startLine, endLine } = receipt
@@ -109,8 +123,7 @@ function WorkSourceLinks({
       <li>
         {hasGitHubProvenance(github) && githubSourceHref(github) ? (
           <button type="button" className="text-button" onClick={() => onReadSource(github)}>
-            {isGitHubFixture(github.provider) ? 'GitHub fixture' : 'GitHub source'} · {github.path} · lines{' '}
-            {linesOf(github)}
+            {GITHUB_PRESENTATION[github.provider].label} · {github.path} · lines {linesOf(github)}
           </button>
         ) : (
           <span>GitHub citation unavailable</span>
@@ -126,11 +139,9 @@ type ExcerptRead =
 const linesOf = (github: WorkGitHubSourceReceipt): string =>
   github.startLine === github.endLine ? String(github.startLine) : `${github.startLine}–${github.endLine}`
 
-const isGitHubFixture = (provider: WorkGitHubSourceReceipt['provider']): boolean => provider === 'synthetic_github_v1'
-
 function hasGitHubProvenance(github: WorkGitHubSourceReceipt): boolean {
   return (
-    isGitHubFixture(github.provider) ||
+    github.provider === 'synthetic_github_v1' ||
     (github.connectionId !== undefined && github.blobSha !== undefined && github.httpStatus === 200)
   )
 }
@@ -215,7 +226,7 @@ export function useWorkSource(work: WorkLocation, messages: readonly Conversatio
     createPortal(
       <Sheet
         id="work-github-excerpt"
-        title={isGitHubFixture(read.provider) ? 'GitHub fixture source' : 'GitHub source'}
+        title={GITHUB_PRESENTATION[read.provider].title}
         onClose={close}
         returnTo={() => document.querySelector<HTMLElement>('.conv-open .conv-head h3')}
       >
@@ -231,10 +242,14 @@ function ExcerptContents({ read }: { read: ExcerptRead }) {
   if (read.state === 'denied') return <p role="alert">This saved source can no longer be read.</p>
   if (read.state !== 'ready') return <p role="alert">This saved source is unavailable. Close and try again.</p>
   const { github, excerpt } = read.data
-  const fixture = isGitHubFixture(github.provider)
+  const { transport } = GITHUB_PRESENTATION[github.provider]
   return (
     <div className="work-source-excerpt">
-      {!fixture && <p>Local GitHub Contents simulation · HTTP {github.httpStatus}</p>}
+      {transport && (
+        <p>
+          {transport} · HTTP {github.httpStatus}
+        </p>
+      )}
       <p>
         {github.path} · lines {linesOf(github)}
       </p>
@@ -243,7 +258,7 @@ function ExcerptContents({ read }: { read: ExcerptRead }) {
         <dd>
           <code>{github.commitSha}</code>
         </dd>
-        {!fixture && (
+        {transport && (
           <>
             <dt>Git blob</dt>
             <dd>
@@ -255,7 +270,7 @@ function ExcerptContents({ read }: { read: ExcerptRead }) {
             </dd>
           </>
         )}
-        <dt>{fixture ? 'Fixture permalink' : 'GitHub permalink'}</dt>
+        <dt>{transport ? 'GitHub permalink' : 'Fixture permalink'}</dt>
         <dd>
           <code>{github.permalink}</code>
         </dd>
