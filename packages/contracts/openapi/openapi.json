@@ -22447,7 +22447,7 @@
     "/api/v1/conversations/{conversationId}/messages/{answerId}/source-excerpt": {
       "get": {
         "operationId": "getWorkSourceExcerpt",
-        "summary": "Open the exact synthetic code citation for a saved Work answer",
+        "summary": "Open the exact authorized code citation for a saved Work answer",
         "tags": [
           "conversations"
         ],
@@ -22482,7 +22482,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Currently authorized exact fixture bytes and the stored GitHub source receipt",
+            "description": "Currently authorized exact excerpt and the original stored GitHub source receipt",
             "content": {
               "application/json": {
                 "schema": {
@@ -22512,7 +22512,7 @@
             }
           },
           "404": {
-            "description": "Local synthetic citation opening is disabled"
+            "description": "Local citation opening is disabled"
           },
           "422": {
             "description": "The exact answer or source is unavailable to this recipient",
@@ -49666,8 +49666,27 @@
           "provider": {
             "type": "string",
             "enum": [
-              "synthetic_github_v1"
+              "synthetic_github_v1",
+              "github_contents_loopback_v1",
+              "github_contents_public_https_v1"
             ]
+          },
+          "connectionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The project connection generation that authorized the Contents read."
+          },
+          "blobSha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "description": "The verified Git blob ID returned by the Contents read."
+          },
+          "httpStatus": {
+            "type": "integer",
+            "enum": [
+              200
+            ],
+            "description": "The HTTP status of the Contents response that supplied the source."
           }
         },
         "required": [
@@ -49680,7 +49699,53 @@
           "permalink",
           "provider"
         ],
-        "description": "Exact code coordinates observed through the named provider. Synthetic receipts identify fixture transport."
+        "description": "Exact code coordinates observed through the named provider. Both Contents transports include the connection generation, verified blob, response status and actual UTC retrieval time. The public HTTPS transport is anonymous. Synthetic fixtures omit the Contents-only fields.",
+        "if": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "enum": [
+                "github_contents_loopback_v1",
+                "github_contents_public_https_v1"
+              ]
+            }
+          },
+          "required": [
+            "provider"
+          ]
+        },
+        "then": {
+          "type": "object",
+          "properties": {
+            "connectionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "blobSha": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "httpStatus": {
+              "type": "integer",
+              "enum": [
+                200
+              ]
+            }
+          },
+          "required": [
+            "connectionId",
+            "blobSha",
+            "httpStatus"
+          ]
+        },
+        "else": {
+          "type": "object",
+          "properties": {
+            "connectionId": false,
+            "blobSha": false,
+            "httpStatus": false
+          }
+        }
       },
       "WorkSourceReceipts": {
         "type": "object",
@@ -49723,7 +49788,7 @@
             "maxLength": 12288
           }
         },
-        "description": "The exact bounded synthetic GitHub excerpt reopened through the saved reply under current project authority."
+        "description": "The exact bounded GitHub source excerpt freshly opened through the saved reply under current project authority, with the original retrieval receipt."
       }
     }
   }

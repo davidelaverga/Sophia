@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Start only the real Fastify API and ordinary Studio Vite bundle. All auth, data, and providers are local and synthetic.
+// Start the real Fastify API, ordinary Studio bundle and, optionally, the loopback Contents stub.
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -12,12 +12,15 @@ import { buildApp } from '../src/app.ts'
 import type { FastifyInstance } from 'fastify'
 import { seedSyntheticWork, syntheticWorkAuth } from './synthetic-work-seed.ts'
 import { localFixtureDatabase, privateSessionPath, type SyntheticWorkSession } from './synthetic-work-session.ts'
+import { servePinnedGitHubContents } from './project-github-contents-stub.ts'
 
 const { values } = parseArgs({
   options: {
     session: { type: 'string' },
     'api-port': { type: 'string', default: '5299' },
     'studio-port': { type: 'string', default: '5298' },
+    'github-contents-loopback': { type: 'boolean', default: false },
+    'github-contents-public-audit': { type: 'string' },
   },
 })
 
@@ -57,6 +60,9 @@ function launchStudio(session: SyntheticWorkSession, output: string, port: numbe
 }
 
 if (!values.session) throw new Error('Pass --session <private directory>/session.json')
+if (values['github-contents-public-audit'] === '') throw new Error('Public GitHub Contents requires a new audit path')
+if (values['github-contents-public-audit'] !== undefined && values['github-contents-loopback'])
+  throw new Error('Choose a single GitHub Contents transport')
 localFixtureDatabase(process.env.SOPHIA_DISPOSABLE_DATABASE_URL, /^postgres$/)
 const sessionPath = privateSessionPath(values.session)
 const apiPort = portOf(values['api-port'])
@@ -71,9 +77,30 @@ let studio: ChildProcess | undefined
 let app: FastifyInstance | undefined
 let output: string | undefined
 let wroteSession = false
+let requests: string | undefined
+let stub: Awaited<ReturnType<typeof servePinnedGitHubContents>> | undefined
 try {
   output = mkdtempSync(join(dirname(sessionPath), 'studio-'))
   const auth = await syntheticWorkAuth()
+  const auditDirectory = values['github-contents-public-audit']
+    ? privateSessionPath(values['github-contents-public-audit'])
+    : undefined
+  if (auditDirectory) mkdirSync(auditDirectory, { mode: 0o700 })
+  if (values['github-contents-loopback']) {
+    const requestLog = privateSessionPath(`${sessionPath}.github-requests.jsonl`)
+    writeFileSync(requestLog, '', { mode: 0o600, flag: 'wx' })
+    requests = requestLog
+    stub = await servePinnedGitHubContents((event) => appendFileSync(requestLog, `${JSON.stringify(event)}\n`))
+  }
+  await checkRoleSafety(pool)
+  const fixture = await seedSyntheticWork(
+    owner,
+    pool,
+    db.ownerUrl,
+    auth.actors,
+    auditDirectory ? 'public-https' : Boolean(stub),
+  )
+  if (auditDirectory && !fixture.connection) throw new Error('Missing public pilot connection')
   app = buildApp({
     pool,
     verifyActor: auth.verifyActor,
@@ -82,9 +109,21 @@ try {
     conversationInputs: true,
     conversationInputAddressing: true,
     syntheticSourceBoundWork: true,
+    ...(stub ? { projectGitHubContentsOrigin: stub.origin } : {}),
+    ...(auditDirectory && fixture.connection
+      ? {
+          publicGitHubContentsPilot: {
+            auditDirectory,
+            binding: {
+              projectId: fixture.project.projectId,
+              actorId: auth.actors.editor,
+              conversationId: fixture.conversationId,
+              connectionId: fixture.connection.connectionId,
+            },
+          },
+        }
+      : {}),
   })
-  await checkRoleSafety(pool)
-  const fixture = await seedSyntheticWork(owner, pool, db.ownerUrl, auth.actors)
   const apiOrigin = await app.listen({ host: '127.0.0.1', port: apiPort })
   const session: SyntheticWorkSession = {
     ...fixture,
@@ -95,6 +134,8 @@ try {
     apiOrigin,
     studioOrigin: `http://127.0.0.1:${String(studioPort)}`,
     identities: auth.identities,
+    ...(stub && requests ? { githubContents: { origin: stub.origin, requests } } : {}),
+    ...(auditDirectory ? { publicGitHubContents: { auditDirectory } } : {}),
   }
   writeFileSync(sessionPath, JSON.stringify(session), { mode: 0o600, flag: 'wx' })
   wroteSession = true
@@ -112,11 +153,13 @@ try {
 } finally {
   try {
     await app?.close()
+    await stub?.close()
     await pool.end()
     await owner.end()
     await db.drop()
   } finally {
     if (wroteSession) rmSync(sessionPath, { force: true })
+    if (requests) rmSync(requests, { force: true })
     if (output) rmSync(output, { recursive: true, force: true })
   }
 }

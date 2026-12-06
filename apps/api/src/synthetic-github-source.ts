@@ -1,4 +1,6 @@
 // A local GitHub read fixture. Scope is resolved on every read so a revoked reader cannot reuse a past result.
+import type { WorkGitHubSourceReceipt } from '@sophia/contracts'
+
 export interface GitHubSourceScope {
   projectId: string
   actorId: string
@@ -24,7 +26,7 @@ type FixtureFailure = 'provider_denied' | 'timeout' | 'rate_limited' | 'no_suppo
 export type GitHubSourceRead =
   | {
       status: 'verified'
-      receipt: GitHubSourceRequest & { fetchedAt: string; permalink: string; provider: 'synthetic_github_v1' }
+      receipt: WorkGitHubSourceReceipt
       excerpt: string
     }
   | { status: 'denied' }

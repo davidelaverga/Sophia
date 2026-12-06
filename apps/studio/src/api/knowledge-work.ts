@@ -1,15 +1,21 @@
 import type { WorkGitHubSourceReceipt } from '@sophia/contracts'
+import { parseWorkSourceExcerpt } from '@sophia/contracts/validate'
 import { callApi } from './client.ts'
 
-const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
-
-export interface WorkSourceExcerpt {
-  github: WorkGitHubSourceReceipt
-  excerpt: string
-}
-
-function matchesReceipt(value: unknown, receipt: WorkGitHubSourceReceipt): value is WorkGitHubSourceReceipt {
-  return record(value) && Object.entries(receipt).every(([field, stored]) => value[field] === stored)
+function matchesReceipt(github: WorkGitHubSourceReceipt, receipt: WorkGitHubSourceReceipt): boolean {
+  return (
+    github.provider === receipt.provider &&
+    github.repositoryId === receipt.repositoryId &&
+    github.commitSha === receipt.commitSha &&
+    github.path === receipt.path &&
+    github.startLine === receipt.startLine &&
+    github.endLine === receipt.endLine &&
+    github.fetchedAt === receipt.fetchedAt &&
+    github.permalink === receipt.permalink &&
+    github.connectionId === receipt.connectionId &&
+    github.blobSha === receipt.blobSha &&
+    github.httpStatus === receipt.httpStatus
+  )
 }
 
 /** Reopen a saved answer's bounded source. The answer ID is the only locator supplied by Studio. */
@@ -23,12 +29,12 @@ export function readWorkSourceExcerpt(
   return callApi(
     `/api/v1/conversations/${conversationId}/messages/${answerId}/source-excerpt`,
     { token, method: 'GET', protectedRead: true, signal },
-    (value: unknown): WorkSourceExcerpt => {
-      if (!record(value) || !matchesReceipt(value.github, receipt) || typeof value.excerpt !== 'string')
-        throw new Error('The excerpt does not match the saved receipt')
-      if (!value.excerpt.trim() || new TextEncoder().encode(value.excerpt).byteLength > 12_288)
+    (value: unknown) => {
+      const { github, excerpt } = parseWorkSourceExcerpt(value)
+      if (!matchesReceipt(github, receipt)) throw new Error('The excerpt does not match the saved receipt')
+      if (!excerpt.trim() || new TextEncoder().encode(excerpt).byteLength > 12_288)
         throw new Error('The source excerpt is missing or out of bounds')
-      return { github: value.github, excerpt: value.excerpt }
+      return { github, excerpt }
     },
   )
 }
