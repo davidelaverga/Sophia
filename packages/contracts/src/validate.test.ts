@@ -113,16 +113,18 @@ describe('@sophia/contracts/validate', () => {
     }
   })
 
-  it('accepts a complete loopback Work source and requires every Contents receipt field', () => {
-    const github = { ...workGitHubCoordinates, provider: 'github_contents_loopback_v1', ...contentsProvenance }
-    const response = { github, excerpt: workExcerpt }
-    assert.deepEqual(parseWorkSourceExcerpt(response), response)
-    for (const field of Object.keys(contentsProvenance)) {
-      const incomplete = Object.fromEntries(Object.entries(github).filter(([name]) => name !== field))
-      const error = violation(() => parseWorkSourceExcerpt({ ...response, github: incomplete }))
-      assert.ok(error.issues.includes(field), field)
-    }
-  })
+  for (const provider of ['github_contents_loopback_v1', 'github_contents_public_https_v1']) {
+    it(`requires every Contents receipt field for ${provider}`, () => {
+      const github = { ...workGitHubCoordinates, provider, ...contentsProvenance }
+      const response = { github, excerpt: workExcerpt }
+      assert.deepEqual(parseWorkSourceExcerpt(response), response)
+      for (const field of Object.keys(contentsProvenance)) {
+        const incomplete = Object.fromEntries(Object.entries(github).filter(([name]) => name !== field))
+        const error = violation(() => parseWorkSourceExcerpt({ ...response, github: incomplete }))
+        assert.ok(error.issues.includes(field), field)
+      }
+    })
+  }
 
   it('returns values that match the contract unchanged', () => {
     assert.deepEqual(parseSnapshot(snapshot), snapshot)

@@ -11,6 +11,7 @@ import {
 } from './synthetic-work-seed.ts'
 import { localFixtureDatabase, privateSessionPath, type SyntheticWorkSession } from './synthetic-work-session.ts'
 import { syntheticGitHubTarget } from '../src/synthetic-github-source.ts'
+import { readPublicWorkBinding } from './public-work-binding.ts'
 
 const modes = ['normal', 'instruction', 'provider_denied', 'timeout', 'rate_limited', 'no_supporting_lines']
 
@@ -94,7 +95,7 @@ async function changeScope(db: pg.Pool, session: SyntheticWorkSession, action: s
   const projectId = session.project.projectId
   switch (action) {
     case 'github':
-      if (session.githubContents) return setWorkGitHubConnection(db, projectId, allow)
+      if (session.connection) return setWorkGitHubConnection(db, projectId, allow)
       return db.query(
         'UPDATE sophia.synthetic_work_repositories SET active=$2,binding_id=gen_random_uuid() WHERE project_id=$1 AND active<>$2',
         [projectId, allow],
@@ -134,20 +135,21 @@ async function changeScope(db: pg.Pool, session: SyntheticWorkSession, action: s
 const [path, action, arg] = process.argv.slice(2)
 if (!path || !action)
   throw new Error(
-    'Usage: synthetic-work-control.ts <session> <evidence|context|contents-requests|publish-v2|mode|member|github|repo|ref|grant|knowledge|digest> [value]',
+    'Usage: synthetic-work-control.ts <session> <binding|evidence|context|contents-requests|publish-v2|mode|member|github|repo|ref|grant|knowledge|digest> [value]',
   )
 const session = readSession(path)
 const db = new pg.Pool({ connectionString: session.ownerUrl })
 const projectId = session.project.projectId
 try {
   const scope = await db.query<{ ok: boolean }>(
-    session.githubContents
+    session.githubContents || session.publicGitHubContents
       ? 'SELECT EXISTS(SELECT 1 FROM sophia.project_work_github_connections WHERE project_id=$1) AS ok'
       : 'SELECT EXISTS(SELECT 1 FROM sophia.synthetic_work_repositories WHERE project_id=$1) AS ok',
     [projectId],
   )
   if (!scope.rows[0]?.ok) throw new Error('Synthetic Work fixture not found')
-  if (action === 'evidence') await evidence(db, projectId)
+  if (action === 'binding') console.log(JSON.stringify(await readPublicWorkBinding(db, session)))
+  else if (action === 'evidence') await evidence(db, projectId)
   else if (action === 'contents-requests' && session.githubContents)
     process.stdout.write(readFileSync(privateSessionPath(session.githubContents.requests), 'utf8'))
   else if (action === 'context' && arg) await context(db, projectId, arg)

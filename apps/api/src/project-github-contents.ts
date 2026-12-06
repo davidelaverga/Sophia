@@ -15,10 +15,27 @@ export const pinnedGitHubContentsTarget = {
 } as const
 
 export const loopbackContentsProvider = 'github_contents_loopback_v1'
+export const publicContentsProvider = 'github_contents_public_https_v1'
 const maxFileBytes = 12 * 1024
 const maxResponseBytes = 24 * 1024
 
-export type ProjectGitHubContents = (source: GitHubContentsWorkSource) => Promise<GitHubSourceRead>
+export interface GitHubContentsScope {
+  projectId: string
+  actorId: string
+  conversationId: string
+}
+
+export type GitHubContentsPurpose = (
+  { kind: 'retrieval'; inputId: string } | { kind: 'reopen'; answerId: string; initialFetchedAt: string }
+) &
+  GitHubContentsScope
+
+export interface ProjectGitHubContents {
+  provider: GitHubContentsWorkSource['provider']
+  read(source: GitHubContentsWorkSource, purpose: GitHubContentsPurpose): Promise<GitHubSourceRead>
+}
+
+type ContentsRequest = (url: URL, signal: AbortSignal) => Promise<IncomingMessage>
 
 export function gitBlobSha(bytes: Buffer): string {
   return createHash('sha1')
@@ -124,12 +141,17 @@ function contentsHttpFailure(response: IncomingMessage): GitHubSourceRead | null
   return null
 }
 
-async function readPinnedSource(origin: URL, source: GitHubContentsWorkSource): Promise<GitHubSourceRead> {
+export async function readPinnedGitHubContents(
+  url: URL,
+  source: GitHubContentsWorkSource,
+  request: ContentsRequest,
+  timeoutMs: number,
+): Promise<GitHubSourceRead> {
   if (!isPinnedGitHubContentsSource(source)) return { status: 'denied' }
-  const signal = AbortSignal.timeout(1500)
+  const signal = AbortSignal.timeout(timeoutMs)
   let response: IncomingMessage | undefined
   try {
-    response = await requestContents(new URL(githubContentsPath(source), origin), signal)
+    response = await request(url, signal)
     const failure = contentsHttpFailure(response)
     if (failure) return failure
     const excerpt = boundedExcerpt(await readContentsResponse(response), source)
@@ -138,7 +160,7 @@ async function readPinnedSource(origin: URL, source: GitHubContentsWorkSource): 
     return {
       status: 'verified',
       receipt: {
-        provider: loopbackContentsProvider,
+        provider: source.provider,
         connectionId,
         repositoryId,
         commitSha,
@@ -160,6 +182,10 @@ async function readPinnedSource(origin: URL, source: GitHubContentsWorkSource): 
 }
 
 export function createLoopbackGitHubContents(origin: string): ProjectGitHubContents {
-  const url = loopbackOrigin(origin)
-  return (source) => readPinnedSource(url, source)
+  const base = loopbackOrigin(origin)
+  return {
+    provider: loopbackContentsProvider,
+    read: (source) =>
+      readPinnedGitHubContents(new URL(githubContentsPath(source), base), source, requestContents, 1500),
+  }
 }

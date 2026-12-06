@@ -1,0 +1,26 @@
+{
+  "id": "A72",
+  "goal": "SOPHIA-MELIH-SYN-01",
+  "title": "Distinguish anonymous public HTTPS GitHub Contents receipts",
+  "why": [
+    "The isolated pilot reads the pinned public blob over HTTPS through Sophia's project-scoped Work path.",
+    "Its evidence distinguishes public GitHub transport from both local source fixtures."
+  ],
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/components/schemas/WorkGitHubSourceReceipt/properties/provider/enum",
+      "value": ["synthetic_github_v1", "github_contents_loopback_v1", "github_contents_public_https_v1"]
+    },
+    {
+      "op": "replace",
+      "path": "/components/schemas/WorkGitHubSourceReceipt/if/properties/provider",
+      "value": { "enum": ["github_contents_loopback_v1", "github_contents_public_https_v1"] }
+    },
+    {
+      "op": "replace",
+      "path": "/components/schemas/WorkGitHubSourceReceipt/description",
+      "value": "Exact code coordinates observed through the named provider. Both Contents transports include the connection generation, verified blob, response status and actual UTC retrieval time. The public HTTPS transport is anonymous. Synthetic fixtures omit the Contents-only fields."
+    }
+  ]
+}

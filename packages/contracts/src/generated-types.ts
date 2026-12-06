@@ -432,7 +432,7 @@ export type FounderBuildVerificationProjection = { "status": "reported" | "await
 export type KnowledgePassageLocator = { "block": number; "word": number; "count": number; };
 export type KnowledgePassage = { "version": 1; "artifactId": string; "artifactVersionId": string; "locator": KnowledgePassageLocator; };
 export type WorkKnowledgeSourceReceipt = { "projectId": string; "artifactId": string; "artifactVersionId": string; "locator": KnowledgePassageLocator; };
-export type WorkGitHubSourceReceipt = { "repositoryId": string; "commitSha": string; "path": string; "startLine": number; "endLine": number; "fetchedAt": string; "permalink": string; "provider": "synthetic_github_v1" | "github_contents_loopback_v1"; "connectionId"?: string; "blobSha"?: string; "httpStatus"?: 200; };
+export type WorkGitHubSourceReceipt = { "repositoryId": string; "commitSha": string; "path": string; "startLine": number; "endLine": number; "fetchedAt": string; "permalink": string; "provider": "synthetic_github_v1" | "github_contents_loopback_v1" | "github_contents_public_https_v1"; "connectionId"?: string; "blobSha"?: string; "httpStatus"?: 200; };
 export type WorkSourceReceipts = { "version": 1; "knowledge": WorkKnowledgeSourceReceipt; "github": WorkGitHubSourceReceipt; };
 export type WorkSourceExcerpt = { "github": WorkGitHubSourceReceipt; "excerpt": string; };
 export interface Operations {

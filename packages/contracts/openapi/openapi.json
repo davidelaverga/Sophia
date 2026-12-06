@@ -49667,7 +49667,8 @@
             "type": "string",
             "enum": [
               "synthetic_github_v1",
-              "github_contents_loopback_v1"
+              "github_contents_loopback_v1",
+              "github_contents_public_https_v1"
             ]
           },
           "connectionId": {
@@ -49698,12 +49699,15 @@
           "permalink",
           "provider"
         ],
-        "description": "Exact code coordinates observed through the named provider. The synthetic fixture has neither a connection ID, blob ID nor HTTP status. The loopback Contents receipt includes all three and records the actual UTC retrieval time.",
+        "description": "Exact code coordinates observed through the named provider. Both Contents transports include the connection generation, verified blob, response status and actual UTC retrieval time. The public HTTPS transport is anonymous. Synthetic fixtures omit the Contents-only fields.",
         "if": {
           "type": "object",
           "properties": {
             "provider": {
-              "const": "github_contents_loopback_v1"
+              "enum": [
+                "github_contents_loopback_v1",
+                "github_contents_public_https_v1"
+              ]
             }
           },
           "required": [

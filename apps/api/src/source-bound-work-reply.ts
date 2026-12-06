@@ -1,4 +1,4 @@
-// Local deterministic Work settlement. Only the opted-in Contents source uses a bounded loopback read.
+// Local deterministic Work settlement with separately opted-in, bounded Contents transports.
 import { isDeepStrictEqual } from 'node:util'
 import type pg from 'pg'
 import type { FastifyInstance } from 'fastify'
@@ -19,7 +19,8 @@ import { resolveMarkdownPassage } from '@sophia/report'
 import { createSyntheticGitHubSource, syntheticGitHubTarget, type GitHubSourceRead } from './synthetic-github-source.ts'
 import {
   isPinnedGitHubContentsSource,
-  loopbackContentsProvider,
+  publicContentsProvider,
+  type GitHubContentsPurpose,
   type ProjectGitHubContents,
 } from './project-github-contents.ts'
 
@@ -31,6 +32,19 @@ export const SOURCE_BOUND_WORK_SCHEMA = `SELECT
 export const PROJECT_GITHUB_CONTENTS_SCHEMA = `SELECT
   to_regprocedure('sophia.prepare_source_bound_work(uuid,text,text,boolean)') IS NOT NULL
   AND to_regprocedure('sophia.lock_work_github_connection(uuid,uuid)') IS NOT NULL AS ok`
+
+export const PUBLIC_GITHUB_CONTENTS_SCHEMA = `SELECT
+  to_regprocedure('sophia.prepare_source_bound_work(uuid,text,text,text)') IS NOT NULL
+  AND to_regprocedure('sophia.lock_work_github_connection(uuid,uuid)') IS NOT NULL AS ok`
+
+export const contentsSchema = (contents: ProjectGitHubContents) =>
+  contents.provider === publicContentsProvider ? PUBLIC_GITHUB_CONTENTS_SCHEMA : PROJECT_GITHUB_CONTENTS_SCHEMA
+
+interface WorkSend {
+  actorId: string
+  inputId: string
+  conversationId: string
+}
 
 type Prepared = Extract<NonNullable<Awaited<ReturnType<typeof prepareSourceBoundWork>>>, { status: 'ready' }>
 
@@ -72,9 +86,9 @@ function answer(knowledge: Prepared['knowledge'], passage: string, code: GitHubS
   if (code.status === 'unavailable')
     return { status: code.reason === 'timeout' || code.reason === 'rate_limited' ? 'retryable' : 'source_unavailable' }
   const explanation =
-    code.receipt.provider === loopbackContentsProvider
-      ? contentsWorkExplanation(code.excerpt)
-      : syntheticWorkExplanation(code.excerpt)
+    code.receipt.provider === 'synthetic_github_v1'
+      ? syntheticWorkExplanation(code.excerpt)
+      : contentsWorkExplanation(code.excerpt)
   if (!explanation) return { status: 'source_unavailable' }
   const quote = passage.replaceAll(/([\\`*_[\]<>])/g, '\\$1')
   return {
@@ -86,12 +100,12 @@ function answer(knowledge: Prepared['knowledge'], passage: string, code: GitHubS
 
 async function fromSources(
   client: pg.PoolClient,
-  actorId: string,
-  inputId: string,
+  send: WorkSend,
   prepared: Prepared,
   contents?: ProjectGitHubContents,
 ): Promise<SourceBoundResult> {
   const { projectId, knowledge, markdown, mode } = prepared
+  const { actorId, inputId } = send
   const cited = await listReportSources(client, knowledge.artifactId, knowledge.artifactVersionId)
   const passage = resolveMarkdownPassage(
     markdown,
@@ -101,9 +115,10 @@ async function fromSources(
   if (!passage) return { status: 'source_changed' }
   if (Buffer.byteLength(passage, 'utf8') > 2048) return { status: 'source_unavailable' }
   if (prepared.github) {
-    if (!contents || !isPinnedGitHubContentsSource(prepared.github)) return { status: 'denied' }
+    if (contents?.provider !== prepared.github.provider || !isPinnedGitHubContentsSource(prepared.github))
+      return { status: 'denied' }
     await markSourceBoundRead(client, inputId)
-    return answer(knowledge, passage, await contents(prepared.github))
+    return answer(knowledge, passage, await contents.read(prepared.github, { kind: 'retrieval', projectId, ...send }))
   }
   const { repositoryId, commitSha, path } = syntheticGitHubTarget
   const scope = { projectId, actorId }
@@ -122,16 +137,36 @@ async function fromSources(
 
 export async function settleSourceBoundWork(
   client: pg.PoolClient,
-  actorId: string,
-  inputId: string,
+  send: WorkSend,
   contents?: ProjectGitHubContents,
 ): Promise<void> {
   const { repositoryId, commitSha } = syntheticGitHubTarget
-  const prepared = await prepareSourceBoundWork(client, inputId, repositoryId, commitSha, Boolean(contents))
+  const prepared = await prepareSourceBoundWork(client, send.inputId, repositoryId, commitSha, contents?.provider)
   if (!prepared) return
-  const result =
-    prepared.status === 'ready' ? await fromSources(client, actorId, inputId, prepared, contents) : prepared
-  await finishSourceBoundWork(client, inputId, result)
+  const result = prepared.status === 'ready' ? await fromSources(client, send, prepared, contents) : prepared
+  await finishSourceBoundWork(client, send.inputId, result)
+}
+
+async function reopenContents(
+  client: pg.PoolClient,
+  github: WorkSourceExcerpt['github'],
+  purpose: Extract<GitHubContentsPurpose, { kind: 'reopen' }>,
+  contents?: ProjectGitHubContents,
+): Promise<WorkSourceExcerpt> {
+  const { projectId, conversationId, answerId } = purpose
+  if (!contents || !github.connectionId || contents.provider !== github.provider)
+    throw new DomainError('not_found', 'Work source unavailable')
+  const source = await lockWorkGitHubConnection(client, projectId, github.connectionId)
+  if (source?.provider !== github.provider || !(await readWorkCodeReceipt(client, conversationId, answerId)))
+    throw new DomainError('not_found', 'Work source unavailable')
+  const read = await contents.read(source, purpose)
+  if (
+    read.status !== 'verified' ||
+    !isDeepStrictEqual({ ...read.receipt, fetchedAt: github.fetchedAt }, github) ||
+    !(await readWorkCodeReceipt(client, conversationId, answerId))
+  )
+    throw new DomainError('not_found', 'Work source unavailable')
+  return { github, excerpt: read.excerpt }
 }
 
 async function reopenWorkCode(
@@ -144,19 +179,13 @@ async function reopenWorkCode(
   const stored = await readWorkCodeReceipt(client, conversationId, answerId)
   if (!stored) throw new DomainError('not_found', 'Work source unavailable')
   const { github, projectId } = stored
-  if (github.provider === loopbackContentsProvider) {
-    if (!contents || !github.connectionId) throw new DomainError('not_found', 'Work source unavailable')
-    const source = await lockWorkGitHubConnection(client, projectId, github.connectionId)
-    if (!source || !(await readWorkCodeReceipt(client, conversationId, answerId)))
-      throw new DomainError('not_found', 'Work source unavailable')
-    const read = await contents(source)
-    if (
-      read.status !== 'verified' ||
-      !isDeepStrictEqual({ ...read.receipt, fetchedAt: github.fetchedAt }, github) ||
-      !(await readWorkCodeReceipt(client, conversationId, answerId))
+  if (github.provider !== 'synthetic_github_v1') {
+    return reopenContents(
+      client,
+      github,
+      { kind: 'reopen', projectId, actorId, conversationId, answerId, initialFetchedAt: github.fetchedAt },
+      contents,
     )
-      throw new DomainError('not_found', 'Work source unavailable')
-    return { github, excerpt: read.excerpt }
   }
   const { repositoryId, commitSha } = syntheticGitHubTarget
   const scope = { projectId, actorId }

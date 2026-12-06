@@ -8,7 +8,7 @@ export type SyntheticWorkMode =
   'normal' | 'instruction' | 'provider_denied' | 'timeout' | 'rate_limited' | 'no_supporting_lines'
 
 export interface GitHubContentsWorkSource {
-  provider: 'github_contents_loopback_v1'
+  provider: 'github_contents_loopback_v1' | 'github_contents_public_https_v1'
   connectionId: string
   repositoryId: string
   repository: string
@@ -38,16 +38,17 @@ export async function prepareSourceBoundWork(
   inputId: string,
   repositoryId: string,
   commitSha: string,
-  allowContents = false,
+  provider?: GitHubContentsWorkSource['provider'],
 ): Promise<SourceBoundPreparation | null> {
-  const sql = allowContents
-    ? 'SELECT sophia.prepare_source_bound_work($1,$2,$3,true) AS result'
-    : 'SELECT sophia.prepare_source_bound_work($1,$2,$3) AS result'
-  const { rows } = await client.query<{ result: SourceBoundPreparation | null }>(sql, [
-    inputId,
-    repositoryId,
-    commitSha,
-  ])
+  const args = [inputId, repositoryId, commitSha]
+  const sql =
+    provider === 'github_contents_public_https_v1'
+      ? 'SELECT sophia.prepare_source_bound_work($1,$2,$3,$4::text) AS result'
+      : provider === 'github_contents_loopback_v1'
+        ? 'SELECT sophia.prepare_source_bound_work($1,$2,$3,true) AS result'
+        : 'SELECT sophia.prepare_source_bound_work($1,$2,$3) AS result'
+  if (provider === 'github_contents_public_https_v1') args.push(provider)
+  const { rows } = await client.query<{ result: SourceBoundPreparation | null }>(sql, args)
   return onlyRow(rows, 'prepare_source_bound_work').result
 }
 

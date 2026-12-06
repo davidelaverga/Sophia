@@ -13,7 +13,12 @@ import {
 import { seedProject } from '@sophia/test-support'
 import { createActorVerifier } from '../src/auth.ts'
 import { syntheticGitHubTarget } from '../src/synthetic-github-source.ts'
-import { pinnedGitHubContentsTarget } from '../src/project-github-contents.ts'
+import {
+  loopbackContentsProvider,
+  pinnedGitHubContentsTarget,
+  publicContentsProvider,
+} from '../src/project-github-contents.ts'
+import { publicContentsProjectTitle, publicContentsRoute } from '../src/public-github-contents.ts'
 
 export const workTitle = 'Synthetic report delivery'
 export const reportTitle = 'Synthetic Studio report turnaround'
@@ -89,39 +94,35 @@ async function seedVersions(owner: pg.Pool, project: Project, admin: string) {
   return { artifactId, first, second }
 }
 
-const contentsConnectionName = 'Sophia public source (loopback P7)'
+type ContentsMode = boolean | 'public-https'
 
-async function seedContentsConnection(owner: pg.Pool, projectId: string) {
+async function seedContentsConnection(owner: pg.Pool, projectId: string, publicHttps: boolean) {
   const { repositoryId, repository, commitSha, path, startLine, endLine, blobSha } = pinnedGitHubContentsTarget
   const connectionId = randomUUID()
+  const provider = publicHttps ? publicContentsProvider : loopbackContentsProvider
+  const name = publicHttps ? 'Sophia public source (anonymous HTTPS P7)' : 'Sophia public source (loopback P7)'
   await owner.query(
     `INSERT INTO sophia.project_work_github_connections
-     (project_id, connection_id, name, repository_id, repository, commit_sha, path, start_line, end_line, blob_sha)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-    [
-      projectId,
-      connectionId,
-      contentsConnectionName,
-      repositoryId,
-      repository,
-      commitSha,
-      path,
-      startLine,
-      endLine,
-      blobSha,
-    ],
+     (project_id, connection_id, name, repository_id, repository, commit_sha, path, start_line, end_line, blob_sha, provider)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+    [projectId, connectionId, name, repositoryId, repository, commitSha, path, startLine, endLine, blobSha, provider],
   )
-  return { connectionId, name: contentsConnectionName }
+  return { connectionId, name }
 }
 
-async function enableWork(owner: pg.Pool, projectId: string, actors: FixtureActors, useGitHubContents: boolean) {
+async function enableWork(owner: pg.Pool, projectId: string, actors: FixtureActors, useGitHubContents: ContentsMode) {
   const { repositoryId, commitSha } = syntheticGitHubTarget
   await owner.query("SELECT sophia.set_conversation_settings($1, 'enabled', 'Synthetic Work rehearsal')", [projectId])
   await owner.query('SELECT sophia.conversation_new_lineage($1,$2::jsonb)', [
     projectId,
     {
       unit: 'calls_tokens',
-      routeId: useGitHubContents ? 'local-github-contents-work' : 'local-synthetic-work',
+      routeId:
+        useGitHubContents === 'public-https'
+          ? publicContentsRoute
+          : useGitHubContents
+            ? 'local-github-contents-work'
+            : 'local-synthetic-work',
       credentialRef: 'fixture-no-credential',
       ownerResourceRef: 'fixture-no-provider',
       approvalRef: `synthetic-work-${randomUUID()}`,
@@ -133,7 +134,7 @@ async function enableWork(owner: pg.Pool, projectId: string, actors: FixtureActo
       subjects: [actors.admin, actors.editor],
     },
   ])
-  if (useGitHubContents) return seedContentsConnection(owner, projectId)
+  if (useGitHubContents) return seedContentsConnection(owner, projectId, useGitHubContents === 'public-https')
   await owner.query(
     "INSERT INTO sophia.synthetic_work_repositories(project_id,repository_id,commit_sha,mode) VALUES($1,$2,$3,'normal')",
     [projectId, repositoryId, commitSha],
@@ -146,10 +147,15 @@ export async function seedSyntheticWork(
   apiPool: pg.Pool,
   ownerUrl: string,
   actors: FixtureActors,
-  useGitHubContents = false,
+  useGitHubContents: ContentsMode = false,
 ) {
   const project = await seedProject(ownerUrl, {
-    title: useGitHubContents ? 'P7 GitHub Contents project' : 'Synthetic Work project',
+    title:
+      useGitHubContents === 'public-https'
+        ? publicContentsProjectTitle
+        : useGitHubContents
+          ? 'P7 GitHub Contents project'
+          : 'Synthetic Work project',
     admin: actors.admin,
     editors: [actors.editor],
     viewers: [actors.viewer],

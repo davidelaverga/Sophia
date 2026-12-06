@@ -12,6 +12,7 @@ export interface SyntheticWorkSession extends SyntheticWorkFixture {
   databaseName: string
   identities: Awaited<ReturnType<typeof syntheticWorkAuth>>['identities']
   githubContents?: { origin: string; requests: string }
+  publicGitHubContents?: { auditDirectory: string }
 }
 
 export function privateSessionPath(path: string): string {

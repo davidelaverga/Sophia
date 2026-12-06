@@ -19,11 +19,7 @@ import {
 } from '@sophia/persistence'
 import { DomainError } from '@sophia/domain'
 import { conversationInputRef, conversationInputsInstallation } from './conversation-inputs.ts'
-import {
-  PROJECT_GITHUB_CONTENTS_SCHEMA,
-  settleSourceBoundWork,
-  SOURCE_BOUND_WORK_SCHEMA,
-} from '../source-bound-work-reply.ts'
+import { contentsSchema, settleSourceBoundWork, SOURCE_BOUND_WORK_SCHEMA } from '../source-bound-work-reply.ts'
 import type { ProjectGitHubContents } from '../project-github-contents.ts'
 import { namesOf } from './profile.ts'
 import { idempotencyHeader, projectParams, UUID_PATTERN } from './schemas.ts'
@@ -110,7 +106,7 @@ export function conversationInputAddressingRoutes(
     'Source-bound replies are unavailable',
   )
   const contentsInstalled = projectGitHubContents
-    ? conversationInputsInstallation(pool, PROJECT_GITHUB_CONTENTS_SCHEMA, 'GitHub Contents is unavailable')
+    ? conversationInputsInstallation(pool, contentsSchema(projectGitHubContents), 'GitHub Contents is unavailable')
     : undefined
   registerAddressedSend(app, pool, installed, {
     observe,
@@ -215,21 +211,18 @@ function registerAddressedStart(
   )
 }
 
+interface AddressedSendOptions {
+  observe: ObserveSavedInput | undefined
+  replayOnly: boolean
+  sourceInstalled: () => Promise<void>
+  projectGitHubContents: ProjectGitHubContents | undefined
+}
+
 function registerAddressedSend(
   app: FastifyInstance,
   pool: pg.Pool,
   installed: (versionId?: string) => Promise<void>,
-  {
-    observe,
-    replayOnly,
-    sourceInstalled,
-    projectGitHubContents,
-  }: {
-    observe: ObserveSavedInput | undefined
-    replayOnly: boolean
-    sourceInstalled: () => Promise<void>
-    projectGitHubContents: ProjectGitHubContents | undefined
-  },
+  { observe, replayOnly, sourceInstalled, projectGitHubContents }: AddressedSendOptions,
 ): void {
   app.post<{
     Params: { conversationId: string }
@@ -262,7 +255,11 @@ function registerAddressedSend(
             await inputName(client, request, replayOnly),
           )
           if (knowledgePassage)
-            await settleSourceBoundWork(client, request.actorId, result.inputId, projectGitHubContents)
+            await settleSourceBoundWork(
+              client,
+              { actorId: request.actorId, inputId: result.inputId, conversationId: result.conversationId },
+              projectGitHubContents,
+            )
           const message = await readConversationMessage(client, result.messageId, Boolean(knowledgePassage))
           return { message, input: conversationInputRef(result) }
         },
