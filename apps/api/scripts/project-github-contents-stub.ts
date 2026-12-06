@@ -1,5 +1,5 @@
-// The private local stub serves the canonical Git blob using the GitHub Contents file response.
-import { execFileSync } from 'node:child_process'
+// The private local stub serves a checked-in copy of the canonical Git blob as a GitHub Contents response.
+import { readFileSync } from 'node:fs'
 import { createServer, type ServerResponse } from 'node:http'
 import { githubContentsPath, gitBlobSha, pinnedGitHubContentsTarget } from '../src/project-github-contents.ts'
 
@@ -14,10 +14,10 @@ export interface ContentsStubRequest {
 }
 
 export function readPinnedGitBlob(): Buffer {
-  const { commitSha, path, blobSha, byteLength } = pinnedGitHubContentsTarget
-  const blob = execFileSync('git', ['cat-file', 'blob', `${commitSha}:${path}`], { maxBuffer: 12 * 1024 })
+  const { blobSha, byteLength } = pinnedGitHubContentsTarget
+  const blob = readFileSync(new URL('./fixtures/sophia-studio-conversation-6e06ddd8.ts.txt', import.meta.url))
   if (blob.length !== byteLength || gitBlobSha(blob) !== blobSha)
-    throw new Error('The local pinned Git blob did not verify')
+    throw new Error('The pinned GitHub Contents fixture did not verify')
   return blob
 }
 
