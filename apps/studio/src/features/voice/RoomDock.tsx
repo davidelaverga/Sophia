@@ -318,7 +318,8 @@ function JoinButton({
   // Its tip says the microphone's default (joinTip): drawn again as Settings changes it (Codex P2 on #398).
   useMicOnJoin()
   const label = room.status === 'joining' ? 'joining' : room.status === 'failed' ? 'retry' : 'join'
-  // Who is in, as Work's card shows it: their initials where the dot was, and their names for a screen reader.
+  // Who is in, as Work's card shows it: their initials where the dot was, a guest's ringed apart (A73), and their names
+  // for a screen reader.
   const faces = facesOf(presence)
   const who = useId()
   const words = presence.known ? presence.words : null
@@ -335,9 +336,9 @@ function JoinButton({
       >
         {faces.length > 0 ? (
           <span className="join-faces" aria-hidden>
-            {faces.map((initial, i) => (
-              <span key={`${initial}-${String(i)}`} className="join-face">
-                {initial}
+            {faces.map((face, i) => (
+              <span key={`${face.initial}-${String(i)}`} className="join-face" data-guest={face.guest || undefined}>
+                {face.initial}
               </span>
             ))}
           </span>

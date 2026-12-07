@@ -786,6 +786,10 @@
   font-size: 9.5px; /* an initial: a glyph sized to its circle, not text on the scale */
   font-weight: 600;
 }
+/* A guest's initial: the same circle, its ring dashed (A73), as on Join. */
+.places .pdot[data-guest] {
+  border-style: dashed;
+}
 .places .pdot + .pdot {
   margin-left: -12px;
 }

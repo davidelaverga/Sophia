@@ -23,11 +23,8 @@ import {
   type ProjectListing,
 } from '@sophia/persistence'
 import { liveRooms, removeParticipant, roomParticipants, type LiveKitConfig } from '../livekit.ts'
-import { lookupAll } from '../presence.ts'
+import { EMPTY_ROOM, lookupAll, roomOf } from '../presence.ts'
 import { idempotencyHeader, projectParams } from './schemas.ts'
-
-/** How many people a room lists (A10's maxItems). */
-const ROOM_PEOPLE = 100
 
 /** How long the Work list waits for the room server before it shows its rooms as unknown (`room: null`). */
 export const ROOM_LOOKUP_MS = 2500
@@ -46,18 +43,9 @@ function orNull<T>(work: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([work.catch(() => null), late]).finally(() => clearTimeout(timer))
 }
 
-/** Who is in a project's room now, by the room server's own list: people by name, and whether Sophia is there. */
+/** Who is in a project's room now, by the room server's own list: people by name, guests marked, and Sophia (A73). */
 const roomNow = (livekit: LiveKitConfig, roomId: string, ms: number): Promise<Room> =>
-  orNull(
-    roomParticipants(livekit, roomId).then((people) => ({
-      people: people
-        .filter((p) => p.standing !== 'sophia')
-        .slice(0, ROOM_PEOPLE)
-        .map((p) => p.name || 'Someone'),
-      sophia: people.some((p) => p.standing === 'sophia'),
-    })),
-    ms,
-  )
+  orNull(roomParticipants(livekit, roomId).then(roomOf), ms)
 
 /**
  * Every listed project's room, within ROOM_LOOKUP_MS in all: one question finds the rooms that exist (the rest are
@@ -77,7 +65,7 @@ async function roomsNow(livekit: LiveKitConfig | undefined, listed: readonly Pro
   const byRoom = new Map(asked.map((id, i) => [id, found[i] ?? null]))
   return listed.map((p) => {
     if (!p.roomId) return null
-    return live.has(p.roomId) ? (byRoom.get(p.roomId) ?? null) : { people: [], sophia: false }
+    return live.has(p.roomId) ? (byRoom.get(p.roomId) ?? null) : EMPTY_ROOM
   })
 }
 

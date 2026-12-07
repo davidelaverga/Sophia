@@ -82,7 +82,7 @@ import {
   conversationWritten,
   type TalkWrites,
 } from './conversation-writes.ts'
-import type { LobbyEntry, ProjectRelease, ReportList } from '@sophia/contracts'
+import type { LobbyEntry, ProjectRelease, ProjectSummary, ReportList } from '@sophia/contracts'
 import { searchHits, searchPage, servedHits } from './search-data.ts'
 import { queryRefusal } from './search-query.ts'
 import { VISION } from '../src/app/vision.ts'
@@ -378,7 +378,7 @@ interface Project {
   /** The project list's reads fail (`projects=fail`). */
   projectsFail?: boolean
   /** Who the project list says is in the room (`inroom=Davide,Sophia`): Home's presence, People's before joining. */
-  inRoom?: { people: string[]; sophia: boolean } | null
+  inRoom?: ProjectSummary['room']
   /** The report's tasks (task-data.ts, A17); absent, their requests are unexpected. */
   tasks?: Tasks
   /** The project's human tasks as A39 serves them (human-tasks-data.ts), on the served page only (`humantasks=seed`). */

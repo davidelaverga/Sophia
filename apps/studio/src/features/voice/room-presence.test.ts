@@ -25,7 +25,7 @@ describe('who is in the room before joining (one-truth.md)', () => {
     const presence = presenceIn(listed({ people: ['davide@sophia.test'], sophia: true }), PROJECT)
     assert.deepEqual(presence, {
       known: true,
-      people: ['Davide'],
+      people: [{ name: 'Davide', guest: false }],
       sophia: true,
       words: 'Davide and Sophia are in the room',
     })
@@ -70,11 +70,53 @@ describe('who is in the room before joining (one-truth.md)', () => {
 
   it('shows at most three faces, by initial', () => {
     const presence = presenceIn(listed({ people: ['Ana', 'Bea', 'Carla', 'Dora'], sophia: false }), PROJECT)
-    assert.deepEqual(facesOf(presence), ['A', 'B', 'C'])
+    assert.deepEqual(
+      facesOf(presence).map((f) => f.initial),
+      ['A', 'B', 'C'],
+    )
   })
 
   it('names someone the server can’t name by the one word, never an id', () => {
     const presence = presenceIn(listed({ people: [''], sophia: false }), PROJECT)
-    assert.deepEqual(presence.known && presence.people, ['A member'])
+    assert.deepEqual(presence.known && presence.people, [{ name: 'A member', guest: false }])
+  })
+
+  it('keeps a member and a guest with one name apart, only the guest marked, in words and faces (A73)', () => {
+    const room = {
+      people: ['Lucía', 'Lucía'],
+      attendees: [
+        { name: 'Lucía', guest: false },
+        { name: 'Lucía', guest: true },
+      ],
+      sophia: false,
+    }
+    const presence = presenceIn(listed(room), PROJECT)
+    assert.deepEqual(presence, {
+      known: true,
+      people: [
+        { name: 'Lucía', guest: false },
+        { name: 'Lucía', guest: true },
+      ],
+      sophia: false,
+      words: 'Lucía and Lucía (guest) are in the room',
+    })
+    assert.deepEqual(facesOf(presence), [
+      { initial: 'L', guest: false },
+      { initial: 'L', guest: true },
+    ])
+  })
+
+  it('reads an API from before A73 (names alone) as plain names, never as guests', () => {
+    const presence = presenceIn(listed({ people: ['Lucía', 'Lucía'], sophia: true }), PROJECT)
+    assert.equal(presence.known && presence.words, 'Lucía, Lucía and Sophia are in the room')
+    assert.deepEqual(
+      facesOf(presence).map((f) => f.guest),
+      [false, false],
+    )
+  })
+
+  it('reads a failed refresh as unknown even when the kept answer had a guest: no stale roster', () => {
+    const was = listed({ people: ['Lucía'], attendees: [{ name: 'Lucía', guest: true }], sophia: false })
+    assert.deepEqual(presenceRead({ data: was, dataUpdatedAt: 10, isError: true }, 0, PROJECT), UNKNOWN)
   })
 })
