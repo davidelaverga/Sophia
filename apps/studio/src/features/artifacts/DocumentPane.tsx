@@ -21,7 +21,7 @@ import { HashMismatch, ownedSave, saveBlob, SaveWithheld, utf8, type LoadedBytes
 import { parseMarkdown, wordCount, type ParsedReport } from './markdown.ts'
 import { HtmlView, reviewTag } from './HtmlView.tsx'
 import { MarkdownView } from './MarkdownView.tsx'
-import { PassageBar, type Passage } from './PassageBar.tsx'
+import { PassageBar, type Passage, type SelectedWorkPassage } from './PassageBar.tsx'
 import { usePassageArrival } from './usePassageArrival.ts'
 import { useSectionArrival, type SectionAsk } from './useSectionArrival.ts'
 import { offerWords } from './live-version.ts'
@@ -96,6 +96,7 @@ interface Props {
   show?: ShowRender | undefined
   /** In the room: a selected passage goes to the chat's message (PassageBar). */
   onAsk: ((passage: Passage) => void) | undefined
+  onAskInWork?: ((passage: SelectedWorkPassage) => void) | undefined
   /** In a call: the members in it, whom a task made from a passage may be for (PassageTask). */
   people?: readonly TaskPerson[] | undefined
 }
@@ -1122,6 +1123,8 @@ function DocumentTab({ data, onCite, changes, identity }: DocumentTabProps) {
         </p>
       )}
       <MarkdownView
+        key={data.version.id}
+        versionId={data.version.id}
         indexed
         marks={changes.marks}
         report={data.parsed}

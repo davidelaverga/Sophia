@@ -36,6 +36,8 @@ interface Props {
   language: string
   /** Opens a cited source in the Sources tab. */
   onCite: (sourceId: string) => void
+  /** The immutable version whose contents the pane can select. */
+  versionId?: string
   /** The headings marked as changed since the version that was on screen, by anchor (useLiveVersion); null for none. */
   marks?: ReadonlyMap<string, Mark> | null
   /**
@@ -63,7 +65,7 @@ function nameOf(source: ReportSource | undefined): string | null {
   return host && host !== title ? `${title} · ${host}` : title
 }
 
-export function MarkdownView({ report, sources, language, onCite, marks = null, indexed = false }: Props) {
+export function MarkdownView({ report, sources, language, onCite, versionId, marks = null, indexed = false }: Props) {
   const citing = useMemo<Citing>(() => {
     const listed = new Map((sources ?? []).map((s) => [s.sourceId, s]))
     return {
@@ -81,7 +83,7 @@ export function MarkdownView({ report, sources, language, onCite, marks = null, 
   return (
     <>
       {index.length > 0 && <OnThisPage sections={index} column={column} />}
-      <div ref={column} className="md" lang={language === 'und' ? undefined : language}>
+      <div ref={column} className="md" data-report-version={versionId} lang={language === 'und' ? undefined : language}>
         {report.blocks.map((b, i) => (
           <BlockView key={i} block={b} citing={citing} section={placeOf.get(i)} />
         ))}

@@ -3,13 +3,14 @@
 // in the address, as a link followed: the board that holds it opens it). The shell shows the view and keeps what to
 // open; the view takes it once, so Back or a later visit opens nothing by itself.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
 import type { View } from '../../app/route.ts'
 import { CONVERSATIONS } from '../../app/vision.ts'
 import { ADDRESS_NAMED } from '../resources/useAddressed.ts'
 import { GOAL, showInAddress, TASK } from '../resources/link.ts'
 
 export type Arrival =
-  | { view: 'conversations'; conversationId: string }
+  | { view: 'conversations'; conversationId: string; passage?: SelectedWorkPassage }
   /** A new conversation, its question these words and Sophia asked (docs/plans/ask-instead.md). */
   | { view: 'conversations'; ask: string }
   | { view: 'updates'; meetingId: string }

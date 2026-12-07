@@ -22,6 +22,13 @@ import type { Mailer } from './mail.ts'
 import { accessRoutes, GUEST_ROUTES, PUBLIC_ACCESS_ROUTES } from './routes/access.ts'
 import { commandRoutes } from './routes/commands.ts'
 import { COORDINATION_ROUTES, coordinationRoutes, REVIEW_RUNTIME_ROUTES } from './routes/coordination/index.ts'
+import {
+  PROJECT_GITHUB_CONTENTS_SCHEMA,
+  PUBLIC_GITHUB_CONTENTS_SCHEMA,
+  SOURCE_BOUND_WORK_SCHEMA,
+} from './source-bound-work-reply.ts'
+import { createLoopbackGitHubContents } from './project-github-contents.ts'
+import { createPublicGitHubContents, type PublicContentsPilot } from './public-github-contents.ts'
 import { conversationRoutes } from './routes/conversations.ts'
 import { exchangeRoutes } from './routes/exchanges.ts'
 import { knowledgeRoutes } from './routes/knowledge.ts'
@@ -126,6 +133,12 @@ export interface AppDeps {
   /** A63 addressed inputs: true records normally; replay serves prior receipts only with 0133 installed. */
   conversationInputAddressing?: boolean | 'replay'
   conversationInputObservation?: boolean
+  /** Test-only composition. The stock server never opts into the deterministic Work pilot. */
+  syntheticSourceBoundWork?: true
+  /** Local-only HTTP Contents transport used with a separately seeded project connection. */
+  projectGitHubContentsOrigin?: string
+  /** One explicitly authorized isolated pilot. The launcher creates its private audit directory and fixed scope. */
+  publicGitHubContentsPilot?: PublicContentsPilot
   /**
    * Personal automatic inputs (INC03-CC-002 P2, amendment A52, migrations 0098 and 0099): off unless set; server.ts
    * does not set it. Off, POST /api/v1/personal/inputs does not exist (404) and nothing is written; turned off again
@@ -651,18 +664,39 @@ function handleError(err: FastifyError | DomainError, req: FastifyRequest, reply
 const companionReady = async (companion: Companion | null): Promise<boolean> =>
   companion?.ready ? companion.ready() : true
 
-/**
- * Saved project conversations (A33), and their automatic inputs (A49, 0095) only with conversations on as well. Kept
- * apart from buildApp so the composed app stays within its length.
- */
+function localContents(deps: AppDeps) {
+  const contentsOrigin = deps.projectGitHubContentsOrigin
+  const publicPilot = deps.publicGitHubContentsPilot
+  if (contentsOrigin !== undefined && publicPilot)
+    throw new Error('Choose a single GitHub Contents transport for this local runtime')
+  if ((contentsOrigin !== undefined || publicPilot) && !deps.syntheticSourceBoundWork)
+    throw new Error('projectGitHubContents requires the local Work composition')
+  if (deps.syntheticSourceBoundWork && deps.conversationInputAddressing !== true)
+    throw new Error('syntheticSourceBoundWork requires addressed input writes')
+  return publicPilot
+    ? createPublicGitHubContents(publicPilot)
+    : contentsOrigin === undefined
+      ? undefined
+      : createLoopbackGitHubContents(contentsOrigin)
+}
+
+/** Mount the saved-conversation and addressed-input routes under their configured switches. */
 function registerConversationWrites(app: FastifyInstance, deps: AppDeps): void {
-  if (deps.conversations) projectConversationRoutes(app, { pool: deps.pool })
+  const projectGitHubContents = localContents(deps)
+  if (deps.conversations)
+    projectConversationRoutes(app, {
+      pool: deps.pool,
+      sourceBoundWork: deps.syntheticSourceBoundWork === true,
+      projectGitHubContents,
+    })
   if (inputsOn(deps) && deps.conversationInputAddressing !== 'replay') conversationInputRoutes(app, { pool: deps.pool })
   if (addressingOn(deps)) {
     conversationInputAddressingRoutes(app, {
       pool: deps.pool,
       observeInputs: observationOn(deps),
       replayOnly: deps.conversationInputAddressing === 'replay',
+      sourceBoundWork: deps.syntheticSourceBoundWork === true,
+      projectGitHubContents,
     })
   }
 }
@@ -697,6 +731,9 @@ interface Health {
   conversationInputAddressing: boolean
   conversationInputReplay: boolean
   conversationInputObservation: boolean
+  syntheticSourceBoundWork: boolean
+  projectGitHubContents: boolean
+  publicGitHubContentsPilot: boolean
   personalAnswers: boolean
   companion: Companion | null
   voice: boolean
@@ -714,6 +751,9 @@ const healthOf = (deps: AppDeps): Health => ({
   conversationInputAddressing: addressingOn(deps),
   conversationInputReplay: deps.conversationInputAddressing === 'replay',
   conversationInputObservation: observationOn(deps),
+  syntheticSourceBoundWork: deps.syntheticSourceBoundWork === true,
+  projectGitHubContents: deps.projectGitHubContentsOrigin !== undefined,
+  publicGitHubContentsPilot: deps.publicGitHubContentsPilot !== undefined,
   personalAnswers: answersOn(deps),
   companion: deps.companion ?? null,
   voice: deps.voiceQualification === true,
@@ -734,6 +774,9 @@ async function schemaReady(
     conversationInputAddressing,
     conversationInputReplay,
     conversationInputObservation,
+    syntheticSourceBoundWork,
+    projectGitHubContents,
+    publicGitHubContentsPilot,
     personalAnswers,
     voice,
     ownerRunners,
@@ -749,6 +792,9 @@ async function schemaReady(
     [conversations, CONVERSATION_SCHEMA],
     [conversationInputs, CONVERSATION_INPUTS_SCHEMA],
     [conversationInputAddressing, CONVERSATION_INPUT_ADDRESSING_SCHEMA],
+    [syntheticSourceBoundWork, SOURCE_BOUND_WORK_SCHEMA],
+    [projectGitHubContents, PROJECT_GITHUB_CONTENTS_SCHEMA],
+    [publicGitHubContentsPilot, PUBLIC_GITHUB_CONTENTS_SCHEMA],
     [conversationInputReplay, CONVERSATION_INPUT_REPLAY_SCHEMA],
     [conversationInputObservation, CONVERSATION_INPUT_OBSERVATION_SCHEMA],
     [personalAnswers, PERSONAL_ANSWERS_SCHEMA],

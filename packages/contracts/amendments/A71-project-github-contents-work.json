@@ -1,0 +1,98 @@
+{
+  "id": "A71",
+  "goal": "SOPHIA-MELIH-SYN-01",
+  "title": "Project-bound GitHub Contents receipts for the local Work pilot",
+  "why": [
+    "Distinguish a real server HTTP read through the qualified loopback GitHub Contents transport from the deterministic source fixture.",
+    "Retain the exact connection generation, verified Git blob and HTTP success status without exposing the transport endpoint."
+  ],
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/components/schemas/WorkGitHubSourceReceipt/properties/provider/enum",
+      "value": ["synthetic_github_v1", "github_contents_loopback_v1"]
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/WorkGitHubSourceReceipt/properties/connectionId",
+      "value": {
+        "type": "string",
+        "format": "uuid",
+        "description": "The project connection generation that authorized the Contents read."
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/WorkGitHubSourceReceipt/properties/blobSha",
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{40}$",
+        "description": "The verified Git blob ID returned by the Contents read."
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/WorkGitHubSourceReceipt/properties/httpStatus",
+      "value": {
+        "type": "integer",
+        "enum": [200],
+        "description": "The HTTP status of the Contents response that supplied the source."
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/components/schemas/WorkGitHubSourceReceipt/description",
+      "value": "Exact code coordinates observed through the named provider. The synthetic fixture has neither a connection ID, blob ID nor HTTP status. The loopback Contents receipt includes all three and records the actual UTC retrieval time."
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/WorkGitHubSourceReceipt/if",
+      "value": {
+        "type": "object",
+        "properties": { "provider": { "const": "github_contents_loopback_v1" } },
+        "required": ["provider"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/WorkGitHubSourceReceipt/then",
+      "value": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "format": "uuid" },
+          "blobSha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+          "httpStatus": { "type": "integer", "enum": [200] }
+        },
+        "required": ["connectionId", "blobSha", "httpStatus"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/WorkGitHubSourceReceipt/else",
+      "value": {
+        "type": "object",
+        "properties": { "connectionId": false, "blobSha": false, "httpStatus": false }
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/components/schemas/WorkSourceExcerpt/description",
+      "value": "The exact bounded GitHub source excerpt freshly opened through the saved reply under current project authority, with the original retrieval receipt."
+    },
+    {
+      "op": "replace",
+      "path": "/paths/~1api~1v1~1conversations~1{conversationId}~1messages~1{answerId}~1source-excerpt/get/summary",
+      "value": "Open the exact authorized code citation for a saved Work answer"
+    },
+    {
+      "op": "replace",
+      "path": "/paths/~1api~1v1~1conversations~1{conversationId}~1messages~1{answerId}~1source-excerpt/get/responses/200/description",
+      "value": "Currently authorized exact excerpt and the original stored GitHub source receipt"
+    },
+    {
+      "op": "replace",
+      "path": "/paths/~1api~1v1~1conversations~1{conversationId}~1messages~1{answerId}~1source-excerpt/get/responses/404/description",
+      "value": "Local citation opening is disabled"
+    }
+  ]
+}

@@ -268,15 +268,27 @@ export function askUnansweredWords(reason: string | null): string {
   return 'Sophia doesn’t answer here yet'
 }
 
+const WORK_BLOCKED = new Map([
+  ['source_changed', 'The selected source changed. Select the passage again to ask.'],
+  ['source_unavailable', 'A required source wasn’t available. Sophia didn’t answer.'],
+  ['denied', 'Permission to answer from the selected sources was denied.'],
+])
+
 /** What a request that ended without an answer says, under the message that asked; null for any other. */
 export function replyEndWords(r: Pick<ConversationReply, 'state' | 'reason'>): string | null {
   if (r.state === 'blocked') {
+    const work = WORK_BLOCKED.get(r.reason ?? '')
+    if (work) return work
     if (r.reason === 'runtime_unavailable') return 'Sophia couldn’t be reached, so she didn’t answer this.'
     if (r.reason === 'replies_not_enabled')
       return 'Sophia doesn’t answer in conversations yet: this stays with the team.'
     return 'Sophia’s answers aren’t on for this project now, so she didn’t answer this.'
   }
-  if (r.state === 'failed') return 'Sophia couldn’t answer this. Asking again tries once more.'
+  if (r.state === 'failed') {
+    return r.reason === 'retryable'
+      ? 'Sophia couldn’t verify the sources right now. You can ask again later.'
+      : 'Sophia couldn’t answer this. Asking again tries once more.'
+  }
   // The Ask's own end, not the Send's unconfirmed receipt (client.ts): the wait is over, whether her work on it ran and
   // what it used aren't settled, and that use still counts; nothing goes again by itself (§8.2.1, §8.4).
   if (r.state === 'outcome_unknown') {

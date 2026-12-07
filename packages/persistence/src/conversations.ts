@@ -13,6 +13,7 @@ import type {
   ConversationReply,
   ConversationSummary,
   ProjectionCoverage,
+  WorkSourceReceipts,
 } from '@sophia/contracts'
 import { DomainError } from '@sophia/domain'
 import { safeInt } from './bigint.ts'
@@ -116,7 +117,7 @@ const CONTRIBUTORS_NAMED = 200
 // except that the reader, whenever they wrote here, is always among them (in the last place kept, when they first wrote
 // later), so «Mine» and «You» stay true for them. A writer beyond them is named on every message they wrote. Sophia: an
 // answer of hers that is not withdrawn. The opening: the newest message not withdrawn.
-const SUMMARIES = `SELECT c.id, c.title, c.revision, c.last_at, c.message_seq,
+const summaries = (sourceBoundWork: boolean) => `SELECT c.id, c.title, c.revision, c.last_at, c.message_seq,
     (SELECT coalesce(jsonb_agg(jsonb_build_object('actorId', x.actor_id,
         'name', sophia.actor_label(c.project_id, x.actor_id, x.name)) ORDER BY x.first_seq), '[]')
        FROM (SELECT m.actor_id, min(m.seq) AS first_seq, (array_agg(m.author_name ORDER BY m.seq DESC))[1] AS name
@@ -131,8 +132,23 @@ const SUMMARIES = `SELECT c.id, c.title, c.revision, c.last_at, c.message_seq,
     CASE WHEN l.author = 'member' THEN sophia.actor_label(c.project_id, l.actor_id, l.author_name) END AS last_name,
     left(l.body, ${CONVERSATION_OPENING}) AS last_text, l.created_at AS last_at_message, l.seq AS last_seq
   FROM sophia.conversations c
-  LEFT JOIN LATERAL (SELECT author, actor_id, author_name, body, created_at, seq FROM sophia.conversation_messages
-                      WHERE conversation_id = c.id AND withdrawn_at IS NULL ORDER BY seq DESC LIMIT 1) l ON true`
+  LEFT JOIN LATERAL (
+    SELECT m.author, m.actor_id, m.author_name, ${projectedWorkBody(sourceBoundWork)} AS body, m.created_at, m.seq
+      FROM sophia.conversation_messages m ${workEvidenceJoin(sourceBoundWork)}
+     WHERE m.conversation_id = c.id AND m.withdrawn_at IS NULL
+       ${sourceBoundWork ? 'AND (evidence.bound IS NULL OR evidence.body IS NOT NULL)' : ''}
+     ORDER BY m.seq DESC LIMIT 1
+  ) l ON true`
+
+function workEvidenceJoin(enabled: boolean): string {
+  return enabled
+    ? `LEFT JOIN LATERAL (SELECT true AS bound, b.* FROM sophia.read_source_bound_work(m.project_id,m.reply_id) b) evidence ON true`
+    : ''
+}
+
+function projectedWorkBody(enabled: boolean): string {
+  return enabled ? 'CASE WHEN evidence.bound THEN evidence.body ELSE m.body END' : 'm.body'
+}
 
 function summaryOf(r: SummaryRow): ConversationSummary {
   return {
@@ -219,11 +235,15 @@ const policyOf = (a: Access): ConversationPolicy | null =>
     : null
 
 /** The project's conversations as a member reads them, newest activity first; a non-member is refused. */
-export async function readConversationList(c: pg.PoolClient, projectId: string): Promise<ConversationList> {
+export async function readConversationList(
+  c: pg.PoolClient,
+  projectId: string,
+  sourceBoundWork = false,
+): Promise<ConversationList> {
   const access = await accessOf(c, projectId)
   if (!access.member) throw new DomainError('forbidden', 'Not permitted')
   const { rows } = await c.query<SummaryRow>(
-    `${SUMMARIES} WHERE c.project_id = $1 ORDER BY c.last_at DESC, c.id DESC LIMIT $2`,
+    `${summaries(sourceBoundWork)} WHERE c.project_id = $1 ORDER BY c.last_at DESC, c.id DESC LIMIT $2`,
     [projectId, CONVERSATION_LIST_LIMIT + 1],
   )
   return {
@@ -252,7 +272,7 @@ export async function readFeedPosition(c: pg.PoolClient, projectId: string): Pro
 
 /** One conversation as listed, or not_found when the caller cannot see it. */
 export async function readConversationSummary(c: pg.PoolClient, conversationId: string): Promise<ConversationSummary> {
-  const { rows } = await c.query<SummaryRow>(`${SUMMARIES} WHERE c.id = $1`, [conversationId])
+  const { rows } = await c.query<SummaryRow>(`${summaries(false)} WHERE c.id = $1`, [conversationId])
   const row = rows[0]
   if (!row) throw new DomainError('not_found', 'Conversation not found')
   return summaryOf(row)
@@ -276,18 +296,31 @@ interface MessageRow {
   ask_settled: Date | null
   reply_to_message: string | null
   reply_id: string | null
+  source_receipts: WorkSourceReceipts | null
 }
 
 // A member's message is named as the project's members see its author (0062's actor_label); a withdrawn one by nobody,
 // as 0063 keeps none: the label never names withdrawn text.
-const MESSAGES = `SELECT m.id, m.conversation_id, m.seq, m.author, m.actor_id,
+const messages = (sourceBoundWork: boolean) => `SELECT m.id, m.conversation_id, m.seq, m.author, m.actor_id,
     CASE WHEN m.author = 'member' AND m.withdrawn_at IS NULL
-      THEN sophia.actor_label(m.project_id, m.actor_id, m.author_name) END AS author_name, m.body, m.created_at,
-    m.withdrawn_at, a.id AS ask_id, a.state AS ask_state, a.reason AS ask_reason, a.answer_id AS ask_answer,
-    a.created_at AS ask_at, a.settled_at AS ask_settled, q.message_id AS reply_to_message, m.reply_id
-  FROM sophia.conversation_messages m
+      THEN sophia.actor_label(m.project_id, m.actor_id, m.author_name) END AS author_name, ${projectedWorkBody(sourceBoundWork)} AS body, m.created_at,
+    m.withdrawn_at, a.id AS ask_id,
+    ${sourceBoundWork ? "CASE WHEN hidden.answered THEN 'blocked' ELSE a.state END" : 'a.state'} AS ask_state,
+    ${sourceBoundWork ? "CASE WHEN hidden.answered THEN 'source_unavailable' ELSE a.reason END" : 'a.reason'} AS ask_reason,
+    ${sourceBoundWork ? 'CASE WHEN hidden.answered THEN NULL ELSE a.answer_id END' : 'a.answer_id'} AS ask_answer,
+    a.created_at AS ask_at, a.settled_at AS ask_settled, q.message_id AS reply_to_message, m.reply_id,
+    ${sourceBoundWork ? 'evidence.receipts' : 'NULL'} AS source_receipts
+  FROM sophia.conversation_messages m ${workEvidenceJoin(sourceBoundWork)}
   LEFT JOIN sophia.conversation_replies a ON a.project_id = m.project_id AND a.message_id = m.id
-  LEFT JOIN sophia.conversation_replies q ON q.project_id = m.project_id AND q.id = m.reply_id`
+  LEFT JOIN sophia.conversation_replies q ON q.project_id = m.project_id AND q.id = m.reply_id
+  ${
+    sourceBoundWork
+      ? `LEFT JOIN LATERAL (
+    SELECT true AS answered FROM sophia.read_source_bound_work(a.project_id,a.id) b
+    WHERE a.state='answered' AND b.body IS NULL
+  ) hidden ON true`
+      : ''
+  }`
 
 function messageOf(r: MessageRow): ConversationMessage {
   return {
@@ -297,6 +330,7 @@ function messageOf(r: MessageRow): ConversationMessage {
     actorId: r.actor_id,
     name: r.author === 'sophia' ? 'Sophia' : r.author_name,
     text: r.body,
+    ...(r.source_receipts ? { sourceReceipts: r.source_receipts } : {}),
     at: r.created_at.toISOString(),
     withdrawn: r.withdrawn_at ? { at: r.withdrawn_at.toISOString() } : null,
     ask:
@@ -329,10 +363,11 @@ export async function readConversationPage(
   c: pg.PoolClient,
   conversationId: string,
   before: string | null,
+  sourceBoundWork = false,
 ): Promise<ConversationMessagePage> {
   const below = before === null ? null : cursorSeq(conversationId, before)
   await visibleConversation(c, conversationId)
-  return pageOf(c, conversationId, below)
+  return pageOf(c, conversationId, below, sourceBoundWork)
 }
 
 /**
@@ -350,6 +385,7 @@ export async function readProjectConversationPage(
   projectId: string,
   conversationId: string,
   before: string | null,
+  sourceBoundWork = false,
 ): Promise<ConversationMessagePage> {
   const access = await accessOf(c, projectId)
   if (!access.member) throw new DomainError('forbidden', 'Not permitted')
@@ -359,7 +395,7 @@ export async function readProjectConversationPage(
     conversationId,
   ])
   if (rows.length === 0) throw new DomainError('not_found', 'Conversation not found')
-  return pageOf(c, conversationId, below)
+  return pageOf(c, conversationId, below, sourceBoundWork)
 }
 
 /** The page itself: the newest messages, or those below `below`, oldest first, with the cursor before them. */
@@ -367,9 +403,10 @@ async function pageOf(
   c: pg.PoolClient,
   conversationId: string,
   below: number | null,
+  sourceBoundWork: boolean,
 ): Promise<ConversationMessagePage> {
   const { rows } = await c.query<MessageRow>(
-    `${MESSAGES} WHERE m.conversation_id = $1 AND ($2::bigint IS NULL OR m.seq < $2) ORDER BY m.seq DESC LIMIT $3`,
+    `${messages(sourceBoundWork)} WHERE m.conversation_id = $1 AND ($2::bigint IS NULL OR m.seq < $2) ORDER BY m.seq DESC LIMIT $3`,
     [conversationId, below, CONVERSATION_PAGE_LIMIT + 1],
   )
   const shown = rows.slice(0, CONVERSATION_PAGE_LIMIT).toReversed().map(messageOf)
@@ -382,8 +419,12 @@ async function pageOf(
 }
 
 /** One message as a member reads it, or not_found. */
-export async function readConversationMessage(c: pg.PoolClient, messageId: string): Promise<ConversationMessage> {
-  const { rows } = await c.query<MessageRow>(`${MESSAGES} WHERE m.id = $1`, [messageId])
+export async function readConversationMessage(
+  c: pg.PoolClient,
+  messageId: string,
+  sourceBoundWork = false,
+): Promise<ConversationMessage> {
+  const { rows } = await c.query<MessageRow>(`${messages(sourceBoundWork)} WHERE m.id = $1`, [messageId])
   const row = rows[0]
   if (!row) throw new DomainError('not_found', 'Message not found')
   return messageOf(row)
@@ -391,7 +432,7 @@ export async function readConversationMessage(c: pg.PoolClient, messageId: strin
 
 /** A reply request as a member reads it, or null. */
 export async function readConversationReply(c: pg.PoolClient, replyId: string): Promise<ConversationReply | null> {
-  const { rows } = await c.query<MessageRow>(`${MESSAGES} WHERE a.id = $1`, [replyId])
+  const { rows } = await c.query<MessageRow>(`${messages(false)} WHERE a.id = $1`, [replyId])
   return rows[0] ? messageOf(rows[0]).ask : null
 }
 

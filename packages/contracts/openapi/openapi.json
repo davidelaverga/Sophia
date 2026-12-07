@@ -20433,7 +20433,7 @@
         },
         "responses": {
           "202": {
-            "description": "Recorded: the input is retained and nothing follows from it (effect none)",
+            "description": "The recorded input receipt and the current reply projection. On an explicit source-bound Send, message.ask identifies a separate reply. pending or running means accepted, answered requires the committed answerId, blocked has source_unavailable, source_changed, or denied, and failed with reason retryable indicates a temporary failure. The original key recovers the same input and reply without rerunning retrieval.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22442,6 +22442,89 @@
           }
         },
         "summary": "Record an independently authorized Build verification"
+      }
+    },
+    "/api/v1/conversations/{conversationId}/messages/{answerId}/source-excerpt": {
+      "get": {
+        "operationId": "getWorkSourceExcerpt",
+        "summary": "Open the exact authorized code citation for a saved Work answer",
+        "tags": [
+          "conversations"
+        ],
+        "security": [
+          {
+            "supabaseBearer": []
+          }
+        ],
+        "x-sophia-implementation": "implemented",
+        "x-sophia-release-goal": "SOPHIA-MELIH-SYN-01",
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "name": "answerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Currently authorized exact excerpt and the original stored GitHub source receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSourceExcerpt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Local citation opening is disabled"
+          },
+          "422": {
+            "description": "The exact answer or source is unavailable to this recipient",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -40335,6 +40418,9 @@
                 "type": "null"
               }
             ]
+          },
+          "sourceReceipts": {
+            "$ref": "#/components/schemas/WorkSourceReceipts"
           }
         },
         "required": [
@@ -45709,7 +45795,7 @@
           "state",
           "effect"
         ],
-        "description": "The retained input. Recorded is not received, answered, routed or admitted: no reply, assessment, attention or work follows from it."
+        "description": "This receipt describes only the saved input. recorded and effect none describe input recording itself. An explicit source-bound Send reports its separate Work reply in message.ask."
       },
       "ConversationInputStarted": {
         "type": "object",
@@ -47652,6 +47738,9 @@
             "format": "uuid",
             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "description": "Optional exact published version from the same project. Stored with the key and rechecked before a fresh write."
+          },
+          "knowledgePassage": {
+            "$ref": "#/components/schemas/KnowledgePassage"
           }
         },
         "required": [
@@ -47661,7 +47750,18 @@
           "mentions",
           "replyToMessageId"
         ],
-        "description": "Record one automatic input and its structured address for later observation. The server resolves membership, target visibility and author."
+        "description": "Record one automatic input and its structured address for later observation. The server resolves membership, target visibility and author.",
+        "not": {
+          "type": "object",
+          "properties": {
+            "artifactVersionId": {},
+            "knowledgePassage": {}
+          },
+          "required": [
+            "artifactVersionId",
+            "knowledgePassage"
+          ]
+        }
       },
       "ConversationArtifactVersion": {
         "type": "object",
@@ -49436,6 +49536,259 @@
             }
           }
         }
+      },
+      "KnowledgePassageLocator": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "block": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999
+          },
+          "word": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99999
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          }
+        },
+        "required": [
+          "block",
+          "word",
+          "count"
+        ],
+        "description": "A zero-based block and first word with a count of whole words in the pinned Markdown version."
+      },
+      "KnowledgePassage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "artifactId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "artifactVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "locator": {
+            "$ref": "#/components/schemas/KnowledgePassageLocator"
+          }
+        },
+        "required": [
+          "version",
+          "artifactId",
+          "artifactVersionId",
+          "locator"
+        ],
+        "description": "An explicit request to answer from one exact published Knowledge passage and the selected project repository."
+      },
+      "WorkKnowledgeSourceReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "artifactId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "artifactVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "locator": {
+            "$ref": "#/components/schemas/KnowledgePassageLocator"
+          }
+        },
+        "required": [
+          "projectId",
+          "artifactId",
+          "artifactVersionId",
+          "locator"
+        ],
+        "description": "The exact verified Knowledge source for one saved Work reply."
+      },
+      "WorkGitHubSourceReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "repositoryId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "commitSha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "startLine": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "endLine": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "fetchedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "permalink": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://github[.]com/"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "synthetic_github_v1",
+              "github_contents_loopback_v1",
+              "github_contents_public_https_v1"
+            ]
+          },
+          "connectionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The project connection generation that authorized the Contents read."
+          },
+          "blobSha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "description": "The verified Git blob ID returned by the Contents read."
+          },
+          "httpStatus": {
+            "type": "integer",
+            "enum": [
+              200
+            ],
+            "description": "The HTTP status of the Contents response that supplied the source."
+          }
+        },
+        "required": [
+          "repositoryId",
+          "commitSha",
+          "path",
+          "startLine",
+          "endLine",
+          "fetchedAt",
+          "permalink",
+          "provider"
+        ],
+        "description": "Exact code coordinates observed through the named provider. Both Contents transports include the connection generation, verified blob, response status and actual UTC retrieval time. The public HTTPS transport is anonymous. Synthetic fixtures omit the Contents-only fields.",
+        "if": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "enum": [
+                "github_contents_loopback_v1",
+                "github_contents_public_https_v1"
+              ]
+            }
+          },
+          "required": [
+            "provider"
+          ]
+        },
+        "then": {
+          "type": "object",
+          "properties": {
+            "connectionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "blobSha": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "httpStatus": {
+              "type": "integer",
+              "enum": [
+                200
+              ]
+            }
+          },
+          "required": [
+            "connectionId",
+            "blobSha",
+            "httpStatus"
+          ]
+        },
+        "else": {
+          "type": "object",
+          "properties": {
+            "connectionId": false,
+            "blobSha": false,
+            "httpStatus": false
+          }
+        }
+      },
+      "WorkSourceReceipts": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "knowledge": {
+            "$ref": "#/components/schemas/WorkKnowledgeSourceReceipt"
+          },
+          "github": {
+            "$ref": "#/components/schemas/WorkGitHubSourceReceipt"
+          }
+        },
+        "required": [
+          "version",
+          "knowledge",
+          "github"
+        ],
+        "description": "Authorized citations for the saved Sophia answer linked through replyTo."
+      },
+      "WorkSourceExcerpt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "github",
+          "excerpt"
+        ],
+        "properties": {
+          "github": {
+            "$ref": "#/components/schemas/WorkGitHubSourceReceipt"
+          },
+          "excerpt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12288
+          }
+        },
+        "description": "The exact bounded GitHub source excerpt freshly opened through the saved reply under current project authority, with the original retrieval receipt."
       }
     }
   }
