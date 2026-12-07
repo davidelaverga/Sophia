@@ -59,7 +59,7 @@ describe('a goal’s health (docs/plans/goals-overview.md)', () => {
     const states = ['ready', 'holding', 'held', 'stopping', 'stopped', 'completed'] as const
     assert.deepEqual(
       states.map((s) => healthOf(goal('a', s), undefined)),
-      ['new', 'paused', 'paused', 'stopped', 'stopped', 'done'],
+      ['new', 'held', 'held', 'stopped', 'stopped', 'done'],
     )
     assert.equal(healthOf(goal('a', 'ready'), { asks: [ask] }), 'attention')
   })
@@ -68,7 +68,7 @@ describe('a goal’s health (docs/plans/goals-overview.md)', () => {
     const difficulty = { kind: 'blocker' as const, said: 'Sophia “Legal lands Thursday.”' }
     assert.equal(healthOf(goal('a', 'running'), { glance: glance(), note: difficulty }), 'attention')
     assert.equal(healthOf(goal('a', 'ready'), { note: difficulty }), 'attention')
-    assert.equal(healthOf(goal('a', 'held'), { note: difficulty }), 'paused')
+    assert.equal(healthOf(goal('a', 'held'), { note: difficulty }), 'held')
     assert.equal(
       healthOf(goal('a', 'running'), { glance: glance(), note: { ...difficulty, kind: 'observation' } }),
       'track',
@@ -154,7 +154,7 @@ describe('the goals in order, and many of them', () => {
   ]
   const plans = { a: { glance: stuck, words: 'Translate the checklist Marco' }, t: { glance: glance() } }
 
-  it('puts what needs attention first, then on track, not started, paused, done', () => {
+  it('puts what needs attention first, then on track, not started, held, done', () => {
     assert.deepEqual(
       ordered(goals, plans).map((g) => g.id),
       ['a', 't', 'b', 'c', 'e'],
@@ -190,10 +190,10 @@ describe('«Open in Tasks» only where Tasks shows a plan (Codex P2 on #300)', (
 describe('a goal past its date (docs/plans/goal-overdue-health.md)', () => {
   const late = { glance: glance(), overdue: true }
 
-  it('needs attention while moving or ready; paused and done stay so', () => {
+  it('needs attention while moving or ready; held and done stay so', () => {
     assert.equal(healthOf(goal('a', 'running'), late), 'attention')
     assert.equal(healthOf(goal('a', 'ready'), { overdue: true }), 'attention')
-    assert.equal(healthOf(goal('a', 'held'), { overdue: true }), 'paused')
+    assert.equal(healthOf(goal('a', 'held'), { overdue: true }), 'held')
     assert.equal(healthOf(goal('a', 'completed'), { overdue: true }), 'done')
   })
 
@@ -226,24 +226,25 @@ describe('a goal past its date (docs/plans/goal-overdue-health.md)', () => {
   })
 })
 
-describe('a stopped goal is not paused (one-truth.md)', () => {
-  it('is counted apart: «1 paused · 1 stopped», never «2 paused»', () => {
-    assert.equal(healthLine([goal('a', 'held'), goal('b', 'stopped')], {}), '1 paused · 1 stopped')
+describe('a stopped goal is not held (one-truth.md)', () => {
+  it('is counted apart: «1 held · 1 stopped», never «2 held»', () => {
+    assert.equal(healthLine([goal('a', 'held'), goal('b', 'stopped')], {}), '1 held · 1 stopped')
     assert.equal(healthLine([goal('b', 'stopping')], {}), '1 stopped')
   })
 
-  it('heads its sheet by its state alone; a pause still names which pause', () => {
+  it('heads its sheet by its state alone, held or stopped: one word, as on its row (one-name-each.md)', () => {
     assert.equal(sheetHealth(goal('a', 'stopped'), 'stopped', undefined), 'Stopped')
     assert.equal(sheetHealth(goal('a', 'stopping'), 'stopped', undefined), 'Stopping · finished work is kept')
-    assert.equal(sheetHealth(goal('a', 'held'), 'paused', undefined), 'Paused · Held')
+    assert.equal(sheetHealth(goal('a', 'held'), 'held', undefined), 'Held')
+    assert.equal(sheetHealth(goal('a', 'holding'), 'held', undefined), 'Holding · stops after its current step')
     assert.equal(sheetHealth(goal('a', 'ready'), 'new', undefined), 'Not started')
   })
 
-  it('reads its row by its state, as a pause does', () => {
+  it('reads its row by its state, as a held goal does', () => {
     assert.equal(rowLine(goal('a', 'stopped'), undefined), 'Stopped')
   })
 
-  it('keeps its state ahead of a note, stopped or paused', () => {
+  it('keeps its state ahead of a note, stopped or held', () => {
     const note = { kind: 'observation' as const, said: 'Sophia “Parked until the review.”' }
     assert.equal(rowLine(goal('a', 'stopped'), { glance: glance(), note }), `Stopped · 1 of 5 done · ${note.said}`)
     assert.equal(rowLine(goal('a', 'stopping'), { note }), `Stopping · finished work is kept · ${note.said}`)

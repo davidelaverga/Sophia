@@ -19,6 +19,7 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { authorLabel } from '../conversation/conversation-view.ts'
 import {
   AGREED_KIND,
+  BRIEF_LEDE,
   citesLine,
   decidedBy,
   direction,
@@ -64,11 +65,12 @@ export function MissionPanel({ projectId, identity, cursor, me, names, onRevisio
   }
   if (mission.isPending) return null
   // Unavailable is said as such: it is never shown as an empty mission.
-  if (mission.isError) return <p className="mission muted">The mission couldn’t be read just now.</p>
+  if (mission.isError) return <p className="mission muted">The brief couldn’t be read just now.</p>
   const ctx = frozen ?? mission.data
   const parts = { ctx, projectId, identity, me, names, onEditing: editing, exploreNote }
   return (
-    <section className="mission" aria-label="Mission">
+    <section className="mission">
+      <p className="mission-lede muted">{BRIEF_LEDE}</p>
       <DirectionLine ctx={ctx} />
       {ctx.capabilities.propose.available && (
         <EditDirection ctx={ctx} projectId={projectId} identity={identity} onEditing={editing} />
@@ -98,13 +100,12 @@ export function MissionPanel({ projectId, identity, cursor, me, names, onRevisio
   )
 }
 
-/** The direction the team accepted, or how a new project begins; nothing while there is none to show. */
+/** The brief the team accepted, or how a new project begins; nothing while there is none to show. */
 function DirectionLine({ ctx }: { ctx: MissionContext }) {
   const aim = direction(ctx)
   if (!aim) return null
   return (
     <p className="mission-direction">
-      <span className="eyebrow">Direction</span>
       <span className={aim.accepted ? '' : 'muted'}>{aim.statement}</span>
       {aim.purpose && <span className="mission-purpose muted">{aim.purpose}</span>}
     </p>
@@ -186,12 +187,12 @@ function EditDirection({
   if (!open)
     return (
       <button type="button" className="text-button" onClick={begin}>
-        {ctx.mission ? 'Edit direction' : 'Add direction'}
+        {ctx.mission ? 'Edit brief' : 'Add brief'}
       </button>
     )
   return (
     <div className="mission-edit">
-      <label htmlFor="brief-direction">Direction</label>
+      <label htmlFor="brief-direction">Brief</label>
       <textarea id="brief-direction" value={text} maxLength={2000} rows={3} onChange={(e) => setText(e.target.value)} />
       <div className="control-row">
         <button
@@ -201,7 +202,7 @@ function EditDirection({
           disabled={!text.trim() || !controls.canSubmit}
           onClick={() => void save()}
         >
-          Save direction
+          Save brief
           <Tip label={SAVE_DIRECTION_NOTE} />
         </button>
         <span id={noteId} className="sr-only">
@@ -256,7 +257,7 @@ function PendingDecision({ ctx, projectId, identity, me, names }: PartProps) {
       <p className="muted">
         Proposed by {authorLabel(proposal.proposedBy, me, names, proposal.proposedByName ?? null)}
         {alternatives > 0 ? `; ${String(alternatives)} other proposal${alternatives > 1 ? 's' : ''} pending` : ''}.
-        {proposal.stale ? ' The accepted direction changed since; it can’t be accepted as it is.' : ''}
+        {proposal.stale ? ' The accepted brief changed since; it can’t be accepted as it is.' : ''}
       </p>
       {ctx.capabilities.decide.available && (
         <div className="control-row">

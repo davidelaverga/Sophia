@@ -141,7 +141,7 @@ const shown = (
 ): Shown => ({ id, kind, state, revision: 1, statement, purpose: null, destination: null, origin: null, ...over })
 
 describe('mission view', () => {
-  it('says nothing when no direction is accepted, and how to begin when nothing is recorded', () => {
+  it('says nothing when no brief is accepted, and how to begin when nothing is recorded', () => {
     assert.deepEqual(direction(context({ readState: 'empty' })), {
       statement: 'Nothing recorded yet. Talk the idea through with Sophia.',
       purpose: null,
@@ -150,7 +150,7 @@ describe('mission view', () => {
     assert.equal(direction(context()), null)
   })
 
-  it('shows the accepted direction and its purpose', () => {
+  it('shows the accepted brief and its purpose', () => {
     const mission = {
       revision: 2,
       statement: 'Workshops nearby',
@@ -270,7 +270,7 @@ describe('mission view', () => {
         'Another version: “Groups of five.”',
         'This note: “Groups of four.”',
         'Its current version: “Groups of three.”',
-        'The accepted direction: “Short workshops.”',
+        'The accepted brief: “Short workshops.”',
         'The proposed constraint: “No fees.”',
         'The rejected lesson: “Book early.”',
       ],
@@ -315,7 +315,7 @@ describe('mission view', () => {
       [
         [`This note: “${long}”`, []],
         [
-          'The proposed direction: “Evening workshops.”',
+          'The proposed brief: “Evening workshops.”',
           [
             'Purpose: “Working parents can come.”',
             'Destination: “Half the families attend.”',

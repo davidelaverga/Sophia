@@ -7,8 +7,8 @@ import { progressOf, type Ask, type GoalGlance, type Ways } from './planning/pla
 
 export type { GoalGlance }
 
-/** A stopped goal is not paused: it can't be resumed (one-truth.md), so it is counted and said apart. */
-export type Health = 'attention' | 'track' | 'new' | 'paused' | 'stopped' | 'done'
+/** A stopped goal is not held: it can't be resumed (one-truth.md), so it is counted and said apart. */
+export type Health = 'attention' | 'track' | 'new' | 'held' | 'stopped' | 'done'
 
 /** What Goals reads of a goal's plan, and its latest note (goal-notes.md). */
 export interface Glanced extends Noted {
@@ -29,17 +29,17 @@ export const HEALTH_LABEL: Readonly<Record<Health, string>> = {
   attention: 'Needs attention',
   track: 'On track',
   new: 'Not started',
-  paused: 'Paused',
+  held: 'Held',
   stopped: 'Stopped',
   done: 'Done',
 }
 
 /** The order a person reads them in: what needs a look first. */
-const ORDER: readonly Health[] = ['attention', 'track', 'new', 'paused', 'stopped', 'done']
+const ORDER: readonly Health[] = ['attention', 'track', 'new', 'held', 'stopped', 'done']
 
 const AT_REST: Readonly<Partial<Record<Goal['status'], Health>>> = {
-  holding: 'paused',
-  held: 'paused',
+  holding: 'held',
+  held: 'held',
   stopping: 'stopped',
   stopped: 'stopped',
   completed: 'done',
@@ -69,7 +69,7 @@ const pressing = (plan: Glanced | undefined): boolean =>
 /**
  * A goal's health from what is served: waiting on the viewer, or moving with something in its way, it needs
  * attention, as when its latest note is a difficulty or its date has passed; moving freely, it is on track; ready, not
- * started; holding, held, stopping or stopped, paused.
+ * started; holding or held, held; stopping or stopped, stopped.
  */
 export function healthOf(goal: Goal, plan: Glanced | undefined): Health {
   const rest = AT_REST[goal.status]
@@ -102,16 +102,14 @@ export function stateLine(goal: Goal, glance: GoalGlance | undefined): string {
 }
 
 /** At rest, a goal's state says which rest it is («Held · 2 of 6 done», «Stopped»), so it leads its line. */
-export const atRest = (health: Health): boolean => health === 'paused' || health === 'stopped'
+export const atRest = (health: Health): boolean => health === 'held' || health === 'stopped'
 
 /**
- * The health line atop a goal's sheet: a pause names its state after it («Paused · Held · 2 of 6 done»); a stop is its
- * state alone («Stopped · 2 of 6 done»), never «Paused · Stopped»; any other health is its word.
+ * The health line atop a goal's sheet: a goal at rest is its state alone («Held · 2 of 6 done», «Stopped»), one word
+ * for it as on its row (one-name-each.md); any other health is its word.
  */
 export function sheetHealth(goal: Goal, health: Health, glance: GoalGlance | undefined): string {
-  if (health === 'paused') return `${HEALTH_LABEL.paused} · ${stateLine(goal, glance)}`
-  if (health === 'stopped') return stateLine(goal, glance)
-  return HEALTH_LABEL[health]
+  return atRest(health) ? stateLine(goal, glance) : HEALTH_LABEL[health]
 }
 
 /** «1 waiting on you»: a goal's asks here, and a project view's count in its name (needs-you-in-project.md). */
