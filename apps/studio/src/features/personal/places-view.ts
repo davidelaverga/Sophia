@@ -272,9 +272,26 @@ export function readyFor(projects: readonly ProjectSummary[], now: Date): Way | 
   }
 }
 
-/** "Davide, Luis and Sophia": the people in a room by their short names, Sophia last. */
+/** Someone in a room before joining, by short name, and whether they came in as a guest (A73). */
+export interface Attendee {
+  name: string
+  guest: boolean
+}
+
+/**
+ * Who is in a room, in the server's order, each by short name with whether they are a guest (A73, #565). An API
+ * from before A73 sends names alone: everyone reads as plain names then, never as guests.
+ */
+export const attendeesOf = (room: NonNullable<ProjectSummary['room']>): readonly Attendee[] =>
+  (room.attendees ?? room.people.map((name) => ({ name, guest: false }))).map((a) => ({
+    name: shortName(a.name),
+    guest: a.guest,
+  }))
+
+/** "Davide, Lucía (guest) and Sophia": the people in a room by their short names, guests marked, Sophia last. */
 export function roomNames(room: NonNullable<ProjectSummary['room']>): string {
-  const names = [...room.people.map(shortName), ...(room.sophia ? ['Sophia'] : [])]
+  const people = attendeesOf(room).map((a) => (a.guest ? `${a.name} (guest)` : a.name))
+  const names = [...people, ...(room.sophia ? ['Sophia'] : [])]
   if (names.length <= 1) return names.join('')
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`
 }

@@ -12,8 +12,8 @@ import { useMounted } from '../../app/useMounted.ts'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
 import { AdmissionNote } from '../access/AdmissionNote.tsx'
 import type { ArchivedWork } from '../studio/Archive.tsx'
-import { shortName } from '../voice/room-view.ts'
 import {
+  attendeesOf,
   CARD_ACTION,
   carriedFrom,
   EDGE_TIP,
@@ -229,11 +229,13 @@ function Card({ project, props, now }: { project: ProjectSummary; props: Props; 
       <span className="meta">
         {card.presence && project.room ? (
           <>
-            {project.room.people.slice(0, 3).map((name, i) => (
-              <span key={`${name}-${i}`} className="pdot" aria-hidden>
-                {shortName(name).charAt(0)}
-              </span>
-            ))}
+            {attendeesOf(project.room)
+              .slice(0, 3)
+              .map((a, i) => (
+                <span key={`${a.name}-${i}`} className="pdot" data-guest={a.guest || undefined} aria-hidden>
+                  {a.name.charAt(0)}
+                </span>
+              ))}
             {project.room.sophia && <span className="sdot" aria-hidden />} {card.presence}
           </>
         ) : (

@@ -1,0 +1,32 @@
+{
+  "id": "A73",
+  "goal": "E2E",
+  "title": "The project list says which people in a room are guests",
+  "why": [
+    "Issue #565: before joining, Home, Work, People and Join named everyone in a room alike, so a guest let in through the door read as a member. Inside the call the roster already says «Lucía · guest».",
+    "A non-null ProjectSummary.room gains optional `attendees`: each person by name with `guest`, in the room server's order, Sophia left out, at most 100, an unnamed person «Someone». The flag sits on the same entry as the name, so two people with one name keep the right label each. `people` stays and holds the same names, for clients that read only it; an empty room answers both as empty arrays and an unknown room stays null. Davide chose this shape on #565 (2026-11-27)."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/ProjectSummary/properties/room/anyOf/0/properties/attendees",
+      "value": {
+        "type": "array",
+        "maxItems": 100,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "guest": {
+              "type": "boolean"
+            }
+          },
+          "required": ["name", "guest"]
+        }
+      }
+    }
+  ]
+}

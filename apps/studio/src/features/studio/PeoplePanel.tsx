@@ -214,9 +214,9 @@ function Outside({ presence }: { presence: RoomPresence }) {
   if (presence.people.length === 0) return <EmptyState>Nobody is in the call yet.</EmptyState>
   return (
     <ul className="people people-outside" aria-label="People in the call">
-      {presence.people.map((name, i) => (
-        <li key={`${name}-${String(i)}`} className="person">
-          <span className="person-name">{name}</span>
+      {presence.people.map((a, i) => (
+        <li key={`${a.name}-${String(i)}`} className="person">
+          <span className="person-name">{a.guest ? `${a.name} · guest` : a.name}</span>
         </li>
       ))}
     </ul>

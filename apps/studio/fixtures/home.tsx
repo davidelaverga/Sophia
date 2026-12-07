@@ -181,6 +181,20 @@ const SETS: Record<string, ProjectSummary[] | undefined> = {
     project(2, 'Research notes', { members: 2 }),
     project(3, 'Design review'),
   ],
+  // A member and a guest with one name in Product launch's room (`guests`, A73): only the guest is marked.
+  guests: [
+    project(4, HOME_PROJECT, {
+      room: {
+        people: ['Lucía', 'Lucía'],
+        attendees: [
+          { name: 'Lucía', guest: false },
+          { name: 'Lucía', guest: true },
+        ],
+        sophia: true,
+      },
+    }),
+    project(1, 'Launch plan'),
+  ],
   none: [],
   loading: undefined,
   failed: undefined,

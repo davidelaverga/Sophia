@@ -150,6 +150,20 @@ describe('home words', () => {
     )
     assert.equal(roomCaption(project()), '')
   })
+
+  it('marks a guest on Home as Work does: «Lucía and Lucía (guest)» (A73)', () => {
+    const room = {
+      people: ['Lucía', 'Lucía'],
+      attendees: [
+        { name: 'Lucía', guest: false },
+        { name: 'Lucía', guest: true },
+      ],
+      sophia: false,
+    }
+    assert.equal(roomCaption(project({ room })), 'Lucía and Lucía (guest) are in Launch plan')
+    const guest = { people: ['ana@sophia.test'], attendees: [{ name: 'ana@sophia.test', guest: true }], sophia: false }
+    assert.equal(roomCaption(project({ room: guest })), 'Ana (guest) is in Launch plan')
+  })
 })
 
 describe('project cards', () => {

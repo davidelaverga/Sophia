@@ -29857,6 +29857,26 @@
                   },
                   "sophia": {
                     "type": "boolean"
+                  },
+                  "attendees": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "guest": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "guest"
+                      ]
+                    }
                   }
                 },
                 "required": [

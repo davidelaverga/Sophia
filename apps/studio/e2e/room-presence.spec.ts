@@ -36,6 +36,17 @@ test('presence · out of the call, People and Join name who is in, as Home does'
   await expect(panel(page)).not.toContainText('Nobody')
 })
 
+test('presence · a member and a guest with one name stay two, only the guest marked (A73)', async ({ page }) => {
+  await openPeople(page, 'inroom=Lucía,Lucía:guest')
+  await expect(list(page).locator('.person-name')).toHaveText(['Lucía', 'Lucía · guest'])
+  await expect(join(page)).toHaveAccessibleDescription('Lucía and Lucía (guest) are in the room')
+  await expect(join(page)).toHaveAccessibleName('Join the room')
+  const faces = join(page).locator('.join-face')
+  await expect(faces).toHaveText(['L', 'L'])
+  await expect(faces.nth(0)).toHaveCSS('border-top-style', 'solid')
+  await expect(faces.nth(1)).toHaveCSS('border-top-style', 'dashed')
+})
+
 test('presence · with nobody in, People says so and Join shows no one', async ({ page }) => {
   await openPeople(page, 'inroom=')
   await expect(panel(page)).toHaveText('Nobody is in the call yet.')

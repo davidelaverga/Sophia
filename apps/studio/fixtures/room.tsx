@@ -614,11 +614,20 @@ const designRetryOf = (v: string | null): 'fresh' | 'stale' | 'closed' | null =>
 const wrongBoard = (v: string | null): 'malformed' | 'foreign' | null =>
   v === 'malformed' || v === 'foreign' ? v : null
 
-/** `inroom=Davide,Sophia`: who the project list says is in the room (one-truth.md); absent, nobody. */
+/**
+ * `inroom=Davide,Sophia`: who the project list says is in the room (one-truth.md); absent, nobody. A name ending
+ * `:guest` (`inroom=Lucía,Lucía:guest`) came in as a guest, and the list then answers as A73 does, with `attendees`;
+ * without one it answers as an API from before A73, names alone.
+ */
 const inRoomOf = (v: string | null) => {
   if (v === null) return null
   const names = v.split(',').filter(Boolean)
-  return { people: names.filter((n) => n !== 'Sophia'), sophia: names.includes('Sophia') }
+  const attendees = names
+    .filter((n) => n !== 'Sophia')
+    .map((n) => ({ name: n.replace(/:guest$/, ''), guest: n.endsWith(':guest') }))
+  const people = attendees.map((a) => a.name)
+  const sophia = names.includes('Sophia')
+  return attendees.some((a) => a.guest) ? { people, attendees, sophia } : { people, sophia }
 }
 
 const query = new URLSearchParams(window.location.search)

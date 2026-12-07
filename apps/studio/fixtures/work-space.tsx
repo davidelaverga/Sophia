@@ -71,8 +71,18 @@ const project = (n: number, title: string, role: ProjectSummary['role'] = 'admin
   nextSession: null,
   releases: [],
 })
+/** `room=guests`: Launch plan's room holds a member and a guest with one name, and Sophia (A73). */
+const GUESTS: ProjectSummary['room'] = {
+  people: ['Lucía', 'Lucía'],
+  attendees: [
+    { name: 'Lucía', guest: false },
+    { name: 'Lucía', guest: true },
+  ],
+  sophia: true,
+}
+const launch = { ...project(1, 'Launch plan'), room: query.get('room') === 'guests' ? GUESTS : null }
 /** The active list as the API holds it: a project brought back joins it. */
-let active = query.get('active') === '0' ? [] : [project(1, 'Launch plan'), project(2, 'Research notes')]
+let active = query.get('active') === '0' ? [] : [launch, project(2, 'Research notes')]
 /** The archived list as the API holds it: a project brought back leaves it. */
 let archived = query.has('archived')
   ? [project(3, 'Old pilot', query.get('role') === 'editor' ? 'editor' : 'admin')]

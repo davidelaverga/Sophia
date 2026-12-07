@@ -1024,6 +1024,10 @@ button:disabled,
   font-weight: 600;
   line-height: 1;
 }
+/* A guest's initial: its ring dashed (A73), as on Work's card. */
+.join-face[data-guest] {
+  border-style: dashed;
+}
 /* Keys inside buttons: quiet until they matter; on the light primary they are ink. */
 .pill kbd {
   margin-right: -4px;
