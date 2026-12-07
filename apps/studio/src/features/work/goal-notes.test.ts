@@ -71,7 +71,7 @@ describe('a goal’s notes (docs/plans/goal-notes.md)', () => {
   it('says a kind only when it says something', () => {
     assert.equal(noteWord('blocker'), 'Difficulty')
     assert.equal(noteWord('expectation'), 'Expected')
-    assert.equal(noteWord('outcome'), 'Outcome')
+    assert.equal(noteWord('outcome'), 'Result', 'not «Outcome»: a goal has its own (one-name-each.md)')
     assert.equal(noteWord('observation'), null)
   })
 

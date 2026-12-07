@@ -23,6 +23,7 @@ const say = (page: Page, text: string) => page.evaluate((t) => window.fixture?.s
 const toggle = (page: Page, name: 'Chat' | 'Brief') => page.getByRole('button', { name, exact: true })
 const tab = (page: Page, name: 'Chat' | 'Brief') => page.getByRole('tab', { name, exact: true })
 const messageBar = (page: Page) => page.getByRole('textbox', { name: 'Message Sophia', exact: true })
+const briefBox = (page: Page) => page.getByRole('textbox', { name: 'Brief', exact: true })
 const leave = (page: Page) => page.getByRole('button', { name: 'Leave the room' })
 /** The dock's own controls; the microphone shows there only in the call. */
 const controls = (page: Page) => page.getByRole('navigation', { name: 'Room controls' })
@@ -64,20 +65,20 @@ test('BASE-01 · unsent words and a brief edit survive switching, a background u
   await toggle(page, 'Chat').click()
   await messageBar(page).fill('Words not sent yet')
   await tab(page, 'Brief').click()
-  await page.getByRole('button', { name: 'Edit direction' }).click()
-  await page.getByLabel('Direction').fill('A direction of my own, being written')
+  await page.getByRole('button', { name: 'Edit brief' }).click()
+  await briefBox(page).fill('A direction of my own, being written')
 
   await update(page) // the project and its brief move on while the person writes
   await expect
     .poll(async () => (await fixture(page)).served, { message: 'the update reached the page' })
     .toEqual(expect.arrayContaining(['snapshot:2', 'mission:2']))
-  await expect(page.getByLabel('Direction')).toHaveValue('A direction of my own, being written')
+  await expect(briefBox(page)).toHaveValue('A direction of my own, being written')
   await tab(page, 'Chat').click()
   await expect(messageBar(page)).toHaveValue('Words not sent yet')
 
   await page.getByRole('button', { name: 'Close' }).click()
   await toggle(page, 'Brief').click()
-  await expect(page.getByLabel('Direction')).toHaveValue('A direction of my own, being written')
+  await expect(briefBox(page)).toHaveValue('A direction of my own, being written')
   await tab(page, 'Chat').click()
   await expect(messageBar(page)).toHaveValue('Words not sent yet')
 })

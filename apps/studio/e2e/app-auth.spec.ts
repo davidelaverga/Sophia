@@ -1757,8 +1757,8 @@ test('places · going Home during a call keeps the unsaved Brief direction on re
   await expect(dock.getByRole('button', { name: 'Leave the room' })).toBeVisible()
   const brief = page.locator('.panel-toggles [data-panel="brief"]')
   await brief.click()
-  await page.getByRole('button', { name: /^(Add|Edit) direction$/ }).click()
-  const direction = page.getByRole('textbox', { name: 'Direction', exact: true })
+  await page.getByRole('button', { name: /^(Add|Edit) brief$/ }).click()
+  const direction = page.getByRole('textbox', { name: 'Brief', exact: true })
   const draft = 'Fictional unsaved direction'
   await direction.fill(draft)
 

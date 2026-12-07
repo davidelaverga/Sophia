@@ -75,7 +75,7 @@ describe('a refused decision', () => {
     )
   })
 
-  it('a constraint or a lesson is decided here; a new direction or a stale one is not', () => {
+  it('a constraint or a lesson is decided here; a new brief or a stale one is not', () => {
     assert.equal(decidableHere(d('constraint', false)), true)
     assert.equal(decidableHere(d('lesson', false)), true)
     assert.equal(decidableHere(d('mission', false)), false)
@@ -99,7 +99,7 @@ describe('a proposal already waiting (reconciled before a fresh one goes)', () =
     assert.equal(!!openAs([], 'Map first, list second'), false)
   })
 
-  it('the same words waiting as another kind (a new direction) are not this constraint', () => {
+  it('the same words waiting as another kind (a new brief) are not this constraint', () => {
     assert.equal(!!openAs(waiting, 'Reports for every team'), false)
   })
 })

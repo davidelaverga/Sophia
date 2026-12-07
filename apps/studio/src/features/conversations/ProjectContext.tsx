@@ -138,7 +138,7 @@ export function ProjectContext(props: Props) {
           {ctx.mission.purpose && <p>{ctx.mission.purpose}</p>}
         </div>
       ) : (
-        <p className="conv-note">No mission accepted yet.</p>
+        <p className="conv-note">No brief accepted yet.</p>
       )}
       <Decisions ctx={ctx} projectId={projectId} identity={identity} />
     </>,
@@ -424,9 +424,9 @@ function DecideHere(props: {
 }) {
   const { decision: d, busy, onAnswer } = props
   if (!props.can) return null
-  if (d.kind === 'mission') return <span className="conv-decide-note">A new direction: decided in the brief.</span>
+  if (d.kind === 'mission') return <span className="conv-decide-note">A new brief: decided in the Brief panel.</span>
   if (!decidableHere(d)) {
-    return <span className="conv-decide-note">The direction changed since: it can’t be accepted as it is.</span>
+    return <span className="conv-decide-note">The brief changed since: it can’t be accepted as it is.</span>
   }
   const answer = (decision: DecideArgs['decision']) => {
     if (!busy) onAnswer({ decisionId: d.id, revision: d.revision, decision }, d.statement)

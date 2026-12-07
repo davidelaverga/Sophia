@@ -12,6 +12,9 @@ import type {
 import type { Tone } from '@sophia/ui'
 import { authorLabel } from '../conversation/conversation-view.ts'
 
+/** One line atop the Brief: what it is, for whoever opens it first (P2-15, docs/plans/one-name-each.md). */
+export const BRIEF_LEDE = 'What this project is for, and what the team has noted. Sophia reads it too.'
+
 /** The mission read's query key: every write and project event refreshes it. */
 export const missionKey = (projectId: string) => ['mission', projectId] as const
 
@@ -24,7 +27,7 @@ export const SAVE_DIRECTION_NOTE = 'Saving proposes it. Any editor or admin can 
 export const ENTRY_KIND: Record<MissionEntry['kind'], string> = {
   observation: 'Observation',
   expectation: 'Expectation',
-  outcome: 'Outcome',
+  outcome: 'Result',
   blocker: 'Blocker',
   explanation: 'Possible explanation',
   lesson_candidate: 'Lesson to check',
@@ -40,14 +43,14 @@ export const EPISTEMIC: Record<MissionEntry['epistemic'], string> = {
 }
 
 export const PROPOSAL_KIND: Record<MissionDecision['kind'], string> = {
-  mission: 'Proposed direction',
+  mission: 'Proposed brief',
   constraint: 'Proposed constraint',
   lesson: 'Proposed lesson',
 }
 
 /** What an accepted proposal became. */
 export const AGREED_KIND: Record<MissionDecision['kind'], string> = {
-  mission: 'Direction',
+  mission: 'Brief',
   constraint: 'Constraint',
   lesson: 'Lesson',
 }
@@ -124,7 +127,7 @@ const clip = (text: string, max = 120) => (text.length > max ? `${text.slice(0, 
 /** A sentence's full stop, unless it already ends on a quotation. */
 const stop = (text: string) => (text.endsWith('”') ? text : `${text}.`)
 
-/** A proposal's or decision's name in a sentence, e.g. "the accepted direction". */
+/** A proposal's or decision's name in a sentence, e.g. "the accepted brief". */
 const decisionName = (d: Pick<MissionDecision, 'kind' | 'state'>) =>
   `the ${(d.state === 'proposed' ? PROPOSAL_KIND[d.kind] : `${OUTCOME[d.state]} ${AGREED_KIND[d.kind]}`).toLowerCase()}`
 
