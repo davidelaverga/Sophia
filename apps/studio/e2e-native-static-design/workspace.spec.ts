@@ -236,6 +236,90 @@ test('gives the exact static version reading space and keeps the Room a keyboard
   await expect(workspace(page).getByLabel('Displayed version')).toHaveValue('00000000-0000-4000-8000-000000000105')
 })
 
+test('returns by keyboard from the phone Room to the earlier exact preview after a newer version arrives', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'The desktop room stays beside the preview.')
+  const state = await finch(page, { published: true, laterVisible: false })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+
+  const design = workspace(page)
+  const html = await preview(page)
+  await expect(html.getByText('B1: A vessel team member acknowledges first.', { exact: false })).toBeVisible()
+  const selected = design.getByLabel('Displayed version')
+  const originalId = '00000000-0000-4000-8000-000000000105'
+  await expect(selected).toHaveValue(originalId)
+  await expect(selected.locator('option')).toHaveCount(1)
+  const words = await feedback(page, 2)
+  const section = design.getByRole('combobox', { name: 'Section', exact: true })
+  await section.selectOption({ label: 'Vessel handover' })
+  await words.fill(draft)
+
+  await page.getByRole('button', { name: 'Show Sophia’s room', exact: true }).press('Enter')
+  const resume = stage(page).getByRole('button', { name: 'Back to preview · v2', exact: true })
+  await expect(resume).toHaveText('Back to preview · v2')
+  await expect(resume).toBeFocused()
+  await page.screenshot({ path: testInfo.outputPath('room-back-to-preview-v2.png') })
+
+  state.laterVisible = true
+  const versions = page.waitForResponse(
+    (response) => new URL(response.url()).pathname.endsWith('/versions') && response.status() === 200,
+  )
+  await page.keyboard.press('Enter')
+  expect(await (await versions).json()).toMatchObject([{ versionNumber: 3 }, { versionNumber: 2 }])
+  await expect(selected).toHaveValue(originalId)
+  await expect(html.getByText('B1: A vessel team member acknowledges first.', { exact: false })).toBeVisible()
+  await expect(await feedback(page, 2)).toHaveValue(draft)
+  await expect(section.locator('option:checked')).toHaveText('Vessel handover')
+  await page.screenshot({ path: testInfo.outputPath('restored-v2-unsent-feedback.png') })
+
+  await selected.selectOption({ label: 'Version 3' })
+  await expect(html.getByText(`B2: ${draft}`)).toBeVisible()
+  await expect(await feedback(page, 3)).toHaveValue('')
+  await expect(section).toHaveValue('')
+  await page.getByRole('button', { name: 'Show Sophia’s room', exact: true }).press('Enter')
+  await expect(stage(page).getByRole('button', { name: 'Back to preview · v3', exact: true })).toBeFocused()
+  expect(state.attempts).toHaveLength(1)
+})
+
+test('Escape after a refused phone Room return leaves the ordinary Brief control', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'The Room return is specific to the phone.')
+  const state = await finch(page, { published: true })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+
+  const design = workspace(page)
+  const html = await preview(page)
+  await design.getByLabel('Displayed version').selectOption({ label: 'Version 3' })
+  await expect(html.getByText(`B2: ${draft}`)).toBeVisible()
+  const words = await feedback(page, 3)
+  await design.getByRole('combobox', { name: 'Section', exact: true }).selectOption({ label: 'Vessel handover' })
+  await words.fill('Keep the original vessel entry visible.')
+  await page.getByRole('button', { name: 'Show Sophia’s room', exact: true }).press('Enter')
+  await expect(stage(page).getByRole('button', { name: 'Back to preview · v3', exact: true })).toBeFocused()
+
+  state.receiptFailure = 'forbidden'
+  const denial = page.waitForResponse(
+    (response) => response.request().method() === 'GET' && response.url().includes('/native-static-designs/'),
+  )
+  await page.keyboard.press('Enter')
+  expect((await denial).status()).toBe(403)
+  await expect(design.getByText('The design receipt is unavailable.')).toBeVisible()
+  await expect(design.locator('iframe')).toHaveCount(0)
+  await expect(words).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('current-receipt-refused.png') })
+
+  await page.getByRole('tab', { name: 'Brief', exact: true }).focus()
+  await page.keyboard.press('Escape')
+  await expect(stage(page).getByRole('button', { name: 'Brief', exact: true })).toBeFocused()
+  await expect(stage(page).getByRole('button', { name: /^Back to preview/ })).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('room-after-refused-return-escape.png') })
+  expect(state.attempts).toHaveLength(1)
+})
+
 test('credits only retained sources of the chosen design version and opens that exact Sources tab', async ({
   page,
 }, testInfo) => {

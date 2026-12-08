@@ -22,6 +22,7 @@ import type { CaptionTurn } from '../conversation/captions.ts'
 import { Conversation } from '../conversation/Conversation.tsx'
 import { MissionPanel } from '../mission/MissionPanel.tsx'
 import { useStudioExplore } from '../explore/useStudioExplore.tsx'
+import { NativePreviewRoom, useNativePreviewRoom } from '../explore/native-preview-room.ts'
 import { NativeBriefDesign, NATIVE_STATIC_DESIGN } from '../explore/NativeBriefDesign.tsx'
 import { missionKey } from '../mission/mission-view.ts'
 import { FIRST_LINE, isNew } from './first-step.ts'
@@ -331,7 +332,7 @@ function useShellKeys(setLens: (lens: Lens) => void, panel: RoomPanel) {
   ])
 }
 
-function RoomPanelToggles({ panel }: { panel: RoomPanel }) {
+function RoomPanelToggles({ panel, briefReturn }: { panel: RoomPanel; briefReturn: string | undefined }) {
   return (
     <PanelToggles
       open={panel.panel}
@@ -339,6 +340,7 @@ function RoomPanelToggles({ panel }: { panel: RoomPanel }) {
       unread={panel.unread}
       updated={panel.brief.updated}
       peek={panel.peek}
+      briefReturn={briefReturn}
     />
   )
 }
@@ -356,8 +358,8 @@ export function StudioShell(props: Props) {
   useShellKeys(setLens, panel)
   const call = <PanelCallSwitches room={room} looking={looking} />
   const explore = useStudioExplore({ projectId, identity, owns, membership, panel, call })
-  const nativeDesign = nativeBriefOf({ projectId, identity, me }, owns, membership?.role, panel.panel === 'brief')
-  const common = { projectId, identity, me, names, exploreNote: explore.note, nativeDesign }
+  const native = useRoomNativePreview({ projectId, identity, me }, owns, membership?.role, panel)
+  const common = { projectId, identity, me, names, exploreNote: explore.note, nativeDesign: native.design }
   const who = { me, names, guests: useKnownGuests(room) }
   const chatOpen = panel.panel === 'chat'
   const captions = useStageCaptions(held, room, chatOpen, who)
@@ -379,13 +381,14 @@ export function StudioShell(props: Props) {
         presented={present.presented}
         showing={showing}
         {...useFirstStep({ projectId, identity, snapshot, room, panel })}
-        corner={<RoomPanelToggles panel={panel} />}
+        corner={<RoomPanelToggles panel={panel} briefReturn={native.label} />}
       />
       {explore.session}
       <SidePanel
         open={panel.panel}
         opener={panel.opener}
         onOpen={panel.show}
+        onClose={native.closePanel}
         chat={
           <Conversation
             {...common}
@@ -407,25 +410,36 @@ export function StudioShell(props: Props) {
 
 type BriefView = Omit<ComponentProps<typeof MissionPanel>, 'cursor' | 'onRevision'>
 
-function nativeBriefOf(
-  who: Pick<BriefView, 'projectId' | 'identity' | 'me'>,
-  owns: boolean,
-  role: string | undefined,
-  visible: boolean,
-): BriefView['nativeDesign'] {
-  if (!NATIVE_STATIC_DESIGN || !owns || (role !== 'admin' && role !== 'editor')) return undefined
+type BriefOwner = Pick<BriefView, 'projectId' | 'identity' | 'me'>
+
+function nativeBriefScope({ identity, projectId, me }: BriefOwner, owns: boolean, role: string | undefined) {
+  if (!NATIVE_STATIC_DESIGN || !owns || (role !== 'admin' && role !== 'editor')) return null
+  return JSON.stringify([accountOf(identity), projectId, me])
+}
+
+function useRoomNativePreview(who: BriefOwner, owns: boolean, role: string | undefined, panel: RoomPanel) {
   const { identity, projectId, me } = who
-  const key = JSON.stringify([accountOf(identity), projectId, me])
-  return (brief) => (
-    <NativeBriefDesign
-      key={key}
-      actorId={me}
-      projectId={projectId}
-      identity={identity}
-      brief={brief}
-      visible={visible}
-    />
-  )
+  const key = nativeBriefScope(who, owns, role)
+  const previewRoom = useNativePreviewRoom(key, panel.panel === 'brief')
+  const closePanel = () => {
+    if (panel.panel === 'brief' && previewRoom.leave()) panel.toggle('brief')
+    else panel.show(null)
+  }
+  const design: BriefView['nativeDesign'] = key
+    ? (brief) => (
+        <NativePreviewRoom.Provider value={previewRoom.navigation}>
+          <NativeBriefDesign
+            key={key}
+            actorId={me}
+            projectId={projectId}
+            identity={identity}
+            brief={brief}
+            visible={panel.panel === 'brief'}
+          />
+        </NativePreviewRoom.Provider>
+      )
+    : undefined
+  return { design, label: previewRoom.label, closePanel }
 }
 
 /** The brief, and under it the project's tasks (A39, the tasks flag's; nothing without it). */
