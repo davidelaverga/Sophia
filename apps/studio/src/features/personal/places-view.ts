@@ -111,7 +111,7 @@ export const UNLOCK = {
   noOther: 'No other way is set up for this account.',
   sending: (to: string) => `Sending a code to ${to}…`,
   sent: (to: string) => `Code sent to ${to}`,
-  /** Signing in again with a provider leaves the page, and a call can't come along. */
+  /** A provider that signs in again by leaving the page waits until the call ends (google-in-call.md). */
   inCall: (names: string) => `Leave the call, then continue with ${names}.`,
 } as const
 
@@ -154,10 +154,23 @@ export function codeButton(s: { codes: number; sending: boolean; canResend: bool
   return s.canResend ? { label: 'Send a new code', quiet } : null
 }
 
-/** Beside the other ways: a provider waits until the call ends (signing in again leaves the page), or there is none. */
-export function otherWaysNote(ways: { providers: readonly string[]; code: boolean }, inCall: boolean): string | null {
-  if (ways.providers.length > 0) return inCall ? UNLOCK.inCall(ways.providers.join(' or ')) : null
-  return ways.code ? null : UNLOCK.noOther
+/**
+ * The providers the unlock sheet offers, and those left for after the call: in a call only a check that stays on the
+ * page comes along (Google's own button, google-in-call.md).
+ */
+export function offeredWays<P extends string>(
+  providers: readonly P[],
+  inCall: boolean,
+  staysOnPage: (provider: P) => boolean,
+): { offered: P[]; leftOut: P[] } {
+  const offered = inCall ? providers.filter(staysOnPage) : [...providers]
+  return { offered, leftOut: providers.filter((p) => !offered.includes(p)) }
+}
+
+/** Beside the other ways: the providers left for after the call, or that there is no other way at all. */
+export function otherWaysNote(ways: { offered: number; leftOut: readonly string[]; code: boolean }): string | null {
+  if (ways.leftOut.length > 0) return UNLOCK.inCall(ways.leftOut.join(' or '))
+  return ways.offered > 0 || ways.code ? null : UNLOCK.noOther
 }
 
 /** The name a greeting uses: a provider's first name, or a dev identity's own name; never an email. */
