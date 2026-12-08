@@ -171,7 +171,7 @@ describe('configured pilot budget', () => {
   let use: ReturnType<typeof clients>
 
   before(async () => {
-    db = await createTestDatabase(undefined, { assembler: false })
+    db = await createTestDatabase(undefined, { assembler: false, throughMigration: '0147' })
     use = clients(db)
   })
 

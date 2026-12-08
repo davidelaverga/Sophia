@@ -22526,6 +22526,83 @@
           }
         }
       }
+    },
+    "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/turn-receipt": {
+      "get": {
+        "operationId": "readManagedExploreTurnReceipt",
+        "tags": [
+          "Managed Explore"
+        ],
+        "security": [
+          {
+            "supabaseBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exact committed turn receipt for this session and key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedExploreTurnReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session or receipt unavailable in the caller’s scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -47909,6 +47986,13 @@
           },
           "accountSnapshot": {
             "$ref": "#/components/schemas/ManagedExploreAccountSnapshot"
+          },
+          "paidWorkStatus": {
+            "type": "string",
+            "enum": [
+              "hard_spend_boundary_unverified"
+            ],
+            "description": "New paid work is unavailable on this route. The OpenAI Agents session budget is best effort. Account observations and historic receipts carry no fresh authority."
           }
         },
         "required": [
