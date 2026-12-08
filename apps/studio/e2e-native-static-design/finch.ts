@@ -7,6 +7,7 @@ import type {
   NativeStaticDesignResource,
   NativeTaskDetail,
   ReportSource,
+  ResearchProgress,
   SourceContent,
 } from '@sophia/contracts'
 import { expect, type Page, type Route } from '@playwright/test'
@@ -148,7 +149,7 @@ function task(kind: 'research' | 'design', published: boolean): NativeTaskDetail
   }
 }
 
-function research(published: boolean): NativeTaskDetail {
+function research(published: boolean, html?: ResearchProgress['html']): NativeTaskDetail {
   return {
     task: task('research', published),
     instruction: briefText,
@@ -163,7 +164,7 @@ function research(published: boolean): NativeTaskDetail {
       spentUsd: 0,
       searches: { used: 0, max: 0 },
       reads: { used: 0, max: 0 },
-      html: published ? { state: 'published', designTaskId: child } : { state: 'requested' },
+      html: html ?? (published ? { state: 'published', designTaskId: child } : { state: 'requested' }),
     },
   }
 }
@@ -207,6 +208,8 @@ interface Fixture {
   mismatchedBrief: boolean
   updated: boolean
   published: boolean
+  html?: ResearchProgress['html']
+  denyTaskRead: boolean
   loseReply: boolean
   attempts: { key: string | undefined; body: unknown }[]
   saved: NativeStaticDesignReceipt | null
@@ -245,7 +248,7 @@ function nativeRead(path: string, fixture: Fixture): unknown {
     }
   }
   if (path === `${base}/${request}`) return fixture.saved ?? undefined
-  if (path.endsWith(`/native-tasks/${root}`)) return research(fixture.published)
+  if (path.endsWith(`/native-tasks/${root}`)) return research(fixture.published, fixture.html)
   if (path.endsWith(`/native-tasks/${child}`)) return designed()
   if (path.endsWith(`/artifacts/${artifact}/versions`)) return [version(true), version(false)]
   return versionSources(path, fixture.sourceLists) ?? source(path)
@@ -286,6 +289,7 @@ export async function finch(page: Page, options: Partial<Fixture> = {}) {
     mismatchedBrief: false,
     updated: false,
     published: false,
+    denyTaskRead: false,
     loseReply: false,
     attempts: [],
     saved: null,
@@ -303,6 +307,12 @@ export async function finch(page: Page, options: Partial<Fixture> = {}) {
         return route.fulfill({
           status,
           json: { code, message: 'Receipt unavailable', requestId: request, retry: 'never' },
+        })
+      }
+      if (fixture.denyTaskRead && path.endsWith(`/native-tasks/${root}`)) {
+        return route.fulfill({
+          status: 403,
+          json: { code: 'forbidden', message: 'Task read refused', requestId: request, retry: 'never' },
         })
       }
       if (path === base && route.request().method() === 'POST') {

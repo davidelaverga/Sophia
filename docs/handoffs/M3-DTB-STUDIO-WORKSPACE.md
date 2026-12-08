@@ -24,6 +24,8 @@ The incumbent M1 Reader and the Managed Explore funding and interactive paths ar
 The follow-up to the published #623 candidate uses the standard «Not confirmed.» wording and keeps «Check original request» on the original key and request body. The wider preview reads the selected version’s authorized Sources list. An input matching the admitted Brief source is credited to that Brief revision. Other source names come from retained provenance. With no visible source, the preview says «Source unknown». A credit opens the existing Sources tab on the same exact version. The browser check switches among distinct title, Brief and unknown states without moving the feedback target.
 Returning from Home follows the same scoped in-tab write. A pending send stays held when the original instance is still submitting. A late acknowledgment opens a fresh authorized receipt read. The browser case exercises a refusal followed by an authorized retry without another POST.
 
+A completed Research task can retain its Markdown while HTML never starts. The workspace shows the authorized handoff reason and offers an explicit clear only for a terminal, current task read. The saved request and Markdown stay available. Clearing the local workspace receipt uses a fresh accepted Brief preflight with confirmation unchecked.
+
 ## Remaining obligations
 
 Independent evaluation of the new layout, confined renderer qualification, external funding, a native B2 follow-up command, physical phone checks and production release remain separate evidence. The checked UI fixture exercises the rules and retained lineage without funding or executing an interactive Finch workflow.

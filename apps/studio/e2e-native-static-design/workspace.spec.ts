@@ -340,3 +340,37 @@ test('recovers the late original receipt after Home and checks access before exp
   await expect(design.getByText('The accepted request is queued.')).toBeVisible()
   expect(fixture.attempts).toHaveLength(1)
 })
+
+test('offers a fresh unchecked Brief after authorized research ends without starting HTML', async ({ page }) => {
+  const reason = 'The HTML was not designed: no capture renderer was asking for work when the report was published'
+  const state = await finch(page, { published: true, html: { state: 'not_started', reason } })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+
+  const design = workspace(page)
+  const clear = design.getByRole('button', { name: 'Clear this request from the workspace' })
+  await expect(design.getByText(`${reason}.`, { exact: true })).toBeVisible()
+  await expect(clear).toBeVisible()
+  await expect(design.getByRole('button', { name: 'Read static preview' })).toHaveCount(0)
+
+  state.denyTaskRead = true
+  await page.reload()
+  await openBrief(page, true)
+  await expect(design.getByText('This design’s task status is unavailable.')).toBeVisible()
+  await expect(clear).toHaveCount(0)
+  await expect(start(page)).toHaveCount(0)
+
+  state.denyTaskRead = false
+  state.updated = true
+  await page.reload()
+  await openBrief(page, true)
+  await expect(clear).toBeVisible()
+  await clear.focus()
+  await page.keyboard.press('Enter')
+  await expect(design.getByRole('button', { name: 'Design from Brief', exact: true })).toBeFocused()
+  await expect(design.getByText('USD 3.00')).toBeVisible()
+  await expect(start(page)).toBeDisabled()
+  await expect(confirm(page)).not.toBeChecked()
+  expect(state.attempts).toHaveLength(1)
+})

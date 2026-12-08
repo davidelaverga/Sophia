@@ -33,8 +33,8 @@ export function NativeBriefDesign(props: Props) {
   }
   const scope = { projectId: props.projectId, token: props.identity.token }
   const design = useNativeDesign({ at, scope, brief: props.brief, active: open && props.visible })
-  const dismiss = () => {
-    if (!design.dismissWithdrawn()) return
+  const returnToBrief = (cleared: boolean) => {
+    if (!cleared) return
     read(null)
     const next = props.brief
       ? opener.current
@@ -56,7 +56,14 @@ export function NativeBriefDesign(props: Props) {
       </button>
       {open && (
         <div id={id} className="native-design-body">
-          <DesignRequest {...props} at={at} design={design} onDismiss={dismiss} reading={reading} />
+          <DesignRequest
+            {...props}
+            at={at}
+            design={design}
+            onDismiss={() => returnToBrief(design.dismissWithdrawn())}
+            onClear={() => returnToBrief(props.visible && design.forget())}
+            reading={reading}
+          />
         </div>
       )}
     </section>
@@ -68,8 +75,9 @@ type DesignState = ReturnType<typeof useNativeDesign>
 function DesignRequest({
   design,
   onDismiss,
+  onClear,
   ...props
-}: Props & { at: HeldAt; design: DesignState; onDismiss: () => void; reading: DesignReading }) {
+}: Props & { at: HeldAt; design: DesignState; onDismiss: () => void; onClear: () => void; reading: DesignReading }) {
   switch (design.record.kind) {
     case 'blocked':
       return <p role="alert">This tab can’t recover a design request. Starting work is held.</p>
@@ -77,7 +85,7 @@ function DesignRequest({
       return <PendingRequest sending={design.sending} onRetry={design.retry} />
     case 'receipt':
       return design.confirmed ? (
-        <NativeDesignResult {...props} receipt={design.confirmed} onClear={design.forget} />
+        <NativeDesignResult {...props} receipt={design.confirmed} onClear={onClear} />
       ) : (
         <WaitingReceipt read={design.receipt} onDismiss={design.withdrawn ? onDismiss : undefined} />
       )

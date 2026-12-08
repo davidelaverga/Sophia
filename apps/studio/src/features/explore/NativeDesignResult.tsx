@@ -1,13 +1,15 @@
 // A receipt addresses the Research task. Only its linked Design task can identify the initial static result.
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import type { ArtifactVersion, NativeStaticDesignReceipt, NativeTaskDetail } from '@sophia/contracts'
 import { listArtifactVersions } from '../../api/artifacts.ts'
-import { useOwnedTaskDetail } from '../artifacts/task-detail.ts'
+import { useOwnedTaskDetail, type OwnedTaskDetailRead } from '../artifacts/task-detail.ts'
+import { taskFenced, taskFenceKey, type TaskFence } from '../artifacts/task-detail-read.ts'
 import { reportRead, useReportFence } from '../artifacts/report-read.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import type { HeldAt } from '../../app/held-in-tab.ts'
 import { NativeDesignPreview } from './NativeDesignPreview.tsx'
+import { nativeDesignOutcome } from './native-design-outcome.ts'
 
 export interface DesignReading {
   receiptId: string | null
@@ -27,7 +29,6 @@ interface Props {
 }
 
 type TaskRead = ReturnType<typeof useOwnedTaskDetail>
-type Design = NonNullable<NativeTaskDetail['design']>
 
 function ownedResearch(root: TaskRead, taskId: string, actorId: string) {
   const task = root.detail?.task
@@ -44,8 +45,21 @@ function linkedDesign(child: TaskRead, taskId: string | undefined, rootId: strin
   return undefined
 }
 
+function currentDetail(client: QueryClient, read: OwnedTaskDetailRead, item: NativeTaskDetail | undefined): boolean {
+  if (!read.taskId) return true
+  const fence = client.getQueryData<TaskFence>(taskFenceKey(read.projectId, read.taskId))
+  const current = client.getQueryState<NativeTaskDetail>(read.queryKey)
+  return (
+    (!fence || !taskFenced(fence)) &&
+    current?.status === 'success' &&
+    current.fetchStatus === 'idle' &&
+    current.data === item
+  )
+}
+
 function useDesignTasks(props: Props) {
   const { identity, projectId, receipt, visible, actorId } = props
+  const client = useQueryClient()
   const read = (taskId: string | undefined) => ({
     projectId,
     identity,
@@ -55,52 +69,34 @@ function useDesignTasks(props: Props) {
     retry: 0,
     refetchInterval: visible ? 15_000 : (false as const),
   })
-  const root = useOwnedTaskDetail(read(receipt.taskId))
+  const rootRead = read(receipt.taskId)
+  const root = useOwnedTaskDetail(rootRead)
   const research = ownedResearch(root, receipt.taskId, actorId)
   const childId = research?.research?.html?.designTaskId
-  const child = useOwnedTaskDetail(read(childId))
+  const childRead = read(childId)
+  const child = useOwnedTaskDetail(childRead)
   const design = linkedDesign(child, childId, receipt.taskId)
   const artifactId = design?.artifactId === research?.task.artifactId ? design?.artifactId : undefined
-  return { root, child, research, design, artifactId }
+  const current = () =>
+    visible && currentDetail(client, rootRead, root.detail) && currentDetail(client, childRead, child.detail)
+  return { root, child, research, design, artifactId, current }
 }
 
-const closedDesign = (design: Design | undefined) =>
-  design?.state === 'failed' || design?.state === 'cancelled' || design?.state === 'superseded'
-
-const NOT_PUBLISHED = 'The static design wasn’t published.'
-const CHECKING = 'The request was accepted. Checking its progress.'
-const RESEARCH_STATE: Record<NativeTaskDetail['task']['state'], string> = {
-  failed: NOT_PUBLISHED,
-  cancelled: 'The task was cancelled.',
-  outcome_unknown: 'The task’s outcome is unknown.',
-  pending: 'The accepted request is queued.',
-  running: CHECKING,
-  succeeded: CHECKING,
-}
-const DESIGN_STATE: Record<Design['state'], string> = {
-  designing: 'Sophia is designing the directions.',
-  reviewing: 'The candidate is in review.',
-  published: 'The static design was published.',
-  failed: NOT_PUBLISHED,
-  cancelled: NOT_PUBLISHED,
-  superseded: NOT_PUBLISHED,
-}
-
-function statusOf(run: ReturnType<typeof useDesignTasks>): string {
+function statusOf(run: ReturnType<typeof useDesignTasks>) {
   const { research, design, root, child } = run
-  if (root.refused || child.refused) return 'This design’s task status is unavailable.'
-  if (root.query.isError || child.query.isError) return 'Task status couldn’t be checked.'
-  if (design) return DESIGN_STATE[design.state]
-  if (research?.research?.html?.state === 'failed') return NOT_PUBLISHED
-  return research ? RESEARCH_STATE[research.task.state] : CHECKING
+  if (root.refused || child.refused) return { message: 'This design’s task status is unavailable.', clear: false }
+  if (root.query.isError || child.query.isError) return { message: 'Task status couldn’t be checked.', clear: false }
+  return nativeDesignOutcome(research?.task.state, research?.research?.html, design?.state)
 }
 
 export function NativeDesignResult(props: Props) {
   const { receipt, onClear } = props
   const run = useDesignTasks(props)
   const published = run.design?.state === 'published' ? run.design.publishedVersionId : undefined
-  const taskState = run.research?.task.state
-  const terminal = closedDesign(run.design) || taskState === 'failed' || taskState === 'cancelled'
+  const status = statusOf(run)
+  const clear = () => {
+    if (run.current()) onClear()
+  }
   return (
     <>
       <p className="native-design-brief">
@@ -109,10 +105,10 @@ export function NativeDesignResult(props: Props) {
       <p className="muted">
         {receipt.resource.payerLabel} · {receipt.resource.currency} {receipt.resource.capUsd} cap
       </p>
-      <p role="status">{statusOf(run)}</p>
+      <p role="status">{status.message}</p>
       {published && run.artifactId && <PublishedDesign {...props} artifactId={run.artifactId} versionId={published} />}
-      {terminal && (
-        <button className="text-button" type="button" onClick={onClear}>
+      {status.clear && (
+        <button className="text-button" type="button" disabled={!run.current()} onClick={clear}>
           Clear this request from the workspace
         </button>
       )}
