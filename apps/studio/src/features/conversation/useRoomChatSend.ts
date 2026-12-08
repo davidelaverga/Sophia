@@ -3,7 +3,7 @@ import type { Snapshot, SophiaPresence } from '@sophia/contracts'
 import type { Identity } from '../../app/dev-identity.ts'
 import type { ProjectRoom } from '../voice/useProjectRoom.ts'
 import { DELIVERY_NOT_CONFIRMED } from './chat-view.ts'
-import { EMPTY_ROOM_DRAFT, sameRoomTarget, type RoomDraft, type RoomDraftTarget } from './discussion-view.ts'
+import { EMPTY_ROOM_DRAFT, sameRoomTarget, type RoomDraft, type RoomDraftTarget } from './room-draft.ts'
 import { useTypedDelivery } from './useTypedDelivery.ts'
 
 interface Props {
@@ -85,9 +85,10 @@ async function sendLiveDraft(
   }
 }
 
-export function useRoomChatSend(props: Props) {
+export function useRoomChatSend(props: Props, replySelected: boolean) {
   const { room, draft, onDraft } = props
-  const admission = liveAdmission(props)
+  const observed = liveAdmission(props)
+  const admission = { ...observed, ready: observed.ready && !replySelected }
   const delivery = useTypedDelivery(props.projectId, props.identity, room.chat)
   const [sending, setSending] = useState(false)
   const pressing = useRef(false)

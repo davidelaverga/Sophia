@@ -14,7 +14,7 @@ import type { Identity } from '../../app/dev-identity.ts'
 import type { ProjectRoom } from '../voice/useProjectRoom.ts'
 import { captionText, type CaptionTurn } from './captions.ts'
 import { chatTimeline, entryAt, type ChatEntryItem, type ChatTurn } from './chat-view.ts'
-import type { RoomDraft } from './discussion-view.ts'
+import type { RoomDraft } from './room-draft.ts'
 import { Composer } from './Composer.tsx'
 import { authorLabel, withAuthors } from './conversation-view.ts'
 import { EarlierLine, useEarlierDiscussion } from './EarlierDiscussion.tsx'
@@ -133,7 +133,9 @@ export function Conversation(props: Props) {
   })
   const acts = useMessageActs(projectId, identity, earlier.revise)
   const members = useMentionShown(props, history, earlier)
-  useReplyGone(replying, earlier.withdrawn, setReplying)
+  const activeReply = useVisibleReply(replying, earlier.withdrawn, setReplying)
+  const restoredReply = restoredRoomReply(props, earlier.withdrawn)
+  const startReply = roomReplyChoice(props, { active: activeReply, restored: restoredReply }, setReplying)
   const away = useWhileAway({ history, following }, earlier.entries)
   // Where the room's message on its way is drawn, after the discussion it joins (chat-pace.md).
   const [pendingSlot, setPendingSlot] = useState<HTMLDivElement | null>(null)
@@ -152,7 +154,7 @@ export function Conversation(props: Props) {
           me={me}
           names={names}
           replies={replies.of}
-          onReply={VISION ? setReplying : undefined}
+          onReply={VISION ? startReply : undefined}
           away={away.divider}
           timeline={timeline}
           arrivedAt={room.arrivedAt}
@@ -163,7 +165,8 @@ export function Conversation(props: Props) {
       </div>
       <Composer
         {...props}
-        replying={replying}
+        replying={props.member ? activeReply : null}
+        restoredReply={restoredReply}
         onStopReplying={() => setReplying(null)}
         onSend={away.sent}
         pendingSlot={pendingSlot}
@@ -245,11 +248,39 @@ const nothingSaid = (
 ) => discussion.length + withdrawn.length + timeline.length === 0
 
 /** A reply to a message withdrawn since keeps none of its words (A36): it is dropped. */
-function useReplyGone(replying: Replying | null, withdrawn: readonly WithdrawnEntry[], drop: (r: null) => void) {
+function useVisibleReply(replying: Replying | null, withdrawn: readonly WithdrawnEntry[], drop: (r: null) => void) {
   const gone = replying !== null && withdrawn.some((w) => w.id === replying.id)
   useEffect(() => {
     if (gone) drop(null)
   }, [gone, drop])
+  return gone ? null : replying
+}
+
+/** Bind the room target in the click itself, before the composer takes focus. */
+function roomReplyChoice(
+  { draft, member, onDraft }: Props,
+  current: { active: Replying | null; restored: Replying | null },
+  pick: (replying: Replying) => void,
+) {
+  if (!member) return undefined
+  return (selected: Replying) => {
+    const parent = draft.target?.recipient === 'room' ? draft.target.replyTo : null
+    if (parent && parent !== current.active?.id && parent !== current.restored?.id) return
+    if (draft.text.trim() === '' || draft.target?.recipient === 'room') {
+      onDraft({ ...draft, target: { recipient: 'room', replyTo: selected.id } }, draft)
+    }
+    pick(selected)
+  }
+}
+
+/** Use the exact parent from the current discussion, under the same project and membership as the draft. */
+function restoredRoomReply({ draft, member, snapshot, me, names }: Props, withdrawn: readonly WithdrawnEntry[]) {
+  if (!member || draft.target?.recipient !== 'room') return null
+  const id = draft.target.replyTo
+  if (!id || withdrawn.some((entry) => entry.id === id)) return null
+  const entry = snapshot?.discussion.find((message) => message.id === id)
+  if (!entry) return null
+  return { id, author: authorLabel(entry.actorId, me, names, entry.authorName), quote: quoteOf(entry.text) }
 }
 
 /**

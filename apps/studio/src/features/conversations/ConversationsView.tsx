@@ -417,7 +417,7 @@ function Middle(props: {
       conversation={shown}
       readiness={reader.readiness}
       checking={reader.list.isFetching}
-      current={reader.settled}
+      passageAccessVerified={reader.settled}
       onCheck={() => void reader.list.refetch()}
       moderate={reader.moderate}
       notice={reader.firstNotice}
@@ -785,7 +785,7 @@ function Open(props: {
   recoverHeld: boolean
   readiness: WorkspaceActionReadinessV1
   checking: boolean
-  current: boolean
+  passageAccessVerified: boolean
   onCheck: () => void
   moderate: boolean
   notice: string | null
@@ -794,7 +794,7 @@ function Open(props: {
   panes: ReturnType<typeof usePanes>
   settle: (id: string) => void
 }) {
-  const { conversation: c, talk, start, panes, settle, readiness, checking, current, onCheck } = props
+  const { conversation: c, talk, start, panes, settle, readiness, checking, passageAccessVerified, onCheck } = props
   const queryClient = useQueryClient()
   const { change } = talk
   const list = listKey(props.projectId, accountOf(props.identity))
@@ -820,7 +820,7 @@ function Open(props: {
       cursor={props.cursor}
       writer={props.writer}
       recoverHeld={props.recoverHeld}
-      {...{ readiness, checking, current, onCheck }}
+      {...{ readiness, checking, passageAccessVerified, onCheck }}
       moderate={props.moderate}
       notice={props.notice}
       {...talk.of(c.id)}

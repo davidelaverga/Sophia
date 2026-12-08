@@ -27,15 +27,8 @@ import { createPortal } from 'react-dom'
 import { ContinuityChoice } from './ContinuityChoice.tsx'
 import { PendingMessages } from './PendingMessage.tsx'
 import { usePendingRows } from './usePendingRows.ts'
-import {
-  barTarget,
-  EMPTY_ROOM_DRAFT,
-  offlineBarWords,
-  sameRoomTarget,
-  TARGET_WORDS,
-  type RoomDraft,
-  type Target,
-} from './discussion-view.ts'
+import { barTarget, offlineBarWords, TARGET_WORDS, type Target } from './discussion-view.ts'
+import { EMPTY_ROOM_DRAFT, sameRoomTarget, type RoomDraft } from './room-draft.ts'
 import { MentionPicker, useMentions } from './MentionPicker.tsx'
 import { ReplyingTo, useReplyBar, type Replying } from './ReplyingTo.tsx'
 import { useRoomMessage } from './useRoomMessage.ts'
@@ -61,6 +54,8 @@ interface Props {
   onShowRoom: () => void
   /** The room's message being answered (A20, the vision flag's), and how to stop answering it. */
   replying?: Replying | null
+  /** The saved draft’s parent, drawn from the current room discussion. */
+  restoredReply?: Replying | null
   onStopReplying?: () => void
   /** A message goes from the bar: what came while the tab was hidden is behind the person (WhileAway.tsx). */
   onSend?: (() => void) | undefined
@@ -82,21 +77,28 @@ const telling = (send: () => Promise<void>, onSend: (() => void) | undefined) =>
 /** The room's message being answered, if any (A20): the bar moves to the room, and the reply goes with the message. */
 function useReply(
   props: Props,
-  bar: { target: Target; choose: (target: Target) => void; replyAvailable: boolean },
+  bar: { target: Target; preview: Replying | null; replyAvailable: boolean; replySelectionPending: boolean },
   field: RefObject<HTMLTextAreaElement | null>,
 ) {
-  const replying = bar.replyAvailable ? (props.replying ?? null) : null
+  const replying = bar.replySelectionPending ? null : bar.preview
+  const picked = replying === props.replying ? replying : null
   const stop = () => {
     if (!bar.replyAvailable) return
-    if (props.draft.target?.recipient === 'room' && props.draft.target.replyTo) {
-      props.onDraft({ ...props.draft, target: { recipient: 'room', replyTo: null } })
+    if (!bar.replySelectionPending && props.draft.target?.recipient === 'room' && props.draft.target.replyTo) {
+      props.onDraft({ ...props.draft, target: { recipient: 'room', replyTo: null } }, props.draft)
     }
     props.onStopReplying?.()
   }
-  useReplyBar(replying, bar, field, stop)
+  useReplyBar(replying, picked, field, stop)
   return {
     replying: bar.target === 'room' ? replying : null,
-    underWay: { id: replying?.id ?? null, done: stop },
+    underWay: {
+      id: replying?.id ?? null,
+      done: () => {
+        // A receipt for an earlier message must leave a newer draft addressed to the same parent intact.
+        if (props.draft.text.trim() === '') stop()
+      },
+    },
     /** ✕: the reply goes and its button with it, so the focus goes to the field, the words kept. */
     stopHere: () => {
       stop()
@@ -437,6 +439,7 @@ function RoomScope({
   roomWritable,
   select,
   discard,
+  cancelReply,
 }: {
   id: string
   target: Target
@@ -446,7 +449,9 @@ function RoomScope({
   roomWritable: boolean
   select: (recipient: Target) => void
   discard: (() => void) | undefined
+  cancelReply: (() => void) | undefined
 }) {
+  if (cancelReply) return <HeldReplyScope id={id} onReturn={cancelReply} />
   const destination: WorkspaceMessageDestinationV1 =
     target === 'room'
       ? { surface: 'room_chat', recipient: 'room', audience: 'project_members' }
@@ -475,6 +480,17 @@ function RoomScope({
           {recovered ? 'Choose live Sophia' : 'Use current exchange'}
         </button>
       )}
+    </p>
+  )
+}
+
+function HeldReplyScope({ id, onReturn }: { id: string; onReturn: () => void }) {
+  return (
+    <p id={id} className="chat-line" role="status">
+      Finish your current draft before replying to the room.{' '}
+      <button type="button" className="text-button" onClick={onReturn}>
+        Return to draft
+      </button>
     </p>
   )
 }
@@ -516,11 +532,20 @@ function AboveBar(props: {
  * Typed turns use the same admitted exchange and lifecycle handlers as voice, with no microphone required. The same
  * bar writes to the room's discussion, always (useRoomMessage).
  */
-function roomReply({ draft, replying, snapshot }: Props) {
+function roomReply({ draft, replying, restoredReply, member }: Props) {
   const replyTo = draft.target?.recipient === 'room' ? draft.target.replyTo : null
-  const visibleReply =
-    !replyTo || replying?.id === replyTo || snapshot?.discussion.some((message) => message.id === replyTo)
-  return { replyTo, visibleReply }
+  const preview = replying?.id === replyTo ? replying : (restoredReply ?? null)
+  const replySelectionPending = Boolean(replying && replying.id !== replyTo)
+  const visibleReply = !replyTo || preview !== null
+  const readable = member && visibleReply
+  return {
+    replyTo,
+    preview,
+    replySelectionPending,
+    visibleReply,
+    readable,
+    readOnly: !readable || replySelectionPending,
+  }
 }
 
 function useRoomRecipient(props: Props, chat: ReturnType<typeof useRoomChatSend>, bar: boolean) {
@@ -529,11 +554,14 @@ function useRoomRecipient(props: Props, chat: ReturnType<typeof useRoomChatSend>
   const recovered = written && !draft.target
   const chosen = written || bar ? (draft.target?.recipient ?? null) : null
   const target = barTarget(chosen, bar && chat.mine)
-  const roomTarget = { recipient: 'room', replyTo: props.replying?.id ?? null } as const
-  const { replyTo, visibleReply } = roomReply(props)
+  const roomTarget = { recipient: 'room', replyTo: null } as const
+  const reply = roomReply(props)
+  const { replySelectionPending, visibleReply } = reply
   const select = (recipient: Target) => {
     const selected = recipient === 'sophia' ? chat.currentTarget : roomTarget
-    if (selected && visibleReply) onDraft({ text: draft.text, target: selected })
+    if (!selected || !visibleReply || replySelectionPending) return
+    onDraft({ text: draft.text, target: selected }, draft)
+    if (recipient === 'sophia') props.onStopReplying?.()
   }
   const roomReady = props.member && snapshot !== undefined
   return {
@@ -541,16 +569,14 @@ function useRoomRecipient(props: Props, chat: ReturnType<typeof useRoomChatSend>
     recovered,
     target,
     select,
-    replyTo,
-    visibleReply,
+    ...reply,
+    text: reply.readable ? draft.text : '',
     roomReady,
-    readiness: roomDraftReady(draft, chat, roomReady, visibleReply === true),
-    ownRoomDraft: draft.target?.recipient === 'room',
+    readiness: roomDraftReady(draft, chat, roomReady, visibleReply),
     edit: (text: string) => {
-      if (!visibleReply) return
+      if (!visibleReply || replySelectionPending) return
       const fallback = target.target === 'room' ? roomTarget : chat.currentTarget
-      const selectedReply = target.target === 'room' && props.replying ? roomTarget : null
-      onDraft({ text, target: selectedReply ?? draft.target ?? (recovered ? null : fallback) })
+      onDraft({ text, target: draft.target ?? (recovered ? null : fallback) }, draft)
     },
   }
 }
@@ -561,21 +587,20 @@ function useRoomDiscussion(
   field: RefObject<HTMLTextAreaElement | null>,
 ) {
   const { draft, onDraft, projectId, identity } = props
-  const { target, recovered, roomReady, select, replyTo, written, ownRoomDraft, visibleReply } = recipient
+  const { target, recovered, roomReady, replyTo, replySelectionPending, visibleReply, preview } = recipient
   const reply = useReply(
     props,
     {
       target: target.target,
-      replyAvailable: visibleReply === true,
-      choose: (to) => {
-        if (!recovered && (!written || ownRoomDraft)) select(to)
-      },
+      preview,
+      replyAvailable: visibleReply,
+      replySelectionPending,
     },
     field,
   )
   const online = useOnline()
   const roomWritable = roomReady && online
-  const roomBound = !recovered && target.target === 'room'
+  const roomBound = !replySelectionPending && !recovered && target.target === 'room'
   const mentions = useMentions(projectId, identity, roomBound)
   const restore = (text: string, sentReply: string | null) => {
     const updated = { text, target: { recipient: 'room', replyTo: sentReply } } as const
@@ -593,7 +618,7 @@ function useRoomDiscussion(
 function useRoomComposer(props: Props, field: RefObject<HTMLTextAreaElement | null>) {
   const { projectId, identity, snapshot, room, draft, onDraft } = props
   const { starting, start, error: startError } = useChatStart({ projectId, identity, room })
-  const chat = useRoomChatSend(props)
+  const chat = useRoomChatSend(props, Boolean(props.replying))
   const inRoom = room.status === 'live' || room.status === 'reconnecting'
   const entry = chatEntry(inRoom, chat.presence)
   const asked = useTypeNext(entry, field)
@@ -713,10 +738,10 @@ function RoomMessageFields({
 }) {
   const { draft } = props
   const { recipient, moment, foot, chat, discussion } = view
-  const { target, readiness, recovered, visibleReply, written, roomReady, select, edit } = recipient
+  const { target, readiness, recovered, replySelectionPending, readOnly, text, written, roomReady, select, edit } =
+    recipient
   const { roomWritable, toRoom } = discussion
   const description = useId()
-  const readable = props.member && visibleReply === true
   const exchangeChanged = readiness.state === 'unavailable' && readiness.reason === 'exchange_changed'
   const sending = sendingTo(target, {
     chat,
@@ -738,6 +763,7 @@ function RoomMessageFields({
         readiness={shownReadiness}
         roomWritable={roomWritable}
         discard={discardStaleReply(props, discussion, field)}
+        cancelReply={replySelectionPending ? discussion.reply.stopHere : undefined}
         newExchange={chat.ready && (recovered || exchangeChanged)}
         select={(to) => {
           select(to)
@@ -746,15 +772,15 @@ function RoomMessageFields({
       />
       <MessageBar
         field={field}
-        draft={readable ? draft.text : ''}
-        readOnly={!readable}
+        draft={text}
+        readOnly={readOnly}
         confirming={recovered}
         description={description}
         onDraft={edit}
-        canSend={readiness.state === 'available' && sending.can}
+        canSend={!replySelectionPending && readiness.state === 'available' && sending.can}
         send={telling(sending.send, props.onSend)}
         target={target.target}
-        other={roomWritable && readiness.state !== 'unavailable' ? target.other : null}
+        other={!replySelectionPending && roomWritable && readiness.state !== 'unavailable' ? target.other : null}
         onSwitch={select}
       />
     </>

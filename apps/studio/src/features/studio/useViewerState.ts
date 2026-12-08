@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
 import { ADDRESS_MOVED, pathIsFor } from '../../app/route.ts'
-import type { RoomDraft } from '../conversation/discussion-view.ts'
+import { EMPTY_ROOM_DRAFT, type RoomDraft } from '../conversation/room-draft.ts'
 import { VISION } from '../../app/vision.ts'
 import {
   LENS_FOR_KEY,
@@ -168,7 +168,7 @@ function roomDraftWriter({
 }) {
   return (draft: RoomDraft, expected?: RoomDraft) => {
     const previous = now.current
-    if (previous.key !== key || (expected && previous.draft !== expected)) return
+    if (previous.key !== key || (expected && (previous.draft ?? EMPTY_ROOM_DRAFT) !== expected)) return
     now.current = { key, draft }
     // A typed packet can leave right after the draft is cleared. Keep the two separate even on an immediate reload.
     keepTabDrafts(scope, readRoomDraft(draft))

@@ -946,10 +946,9 @@ test('removal 路 withdrawn while its send鈥檚 receipt is on its way, every read 
   // Codex, CX-0022 (actual app at 89eb193): the late receipt put the withdrawn words back in the list's row.
   await page.goto(`${PAGE}&send=late&last=1`)
   await expect(messages(page)).toHaveCount(6)
-  const ask = open(page).locator('.conv-compose').getByRole('radio', { name: 'Message Sophia' })
-  if (await ask.isChecked()) await ask.uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('SYNTHETIC-WITHDRAWN-LATE-SEND-MUST-NOT-RETURN')
-  await open(page).getByRole('button', { name: 'Send' }).click()
+  await open(page).getByRole('button', { name: 'Send to team', exact: true }).click()
   // The feed shows it landed; its receipt comes 4 s on. Withdrawn meanwhile.
   const mine = messages(page).filter({ hasText: 'SYNTHETIC-WITHDRAWN-LATE-SEND-MUST-NOT-RETURN' })
   await expect(mine).toHaveCount(1)
@@ -975,10 +974,9 @@ test('removal 路 withdrawn elsewhere after a late send, the list read since: the
   const WORDS = 'SYNTHETIC-WITHDRAWN-ELSEWHERE-LATE-SEND'
   await page.goto(`${PAGE}&send=late&last=1`)
   await expect(messages(page)).toHaveCount(6)
-  const ask = open(page).locator('.conv-compose').getByRole('radio', { name: 'Message Sophia' })
-  if (await ask.isChecked()) await ask.uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill(WORDS)
-  await open(page).getByRole('button', { name: 'Send' }).click()
+  await open(page).getByRole('button', { name: 'Send to team', exact: true }).click()
   await expect(list(page)).toContainText(WORDS)
   await page.evaluate((c) => window.fixture?.failMessageReads(c), C1)
   await page.evaluate(([c, w]) => window.fixture?.withdrawElsewhere(c, w), [C1, WORDS] as const)
@@ -998,10 +996,9 @@ test('removal 路 withdrawn elsewhere while the list鈥檚 reads fail: the thread鈥
   const WORDS = 'SYNTHETIC-TOMBSTONE-OFF-THE-ROW'
   await page.goto(`${PAGE}&last=1`)
   await expect(messages(page)).toHaveCount(6)
-  const ask = open(page).locator('.conv-compose').getByRole('radio', { name: 'Message Sophia' })
-  if (await ask.isChecked()) await ask.uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill(WORDS)
-  await open(page).getByRole('button', { name: 'Send' }).click()
+  await open(page).getByRole('button', { name: 'Send to team', exact: true }).click()
   await expect(list(page)).toContainText(WORDS)
   await page.evaluate(() => window.fixture?.failConversations(true))
   await page.evaluate(([c, w]) => window.fixture?.withdrawElsewhere(c, w), [C1, WORDS] as const)
@@ -1013,10 +1010,9 @@ test('removal 路 withdrawn elsewhere while the list鈥檚 reads fail: the thread鈥
 async function sendSaid(page: Page, words: string) {
   await page.goto(`${PAGE}&last=1`)
   await expect(messages(page)).toHaveCount(6)
-  const ask = open(page).locator('.conv-compose').getByRole('radio', { name: 'Message Sophia' })
-  if (await ask.isChecked()) await ask.uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill(words)
-  await open(page).getByRole('button', { name: 'Send' }).click()
+  await open(page).getByRole('button', { name: 'Send to team', exact: true }).click()
   await expect(list(page)).toContainText(words)
 }
 
@@ -1078,8 +1074,7 @@ test('removal 路 a message confirmed while the list鈥檚 reads fail: its row says
   const WORDS = 'SYNTHETIC-SENT-WHILE-THE-LIST-FAILS'
   await page.goto(`${PAGE}&last=1`)
   await expect(messages(page)).toHaveCount(6)
-  const ask = open(page).locator('.conv-compose').getByRole('radio', { name: 'Message Sophia' })
-  if (await ask.isChecked()) await ask.uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   // The list's read fails (the feed moves); then the next one waits, so its own answer can't say anything meanwhile.
   await page.evaluate(() => window.fixture?.failConversations(true))
   await page.evaluate(() => window.fixture?.listMore(false))
@@ -1087,8 +1082,15 @@ test('removal 路 a message confirmed while the list鈥檚 reads fail: its row says
   await page.evaluate(() => window.fixture?.failConversations(false))
   await page.evaluate(() => window.fixture?.holdListReads())
   await field(page).fill(WORDS)
-  await open(page).getByRole('button', { name: 'Send' }).click()
+  // The held list read can't verify Sophia, while the current thread still permits a team message.
+  await open(page).getByRole('radio', { name: 'Message Sophia' }).check()
+  await expect(open(page).getByRole('button', { name: 'Send to Sophia', exact: true })).toBeDisabled()
+  await field(page).press('Enter')
+  expect(await written(page, 'conversation-message')).toEqual([])
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
+  await open(page).getByRole('button', { name: 'Send to team', exact: true }).click()
   await expect(messages(page).filter({ hasText: WORDS })).toHaveCount(1)
+  expect(await written(page, 'conversation-message')).toEqual([`conversation-message:${WORDS}:no`])
   await expect(list(page)).toContainText(WORDS)
   // Fixed wait kept: negative check: the list must still say it may be out of date after the send
   await page.waitForTimeout(500)
@@ -1101,12 +1103,11 @@ async function sendSameMillisecond(page: Page, words: string, query: string) {
   await page.goto(`${PAGE}&last=1${query}`)
   await expect(messages(page)).toHaveCount(6)
   const before = (await rows(page).first().textContent()) ?? ''
-  const ask = open(page).locator('.conv-compose').getByRole('radio', { name: 'Message Sophia' })
-  if (await ask.isChecked()) await ask.uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await page.evaluate(() => window.fixture?.failConversations(true))
   await page.evaluate(() => window.fixture?.sameTimeNext())
   await field(page).fill(words)
-  await open(page).getByRole('button', { name: 'Send' }).click()
+  await open(page).getByRole('button', { name: 'Send to team', exact: true }).click()
   await expect(messages(page).filter({ hasText: words })).toHaveCount(1)
   return before
 }
