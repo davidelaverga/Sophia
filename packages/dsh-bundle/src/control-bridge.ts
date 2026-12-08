@@ -845,6 +845,9 @@ export class ControlBridge {
    */
   private routeFor(role: RolePreset, requested: string | undefined): ExecutionIdentity['route'] {
     const id = this.settings.roleRoutes[role.id] ?? 'default'
+    if (role.admissionPolicy && (id === 'default' || requested === undefined)) {
+      throw new ProtocolError(`role ${role.id} requires its named route in an admitted control command`)
+    }
     if (requested !== undefined && requested !== id) {
       throw new ProtocolError(`role ${role.id} runs on route ${id} in this runtime unit; the command names ${requested}`)
     }
@@ -873,7 +876,16 @@ export class ControlBridge {
     if (resolved.broken !== undefined) throw new ProtocolError(`native preset ${role.id} cannot be activated in this runtime unit: ${resolved.broken}`)
     const document = await presets.readDocument(role.id)
     const policy = { nativeTools: [...role.nativeTools].sort(), goalContinuation: role.goalContinuation, rawHostShell: role.rawHostShell }
-    const digest = createHash('sha256').update(JSON.stringify({ preset: role.id, definition: document.content, policy })).digest('hex')
+    const design = DESIGN_ROLES.get(role.id)
+    const assets = role.admissionPolicy && design ? this.assetsFor(design) : undefined
+    if (assets && !assets.ok) throw new ProtocolError(`role ${role.id} cannot load its design assets: ${assets.reason}`)
+    // Preserve legacy preset digests. The purpose-scoped presets also pin their executable instructions and references.
+    const composition = assets?.ok ? {
+      admissionPolicy: role.admissionPolicy,
+      prompts: assets.assets.prompts.map(({ name, sha256 }) => [name, sha256]),
+      references: [...assets.assets.references.values()].map(({ id, sha256 }) => [id, sha256]),
+    } : undefined
+    const digest = createHash('sha256').update(JSON.stringify({ preset: role.id, definition: document.content, policy, composition })).digest('hex')
     return { id: role.id, digest: `sha256:${digest}` }
   }
 
