@@ -383,6 +383,7 @@ type Refusal =
   | 'unstorable'
   | 'no_answer'
   | 'route_mismatch'
+  | 'funding_unverified'
 
 /** A call that gave no answer, its reason a content-free code (the runner logs only a failure's name and code). */
 export class CompanionRefused extends Error {
@@ -716,8 +717,9 @@ function conflicted(err: unknown): boolean {
 }
 
 /** The live companion: `llm` is the composed model service, `pool` the API's, settings parsed by liveSettings. */
-export function liveCompanion(settings: LiveCompanionSettings, llm: PersonalLlm, pool: pg.Pool): Companion {
+export function liveCompanion(settings: LiveCompanionSettings, llm: PersonalLlm | null, pool: pg.Pool): Companion {
   async function answer(context: CompanionContext, signal: AbortSignal, call?: CompanionCall): Promise<CompanionReply> {
+    if (!llm) throw new CompanionRefused('funding_unverified')
     if (!call) throw new Error('The live companion answers only inside a registered call')
     const live = new LiveCall(settings, pool, call)
     const prompt = personalPrompt(context)
@@ -735,6 +737,7 @@ export function liveCompanion(settings: LiveCompanionSettings, llm: PersonalLlm,
 
   return {
     mode: 'live',
+    newAnswersAvailable: llm !== null,
     answer,
     // The fixed welcome (no model call): the same words the Studio already shows for it.
     greet: (_context, name) => Promise.resolve(rehearsalWelcome(name)),
@@ -742,8 +745,10 @@ export function liveCompanion(settings: LiveCompanionSettings, llm: PersonalLlm,
     owner: settings.owner,
     // The trusted profile the Answer operation decides under, built from these settings when asked (never a client's).
     answerProfile: () => answerProfile(settings),
-    ready: async () =>
-      (await personalSettledAnswersInstalled(pool)) &&
-      (await personalCompanionAdmitted(pool, settings.payer, settings.owner)),
+    ...(llm && {
+      ready: async () =>
+        (await personalSettledAnswersInstalled(pool)) &&
+        (await personalCompanionAdmitted(pool, settings.payer, settings.owner)),
+    }),
   }
 }

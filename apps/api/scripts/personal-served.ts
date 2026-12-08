@@ -11,7 +11,7 @@ import { PERSONAL_ROLE_DIGEST } from '../src/companion-live.ts'
 import { writeFileSync } from 'node:fs'
 
 const KEY_REF = 'SOPHIA_SERVED_PERSONAL_ROUTE_KEY'
-const FAKE_KEY = 'served-test-only-not-a-credential'
+const FAKE_KEY = 'test-only-not-a-credential'
 const PAYER = 'served-personal-payer'
 
 const need = (name: string): string => {
@@ -42,8 +42,8 @@ const client = new pg.Client({ connectionString: ownerDb.href })
 await client.connect()
 try {
   await client.query(
-    `INSERT INTO sophia.personal_companion_payers(payer, owner_id, allowance_micros) VALUES ($1, $2, 1000000)
-     ON CONFLICT (payer) DO UPDATE SET owner_id = EXCLUDED.owner_id`,
+    `INSERT INTO sophia.personal_companion_payers(payer, owner_id, allowance_micros, new_dispatch_held) VALUES ($1, $2, 1000000, false)
+     ON CONFLICT (payer) DO UPDATE SET owner_id = EXCLUDED.owner_id, new_dispatch_held = false`,
     [PAYER, owner],
   )
 } finally {
@@ -77,7 +77,7 @@ const settings = {
   },
 }
 
-const api = spawn(process.execPath, [new URL('../src/server.ts', import.meta.url).pathname], {
+const api = spawn(process.execPath, [new URL('./personal-fixture-server.ts', import.meta.url).pathname], {
   stdio: 'inherit',
   env: {
     ...process.env,

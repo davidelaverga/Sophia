@@ -28,6 +28,7 @@ import {
   readPersonalEpoch,
   readPersonalExport,
   readPersonalSpace,
+  readPersonalSettledAnswer,
   readPersonalTurnsAfter,
   readPersonalTurnsBefore,
   replayPersonalGreeting,
@@ -278,8 +279,8 @@ function conversationRoutes(app: FastifyInstance, { pool, companion }: Deps): vo
     async (req, reply) => {
       const { headers } = req
       const name = req.body.name?.trim() || null
-      // A welcome is the companion's: whom it doesn't answer live gets only the receipt their key keeps (#435 4304290370).
-      if (!companion?.serves(req.actorId)) {
+      // A live owner's fixed welcome costs nothing, including while Personal provider answers are unavailable.
+      if (!companion || (!companion.serves(req.actorId) && companion.liveOwner !== req.actorId.toLowerCase())) {
         return reply
           .status(202)
           .send(await replayed(pool, req, (c) => replayPersonalGreeting(c, headers['idempotency-key'], name)))
@@ -295,11 +296,17 @@ function conversationRoutes(app: FastifyInstance, { pool, companion }: Deps): vo
     async (req, reply) => {
       const key = req.headers['idempotency-key']
       const { turnId } = req.params
-      if (!companion?.serves(req.actorId))
-        return reply.status(202).send(await replayed(pool, req, (c) => replayPersonalRetry(c, key, turnId)))
-      const receipt = await fenced(pool, req.actorId, req.headers, (c) => retryPersonalTurn(c, key, turnId))
-      // As the send: resumed after the commit, a replay included; an automatic turn asked again passes 0102's guard.
-      void companion.resume(req.actorId)
+      const receipt = await fenced(pool, req.actorId, req.headers, async (c) => {
+        if (companion?.serves(req.actorId)) return retryPersonalTurn(c, key, turnId)
+        const prior = await replayPersonalRetry(c, key, turnId)
+        if (prior) return prior
+        // A written charge whose answer survives may be recovered without starting another provider call.
+        if (companion?.liveOwner === req.actorId.toLowerCase() && (await readPersonalSettledAnswer(c, turnId)))
+          return retryPersonalTurn(c, key, turnId)
+        throw new DomainError('unavailable', NO_COMPANION)
+      })
+      // A settled answer can be written after the commit even while the provider path is closed.
+      void companion?.resume(req.actorId)
       return reply.status(202).send(receipt)
     },
   )
