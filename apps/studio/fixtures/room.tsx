@@ -38,6 +38,7 @@ import { changesOf, ownerOf } from '../src/features/conversation/held-pages.ts'
 import { PersonalLocked, forgetPersonalReads } from '../src/app/account-cache.ts'
 import { setSignedIn } from '../src/app/signed-in.ts'
 import { nativeTaskRead } from '../src/features/artifacts/task-detail.ts'
+import { taskFenceKey, type TaskFence } from '../src/features/artifacts/task-detail-read.ts'
 import { watchRevisionAccess } from '../src/app/revision-retention.ts'
 import { lockKey, OPEN } from '../src/features/personal/lock.ts'
 import { useLock } from '../src/features/personal/useLock.ts'
@@ -528,6 +529,16 @@ interface Fixture {
   reapprove: () => void
   /** The page's own cache as it holds a report's or task's fence (read only, never set): its refusal and allowed reads. */
   fenceOf: (key: readonly string[]) => unknown
+  /** Read-only synthetic cache state for the desktop task fence test. */
+  nativeTaskProbe: (
+    key: readonly string[],
+    taskId: string,
+  ) => {
+    sameScope: boolean
+    tokenSubject: boolean
+    marker: TaskFence | undefined
+    reads: { active: boolean; status: string; fetchStatus: string; successes: number; failures: number }[]
+  }
   /** Sets out the page's own queries under `key` again, through their own owned query functions (nothing set by hand). */
   refetch: (key: readonly string[]) => void
   /** A report's own task list answers not_found (422) from now on, as after a revoked membership; false, it reads again. */
@@ -1818,6 +1829,25 @@ window.fixture = {
     project.reportTasksFail = on
   },
   fenceOf: (key) => queryClient.getQueryData(key),
+  nativeTaskProbe: (key, taskId) => {
+    const account = accountOf(identity)
+    const actualKey = taskFenceKey({ account, projectId: PROJECT, taskId })
+    return {
+      sameScope: JSON.stringify(key) === JSON.stringify(actualKey),
+      tokenSubject: account !== identity.name,
+      marker: queryClient.getQueryData<TaskFence>(key),
+      reads: queryClient
+        .getQueryCache()
+        .findAll({ queryKey: ['native-task', PROJECT, taskId] })
+        .map((q) => ({
+          active: q.isActive(),
+          status: q.state.status,
+          fetchStatus: q.state.fetchStatus,
+          successes: q.state.dataUpdateCount,
+          failures: q.state.fetchFailureCount,
+        })),
+    }
+  },
   refetch: (key) => void queryClient.refetchQueries({ queryKey: key }).catch(() => undefined),
   releaseSources: () => releaseSources(project),
   releaseCited,

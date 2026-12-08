@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { identity } from '../fixtures/data.ts'
 import { accountOf } from '../src/app/auth-callback.ts'
 import { taskFenceKey } from '../src/features/artifacts/task-detail-read.ts'
@@ -13,6 +13,7 @@ import { taskFenceKey } from '../src/features/artifacts/task-detail-read.ts'
 declare global {
   interface Window {
     heldDelivery?: { held: (() => void)[]; release: () => void }
+    taskFenceHoldStartedAt?: number
   }
 }
 
@@ -36,6 +37,7 @@ async function holdObserverDelivery(page: Page) {
     const set = manager.setScheduler
     if (typeof set !== 'function') throw new Error('no setScheduler')
     const held: (() => void)[] = []
+    window.taskFenceHoldStartedAt = Math.round(performance.now())
     window.heldDelivery = {
       held,
       release: () => {
@@ -56,6 +58,57 @@ const fenced = (page: Page, key: readonly string[]) =>
         : 0
     return { refusedAt: num('refusedAt'), allowedFrom: num('allowedFrom'), held: window.heldDelivery?.held.length ?? 0 }
   }, key)
+
+function taskSetupSample(page: Page) {
+  return page.evaluate(
+    ([key, task]) => {
+      const fixture = window.fixture
+      const delivery = window.heldDelivery
+      const native = fixture?.nativeTaskProbe(key, task)
+      const marker = native?.marker ?? { refusedAt: 0, allowedFrom: 0 }
+      return {
+        ...marker,
+        atMs: Math.round(performance.now()),
+        online: navigator.onLine,
+        visibility: document.visibilityState,
+        queryModuleLoads: performance
+          .getEntriesByType('resource')
+          .filter(({ name }) => name.includes('/.vite/deps/@tanstack_react-query.js')).length,
+        holdingSinceMs: window.taskFenceHoldStartedAt,
+        held: delivery?.held.length ?? 0,
+        forbiddenResponses: fixture?.served.filter((read) => read === 'design:forbidden').length ?? 0,
+        cardState: document.querySelector(`.work-card[data-task="${task}"]`)?.getAttribute('data-state') ?? null,
+        native,
+      }
+    },
+    [DESIGN_FENCE, DESIGN_TASK] as const,
+  )
+}
+
+async function expectTaskFenceSetup(page: Page, info: TestInfo) {
+  const samples: Awaited<ReturnType<typeof taskSetupSample>>[] = []
+  try {
+    await expect
+      .poll(
+        async () => {
+          const sample = await taskSetupSample(page)
+          samples.push(sample)
+          return sample.refusedAt > sample.allowedFrom && sample.held > 0
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true)
+  } catch (error) {
+    // The hosted shard prints logs without uploading Playwright attachments.
+    console.log(`TASK setup timed out: ${JSON.stringify(samples)}`)
+    await info.attach('task-fence-setup.json', {
+      body: JSON.stringify(samples, null, 2),
+      contentType: 'application/json',
+    })
+    throw error
+  }
+  return samples
+}
 
 /**
  * What the DOM shows over the next `n` animation frames (marker written, deliveries held), sampled each frame: for the
@@ -130,19 +183,11 @@ test('fence frame · task: refused while observer delivery is held, no frame sho
   await holdObserverDelivery(page)
   await page.evaluate(() => window.fixture?.failDesign('forbidden'))
   await page.evaluate(() => window.fixture?.refetch(['native-task']))
-  await expect
-    .poll(
-      async () => {
-        const f = await fenced(page, DESIGN_FENCE)
-        return f.refusedAt > f.allowedFrom && f.held > 0
-      },
-      { timeout: 10_000 },
-    )
-    .toBe(true)
+  const setup = await expectTaskFenceSetup(page, info)
   const marker = await fenced(page, DESIGN_FENCE)
   const trace = await frames(page, 3, 'task')
   await info.attach('task-frames.json', {
-    body: JSON.stringify({ marker, trace }, null, 1),
+    body: JSON.stringify({ setup, marker, trace }, null, 1),
     contentType: 'application/json',
   })
   console.log(`TASK marker=${JSON.stringify(marker)} frames=${JSON.stringify(trace)}`)
