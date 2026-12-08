@@ -366,6 +366,7 @@ interface Project {
   carriedElsewhere?: boolean
   /** The reader's reports are in another project too (`reports=elsewhere`): its count is under the filters. */
   reportsElsewhere?: boolean
+  reportIdCollision?: boolean
   /** The report's card names a version its versions list doesn't hold yet (`card=ahead`): just published. */
   cardAhead?: boolean
   /** While set, the project list's reads wait for these (`window.fixture.holdProjects`). */
@@ -1798,7 +1799,10 @@ function reportsAnswer(project: Project, url: URL) {
   const list = project.cardAhead ? { ...listed, reports: listed.reports.map(ahead) } : listed
   if (!project.reportsElsewhere) return json(list)
   // The other project's report, under the same words and format; listed only when one is left.
-  const theirs = [elsewhereCard(ELSEWHERE.projectId, ELSEWHERE.title)].filter((c) => matchesFilter(c, filter))
+  const alternate = elsewhereCard(ELSEWHERE.projectId, ELSEWHERE.title)
+  const theirs = [{ ...alternate, artifactId: project.reportIdCollision ? REPORT : alternate.artifactId }].filter((c) =>
+    matchesFilter(c, filter),
+  )
   const projects = theirs.length > 0 ? [...list.projects, { ...ELSEWHERE, count: theirs.length }] : list.projects
   const asked = url.searchParams.get('project')
   if (asked === ELSEWHERE.projectId) return json({ reports: theirs, projects, nextCursor: null })

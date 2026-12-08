@@ -46,7 +46,7 @@ import {
   versionReadFailure,
   viewerFormats,
 } from './report-view.ts'
-import { reportRead, useReportFence } from './report-read.ts'
+import { fencedNow, reportRead, useReportFence } from './report-read.ts'
 import { retryRendition, useReportHtml } from './report-html.ts'
 import { ReportHistory } from './ReportHistory.tsx'
 import { reportVersionsKey } from './report-versions.ts'
@@ -66,6 +66,8 @@ interface Props {
   link: ReportLink
   /** What opened the report, as the viewer read it at the click; null for a deep link. */
   opener: React.RefObject<ViewerOpener | null>
+  /** The report dismissed in its own view by Close or the last Escape. Consumed on unmount. */
+  closedHere: React.RefObject<ReportLink | null>
   /** How many times a report was asked for: the one on screen asked for again keeps this pane (useFocusHandoff). */
   asked: number
   tab: ViewerTab
@@ -323,7 +325,44 @@ function PaneTop({ topRef, head, review, call, note, tabs, revision }: TopProps)
 }
 
 /** Still in the page and on screen: somewhere the focus can go back to. */
-const shownNow = (el: HTMLElement) => el.isConnected && isVisible(el)
+const shownNow = (el: HTMLElement) =>
+  el !== document.body && el !== document.documentElement && el.isConnected && isVisible(el) && !el.closest('[inert]')
+
+/** A fallback must already be in sight so closing the reader never scrolls the list somewhere new. */
+function inView(el: HTMLElement): boolean {
+  if (!shownNow(el)) return false
+  const { left, right, top, bottom } = el.getBoundingClientRect()
+  const x = (Math.max(0, left) + Math.min(window.innerWidth, right)) / 2
+  const y = (Math.max(0, top) + Math.min(window.innerHeight, bottom)) / 2
+  return el.contains(document.elementFromPoint(x, y))
+}
+
+/** The exact report's project comes from the checked version, even in a shelf spanning several projects. */
+function closedReportProject(client: QueryClient, name: string, closed: ReportLink): string | undefined {
+  if (fencedNow({ client, artifactId: closed.artifactId })) return undefined
+  const versions = client.getQueryData<readonly ArtifactVersion[]>(reportVersionsKey(closed.artifactId, name))
+  const version = pick(versions, closed.versionId)
+  return version?.artifactId === closed.artifactId ? version.projectId : undefined
+}
+
+/** Recover from the current shelf only. An absent, filtered or refused report gives way to the shelf's search. */
+function knowledgeFocus(
+  shell: Element | null,
+  client: QueryClient,
+  name: string,
+  closed: ReportLink,
+): HTMLElement | null {
+  if (!shell?.matches('[data-view="knowledge"]')) return null
+  const shelf = shell.querySelector('.knowledge')
+  if (!shelf) return null
+  const projectId = closedReportProject(client, name, closed)
+  const card = projectId
+    ? shelf.querySelector<HTMLElement>(`[data-report-card-for="${CSS.escape(`${projectId}:${closed.artifactId}`)}"]`)
+    : null
+  const search = shelf.querySelector<HTMLElement>('input[type=search]')
+  const currentView = shell.querySelector<HTMLElement>('.view-nav [aria-current="page"]')
+  return [card, search, currentView].find((target) => target && inView(target)) ?? null
+}
 
 /** The corner toggle of the side panel `el` sits in (Chat for a chat notice's Open), or null. */
 function panelToggleOf(el: HTMLElement): HTMLElement | null {
@@ -338,14 +377,24 @@ const focused = () => (document.activeElement instanceof HTMLElement ? document.
  * Focus moves to the title on open. On close it returns to what opened the pane, or to the toggle of the side panel
  * that held it (focusReturn), unless it already went somewhere: the side panel opening in the pane's place moves it in.
  */
-function useFocusHandoff(opener: React.RefObject<ViewerOpener | null>, asked: number) {
+function useFocusHandoff({
+  opener,
+  asked,
+  closedHere,
+  link,
+  identity,
+}: Pick<Props, 'opener' | 'asked' | 'closedHere' | 'link' | 'identity'>) {
   const title = useRef<HTMLHeadingElement>(null)
+  const client = useQueryClient()
+  const { artifactId } = link
+  const { name } = identity
   // What had the focus as the pane came, read once and never the pane's own title (an effect run twice, as React's
   // development mode does, would read the title it just focused).
   const atMount = useRef<HTMLElement | null>(null)
   useEffect(() => {
     const active = focused()
     if (active !== title.current) atMount.current ??= active
+    const shell = title.current?.closest('.shell') ?? null
     title.current?.focus({ preventScroll: true })
     return () => {
       // Read at the close, on purpose: the same report opened again from elsewhere names its latest opener; one that
@@ -354,9 +403,14 @@ function useFocusHandoff(opener: React.RefObject<ViewerOpener | null>, asked: nu
       const target = opener.current
       const from = returnFrom(typeof target === 'function' ? target() : target, atMount.current)
       const free = focusFree(document.activeElement, document.body)
-      focusReturn(free, from, from ? panelToggleOf(from) : null, shownNow)?.focus({ preventScroll: true })
+      const closed = closedHere.current
+      const dismissed = closed?.artifactId === artifactId
+      if (dismissed) closedHere.current = null
+      const usual = focusReturn(free, from, from ? panelToggleOf(from) : null, shownNow)
+      const destination = usual ?? (free && dismissed ? knowledgeFocus(shell, client, name, closed) : null)
+      destination?.focus({ preventScroll: true })
     }
-  }, [opener])
+  }, [artifactId, client, closedHere, name, opener])
   // The same report asked for again (from another goal's sheet, which closed for it and gave the focus to its own row)
   // keeps this pane: what has the focus now, outside the pane, takes the first opening's place (Codex P2 on #448).
   const askedAt = useRef(asked)
@@ -392,11 +446,8 @@ function useCitation(tab: ViewerTab, onTab: (tab: ViewerTab) => void) {
 }
 
 /** What the pane does around what it shows: the version it pins, its keys, the focus and its top's height. */
-function usePaneBehaviour(
-  { link, opener, asked, onVersion, onFormat, onStepDown, onEnlarge }: Props,
-  data: PaneData,
-  showing: (to: string) => void,
-) {
+function usePaneBehaviour(props: Props, data: PaneData, showing: (to: string) => void) {
+  const { link, onVersion, onFormat, onStepDown, onEnlarge } = props
   usePinnedVersion(link, data.versions, onVersion)
   useEscape(onStepDown)
   const full = link.size === 'full'
@@ -409,7 +460,7 @@ function usePaneBehaviour(
       run: full ? onStepDown : onEnlarge,
     },
   ])
-  const title = useFocusHandoff(opener, asked)
+  const title = useFocusHandoff(props)
   // Back to the side pane with the focus on a call switch: beside the room the dock has them and the row is hidden,
   // so the focus goes to the title rather than stay on a button nobody sees.
   useEffect(() => {
