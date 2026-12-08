@@ -428,18 +428,17 @@ declare global {
 const gatedWorkspace = (page: Page) =>
   page.addInitScript((tasks) => {
     const gate: WorkspaceReads = {
+      unavailableTask: new URLSearchParams(location.search).get('unavailableTask') ?? '',
       projectReads: 0,
       pendingProject: 0,
       failedReads: { denied: 0, unavailable: 0 },
       emptyTaskReads: 0,
     }
     window.workspaceReads = gate
-    let waiting: (() => void)[] = []
+    const waiting: (() => void)[] = []
     gate.release = () => {
-      const now = waiting
-      waiting = []
       gate.pendingProject = 0
-      for (const go of now) go()
+      for (const go of waiting.splice(0)) go()
     }
     const projectList = async (read: () => Promise<Response>) => {
       gate.projectReads += 1
@@ -549,6 +548,41 @@ async function holdWorkspaceTask(page: Page, task: string) {
       return response
     }
   }, `${TASKS}/${task}`)
+}
+
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+]) {
+  test(`workspace tasks · a failed direct link is visible before scrolling at ${viewport.width}px`, async ({
+    page,
+  }, info) => {
+    const id = taskId(1)
+    await page.setViewportSize(viewport)
+    await gatedWorkspace(page)
+    await page.goto(`/room.html?place=work&people=2&humantasks=many&unavailableTask=${id}#todo-${id}`)
+    await expect(workspaceHumanRows(page)).toHaveCount(50)
+    await expect(roomTask(page)).toHaveCount(0)
+
+    const retry = page
+      .getByRole('status')
+      .filter({ hasText: 'The task you opened couldn’t be read.' })
+      .getByRole('button', { name: 'Try again' })
+    await expect(retry).toBeVisible()
+    await expect(retry).not.toBeFocused()
+    const heading = await page.getByRole('heading', { name: 'Tasks', exact: true }).boundingBox()
+    const button = await retry.boundingBox()
+    await page.screenshot({ path: info.outputPath('initial-viewport.png'), animations: 'disabled' })
+    await info.attach('initial-viewport-bounds', {
+      body: JSON.stringify({ viewport, heading, button }),
+      contentType: 'application/json',
+    })
+    expect(heading).not.toBeNull()
+    expect(button).not.toBeNull()
+    expect(button?.y).toBeGreaterThanOrEqual(heading?.y ?? 0)
+    expect((button?.y ?? 0) + (button?.height ?? 0)).toBeLessThanOrEqual(viewport.height)
+    await expect(retry).toBeInViewport({ ratio: 1 })
+  })
 }
 
 test('workspace tasks · an off-page link retries its first failed read while the list and the feed are held', async ({

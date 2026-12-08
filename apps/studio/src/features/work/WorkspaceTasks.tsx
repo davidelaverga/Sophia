@@ -540,6 +540,7 @@ export function WorkspaceTasks(props: Props) {
   return (
     <section className="workspace-tasks" aria-labelledby="workspace-tasks-title">
       <WorkspaceHeading {...props} onSelect={select} human={human} />
+      <SelectedDetail {...props} {...{ current, model, onSelect: select, returnTo }} />
       <WorkspaceToolbar
         {...{ filters, filter, setFilter, query, setQuery }}
         counts={!loading || rows.length > 0 ? collection : null}
@@ -568,7 +569,6 @@ export function WorkspaceTasks(props: Props) {
       )}
       <TaskPager human={human} />
       {snapshot?.goals.map(board.recoverProposal)}
-      <SelectedDetail {...props} {...{ current, model, onSelect: select, returnTo }} />
     </section>
   )
 }
