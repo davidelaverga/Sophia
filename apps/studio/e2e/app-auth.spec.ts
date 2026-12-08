@@ -769,7 +769,7 @@ test('browser-account · pending Start survives USER_UPDATED: started conversati
   // Open the new conversation form, turn off Ask Sophia (no feed-publishing answer), and start one.
   await page.getByRole('button', { name: 'New conversation' }).click()
   const form = page.getByRole('form', { name: 'New conversation' })
-  await form.getByLabel('Ask Sophia').uncheck()
+  await form.getByRole('radio', { name: 'Message team' }).check()
   await form.getByLabel('Question').fill('Which numbers need checking?')
   await form.getByRole('button', { name: 'Start' }).click()
   await expect(form.getByRole('button', { name: 'Starting…' })).toBeVisible()
@@ -803,12 +803,12 @@ test('browser-account · pending Send survives USER_UPDATED: sent message appear
   const MESSAGE_COUNT = 6
   await expect(page.locator('.conv-msg')).toHaveCount(MESSAGE_COUNT)
   // Turn off Ask Sophia so no feed-publishing answer is scheduled.
-  await page.getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await page.getByRole('radio', { name: 'Message team' }).check()
   // Hold POST only on the send endpoint (GET messages uses the same path prefix; holding both would race).
   const sendPath = `/api/v1/conversations/${READING}/messages`
   await page.evaluate(([by, path]) => window.appFixture?.hold(by, path, 'POST'), [DAVIDE.id, sendPath] as const)
   // Type and send a message.
-  const field = page.getByLabel('Continue this question with the team')
+  const field = page.getByLabel('Continue this conversation')
   await field.fill('Check the March figures')
   await page.keyboard.press('Enter')
   // Verify the held POST was actually reached before changing the identity.
@@ -1266,10 +1266,10 @@ test('session · a message sent after the token expired goes again with its key 
   const { page, calls } = await renewableIn(context, 'conversations')
   await readingOpen(page)
   // No Sophia's answer, which would publish to the feed.
-  await page.getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await page.getByRole('radio', { name: 'Message team' }).check()
   await quiet(page)
   await page.evaluate(() => window.appFixture?.expireToken())
-  await page.getByLabel('Continue this question with the team').fill('Check the March figures')
+  await page.getByLabel('Continue this conversation').fill('Check the March figures')
   await page.keyboard.press('Enter')
   await expect(page.locator('.conv-msg').filter({ hasText: 'Check the March figures' })).toBeVisible()
   const sendPath = `/api/v1/conversations/${READING}/messages`
@@ -1380,7 +1380,7 @@ test('reliability · a message held with no reply is offered again as the page l
 /** What the tab keeps of unsent words, by its keys. */
 const draftsInTab = (page: Page) =>
   page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('sophia.drafts.v1:')))
-const composer = (page: Page) => page.getByLabel('Continue this question with the team')
+const composer = (page: Page) => page.getByLabel('Continue this conversation')
 
 /** Davide in the project's conversations (`work=lost`), the first one open, his words written in it. */
 async function davideWrote(context: BrowserContext, words: string) {
