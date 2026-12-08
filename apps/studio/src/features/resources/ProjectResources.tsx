@@ -10,6 +10,7 @@ import { tokenSubject } from '../../app/auth-callback.ts'
 import { canonicalId, listProjectNativeResources } from '../../api/native-resources.ts'
 import { catalogReducer, initialCatalog, type CatalogState } from './native-catalog.ts'
 import { CatalogScope, ResourcePanel } from './ResourcePanel.tsx'
+import { ProjectResourceChoices } from './ProjectResourceChoices.tsx'
 import './resources.css'
 
 interface Props {
@@ -162,6 +163,11 @@ export function ProjectResources({ projectId, identity, now, onSignIn }: Props) 
       observations={[]}
       actions={null}
       viewerId={subject ?? ''}
+      choices={
+        !loading && subject ? (
+          <ProjectResourceChoices projectId={projectId} token={identity.token} subject={subject} />
+        ) : null
+      }
       now={opened.current}
       loading={loading}
       scope={`catalog.${projectId}`}

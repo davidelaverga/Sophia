@@ -2264,3 +2264,39 @@
   letter-spacing: normal;
   text-transform: none;
 }
+
+.resource-choices {
+  display: grid;
+  gap: 16px;
+  margin-block: 14px;
+}
+.resource-choices section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.resource-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 10px 20px;
+}
+.resource-choices :is(h3, h4, p, dl, dd) {
+  margin: 0;
+}
+.resource-choice-grid dl {
+  margin-block: 5px;
+}
+.resource-choice-grid dl div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+.resource-choices :is(p, dt, small) {
+  color: var(--text-2);
+}
+.resource-choices :is(p, dd) {
+  overflow-wrap: anywhere;
+}
+.resource-choices button {
+  justify-self: start;
+}

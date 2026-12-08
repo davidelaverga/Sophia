@@ -16,6 +16,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import type { ConversationList, NativeStaticDesignPreflight } from '@sophia/contracts'
 
 const OFF = 'http://127.0.0.1:5198'
 /** The synthetic Auth service the app's build names (vite.app.config.ts), answered here: whichever server serves. */
@@ -78,9 +79,40 @@ const PAGE = {
   notReported: ['sessions', 'assignments', 'models', 'efforts', 'capacity', 'readiness', 'signIn', 'accounts'],
 }
 
+const PROJECT_API = `/api/v1/projects/${PROJECT}`
+const DESIGN_PATH = `${PROJECT_API}/native-static-designs/preflight`
+const CONVERSATIONS_PATH = `${PROJECT_API}/conversations`
+const designReady = {
+  state: 'ready',
+  brief: { revision: 3, decisionId: PAGE.resources[0]?.id ?? '', sourceId: PROJECT, sha256: 'b'.repeat(64) },
+  resource: {
+    grantId: PROJECT,
+    resourceId: PROJECT,
+    label: 'Fixture research executor',
+    routeId: 'research-sol-medium-v1',
+    capUsd: '1.250000',
+    currency: 'USD',
+    payerLabel: 'Fixture owner API account',
+  },
+  termsId: 'a'.repeat(64),
+} satisfies NativeStaticDesignPreflight
+const conversationsRead = {
+  projectId: PROJECT,
+  conversations: [],
+  more: false,
+  policy: null,
+  capability: { state: 'enabled', write: true, moderate: false, ask: 'unavailable', askReason: 'grant_expired' },
+} satisfies ConversationList
+type ChoiceResponses = Record<string, { status: number; body: unknown }>
+const choiceResponses = (ready: boolean): ChoiceResponses => ({
+  [DESIGN_PATH]: ready ? { status: 200, body: designReady } : { status: 404, body: {} },
+  [CONVERSATIONS_PATH]: { status: 200, body: ready ? conversationsRead : { projectId: PROJECT, conversations: [] } },
+})
+
 declare global {
   interface Window {
     catalogAsked?: { path: string; subject: string | null }[]
+    resourceChoiceRequests?: { method: string; path: string; authenticated: boolean }[]
     /** How the catalog is answered now: a page, a 404 or a 401, each body never ending when refused. */
     catalogMode?: Mode
   }
@@ -94,12 +126,14 @@ type Mode = 'page' | 'refuse' | 'unauthorized'
  * `window.fetch` to call the one under it: each read hands it the layer under it, never itself, so the project's own
  * reads are answered as the fixture answers them and the project settles; only the catalog's path is answered here.
  */
-async function answerCatalog(context: BrowserContext, mode: Mode) {
+async function answerCatalog(context: BrowserContext, mode: Mode, choices: ChoiceResponses = {}) {
   await context.addInitScript(
-    ([body, how]) => {
+    ([body, how, declared]) => {
       const asked: { path: string; subject: string | null }[] = []
       window.catalogAsked = asked
       window.catalogMode = how
+      const choiceRequests: NonNullable<Window['resourceChoiceRequests']> = []
+      window.resourceChoiceRequests = choiceRequests
       const layers: (typeof fetch)[] = [window.fetch.bind(window)]
       const answer = (url: URL, init?: RequestInit) => {
         const token = new Headers(init?.headers).get('authorization')?.split('.')[1] ?? ''
@@ -119,12 +153,19 @@ async function answerCatalog(context: BrowserContext, mode: Mode) {
         }
         return Promise.resolve(new Response(body, { status: 200, headers: { 'content-type': 'application/json' } }))
       }
+      const recordChoice = (url: URL, init?: RequestInit) => {
+        const authenticated = new Headers(init?.headers).get('authorization')?.startsWith('Bearer ') === true
+        choiceRequests.push({ method: init?.method ?? 'GET', path: url.pathname, authenticated })
+      }
       /** The fetch as read at `depth`: the catalog answered, anything else the layer under it. */
       const at =
         (depth: number): typeof fetch =>
         (input, init) => {
           const url = new URL(input instanceof Request ? input.url : String(input), window.location.href)
           if (url.pathname.endsWith('/native-resources')) return answer(url, init)
+          const choice = declared[url.pathname]
+          if (choice || (init?.method === 'POST' && url.pathname.startsWith('/api/'))) recordChoice(url, init)
+          if (choice) return Promise.resolve(Response.json(choice.body, { status: choice.status }))
           const under = layers[depth - 1] ?? layers[0]
           return under ? under(input, init) : Promise.reject(new Error('no fetch'))
         }
@@ -136,7 +177,7 @@ async function answerCatalog(context: BrowserContext, mode: Mode) {
         },
       })
     },
-    [JSON.stringify(PAGE), mode] as const,
+    [JSON.stringify(PAGE), mode, choices] as const,
   )
 }
 
@@ -595,10 +636,14 @@ async function servesFlag(owned: Owned, signal: AbortSignal) {
  * ends it at once. Failing, it stops its own group before it says why, with the end of its own output, and adds any
  * cleanup failure beside the cause; it never falls back to another listener. Done, the deadline is cleared.
  */
-async function startFlagged(): Promise<Owned> {
+async function startFlagged(choiceReads = false): Promise<Owned> {
   const child = spawn('pnpm', ['exec', 'vite', '--config', 'vite.app.config.ts', '--port', '0', '--strictPort'], {
     cwd: STUDIO,
-    env: { ...process.env, VITE_SOPHIA_NATIVE_RESOURCES: '1' },
+    env: {
+      ...process.env,
+      VITE_SOPHIA_NATIVE_RESOURCES: '1',
+      ...(choiceReads ? { VITE_SOPHIA_NATIVE_STATIC_DESIGN: '1', VITE_SOPHIA_CONVERSATIONS: '1' } : {}),
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: true,
   })
@@ -675,4 +720,66 @@ test.describe('a build with the read flag on (its own server)', () => {
   test('a final 401 whose sign-out fails: said, the person still in, the refusal kept, no row shown, no read again', ({
     context,
   }) => signOutFails(context, on))
+})
+
+async function inspectChoices({ context, origin, ready }: { context: BrowserContext; origin: string; ready: boolean }) {
+  await answerCatalog(context, 'page', choiceResponses(ready))
+  await auth(context)
+  const page = await signedIn(context, origin)
+  await page.goto(`${origin}/p/${PROJECT}/resources?work=lost&vision=off`)
+  const design = page.getByRole('region', { name: 'Design and conversation' })
+  const coding = page.getByRole('region', { name: 'Repository coding' })
+  await expect(design).toBeVisible()
+  await expect(
+    design.getByText('Eligible OpenAI and Claude grants and any purchased API balance are unverified here.'),
+  ).toBeVisible()
+  await expect(design.getByText('A funded project allocation isn’t reported in Resources.')).toBeVisible()
+  await expect(coding.getByText(/uses their own signed-in Codex checkout/)).toBeVisible()
+  await expect(tiles(page)).toHaveCount(2)
+  if (ready) {
+    await expect(design.getByText('Fixture research executor', { exact: true })).toBeVisible()
+    await expect(design.getByText('Fixture owner API account', { exact: true })).toBeVisible()
+    await expect(design.getByText('1.25 USD', { exact: true })).toBeVisible()
+    await expect(design.getByText(/reply grant is unavailable/)).toBeVisible()
+    await expect(design.locator('time')).toHaveCount(2)
+  } else {
+    await expect(design.getByText('Native design terms couldn’t be verified.')).toBeVisible()
+    await expect(design.getByText('Saved conversation readiness couldn’t be verified.')).toBeVisible()
+    await expect(design.locator('time')).toHaveCount(0)
+    await expect(design.getByText('Reported payer')).toHaveCount(0)
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    page.viewportSize()?.width ?? 0,
+  )
+  await coding.getByRole('button', { name: 'Open project Brief' }).click()
+  await expect(page).toHaveURL(
+    (url) => url.pathname === `/p/${PROJECT}/studio` && url.searchParams.get('panel') === 'brief',
+  )
+  await expect(page.getByRole('tab', { name: 'Brief', exact: true })).toHaveAttribute('aria-selected', 'true')
+  const requests = await page.evaluate(() => window.resourceChoiceRequests ?? [])
+  expect([...new Set(requests.map(({ path }) => path))].toSorted()).toEqual(
+    [CONVERSATIONS_PATH, DESIGN_PATH].toSorted(),
+  )
+  expect(requests.every(({ method, authenticated }) => method === 'GET' && authenticated)).toBe(true)
+}
+
+test.describe('member-scoped resource choices', () => {
+  let owned: Owned | null = null
+  test.beforeAll(async () => {
+    test.setTimeout(120_000)
+    owned = await startFlagged(true)
+  })
+  test.afterAll(async () => {
+    if (owned) await stopOwned(owned.child)
+  })
+  for (const viewport of ['', '@phone ']) {
+    for (const ready of [true, false]) {
+      test(`${viewport}resource choices with ${ready ? 'reported design terms' : 'an older API'} stay read-only and open the Brief`, async ({
+        context,
+      }) => {
+        if (!owned) throw new Error('Expected the flagged Studio fixture')
+        await inspectChoices({ context, origin: owned.origin, ready })
+      })
+    }
+  }
 })
