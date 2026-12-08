@@ -407,10 +407,13 @@ async function gated(page: Page) {
 
 interface WorkspaceReads {
   holdProject?: boolean
+  failProject?: boolean
   deniedTask?: string
+  missingTask?: string
+  unavailableTask?: string
   projectReads: number
   pendingProject: number
-  deniedReads: number
+  failedReads: { denied: number; unavailable: number }
   emptyTaskReads: number
   release?: () => void
 }
@@ -418,12 +421,18 @@ interface WorkspaceReads {
 declare global {
   interface Window {
     workspaceReads?: WorkspaceReads
+    releaseWorkspaceTask?: () => void
   }
 }
 
-async function gatedWorkspace(page: Page) {
-  await page.addInitScript((tasks) => {
-    const gate: WorkspaceReads = { projectReads: 0, pendingProject: 0, deniedReads: 0, emptyTaskReads: 0 }
+const gatedWorkspace = (page: Page) =>
+  page.addInitScript((tasks) => {
+    const gate: WorkspaceReads = {
+      projectReads: 0,
+      pendingProject: 0,
+      failedReads: { denied: 0, unavailable: 0 },
+      emptyTaskReads: 0,
+    }
     window.workspaceReads = gate
     let waiting: (() => void)[] = []
     gate.release = () => {
@@ -432,6 +441,33 @@ async function gatedWorkspace(page: Page) {
       gate.pendingProject = 0
       for (const go of now) go()
     }
+    const projectList = async (read: () => Promise<Response>) => {
+      gate.projectReads += 1
+      const previous = await read()
+      if (gate.holdProject) {
+        gate.pendingProject += 1
+        await new Promise<void>((go) => waiting.push(go))
+      }
+      return gate.failProject
+        ? Response.json({ code: 'unavailable', message: 'List unavailable', retry: 'safe_read' }, { status: 503 })
+        : previous
+    }
+    const directFailure = (path: string) => {
+      const faults = [
+        [gate.deniedTask, 403, 'forbidden'],
+        [gate.missingTask, 422, 'not_found'],
+        [gate.unavailableTask, 503, 'unavailable'],
+      ] as const
+      const fault = faults.find(([id]) => id && path === `${tasks}/${id}`)
+      if (!fault) return null
+      const [id, status, code] = fault
+      gate.failedReads.denied += Number(status !== 503)
+      gate.failedReads.unavailable += Number(status === 503)
+      return Response.json(
+        { code, message: code, requestId: id, retry: status === 503 ? 'safe_read' : 'never' },
+        { status },
+      )
+    }
     const wrap =
       (f: typeof fetch): typeof fetch =>
       async (input, init) => {
@@ -439,23 +475,8 @@ async function gatedWorkspace(page: Page) {
         const url = new URL(input instanceof Request ? input.url : String(input), location.href)
         if (method !== 'GET') return f(input, init)
         if (url.pathname === `${tasks}/`) gate.emptyTaskReads += 1
-        if (gate.deniedTask && url.pathname === `${tasks}/${gate.deniedTask}`) {
-          gate.deniedReads += 1
-          return Response.json(
-            { code: 'forbidden', message: 'Not permitted', requestId: gate.deniedTask, retry: 'never' },
-            { status: 403 },
-          )
-        }
-        if (url.pathname === tasks && !url.searchParams.has('cursor')) {
-          gate.projectReads += 1
-          if (gate.holdProject) {
-            const previous = await f(input, init)
-            gate.pendingProject += 1
-            await new Promise<void>((go) => waiting.push(go))
-            return previous
-          }
-        }
-        return f(input, init)
+        if (url.pathname === tasks && !url.searchParams.has('cursor')) return projectList(() => f(input, init))
+        return directFailure(url.pathname) ?? f(input, init)
       }
     let current = wrap(window.fetch.bind(window))
     Object.defineProperty(window, 'fetch', {
@@ -464,7 +485,6 @@ async function gatedWorkspace(page: Page) {
       set: (f: typeof fetch) => (current = wrap(f)),
     })
   }, TASKS)
-}
 
 const workspaceHumanRows = (page: Page) => page.locator('.workspace-task-card[data-kind="human"]')
 const openedItemUnavailable = (page: Page) => page.getByText('The item you opened isn’t available.', { exact: true })
@@ -472,6 +492,194 @@ const assignedTasksReadError = (page: Page) =>
   page.getByRole('status').filter({ hasText: 'Assigned tasks couldn’t be read.' })
 const projectReadCount = (page: Page) => page.evaluate(() => window.workspaceReads?.projectReads ?? 0)
 const pendingProjectReads = (page: Page) => page.evaluate(() => window.workspaceReads?.pendingProject ?? 0)
+
+const workspaceSheet = (page: Page) => page.getByRole('dialog', { name: 'Book the room' })
+const roomTask = (page: Page) => workspaceHumanRows(page).filter({ hasText: 'Book the room' })
+const retryOpenedItem = (page: Page) =>
+  page
+    .getByRole('status')
+    .filter({ hasText: 'The item you opened isn’t available.' })
+    .getByRole('button', { name: 'Try again' })
+const unavailableTaskReads = (page: Page) => page.evaluate(() => window.workspaceReads?.failedReads.unavailable ?? 0)
+
+test('workspace tasks · a newer direct read supplies the shown owner and write revision while the list stalls and fails', async ({
+  page,
+}) => {
+  await gatedWorkspace(page)
+  await page.goto('/room.html?place=work&people=2&humantasks=seed')
+  await roomTask(page).click()
+  const task = workspaceSheet(page)
+  await expect(task).toContainText('For nobody yet')
+  await page.evaluate(
+    ([id, owner]) => {
+      if (window.workspaceReads) window.workspaceReads.holdProject = true
+      window.fixture?.bumpTask(id, owner, true)
+    },
+    [taskId(1), MARCO] as const,
+  )
+  await expect.poll(() => pendingProjectReads(page)).toBeGreaterThan(0)
+  await expect(roomTask(page)).toContainText('Unassigned')
+  await expect(task).toContainText('For Marco')
+  await task.getByRole('button', { name: 'Claim' }).click()
+  await expect(task).toContainText('For you')
+  expect(await lastRequest(page)).toBe(`PUT ${TASKS}/${taskId(1)}/owner {"ownerId":"${ME}","expectedRevision":2}`)
+  await page.evaluate(() => {
+    const gate = window.workspaceReads
+    if (!gate) return
+    gate.failProject = true
+    gate.holdProject = false
+    gate.release?.()
+  })
+  await expect(assignedTasksReadError(page)).toBeVisible()
+  await task.getByRole('button', { name: 'Done' }).click()
+  await expect(task).toContainText('Done by you.')
+  expect(await lastRequest(page)).toBe(`POST ${TASKS}/${taskId(1)}/done {"expectedRevision":3}`)
+})
+
+async function holdWorkspaceTask(page: Page, task: string) {
+  await page.evaluate((path) => {
+    const fetch = window.fetch
+    window.fetch = async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.href)
+      const response = await fetch(input, init)
+      if (url.pathname === path && response.ok) {
+        window.fetch = fetch
+        await new Promise<void>((release) => (window.releaseWorkspaceTask = release))
+      }
+      return response
+    }
+  }, `${TASKS}/${task}`)
+}
+
+test('workspace tasks · a delayed older direct read cannot roll back a newer listed revision', async ({ page }) => {
+  await page.goto('/room.html?place=work&people=2&humantasks=seed')
+  await expect(roomTask(page)).toBeVisible()
+  await holdWorkspaceTask(page, taskId(1))
+  await roomTask(page).click()
+  await expect.poll(() => page.evaluate(() => Boolean(window.releaseWorkspaceTask))).toBe(true)
+  await page.evaluate(
+    ([projectId, id, owner]) => {
+      window.fixture?.bumpTask(id, owner)
+      window.fixture?.refetch(['tasks', 'project', projectId])
+    },
+    [PROJECT, taskId(1), MARCO] as const,
+  )
+  const task = workspaceSheet(page)
+  await expect(task).toContainText('For Marco')
+  await page.evaluate(() => {
+    window.releaseWorkspaceTask?.()
+    return new Promise<void>((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn())))
+  })
+  await expect(task).toContainText('For Marco')
+  await task.getByRole('button', { name: 'Done' }).click()
+  await expect(task).toContainText('Done by you.')
+  expect(await lastRequest(page)).toBe(`POST ${TASKS}/${taskId(1)}/done {"expectedRevision":2}`)
+})
+
+test('workspace tasks · an equal-revision direct redaction survives a later 503 while the list stalls', async ({
+  page,
+}) => {
+  await gatedWorkspace(page)
+  await page.goto('/room.html?place=work&people=2&humantasks=seed')
+  await workspaceHumanRows(page).filter({ hasText: 'Check the March figure' }).click()
+  const task = page.getByRole('dialog', { name: 'Check the March figure' })
+  await expect(task.getByRole('link', { name: 'v1' })).toBeVisible()
+  await page.evaluate((id) => {
+    if (window.workspaceReads) window.workspaceReads.holdProject = true
+    window.fixture?.withdrawTaskOrigin(id)
+  }, taskId(2))
+  await expect.poll(() => pendingProjectReads(page)).toBeGreaterThan(0)
+  await expect(task).toContainText('The passage it came from isn’t available to you')
+  await expect(task.getByRole('link', { name: 'v1' })).toHaveCount(0)
+  await page.evaluate(
+    ([projectId, id]) => {
+      if (window.workspaceReads) window.workspaceReads.unavailableTask = id
+      window.fixture?.refetch(['tasks', 'workspace-one', projectId, id])
+    },
+    [PROJECT, taskId(2)] as const,
+  )
+  await expect.poll(() => unavailableTaskReads(page)).toBeGreaterThan(0)
+  await page.evaluate(
+    () => new Promise<void>((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn()))),
+  )
+  await expect(task).toContainText('The passage it came from isn’t available to you')
+  await expect(task.getByRole('link', { name: 'v1' })).toHaveCount(0)
+})
+
+test('workspace tasks · a missing selected task stays unavailable through an older list and a later detail 503', async ({
+  page,
+}) => {
+  await gatedWorkspace(page)
+  await page.goto('/room.html?place=work&people=2&humantasks=seed')
+  await roomTask(page).click()
+  await expect(workspaceSheet(page).getByRole('button', { name: 'Done' })).toBeVisible()
+  await expect.poll(() => reads(page)).toContain(`${TASKS}/${taskId(1)}`)
+  await page.evaluate((projectId) => {
+    if (window.workspaceReads) window.workspaceReads.holdProject = true
+    window.fixture?.holdFeed(true)
+    window.fixture?.refetch(['tasks', 'project', projectId])
+  }, PROJECT)
+  await expect.poll(() => pendingProjectReads(page)).toBe(1)
+  await page.evaluate(
+    ([projectId, id]) => {
+      window.fixture?.hideTask(id)
+      window.fixture?.refetch(['tasks', 'workspace-one', projectId, id])
+    },
+    [PROJECT, taskId(1)] as const,
+  )
+  await expect(retryOpenedItem(page)).toBeVisible()
+  await expect(workspaceSheet(page)).toHaveCount(0)
+  await expect(roomTask(page)).toHaveCount(0)
+  await expect(workspaceHumanRows(page)).toHaveCount(3)
+  await page.evaluate(() => window.workspaceReads?.release?.())
+  await expect(roomTask(page)).toHaveCount(0)
+  await page.evaluate(
+    ([projectId, id, other, owner]) => {
+      if (window.workspaceReads) {
+        window.workspaceReads.holdProject = false
+        window.workspaceReads.unavailableTask = id
+      }
+      window.fixture?.bumpTask(other, owner)
+      window.fixture?.refetch(['tasks', 'project', projectId])
+    },
+    [PROJECT, taskId(1), taskId(2), MARCO] as const,
+  )
+  await expect(workspaceHumanRows(page).filter({ hasText: 'Check the March figure' })).toContainText('Marco')
+  await retryOpenedItem(page).click()
+  await expect.poll(() => unavailableTaskReads(page)).toBeGreaterThan(0)
+  await expect(retryOpenedItem(page)).toBeVisible()
+  await expect(workspaceSheet(page)).toHaveCount(0)
+  await expect(roomTask(page)).toHaveCount(0)
+})
+
+for (const source of ['direct detail', 'project list'] as const) {
+  test(`workspace tasks · the fresh allowed ${source} can restore an item after a terminal missing read`, async ({
+    page,
+  }) => {
+    await gatedWorkspace(page)
+    await page.goto('/room.html?place=work&people=2&humantasks=seed')
+    await expect(roomTask(page)).toBeVisible()
+    await page.evaluate((id) => {
+      if (window.workspaceReads) window.workspaceReads.missingTask = id
+    }, taskId(1))
+    await roomTask(page).click()
+    await expect(retryOpenedItem(page)).toBeVisible()
+    await expect(roomTask(page)).toHaveCount(0)
+    const projectReads = await projectReadCount(page)
+    const denials = await page.evaluate(() => window.workspaceReads?.failedReads.denied)
+    if (source === 'direct detail') {
+      await page.evaluate(() => {
+        if (window.workspaceReads) delete window.workspaceReads.missingTask
+      })
+      await retryOpenedItem(page).click()
+    } else {
+      await page.evaluate((id) => window.fixture?.refetch(['tasks', 'project', id]), PROJECT)
+    }
+    await expect(workspaceSheet(page).getByRole('button', { name: 'Done' })).toBeVisible()
+    if (source === 'direct detail') expect(await projectReadCount(page)).toBe(projectReads)
+    else expect(await page.evaluate(() => window.workspaceReads?.failedReads.denied)).toBe(denials)
+  })
+}
 
 test('workspace tasks · a denied direct link fences an older list read and only a fresh list retry restores the rows', async ({
   page,
@@ -502,7 +710,7 @@ test('workspace tasks · a denied direct link fences an older list read and only
     body: await page.screenshot({ animations: 'disabled' }),
     contentType: 'image/png',
   })
-  const denied = await page.evaluate(() => window.workspaceReads?.deniedReads)
+  const denied = await page.evaluate(() => window.workspaceReads?.failedReads.denied)
   await recovery.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByText('Reading tasks…')).toBeVisible()
   await expect(tasks).toHaveCount(0)
@@ -511,7 +719,7 @@ test('workspace tasks · a denied direct link fences an older list read and only
   await expect(tasks).toHaveCount(4)
   await expect(recovery).toHaveCount(0)
   await expect(openedItemUnavailable(page)).toBeVisible()
-  expect(await page.evaluate(() => window.workspaceReads?.deniedReads)).toBe(denied)
+  expect(await page.evaluate(() => window.workspaceReads?.failedReads.denied)).toBe(denied)
   expect(await page.evaluate(() => window.workspaceReads?.emptyTaskReads)).toBe(0)
 })
 

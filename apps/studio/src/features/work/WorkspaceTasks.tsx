@@ -388,12 +388,12 @@ function detailOf(
   human: HumanRead,
 ) {
   if (!named || named.kind === 'goal') return undefined
-  const matched = rows.find(
+  if (named.kind === 'human') {
+    return membership && human.selected ? humanRow(human.selected, membership.actorId) : undefined
+  }
+  return rows.find(
     (r) => r.id === named.id && (r.kind === named.kind || (r.kind === 'native' && named.kind === 'work')),
   )
-  if (matched) return matched
-  if (named.kind === 'human' && membership && human.direct) return humanRow(human.direct, membership.actorId)
-  return undefined
 }
 
 const incompleteBoard = (board: ServedTaskBoard, failed: boolean) =>
@@ -441,6 +441,19 @@ function contextOf(current: Selection, detail: WorkspaceRow | undefined, board: 
 
 const nativeAddress = (current: Selection) => current.kind === 'native' || current.kind === 'work'
 
+function OpenedItemUnavailable({ retry }: { retry: (() => void) | undefined }) {
+  return (
+    <p className="workspace-task-note" role="status">
+      <span>The item you opened isn’t available.</span>{' '}
+      {retry && (
+        <button type="button" className="text-button" onClick={retry}>
+          Try again
+        </button>
+      )}
+    </p>
+  )
+}
+
 function SelectedDetail({
   current,
   model,
@@ -476,11 +489,7 @@ function SelectedDetail({
   if (goal)
     return <WorkspaceGoalDetail key={goal.id} {...shared} goal={goal} entry={entry} proposedTaskId={proposedTaskId} />
   if (current.kind === 'human' ? !human.namedMissing : loading || boardPartial) return null
-  return (
-    <p className="workspace-task-note" role="status">
-      The item you opened isn’t available.
-    </p>
-  )
+  return <OpenedItemUnavailable retry={human.retrySelected} />
 }
 
 export function WorkspaceTasks(props: Props) {

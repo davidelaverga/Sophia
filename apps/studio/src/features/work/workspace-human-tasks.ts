@@ -1,12 +1,69 @@
-import { skipToken, useInfiniteQuery, useQuery, useQueryClient, type RefetchOptions } from '@tanstack/react-query'
-import { useCallback } from 'react'
+import {
+  skipToken,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type RefetchOptions,
+} from '@tanstack/react-query'
+import { useCallback, useSyncExternalStore } from 'react'
+import { ApiError } from '../../api/client.ts'
 import { getProjectTask, listProjectTasks } from '../../api/tasks.ts'
+import type { ProjectTask } from '../../api/vision.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { TASKS } from '../../app/tasks.ts'
-import { shownTaskReads, taskPages, taskRead, useTasksRefused } from '../artifacts/task-read.ts'
+import {
+  shownTaskReads,
+  taskOrder,
+  taskPages,
+  taskRead,
+  useTasksRefused,
+  type TaskRead,
+} from '../artifacts/task-read.ts'
 import { useFeedRefetch } from '../artifacts/useFeedRefetch.ts'
 import { onePerTask, workspaceTaskKey } from '../artifacts/task-cache.ts'
 import { closedDoor } from '../studio/project-door.ts'
+
+type ItemRefusals = ReadonlyMap<string, number>
+const NO_ITEM_REFUSALS: ItemRefusals = new Map()
+const itemRefusalsKey = (projectId: string) => ['tasks', 'workspace-refused-items', projectId] as const
+
+function useItemRefusals(projectId: string) {
+  const client = useQueryClient()
+  const { queryHash } = client.defaultQueryOptions({ queryKey: itemRefusalsKey(projectId) })
+  return useSyncExternalStore(
+    useCallback(
+      (changed: () => void) =>
+        client.getQueryCache().subscribe((event) => {
+          if (event.type === 'updated' && event.query.queryHash === queryHash) changed()
+        }),
+      [client, queryHash],
+    ),
+    () => client.getQueryData<ItemRefusals>(itemRefusalsKey(projectId)) ?? NO_ITEM_REFUSALS,
+  )
+}
+
+function keepItemRefusal(client: QueryClient, projectId: string, taskId: string) {
+  const key = itemRefusalsKey(projectId)
+  const refusedAt = taskOrder()
+  client.setQueryDefaults(key, { gcTime: Infinity, staleTime: Infinity })
+  client.setQueryData<ItemRefusals>(key, (was) => new Map(was).set(taskId, refusedAt))
+}
+
+function directTaskRead(projectId: string, token: string, taskId: string) {
+  const read = taskRead(projectId, 'project', (signal) => getProjectTask(token, projectId, taskId, signal))
+  return async (context: Parameters<typeof read>[0]) => {
+    try {
+      return await read(context)
+    } catch (error) {
+      // The exact task's A39 not_found only withholds that item. Project 401/403 is handled by taskRead.
+      if (error instanceof ApiError && error.status === 422 && error.code === 'not_found') {
+        keepItemRefusal(context.client, projectId, taskId)
+      }
+      throw error
+    }
+  }
+}
 
 function useProjectPages(projectId: string, identity: Identity, cursor: string | undefined) {
   const read = useInfiniteQuery({
@@ -26,21 +83,27 @@ function useProjectPages(projectId: string, identity: Identity, cursor: string |
   return { read, pages, refused, refusedAt }
 }
 
+function readableTask(
+  enabled: boolean,
+  detail: TaskRead<ProjectTask> | undefined,
+  { refusedAt, itemRefusedAt }: { refusedAt: number; itemRefusedAt: number },
+) {
+  const fence = Math.max(refusedAt, itemRefusedAt)
+  return enabled && detail && detail.readFrom > fence ? detail : undefined
+}
+
 function useSingleTask(
   projectId: string,
   identity: Identity,
   cursor: string | undefined,
   named: string | null,
-  { refused, refusedAt }: { refused: boolean; refusedAt: number },
+  { refused, refusedAt, itemRefusedAt }: { refused: boolean; refusedAt: number; itemRefusedAt: number },
 ) {
   const client = useQueryClient()
   const enabled = TASKS && named !== null && !refused
   const detail = useQuery({
     queryKey: workspaceTaskKey(projectId, named, identity.name),
-    queryFn:
-      named === null
-        ? skipToken
-        : taskRead(projectId, 'project', (signal) => getProjectTask(identity.token, projectId, named, signal)),
+    queryFn: named === null ? skipToken : directTaskRead(projectId, identity.token, named),
     enabled,
     retry: false,
   })
@@ -57,10 +120,35 @@ function useSingleTask(
   )
   useFeedRefetch(enabled ? cursor : undefined, { isFetching: detail.isFetching, refetch })
   return {
-    direct: enabled && !detail.isError && detail.data && detail.data.readFrom > refusedAt ? detail.data : undefined,
-    namedMissing: TASKS && named !== null && (refused || detail.isError),
+    direct: readableTask(enabled, detail.data, { refusedAt, itemRefusedAt }),
+    namedMissing: TASKS && named !== null && (refused || itemRefusedAt > 0 || detail.isError),
+    retrySelected: enabled && itemRefusedAt > 0 ? () => void refetch({ cancelRefetch: false }) : undefined,
     refetch,
   }
+}
+
+function itemReadablePages(
+  pages: readonly TaskRead<{ tasks: readonly ProjectTask[] }>[] | undefined,
+  refusals: ItemRefusals,
+) {
+  return pages?.map((page) => ({
+    ...page,
+    tasks: page.tasks.filter((task) => page.readFrom > (refusals.get(task.taskId) ?? 0)),
+  }))
+}
+
+function selectedTask(
+  named: string | null,
+  pages: readonly TaskRead<{ tasks: readonly ProjectTask[] }>[] | undefined,
+  direct: TaskRead<ProjectTask> | undefined,
+) {
+  if (named === null) return undefined
+  const copies = (pages ?? []).flatMap(({ tasks, readFrom }) =>
+    tasks.filter((task) => task.taskId === named).map((task) => ({ ...task, readFrom })),
+  )
+  if (direct?.taskId === named) copies.push(direct)
+  // Both sources have passed the same refusal fence. Prefer the highest revision for state and the latest read for origin.
+  return onePerTask(copies.toSorted((a, b) => a.readFrom - b.readFrom))[0]
 }
 
 /** A39 pages share the existing project read, mutation cache and refusal fence with the room brief. */
@@ -71,16 +159,24 @@ export function useWorkspaceHumanTasks(
   named: string | null,
 ) {
   const { read, pages, refused, refusedAt } = useProjectPages(projectId, identity, cursor)
-  const { direct, namedMissing, refetch } = useSingleTask(projectId, identity, cursor, named, { refused, refusedAt })
+  const itemRefusals = useItemRefusals(projectId)
+  const itemRefusedAt = itemRefusals.get(named ?? '') ?? 0
+  const { direct, namedMissing, retrySelected, refetch } = useSingleTask(projectId, identity, cursor, named, {
+    refused,
+    refusedAt,
+    itemRefusedAt,
+  })
+  const visiblePages = itemReadablePages(pages, itemRefusals)
   const loading = TASKS && pages === undefined && read.isFetching
   // A direct denial can fence a successful list. Only a newer allowed list read can make those rows visible again.
   const failed = TASKS && (pages === undefined ? !loading : read.isError && !read.isFetchNextPageError)
   const retryList = () => void read.refetch()
   return {
     read,
-    tasks: onePerTask(pages?.flatMap((p) => p.tasks) ?? []),
-    direct,
+    tasks: onePerTask(visiblePages?.flatMap((p) => p.tasks) ?? []),
+    selected: selectedTask(named, visiblePages, direct),
     namedMissing,
+    retrySelected,
     loading,
     failed,
     retryList,
