@@ -973,7 +973,7 @@ const exportRows = (rows: readonly PlanRow[]): ExportRow[] =>
   )
 
 /** «Export»: the board as CSV or Markdown, saved by the plan's revision and the day (board-export.md). */
-function ExportMenu({ rows, revision }: { rows: readonly PlanRow[]; revision: number }) {
+export function ExportMenu({ rows, revision }: { rows: readonly PlanRow[]; revision: number }) {
   const [open, setOpen] = useState(false)
   const menu = usePopover(open, () => setOpen(false))
   const save = (kind: 'csv' | 'md') => () => {

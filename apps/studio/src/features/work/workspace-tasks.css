@@ -1,0 +1,233 @@
+.workspace-tasks {
+  min-width: 0;
+  display: grid;
+  gap: 20px;
+}
+
+.workspace-tasks-heading,
+.workspace-task-toolbar,
+.workspace-task-tools,
+.workspace-task-search,
+.workspace-task-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workspace-tasks-heading,
+.workspace-task-toolbar {
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.workspace-tasks-heading h2 {
+  font-size: var(--type-view);
+  line-height: var(--lh-view);
+  margin: 0;
+}
+
+.workspace-task-search .task-search {
+  margin: 0;
+  min-width: 0;
+}
+
+.workspace-task-search .task-search input,
+.workspace-tasks select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.workspace-tasks select {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-well);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.workspace-task-filters .pill {
+  gap: 8px;
+  padding-inline: 12px;
+}
+
+.workspace-task-filters .pill[aria-pressed='true'] {
+  border-color: var(--halo);
+  background: rgb(var(--halo-rgb) / 0.18);
+  color: var(--text);
+}
+
+.workspace-task-filters .pill span {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.workspace-task-group,
+.workspace-task-detail {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.workspace-task-group h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.workspace-task-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.workspace-task-list > li {
+  min-width: 0;
+}
+
+.workspace-task-card {
+  display: grid;
+  width: 100%;
+  min-height: 132px;
+  height: 100%;
+  align-content: start;
+  gap: 8px;
+  padding: 16px;
+  color: var(--text);
+  text-align: start;
+  font: inherit;
+  background: var(--surface-well);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.workspace-task-card:hover {
+  border-color: var(--halo);
+}
+
+.workspace-task-card:focus-visible,
+.workspace-tasks select:focus-visible,
+.workspace-execution > summary:focus-visible {
+  outline: 2px solid var(--halo);
+  outline-offset: 3px;
+}
+
+.workspace-task-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.workspace-task-top svg {
+  flex: none;
+  align-self: center;
+  color: var(--text-3);
+}
+
+.workspace-task-title {
+  font-weight: 650;
+}
+
+.workspace-task-meta,
+.workspace-task-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.workspace-task-state {
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.workspace-task-state[data-complete] {
+  color: var(--teal);
+}
+
+.workspace-task-state[data-waiting],
+.workspace-task-verdict[data-verdict='changes_required'],
+.workspace-task-verdict[data-verdict='insufficient_evidence'] {
+  color: var(--amber);
+}
+
+.workspace-task-verdict {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.workspace-task-detail-line,
+.workspace-task-note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.workspace-task-goal,
+.workspace-task-detail {
+  overflow-wrap: anywhere;
+}
+
+.workspace-task-detail .task-list,
+.workspace-task-detail .task-rows {
+  margin: 0;
+}
+
+.workspace-task-sheet .sheet-head {
+  height: auto;
+  min-height: 36px;
+  gap: 8px;
+}
+
+.workspace-task-sheet .sheet-head h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-task-sheet .sheet-acts {
+  flex: none;
+}
+
+.workspace-execution {
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+}
+
+.workspace-execution > summary {
+  cursor: pointer;
+  margin-block-end: 8px;
+}
+
+.workspace-task-more {
+  justify-self: start;
+}
+
+@media (max-width: 560px) {
+  .workspace-task-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-task-search {
+    width: 100%;
+  }
+
+  .workspace-task-search .task-search {
+    flex: 1 1 210px;
+  }
+}
+
+.workspace-proposed-plan [aria-current='true'] {
+  color: var(--text);
+  font-weight: 650;
+}

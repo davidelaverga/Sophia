@@ -5,6 +5,8 @@ import { expect, test, type Page } from '@playwright/test'
 // A reply the board's reader refuses, or another project's board, is such a read (Codex P2 on #472).
 // The demo serves a board for its goals (demo-goals.ts). Every name is synthetic.
 
+const boardTasks = (tasks: ReturnType<Page['getByRole']>) => tasks.locator('.workspace-task-card[data-kind="work"]')
+
 const served = (page: Page) => page.evaluate(() => [...(window.fixture?.served ?? [])])
 const refusals = async (page: Page) => (await served(page)).filter((s) => s === 'board-refused').length
 const answered = async (page: Page, kind: string) =>
@@ -26,26 +28,28 @@ test('board · a board that can’t be read says so with Try again, and Try agai
 }) => {
   await page.goto('/room.html?demo=1&place=work&boardRead=fail')
   const tasks = page.getByRole('region', { name: 'Tasks' })
-  const failed = tasks.getByRole('alert').filter({ hasText: 'The tasks can’t be read right now.' })
+  const failed = tasks.getByRole('status').filter({ hasText: 'Project work can’t be read right now.' })
   await expect(failed).toBeVisible({ timeout: 20_000 })
-  await expect(tasks.locator('.board')).toHaveCount(0)
+  await expect(boardTasks(tasks)).toHaveCount(0)
   await page.evaluate(() => window.fixture?.failBoard(false))
   await failed.getByRole('button', { name: 'Try again' }).click()
   await expect(failed).toHaveCount(0)
-  await expect(tasks.locator('.board').first()).toBeVisible()
+  await expect(boardTasks(tasks).first()).toBeVisible()
 })
 
-test('board · a read that fails after the board was read keeps the plans, and says nothing', async ({ page }) => {
+test('board · a read that fails after the board was read keeps the tasks and marks them as potentially stale', async ({
+  page,
+}) => {
   await page.goto('/room.html?demo=1&place=work')
   const tasks = page.getByRole('region', { name: 'Tasks' })
-  await expect(tasks.locator('.board').first()).toBeVisible()
+  await expect(boardTasks(tasks).first()).toBeVisible()
   await page.evaluate(() => window.fixture?.failBoard(true))
   await page.evaluate(() => window.fixture?.say('Something moves the project'))
   // The read the move starts fails all four tries (the first and three more), then a frame is drawn.
   await expect.poll(() => refusals(page), { timeout: 20_000 }).toBeGreaterThanOrEqual(4)
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-  await expect(tasks.getByRole('alert')).toHaveCount(0)
-  await expect(tasks.locator('.board').first()).toBeVisible()
+  await expect(tasks.getByText('Some task activity may be out of date.')).toBeVisible()
+  await expect(boardTasks(tasks).first()).toBeVisible()
 })
 
 for (const [kind, what] of [
@@ -55,23 +59,23 @@ for (const [kind, what] of [
   test(`board · ${what} says so with Try again, and Try again brings the plans back`, async ({ page }) => {
     await page.goto(`/room.html?demo=1&place=work&boardRead=${kind}`)
     const tasks = page.getByRole('region', { name: 'Tasks' })
-    const failed = tasks.getByRole('alert').filter({ hasText: 'The tasks can’t be read right now.' })
+    const failed = tasks.getByRole('status').filter({ hasText: 'Project work can’t be read right now.' })
     await expect(failed).toBeVisible({ timeout: 20_000 })
     expect(await answered(page, kind)).toBeGreaterThanOrEqual(1)
-    await expect(tasks.locator('.board')).toHaveCount(0)
+    await expect(boardTasks(tasks)).toHaveCount(0)
     await page.evaluate(() => window.fixture?.answerBoard(null))
     await failed.getByRole('button', { name: 'Try again' }).click()
     await expect(failed).toHaveCount(0)
-    await expect(tasks.locator('.board').first()).toBeVisible()
+    await expect(boardTasks(tasks).first()).toBeVisible()
   })
 }
 
-test('board · a board its reader refuses after the board was read keeps the plans, says nothing, and isn’t asked again', async ({
+test('board · a board its reader refuses after the board was read keeps the tasks and does not retry automatically', async ({
   page,
 }) => {
   await page.goto('/room.html?demo=1&place=work')
   const tasks = page.getByRole('region', { name: 'Tasks' })
-  await expect(tasks.locator('.board').first()).toBeVisible()
+  await expect(boardTasks(tasks).first()).toBeVisible()
   await page.evaluate(() => window.fixture?.answerBoard('malformed'))
   const settled = () =>
     page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
@@ -85,7 +89,7 @@ test('board · a board its reader refuses after the board was read keeps the pla
     await page.waitForTimeout(1500)
     expect(await answered(page, 'malformed')).toBe(asked)
     await settled()
-    await expect(tasks.locator('.board').first()).toBeVisible()
-    await expect(tasks.getByRole('alert')).toHaveCount(0)
+    await expect(boardTasks(tasks).first()).toBeVisible()
+    await expect(tasks.getByText('Some task activity may be out of date.')).toBeVisible()
   }
 })

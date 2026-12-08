@@ -3477,11 +3477,31 @@ test('codex · F-049 · a task waiting twice on one kind and reference is refuse
 
 // ---- WBC-02 (Codex on #107, r4206591778): Review sources keeps a selection within what a review reads. ----
 
+const sourceReviewGoal = (page: Page) => page.getByRole('dialog', { name: 'Reports export to PDF reliably' })
+const reviewDecision = (page: Page) => page.getByRole('button', { name: /^Start the source review\?/ })
+
+async function openSourceReviewGoal(page: Page) {
+  const sheet = sourceReviewGoal(page)
+  if (await sheet.isVisible()) return
+  const button = page.getByRole('button', { name: 'Goal details', exact: true })
+  const select = page.getByRole('combobox', { name: 'Open goal details' })
+  await expect(button.or(select).or(sheet).first()).toBeVisible()
+  if (await sheet.isVisible()) return
+  if (await select.isVisible()) await select.selectOption({ label: 'Reports export to PDF reliably' })
+  else await button.click()
+  await expect(sheet).toBeVisible()
+}
+
+async function openReviewSources(page: Page) {
+  await openSourceReviewGoal(page)
+  await sourceReviewGoal(page).getByRole('button', { name: 'Review sources', exact: true }).click()
+}
+
 test('codex · #107 · sources over a review’s limit together are said so and propose nothing; within it, they may', async ({
   page,
 }) => {
   await page.goto(`${PAGE}?served=1`)
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   const form = page.getByRole('form', { name: 'Review sources' })
   const pick = (label: string) => form.getByRole('checkbox', { name: label })
   const propose = form.getByRole('button', { name: 'Propose review' })
@@ -3525,7 +3545,7 @@ const sentSources = (page: Page) =>
   )
 
 async function reviewForm(page: Page) {
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   const form = page.getByRole('form', { name: 'Review sources' })
   return {
     form,
@@ -3684,6 +3704,7 @@ const offersRead = (page: Page) =>
 
 test('e2e · Q3 · with no report version to review, the goal offers no Review sources', async ({ page }) => {
   await page.goto(`${PAGE}?served=1&sources=0`)
+  await openSourceReviewGoal(page)
   // Sophia has answered what it offers: enabled, with nothing to review yet.
   await expect.poll(() => offersRead(page)).toContain('review:offered:0')
   await expect(page.getByRole('button', { name: 'Review sources' })).toHaveCount(0)
@@ -3691,7 +3712,7 @@ test('e2e · Q3 · with no report version to review, the goal offers no Review s
 
 test('e2e · Q3 · a proposal still unanswered keeps its way back, sources or not', async ({ page }) => {
   await page.goto(`${PAGE}?served=1&proposed=lost`)
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   const form = page.getByRole('form', { name: 'Review sources' })
   await form.getByRole('checkbox', { name: 'Press plan v2' }).check()
   await form.getByRole('button', { name: 'Propose review' }).click()
@@ -3700,8 +3721,9 @@ test('e2e · Q3 · a proposal still unanswered keeps its way back, sources or no
   )
   // The page comes back with nothing to review: the kept proposal is still reachable, to be asked about again.
   await page.goto(`${PAGE}?served=1&proposed=lost&sources=0`)
+  await openSourceReviewGoal(page)
   await expect.poll(() => offersRead(page)).toContain('review:offered:0')
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   await expect(form.getByRole('alert')).toHaveText(
     'An earlier proposal may already be recorded. Propose again to check; it is the same proposal, never a second one.',
   )
@@ -3713,7 +3735,7 @@ test('e2e · Q3 · a proposal still unanswered keeps its way back, sources or no
  */
 async function lostProposal(page: Page, how: 'lost' | 'unreadable') {
   await page.goto(`${PAGE}?served=1&proposed=${how}`)
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   const form = page.getByRole('form', { name: 'Review sources' })
   const purpose = form.getByLabel('Purpose (optional)')
   await form.getByRole('checkbox', { name: 'Press plan v2' }).check()
@@ -3729,7 +3751,7 @@ async function lostProposal(page: Page, how: 'lost' | 'unreadable') {
   await expect(form.getByLabel('Allowance, USD (at most 0.5)')).toHaveJSProperty('readOnly', true)
   // Closed and opened again, it is the same proposal still.
   await form.getByRole('button', { name: 'Cancel' }).click()
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   await expect(purpose).toHaveValue('Check the budgets agree')
   await expect(purpose).toHaveJSProperty('readOnly', true)
   await form.getByRole('button', { name: 'Propose again' }).click()
@@ -3739,8 +3761,12 @@ async function lostProposal(page: Page, how: 'lost' | 'unreadable') {
   expect(sent[1]).toEqual(sent[0])
   expect(sent[0]?.body).toMatchObject({ purpose: 'Check the budgets agree', allowanceUsd: 0.5 })
   // Answered, a new form starts afresh.
-  await page.getByRole('button', { name: 'Close' }).click()
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await sourceReviewGoal(page)
+    .getByRole('status')
+    .filter({ hasText: 'Proposed.' })
+    .getByRole('button', { name: 'Close' })
+    .click()
+  await openReviewSources(page)
   await expect(form.getByLabel('Purpose (optional)')).toHaveValue('')
   await expect(form.getByRole('checkbox', { name: 'Launch brief v3' })).toBeEnabled()
 }
@@ -3776,7 +3802,7 @@ test('@phone · codex · #107 · on a phone too, a proposal answered unreadably 
  */
 async function lostThenBack(page: Page, away: 'view' | 'reload') {
   await page.goto(`${PAGE}?served=1&proposed=lost`)
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   const form = page.getByRole('form', { name: 'Review sources' })
   const purpose = form.getByLabel('Purpose (optional)')
   await form.getByRole('checkbox', { name: 'Press plan v2' }).check()
@@ -3786,13 +3812,14 @@ async function lostThenBack(page: Page, away: 'view' | 'reload') {
     'No reply from Sophia. Propose again to check; it is the same proposal.',
   )
   if (away === 'view') {
+    await page.keyboard.press('Escape')
     await views(page).getByRole('link', { name: 'Resources', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Review sources' })).toHaveCount(0)
     await views(page).getByRole('link', { name: TASKS_VIEW }).click()
   } else {
     await page.reload()
   }
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   await expect(form.getByRole('alert')).toHaveText(
     'An earlier proposal may already be recorded. Propose again to check; it is the same proposal, never a second one.',
   )
@@ -3808,7 +3835,7 @@ async function lostThenBack(page: Page, away: 'view' | 'reload') {
   expect(sent[0]?.body).toMatchObject({ purpose: 'Check the budgets agree', allowanceUsd: 0.5 })
   // Answered: nothing is kept, so the page opened again starts afresh.
   await page.reload()
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   await expect(form.getByLabel('Purpose (optional)')).toHaveValue('')
   await expect(form.getByRole('alert')).toHaveCount(0)
 }
@@ -3840,7 +3867,7 @@ const keptProposals = (page: Page) =>
 /** A proposal sent with its reply lost, then the page read again (a reload): the board Sophia serves, as it is now. */
 async function lostThenReloaded(page: Page, admits: '1' | 'other' | 'luis' | 'replacement') {
   await page.goto(`${PAGE}?served=1&proposed=lost&admits=${admits}${admits === 'other' ? '&two=1' : ''}`)
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   const form = page.getByRole('form', { name: 'Review sources' })
   await form.getByRole('checkbox', { name: 'Press plan v2' }).check()
   await form.getByLabel('Purpose (optional)').fill('Check the budgets agree')
@@ -3860,13 +3887,18 @@ async function lostThenReloaded(page: Page, admits: '1' | 'other' | 'luis' | 're
  */
 async function lostThenDecided(page: Page) {
   const form = await lostThenReloaded(page, '1')
+  const returnedGoal = sourceReviewGoal(page)
+  await expect(returnedGoal).toBeVisible()
+  await returnedGoal.getByRole('button', { name: 'Close', exact: true }).click()
+  await reviewDecision(page).click()
   const choice = page.getByRole('group', { name: 'Your choice' })
   await expect(choice).toBeVisible()
   await expect(page.getByRole('button', { name: 'Review sources' })).toHaveCount(0)
   await expect.poll(() => keptProposals(page)).toEqual([])
   await choice.getByRole('button', { name: 'Start the review' }).click()
-  await expect(page.getByRole('button', { name: 'Review sources' })).toBeVisible()
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await expect(choice).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await openReviewSources(page)
   await expect(form.getByLabel('Purpose (optional)')).toHaveValue('')
   await expect(form.getByRole('alert')).toHaveCount(0)
   await expect(form.getByRole('button', { name: 'Propose review' })).toBeVisible()
@@ -3897,21 +3929,25 @@ async function lateAnswerAfterNewer(page: Page) {
   const form = page.getByRole('form', { name: 'Review sources' })
   const purpose = form.getByLabel('Purpose (optional)')
   // The first: recorded, its answer held on the way.
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   await form.getByRole('checkbox', { name: 'Press plan v2' }).check()
   await purpose.fill('Check the budgets agree')
   await form.getByRole('button', { name: 'Propose review' }).click()
   await expect(form.getByRole('button', { name: 'Proposing…' })).toBeVisible()
   expect(await keptProposals(page)).toHaveLength(1)
   // The board, read again, shows it recorded and waiting on the viewer's decision: the kept one is let go.
+  await page.keyboard.press('Escape')
   await views(page).getByRole('link', { name: 'Resources', exact: true }).click()
   await views(page).getByRole('link', { name: TASKS_VIEW }).click()
+  await reviewDecision(page).click()
   const choice = page.getByRole('group', { name: 'Your choice' })
   await expect(choice).toBeVisible()
   await expect.poll(() => keptProposals(page)).toEqual([])
   await choice.getByRole('button', { name: 'Start the review' }).click()
+  await expect(choice).toHaveCount(0)
+  await page.keyboard.press('Escape')
   // The newer one, from a fresh form: its reply lost.
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   await expect(purpose).toHaveValue('')
   await form.getByRole('checkbox', { name: 'Launch brief v3' }).check()
   await purpose.fill('A second look at the brief')
@@ -3924,7 +3960,7 @@ async function lateAnswerAfterNewer(page: Page) {
   await page.evaluate(() => window.workFixture?.releaseProposal?.())
   expect(await keptProposals(page)).toHaveLength(1)
   await page.reload()
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   await expect(form.getByRole('alert')).toHaveText(
     'An earlier proposal may already be recorded. Propose again to check; it is the same proposal, never a second one.',
   )
@@ -3956,7 +3992,7 @@ for (const [admits, whose] of [
 ] as const) {
   test(`codex · 2c018256 · ${whose} lets nothing go: the lost proposal is kept as sent`, async ({ page }) => {
     const form = await lostThenReloaded(page, admits)
-    await page.getByRole('button', { name: 'Review sources' }).first().click()
+    await openReviewSources(page)
     await expect(form.getByRole('alert')).toHaveText(
       'An earlier proposal may already be recorded. Propose again to check; it is the same proposal, never a second one.',
     )
@@ -3972,12 +4008,12 @@ for (const [admits, whose] of [
  */
 async function lostAsReplacement(page: Page) {
   const form = await lostThenReloaded(page, 'replacement')
-  await expect(page.getByText('Start the source review?').first()).toBeVisible()
+  await expect(reviewDecision(page)).toBeVisible()
   // Sophia says the kept proposal is recorded: it is let go, by its key, and never sent again.
   const [k1] = await page.evaluate(() => window.workFixture?.proposals ?? [])
   await expect.poll(() => page.evaluate(() => window.workFixture?.proposalReads ?? [])).toContain(`recorded ${k1?.key}`)
   await expect.poll(() => keptProposals(page)).toEqual([])
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   await expect(form.getByRole('alert')).toHaveCount(0)
   await expect(form.getByLabel('Purpose (optional)')).toHaveValue('')
   await expect(form.getByRole('button', { name: 'Propose review' })).toBeVisible()
@@ -3989,7 +4025,7 @@ test('codex · a06db118 · a kept proposal Sophia never recorded stays kept, tho
 }) => {
   const form = page.getByRole('form', { name: 'Review sources' })
   await page.goto(`${PAGE}?served=1&proposed=lost&admits=replacement`)
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   await form.getByRole('checkbox', { name: 'Press plan v2' }).check()
   await form.getByLabel('Purpose (optional)').fill('Check the budgets agree')
   await form.getByRole('button', { name: 'Propose review' }).click()
@@ -4005,11 +4041,11 @@ test('codex · a06db118 · a kept proposal Sophia never recorded stays kept, tho
     }
   }, NEVER)
   await page.reload()
-  await expect(page.getByText('Start the source review?').first()).toBeVisible()
+  await expect(reviewDecision(page)).toBeVisible()
   // Sophia is asked, says it holds none under that key, and the kept proposal stays as it was, frozen.
   await expect.poll(() => page.evaluate(() => window.workFixture?.proposalReads ?? [])).toContain(`not_found ${NEVER}`)
   expect(await keptProposals(page)).toHaveLength(1)
-  await page.getByRole('button', { name: 'Review sources' }).first().click()
+  await openReviewSources(page)
   await expect(form.getByRole('alert')).toHaveText(
     'An earlier proposal may already be recorded. Propose again to check; it is the same proposal, never a second one.',
   )
@@ -4034,7 +4070,7 @@ test('codex · #107 · a cap below a cent, or between cents, starts the allowanc
 }) => {
   for (const cap of ['0.005', '0.015']) {
     await page.goto(`${PAGE}?served=1&cap=${cap}`)
-    await page.getByRole('button', { name: 'Review sources' }).first().click()
+    await openReviewSources(page)
     const form = page.getByRole('form', { name: 'Review sources' })
     const allowance = form.getByLabel(`Allowance, USD (at most ${cap})`)
     const propose = form.getByRole('button', { name: 'Propose review' })
