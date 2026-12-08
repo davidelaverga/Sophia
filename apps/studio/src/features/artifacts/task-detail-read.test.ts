@@ -3,7 +3,16 @@ import { describe, it } from 'node:test'
 import { QueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../api/client.ts'
 import { fenced, reportFenceKey, reportRead, type ReportFence } from './report-read.ts'
-import { ownedTaskRead, taskFenced, taskFenceKey, taskQueryOf, type TaskFence } from './task-detail-read.ts'
+import {
+  currentTaskRead,
+  ownedTaskRead,
+  stampedTaskRead,
+  taskAuthority,
+  taskFenced,
+  taskFenceKey,
+  taskQueryOf,
+  type TaskFence,
+} from './task-detail-read.ts'
 
 // R-native-task-own-absence: a task GET refused to this person fences that task in that account's cache only; an
 // older answer after it never lifts it, a later 503 keeps it, a task GET since lifts it; reports stay apart.
@@ -67,4 +76,16 @@ describe('a native task’s own refusal', () => {
     assert.deepEqual(found.length, 3)
     assert.ok(found.every((k) => k[1] === P && k[2] === T))
   })
+})
+
+it('a fresh allowed result has current authority while an earlier result never regains it', async () => {
+  const owner = { client: new QueryClient(), projectId: P, taskId: T }
+  const delayed = Promise.withResolvers<string>()
+  const old = stampedTaskRead(owner, () => delayed.promise)
+  await assert.rejects(stampedTaskRead(owner, refuse(403, 'forbidden')))
+  const fresh = await stampedTaskRead(owner, () => Promise.resolve('fresh'))
+  delayed.resolve('old')
+  const earlier = await old
+  assert.equal(currentTaskRead(taskAuthority(owner), earlier.readFrom), false)
+  assert.equal(currentTaskRead(taskAuthority(owner), fresh.readFrom), true)
 })
