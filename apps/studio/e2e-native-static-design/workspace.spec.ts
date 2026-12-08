@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { ReportSource } from '@sophia/contracts'
 import { wireList } from '../fixtures/conversation-wire.ts'
 import { briefText, draft, finch, newTerms, oldTerms, reviewPath, title } from './finch.ts'
+import { revisionFixture } from './revision-fixture.ts'
 
 const workspace = (page: Page) => page.getByRole('region', { name: 'Native static design' })
 const confirm = (page: Page) => workspace(page).getByRole('checkbox', { name: 'Use these design terms' })
@@ -379,6 +380,83 @@ test('credits only retained sources of the chosen design version and opens that 
   await expect(workspace(page).getByText('Draft feedback for version 3')).toBeVisible()
 })
 
+test('keeps B1 feedback and reconciles the original confirmed revision request across reload', async ({
+  page,
+}, testInfo) => {
+  const { base, state } = await revisionFixture(page)
+  const design = workspace(page)
+  const check = design.getByRole('button', { name: 'Check revision terms' })
+  const confirmRevision = design.getByRole('checkbox', { name: 'Use these revision terms' })
+  const startRevision = design.getByRole('button', { name: 'Start static revision' })
+  const prior = () => feedback(page, 2)
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+  await preview(page)
+  const field = await prior()
+  await design.getByRole('combobox', { name: 'Section', exact: true }).selectOption({ label: 'Vessel handover' })
+  await field.fill(draft)
+  await design.getByRole('button', { name: 'Save feedback', exact: true }).click()
+  await expect(design.getByRole('paragraph').filter({ hasText: draft })).toHaveText(draft)
+  await expect(field).toHaveValue('')
+  expect(state.saves).toHaveLength(1)
+  expect(state.starts).toHaveLength(0)
+  await expect(check).toHaveCount(0)
+
+  base.replacementBrief = true
+  await page.reload()
+  await openBrief(page, true)
+  await preview(page)
+  await prior()
+  await expect(design.getByRole('paragraph').filter({ hasText: draft })).toHaveText(draft)
+  await check.click()
+  await expect(design.getByText(/USD 1.500000 cap/)).toBeVisible()
+  await expect(startRevision).toBeDisabled()
+  await confirmRevision.check()
+  state.changed = true
+  await startRevision.click()
+  await expect(design.getByText('The revision terms changed. Check them again.')).toBeVisible()
+  expect(state.receipt).toBeNull()
+  await check.click()
+  await expect(design.getByText(/USD 3.500000 cap/)).toBeVisible()
+  await expect(confirmRevision).not.toBeChecked()
+  await page.screenshot({ path: testInfo.outputPath('confirmed-terms-required.png') })
+
+  state.loseReply = true
+  await confirmRevision.check()
+  await startRevision.click()
+  await expect(design.getByText('Not confirmed.', { exact: true })).toBeVisible()
+  await page.reload()
+  await openBrief(page, true)
+  await preview(page)
+  await prior()
+  await design.getByRole('button', { name: 'Check original revision request' }).click()
+  await expect(design.getByText('Revision · The accepted request is queued.')).toBeVisible()
+  expect(state.starts).toHaveLength(3)
+  expect(state.starts[1]).toEqual(state.starts[2])
+  await expect(design.getByLabel('Displayed version').locator('option')).toHaveCount(1)
+  await showPublishedRevision(page, state)
+})
+
+async function showPublishedRevision(page: Page, state: Awaited<ReturnType<typeof revisionFixture>>['state']) {
+  state.published = true
+  await page.reload()
+  await openBrief(page, true)
+  const document = await preview(page)
+  await feedback(page, 2)
+  const design = workspace(page)
+  await expect(design.getByText('Revision · The static design was published.')).toBeVisible()
+  const select = design.getByLabel('Displayed version')
+  await select.selectOption({ label: 'Version 3' })
+  await expect(document.getByText(`B2: ${draft}`)).toBeVisible()
+  await expect(design.getByLabel('Saved feedback')).toHaveCount(0)
+  await select.selectOption({ label: 'Version 2' })
+  await feedback(page, 2)
+  await expect(design.getByRole('paragraph').filter({ hasText: draft })).toHaveText(draft)
+  expect(state.saves).toHaveLength(1)
+  expect(state.starts).toHaveLength(3)
+}
+
 test('recovers the late original receipt after Home and checks access before exposing it', async ({ page }) => {
   const fixture = await finch(page)
   // Hold the authorized response at the browser's fetch boundary while navigation remounts the workspace.
@@ -424,6 +502,191 @@ test('recovers the late original receipt after Home and checks access before exp
   await design.getByRole('button', { name: 'Check again' }).click()
   await expect(design.getByText('The accepted request is queued.')).toBeVisible()
   expect(fixture.attempts).toHaveLength(1)
+})
+
+for (const recovered of [false, true]) {
+  const phase = recovered ? 'the original feedback retry' : 'the first feedback acknowledgment'
+  test(`keeps newer words and section after ${phase}`, async ({ page }) => {
+    const { state } = await revisionFixture(page)
+    const release = Promise.withResolvers<void>()
+    if (recovered) state.loseFeedbackReply = true
+    else state.feedbackGate = release.promise
+    await page.goto(reviewPath)
+    await openBrief(page)
+    await accept(page)
+    await preview(page)
+    const words = await feedback(page, 2)
+    const design = workspace(page)
+    const scope = design.getByRole('combobox', { name: 'Section', exact: true })
+    await scope.selectOption({ label: 'Vessel handover' })
+    await words.fill(draft)
+    await design.getByRole('button', { name: 'Save feedback', exact: true }).click()
+    await expect.poll(() => state.saves.length).toBe(1)
+    if (recovered) await expect(design.getByText('Not confirmed.', { exact: true })).toBeVisible()
+
+    const later = 'Review the shore queue while the vessel’s reply is pending.'
+    await scope.selectOption({ label: 'A · Shore queue first' })
+    await words.fill(later)
+    if (recovered) await design.getByRole('button', { name: 'Check original feedback' }).click()
+    else release.resolve()
+
+    await expect(design.getByText(draft, { exact: true })).toBeVisible()
+    await expect(words).toHaveValue(later)
+    await expect(scope.locator('option:checked')).toHaveText('A · Shore queue first')
+    expect(state.saves).toHaveLength(recovered ? 2 : 1)
+    if (recovered) expect(state.saves[1]).toEqual(state.saves[0])
+    expect(state.starts).toHaveLength(0)
+    expect(state.feedback?.target.sectionId).toBe('handover')
+    expect(state.feedback?.text).toBe(draft)
+
+    await page.reload()
+    await openBrief(page, true)
+    await preview(page)
+    await expect(await feedback(page, 2)).toHaveValue(later)
+    await expect(scope.locator('option:checked')).toHaveText('A · Shore queue first')
+  })
+}
+
+for (const hasB2 of [false, true]) {
+  const phase = hasB2 ? 'on earlier B1 after B2' : 'on the original B1'
+  test(`reconciles delayed feedback after Home ${phase} without a duplicate save`, async ({ page }) => {
+    const { state } = await revisionFixture(page)
+    state.published = hasB2
+    const release = Promise.withResolvers<void>()
+    state.feedbackGate = release.promise
+    await page.addInitScript(() => {
+      // The headless shell does not supply the optional speech service in Home.
+      Reflect.deleteProperty(window, 'SpeechRecognition')
+    })
+    await page.goto(reviewPath)
+    await openBrief(page)
+    await accept(page)
+    await preview(page)
+    const words = await feedback(page, 2)
+    const design = workspace(page)
+    const save = design.getByRole('button', { name: 'Save feedback', exact: true })
+    const section = design.getByRole('combobox', { name: 'Section', exact: true })
+    await section.selectOption({ label: 'Vessel handover' })
+    await words.fill(draft)
+    await save.click()
+    await expect.poll(() => state.saves.length).toBe(1)
+    await page.getByRole('button', { name: 'Home', exact: true }).click()
+    await expect(design).toHaveCount(0)
+    await page.goBack()
+    await openBrief(page, true)
+    await preview(page)
+    await expect(await feedback(page, 2)).toHaveValue(draft)
+    const confirmedRead = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' && response.url().endsWith('/feedback') && response.status() === 200,
+    )
+    release.resolve()
+    await confirmedRead
+    await expect(design.getByText(draft, { exact: true })).toBeVisible()
+    await expect(words).toHaveValue('')
+    await expect(save).toBeDisabled()
+    expect(state.saves).toHaveLength(1)
+
+    await section.selectOption({ label: 'Vessel handover' })
+    await words.fill(draft)
+    await save.click()
+    await expect.poll(() => state.keptFeedback.size).toBe(2)
+    expect(state.saves[1]?.key).not.toBe(state.saves[0]?.key)
+    expect(state.saves[1]?.body).toEqual(state.saves[0]?.body)
+    await expect(words).toHaveValue('')
+  })
+}
+
+test('keeps longer local drafts and sends at most 1,000 Unicode code points', async ({ page }) => {
+  const { state } = await revisionFixture(page)
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+  await preview(page)
+  const words = await feedback(page, 2)
+  const design = workspace(page)
+  const save = design.getByRole('button', { name: 'Save feedback', exact: true })
+  await design.getByRole('combobox', { name: 'Section', exact: true }).selectOption({ label: 'Vessel handover' })
+  const longer = 'x'.repeat(1001)
+  await words.fill(longer)
+  await expect(design.getByText('1,001 of 1,000 characters for saved feedback.')).toBeVisible()
+  await expect(save).toBeDisabled()
+  await page.reload()
+  await openBrief(page, true)
+  await preview(page)
+  await expect(await feedback(page, 2)).toHaveValue(longer)
+  await expect(save).toBeDisabled()
+  expect(state.saves).toHaveLength(0)
+  const allowed = '😀'.repeat(1000)
+  await words.fill(allowed)
+  await expect(design.getByText('1,000 of 1,000 characters for saved feedback.')).toBeVisible()
+  await save.click()
+  await expect(words).toHaveValue('')
+  expect(state.feedback?.text).toBe(allowed)
+  expect(state.saves).toHaveLength(1)
+})
+
+test('recovers a historical whitespace receipt and leaves new blank feedback unsent', async ({ page }) => {
+  const { state } = await revisionFixture(page)
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+  await preview(page)
+  const words = await feedback(page, 2)
+  const design = workspace(page)
+  const save = design.getByRole('button', { name: 'Save feedback', exact: true })
+  await design.getByRole('combobox', { name: 'Section', exact: true }).selectOption({ label: 'Vessel handover' })
+
+  await expect(save).toBeDisabled()
+  for (const blank of [' ', '\t\n', '\u00a0', ' \t\u00a0\n ']) {
+    await words.fill(blank)
+    await expect(design.getByText('Enter a change before saving.')).toBeVisible()
+    await expect(save).toBeDisabled()
+  }
+  expect(state.saves).toHaveLength(0)
+
+  state.loseFeedbackReply = true
+  await words.fill(draft)
+  await save.click()
+  await expect(design.getByText('Not confirmed.', { exact: true })).toBeVisible()
+  const original = state.saves[0]
+  if (!original?.key || typeof original.body !== 'object' || original.body === null || !state.feedback)
+    throw new Error('need the held feedback and its server receipt')
+
+  // Simulate an existing intent and receipt from a client that could submit visible whitespace.
+  const historical = ' \t\u00a0\n'
+  state.feedback.text = '\u00a0'
+  await page.evaluate(
+    ({ key, text }) => {
+      const entries = Object.keys(sessionStorage).filter((entry) => entry.startsWith('sophia.held.v1:'))
+      for (const entry of entries) {
+        const record: unknown = JSON.parse(sessionStorage.getItem(entry) ?? 'null')
+        if (typeof record !== 'object' || record === null || Reflect.get(record, 'key') !== key) continue
+        const body: unknown = Reflect.get(record, 'body')
+        if (typeof body !== 'object' || body === null) throw new Error('need the historical body')
+        sessionStorage.setItem(entry, JSON.stringify({ ...record, body: { ...body, text } }))
+        return
+      }
+      throw new Error('need the historical held-write slot')
+    },
+    { key: original.key, text: historical },
+  )
+  await page.reload()
+  await openBrief(page, true)
+  await preview(page)
+  await feedback(page, 2)
+  await design.getByRole('button', { name: 'Check original feedback' }).click()
+  await expect.poll(() => state.saves.length).toBe(2)
+  expect(state.saves[1]).toEqual({ key: original.key, body: { ...original.body, text: historical } })
+  expect(state.keptFeedback.size).toBe(1)
+  await expect(design.getByRole('button', { name: 'Check original feedback' })).toHaveCount(0)
+  await expect(design.getByRole('combobox', { name: 'Saved feedback' })).toHaveValue(state.feedback.id)
+
+  await words.fill('Recheck the shore handoff.')
+  await save.click()
+  await expect.poll(() => state.keptFeedback.size).toBe(2)
+  expect(state.saves[2]?.key).not.toBe(original.key)
+  await expect(words).toHaveValue('')
 })
 
 test('offers a fresh unchecked Brief after authorized research ends without starting HTML', async ({ page }) => {

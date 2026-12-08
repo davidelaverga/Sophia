@@ -1,16 +1,26 @@
-// Feedback stays with the verified static version and section the person chose. This lane saves local drafts only.
+// Feedback stays with the verified static version and section the person chose. Reviewed B1 feedback uses its exact version and section.
 import { useQuery } from '@tanstack/react-query'
 import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import type { ArtifactVersion } from '@sophia/contracts'
+import type { ArtifactRendition, ArtifactVersion, MissionFrame, NativeStaticDesignReceipt } from '@sophia/contracts'
 import type { Identity } from '../../app/dev-identity.ts'
-import { keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
+import { draftsKey, keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
 import { ownedText } from '../artifacts/download.ts'
 import { useDocumentViewer } from '../artifacts/viewer-context.ts'
 import { HtmlView, reviewTag } from '../artifacts/HtmlView.tsx'
 import { pageSections, type PageSection } from '../artifacts/page-sections.ts'
 import { useReportFence } from '../artifacts/report-read.ts'
 import { NativePreviewRoom, useCheckedPreviewRoom } from './native-preview-room.ts'
+import { uuid } from './native-design-tab.ts'
+import type { FeedbackDraftWords, HeldFeedback } from './native-design-followup-tab.ts'
+import { acknowledgeDraft, observeDraftAcknowledgment } from './native-design-draft-acks.ts'
+import { NativeDesignFollowUp } from './NativeDesignFollowUp.tsx'
 import { NativeDesignSourceCredit, type AdmittedBriefSource } from './NativeDesignSourceCredit.tsx'
+
+interface FollowUpContext {
+  base: NativeStaticDesignReceipt
+  currentBrief: MissionFrame | null
+  actorId: string
+}
 
 interface Props {
   initial: ArtifactVersion
@@ -19,6 +29,7 @@ interface Props {
   at: HeldAt
   requestId: string
   brief: AdmittedBriefSource
+  followUp: FollowUpContext
   visible: boolean
   open: boolean
   show: (open: boolean) => void
@@ -41,6 +52,7 @@ export function NativeDesignPreview({
   at,
   requestId,
   brief,
+  followUp,
   visible,
   open,
   show,
@@ -77,7 +89,12 @@ export function NativeDesignPreview({
       {open && (
         <div className="native-design-page" id={bodyId}>
           {version ? (
-            <CheckedDesign key={version.id} {...{ version, identity, visible, askAbout, requestId }} at={selectionAt} />
+            <CheckedDesign
+              key={version.id}
+              {...{ version, identity, visible, askAbout, requestId }}
+              at={selectionAt}
+              followUp={version.id === initial.id ? followUp : null}
+            />
           ) : (
             <p role="status">This static preview is unavailable.</p>
           )}
@@ -159,7 +176,10 @@ function useReadingScroll(open: boolean) {
   return { ref, remember }
 }
 
-type CheckedProps = Pick<Props, 'identity' | 'at' | 'visible' | 'askAbout' | 'requestId'> & { version: ArtifactVersion }
+type CheckedProps = Pick<Props, 'identity' | 'at' | 'visible' | 'askAbout' | 'requestId'> & {
+  version: ArtifactVersion
+  followUp: FollowUpContext | null
+}
 
 function useStaticHtml({ version, identity, at, visible }: CheckedProps) {
   const { artifactId } = version
@@ -175,13 +195,18 @@ function useStaticHtml({ version, identity, at, visible }: CheckedProps) {
 }
 
 function CheckedDesign(props: CheckedProps) {
-  const { version, at, askAbout, requestId, visible } = props
+  const { version, at, askAbout, followUp, requestId, visible, identity } = props
   const { rendition, read, refused } = useStaticHtml(props)
   useCheckedPreviewRoom(version, requestId, visible && read.isSuccess && !refused)
   const viewer = useDocumentViewer()
   if (refused || read.isError) return <p role="status">This static preview is unavailable.</p>
   if (!rendition || !read.data) return <p role="status">Checking the saved HTML…</p>
   const draftScope = { ...at, project: JSON.stringify([at.project, version.id, rendition.sha256, 'feedback']) }
+  const sections = pageSections(read.data.text)
+  const actions =
+    followUp && rendition.reviewState === 'reviewed'
+      ? feedbackActions({ followUp, version, rendition, at, identity, visible, sections })
+      : undefined
   return (
     <>
       <div className="native-design-review-actions">
@@ -189,8 +214,9 @@ function CheckedDesign(props: CheckedProps) {
         <DesignFeedback
           key={draftScope.project}
           at={draftScope}
-          sections={pageSections(read.data.text)}
+          sections={sections}
           version={version}
+          actions={actions}
         />
         {askAbout?.(version.id)}
       </div>
@@ -206,9 +232,39 @@ function CheckedDesign(props: CheckedProps) {
   )
 }
 
-interface FeedbackDraft {
+type FeedbackActions = (draft: FeedbackDraft, clearDraft: (submitted: HeldFeedback) => void) => ReactNode
+
+function feedbackActions({
+  followUp,
+  version,
+  rendition,
+  at,
+  identity,
+  visible,
+  sections,
+}: Pick<CheckedProps, 'version' | 'at' | 'identity' | 'visible'> & {
+  followUp: FollowUpContext
+  rendition: ArtifactRendition
+  sections: readonly PageSection[]
+}): FeedbackActions {
+  const { base, actorId, currentBrief } = followUp
+  const scope = { projectId: version.projectId, requestId: base.id, token: identity.token }
+  const target = {
+    artifactId: version.artifactId,
+    versionId: version.id,
+    sourceDigest: base.sourceDigest,
+    sourceSha256: version.sourceHash,
+    renditionSourceId: rendition.sourceId,
+    renditionSha256: rendition.sha256,
+  }
+  const brief = currentBrief && currentBrief.revision > base.brief.revision ? currentBrief : null
+  return (draft, clearDraft) => (
+    <NativeDesignFollowUp {...{ at, identity, scope, target, visible, actorId, brief, sections, draft, clearDraft }} />
+  )
+}
+
+interface FeedbackDraft extends FeedbackDraftWords {
   sectionId: string
-  words: string
 }
 const empty: FeedbackDraft = { sectionId: '', words: '' }
 
@@ -217,28 +273,66 @@ function feedbackAt(at: HeldAt, sections: readonly PageSection[]): FeedbackDraft
   if (typeof saved !== 'object' || saved === null) return empty
   const sectionId: unknown = Reflect.get(saved, 'sectionId')
   const words: unknown = Reflect.get(saved, 'words')
+  const editId: unknown = Reflect.get(saved, 'editId')
   return typeof words === 'string' &&
     words.length <= 2000 &&
     typeof sectionId === 'string' &&
     sections.some((section) => section.id === sectionId)
-    ? { sectionId, words }
+    ? { sectionId, words, ...(uuid(editId) ? { editId } : {}) }
     : empty
 }
 
-function DesignFeedback({
-  at,
-  sections,
-  version,
-}: {
+function isSubmittedDraft(draft: FeedbackDraft, submitted: HeldFeedback): boolean {
+  const snapshot = submitted.draft
+  return (
+    !!snapshot &&
+    draft.editId === snapshot.editId &&
+    draft.words === snapshot.words &&
+    draft.sectionId === submitted.body.target.sectionId
+  )
+}
+
+interface DesignFeedbackProps {
   at: HeldAt
   sections: readonly PageSection[]
   version: ArtifactVersion
-}) {
+  actions: FeedbackActions | undefined
+}
+
+function useFeedbackDraft(
+  { account, part, project }: HeldAt,
+  sections: readonly PageSection[],
+  version: ArtifactVersion,
+) {
+  const at = { account, part, project }
   const [draft, setDraft] = useState(() => feedbackAt(at, sections))
+  const initial = useRef(draft)
+  const key = draftsKey(at)
+  useLayoutEffect(() => {
+    const stop = observeDraftAcknowledgment(key, (submitted) =>
+      setDraft((current) => (isSubmittedDraft(current, submitted) ? empty : current)),
+    )
+    // A reply between the first render and this subscription may already have cleared the stored draft.
+    if (readTabDrafts({ account, part, project }) === null)
+      setDraft((current) => (current === initial.current ? empty : current))
+    return stop
+  }, [account, part, project, key])
   const keep = (next: FeedbackDraft) => {
-    setDraft(next)
-    keepTabDrafts(at, next)
+    const changed = { ...next, editId: crypto.randomUUID() }
+    setDraft(changed)
+    keepTabDrafts(at, changed)
   }
+  const clearSavedDraft = (submitted: HeldFeedback) => {
+    const target = submitted.body.target
+    if (target.artifactId !== version.artifactId || target.versionId !== version.id) return
+    if (isSubmittedDraft(feedbackAt(at, sections), submitted)) keepTabDrafts(at, null)
+    acknowledgeDraft(key, submitted)
+  }
+  return { draft, keep, clearSavedDraft }
+}
+
+function DesignFeedback({ at, sections, version, actions }: DesignFeedbackProps) {
+  const { draft, keep, clearSavedDraft } = useFeedbackDraft(at, sections, version)
   if (sections.length === 0) return null
   return (
     <details className="native-design-feedback">
@@ -264,7 +358,11 @@ function DesignFeedback({
           onChange={(event) => keep({ ...draft, words: event.target.value })}
         />
       </label>
-      <p className="muted">Unsent draft. Native revision sending is unavailable.</p>
+      {actions ? (
+        actions(draft, clearSavedDraft)
+      ) : (
+        <p className="muted">Unsent draft. Native revision sending is unavailable.</p>
+      )}
       {(draft.sectionId || draft.words) && (
         <button type="button" className="text-button" onClick={() => keep(empty)}>
           Discard draft

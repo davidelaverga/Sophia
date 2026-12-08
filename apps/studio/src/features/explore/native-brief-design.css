@@ -230,3 +230,10 @@
   font-size: var(--type-small);
   white-space: nowrap;
 }
+
+.native-design-follow-up {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
