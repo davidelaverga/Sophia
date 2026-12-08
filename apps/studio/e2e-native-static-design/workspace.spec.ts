@@ -293,3 +293,50 @@ test('credits only retained sources of the chosen design version and opens that 
   await expect(briefSource).toHaveCount(0)
   await expect(workspace(page).getByText('Draft feedback for version 3')).toBeVisible()
 })
+
+test('recovers the late original receipt after Home and checks access before exposing it', async ({ page }) => {
+  const fixture = await finch(page)
+  // Hold the authorized response at the browser's fetch boundary while navigation remounts the workspace.
+  await page.addInitScript(() => {
+    // The headless shell has no local speech service for the Home composer.
+    Reflect.deleteProperty(window, 'SpeechRecognition')
+    const fetch = window.fetch
+    window.fetch = async (input, init) => {
+      const response = await fetch(input, init)
+      const url = input instanceof Request ? input.url : input.toString()
+      if (init?.method === 'POST' && url.endsWith('/native-static-designs')) {
+        document.documentElement.dataset.fixtureNativeResponse = String(response.status)
+        await new Promise<void>((finish) =>
+          window.addEventListener('fixture-release-native-design', () => finish(), { once: true }),
+        )
+      }
+      return response
+    }
+  })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  const design = workspace(page)
+  await design.evaluate((node) => node.setAttribute('data-before-home', 'original'))
+  await accept(page)
+  await expect.poll(() => fixture.attempts.length).toBe(1)
+  await expect(page.locator('html')).toHaveAttribute('data-fixture-native-response', '202')
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await expect(design).toHaveCount(0)
+  await page.goBack()
+  await openBrief(page, true)
+  await expect(design).not.toHaveAttribute('data-before-home', 'original')
+  const couldRepeat = await design.getByRole('button', { name: 'Check original request' }).isVisible()
+  fixture.receiptFailure = 'forbidden'
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-release-native-design')))
+  await expect(design.getByText('The design receipt is unavailable.')).toBeVisible()
+  expect(couldRepeat).toBe(false)
+  await expect(design.getByText('The accepted request is queued.')).toHaveCount(0)
+  await expect(start(page)).toHaveCount(0)
+  await expect(design.getByRole('button', { name: 'Dismiss unavailable receipt' })).toHaveCount(0)
+  expect(fixture.attempts).toHaveLength(1)
+
+  fixture.receiptFailure = null
+  await design.getByRole('button', { name: 'Check again' }).click()
+  await expect(design.getByText('The accepted request is queued.')).toBeVisible()
+  expect(fixture.attempts).toHaveLength(1)
+})

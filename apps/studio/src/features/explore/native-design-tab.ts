@@ -48,6 +48,31 @@ function storedDesign(value: unknown): Record | null {
   return prop(value, 'kind') === 'receipt' && uuid(id) ? { kind: 'receipt', id } : null
 }
 
+const changed = new EventTarget()
+const submitting = new Set<string>()
+
+/** Studio can remount while an earlier instance still owns the same tab's request. */
+export function observeDesignTab(at: HeldAt, sync: () => void): () => void {
+  const key = heldKey(at)
+  changed.addEventListener(key, sync)
+  return () => changed.removeEventListener(key, sync)
+}
+
+export const designTabIsSubmitting = (at: HeldAt) => submitting.has(heldKey(at))
+
+export function beginDesignTabWrite(at: HeldAt): (() => void) | null {
+  const key = heldKey(at)
+  if (submitting.has(key)) return null
+  submitting.add(key)
+  changed.dispatchEvent(new Event(key))
+  return () => {
+    submitting.delete(key)
+    changed.dispatchEvent(new Event(key))
+  }
+}
+
+export const sameDesignTab = (a: DesignTab, b: DesignTab) => JSON.stringify(a) === JSON.stringify(b)
+
 /** An unreadable record may be an unconfirmed admission. Treat it as held. */
 export function readDesignTab(at: HeldAt): DesignTab {
   try {
@@ -63,10 +88,11 @@ export function readDesignTab(at: HeldAt): DesignTab {
 /** Payable work starts only after the key can be recovered. A late reply cannot recreate a cleared tab record. */
 export function changeDesignTab(at: HeldAt, before: DesignTab, after: Record | null): boolean {
   try {
-    if (before.kind === 'blocked' || JSON.stringify(readDesignTab(at)) !== JSON.stringify(before)) return false
+    if (before.kind === 'blocked' || !sameDesignTab(readDesignTab(at), before)) return false
     const key = heldKey(at)
     if (after) sessionStorage.setItem(key, JSON.stringify(after))
     else sessionStorage.removeItem(key)
+    changed.dispatchEvent(new Event(key))
     return true
   } catch {
     return false

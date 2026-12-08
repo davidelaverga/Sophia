@@ -1,6 +1,6 @@
 // Acknowledgement and project authorization are checked separately from the work's progress.
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { MissionFrame } from '@sophia/contracts'
 import { ApiError } from '../../api/client.ts'
 import {
@@ -11,11 +11,15 @@ import {
 } from '../../api/native-static-design.ts'
 import type { HeldAt } from '../../app/held-in-tab.ts'
 import {
+  beginDesignTabWrite,
   changeDesignTab,
+  designTabIsSubmitting,
   newDesign,
+  observeDesignTab,
   readDesignTab,
   receiptOf,
   sameBrief,
+  sameDesignTab,
   type PendingDesign,
 } from './native-design-tab.ts'
 
@@ -67,26 +71,41 @@ function useDesignReads({ at, scope, brief, active }: Props, id: string | null, 
   return { terms, receipt, withdrawn, stillWithdrawn }
 }
 
-export function useNativeDesign({ at, scope, brief, active }: Props) {
+function useLiveDesignTab({ account, part, project }: HeldAt, active: boolean) {
+  const at = { account, part, project }
   const [record, setRecord] = useState(() => readDesignTab(at))
-  const [notice, setNotice] = useState<Notice>(null)
-  const [sending, setSending] = useState(false)
-  const locked = useRef(false)
-  const id = record.kind === 'receipt' ? record.id : null
-  const { terms, receipt, withdrawn, stillWithdrawn } = useDesignReads(
-    { at, scope, brief, active },
-    id,
-    record.kind === 'empty',
-  )
+  const [sending, setSending] = useState(() => designTabIsSubmitting(at))
+  useEffect(() => {
+    if (!active) return undefined
+    const scope = { account, part, project }
+    const sync = () => {
+      const current = readDesignTab(scope)
+      setRecord((cached) => (sameDesignTab(cached, current) ? cached : current))
+      setSending(designTabIsSubmitting(scope))
+    }
+    const stop = observeDesignTab(scope, sync)
+    sync()
+    return stop
+  }, [account, part, project, active])
+  return { record, setRecord, sending }
+}
 
+function useDesignWrite({ at, scope, active }: Props, { record, setRecord }: ReturnType<typeof useLiveDesignTab>) {
+  const [notice, setNotice] = useState<Notice>(null)
   const reconcile = async (intent: PendingDesign, replay: boolean) => {
-    if (!active || locked.current) return
+    if (!active) return
+    const current = readDesignTab(at)
+    if (!sameDesignTab(record, current)) {
+      setRecord(current)
+      return
+    }
+    const finish = beginDesignTabWrite(at)
+    if (!finish) return
     if (!changeDesignTab(at, record, intent)) {
+      finish()
       setRecord({ kind: 'blocked' })
       return
     }
-    locked.current = true
-    setSending(true)
     setRecord(intent)
     setNotice(null)
     try {
@@ -99,10 +118,23 @@ export function useNativeDesign({ at, scope, brief, active }: Props) {
       setNotice(answer)
       if (answer !== 'unknown' && changeDesignTab(at, intent, null)) setRecord({ kind: 'empty' })
     } finally {
-      locked.current = false
-      setSending(false)
+      finish()
     }
   }
+  return { reconcile, notice }
+}
+
+export function useNativeDesign({ at, scope, brief, active }: Props) {
+  const tab = useLiveDesignTab(at, active)
+  const { record, setRecord, sending } = tab
+  const { reconcile, notice } = useDesignWrite({ at, scope, brief, active }, tab)
+  const id = record.kind === 'receipt' ? record.id : null
+  const { terms, receipt, withdrawn, stillWithdrawn } = useDesignReads(
+    { at, scope, brief, active },
+    id,
+    record.kind === 'empty',
+  )
+
   const start = (confirmed: string) => {
     const ready = terms.data
     if (

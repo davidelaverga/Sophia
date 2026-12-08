@@ -22,6 +22,7 @@ The incumbent M1 Reader and the Managed Explore funding and interactive paths ar
 ## Selected-version source credit and acknowledgment
 
 The follow-up to the published #623 candidate uses the standard «Not confirmed.» wording and keeps «Check original request» on the original key and request body. The wider preview reads the selected version’s authorized Sources list. An input matching the admitted Brief source is credited to that Brief revision. Other source names come from retained provenance. With no visible source, the preview says «Source unknown». A credit opens the existing Sources tab on the same exact version. The browser check switches among distinct title, Brief and unknown states without moving the feedback target.
+Returning from Home follows the same scoped in-tab write. A pending send stays held when the original instance is still submitting. A late acknowledgment opens a fresh authorized receipt read. The browser case exercises a refusal followed by an authorized retry without another POST.
 
 ## Remaining obligations
 
