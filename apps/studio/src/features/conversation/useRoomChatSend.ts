@@ -3,7 +3,7 @@ import type { Snapshot, SophiaPresence } from '@sophia/contracts'
 import type { Identity } from '../../app/dev-identity.ts'
 import type { ProjectRoom } from '../voice/useProjectRoom.ts'
 import { DELIVERY_NOT_CONFIRMED } from './chat-view.ts'
-import { EMPTY_ROOM_DRAFT, sameRoomTarget, type RoomDraft, type RoomDraftTarget } from './discussion-view.ts'
+import { EMPTY_ROOM_DRAFT, sameRoomTarget, type RoomDraft, type RoomDraftTarget } from './room-draft.ts'
 import { useTypedDelivery } from './useTypedDelivery.ts'
 
 interface Props {

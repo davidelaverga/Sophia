@@ -27,15 +27,8 @@ import { createPortal } from 'react-dom'
 import { ContinuityChoice } from './ContinuityChoice.tsx'
 import { PendingMessages } from './PendingMessage.tsx'
 import { usePendingRows } from './usePendingRows.ts'
-import {
-  barTarget,
-  EMPTY_ROOM_DRAFT,
-  offlineBarWords,
-  sameRoomTarget,
-  TARGET_WORDS,
-  type RoomDraft,
-  type Target,
-} from './discussion-view.ts'
+import { barTarget, offlineBarWords, TARGET_WORDS, type Target } from './discussion-view.ts'
+import { EMPTY_ROOM_DRAFT, sameRoomTarget, type RoomDraft } from './room-draft.ts'
 import { MentionPicker, useMentions } from './MentionPicker.tsx'
 import { ReplyingTo, useReplyBar, type Replying } from './ReplyingTo.tsx'
 import { useRoomMessage } from './useRoomMessage.ts'

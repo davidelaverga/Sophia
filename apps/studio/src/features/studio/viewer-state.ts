@@ -4,7 +4,7 @@
 // (useViewerState, held-in-tab.ts): a reload finds it, another tab or account never does (drafts-survive-reload.md).
 
 import { DRAFT_MOST } from '../../app/held-in-tab.ts'
-import { EMPTY_ROOM_DRAFT, type RoomDraft, type RoomDraftTarget } from '../conversation/discussion-view.ts'
+import { EMPTY_ROOM_DRAFT, type RoomDraft, type RoomDraftTarget } from '../conversation/room-draft.ts'
 
 export const LENSES = ['converse', 'explore', 'build'] as const
 export type Lens = (typeof LENSES)[number]

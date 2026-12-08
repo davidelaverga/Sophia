@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { EMPTY_ROOM_DRAFT } from '../conversation/discussion-view.ts'
+import { EMPTY_ROOM_DRAFT } from '../conversation/room-draft.ts'
 import {
   addressLensFor,
   INITIAL_VIEWER_STATE,

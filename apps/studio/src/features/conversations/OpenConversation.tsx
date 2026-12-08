@@ -84,7 +84,7 @@ interface Props {
   recoverHeld: boolean
   readiness: WorkspaceActionReadinessV1
   checking: boolean
-  current: boolean
+  passageAccessVerified: boolean
   onCheck: () => void
   /** The reader may remove any message here (an admin: the list's `capability.moderate`). */
   moderate: boolean
@@ -315,6 +315,7 @@ function ReadOnlyFooter({
 
 export function OpenConversation(props: Props) {
   const { conversation: c, identity, me, arrived, onArrived } = props
+  const { readiness, checking, passageAccessVerified, onCheck } = props
   const awaiting = useAwaiting(props.asked)
   const { read, current } = useThread(props.projectId, c.id, identity, props.cursor, props)
   const head = useRef<HTMLHeadingElement>(null)
@@ -351,10 +352,8 @@ export function OpenConversation(props: Props) {
           context={reply.context}
           askSophia={reply.context.slot === null && props.askSophia}
           onAskSophia={props.onAskSophia}
-          canSend={read.isSuccess && props.current}
-          readiness={props.readiness}
-          checking={props.checking}
-          onCheck={props.onCheck}
+          canSend={read.isSuccess}
+          {...{ readiness, checking, passageAccessVerified, onCheck }}
           notice={props.notice}
           onClearIf={reply.onClearIf}
           held={props.held}
@@ -530,6 +529,16 @@ function useFollow() {
     const el = scroll.current
     if (el && atEnd.current) el.scrollTop = el.scrollHeight
     else if (el) setUnseen(true)
+  }, [])
+  // The composer can change height after a send while its reply availability is read again.
+  useLayoutEffect(() => {
+    const el = scroll.current
+    if (!el) return undefined
+    const resize = new ResizeObserver(() => {
+      if (atEnd.current) el.scrollTop = el.scrollHeight
+    })
+    resize.observe(el)
+    return () => resize.disconnect()
   }, [])
   const sent = () => {
     atEnd.current = true
