@@ -2794,15 +2794,18 @@ describe('funding of a queued native Design create (0148)', () => {
       )
     ).rows
 
-  const fundingRevision = async (w: World, taskId: string) =>
-    (
-      await owner((c) =>
-        c.query<{ revision: number | null }>(
-          `SELECT research_grant_revision AS revision FROM sophia.design_tasks WHERE (project_id,job_id)=($1,$2)`,
-          [w.projectId, taskId],
-        ),
-      )
-    ).rows[0].revision
+  const fundingRevision = async (w: World, taskId: string) => {
+    const {
+      rows: [design],
+    } = await owner((c) =>
+      c.query<{ revision: number | null }>(
+        `SELECT research_grant_revision AS revision FROM sophia.design_tasks WHERE (project_id,job_id)=($1,$2)`,
+        [w.projectId, taskId],
+      ),
+    )
+    assert.ok(design, 'the registered design exists')
+    return design.revision
+  }
 
   const expectDenied = async (w: World, taskId: string, reason: string) => {
     const latest = (await queue(w, taskId)).at(-1)
@@ -2818,13 +2821,16 @@ describe('funding of a queued native Design create (0148)', () => {
     assert.deepEqual(await queue(w, taskId), [{ state: 'pending', sent: false, reason: null }])
     const dispatcher = new pg.Pool({ connectionString: db.workerUrl, max: 1 })
     try {
-      const dispatcherPid = (await dispatcher.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0].pid
+      const {
+        rows: [backend],
+      } = await dispatcher.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')
+      assert.ok(backend, 'the dispatcher reports its PostgreSQL backend PID')
       await owner(async (c) => {
         await c.query('BEGIN')
         await setDesignTestGrant(c, w, 'disabled')
         const dispatching = dispatchOnce(dispatcher, { workerId: 'design-funding-test-worker', batchSize: 50 })
         try {
-          await untilBlocked(dispatcherPid)
+          await untilBlocked(backend.pid)
         } finally {
           await c.query('COMMIT')
           await dispatching
