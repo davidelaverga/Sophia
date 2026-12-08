@@ -100,6 +100,23 @@
   min-height: 34px;
 }
 
+.native-design-source-credit {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-small);
+}
+
+/* Leave space for the version picker and History alongside a long credited name. */
+@media (max-width: 520px) {
+  .native-design-source-credit {
+    max-width: min(31vw, 15ch);
+  }
+}
+
 .side-panel-room-name {
   display: none;
 }

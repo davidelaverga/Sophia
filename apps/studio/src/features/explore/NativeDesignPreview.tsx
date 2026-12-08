@@ -9,6 +9,7 @@ import { useDocumentViewer } from '../artifacts/viewer-context.ts'
 import { HtmlView, reviewTag } from '../artifacts/HtmlView.tsx'
 import { pageSections, type PageSection } from '../artifacts/page-sections.ts'
 import { useReportFence } from '../artifacts/report-read.ts'
+import { NativeDesignSourceCredit, type AdmittedBriefSource } from './NativeDesignSourceCredit.tsx'
 
 interface Props {
   initial: ArtifactVersion
@@ -16,6 +17,7 @@ interface Props {
   identity: Identity
   at: HeldAt
   requestId: string
+  brief: AdmittedBriefSource
   visible: boolean
   open: boolean
   show: (open: boolean) => void
@@ -37,6 +39,7 @@ export function NativeDesignPreview({
   identity,
   at,
   requestId,
+  brief,
   visible,
   open,
   show,
@@ -62,7 +65,9 @@ export function NativeDesignPreview({
       aria-label="Static design result"
       data-reading={open || undefined}
     >
-      <PreviewHeader {...{ open, versions, version, selected, bodyId, choose, toggle }} />
+      <PreviewHeader {...{ open, versions, version, selected, bodyId, choose, toggle }}>
+        {open && version && <NativeDesignSourceCredit {...{ version, identity, at, visible, brief }} />}
+      </PreviewHeader>
       {open && (
         <div className="native-design-page" id={bodyId}>
           {version ? (
@@ -84,9 +89,10 @@ interface HeaderProps {
   bodyId: string
   choose: (versionId: string) => void
   toggle: () => void
+  children: ReactNode
 }
 
-function PreviewHeader({ open, versions, version, selected, bodyId, choose, toggle }: HeaderProps) {
+function PreviewHeader({ open, versions, version, selected, bodyId, choose, toggle, children }: HeaderProps) {
   const viewer = useDocumentViewer()
   const compare = () => {
     if (!viewer || !version) return
@@ -117,6 +123,7 @@ function PreviewHeader({ open, versions, version, selected, bodyId, choose, togg
             ))}
           </select>
         </label>
+        {children}
         {viewer && version && (
           <button type="button" className="text-button" aria-label="Version history and comparison" onClick={compare}>
             History

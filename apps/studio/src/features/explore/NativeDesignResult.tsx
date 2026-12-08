@@ -155,6 +155,7 @@ function PublishedDesign({
       key={artifactId}
       {...{ initial, versions, identity, at, visible, askAbout }}
       requestId={receipt.id}
+      brief={receipt.brief}
       open={reading.receiptId === receipt.id}
       show={(open) => reading.onChange(open ? receipt.id : null)}
     />

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import type { ReportSource } from '@sophia/contracts'
 import { briefText, draft, finch, newTerms, oldTerms, reviewPath, title } from './finch.ts'
 
 const workspace = (page: Page) => page.getByRole('region', { name: 'Native static design' })
@@ -58,12 +59,13 @@ test('confirms exact terms again after the cap changes and restores an unanswere
 
   state.loseReply = true
   await accept(page)
-  await expect(workspace(page).getByText('The original request is unconfirmed.')).toBeVisible()
+  await expect(workspace(page).getByText('Not confirmed.', { exact: true })).toBeVisible()
   await expect(room).toHaveAttribute('data-native-design-room', 'same room')
   await page.reload()
   await openBrief(page, true)
   await expect(start(page)).toHaveCount(0)
-  await workspace(page).getByRole('button', { name: 'Check same request' }).click()
+  await expect(workspace(page).getByText('Not confirmed.', { exact: true })).toBeVisible()
+  await workspace(page).getByRole('button', { name: 'Check original request' }).click()
   await expect(workspace(page).getByText('The accepted request is queued.')).toBeVisible()
   expect(state.attempts).toHaveLength(3)
   expect(state.attempts[1]).toEqual(state.attempts[2])
@@ -232,4 +234,62 @@ test('gives the exact static version reading space and keeps the Room a keyboard
   await page.keyboard.press('Enter')
   await expect(pane).toBeVisible()
   await expect(workspace(page).getByLabel('Displayed version')).toHaveValue('00000000-0000-4000-8000-000000000105')
+})
+
+test('credits only retained sources of the chosen design version and opens that exact Sources tab', async ({
+  page,
+}, testInfo) => {
+  const b1 = '00000000-0000-4000-8000-000000000105'
+  const later = '00000000-0000-4000-8000-000000000104'
+  const input: ReportSource = {
+    sourceId: '00000000-0000-4000-8000-000000000108',
+    kind: 'input',
+    provider: null,
+    title: null,
+    url: null,
+    coverage: null,
+    originHttpStatus: null,
+    limitations: [],
+    mime: 'text/markdown',
+    retrievedAt: null,
+  }
+  const amendedInput = {
+    ...input,
+    sourceId: '00000000-0000-4000-8000-000000000122',
+    title: 'Revised operations note',
+  }
+  const state = await finch(page, { published: true, sourceLists: { [b1]: [input], [later]: [amendedInput] } })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+  await preview(page)
+  const briefSource = workspace(page).getByRole('button', { name: 'Open cited source Accepted Brief 3' })
+  await expect(briefSource).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('accepted-brief-credit.png') })
+
+  const select = workspace(page).getByLabel('Displayed version')
+  await select.selectOption(later)
+  await expect(briefSource).toHaveCount(0)
+  const otherSource = workspace(page).getByRole('button', { name: 'Open cited source Revised operations note' })
+  await expect(otherSource).toBeVisible()
+  await otherSource.click()
+  const reader = page.getByRole('complementary', { name: title })
+  await expect(reader).toBeVisible()
+  await expect(reader.getByRole('tab', { name: 'Sources 1' })).toHaveAttribute('aria-selected', 'true')
+  await expect(reader.getByText('Revised operations note')).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('version')).toBe(later)
+
+  state.sourceLists = { [b1]: [input] }
+  await reader.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(reader).toBeHidden()
+  const briefToggle = page.locator('.panel-toggles [data-panel="brief"]')
+  if ((await briefToggle.getAttribute('aria-pressed')) !== 'true') await briefToggle.click()
+  await expect(select).toHaveValue(later)
+  await select.selectOption(b1)
+  await expect(briefSource).toBeVisible()
+  await select.selectOption(later)
+  await expect(workspace(page).getByText('Source unknown')).toBeVisible()
+  await expect(otherSource).toHaveCount(0)
+  await expect(briefSource).toHaveCount(0)
+  await expect(workspace(page).getByText('Draft feedback for version 3')).toBeVisible()
 })

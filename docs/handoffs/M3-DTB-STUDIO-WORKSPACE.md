@@ -19,6 +19,10 @@ Twelve Chromium cases use the normal Studio Vite entry with synthetic HTTP fixtu
 
 The incumbent M1 Reader and the Managed Explore funding and interactive paths are untouched. The exact A77 validators are used. Open Design’s pinned version/workspace source informed the separation between available, displayed and feedback-target versions. Raven’s pinned role and recovery criteria informed the confirmation and progress states. No donor assets or runtime were imported. See the [native admission handoff](M3-DTB-NATIVE-ADMISSION.md).
 
+## Selected-version source credit and acknowledgment
+
+The follow-up to the published #623 candidate uses the standard «Not confirmed.» wording and keeps «Check original request» on the original key and request body. The wider preview reads the selected version’s authorized Sources list. An input matching the admitted Brief source is credited to that Brief revision. Other source names come from retained provenance. With no visible source, the preview says «Source unknown». A credit opens the existing Sources tab on the same exact version. The browser check switches among distinct title, Brief and unknown states without moving the feedback target.
+
 ## Remaining obligations
 
 Independent evaluation of the new layout, confined renderer qualification, external funding, a native B2 follow-up command, physical phone checks and production release remain separate evidence. The checked UI fixture exercises the rules and retained lineage without funding or executing an interactive Finch workflow.

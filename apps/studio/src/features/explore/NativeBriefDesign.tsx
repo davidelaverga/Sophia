@@ -89,13 +89,13 @@ function DesignRequest({
 
 function PendingRequest({ sending, onRetry }: { sending: boolean; onRetry: () => void }) {
   const slow = useSlow(sending)
-  const message = sending ? (slow ? SLOW_NOTE : 'Sending the design request…') : 'The original request is unconfirmed.'
+  const message = sending ? (slow ? SLOW_NOTE : 'Sending the design request…') : 'Not confirmed.'
   return (
     <div role="status">
       <p>{message}</p>
       {!sending && (
         <button type="button" className="pill" onClick={onRetry}>
-          Check same request
+          Check original request
         </button>
       )}
     </div>

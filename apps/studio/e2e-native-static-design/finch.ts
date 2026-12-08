@@ -6,6 +6,7 @@ import type {
   NativeStaticDesignReceipt,
   NativeStaticDesignResource,
   NativeTaskDetail,
+  ReportSource,
   SourceContent,
 } from '@sophia/contracts'
 import { expect, type Page, type Route } from '@playwright/test'
@@ -209,6 +210,7 @@ interface Fixture {
   loseReply: boolean
   attempts: { key: string | undefined; body: unknown }[]
   saved: NativeStaticDesignReceipt | null
+  sourceLists: Readonly<Record<string, readonly ReportSource[]>>
 }
 
 function start(route: Route, fixture: Fixture) {
@@ -246,8 +248,14 @@ function nativeRead(path: string, fixture: Fixture): unknown {
   if (path.endsWith(`/native-tasks/${root}`)) return research(fixture.published)
   if (path.endsWith(`/native-tasks/${child}`)) return designed()
   if (path.endsWith(`/artifacts/${artifact}/versions`)) return [version(true), version(false)]
-  if (path.endsWith('/sources')) return { sources: [] }
-  return source(path)
+  return versionSources(path, fixture.sourceLists) ?? source(path)
+}
+
+function versionSources(path: string, lists: Fixture['sourceLists']) {
+  if (!path.endsWith('/sources')) return undefined
+  const prefix = `/api/v1/artifacts/${artifact}/versions/`
+  const versionId = path.startsWith(prefix) ? path.slice(prefix.length, -'/sources'.length) : ''
+  return { sources: lists[versionId] ?? [] }
 }
 
 const receiptErrors = {
@@ -281,6 +289,7 @@ export async function finch(page: Page, options: Partial<Fixture> = {}) {
     loseReply: false,
     attempts: [],
     saved: null,
+    sourceLists: {},
     ...options,
   }
   await page.route(
