@@ -824,6 +824,11 @@ function ProjectDoor({
   )
 }
 
+/** A served Resources page reserves a row for the existing dock when it cannot use the header. */
+function pageDock(floating: React.ReactNode, resources: React.ReactNode) {
+  return floating && resources ? <div className="resource-room-row">{floating}</div> : floating
+}
+
 /** The side panel, its tab in view while the room is on screen and this shell is the routed one. */
 const useBodyPanel = (p: BodyProps) =>
   useRoomPanel(p.snapshot, p.room, p.view === 'studio' && !p.background && p.routed, p.membership?.actorId ?? null)
@@ -888,7 +893,7 @@ function ProjectBody(props: BodyProps) {
           {work && pulse}
         </ViewFailed>
       </main>
-      {props.floating}
+      {pageDock(props.floating, resources)}
     </>,
   )
 }

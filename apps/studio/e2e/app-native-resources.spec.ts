@@ -15,7 +15,7 @@
 // joined again. Auth, API, room and devices are all synthetic, answered in the page or by this check.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import type { ConversationList, NativeStaticDesignPreflight } from '@sophia/contracts'
 
 const OFF = 'http://127.0.0.1:5198'
@@ -118,7 +118,7 @@ declare global {
   }
 }
 
-type Mode = 'page' | 'refuse' | 'unauthorized'
+type Mode = 'page' | 'empty' | 'refuse' | 'unauthorized'
 
 /**
  * The page's catalog reads, answered in the page as `mode` says (changed later through `window.catalogMode`); every
@@ -135,6 +135,7 @@ async function answerCatalog(context: BrowserContext, mode: Mode, choices: Choic
       const choiceRequests: NonNullable<Window['resourceChoiceRequests']> = []
       window.resourceChoiceRequests = choiceRequests
       const layers: (typeof fetch)[] = [window.fetch.bind(window)]
+      const pages = { page: body, empty: { ...body, resources: [] } }
       const answer = (url: URL, init?: RequestInit) => {
         const token = new Headers(init?.headers).get('authorization')?.split('.')[1] ?? ''
         let subject: string | null = null
@@ -147,24 +148,30 @@ async function answerCatalog(context: BrowserContext, mode: Mode, choices: Choic
         }
         asked.push({ path: url.pathname + url.search, subject })
         const now = window.catalogMode ?? 'page'
-        if (now !== 'page') {
+        if (now === 'refuse' || now === 'unauthorized') {
           const status = now === 'refuse' ? 404 : 401
           return Promise.resolve(new Response(new ReadableStream({ start() {} }), { status }))
         }
-        return Promise.resolve(new Response(body, { status: 200, headers: { 'content-type': 'application/json' } }))
+        return Promise.resolve(Response.json(pages[now]))
       }
-      const recordChoice = (url: URL, init?: RequestInit) => {
-        const authenticated = new Headers(init?.headers).get('authorization')?.startsWith('Bearer ') === true
-        choiceRequests.push({ method: init?.method ?? 'GET', path: url.pathname, authenticated })
+      const observe = (input: RequestInfo | URL, init?: RequestInit) => {
+        const fromRequest = input instanceof Request
+        const url = new URL(fromRequest ? input.url : input, window.location.href)
+        const options = fromRequest ? { headers: input.headers, method: input.method, ...init } : init
+        const method = (options?.method ?? 'GET').toUpperCase()
+        const choice = declared[url.pathname]
+        if (choice || (url.pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(method))) {
+          const authenticated = new Headers(options?.headers).get('authorization')?.startsWith('Bearer ') === true
+          choiceRequests.push({ method, path: url.pathname, authenticated })
+        }
+        return { url, choice }
       }
       /** The fetch as read at `depth`: the catalog answered, anything else the layer under it. */
       const at =
         (depth: number): typeof fetch =>
         (input, init) => {
-          const url = new URL(input instanceof Request ? input.url : String(input), window.location.href)
+          const { url, choice } = observe(input, init)
           if (url.pathname.endsWith('/native-resources')) return answer(url, init)
-          const choice = declared[url.pathname]
-          if (choice || (init?.method === 'POST' && url.pathname.startsWith('/api/'))) recordChoice(url, init)
           if (choice) return Promise.resolve(Response.json(choice.body, { status: choice.status }))
           const under = layers[depth - 1] ?? layers[0]
           return under ? under(input, init) : Promise.reject(new Error('no fetch'))
@@ -177,7 +184,7 @@ async function answerCatalog(context: BrowserContext, mode: Mode, choices: Choic
         },
       })
     },
-    [JSON.stringify(PAGE), mode, choices] as const,
+    [PAGE, mode, choices] as const,
   )
 }
 
@@ -722,8 +729,18 @@ test.describe('a build with the read flag on (its own server)', () => {
   }) => signOutFails(context, on))
 })
 
-async function inspectChoices({ context, origin, ready }: { context: BrowserContext; origin: string; ready: boolean }) {
-  await answerCatalog(context, 'page', choiceResponses(ready))
+async function inspectChoices({
+  context,
+  origin,
+  ready,
+  empty = false,
+}: {
+  context: BrowserContext
+  origin: string
+  ready: boolean
+  empty?: boolean
+}) {
+  await answerCatalog(context, empty ? 'empty' : 'page', choiceResponses(ready))
   await auth(context)
   const page = await signedIn(context, origin)
   await page.goto(`${origin}/p/${PROJECT}/resources?work=lost&vision=off`)
@@ -735,7 +752,13 @@ async function inspectChoices({ context, origin, ready }: { context: BrowserCont
   ).toBeVisible()
   await expect(design.getByText('A funded project allocation isn’t reported in Resources.')).toBeVisible()
   await expect(coding.getByText(/uses their own signed-in Codex checkout/)).toBeVisible()
-  await expect(tiles(page)).toHaveCount(2)
+  await expect(tiles(page)).toHaveCount(empty ? 0 : 2)
+  if (empty) {
+    const resources = page.locator('section.resources')
+    await expect(resources).toContainText('No tool is enrolled for this project yet.')
+    await expect(resources.getByRole('button')).toHaveText(['Open project Brief'])
+    await expect(resources.getByRole('link')).toHaveCount(0)
+  }
   if (ready) {
     await expect(design.getByText('Fixture research executor', { exact: true })).toBeVisible()
     await expect(design.getByText('Fixture owner API account', { exact: true })).toBeVisible()
@@ -751,16 +774,184 @@ async function inspectChoices({ context, origin, ready }: { context: BrowserCont
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     page.viewportSize()?.width ?? 0,
   )
+  const beforeNavigation = await page.evaluate(() => performance.timeOrigin)
   await coding.getByRole('button', { name: 'Open project Brief' }).click()
   await expect(page).toHaveURL(
     (url) => url.pathname === `/p/${PROJECT}/studio` && url.searchParams.get('panel') === 'brief',
   )
   await expect(page.getByRole('tab', { name: 'Brief', exact: true })).toHaveAttribute('aria-selected', 'true')
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(beforeNavigation)
   const requests = await page.evaluate(() => window.resourceChoiceRequests ?? [])
   expect([...new Set(requests.map(({ path }) => path))].toSorted()).toEqual(
     [CONVERSATIONS_PATH, DESIGN_PATH].toSorted(),
   )
   expect(requests.every(({ method, authenticated }) => method === 'GET' && authenticated)).toBe(true)
+}
+
+// Bring a control to the bottom of the Resources scrollport, where the old fixed room button covered it.
+async function nearRoomRow(target: Locator, gap = 8) {
+  await target.evaluate((el, spaceBelow) => {
+    const page = el.closest('main')
+    if (!page) throw new Error('Expected the project page')
+    page.scrollTop += el.getBoundingClientRect().bottom - page.getBoundingClientRect().bottom + spaceBelow
+  }, gap)
+}
+
+async function expectUncovered(target: Locator) {
+  await expect(target).toBeInViewport({ ratio: 1 })
+  await expect
+    .poll(() =>
+      target.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect()
+        const points = [0.2, 0.35, 0.5, 0.65, 0.8]
+        return points
+          .flatMap((column) =>
+            points.map((row) => el.contains(document.elementFromPoint(x + width * column, y + height * row))),
+          )
+          .filter(Boolean).length
+      }),
+    )
+    .toBe(25)
+}
+
+async function useNarrowRoomRow(page: Page) {
+  const join = page.getByRole('button', { name: 'Join the room' })
+  const dock = page.getByRole('group', { name: 'Project room' })
+  const main = page.locator('main[data-content]')
+  const sort = page.getByRole('button', { name: 'Sort Owner' })
+  const hostStatus = page.getByText('Host private', { exact: true })
+  const myResources = page.getByRole('tab', { name: /Mine/ })
+  await expect(dock).toHaveCount(1)
+  await expect(join).toBeEnabled()
+  await expectUncovered(join)
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await main.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto')
+    await nearRoomRow(sort)
+    await expectUncovered(sort)
+    await expectUncovered(join)
+    const scrollBeforeSort = await main.evaluate((el) => el.scrollTop)
+    await sort.focus()
+    await page.keyboard.press('Enter')
+    const menu = page.getByRole('menu', { name: 'Sort' })
+    await expectUncovered(menu.getByRole('menuitemradio', { name: 'Tool' }))
+    expect(await main.evaluate((el) => el.scrollTop)).toBe(scrollBeforeSort)
+    await expectUncovered(join)
+    await page.keyboard.press('Escape')
+    await expect(sort).toBeFocused()
+    await expect(menu).toHaveCount(0)
+
+    await nearRoomRow(hostStatus)
+    await expectUncovered(hostStatus)
+    await expectUncovered(join)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
+
+  await nearRoomRow(myResources)
+  await expectUncovered(myResources)
+  await myResources.tap()
+  await expect(tiles(page)).toHaveCount(1)
+
+  // Tab leaves the last card for the one room control, which keeps focus as it moves between placements.
+  await tiles(page).last().focus()
+  await page.keyboard.press('Tab')
+  await expect(join).toBeFocused()
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await expect(page.locator('.topbar .mini-dock')).toContainText('Join the room')
+  await expect(join).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(join).toBeFocused()
+  await expect(dock).toHaveCount(1)
+  await expectUncovered(join)
+  await join.tap()
+  await expect(dock).toHaveAttribute('data-live', 'true')
+  await dock.getByRole('button', { name: 'Leave the room' }).press('Enter')
+  await expect(join).toBeVisible()
+}
+
+async function roomResourcePage(context: BrowserContext, origin: string) {
+  await answerCatalog(context, 'page', choiceResponses(true))
+  await auth(context)
+  const page = await signedIn(context, origin)
+  await page.goto(`${origin}/p/${PROJECT}/resources?work=lost&vision=off`)
+  await expect(tiles(page)).toHaveCount(2)
+  return page
+}
+
+async function expectMenuSide(menu: Locator, sort: Locator, side: 'above' | 'below') {
+  await expect
+    .poll(async () => {
+      const [panel, anchor] = await Promise.all([menu.boundingBox(), sort.boundingBox()])
+      if (!panel || !anchor) return null
+      if (panel.y + panel.height <= anchor.y) return 'above'
+      if (panel.y >= anchor.y + anchor.height) return 'below'
+      return null
+    })
+    .toBe(side)
+}
+
+async function moveWhileSortIsOpen(page: Page) {
+  const main = page.locator('main[data-content]')
+  const sort = page.getByRole('button', { name: 'Sort Owner' })
+  const join = page.getByRole('button', { name: 'Join the room' })
+  const menu = page.getByRole('menu', { name: 'Sort' })
+  const owner = menu.getByRole('menuitemradio', { name: 'Owner' })
+  const tool = menu.getByRole('menuitemradio', { name: 'Tool' })
+  await page.setViewportSize({ width: 390, height: 900 })
+  await nearRoomRow(sort, 392)
+  await sort.press('Enter')
+  await expectMenuSide(menu, sort, 'below')
+  await expect(owner).toBeFocused()
+
+  await page.setViewportSize({ width: 390, height: 526 })
+  await expectMenuSide(menu, sort, 'above')
+  await expectUncovered(tool)
+  await expectUncovered(join)
+  await expect(owner).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 900 })
+  await expectMenuSide(menu, sort, 'below')
+
+  // Reposition a retained menu on ordinary wheel scrolling, in both directions.
+  const wheel = await sort.evaluate((el) => {
+    const scrollport = el.closest('main')
+    if (!scrollport) throw new Error('Expected the project page')
+    const view = scrollport.getBoundingClientRect()
+    return { x: view.left + 40, y: view.top + 40, delta: el.getBoundingClientRect().bottom - view.bottom + 16 }
+  })
+  await page.mouse.move(wheel.x, wheel.y)
+  await page.mouse.wheel(0, wheel.delta)
+  await expectMenuSide(menu, sort, 'above')
+  await expectUncovered(tool)
+  await expectUncovered(join)
+  await page.mouse.wheel(0, -wheel.delta)
+  await expectMenuSide(menu, sort, 'below')
+  await page.keyboard.press('Escape')
+  await expect(sort).toBeFocused()
+
+  // A focused option stays in view if resizing makes the menu scroll internally.
+  await page.setViewportSize({ width: 390, height: 590 })
+  await nearRoomRow(sort, 310)
+  await sort.press('Enter')
+  await page.keyboard.press('ArrowDown')
+  await expect(tool).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 300 })
+  await expect(tool).toBeFocused()
+  await expectUncovered(tool)
+  await page.keyboard.press('ArrowUp')
+  await expect(owner).toBeFocused()
+  await expectUncovered(owner)
+  await expectUncovered(join)
+  await page.keyboard.press('Escape')
+  await expect(sort).toBeFocused()
+
+  // If scrolling takes the opener entirely out of view, dismiss and keep focus and scroll within Resources.
+  await sort.press('Enter')
+  await page.mouse.move(42, 164)
+  await page.mouse.wheel(0, 1000)
+  await expect(menu).toHaveCount(0)
+  await expect(main).toBeFocused()
+  expect(await main.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  await expectUncovered(join)
 }
 
 test.describe('member-scoped resource choices', () => {
@@ -772,7 +963,21 @@ test.describe('member-scoped resource choices', () => {
   test.afterAll(async () => {
     if (owned) await stopOwned(owned.child)
   })
+  test('@phone Resources keeps the room action separate from sort, filters and card status', async ({ context }) => {
+    if (!owned) throw new Error('Expected the flagged Studio fixture')
+    await useNarrowRoomRow(await roomResourcePage(context, owned.origin))
+  })
+
+  test('@phone an open Resources Sort follows resize and ordinary scroll', async ({ context }) => {
+    if (!owned) throw new Error('Expected the flagged Studio fixture')
+    await moveWhileSortIsOpen(await roomResourcePage(context, owned.origin))
+  })
   for (const viewport of ['', '@phone ']) {
+    test(`${viewport}an empty catalog stays read-only and opens the project Brief`, async ({ context }) => {
+      if (!owned) throw new Error('Expected the flagged Studio fixture')
+      await inspectChoices({ context, origin: owned.origin, ready: false, empty: true })
+    })
+
     for (const ready of [true, false]) {
       test(`${viewport}resource choices with ${ready ? 'reported design terms' : 'an older API'} stay read-only and open the Brief`, async ({
         context,
