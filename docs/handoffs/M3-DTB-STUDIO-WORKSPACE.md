@@ -26,6 +26,14 @@ Returning from Home follows the same scoped in-tab write. A pending send stays h
 
 A completed Research task can retain its Markdown while HTML never starts. The workspace shows the authorized handoff reason and offers an explicit clear only for a terminal, current task read. The saved request and Markdown stay available. Clearing the local workspace receipt uses a fresh accepted Brief preflight with confirmation unchecked.
 
+## People gutter check
+
+This test repair starts from published #623 `350da9f39` in `design-build/dec08-m3-people-gutter`. Davide Laverga owns the work. Codex GPT‑6.2 Sol high authored the check locally without a native runtime session. The commit containing this record changes only the browser check and this handoff.
+
+The expanded Brief uses **Show Sophia’s room**. Ordinary People still exposes **Close**, whose accessible name now comes from its text. The old check queried a removed `aria-label` attribute and measured a missing element. The repaired check measures the accessible Close button, keeps the desktop menu-edge tolerance, checks that Close is clickable, and verifies focus returns to the People toggle after keyboard activation. The 390 px check keeps the existing menu geometry and adds the actual 40 px or larger Close target, tapping it and verifying focus return.
+
+The default fixture reproduced the original failure on the starting commit. The repaired desktop and phone cases passed five times each. The opt-in Finch tests passed on both viewports for exact-version reading, returning to the Room, and retained B1 drafts. The results are from local Chromium fixtures. Review of the candidate and publication remain with their current owners.
+
 ## Remaining obligations
 
 Independent evaluation of the new layout, confined renderer qualification, external funding, a native B2 follow-up command, physical phone checks and production release remain separate evidence. The checked UI fixture exercises the rules and retained lineage without funding or executing an interactive Finch workflow.
