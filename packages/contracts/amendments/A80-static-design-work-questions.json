@@ -23,9 +23,7 @@
             "format": "uuid"
           }
         },
-        "required": [
-          "available"
-        ]
+        "required": ["available"]
       }
     },
     {
@@ -67,12 +65,7 @@
             ]
           }
         },
-        "required": [
-          "conversationId",
-          "viewedVersionId",
-          "relatedRevisionId",
-          "text"
-        ]
+        "required": ["conversationId", "viewedVersionId", "relatedRevisionId", "text"]
       }
     },
     {
@@ -80,9 +73,7 @@
       "path": "/paths/~1api~1v1~1projects~1{projectId}~1native-static-designs~1{requestId}~1question",
       "value": {
         "get": {
-          "tags": [
-            "NativeStaticDesign"
-          ],
+          "tags": ["NativeStaticDesign"],
           "parameters": [
             {
               "name": "projectId",
@@ -137,9 +128,7 @@
           }
         },
         "post": {
-          "tags": [
-            "NativeStaticDesign"
-          ],
+          "tags": ["NativeStaticDesign"],
           "parameters": [
             {
               "name": "projectId",

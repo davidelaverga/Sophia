@@ -26,3 +26,9 @@ The real API and PostgreSQL exercise the original Work conversation read, the fi
 The incumbent assembly and runtime PostgreSQL suites also pass. The preservation checks verify the specific 0155 source-kind extension and function insertions before comparing the remaining functions and catalog against the original frozen hashes and sealed candidate. The original owner, ACL, security and configuration assertions still run. The same normal API and worker test compares the final scoped bytes, coverage, fragments, question and source rows, and rebuilt hash. The ordinary Work counterpart keeps its earlier message, mission dependency and original renderer.
 
 Actual answer quality still needs a separately qualified Work route and independent app verification. Source review should check the new narrow permission and revocation path alongside the incumbent worker. No hosted data, payer or release operation was performed.
+
+## Retaining an authorized stage after the revision ends
+
+The follow-up builds on published A80 `a7bdbb2f3`. In the joined local runtime, finishing B2 while Work had an active reply cancelled its answer with `source_out_of_scope`. The same cancellation occurred for an ordinary B2 designer blocker. Both replies had received GO and held a synthetic metering reservation against the earlier B2 stage.
+
+Migration 0156 keeps the active-stage check for fresh reads and sends, the assembler, poll, claim, GO and metering. After durable GO, observation and publication can use the recorded stage if the exact approved revision, retained B1 target, feedback, frozen sources and Work egress remain eligible. The answer describes the time recorded in its prompt. Current source, membership or authorization loss still fences the answer. The change leaves the published 0155 migration intact.
