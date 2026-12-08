@@ -157,7 +157,7 @@ interface Project {
   editHeld?: (() => void)[] | null
   editReplyLost?: boolean
   editReceipts?: Map<string, DesignEditReceipt>
-  revisionTaskDenied?: boolean
+  revisionTaskFailure?: 'forbidden' | 'unavailable' | false
   revisionTaskHeld?: (() => void)[] | null
   revisionPdf?: boolean
   /** The viewer is the project's only admin (`admins=1`): leaving is refused (project-leave.md). */
@@ -1860,7 +1860,8 @@ function reportTaskRead(project: Project, path: string): Response | Promise<Resp
 
 function revisionTaskRead(project: Project, receipt: DesignEditReceipt): Response | Promise<Response> | null {
   served.push(`revision-task:${receipt.taskId}`)
-  if (project.revisionTaskDenied) return refused('Fixture revision task refused')
+  if (project.revisionTaskFailure === 'forbidden') return refused('Fixture revision task refused')
+  if (project.revisionTaskFailure === 'unavailable') return Response.json(UNAVAILABLE, { status: 503 })
   const { task, design } = designingTask()
   if (!design) return null
   const reply = json({
@@ -2042,7 +2043,7 @@ const PROPOSAL_READ = new RegExp(`^/api/v1/projects/${PROJECT}/plans/source-revi
  * reply is lost on its way back), so any key it was sent under is found; any other is not.
  */
 function proposalRead(p: NonNullable<Project['proposals']>, key: string): Response {
-  const recorded = p.sent.some((s) => s.key === key)
+  const recorded = p.sent.find((s) => s.key === key)
   p.reads?.push(`${recorded ? 'recorded' : 'not_found'} ${key}`)
   if (!recorded) {
     return new Response(
@@ -2050,7 +2051,10 @@ function proposalRead(p: NonNullable<Project['proposals']>, key: string): Respon
       { status: 422, headers: { 'content-type': 'application/json' } },
     )
   }
-  return new Response(proposalAnswered().body, { status: 200, headers: { 'content-type': 'application/json' } })
+  return new Response(proposalAnswered(recorded.body).body, {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  })
 }
 
 const REVIEW_NOT_ENABLED: SourceReviewAvailability = {
@@ -2447,12 +2451,12 @@ function proposed(p: NonNullable<Project['proposals']>, init: RequestInit | unde
   p.sent.push({ key: new Headers(init?.headers).get('idempotency-key') ?? '', body })
   if (p.how === 'held' && p.sent.length === 1) {
     // Recorded; its answer is on its way until the page lets it go.
-    return new Promise((reply) => p.held?.push((read) => reply(readThen(proposalAnswered(), read))))
+    return new Promise((reply) => p.held?.push((read) => reply(readThen(proposalAnswered(body), read))))
   }
   if (p.how === 'held' && p.sent.length === 2) return Promise.reject(new TypeError('Failed to fetch'))
   if (p.sent.length <= p.lose && p.how === 'lost') return Promise.reject(new TypeError('Failed to fetch'))
   if (p.sent.length <= p.lose) return Promise.resolve(new Response('{"plan":', { status: 200 }))
-  return Promise.resolve(proposalAnswered())
+  return Promise.resolve(proposalAnswered(body))
 }
 
 /**
@@ -2470,17 +2474,20 @@ function readThen(res: Response, read: () => void): Response {
 }
 
 /** Sophia's answer to a proposal: recorded, with its plan, decision and work. */
-function proposalAnswered(): Response {
+function proposalAnswered(body: unknown): Response {
+  const request = body !== null && typeof body === 'object' ? body : {}
+  const goalId: unknown = Reflect.get(request, 'goalId')
+  const goalRevision: unknown = Reflect.get(request, 'goalRevision')
   return new Response(
     JSON.stringify({
-      projectId: proposalId(0),
+      projectId: PROJECT,
       planId: proposalId(1),
       planRevision: 1,
       decisionId: proposalId(2),
       decisionRevision: 1,
       workId: proposalId(3),
-      goalId: proposalId(4),
-      goalRevision: 1,
+      goalId: typeof goalId === 'string' ? goalId : proposalId(4),
+      goalRevision: typeof goalRevision === 'number' ? goalRevision : 1,
       criteriaRef: 'goal:criteria:1',
       manifestSourceId: proposalId(5),
       allowanceUsd: 0.5,

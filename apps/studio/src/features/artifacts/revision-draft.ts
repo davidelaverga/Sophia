@@ -310,7 +310,7 @@ async function checkTask(
 ): Promise<RevisionTaskStatus> {
   const sheetMayRead = () => !sheet.aborted && mayReadTask(client, owner, taskId)
   if (!sheetMayRead()) throw new Error('The task is unavailable.')
-  const task = { client, projectId: owner.version.projectId, taskId }
+  const task = { client, account: accountOf(owner.identity), projectId: owner.version.projectId, taskId }
   const { value, readFrom } = await stampedTaskRead(task, async () =>
     exactTaskState(await getNativeTask(owner.identity.token, task.projectId, taskId), owner, taskId),
   )
@@ -349,6 +349,7 @@ export function useRevisionDraft(input: RevisionInput) {
   const revision = entry?.revision ?? EMPTY
   const askable = entry?.storage === 'ready' && blocked === null && requestFor(owner.version, scope, revision) !== null
   return {
+    account: accountOf(owner.identity),
     revision,
     restoring: !entry,
     storage: entry?.storage,

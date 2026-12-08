@@ -37,8 +37,7 @@ import { accountOf } from '../src/app/auth-callback.ts'
 import { changesOf, ownerOf } from '../src/features/conversation/held-pages.ts'
 import { PersonalLocked, forgetPersonalReads } from '../src/app/account-cache.ts'
 import { setSignedIn } from '../src/app/signed-in.ts'
-import { ownedTaskRead } from '../src/features/artifacts/task-detail-read.ts'
-import { getNativeTask } from '../src/api/conversation.ts'
+import { nativeTaskRead } from '../src/features/artifacts/task-detail.ts'
 import { watchRevisionAccess } from '../src/app/revision-retention.ts'
 import { lockKey, OPEN } from '../src/features/personal/lock.ts'
 import { useLock } from '../src/features/personal/useLock.ts'
@@ -210,7 +209,7 @@ interface Fixture {
   revisionReceipts: () => [string, DesignEditReceipt][]
   seedRevisionReceipts: (receipts: [string, DesignEditReceipt][]) => void
   holdRevisionTask: (on: boolean) => void
-  refuseRevisionTask: (on: boolean) => void
+  failRevisionTask: (failure: 'forbidden' | 'unavailable' | false) => void
   probeRevisionTask: (taskId: string) => Promise<boolean>
   /** The next read of the earlier discussion fails, as an unavailable API's (discussion-earlier.md). */
   failEarlier: () => void
@@ -902,7 +901,7 @@ const project = {
   failEdit: false,
   editReplyLost: false,
   editReceipts: new Map<string, DesignEditReceipt>(),
-  revisionTaskDenied: false,
+  revisionTaskFailure: false as 'forbidden' | 'unavailable' | false,
   revisionTaskHeld: null as (() => void)[] | null,
   editHeld: null as (() => void)[] | null,
   failEarlier: false,
@@ -1293,13 +1292,15 @@ window.fixture = {
     project.revisionTaskHeld = on ? [] : null
     if (!on) for (const release of held) release()
   },
-  refuseRevisionTask: (on) => {
-    project.revisionTaskDenied = on
+  failRevisionTask: (failure) => {
+    project.revisionTaskFailure = failure
   },
   probeRevisionTask: (taskId) =>
-    ownedTaskRead({ client: queryClient, projectId: PROJECT, taskId }, () =>
-      getNativeTask(identity.token, PROJECT, taskId),
-    ).then(
+    nativeTaskRead(
+      PROJECT,
+      taskId,
+      identity,
+    )({ client: queryClient }).then(
       () => true,
       () => false,
     ),

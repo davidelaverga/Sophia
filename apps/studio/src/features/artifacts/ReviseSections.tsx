@@ -352,6 +352,7 @@ function RevisionCorrelation({ projectId, draft }: { projectId: string; draft: R
   return (
     <RevisionTaskReference
       key={revision.taskId}
+      account={draft.account}
       projectId={projectId}
       taskId={revision.taskId}
       checkTask={draft.checkTask}
@@ -371,6 +372,7 @@ const TASK_STATUS: Record<RevisionTaskStatus['outcome'], string> = {
 type TaskCheck = { state: 'idle' | 'reading' | 'failed' } | { state: 'checked'; status: RevisionTaskStatus }
 
 interface RevisionTaskReferenceProps {
+  account: string
   projectId: string
   taskId: string
   checkTask: RevisionControls['checkTask']
@@ -395,8 +397,8 @@ function useRevisionTaskCheck(taskId: string, checkTask: RevisionControls['check
   return { check, update }
 }
 
-function RevisionTaskReference({ projectId, taskId, checkTask }: RevisionTaskReferenceProps) {
-  const fence = useTaskAuthority(projectId, taskId)
+function RevisionTaskReference({ account, projectId, taskId, checkTask }: RevisionTaskReferenceProps) {
+  const fence = useTaskAuthority({ account, projectId, taskId })
   const { check, update } = useRevisionTaskCheck(taskId, checkTask)
   const status =
     check.state === 'checked' && currentTaskRead(fence, check.status.readFrom)

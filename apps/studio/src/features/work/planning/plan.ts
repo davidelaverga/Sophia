@@ -247,7 +247,8 @@ export const waitsOn = (item: PlanItem) => [
 /** A phrase that continues a sentence: its first letter small, a name in it kept as it is. */
 const continuing = (said: string) => said.charAt(0).toLowerCase() + said.slice(1)
 
-const purposeIn = (plan: WorkPlan) => (id: string) => plan.items.find((i) => i.id === id)?.purpose ?? 'other work'
+const purposeIn = (plan: Pick<WorkPlan, 'items'>) => (id: string) =>
+  plan.items.find((i) => i.id === id)?.purpose ?? 'other work'
 
 /** What a task not begun hangs on, every condition, for its tile's foot: its relations, then its open waits. */
 export const hangsOn = (row: PlanRow, plan: WorkPlan): string | null =>
@@ -265,7 +266,7 @@ export function relation(item: PlanItem, plan: WorkPlan): string | null {
 }
 
 /** What a task not started yet waits for, every condition: its blockers, a candidate to review, and open waits. */
-export function startsWhen(item: PlanItem, plan: WorkPlan, waits: readonly WaitRow[]): string | null {
+export function startsWhen(item: PlanItem, plan: Pick<WorkPlan, 'items'>, waits: readonly WaitRow[]): string | null {
   const purpose = purposeIn(plan)
   const parts = [
     item.blocked_by.length > 0 ? `after ${item.blocked_by.map(purpose).join(' and ')}` : null,
@@ -340,7 +341,7 @@ function unobserved(view: ItemView): string | null {
 }
 
 /** Where an item that has not begun stands: queued, up next with what it waits for, or unassigned. */
-function notBegun(item: PlanItem, view: ItemView, plan: WorkPlan, waits: readonly WaitRow[]): Status {
+function notBegun(item: PlanItem, view: ItemView, plan: Pick<WorkPlan, 'items'>, waits: readonly WaitRow[]): Status {
   const when = startsWhen(item, plan, waits)
   if (view.lifecycle === 'queued') return at('queued', when ? `Queued · ${continuing(when)}` : 'Queued')
   if (!view.assignment && item.assignee_kind === 'unassigned') return at('free', when ?? 'Unassigned')
@@ -350,7 +351,7 @@ function notBegun(item: PlanItem, view: ItemView, plan: WorkPlan, waits: readonl
 export interface Standing {
   item: PlanItem
   view: ItemView | null
-  plan: WorkPlan
+  plan: Pick<WorkPlan, 'items'>
   waits: readonly WaitRow[]
   viewerId: string | null
 }
@@ -621,7 +622,7 @@ const PROPOSED: ItemView = {
 /** One item as a row of the shown plan. */
 function rowOf(
   { item, depth }: { item: PlanItem; depth: number },
-  plan: WorkPlan,
+  plan: Pick<WorkPlan, 'items'>,
   view: ItemView | null,
   operable: boolean,
   { resources, people, viewerId }: Readers,
@@ -675,6 +676,25 @@ export interface Outside {
   work_id: string
   /** What is observed of it now; null when the view says it more than once, so which is current isn't known. */
   view: ItemView | null
+}
+
+/** An observed work item that has no current plan definition exposes its observation and exact result only. */
+export function outsideRow({ work_id: id, view }: Outside, readers: Readers): PlanRow {
+  const item: PlanItem = {
+    id,
+    purpose: view?.completion.policy_ref === 'policy:source-review-structural-v1' ? 'Source review' : 'Observed work',
+    parent_id: null,
+    blocked_by: [],
+    assignee_kind: 'unassigned',
+    assignee_id: null,
+    deliverable_ref: '',
+    criteria_ref: '',
+    source_scope_ref: '',
+    review_policy_ref: '',
+    recipe_ref: '',
+    activation: { kind: 'immediate', producer_work_id: null },
+  }
+  return rowOf({ item, depth: 0 }, { items: [] }, view, true, readers)
 }
 
 /**

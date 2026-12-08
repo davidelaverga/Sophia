@@ -5,6 +5,21 @@ import type { ProjectTask } from '../../api/vision.ts'
 
 export const tasksKey = (artifactId: string, viewer: string) => ['vision', 'tasks', artifactId, viewer] as const
 
+export const workspaceTaskKey = (projectId: string, taskId: string | null, viewer: string) =>
+  ['tasks', 'workspace-one', projectId, taskId, viewer] as const
+
+interface TaskScope {
+  projectId: string
+  viewer: string
+}
+
+/** A write acknowledges the change. The workspace detail takes its revision and origin from a fresh fenced read. */
+async function refreshWorkspaceTask(client: QueryClient, { projectId, viewer }: TaskScope, taskId: string) {
+  const query = { queryKey: workspaceTaskKey(projectId, taskId, viewer), exact: true }
+  await client.cancelQueries(query)
+  await client.invalidateQueries(query)
+}
+
 /** A page of tasks as a read keeps it: a report's list, or one of the project's pages. */
 interface TaskPage {
   tasks: readonly ProjectTask[]
@@ -38,7 +53,7 @@ export const taskRecorded = (queryClient: QueryClient, artifactId: string, viewe
  * done — so kept in place it would stand among the open ones and the next page's cursor would bring it again: those
  * pages are read again from the first (4310419406), any page read on its way dropped. An owner's change stays in place.
  */
-export function taskChanged(queryClient: QueryClient, task: ProjectTask) {
+export function taskChanged(queryClient: QueryClient, task: ProjectTask, scope?: TaskScope) {
   const current = (t: ProjectTask) => t.taskId === task.taskId && admits(t, task)
   const swap = (list: readonly ProjectTask[]) => list.map((t) => (current(t) ? task : t))
   queryClient.setQueriesData<TaskPage>(
@@ -56,6 +71,7 @@ export function taskChanged(queryClient: QueryClient, task: ProjectTask) {
   )
   for (const [queryKey] of moved) void queryClient.resetQueries({ queryKey, exact: true })
   queryClient.setQueriesData<ProjectTask>({ queryKey: ['tasks', 'one'] }, (was) => (was && current(was) ? task : was))
+  if (scope) void refreshWorkspaceTask(queryClient, scope, task.taskId)
 }
 
 /**

@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { DesignEditReceipt } from '@sophia/contracts'
+import { identity } from '../fixtures/data.ts'
+import { accountOf } from '../src/app/auth-callback.ts'
+import { taskFenceKey } from '../src/features/artifacts/task-detail-read.ts'
 
 // The reader's real Studio components over the fixture API. Qualified funding and acknowledgements are synthetic.
 const REPORT = '00000000-0000-4000-8000-0000000000b1'
@@ -452,16 +455,28 @@ const taskStatusButton = (page: Page) => sheet(page).getByRole('button', { name:
 
 function taskFence(page: Page, taskId: string) {
   return page.evaluate(
-    ([projectId, id]) => {
-      const value: unknown = window.fixture?.fenceOf(['task-fence', projectId, id])
+    (key) => {
+      const value: unknown = window.fixture?.fenceOf(key)
       if (typeof value !== 'object' || value === null || !('allowedFrom' in value) || !('refusedAt' in value))
         return null
       return typeof value.allowedFrom === 'number' && typeof value.refusedAt === 'number'
         ? { allowedFrom: value.allowedFrom, refusedAt: value.refusedAt }
         : null
     },
-    [PROJECT, taskId] as const,
+    taskFenceKey({ account: accountOf(identity), projectId: PROJECT, taskId }),
   )
+}
+
+async function checkTemporaryTaskFailure(page: Page, taskId: string) {
+  const before = await taskFence(page, taskId)
+  const count = (await attempts(page, `revision-task:${taskId}`)).length
+  await page.evaluate(() => window.fixture?.failRevisionTask('unavailable'))
+  await taskStatusButton(page).click()
+  await expect(taskStatusButton(page)).toBeEnabled()
+  await expect.poll(() => attempts(page, `revision-task:${taskId}`)).toHaveLength(count + 1)
+  await expect(sheet(page).getByRole('alert')).toHaveText('Task status is unavailable to you.')
+  await expect(checkedTask(page)).toHaveCount(0)
+  expect(await taskFence(page, taskId)).toEqual(before)
 }
 
 test('synthetic revision task status · an independent refusal withholds the checked state and an older reply after reopening', async ({
@@ -487,14 +502,14 @@ test('synthetic revision task status · an independent refusal withholds the che
   expect(original).toContain('designing')
   expect(original).not.toContain('failed')
 
-  await page.evaluate(() => window.fixture?.refuseRevisionTask(true))
+  await page.evaluate(() => window.fixture?.failRevisionTask('forbidden'))
   expect(await page.evaluate((id) => window.fixture?.probeRevisionTask(id), taskId)).toBe(false)
   await expect(sheet(page).getByRole('alert')).toHaveText('Task status is unavailable to you.')
   await expect(checkedTask(page)).toHaveCount(0)
 
   await page.evaluate((recorded) => {
     window.fixture?.seedRevisionReceipts(recorded)
-    window.fixture?.refuseRevisionTask(false)
+    window.fixture?.failRevisionTask(false)
     window.fixture?.holdRevisionTask(true)
   }, forced('published'))
   await taskStatusButton(page).click()
@@ -502,7 +517,7 @@ test('synthetic revision task status · an independent refusal withholds the che
   await page.keyboard.press('Escape')
   await expect(sheet(page)).toHaveCount(0)
   await revise(page).click()
-  await page.evaluate(() => window.fixture?.refuseRevisionTask(true))
+  await page.evaluate(() => window.fixture?.failRevisionTask('forbidden'))
   await taskStatusButton(page).click()
   await expect.poll(() => readCount(page)).toHaveLength(4)
   await expect(sheet(page).getByRole('alert')).toHaveText('Task status is unavailable to you.')
@@ -517,7 +532,9 @@ test('synthetic revision task status · an independent refusal withholds the che
   await expect(sheet(page).getByRole('status')).toHaveText('Sophia accepted the revision request.')
   expect(JSON.stringify(await revisionStore(page))).toBe(original)
 
-  await page.evaluate(() => window.fixture?.refuseRevisionTask(false))
+  await checkTemporaryTaskFailure(page, taskId)
+
+  await page.evaluate(() => window.fixture?.failRevisionTask(false))
   await taskStatusButton(page).click()
   await expect(checkedTask(page)).toHaveText('The revision was published.')
   await expect(sheet(page).getByRole('alert')).toHaveCount(0)
