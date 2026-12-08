@@ -23,6 +23,7 @@ export default defineConfig({
       VITE_SUPABASE_PUBLISHABLE_KEY: '',
       VITE_SOPHIA_MANAGED_EXPLORE: '',
       VITE_SOPHIA_NATIVE_STATIC_DESIGN: '1',
+      VITE_SOPHIA_CONVERSATIONS: '1',
     },
   },
 })

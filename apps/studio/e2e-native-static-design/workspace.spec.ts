@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { ReportSource } from '@sophia/contracts'
+import { wireList } from '../fixtures/conversation-wire.ts'
 import { briefText, draft, finch, newTerms, oldTerms, reviewPath, title } from './finch.ts'
 
 const workspace = (page: Page) => page.getByRole('region', { name: 'Native static design' })
@@ -353,6 +354,7 @@ test('offers a fresh unchecked Brief after authorized research ends without star
   await expect(design.getByText(`${reason}.`, { exact: true })).toBeVisible()
   await expect(clear).toBeVisible()
   await expect(design.getByRole('button', { name: 'Read static preview' })).toHaveCount(0)
+  await expect(design.getByRole('button', { name: 'Ask Sophia about this design' })).toHaveCount(0)
 
   state.denyTaskRead = true
   await page.reload()
@@ -373,4 +375,197 @@ test('offers a fresh unchecked Brief after authorized research ends without star
   await expect(start(page)).toBeDisabled()
   await expect(confirm(page)).not.toBeChecked()
   expect(state.attempts).toHaveLength(1)
+})
+
+async function workQuestionFixtures(page: Page) {
+  const thread = {
+    id: '00000000-0000-4000-8000-0000000000c1',
+    title: 'Finch Work',
+    summary: null,
+    lastAt: '2026-12-08T10:00:00Z',
+    contributors: [],
+    sophia: false,
+    openQuestions: 0,
+    output: null,
+  }
+  const posted: Array<{ key: string | undefined; body: unknown }> = []
+  const checks: Array<string | null> = []
+  const relatedRevisionId = '00000000-0000-4000-8000-0000000000c2'
+  let available = false
+  let includeRelated = true
+  await page.route(/\/api\/v1\/projects\/[^/]+\/conversations$/, (route) =>
+    route.fulfill({ json: wireList([thread], {}, { lastShown: false, viewer: false, admin: true }) }),
+  )
+  await page.route(/\/native-static-designs\/[^/]+\/question(?:\?.*)?$/, async (route) => {
+    const request = route.request()
+    if (request.method() === 'GET') {
+      const query = new URL(request.url()).searchParams
+      expect(query.get('conversationId')).toBe(thread.id)
+      checks.push(query.get('viewedVersionId'))
+      return route.fulfill({ json: available && includeRelated ? { available, relatedRevisionId } : { available } })
+    }
+    if (request.method() !== 'POST') return route.fallback()
+    posted.push({ key: request.headers()['idempotency-key'], body: request.postDataJSON() })
+    if (posted.length === 1) return route.abort('connectionreset')
+    return route.fulfill({
+      status: 403,
+      json: { code: 'forbidden', message: 'Fixture reply egress revoked', requestId: thread.id, retry: 'never' },
+    })
+  })
+
+  return {
+    thread,
+    posted,
+    checks,
+    relatedRevisionId,
+    approve: () => {
+      available = true
+    },
+    revokeRelated: () => {
+      includeRelated = false
+    },
+  }
+}
+
+test('opens a named Work question for the verified older design and retries only its original subject', async ({
+  page,
+}) => {
+  await finch(page, { updated: true, published: true })
+  const { thread, posted, checks, relatedRevisionId, approve } = await workQuestionFixtures(page)
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+  await expect(workspace(page).getByRole('heading', { name: title })).toBeVisible()
+  await expect(workspace(page).getByRole('button', { name: 'Ask Sophia about this design' })).toHaveCount(0)
+  const older = await workspace(page).getByLabel('Displayed version').inputValue()
+  await preview(page)
+  const ask = () => workspace(page).getByRole('button', { name: 'Ask Sophia about this design' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Ask about this design in Work' })
+  const select = () => sheet.getByLabel('Existing Work conversation').selectOption({ label: thread.title })
+  await ask()
+  await expect(sheet.getByText('About version 2', { exact: false })).toBeVisible()
+  await select()
+  const question = 'Who acts first, and what is happening now?'
+  await sheet.getByLabel('Your question').fill(question)
+  await expect(sheet.getByText('An approved Work reply resource or the design evidence is unavailable.')).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Send question' })).toBeDisabled()
+  expect(posted).toEqual([])
+
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  approve()
+  await ask()
+  await select()
+  await sheet.getByLabel('Your question').fill(question)
+  await expect(sheet.getByText('the stage of its approved revision', { exact: false })).toBeVisible()
+  await sheet.getByRole('button', { name: 'Send question' }).click()
+  await expect(sheet.getByText('Send isn’t confirmed.', { exact: false })).toBeVisible()
+  expect(posted[0]?.body).toEqual({
+    conversationId: thread.id,
+    viewedVersionId: older,
+    relatedRevisionId,
+    text: question,
+  })
+
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  const version = workspace(page).getByLabel('Displayed version')
+  await version.selectOption({ label: 'Version 3' })
+  await expect(
+    workspace(page).locator('iframe.report-html-frame').contentFrame().getByText(`B2: ${draft}`),
+  ).toBeVisible()
+  await ask()
+  await expect(sheet.getByLabel('Your question')).toHaveValue('')
+  await expect(sheet.getByRole('button', { name: 'Retry Send' })).toHaveCount(0)
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  await version.selectOption({ label: 'Version 2' })
+  await ask()
+  await expect(sheet.getByLabel('Your question')).toHaveValue(question)
+  await sheet.getByRole('button', { name: 'Retry Send' }).click()
+  await expect(sheet.getByRole('alert')).toContainText('Work can’t answer about this design now.')
+  expect(posted).toHaveLength(2)
+  expect(posted[0]).toEqual(posted[1])
+  expect(checks.every((versionId) => versionId === older)).toBe(true)
+})
+
+async function personalHasNoDraft(page: Page, question: string) {
+  await page.goto('/personal')
+  await expect(page).toHaveURL(/\/personal$/u)
+  await expect(page.getByRole('dialog', { name: 'Ask about this design in Work' })).toHaveCount(0)
+  expect(
+    await page
+      .locator('textarea')
+      .evaluateAll((fields) => fields.flatMap((f) => (f instanceof HTMLTextAreaElement ? [f.value] : []))),
+  ).not.toContain(question)
+}
+
+async function escapeOnePanelAtATime(page: Page, sheet: Locator, words: Locator) {
+  const ask = workspace(page).getByRole('button', { name: 'Ask Sophia about this design' })
+  const brief = page.getByRole('complementary', { name: 'Brief', exact: true })
+  await words.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await expect(brief).toBeVisible()
+  await expect(ask).toBeFocused()
+  await ask.press('Escape')
+  await expect(brief).toBeHidden()
+  await page.locator('.panel-toggles [data-panel="brief"]').click()
+  await expect(ask).toBeVisible()
+}
+
+test('keeps unsent design question and destination through close, scope changes and reload', async ({ page }) => {
+  await page.addInitScript(() => Reflect.deleteProperty(window, 'SpeechRecognition'))
+  await finch(page, { updated: true, published: true })
+  const { thread, posted, approve, revokeRelated } = await workQuestionFixtures(page)
+  approve()
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+  await preview(page)
+  const ask = () => workspace(page).getByRole('button', { name: 'Ask Sophia about this design' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Ask about this design in Work' })
+  const words = sheet.getByLabel('Your question')
+  const destination = sheet.getByLabel('Existing Work conversation')
+  const close = () => sheet.getByRole('button', { name: 'Close' }).click()
+  const question = 'Where does this draft belong while the vessel responds?'
+  await ask()
+  await destination.selectOption({ label: thread.title })
+  await words.fill(question)
+  const send = sheet.getByRole('button', { name: 'Send question' })
+  await expect(send).toBeEnabled()
+  await escapeOnePanelAtATime(page, sheet, words)
+  await ask()
+  await expect(words).toHaveValue(question)
+  await expect(destination).toHaveValue(thread.id)
+  await close()
+
+  await page.getByRole('tab', { name: 'Chat', exact: true }).click()
+  await expect(page.getByRole('complementary', { name: 'Chat', exact: true })).toBeVisible()
+  await expect(words).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Brief', exact: true }).click()
+  const selector = workspace(page).getByLabel('Displayed version')
+  await selector.selectOption({ label: 'Version 3' })
+  await ask()
+  await expect(words).toHaveValue('')
+  await expect(destination).toHaveValue('')
+  await close()
+  await selector.selectOption({ label: 'Version 2' })
+
+  revokeRelated()
+  await page.reload()
+  await openBrief(page, true)
+  await preview(page)
+  await ask()
+  await expect(words).toHaveValue(question)
+  await expect(destination).toHaveValue(thread.id)
+  await expect(sheet.getByText('The draft’s approved context has changed.', { exact: false })).toBeVisible()
+  await expect(send).toBeDisabled()
+  await sheet.getByRole('button', { name: 'Discard draft' }).click()
+  await expect(words).toHaveValue('')
+  await expect(destination).toHaveValue('')
+  await close()
+  await ask()
+  await expect(words).toHaveValue('')
+  await expect(destination).toHaveValue('')
+  await words.fill(question)
+  await close()
+  await personalHasNoDraft(page, question)
+  expect(posted).toEqual([])
 })

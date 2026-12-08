@@ -440,6 +440,8 @@ export type NativeStaticDesignStart = { "briefRevision": number; "decisionId": s
 export type NativeStaticDesignResource = { "grantId": string; "resourceId": string; "label": string; "routeId": "research-sol-medium-v1"; "capUsd": string; "currency": "USD"; "payerLabel": string; };
 export type NativeStaticDesignPreflight = { "state": "unavailable"; } | { "state": "ready"; "resource": NativeStaticDesignResource; "termsId": string; "brief": NativeStaticDesignBrief; };
 export type NativeStaticDesignReceipt = { "id": string; "taskId": string; "brief": NativeStaticDesignBrief; "sourceDigest": string; "policies": { "craft": "static-workflow-directions-v1"; "review": "static-workflow-review-v1"; }; "resource": NativeStaticDesignResource; "termsId": string; };
+export type StaticDesignWorkAvailability = { "available": boolean; "relatedRevisionId"?: string; };
+export type StaticDesignWorkQuestion = { "conversationId": string; "viewedVersionId": string | null; "text": string; "relatedRevisionId": string | null; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -690,4 +692,6 @@ export interface Operations {
   "startNativeStaticDesign": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs"; request: NativeStaticDesignStart; response: NativeStaticDesignReceipt; };
   "readNativeStaticDesignPreflight": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/preflight"; request: undefined; response: NativeStaticDesignPreflight; };
   "readNativeStaticDesign": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}"; request: undefined; response: NativeStaticDesignReceipt; };
+  "readStaticDesignWorkAsk": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: undefined; response: StaticDesignWorkAvailability; };
+  "askStaticDesignWork": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: StaticDesignWorkQuestion; response: ConversationMessageSent; };
 }

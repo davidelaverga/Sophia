@@ -177,6 +177,12 @@
   gap: 5px 12px;
 }
 
+@media (max-width: 760px) {
+  .native-design-review-actions:has(> .native-design-work-ask) {
+    gap: 2px 8px;
+  }
+}
+
 .native-design-review-actions > .native-design-feedback {
   width: auto;
   max-width: 100%;

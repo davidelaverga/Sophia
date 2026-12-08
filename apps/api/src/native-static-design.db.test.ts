@@ -25,6 +25,9 @@ const secret = 'fixture-native-static-design-secret-32-bytes'
 const issuer = 'https://synthetic.supabase.test/auth/v1'
 const renderer = 'fixture-native-static-design-renderer'
 const route = 'research-sol-medium-v1'
+const replyRoute = 'fixture-local-design-work'
+const replyCredential = 'fixture:work-key'
+const replyResource = 'fixture:work-owner'
 const roles = ['sophia-research-md-v1', 'sophia-static-design-v1', 'sophia-static-review-v1'] as const
 const presets = {
   'sophia-research-md-v1': '176822469ce68829c75e9bc94cbb05911965b5ccfa33f1b80d856ec30cbff14c',
@@ -53,7 +56,7 @@ before(async () => {
   pool = createPool(db.apiUrl)
   worker = createPool(db.workerUrl)
   const verifyActor = createActorVerifier({ issuer, audience: 'authenticated', secret })
-  app = buildApp({ pool, verifyActor, nativeStaticDesign: true })
+  app = buildApp({ pool, verifyActor, nativeStaticDesign: true, conversations: true })
   paused = buildApp({ pool, verifyActor })
   await owner.query("SELECT sophia.register_render_runner('static-design-fixture', $1)", [runtimeTokenHash(renderer)])
 })
@@ -126,7 +129,12 @@ async function acceptBrief(projectId: string, statement = finch, supportingEntry
   return { revision, decisionId, sourceId, sha256 }
 }
 
-async function readyRuntime(projectId: string, advertised: readonly (typeof roles)[number][], spoof = false) {
+async function readyRuntime(
+  projectId: string,
+  advertised: readonly (typeof roles)[number][],
+  spoof = false,
+  withWork = false,
+) {
   const rt = await registerRuntime(db.ownerUrl, { projectId, admin: ownerId })
   const headers = {
     authorization: `Bearer ${rt.token}`,
@@ -137,7 +145,12 @@ async function readyRuntime(projectId: string, advertised: readonly (typeof role
   const runtime = (url: string, payload?: object) =>
     app.inject({ method: payload ? 'POST' : 'GET', url, headers, ...(payload ? { payload } : {}) })
   const hello = await runtime('/v1/runtime/hello', {
-    roles: advertised.map((id) => (spoof ? { id, route, presetDigest: `sha256:${id}` } : advertisedPreset(id))),
+    roles: [
+      ...advertised.map((id) => (spoof ? { id, route, presetDigest: `sha256:${id}` } : advertisedPreset(id))),
+      ...(withWork
+        ? [{ id: 'sophia-conversation-v1', route: replyRoute, presetDigest: `sha256:${'a'.repeat(64)}` }]
+        : []),
+    ],
     bundle: bundleName,
     protocolVersion: 1,
     dshVersion: '0.2.0-rc.2',
@@ -152,7 +165,7 @@ async function readyRuntime(projectId: string, advertised: readonly (typeof role
     payload: { formats: ['png'] },
   })
   assert.equal(capture.statusCode, 200, capture.body)
-  return { ...rt, runtime }
+  return { ...rt, runtime, bridge: headers['x-sophia-bridge-instance'] }
 }
 
 async function grant(projectId: string, runtimeId: string, cap = 1, approvalRef = 'approval:fixture') {
@@ -181,10 +194,23 @@ async function quoted(path: string) {
   return parseNativeStaticDesignPreflight(response.json())
 }
 
-async function setup(advertised: readonly (typeof roles)[number][] = roles, grantEnabled = true, spoof = false) {
+async function setup(
+  advertised: readonly (typeof roles)[number][] = roles,
+  grantEnabled = true,
+  spoof = false,
+  withWork = false,
+) {
   const { projectId } = await seedProject(db.ownerUrl, { admin: ownerId, viewers: [viewerId] })
-  const brief = await acceptBrief(projectId)
-  const rt = await readyRuntime(projectId, advertised, spoof)
+  const source = withWork
+    ? await missionWrite(`/api/v1/projects/${projectId}/mission/entries`, {
+        kind: 'blocker',
+        epistemic: 'reported',
+        text: 'Approved Finch note: A assigns on shore immediately. B1 requires vessel acknowledgement first.',
+      })
+    : null
+  assert.ok(!withWork || source?.entryId)
+  const brief = await acceptBrief(projectId, finch, source?.entryId ? [source.entryId] : undefined)
+  const rt = await readyRuntime(projectId, advertised, spoof, withWork)
   const grantId = grantEnabled ? await grant(projectId, rt.runtimeId) : randomUUID()
   const path = `/api/v1/projects/${projectId}/native-static-designs`
   const quote = await quoted(path)
@@ -575,3 +601,421 @@ async function publishResearch(
   })
   assert.equal(submit.statusCode, 200, submit.body)
 }
+
+async function workFixture() {
+  const w = await setup(roles, true, false, true)
+  const admitted = await request(w.path, { payload: w.payload })
+  assert.equal(admitted.statusCode, 202, admitted.body)
+  const receipt = parseNativeStaticDesignReceipt(admitted.json())
+  await owner.query("SELECT sophia.set_conversation_settings($1,'enabled','fixture:design-work')", [w.projectId])
+  await owner.query('SELECT sophia.conversation_new_lineage($1,$2::jsonb)', [
+    w.projectId,
+    {
+      unit: 'calls_tokens',
+      routeId: replyRoute,
+      credentialRef: replyCredential,
+      ownerResourceRef: replyResource,
+      approvalRef: 'fixture:ordinary-work',
+      expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      maxCallsPerReply: 1,
+      totalCallCap: 4,
+      replyTokenCap: 12000,
+      totalTokenCap: 48000,
+      subjects: [ownerId],
+    },
+  ])
+  const conversations = `/api/v1/projects/${w.projectId}/conversations`
+  const started = await request(conversations, {
+    payload: { title: 'Finch Work', text: 'The accepted design is in progress.', askSophia: false },
+  })
+  assert.equal(started.statusCode, 202, started.body)
+  const conversationId = started.json<{ conversation: { id: string } }>().conversation.id
+  const path = `${w.path}/${receipt.id}/question`
+  return {
+    ...w,
+    receipt,
+    path,
+    conversationId,
+    answerable: (version?: string) =>
+      request(`${path}?conversationId=${conversationId}${version ? `&viewedVersionId=${version}` : ''}`),
+    ask: (viewedVersionId: string | null, key: string = randomUUID(), server = app) =>
+      request(path, {
+        payload: {
+          conversationId,
+          viewedVersionId,
+          relatedRevisionId: null,
+          text: 'Who acts first on Finch, what is displayed, and which work is running?',
+        },
+        key,
+        server,
+      }),
+    qualify: async (viewedVersionId: string | null = null) => {
+      const { rows } = await owner.query<{ id: string }>(
+        `INSERT INTO sophia.static_design_work_egress(project_id,actor_id,design_request_id,grant_lineage,grant_revision,
+          runtime_id,route_id,owner_resource_ref,approval_ref,expires_at,viewed_version_id)
+         SELECT g.project_id,$2,$3,g.lineage_id,g.grant_revision,$4,g.route_id,g.owner_resource_ref,'fixture:scoped-design-work',
+           now()+interval '10 minutes',$5 FROM sophia.conversation_grants g WHERE g.project_id=$1 AND g.current RETURNING id`,
+        [w.projectId, ownerId, receipt.id, w.rt.runtimeId, viewedVersionId],
+      )
+      assert.ok(rows[0])
+      return rows[0].id
+    },
+  }
+}
+
+async function collectWork(w: Awaited<ReturnType<typeof workFixture>>) {
+  const collected = await w.rt.runtime('/v1/runtime/commands?after=0&waitMs=0')
+  assert.equal(collected.statusCode, 200, collected.body)
+  return collected
+    .json<{ commands: Array<{ command: RuntimeCommand }> }>()
+    .commands.map(({ command }) => command)
+    .filter((command) => command.kind === 'create' && command.payload.role === 'sophia-conversation-v1')
+}
+
+function dispatchWork() {
+  assert.ok(db.assemblerUrl)
+  return dispatchOnce(worker, { workerId: 'native-design-work-fixture', batchSize: 50, assemblerUrl: db.assemblerUrl })
+}
+
+async function waitForWork(w: Awaited<ReturnType<typeof workFixture>>) {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    await dispatchWork()
+    const commands = await collectWork(w)
+    if (commands.length > 0) return commands
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  }
+  throw new Error('The real Work dispatcher did not produce a command')
+}
+
+interface WorkFragment {
+  kind: string
+  item?: string
+  id: string
+  role?: string
+  sha256?: string
+  value?: { taskId: string; designStage?: string }
+}
+
+async function workContextProof(projectId: string, replyId: string) {
+  const { rows } = await owner.query<{
+    body: string
+    renderer: string
+    earlierCount: string
+    validatedEarlier: string
+    included: number
+    fromSeq: string | null
+    coverage: { messages: { included: number }; sources?: { included: number } }
+    fragments: WorkFragment[]
+    sources: Array<{ kind: string; sourceId: string; sha256: string }>
+    messages: Array<{ id: string; role: string; sha256: string }>
+    contextHash: string
+    recomputedHash: string
+  }>(
+    `SELECT x.body,x.renderer,x.earlier_count AS "earlierCount",k.earlier_count AS "validatedEarlier",
+      x.included,x.from_seq AS "fromSeq",x.coverage,x.fragments,x.context_hash AS "contextHash",
+      evidence.sources,evidence.messages,encode(sha256(convert_to(h.value::text,'UTF8')),'hex') AS "recomputedHash"
+     FROM sophia.conversation_reply_contexts x
+     JOIN sophia.conversation_assembly_claims k USING (project_id,reply_id,attempt)
+     CROSS JOIN LATERAL (SELECT
+       (SELECT jsonb_agg(jsonb_build_object('kind',kind,'sourceId',source_id,'sha256',sha256) ORDER BY source_id)
+        FROM sophia.conversation_reply_sources WHERE (project_id,reply_id,attempt)=(x.project_id,x.reply_id,x.attempt)) AS sources,
+       (SELECT jsonb_agg(jsonb_build_object('id',message_id,'role',role,'sha256',body_sha256) ORDER BY seq)
+        FROM sophia.conversation_reply_messages WHERE (project_id,reply_id,attempt)=(x.project_id,x.reply_id,x.attempt)) AS messages) evidence
+     CROSS JOIN LATERAL (SELECT jsonb_build_object('replyId',x.reply_id,'attempt',x.attempt,
+      'compiler',x.compiler,'renderer',x.renderer,'predicate',x.predicate,
+      'textSha256',encode(sha256(convert_to(x.body,'UTF8')),'hex'),'byteLength',octet_length(convert_to(x.body,'UTF8')),
+      'revisions',jsonb_build_object('mission',x.mission_revision,'ledger',x.ledger_revision,
+       'eligibility',x.eligibility_revision,'audience',x.audience_revision,'erasure',x.erasure_revision),
+      'cutoffSeq',x.cutoff_seq,'earlierCount',x.earlier_count,
+      'sources',(SELECT coalesce(jsonb_agg(jsonb_build_array(kind,ref_id,source_id,sha256,eligibility_revision)
+         ORDER BY kind,ref_id),'[]') FROM sophia.conversation_reply_sources WHERE (project_id,reply_id,attempt)=(x.project_id,x.reply_id,x.attempt)),
+      'messages',(SELECT jsonb_agg(jsonb_build_array(message_id,seq,role,body_sha256) ORDER BY seq)
+        FROM sophia.conversation_reply_messages WHERE (project_id,reply_id,attempt)=(x.project_id,x.reply_id,x.attempt)))
+      || CASE WHEN x.renderer='sophia.static-design-work-context.v1' THEN jsonb_build_object('coverage',x.coverage,'fragments',x.fragments)
+       ELSE '{}'::jsonb END AS value) h
+     WHERE (x.project_id,x.reply_id)=($1,$2) AND x.state='recorded'`,
+    [projectId, replyId],
+  )
+  const record = rows[0]
+  assert.ok(record)
+  return record
+}
+
+async function assertScopedContext(
+  w: Awaited<ReturnType<typeof workFixture>>,
+  saved: { reply: { id: string }; message: { id: string; text: string } },
+  packet: string,
+  version: { id: string; artifact_id: string; source_id: string; source_hash: string },
+  designTaskId: string,
+) {
+  const recorded = await workContextProof(w.projectId, saved.reply.id)
+  assert.equal(recorded.body, packet)
+  assert.equal(recorded.contextHash, recorded.recomputedHash)
+  assert.equal(recorded.renderer, 'sophia.static-design-work-context.v1')
+  assert.deepEqual(
+    [recorded.validatedEarlier, recorded.earlierCount, recorded.included, recorded.fromSeq],
+    ['1', '0', 0, null],
+  )
+  assert.deepEqual(recorded.coverage.messages, {
+    read: 0,
+    included: 0,
+    omitted: 0,
+    fromSeq: null,
+    cutoffSeq: 2,
+    askIncluded: 1,
+  })
+  assert.deepEqual(recorded.messages, [
+    { id: saved.message.id, role: 'ask', sha256: createHash('sha256').update(saved.message.text).digest('hex') },
+  ])
+  const { rows } = await owner.query<{ frozen_sources: Array<{ sourceId: string; sha256: string }> }>(
+    'SELECT frozen_sources FROM sophia.native_static_design_requests WHERE (project_id,id)=($1,$2)',
+    [w.projectId, w.receipt.id],
+  )
+  assert.ok(rows[0])
+  const sources = [...rows[0].frozen_sources, { sourceId: version.source_id, sha256: version.source_hash }]
+    .map((source) => ({ ...source, kind: 'static_design' }))
+    .toSorted((a, b) => a.sourceId.localeCompare(b.sourceId))
+  assert.deepEqual(recorded.sources, sources)
+  assert.deepEqual(recorded.coverage.sources, { included: sources.length })
+  const included = recorded.fragments.filter((entry) => entry.item === 'static_design_source')
+  assert.equal(included[0]?.id, version.source_id)
+  assert.deepEqual(
+    included
+      .map(({ id, sha256 }) => ({ sourceId: id, sha256, kind: 'static_design' }))
+      .toSorted((a, b) => a.sourceId.localeCompare(b.sourceId)),
+    sources,
+  )
+  assert.deepEqual(
+    recorded.fragments.find((entry) => entry.item === 'ask'),
+    { kind: 'item', item: 'ask', id: saved.message.id },
+  )
+  assert.deepEqual(
+    recorded.fragments.find((entry) => entry.item === 'static_design_selection'),
+    {
+      kind: 'item',
+      item: 'static_design_selection',
+      id: w.receipt.id,
+      versionId: version.id,
+      artifactId: version.artifact_id,
+      sourceSha256: version.source_hash,
+      versionNumber: 1,
+    },
+  )
+  const stage = recorded.fragments.find((entry) => entry.item === 'static_design_stage')
+  assert.equal(stage?.value?.taskId, designTaskId)
+  assert.equal(stage?.value?.designStage, 'designing')
+  assert.ok(
+    recorded.fragments.every(
+      (entry) => !('text' in entry) && !['message', 'mission', 'constraint', 'pending'].includes(entry.item ?? ''),
+    ),
+  )
+}
+
+describe('A80 explicit design questions in Work', () => {
+  it('uses the exact older displayed version, approved note and linked current Design on the real Work dispatch path', async () => {
+    const w = await workFixture()
+    assert.deepEqual((await w.answerable()).json(), { available: false })
+    assert.equal((await w.ask(null, 'before-approval')).statusCode, 403)
+
+    const research = await queue(w.rt.runtime, roles[0])
+    await publishResearch(w, research)
+    const design = await queue(w.rt.runtime, roles[1])
+    const detail = await w.rt.runtime('/v1/runtime/design/context', design)
+    assert.equal(detail.statusCode, 200, detail.body)
+    const designTaskId = detail.json<{ taskId: string }>().taskId
+    const { rows } = await owner.query<{ id: string; artifact_id: string; source_id: string; source_hash: string }>(
+      `SELECT v.id,v.artifact_id,v.source_id,v.source_hash FROM sophia.jobs j
+       JOIN sophia.artifacts a ON (a.project_id,a.id)=(j.project_id,j.artifact_id)
+       JOIN sophia.artifact_versions v ON (v.project_id,v.id)=(a.project_id,a.stable_version_id)
+       WHERE j.project_id=$1 AND j.id=$2`,
+      [w.projectId, w.receipt.taskId],
+    )
+    const old = rows[0]
+    assert.ok(old)
+    const newer = randomUUID()
+    await owner.query(
+      `INSERT INTO sophia.artifact_versions(project_id,id,artifact_id,parent_id,source_id,source_hash,goal_id,goal_revision,
+        authority_epoch,state,version_number)
+       SELECT v.project_id,$3,v.artifact_id,v.id,(s).id,(s).sha256,v.goal_id,v.goal_revision,v.authority_epoch,'stable',2
+        FROM sophia.artifact_versions v CROSS JOIN LATERAL
+          (SELECT sophia.put_text_source(v.project_id,$4,'text/markdown','# Newer B2 canary must not enter this packet') AS s) src
+        WHERE v.project_id=$1 AND v.id=$2`,
+      [w.projectId, old.id, newer, ownerId],
+    )
+    await owner.query("UPDATE sophia.artifact_versions SET state='superseded' WHERE project_id=$1 AND id=$2", [
+      w.projectId,
+      old.id,
+    ])
+    await owner.query('UPDATE sophia.artifacts SET stable_version_id=$3 WHERE project_id=$1 AND id=$2', [
+      w.projectId,
+      old.artifact_id,
+      newer,
+    ])
+    await acceptBrief(w.projectId, 'Updated project mission outside the original scoped source qualification.')
+    await w.qualify(old.id)
+    assert.deepEqual((await w.answerable(old.id)).json(), { available: true })
+    assert.deepEqual((await w.answerable(newer)).json(), { available: false })
+    assert.deepEqual((await w.answerable(randomUUID())).json(), { available: false })
+    const sent = await w.ask(old.id, 'older-selection')
+    assert.equal(sent.statusCode, 202, sent.body)
+    assert.equal((await w.ask(old.id, 'older-selection', paused)).body, sent.body)
+    assert.equal((await w.ask(newer, 'older-selection')).statusCode, 409)
+    const workPage = await request(`/api/v1/conversations/${w.conversationId}/messages`)
+    assert.equal(workPage.statusCode, 200, workPage.body)
+    assert.match(workPage.body, /Who acts first on Finch/)
+    const commands = await waitForWork(w)
+    assert.equal(commands.length, 1)
+    const command = commands[0]!
+    const packet = command.payload.text ?? ''
+    assert.match(packet, /Explicit design question context/)
+    assert.match(packet, /Approved Finch note/)
+    assert.ok(packet.includes(old.id) && packet.includes(old.source_hash))
+    assert.ok(packet.includes(designTaskId) && packet.includes('Phase: designing'))
+    assert.match(packet, /## Project member question/)
+    assert.match(packet, /### Source .* \(accepted_brief_source\)\nSHA-256 .*\n> Approved Finch note/)
+    assert.doesNotMatch(
+      packet,
+      /What this reply may read|The accepted design is in progress|Updated project mission outside/,
+    )
+    assert.ok(!packet.includes(newer) && !packet.includes('Newer B2 canary'))
+    await assertScopedContext(w, sent.json(), packet, old, designTaskId)
+    assert.equal(command.payload.route, replyRoute)
+    const lease = {
+      attemptId: command.binding.attemptId,
+      commandId: command.commandId,
+      authorityEpoch: command.binding.authorityEpoch,
+      leaseId: w.rt.bridge,
+    }
+    const claim = await w.rt.runtime('/v1/runtime/conversation/claim', lease)
+    assert.equal(claim.statusCode, 200, claim.body)
+    assert.deepEqual(claim.json(), { result: 'first' })
+    await owner.query("UPDATE sophia.design_tasks SET state='reviewing' WHERE project_id=$1 AND job_id=$2", [
+      w.projectId,
+      designTaskId,
+    ])
+    const go = await w.rt.runtime('/v1/runtime/conversation/go', lease)
+    assert.equal(go.statusCode, 403, go.body)
+    const repeatedClaim = await w.rt.runtime('/v1/runtime/conversation/claim', lease)
+    assert.equal(repeatedClaim.statusCode, 200, repeatedClaim.body)
+    assert.deepEqual(repeatedClaim.json(), { result: 'refused', code: 'already_claimed' })
+    const expiredPacket = await w.rt.runtime('/v1/runtime/commands?after=0&waitMs=0')
+    assert.equal(expiredPacket.statusCode, 200, expiredPacket.body)
+    const scrubbed = expiredPacket
+      .json<{ commands: Array<{ command: { commandId: string; payload: unknown } }> }>()
+      .commands.find((row) => row.command.commandId === command.commandId)
+    assert.deepEqual(scrubbed?.command.payload, { scrubbed: true })
+    const reservations = await owner.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM sophia.conversation_reservations WHERE project_id=$1',
+      [w.projectId],
+    )
+    assert.equal(reservations.rows[0]?.count, 0)
+  })
+
+  it('does not attach the selected design evidence or live stage to an ordinary Work question', async () => {
+    const w = await workFixture()
+    await w.qualify()
+    const sent = await request(`/api/v1/conversations/${w.conversationId}/messages`, {
+      payload: { text: 'What is happening with the fictional Finch work?', askSophia: true },
+    })
+    assert.equal(sent.statusCode, 202, sent.body)
+    const commands = await waitForWork(w)
+    assert.equal(commands.length, 1)
+    const packet = commands[0]?.payload.text ?? ''
+    assert.match(packet, /What is happening with the fictional Finch work/)
+    assert.match(packet, /The accepted design is in progress/)
+    assert.doesNotMatch(packet, /Explicit design question context|Approved Finch note/)
+    assert.ok(!packet.includes(w.receipt.taskId) && !packet.includes(w.receipt.id))
+    const recorded = await workContextProof(w.projectId, sent.json<{ reply: { id: string } }>().reply.id)
+    assert.equal(recorded.renderer, 'sophia.conversation-context.v1')
+    assert.equal(recorded.body, packet)
+    assert.equal(recorded.contextHash, recorded.recomputedHash)
+    assert.equal(recorded.coverage.messages.included, 1)
+    assert.deepEqual(
+      recorded.messages.map(({ role }) => role),
+      ['earlier', 'ask'],
+    )
+    assert.ok(recorded.sources.some((source) => source.kind === 'mission' && source.sourceId === w.brief.sourceId))
+  })
+
+  it('refuses a first claim for an authorized-polled create after a committed egress revocation', async () => {
+    const w = await workFixture()
+    const egress = await w.qualify()
+    const sent = await w.ask(null, 'cached-create')
+    assert.equal(sent.statusCode, 202, sent.body)
+    const [cached] = await waitForWork(w)
+    assert.ok(cached && cached.kind === 'create' && cached.payload.text?.includes('Approved Finch note'))
+    const lease = {
+      attemptId: cached.binding.attemptId,
+      commandId: cached.commandId,
+      authorityEpoch: cached.binding.authorityEpoch,
+      leaseId: w.rt.bridge,
+    }
+
+    await owner.query('SELECT sophia.revoke_static_design_work_egress($1,$2)', [w.projectId, egress])
+    assert.deepEqual((await w.answerable()).json(), { available: false })
+    for (let replay = 0; replay < 2; replay += 1) {
+      const claim = await w.rt.runtime('/v1/runtime/conversation/claim', lease)
+      assert.equal(claim.statusCode, 403, claim.body)
+      assert.doesNotMatch(claim.body, /Approved Finch note/)
+    }
+    const { rows } = await owner.query<{ claimed: boolean; reserved: boolean }>(
+      `SELECT EXISTS(SELECT 1 FROM sophia.conversation_executions WHERE project_id=$1 AND attempt_id=$2) AS claimed,
+        EXISTS(SELECT 1 FROM sophia.conversation_reservations WHERE project_id=$1) AS reserved`,
+      [w.projectId, lease.attemptId],
+    )
+    assert.deepEqual(rows, [{ claimed: false, reserved: false }])
+    const original = await w.ask(null, 'cached-create')
+    assert.equal(original.statusCode, 202, original.body)
+    assert.equal(original.body, sent.body)
+  })
+
+  it('refuses staged context after a source withdrawal or egress revocation and preserves the original send receipt', async () => {
+    for (const cause of ['withdrawal', 'revoke'] as const) {
+      const w = await workFixture()
+      const egress = await w.qualify()
+      const sent = await w.ask(null, 'original')
+      assert.equal(sent.statusCode, 202, sent.body)
+      await dispatchWork()
+      if (cause === 'revoke') {
+        await owner.query('SELECT sophia.revoke_static_design_work_egress($1,$2)', [w.projectId, egress])
+      } else {
+        const { rows } = await owner.query<{ id: string }>(
+          `SELECT id FROM sophia.mission_entries WHERE project_id=$1 AND kind='blocker' LIMIT 1`,
+          [w.projectId],
+        )
+        assert.ok(rows[0])
+        const path = `/api/v1/projects/${w.projectId}/mission/entries/${rows[0].id}/withdrawal`
+        const preview = await request(path)
+        assert.equal(preview.statusCode, 200, preview.body)
+        const found = preview.json<MissionWithdrawalPreview>()
+        const withdrawn = await request(path, {
+          payload: {
+            previewToken: found.previewToken,
+            expectedAffected: {
+              entryIds: found.entries.map(({ id }) => id),
+              decisions: found.decisions.map(({ id, revision }) => ({ id, revision })),
+            },
+          },
+        })
+        assert.equal(withdrawn.statusCode, 202, withdrawn.body)
+      }
+      const replyId = sent.json<{ reply: { id: string } }>().reply.id
+      let dispatched: string | undefined
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        await dispatchWork()
+        const outbox = await owner.query<{ state: string }>(
+          "SELECT state FROM sophia.outbox WHERE project_id=$1 AND conversation_reply_id=$2 AND destination='native.create'",
+          [w.projectId, replyId],
+        )
+        dispatched = outbox.rows[0]?.state
+        if (dispatched === 'denied' || dispatched === 'superseded') break
+        await new Promise((resolve) => setTimeout(resolve, 200))
+      }
+      assert.ok(dispatched === 'denied' || dispatched === 'superseded', dispatched)
+      assert.deepEqual(await collectWork(w), [])
+      assert.deepEqual((await w.answerable()).json(), { available: false })
+      assert.equal((await w.ask(null, 'fresh')).statusCode, 403)
+      assert.equal((await w.ask(null, 'original')).statusCode, 202)
+    }
+  })
+})
