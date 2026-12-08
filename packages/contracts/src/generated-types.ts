@@ -435,6 +435,11 @@ export type WorkKnowledgeSourceReceipt = { "projectId": string; "artifactId": st
 export type WorkGitHubSourceReceipt = { "repositoryId": string; "commitSha": string; "path": string; "startLine": number; "endLine": number; "fetchedAt": string; "permalink": string; "provider": "synthetic_github_v1" | "github_contents_loopback_v1" | "github_contents_public_https_v1"; "connectionId"?: string; "blobSha"?: string; "httpStatus"?: 200; };
 export type WorkSourceReceipts = { "version": 1; "knowledge": WorkKnowledgeSourceReceipt; "github": WorkGitHubSourceReceipt; };
 export type WorkSourceExcerpt = { "github": WorkGitHubSourceReceipt; "excerpt": string; };
+export type NativeStaticDesignBrief = { "revision": number; "decisionId": string; "sourceId": string; "sha256": string; };
+export type NativeStaticDesignStart = { "briefRevision": number; "decisionId": string; "grantId": string; "termsId": string; };
+export type NativeStaticDesignResource = { "grantId": string; "resourceId": string; "label": string; "routeId": "research-sol-medium-v1"; "capUsd": string; "currency": "USD"; "payerLabel": string; };
+export type NativeStaticDesignPreflight = { "state": "unavailable"; } | { "state": "ready"; "resource": NativeStaticDesignResource; "termsId": string; "brief": NativeStaticDesignBrief; };
+export type NativeStaticDesignReceipt = { "id": string; "taskId": string; "brief": NativeStaticDesignBrief; "sourceDigest": string; "policies": { "craft": "static-workflow-directions-v1"; "review": "static-workflow-review-v1"; }; "resource": NativeStaticDesignResource; "termsId": string; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -682,4 +687,7 @@ export interface Operations {
   "readFounderBuildVerification": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}/verifications"; request: undefined; response: FounderBuildVerificationAccess; };
   "recordFounderBuildVerification": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}/verifications"; request: FounderBuildVerificationRequest; response: FounderBuildVerification; };
   "getWorkSourceExcerpt": { method: "GET"; path: "/api/v1/conversations/{conversationId}/messages/{answerId}/source-excerpt"; request: undefined; response: WorkSourceExcerpt; };
+  "startNativeStaticDesign": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs"; request: NativeStaticDesignStart; response: NativeStaticDesignReceipt; };
+  "readNativeStaticDesignPreflight": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/preflight"; request: undefined; response: NativeStaticDesignPreflight; };
+  "readNativeStaticDesign": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}"; request: undefined; response: NativeStaticDesignReceipt; };
 }
