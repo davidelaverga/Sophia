@@ -27,7 +27,7 @@
 import { citedReads, releaseCited } from './cited-text-data.ts'
 import '@fontsource-variable/geist/wght.css'
 import '@fontsource-variable/geist-mono/wght.css'
-import type { Goal, GoalCommand } from '@sophia/contracts'
+import type { DesignEditReceipt, Goal, GoalCommand } from '@sophia/contracts'
 import type { ChatCaption } from '@sophia/contracts/room-chat'
 import { OFFERED } from './invitations-data.ts'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -37,6 +37,8 @@ import { accountOf } from '../src/app/auth-callback.ts'
 import { changesOf, ownerOf } from '../src/features/conversation/held-pages.ts'
 import { PersonalLocked, forgetPersonalReads } from '../src/app/account-cache.ts'
 import { setSignedIn } from '../src/app/signed-in.ts'
+import { nativeTaskRead } from '../src/features/artifacts/task-detail.ts'
+import { watchRevisionAccess } from '../src/app/revision-retention.ts'
 import { lockKey, OPEN } from '../src/features/personal/lock.ts'
 import { useLock } from '../src/features/personal/useLock.ts'
 import { Toast, useToast } from '../src/app/Toast.tsx'
@@ -47,6 +49,7 @@ import { AccountMenu } from '../src/app/AccountMenu.tsx'
 import { PrivacySheet } from '../src/features/personal/PlaceDialogs.tsx'
 import type { View } from '../src/app/route.ts'
 import { ShortcutScope } from '../src/app/shortcuts.ts'
+import { RevisionAdmissionContext } from '../src/features/artifacts/revision-draft.ts'
 import { ProjectShell } from '../src/features/studio/ProjectShell.tsx'
 import { rememberWelcome } from '../src/features/access/welcome.ts'
 import '../src/app/theme.css'
@@ -201,6 +204,13 @@ interface Fixture {
   failEdit: () => void
   /** While on, requests to revise the page wait for their replies; off, they answer. */
   holdEdit: (on: boolean) => void
+  /** The next recorded revision loses its acknowledgement. */
+  loseEditReply: () => void
+  revisionReceipts: () => [string, DesignEditReceipt][]
+  seedRevisionReceipts: (receipts: [string, DesignEditReceipt][]) => void
+  holdRevisionTask: (on: boolean) => void
+  failRevisionTask: (failure: 'forbidden' | 'unavailable' | false) => void
+  probeRevisionTask: (taskId: string) => Promise<boolean>
   /** The next read of the earlier discussion fails, as an unavailable API's (discussion-earlier.md). */
   failEarlier: () => void
   /** The next host control fails, as an unreachable room server's (host-controls.md). */
@@ -889,6 +899,10 @@ const project = {
   // `token=late`: the call's token answers 1.5 s late, so the call goes live after the room has drawn (press-answers).
   tokenLate: query.get('token') === 'late',
   failEdit: false,
+  editReplyLost: false,
+  editReceipts: new Map<string, DesignEditReceipt>(),
+  revisionTaskFailure: false as 'forbidden' | 'unavailable' | false,
+  revisionTaskHeld: null as (() => void)[] | null,
   editHeld: null as (() => void)[] | null,
   failEarlier: false,
   failHost: false,
@@ -955,6 +969,7 @@ const project = {
   researchFinished: false,
   textTampered: query.get('tamper') === 'text',
   // The demo's page is published, unless `design=designing` asks for it still being designed.
+  revisionPdf: query.get('revision-pdf') === '1',
   designed: query.get('designed') === 'on' || (DEMO && query.get('design') !== 'designing'),
   designing: query.get('design') === 'designing',
   pageTampered: query.get('tamper') === 'html',
@@ -1006,6 +1021,7 @@ const project = {
   targetsFail: query.get('targetsRead') === 'fail',
   carriedElsewhere: query.get('carried') === 'elsewhere',
   reportsElsewhere: query.get('reports') === 'elsewhere',
+  reportIdCollision: query.has('report-id-collision'),
   cardAhead: query.get('card') === 'ahead',
   projectsHeld: query.get('projects') === 'hold' ? waiting() : null,
   membershipHeld: query.get('membership') === 'hold' ? waiting() : null,
@@ -1264,6 +1280,30 @@ window.fixture = {
     project.editHeld = on ? [] : null
     if (!on) for (const reply of held) reply()
   },
+  loseEditReply: () => {
+    project.editReplyLost = true
+  },
+  revisionReceipts: () => [...project.editReceipts],
+  seedRevisionReceipts: (receipts) => {
+    project.editReceipts = new Map(receipts)
+  },
+  holdRevisionTask: (on) => {
+    const held = project.revisionTaskHeld ?? []
+    project.revisionTaskHeld = on ? [] : null
+    if (!on) for (const release of held) release()
+  },
+  failRevisionTask: (failure) => {
+    project.revisionTaskFailure = failure
+  },
+  probeRevisionTask: (taskId) =>
+    nativeTaskRead(
+      PROJECT,
+      taskId,
+      identity,
+    )({ client: queryClient }).then(
+      () => true,
+      () => false,
+    ),
   failEarlier: () => {
     project.failEarlier = true
   },
@@ -2120,6 +2160,21 @@ if (query.get('said') === 'home')
 
 /** The page's reads, which `forgetAccount` clears as App clears them. */
 const queryClient = new QueryClient()
+watchRevisionAccess(queryClient, accountOf(identity))
+
+// A12 exposes no such admission read today. The fixture supplies one explicitly to exercise the admitted UI states.
+const revisionAdmission =
+  query.get('revise') === 'qualified'
+    ? {
+        actorId: membership.actorId,
+        projectId: PROJECT,
+        artifactId: REPORT,
+        versionId: versionId(1),
+        payer: 'Fixture research grant',
+        cap: '$2.00',
+        enforcement: 'Hard limit in the fixture',
+      }
+    : null
 
 createRoot(root).render(
   <StrictMode>
@@ -2129,7 +2184,9 @@ createRoot(root).render(
       <p className="fixture-label" role="note" data-demo={DEMO || undefined}>
         {DEMO ? DEMO_LABEL : 'Fixture — no API, no call'}
       </p>
-      <Kept>{(background) => <Project background={background} />}</Kept>
+      <RevisionAdmissionContext.Provider value={revisionAdmission}>
+        <Kept>{(background) => <Project background={background} />}</Kept>
+      </RevisionAdmissionContext.Provider>
     </QueryClientProvider>
   </StrictMode>,
 )

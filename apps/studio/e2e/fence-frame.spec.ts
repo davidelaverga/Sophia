@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { identity } from '../fixtures/data.ts'
+import { accountOf } from '../src/app/auth-callback.ts'
+import { taskFenceKey } from '../src/features/artifacts/task-detail-read.ts'
 
 // R-C1 P1 r4307481560 (controlled room fixture, synthetic people and words, the app's real components, owned readers
 // and QueryClient): after a permitted render, TanStack's observer delivery is held (the app's own notifyManager, as
@@ -16,6 +19,7 @@ declare global {
 const PROJECT = '00000000-0000-4000-8000-0000000000aa'
 const REPORT = '00000000-0000-4000-8000-0000000000b1'
 const DESIGN_TASK = '00000000-0000-4000-8000-0000000000e2'
+const DESIGN_FENCE = taskFenceKey({ account: accountOf(identity), projectId: PROJECT, taskId: DESIGN_TASK })
 const FIRST = 'The first version of a labelled fixture report.'
 
 /** Holds every observer delivery on the app's own @tanstack/react-query module instance (updates-refusal.spec). */
@@ -129,13 +133,13 @@ test('fence frame · task: refused while observer delivery is held, no frame sho
   await expect
     .poll(
       async () => {
-        const f = await fenced(page, ['task-fence', PROJECT, DESIGN_TASK])
+        const f = await fenced(page, DESIGN_FENCE)
         return f.refusedAt > f.allowedFrom && f.held > 0
       },
       { timeout: 10_000 },
     )
     .toBe(true)
-  const marker = await fenced(page, ['task-fence', PROJECT, DESIGN_TASK])
+  const marker = await fenced(page, DESIGN_FENCE)
   const trace = await frames(page, 3, 'task')
   await info.attach('task-frames.json', {
     body: JSON.stringify({ marker, trace }, null, 1),

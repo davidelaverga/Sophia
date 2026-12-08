@@ -5,6 +5,8 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { Sheet } from '../../app/Sheet.tsx'
 import { canInvite } from '../access/useAccess.ts'
 import { TaskRow } from '../artifacts/TaskList.tsx'
+import { TaskRefused } from '../artifacts/TaskRefused.tsx'
+import { nativeTaskDetailKey, useOwnedTaskDetail } from '../artifacts/task-detail.ts'
 import { useDocumentViewer } from '../artifacts/viewer-context.ts'
 import { TaskCard } from '../conversation/TaskCard.tsx'
 import { CopyLink } from '../resources/CopyLink.tsx'
@@ -112,12 +114,68 @@ function WorkDetail({ work, ...props }: Shared & { work: Extract<WorkspaceRow, {
 interface DetailProps extends Shared {
   row: WorkspaceRow
   refreshHuman: () => void
+  readEpoch?: number | undefined
 }
 
-export function WorkspaceTaskDetail({ row, refreshHuman, ...props }: DetailProps) {
+export function WorkspaceNativeRefusal({
+  taskId,
+  artifactId,
+  projectId,
+  identity,
+  onClose,
+  returnTo,
+}: Pick<Shared, 'projectId' | 'identity' | 'onClose' | 'returnTo'> & {
+  taskId: string
+  artifactId?: string | undefined
+}) {
   const report = useDocumentViewer()?.shown
+  if (artifactId && report === artifactId) return null
+  return createPortal(
+    <WorkspaceSheet title="Task unavailable" onClose={onClose} returnTo={returnTo}>
+      <TaskRefused {...{ taskId, projectId, identity }} />
+    </WorkspaceSheet>,
+    document.body,
+  )
+}
+
+function NativeDetail({
+  row,
+  readEpoch,
+  ...props
+}: Shared & { row: Extract<WorkspaceRow, { kind: 'native' }>; readEpoch: number | undefined }) {
+  const { projectId, identity, membership, onClose, returnTo } = props
+  const { task } = row
+  const report = useDocumentViewer()?.shown
+  // Brief cards normally read only on expansion. A selected native task always checks its own authority.
+  const { refused } = useOwnedTaskDetail({
+    queryKey: nativeTaskDetailKey(projectId, task, identity.name, readEpoch),
+    projectId,
+    taskId: task.id,
+    identity,
+  })
   // The reader is under the sheet’s layer. Suspend the task while its own report is open and keep its address.
-  if (row.kind === 'native' && report && report === row.task.artifactId) return null
+  if (report && report === task.artifactId) return null
+  if (refused) return <WorkspaceNativeRefusal {...props} taskId={task.id} artifactId={task.artifactId} />
+  return createPortal(
+    <WorkspaceSheet
+      title={row.title}
+      onClose={onClose}
+      returnTo={returnTo}
+      actions={<CopyLink href={() => addressOf(task.id, TASK)} />}
+    >
+      <div className="workspace-task-detail">
+        <GoalLink {...props} />
+        <ul className="task-list">
+          <TaskCard {...{ task, projectId, identity, readEpoch }} canAct={canInvite(membership)} />
+        </ul>
+      </div>
+    </WorkspaceSheet>,
+    document.body,
+  )
+}
+
+export function WorkspaceTaskDetail({ row, refreshHuman, readEpoch, ...props }: DetailProps) {
+  if (row.kind === 'native') return <NativeDetail {...props} row={row} readEpoch={readEpoch} />
   if (row.kind === 'work') return <WorkDetail work={row} {...props} />
   const { projectId, identity, membership, board, onClose, returnTo } = props
   return createPortal(
@@ -148,11 +206,6 @@ export function WorkspaceTaskDetail({ row, refreshHuman, ...props }: DetailProps
               artifactId={null}
               onStale={refreshHuman}
             />
-          </ul>
-        )}
-        {row.kind === 'native' && (
-          <ul className="task-list">
-            <TaskCard task={row.task} projectId={projectId} identity={identity} canAct={canInvite(membership)} />
           </ul>
         )}
       </div>

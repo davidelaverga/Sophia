@@ -3,7 +3,7 @@
 // feed carries it to every member's chat; this page reads the snapshot again at once. On its way or sent with no reply,
 // it is kept in the tab (held-in-tab.ts), so a reload offers it again under its key (reliability-held-on-reload.md).
 import { useQueryClient } from '@tanstack/react-query'
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { ContributionReceipt } from '@sophia/contracts'
 import { ApiError } from '../../api/client.ts'
 import { submitContribution } from '../../api/conversation.ts'
@@ -12,7 +12,6 @@ import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { keepHeld, readHeld, type HeldAt } from '../../app/held-in-tab.ts'
 import { snapshotKey } from '../studio/useProjectFeed.ts'
-import { barTarget, type Target } from './discussion-view.ts'
 import type { MentionsUnderWay } from './MentionPicker.tsx'
 
 /** A message's first words, for the line that says which one wasn't confirmed. */
@@ -146,9 +145,14 @@ export function useRoomMessage(
   projectId: string,
   identity: Identity,
   draft: string,
-  onDraft: (text: string) => void,
+  onDraft: (text: string, replyTo: string | null) => void,
   /** The entry it answers (A20) and the members it names (A37), when there are. */
-  { reply = NO_REPLY, mentions = NO_MENTIONS }: { reply?: ReplyUnderWay; mentions?: MentionsUnderWay } = {},
+  {
+    reply = NO_REPLY,
+    mentions = NO_MENTIONS,
+    allowed = true,
+    mayRestore = true,
+  }: { reply?: ReplyUnderWay; mentions?: MentionsUnderWay; allowed?: boolean; mayRestore?: boolean } = {},
 ) {
   // Whether the last send was refused for good (not merely unanswered): its words then go back to the bar.
   const refused = useRef(false)
@@ -157,9 +161,9 @@ export function useRoomMessage(
   const [failed, setFailed] = useState<readonly RoomMessage[]>([])
   const write = useRoomWrite(projectId, identity, refused)
   // The draft and the reply as they are now: read after the answer, never from the press's render.
-  const latest = useRef({ draft, reply, mentions })
+  const latest = useRef({ draft, reply, mentions, onDraft, mayRestore })
   useLayoutEffect(() => {
-    latest.current = { draft, reply, mentions }
+    latest.current = { draft, reply, mentions, onDraft, mayRestore }
   })
   const unknown = write.state.status === 'unknown' ? write.state.args : null
   /**
@@ -170,17 +174,23 @@ export function useRoomMessage(
    * they are never lost.
    */
   const send = async (again?: RoomMessage) => {
+    if (!allowed) return
     const message = toSend(again, write.state, { draft, reply, mentions })
     if (!message) return
     refused.current = false
-    if (!again && latest.current.draft.trim() === message.text) onDraft('')
+    if (!again && latest.current.draft.trim() === message.text) onDraft('', message.replyTo)
     const ok = (await write.send(message)) !== undefined
-    const next = afterSend(ok, wasRefused(refused), latest.current.draft.trim() === '', again !== undefined)
+    const next = afterSend(
+      ok,
+      wasRefused(refused),
+      latest.current.mayRestore && latest.current.draft.trim() === '',
+      again !== undefined,
+    )
     // The row it came from, by the message itself: a row's Try again whose reply was lost goes again from the line
     // above the bar (`unknown`), the same message, and its row goes when that lands.
     if (next.letGoRow) setFailed((was) => was.filter((m) => m !== message))
     if (next.goes === 'recorded') recorded(message, latest.current)
-    if (next.goes === 'bar') onDraft(message.text)
+    if (next.goes === 'bar') latest.current.onDraft(message.text, message.replyTo)
     if (next.goes === 'row') setFailed((was) => [...was, message])
   }
   const words = unknown
@@ -196,32 +206,5 @@ export function useRoomMessage(
     /** The admission as it stands, and the refused messages kept off the bar: the rows on their way (pendingOf). */
     admission: write.state,
     failed,
-  }
-}
-
-/**
- * Who the bar writes to (discussion-view.ts). The target is fixed once something is written, or when the person
- * switches; an emptied bar follows Sophia's availability again, unless the person chose.
- */
-export function useBarTarget(sophiaReady: boolean, draft: string, field: RefObject<HTMLTextAreaElement | null>) {
-  const [chosen, setChosen] = useState<{ target: Target; by: 'written' | 'switched' } | null>(null)
-  const [wasReady, setWasReady] = useState(sophiaReady)
-  const bar = barTarget(chosen?.target ?? null, sophiaReady)
-  const written = draft.trim() !== ''
-  if (written && !chosen) setChosen({ target: bar.target, by: 'written' })
-  // An empty bar keeps only what the person switched to, and only while it is offered: nothing is held with nothing in
-  // it, and when Sophia can take messages again (a new conversation), it starts on her as it always does.
-  const back = sophiaReady && !wasReady
-  if (sophiaReady !== wasReady) setWasReady(sophiaReady)
-  if (!written && chosen && (chosen.by === 'written' || bar.held || back)) setChosen(null)
-  const choose = (target: Target) => setChosen({ target, by: 'switched' })
-  return {
-    ...bar,
-    choose,
-    /** A held message moved to the room: the pressed link goes with the line, the focus goes back to the bar. */
-    moveToRoom: () => {
-      choose('room')
-      field.current?.focus({ preventScroll: true })
-    },
   }
 }

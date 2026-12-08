@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Goal } from '@sophia/contracts'
 import { expect, test, type Page } from '@playwright/test'
+import { DESIGNED } from '../fixtures/report-data.ts'
 import { assignment, goal, item, plan, view } from '../src/features/work/planning/board-samples.ts'
 import { readBoardView, type BoardDecision, type BoardView } from '../src/features/work/planning/board-view.ts'
 
@@ -346,6 +348,62 @@ test('workspace tasks · the linked report takes focus and its task reopens on r
   await expect(task).toHaveCount(0)
   await reader.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(task).toBeVisible()
+})
+
+test('workspace tasks · a completed research task keeps its report loading state and Markdown output', async ({
+  page,
+}) => {
+  await page.goto('/room.html?place=work&hold=task')
+  const task = page.getByRole('button', { name: /^Research report/ })
+  await expect(task).toContainText('Complete')
+  await task.click()
+  const detail = page.getByRole('dialog', { name: 'Research report' })
+  await expect(detail).toContainText('Reading its report…')
+  await expect(detail).not.toContainText('Researching')
+  await page.evaluate(() => window.fixture?.releaseTask())
+  await expect(detail.getByRole('button', { name: 'Open fixture-report-v1.md, Markdown' })).toBeVisible()
+  await expect(detail.getByRole('button', { name: /HTML page/ })).toHaveCount(0)
+})
+
+test('workspace tasks · retrying a failed project board restores work to the filtered collection', async ({ page }) => {
+  await page.goto('/room.html?demo=1&place=work&boardRead=fail')
+  const notice = page.getByRole('status').filter({ hasText: 'Project work can’t be read right now.' })
+  const work = cards(page).filter({ hasText: 'Review the first-week report' })
+  await expect(notice).toBeVisible({ timeout: 20_000 })
+  await expect(work).toHaveCount(0)
+  await page.evaluate(() => window.fixture?.failBoard(false))
+  await notice.getByRole('button', { name: 'Try again' }).click()
+  await expect(notice).toHaveCount(0)
+  await expect(work).toBeVisible()
+})
+
+test('workspace tasks · the research task opens its designed report with exact download bytes and revision controls', async ({
+  page,
+}) => {
+  await page.goto('/room.html?place=work&designed=on')
+  const card = page.getByRole('button', { name: /^Research report/ })
+  await card.focus()
+  await page.keyboard.press('Enter')
+  const task = page.getByRole('dialog', { name: 'Research report' })
+  const output = task.getByRole('button', { name: 'Open fixture-report-v1.html, HTML page' })
+  await expect(output).toContainText('design checked')
+  await screenshot(page, 'flagged-research-detail.png')
+  const saved = page.waitForEvent('download')
+  await task.getByRole('button', { name: 'Download fixture-report-v1.html, HTML page' }).click()
+  const download = await saved
+  expect(download.suggestedFilename()).toBe('fixture-report-v1.html')
+  expect(await readFile(await download.path(), 'utf8')).toBe(DESIGNED.text)
+  await output.click()
+  const reader = page.getByRole('complementary', { name: 'Fixture report' })
+  const frame = reader.locator('iframe')
+  await expect(frame).toHaveAttribute('sandbox', '')
+  await expect(frame).toHaveAttribute('srcdoc', DESIGNED.text)
+  await expect(task).toHaveCount(0)
+  await reader.getByRole('button', { name: 'Revise with Sophia…' }).click()
+  const revision = page.getByRole('dialog', { name: 'Revise with Sophia' })
+  await expect(revision.getByText('Version 1', { exact: true })).toBeVisible()
+  await expect(revision.getByRole('textbox', { name: 'What to change' })).toBeVisible()
+  await expect(revision.getByRole('button', { name: 'Ask Sophia' })).toBeDisabled()
 })
 
 test('workspace tasks · a mismatched review result leaves its verdict unverified', async ({ page }) => {

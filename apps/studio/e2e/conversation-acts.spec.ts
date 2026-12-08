@@ -6,7 +6,7 @@ test.use({ timezoneId: 'UTC', locale: 'en-US', permissions: ['clipboard-read', '
 const PAGE = '/room.html?place=conversations&conversations=1'
 const open = (page: Page) => page.getByRole('region', { name: 'Open conversation' })
 const messages = (page: Page) => open(page).locator('.conv-messages > li')
-const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this question with the team' })
+const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this conversation' })
 
 test.afterEach(async ({ page }) => {
   expect(await page.evaluate(() => [...(window.fixture?.unexpected ?? [])])).toEqual([])
@@ -293,7 +293,7 @@ test('acts · in a run of one’s own messages, the later one’s acts lie over 
   page,
 }) => {
   await page.goto(PAGE)
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   for (const words of ['One more thing', 'and another']) {
     await field(page).fill(words)
     await page.keyboard.press('Enter')
@@ -388,7 +388,7 @@ test('acts · a run’s message saying it copied keeps its row clear of the mess
   page,
 }) => {
   await page.goto(PAGE)
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   for (const words of ['One more thing', 'and another', 'and a last one']) {
     await field(page).fill(words)
     await page.keyboard.press('Enter')
@@ -427,7 +427,7 @@ test('acts · a run’s message saying a long thing (an earlier copy landed) kee
     })
   })
   await page.goto(PAGE)
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   for (const words of ['ok', 'yes', 'and a last one']) {
     await field(page).fill(words)
     await page.keyboard.press('Enter')

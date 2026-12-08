@@ -4,8 +4,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 const PAGE = '/room.html?place=conversations&conversations=1'
 const open = (page: Page) => page.getByRole('region', { name: 'Open conversation' })
-const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this question with the team' })
-const sophia = (page: Page) => open(page).getByRole('checkbox', { name: 'Ask Sophia' })
+const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this conversation' })
+const sophia = (page: Page) => open(page).getByRole('radio', { name: 'Message Sophia' })
 const hint = (page: Page) => open(page).locator('.next-ask')
 const messages = (page: Page) => open(page).locator('.conv-messages > li')
 
@@ -16,7 +16,7 @@ test.afterEach(async ({ page }) => {
 /** The conversation open, «Ask Sophia» off, the field focused. */
 async function quiet(page: Page) {
   await page.goto(PAGE)
-  await sophia(page).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await expect(sophia(page)).not.toBeChecked()
   await field(page).focus()
 }
@@ -37,7 +37,7 @@ test('question · «?» with Sophia off: the key cap stands, Tab asks her too, t
   await expect(field(page)).toHaveValue('What should we cut first?')
   await expect(field(page)).toBeFocused()
   await expect(hint(page)).toHaveCount(0)
-  await expect(open(page).getByText('Sophia will answer')).toBeVisible()
+  await expect(open(page).getByText(/Requests a reply from Sophia/)).toBeVisible()
   await page.keyboard.press('Enter')
   // Her answer comes after the question: the newest message is hers.
   await expect

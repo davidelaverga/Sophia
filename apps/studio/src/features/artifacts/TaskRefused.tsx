@@ -2,9 +2,9 @@
 // again sets out the task's own GET (created if no reader holds it), stamped as every task read is. No automatic retry.
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { getNativeTask } from '../../api/conversation.ts'
 import type { Identity } from '../../app/dev-identity.ts'
-import { taskQueryOf, taskRead } from './task-detail-read.ts'
+import { nativeTaskRead } from './task-detail.ts'
+import { taskQueryOf } from './task-detail-read.ts'
 
 export function TaskRefused({
   projectId,
@@ -27,7 +27,7 @@ export function TaskRefused({
       client.refetchQueries({ predicate: ofTask }),
       client.fetchQuery({
         queryKey: ['native-task', projectId, taskId, 'again', identity.name],
-        queryFn: taskRead(projectId, taskId, () => getNativeTask(identity.token, projectId, taskId)),
+        queryFn: nativeTaskRead(projectId, taskId, identity),
         staleTime: 0,
       }),
     ])

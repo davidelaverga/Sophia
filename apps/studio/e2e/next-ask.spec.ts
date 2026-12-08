@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test'
 test.use({ timezoneId: 'UTC', locale: 'en-US' })
 
 const PAGE = '/room.html?place=conversations&conversations=1'
-const DEFAULT = 'Continue this question with the team'
+const DEFAULT = 'Continue this conversation'
 const PROPOSAL_ASK = 'Should we go with “Map first, list second”?'
 const open = (page: Page) => page.getByRole('region', { name: 'Open conversation' })
 const messages = (page: Page) => open(page).locator('.conv-messages > li')
@@ -78,12 +78,12 @@ test('next ask · Tab puts the words in the field with «Ask Sophia» on, the fo
 }) => {
   await page.goto(PAGE)
   await askAndWait(page, 'Sum it up')
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).focus()
   await page.keyboard.press('Tab')
   await expect(field(page)).toHaveValue(PROPOSAL_ASK)
   await expect(field(page)).toBeFocused()
-  await expect(open(page).getByRole('checkbox', { name: 'Ask Sophia' })).toBeChecked()
+  await expect(open(page).getByRole('radio', { name: 'Message Sophia' })).toBeChecked()
   await expect(hint(page)).toHaveCount(0)
   await page.keyboard.press('Enter')
   await answered(page, PROPOSAL_ASK)

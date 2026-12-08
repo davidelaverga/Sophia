@@ -4,6 +4,7 @@ import { EmptyState, Icon, Skeleton } from '@sophia/ui'
 import type { Identity } from '../../app/dev-identity.ts'
 import { TASKS } from '../../app/tasks.ts'
 import { ProjectNewTask } from '../artifacts/PassageTask.tsx'
+import { TaskRefused } from '../artifacts/TaskRefused.tsx'
 import { useNearScreen } from '../explore/useNearScreen.ts'
 import { linkedId, showInAddress } from '../resources/link.ts'
 import { useAddressed } from '../resources/useAddressed.ts'
@@ -13,15 +14,15 @@ import {
   FILTERS,
   canonicalRows,
   humanRow,
-  nativeRow,
   proposedGoalFor,
   rowKey,
   taskCollection,
   type WorkspaceRow,
 } from './planning/workspace-rows.ts'
 import { TaskSearch } from './TaskSearch.tsx'
-import { PREFIX, WorkspaceGoalDetail, WorkspaceTaskDetail } from './WorkspaceTaskDetail.tsx'
+import { PREFIX, WorkspaceGoalDetail, WorkspaceNativeRefusal, WorkspaceTaskDetail } from './WorkspaceTaskDetail.tsx'
 import { useWorkspaceHumanTasks } from './workspace-human-tasks.ts'
+import { useWorkspaceNativeTasks } from './workspace-native-tasks.ts'
 import './workspace-tasks.css'
 
 interface Props {
@@ -159,6 +160,25 @@ function TaskResults({
       </div>
     )
   })
+}
+
+function UnavailableTasks({
+  ids,
+  projectId,
+  identity,
+  filter,
+  query,
+}: Pick<Props, 'projectId' | 'identity'> & { ids: string[]; filter: WorkspaceTaskFilterV1; query: string }) {
+  if (ids.length === 0 || filter !== 'all' || query.trim()) return null
+  return (
+    <ul className="workspace-task-list" aria-label="Unavailable tasks">
+      {ids.map((taskId) => (
+        <li key={taskId} className="workspace-task-unavailable">
+          <TaskRefused {...{ taskId, projectId, identity }} />
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 function NoMatches({
@@ -389,11 +409,27 @@ function useProjection(props: Props, current: Selection | null, query: string) {
   )
   const goals = new Map(snapshot?.goals.map((goal) => [goal.id, goal.title]))
   const humanRows = membership ? human.tasks.map((t) => humanRow(t, membership.actorId)) : []
-  const rows = canonicalRows([...board.rows, ...humanRows, ...(snapshot?.work.map(nativeRow) ?? [])])
+  const { native, unavailable, nativeRows } = useWorkspaceNativeTasks(
+    projectId,
+    identity,
+    board.viewerId !== null,
+    snapshot?.work,
+  )
+  const rows = canonicalRows([...board.rows, ...humanRows, ...nativeRows])
   const collection = taskCollection(rows, query, goals)
   const loading = boardReading || human.loading || !snapshot
   const boardPartial = incompleteBoard(board, boardFailed)
-  return { human, goals, rows, collection, loading, boardPartial, partial: boardPartial || human.failed || human.more }
+  return {
+    human,
+    native,
+    unavailable,
+    goals,
+    rows,
+    collection,
+    loading,
+    boardPartial,
+    partial: boardPartial || human.failed || human.more || unavailable.length > 0,
+  }
 }
 
 function contextOf(current: Selection, detail: WorkspaceRow | undefined, board: ServedTaskBoard) {
@@ -402,6 +438,8 @@ function contextOf(current: Selection, detail: WorkspaceRow | undefined, board: 
   if (current.kind === 'work') return { goalId: proposedGoalFor(board.goals, current.id), proposedTaskId: current.id }
   return {}
 }
+
+const nativeAddress = (current: Selection) => current.kind === 'native' || current.kind === 'work'
 
 function SelectedDetail({
   current,
@@ -415,12 +453,26 @@ function SelectedDetail({
 }) {
   if (!current) return null
   const { snapshot, membership, onSelect, entry } = props
-  const { rows, human, loading, boardPartial } = model
+  const { rows, human, native, loading, boardPartial } = model
+  const onClose = () => onSelect(null)
+  if (nativeAddress(current) && native.refused(current.id)) {
+    const artifactId = snapshot?.work.find((task) => task.id === current.id)?.artifactId
+    return <WorkspaceNativeRefusal {...props} taskId={current.id} onClose={onClose} artifactId={artifactId} />
+  }
   const detail = detailOf(rows, current, membership, human)
   const { goalId, proposedTaskId } = contextOf(current, detail, props.board)
   const goal = snapshot?.goals.find((g) => g.id === goalId)
-  const shared = { ...props, goal, onClose: () => onSelect(null) }
-  if (detail) return <WorkspaceTaskDetail key={rowKey(detail)} {...shared} row={detail} refreshHuman={human.onStale} />
+  const shared = { ...props, goal, onClose }
+  if (detail)
+    return (
+      <WorkspaceTaskDetail
+        key={rowKey(detail)}
+        {...shared}
+        row={detail}
+        refreshHuman={human.onStale}
+        readEpoch={native.epoch(detail.id)}
+      />
+    )
   if (goal)
     return <WorkspaceGoalDetail key={goal.id} {...shared} goal={goal} entry={entry} proposedTaskId={proposedTaskId} />
   if (current.kind === 'human' ? !human.namedMissing : loading || boardPartial) return null
@@ -445,7 +497,7 @@ export function WorkspaceTasks(props: Props) {
     filters.current?.querySelector('button')?.focus()
   }
   const model = useProjection(props, current, query)
-  const { human, goals, rows, collection, loading, boardPartial, partial } = model
+  const { human, unavailable, goals, rows, collection, loading, boardPartial, partial } = model
   const visible = collection[filter]
   return (
     <section className="workspace-tasks" aria-labelledby="workspace-tasks-title">
@@ -472,6 +524,7 @@ export function WorkspaceTasks(props: Props) {
           live={board.coverage !== 'unavailable'}
         />
       )}
+      <UnavailableTasks ids={unavailable} {...{ projectId, identity, filter, query }} />
       {!loading && visible.length === 0 && (
         <NoMatches {...{ filter, query, partial, onAll: showAll, onOpenStudio: props.onOpenStudio }} />
       )}

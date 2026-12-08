@@ -11,6 +11,7 @@ import { answerDecision, commandWork, operationReceipt, readBoard, workResult } 
 import { retryRead } from '../../../app/account-cache.ts'
 import { tokenSubject } from '../../../app/auth-callback.ts'
 import type { Identity } from '../../../app/dev-identity.ts'
+import { TASKS } from '../../../app/tasks.ts'
 import type { Feed } from '../../../projectors/projection.ts'
 import type { Resource } from '../../resources/resource.ts'
 import { closedDoor } from '../../studio/project-door.ts'
@@ -252,13 +253,16 @@ function reviewEntry(context: TaskBoardContext, goal: Goal, refresh: () => void)
   const pending = pendingAdmission(board, goal.id, viewerId, now)
   if (pending)
     return (
-      <Decision
-        decision={pending}
-        people={people}
-        now={now}
-        viewerId={viewerId}
-        onDecide={board?.coverage !== 'unavailable' ? ports.decide : undefined}
-      />
+      <>
+        {!TASKS && <ReviewProposalRecovery {...{ projectId, identity, goal }} />}
+        <Decision
+          decision={pending}
+          people={people}
+          now={now}
+          viewerId={viewerId}
+          onDecide={board?.coverage !== 'unavailable' ? ports.decide : undefined}
+        />
+      </>
     )
   return (
     <ReviewSources
@@ -295,7 +299,7 @@ function composeTaskBoard(context: TaskBoardContext, rows: readonly WorkspaceRow
 export function useServedWork({ projectId, identity, feed, actorId, canAct, enabled }: ServedFor): ServedWork {
   const read = useBoard(projectId, identity, feed, enabled)
   const board = useMemo(
-    () => (read.stale && read.view ? { ...read.view, coverage: 'unavailable' as const } : read.view),
+    () => (TASKS && read.stale && read.view ? { ...read.view, coverage: 'unavailable' as const } : read.view),
     [read.stale, read.view],
   )
   const now = useBoardClock(board)
@@ -324,6 +328,7 @@ export function useServedWork({ projectId, identity, feed, actorId, canAct, enab
     if (!board) return []
     return boardRows(board, { resources: NO_RESOURCES, people, viewerId, project: projectId }, now, canAct)
   }, [board, people, viewerId, projectId, now, canAct])
-  const taskBoard = composeTaskBoard(context, rows)
-  return { plans, taskBoard, entry, boardReading: read.reading, boardFailed: read.failed, retryBoard: read.retry }
+  const taskBoard = TASKS ? composeTaskBoard(context, rows) : undefined
+  const boardFailed = read.failed && (TASKS || read.view === null)
+  return { plans, taskBoard, entry, boardReading: read.reading, boardFailed, retryBoard: read.retry }
 }

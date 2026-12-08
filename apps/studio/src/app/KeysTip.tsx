@@ -22,8 +22,9 @@ import { useMedia } from './useMedia.ts'
 /** No keyboard to speak of: a phone or a tablet. */
 const TOUCH = '(hover: none)'
 
-/** What a person works with: what the tip must never sit over. */
-const CONTROLS = 'button, a[href], input, textarea, select, [tabindex]:not([tabindex="-1"]), [role="button"]'
+/** Controls and explanations a person needs to read before acting. */
+const TIP_PROTECTED =
+  'button, a[href], input, textarea, select, [tabindex]:not([tabindex="-1"]), [role="button"], [data-tip-clear]'
 
 /** The caret in a field: `?` is a letter there, and typing already goes somewhere. */
 const fieldFocused = () => {
@@ -34,10 +35,10 @@ const fieldFocused = () => {
 /** The field on screen that takes stray typing now, if any. */
 const sinkNow = () => typingSink(document.querySelectorAll<HTMLElement>('[data-typing-sink]'))
 
-/** A control on screen, outside the tip, whose box its box meets. */
-function coversControl(tip: HTMLElement): boolean {
+/** A protected element on screen, outside the tip, whose box its box meets. */
+function coversPage(tip: HTMLElement): boolean {
   const box = tip.getBoundingClientRect()
-  return [...document.querySelectorAll<HTMLElement>(CONTROLS)].some(
+  return [...document.querySelectorAll<HTMLElement>(TIP_PROTECTED)].some(
     (el) => !tip.contains(el) && meets(box, el.getBoundingClientRect()) && onScreen(el),
   )
 }
@@ -96,7 +97,7 @@ function useClear(on: boolean, tip: RefObject<HTMLDivElement | null>, clear: Cle
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
         const el = tip.current
-        setNow(!!el && clear(() => coversControl(el)))
+        setNow(!!el && clear(() => coversPage(el)))
       })
     }
     read()

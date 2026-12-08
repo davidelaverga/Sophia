@@ -43,10 +43,11 @@ const BACK: Record<Exclude<Unsent, 'erased'>, string> = {
 export type SendOutcome = 'sent' | Unsent
 
 /** Until the space has loaded nothing is sent; without a companion the field says Sophia can't answer here. */
-type ComposerState = 'loading' | 'ready' | 'unavailable'
+type ComposerState = 'loading' | 'checking' | 'ready' | 'unavailable'
 
 const PLACEHOLDER: Record<ComposerState, string> = {
   loading: 'Write to Sophia…',
+  checking: 'Write to Sophia…',
   ready: 'Write to Sophia…',
   unavailable: 'Sophia can’t answer here yet',
 }
@@ -345,7 +346,7 @@ function Field({ field, text, state, placeholder, counted, onChange, onSend }: F
       // No maxLength: it counts UTF-16 units, not characters. Past the most, the count says how far over (Count).
       placeholder={placeholder}
       value={text}
-      disabled={state !== 'ready'}
+      disabled={state === 'loading' || state === 'unavailable'}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -371,6 +372,7 @@ interface Props {
    * called off. */
   hidden: boolean
   state: ComposerState
+  destination?: React.ReactNode
   /** A message is on its way, from the field or a way to start: the next waits in the field. */
   busy: boolean
   /**
@@ -625,7 +627,7 @@ export function PersonalComposer(props: Props) {
   const field = useRef<HTMLTextAreaElement>(null)
   const dictation = useVoice(draft, field, hidden)
   useEffect(() => onListening(dictation.listening), [dictation.listening, onListening])
-  const { online, ready, waiting: offline } = useWaiting(state, behind)
+  const { online, ready, waiting: offline } = useWaiting(state, behind || hidden)
   const send = useSend(account, draft, ready, busy, onSend)
   useHanded(props, ready, send, draft)
   // Offline, a way's words wait as a draft: the line says offline while it is, and the draft once back.
@@ -641,6 +643,7 @@ export function PersonalComposer(props: Props) {
         void send()
       }}
     >
+      {props.destination}
       {/* Why dictation stopped leads until the next attempt or the next word written (dictation-and-notify-said.md). */}
       <Over
         note={offline ? OFFLINE_WAITS : (dictation.said ?? handedWaiting(props) ?? note)}

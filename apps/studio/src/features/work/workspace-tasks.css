@@ -89,6 +89,17 @@
   min-width: 0;
 }
 
+.workspace-task-unavailable {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.workspace-task-unavailable .goal-outcome {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .workspace-task-card {
   display: grid;
   width: 100%;

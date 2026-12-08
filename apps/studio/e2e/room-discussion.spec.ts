@@ -47,6 +47,7 @@ test('discussion · out of Sophia’s conversation, the bar writes to the room, 
   await expect(page.locator('.chat-start-note')).toHaveCount(0)
   await expect(target(page)).toHaveText('To the room')
   await expect(bar(page)).toHaveAttribute('placeholder', 'Message the room…')
+  await expect(bar(page)).toHaveAccessibleDescription(/Room discussion · Visible to project members/)
   await bar(page).fill('The deck is in Resources.')
   await bar(page).press('Enter')
   await expect(discussion(page).getByText('The deck is in Resources.')).toBeVisible()
@@ -61,6 +62,7 @@ test('discussion · holding the floor with Sophia, the switch says where each me
 }) => {
   await enter(page, 'exchange=open')
   await expect(target(page)).toHaveText(/^To Sophia/)
+  await expect(bar(page)).toHaveAccessibleDescription(/Live exchange.*typed reply goes to you/)
   await bar(page).fill('A question for Sophia.')
   await bar(page).press('Enter')
   await expect.poll(() => toSophia(page)).toEqual(['chat'])
@@ -331,7 +333,7 @@ test('discussion · a message begun for Sophia is held when she can’t take it,
     window.fixture?.failToken()
     window.fixture?.drop()
   })
-  await expect(page.getByText('Sophia can’t take this message now. Send it to the room instead?')).toBeVisible()
+  await expect(page.getByText('Your draft is held for its original exchange.')).toBeVisible()
   await expect(target(page)).toHaveText(/^To Sophia/)
   await bar(page).press('Enter')
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled()
@@ -406,7 +408,7 @@ test('discussion · back in Sophia’s conversation, the bar is hers again; an e
   })
   // Nothing written: nothing is held, and the bar writes to the room meanwhile.
   await expect(target(page)).toHaveText(/^To the room/)
-  await expect(page.getByText('Sophia can’t take this message now.', { exact: false })).toHaveCount(0)
+  await expect(page.getByText('Your draft is held for its original exchange.', { exact: false })).toHaveCount(0)
   await page.getByRole('button', { name: 'Join in text to chat with Sophia' }).click()
   await expect(target(page)).toHaveText(/^To Sophia/)
 })
@@ -461,4 +463,47 @@ test('discussion · to Sophia the most is 2000; switched to the room, the same w
   await expect(target(page)).toHaveText(/^To the room/)
   await expect(count(page)).toHaveCount(0)
   await expect(send(page)).toBeEnabled()
+})
+
+test('discussion · older tab drafts have no assumed recipient and require a deliberate room choice', async ({
+  page,
+}) => {
+  await enter(page, 'people=2&floor=1')
+  await bar(page).fill('A draft recovered from the previous Studio.')
+  await expect.poll(() => draftsInTab(page)).toHaveLength(1)
+  await page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((entry) => entry.startsWith('sophia.drafts.v1:'))
+    if (key) sessionStorage.setItem(key, JSON.stringify('A draft recovered from the previous Studio.'))
+  })
+  await reenter(page)
+  await expect(bar(page)).toHaveValue('A draft recovered from the previous Studio.')
+  await expect(bar(page)).toHaveAccessibleDescription(/Choose who receives this recovered draft/)
+  await expect(send(page)).toBeDisabled()
+  await bar(page).press('Enter')
+  expect(await toRoom(page)).toEqual([])
+  expect(await toSophia(page)).toEqual([])
+  await page.getByRole('button', { name: 'Choose room discussion' }).click()
+  await expect(bar(page)).toBeFocused()
+  await bar(page).press('Enter')
+  await expect(discussion(page).getByText('A draft recovered from the previous Studio.')).toBeVisible()
+  expect(await toRoom(page)).toEqual(['contribution:discuss'])
+})
+
+test('discussion · after reload an unacknowledged live packet stays uncertain and offers no replay', async ({
+  page,
+}) => {
+  await enter(page, 'exchange=open')
+  await bar(page).fill('Live question with an unconfirmed reply')
+  await bar(page).press('Enter')
+  await expect.poll(() => toSophia(page)).toEqual(['chat'])
+  await expect(bar(page)).toHaveValue('')
+  await reenter(page)
+  await expect(page.getByText('Not confirmed: a previous typed message to Sophia may have arrived.')).toBeVisible()
+  await expect(bar(page)).toHaveValue('')
+  await bar(page).press('Enter')
+  expect(await toSophia(page)).toEqual([])
+  expect(await toRoom(page)).toEqual([])
+  await page.getByRole('button', { name: 'Dismiss', exact: true }).click()
+  await expect(bar(page)).toBeFocused()
+  await expect(page.getByText('Not confirmed: a previous typed message to Sophia may have arrived.')).toHaveCount(0)
 })
