@@ -141,6 +141,7 @@ import {
   briefNotice,
   LONG_TITLE,
   REPORT,
+  DESIGN_TASK,
   designingTask,
   researchNotice,
   revisedNotice,
@@ -2199,7 +2200,11 @@ if (query.get('said') === 'home')
 const queryClient = new QueryClient()
 const nativeDesignDelivery =
   query.get('fence') === 'task'
-    ? taskFenceDelivery(queryClient, nativeTaskDetailKey(PROJECT, designingTask('published').task, identity.name))
+    ? taskFenceDelivery(
+        queryClient,
+        nativeTaskDetailKey(PROJECT, designingTask('published').task, identity.name),
+        taskFenceKey({ account: accountOf(identity), projectId: PROJECT, taskId: DESIGN_TASK }),
+      )
     : undefined
 watchRevisionAccess(queryClient, accountOf(identity))
 
