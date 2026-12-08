@@ -24,3 +24,24 @@ Each push needs automatic Code Review and evidence for the commits it introduced
 The source register names 188 Git blobs at the starting commit. All matched. Five supplemental Personal-runtime entries use study-copy SHA-256 values that differ from the checkout. Use the actual pinned Git files for those five reads. The supplied archive has SHA-256 `c3ea6f2189bcf5c349f8596821ab0569d80302b5a937e141d52ae877835d70e0`. All 64 file entries in its manifest matched. Keep private account and production-test material in the owner's evidence store.
 
 The independent baseline run and M1 contract preparation are underway. M2 source mapping can proceed concurrently. Record actual deployment identities per service. The production Studio serves the starting main commit. The first implementation PR depends on completion of the automatic review qualification, including a push while review of its predecessor is pending. Main's required status enforcement was off at intake and the repository ruleset list was empty.
+
+## Automatic review qualification
+
+The repository setting showed **All PRs**, with automatic review enabled and the personal trigger set to **On every push** for the publishing account. Each row introduced a single commit. The independent source reviewer examined all four cumulative revisions before publication. The hosted service manages its own model and effort.
+
+| Push | Automatic trigger | Observed coverage |
+| --- | --- | --- |
+| `710f5d7a7` | PR opened | Completed on this head at 00:18:58 UTC, 8 December. |
+| `482d217d0` | New commits | Completed on this head at 00:20:48 UTC. |
+| `68673b4c8` | New commits | Running at 00:21:13 UTC. The next push arrived during this review. A second automatic review compared this same commit directly with its original parent and completed at 00:24:01 UTC. |
+| `f8ffcf041` | New commits | Completed on this head at 00:22:15 UTC. |
+
+GitHub's editable summary exposed the newer head before it exposed any completion for the original intermediate run. The separate one-commit comparison provides an identifiable review of that exact change. For implementation, publish one source-reviewed commit at a time and wait for its hosted completion before updating that PR. Reconcile any overlapping update from its own evidence. The repository reported no active branch protection or rulesets at intake. The integrator checks coverage and CI against the actual final head.
+
+[Qualification PR and review history](https://github.com/davidelaverga/Sophia/pull/612#issuecomment-7500500406) · [Isolated intermediate-commit receipt](https://github.com/davidelaverga/Sophia/pull/613#issuecomment-7500617364)
+
+## M1 implementation baseline
+
+Signed-in production testing reproduced the unavailable saved Work ask, zero-count Tasks filters that still showed completed work, and a revision form that omitted the report title, version and funding evidence. The tested Work draft survived the inspected navigation. A retained older PDF kept its version after reload. Studio displayed the revised Brief and Result wording. The room was empty. Personal required reauthentication. Keep the affected paths and the limitations in the test record.
+
+Studio served `65a8df1ce`. The API identified `93ae706b9` and reported ready. Render listed live worker, runtime host and media bridge deployments from `1658cd175`. The last operator schema readback was through migration 0147 on 7 December. Current backend configuration and per-project gates require separate evidence. The product work is local. No milestone has a release or app acceptance for its changes.
