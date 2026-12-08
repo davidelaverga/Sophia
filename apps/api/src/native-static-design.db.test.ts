@@ -50,14 +50,18 @@ let worker: pg.Pool
 let app: FastifyInstance
 let paused: FastifyInstance
 
-before(async () => {
-  db = await createTestDatabase()
-  owner = createPool(db.ownerUrl)
+function openServers() {
   pool = createPool(db.apiUrl)
   worker = createPool(db.workerUrl)
   const verifyActor = createActorVerifier({ issuer, audience: 'authenticated', secret })
   app = buildApp({ pool, verifyActor, nativeStaticDesign: true, conversations: true })
   paused = buildApp({ pool, verifyActor })
+}
+
+before(async () => {
+  db = await createTestDatabase()
+  owner = createPool(db.ownerUrl)
+  openServers()
   await owner.query("SELECT sophia.register_render_runner('static-design-fixture', $1)", [runtimeTokenHash(renderer)])
 })
 
@@ -672,14 +676,15 @@ async function collectWork(w: Awaited<ReturnType<typeof workFixture>>) {
     .filter((command) => command.kind === 'create' && command.payload.role === 'sophia-conversation-v1')
 }
 
-function dispatchWork() {
-  assert.ok(db.assemblerUrl)
-  return dispatchOnce(worker, { workerId: 'native-design-work-fixture', batchSize: 50, assemblerUrl: db.assemblerUrl })
+function dispatchWork(assemblyMode: 'login' | 'fixed' = 'login') {
+  const assemblerUrl = assemblyMode === 'fixed' ? db.workerUrl : db.assemblerUrl
+  assert.ok(assemblerUrl)
+  return dispatchOnce(worker, { workerId: 'native-design-work-fixture', batchSize: 50, assemblerUrl, assemblyMode })
 }
 
-async function waitForWork(w: Awaited<ReturnType<typeof workFixture>>) {
+async function waitForWork(w: Awaited<ReturnType<typeof workFixture>>, assemblyMode: 'login' | 'fixed' = 'login') {
   for (let attempt = 0; attempt < 30; attempt += 1) {
-    await dispatchWork()
+    await dispatchWork(assemblyMode)
     const commands = await collectWork(w)
     if (commands.length > 0) return commands
     await new Promise((resolve) => setTimeout(resolve, 200))
@@ -1017,5 +1022,46 @@ describe('A80 explicit design questions in Work', () => {
       assert.equal((await w.ask(null, 'fresh')).statusCode, 403)
       assert.equal((await w.ask(null, 'original')).statusCode, 202)
     }
+  })
+})
+
+describe('A80 explicit design questions with fixed assembly', () => {
+  before(async () => {
+    assert.ok(db.assemblerRole)
+    await owner.query(`REVOKE sophia_conversation_assembler FROM ${db.assemblerRole}`)
+    await Promise.all([app.close(), paused.close()])
+    await Promise.all([pool.end(), worker.end()])
+    openServers()
+    await owner.query('SELECT sophia.conversation_mark_fixed_assembly_cutover()')
+    assert.deepEqual((await owner.query('SELECT sophia.conversation_enable_fixed_assembly() AS enabled')).rows, [
+      { enabled: true },
+    ])
+  })
+
+  it('records and dispatches the authorized packet through the worker’s own login', async () => {
+    const w = await workFixture()
+    await w.qualify()
+    assert.deepEqual((await w.answerable()).json(), { available: true })
+    const sent = await w.ask(null, 'fixed-ask')
+    assert.equal(sent.statusCode, 202, sent.body)
+    const commands = await waitForWork(w, 'fixed')
+    assert.equal(commands.length, 1)
+    const packet = commands[0]?.payload.text ?? ''
+    assert.match(packet, /## Project member question\n"Who acts first on Finch/)
+    assert.match(packet, /### Original design\nTask: [^\n]+\nKind: research\nState: (pending|running)/)
+    assert.ok(packet.includes(w.receipt.taskId))
+    assert.match(packet, /Approved Finch note/)
+    assert.doesNotMatch(packet, /The accepted design is in progress/)
+    const recorded = await workContextProof(w.projectId, sent.json<{ reply: { id: string } }>().reply.id)
+    assert.equal(recorded.body, packet)
+    assert.equal(recorded.renderer, 'sophia.static-design-work-context.v1')
+    assert.equal(recorded.contextHash, recorded.recomputedHash)
+    assert.deepEqual(
+      recorded.messages.map(({ role }) => role),
+      ['ask'],
+    )
+    assert.ok(
+      recorded.sources.some((source) => source.kind === 'static_design' && source.sourceId === w.brief.sourceId),
+    )
   })
 })
