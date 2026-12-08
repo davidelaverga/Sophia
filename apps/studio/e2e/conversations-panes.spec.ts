@@ -15,7 +15,7 @@ const open = (page: Page) => page.getByRole('region', { name: 'Open conversation
 const context = (page: Page) => page.getByRole('complementary', { name: 'Project context' })
 // The thread's messages: its own items, not those of a list inside one of Sophia's answers (C6).
 const messages = (page: Page) => open(page).locator('.conv-messages > li')
-const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this question with the team' })
+const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this conversation' })
 const send = (page: Page) => open(page).getByRole('button', { name: 'Send' })
 const toggle = (page: Page) => open(page).getByRole('button', { name: 'Context' })
 const dock = (page: Page) => page.getByRole('group', { name: 'Project room' })
@@ -169,8 +169,8 @@ test('panes · a note sent while the thread is scrolled up comes into sight', as
     el.dispatchEvent(new Event('scroll'))
   })
   await expect(messages(page).first()).toBeInViewport()
-  const ask = open(page).getByRole('checkbox', { name: 'Ask Sophia' })
-  if (await ask.isChecked()) await ask.uncheck()
+  const ask = open(page).getByRole('radio', { name: 'Message Sophia' })
+  if (await ask.isChecked()) await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Sent from up here.')
   await field(page).press('Enter')
   await expect(messages(page).filter({ hasText: 'Sent from up here.' })).toBeInViewport({ ratio: 1 })
@@ -307,8 +307,8 @@ test('panes · on a wide screen the messages line up with the field under them',
 
 test('panes · «Ask Sophia» off is a ring that reads at 3:1', async ({ page }) => {
   await page.goto(PAGE)
-  const ring = open(page).locator('.conv-ask-box')
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  const ring = open(page).locator('.conv-recipient').filter({ hasText: 'Message Sophia' })
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   const seen = await ring.evaluate((el) => {
     let opacity = 1
     const grounds: string[] = []
@@ -316,7 +316,7 @@ test('panes · «Ask Sophia» off is a ring that reads at 3:1', async ({ page })
       opacity *= parseFloat(getComputedStyle(up).opacity)
       grounds.push(getComputedStyle(up).backgroundColor)
     }
-    const s = getComputedStyle(el)
+    const s = getComputedStyle(el, '::before')
     return { words: '', ink: s.borderTopColor, opacity, grounds, size: 0, box: el.getBoundingClientRect().width }
   })
   expect(contrastOf(seen)).toBeGreaterThanOrEqual(3)
@@ -325,7 +325,7 @@ test('panes · «Ask Sophia» off is a ring that reads at 3:1', async ({ page })
 
 test('panes · while a note is on its way, Send shows it: a turning arc in the arrow’s place', async ({ page }) => {
   await page.goto(`${PAGE}&send=slow`)
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('On its way')
   await send(page).click()
   const sending = open(page).getByRole('button', { name: 'Sending…' })

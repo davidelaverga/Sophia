@@ -282,3 +282,68 @@ test('replies · controls are at least 24 px with a reply under way and a quote 
     )
   expect(short).toEqual([])
 })
+
+test('replies · a recovered draft without its target can be discarded without changing a pending message', async ({
+  page,
+}) => {
+  await enter(page, 'exchange=open&server=kept')
+  const composer = page.locator('.composer')
+  const pending = page.getByRole('list', { name: 'Your message on its way' })
+  const held = () =>
+    page.evaluate(() => Object.entries(sessionStorage).filter(([key]) => key.startsWith('sophia.held.v1:')))
+  const protectedWords = 'These unsent words belong to the old reply.'
+  const oldTarget = 'The second old note is the one this reply addresses.'
+
+  await target(page).click()
+  await page.evaluate(() => window.fixture?.loseNextContributionReply())
+  await bar(page).fill('An earlier room message.')
+  await bar(page).press('Enter')
+  await expect(pending).toContainText('Not confirmed.')
+  const previous = await held()
+  expect(previous).toHaveLength(1)
+
+  await page.evaluate((words) => window.fixture?.say(words), oldTarget)
+  const oldEntry = entries(page).filter({ hasText: oldTarget })
+  const oldId = await oldEntry.getAttribute('data-message')
+  await oldEntry.getByRole('button', { name: /^Reply to / }).click()
+  await expect(chip(page)).toContainText('The second old note')
+  await bar(page).fill(protectedWords)
+  await expect(bar(page)).toHaveValue(protectedWords)
+  const storedDraft = await page.evaluate(() =>
+    Object.entries(sessionStorage).filter(([key]) => key.startsWith('sophia.drafts.v1:')),
+  )
+  expect(storedDraft[0]?.[1]).toContain(`"replyTo":"${oldId ?? ''}"`)
+  await page.reload()
+  await expect(composer.getByText('The original reply target is unavailable.')).toBeVisible()
+  await expect(bar(page)).toHaveValue('')
+  await expect(bar(page)).not.toBeEditable()
+  await expect(composer).not.toContainText(protectedWords)
+  await expect(composer).not.toContainText('The second old note')
+  await expect(pending).toContainText('An earlier room message.')
+
+  await entries(page)
+    .filter({ hasText: 'An earlier room message.' })
+    .getByRole('button', { name: /^Reply to / })
+    .click()
+  await bar(page).press('Enter')
+  await expect(bar(page)).toHaveValue('')
+  await expect(bar(page)).not.toBeEditable()
+  await expect(chip(page)).toHaveCount(0)
+
+  await composer.getByRole('button', { name: 'Discard draft' }).click()
+  await expect(bar(page)).toBeFocused()
+  await expect(bar(page)).toBeEditable()
+  await expect(bar(page)).toHaveValue('')
+  await expect(composer.getByText('The original reply target is unavailable.')).toHaveCount(0)
+  expect(await held()).toEqual(previous)
+  expect(
+    await page.evaluate(() => Object.keys(sessionStorage).some((key) => key.startsWith('sophia.drafts.v1:'))),
+  ).toBe(false)
+
+  await pending.getByRole('button', { name: 'Try again' }).click()
+  await expect(pending).toHaveCount(0)
+  await bar(page).fill('A new message for the room.')
+  await bar(page).press('Enter')
+  await expect(entries(page).last()).toContainText('A new message for the room.')
+  await expect(discussion(page)).not.toContainText(protectedWords)
+})

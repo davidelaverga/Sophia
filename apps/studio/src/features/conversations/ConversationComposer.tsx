@@ -1,21 +1,11 @@
-// Continuing a conversation (docs/plans/project-conversation-writes.md): a field, «Ask Sophia», and Send. Each message
-// is one intent with one key, held by the view (talk-store.ts), as is a refusal that answers it: with no reply it says
-// so, and Send sends that message again under its key, never a second one, even after the person went elsewhere and
-// came back. Offline, nothing goes, and the line says so before any press (docs/plans/offline-work-side.md). A message
-// the API accepted goes into the page at once. The field clears only if it still holds what was sent. Enter sends;
-// Shift+Enter starts a line. On its way, Send says so. «Ask Sophia» is a checkbox shown as a chip with her mark
-// (docs/plans/conversation-thread.md). While the field is empty, quick asks ask her in one press, their words the
-// message (docs/plans/conversations-find.md). Once she has answered, the empty field proposes the next ask as its
-// placeholder, with a key cap «Tab»: Tab puts it in the field with «Ask Sophia» on, Esc puts it away, and the quick
-// asks drop what was just asked (docs/plans/next-ask.md).
 import { useQueryClient } from '@tanstack/react-query'
-import { type KeyboardEvent, type ReactNode, type RefObject, useId, useLayoutEffect, useRef } from 'react'
+import { type KeyboardEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react'
+import type { WorkspaceActionReadinessV1 } from '@sophia/contracts'
 import { Icon, isQuestion, NextAskHint, nextAskKey, questionKey } from '@sophia/ui'
 import type { ApiError } from '../../api/client.ts'
 import { sendConversationMessage, type MessageAsk, type MessageSent } from '../../api/conversations.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
-import { Mark } from '../../app/Mark.tsx'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
 import { usesAddressedInput } from '../../app/vision.ts'
 import { offlineWords, useOnline } from '../personal/online.ts'
@@ -33,6 +23,7 @@ import {
 } from './conversation-list.ts'
 import { isAddressedWrite, useHeldWrite, type Held } from './held-write.ts'
 import { passageWriteFailure } from './WorkPassageQuestion.tsx'
+import { WorkRecipient, workDestination } from './WorkRecipient.tsx'
 import { setListsData } from './list-data.ts'
 import type { Suggestion } from './next-ask.ts'
 import { useNextAsk, type NextAskSource } from './useNextAsk.ts'
@@ -55,13 +46,9 @@ interface Props {
   onAskSophia: (on: boolean) => void
   /** The conversation has been read: until then, nothing is sent into it (its receipt would have no page to join). */
   canSend: boolean
-  /**
-   * Sophia answers here now (the list's `capability.ask`). Where she doesn't, asking her still records the request,
-   * which says why it went unanswered; the field says so before, and offers no quick ask that could only end so.
-   */
-  answers: boolean
-  /** Why she doesn't, where she doesn't (the list's `capability.askReason`, askUnansweredWords). */
-  unanswered: string
+  readiness: WorkspaceActionReadinessV1
+  checking: boolean
+  onCheck: () => void
   /** The saved-text notice, said above the field before the reader's first message in the project. */
   notice: string | null
   /** Clears the draft if it still holds these words, as the view holds it now (not as this field last saw it). */
@@ -80,7 +67,7 @@ interface Props {
 }
 
 /** The field's name, and its placeholder when nothing is suggested. */
-const FIELD = 'Continue this question with the team'
+const FIELD = 'Continue this conversation'
 
 /** What a hint's key cap says: why (its tip) and what Tab does (its description). */
 interface KeyHint {
@@ -132,6 +119,7 @@ function useMessageReceipt(props: Props) {
     (key, ask) =>
       sendConversationMessage(identity.token, conversationId, key, ask).catch((error: unknown) => {
         if (ask.artifactVersionId) artifact.refresh()
+        if (ask.askSophia) props.onCheck()
         throw error
       }),
     refusal,
@@ -139,8 +127,18 @@ function useMessageReceipt(props: Props) {
   )
 }
 
+function messageAdmission(props: Props, addressed: boolean, online: boolean, mentionsReady: boolean) {
+  const { reply, artifact } = props.context
+  const unavailable = reply?.label === null || !visibleArtifact(artifact)
+  return {
+    unavailable,
+    canAsk: !addressed && props.readiness.state === 'available',
+    admitted: online && props.canSend && !unavailable && artifact.ready && mentionsReady,
+  }
+}
+
 /** The message's write: the held intent again, or the draft as a new one; the draft cleared only if unchanged. */
-function useMessageWrite(props: Props, addressed: boolean) {
+function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
   const { projectId, me, conversationId, identity, draft, onSent } = props
   const clear = props.held?.ask.knowledgePassage ? undefined : props.onClearIf
   const { reply, artifact, slot } = props.context
@@ -154,9 +152,9 @@ function useMessageWrite(props: Props, addressed: boolean) {
   // Offline (navigator.onLine false; a true proves nothing), nothing goes, not even a message held with no reply: the
   // line says so before any press. Back online, Send goes as before (costuras seam #8).
   const online = useOnline()
-  const unavailable = reply?.label === null || !visibleArtifact(artifact)
-  const ready =
-    online && props.canSend && readyDraft(write.unknown, draft, unavailable || !artifact.ready || !mentions.ready)
+  const { unavailable, canAsk, admitted } = messageAdmission(props, addressed, online, mentions.ready)
+  const allowed = admitted && (!asks || canAsk)
+  const ready = allowed && (write.unknown?.text ?? draft).trim() !== ''
   /** The draft, or a quick ask's words (Sophia asked, the draft left as it is). */
   const send = async (text: string, asking: boolean, fromDraft: boolean) => {
     // Undefined too for an account forgotten meanwhile: its receipt never comes back into the cache.
@@ -200,13 +198,13 @@ function useMessageWrite(props: Props, addressed: boolean) {
     return true
   }
   const go = async () => {
-    if (!write.busy && ready) await send(draft.trim(), props.askSophia, true)
+    if (!write.busy && ready) await send(write.unknown?.text ?? draft.trim(), asks, true)
   }
   /** A quick ask: whether it is in, or went unanswered or refused (null when it wasn't sent at all). */
   const quick = async (words: string) =>
-    online && !write.busy && props.canSend && !write.unknown ? await send(words, true, false) : null
-  const offline = !online && props.canSend
-  const line = lineOf(write, offline, draft, unavailable)
+    admitted && canAsk && !write.busy && !write.unknown ? await send(words, true, false) : null
+  const offline = !online
+  const line = lineOf(write, offline, draft, unavailable, allowed)
   return { busy: write.busy, ready, go, quick, ...line, held: write.unknown, offline, mentions: mentions.controls }
 }
 
@@ -219,9 +217,6 @@ function clearAcceptedDraft(
   clear(text)
 }
 
-const readyDraft = (unknown: MessageAsk | null, draft: string, unavailable: boolean): boolean =>
-  unknown ? unknown.text.trim() !== '' : !unavailable && draft.trim() !== ''
-
 /**
  * What the field's line says, and whether politely: offline, what waits (offlineWords), in place of what the last press
  * met; else that press's end.
@@ -231,45 +226,23 @@ function lineOf(
   offline: boolean,
   draft: string,
   hideHeldWords: boolean,
+  allowed: boolean,
 ): { words: string | null; polite: boolean } {
   if (hideHeldWords && write.unknown) {
-    const words = offline
-      ? 'Offline. The reply can be retried when you reconnect.'
-      : 'Not confirmed. Send retries the same reply.'
-    return { words, polite: offline }
+    return { words: 'Not confirmed. Retry when the original target is available.', polite: true }
   }
   const held = write.unknown ? firstWords(write.unknown.text) : null
   const waits = offline ? offlineWords({ going: write.busy, held, written: draft.trim() !== '' }) : null
   if (waits) return { words: waits, polite: true }
   if (held !== null) {
-    return { words: `Not confirmed: “${held}”. Send sends it again; it won’t be written twice.`, polite: false }
+    return {
+      words: allowed
+        ? `Not confirmed: “${held}”. Retry uses the original request.`
+        : 'Not confirmed. Retry when the original destination is available.',
+      polite: true,
+    }
   }
   return { words: write.refused, polite: false }
-}
-
-/**
- * Under the field: who the message goes to (Sophia only where she answers here), and how Enter sends. Where she won't,
- * the reason is `why`'s, which describes «Ask Sophia»; a phone shows it alone, without the keys.
- */
-function Hint(props: { addressed: boolean; asks: boolean; answers: boolean; unanswered: string; why: string }) {
-  if (props.addressed)
-    return (
-      <p className="conv-compose-hint" data-addressed>
-        <span>Visible to project members</span>
-        <span>Enter sends · Shift+Enter, a new line</span>
-      </p>
-    )
-  const { asks, answers } = props
-  const why = asks && !answers
-  const to = asks ? (answers ? 'Sophia will answer' : props.unanswered) : 'To the team only'
-  return (
-    <p className="conv-compose-hint" data-unanswered={why || undefined}>
-      <span id={why ? props.why : undefined} data-asked={asks || undefined}>
-        {to}
-      </span>
-      <span>Enter sends · Shift+Enter, a new line</span>
-    </p>
-  )
 }
 
 /**
@@ -389,60 +362,81 @@ function ComposeContext({ props, mentions, addressed }: { props: Props; mentions
 }
 
 export function ConversationComposer(props: Props) {
-  const { draft, onDraft } = props
   const addressed = usesAddressedInput(props.held)
-  const explicitAsks = !addressed && props.answers
-  const { busy, ready, go, quick, words, polite, held, offline, mentions } = useMessageWrite(props, addressed)
-  // With no reply, the box says what the held message asked, and stays so until it is answered.
-  const asks = held?.askSophia ?? props.askSophia
-  // A message on its way (sending, or held with no reply) quiets the field's suggestions (Codex on #265).
-  // Nor where she doesn't answer here: the suggestions are asks of her.
-  const next = useComposerNext(props, props.held !== null || busy || !explicitAsks, go)
-  const slow = useSlow(busy)
-  const form = useRef<HTMLFormElement>(null)
-  const why = useId()
-  const grows = useGrowing(draft)
-  const ask = async (said: string) => {
-    if ((await quick(said)) !== false) return
-    requestAnimationFrame(() => focusQuickRetry(form.current))
-  }
+  const asks = props.held?.ask.askSophia ?? (props.askSophia && (!addressed || props.draft.trim() !== ''))
+  const write = useMessageWrite(props, addressed, asks)
+  const slow = useSlow(write.busy)
   return (
     <form
-      ref={form}
       className="conv-compose"
-      aria-label="Continue this conversation"
+      aria-label="Conversation composer"
       onSubmit={(e) => {
         e.preventDefault()
-        void go()
+        void write.go()
       }}
     >
       {props.notice && <p className="conv-note conv-notice">{props.notice}</p>}
-      <div className="conv-compose-surface" data-addressed={addressed || undefined}>
-        <ComposeContext props={props} mentions={mentions} addressed={addressed} />
-        <FieldBox draft={draft} onDraft={onDraft} grows={grows} readOnly={contextReadOnly(props)} next={next}>
-          <AskSophia
-            addressed={addressed}
-            answers={props.answers}
-            on={asks}
-            held={held !== null}
-            why={why}
-            onChange={props.onAskSophia}
-          />
-          <SendButton ready={ready} busy={busy} />
-        </FieldBox>
-        {props.canSend && explicitAsks && (
-          <QuickAsks
-            asks={next.quick}
-            // Offline, too: a quick ask could only wait, as words in the field do.
-            away={draft.trim() !== '' || held !== null || offline}
-            busy={busy}
-            onAsk={(w) => void ask(w)}
-          />
-        )}
-        <Hint addressed={addressed} asks={asks} answers={props.answers} unanswered={props.unanswered} why={why} />
-      </div>
-      <Note words={words} slow={slow} polite={polite} />
+      <MessageSurface {...{ props, addressed, asks, write }} />
+      <Note words={write.words} slow={slow} polite={write.polite} />
     </form>
+  )
+}
+
+function MessageSurface({
+  props,
+  addressed,
+  asks,
+  write,
+}: {
+  props: Props
+  addressed: boolean
+  asks: boolean
+  write: ReturnType<typeof useMessageWrite>
+}) {
+  const { draft, onDraft } = props
+  const { busy, ready, quick, held, offline, mentions } = write
+  const sophiaAvailable = !addressed && props.readiness.state === 'available'
+  const next = useComposerNext(props, props.held !== null || !sophiaAvailable, write.go)
+  const surface = useRef<HTMLDivElement>(null)
+  const grows = useGrowing(draft)
+  const ask = async (said: string) => {
+    if ((await quick(said)) !== false) return
+    requestAnimationFrame(() => focusQuickRetry(surface.current?.closest('form') ?? null))
+  }
+  return (
+    <div ref={surface} className="conv-compose-surface" data-addressed={addressed || undefined}>
+      <ComposeContext props={props} mentions={mentions} addressed={addressed} />
+      <WorkRecipient
+        destination={workDestination(asks)}
+        readiness={props.readiness}
+        teamOnly={addressed}
+        fixed={props.held !== null}
+        online={!offline}
+        checking={props.checking}
+        onChoose={props.onAskSophia}
+        onCheck={props.onCheck}
+      />
+      <FieldBox
+        draft={draft}
+        grows={grows}
+        readOnly={contextReadOnly(props)}
+        next={next}
+        onDraft={(text) => {
+          if (addressed && draft.trim() === '' && !props.held) props.onAskSophia(false)
+          onDraft(text)
+        }}
+      >
+        <SendButton ready={ready} busy={busy} retry={held !== null} asks={asks} />
+      </FieldBox>
+      {props.canSend && sophiaAvailable && (
+        <QuickAsks
+          asks={next.quick}
+          away={draft.trim() !== '' || held !== null || offline}
+          busy={busy}
+          onAsk={(w) => void ask(w)}
+        />
+      )}
+    </div>
   )
 }
 
@@ -495,35 +489,8 @@ function QuickAsks(props: { asks: readonly string[]; away: boolean; busy: boolea
   )
 }
 
-/** «Ask Sophia» in the field: her mark, lit when on; a checkbox under it, named so; still while a message waits. */
-function AskSophia(props: {
-  addressed: boolean
-  answers: boolean
-  on: boolean
-  held: boolean
-  /** The hint's reason, where she won't answer here. */
-  why: string
-  onChange: (on: boolean) => void
-}) {
-  if (props.addressed) return null
-  return (
-    <label className="conv-ask" title="Ask Sophia">
-      <input
-        type="checkbox"
-        checked={props.on}
-        disabled={props.held}
-        aria-describedby={props.on && !props.answers ? props.why : undefined}
-        onChange={(e) => props.onChange(e.target.checked)}
-      />
-      <span className="conv-ask-box" aria-hidden />
-      <Mark />
-      <span className="sr-only">Ask Sophia</span>
-    </label>
-  )
-}
-
 /** Send: an arrow, lit once there is something to send; its name says when it is on its way. */
-function SendButton({ ready, busy }: { ready: boolean; busy: boolean }) {
+function SendButton({ ready, busy, retry, asks }: { ready: boolean; busy: boolean; retry: boolean; asks: boolean }) {
   return (
     <button
       type="submit"
@@ -545,7 +512,9 @@ function SendButton({ ready, busy }: { ready: boolean; busy: boolean }) {
       ) : (
         <Icon name="send" />
       )}
-      <span className="sr-only">{busy ? 'Sending…' : 'Send'}</span>
+      <span className="sr-only">
+        {busy ? 'Sending…' : retry ? 'Send original request again' : asks ? 'Send to Sophia' : 'Send to team'}
+      </span>
     </button>
   )
 }

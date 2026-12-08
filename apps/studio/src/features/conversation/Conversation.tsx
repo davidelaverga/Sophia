@@ -14,6 +14,7 @@ import type { Identity } from '../../app/dev-identity.ts'
 import type { ProjectRoom } from '../voice/useProjectRoom.ts'
 import { captionText, type CaptionTurn } from './captions.ts'
 import { chatTimeline, entryAt, type ChatEntryItem, type ChatTurn } from './chat-view.ts'
+import type { RoomDraft } from './discussion-view.ts'
 import { Composer } from './Composer.tsx'
 import { authorLabel, withAuthors } from './conversation-view.ts'
 import { EarlierLine, useEarlierDiscussion } from './EarlierDiscussion.tsx'
@@ -41,8 +42,10 @@ interface Props {
   /** Names the room knows, by identity: the snapshot carries actor ids only. */
   names: ReadonlyMap<string, string>
   room: ProjectRoom
-  draft: string
-  onDraft: (text: string) => void
+  draft: RoomDraft
+  onDraft: (draft: RoomDraft, expected?: RoomDraft) => void
+  member: boolean
+  onDismissPassage?: () => void
   /** Closes the panel, so the room's dock shows (Composer). */
   onShowRoom: () => void
   /** The chat is on screen (its tab open in the room): only then is a mention seen (A37). */
@@ -116,7 +119,7 @@ function callLines(run: readonly ChatEntryItem[], days: ReadonlyMap<ChatEntryIte
 }
 
 export function Conversation(props: Props) {
-  const { projectId, identity, snapshot, me, names, room, draft, onDraft, onShowRoom } = props
+  const { projectId, identity, snapshot, me, names, room } = props
   const discussion = snapshot?.discussion ?? []
   const { history, following, onScroll } = useFollowing(room, snapshot?.discussion)
   const timeline = chatTimeline(room.chat, room.notices, room.captions)
@@ -159,13 +162,7 @@ export function Conversation(props: Props) {
         {VISION && discussion.length > 0 && <RepliesState failed={replies.failed} onRetry={replies.retry} />}
       </div>
       <Composer
-        projectId={projectId}
-        identity={identity}
-        snapshot={snapshot}
-        room={room}
-        draft={draft}
-        onDraft={onDraft}
-        onShowRoom={onShowRoom}
+        {...props}
         replying={replying}
         onStopReplying={() => setReplying(null)}
         onSend={away.sent}

@@ -19,6 +19,7 @@ import { useMembership } from '../access/useAccess.ts'
 import { askDraft } from '../artifacts/passage.ts'
 import type { Passage } from '../artifacts/PassageBar.tsx'
 import type { CaptionTurn } from '../conversation/captions.ts'
+import { EMPTY_ROOM_DRAFT, SOPHIA_WITHOUT_EXCHANGE, type RoomDraft } from '../conversation/discussion-view.ts'
 import { Conversation } from '../conversation/Conversation.tsx'
 import { MissionPanel } from '../mission/MissionPanel.tsx'
 import { useStudioExplore } from '../explore/useStudioExplore.tsx'
@@ -200,11 +201,15 @@ interface Props {
  * A passage asked about from the report: the chat's message takes it, before whatever was written there, and the
  * caret goes to the end, where the question goes. Nothing is sent.
  */
-function useAskedInto(panel: RoomPanel, draft: string, write: (text: string) => void) {
+function useAskedInto(panel: RoomPanel, draft: RoomDraft, write: (next: RoomDraft, expected?: RoomDraft) => void) {
   const { asked, answered } = panel
+  const passageWaiting = !!asked && draft.text.trim() !== '' && draft.target?.recipient !== 'sophia'
   useEffect(() => {
-    if (!asked) return
-    write(askDraft(asked.text, asked.source, draft))
+    if (!asked || passageWaiting) return
+    write({
+      text: askDraft(asked.text, asked.source, draft.text),
+      target: draft.target?.recipient === 'sophia' ? draft.target : SOPHIA_WITHOUT_EXCHANGE,
+    })
     answered()
     // After the panel's own focus on opening: the message is where the question is typed.
     requestAnimationFrame(() => {
@@ -212,8 +217,8 @@ function useAskedInto(panel: RoomPanel, draft: string, write: (text: string) => 
       if (!(field instanceof HTMLTextAreaElement)) return
       field.focus({ preventScroll: true }) // its caret is at the end, after the value it was given
     })
-  }, [asked, answered, draft, write])
-  return { draft, onDraft: write }
+  }, [asked, answered, draft, passageWaiting, write])
+  return { draft, onDraft: write, ...(passageWaiting ? { onDismissPassage: answered } : {}) }
 }
 
 /** Who came as a guest this visit, so a guest's words stay marked after they leave. */
@@ -347,9 +352,10 @@ export function StudioShell(props: Props) {
   const background = props.background ?? false
   // Out of sight for its call, or not the project the address names, the shell is not the page's: left alone.
   const owns = !background && props.routed !== false
-  const { state, setLens, setDraft } = useViewerState(accountOf(identity), projectId, owns)
-  const chatDraft = useAskedInto(panel, state.drafts.converse ?? '', (text) => setDraft('converse', text))
-  const membership = useMembership(projectId, identity.name, identity.token).data
+  const { state, setLens, roomDraft, setRoomDraft } = useViewerState(accountOf(identity), projectId, owns)
+  const chatDraft = useAskedInto(panel, roomDraft ?? EMPTY_ROOM_DRAFT, setRoomDraft)
+  const memberRead = useMembership(projectId, identity.name, identity.token)
+  const membership = memberRead.data
   const me = membership?.actorId ?? ''
   const names = useKnownNames(room)
   useShellKeys(setLens, panel)
@@ -387,8 +393,10 @@ export function StudioShell(props: Props) {
         chat={
           <Conversation
             {...common}
+            key={`${accountOf(identity)}:${projectId}`}
             snapshot={snapshot}
             room={room}
+            member={memberRead.isSuccess && !!membership}
             inView={panel.chatInView}
             {...chatDraft}
             onShowRoom={() => panel.show(null)}

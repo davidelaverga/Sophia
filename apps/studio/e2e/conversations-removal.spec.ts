@@ -22,7 +22,7 @@ const C1 = '00000000-0000-4000-8000-0000000000c1'
 const C2 = '00000000-0000-4000-8000-0000000000c2'
 /** What the view keeps for this project and account (talk-store.ts), as the fixture page reads it. */
 const kept = (page: Page) => page.evaluate(() => window.fixture?.kept())
-const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this question with the team' })
+const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this conversation' })
 
 test.beforeEach(async ({ page }) => {
   await page.route(
@@ -158,7 +158,7 @@ test('removal 路 a list holding only the newest conversations says so; a whole o
 
 test('removal 路 a withdrawn message never heads a run: the one after it says who wrote it', async ({ page }) => {
   await opened(page)
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Agreed, tomorrow at ten.')
   await open(page).getByRole('button', { name: 'Send' }).click()
   const sent = messages(page).filter({ hasText: 'Agreed, tomorrow at ten.' })
@@ -946,9 +946,7 @@ test('removal 路 withdrawn while its send鈥檚 receipt is on its way, every read 
   // Codex, CX-0022 (actual app at 89eb193): the late receipt put the withdrawn words back in the list's row.
   await page.goto(`${PAGE}&send=late&last=1`)
   await expect(messages(page)).toHaveCount(6)
-  const ask = open(page)
-    .locator('.conv-compose')
-    .getByRole('checkbox', { name: /Ask Sophia/ })
+  const ask = open(page).locator('.conv-compose').getByRole('radio', { name: 'Message Sophia' })
   if (await ask.isChecked()) await ask.uncheck()
   await field(page).fill('SYNTHETIC-WITHDRAWN-LATE-SEND-MUST-NOT-RETURN')
   await open(page).getByRole('button', { name: 'Send' }).click()
@@ -977,9 +975,7 @@ test('removal 路 withdrawn elsewhere after a late send, the list read since: the
   const WORDS = 'SYNTHETIC-WITHDRAWN-ELSEWHERE-LATE-SEND'
   await page.goto(`${PAGE}&send=late&last=1`)
   await expect(messages(page)).toHaveCount(6)
-  const ask = open(page)
-    .locator('.conv-compose')
-    .getByRole('checkbox', { name: /Ask Sophia/ })
+  const ask = open(page).locator('.conv-compose').getByRole('radio', { name: 'Message Sophia' })
   if (await ask.isChecked()) await ask.uncheck()
   await field(page).fill(WORDS)
   await open(page).getByRole('button', { name: 'Send' }).click()
@@ -1002,9 +998,7 @@ test('removal 路 withdrawn elsewhere while the list鈥檚 reads fail: the thread鈥
   const WORDS = 'SYNTHETIC-TOMBSTONE-OFF-THE-ROW'
   await page.goto(`${PAGE}&last=1`)
   await expect(messages(page)).toHaveCount(6)
-  const ask = open(page)
-    .locator('.conv-compose')
-    .getByRole('checkbox', { name: /Ask Sophia/ })
+  const ask = open(page).locator('.conv-compose').getByRole('radio', { name: 'Message Sophia' })
   if (await ask.isChecked()) await ask.uncheck()
   await field(page).fill(WORDS)
   await open(page).getByRole('button', { name: 'Send' }).click()
@@ -1019,9 +1013,7 @@ test('removal 路 withdrawn elsewhere while the list鈥檚 reads fail: the thread鈥
 async function sendSaid(page: Page, words: string) {
   await page.goto(`${PAGE}&last=1`)
   await expect(messages(page)).toHaveCount(6)
-  const ask = open(page)
-    .locator('.conv-compose')
-    .getByRole('checkbox', { name: /Ask Sophia/ })
+  const ask = open(page).locator('.conv-compose').getByRole('radio', { name: 'Message Sophia' })
   if (await ask.isChecked()) await ask.uncheck()
   await field(page).fill(words)
   await open(page).getByRole('button', { name: 'Send' }).click()
@@ -1086,9 +1078,7 @@ test('removal 路 a message confirmed while the list鈥檚 reads fail: its row says
   const WORDS = 'SYNTHETIC-SENT-WHILE-THE-LIST-FAILS'
   await page.goto(`${PAGE}&last=1`)
   await expect(messages(page)).toHaveCount(6)
-  const ask = open(page)
-    .locator('.conv-compose')
-    .getByRole('checkbox', { name: /Ask Sophia/ })
+  const ask = open(page).locator('.conv-compose').getByRole('radio', { name: 'Message Sophia' })
   if (await ask.isChecked()) await ask.uncheck()
   // The list's read fails (the feed moves); then the next one waits, so its own answer can't say anything meanwhile.
   await page.evaluate(() => window.fixture?.failConversations(true))
@@ -1111,9 +1101,7 @@ async function sendSameMillisecond(page: Page, words: string, query: string) {
   await page.goto(`${PAGE}&last=1${query}`)
   await expect(messages(page)).toHaveCount(6)
   const before = (await rows(page).first().textContent()) ?? ''
-  const ask = open(page)
-    .locator('.conv-compose')
-    .getByRole('checkbox', { name: /Ask Sophia/ })
+  const ask = open(page).locator('.conv-compose').getByRole('radio', { name: 'Message Sophia' })
   if (await ask.isChecked()) await ask.uncheck()
   await page.evaluate(() => window.fixture?.failConversations(true))
   await page.evaluate(() => window.fixture?.sameTimeNext())

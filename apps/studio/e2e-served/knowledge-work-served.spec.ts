@@ -21,7 +21,7 @@ const project = `/p/${seed.projectId}`
 const thread = `${project}/conversations#conversation-${seed.conversationId}`
 const report = `${project}/knowledge?report=${seed.artifactId}&version=${seed.versionId}`
 const endpoint = `/api/v1/conversations/${seed.conversationId}/inputs/addressed`
-const compose = (page: Page) => page.getByRole('textbox', { name: 'Continue this question with the team' })
+const compose = (page: Page) => page.getByRole('textbox', { name: 'Continue this conversation' })
 const destination = (page: Page) => page.getByRole('dialog', { name: 'Ask in Work' })
 const question = (page: Page) => page.getByRole('dialog', { name: 'Ask about this passage' })
 const sent = (request: Request) => request.method() === 'POST' && new URL(request.url()).pathname === endpoint

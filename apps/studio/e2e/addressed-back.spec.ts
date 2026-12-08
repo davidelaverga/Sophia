@@ -101,7 +101,7 @@ test('back · a conversation pressed beside a report stays when the report close
   await expect(title).toHaveText('Short or long briefs?')
   // A report opened from a link in its thread: the viewer's own entry, carrying this conversation's address.
   const address = `${HERE}/p/${PROJECT}/conversations?report=${REPORT}`
-  const field = open.getByRole('textbox', { name: 'Continue this question with the team' })
+  const field = open.getByRole('textbox', { name: 'Continue this conversation' })
   await field.fill(`Look: ${address}`)
   await field.press('Enter')
   await open.getByRole('link', { name: address }).last().click()
@@ -127,7 +127,7 @@ test('back · Back from a report opened beside a conversation shows the one read
   const title = open.getByRole('heading', { level: 3 })
   await expect(title).toHaveText('Short or long briefs?')
   const address = `${HERE}/p/${PROJECT}/conversations?report=${REPORT}`
-  const field = open.getByRole('textbox', { name: 'Continue this question with the team' })
+  const field = open.getByRole('textbox', { name: 'Continue this conversation' })
   await field.fill(`Look: ${address}`)
   await field.press('Enter')
   await open.getByRole('link', { name: address }).last().click()

@@ -7,7 +7,7 @@
 // a panel «Context» opens; on a phone one screen shows at a time, the list or the conversation.
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import type { Membership } from '@sophia/contracts'
+import type { Membership, WorkspaceActionReadinessV1 } from '@sophia/contracts'
 import { Button, Icon } from '@sophia/ui'
 import {
   getConversationMessages,
@@ -26,14 +26,8 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { modalOnScreen } from '../../app/shortcuts.ts'
 import { WIDE } from '../../app/useMedia.ts'
 import { Waiting } from '../../app/Waiting.tsx'
-import {
-  askUnansweredWords,
-  byActivity,
-  listKey,
-  messagesKey,
-  newestWords,
-  type ThreadHeld,
-} from './conversation-list.ts'
+import { byActivity, listKey, messagesKey, newestWords, type ThreadHeld } from './conversation-list.ts'
+import { workReadiness } from './WorkRecipient.tsx'
 import { Rows } from './ConversationRows.tsx'
 import { isAddressedWrite, type Held } from './held-write.ts'
 import { HeldRetryRefusal } from './HeldConversationRetry.tsx'
@@ -190,8 +184,7 @@ function useReader(projectId: string, identity: Identity, membership: Membership
     writer,
     recoverHeld: canRecoverHeld(membership, capability?.state, read.settled),
     firstNotice: wrote ? null : notice,
-    answers: capability?.ask === 'available',
-    unanswered: askUnansweredWords(capability?.askReason ?? null),
+    readiness: workReadiness(read.settled, capability?.ask === 'available', capability?.askReason ?? null),
     moderate: capability?.moderate === true,
   }
 }
@@ -407,8 +400,10 @@ function Middle(props: {
         me={reader.me}
         writer={reader.writer}
         notice={reader.firstNotice}
-        answers={reader.answers}
-        unanswered={reader.unanswered}
+        readiness={reader.readiness}
+        checking={reader.list.isFetching}
+        current={reader.settled}
+        onCheck={() => void reader.list.refetch()}
         {...start.form}
         conversations={existing.all}
         onOpenExisting={existing.open}
@@ -420,8 +415,10 @@ function Middle(props: {
   return (
     <Open
       conversation={shown}
-      answers={reader.answers}
-      unanswered={reader.unanswered}
+      readiness={reader.readiness}
+      checking={reader.list.isFetching}
+      current={reader.settled}
+      onCheck={() => void reader.list.refetch()}
       moderate={reader.moderate}
       notice={reader.firstNotice}
       me={reader.me}
@@ -786,9 +783,10 @@ function Open(props: {
   cursor: string | undefined
   writer: boolean | undefined
   recoverHeld: boolean
-  answers: boolean
-  /** Why she doesn't, where she doesn't (askUnansweredWords). */
-  unanswered: string
+  readiness: WorkspaceActionReadinessV1
+  checking: boolean
+  current: boolean
+  onCheck: () => void
   moderate: boolean
   notice: string | null
   talk: ReturnType<typeof useTalk>
@@ -796,7 +794,7 @@ function Open(props: {
   panes: ReturnType<typeof usePanes>
   settle: (id: string) => void
 }) {
-  const { conversation: c, talk, start, panes, settle } = props
+  const { conversation: c, talk, start, panes, settle, readiness, checking, current, onCheck } = props
   const queryClient = useQueryClient()
   const { change } = talk
   const list = listKey(props.projectId, accountOf(props.identity))
@@ -822,8 +820,7 @@ function Open(props: {
       cursor={props.cursor}
       writer={props.writer}
       recoverHeld={props.recoverHeld}
-      answers={props.answers}
-      unanswered={props.unanswered}
+      {...{ readiness, checking, current, onCheck }}
       moderate={props.moderate}
       notice={props.notice}
       {...talk.of(c.id)}

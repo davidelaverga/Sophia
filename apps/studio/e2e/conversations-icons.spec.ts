@@ -70,7 +70,7 @@ test('icons @phone · on touch, New conversation, back and Close draw the kit’
 })
 
 const send = (page: Page) => open(page).getByRole('button', { name: 'Send', exact: true })
-const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this question with the team' })
+const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this conversation' })
 
 test('icons · under 1180 px, «Context» and Send draw the kit’s icons at their boxes, their rings on the keyboard', async ({
   page,

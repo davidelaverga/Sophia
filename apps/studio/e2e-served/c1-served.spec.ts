@@ -17,7 +17,7 @@ const form = (page: Page) => page.getByRole('form', { name: 'New conversation' }
 const open = (page: Page) => page.getByRole('region', { name: 'Open conversation' })
 /** A row of the list by its words (a row shows them as its title and as its newest message). */
 const row = (page: Page, words: string) => list(page).locator('.conv-row', { hasText: words })
-const unanswered = 'Sophia doesn’t answer here yet: the question goes to the team.'
+const unanswered = 'Sophia replies aren’t enabled for you here.'
 
 /** Signed in as one of dev-db's identities (dev-identity.ts keeps the choice per tab), every API call recorded. */
 async function as(page: Page, name: string) {
@@ -33,11 +33,17 @@ async function as(page: Page, name: string) {
 async function start(page: Page, words: string, ask: boolean) {
   await list(page).getByRole('button', { name: 'New conversation' }).click()
   const f = form(page)
-  const box = f.getByRole('checkbox', { name: 'Ask Sophia' })
-  if (ask) await expect(f.getByText(unanswered)).toBeVisible()
-  if (!ask) await box.uncheck()
-  await f.getByRole('textbox', { name: 'Question' }).fill(words)
-  await f.getByRole('textbox', { name: 'Question' }).press('Enter')
+  const question = f.getByRole('textbox', { name: 'Question' })
+  await question.fill(words)
+  if (ask) {
+    await expect(f.getByRole('radiogroup', { name: 'Message recipient' })).toHaveAccessibleDescription(
+      new RegExp(unanswered),
+    )
+    await question.press('Enter')
+    await expect(f.getByRole('button', { name: 'Start', exact: true })).toBeDisabled()
+  }
+  await f.getByRole('radio', { name: 'Message team' }).check()
+  await question.press('Enter')
   await expect(form(page)).toHaveCount(0)
   await expect(open(page).getByRole('heading', { level: 3 })).toHaveText(words)
 }

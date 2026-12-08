@@ -18,6 +18,7 @@ import {
   type MessageAsk,
 } from '../../api/conversations.ts'
 import { accountOf } from '../../app/auth-callback.ts'
+import type { WorkspaceActionReadinessV1 } from '@sophia/contracts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { Waiting } from '../../app/Waiting.tsx'
 import { useDocumentViewer } from '../artifacts/DocumentViewer.tsx'
@@ -81,10 +82,10 @@ interface Props {
   /** Members write here; viewers read; undefined until the membership is read (neither, meanwhile). */
   writer: boolean | undefined
   recoverHeld: boolean
-  /** Sophia answers here now (the list's `capability.ask`). */
-  answers: boolean
-  /** Why she doesn't, where she doesn't (the list's `capability.askReason`, askUnansweredWords). */
-  unanswered: string
+  readiness: WorkspaceActionReadinessV1
+  checking: boolean
+  current: boolean
+  onCheck: () => void
   /** The reader may remove any message here (an admin: the list's `capability.moderate`). */
   moderate: boolean
   /** The saved-text notice, before the reader's first message in the project; null after it. */
@@ -348,11 +349,12 @@ export function OpenConversation(props: Props) {
           draft={reply.draft}
           onDraft={reply.onDraft}
           context={reply.context}
-          askSophia={props.askSophia}
+          askSophia={reply.context.slot === null && props.askSophia}
           onAskSophia={props.onAskSophia}
-          canSend={read.data !== undefined}
-          answers={props.answers}
-          unanswered={props.unanswered}
+          canSend={read.isSuccess && props.current}
+          readiness={props.readiness}
+          checking={props.checking}
+          onCheck={props.onCheck}
           notice={props.notice}
           onClearIf={reply.onClearIf}
           held={props.held}
@@ -972,7 +974,7 @@ function MessageItem(props: {
           <MessageWords words={words} sophia={sophia} />
           {sophia && at}
           <WorkMessageEvidence message={m} projectId={props.withdraw.projectId} onReadSource={props.onReadSource} />
-          {ended && <p className="conv-ask-ended">{ended}</p>}
+          {ended && <ReplyOutcome saved={m.ask?.state === 'blocked'} words={ended} />}
           {side && acts}
         </div>
         {!side && acts}
@@ -1094,5 +1096,14 @@ function ReadState(props: {
         </p>
       )}
     </>
+  )
+}
+
+function ReplyOutcome({ saved, words }: { saved: boolean; words: string }) {
+  return (
+    <div className="conv-ask-ended">
+      {saved && <p>Message saved to the project.</p>}
+      <p>{words}</p>
+    </div>
   )
 }

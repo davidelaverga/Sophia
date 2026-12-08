@@ -169,7 +169,7 @@ test('widths · at 1920 the composer’s hint keeps the column of its field and 
   const left = async (sel: string) => (await page.locator(sel).boundingBox())?.x ?? NaN
   const field = await left('.conv-field-box')
   expect(Math.abs((await left('.conv-quick')) - field)).toBeLessThan(1)
-  expect(Math.abs((await left('.conv-compose-hint')) - field)).toBeLessThan(1)
+  expect(Math.abs((await left('.conv-destination-note')) - field)).toBeLessThan(1)
 })
 
 for (const [name, url, parts] of [

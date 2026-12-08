@@ -7,7 +7,7 @@ import { arm, pressed, record, withProbe, type Timed } from './measure.ts'
 // synthetic service outliving it (`server=kept`). Measured in the page; the checks assert only that each scenario ran.
 
 const BAR = '#converse-draft'
-const CONVERSATION_FIELD = 'textarea[aria-label="Continue this question with the team"]'
+const CONVERSATION_FIELD = 'textarea[aria-label="Continue this conversation"]'
 const START_FIELD = 'form[aria-label="New conversation"] input'
 const UNCONFIRMED = 'Not confirmed'
 /** How long the reply is held after the press, in ms: at once, quick, a second, slow. */
@@ -43,7 +43,7 @@ async function chatOpen(page: Page) {
 async function inConversation(page: Page, query: string) {
   await page.goto(`/room.html?place=conversations&conversations=1${query}`)
   await page.getByRole('region', { name: 'All conversations' }).getByRole('listitem').getByRole('button').nth(1).click()
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
 }
 
 test('M1 · a message to the room: press to recorded, its reply held 0 to 2.5 s @reliability', async ({ page }) => {
@@ -68,7 +68,7 @@ test('M1 · a message to the room: press to recorded, its reply held 0 to 2.5 s 
 
 test('M1 · a message in a project conversation: press to listed, its reply 1.5 s on @reliability', async ({ page }) => {
   await inConversation(page, '&send=slow')
-  const field = open(page).getByRole('textbox', { name: 'Continue this question with the team' })
+  const field = open(page).getByRole('textbox', { name: 'Continue this conversation' })
   const samples = []
   for (let round = 0; round < ROUNDS; round++) {
     const text = `Slow reply, round ${round + 1}.`
@@ -113,7 +113,7 @@ test('M2 · a message to the room whose reply is lost, sent again under its key 
 
 test('M2 · a conversation message whose reply is lost, sent again under its key @reliability', async ({ page }) => {
   await inConversation(page, '&send=lost')
-  const field = open(page).getByRole('textbox', { name: 'Continue this question with the team' })
+  const field = open(page).getByRole('textbox', { name: 'Continue this conversation' })
   const text = 'Did this one land?'
   await field.fill(text)
   await field.press('Enter')
@@ -143,7 +143,7 @@ test('M2 · a conversation started whose reply is lost, started again under its 
     .click()
   const form = page.getByRole('form', { name: 'New conversation' })
   await form.getByRole('textbox', { name: 'Question' }).fill(question)
-  await form.getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await form.getByRole('radio', { name: 'Message team' }).check()
   await form.getByRole('button', { name: 'Start' }).click()
   await expect(form).toContainText(`${UNCONFIRMED}: “${question}”`)
   await arm(page, {
@@ -253,7 +253,7 @@ test('M2r · a conversation message whose reply is lost, kept across a reload an
   for (let round = 0; round < ROUNDS; round++) {
     await freshTab(page, round)
     await inConversation(page, '&send=lost&server=kept')
-    const field = open(page).getByRole('textbox', { name: 'Continue this question with the team' })
+    const field = open(page).getByRole('textbox', { name: 'Continue this conversation' })
     const text = `Kept through a reload, round ${round + 1}.`
     await field.fill(text)
     await field.press('Enter')
