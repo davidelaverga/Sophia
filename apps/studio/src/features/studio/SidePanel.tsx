@@ -178,7 +178,9 @@ function PanelHead({ open, onOpen }: Pick<PanelProps, 'open' | 'onOpen'>) {
           idFor={(p) => `side-tab-${p}`}
         />
       )}
-      <button type="button" className="round has-tip" aria-label="Close" onClick={() => onOpen(null)}>
+      <button type="button" className="round has-tip side-panel-close" onClick={() => onOpen(null)}>
+        <span className="sr-only side-panel-close-name">Close</span>
+        <span className="side-panel-room-name">Show Sophia’s room</span>
         <Icon name="close" />
         <Tip label="Close" keys="Esc" side="bottom" align="end" />
       </button>

@@ -22,6 +22,7 @@ import type { CaptionTurn } from '../conversation/captions.ts'
 import { Conversation } from '../conversation/Conversation.tsx'
 import { MissionPanel } from '../mission/MissionPanel.tsx'
 import { useStudioExplore } from '../explore/useStudioExplore.tsx'
+import { NativeBriefDesign, NATIVE_STATIC_DESIGN } from '../explore/NativeBriefDesign.tsx'
 import { missionKey } from '../mission/mission-view.ts'
 import { FIRST_LINE, isNew } from './first-step.ts'
 import { CallSwitches, sendingOf } from '../voice/CallSwitches.tsx'
@@ -355,7 +356,8 @@ export function StudioShell(props: Props) {
   useShellKeys(setLens, panel)
   const call = <PanelCallSwitches room={room} looking={looking} />
   const explore = useStudioExplore({ projectId, identity, owns, membership, panel, call })
-  const common = { projectId, identity, me, names, exploreNote: explore.note }
+  const nativeDesign = nativeBriefOf({ projectId, identity, me }, owns, membership?.role, panel.panel === 'brief')
+  const common = { projectId, identity, me, names, exploreNote: explore.note, nativeDesign }
   const who = { me, names, guests: useKnownGuests(room) }
   const chatOpen = panel.panel === 'chat'
   const captions = useStageCaptions(held, room, chatOpen, who)
@@ -403,9 +405,32 @@ export function StudioShell(props: Props) {
   )
 }
 
+type BriefView = Omit<ComponentProps<typeof MissionPanel>, 'cursor' | 'onRevision'>
+
+function nativeBriefOf(
+  who: Pick<BriefView, 'projectId' | 'identity' | 'me'>,
+  owns: boolean,
+  role: string | undefined,
+  visible: boolean,
+): BriefView['nativeDesign'] {
+  if (!NATIVE_STATIC_DESIGN || !owns || (role !== 'admin' && role !== 'editor')) return undefined
+  const { identity, projectId, me } = who
+  const key = JSON.stringify([accountOf(identity), projectId, me])
+  return (brief) => (
+    <NativeBriefDesign
+      key={key}
+      actorId={me}
+      projectId={projectId}
+      identity={identity}
+      brief={brief}
+      visible={visible}
+    />
+  )
+}
+
 /** The brief, and under it the project's tasks (A39, the tasks flag's; nothing without it). */
 function BriefWithTasks(props: {
-  common: Omit<ComponentProps<typeof MissionPanel>, 'cursor' | 'onRevision'>
+  common: BriefView
   cursor: string | undefined
   onRevision: NonNullable<ComponentProps<typeof MissionPanel>['onRevision']>
 }) {

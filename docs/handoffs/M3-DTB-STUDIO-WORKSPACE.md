@@ -1,0 +1,24 @@
+# M3 native Studio workspace handoff
+
+- Goal and attempt — M3-DTB-WORKSPACE, wider preview candidate
+- Human owner and executor — Davide Laverga, Codex GPT‑6.2 Sol high
+- Native session — none for this source delivery
+- Worktree — `design-build/dec08-m3-workspace`
+- Starting source — published #621 repair `9a882a0bde77bb3e5303998aac71cffd531767e3`
+- Candidate source — the single UI commit containing this record
+
+## Outcome
+
+Studio’s Brief offers **Design from Brief** for editors and admins when the build opts in via `VITE_SOPHIA_NATIVE_STATIC_DESIGN=1`. The Room and Chat stay mounted. The control confirms the accepted Brief revision and source fingerprint, resource, payer, route and cap from preflight. It compares all four returned Brief fields with the current accepted frame. A stale Brief or unavailable read provides no paid start. A changed terms response refreshes the cap and requires a deliberate new confirmation. The checked receipt is shown as admission. Storage must accept the key and exact request before the first POST. A missing reply keeps the original key, body and terms across a same-tab reload. Acknowledged request IDs are read under current authorization before showing their status. An acknowledged receipt can be dismissed after a completed authorized read reports `422 not_found`. A transient failure, access refusal, unclassified missing response or ambiguous start keeps its original retry. Dismissal restores focus and fetches fresh terms for the current accepted Brief, with confirmation unchecked. The server feature remains independently gated.
+
+The returned Research task and its owned Design task identify the material published version. The report list verifies artifact and project identity. **Read static preview** uses the existing checked, script-free HTML reader. The reading view gives the checked document most of the panel and keeps the existing Room adjacent on desktop. A labelled Room action returns to the native stage, including on narrow screens. Brief restores the still-authorized preview after the receipt is checked again. The version chooser preserves the selected version. **Version history and comparison** opens the normal history on that exact version. Local draft feedback uses a checked section of the selected HTML and is scoped to the request, artifact, exact version and rendition digest. The UI shows its unsent status and explains native revision sending is unavailable. No legacy paid edit is invoked by this workspace.
+
+## Evidence
+
+Twelve Chromium cases use the normal Studio Vite entry with synthetic HTTP fixtures, at 1440 × 900 and 390 × 844. They cover unavailable and mismatched Brief preflights, USD 1 to 3 with a second explicit confirmation, original key and body after lost acknowledgment and reload, working native status and Chat navigation, required recoverable storage, separate checked static Finch B1/B2, the B1 draft and section after viewing B2 and reloading, opening existing History at B1, and recovery after an acknowledged receipt is definitively withdrawn. They also check reading dimensions, keyboard focus when opening and closing the preview, and returning from the Room to the same exact version. The earlier withdrawal case first failed on both viewports at the missing dismissal action. The fixture B2 was seeded as an explicitly newer retained artifact. The app issued one initial static request in the B1/B2 case and no native revision. Nine additional default-gate report, Chat and view-boundary checks, Studio typecheck and targeted type-aware lint passed. Candidate fixture captures and logs are under the chat’s visualization directory `m3-workspace/`.
+
+The incumbent M1 Reader and the Managed Explore funding and interactive paths are untouched. The exact A77 validators are used. Open Design’s pinned version/workspace source informed the separation between available, displayed and feedback-target versions. Raven’s pinned role and recovery criteria informed the confirmation and progress states. No donor assets or runtime were imported. See the [native admission handoff](M3-DTB-NATIVE-ADMISSION.md).
+
+## Remaining obligations
+
+Independent evaluation of the new layout, confined renderer qualification, external funding, a native B2 follow-up command, physical phone checks and production release remain separate evidence. The checked UI fixture exercises the rules and retained lineage without funding or executing an interactive Finch workflow.
