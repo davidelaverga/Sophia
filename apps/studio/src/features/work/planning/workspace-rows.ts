@@ -73,7 +73,9 @@ const pendingWait = (row: PlanRow, viewer: string | null) => {
 function waitDetail(wait: WaitRow, rows: readonly PlanRow[]) {
   const dependency =
     wait.wait.kind === 'dependency' ? rows.find((row) => row.item.id === wait.wait.reference_id) : undefined
-  return dependency ? `Depends on “${dependency.item.purpose}”` : waitSaid(wait)
+  if (dependency) return `Depends on “${dependency.item.purpose}”`
+  if (wait.wait.kind === 'dependency' && !wait.who && wait.wait.detail.trim()) return wait.wait.detail.trim()
+  return waitSaid(wait)
 }
 
 const SHORT_STATUS: Partial<Record<PlanRow['status']['mark'], string>> = { working: 'Active', later: 'Up next' }

@@ -235,6 +235,32 @@ test('served tasks · R-C5-01: with the project’s pages and one task read, a C
   expect(errors).toEqual([])
 })
 
+test('workspace tasks · acknowledged Claim and Done refresh an off-page link while the feed is held', async ({
+  page,
+}) => {
+  const id = taskId(1)
+  const exactPath = `${TASKS}/${id}`
+  const readsOf = async () => (await reads(page)).filter((path) => path === exactPath).length
+  await page.goto(`/room.html?place=work&people=2&humantasks=many#todo-${id}`)
+  const sheet = page.getByRole('dialog', { name: 'Book the room' })
+  await expect(sheet.getByText('For nobody yet')).toBeVisible()
+  await expect(page.locator('.workspace-task-card').filter({ hasText: 'Book the room' })).toHaveCount(0)
+  await page.evaluate(() => window.fixture?.holdFeed(true))
+  const beforeClaim = await readsOf()
+  await sheet.getByRole('button', { name: 'Claim', exact: true }).click()
+  await expect(sheet.getByText('For you')).toBeVisible()
+  await expect.poll(readsOf).toBeGreaterThan(beforeClaim)
+  const beforeDone = await readsOf()
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(sheet.getByText('Done by you.')).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0)
+  await expect.poll(readsOf).toBeGreaterThan(beforeDone)
+  expect(await requests(page)).toEqual([
+    `PUT ${exactPath}/owner {"ownerId":"${ME}","expectedRevision":1}`,
+    `POST ${exactPath}/done {"expectedRevision":2}`,
+  ])
+})
+
 test('served tasks · R-C5-02: a Done whose answer is lost, retried after the task moved, keeps its key and the revision first sent', async ({
   page,
 }) => {

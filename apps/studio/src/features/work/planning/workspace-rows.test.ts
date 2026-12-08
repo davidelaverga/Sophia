@@ -77,27 +77,22 @@ test('an actual observation survives even when a proposed item has the same iden
   assert.equal(row.operable, false)
 })
 
-test('a pending dependency names its authorized task and falls back when the task is missing', () => {
+test('a pending dependency uses its authorized task title, respondent, detail, or generic wording', () => {
   const prerequisite = item('explanation', { purpose: 'Record the chief engineer’s explanation' })
-  const waitingFor = (reference_id: string) =>
-    view(obligation.id, {
+  const shown = (ref: string, detail: string, respondent_id: string | null = null) => {
+    const waiting = view(obligation.id, {
       lifecycle: 'waiting',
       assignment: assignment(obligation.id),
-      waiting_on: [
-        {
-          kind: 'dependency',
-          reference_id,
-          respondent_id: null,
-          detail: 'Dependency sent by the board',
-          state: 'pending',
-        },
-      ],
+      waiting_on: [{ kind: 'dependency', reference_id: ref, respondent_id, detail, state: 'pending' }],
     })
-  const hasDependency = (ref: string) =>
-    workspace(goal(plan([obligation, prerequisite]), [waitingFor(ref), view(prerequisite.id)]))
+    const board = workspace(goal(plan([obligation, prerequisite]), [waiting, view(prerequisite.id)]))
+    return collection(board).waiting[0]?.detail
+  }
+  assert.equal(shown(prerequisite.id, 'Look at the report.'), 'Depends on “Record the chief engineer’s explanation”')
+  assert.equal(shown('not-in-this-project', 'Look at the report.', viewerId), 'Waiting on Luis')
   assert.equal(
-    collection(hasDependency(prerequisite.id)).waiting[0]?.detail,
-    'Depends on “Record the chief engineer’s explanation”',
+    shown('not-in-this-project', 'Waiting for the chief engineer’s explanation.'),
+    'Waiting for the chief engineer’s explanation.',
   )
-  assert.equal(collection(hasDependency('not-in-this-project')).waiting[0]?.detail, 'Waiting on other work')
+  assert.equal(shown('not-in-this-project', '   '), 'Waiting on other work')
 })

@@ -4,7 +4,7 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { TASKS } from '../../app/tasks.ts'
 import { shownTaskReads, taskPages, taskRead, useTasksRefused } from '../artifacts/task-read.ts'
 import { useFeedRefetch } from '../artifacts/useFeedRefetch.ts'
-import { onePerTask } from '../artifacts/task-cache.ts'
+import { onePerTask, workspaceTaskKey } from '../artifacts/task-cache.ts'
 import { closedDoor } from '../studio/project-door.ts'
 
 function useProjectPages(projectId: string, identity: Identity, cursor: string | undefined) {
@@ -34,7 +34,7 @@ function useSingleTask(
 ) {
   const enabled = TASKS && named !== null && !refused
   const detail = useQuery({
-    queryKey: ['tasks', 'workspace-one', projectId, named, identity.name],
+    queryKey: workspaceTaskKey(projectId, named, identity.name),
     queryFn: taskRead(projectId, 'project', (signal) => getProjectTask(identity.token, projectId, named ?? '', signal)),
     enabled,
     retry: false,

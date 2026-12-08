@@ -317,6 +317,22 @@ test('workspace tasks · 390px presents one readable column and its review sheet
   await screenshot(page, 'after-390-review.png')
 })
 
+test('workspace tasks · the Finch dependency stays readable on a narrow card', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  await open(page)
+  const card = page.getByRole('button', { name: /^Prepare B2 prototype/ })
+  const dependency = card.getByText('Waiting for the chief engineer’s explanation.', { exact: true })
+  await expect(dependency).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  const lines = await dependency.evaluate((el) => {
+    const text = document.createRange()
+    text.selectNodeContents(el)
+    return text.getClientRects().length
+  })
+  expect(lines).toBeGreaterThan(1)
+  await screenshot(page, 'finch-dependency-320.png')
+})
+
 test('workspace tasks · the linked report takes focus and its task reopens on return', async ({ page }) => {
   await open(page)
   await page.getByRole('button', { name: /^Research report/ }).click()
