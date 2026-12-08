@@ -23,11 +23,16 @@ const named = (b: Block, level: number): b is Heading =>
   b.kind === 'heading' && b.anchor !== '' && b.level === level && inlineText(b.children).trim() !== ''
 
 export function pageIndex(blocks: readonly Block[]): IndexSection[] {
+  const sections = reportSections(blocks)
+  return sections.length >= INDEXED_FROM ? sections : []
+}
+
+/** A version-bound target can name a section even in a short report without a visible index. */
+export function reportSections(blocks: readonly Block[]): IndexSection[] {
   const headings = blocks.filter((b): b is Heading => b.kind === 'heading' && b.anchor !== '')
   if (headings.length === 0) return []
   const { sections: level } = indexLevels(headings.map((h) => h.level))
-  const sections = blocks.flatMap((b, at) =>
+  return blocks.flatMap((b, at) =>
     named(b, level) ? [{ at, text: inlineText(b.children).trim(), anchor: b.anchor }] : [],
   )
-  return sections.length >= INDEXED_FROM ? sections : []
 }

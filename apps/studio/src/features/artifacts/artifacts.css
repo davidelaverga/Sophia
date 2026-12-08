@@ -1263,14 +1263,88 @@
 }
 .report-revise {
   display: flex;
-  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 0 8px;
+  padding: 2px 16px;
+  border-bottom: 1px solid var(--line);
 }
-/* With the sheet closed, how the request stands, beside the button (Codex P1 on #359). */
+/* With the sheet closed, how the request stands, beside the button. */
 .report-revise-note {
   color: var(--text-3);
   font-size: var(--type-small);
+}
+.revise-form {
+  gap: 12px;
+}
+.revise-target {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.revise-target h3 {
+  font-size: var(--type-head);
+}
+.revise-target p,
+.revise-section-note {
+  color: var(--text-2);
+  font-size: var(--type-small);
+}
+.revise-funding {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--surface-raised);
+  font-size: var(--type-small);
+}
+.revise-funding dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.revise-funding dt {
+  color: var(--text-2);
+}
+.revise-funding dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.revise-funding p {
+  margin: 8px 0 0;
+  color: var(--text-2);
+}
+.revise-form .sheet-status:empty {
+  position: absolute;
+}
+.revise-form .rename-acts {
+  flex-wrap: wrap;
+}
+.revise-reference {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--surface-raised);
+  color: var(--text-2);
+  font-size: var(--type-small);
+}
+.revise-reference dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.revise-reference dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.revise-reference button {
+  justify-self: start;
 }
 .revise-sections {
   display: grid;
@@ -1284,8 +1358,17 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 24px;
+  min-height: 28px;
+  overflow-wrap: anywhere;
   font-size: var(--type-body);
+}
+@media (pointer: coarse) {
+  .revise-section {
+    min-height: 40px;
+  }
+  .revise-words textarea {
+    font-size: max(16px, var(--type-body));
+  }
 }
 .revise-words textarea {
   min-height: 96px;

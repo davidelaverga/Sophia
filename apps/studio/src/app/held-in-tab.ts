@@ -11,8 +11,9 @@
 /** Whose held write, where: the account (accountOf), the part that sent it, and the project. */
 export interface HeldAt {
   account: string
-  part: 'talk' | 'room' | 'room-typed' | 'managed-explore'
+  part: 'talk' | 'room' | 'room-typed' | 'managed-explore' | 'report-revision'
   project: string
+  path?: readonly string[]
 }
 
 const PREFIX = 'sophia.held.v1:'
@@ -21,7 +22,8 @@ const DRAFTS = 'sophia.drafts.v1:'
 /** The longest draft kept beyond the page (UTF-16 units), past every composer's most; a longer one stays in the page. */
 export const DRAFT_MOST = 10_000
 
-const keyIn = (prefix: string, at: HeldAt) => `${prefix}${JSON.stringify([at.account, at.part, at.project])}`
+const keyIn = (prefix: string, at: HeldAt) =>
+  `${prefix}${JSON.stringify([at.account, at.part, at.project, ...(at.path ?? [])])}`
 
 /** Where a held write is kept: its account, part and project, each whole (JSON), so no two scopes share a key. */
 export const heldKey = (at: HeldAt) => keyIn(PREFIX, at)
@@ -159,5 +161,62 @@ export function putTabDraftsBack(taken: Readonly<Record<string, string>>, store:
     for (const [key, value] of Object.entries(taken)) if (key.startsWith(DRAFTS)) store?.setItem(key, value)
   } catch {
     // Not kept beyond this page.
+  }
+}
+
+/** Missing and inaccessible storage have different meanings before a write that can be admitted only once. */
+export function readExactTabDraft(at: HeldAt, store: Store | null = session()) {
+  try {
+    if (!store) return { state: 'unavailable' } as const
+    const raw = store.getItem(draftsKey(at))
+    const value: unknown = raw === null ? null : JSON.parse(raw)
+    return { state: 'read', value } as const
+  } catch {
+    return { state: 'unavailable' } as const
+  }
+}
+
+/** Say whether this exact state replaced its previous value, including where session storage is denied. */
+export function keepExactTabDraft(at: HeldAt, value: unknown, store: Store | null = session()): boolean {
+  return store !== null && keepAt(draftsKey(at), value, store)
+}
+
+/** Remove this account's matching exact drafts after a project or artifact refusal. */
+export function forgetExactTabDrafts(
+  account: string,
+  part: HeldAt['part'],
+  matches: (scope: readonly unknown[]) => boolean,
+  store: Store | null = session(),
+): void {
+  if (!store) return
+  try {
+    const keys = Array.from({ length: store.length }, (_, i) => store.key(i))
+    for (const key of keys) {
+      if (key?.startsWith(DRAFTS) && matchingDraft(key, account, part, matches)) forgetOne(key, store)
+    }
+  } catch {
+    // The browser currently denies this tab access to its store; the app withholds the draft in memory as well.
+  }
+}
+
+function forgetOne(key: string, store: Store): void {
+  try {
+    if (!keepAt(key, null, store)) store.setItem(key, 'null')
+  } catch {
+    // Neither removal nor replacement was available. The access fence still withholds the draft.
+  }
+}
+
+function matchingDraft(
+  key: string,
+  account: string,
+  part: HeldAt['part'],
+  matches: (scope: readonly unknown[]) => boolean,
+): boolean {
+  try {
+    const scope: unknown = JSON.parse(key.slice(DRAFTS.length))
+    return Array.isArray(scope) && scope[0] === account && scope[1] === part && matches(scope.slice(2))
+  } catch {
+    return false
   }
 }

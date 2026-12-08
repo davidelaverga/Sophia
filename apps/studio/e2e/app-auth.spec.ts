@@ -2533,3 +2533,47 @@ test('home first run · «On my own» opens the new project without it', async (
   const page = await firstProject(context, 'On my own')
   await expect(page.getByRole('dialog', { name: 'Invite' })).toHaveCount(0)
 })
+
+test('revision recovery · real App keeps only the signed-in account’s targets and Sign out clears them', async ({
+  context,
+}) => {
+  await serve(context)
+  const prefix = 'sophia.drafts.v1:'
+  const target = '00000000-0000-4000-8000-0000000000b1'
+  const version = '00000000-0000-4000-8000-0000000000d1'
+  const anotherVersion = '00000000-0000-4000-8000-0000000000d2'
+  const revisionKey = (person: Person, versionId: string) =>
+    prefix + JSON.stringify([person.id, 'report-revision', WORK_PROJECT, person.id, target, versionId])
+  const draft = JSON.stringify({
+    savedAt: Date.now(),
+    revision: {
+      state: 'draft',
+      instruction: 'Keep these fictional words in the same scope',
+      selection: { kind: 'markdown', headings: [] },
+    },
+  })
+  const unknown = JSON.stringify({
+    savedAt: Date.now(),
+    revision: {
+      state: 'unknown',
+      key: '00000000-0000-4000-8000-0000000000a1',
+      body: { versionId: anotherVersion, instruction: 'An unanswered fictional edit', sections: ['s1'] },
+    },
+  })
+  const page = await signedInTab(context, DAVIDE, {
+    [revisionKey(DAVIDE, version)]: draft,
+    [revisionKey(DAVIDE, anotherVersion)]: unknown,
+    [revisionKey(LUIS, version)]: draft,
+    [OTHER_PART]: '{}',
+  })
+  await page.goto(`${APP}/app.html`)
+  await expect(account(page)).toBeVisible()
+  await expect
+    .poll(() => draftsInTab(page))
+    .toEqual([revisionKey(DAVIDE, version), revisionKey(DAVIDE, anotherVersion)])
+  await account(page).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await expect(page.locator('input[type="email"]')).toBeVisible()
+  expect(await draftsInTab(page)).toEqual([])
+  expect(await page.evaluate((other) => sessionStorage.getItem(other), OTHER_PART)).toBe('{}')
+})

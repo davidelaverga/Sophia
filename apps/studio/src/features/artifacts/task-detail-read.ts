@@ -33,11 +33,16 @@ function keep(owner: TaskOwner, next: (was: TaskFence) => TaskFence): void {
 
 /** One task GET, stamped and settled: its own refusal (the same 401/403/not_found test as a report's) is the task's. */
 export async function ownedTaskRead<T>(owner: TaskOwner, read: () => Promise<T>): Promise<T> {
+  return (await stampedTaskRead(owner, read)).value
+}
+
+/** Consumers of derived task data can prove that this particular result still has the task's authorization. */
+export async function stampedTaskRead<T>(owner: TaskOwner, read: () => Promise<T>) {
   const readFrom = taskOrder()
   try {
     const value = await read()
     keep(owner, (was) => ({ ...was, allowedFrom: Math.max(was.allowedFrom, readFrom) }))
-    return value
+    return { value, readFrom }
   } catch (error) {
     if (ownReportRefusal(error)) keep(owner, (was) => ({ ...was, refusedAt: taskOrder() }))
     throw error
@@ -54,6 +59,17 @@ export const taskFenced = (fence: TaskFence): boolean => fence.refusedAt > fence
 
 /** Whether this task is refused to this person since its newest allowed read. Only read here. */
 export function useTaskFence(projectId: string, taskId: string): boolean {
+  return taskFenced(useTaskAuthority(projectId, taskId))
+}
+
+/** A result remains current only if it is the latest allowed read and its read began after any refusal. */
+export const currentTaskRead = (fence: TaskFence, readFrom: number): boolean =>
+  fence.allowedFrom === readFrom && fence.refusedAt < readFrom
+
+export const taskAuthority = ({ client, projectId, taskId }: TaskOwner): TaskFence =>
+  client.getQueryData<TaskFence>(taskFenceKey(projectId, taskId)) ?? NONE
+
+export function useTaskAuthority(projectId: string, taskId: string): TaskFence {
   const client = useQueryClient()
   // Registered and kept (never fetched) so the cache holds the key with its defaults; read from the cache itself as it
   // changes (as useNeedsRefused does), so a kept refusal withholds the task in the same render pass, not a frame later.
@@ -67,7 +83,7 @@ export function useTaskFence(projectId: string, taskId: string): boolean {
   })
   return useSyncExternalStore(
     useCallback((changed: () => void) => client.getQueryCache().subscribe(changed), [client]),
-    () => taskFenced(client.getQueryData<TaskFence>(taskFenceKey(projectId, taskId)) ?? NONE),
+    () => taskAuthority({ client, projectId, taskId }),
   )
 }
 

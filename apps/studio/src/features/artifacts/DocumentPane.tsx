@@ -12,7 +12,6 @@ import type { ArtifactVersion } from '@sophia/contracts'
 import { reportLanguage } from '@sophia/report/language'
 import { Icon, ReadNote, Segmented, Tabs, Tip } from '@sophia/ui'
 import { listArtifactVersions, listReportSources } from '../../api/artifacts.ts'
-import { useMembership } from '../access/useAccess.ts'
 import { ReviseSections } from './ReviseSections.tsx'
 import type { Identity } from '../../app/dev-identity.ts'
 import { modalOnScreen, onScreen as isVisible, ShortcutScope } from '../../app/shortcuts.ts'
@@ -48,7 +47,9 @@ import {
   viewerFormats,
 } from './report-view.ts'
 import { reportRead, useReportFence } from './report-read.ts'
+import { retryRendition, useReportHtml } from './report-html.ts'
 import { ReportHistory } from './ReportHistory.tsx'
+import { reportVersionsKey } from './report-versions.ts'
 import { ReviewRow } from './ReviewRow.tsx'
 import { TaskList, useTasks } from './TaskList.tsx'
 import { openCount } from './task-view.ts'
@@ -114,7 +115,7 @@ function usePaneData(identity: Identity, link: ReportLink, cursor: string | unde
   // before shows, the version, its text, renditions, sources and history all go with the list (report-read.ts).
   const refused = useReportFence(link.artifactId)
   const versions = useQuery({
-    queryKey: ['report-versions', link.artifactId, identity.name],
+    queryKey: reportVersionsKey(link.artifactId, identity.name),
     queryFn: reportRead(link.artifactId, () => listArtifactVersions(identity.token, link.artifactId)),
     select: (list: readonly ArtifactVersion[]) => (refused ? undefined : list),
   })
@@ -182,8 +183,6 @@ function usePaneData(identity: Identity, link: ReportLink, cursor: string | unde
 
 type PaneData = ReturnType<typeof usePaneData>
 
-const retryRead = (n: number, error: Error) => !(error instanceof HashMismatch) && n < 2
-
 /** The version's PDF and designed page, each read (and checked) only while it is the format on screen. */
 function useRenditions(identity: Identity, link: ReportLink, version: ArtifactVersion | undefined) {
   const rendition = renditionOf(version, 'pdf')
@@ -196,16 +195,9 @@ function useRenditions(identity: Identity, link: ReportLink, version: ArtifactVe
       ownedBytes(identity.token, rendition?.sourceId ?? '', rendition?.sha256 ?? '', link.artifactId)(ctx),
     enabled: showPdf,
     staleTime: Infinity,
-    retry: retryRead,
+    retry: retryRendition,
   })
-  // The designed page's text, checked against the rendition's hash: the frame shows exactly what downloads.
-  const html = useQuery({
-    queryKey: ['report-html', page?.sourceId, identity.name],
-    queryFn: (ctx) => ownedText(identity.token, page?.sourceId ?? '', page?.sha256 ?? '', link.artifactId)(ctx),
-    enabled: showHtml,
-    staleTime: Infinity,
-    retry: retryRead,
-  })
+  const html = useReportHtml(identity, link.artifactId, page, showHtml)
   const noPdf = pdfMissing(link.format, version)
   const noHtml = htmlMissing(link.format, version)
   return { rendition, page, showPdf, showHtml, noPdf, noHtml, pdf, html }
@@ -304,13 +296,14 @@ interface TopProps {
   call: ReactNode
   note: string | null
   tabs: ReactNode
+  revision: ReactNode
 }
 
 /**
  * The pane's top: its head, then (where the pane covers the dock or the mini dock) the call's switches and the note,
  * then its tabs.
  */
-function PaneTop({ topRef, head, review, call, note, tabs }: TopProps) {
+function PaneTop({ topRef, head, review, call, note, tabs, revision }: TopProps) {
   return (
     <div ref={topRef} className="report-pane-top">
       {head}
@@ -324,6 +317,7 @@ function PaneTop({ topRef, head, review, call, note, tabs }: TopProps) {
         </p>
       )}
       {tabs}
+      {revision}
     </div>
   )
 }
@@ -470,7 +464,6 @@ export function DocumentPane(props: Props) {
   const { focusSource, cite, choose } = useCitation(tab, onTab)
   const full = link.size === 'full'
   const tasks = useTaskTab(props)
-  const revise = useRevise(props, data, onCurrent)
   return (
     <aside ref={pane} className="report-pane" data-size={link.size} aria-labelledby="report-pane-title">
       {!full && <div className="report-pane-grip" aria-hidden onPointerDown={width.drag} />}
@@ -494,6 +487,7 @@ export function DocumentPane(props: Props) {
           />
         }
         review={reviewOf(props, data)}
+        revision={revisionOf(props, data)}
         call={props.call}
         note={props.note}
         tabs={<PaneTabs tab={tab} onTab={choose} {...tabFacts(data)} tasks={tasks.open} onFormat={onFormat} />}
@@ -509,7 +503,6 @@ export function DocumentPane(props: Props) {
         recover={recover}
         changes={live.changes}
         tasks={tasks.list}
-        revise={revise}
         onReadAs={readAs}
       />
       <PaneStatus {...status} withheld={data.refused} />
@@ -518,15 +511,23 @@ export function DocumentPane(props: Props) {
   )
 }
 
-/** «Revise with Sophia…» (revise-section.md): an editor's or an admin's, on the current version's designed page. */
-function useRevise(props: Props, data: PaneData, onCurrent: boolean): ReactNode {
-  const role = useMembership(props.projectId, props.identity.name, props.identity.token).data?.role
-  const text = data.html.data?.text
-  if ((role !== 'admin' && role !== 'editor') || !onCurrent || !data.showHtml || !data.version || text === undefined) {
+/** An exact-version action stays in the reader's chrome across format and tab changes. */
+function revisionOf(props: Props, data: PaneData): ReactNode {
+  const { version, versions } = data
+  if (data.refused || version?.projectId !== props.projectId || version.artifactId !== props.link.artifactId)
     return null
-  }
+  if (version.state !== 'stable' && version.state !== 'superseded') return null
+  const current = versions.isError ? null : version.state === 'stable' && versions.data?.[0]?.id === version.id
   return (
-    <ReviseSections projectId={props.projectId} identity={props.identity} versionId={data.version.id} html={text} />
+    <ReviseSections
+      key={`revision:${version.id}`}
+      identity={props.identity}
+      version={version}
+      current={current}
+      page={data.page}
+      report={data.parsed}
+      reportFailed={data.text.isError}
+    />
   )
 }
 
@@ -589,8 +590,6 @@ interface BodyProps {
   changes: LiveChanges
   /** The Tasks tab's list (A17), under the vision flag. */
   tasks: ReactNode
-  /** «Revise with Sophia…» over the designed page, or null (useRevise). */
-  revise: ReactNode
   onReadAs: (format: ViewerFormat) => void
 }
 
@@ -669,9 +668,7 @@ function PaneBody(props: BodyProps) {
  * an isolated frame, never in MarkdownView or the Studio's own DOM, or the Markdown read in the reading voice (with
  * what changed in a version that arrived live).
  */
-function DocumentView(
-  props: Pick<BodyProps, 'data' | 'full' | 'onCite' | 'changes' | 'revise' | 'identity' | 'onReadAs'>,
-) {
+function DocumentView(props: Pick<BodyProps, 'data' | 'full' | 'onCite' | 'changes' | 'identity' | 'onReadAs'>) {
   const { data, full, onCite, changes } = props
   // What it was made for stands above the PDF and the designed page too (Codex P2 on #383); the Markdown says it in its
   // own flow, after the note on a missing format.
@@ -687,7 +684,7 @@ function DocumentView(
     return (
       <>
         {origin}
-        <HtmlTab data={data} full={full} revise={props.revise} onReadAs={props.onReadAs} />
+        <HtmlTab data={data} full={full} onReadAs={props.onReadAs} />
       </>
     )
   return <DocumentTab data={data} onCite={onCite} changes={changes} identity={props.identity} />
@@ -703,12 +700,11 @@ function TabContent({
   onVersion,
   changes,
   tasks,
-  revise,
   onReadAs,
 }: BodyProps) {
   return (
     <>
-      {tab === 'document' && <DocumentView {...{ data, full, onCite, changes, revise, identity, onReadAs }} />}
+      {tab === 'document' && <DocumentView {...{ data, full, onCite, changes, identity, onReadAs }} />}
       {tab === 'sources' && (
         <SourcesTab
           identity={identity}
@@ -1054,7 +1050,7 @@ function PdfTab({ data, full }: { data: PaneData; full: boolean }) {
 }
 
 /** The version's designed page, once its bytes matched the rendition's hash. */
-function HtmlTab({ data, full, revise, onReadAs }: Pick<BodyProps, 'data' | 'full' | 'revise' | 'onReadAs'>) {
+function HtmlTab({ data, full, onReadAs }: Pick<BodyProps, 'data' | 'full' | 'onReadAs'>) {
   if (data.html.isError) {
     return (
       <p className="muted" role="alert">
@@ -1071,7 +1067,6 @@ function HtmlTab({ data, full, revise, onReadAs }: Pick<BodyProps, 'data' | 'ful
       title={data.version?.title ?? 'Report'}
       rendition={data.page}
       full={full}
-      revise={revise}
       hasPdf={viewerFormats(data.version).includes('pdf')}
       onReadAs={onReadAs}
     />
