@@ -37,8 +37,9 @@ import { accountOf } from '../src/app/auth-callback.ts'
 import { changesOf, ownerOf } from '../src/features/conversation/held-pages.ts'
 import { PersonalLocked, forgetPersonalReads } from '../src/app/account-cache.ts'
 import { setSignedIn } from '../src/app/signed-in.ts'
-import { nativeTaskRead } from '../src/features/artifacts/task-detail.ts'
+import { nativeTaskDetailKey, nativeTaskRead } from '../src/features/artifacts/task-detail.ts'
 import { taskFenceKey, type TaskFence } from '../src/features/artifacts/task-detail-read.ts'
+import { taskFenceDelivery } from './task-fence-delivery.ts'
 import { watchRevisionAccess } from '../src/app/revision-retention.ts'
 import { lockKey, OPEN } from '../src/features/personal/lock.ts'
 import { useLock } from '../src/features/personal/useLock.ts'
@@ -140,6 +141,7 @@ import {
   briefNotice,
   LONG_TITLE,
   REPORT,
+  designingTask,
   researchNotice,
   revisedNotice,
   SOPHIAS_DESCRIPTION,
@@ -529,6 +531,8 @@ interface Fixture {
   reapprove: () => void
   /** The page's own cache as it holds a report's or task's fence (read only, never set): its refusal and allowed reads. */
   fenceOf: (key: readonly string[]) => unknown
+  /** Observer delivery for the explicitly instrumented design-card fixture. */
+  taskFenceDelivery: ReturnType<typeof taskFenceDelivery> | undefined
   /** Read-only synthetic cache state for the desktop task fence test. */
   nativeTaskProbe: (
     key: readonly string[],
@@ -1829,6 +1833,9 @@ window.fixture = {
     project.reportTasksFail = on
   },
   fenceOf: (key) => queryClient.getQueryData(key),
+  get taskFenceDelivery() {
+    return nativeDesignDelivery
+  },
   nativeTaskProbe: (key, taskId) => {
     const account = accountOf(identity)
     const actualKey = taskFenceKey({ account, projectId: PROJECT, taskId })
@@ -2190,6 +2197,10 @@ if (query.get('said') === 'home')
 
 /** The page's reads, which `forgetAccount` clears as App clears them. */
 const queryClient = new QueryClient()
+const nativeDesignDelivery =
+  query.get('fence') === 'task'
+    ? taskFenceDelivery(queryClient, nativeTaskDetailKey(PROJECT, designingTask('published').task, identity.name))
+    : undefined
 watchRevisionAccess(queryClient, accountOf(identity))
 
 // A12 exposes no such admission read today. The fixture supplies one explicitly to exercise the admitted UI states.

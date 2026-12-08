@@ -37,7 +37,6 @@ async function holdObserverDelivery(page: Page) {
     const set = manager.setScheduler
     if (typeof set !== 'function') throw new Error('no setScheduler')
     const held: (() => void)[] = []
-    window.taskFenceHoldStartedAt = Math.round(performance.now())
     window.heldDelivery = {
       held,
       release: () => {
@@ -63,7 +62,7 @@ function taskSetupSample(page: Page) {
   return page.evaluate(
     ([key, task]) => {
       const fixture = window.fixture
-      const delivery = window.heldDelivery
+      const delivery = fixture?.taskFenceDelivery
       const native = fixture?.nativeTaskProbe(key, task)
       const marker = native?.marker ?? { refusedAt: 0, allowedFrom: 0 }
       return {
@@ -75,7 +74,7 @@ function taskSetupSample(page: Page) {
           .getEntriesByType('resource')
           .filter(({ name }) => name.includes('/.vite/deps/@tanstack_react-query.js')).length,
         holdingSinceMs: window.taskFenceHoldStartedAt,
-        held: delivery?.held.length ?? 0,
+        held: delivery?.held() ?? 0,
         forbiddenResponses: fixture?.served.filter((read) => read === 'design:forbidden').length ?? 0,
         cardState: document.querySelector(`.work-card[data-task="${task}"]`)?.getAttribute('data-state') ?? null,
         native,
@@ -126,7 +125,8 @@ const frames = (page: Page, n: number, surface: 'report' | 'task') =>
         }
         const out: { frame: number; held: number; hit: boolean }[] = []
         const step = () => {
-          out.push({ frame: out.length + 1, held: window.heldDelivery?.held.length ?? 0, hit: hit() })
+          const held = what === 'task' ? window.fixture?.taskFenceDelivery?.held() : window.heldDelivery?.held.length
+          out.push({ frame: out.length + 1, held: held ?? 0, hit: hit() })
           if (out.length >= count) resolve(out)
           else requestAnimationFrame(step)
         }
@@ -143,7 +143,12 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.afterEach(async ({ page }) => {
-  await page.evaluate(() => window.heldDelivery?.release()).catch(() => undefined)
+  await page
+    .evaluate(() => {
+      window.heldDelivery?.release()
+      window.fixture?.taskFenceDelivery?.release()
+    })
+    .catch(() => undefined)
 })
 
 test('fence frame · report: refused while observer delivery is held, no frame shows the report', async ({
@@ -177,14 +182,22 @@ test('fence frame · report: refused while observer delivery is held, no frame s
 test('fence frame · task: refused while observer delivery is held, no frame shows its permitted state; Try again restores', async ({
   page,
 }, info) => {
-  await page.goto('/room.html?place=work&designcard=on&designed=on')
+  await page.goto('/room.html?place=work&designcard=on&designed=on&fence=task')
   const card = page.locator(`.work-card[data-task="${DESIGN_TASK}"]`)
   await expect(card).toHaveAttribute('data-state', 'published') // permitted, cached
-  await holdObserverDelivery(page)
-  await page.evaluate(() => window.fixture?.failDesign('forbidden'))
-  await page.evaluate(() => window.fixture?.refetch(['native-task']))
+  await page.evaluate(
+    ([projectId, taskId]) => {
+      const fixture = window.fixture
+      if (!fixture?.taskFenceDelivery) throw new Error('task observer fixture missing')
+      window.taskFenceHoldStartedAt = fixture.taskFenceDelivery.hold()
+      fixture.failDesign('forbidden')
+      fixture.refetch(['native-task', projectId, taskId])
+    },
+    [PROJECT, DESIGN_TASK] as const,
+  )
   const setup = await expectTaskFenceSetup(page, info)
-  const marker = await fenced(page, DESIGN_FENCE)
+  const { refusedAt, allowedFrom, held } = await taskSetupSample(page)
+  const marker = { refusedAt, allowedFrom, held }
   const trace = await frames(page, 3, 'task')
   await info.attach('task-frames.json', {
     body: JSON.stringify({ setup, marker, trace }, null, 1),
@@ -194,7 +207,7 @@ test('fence frame · task: refused while observer delivery is held, no frame sho
   expect(trace.every((t) => t.held > 0)).toBe(true)
   expect(trace.filter((t) => t.hit)).toEqual([])
   // Positive: released, the refusal stays; a genuine allowed read set out by Try again restores the card.
-  await page.evaluate(() => window.heldDelivery?.release())
+  await page.evaluate(() => window.fixture?.taskFenceDelivery?.release())
   await expect(card).toHaveAttribute('data-state', 'refused')
   await page.evaluate(() => window.fixture?.failDesign(false))
   await card.getByRole('button', { name: 'Try again' }).click()
