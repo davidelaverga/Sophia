@@ -551,6 +551,64 @@ async function holdWorkspaceTask(page: Page, task: string) {
   }, `${TASKS}/${task}`)
 }
 
+test('workspace tasks · an off-page link retries its first failed read while the list and the feed are held', async ({
+  page,
+}) => {
+  const id = taskId(1)
+  await gatedWorkspace(page)
+  await page.goto('/room.html?place=work&people=2&humantasks=many')
+  await expect(workspaceHumanRows(page).filter({ hasText: 'Later task 60' })).toBeVisible()
+  await page.evaluate(
+    ([projectId, task]) => {
+      const gate = window.workspaceReads
+      if (!gate) return
+      gate.holdProject = true
+      gate.unavailableTask = task
+      window.fixture?.holdFeed(true)
+      window.fixture?.refetch(['tasks', 'project', projectId])
+      location.hash = `todo-${task}`
+    },
+    [PROJECT, id] as const,
+  )
+  await expect.poll(() => pendingProjectReads(page)).toBe(1)
+  await expect.poll(() => unavailableTaskReads(page)).toBeGreaterThan(0)
+  const exactReads = async () => (await reads(page)).filter((path) => path === `${TASKS}/${id}`).length
+  expect(await exactReads()).toBe(0)
+  await expect(workspaceSheet(page)).toHaveCount(0)
+
+  const retryStatus = page.getByRole('status').filter({ hasText: /the task you opened/i })
+  const retry = retryStatus.getByRole('button', { name: 'Try again' })
+  await expect(retryStatus).toContainText('The task you opened couldn’t be read.')
+  await expect(retry).toBeEnabled()
+  const listReads = await projectReadCount(page)
+  const failedReads = await unavailableTaskReads(page)
+  await page.evaluate(() => {
+    if (window.workspaceReads) delete window.workspaceReads.unavailableTask
+  })
+  await holdWorkspaceTask(page, id)
+
+  await retry.focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => page.evaluate(() => Boolean(window.releaseWorkspaceTask))).toBe(true)
+  await expect(retryStatus).toContainText('Reading the task you opened…')
+  await expect(retry).toBeFocused()
+  await expect(retry).toBeDisabled()
+  await page.keyboard.press('Enter')
+  await page.evaluate(() => window.releaseWorkspaceTask?.())
+
+  const sheet = workspaceSheet(page)
+  await expect(sheet).toBeFocused()
+  await expect(sheet).toContainText('For nobody yet')
+  await expect(sheet.getByRole('button', { name: 'Claim', exact: true })).toBeVisible()
+  await expect(roomTask(page)).toHaveCount(0)
+  await expect(retryStatus).toHaveCount(0)
+  expect(await exactReads()).toBe(1)
+  expect(await unavailableTaskReads(page)).toBe(failedReads)
+  expect(await projectReadCount(page)).toBe(listReads)
+  expect(await pendingProjectReads(page)).toBe(1)
+  expect(await requests(page)).toEqual([])
+})
+
 test('workspace tasks · a delayed older direct read cannot roll back a newer listed revision', async ({ page }) => {
   await page.goto('/room.html?place=work&people=2&humantasks=seed')
   await expect(roomTask(page)).toBeVisible()
@@ -699,6 +757,7 @@ test('workspace tasks · a denied direct link fences an older list read and only
     location.hash = `todo-${id}`
   }, taskId(90))
   await expect(openedItemUnavailable(page)).toBeVisible()
+  await expect(retryOpenedItem(page)).toHaveCount(0)
   await expect(tasks).toHaveCount(0)
   await expect(page.getByText('Reading tasks…')).toBeVisible()
   await page.evaluate(() => window.workspaceReads?.release?.())

@@ -441,12 +441,33 @@ function contextOf(current: Selection, detail: WorkspaceRow | undefined, board: 
 
 const nativeAddress = (current: Selection) => current.kind === 'native' || current.kind === 'work'
 
-function OpenedItemUnavailable({ retry }: { retry: (() => void) | undefined }) {
+function OpenedItemUnavailable({
+  problem,
+  retry,
+}: {
+  problem: HumanRead['selectedProblem']
+  retry?: HumanRead['retrySelected']
+}) {
+  const [checking, setChecking] = useState(false)
+  const check = () => {
+    if (checking || !retry) return
+    const request = retry({ cancelRefetch: false })
+    if (!request) return
+    setChecking(true)
+    void request.finally(() => setChecking(false))
+  }
+  if (!problem && !checking) return null
+  const canRetry = retry && (problem === 'retryable' || problem === 'missing')
+  const message = checking
+    ? 'Reading the task you opened…'
+    : problem === 'retryable'
+      ? 'The task you opened couldn’t be read.'
+      : 'The item you opened isn’t available.'
   return (
     <p className="workspace-task-note" role="status">
-      <span>The item you opened isn’t available.</span>{' '}
-      {retry && (
-        <button type="button" className="text-button" onClick={retry}>
+      <span>{message}</span>{' '}
+      {(canRetry || checking) && (
+        <button type="button" className="text-button" aria-disabled={checking || undefined} onClick={check}>
           Try again
         </button>
       )}
@@ -488,8 +509,16 @@ function SelectedDetail({
     )
   if (goal)
     return <WorkspaceGoalDetail key={goal.id} {...shared} goal={goal} entry={entry} proposedTaskId={proposedTaskId} />
-  if (current.kind === 'human' ? !human.namedMissing : loading || boardPartial) return null
-  return <OpenedItemUnavailable retry={human.retrySelected} />
+  if (current.kind === 'human')
+    return (
+      <OpenedItemUnavailable
+        key={`${props.projectId}/${current.id}`}
+        problem={human.selectedProblem}
+        retry={human.retrySelected}
+      />
+    )
+  if (loading || boardPartial) return null
+  return <OpenedItemUnavailable problem="unavailable" />
 }
 
 export function WorkspaceTasks(props: Props) {

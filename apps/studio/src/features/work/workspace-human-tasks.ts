@@ -92,6 +92,13 @@ function readableTask(
   return enabled && detail && detail.readFrom > fence ? detail : undefined
 }
 
+function selectedTaskProblem(error: Error | null, itemRefusedAt: number, refused: boolean) {
+  if (refused || closedDoor(error)) return 'unavailable'
+  if (itemRefusedAt > 0) return 'missing'
+  if (error instanceof ApiError && error.retry === 'safe_read') return 'retryable'
+  return error ? 'unavailable' : undefined
+}
+
 function useSingleTask(
   projectId: string,
   identity: Identity,
@@ -121,8 +128,7 @@ function useSingleTask(
   useFeedRefetch(enabled ? cursor : undefined, { isFetching: detail.isFetching, refetch })
   return {
     direct: readableTask(enabled, detail.data, { refusedAt, itemRefusedAt }),
-    namedMissing: TASKS && named !== null && (refused || itemRefusedAt > 0 || detail.isError),
-    retrySelected: enabled && itemRefusedAt > 0 ? () => void refetch({ cancelRefetch: false }) : undefined,
+    selectedProblem: TASKS && named !== null ? selectedTaskProblem(detail.error, itemRefusedAt, refused) : undefined,
     refetch,
   }
 }
@@ -161,7 +167,7 @@ export function useWorkspaceHumanTasks(
   const { read, pages, refused, refusedAt } = useProjectPages(projectId, identity, cursor)
   const itemRefusals = useItemRefusals(projectId)
   const itemRefusedAt = itemRefusals.get(named ?? '') ?? 0
-  const { direct, namedMissing, retrySelected, refetch } = useSingleTask(projectId, identity, cursor, named, {
+  const { direct, selectedProblem, refetch } = useSingleTask(projectId, identity, cursor, named, {
     refused,
     refusedAt,
     itemRefusedAt,
@@ -175,8 +181,8 @@ export function useWorkspaceHumanTasks(
     read,
     tasks: onePerTask(visiblePages?.flatMap((p) => p.tasks) ?? []),
     selected: selectedTask(named, visiblePages, direct),
-    namedMissing,
-    retrySelected,
+    selectedProblem,
+    retrySelected: refetch,
     loading,
     failed,
     retryList,
