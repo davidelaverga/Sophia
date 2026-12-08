@@ -23,3 +23,9 @@ The [A74 handoff](M1-DTB-CONTRACTS-attempt-1.md), December 8 mission's M1 and UI
 A33 exposes no authoritative admission-key receipt read to Studio. A same-key retry whose original action has lost readiness waits. A fresh scoped read can still display the conversation's authoritative message and reply states. An ephemeral room packet has no durable replay or reconciliation route.
 
 Advance through candidate-specific design acceptance, independent review and app verification using the mission's integration and release gates. This work was local source and fixtures with no push, production operation, provider call or spend.
+
+## Room reply recovery follow-up
+
+The additive follow-up to `bb5e34411e038a8d153bdc39a15646217314f75c` restores the author and excerpt above a recovered draft when the same reply target is visible in the current room discussion. Stop replying and Escape detach the draft while keeping its text and room audience. The recovered preview does not move focus. Unavailable targets continue to hold the hidden draft for explicit discard. The separate receipt and original key govern any message already attempted. A prior receipt leaves any newer draft to the same parent intact.
+
+An explicit Reply press binds the room and exact parent before the composer takes focus. When a draft already belongs to Sophia or still needs a recipient, the composer holds Send and offers Return to draft. The rapid typing regression covers a room message arriving while the recipient is being set and checks that no typed packet reaches Sophia.

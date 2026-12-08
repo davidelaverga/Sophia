@@ -4,7 +4,7 @@
 // (useViewerState, held-in-tab.ts): a reload finds it, another tab or account never does (drafts-survive-reload.md).
 
 import { DRAFT_MOST } from '../../app/held-in-tab.ts'
-import type { RoomDraft, RoomDraftTarget } from '../conversation/discussion-view.ts'
+import { EMPTY_ROOM_DRAFT, type RoomDraft, type RoomDraftTarget } from '../conversation/discussion-view.ts'
 
 export const LENSES = ['converse', 'explore', 'build'] as const
 export type Lens = (typeof LENSES)[number]
@@ -40,7 +40,7 @@ export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerS
   if (action.type === 'load') return action.state
   if (action.type === 'lens') return action.lens === state.lens ? state : { ...state, lens: action.lens }
   if (action.type === 'roomDraft') {
-    if (action.expected && state.roomDraft !== action.expected) return state
+    if (action.expected && (state.roomDraft ?? EMPTY_ROOM_DRAFT) !== action.expected) return state
     return { ...state, roomDraft: action.draft }
   }
   const drafts = { ...state.drafts }

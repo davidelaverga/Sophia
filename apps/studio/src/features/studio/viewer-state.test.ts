@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { EMPTY_ROOM_DRAFT } from '../conversation/discussion-view.ts'
 import {
   addressLensFor,
   INITIAL_VIEWER_STATE,
@@ -153,7 +154,8 @@ it('resumes only a well-formed room target and confirms older drafts before disp
     text: draft.text,
     target: null,
   })
-  const state = viewerReducer(INITIAL_VIEWER_STATE, { type: 'roomDraft', draft })
+  const state = viewerReducer(INITIAL_VIEWER_STATE, { type: 'roomDraft', expected: EMPTY_ROOM_DRAFT, draft })
+  assert.equal(state.roomDraft, draft)
   assert.equal(storedViewerState(state).roomDraft, undefined)
   assert.equal(
     viewerReducer(state, { type: 'roomDraft', expected: { ...draft }, draft: { text: '', target: null } }),

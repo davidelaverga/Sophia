@@ -85,9 +85,10 @@ async function sendLiveDraft(
   }
 }
 
-export function useRoomChatSend(props: Props) {
+export function useRoomChatSend(props: Props, replySelected: boolean) {
   const { room, draft, onDraft } = props
-  const admission = liveAdmission(props)
+  const observed = liveAdmission(props)
+  const admission = { ...observed, ready: observed.ready && !replySelected }
   const delivery = useTypedDelivery(props.projectId, props.identity, room.chat)
   const [sending, setSending] = useState(false)
   const pressing = useRef(false)
