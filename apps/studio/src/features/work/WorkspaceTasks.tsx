@@ -255,7 +255,7 @@ function WorkspaceNotices({
       {human.failed && (
         <p className="workspace-task-note" role="status">
           Assigned tasks couldn’t be read.{' '}
-          <button type="button" className="text-button" onClick={human.onStale}>
+          <button type="button" className="text-button" onClick={human.retryList}>
             Try again
           </button>
         </p>
@@ -423,7 +423,7 @@ function SelectedDetail({
   if (detail) return <WorkspaceTaskDetail key={rowKey(detail)} {...shared} row={detail} refreshHuman={human.onStale} />
   if (goal)
     return <WorkspaceGoalDetail key={goal.id} {...shared} goal={goal} entry={entry} proposedTaskId={proposedTaskId} />
-  if (loading || (current.kind === 'human' ? !human.namedMissing : boardPartial)) return null
+  if (current.kind === 'human' ? !human.namedMissing : loading || boardPartial) return null
   return (
     <p className="workspace-task-note" role="status">
       The item you opened isn’t available.

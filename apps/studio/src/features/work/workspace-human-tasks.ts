@@ -1,4 +1,5 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { skipToken, useInfiniteQuery, useQuery, useQueryClient, type RefetchOptions } from '@tanstack/react-query'
+import { useCallback } from 'react'
 import { getProjectTask, listProjectTasks } from '../../api/tasks.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { TASKS } from '../../app/tasks.ts'
@@ -32,20 +33,33 @@ function useSingleTask(
   named: string | null,
   { refused, refusedAt }: { refused: boolean; refusedAt: number },
 ) {
+  const client = useQueryClient()
   const enabled = TASKS && named !== null && !refused
   const detail = useQuery({
     queryKey: workspaceTaskKey(projectId, named, identity.name),
-    queryFn: taskRead(projectId, 'project', (signal) => getProjectTask(identity.token, projectId, named ?? '', signal)),
+    queryFn:
+      named === null
+        ? skipToken
+        : taskRead(projectId, 'project', (signal) => getProjectTask(identity.token, projectId, named, signal)),
     enabled,
     retry: false,
   })
-  useFeedRefetch(enabled ? cursor : undefined, detail)
+  // Closing a selection changes the feed cursor to undefined. Follow it only while this exact query is active.
+  const refetch = useCallback(
+    (options?: RefetchOptions) => {
+      if (!enabled) return undefined
+      return client.refetchQueries(
+        { queryKey: workspaceTaskKey(projectId, named, identity.name), exact: true, type: 'active' },
+        options,
+      )
+    },
+    [client, enabled, identity.name, named, projectId],
+  )
+  useFeedRefetch(enabled ? cursor : undefined, { isFetching: detail.isFetching, refetch })
   return {
     direct: enabled && !detail.isError && detail.data && detail.data.readFrom > refusedAt ? detail.data : undefined,
-    namedMissing: enabled && detail.isError,
-    refetch: () => {
-      if (enabled) void detail.refetch()
-    },
+    namedMissing: TASKS && named !== null && (refused || detail.isError),
+    refetch,
   }
 }
 
@@ -57,17 +71,23 @@ export function useWorkspaceHumanTasks(
   named: string | null,
 ) {
   const { read, pages, refused, refusedAt } = useProjectPages(projectId, identity, cursor)
-  const detail = useSingleTask(projectId, identity, cursor, named, { refused, refusedAt })
+  const { direct, namedMissing, refetch } = useSingleTask(projectId, identity, cursor, named, { refused, refusedAt })
+  const loading = TASKS && pages === undefined && read.isFetching
+  // A direct denial can fence a successful list. Only a newer allowed list read can make those rows visible again.
+  const failed = TASKS && (pages === undefined ? !loading : read.isError && !read.isFetchNextPageError)
+  const retryList = () => void read.refetch()
   return {
     read,
     tasks: onePerTask(pages?.flatMap((p) => p.tasks) ?? []),
-    ...detail,
-    loading: TASKS && pages === undefined && !read.isError,
-    failed: TASKS && read.isError && !read.isFetchNextPageError,
+    direct,
+    namedMissing,
+    loading,
+    failed,
+    retryList,
     more: TASKS && pages !== undefined && read.hasNextPage,
     onStale: () => {
-      void read.refetch()
-      detail.refetch()
+      retryList()
+      void refetch()
     },
   }
 }
