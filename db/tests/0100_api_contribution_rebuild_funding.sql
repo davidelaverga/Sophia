@@ -7,7 +7,10 @@
 -- in packages/persistence/src/inc01-coherent.db.test.ts.
 BEGIN;
 
-DO $$ DECLARE f record; r text; BEGIN
+DO $$ DECLARE f record; r text;
+ reserve_entry regprocedure:='sophia.runtime_research_reserve(bytea,text,text,jsonb)'::regprocedure;
+ reserve_policy regprocedure:='sophia.runtime_research_reserve_v1(bytea,text,text,jsonb)'::regprocedure;
+ reserve_src text; BEGIN
  FOR f IN SELECT p.oid, p.proname, p.prosecdef, p.proconfig, p.proacl FROM pg_proc p
    WHERE p.pronamespace='sophia'::regnamespace AND p.proname IN ('contribution_lineage_unbound','contribution_rebuild_bind',
     'contribution_rebuilt','contribution_slots_held_by_others','contribution_rebuild_capacity') LOOP
@@ -41,12 +44,23 @@ DO $$ DECLARE f record; r text; BEGIN
    IF has_function_privilege(r,f.oid,'EXECUTE') THEN RAISE EXCEPTION '% executes the private %', r, f.proname; END IF;
   END LOOP;
  END LOOP;
- -- The producer binds; the four consumers and the runtime reserve entry fence an unbound contributed lineage.
+ -- 0152 retains 0100's policy as a private function called before the scoped M3 replay check.
+ FOREACH r IN ARRAY ARRAY['sophia_api','sophia_worker','sophia_conversation_assembler'] LOOP
+  IF has_function_privilege(r,reserve_policy,'EXECUTE') THEN RAISE EXCEPTION '% executes the private reserve policy', r; END IF;
+ END LOOP;
+ IF EXISTS(SELECT 1 FROM pg_proc p, aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+  WHERE p.oid=reserve_policy AND a.grantee=0 AND a.privilege_type='EXECUTE') THEN
+  RAISE EXCEPTION 'PUBLIC executes the private reserve policy'; END IF;
+ SELECT prosrc INTO STRICT reserve_src FROM pg_proc WHERE oid=reserve_entry;
+ IF reserve_src !~ 'DECLARE reply jsonb:=sophia\.runtime_research_reserve_v1\(p_token,p_unit,p_bridge,p_request\);\s+BEGIN\s+PERFORM sophia\.check_native_static_design_reservation' THEN
+  RAISE EXCEPTION 'The runtime research reserve wrapper changed policy order'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_proc WHERE oid=reserve_policy AND position('contribution_lineage_unbound' IN prosrc)>0) THEN
+  RAISE EXCEPTION 'The private research reserve policy does not fence an unbound lineage'; END IF;
+ -- The producer binds; the other consumers also fence an unbound contributed lineage.
  IF position('contribution_rebuild_bind' IN (SELECT prosrc FROM pg_proc WHERE oid='sophia.research_rebuild(uuid,sophia.jobs,sophia.research_tasks,sophia.goals)'::regprocedure))=0 THEN
   RAISE EXCEPTION 'research_rebuild does not bind'; END IF;
  FOR f IN SELECT p.proname, p.prosrc FROM pg_proc p WHERE p.pronamespace='sophia'::regnamespace
-   AND p.proname IN ('contribution_delivery_ineligible','contribution_model_reserve','contribution_withhold','research_task_funding',
-    'runtime_research_reserve') LOOP
+   AND p.proname IN ('contribution_delivery_ineligible','contribution_model_reserve','contribution_withhold','research_task_funding') LOOP
   IF position('contribution_lineage_unbound' IN f.prosrc)=0 THEN RAISE EXCEPTION '% does not fence an unbound lineage', f.proname; END IF;
  END LOOP;
  -- WRITE-004: dispatch and the paid model call decide a rebuilt task's slot; dispatch takes the account row in a write.
