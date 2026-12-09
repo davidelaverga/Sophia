@@ -1795,7 +1795,7 @@ test('places · Back during a call closes the room’s portaled attendance sheet
   await expect(attendance).toHaveCount(0)
 })
 
-/** From the places, ⌘K «Open <title>»; its project is on screen once any call before it has gone. */
+/** From the places, ⌘K «Open <title>»: its project is on screen, any call going on (call-stays-across-projects.md). */
 async function openFromPlaces(page: Page, title: string, projectId: string) {
   await page.keyboard.press('ControlOrMeta+k')
   const palette = page.getByRole('dialog', { name: 'Commands' })
@@ -1811,38 +1811,32 @@ const openResearchNotes = (page: Page) => openFromPlaces(page, 'Research notes',
 
 const shownToast = (page: Page) => page.locator('.toast[data-shown]')
 
-test('places · opening another project in a call says it ended the call, with Rejoin back into it (call-ends-on-open.md)', async ({
+/** The call's pill in the head of the project on screen (call-stays-across-projects.md). */
+const headPill = (page: Page) => page.locator('.topbar:visible .room-pill')
+
+test('places · opening another project in a call keeps the call: that project’s head shows it, back in one press, and Leave there ends it (call-stays-across-projects.md)', async ({
   context,
 }) => {
   const page = await inCallAtHome(context)
+  const joins = await roomTokens(page)
   await openResearchNotes(page)
-  const toast = shownToast(page)
-  await expect(toast).toHaveAttribute('role', 'status')
-  await expect(toast).toContainText('Your call in “Fixture project” ended when you opened “Research notes”.')
-  const rejoin = toast.getByRole('button', { name: 'Rejoin' })
-  await expect(rejoin).toBeVisible()
-  // Polite: the line never takes the focus.
-  await expect(rejoin).not.toBeFocused()
-  await rejoin.click()
+  await expect(headPill(page)).toContainText('In Fixture project')
+  await expect(headPill(page).getByRole('button', { name: 'Leave the room' })).toBeVisible()
+  await expect(shownToast(page), 'nothing ended, so nothing is said').toHaveCount(0)
+  expect(await roomTokens(page), 'the same call: no join again').toBe(joins)
+  await headPill(page).locator('button.t').click()
   await expect(page).toHaveURL(new RegExp(`/p/${WORK_PROJECT}`))
   await expect(
     page.getByRole('navigation', { name: 'Room controls' }).getByRole('button', { name: 'Leave the room' }),
   ).toBeVisible()
-  // Each hang-up is its own: left the same way again, it is said again.
+  expect(await roomTokens(page)).toBe(joins)
+  // Leave from the other project's head ends it, and the toast says so, with nothing to press.
   await page.keyboard.press('h')
-  await expect(page.locator('.places .room-pill')).toBeVisible()
   await openResearchNotes(page)
-  await expect(toast).toContainText('ended when you opened “Research notes”.')
-  await toast.getByRole('button', { name: 'Rejoin' }).click()
-  await expect(
-    page.getByRole('navigation', { name: 'Room controls' }).getByRole('button', { name: 'Leave the room' }),
-  ).toBeVisible()
-  // Each end forgets its cause: a Leave pressed after is said as a Leave, with nothing to press (from Home, where the
-  // room is out of sight and the toast says it).
-  await page.keyboard.press('h')
-  await page.locator('.places .room-pill').getByRole('button', { name: 'Leave the room' }).click()
-  await expect(toast).toContainText('You left Fixture project.')
-  await expect(toast.getByRole('button')).toHaveCount(0)
+  await headPill(page).getByRole('button', { name: 'Leave the room' }).click()
+  await expect(shownToast(page)).toContainText('You left Fixture project.')
+  await expect(shownToast(page).getByRole('button')).toHaveCount(0)
+  await expect(headPill(page)).toHaveCount(0)
 })
 
 test('places · Leave pressed in the bar keeps «You left …», with nothing to press (call-ends-on-open.md)', async ({
@@ -1853,9 +1847,9 @@ test('places · Leave pressed in the bar keeps «You left …», with nothing to
   const toast = shownToast(page)
   await expect(toast).toContainText('You left Fixture project.')
   await expect(toast.getByRole('button')).toHaveCount(0)
-  // With no call left, opening another project ends nothing, so nothing is said of it.
+  // With no call left, another project's head shows none.
   await openResearchNotes(page)
-  await expect(page.locator('.toast')).not.toContainText('ended when you opened')
+  await expect(headPill(page)).toHaveCount(0)
 })
 
 test('places · ⌘K pressed as Leave in the bar ends the call keeps its typing in the palette (call-ends-on-open.md)', async ({
@@ -1875,29 +1869,6 @@ test('places · ⌘K pressed as Leave in the bar ends the call keeps its typing 
 /** The room tokens the fixture project's room asked for: one for each join. */
 const roomTokens = async (page: Page) =>
   (await askedOf(page)).filter((a) => a === `POST /api/v1/projects/${WORK_PROJECT}/room-token by ${DAVIDE.id}`).length
-
-test('places · Rejoin pressed once back in that call by its own Join joins nothing later: Leave stays out (call-ends-on-open.md)', async ({
-  context,
-}) => {
-  const page = await inCallAtHome(context)
-  await openResearchNotes(page)
-  const rejoin = shownToast(page).getByRole('button', { name: 'Rejoin' })
-  await expect(rejoin).toBeVisible()
-  // Back in the fixture project's call by the dock's own Join, while the line still offers Rejoin (it shows for 8 s).
-  await page.keyboard.press('h')
-  await openFromPlaces(page, 'Fixture project', WORK_PROJECT)
-  const dock = page.getByRole('navigation', { name: 'Room controls' })
-  await dock.getByRole('button', { name: /^Join the room/ }).click()
-  await expect(dock.getByRole('button', { name: 'Leave the room' })).toBeVisible()
-  await rejoin.click()
-  const joins = await roomTokens(page)
-  await dock.getByRole('button', { name: 'Leave the room' }).click()
-  // The call it found answered Rejoin: out of the call, the room asks for no token of its own and stays out.
-  // Fixed wait kept: negative check: a join let through would have asked for its token by now; nothing marks an absence
-  await page.waitForTimeout(1500)
-  expect(await roomTokens(page)).toBe(joins)
-  await expect(dock.getByRole('button', { name: 'Leave the room' })).toHaveCount(0)
-})
 
 test('places · a call dropped out of sight comes back on its own: the places’ bar keeps it, and no toast says it ended (call-rejoin.md)', async ({
   context,
@@ -2001,56 +1972,16 @@ async function toastFrame(page: Page) {
   })
 }
 
-// At 320 px the gutters leave the words 209.1 px beside Rejoin, and the sentence's second half needs 211.4 px: three
-// lines there, by the words' own length (toast-phone-width.md).
-for (const { width, height, lines } of [
-  { width: 390, height: 844, lines: 2 },
-  { width: 360, height: 740, lines: 2 },
-  { width: 320, height: 640, lines: 3 },
-]) {
-  test.describe(`at ${String(width)}×${String(height)}`, () => {
-    test.use({ viewport: { width, height } })
-
-    test(`toast · on a phone the call-ended line takes the width the gutters leave, centred, ${String(lines)} lines at most (toast-phone-width.md)`, async ({
-      context,
-    }) => {
-      const page = await inCallAtHome(context)
-      await openResearchNotes(page)
-      await expect(shownToast(page).getByRole('button', { name: 'Rejoin' })).toBeVisible()
-      const at = await toastFrame(page)
-      expect(at.lines).toBeLessThanOrEqual(lines)
-      // Its line is longer than the screen is wide: the toast is as wide as its max-width, inside the gutters.
-      expect(at.width).toBeCloseTo(width - 2 * at.gutter, 0)
-      expect(at.left).toBeGreaterThanOrEqual(at.gutter - 0.5)
-      expect(at.right).toBeLessThanOrEqual(width - at.gutter + 0.5)
-      expect(Math.abs(at.centre - width / 2)).toBeLessThanOrEqual(1)
-      expect(at.sideways).toBe(0)
-    })
-  })
-}
-
 test.describe('at 1280×800', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
   test('toast · on a computer the toast keeps its frame: its words on one line, centred, its foot above the floor (toast-phone-width.md)', async ({
     context,
   }) => {
-    // Measured on main e395d63ea at 1280×800: #466's line 495.6 × 44 px, «You left Fixture project.» 165.7 × 40 px,
-    // each centred on 640, their foot at 718 (the floor's 18 px and 64 above the bottom).
+    // Measured on main e395d63ea at 1280×800: «You left Fixture project.» 165.7 × 40 px, centred on 640, its foot at 718
+    // (the floor's 18 px and 64 above the bottom). The long line with a press is the fixture's (toast-over-sheet.spec.ts).
     const page = await inCallAtHome(context)
-    await openResearchNotes(page)
     const toast = shownToast(page)
-    await expect(toast.getByRole('button', { name: 'Rejoin' })).toBeVisible()
-    const ended = await toastFrame(page)
-    expect(ended.width).toBeCloseTo(ended.oneLine, 0)
-    expect(ended.height).toBe(44)
-    expect(Math.abs(ended.centre - 640)).toBeLessThanOrEqual(1)
-    expect(ended.foot).toBeCloseTo(718, 0)
-    await toast.getByRole('button', { name: 'Rejoin' }).click()
-    await expect(
-      page.getByRole('navigation', { name: 'Room controls' }).getByRole('button', { name: 'Leave the room' }),
-    ).toBeVisible()
-    await page.keyboard.press('h')
     await page.locator('.places .room-pill').getByRole('button', { name: 'Leave the room' }).click()
     await expect(toast).toContainText('You left Fixture project.')
     const left = await toastFrame(page)

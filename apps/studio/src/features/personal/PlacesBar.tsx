@@ -2,39 +2,17 @@
 // account), so the two halves share one bar: the mark goes home; the switch shows the three places, all visible, with
 // Personal's padlock when it is shut; on the right, the room you're in (back to it, its switches, Leave), who can see
 // where you are (nothing at home, where the line with the lock says it), and your account.
-import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { Icon, Tip, Segmented, usePopover } from '@sophia/ui'
 import { AccountMenu, type AccountActions } from '../../app/AccountMenu.tsx'
 import { CommandsHost } from '../../app/CommandsHost.tsx'
 import type { Identity } from '../../app/dev-identity.ts'
 import type { Place } from '../../app/route.ts'
-import { useCommands } from '../../app/useCommands.ts'
-import { noteRole } from '../voice/call-end.ts'
-import { callCommands } from '../voice/call-commands.ts'
-import { CallSwitches, type Sending } from '../voice/CallSwitches.tsx'
-import { LookingIndicator } from '../voice/SophiaControls.tsx'
+import { CallPill, CallPillSwitches, type InCall } from '../voice/CallPill.tsx'
 import { LOCK_TIP, WHO_SEES } from './places-view.ts'
 import { Mark } from '../../app/Mark.tsx'
 import { CallInReach } from '../../app/call-in-reach.tsx'
 
-export interface InCall {
-  title: string
-  /** What this person sends: whatever is on shows here with its off switch (nothing sends out of sight). */
-  sending: Sending
-  /** Text mode while it holds: said here too, and one press goes back to voice. */
-  textMode: boolean
-  /** What Sophia is looking at, in words, or null. */
-  looking: string | null
-  /** What stopped a device in the call, in words, or null. */
-  note: string | null
-  /** Back to the project's room. */
-  onReturn: () => void
-  onLeave: () => void
-  onMicrophone: (on: boolean) => void
-  onCamera: (on: boolean) => void
-  onScreen: (on: boolean) => void
-  onVoice: () => void
-}
+export type { InCall } from '../voice/CallPill.tsx'
 
 interface Props {
   place: Place
@@ -92,98 +70,6 @@ function Switch({
       value={place}
       onChange={go}
     />
-  )
-}
-
-/**
- * In a room: the bar says so. Back to it, and the call's switches and Leave, the same as the mini dock's. Under it, what
- * the call's dock would say: what Sophia is looking at, and what stopped a device (a screen an admin stopped said
- * politely, noteRole). These are the copies a screen reader hears: the dock's own are inside the project kept out of
- * sight.
- */
-function RoomPill({ call }: { call: InCall }) {
-  return (
-    <>
-      <CallPill call={call} />
-      {(call.looking ?? call.note) && (
-        <div className="room-pill-notes">
-          <LookingIndicator text={call.looking} />
-          {call.note && (
-            <p className="dock-note" role={noteRole(call.note)}>
-              {call.note}
-            </p>
-          )}
-        </div>
-      )}
-    </>
-  )
-}
-
-/**
- * The pill goes when the call ends, however it ends (Leave, another tab taking the call, a lost connection): a focus
- * inside it goes to the bar's mark, which stays, never to the page (where the next letter would be a place's key).
- * Only a focus the pill took with it: one that went elsewhere meanwhile (⌘K's palette, opened as the call was ending)
- * stays where it is, or the palette's typing would go to the page's keys.
- */
-function useFocusAfterCall(pill: RefObject<HTMLDivElement | null>) {
-  useLayoutEffect(() => {
-    const el = pill.current
-    return () => {
-      if (!el?.contains(document.activeElement)) return
-      requestAnimationFrame(() => {
-        const now = document.activeElement
-        if (now !== null && now !== document.body && now.isConnected) return
-        document.querySelector<HTMLElement>('.places-bar .mark')?.focus({ preventScroll: true })
-      })
-    }
-  }, [pill])
-}
-
-/** The call's switches inside a sheet opened here, as the pill's (their keys are the pill's). */
-function SheetSwitches({ call }: { call: InCall }) {
-  const controls = {
-    setMicrophone: call.onMicrophone,
-    setCamera: call.onCamera,
-    setScreenShare: call.onScreen,
-    leave: call.onLeave,
-  }
-  return (
-    <CallSwitches
-      sending={call.sending}
-      controls={controls}
-      textMode={{ on: call.textMode, onVoice: call.onVoice }}
-      keys={false}
-      side="bottom"
-    />
-  )
-}
-
-function CallPill({ call }: { call: InCall }) {
-  const pill = useRef<HTMLDivElement>(null)
-  useFocusAfterCall(pill)
-  const controls = {
-    setMicrophone: call.onMicrophone,
-    setCamera: call.onCamera,
-    setScreenShare: call.onScreen,
-    leave: call.onLeave,
-  }
-  // The call's keys come with its switches here, as they allow (docs/plans/call-keys-anywhere.md).
-  useCommands(callCommands(call.sending, controls))
-  return (
-    <div ref={pill} className="room-pill" role="group" aria-label="Your call">
-      <span className="live" aria-hidden />
-      <button type="button" className="t has-tip" onClick={call.onReturn}>
-        In {call.title}
-        <Tip label="Open the room" side="bottom" />
-      </button>
-      <CallSwitches
-        sending={call.sending}
-        controls={controls}
-        textMode={{ on: call.textMode, onVoice: call.onVoice }}
-        keys
-        side="bottom"
-      />
-    </div>
   )
 }
 
@@ -260,10 +146,10 @@ function PlacesHeader(props: Props) {
       </button>
       <Switch place={place} locked={locked} newInWork={newInWork} go={actions.go} />
       <div className="topbar-end">
-        {call && <RoomPill call={call} />}
+        {call && <CallPill call={call} />}
         <PrivacyChip place={place} chip={chip} onLock={actions.lockNow} onPrivacy={actions.privacy} />
         {/* A sheet the account menu opens covers the room pill: the call's switches go with it (Codex P1 on #367). */}
-        <CallInReach.Provider value={call && <SheetSwitches call={call} />}>
+        <CallInReach.Provider value={call && <CallPillSwitches call={call} />}>
           <AccountMenu identity={identity} where="places" actions={actions} />
         </CallInReach.Provider>
       </div>

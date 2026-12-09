@@ -31,6 +31,7 @@ import { KnowledgeReports } from '../artifacts/KnowledgeReports.tsx'
 import { CarriedIn } from '../artifacts/CarriedIn.tsx'
 import { sendingOf } from '../voice/CallSwitches.tsx'
 import { MiniDock, RoomSwitches } from '../voice/MiniDock.tsx'
+import { CallPill, CallPillSwitches, type InCall } from '../voice/CallPill.tsx'
 import { CallInReach } from '../../app/call-in-reach.tsx'
 import { askedJoin, shortName } from '../voice/room-view.ts'
 import { withOwnName } from '../voice/own-name.ts'
@@ -234,13 +235,18 @@ interface Props {
   showRoleNotice?: (message: string) => void
   /** Out of sight while its call goes on: nothing here is on screen or takes a key. */
   background?: boolean
-  /** The project the address names (false: a call's project kept on screen while another opens; Codex on #242). */
+  /** The project the address names (false: a call's project kept out of sight while another is on screen). */
   routed?: boolean
   /**
    * The call started or changed (what is being sent), or ended (null): with why (call-end.ts) when this person didn't
    * leave it, so wherever they are it can be said.
    */
   onCall?: (call: ProjectCall | null, ended?: string | null) => void
+  /**
+   * This person's call, when its room is another project's: the head shows it in place of this room's own (the places'
+   * bar's pill), so it goes on in sight with its switches and Leave (call-stays-across-projects.md).
+   */
+  elsewhere?: InCall | null
   /** Opened by "Join the room": join as soon as the room can. */
   joinOnOpen?: boolean
   onJoinHandled?: () => void
@@ -479,13 +485,17 @@ function useShellSheets(props: Pick<Props, 'inviteOnOpen' | 'onInviteHandled' | 
 function CallKeptInReach({
   room,
   background,
+  elsewhere,
   children,
 }: {
   room: ProjectRoom
   background: boolean
+  /** The call in another project's room, shown here: a sheet keeps its switches in reach too. */
+  elsewhere: InCall | null
   children: React.ReactNode
 }) {
-  const call = isInCall(room) && !background ? <RoomSwitches room={room} side="bottom" /> : null
+  const own = isInCall(room) && !background ? <RoomSwitches room={room} side="bottom" /> : null
+  const call = elsewhere && !background ? <CallPillSwitches call={elsewhere} /> : own
   return <CallInReach.Provider value={call}>{children}</CallInReach.Provider>
 }
 
@@ -584,10 +594,23 @@ function useDockFocus(wide: boolean) {
 /**
  * The room's dock where the width puts it: in the header on a wide screen, floating (outside the header) on a narrow
  * one; nowhere on the Studio view (the room is the view) or behind a shut door (a closed door shows no project action).
+ * A call in another project's room takes its place on every view, behind a shut door too: it goes on, in sight.
  */
-function useDockPlace(room: ProjectRoom, snapshot: Snapshot | undefined, onOpen: () => void, shown: boolean) {
+function useDockPlace(
+  room: ProjectRoom,
+  snapshot: Snapshot | undefined,
+  onOpen: () => void,
+  shown: boolean,
+  elsewhere: InCall | null,
+) {
   const wide = useMedia(WIDE)
   useDockFocus(wide)
+  if (elsewhere) {
+    const pill = <CallPill call={elsewhere} />
+    return wide
+      ? { inHeader: pill, floating: null }
+      : { inHeader: null, floating: <div className="call-afloat">{pill}</div> }
+  }
   const dock = shown ? headerDock(room, snapshot, onOpen) : null
   return wide ? { inHeader: dock, floating: null } : { inHeader: null, floating: dock }
 }
@@ -632,7 +655,8 @@ export function ProjectShell(props: Props) {
   const { snapshot, feed, connection, checkedAt, room, membership } = useProject(props)
   const { inviting, setInviting, searching, setSearching, invite, search } = useShellSheets(props)
   const { loaded, blocked, shown } = doorOf(snapshot)
-  const dockAt = useDockPlace(room, snapshot.data, () => onShow('studio'), dockShown(view, blocked))
+  const elsewhere = props.elsewhere ?? null
+  const dockAt = useDockPlace(room, snapshot.data, () => onShow('studio'), dockShown(view, blocked), elsewhere)
   const work = useTasksWork(props, feed, membership, blocked, searching)
   const viewer = { me: membership?.actorId ?? null, plans: work.plans, reads: snapshot }
   const { whileAway, callEnded, waiting } = useBeyondTheView(props, snapshot.data, room, blocked, viewer)
@@ -640,7 +664,7 @@ export function ProjectShell(props: Props) {
   const inviteFrom = shown && { projectId, identity, membership, shown, room, showRoleNotice: props.showRoleNotice }
   useProjectKeys({ onLeave, onWork, invite, search, show: onShow }, at)
   return (
-    <CallKeptInReach room={room} background={!!props.background}>
+    <CallKeptInReach room={room} background={!!props.background} elsewhere={elsewhere}>
       <div className="shell" data-view={view}>
         <ProjectHeader
           title={<ShellTitle {...{ snapshot, membership, projectId, identity, room, onWork }} />}
