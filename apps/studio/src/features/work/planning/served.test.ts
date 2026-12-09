@@ -153,6 +153,7 @@ describe('the board’s ports bound to Sophia', () => {
       workId: 'w',
       sourceId: 's',
       versionId: 's',
+      mediaType: 'text/markdown',
       sha256,
       text,
       verdict: 'changes_required',
@@ -174,6 +175,9 @@ describe('the board’s ports bound to Sophia', () => {
       )(ref, 'read'),
       null,
     )
+    for (const packet of [ready({ workId: 'wrong' }), ready({ sourceId: 'wrong' }), ready({ versionId: 'wrong' })]) {
+      assert.equal(await readResultWith(() => Promise.resolve(packet))(ref, 'read'), null)
+    }
     assert.equal(await readResultWith(() => Promise.reject(new Error('down')))(ref, 'read'), null)
   })
 })

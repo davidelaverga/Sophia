@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { EMPTY_ROOM_DRAFT } from '../conversation/room-draft.ts'
 import {
   addressLensFor,
   INITIAL_VIEWER_STATE,
@@ -9,6 +10,7 @@ import {
   lensKept,
   ownedBy,
   readLensWrite,
+  readRoomDraft,
   readViewerState,
   shownLens,
   storedViewerState,
@@ -142,4 +144,21 @@ describe('ownedBy: a state is kept only under the key it was loaded for (drafts-
     const typed = viewerReducer(theirs, { type: 'draft', lens: 'converse', text: 'more' })
     assert.deepEqual(ownedBy(owner, LUIS, typed), owner)
   })
+})
+
+it('resumes only a well-formed room target and confirms older drafts before dispatch', () => {
+  assert.deepEqual(readRoomDraft('From the previous Studio'), { text: 'From the previous Studio', target: null })
+  const draft = { text: 'Finch question', target: { recipient: 'sophia', exchangeId: P, inputEpoch: 5 } } as const
+  assert.deepEqual(readRoomDraft(draft), draft)
+  assert.deepEqual(readRoomDraft({ ...draft, target: { ...draft.target, inputEpoch: '5' } }), {
+    text: draft.text,
+    target: null,
+  })
+  const state = viewerReducer(INITIAL_VIEWER_STATE, { type: 'roomDraft', expected: EMPTY_ROOM_DRAFT, draft })
+  assert.equal(state.roomDraft, draft)
+  assert.equal(storedViewerState(state).roomDraft, undefined)
+  assert.equal(
+    viewerReducer(state, { type: 'roomDraft', expected: { ...draft }, draft: { text: '', target: null } }),
+    state,
+  )
 })

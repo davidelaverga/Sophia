@@ -194,7 +194,7 @@ const ROOM: Record<string, string> = {
   'src/app/theme.css .report-sections a[data-sophia]::before { box-shadow }': '0 0 8px #9c82f5',
   'src/features/conversations/conversations.css .conv-field-box:focus-within { box-shadow }':
     '0 0 0 1px rgb(156 130 245 / 0.45), 0 18px 50px rgb(0 0 0 / 0.55), 0 0 30px rgb(156 130 245 / 0.08)',
-  'src/features/conversations/conversations.css .conv-ask:has(input:checked) .umbral { filter }':
+  'src/features/conversations/conversations.css .conv-recipient:has(input:checked) .umbral { filter }':
     'drop-shadow(0 0 6px rgb(156 130 245 / 0.8))',
   'src/features/personal/personal.css .places .hw-her { box-shadow }': '0 0 10px 2px rgb(156 130 245 / 0.55)',
   'src/features/personal/personal.css .places .sdot { box-shadow }': '0 0 8px 2px rgb(156 130 245 / 0.5)',

@@ -12,7 +12,7 @@ const list = (page: Page) => page.getByRole('region', { name: 'All conversations
 const rows = (page: Page) => list(page).getByRole('listitem').getByRole('button')
 const open = (page: Page) => page.getByRole('region', { name: 'Open conversation' })
 const context = (page: Page) => page.getByRole('complementary', { name: 'Project context' })
-const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this question with the team' })
+const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this conversation' })
 
 test.afterEach(async ({ page }) => {
   expect(await page.evaluate(() => [...(window.fixture?.unexpected ?? [])])).toEqual([])

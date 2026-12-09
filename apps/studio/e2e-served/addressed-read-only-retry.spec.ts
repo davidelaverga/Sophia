@@ -59,7 +59,7 @@ async function recordedInTab(page: Page, versionId?: string) {
 async function noFresh(page: Page) {
   await expect(page.getByRole('button', { name: 'New conversation' })).toHaveCount(0)
   await expect(page.getByRole('form', { name: 'New conversation' })).toHaveCount(0)
-  await expect(page.getByRole('form', { name: 'Continue this conversation' })).toHaveCount(0)
+  await expect(page.getByRole('form', { name: 'Conversation composer' })).toHaveCount(0)
 }
 
 test('read-only writer · exact Start and Send receipts are recoverable without a fresh composer', async ({ page }) => {

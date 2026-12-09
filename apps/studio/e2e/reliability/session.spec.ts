@@ -235,10 +235,10 @@ async function write(context: BrowserContext, round: number) {
   const page = await signedIn(context, 'conversations')
   await readingOpen(page)
   // No Sophia's answer, which would publish to the feed.
-  await page.getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await page.getByRole('radio', { name: 'Message team' }).check()
   await quiet(page)
   const text = `Sent past an expired token, round ${round + 1}.`
-  await page.getByLabel('Continue this question with the team').fill(text)
+  await page.getByLabel('Continue this conversation').fill(text)
   const from = { ...(await before(page)), refreshes: refreshesNow(page) }
   await arm(page, { on: 'keydown', answer: { selector: '.conv-msg', text } })
   await page.evaluate(() => window.appFixture?.expireToken())

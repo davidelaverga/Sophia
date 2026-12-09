@@ -40,6 +40,13 @@ const VIEWS = {
   'sophia-visual-critique-review-v1': { of: 'sophia-visual-critique-v1', file: 'REVIEW.md' },
 }
 
+/** Sophia-authored profiles drawing on the separately pinned Raven M3 source study. */
+const STATIC_WORKFLOW = {
+  'sophia-static-workflow-v1': 'SKILL.md',
+  'sophia-static-workflow-review-v1': 'REVIEW.md',
+}
+const STATIC_WORKFLOW_PARITY = 'docs/coordination/SDD-01/RAVEN_STATIC_WORKFLOW_PARITY.md'
+
 /** Image directories under a skill's references: local dir → reference id segment and donor directory. */
 const IMAGE_DIRS = {
   gallery: { segment: 'gallery', donor: 'review-against-ai-patterns/references/anti-slop-gallery' },
@@ -88,6 +95,13 @@ function viewEntry(id, view) {
   return { id, path: relative(SKILLS_DIR, path), sha256: sha256(bytes), donor: { path: `${DONOR_ROOT}/${spec.donor}/SKILL.md`, gitBlob: spec.blob }, viewOf: view.of }
 }
 
+function staticWorkflowEntry(id, file) {
+  const path = `sophia-static-workflow-v1/${file}`
+  const bytes = readFileSync(join(SKILLS_DIR, path))
+  if (/^id: (\S+)$/m.exec(bytes.toString('utf8'))?.[1] !== id) throw new Error(`${path} must declare id: ${id}`)
+  return { id, path, sha256: sha256(bytes), source: STATIC_WORKFLOW_PARITY }
+}
+
 function imageEntry(skillId, spec, images, path) {
   const bytes = readFileSync(path)
   const page = /^page-(\d+)\.jpg$/.exec(relative(join(SKILLS_DIR, skillId, 'references', images.segment), path))
@@ -121,6 +135,7 @@ export function buildSkillsManifest() {
     references.push(...entries.references)
   }
   for (const [id, view] of Object.entries(VIEWS)) skills.push(viewEntry(id, view))
+  for (const [id, file] of Object.entries(STATIC_WORKFLOW)) skills.push(staticWorkflowEntry(id, file))
   references.sort((a, b) => a.id.localeCompare(b.id))
   return { schema: 'sophia.design-skills.v1', donor: DONOR, notice: 'RAVEN-NOTICE.md', promptSections, skills, references }
 }

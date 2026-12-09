@@ -107,7 +107,7 @@ test('light · the states the at-rest scan does not see read on paper: a note th
   expect(await ratio(page, '.hw-row[data-tone="soon"] .hw-m', 'rgb(251, 248, 243)')).toBeGreaterThanOrEqual(4.5)
   await page.goto('/room.html?demo=1&place=conversations&theme=light')
   await drawn(page, DRAWN.conversations)
-  await page.getByPlaceholder('Continue this question with the team').fill('hi')
+  await page.getByPlaceholder('Continue this conversation').fill('hi')
   const send = page.locator('.conv-send[data-ready]')
   await expect(send).toHaveCount(1)
   expect(await ratio(page, '.conv-send[data-ready]', 'rgb(251, 248, 243)')).toBeGreaterThanOrEqual(4.5)

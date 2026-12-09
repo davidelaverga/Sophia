@@ -334,7 +334,7 @@ test('answers · in light mode, Conversations’ «Ask Sophia» on and Personal�
   page,
 }) => {
   await page.goto('/room.html?place=conversations&conversations=1&theme=light')
-  const ask = page.locator('.conv-compose .conv-ask').first()
+  const ask = page.locator('.conv-compose .conv-recipient').first()
   await expect(ask).toBeVisible()
   if (!(await ask.locator('input').isChecked())) await ask.click()
   await expect(ask.locator('input')).toBeChecked()

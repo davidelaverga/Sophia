@@ -147,9 +147,11 @@ test('keys tip · Conversations with a full list at 1280: no row, field or butto
 test('keys tip · the caret in a field: ? is a letter there, so the tip waits; it comes back once the field is left', async ({
   page,
 }) => {
+  // The wide frame gives the tip room beside the Work composer.
+  await page.setViewportSize({ width: 1720, height: 900 })
   await page.goto('/room.html?place=conversations&conversations=1')
   await expect(tip(page)).toBeVisible()
-  const composer = page.getByRole('textbox', { name: 'Continue this question with the team' })
+  const composer = page.getByRole('textbox', { name: 'Continue this conversation' })
   await composer.click()
   await expect(composer).toBeFocused()
   await expect(tip(page)).toHaveCount(0)
@@ -239,4 +241,34 @@ test('keys tip · while Home’s projects are still read, a first run may yet co
   await settled(page)
   await expect(said(page)).toHaveCount(0)
   expect(await kept()).toBeNull()
+})
+
+test('keys tip · a narrow Work composer keeps its readiness explanation unobscured', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/room.html?place=conversations&demo=1&ask=runtime_unavailable')
+  await page
+    .getByRole('region', { name: 'All conversations' })
+    .getByRole('button', { name: /Short or long briefs/ })
+    .click()
+  const note = page.locator('.conv-destination-note')
+  await expect(note).toContainText('Sophia can’t be reached right now.')
+  await expect(note.getByRole('button', { name: 'Check reply availability' })).toBeVisible()
+
+  // Force the tip's measured box over the plain text, clear of the separate recheck button and the radios.
+  const textBox = await note.locator('span').boundingBox()
+  if (!textBox) throw new Error('The Work readiness text is missing.')
+  await page.addStyleTag({
+    content: `.keys-tip { top: ${String(textBox.y + 2)}px; bottom: auto; height: 10px; padding-block: 0; overflow: hidden; }`,
+  })
+  await page.evaluate(() => window.dispatchEvent(new Event('resize')))
+  await settled(page)
+  await expect(tip(page)).toHaveCount(0)
+
+  // Removing the protection alone lets the same first-visit tip overlap the text in this layout.
+  await note.evaluate((el) => el.removeAttribute('data-tip-clear'))
+  await page.evaluate(() => window.dispatchEvent(new Event('resize')))
+  await expect(tip(page)).toHaveCount(1)
+  const shown = await page.locator('.keys-tip-status .keys-tip').boundingBox()
+  expect(shown?.y).toBeGreaterThan(textBox.y)
+  expect(shown?.y).toBeLessThan(textBox.y + textBox.height)
 })

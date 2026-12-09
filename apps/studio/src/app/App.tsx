@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react'
 import { draftsOnlyOf, forgetDrafts } from '../features/personal/draft.ts'
 import { cacheFor, cacheOf } from './account-cache.ts'
 import { accountOf } from './auth-callback.ts'
+import { watchRevisionAccess } from './revision-retention.ts'
 import { forgetKept } from '../features/conversations/talk-store.ts'
 import { forgetHeld, heldOnlyOf, putTabDraftsBack, tabDraftsOnlyOf, takeTabDrafts } from './held-in-tab.ts'
 import { forgetProposals, proposalsKeptFor, proposalsOnlyOf } from '../features/work/planning/review-proposal.ts'
@@ -116,13 +117,14 @@ function useAccountCache(signedInAs: string | null) {
   const current = cacheFor(cache, signedInAs)
   if (current !== cache) setCache(current)
   const { client } = current
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const unwatch = watchRevisionAccess(client, signedInAs)
+    return () => {
+      unwatch()
       client.clear()
       forgetKept()
-    },
-    [client],
-  )
+    }
+  }, [client, signedInAs])
   return client
 }
 

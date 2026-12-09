@@ -51,6 +51,7 @@ import { CALL_END } from '../voice/call-end.ts'
 import { browserTabs } from '../voice/call-tabs.ts'
 import { useMedia, WIDE } from '../../app/useMedia.ts'
 import { GoalList, type GoalPlan } from '../work/GoalList.tsx'
+import { WorkspaceTasks } from '../work/WorkspaceTasks.tsx'
 import { WorkPulse } from '../work/WorkPulse.tsx'
 import { PendingView } from './PendingView.tsx'
 import { GOAL, MESSAGE, showInAddress } from '../resources/link.ts'
@@ -508,6 +509,7 @@ function useTasksWork(
     projectId,
     identity,
     feed,
+    actorId: membership?.actorId,
     canAct: canInvite(membership),
     enabled: readsServedBoard(props.view, blocked, !!props.plans, searching),
   })
@@ -515,6 +517,7 @@ function useTasksWork(
   const own = !!props.plans
   return {
     plans: props.plans ?? served.plans,
+    taskBoard: own ? undefined : served.taskBoard,
     entry: served.entry,
     boardReading: !own && served.boardReading,
     boardFailed: !own && served.boardFailed,
@@ -792,6 +795,7 @@ interface BodyProps {
   plans: Readonly<Record<string, GoalPlan>> | undefined
   /** The source-review pilot's entry under each goal in Tasks (WBC-02), where Sophia offers it. */
   entry?: ServedWork['entry']
+  taskBoard?: ServedWork['taskBoard']
   /** The served board's first read is under way (search-honest.md). */
   boardReading?: boolean
   /** The served board's reads failed with none read, and how to read it again (silent-views.md). */
@@ -876,16 +880,17 @@ function ProjectBody(props: BodyProps) {
     )
   }
   const work = view === 'work'
+  const legacyWork = work && !props.taskBoard
   // A served Resources view takes the page's whole width: its tiles fill it. So does Tasks with a plan, its pulse under.
   const resources = view === 'resources' ? props.resources : undefined
   return withViewer(
     <>
       {lobby}
-      <main className={pageClass(work, props.plans, view === 'conversations' && CONVERSATIONS)} data-content>
+      <main className={pageClass(legacyWork, props.plans, view === 'conversations' && CONVERSATIONS)} data-content>
         {/* A view that fails to draw says so in its place, its pulse too; the shell and the call stay (view-boundary.md). */}
         <ViewFailed view={view}>
           {resources ?? <PageBody {...props} />}
-          {work && pulse}
+          {legacyWork && pulse}
         </ViewFailed>
       </main>
       {props.floating}
@@ -1043,6 +1048,19 @@ function Goals(props: BodyProps) {
   const { view, projectId, identity, membership, snapshot, onShow, onInvite, plans, entry } = props
   const work = view === 'work'
   const names = useKnownNames(props.room)
+  if (work && props.taskBoard) {
+    return (
+      <WorkspaceTasks
+        key={JSON.stringify([projectId, identity.name, membership?.actorId])}
+        {...{ projectId, identity, membership, snapshot, entry }}
+        board={props.taskBoard}
+        boardReading={props.boardReading === true}
+        boardFailed={props.boardFailed === true}
+        retryBoard={props.retryBoard}
+        onOpenStudio={() => onShow('studio')}
+      />
+    )
+  }
   return (
     <GoalList
       snapshot={snapshot}

@@ -3,6 +3,9 @@
 // Lens and non-chat drafts are kept per viewer/project on this device. The chat's draft is kept in the tab only
 // (useViewerState, held-in-tab.ts): a reload finds it, another tab or account never does (drafts-survive-reload.md).
 
+import { DRAFT_MOST } from '../../app/held-in-tab.ts'
+import { EMPTY_ROOM_DRAFT, type RoomDraft, type RoomDraftTarget } from '../conversation/room-draft.ts'
+
 export const LENSES = ['converse', 'explore', 'build'] as const
 export type Lens = (typeof LENSES)[number]
 
@@ -10,11 +13,13 @@ export interface ViewerState {
   lens: Lens
   /** Unsent text per lens. Kept until the viewer clears it; server events never touch it. */
   drafts: Partial<Record<Lens, string>>
+  roomDraft?: RoomDraft
 }
 
 export type ViewerAction =
   | { type: 'lens'; lens: Lens }
   | { type: 'draft'; lens: Lens; text: string }
+  | { type: 'roomDraft'; draft: RoomDraft; expected?: RoomDraft }
   /** Another viewer (or project) at the same page: their stored state, whole. */
   | { type: 'load'; state: ViewerState }
 
@@ -34,6 +39,10 @@ const isLens = (value: unknown): value is Lens => LENSES.some((l) => l === value
 export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerState {
   if (action.type === 'load') return action.state
   if (action.type === 'lens') return action.lens === state.lens ? state : { ...state, lens: action.lens }
+  if (action.type === 'roomDraft') {
+    if (action.expected && (state.roomDraft ?? EMPTY_ROOM_DRAFT) !== action.expected) return state
+    return { ...state, roomDraft: action.draft }
+  }
   const drafts = { ...state.drafts }
   if (action.text === '') delete drafts[action.lens]
   else drafts[action.lens] = action.text
@@ -116,7 +125,25 @@ export function readViewerState(raw: string | null): ViewerState {
 /** The chat's draft is the tab's (useViewerState); only the other lens drafts are device conveniences. */
 export function storedViewerState(state: ViewerState): ViewerState {
   const { converse: _chat, ...drafts } = state.drafts
-  return { ...state, drafts }
+  return { lens: state.lens, drafts }
+}
+
+function readRoomTarget(value: unknown): RoomDraftTarget | null {
+  if (typeof value !== 'object' || value === null) return null
+  const valueByKey: Record<string, unknown> = Object.fromEntries(Object.entries(value))
+  const { recipient, replyTo, exchangeId, inputEpoch } = valueByKey
+  if (recipient === 'room' && (typeof replyTo === 'string' || replyTo === null)) return { recipient, replyTo }
+  if (recipient !== 'sophia') return null
+  if (exchangeId === null && inputEpoch === null) return { recipient, exchangeId, inputEpoch }
+  if (typeof exchangeId !== 'string' || typeof inputEpoch !== 'number') return null
+  return Number.isSafeInteger(inputEpoch) ? { recipient, exchangeId, inputEpoch } : null
+}
+
+export function readRoomDraft(value: unknown): RoomDraft | null {
+  const text = value && typeof value === 'object' && 'text' in value ? value.text : value
+  if (typeof text !== 'string' || text.trim() === '' || text.length > DRAFT_MOST) return null
+  const target = value && typeof value === 'object' && 'target' in value ? readRoomTarget(value.target) : null
+  return { text, target }
 }
 
 /** The lens an address names (`?lens=explore`), or null: none, or not a lens. */

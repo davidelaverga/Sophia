@@ -260,7 +260,7 @@ function ReportCards({ cards, state, showProject, editable, identity, filtered, 
     <ol className="report-cards">
       {cards.map((c) => (
         <ReportCardView
-          key={c.artifactId}
+          key={`${c.projectId}:${c.artifactId}`}
           card={c}
           showProject={showProject}
           editable={editable(c)}
@@ -337,6 +337,7 @@ function ShownCard({ card, showProject, editable, identity }: CardProps) {
       <button
         type="button"
         className="report-card-title"
+        data-report-card-for={`${card.projectId}:${card.artifactId}`}
         onClick={() => viewer?.open({ artifactId: card.artifactId, ...as })}
       >
         {card.title}

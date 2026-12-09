@@ -84,7 +84,7 @@ function useProposal({ projectId, identity, goal, onProposed, shown = false }: P
       setSent(outcome)
     }
   }
-  useRecorded({ projectId, identity, goal, shown }, sent, setSent)
+  useRecorded({ projectId, identity, goal }, shown && sent.state === 'unanswered' ? sent.key : null, setSent)
   /** A new form starts afresh, unless a proposal is still unanswered. */
   const reset = () => setSent((now) => (pending(now) ? now : { state: 'idle' }))
   return { sent, propose, reset }
@@ -98,25 +98,31 @@ function useProposal({ projectId, identity, goal, onProposed, shown = false }: P
  * kept here is never let go for another's decision.
  */
 function useRecorded(
-  props: Pick<Props, 'projectId' | 'identity' | 'goal'> & { shown: boolean },
-  sent: Sent,
-  set: (s: Sent) => void,
+  { projectId, identity, goal }: Pick<Props, 'projectId' | 'identity' | 'goal'>,
+  asking: string | null,
+  set?: (s: Sent) => void,
 ) {
-  const { projectId, identity, goal, shown } = props
-  const asking = shown && sent.state === 'unanswered' ? sent.key : null
+  const viewer = proposalViewer(identity)
   const recorded = useQuery({
-    queryKey: ['source-review-proposal', projectId, proposalViewer(identity), asking],
+    queryKey: ['source-review-proposal', projectId, viewer, asking],
     queryFn: ({ signal }) => recordedProposal(identity.token, projectId, asking ?? '', signal),
     enabled: asking !== null,
     retry: false,
   })
-  const viewer = proposalViewer(identity)
-  const answered = recorded.data === undefined ? null : asking
+  const answered = recorded.data?.projectId === projectId && recorded.data.goalId === goal.id ? asking : null
   useEffect(() => {
     if (answered === null) return
     proposals.forget({ viewer, project: projectId, goal: goal.id }, answered)
-    set({ state: 'proposed' })
+    set?.({ state: 'proposed' })
   }, [answered, viewer, projectId, goal.id, set])
+}
+
+/** A decision can now be reached from the task list without opening the proposal form. Reconcile its kept key. */
+export function ReviewProposalRecovery(props: Pick<Props, 'projectId' | 'identity' | 'goal'>) {
+  const { identity, projectId, goal } = props
+  const asking = proposals.pending({ viewer: proposalViewer(identity), project: projectId, goal: goal.id })?.key ?? null
+  useRecorded(props, asking)
+  return null
 }
 
 function SourcesField({

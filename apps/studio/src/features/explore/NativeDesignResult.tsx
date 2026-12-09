@@ -4,8 +4,9 @@ import type { ReactNode } from 'react'
 import type { ArtifactVersion, NativeStaticDesignReceipt, NativeTaskDetail } from '@sophia/contracts'
 import { listArtifactVersions } from '../../api/artifacts.ts'
 import { useOwnedTaskDetail, type OwnedTaskDetailRead } from '../artifacts/task-detail.ts'
-import { taskFenced, taskFenceKey, type TaskFence } from '../artifacts/task-detail-read.ts'
+import { taskAuthority, taskFenced } from '../artifacts/task-detail-read.ts'
 import { reportRead, useReportFence } from '../artifacts/report-read.ts'
+import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import type { HeldAt } from '../../app/held-in-tab.ts'
 import { NativeDesignPreview } from './NativeDesignPreview.tsx'
@@ -47,10 +48,10 @@ function linkedDesign(child: TaskRead, taskId: string | undefined, rootId: strin
 
 function currentDetail(client: QueryClient, read: OwnedTaskDetailRead, item: NativeTaskDetail | undefined): boolean {
   if (!read.taskId) return true
-  const fence = client.getQueryData<TaskFence>(taskFenceKey(read.projectId, read.taskId))
+  const scope = { client, account: accountOf(read.identity), projectId: read.projectId, taskId: read.taskId }
   const current = client.getQueryState<NativeTaskDetail>(read.queryKey)
   return (
-    (!fence || !taskFenced(fence)) &&
+    !taskFenced(taskAuthority(scope)) &&
     current?.status === 'success' &&
     current.fetchStatus === 'idle' &&
     current.data === item

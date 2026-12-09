@@ -18,7 +18,7 @@ const mine = (page: Page) => show(page).getByRole('button', { name: 'Mine', exac
 const open = (page: Page) => page.getByRole('region', { name: 'Open conversation' })
 // The thread's messages: its own items, not those of a list inside one of Sophia's answers (C6).
 const messages = (page: Page) => open(page).locator('.conv-messages > li')
-const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this question with the team' })
+const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this conversation' })
 const asks = (page: Page) => open(page).getByRole('group', { name: 'Ask Sophia in one press' })
 const served = (page: Page) => page.evaluate(() => [...(window.fixture?.served ?? [])])
 
@@ -88,8 +88,8 @@ test('find · a quick ask asks Sophia in one press: its words are yours in the t
   await rows(page).nth(1).click() // Marco and Lucía's: Sophia isn't there yet
   await expect(messages(page)).toHaveCount(2)
   await expect(asks(page).getByRole('button')).toHaveText(['Sum it up', 'What’s still open?', 'What did we decide?'])
-  const ask = open(page).getByRole('checkbox', { name: 'Ask Sophia' })
-  await ask.uncheck() // the next note was to go to the team only: a quick ask leaves that as it is
+  const ask = open(page).getByRole('radio', { name: 'Message Sophia' })
+  await open(page).getByRole('radio', { name: 'Message team' }).check() // the next note was to go to the team only: a quick ask leaves that as it is
   await asks(page).getByRole('button', { name: 'Sum it up' }).click()
   const asked = messages(page).filter({ hasText: 'Sum it up' })
   await expect(asked).toHaveCount(1)
