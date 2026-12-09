@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { callFindsOpen, lockedBy, lockStore, onCallStart, OPEN, storedLock } from './lock.ts'
+import { lockedBy, lockStore, OPEN, shownLock, storedLock } from './lock.ts'
 
-const ROOM = { locked: true, by: 'room' } as const
+const SCREEN = { locked: true, by: 'screen' } as const
 const YOU = { locked: true, by: 'you' } as const
 
 /** A browser's storage for one key, or one that throws on reads, on writes, or both. */
@@ -28,27 +28,20 @@ function storage(initial: string | null = null, fails: { read?: boolean; write?:
 }
 
 describe('the personal padlock', () => {
-  it('reads what the device stored: open, shut by a call, or shut by the person', () => {
+  it('reads what the device stored: open, or shut by the person; a lock a call left before is open', () => {
     assert.deepEqual(storedLock(null), OPEN)
-    assert.deepEqual(storedLock('room'), ROOM)
+    assert.deepEqual(storedLock('room'), OPEN, 'a call no longer locks, and that lock was never the person’s')
     assert.deepEqual(storedLock('you'), YOU)
     assert.deepEqual(storedLock('locked'), YOU, 'as it was written before the reason was kept')
     assert.equal(lockedBy(OPEN), null)
-    assert.equal(lockedBy(ROOM), 'room')
+    assert.equal(lockedBy(YOU), 'you')
   })
 
-  it('is shut by every call, and a call never takes over the person’s own lock', () => {
-    assert.equal(onCallStart(null), 'room')
-    assert.equal(onCallStart('room'), 'room')
-    assert.equal(onCallStart('you'), 'you')
-    assert.equal(onCallStart('locked'), 'locked')
-  })
-
-  it('tells of a call only the lock it puts on an open padlock', () => {
-    assert.equal(callFindsOpen(null), true)
-    assert.equal(callFindsOpen('room'), false, 'an earlier call, or a move to another project, already shut it')
-    assert.equal(callFindsOpen('you'), false, 'the person shut it')
-    assert.equal(callFindsOpen('locked'), false)
+  it('shows the person’s padlock above a shared screen, and the share only while it lasts', () => {
+    assert.deepEqual(shownLock(OPEN, false), OPEN)
+    assert.deepEqual(shownLock(OPEN, true), SCREEN)
+    assert.deepEqual(shownLock(YOU, true), YOU, 'locked by the person during a share: it stays theirs after it')
+    assert.deepEqual(shownLock(YOU, false), YOU)
   })
 
   it('keeps one stored value for every tab, and tells this tab’s readers of each change', () => {
@@ -58,8 +51,8 @@ describe('the personal padlock', () => {
     const off = store.subscribe(() => {
       told += 1
     })
-    store.write('room')
-    assert.deepEqual([store.read(), kept.value, told], ['room', 'room', 1])
+    store.write('you')
+    assert.deepEqual([store.read(), kept.value, told], ['you', 'you', 1])
     store.write(null)
     assert.deepEqual([store.read(), kept.value, told], [null, null, 2])
     off()

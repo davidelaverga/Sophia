@@ -25,7 +25,7 @@ import {
   homeRowFor,
   placesAccount,
 } from './focus.ts'
-import { OPEN, lockedBy, shut, type Lock } from './lock.ts'
+import { OPEN, lockedBy, type Lock } from './lock.ts'
 import { NOTICE } from './notice-view.ts'
 import { PlaceDialogs } from './PlaceDialogs.tsx'
 import { PlacesBar, type InCall } from './PlacesBar.tsx'
@@ -77,11 +77,13 @@ export type Opening = 'data' | 'privacy'
 export interface PlacesProps {
   place: Place
   identity: Identity
+  /** The padlock, or a screen shared from a call while it lasts (shownLock). */
   lock: Lock
+  /** The person's padlock: shut by them, or opened once they confirmed it's them. */
   setLock: (lock: Lock) => void
   /** The padlock as stored this moment (useLock), for what arrives later: a copy's export. */
   lockedNow: () => boolean
-  /** The room this person is in, if any: the bar shows it, and Personal stays locked while it lasts. */
+  /** The room this person is in, if any: the bar shows it. */
   call: (InCall & { projectId: string }) | null
   toast: ShowToast
   opening: Opening | null
@@ -208,7 +210,10 @@ function useArrival(place: Place) {
   }, [place])
 }
 
-/** Moving between the places, and the padlock. Personal behind a shut padlock asks the person to confirm it's them. */
+/**
+ * Moving between the places, and the padlock. Personal behind a shut padlock asks the person to confirm it's them;
+ * hidden by a shared screen, it says so, and shows again when the share stops (hide-while-sharing.md).
+ */
 function usePlaceNavigation(props: PlacesProps, layers: Layers) {
   const { place, lock, setLock, onGo, identity, toast } = props
   const account = accountOf(identity)
@@ -221,16 +226,25 @@ function usePlaceNavigation(props: PlacesProps, layers: Layers) {
     },
     [layers, place, onGo, account],
   )
+  const hiddenBy = lockedBy(lock)
+  /** Open the space, then `after`: the check where the padlock is shut; nothing to open while a screen is shared. */
+  const unlockThen = useCallback(
+    (after: (() => void) | null) => {
+      if (hiddenBy === 'screen') toast(NOTICE.hidden)
+      else layers.setUnlock({ after })
+    },
+    [hiddenBy, layers, toast],
+  )
   // Once the person confirmed it's them, they arrive where they asked to go: the check is not asked again.
   const enter = useCallback(
     (target: Place, then?: () => void) => {
-      if (target === 'personal' && lock.locked) layers.setUnlock({ after: () => arrive('personal', then) })
+      if (target === 'personal' && hiddenBy) unlockThen(() => arrive('personal', then))
       else arrive(target, then)
     },
-    [lock.locked, layers, arrive],
+    [hiddenBy, unlockThen, arrive],
   )
   const lockNow = () => {
-    setLock(shut(lock, 'you'))
+    setLock({ locked: true, by: 'you' })
     if (place === 'personal') {
       onGo('home', true)
       focusPersonalSwitch()
@@ -240,7 +254,9 @@ function usePlaceNavigation(props: PlacesProps, layers: Layers) {
   return {
     enter,
     lockNow,
-    toggleLock: () => (lock.locked ? layers.setUnlock({ after: null }) : lockNow()),
+    unlockThen,
+    // Over a shared screen L locks: the padlock then stays after the share.
+    toggleLock: () => (hiddenBy === 'you' ? unlockThen(null) : lockNow()),
     unlocked: () => {
       const after = layers.unlock?.after
       setLock(OPEN)
@@ -321,7 +337,7 @@ function usePlaceKeys(props: PlacesProps, layers: Layers, nav: Nav) {
       },
       {
         id: 'lock',
-        words: props.lock.locked ? 'Unlock your space' : 'Lock your space',
+        words: lockedBy(props.lock) === 'you' ? 'Unlock your space' : 'Lock your space',
         group: 'do',
         key: 'l',
         run: nav.toggleLock,
@@ -509,7 +525,7 @@ function Home({ v }: { v: View }) {
         now={now}
         inCallProject={props.call?.projectId ?? null}
         all={allProjects(projects)}
-        {...{ locked: props.lock.locked, needsLocked: NEEDS_SHOWN && props.lock.locked }}
+        {...{ locked: props.lock.locked, needsLocked: NEEDS_SHOWN ? lockedBy(props.lock) : null }}
         answers={answers}
         hidden={!v.shown.includes('home')}
         here={placeAt(v.shown) === 'home'}
@@ -650,8 +666,8 @@ function Sheets({ v }: { v: View }) {
           onClose={() => layers.setData(false)}
           returnTo={placesAccount}
           onUnlock={() => {
-            layers.setData(false)
-            layers.setUnlock({ after: () => layers.setData(true) })
+            if (lockedBy(props.lock) === 'you') layers.setData(false)
+            nav.unlockThen(() => layers.setData(true))
           }}
           onErase={v.writes.erase}
         />

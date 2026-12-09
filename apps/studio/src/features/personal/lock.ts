@@ -1,9 +1,8 @@
 // The padlock on the personal space (direction C): a privacy screen on this device, the same in every tab of it, kept
 // for the account (never its address, which can change). While it is shut nothing personal is fetched or shown, and
-// opening it asks the person to confirm it's them (app/reauth.ts). The person shuts it, and so does every call (a screen
-// may be shared there); only the person opens it again. One stored value is the truth (useLock): every write only
-// shuts it, but the person's own unlock, so writes from any number of tabs, in any order, leave it shut once a call
-// has shut it.
+// opening it asks the person to confirm it's them (app/reauth.ts). Only the person shuts it and opens it again; a call
+// shuts nothing. A screen shared from a call hides the space as the padlock does, only while the share lasts
+// (hide-while-sharing.md): `shownLock` is the two, as the places read them. One stored value is the padlock (useLock).
 import type { LockedBy } from './places-view.ts'
 
 export type Lock = { locked: false } | { locked: true; by: LockedBy }
@@ -18,22 +17,18 @@ export const lockedBy = (lock: Lock): LockedBy | null => (lock.locked ? lock.by 
 export const lockKey = (account: string) => `sophia.personal.lock.v1.${account}`
 
 /**
- * The stored value as the padlock: absent is open; "room", shut by a call; anything else ("you", and "locked" as it was
+ * The stored value as the padlock: absent is open; "room", shut by a call before a call stopped shutting it
+ * (hide-while-sharing.md), is open too, as it was never the person's; anything else ("you", and "locked" as it was
  * written before the reason was kept), shut by the person.
  */
 export function storedLock(value: string | null): Lock {
-  if (value === null) return OPEN
-  return { locked: true, by: value === 'room' ? 'room' : 'you' }
+  if (value === null || value === 'room') return OPEN
+  return { locked: true, by: 'you' }
 }
 
-/** What a call that begins, or moves to another project, stores: a lock the person set stays theirs. */
-export const onCallStart = (stored: string | null): string => (stored === null || stored === 'room' ? 'room' : stored)
-
-/**
- * A call that begins finds the padlock open: its lock is news, and the toast says so once (lock-notice-on-join.md).
- * One already shut, by an earlier call or by the person, says nothing.
- */
-export const callFindsOpen = (stored: string | null): boolean => stored === null
+/** What the places show: the person's padlock, or else a screen shared from a call while it lasts. */
+export const shownLock = (padlock: Lock, sharing: boolean): Lock =>
+  padlock.locked || !sharing ? padlock : { locked: true, by: 'screen' }
 
 type Kept = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
