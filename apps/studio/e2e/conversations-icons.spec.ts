@@ -69,8 +69,8 @@ test('icons @phone · on touch, New conversation, back and Close draw the kit’
   expect(seen).toEqual({ start: KIT_40, back: KIT_40, close: KIT_40 })
 })
 
-const send = (page: Page) => open(page).getByRole('button', { name: 'Send', exact: true })
-const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this question with the team' })
+const sendToSophia = (page: Page) => open(page).getByRole('button', { name: 'Send to Sophia', exact: true })
+const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this conversation' })
 
 test('icons · under 1180 px, «Context» and Send draw the kit’s icons at their boxes, their rings on the keyboard', async ({
   page,
@@ -80,8 +80,8 @@ test('icons · under 1180 px, «Context» and Send draw the kit’s icons at the
   await field(page).fill('Ready to go.')
   await toggle(page).focus()
   const opener = await look(toggle(page))
-  await send(page).focus()
-  expect({ context: opener, send: await look(send(page)) }).toEqual({
+  await sendToSophia(page).focus()
+  expect({ context: opener, send: await look(sendToSophia(page)) }).toEqual({
     context: { ...KIT_32, ring: 'solid' },
     send: { ...KIT_32, box: [36, 36], ring: 'solid' },
   })
@@ -92,5 +92,8 @@ test('icons @phone · on touch, «Context» and Send draw the kit’s icons at 4
   await rows(page).first().click()
   await field(page).fill('Reach')
   const KIT_40 = expect.objectContaining({ pictures: 1, kit: true, hidden: true, box: [40, 40] })
-  expect({ context: await look(toggle(page)), send: await look(send(page)) }).toEqual({ context: KIT_40, send: KIT_40 })
+  expect({ context: await look(toggle(page)), send: await look(sendToSophia(page)) }).toEqual({
+    context: KIT_40,
+    send: KIT_40,
+  })
 })

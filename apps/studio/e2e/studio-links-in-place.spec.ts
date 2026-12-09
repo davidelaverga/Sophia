@@ -67,7 +67,7 @@ async function linkBesideReport(page: Page, address: string) {
   await page.goto(`/room.html?place=conversations&conversations=1&report=${REPORT}#conversation-${READING}`)
   await expect(page.getByRole('complementary', { name: 'Fixture report' })).toBeVisible()
   const open = page.getByRole('region', { name: 'Open conversation' })
-  const field = open.getByRole('textbox', { name: 'Continue this question with the team' })
+  const field = open.getByRole('textbox', { name: 'Continue this conversation' })
   await field.fill(`Look: ${address}`)
   await field.press('Enter')
   return open.getByRole('link', { name: address }).last()

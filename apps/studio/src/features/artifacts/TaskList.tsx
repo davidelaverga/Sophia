@@ -188,7 +188,7 @@ export function TaskRow({ task, me, projectId, identity, artifactId, onStale }: 
     const shown =
       task.revision === undefined ? { taskId: task.taskId } : { taskId: task.taskId, revision: task.revision }
     const result = await write.send(shown)
-    if (result) taskChanged(queryClient, result)
+    if (result) taskChanged(queryClient, result, { projectId, viewer: identity.name })
     // Served, a refusal may be a task changed meanwhile: it is read again (A17's proposal keeps its row as it was).
     else if (SERVED_TASKS) onStale()
   }
@@ -236,7 +236,10 @@ function TaskOwner({ task, me, projectId, identity, onStale }: OwnerProps) {
     setSending(true)
     setWords(null)
     try {
-      taskChanged(queryClient, await setTaskOwner(identity.token, projectId, task, ownerId))
+      taskChanged(queryClient, await setTaskOwner(identity.token, projectId, task, ownerId), {
+        projectId,
+        viewer: identity.name,
+      })
     } catch (err) {
       const stale = err instanceof ApiError && err.code === 'stale_revision'
       setWords(stale ? STALE : err instanceof ApiError ? err.message : 'Not sent.')

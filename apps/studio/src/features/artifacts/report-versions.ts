@@ -6,6 +6,9 @@ import { listArtifactVersions } from '../../api/artifacts.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { reportRead, useReportFence } from './report-read.ts'
 
+export const reportVersionsKey = (artifactId: string, viewer: string) =>
+  ['report-versions', artifactId, viewer] as const
+
 export function useOwnedVersions(
   queryKey: readonly unknown[],
   artifactId: string | undefined,

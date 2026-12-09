@@ -3,7 +3,7 @@
 // task (A11) is its own card (features/artifacts/WorkCard): progress, spend and the report's outputs; so is an HTML
 // page design (SDD-01, features/artifacts/DesignCard).
 import { TaskRefused } from '../artifacts/TaskRefused.tsx'
-import { useOwnedTaskDetail } from '../artifacts/task-detail.ts'
+import { nativeTaskDetailKey, useOwnedTaskDetail } from '../artifacts/task-detail.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { NativeTask, NativeTaskDetail } from '@sophia/contracts'
 import { ReadNote, Tag } from '@sophia/ui'
@@ -16,6 +16,7 @@ interface Props {
   task: NativeTask
   projectId: string
   identity: Identity
+  readEpoch?: number | undefined
   /** Editors and admins act on a task's report (Try PDF again); viewers read. */
   canAct?: boolean
 }
@@ -27,7 +28,7 @@ export function TaskCard(props: Props) {
   return props.task.kind === 'design' ? <DesignCard {...props} /> : <BriefCard {...props} />
 }
 
-function BriefCard({ task, projectId, identity }: Props) {
+function BriefCard({ task, projectId, identity, readEpoch }: Props) {
   const [open, setOpen] = useState(false)
   const phase = taskPhase(task)
   return (
@@ -42,27 +43,16 @@ function BriefCard({ task, projectId, identity }: Props) {
           {open ? 'Hide the brief' : 'Read the brief'}
         </button>
       )}
-      {open && (
-        <BriefDetail taskId={task.id} projectId={projectId} identity={identity} revision={task.resultSourceId} />
-      )}
+      {open && <BriefDetail {...{ task, projectId, identity, readEpoch }} />}
     </li>
   )
 }
 
-function BriefDetail({
-  taskId,
-  projectId,
-  identity,
-  revision,
-}: {
-  taskId: string
-  projectId: string
-  identity: Identity
-  revision: string | null
-}) {
+function BriefDetail({ task, projectId, identity, readEpoch }: Props) {
+  const taskId = task.id
   const { query: detail, refused } = useOwnedTaskDetail({
     // The result source id is part of the key: a new result is a new read.
-    queryKey: ['native-task', projectId, taskId, revision, identity.name],
+    queryKey: nativeTaskDetailKey(projectId, task, identity.name, readEpoch),
     projectId,
     taskId,
     identity,

@@ -5,7 +5,12 @@
 // its place, level with the dock. Enter sends; Shift+Enter starts a new line.
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { Snapshot, SophiaPresence } from '@sophia/contracts'
+import type {
+  Snapshot,
+  SophiaPresence,
+  WorkspaceActionReadinessV1,
+  WorkspaceMessageDestinationV1,
+} from '@sophia/contracts'
 import { Icon, Tip } from '@sophia/ui'
 import { barCount, barFits } from './bar-length.ts'
 import { startChat } from './chat-start.ts'
@@ -13,7 +18,6 @@ import {
   chatEntry,
   chatLine,
   chatStartWords,
-  DELIVERY_NOT_CONFIRMED,
   footError,
   waitsOnRoom,
   type ChatEntry,
@@ -23,10 +27,12 @@ import { createPortal } from 'react-dom'
 import { ContinuityChoice } from './ContinuityChoice.tsx'
 import { PendingMessages } from './PendingMessage.tsx'
 import { usePendingRows } from './usePendingRows.ts'
-import { HELD_WORDS, offlineBarWords, TARGET_WORDS, type Target } from './discussion-view.ts'
+import { barTarget, offlineBarWords, TARGET_WORDS, type Target } from './discussion-view.ts'
+import { EMPTY_ROOM_DRAFT, sameRoomTarget, type RoomDraft } from './room-draft.ts'
 import { MentionPicker, useMentions } from './MentionPicker.tsx'
 import { ReplyingTo, useReplyBar, type Replying } from './ReplyingTo.tsx'
-import { useBarTarget, useRoomMessage, type ReplyUnderWay } from './useRoomMessage.ts'
+import { useRoomMessage } from './useRoomMessage.ts'
+import { useRoomChatSend } from './useRoomChatSend.ts'
 import { getSnapshot } from '../../api/client.ts'
 import { startExchange } from '../../api/exchange.ts'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -40,12 +46,16 @@ interface Props {
   identity: Identity
   snapshot: Snapshot | undefined
   room: ProjectRoom
-  draft: string
-  onDraft: (text: string) => void
+  draft: RoomDraft
+  onDraft: (draft: RoomDraft, expected?: RoomDraft) => void
+  member: boolean
+  onDismissPassage?: () => void
   /** Closes the panel, so the room's dock shows: where the panel covers it, its controls are out of reach. */
   onShowRoom: () => void
   /** The room's message being answered (A20, the vision flag's), and how to stop answering it. */
   replying?: Replying | null
+  /** The saved draft’s parent, drawn from the current room discussion. */
+  restoredReply?: Replying | null
   onStopReplying?: () => void
   /** A message goes from the bar: what came while the tab was hidden is behind the person (WhileAway.tsx). */
   onSend?: (() => void) | undefined
@@ -54,8 +64,6 @@ interface Props {
   /** This person's actor id, to know their own message in the discussion when the feed brings it first. */
   me?: string
 }
-
-const NOTHING = () => undefined
 
 /** Send, said first to whoever waits on it. */
 const telling = (send: () => Promise<void>, onSend: (() => void) | undefined) =>
@@ -69,15 +77,28 @@ const telling = (send: () => Promise<void>, onSend: (() => void) | undefined) =>
 /** The room's message being answered, if any (A20): the bar moves to the room, and the reply goes with the message. */
 function useReply(
   props: Props,
-  bar: { target: Target; choose: (target: Target) => void },
+  bar: { target: Target; preview: Replying | null; replyAvailable: boolean; replySelectionPending: boolean },
   field: RefObject<HTMLTextAreaElement | null>,
 ) {
-  const replying = props.replying ?? null
-  const stop = props.onStopReplying ?? NOTHING
-  useReplyBar(replying, bar, field, stop)
+  const replying = bar.replySelectionPending ? null : bar.preview
+  const picked = replying === props.replying ? replying : null
+  const stop = () => {
+    if (!bar.replyAvailable) return
+    if (!bar.replySelectionPending && props.draft.target?.recipient === 'room' && props.draft.target.replyTo) {
+      props.onDraft({ ...props.draft, target: { recipient: 'room', replyTo: null } }, props.draft)
+    }
+    props.onStopReplying?.()
+  }
+  useReplyBar(replying, picked, field, stop)
   return {
-    replying,
-    underWay: { id: replying?.id ?? null, done: stop },
+    replying: bar.target === 'room' ? replying : null,
+    underWay: {
+      id: replying?.id ?? null,
+      done: () => {
+        // A receipt for an earlier message must leave a newer draft addressed to the same parent intact.
+        if (props.draft.text.trim() === '') stop()
+      },
+    },
     /** ✕: the reply goes and its button with it, so the focus goes to the field, the words kept. */
     stopHere: () => {
       stop()
@@ -122,43 +143,6 @@ function useChatStart({ projectId, identity, room }: Pick<Props, 'projectId' | '
   return { starting, start, error }
 }
 
-function useChatSend({ snapshot, room, draft, onDraft }: Props) {
-  const [sending, setSending] = useState(false)
-  // A failed send belongs to its call: the next call doesn't show it.
-  const [error, setError] = useState<{ text: string; call: number } | null>(null)
-  const presence = snapshot?.room.sophia
-  const me = room.participants.find((p) => p.local)?.identity
-  const busy = sending || room.chat.some((t) => t.state === 'sending' || t.state === 'responding')
-  const ready =
-    room.status === 'live' &&
-    presence?.exchange === 'open' &&
-    presence.voice === 'ready' &&
-    presence.inputActorId === me
-  const send = async () => {
-    if (!ready || busy || !draft.trim() || !presence.exchangeId || presence.inputEpoch === null) return
-    setSending(true)
-    setError(null)
-    try {
-      await room.setTextMode(true)
-      await room.sendChat({
-        kind: 'input',
-        id: crypto.randomUUID(),
-        exchangeId: presence.exchangeId,
-        inputEpoch: presence.inputEpoch,
-        text: draft.trim(),
-      })
-      onDraft('')
-    } catch (e: unknown) {
-      const text = e instanceof Error ? e.message : DELIVERY_NOT_CONFIRMED
-      setError({ text, call: room.call })
-    } finally {
-      setSending(false)
-    }
-  }
-  const shown = error?.call === room.call ? error.text : null
-  return { presence, busy, ready, mine: !!presence && presence.inputActorId === me, error: shown, send }
-}
-
 interface StartProps {
   starting: boolean
   /**
@@ -166,6 +150,7 @@ interface StartProps {
    * person would make LiveKit drop the first).
    */
   room: Pick<ProjectRoom, 'ready' | 'status'>
+  member: boolean
   /** This person is in the call: then there is nothing to join, and nothing to warn of. */
   inRoom: boolean
   onStart: () => void
@@ -175,8 +160,8 @@ interface StartProps {
  * The way in, above the message bar: it joins in text mode and asks Sophia into the conversation. Out of the call it
  * says it joins, and its line, read with it, what the others see (chatStartWords).
  */
-function ChatStart({ starting, room, inRoom, onStart }: StartProps) {
-  const ready = room.ready && room.status !== 'joining'
+function ChatStart({ starting, room, inRoom, onStart, member }: StartProps) {
+  const ready = member && room.ready && room.status !== 'joining'
   const { label, note } = chatStartWords(inRoom, starting)
   const noteId = useId()
   return (
@@ -205,6 +190,9 @@ interface BarProps {
   target: Target
   other: Target | null
   onSwitch: (target: Target) => void
+  confirming: boolean
+  description: string
+  readOnly: boolean
   draft: string
   onDraft: (text: string) => void
   canSend: boolean
@@ -212,18 +200,25 @@ interface BarProps {
 }
 
 /** Who the bar writes to: a switch when there are two, words when the room is the only one. */
-function TargetSwitch({ target, other, onSwitch }: Pick<BarProps, 'target' | 'other' | 'onSwitch'>) {
+function TargetSwitch({
+  target,
+  other,
+  onSwitch,
+  confirming,
+}: Pick<BarProps, 'target' | 'other' | 'onSwitch' | 'confirming'>) {
+  if (confirming) return <span className="bar-target">Choose recipient</span>
   const words = TARGET_WORDS[target].label
   if (!other) return <span className="bar-target">{words}</span>
+  const change = other === 'room' ? 'Change recipient to the room' : 'Change recipient to Sophia'
   return (
     <button
       type="button"
       className="bar-target has-tip"
-      aria-label={`${words}. Send ${TARGET_WORDS[other].label.toLowerCase()} instead`}
+      aria-label={`${words}. ${change}`}
       onClick={() => onSwitch(other)}
     >
       {words}
-      <Tip label={`Send ${TARGET_WORDS[other].label.toLowerCase()} instead`} side="top" />
+      <Tip label={change} side="top" />
     </button>
   )
 }
@@ -239,7 +234,19 @@ function BarCount({ count }: { count: { length: number; most: number } }) {
   )
 }
 
-function MessageBar({ field, draft, onDraft, canSend, send, target, other, onSwitch }: BarProps) {
+function MessageBar({
+  field,
+  draft,
+  onDraft,
+  canSend,
+  send,
+  target,
+  other,
+  onSwitch,
+  confirming,
+  description,
+  readOnly,
+}: BarProps) {
   const count = barCount(target, draft)
   // Mounted, the room's bar lets the typing tip watch the page (type-anywhere-tip.md); gone, the watch stops.
   useEffect(() => roomBarMounted(), [])
@@ -248,9 +255,9 @@ function MessageBar({ field, draft, onDraft, canSend, send, target, other, onSwi
       {/* Its own line over the bar: beside Send it would squeeze the field in the chat's narrow panel. */}
       {count && <BarCount count={count} />}
       <div className="message-bar" data-target={target}>
-        <TargetSwitch target={target} other={other} onSwitch={onSwitch} />
+        <TargetSwitch target={target} other={other} onSwitch={onSwitch} confirming={confirming} />
         <label htmlFor="converse-draft" className="sr-only">
-          {TARGET_WORDS[target].placeholder.replace('…', '')}
+          {confirming ? 'Recovered room draft' : TARGET_WORDS[target].placeholder.replace('…', '')}
         </label>
         <textarea
           ref={field}
@@ -261,9 +268,10 @@ function MessageBar({ field, draft, onDraft, canSend, send, target, other, onSwi
           rows={1}
           // No maxLength: it counts UTF-16 units, not characters, and cuts a paste without a word. Past the most, the
           // count over the bar says how far over (room-message-length.md).
-          aria-describedby={count ? 'bar-count' : undefined}
+          aria-describedby={count ? `${description} bar-count` : description}
           value={draft}
-          placeholder={TARGET_WORDS[target].placeholder}
+          readOnly={readOnly}
+          placeholder={confirming ? 'Recovered draft' : TARGET_WORDS[target].placeholder}
           onChange={(e) => onDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -276,6 +284,7 @@ function MessageBar({ field, draft, onDraft, canSend, send, target, other, onSwi
           type="button"
           className="send has-tip"
           aria-label="Send"
+          aria-describedby={description}
           disabled={!canSend}
           onClick={() => void send()}
         >
@@ -352,6 +361,7 @@ function sendingTo(
   at: {
     chat: { ready: boolean; busy: boolean; send: () => Promise<void> }
     toRoom: { state: string; send: () => Promise<void> }
+    roomWritable: boolean
     starting: boolean
     draft: string
     online: boolean
@@ -363,17 +373,7 @@ function sendingTo(
   if (bar.target === 'sophia') {
     return { can: at.chat.ready && !at.chat.busy && !at.starting && written, send: at.chat.send }
   }
-  return { can: at.toRoom.state !== 'sending' && written, send: at.toRoom.send }
-}
-
-interface FootLineProps {
-  /** The room's message, when it didn't simply go: not confirmed (with Try again, that same message), or refused. */
-  words: string | null
-  unknown: boolean
-  onRetry: () => void
-  /** A message held for Sophia: why it waits, and moving it to the room. */
-  held: boolean
-  onMove: () => void
+  return { can: at.roomWritable && !['sending', 'unknown'].includes(at.toRoom.state) && written, send: at.toRoom.send }
 }
 
 /**
@@ -406,39 +406,113 @@ function OnItsWay({ toRoom, of, offline }: { toRoom: ReturnType<typeof useRoomMe
   return createPortal(<PendingMessages rows={rows} offline={offline} />, of.pendingSlot)
 }
 
-/** One line above the bar for what the room's message or a held one needs. */
-function FootLine({ words, unknown, onRetry, held, onMove }: FootLineProps) {
-  if (held) {
-    return (
-      <p className="outcome" role="status">
-        {HELD_WORDS}{' '}
-        <button type="button" className="text-button" onClick={onMove}>
-          Move it to the room
-        </button>
-      </p>
-    )
+function roomScopeLine(destination: WorkspaceMessageDestinationV1, readiness: WorkspaceActionReadinessV1) {
+  if (destination.recipient === 'sophia') {
+    return 'Live exchange · Your typed message goes to Sophia. Her typed reply goes to you.'
   }
-  if (!words) return null
+  return readiness.state === 'unverified'
+    ? 'Room discussion · Visible to project members. Checking access…'
+    : 'Room discussion · Visible to project members.'
+}
+
+function roomDraftReady(
+  draft: RoomDraft,
+  chat: ReturnType<typeof useRoomChatSend>,
+  roomReady: boolean,
+  replyAvailable: boolean,
+): WorkspaceActionReadinessV1 {
+  if (!draft.target) return { state: 'unverified' }
+  if (draft.target.recipient === 'room') {
+    if (!roomReady) return { state: 'unverified' }
+    return replyAvailable ? { state: 'available' } : { state: 'unavailable', reason: 'reply_unavailable' }
+  }
+  if (!sameRoomTarget(draft.target, chat.currentTarget)) return { state: 'unavailable', reason: 'exchange_changed' }
+  return chat.ready ? { state: 'available' } : { state: 'unavailable', reason: 'exchange_unavailable' }
+}
+
+function RoomScope({
+  id,
+  target,
+  recovered,
+  readiness,
+  newExchange,
+  roomWritable,
+  select,
+  discard,
+  cancelReply,
+}: {
+  id: string
+  target: Target
+  recovered: boolean
+  readiness: WorkspaceActionReadinessV1
+  newExchange: boolean
+  roomWritable: boolean
+  select: (recipient: Target) => void
+  discard: (() => void) | undefined
+  cancelReply: (() => void) | undefined
+}) {
+  if (cancelReply) return <HeldReplyScope id={id} onReturn={cancelReply} />
+  const destination: WorkspaceMessageDestinationV1 =
+    target === 'room'
+      ? { surface: 'room_chat', recipient: 'room', audience: 'project_members' }
+      : { surface: 'room_chat', recipient: 'sophia', audience: 'live_exchange' }
   return (
-    <p className="outcome" role="status">
-      {words}{' '}
-      {unknown && (
-        <button type="button" className="text-button" onClick={onRetry}>
-          Try again
+    <p id={id} className="chat-line" role="status">
+      {recovered ? 'Choose who receives this recovered draft.' : roomScopeLine(destination, readiness)}
+      {readiness.state === 'unavailable' && readiness.reason.startsWith('exchange_') && (
+        <>
+          <span> Your draft is held for its original exchange.</span>
+          {roomWritable && (
+            <button type="button" className="text-button" onClick={() => select('room')}>
+              Move it to the room
+            </button>
+          )}
+        </>
+      )}
+      <UnavailableReplyDraft readiness={readiness} discard={discard} />
+      {recovered && roomWritable && (
+        <button type="button" className="text-button" onClick={() => select('room')}>
+          Choose room discussion
+        </button>
+      )}
+      {newExchange && (
+        <button type="button" className="text-button" onClick={() => select('sophia')}>
+          {recovered ? 'Choose live Sophia' : 'Use current exchange'}
         </button>
       )}
     </p>
   )
 }
 
-/** The room's message (useRoomMessage), with the members it names when it goes to the room (A37). */
-function useToRoom(props: Props, reply: ReplyUnderWay, roomBound: boolean) {
-  const { projectId, identity, draft, onDraft } = props
-  const mentions = useMentions(projectId, identity, roomBound)
-  return {
-    mentions,
-    toRoom: useRoomMessage(projectId, identity, draft, onDraft, { reply, mentions: mentions.underWay }),
-  }
+function HeldReplyScope({ id, onReturn }: { id: string; onReturn: () => void }) {
+  return (
+    <p id={id} className="chat-line" role="status">
+      Finish your current draft before replying to the room.{' '}
+      <button type="button" className="text-button" onClick={onReturn}>
+        Return to draft
+      </button>
+    </p>
+  )
+}
+
+function UnavailableReplyDraft({
+  readiness,
+  discard,
+}: {
+  readiness: WorkspaceActionReadinessV1
+  discard: (() => void) | undefined
+}) {
+  if (readiness.state !== 'unavailable' || readiness.reason !== 'reply_unavailable') return null
+  return (
+    <>
+      <span>The original reply target is unavailable.</span>
+      {discard && (
+        <button type="button" className="text-button" onClick={discard}>
+          Discard draft
+        </button>
+      )}
+    </>
+  )
 }
 
 /** Just above the bar: what is being answered (A20), and whom the message will name (A37). */
@@ -458,62 +532,272 @@ function AboveBar(props: {
  * Typed turns use the same admitted exchange and lifecycle handlers as voice, with no microphone required. The same
  * bar writes to the room's discussion, always (useRoomMessage).
  */
-export function Composer(props: Props) {
-  const { projectId, identity, snapshot, room, draft, onDraft, onShowRoom } = props
+function roomReply({ draft, replying, restoredReply, member }: Props) {
+  const replyTo = draft.target?.recipient === 'room' ? draft.target.replyTo : null
+  const preview = replying?.id === replyTo ? replying : (restoredReply ?? null)
+  const replySelectionPending = Boolean(replying && replying.id !== replyTo)
+  const visibleReply = !replyTo || preview !== null
+  const readable = member && visibleReply
+  return {
+    replyTo,
+    preview,
+    replySelectionPending,
+    visibleReply,
+    readable,
+    readOnly: !readable || replySelectionPending,
+  }
+}
+
+function useRoomRecipient(props: Props, chat: ReturnType<typeof useRoomChatSend>, bar: boolean) {
+  const { draft, onDraft, snapshot } = props
+  const written = draft.text.trim() !== ''
+  const recovered = written && !draft.target
+  const chosen = written || bar ? (draft.target?.recipient ?? null) : null
+  const target = barTarget(chosen, bar && chat.mine)
+  const roomTarget = { recipient: 'room', replyTo: null } as const
+  const reply = roomReply(props)
+  const { replySelectionPending, visibleReply } = reply
+  const select = (recipient: Target) => {
+    const selected = recipient === 'sophia' ? chat.currentTarget : roomTarget
+    if (!selected || !visibleReply || replySelectionPending) return
+    onDraft({ text: draft.text, target: selected }, draft)
+    if (recipient === 'sophia') props.onStopReplying?.()
+  }
+  const roomReady = props.member && snapshot !== undefined
+  return {
+    written,
+    recovered,
+    target,
+    select,
+    ...reply,
+    text: reply.readable ? draft.text : '',
+    roomReady,
+    readiness: roomDraftReady(draft, chat, roomReady, visibleReply),
+    edit: (text: string) => {
+      if (!visibleReply || replySelectionPending) return
+      const fallback = target.target === 'room' ? roomTarget : chat.currentTarget
+      onDraft({ text, target: draft.target ?? (recovered ? null : fallback) }, draft)
+    },
+  }
+}
+
+function useRoomDiscussion(
+  props: Props,
+  recipient: ReturnType<typeof useRoomRecipient>,
+  field: RefObject<HTMLTextAreaElement | null>,
+) {
+  const { draft, onDraft, projectId, identity } = props
+  const { target, recovered, roomReady, replyTo, replySelectionPending, visibleReply, preview } = recipient
+  const reply = useReply(
+    props,
+    {
+      target: target.target,
+      preview,
+      replyAvailable: visibleReply,
+      replySelectionPending,
+    },
+    field,
+  )
+  const online = useOnline()
+  const roomWritable = roomReady && online
+  const roomBound = !replySelectionPending && !recovered && target.target === 'room'
+  const mentions = useMentions(projectId, identity, roomBound)
+  const restore = (text: string, sentReply: string | null) => {
+    const updated = { text, target: { recipient: 'room', replyTo: sentReply } } as const
+    onDraft(updated, text ? undefined : draft)
+  }
+  const toRoom = useRoomMessage(projectId, identity, roomBound ? draft.text : '', restore, {
+    reply: { ...reply.underWay, id: replyTo },
+    mentions: mentions.underWay,
+    allowed: roomWritable,
+    mayRestore: roomBound,
+  })
+  return { mentions, reply, toRoom, roomWritable }
+}
+
+function useRoomComposer(props: Props, field: RefObject<HTMLTextAreaElement | null>) {
+  const { projectId, identity, snapshot, room, draft, onDraft } = props
   const { starting, start, error: startError } = useChatStart({ projectId, identity, room })
-  const chat = useChatSend({ projectId, identity, snapshot, room, draft, onDraft, onShowRoom })
-  const field = useRef<HTMLTextAreaElement>(null)
+  const chat = useRoomChatSend(props, Boolean(props.replying))
   const inRoom = room.status === 'live' || room.status === 'reconnecting'
   const entry = chatEntry(inRoom, chat.presence)
   const asked = useTypeNext(entry, field)
   const bar = entry === 'bar'
-  const target = useBarTarget(bar && chat.mine, draft, field)
-  const reply = useReply(props, target, field)
-  const { mentions, toRoom } = useToRoom(props, reply.underWay, bar ? target.target === 'room' : true)
+  const recipient = useRoomRecipient(props, chat, bar)
+  const discussion = useRoomDiscussion(props, recipient, field)
   const begin = async () => {
+    if (!recipient.written && draft.target) onDraft(EMPTY_ROOM_DRAFT, draft)
     asked.current = true
     if (!(await start())) asked.current = false
   }
   const moment = { starting, live: room.status === 'live', mine: chat.mine, textMode: room.textMode }
-  // The room's own trouble (a join that failed, a call that ended) is said here too, before the chat's own: on a phone
-  // this panel covers the dock, and a button that falls back to "Chat with Sophia" without a word reads as broken. A
-  // start that failed is said while starting is still the way in.
   const error = footError(room.error, inRoom, chat.error, bar ? null : startError)
-  const voice = backToVoice(room, field)
-  const foot = useFootWords(toRoom, draft, error)
-  const sending = sendingTo(target, { chat, toRoom, starting, draft, online: foot.online })
+  const foot = useFootWords(discussion.toRoom, draft.text, error)
+  return { chat, bar, recipient, discussion, begin, moment, error, foot, inRoom, snapshot }
+}
+
+function PendingComposerContext({
+  delivery,
+  dismissPassage,
+  focus,
+}: {
+  delivery: ReturnType<typeof useRoomChatSend>['delivery']
+  dismissPassage: (() => void) | undefined
+  focus: () => void
+}) {
+  return (
+    <>
+      {delivery.recovered && (
+        <p className="outcome" role="status">
+          Not confirmed: a previous typed message to Sophia may have arrived.{' '}
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              delivery.dismiss()
+              focus()
+            }}
+          >
+            Dismiss
+          </button>
+        </p>
+      )}
+      {dismissPassage && (
+        <p className="outcome" role="status">
+          A report passage is ready for Sophia. Finish your current draft to open it.{' '}
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              dismissPassage()
+              focus()
+            }}
+          >
+            Dismiss passage
+          </button>
+        </p>
+      )}
+    </>
+  )
+}
+
+export function Composer(props: Props) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  const view = useRoomComposer(props, field)
+  const { chat, bar, recipient, discussion, begin, moment, error, foot, inRoom, snapshot } = view
+  const { target } = recipient
+  const { projectId, identity, room, onShowRoom } = props
   return (
     <div className="composer">
       <ContinuityChoice projectId={projectId} identity={identity} cursor={snapshot?.cursor} withBar={bar} />
       <ChatLine
         presence={bar && target.target === 'sophia' ? chat.presence : undefined}
         moment={moment}
-        voice={room.textMode && !starting && inRoom}
+        voice={room.textMode && !moment.starting && inRoom}
         busy={chat.busy}
-        onVoice={voice}
+        onVoice={backToVoice(room, field)}
         onShowRoom={onShowRoom}
       />
-      <OnItsWay toRoom={toRoom} of={props} offline={!foot.online} />
+      <OnItsWay toRoom={discussion.toRoom} of={props} offline={!foot.online} />
       <FootError error={error} />
-      <FootLine
-        words={foot.words}
-        unknown={foot.unknown}
-        onRetry={() => void toRoom.send()}
-        held={target.held}
-        onMove={target.moveToRoom}
-      />
-      {!bar && <ChatStart starting={starting} room={room} inRoom={inRoom} onStart={() => void begin()} />}
-      <AboveBar reply={reply} mentions={mentions} />
-      <MessageBar
-        field={field}
-        draft={draft}
-        onDraft={onDraft}
-        canSend={sending.can}
-        send={telling(sending.send, props.onSend)}
-        target={target.target}
-        other={target.other}
-        onSwitch={target.choose}
-      />
+      {props.member && (
+        <PendingComposerContext
+          delivery={chat.delivery}
+          dismissPassage={props.onDismissPassage}
+          focus={() => field.current?.focus({ preventScroll: true })}
+        />
+      )}
+      {foot.words && (
+        <p className="outcome" role="status">
+          {foot.words}
+        </p>
+      )}
+      {!bar && (
+        <ChatStart
+          starting={moment.starting}
+          room={room}
+          member={props.member}
+          inRoom={inRoom}
+          onStart={() => void begin()}
+        />
+      )}
+      <AboveBar reply={discussion.reply} mentions={discussion.mentions} />
+      <RoomMessageFields props={props} view={view} field={field} />
     </div>
   )
+}
+
+function RoomMessageFields({
+  props,
+  view,
+  field,
+}: {
+  props: Props
+  view: ReturnType<typeof useRoomComposer>
+  field: RefObject<HTMLTextAreaElement | null>
+}) {
+  const { draft } = props
+  const { recipient, moment, foot, chat, discussion } = view
+  const { target, readiness, recovered, replySelectionPending, readOnly, text, written, roomReady, select, edit } =
+    recipient
+  const { roomWritable, toRoom } = discussion
+  const description = useId()
+  const exchangeChanged = readiness.state === 'unavailable' && readiness.reason === 'exchange_changed'
+  const sending = sendingTo(target, {
+    chat,
+    toRoom,
+    starting: moment.starting,
+    draft: draft.text,
+    online: foot.online,
+    roomWritable,
+  })
+  const shownReadiness: WorkspaceActionReadinessV1 = written
+    ? readiness
+    : { state: roomReady ? 'available' : 'unverified' }
+  return (
+    <>
+      <RoomScope
+        id={description}
+        target={target.target}
+        recovered={recovered}
+        readiness={shownReadiness}
+        roomWritable={roomWritable}
+        discard={discardStaleReply(props, discussion, field)}
+        cancelReply={replySelectionPending ? discussion.reply.stopHere : undefined}
+        newExchange={chat.ready && (recovered || exchangeChanged)}
+        select={(to) => {
+          select(to)
+          field.current?.focus({ preventScroll: true })
+        }}
+      />
+      <MessageBar
+        field={field}
+        draft={text}
+        readOnly={readOnly}
+        confirming={recovered}
+        description={description}
+        onDraft={edit}
+        canSend={!replySelectionPending && readiness.state === 'available' && sending.can}
+        send={telling(sending.send, props.onSend)}
+        target={target.target}
+        other={!replySelectionPending && roomWritable && readiness.state !== 'unavailable' ? target.other : null}
+        onSwitch={select}
+      />
+    </>
+  )
+}
+
+/** Discard only the unsent draft. The discussion's pending receipt has its own admission key and recovery. */
+function discardStaleReply(
+  props: Props,
+  discussion: ReturnType<typeof useRoomDiscussion>,
+  field: RefObject<HTMLTextAreaElement | null>,
+) {
+  if (!props.member) return undefined
+  return () => {
+    props.onDraft({ text: '', target: { recipient: 'room', replyTo: null } }, props.draft)
+    props.onStopReplying?.()
+    discussion.mentions.underWay.done()
+    field.current?.focus({ preventScroll: true })
+  }
 }

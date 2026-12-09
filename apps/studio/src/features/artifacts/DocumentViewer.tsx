@@ -161,6 +161,26 @@ function useReportHistory(projectId: string) {
   return { link, write, back, leave }
 }
 
+/** Offer a context fallback only after a plain Close or final Escape actually lands here. */
+function useCloseReport(link: ReportLink | null, back: ReturnType<typeof useReportHistory>['back']) {
+  const closedHere = useRef<ReportLink | null>(null)
+  const close = useCallback<CloseReport>(
+    (after) => {
+      const { pathname } = window.location
+      back(
+        link?.size === 'full' ? 2 : 1,
+        null,
+        after ??
+          (() => {
+            if (window.location.pathname === pathname && !here()) closedHere.current = link
+          }),
+      )
+    },
+    [back, link],
+  )
+  return { close, closedHere }
+}
+
 /** In a covering pane, wait for the viewer's intended close before opening something underneath it. */
 function useLeaveFor(link: ReportLink | null, close: CloseReport) {
   return useCallback(
@@ -248,8 +268,7 @@ export function DocumentViewerProvider(props: Props) {
     },
     [closePanel, link, noteOpener, write],
   )
-  const steps = link?.size === 'full' ? 2 : 1
-  const close = useCallback((after?: AfterClose) => back(steps, null, after), [back, steps])
+  const { close, closedHere } = useCloseReport(link, back)
   const api = useViewerApi(open, link, close, leave)
   // One pane at a time, by what changed: the side panel opened over the report, so the report gives way; a report came
   // (Back or Forward) while the panel was open, so the panel gives way.
@@ -269,6 +288,7 @@ export function DocumentViewerProvider(props: Props) {
           key={link.artifactId}
           {...{ projectId, identity, link }}
           {...openedBy}
+          closedHere={closedHere}
           tab={tab}
           onTab={setTab}
           onVersion={(versionId) => write({ ...link, versionId }, false)}

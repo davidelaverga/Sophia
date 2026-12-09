@@ -12,8 +12,8 @@ const PAGE = '/room.html?place=conversations&conversations=1'
 const open = (page: Page) => page.getByRole('region', { name: 'Open conversation' })
 // The thread's messages: its own items, not those of a list inside one of Sophia's answers (C6).
 const messages = (page: Page) => open(page).locator('.conv-messages > li')
-const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this question with the team' })
-const ask = (page: Page) => open(page).getByRole('checkbox', { name: 'Ask Sophia' })
+const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this conversation' })
+const ask = (page: Page) => open(page).getByRole('radio', { name: 'Message Sophia' })
 
 test.afterEach(async ({ page }) => {
   expect(await page.evaluate(() => [...(window.fixture?.unexpected ?? [])])).toEqual([])
@@ -21,7 +21,7 @@ test.afterEach(async ({ page }) => {
 
 /** Sends a note to the team only (Sophia not asked), and waits for it in the thread. */
 async function note(page: Page, text: string) {
-  if (await ask(page).isChecked()) await ask(page).uncheck()
+  if (await ask(page).isChecked()) await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill(text)
   await field(page).press('Enter')
   await expect(messages(page).filter({ hasText: text })).toHaveCount(1)
@@ -82,28 +82,25 @@ test('thread · the panes are told apart by tone, not lines; the field takes no 
   expect(await field(page).evaluate((el) => getComputedStyle(el).resize)).toBe('none')
 })
 
-test('thread · «Ask Sophia» is a checkbox shown as a chip with her mark, pressed by its label', async ({ page }) => {
+test('thread · recipient choices are visible, shaped and reachable by keyboard', async ({ page }) => {
   await page.goto(PAGE)
-  const chip = open(page).locator('label.conv-ask')
-  await expect(chip.locator('.umbral')).toBeVisible()
-  const box = await chip.boundingBox()
-  expect(box?.height ?? 0).toBeGreaterThanOrEqual(28)
-  await expect(ask(page)).toBeChecked()
-  // On is said by more than a colour: a tick in its box (forced colours keep a border's shape).
-  const tick = () => chip.locator('.conv-ask-box').evaluate((el) => getComputedStyle(el, '::after').content)
-  expect(await tick()).not.toBe('none')
-  await chip.click()
-  await expect(ask(page)).not.toBeChecked()
-  expect(await tick()).toBe('none')
+  const recipient = open(page).getByRole('radiogroup', { name: 'Message recipient' })
+  const sophia = recipient.getByRole('radio', { name: 'Message Sophia' })
+  const team = recipient.getByRole('radio', { name: 'Message team' })
+  await expect(sophia).toBeChecked()
+  await expect(recipient).toHaveAccessibleDescription(/Visible to project members/)
+  await sophia.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(team).toBeChecked()
+  await expect(team).toBeFocused()
 })
 
-test('thread · a new conversation’s «Ask Sophia» is the same chip, with her mark and its box', async ({ page }) => {
+test('thread · a new conversation uses the same recipient choices before Start', async ({ page }) => {
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'New conversation' }).click()
-  const chip = page.getByRole('form', { name: 'New conversation' }).locator('label.conv-ask')
-  await expect(chip.locator('.umbral')).toBeVisible()
-  await expect(chip.locator('.conv-ask-box')).toBeVisible()
-  await expect(chip.getByRole('checkbox', { name: 'Ask Sophia' })).toBeChecked()
+  const form = page.getByRole('form', { name: 'New conversation' })
+  await expect(form.getByRole('radio', { name: 'Message Sophia' })).toBeChecked()
+  await expect(form.getByRole('radio', { name: 'Message team' })).toBeVisible()
 })
 
 test('thread · what the conversation made opens from its head, before the messages', async ({ page }) => {

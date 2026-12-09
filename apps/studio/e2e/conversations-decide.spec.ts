@@ -103,7 +103,7 @@ test('decide · while a decision goes it says «Accepting…», and both presses
   }
   await decline.click({ force: true }) // waiting: nothing more is sent
   // Gone to write meanwhile: the answer takes no focus from there.
-  const composer = open(page).getByRole('textbox', { name: 'Continue this question with the team' })
+  const composer = open(page).getByRole('textbox', { name: 'Continue this conversation' })
   await composer.focus()
   await expect(context(page).getByRole('status')).toHaveText('Accepted: Map first, list second')
   await expect(composer).toBeFocused()

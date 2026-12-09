@@ -96,3 +96,14 @@ test('personal · where she can’t answer, her first words ask nothing', async 
   await page.goto('/personal.html?talk=new')
   await expect(page.locator('.msgs .msg.sophia').first()).toContainText('What’s on your mind?')
 })
+
+test('personal · the unavailable composer identifies its private audience and offers to recheck', async ({ page }) => {
+  await page.goto('/personal.html?talk=new&unavailable=1')
+  await expect(page.getByText('Message Sophia · Private to you')).toBeVisible()
+  const send = page.getByRole('button', { name: 'Send', exact: true })
+  await expect(send).toBeDisabled()
+  await expect(page.getByRole('textbox', { name: 'Message Sophia' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Check availability' }).click()
+  await expect(page.getByText('Sophia can’t answer in your Personal space right now.')).toBeVisible()
+  await expect(send).toBeDisabled()
+})

@@ -80,9 +80,9 @@ export const operationReceipt = (token: string, projectId: string, operationId: 
   )
 
 /** A work item's result at one exact version. */
-export const workResult = (token: string, projectId: string, workId: string, versionId: string) =>
+export const workResult = (token: string, projectId: string, workId: string, versionId: string, signal?: AbortSignal) =>
   callApi<WorkResult>(
     `${project(projectId)}/work/${encodeURIComponent(workId)}/result?version=${encodeURIComponent(versionId)}`,
-    { token, method: 'GET' },
+    { token, method: 'GET', ...(signal && { signal }) },
     parseWorkResult,
   )

@@ -50103,6 +50103,255 @@
         },
         "description": "The exact bounded GitHub source excerpt freshly opened through the saved reply under current project authority, with the original retrieval receipt."
       },
+      "WorkspaceMessageDestinationV1": {
+        "description": "Studio view for the selected message recipient and actual audience. Account, project, thread, room or exchange, and any reply or artifact target remain in their corresponding scopes. Membership, guest standing and write permission come from their existing reads.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "surface": {
+                "const": "personal"
+              },
+              "recipient": {
+                "const": "sophia"
+              },
+              "audience": {
+                "const": "private_owner"
+              }
+            },
+            "required": [
+              "surface",
+              "recipient",
+              "audience"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "surface": {
+                "const": "saved_work"
+              },
+              "recipient": {
+                "enum": [
+                  "team",
+                  "sophia"
+                ]
+              },
+              "audience": {
+                "const": "project_members"
+              }
+            },
+            "required": [
+              "surface",
+              "recipient",
+              "audience"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "surface": {
+                "const": "room_chat"
+              },
+              "recipient": {
+                "const": "room"
+              },
+              "audience": {
+                "const": "project_members"
+              }
+            },
+            "required": [
+              "surface",
+              "recipient",
+              "audience"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "surface": {
+                "const": "room_chat"
+              },
+              "recipient": {
+                "const": "sophia"
+              },
+              "audience": {
+                "const": "live_exchange",
+                "description": "Typed input goes to the room bridge. Replies are addressed to the sender and separately authorized project effects can be shared."
+              }
+            },
+            "required": [
+              "surface",
+              "recipient",
+              "audience"
+            ]
+          }
+        ]
+      },
+      "WorkspaceActionReadinessV1": {
+        "description": "Studio view for one intended action and its current scope, projected from the existing authority. Available is advice and each write still checks admission. Restoring a draft or a saved resource record supplies no readiness evidence. Reconciliation resolves the original attempted operation according to its transport.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "available"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "unavailable"
+              },
+              "reason": {
+                "type": "string",
+                "pattern": "^[a-z][a-z_0-9]{0,62}$",
+                "description": "A safe existing reason from this actor's scope or a local fact such as offline or older_version. Use generic wording for a code Studio does not recognize."
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "unverified",
+                  "reconciling"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          }
+        ]
+      },
+      "WorkspaceTaskFilterV1": {
+        "type": "string",
+        "enum": [
+          "all",
+          "for_you",
+          "waiting",
+          "complete"
+        ],
+        "description": "Studio Tasks filter on the same authorized project collection used for rows and counts. All includes every item in scope. For you includes open human work expressly assigned to the viewer and current actionable requests or decisions addressed to them. Waiting uses an observed pending dependency, request or lifecycle wait. Complete uses source-specific completion evidence. Review execution and the verdict about its candidate remain separate."
+      },
+      "WorkspaceRevisionTargetV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Studio report revision draft target. Artifact and version IDs identify the exact report version. Title and version number are display labels. The ordered selection may be empty while drafting. Only checked designed HTML section IDs may populate DesignEditRequest.sections, with this exact versionId and current admission checks.",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "artifactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The version's recorded display number, omitted when the version predates numbering."
+          },
+          "selection": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "designed_html"
+                  },
+                  "sectionIds": {
+                    "type": "array",
+                    "maxItems": 16,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,63}$"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "sectionIds"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Inspection only, using the checked Markdown for the chosen version, including when that version is viewed as PDF.",
+                "properties": {
+                  "kind": {
+                    "const": "markdown"
+                  },
+                  "headings": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "anchor": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The reader's Markdown heading anchor, including its underscore sentinel when used."
+                        },
+                        "blockIndex": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "The heading's index in the parsed Markdown when available to distinguish repeated anchors."
+                        }
+                      },
+                      "required": [
+                        "anchor"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "headings"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "projectId",
+          "artifactId",
+          "title",
+          "versionId",
+          "selection"
+        ]
+      },
       "NativeStaticDesignBrief": {
         "type": "object",
         "additionalProperties": false,

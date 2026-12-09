@@ -57,6 +57,10 @@
             "optional_preferences": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/name" } }
           }
         },
+        "admission_policy": {
+          "description": "Explicit purpose policy for the opt-in static workflow roles, separate from ordinary design admission.",
+          "enum": ["static-workflow-directions-v1", "static-workflow-review-v1"]
+        },
         "source_policy": { "type": "string", "pattern": "^[a-z]+(-[a-z]+)*-v[0-9]+$" },
         "continuation_owner": { "const": "sophia_episode" },
         "workflow": { "const": false },
@@ -89,6 +93,18 @@
         }
       },
       "allOf": [
+        {
+          "if": { "properties": { "family": { "enum": ["static_design", "static_design_review"] } } },
+          "then": { "properties": { "admission_policy": { "type": "string" } }, "required": ["admission_policy"] }
+        },
+        {
+          "if": { "required": ["admission_policy"], "properties": { "admission_policy": { "const": "static-workflow-directions-v1" } } },
+          "then": { "properties": { "family": { "const": "static_design" }, "task_kind": { "const": "design" } } }
+        },
+        {
+          "if": { "required": ["admission_policy"], "properties": { "admission_policy": { "const": "static-workflow-review-v1" } } },
+          "then": { "properties": { "family": { "const": "static_design_review" }, "task_kind": { "const": "design_review" } } }
+        },
         {
           "description": "A research specialist writes its report in Markdown, and may print it as a PDF.",
           "if": { "properties": { "task_kind": { "const": "research" } } },

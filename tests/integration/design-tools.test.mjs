@@ -16,8 +16,11 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
+import { checkSource, contentPackage, packageSha256 } from '../../packages/design/src/index.ts'
+import { plainPage } from '../../packages/design/src/testing.ts'
 import { REPO_ROOT } from '../../scripts/lib/common.mjs'
-import { suite } from '../support/harness.mjs'
+import { command } from '../support/fixture-service.mjs'
+import { suite, unit } from '../support/harness.mjs'
 import { researchRouteOverlay, startMockResponses } from '../support/mock-responses.mjs'
 
 const bundlePatch = readFileSync(join(REPO_ROOT, 'packages', 'dsh-bundle', 'cordis.patch.yml'), 'utf8')
@@ -169,4 +172,143 @@ test('the reviewer is offered no design tool, inspects through the review operat
   const acked = w.service.design.filter((o) => o.op === 'review/delivered').map((o) => o.body)
   assert.deepEqual(acked.map((a) => a.attachments), [[{ name: CAPTURE, attachmentId: `sha256:${sha}` }]])
   assert.deepEqual(submitted.result.seen, [acked[0].deliveryId], 'the pass names the delivery it rests on')
+})
+
+const STATIC_ROUTE = 'research-sol-medium-v1'
+const STATIC_MAKER = 'sophia-static-design-v1'
+const STATIC_REVIEWER = 'sophia-static-review-v1'
+const STATIC_TARGETS = ['w1280-light', 'w390-light']
+const staticReceipts = (body) => [...new Set([...JSON.stringify(body.input).matchAll(new RegExp(RECEIPT.source, 'g'))].map((match) => match[1]))]
+const fixtureId = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
+
+/** Synthetic contract and capture transport, exercising the real compiler and installed roles without model spend. */
+function staticWorkflowFixture(w) {
+  const title = 'MV Example Finch (fictional)'
+  const question = 'Compare immediate shore assignment and vessel acknowledgement. Distinguish the B2 revision and its chief engineer gate.'
+  const cite = `[${fixtureId(6310)}]`
+  const markdown = `# ${title}
+
+A. The shore analyst can assign immediately. Vessel context can follow. ${cite}
+
+B1. Shore assignment waits for a vessel team member to acknowledge. ${cite}
+
+B2. Only a chief engineer’s nonblank explanation releases shore assignment. Empty, whitespace-only and wrong-role input leave shore waiting. ${cite}`
+  const limitations = ['Static scenes illustrate a fictional case.']
+  const content = contentPackage(markdown, limitations)
+  const files = plainPage(content, { title, perSection: 1 })
+  const pkg = { sourceId: fixtureId(6311), sha256: digest(JSON.stringify(content)), totalChars: JSON.stringify(content).length, content }
+  const check = checkSource(files, content)
+  assert.deepEqual(check.findings, [])
+  const sha256 = packageSha256(files)
+  const section = 's3'
+  const captures = STATIC_TARGETS.flatMap((target) => [null, 's1', 's2', 's3'].map((state) => ({
+    name: state ? `${target}.section.${state}.1.png` : `${target}.overview.1.png`, target, kind: state ? 'section' : 'overview', section: state,
+    tile: 1, tiles: 1, width: 3, height: 2, sha256: digest(Buffer.from(w.service.capturePng, 'base64')),
+  })))
+  const render = { renderJobId: RENDER, revisionId: REVISION, sha256, state: 'succeeded', targets: STATIC_TARGETS, captures, gate: { passed: true, failures: [] } }
+  const request = { title, question }
+  const revision = {
+    revisionId: REVISION, seq: 1, baseRevisionId: null, kind: 'write', sha256,
+    files: files.map((f, index) => ({ path: f.path, sourceId: fixtureId(6320 + index), sha256: digest(f.text), bytes: Buffer.byteLength(f.text) })),
+    sections: check.sections.map(({ id, line, sha256 }) => ({ id, line, sha256 })), complete: true, findings: [], findingCount: 0, diffSourceId: null, compiledSourceId: fixtureId(6330),
+  }
+  const handler = ({ names }) => ({
+    renderJobId: RENDER,
+    deliveryId: fixtureId(names[0].startsWith('w390-light') ? 6341 : 6340),
+    captures: captures.filter((capture) => names.includes(capture.name)).map((capture) => ({
+      ...capture, scale: 1, bytes: Buffer.from(w.service.capturePng, 'base64').length, mime: 'image/png', data: w.service.capturePng,
+    })),
+  })
+  w.service.onDesign('design/capture', handler)
+  w.service.onDesign('review/capture', handler)
+  const names = STATIC_TARGETS.map((target) => captures.filter((capture) => capture.target === target).map((capture) => capture.name))
+  return { request, markdown, pkg, files, revision, render, section, names }
+}
+
+test('the installed static maker requires explicit routed selection and submits from frozen Finch and both capture identities', async (t) => {
+  const w = await world(t)
+  const { request, markdown, pkg, files, revision, render, names } = staticWorkflowFixture(w)
+  await w.start()
+  const advertised = w.service.hellos[0].roles.filter((r) => [STATIC_MAKER, STATIC_REVIEWER].includes(r.id))
+  assert.deepEqual(advertised.map((r) => [r.id, r.route]), [[STATIC_MAKER, STATIC_ROUTE], [STATIC_REVIEWER, STATIC_ROUTE]])
+  assert.equal(new Set(advertised.map((r) => r.presetDigest)).size, 2)
+  const unrouted = w.send(command('create', { attemptId: `${w.attemptId}-unrouted`, runtimeUnitId: unit.id, role: STATIC_MAKER, text: request.question }))
+  const refused = await w.service.waitForReceipt(unrouted.commandId)
+  assert.equal(refused.stage, 'rejected')
+  assert.match(refused.reason, /requires its named route in an admitted control command/)
+  assert.equal(w.llm.requests.length, 0)
+  w.service.onDesign('design/context', () => ({
+    taskId: fixtureId(6350), mode: 'create', language: 'en', targets: STATIC_TARGETS, scope: {}, state: 'designing',
+    request: { ...request, artifactId: fixtureId(6351), versionId: fixtureId(6352), markdownSourceId: fixtureId(6353), markdownSha256: digest(markdown), limitations: [] },
+    package: pkg, candidates: [], reviews: [], limits: { maxRepairs: 1, maxRounds: 2, candidates: 0, reviews: 0, renders: 0, maxRenders: 3 },
+    workRecord: { entries: 0, latest: [] }, allowance: { capUsd: 1, committedUsd: 0 },
+  }))
+  w.service.onDesign('design/source', ({ files: actual }) => {
+    assert.deepEqual(actual, files)
+    return { outcome: 'stored', ...revision }
+  })
+  w.service.onDesign('design/render', () => render)
+  w.service.onDesign('design/submit', () => ({ outcome: 'reviewing', candidateId: fixtureId(6360) }))
+  w.llm.script(
+    { toolCall: { name: 'design_read_context', arguments: {} } },
+    { toolCall: { name: 'design_write_source', arguments: { expectedSha256: null, html: files[0].text, css: files[1].text } } },
+    { toolCall: { name: 'design_render', arguments: { revisionId: REVISION } } },
+    ...names.map((targetNames) => ({ toolCall: { name: 'design_inspect_render', arguments: { renderJobId: RENDER, names: targetNames } } })),
+    { toolCall: { name: 'design_submit_candidate', arguments: (body) => ({ revisionId: REVISION, renderJobId: RENDER, seen: staticReceipts(body) }) } },
+    { text: 'Submitted.' },
+  )
+  w.send(w.cmd('create', { text: request.question, role: STATIC_MAKER, route: STATIC_ROUTE }))
+  await w.service.waitFor(() => w.turnEnds().length >= 1, 60000, 'the static maker turn')
+  assert.ok(w.llm.requests.every((r) => toolsOffered(r).join() === roleOf(STATIC_MAKER).native_tools.toSorted().join()))
+  assert.match(system(w.llm.requests[0]), /static-workflow-directions-v1/)
+  assert.match(system(w.llm.requests[0]), /whitespace-only and wrong-role input/)
+  assert.ok(JSON.stringify(w.llm.requests[1].body.input).includes(pkg.sha256), 'maker sees exact frozen source')
+  assert.ok(JSON.stringify(w.llm.requests[2].body.input).includes(revision.sha256), 'maker sees exact saved source')
+  assert.deepEqual(imagesIn(w.llm.requests[5]).map((i) => i.bytes.toString('base64')), names.flat().map(() => w.service.capturePng))
+  const operations = w.service.design.filter(({ op }) => !/reserve|settle/.test(op))
+  assert.deepEqual(operations.map(({ op }) => op), [
+    'design/context', 'design/source', 'design/render', 'design/capture', 'design/capture', 'design/delivered', 'design/delivered', 'design/submit',
+  ])
+  const looks = operations.filter(({ op }) => op === 'design/capture').map(({ body }) => body)
+  const deliveries = operations.filter(({ op }) => op === 'design/delivered').map(({ body }) => body)
+  assert.deepEqual(looks.map((look) => look.names), names)
+  assert.deepEqual(deliveries.map((delivery) => delivery.attachments.map(({ name }) => name)), names)
+  assert.deepEqual(operations.at(-1).body.candidate, { revisionId: REVISION, renderJobId: RENDER, seen: deliveries.map((d) => d.deliveryId) })
+})
+
+test('the installed static reviewer sees exact source and current candidate independently and returns a capture-addressed repair', async (t) => {
+  const w = await world(t)
+  const { request, pkg, revision, render, section, names } = staticWorkflowFixture(w)
+  const candidateId = fixtureId(6360)
+  const criteria = 'Check workflow differences, source provenance and target coverage. Static depiction only.'
+  w.service.onDesign('review/context', () => ({
+    reviewTaskId: fixtureId(6361), candidateId, round: 1, criteria: { text: criteria, sha256: digest(criteria) },
+    request: { ...request, language: 'en', targets: STATIC_TARGETS }, package: pkg, render, inspected: [],
+    candidate: { revisionId: REVISION, sha256: revision.sha256, files: revision.files, sections: revision.sections, compiledSourceId: revision.compiledSourceId },
+  }))
+  await w.start()
+  const finding = { severity: 'major', issue: 'Fixture review: the gate and eligible actor read out of order on narrow.', fix: 'Place the waiting reason beside the handoff.', target: 'w390-light', section, capture: names[1].at(-1) }
+  w.llm.script(
+    { toolCall: { name: 'review_read_context', arguments: {} } },
+    ...names.map((targetNames) => ({ toolCall: { name: 'review_inspect_render', arguments: { names: targetNames } } })),
+    { toolCall: { name: 'review_submit_result', arguments: (body) => ({ verdict: 'needs_revision', findings: [finding], seen: staticReceipts(body) }) } },
+    { text: 'Reviewed.' },
+  )
+  w.send(w.cmd('create', { text: request.question, role: STATIC_REVIEWER, route: STATIC_ROUTE }))
+  await w.service.waitFor(() => w.turnEnds().length >= 1, 60000, 'the static reviewer turn')
+  assert.ok(w.llm.requests.every((r) => toolsOffered(r).join() === roleOf(STATIC_REVIEWER).native_tools.toSorted().join()))
+  const systemPrompt = system(w.llm.requests[0])
+  assert.match(systemPrompt, /static-workflow-review-v1/)
+  assert.match(systemPrompt, /judge the rendered candidate before reading any author explanation/i)
+  assert.doesNotMatch(systemPrompt, /Static workflow directions|\bdesign_[a-z_]+/)
+  const observed = JSON.stringify(w.llm.requests[1].body.input)
+  for (const id of [candidateId, REVISION, RENDER, pkg.sha256, revision.sha256, digest(criteria)]) assert.ok(observed.includes(id), `missing ${id} from ${observed.slice(-2000)}`)
+  assert.deepEqual(imagesIn(w.llm.requests[3]).map((i) => i.bytes.toString('base64')), names.flat().map(() => w.service.capturePng))
+  assert.equal(w.service.design.some(({ op }) => ['design/source', 'design/render', 'design/submit'].includes(op)), false)
+  const deliveries = w.service.design.filter(({ op }) => op === 'review/delivered').map(({ body }) => body)
+  assert.deepEqual(deliveries.map((delivery) => delivery.attachments.map(({ name }) => name)), names)
+  assert.deepEqual(w.service.design.find(({ op }) => op === 'review/submit').body.result, {
+    verdict: 'needs_revision', findings: [finding], seen: deliveries.map((d) => d.deliveryId),
+  })
 })

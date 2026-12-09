@@ -2,6 +2,7 @@
 // Everything here is the person's alone; the only way out of it is carrying a note, one at a time. Until the space has
 // loaded nothing is offered (no introduction, no ways to start, no field): a first conversation offered over one that
 // is still loading would read as the old one gone.
+import type { WorkspaceActionReadinessV1, WorkspaceMessageDestinationV1 } from '@sophia/contracts'
 import {
   useCallback,
   useEffect,
@@ -56,6 +57,8 @@ interface Props {
   /** A long conversation read back, before what the space lists. */
   readBack: ReadBack
   read: Read
+  spaceCurrent?: boolean
+  spaceChecking?: boolean
   /**
    * A controlled space whose latest read failed (Places): when the read shown was made, and how to read it again. Its
    * rows say so; nothing read before is passed off as current.
@@ -553,6 +556,62 @@ const sender =
     }
   }
 
+const personalDestination: WorkspaceMessageDestinationV1 = {
+  surface: 'personal',
+  recipient: 'sophia',
+  audience: 'private_owner',
+}
+
+function personalReadiness({
+  space,
+  spaceCurrent,
+  stale,
+}: Pick<Props, 'space' | 'spaceCurrent' | 'stale'>): WorkspaceActionReadinessV1 {
+  if (!space || spaceCurrent === false || stale) return { state: 'unverified' }
+  return space.companion === 'unavailable'
+    ? { state: 'unavailable', reason: 'companion_unavailable' }
+    : { state: 'available' }
+}
+
+function PersonalRecipient({
+  readiness,
+  read,
+  checking,
+}: {
+  readiness: WorkspaceActionReadinessV1
+  read: Read
+  checking: boolean
+}) {
+  const name = personalDestination.recipient === 'sophia' ? 'Message Sophia' : null
+  return (
+    <div className="ps-destination">
+      <strong>{name}</strong> · Private to you
+      {readiness.state === 'unavailable' && (
+        <p role="status">
+          Sophia can’t answer in your Personal space right now.{' '}
+          <button type="button" className="text-button" onClick={read.retry}>
+            Check availability
+          </button>
+        </p>
+      )}
+      {readiness.state === 'unverified' && read.state !== 'failed' && (
+        <p role="status">
+          {checking || read.state === 'loading' ? (
+            'Checking Personal reply availability…'
+          ) : (
+            <>
+              Personal reply availability is unverified.{' '}
+              <button type="button" className="text-button" onClick={read.retry}>
+                Check availability
+              </button>
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /**
  * The field: an erasure forgets the draft too, so the composer starts afresh. Under it, Sophia says she is an AI, with
  * help one press away (personal-ai-disclosure.md).
@@ -565,7 +624,8 @@ function Composer(p: {
   /** A talk runs over the field: like a space out of sight, its dictation stops first (one microphone at a time). */
   talking: boolean
 }) {
-  const { account, epoch, space, writes } = p.props
+  const { account, epoch, read, writes, space, spaceChecking } = p.props
+  const readiness = personalReadiness(p.props)
   const hidden = p.props.hidden || p.talking
   return (
     <PersonalComposer
@@ -574,7 +634,16 @@ function Composer(p: {
       handed={p.props.handed}
       onHanded={p.props.onHanded}
       night={lightOf(p.props.now) === 'night'}
-      state={!space ? 'loading' : space.companion === 'unavailable' ? 'unavailable' : 'ready'}
+      state={
+        readiness.state === 'available'
+          ? 'ready'
+          : readiness.state === 'unavailable'
+            ? 'unavailable'
+            : space
+              ? 'checking'
+              : 'loading'
+      }
+      destination={<PersonalRecipient readiness={readiness} read={read} checking={spaceChecking ?? false} />}
       onListening={p.onListening}
       onSend={sender(writes, p.onFailed)}
       foot={<AiLine />}
@@ -594,7 +663,7 @@ function useTalking(props: Props) {
   useEffect(() => {
     if (away) setTalking(false)
   }, [away])
-  const can = !!voice && !away && !!props.space && props.space.companion !== 'unavailable'
+  const can = !!voice && !away && personalReadiness(props).state === 'available'
   const end = () => {
     setTalking(false)
     focusSoon('.c3-talk-toggle')

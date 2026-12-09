@@ -769,7 +769,7 @@ test('browser-account · pending Start survives USER_UPDATED: started conversati
   // Open the new conversation form, turn off Ask Sophia (no feed-publishing answer), and start one.
   await page.getByRole('button', { name: 'New conversation' }).click()
   const form = page.getByRole('form', { name: 'New conversation' })
-  await form.getByLabel('Ask Sophia').uncheck()
+  await form.getByRole('radio', { name: 'Message team' }).check()
   await form.getByLabel('Question').fill('Which numbers need checking?')
   await form.getByRole('button', { name: 'Start' }).click()
   await expect(form.getByRole('button', { name: 'Starting…' })).toBeVisible()
@@ -803,12 +803,12 @@ test('browser-account · pending Send survives USER_UPDATED: sent message appear
   const MESSAGE_COUNT = 6
   await expect(page.locator('.conv-msg')).toHaveCount(MESSAGE_COUNT)
   // Turn off Ask Sophia so no feed-publishing answer is scheduled.
-  await page.getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await page.getByRole('radio', { name: 'Message team' }).check()
   // Hold POST only on the send endpoint (GET messages uses the same path prefix; holding both would race).
   const sendPath = `/api/v1/conversations/${READING}/messages`
   await page.evaluate(([by, path]) => window.appFixture?.hold(by, path, 'POST'), [DAVIDE.id, sendPath] as const)
   // Type and send a message.
-  const field = page.getByLabel('Continue this question with the team')
+  const field = page.getByLabel('Continue this conversation')
   await field.fill('Check the March figures')
   await page.keyboard.press('Enter')
   // Verify the held POST was actually reached before changing the identity.
@@ -1266,10 +1266,10 @@ test('session · a message sent after the token expired goes again with its key 
   const { page, calls } = await renewableIn(context, 'conversations')
   await readingOpen(page)
   // No Sophia's answer, which would publish to the feed.
-  await page.getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await page.getByRole('radio', { name: 'Message team' }).check()
   await quiet(page)
   await page.evaluate(() => window.appFixture?.expireToken())
-  await page.getByLabel('Continue this question with the team').fill('Check the March figures')
+  await page.getByLabel('Continue this conversation').fill('Check the March figures')
   await page.keyboard.press('Enter')
   await expect(page.locator('.conv-msg').filter({ hasText: 'Check the March figures' })).toBeVisible()
   const sendPath = `/api/v1/conversations/${READING}/messages`
@@ -1380,7 +1380,7 @@ test('reliability · a message held with no reply is offered again as the page l
 /** What the tab keeps of unsent words, by its keys. */
 const draftsInTab = (page: Page) =>
   page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('sophia.drafts.v1:')))
-const composer = (page: Page) => page.getByLabel('Continue this question with the team')
+const composer = (page: Page) => page.getByLabel('Continue this conversation')
 
 /** Davide in the project's conversations (`work=lost`), the first one open, his words written in it. */
 async function davideWrote(context: BrowserContext, words: string) {
@@ -2532,4 +2532,48 @@ test('home first run · «With a team» opens the new project with its Invite sh
 test('home first run · «On my own» opens the new project without it', async ({ context }) => {
   const page = await firstProject(context, 'On my own')
   await expect(page.getByRole('dialog', { name: 'Invite' })).toHaveCount(0)
+})
+
+test('revision recovery · real App keeps only the signed-in account’s targets and Sign out clears them', async ({
+  context,
+}) => {
+  await serve(context)
+  const prefix = 'sophia.drafts.v1:'
+  const target = '00000000-0000-4000-8000-0000000000b1'
+  const version = '00000000-0000-4000-8000-0000000000d1'
+  const anotherVersion = '00000000-0000-4000-8000-0000000000d2'
+  const revisionKey = (person: Person, versionId: string) =>
+    prefix + JSON.stringify([person.id, 'report-revision', WORK_PROJECT, person.id, target, versionId])
+  const draft = JSON.stringify({
+    savedAt: Date.now(),
+    revision: {
+      state: 'draft',
+      instruction: 'Keep these fictional words in the same scope',
+      selection: { kind: 'markdown', headings: [] },
+    },
+  })
+  const unknown = JSON.stringify({
+    savedAt: Date.now(),
+    revision: {
+      state: 'unknown',
+      key: '00000000-0000-4000-8000-0000000000a1',
+      body: { versionId: anotherVersion, instruction: 'An unanswered fictional edit', sections: ['s1'] },
+    },
+  })
+  const page = await signedInTab(context, DAVIDE, {
+    [revisionKey(DAVIDE, version)]: draft,
+    [revisionKey(DAVIDE, anotherVersion)]: unknown,
+    [revisionKey(LUIS, version)]: draft,
+    [OTHER_PART]: '{}',
+  })
+  await page.goto(`${APP}/app.html`)
+  await expect(account(page)).toBeVisible()
+  await expect
+    .poll(() => draftsInTab(page))
+    .toEqual([revisionKey(DAVIDE, version), revisionKey(DAVIDE, anotherVersion)])
+  await account(page).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await expect(page.locator('input[type="email"]')).toBeVisible()
+  expect(await draftsInTab(page)).toEqual([])
+  expect(await page.evaluate((other) => sessionStorage.getItem(other), OTHER_PART)).toBe('{}')
 })

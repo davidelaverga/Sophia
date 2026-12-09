@@ -6,15 +6,13 @@
 // delivered without the PDF it asked for offers editors "Try PDF again" (RetryPdf). Hold and Stop live on its goal
 // (WorkControls), as for every task, a PDF rendering again included.
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useOwnedTaskDetail } from './task-detail.ts'
-import { taskRead, useTaskFence } from './task-detail-read.ts'
+import { nativeTaskDetailKey, nativeTaskRead, useNativeTaskFence, useOwnedTaskDetail } from './task-detail.ts'
 import { TaskRefused } from './TaskRefused.tsx'
 import { ReportRefused } from './ReportRefused.tsx'
 import { useOwnedVersions } from './report-versions.ts'
 import { useEffect, useRef } from 'react'
 import type { ArtifactVersion, NativeTask, NativeTaskDetail, ResearchProgress } from '@sophia/contracts'
 import { Card, Icon, Tag } from '@sophia/ui'
-import { getNativeTask } from '../../api/conversation.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useDocumentViewer, type OpenRequest } from './DocumentViewer.tsx'
 import { downloadSource } from './download.ts'
@@ -45,6 +43,7 @@ interface Props {
   task: NativeTask
   projectId: string
   identity: Identity
+  readEpoch?: number | undefined
   /** Editors and admins may ask for a missing PDF again; viewers read. */
   canAct?: boolean
 }
@@ -70,12 +69,12 @@ const detailRead = (q: { isPending: boolean; error: Error | null }): DetailRead 
  * delivered version the footer describes (a rendition publishes a new one). Outputs read before a read again failed
  * stay shown.
  */
-function useResearch({ task, projectId, identity }: Props) {
+function useResearch({ task, projectId, identity, readEpoch }: Props) {
   // The task's own refusal (task-detail-read.ts): its private detail is withheld, not only its report.
-  const taskRefused = useTaskFence(projectId, task.id)
+  const taskRefused = useNativeTaskFence(projectId, task.id, identity)
   const detail = useQuery({
-    queryKey: ['native-task', projectId, task.id, task.phase, task.resultSourceId, identity.name],
-    queryFn: taskRead(projectId, task.id, () => getNativeTask(identity.token, projectId, task.id)),
+    queryKey: nativeTaskDetailKey(projectId, task, identity.name, readEpoch),
+    queryFn: nativeTaskRead(projectId, task.id, identity),
     refetchInterval: (q) => pollEvery(task, q.state.data),
     select: (d: NativeTaskDetail) => (taskRefused ? undefined : d),
   })
