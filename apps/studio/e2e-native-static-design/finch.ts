@@ -96,7 +96,7 @@ const content = (sourceId: string, text: string, mime: string): SourceContent =>
 const markdown = (updated: boolean) =>
   `# ${title}\n\n## Vessel handover\n\n${updated ? draft : 'Vessel acknowledgement comes before shore assignment.'}\n`
 
-function version(updated: boolean): ArtifactVersion {
+export function version(updated: boolean): ArtifactVersion {
   const sourceId = updated ? id(111) : id(112)
   const htmlId = updated ? id(113) : id(114)
   const html = pageText(updated)
@@ -149,7 +149,7 @@ function task(kind: 'research' | 'design', published: boolean): NativeTaskDetail
   }
 }
 
-function research(published: boolean, html?: ResearchProgress['html']): NativeTaskDetail {
+export function research(published: boolean, html?: ResearchProgress['html']): NativeTaskDetail {
   return {
     task: task('research', published),
     instruction: briefText,
@@ -169,7 +169,7 @@ function research(published: boolean, html?: ResearchProgress['html']): NativeTa
   }
 }
 
-function designed(): NativeTaskDetail {
+export function designed(): NativeTaskDetail {
   return {
     task: task('design', true),
     instruction: briefText,
