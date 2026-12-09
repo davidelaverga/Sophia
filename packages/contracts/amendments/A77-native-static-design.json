@@ -1,0 +1,536 @@
+{
+  "id": "A77",
+  "goal": "M3-DTB",
+  "title": "Scoped native admission for static workflow directions",
+  "why": [
+    "Bind the accepted saved Brief revision, frozen source set, versioned craft and review policies, and a qualified native resource to one durable request and receipt.",
+    "Use a separate authenticated endpoint. Existing guide research and A42 retry preserve their request shapes and meanings. A native grant authorizes only the selected static design work and supplies its explicit cap and scope."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeStaticDesignBrief",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "decisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": ["revision", "decisionId", "sourceId", "sha256"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeStaticDesignStart",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "briefRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "decisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "termsId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Opaque confirmation from current preflight. Use the same value and key to reconcile the original send."
+          }
+        },
+        "required": ["briefRevision", "decisionId", "grantId", "termsId"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeStaticDesignResource",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "routeId": {
+            "const": "research-sol-medium-v1"
+          },
+          "capUsd": {
+            "type": "string",
+            "pattern": "^[0-9]+[.][0-9]{6}$"
+          },
+          "currency": {
+            "const": "USD"
+          },
+          "payerLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": ["grantId", "resourceId", "label", "routeId", "capUsd", "currency", "payerLabel"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeStaticDesignPreflight",
+      "value": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "const": "unavailable"
+              }
+            },
+            "required": ["state"],
+            "allOf": [
+              {
+                "not": {
+                  "type": "object",
+                  "required": ["resource"],
+                  "properties": {
+                    "resource": {}
+                  }
+                }
+              },
+              {
+                "not": {
+                  "type": "object",
+                  "required": ["termsId"],
+                  "properties": {
+                    "termsId": {}
+                  }
+                }
+              },
+              {
+                "not": {
+                  "type": "object",
+                  "required": ["brief"],
+                  "properties": {
+                    "brief": {}
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "const": "ready"
+              },
+              "resource": {
+                "$ref": "#/components/schemas/NativeStaticDesignResource"
+              },
+              "termsId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "Opaque confirmation from current preflight. Use the same value and key to reconcile the original send."
+              },
+              "brief": {
+                "$ref": "#/components/schemas/NativeStaticDesignBrief"
+              }
+            },
+            "required": ["state", "resource", "termsId", "brief"]
+          }
+        ],
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": ["unavailable", "ready"]
+          },
+          "resource": {
+            "$ref": "#/components/schemas/NativeStaticDesignResource"
+          },
+          "termsId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Opaque confirmation from current preflight. Use the same value and key to reconcile the original send."
+          },
+          "brief": {
+            "$ref": "#/components/schemas/NativeStaticDesignBrief"
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeStaticDesignReceipt",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taskId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/NativeStaticDesignBrief"
+          },
+          "sourceDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "policies": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "craft": {
+                "const": "static-workflow-directions-v1"
+              },
+              "review": {
+                "const": "static-workflow-review-v1"
+              }
+            },
+            "required": ["craft", "review"]
+          },
+          "resource": {
+            "$ref": "#/components/schemas/NativeStaticDesignResource"
+          },
+          "termsId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Opaque confirmation from current preflight. Use the same value and key to reconcile the original send."
+          }
+        },
+        "required": ["id", "taskId", "brief", "sourceDigest", "policies", "resource", "termsId"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1native-static-designs",
+      "value": {
+        "post": {
+          "operationId": "startNativeStaticDesign",
+          "summary": "Admit a script-free workflow direction report from the exact accepted saved Brief.",
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "tags": ["native-static-design"],
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            }
+          ],
+          "responses": {
+            "202": {
+              "description": "Immutable admission receipt",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NativeStaticDesignReceipt"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthenticated",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Current authority required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "The saved terms changed and require new confirmation, or this key names an earlier different send.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Invalid request or ineligible Brief",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Setup or readiness unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "x-sophia-release-goal": "M3-DTB",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeStaticDesignStart"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1native-static-designs~1preflight",
+      "value": {
+        "get": {
+          "operationId": "readNativeStaticDesignPreflight",
+          "summary": "Check the caller\u2019s qualified project-native grant without creating work.",
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "tags": ["native-static-design"],
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Actor-scoped readiness",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NativeStaticDesignPreflight"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthenticated",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Current authority required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Stale request or reused key",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Invalid request or ineligible Brief",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Setup or readiness unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "x-sophia-release-goal": "M3-DTB"
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1native-static-designs~1{requestId}",
+      "value": {
+        "get": {
+          "operationId": "readNativeStaticDesign",
+          "summary": "Read the original admission for this actor while its sources remain eligible.",
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "tags": ["native-static-design"],
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "requestId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Immutable admission receipt",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NativeStaticDesignReceipt"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthenticated",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Current authority required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Stale request or reused key",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Invalid request or ineligible Brief",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Setup or readiness unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "x-sophia-release-goal": "M3-DTB"
+        }
+      }
+    }
+  ]
+}

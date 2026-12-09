@@ -74,6 +74,8 @@ import {
   validateConversationErasure,
   validateDesignEditReceipt,
   validateDesignRetryReceipt,
+  validateNativeStaticDesignPreflight,
+  validateNativeStaticDesignReceipt,
   validateReceipt,
   validateRoomSession,
   validateRoomToken,
@@ -199,6 +201,11 @@ export const parseConversationWithdrawal = parser('ConversationWithdrawal', vali
 export const parseConversationErasure = parser('ConversationErasure', validateConversationErasure)
 export const parseDesignEditReceipt = parser('DesignEditReceipt', validateDesignEditReceipt)
 export const parseDesignRetryReceipt = parser('DesignRetryReceipt', validateDesignRetryReceipt)
+export const parseNativeStaticDesignPreflight = parser(
+  'NativeStaticDesignPreflight',
+  validateNativeStaticDesignPreflight,
+)
+export const parseNativeStaticDesignReceipt = parser('NativeStaticDesignReceipt', validateNativeStaticDesignReceipt)
 /**
  * One page of a project's native resource catalog (A51). A tolerant reader like the rest: a property the contract does
  * not list is dropped, not refused. The schema's relational meaning (owner and viewer agreement, the operations' set

@@ -93,6 +93,8 @@ const EXPORTS = [
   'ConversationErasure',
   'DesignEditReceipt',
   'DesignRetryReceipt',
+  'NativeStaticDesignPreflight',
+  'NativeStaticDesignReceipt',
   'ProjectNativeResourcePage',
   'PersonalAnswerReceipt',
   'PersonalAnswerDecisionList',

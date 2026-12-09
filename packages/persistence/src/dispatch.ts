@@ -68,8 +68,17 @@ export async function dispatchRuntimeOutbox(
   outboxId: string,
   leaseToken: string,
 ): Promise<DispatchOutcome> {
-  const { rows } = await wrap(dispatchChecked(pool, [projectId, outboxId, leaseToken]))
-  return onlyRow(rows, 'dispatch_runtime_outbox').outcome
+  const args: [string, string, string] = [projectId, outboxId, leaseToken]
+  try {
+    const { rows } = await dispatchChecked(pool, args)
+    return onlyRow(rows, 'dispatch_runtime_outbox').outcome
+  } catch (error: unknown) {
+    if (pgError(error).code !== 'P0D03') throw classifyDbError(error)
+    const { rows } = await wrap(
+      pool.query<DispatchRow>('SELECT sophia.reconcile_native_static_design_denial($1, $2, $3) AS outcome', args),
+    )
+    return onlyRow(rows, 'reconcile_native_static_design_denial').outcome
+  }
 }
 
 /** Settle native rows left `outcome_unknown` by an expired lease, from what the database recorded. */
