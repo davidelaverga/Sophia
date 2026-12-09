@@ -19,7 +19,9 @@ import { parseArtifactVersionList, parseSnapshot, parseSourceReviewAvailability 
 import { plainPage } from '@sophia/design/testing'
 import type { ContentPackage } from '@sophia/design'
 import {
+  claimRuntimeOutbox,
   createPool,
+  dispatchRuntimeOutbox,
   readNativeTask,
   readSnapshot,
   retryFailedDesign,
@@ -844,8 +846,8 @@ async function reviewRow(attemptId: string): Promise<Body> {
   return rows[0]
 }
 
-/** HTML research admitted, published, and its design dispatched to the designer (delivered unless told otherwise). */
-async function designing(roles?: (typeof MD_ROLE)[], opts: { deliver?: boolean } = {}) {
+/** HTML research admitted and published, with its Design create still queued. */
+async function queuedDesign(roles?: (typeof MD_ROLE)[]) {
   const w = await world(roles)
   await captureRunnerSeen()
   const admitted = await startResearch(w, {
@@ -854,7 +856,12 @@ async function designing(roles?: (typeof MD_ROLE)[], opts: { deliver?: boolean }
   })
   assert.equal(admitted.status, 'admitted', JSON.stringify(admitted))
   const submission = await published(w)
-  const taskId = String(submission.html.taskId)
+  return { w, submission, taskId: String(submission.html.taskId) }
+}
+
+/** Dispatch the queued HTML design (delivered unless told otherwise). */
+async function designing(roles?: (typeof MD_ROLE)[], opts: { deliver?: boolean } = {}) {
+  const { w, submission, taskId } = await queuedDesign(roles)
   const { at } = await sent(w, 'create', DESIGNER.id)
   if (opts.deliver !== false) await answer(w, 'create', 'delivered', at.attemptId)
   return { w, submission, taskId, at }
@@ -2764,6 +2771,140 @@ describe('readiness (0043)', () => {
       await dbOwner.end()
     }
     assert.deepEqual(await ready(), [200, { ready: true }])
+  })
+})
+
+const setDesignTestGrant = (c: pg.Client, w: World, state: 'enabled' | 'disabled') =>
+  c.query(`SELECT sophia.set_research_grant($1, $2, 5, 40, 'web-pilot-v1', 'approval:design-funding-test')`, [
+    w.projectId,
+    state,
+  ])
+
+describe('funding of a queued native Design create (0148)', () => {
+  const queue = async (w: World, taskId: string) =>
+    (
+      await owner((c) =>
+        c.query<{ state: string; reason: string | null; sent: boolean }>(
+          `SELECT o.state, o.outcome_reason AS reason,
+              EXISTS(SELECT 1 FROM sophia.runtime_commands rc WHERE (rc.project_id,rc.outbox_id)=(o.project_id,o.id)) AS sent
+         FROM sophia.outbox o JOIN sophia.jobs j ON (j.project_id,j.command_id)=(o.project_id,o.command_id)
+         WHERE j.project_id=$1 AND j.id=$2 AND o.destination='native.create' ORDER BY o.authority_epoch`,
+          [w.projectId, taskId],
+        ),
+      )
+    ).rows
+
+  const fundingRevision = async (w: World, taskId: string) => {
+    const {
+      rows: [design],
+    } = await owner((c) =>
+      c.query<{ revision: number | null }>(
+        `SELECT research_grant_revision AS revision FROM sophia.design_tasks WHERE (project_id,job_id)=($1,$2)`,
+        [w.projectId, taskId],
+      ),
+    )
+    assert.ok(design, 'the registered design exists')
+    return design.revision
+  }
+
+  const expectDenied = async (w: World, taskId: string, reason: string) => {
+    const latest = (await queue(w, taskId)).at(-1)
+    assert.deepEqual(latest, { state: 'denied', sent: false, reason })
+    const row = await designRow(taskId)
+    assert.deepEqual([row.state, row.goal, row.versions], ['failed', 'completed', 1])
+    assert.equal(row.design_reason, `The HTML was not published: ${reason}`)
+  }
+
+  it('rechecks the grant after waiting for a concurrent disable and records a terminal denial', async () => {
+    const { w, taskId } = await queuedDesign()
+    assert.equal(await fundingRevision(w, taskId), 1)
+    assert.deepEqual(await queue(w, taskId), [{ state: 'pending', sent: false, reason: null }])
+    const dispatcher = new pg.Pool({ connectionString: db.workerUrl, max: 1 })
+    try {
+      const {
+        rows: [backend],
+      } = await dispatcher.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')
+      assert.ok(backend, 'the dispatcher reports its PostgreSQL backend PID')
+      await owner(async (c) => {
+        await c.query('BEGIN')
+        await setDesignTestGrant(c, w, 'disabled')
+        const dispatching = dispatchOnce(dispatcher, { workerId: 'design-funding-test-worker', batchSize: 50 })
+        try {
+          await untilBlocked(backend.pid)
+        } finally {
+          await c.query('COMMIT')
+          await dispatching
+        }
+      })
+    } finally {
+      await dispatcher.end()
+    }
+    await expectDenied(w, taskId, 'design funding: the project grant is unavailable')
+    await owner((c) => setDesignTestGrant(c, w, 'enabled'))
+    await dispatchDue()
+    await expectDenied(w, taskId, 'design funding: the project grant is unavailable')
+  })
+
+  it('refuses insertion through the old SQL caller and lets the checked worker settle the same lease', async () => {
+    const { w, taskId } = await queuedDesign()
+    await owner((c) => setDesignTestGrant(c, w, 'disabled'))
+    const claims = await claimRuntimeOutbox(worker, 'design-funding-old-worker', 50)
+    const row = claims.find((claim) => claim.project_id === w.projectId && claim.destination === 'native.create')
+    assert.ok(row?.lease_token)
+    const ids = [w.projectId, row.id, row.lease_token] as const
+    await assert.rejects(worker.query(`SELECT sophia.dispatch_runtime_outbox($1,$2,$3)`, [...ids]), { code: 'P1480' })
+    assert.deepEqual(await queue(w, taskId), [{ state: 'dispatching', sent: false, reason: null }])
+    await assert.rejects(pool.query(`SELECT sophia.dispatch_runtime_outbox_checked($1,$2,$3)`, [...ids]), {
+      code: '42501',
+    })
+    assert.deepEqual(await dispatchRuntimeOutbox(worker, ...ids), {
+      result: 'denied',
+      reason: 'design funding: the project grant is unavailable',
+    })
+    await expectDenied(w, taskId, 'design funding: the project grant is unavailable')
+  })
+
+  it('keeps the original funding revision when a Hold and Resume requeue a design after grant renewal', async () => {
+    const { w, taskId } = await queuedDesign()
+    // Set up a shared goal already active for other work while this designer still has a pending create.
+    await owner((c) =>
+      c.query(
+        `UPDATE sophia.goals g SET status='running' FROM sophia.jobs j JOIN sophia.work_attempts a
+       ON (a.project_id,a.id)=(j.project_id,j.attempt_id)
+       WHERE (g.project_id,g.id)=(a.project_id,a.goal_id) AND (j.project_id,j.id)=($1,$2)`,
+        [w.projectId, taskId],
+      ),
+    )
+    const hold = await control(w, taskId, 'hold')
+    assert.equal(hold.status, 'ok', JSON.stringify(hold))
+    await answer(w, 'hold', 'checked')
+    assert.equal((await designRow(taskId)).goal, 'held')
+    await owner(async (c) => {
+      await setDesignTestGrant(c, w, 'disabled')
+      await setDesignTestGrant(c, w, 'enabled')
+    })
+    assert.equal((await control(w, taskId, 'resume')).status, 'ok')
+    assert.equal(await fundingRevision(w, taskId), 1)
+    await dispatchDue()
+    assert.equal((await queue(w, taskId)).length, 2, 'Resume requeued the same design under a new delivery')
+    await expectDenied(w, taskId, 'design funding: the project grant changed since admission')
+  })
+
+  it('preserves an unpinned legacy create at revision 1 and refuses one whose original revision is unknown', async () => {
+    const unchanged = await queuedDesign()
+    const updated = await queuedDesign()
+    await owner(async (c) => {
+      // A pre-0148 row has no stamp. Reproduce that row shape without bypassing the worker or API.
+      await c.query(`UPDATE sophia.design_tasks SET research_grant_revision=NULL WHERE job_id=ANY($1::uuid[])`, [
+        [unchanged.taskId, updated.taskId],
+      ])
+      await setDesignTestGrant(c, updated.w, 'disabled')
+      await setDesignTestGrant(c, updated.w, 'enabled')
+    })
+    const { at } = await sent(unchanged.w, 'create', DESIGNER.id)
+    assert.ok(at.attemptId)
+    assert.equal(await fundingRevision(unchanged.w, unchanged.taskId), null, 'delivery does not backfill the stamp')
+    await expectDenied(updated.w, updated.taskId, 'design funding: the original project grant revision is unknown')
   })
 })
 
