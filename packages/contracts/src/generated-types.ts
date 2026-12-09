@@ -444,6 +444,15 @@ export type NativeStaticDesignStart = { "briefRevision": number; "decisionId": s
 export type NativeStaticDesignResource = { "grantId": string; "resourceId": string; "label": string; "routeId": "research-sol-medium-v1"; "capUsd": string; "currency": "USD"; "payerLabel": string; };
 export type NativeStaticDesignPreflight = { "state": "unavailable"; } | { "state": "ready"; "resource": NativeStaticDesignResource; "termsId": string; "brief": NativeStaticDesignBrief; };
 export type NativeStaticDesignReceipt = { "id": string; "taskId": string; "brief": NativeStaticDesignBrief; "sourceDigest": string; "policies": { "craft": "static-workflow-directions-v1"; "review": "static-workflow-review-v1"; }; "resource": NativeStaticDesignResource; "termsId": string; };
+export type NativeStaticDesignFeedbackAddress = { "artifactId": string; "versionId": string; "sourceDigest": string; "sourceSha256": string; "renditionSourceId": string; "renditionSha256": string; "sectionId": string; };
+export type NativeStaticDesignFeedbackTarget = { "artifactId": string; "versionId": string; "sourceDigest": string; "sourceSha256": string; "renditionSourceId": string; "renditionSha256": string; "sectionId": string; "sectionSha256": string; };
+export type NativeStaticDesignFeedbackStart = { "target": NativeStaticDesignFeedbackAddress; "text": string; };
+export type NativeStaticDesignFeedback = { "id": string; "baseRequestId": string; "target": NativeStaticDesignFeedbackTarget; "text": string; "createdAt": string; };
+export type NativeStaticDesignFeedbackList = ReadonlyArray<NativeStaticDesignFeedback>;
+export type NativeStaticDesignRevisionQuote = { "feedbackId": string; "briefRevision": number; "decisionId": string; };
+export type NativeStaticDesignRevisionStart = { "feedbackId": string; "briefRevision": number; "decisionId": string; "grantId": string; "termsId": string; };
+export type NativeStaticDesignRevisionPreflight = { "state": "unavailable"; } | { "state": "ready"; "brief": NativeStaticDesignBrief; "resource": NativeStaticDesignResource; "termsId": string; "feedbackId": string; "target": NativeStaticDesignFeedbackTarget; };
+export type NativeStaticDesignRevisionReceipt = { "id": string; "taskId": string; "brief": NativeStaticDesignBrief; "sourceDigest": string; "policies": { "craft": "static-workflow-directions-v1"; "review": "static-workflow-review-v1"; }; "resource": NativeStaticDesignResource; "termsId": string; "baseRequestId": string; "feedbackId": string; "target": NativeStaticDesignFeedbackTarget; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -694,4 +703,9 @@ export interface Operations {
   "startNativeStaticDesign": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs"; request: NativeStaticDesignStart; response: NativeStaticDesignReceipt; };
   "readNativeStaticDesignPreflight": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/preflight"; request: undefined; response: NativeStaticDesignPreflight; };
   "readNativeStaticDesign": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}"; request: undefined; response: NativeStaticDesignReceipt; };
+  "listNativeStaticDesignFeedback": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/feedback"; request: undefined; response: NativeStaticDesignFeedbackList; };
+  "recordNativeStaticDesignFeedback": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/feedback"; request: NativeStaticDesignFeedbackStart; response: NativeStaticDesignFeedback; };
+  "getNativeStaticDesignRevisionPreflight": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revision-preflight"; request: NativeStaticDesignRevisionQuote; response: NativeStaticDesignRevisionPreflight; };
+  "startNativeStaticDesignRevision": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revisions"; request: NativeStaticDesignRevisionStart; response: NativeStaticDesignRevisionReceipt; };
+  "getNativeStaticDesignRevision": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revisions/{revisionId}"; request: undefined; response: NativeStaticDesignRevisionReceipt; };
 }

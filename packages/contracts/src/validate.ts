@@ -76,6 +76,10 @@ import {
   validateDesignRetryReceipt,
   validateNativeStaticDesignPreflight,
   validateNativeStaticDesignReceipt,
+  validateNativeStaticDesignFeedback,
+  validateNativeStaticDesignFeedbackList,
+  validateNativeStaticDesignRevisionPreflight,
+  validateNativeStaticDesignRevisionReceipt,
   validateReceipt,
   validateRoomSession,
   validateRoomToken,
@@ -256,3 +260,17 @@ export function parseFrame(value: unknown): Event | CursorAdvance {
 export function isCursorAdvance(frame: Event | CursorAdvance): frame is CursorAdvance {
   return frame.type === 'cursor.advanced'
 }
+
+export const parseNativeStaticDesignFeedback = parser('NativeStaticDesignFeedback', validateNativeStaticDesignFeedback)
+export const parseNativeStaticDesignFeedbackList = parser(
+  'NativeStaticDesignFeedbackList',
+  validateNativeStaticDesignFeedbackList,
+)
+export const parseNativeStaticDesignRevisionPreflight = parser(
+  'NativeStaticDesignRevisionPreflight',
+  validateNativeStaticDesignRevisionPreflight,
+)
+export const parseNativeStaticDesignRevisionReceipt = parser(
+  'NativeStaticDesignRevisionReceipt',
+  validateNativeStaticDesignRevisionReceipt,
+)
