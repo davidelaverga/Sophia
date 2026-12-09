@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { expect, type Page, type Route } from '@playwright/test'
-import type { NativeStaticDesignFeedback, NativeStaticDesignRevisionReceipt } from '@sophia/contracts'
+import type { NativeStaticDesignFeedback, NativeStaticDesignRevisionReceipt, NativeTaskDetail } from '@sophia/contracts'
 import { PROJECT } from '../fixtures/data.ts'
 import { designed, finch, research, version } from './finch.ts'
 
@@ -33,6 +33,8 @@ interface Call {
   key: string | undefined
   body: unknown
 }
+type Result =
+  'queued' | 'research-failed' | 'research-unstarted' | 'research-unknown' | 'design-failed' | 'wrong-artifact'
 interface State {
   feedback: NativeStaticDesignFeedback | null
   keptFeedback: Map<string, NativeStaticDesignFeedback>
@@ -41,6 +43,10 @@ interface State {
   loseFeedbackReply: boolean
   feedbackGate: Promise<void> | null
   published: boolean
+  result: Result
+  refuseReceipt: boolean
+  refuseTask: boolean
+  noFreshQuote: boolean
   changed: boolean
   saves: Call[]
   quotes: unknown[]
@@ -103,7 +109,7 @@ type Base = Awaited<ReturnType<typeof finch>>
 function terms(state: State, base: Base, id: unknown) {
   const resource = base.saved?.resource
   const selected = [...state.keptFeedback.values()].find((item) => item.id === id)
-  if (!selected || !base.replacementBrief || !resource) return { state: 'unavailable' } as const
+  if (state.noFreshQuote || !selected || !base.replacementBrief || !resource) return { state: 'unavailable' } as const
   return {
     state: 'ready',
     termsId: sha(JSON.stringify([selected.id, selected.target, state.changed])),
@@ -148,28 +154,40 @@ function start(route: Route, state: State, base: Base) {
   return route.fulfill({ status: 202, json: state.receipt })
 }
 
-function taskDetail(path: string, published: boolean) {
-  if (path.endsWith(rootTask)) {
-    const value = research(published)
-    const detail = value.research
-    if (!detail) throw new Error('no research fixture')
-    return {
-      ...value,
-      task: { ...value.task, id: rootTask },
-      research: {
-        ...detail,
-        rootTaskId: rootTask,
-        html: published ? { state: 'published', designTaskId: designTask } : { state: 'requested' },
-      },
-    }
-  }
-  const value = designed()
-  const detail = value.design
-  if (!detail) throw new Error('no design fixture')
+function revisionResearch({ result, published }: State): NativeTaskDetail {
+  const hasDesign = published || result === 'design-failed' || result === 'wrong-artifact'
+  const value = research(hasDesign || result === 'research-unstarted')
+  const detail = value.research
+  if (!detail) throw new Error('no research fixture')
+  const state = result === 'research-failed' ? 'failed' : value.task.state
+  const html: NonNullable<NativeTaskDetail['research']>['html'] = hasDesign
+    ? { state: published ? 'published' : 'failed', designTaskId: designTask }
+    : { state: 'requested' }
   return {
     ...value,
-    task: { ...value.task, id: designTask },
-    design: { ...detail, researchTaskId: rootTask, publishedVersionId: b2.id },
+    task: { ...value.task, id: rootTask, state: result === 'research-unknown' ? 'outcome_unknown' : state },
+    research: {
+      ...detail,
+      rootTaskId: rootTask,
+      html: result === 'research-unstarted' ? { state: 'not_started' } : html,
+    },
+  }
+}
+
+function revisionDesign({ result, published }: State): NativeTaskDetail {
+  const value = designed()
+  if (!value.design) throw new Error('no design fixture')
+  const { publishedVersionId: _initial, ...detail } = value.design
+  return {
+    ...value,
+    task: { ...value.task, id: designTask, state: published ? 'succeeded' : 'failed' },
+    design: {
+      ...detail,
+      state: published ? 'published' : 'failed',
+      artifactId: result === 'wrong-artifact' ? key(999) : artifact,
+      researchTaskId: rootTask,
+      ...(published ? { publishedVersionId: b2.id } : {}),
+    },
   }
 }
 
@@ -183,9 +201,16 @@ function reads(path: string, state: State) {
     return state.published ? [b2, reviewed] : [reviewed]
   }
   if (path === `${address}/revisions/${revisionId}`) return state.receipt ?? undefined
-  if (path.endsWith(`/native-tasks/${rootTask}`) || path.endsWith(`/native-tasks/${designTask}`))
-    return taskDetail(path, state.published)
+  if (path.endsWith(`/native-tasks/${rootTask}`)) return revisionResearch(state)
+  if (path.endsWith(`/native-tasks/${designTask}`)) return revisionDesign(state)
   return undefined
+}
+
+function refusedRead(path: string, state: State): boolean {
+  return (
+    (state.refuseReceipt && path === `${address}/revisions/${revisionId}`) ||
+    (state.refuseTask && path.endsWith(`/native-tasks/${rootTask}`))
+  )
 }
 
 export async function revisionFixture(page: Page) {
@@ -198,6 +223,10 @@ export async function revisionFixture(page: Page) {
     loseFeedbackReply: false,
     feedbackGate: null,
     published: false,
+    result: 'queued',
+    refuseReceipt: false,
+    refuseTask: false,
+    noFreshQuote: false,
     changed: false,
     saves: [],
     quotes: [],
@@ -226,6 +255,7 @@ export async function revisionFixture(page: Page) {
         return route.fulfill({ json: ready })
       }
       if (path === `${address}/revisions`) return start(route, state, base)
+      if (refusedRead(path, state)) return invalid(route, 403, 'forbidden')
       const item = reads(path, state)
       return item === undefined ? route.fallback() : route.fulfill({ json: item })
     },

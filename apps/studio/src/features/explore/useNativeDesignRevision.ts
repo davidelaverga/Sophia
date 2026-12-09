@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type {
   MissionFrame,
@@ -107,8 +107,10 @@ function useRevisionTerms({ at, scope, feedback, brief, visible }: Props, reques
 }
 
 function useRevisionReceipt({ at, scope, visible }: Props, id: string | null) {
+  const client = useQueryClient()
+  const key = ['native-design-revision-receipt', at.account, at.project, id]
   const read = useQuery({
-    queryKey: ['native-design-revision-receipt', at.account, at.project, id],
+    queryKey: key,
     queryFn: ({ signal }) => {
       if (!id) throw new Error('No revision receipt')
       return readNativeDesignRevision(scope, id, signal)
@@ -121,7 +123,17 @@ function useRevisionReceipt({ at, scope, visible }: Props, id: string | null) {
     read.isSuccess && !read.isFetching && read.data.id === id && read.data.baseRequestId === scope.requestId
       ? read.data
       : null
-  return { read, receipt }
+  const currentReceipt = (shown: NativeStaticDesignRevisionReceipt) => {
+    const current = client.getQueryState(key)
+    return (
+      visible &&
+      shown === receipt &&
+      current?.status === 'success' &&
+      current.fetchStatus === 'idle' &&
+      current.data === shown
+    )
+  }
+  return { read, receipt, currentReceipt }
 }
 
 function useRevisionWrite({ at, scope, visible }: Props) {
@@ -147,7 +159,12 @@ function useRevisionWrite({ at, scope, visible }: Props) {
       finish()
     }
   }
-  return { record, sending, notice, execute }
+  const forget = (id: string) => {
+    if (record.kind !== 'receipt' || record.id !== id || !changeNativeTab(at, record, null, revisionTab)) return false
+    setRecord({ kind: 'empty' })
+    return true
+  }
+  return { record, sending, notice, execute, forget }
 }
 
 export function useNativeDesignRevision(props: Props) {
@@ -160,12 +177,15 @@ export function useNativeDesignRevision(props: Props) {
     else request(true)
   }
   const start = (confirmed: string) => {
-    if (write.record.kind !== 'empty' || !terms.ready || confirmed !== terms.ready.termsId) return
+    if (!requested || write.record.kind !== 'empty' || !terms.ready || confirmed !== terms.ready.termsId) return
     request(false)
     void write.execute(revisionIntent(terms.ready), false)
   }
   const retry = () => {
     if (write.record.kind === 'pending') void write.execute(write.record, true)
   }
-  return { ...write, ...terms, ...result, requested, check, start, retry }
+  const forget = (shown: NativeStaticDesignRevisionReceipt) => {
+    if (result.currentReceipt(shown) && write.forget(shown.id)) request(false)
+  }
+  return { ...write, ...terms, ...result, requested, check, start, retry, forget }
 }

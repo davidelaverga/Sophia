@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import type {
   MissionFrame,
+  NativeTask,
   NativeStaticDesignFeedbackAddress,
   NativeStaticDesignFeedback,
   NativeStaticDesignRevisionReceipt,
@@ -10,6 +11,7 @@ import type { NativeDesignRevisionScope } from '../../api/native-static-design-r
 import type { Identity } from '../../app/dev-identity.ts'
 import type { HeldAt } from '../../app/held-in-tab.ts'
 import type { PageSection } from '../artifacts/page-sections.ts'
+import { fencedNow } from '../artifacts/report-read.ts'
 import {
   FEEDBACK_LIMIT,
   canSendFeedback,
@@ -178,7 +180,7 @@ function RequestRevision(props: Props & { feedback: NativeStaticDesignFeedback |
   if (state.record.kind === 'receipt') {
     const receipt = state.receipt
     if (receipt && sameTarget(receipt.target, { ...target, sectionId: receipt.target.sectionId }))
-      return <RevisionStatus {...props} receipt={receipt} />
+      return <RevisionStatus {...props} receipt={receipt} currentReceipt={state.currentReceipt} forget={state.forget} />
     if (state.read.isError)
       return (
         <button className="text-button" type="button" onClick={() => void state.read.refetch()}>
@@ -246,12 +248,26 @@ function RevisionTerms({ state, brief }: { state: RevisionState; brief: MissionF
   )
 }
 
+const settledTask = (task: NativeTask) =>
+  task.state === 'failed' || task.state === 'cancelled' || task.state === 'succeeded'
+
+function matchingSettlement(run: ReturnType<typeof useDesignTasks>, actorId: string, artifactId: string): boolean {
+  const research = run.research
+  if (!research || !settledTask(research.task)) return false
+  if (research.task.artifactId && research.task.artifactId !== artifactId) return false
+  if (!research.research?.html?.designTaskId) return true
+  const child = run.child.detail?.task
+  return run.artifactId === artifactId && child?.actorId === actorId && settledTask(child)
+}
+
 function RevisionStatus(
   props: Pick<Props, 'at' | 'scope' | 'actorId' | 'identity' | 'visible' | 'target' | 'viewedVersion'> & {
     receipt: NativeStaticDesignRevisionReceipt
+    currentReceipt: RevisionState['currentReceipt']
+    forget: RevisionState['forget']
   },
 ) {
-  const { at, scope, actorId, identity, visible, target, receipt, viewedVersion } = props
+  const { at, scope, actorId, identity, visible, target, receipt, viewedVersion, currentReceipt, forget } = props
   const client = useQueryClient()
   const run = useDesignTasks({ at, projectId: scope.projectId, actorId, identity, visible, receipt })
   const version =
@@ -266,6 +282,26 @@ function RevisionStatus(
       })
   }, [at.account, client, target.artifactId, version])
   if (version) return <p role="status">Revision published. You’re still viewing {viewedVersion}.</p>
-  const status = run.design?.state === 'published' ? 'The revision result is unavailable.' : statusOf(run).message
-  return <p role="status">Revision · {status}</p>
+  const outcome = statusOf(run)
+  const status = run.design?.state === 'published' ? 'The revision result is unavailable.' : outcome.message
+  const settled = outcome.clear && matchingSettlement(run, actorId, target.artifactId)
+  const canClear = () =>
+    settled && run.current() && currentReceipt(receipt) && !fencedNow({ client, artifactId: target.artifactId })
+  return (
+    <>
+      <p role="status">Revision · {status}</p>
+      {settled && (
+        <button
+          className="text-button"
+          type="button"
+          disabled={!canClear()}
+          onClick={() => {
+            if (canClear()) forget(receipt)
+          }}
+        >
+          Clear this revision from the workspace
+        </button>
+      )}
+    </>
+  )
 }

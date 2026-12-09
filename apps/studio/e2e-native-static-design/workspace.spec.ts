@@ -453,6 +453,7 @@ async function showPublishedRevision(
   const select = design.getByLabel('Displayed version')
   await expect(select.locator('option:checked')).toHaveText('Version 2')
   await expect(stillOnB1).toBeVisible()
+  await expect(design.getByRole('button', { name: 'Clear this revision from the workspace' })).toHaveCount(0)
   await stillOnB1.scrollIntoViewIfNeeded()
   await page.screenshot({ path: screenshot })
   await select.selectOption({ label: 'Version 3' })
@@ -466,6 +467,103 @@ async function showPublishedRevision(
   expect(state.saves).toHaveLength(1)
   expect(state.starts).toHaveLength(3)
 }
+
+const clearRevision = (page: Page) =>
+  workspace(page).getByRole('button', { name: 'Clear this revision from the workspace' })
+
+async function openActiveRevision(page: Page) {
+  const setup = await openTwoSavedComments(page)
+  const { design } = setup
+  await design.getByRole('button', { name: 'Check revision terms' }).click()
+  await design.getByRole('checkbox', { name: 'Use these revision terms' }).check()
+  await design.getByRole('button', { name: 'Start static revision' }).click()
+  await expect(design.getByText('Revision · The accepted request is queued.')).toBeVisible()
+  await expect(clearRevision(page)).toHaveCount(0)
+  return setup
+}
+
+async function reloadActiveRevision(page: Page) {
+  await page.reload()
+  await openBrief(page, true)
+  await preview(page)
+  await feedback(page, 2)
+}
+
+for (const result of ['research-failed', 'research-unstarted', 'design-failed'] as const) {
+  test(`clears the exact settled ${result} revision locally before checking fresh terms`, async ({ page }) => {
+    const { state, design, second } = await openActiveRevision(page)
+    const settled = state.receipt
+    const newerDraft = 'Keep the alternate shore plan available for the next discussion.'
+    await design.getByRole('combobox', { name: 'Section', exact: true }).selectOption('shore-first')
+    await design.getByRole('textbox', { name: 'Change to make' }).fill(newerDraft)
+    state.result = result
+    await reloadActiveRevision(page)
+    await expect(clearRevision(page)).toBeEnabled()
+    await clearRevision(page).press('Enter')
+    const check = design.getByRole('button', { name: 'Check revision terms' })
+    const confirmTerms = design.getByRole('checkbox', { name: 'Use these revision terms' })
+    const send = design.getByRole('button', { name: 'Start static revision' })
+    await expect(check).toBeVisible()
+    await expect(confirmTerms).toHaveCount(0)
+    await expect(design.getByRole('textbox', { name: 'Change to make' })).toHaveValue(newerDraft)
+    await expect(design.getByLabel('Saved feedback')).toHaveValue(second.id)
+    await expect(design.getByLabel('Displayed version').locator('option:checked')).toHaveText('Version 2')
+    expect(state.receipt).toEqual(settled)
+    expect(state.quotes).toHaveLength(1)
+    expect(state.starts).toHaveLength(1)
+
+    await reloadActiveRevision(page)
+    await expect(clearRevision(page)).toHaveCount(0)
+    await expect(send).toHaveCount(0)
+    expect(state.quotes).toHaveLength(1)
+    expect(state.starts).toHaveLength(1)
+    state.noFreshQuote = result === 'research-unstarted'
+    await check.click()
+    if (state.noFreshQuote) {
+      await expect(design.getByText('Revision terms are unavailable.')).toBeVisible()
+      await expect(send).toHaveCount(0)
+    } else {
+      await expect(confirmTerms).toBeVisible()
+      await expect(confirmTerms).not.toBeChecked()
+      await expect(send).toBeDisabled()
+    }
+    expect(state.quotes).toHaveLength(2)
+    expect(state.starts).toHaveLength(1)
+  })
+}
+
+test('holds the original revision through unknown, mismatched and refused task evidence', async ({ page }) => {
+  const { state, design } = await openActiveRevision(page)
+  state.result = 'research-unknown'
+  await reloadActiveRevision(page)
+  await expect(design.getByText('Revision · The task’s outcome is unknown.')).toBeVisible()
+  await expect(clearRevision(page)).toHaveCount(0)
+
+  state.result = 'wrong-artifact'
+  await reloadActiveRevision(page)
+  await expect(design.getByText('Revision · The static design wasn’t published.')).toBeVisible()
+  await expect(clearRevision(page)).toHaveCount(0)
+
+  state.result = 'research-failed'
+  state.refuseTask = true
+  await reloadActiveRevision(page)
+  await expect(design.getByText('Revision · This design’s task status is unavailable.')).toBeVisible()
+  await expect(clearRevision(page)).toHaveCount(0)
+
+  state.refuseTask = false
+  state.refuseReceipt = true
+  await reloadActiveRevision(page)
+  await expect(design.getByRole('button', { name: 'Check revision receipt' })).toBeVisible()
+  await expect(clearRevision(page)).toHaveCount(0)
+  await expect(design.getByRole('button', { name: 'Check revision terms' })).toHaveCount(0)
+  expect(state.quotes).toHaveLength(1)
+  expect(state.starts).toHaveLength(1)
+
+  state.refuseReceipt = false
+  await design.getByRole('button', { name: 'Check revision receipt' }).click()
+  await expect(clearRevision(page)).toBeEnabled()
+  expect(state.starts).toHaveLength(1)
+})
 
 async function saveFeedbackComment(design: Locator, sectionId: string, text: string) {
   await design.getByRole('combobox', { name: 'Section', exact: true }).selectOption(sectionId)
