@@ -478,6 +478,58 @@ describe('3.2 permitted use by another member', () => {
     )
   })
 
+  it('quotes native project headroom after excluding only contributed model commitments', async () => {
+    const w = await world({ settings: { taskCapUsd: 2 } })
+    await pin(w)
+    const result = await ask(w)
+    assert.ok('admitted' in result, JSON.stringify(result))
+
+    // Fictional historical accounting on a genuinely bound contribution task. No dispatch or provider call runs.
+    const task = [w.projectId, result.admitted.taskId]
+    await ownerPool.query(
+      `WITH funding AS (
+         SELECT * FROM sophia.api_contribution_tasks WHERE project_id=$1 AND job_id=$2
+       ), example(reservation_key,kind,provider,state,reserved,settled) AS (
+         VALUES ('model-reserved','model','openai-research','reserved',0.40,NULL),
+          ('model-uncertain','model','openai-research','uncertain',0.35,NULL),
+          ('model-settled','model','openai-research','settled',0.50,0.25),
+          ('model-released','model','openai-research','released',0.45,NULL),
+          ('project-search','search','tavily','settled',0.04,0.03)
+       ), reservations AS (
+         INSERT INTO sophia.research_reservations
+          (project_id,allowance_id,reservation_key,kind,provider,state,reserved_usd,settled_usd,ended_at)
+         SELECT f.project_id,f.allowance_id,e.reservation_key,e.kind,e.provider,e.state,e.reserved,e.settled,
+          CASE WHEN e.state<>'reserved' THEN now() END FROM funding f CROSS JOIN example e
+         RETURNING project_id,id,kind
+       )
+       INSERT INTO sophia.api_contribution_reservations
+        (project_id,reservation_id,job_id,grant_id,grant_revision,account_id,connection_id,credential_revision)
+       SELECT r.project_id,r.id,f.job_id,f.grant_id,f.grant_revision,f.account_id,f.connection_id,f.credential_revision
+        FROM reservations r JOIN funding f USING(project_id) WHERE r.kind='model'`,
+      task,
+    )
+    await ownerPool.query(
+      `UPDATE sophia.research_allowances a SET reserved_usd=0.40,uncertain_usd=0.35,spent_usd=0.28
+       FROM sophia.api_contribution_tasks t WHERE t.project_id=$1 AND t.job_id=$2
+        AND (a.project_id,a.id)=(t.project_id,t.allowance_id)`,
+      task,
+    )
+    await ownerPool.query(
+      "SELECT sophia.set_research_grant($1,'enabled',0.20,0.20,'web-pilot-v1','approval:fictional-headroom')",
+      [w.projectId],
+    )
+
+    const quoted = await one<{ contributed: number; project_headroom: number; payer_headroom: number }>(
+      `SELECT sophia.contribution_project_committed($1)::float8 AS contributed,
+       sophia.native_static_design_available_cap(jsonb_populate_record(NULL::sophia.native_static_design_grants,
+        jsonb_build_object('project_id',$1::uuid,'cap_usd',0.50)))::float8 AS project_headroom,
+       sophia.native_static_design_available_cap(jsonb_populate_record(NULL::sophia.native_static_design_grants,
+        jsonb_build_object('project_id',$1::uuid,'cap_usd',0.10)))::float8 AS payer_headroom`,
+      [w.projectId],
+    )
+    assert.deepEqual(quoted, { contributed: 1, project_headroom: 0.17, payer_headroom: 0.1 })
+  })
+
   it('keeps the teammate view to limits and readiness', async () => {
     const w = await world({ settings: { eligible: 'listed', eligibleActors: [] } }).catch(() => null)
     assert.equal(w, null, 'an empty eligible list is refused')
