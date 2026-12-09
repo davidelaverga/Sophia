@@ -9,7 +9,6 @@ const asOf = { currency: 'USD', observedAt } as const
 const zero = { ...asOf, balanceCents: 0, autoRechargeEnabled: false }
 const positive = { ...asOf, balanceCents: 3475, autoRechargeEnabled: true }
 const billingUrl = 'https://platform.openai.com/settings/organization/billing/overview'
-const actionEffect = 'Sends this brief to the Explore queue. Codex uses your OpenAI API credits when it runs.'
 const waiting = 'Request saved. Waiting for Codex.'
 const fundingName = 'Open OpenAI billing (opens in a new tab)'
 
@@ -66,26 +65,32 @@ async function openBilling(page: Page, link: Locator, mobile: boolean) {
   await popup.close()
 }
 
-test('explains the queue on the Brief and keeps a synthetic saved request readable with funding closed or open', async ({
+test('distinguishes funding routes and keeps a previously queued request readable', async ({
   page,
   isMobile,
 }, info) => {
-  const calls = await mockApi(page, { fundingSnapshot: zero, initialTurn: { status: 'queued', error: null } })
+  const calls = await mockApi(page, {
+    existingSession: true,
+    hardSpendUnverified: true,
+    fundingSnapshot: zero,
+    initialTurn: { status: 'queued', error: null },
+  })
   const preflight = await openPreflight(page)
   await expect(preflight.getByText(brief)).toBeVisible()
   await expect(preflight.getByText('Saved note · revision 3')).toBeVisible()
   await expect(preflight.getByText('OpenAI API credits', { exact: true })).toBeVisible()
   await expectObservation(page)
   await openBilling(page, snapshot(page).getByRole('link', { name: fundingName }), isMobile)
-  const start = preflight.getByRole('button', { name: 'Start Explore' })
-  await expect(start).toHaveAccessibleDescription(actionEffect)
-  await expect(preflight.getByText(actionEffect)).toBeVisible()
+  await expect(preflight.getByText('Sophia allocation', { exact: true })).toBeVisible()
+  await expect(preflight.getByText('Owner API grant', { exact: true })).toBeVisible()
+  await expect(preflight.getByText('Owner-native Codex subscription', { exact: true })).toBeVisible()
+  await expect(preflight.getByText(/provider session budget is best effort/)).toBeVisible()
+  await expect(preflight.getByRole('button', { name: 'Start Explore' })).toHaveCount(0)
   expect(calls.writes).toEqual([])
   await screenshot(page, info, 'brief')
-  await start.click()
-  await expect(workspace(page).getByText(waiting)).toBeVisible()
-  expect(calls.writes).toHaveLength(1)
-  await (await openPreflight(page)).getByRole('button', { name: 'Resume Explore' }).click()
+  await preflight.getByRole('button', { name: 'Resume Explore' }).click()
+  await expect(workspace(page).getByText(/hard spending boundary is unverified/)).toBeVisible()
+  await expect(workspace(page).getByRole('button', { name: 'Send', exact: true })).toBeDisabled()
   await expect(workspace(page).getByText('OpenAI API credits', { exact: true })).toBeVisible()
   await expect(workspace(page).getByText('Queued', { exact: true })).toBeVisible()
   await expect(workspace(page).getByText(waiting)).toBeVisible()
@@ -100,7 +105,7 @@ test('explains the queue on the Brief and keeps a synthetic saved request readab
   await screenshot(page, info, 'resumed-open')
   await openDetails(page, isMobile)
   await expect(snapshot(page)).toHaveCount(0)
-  expect(calls.writes).toHaveLength(1)
+  expect(calls.writes).toEqual([])
   expect(new Set(calls.sessionReads)).toEqual(new Set([fixtureSessionId]))
   if (isMobile) {
     await workspace(page).getByRole('button', { name: 'Room', exact: true }).tap()
@@ -111,7 +116,7 @@ test('explains the queue on the Brief and keeps a synthetic saved request readab
     await page.keyboard.press('Enter')
     await expect(page.getByRole('button', { name: 'Explore with Codex' })).toBeVisible()
   }
-  expect(calls.writes).toHaveLength(1)
+  expect(calls.writes).toEqual([])
 })
 
 const balances: { name: string; wire?: ExploreAccountSnapshot | null; balance: string; recharge: string }[] = [
@@ -148,30 +153,42 @@ for (const sample of balances) {
     await expect(snapshot(page).locator('time')).toHaveCount(sample.wire ? 1 : 0)
     if (sample.wire) await expect(snapshot(page).locator('time')).toHaveAttribute('datetime', observedAt)
     else await expect(snapshot(page).getByText('No account report available')).toHaveCount(1)
-    await expect(preflight.getByRole('button', { name: 'Start Explore' })).toBeEnabled()
+    await expect(preflight.getByRole('button', { name: 'Start Explore' })).toHaveCount(0)
     expect(calls.writes).toEqual([])
   })
 }
 
-test('wraps a large report in the session and preserves the composer and return controls', async ({
-  page,
-  isMobile,
-}) => {
-  await mockApi(page, {
-    existingSession: true,
-    fundingSnapshot: { ...asOf, balanceCents: Number.MAX_SAFE_INTEGER, autoRechargeEnabled: null },
+for (const wire of ['legacy', 'unfamiliar'] as const) {
+  test(`keeps comparison closed and the room reachable with ${wire} funding and a wide balance`, async ({
+    page,
+    isMobile,
+  }) => {
+    const calls = await mockApi(page, {
+      existingSession: true,
+      unknownPaidWorkStatus: wire === 'unfamiliar',
+      fundingSnapshot: { ...asOf, balanceCents: Number.MAX_SAFE_INTEGER, autoRechargeEnabled: null },
+    })
+    await (await openPreflight(page)).getByRole('button', { name: 'Resume Explore' }).click()
+    await openDetails(page, isMobile)
+    await expect(value(page, balance)).toBeInViewport()
+    await expect(workspace(page).getByRole('button', { name: 'Back to Brief' })).toBeInViewport()
+    await expect(composer(page)).toBeInViewport()
+    await composer(page).fill('Request fresh provider work.')
+    await expect(workspace(page).getByRole('button', { name: 'Send', exact: true })).toBeDisabled()
+    const compare = workspace(page).getByRole('button', { name: 'Compare two directions' })
+    await expect(compare).toBeDisabled()
+    await compare.evaluate((button) => {
+      if (button instanceof HTMLButtonElement) button.click()
+    })
+    expect(calls.writes).toEqual([])
   })
-  await (await openPreflight(page)).getByRole('button', { name: 'Resume Explore' }).click()
-  await openDetails(page, isMobile)
-  await expect(value(page, balance)).toBeInViewport()
-  await expect(workspace(page).getByRole('button', { name: 'Back to Brief' })).toBeInViewport()
-  await expect(composer(page)).toBeInViewport()
-})
+}
 
 test('opaque admission denial hides a positive report and offers a focused return to Brief', async ({ page }) => {
   const calls = await mockApi(page, { preflightUnavailable: 'opaque', fundingSnapshot: positive })
   const preflight = await openPreflight(page)
   await expect(preflight.getByText('Explore is unavailable for this note.')).toBeVisible()
+  await expect(preflight.getByText(/provider session budget is best effort/)).toBeVisible()
   await expect(snapshot(page)).toHaveCount(0)
   await expect(preflight.getByRole('button', { name: 'Start Explore' })).toHaveCount(0)
   await expect(preflight.getByRole('button', { name: 'Check again' })).toHaveCount(0)
@@ -206,18 +223,20 @@ test('a different funding route has no report in the Brief or resumed session', 
   await expect(value(page, recharge)).toHaveText('Unavailable')
 })
 
-test('a lost start response resumes the same queued request without another write', async ({ page }) => {
+test('reopens the same queued request after reload without another write', async ({ page }) => {
   const calls = await mockApi(page, {
     fundingSnapshot: zero,
-    startReplyLost: true,
+    existingSession: true,
+    hardSpendUnverified: true,
     initialTurn: { status: 'queued', error: null },
   })
   const preflight = await openPreflight(page)
-  await preflight.getByRole('button', { name: 'Start Explore' }).click()
-  await expect(preflight.getByRole('button', { name: 'Resume Explore' })).toBeVisible()
+  await preflight.getByRole('button', { name: 'Resume Explore' }).click()
+  await expect(workspace(page).getByText(waiting)).toBeVisible()
+  await page.reload()
   await (await openPreflight(page)).getByRole('button', { name: 'Resume Explore' }).click()
   await expect(workspace(page).getByText(waiting)).toBeVisible()
-  expect(calls.writes).toHaveLength(1)
+  expect(calls.writes).toEqual([])
   expect(new Set(calls.sessionReads)).toEqual(new Set([fixtureSessionId]))
 })
 

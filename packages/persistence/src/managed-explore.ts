@@ -60,6 +60,13 @@ export const readManagedExploreSession = (c: pg.PoolClient, projectId: string, s
     sessionId,
   ])
 
+export const readManagedExploreTurnReceipt = (c: pg.PoolClient, projectId: string, sessionId: string, key: string) =>
+  exploreQuery<ManagedExploreTurnReceipt>(c, 'SELECT sophia.read_managed_explore_turn_receipt($1,$2,$3) AS result', [
+    projectId,
+    sessionId,
+    key,
+  ])
+
 export const admitManagedExploreTurn = (
   c: pg.PoolClient,
   projectId: string,

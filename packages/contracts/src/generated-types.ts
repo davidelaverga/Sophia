@@ -393,7 +393,7 @@ export type AddressedConversationInputSend = { "interactionContract": "automatic
 export type ConversationArtifactVersion = { "artifactId": string; "versionId": string; "title": string; "versionNumber": number | null; };
 export type ManagedExploreSeed = { "entryId": string; "revision": number; "text": string; "sha256": string; };
 export type ManagedExploreAccountSnapshot = { "balanceCents": number | null; "currency": "USD"; "autoRechargeEnabled": boolean | null; "observedAt": string; };
-export type ManagedExploreFunding = { "routeId": string; "label": "OpenAI API credits"; "accountSnapshot"?: ManagedExploreAccountSnapshot; };
+export type ManagedExploreFunding = { "routeId": string; "label": "OpenAI API credits"; "accountSnapshot"?: ManagedExploreAccountSnapshot; "paidWorkStatus"?: "hard_spend_boundary_unverified"; };
 export type ManagedExplorePreflight = { "seed": ManagedExploreSeed; "funding": ManagedExploreFunding; "sessionId": string | null; };
 export type ManagedExploreStartRequest = { "seedEntryId": string; "expectedSeedRevision": number; "routeId": string; };
 export type ManagedExploreStartReceipt = { "sessionId": string; };
@@ -705,6 +705,7 @@ export interface Operations {
   "startNativeStaticDesign": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs"; request: NativeStaticDesignStart; response: NativeStaticDesignReceipt; };
   "readNativeStaticDesignPreflight": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/preflight"; request: undefined; response: NativeStaticDesignPreflight; };
   "readNativeStaticDesign": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}"; request: undefined; response: NativeStaticDesignReceipt; };
+  "readManagedExploreTurnReceipt": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/turn-receipt"; request: undefined; response: ManagedExploreTurnReceipt; };
   "listNativeStaticDesignFeedback": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/feedback"; request: undefined; response: NativeStaticDesignFeedbackList; };
   "recordNativeStaticDesignFeedback": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/feedback"; request: NativeStaticDesignFeedbackStart; response: NativeStaticDesignFeedback; };
   "getNativeStaticDesignRevisionPreflight": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revision-preflight"; request: NativeStaticDesignRevisionQuote; response: NativeStaticDesignRevisionPreflight; };

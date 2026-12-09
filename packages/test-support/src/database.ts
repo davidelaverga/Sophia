@@ -24,6 +24,8 @@ export interface TestDatabase {
 export interface TestDatabaseOptions {
   /** false: no assembler login, e.g. for a refusal that needs none admitted. Default: one when the schema grants it. */
   assembler?: boolean
+  /** Inclusive numbered migration cutoff for an upgrade fixture. */
+  throughMigration?: string
 }
 
 /** The conversation assembler role (0070): cluster-global, so its logins and installations never overlap in tests. */
@@ -82,12 +84,12 @@ export async function createEmptyDatabase(prefix = 'sophia_e'): Promise<EmptyDat
   }
 }
 
-async function applyMigrations(ownerUrl: string, dir: string): Promise<void> {
+async function applyMigrations(ownerUrl: string, dir: string, throughMigration?: string): Promise<void> {
   const owner = new pg.Client({ connectionString: ownerUrl })
   await owner.connect()
   try {
     const files = readdirSync(dir)
-      .filter((f) => f.endsWith('.sql'))
+      .filter((f) => f.endsWith('.sql') && (throughMigration === undefined || f.slice(0, 4) <= throughMigration))
       .toSorted()
     for (const file of files) await owner.query(readFileSync(join(dir, file), 'utf8'))
   } finally {
@@ -139,7 +141,7 @@ export async function createTestDatabase(
   }
   try {
     const [apiUrl, workerUrl, assemblerUrl] = await withClusterMigrationLock(async () => {
-      await applyMigrations(db.ownerUrl, migrationsDir)
+      await applyMigrations(db.ownerUrl, migrationsDir, options.throughMigration)
       return [
         await createLogin(db.ownerUrl, apiRole, 'sophia_api', password),
         await createLogin(db.ownerUrl, workerRole, 'sophia_worker', password),

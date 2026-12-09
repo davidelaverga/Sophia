@@ -3,7 +3,7 @@ import { ApiError } from '../../api/client.ts'
 import { useAdmission, type Resumed } from '../../api/useAdmission.ts'
 import { keepHeld, readHeld, type HeldAt } from '../../app/held-in-tab.ts'
 
-function restore<A>(at: HeldAt, read: (input: unknown) => A): Resumed<A> | null {
+export function restoreExploreIntent<A>(at: HeldAt, read: (input: unknown) => A): Resumed<A> | null {
   const held = readHeld(at)
   if (typeof held !== 'object' || held === null) return null
   const key: unknown = Reflect.get(held, 'key')
@@ -20,16 +20,23 @@ export function useExploreAdmission<A, R>(
   at: HeldAt,
   read: (input: unknown) => A,
   send: (key: string, args: A) => Promise<R>,
+  previousAt?: HeldAt,
 ) {
-  const [resumed] = useState(() => restore(at, read))
+  const [resumed] = useState(
+    () => restoreExploreIntent(at, read) ?? (previousAt ? restoreExploreIntent(previousAt, read) : null),
+  )
   return useAdmission(async (key, args: A) => {
     keepHeld(at, { key, args })
+    const forget = () => {
+      keepHeld(at, null)
+      if (previousAt && restoreExploreIntent(previousAt, read)?.key === key) keepHeld(previousAt, null)
+    }
     try {
       const result = await send(key, args)
-      keepHeld(at, null)
+      forget()
       return result
     } catch (error: unknown) {
-      if (error instanceof ApiError && error.retry !== 'same_admission_key') keepHeld(at, null)
+      if (error instanceof ApiError && error.retry !== 'same_admission_key') forget()
       throw error
     }
   }, resumed)

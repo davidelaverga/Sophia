@@ -544,6 +544,7 @@ export {
   type ManagedExploreRetainedEntry,
   readManagedExplorePreflight,
   readManagedExploreSession,
+  readManagedExploreTurnReceipt,
   selectManagedExploreDirection,
   startManagedExplore,
 } from './managed-explore.ts'

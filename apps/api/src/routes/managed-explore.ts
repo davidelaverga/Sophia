@@ -17,6 +17,7 @@ import {
   resolveManagedExplorePreviewEntry,
   readManagedExplorePreflight,
   readManagedExploreSession,
+  readManagedExploreTurnReceipt,
   selectManagedExploreDirection,
   startManagedExplore,
   withActor,
@@ -30,10 +31,13 @@ import { readRetainedPrototype } from '../retained-prototype.ts'
 import { idempotencyHeader, projectParams, UUID_PATTERN } from './schemas.ts'
 
 export const MANAGED_EXPLORE_SCHEMA = `SELECT
-  to_regprocedure('sophia.read_managed_explore_preflight(uuid,uuid,bigint,boolean)') IS NOT NULL
+  EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('sophia.managed_explore_grants')
+    AND conname='managed_explore_openai_agents_hard_spend_required' AND convalidated)
+  AND to_regprocedure('sophia.read_managed_explore_preflight(uuid,uuid,bigint,boolean)') IS NOT NULL
   AND to_regprocedure('sophia.record_managed_explore_worker_readiness(text,text,text,bigint,uuid,boolean)') IS NOT NULL
   AND to_regprocedure('sophia.start_managed_explore(uuid,uuid,bigint,text,text)') IS NOT NULL
   AND to_regprocedure('sophia.read_managed_explore_session(uuid,uuid)') IS NOT NULL
+  AND to_regprocedure('sophia.read_managed_explore_turn_receipt(uuid,uuid,text)') IS NOT NULL
   AND to_regprocedure('sophia.admit_managed_explore_turn(uuid,uuid,text,jsonb)') IS NOT NULL
   AND to_regprocedure('sophia.select_managed_explore_direction(uuid,uuid,text,uuid,bigint,bigint)') IS NOT NULL
   AND to_regprocedure('sophia.read_managed_explore_entry(uuid,uuid,uuid)') IS NOT NULL
@@ -172,6 +176,24 @@ function sessionRoutes(app: FastifyInstance, { pool, accountSnapshot }: Deps): v
       const { projectId, sessionId } = req.params
       const view = await withActor(pool, req.actorId, 'read', (c) => readManagedExploreSession(c, projectId, sessionId))
       return withManagedExploreAccount(view, projectId, req.actorId, accountSnapshot)
+    },
+  )
+
+  app.get<{ Params: SessionPath; Headers: ExploreHeaders }>(
+    `${base}/sessions/:sessionId/turn-receipt`,
+    {
+      schema: {
+        params: sessionParams,
+        headers: idempotencyHeader,
+        response: { 200: schemaRef('ManagedExploreTurnReceipt') },
+      },
+    },
+    async (req, reply) => {
+      noStore(reply)
+      const { projectId, sessionId } = req.params
+      return withActor(pool, req.actorId, 'read', (c) =>
+        readManagedExploreTurnReceipt(c, projectId, sessionId, req.headers['idempotency-key']),
+      )
     },
   )
 
