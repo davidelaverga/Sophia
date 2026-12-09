@@ -12,7 +12,7 @@
   call stays, as it does when a view is picked in the bar.
 - **Everything else opens a new tab, as before:**
   - another site;
-  - another project: opening one leaves the call (`projectOnScreen`);
+  - another project: opening one left the call (`projectOnScreen`). Since 2026-12-08 it opens here (below);
   - a place, an invitation or the legal pages;
   - a passage of a report (`passage=`), which the viewer opens only from the address it loads with.
 - **A press with Ctrl, Cmd, Shift or Alt, or a middle press, is the browser's.** A link followed here carries no
@@ -79,3 +79,23 @@
   view that reads the fragment (tasks, goals, decisions, requests, messages), and "the fragment changed" can't be read
   there (a view's `replaceState` tells nobody), so a choice made since could be undone by a Back. A follow-up of its
   own.
+
+## A link to another project opens it here (2026-12-08)
+
+> Luis, 2026-12-08, on the Studio's «just in case» rules: «Sí, empieza». Stacked on `call-stays-across-projects.md`.
+
+- **What it did.** A link to another project opened a new tab, because opening a project here left the call. Opening
+  one no longer does: the call goes on in its head. So the new tab only split the person across two tabs.
+- **Now:**
+  - A link to another project of the Studio's own origin opens that project in this page, at its view, its report and
+    its fragment, in one history entry, as a pick from Work does.
+  - Back returns to the message.
+  - `in-place.ts` reads any project's link (`inStudio`), and `isThisProject` says whose it is.
+  - The router's `openLink` opens another's.
+  - Where no router is given (`onOpenProject` absent), such a link keeps its new tab.
+- **Unchanged:** another site, a place, an invitation, a passage and any other parameter keep the new tab. Ctrl, Cmd,
+  Shift, Alt and the middle press stay the browser's.
+- **Checks:**
+  - `in-place.test.ts`: another project's link reads as that project, its view, its fragment and its report.
+  - `studio-links-in-place.spec.ts`: from inside a call, a link to another project carries no `target`. Pressed, it
+    asks the app to open that project at `goals#goal-g1`, in the same page. The fixture records the ask.

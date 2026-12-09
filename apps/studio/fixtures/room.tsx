@@ -2147,6 +2147,7 @@ function Project({ background }: { background: boolean }) {
         }}
         onLeave={nothing}
         onWork={() => served.push('went:work')}
+        onOpenProject={(at) => served.push(`opened:${at.projectId}/${at.view}${at.hash}`)}
         onSignOut={nothing}
         showRoleNotice={toast.show}
         joinOnOpen={query.get('call') === 'on'}

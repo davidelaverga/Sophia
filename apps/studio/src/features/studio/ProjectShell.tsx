@@ -27,6 +27,7 @@ import { WorkPassageDestination } from '../conversations/WorkPassageDestination.
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
 import { DocumentViewerProvider } from '../artifacts/DocumentViewer.tsx'
 import { InPlaceLinks } from './InPlaceLinks.tsx'
+import type { InStudio } from '../../app/in-place.ts'
 import { KnowledgeReports } from '../artifacts/KnowledgeReports.tsx'
 import { CarriedIn } from '../artifacts/CarriedIn.tsx'
 import { sendingOf } from '../voice/CallSwitches.tsx'
@@ -227,6 +228,8 @@ interface Props {
   /** The account control (AccountMenu), the same in every bar. */
   account: React.ReactNode
   onShow: (view: View) => void
+  /** Another project, at where a link in a message names (studio-links-in-place.md); absent, those keep a new tab. */
+  onOpenProject?: (at: InStudio) => void
   /** Home: the two doors. A call goes on (the places' bar shows it). */
   onLeave: () => void
   /** Back to the projects, in Work: where a closed door sends you. */
@@ -491,7 +494,7 @@ function CallKeptInReach({
   room: ProjectRoom
   background: boolean
   /** The call in another project's room, shown here: a sheet keeps its switches in reach too. */
-  elsewhere: InCall | null
+  elsewhere: InCall | null | undefined
   children: React.ReactNode
 }) {
   const own = isInCall(room) && !background ? <RoomSwitches room={room} side="bottom" /> : null
@@ -599,9 +602,9 @@ function useDockFocus(wide: boolean) {
 function useDockPlace(
   room: ProjectRoom,
   snapshot: Snapshot | undefined,
-  onOpen: () => void,
+  onShow: (view: View) => void,
   shown: boolean,
-  elsewhere: InCall | null,
+  elsewhere: InCall | null | undefined,
 ) {
   const wide = useMedia(WIDE)
   useDockFocus(wide)
@@ -611,7 +614,7 @@ function useDockPlace(
       ? { inHeader: pill, floating: null }
       : { inHeader: null, floating: <div className="call-afloat">{pill}</div> }
   }
-  const dock = shown ? headerDock(room, snapshot, onOpen) : null
+  const dock = shown ? headerDock(room, snapshot, () => onShow('studio')) : null
   return wide ? { inHeader: dock, floating: null } : { inHeader: null, floating: dock }
 }
 
@@ -655,8 +658,7 @@ export function ProjectShell(props: Props) {
   const { snapshot, feed, connection, checkedAt, room, membership } = useProject(props)
   const { inviting, setInviting, searching, setSearching, invite, search } = useShellSheets(props)
   const { loaded, blocked, shown } = doorOf(snapshot)
-  const elsewhere = props.elsewhere ?? null
-  const dockAt = useDockPlace(room, snapshot.data, () => onShow('studio'), dockShown(view, blocked), elsewhere)
+  const dockAt = useDockPlace(room, snapshot.data, onShow, dockShown(view, blocked), props.elsewhere)
   const work = useTasksWork(props, feed, membership, blocked, searching)
   const viewer = { me: membership?.actorId ?? null, plans: work.plans, reads: snapshot }
   const { whileAway, callEnded, waiting } = useBeyondTheView(props, snapshot.data, room, blocked, viewer)
@@ -664,7 +666,7 @@ export function ProjectShell(props: Props) {
   const inviteFrom = shown && { projectId, identity, membership, shown, room, showRoleNotice: props.showRoleNotice }
   useProjectKeys({ onLeave, onWork, invite, search, show: onShow }, at)
   return (
-    <CallKeptInReach room={room} background={!!props.background} elsewhere={elsewhere}>
+    <CallKeptInReach room={room} background={!!props.background} elsewhere={props.elsewhere}>
       <div className="shell" data-view={view}>
         <ProjectHeader
           title={<ShellTitle {...{ snapshot, membership, projectId, identity, room, onWork }} />}
@@ -696,6 +698,7 @@ export function ProjectShell(props: Props) {
               snapshot={snapshot.data}
               pulse={<WorkPulse feed={feed} connection={connection} />}
               onShow={onShow}
+              onOpenProject={props.onOpenProject}
               onInvite={invite}
               background={!!props.background}
               routed={props.routed !== false}
@@ -810,6 +813,7 @@ interface BodyProps {
   snapshot: Snapshot | undefined
   pulse: React.ReactNode
   onShow: (view: View) => void
+  onOpenProject?: ((at: InStudio) => void) | undefined
   onInvite: () => void
   /** Kept out of sight for its call (the person is in the places): nothing in it is in view. */
   background: boolean
@@ -991,6 +995,7 @@ function WithViewer({
   looking,
   snapshot,
   onShow,
+  onOpenProject,
   membership,
   children,
 }: ViewerProps) {
@@ -1015,7 +1020,7 @@ function WithViewer({
       call={<PanelCallSwitches room={room} looking={looking} />}
       note={room.mediaError ?? room.error}
     >
-      <InPlaceLinks projectId={projectId} view={view} onShow={onShow}>
+      <InPlaceLinks projectId={projectId} view={view} onShow={onShow} onOpenProject={onOpenProject}>
         {children}
       </InPlaceLinks>
       {destination}

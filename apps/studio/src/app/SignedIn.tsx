@@ -217,6 +217,7 @@ function ProjectShells(props: ShellsProps) {
               ownName={own}
               account={account}
               onShow={show}
+              onOpenProject={routing.openLink}
               onLeave={leave}
               onWork={() => goTo('work')}
               onSignOut={onSignOut}
