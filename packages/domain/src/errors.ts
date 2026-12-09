@@ -13,6 +13,7 @@ export type ErrorCode =
   | 'carried_full'
   | 'invalid_state'
   | 'idempotency_conflict'
+  | 'native_design_terms_changed'
   | 'source_ineligible'
   | 'projection_unavailable'
   | 'outcome_unknown'
@@ -51,6 +52,7 @@ const DISPOSITION: Record<ErrorCode, { status: number; retry: Retry }> = {
   carried_full: { status: 409, retry: 'never' },
   invalid_state: { status: 409, retry: 'never' },
   idempotency_conflict: { status: 409, retry: 'never' },
+  native_design_terms_changed: { status: 409, retry: 'never' },
   // A projection this build cannot render yet: fail loudly rather than return a false empty list.
   projection_unavailable: { status: 503, retry: 'never' },
   // The write may or may not have committed: retry with the SAME Idempotency-Key.

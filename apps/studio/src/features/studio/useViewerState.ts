@@ -2,14 +2,16 @@
 // (private mode, blocked site data) the state still works for this page and is simply not kept. The chat's draft is
 // kept in the tab instead (held-in-tab.ts), so a reload finds it and nothing else does (drafts-survive-reload.md).
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
-import { DRAFT_MOST, keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
+import { keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
 import { ADDRESS_MOVED, pathIsFor } from '../../app/route.ts'
+import { EMPTY_ROOM_DRAFT, type RoomDraft } from '../conversation/room-draft.ts'
 import { VISION } from '../../app/vision.ts'
 import {
   LENS_FOR_KEY,
   addressLensFor,
   lensAddress,
   readLensWrite,
+  readRoomDraft,
   readViewerState,
   shownLens,
   storedViewerState,
@@ -20,6 +22,7 @@ import {
   type Lens,
   type StateOwner,
   type ViewerState,
+  type ViewerAction,
 } from './viewer-state.ts'
 
 function stored(key: string) {
@@ -71,15 +74,9 @@ function load(key: string, chat: HeldAt, inAddress: boolean) {
 /** Where the tab keeps the chat's draft: the viewer's (accountOf), in this project's room. */
 const chatAt = (viewer: string, projectId: string): HeldAt => ({ account: viewer, part: 'room', project: projectId })
 
-/** The chat's draft the tab kept for this viewer and project (a reload), in the state read: words, none too long. */
 function withChatDraft(state: ViewerState, kept: unknown): ViewerState {
-  if (typeof kept !== 'string' || kept.trim() === '' || kept.length > DRAFT_MOST) return state
-  return { ...state, drafts: { ...state.drafts, converse: kept } }
-}
-
-/** The chat's draft kept in the tab as it is now: its words, none too long; none, and the tab keeps none. */
-function keepChatDraft(chat: HeldAt, text: string | undefined) {
-  keepTabDrafts(chat, text !== undefined && text.trim() !== '' && text.length <= DRAFT_MOST ? text : null)
+  const roomDraft = readRoomDraft(kept)
+  return roomDraft ? { ...state, roomDraft } : state
 }
 
 /** `inAddress`: this Studio view is the one shown, so the address is its to read and write (Codex on #242). */
@@ -91,10 +88,12 @@ export function useViewerState(viewer: string, projectId: string, inAddress = tr
   // Another subject (or project) at the same page: their own stored state, and not the lens the address kept for the
   // last one (the address is then rewritten from theirs, below).
   const owner = useRef<StateOwner>({ key, loaded: null })
+  const draftNow = useRef({ key, draft: state.roomDraft })
   useEffect(() => {
     if (owner.current.key === key) return
     const loaded = load(key, chatAt(viewer, projectId), false)
     owner.current = { key, loaded }
+    draftNow.current = { key, draft: loaded.roomDraft }
     dispatch({ type: 'load', state: loaded })
   }, [key, viewer, projectId])
 
@@ -108,9 +107,7 @@ export function useViewerState(viewer: string, projectId: string, inAddress = tr
     } catch {
       /* storage unavailable: the view lasts for this page only */
     }
-    // The chat's draft, kept in the tab (drafts-survive-reload.md); the other lenses' stay on the device.
-    keepChatDraft(chatAt(viewer, projectId), state.drafts.converse)
-  }, [key, state, viewer, projectId])
+  }, [key, state])
   // The lens in the address, no history entry, Converse too (docs/plans/studio-lens-address.md). `moves`: the address
   // moved under a mounted shell (the view already shown, pressed again) is written again (Codex on #242).
   const moves = useAddressMoves()
@@ -152,7 +149,29 @@ export function useViewerState(viewer: string, projectId: string, inAddress = tr
 
   return {
     state: shown === state.lens ? state : { ...state, lens: shown },
+    roomDraft: ownedBy(owner.current, key, state) ? state.roomDraft : undefined,
     setLens: (lens: Lens) => dispatch({ type: 'lens', lens }),
-    setDraft: (lens: Lens, text: string) => dispatch({ type: 'draft', lens, text }),
+    setRoomDraft: roomDraftWriter({ key, scope: chatAt(viewer, projectId), now: draftNow, dispatch }),
+  }
+}
+
+function roomDraftWriter({
+  key,
+  scope,
+  now,
+  dispatch,
+}: {
+  key: string
+  scope: HeldAt
+  now: { current: { key: string; draft: RoomDraft | undefined } }
+  dispatch: (action: ViewerAction) => void
+}) {
+  return (draft: RoomDraft, expected?: RoomDraft) => {
+    const previous = now.current
+    if (previous.key !== key || (expected && (previous.draft ?? EMPTY_ROOM_DRAFT) !== expected)) return
+    now.current = { key, draft }
+    // A typed packet can leave right after the draft is cleared. Keep the two separate even on an immediate reload.
+    keepTabDrafts(scope, readRoomDraft(draft))
+    dispatch({ type: 'roomDraft', draft, ...(expected ? { expected } : {}) })
   }
 }

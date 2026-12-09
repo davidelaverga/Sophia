@@ -263,7 +263,7 @@ const VIEWER_DRAFT = JSON.stringify({ lens: 'build', drafts: { build: 'secret pl
 const UNSENT = 'words for the team, not sent yet'
 
 const storedViewer = (page: Page) => page.evaluate((k) => localStorage.getItem(k), VIEWER_KEY)
-const composer = (page: Page) => page.getByPlaceholder('Continue this question with the team')
+const composer = (page: Page) => page.getByPlaceholder('Continue this conversation')
 
 /** The first conversation's composer: open already beside the list, or opened from it where the list comes first. */
 async function openConversation(page: Page) {

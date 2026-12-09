@@ -47,6 +47,8 @@ interface Props {
   asks?: Asks | undefined
   readResult?: ReadResult | undefined
   onOpenConversation?: (() => void) | undefined
+  /** Task projection summary and goal context, when opened from the project collection. */
+  workspace?: { status: string; verdict?: React.ReactNode; goal?: React.ReactNode; returnTo: () => HTMLElement | null }
   /** Its doer's account: what it is short of, in a few words, and where there is room (room.ts). */
   account?: { short: string | null; room: Room | null } | undefined
 }
@@ -206,7 +208,12 @@ function WhoFace({ row }: { row: PlanRow }) {
 }
 
 /** Who does it, large, and where it stands: to the one it waits on, "Waiting on you". */
-function Who({ row, viewerId, onOpenResource }: Pick<Props, 'row' | 'viewerId' | 'onOpenResource'>) {
+function Who({
+  row,
+  viewerId,
+  onOpenResource,
+  workspace,
+}: Pick<Props, 'row' | 'viewerId' | 'onOpenResource' | 'workspace'>) {
   const { doer, status } = row
   const resource = doer.resource
   return (
@@ -230,7 +237,7 @@ function Who({ row, viewerId, onOpenResource }: Pick<Props, 'row' | 'viewerId' |
       </span>
       <Chip tone={MARK_TONE[status.mark] ?? 'muted'} className="task-chip" data-mark={status.mark}>
         <span className="plan-mark" data-mark={status.mark} aria-hidden />
-        {said(row, viewerId)}
+        {workspace?.status ?? said(row, viewerId)}
       </Chip>
     </div>
   )
@@ -304,52 +311,75 @@ function Foot({ plan, operable, keys }: { plan: WorkPlan; operable: boolean; key
   )
 }
 
-export function TaskSheet(props: Props) {
-  const { row, rows, plan, onOpen, onStep, onClose, now, viewerId, onOpenResource } = props
-  useSteps(onStep)
+function ExecutionDetails({ row, plan, now, viewerId, operable, acts, workspace }: Props) {
+  const foot = <Foot plan={plan} operable={operable} keys={sheetKeys(row, operable ? acts : undefined)} />
+  if (!workspace) return foot
+  return (
+    <details className="workspace-execution">
+      <summary>Execution details</summary>
+      <Activity row={row} now={now} />
+      <Waits waits={row.waits} viewerId={viewerId} />
+      {foot}
+    </details>
+  )
+}
+
+function TaskSheetBody(props: Props) {
+  const { row, rows, plan, onOpen, now, viewerId, onOpenResource, workspace } = props
   const { item } = row
   const before = rows.filter((r) => waitsOn(item).includes(r.item.id))
   const after = rows.filter((r) => waitsOn(r.item).includes(item.id))
   const next = props.next?.item_id === item.id
+  return (
+    <div className="task-sheet">
+      <Who {...props} />
+      {workspace?.verdict}
+      {workspace?.goal}
+      <Detail row={row} />
+      {!workspace && <Activity row={row} now={now} />}
+      <Closed row={row} />
+      <Account account={props.account} onOpenResource={onOpenResource} />
+      {next && (
+        <p className="task-sheet-next">
+          <span className="field-label">Next checkpoint</span>
+          {props.next?.label}
+        </p>
+      )}
+      {!workspace && <Waits waits={row.waits} viewerId={viewerId} />}
+      <TaskResult key={`result-${item.id}`} row={row} readResult={props.readResult} />
+      <Links title="Waits on" rows={before} onOpen={onOpen} />
+      <Links title="Waited on by" rows={after} onOpen={onOpen} />
+      {props.operable && <TaskActions key={`acts-${item.id}`} row={row} acts={props.acts} />}
+      {props.operable && (
+        <AskSophia
+          key={`ask-${item.id}`}
+          row={row}
+          plan={plan}
+          asks={props.asks}
+          viewerId={viewerId}
+          onOpenConversation={props.onOpenConversation}
+        />
+      )}
+      <ExecutionDetails {...props} />
+    </div>
+  )
+}
+
+export function TaskSheet(props: Props) {
+  const { row, rows, onStep, onClose } = props
+  useSteps(onStep)
+  const { item } = row
   // Over the whole page, not inside the board: a moving ancestor would hold a fixed sheet inside itself.
   return createPortal(
     <Sheet
       id={`task-${item.id}`}
+      {...(props.workspace && { className: 'workspace-task-sheet' })}
       title={item.purpose}
       onClose={onClose}
-      returnTo={() => backTo(item.id, laneOf(row, rows))}
+      returnTo={props.workspace?.returnTo ?? (() => backTo(item.id, laneOf(row, rows)))}
       actions={<CopyLink key={item.id} href={() => addressOf(item.id, TASK)} />}
     >
-      <div className="task-sheet">
-        <Who row={row} viewerId={viewerId} onOpenResource={onOpenResource} />
-        <Detail row={row} />
-        <Activity row={row} now={now} />
-        <Closed row={row} />
-        <Account account={props.account} onOpenResource={onOpenResource} />
-        {next && (
-          <p className="task-sheet-next">
-            <span className="field-label">Next checkpoint</span>
-            {props.next?.label}
-          </p>
-        )}
-        <Waits waits={row.waits} viewerId={viewerId} />
-        <TaskResult key={`result-${item.id}`} row={row} readResult={props.readResult} />
-        <Links title="Waits on" rows={before} onOpen={onOpen} />
-        <Links title="Waited on by" rows={after} onOpen={onOpen} />
-        {props.operable && <TaskActions key={`acts-${item.id}`} row={row} acts={props.acts} />}
-        {props.operable && (
-          <AskSophia
-            key={`ask-${item.id}`}
-            row={row}
-            plan={plan}
-            asks={props.asks}
-            viewerId={viewerId}
-            onOpenConversation={props.onOpenConversation}
-          />
-        )}
-        {/* TaskActions is mounted only while the plan is in force: before, no key has a press. */}
-        <Foot plan={plan} operable={props.operable} keys={sheetKeys(row, props.operable ? props.acts : undefined)} />
-      </div>
+      <TaskSheetBody {...props} />
     </Sheet>,
     document.body,
   )

@@ -61,7 +61,7 @@ test('format · a blank line before a quote stays, and a quote’s blank line ke
 }) => {
   await page.goto('/room.html?place=conversations&conversations=1')
   const open = page.getByRole('region', { name: 'Open conversation' })
-  const field = open.getByRole('textbox', { name: 'Continue this question with the team' })
+  const field = open.getByRole('textbox', { name: 'Continue this conversation' })
   await field.fill('My draft\n\n> First paragraph\n> \n> Second paragraph')
   await field.press('Enter')
   const message = open.locator('.conv-msg').last()
@@ -92,7 +92,7 @@ test('format · in the room’s discussion too, a blank line before a quote stay
 test('format · in Conversations, Quote’s «> » line shows as a quote', async ({ page }) => {
   await page.goto('/room.html?place=conversations&conversations=1')
   const open = page.getByRole('region', { name: 'Open conversation' })
-  const field = open.getByRole('textbox', { name: 'Continue this question with the team' })
+  const field = open.getByRole('textbox', { name: 'Continue this conversation' })
   await field.fill('> Lucía: one page is enough\nAgreed, one page.')
   await field.press('Enter')
   const quote = open.locator('.conv-msg').last().locator('.msg-quote')

@@ -1,0 +1,25 @@
+# M3 native B2 revision and retained B1 feedback
+
+M3 Design to Build, native source revision attempt 2. Davide Laverga owns the work. The native roles, runtime capability, capture runner and payer in the test were disposable fixtures. No funded native session was used. The delivery parent is the published #621 repair `9a882a0bde77bb3e5303998aac71cffd531767e3`, tree `1c53453d5b630586608eb8291d1f49e16b2bda0e`. The prior B2 checkpoint `bd0d07767895b86036679690edc0c54ea421c7e6` remains private.
+
+## Studio boundary
+
+The paths below are relative to `/api/v1/projects/:projectId/native-static-designs/:requestId`, with `requestId` from the exact published B1 admission.
+
+| Method and path | Behavior |
+| --- | --- |
+| `POST /feedback` | Keeps text with the displayed B1 artifact, version, original admitted source digest, Markdown SHA, checked HTML source ID and SHA, and designed section ID. The server verifies the independently reviewed rendition and records the section SHA. Use an `Idempotency-Key`. Keeping feedback never starts work. |
+| `GET /feedback` | Reads the signed-in author's eligible feedback on the original B1 rendition. A newer stable version does not move its target. |
+| `POST /revision-preflight` | Given `{feedbackId, briefRevision, decisionId}`, presents the exact B1 target, current accepted Brief, qualified payer and cap, and opaque `termsId`. The current stable B1 must still match. |
+| `POST /revisions` | Given the same `{feedbackId, briefRevision, decisionId}` and the confirmed `{grantId, termsId}`, plus an `Idempotency-Key`, admits one source-amending native task. Changed terms produce `409 native_design_terms_changed`. Concurrent matching retries return the same immutable receipt. |
+| `GET /revisions/:revisionId` | Reads the stored receipt with its original feedback ID, target, Brief, resource and native task identity while the actor still has access to the evidence. |
+
+Use the accepted Studio Brief's `mission.revision` and `mission.decisionId`. The B2 Brief must be a later accepted decision than the B1 admission. Read progress through the existing Research and Design task detail and show new output from the artifact's checked versions. A revision receipt records admission. The current checked B1 remains available while Research stages new Markdown and Design proceeds through rendering and independent review. Publish B2 into the same artifact only after independent review, with B1 as its previous public version. Knowledge keeps B1’s automatic summary while B2 is pending. Successful publication switches to the validated B2 summary and advances its revision and time. A member-authored summary remains authoritative, including when a member edit commits while the review is finishing. A blocked renderer or designer, changed target, withdrawn source, or stale authority leaves B1 and any still-eligible feedback on their original version.
+
+## Implementation and local evidence
+
+A79 extends the API with a free feedback operation and separately confirmed revision. Migration `0154` uses the ordinary Research amendment and source checks, a new allowance bound to the confirmed B2 request, the existing capture and independent review roles, and the incumbent publication compare-and-set. The staged Markdown stays out of member History until source and reviewed HTML can publish together. No generic steering, retry, or presentation-only edit reopens this lineage. Source erasure commits and never quietly renews the paid work.
+
+The authenticated Fastify and disposable PostgreSQL tests exercise the normal B1 and B2 Research, Design, capture and Review routes with synthetic runtime responses and PNG bytes. They verify exact target and author fences, separate allowances, exact retries, stable B1 during staging and after failure, one same-artifact child with changed source and reviewed HTML after success, readable B1 bytes and feedback after B2, newly withdrawn B2 evidence without an effect or automatic replacement, and a denied B2 review that fails cleanly while B1 stays readable. The normal Knowledge report listing shows opposing workflow summaries for B1 and B2 only at their respective published versions. The failed review retains B1’s summary and metadata. The test also queues a real member edit and review publication concurrently behind the same PostgreSQL artifact lock. The positive case verifies the exact admitted B2 resource and runtime, the cited Brief source and digest, and the original HTML bytes after B2 publishes. The fixture qualifies a disposable runtime and payer only. It creates the Brief, B1 report and HTML, feedback, and B2 through the normal operations. A separate co-install uses the published #622 head `ff23ba514fbd4dc081821b373108e7773d1c2262` with its existing A78 and migration `0151`.
+
+The Studio consumer, real funded execution, actual capture quality, independent artifact acceptance, and release are separate. No external provider, enrollment, payer qualification, renderer comparison, or production setting was used.

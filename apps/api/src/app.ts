@@ -38,6 +38,8 @@ import { MEDIA_ROUTES, mediaRoutes } from './routes/media.ts'
 import { missionRoutes } from './routes/mission.ts'
 import type { ManagedExploreAccountConfig } from './managed-explore-account.ts'
 import { MANAGED_EXPLORE_SCHEMA, managedExploreRoutes } from './routes/managed-explore.ts'
+import { NATIVE_STATIC_DESIGN_SCHEMA, nativeStaticDesignRoutes } from './routes/native-static-design.ts'
+import { nativeStaticDesignRevisionRoutes } from './routes/native-static-design-revision.ts'
 import { FOUNDER_BUILD_SCHEMA, founderBuildRoutes } from './routes/founder-build-handoff.ts'
 import { personalRoutes } from './routes/personal.ts'
 import { personalInputRoutes } from './routes/personal-inputs.ts'
@@ -192,6 +194,8 @@ export interface AppDeps {
   apiContributions?: boolean
   /** Managed Explore admissions are off unless explicitly enabled by the operator. */
   managedExplore?: boolean
+  /** Native static design starts are off by default. A separate verified project grant is still required. */
+  nativeStaticDesign?: boolean
   /** Optional display-only API account observation, scoped to one project, founder and route. */
   managedExploreAccountSnapshot?: ManagedExploreAccountConfig | undefined
   /** Manual Build handoff with an independently installed destination grant. Off by default. */
@@ -460,6 +464,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
 function registerMissionRoutes(app: FastifyInstance, deps: AppDeps, store: ByteStore | null): void {
   missionRoutes(app, { pool: deps.pool })
+  nativeStaticDesignRoutes(app, deps.pool, deps.nativeStaticDesign === true, deps.conversations === true)
+  nativeStaticDesignRevisionRoutes(app, deps.pool, deps.nativeStaticDesign === true)
   if (deps.founderBuildHandoff === true) founderBuildRoutes(app, { pool: deps.pool, store })
   managedExploreRoutes(app, {
     pool: deps.pool,
@@ -740,6 +746,7 @@ interface Health {
   ownerRunners: boolean
   apiContributions: boolean
   managedExplore: boolean
+  nativeStaticDesign: boolean
   founderBuildHandoff: boolean
   commit: string | null
 }
@@ -760,6 +767,7 @@ const healthOf = (deps: AppDeps): Health => ({
   ownerRunners: deps.ownerRunnerAdmissions === 'admit',
   apiContributions: deps.apiContributions === true,
   managedExplore: deps.managedExplore === true,
+  nativeStaticDesign: deps.nativeStaticDesign === true,
   founderBuildHandoff: deps.founderBuildHandoff === true,
   commit: deps.commit ?? null,
 })
@@ -782,6 +790,7 @@ async function schemaReady(
     ownerRunners,
     apiContributions,
     managedExplore,
+    nativeStaticDesign,
     founderBuildHandoff,
   }: Health,
 ): Promise<boolean> {
@@ -802,6 +811,7 @@ async function schemaReady(
     [ownerRunners, OWNER_RUNNER_SCHEMA],
     [apiContributions, CONTRIBUTION_FUNDING_SCHEMA],
     [managedExplore, MANAGED_EXPLORE_SCHEMA],
+    [nativeStaticDesign, NATIVE_STATIC_DESIGN_SCHEMA],
     [founderBuildHandoff, FOUNDER_BUILD_SCHEMA],
   ] as const
   for (const [enabled, sql] of parts) {

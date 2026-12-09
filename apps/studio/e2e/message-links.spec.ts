@@ -36,7 +36,7 @@ test('links · in the room’s chat, an address in a message is a link', async (
 test('links · in Conversations, an address in a message is a link', async ({ page }) => {
   await page.goto('/room.html?place=conversations&conversations=1')
   const open = page.getByRole('region', { name: 'Open conversation' })
-  const field = open.getByRole('textbox', { name: 'Continue this question with the team' })
+  const field = open.getByRole('textbox', { name: 'Continue this conversation' })
   await field.fill(`Here: ${URL}`)
   await field.press('Enter')
   await isLink(open.getByRole('link', { name: URL }).last())

@@ -2,7 +2,7 @@
 // not an effect; sophia.dispatch_runtime_outbox rechecks authority under the locks and either queues exactly
 // one runtime command (recording the outbox result in the same transaction) or records why it may not run.
 import type pg from 'pg'
-import { classifyDbError } from './errors.ts'
+import { classifyDbError, pgError } from './errors.ts'
 import type { OutboxRow } from './outbox.ts'
 import { onlyRow } from './rows.ts'
 
@@ -35,6 +35,32 @@ export async function claimRuntimeOutbox(
   return rows
 }
 
+interface DispatchRow {
+  outcome: DispatchOutcome
+}
+
+async function dispatchChecked(pool: pg.Pool, ids: [string, string, string]) {
+  const checked = () =>
+    pool.query<DispatchRow>(`SELECT sophia.dispatch_runtime_outbox_checked($1, $2, $3) AS outcome`, ids)
+  try {
+    return await checked()
+  } catch (error) {
+    if (pgError(error).code !== '42883') throw error
+  }
+  // Workers can roll forward before migration 0148. Only a genuinely absent wrapper permits the old call.
+  const { rows } = await pool.query<{ installed: boolean }>(
+    `SELECT to_regprocedure('sophia.dispatch_runtime_outbox_checked(uuid,uuid,uuid)') IS NOT NULL AS installed`,
+  )
+  if (onlyRow(rows, 'design dispatch migration').installed) return checked()
+  try {
+    return await pool.query<DispatchRow>(`SELECT sophia.dispatch_runtime_outbox($1, $2, $3) AS outcome`, ids)
+  } catch (error) {
+    // Migration can commit between the check and the old call. The insert guard proves this attempt rolled back.
+    if (pgError(error).code !== 'P1480') throw error
+    return checked()
+  }
+}
+
 /** Dispatch one claimed row under its lease. A lost lease raises invalid_state: reconcile, never resend. */
 export async function dispatchRuntimeOutbox(
   pool: pg.Pool,
@@ -42,14 +68,17 @@ export async function dispatchRuntimeOutbox(
   outboxId: string,
   leaseToken: string,
 ): Promise<DispatchOutcome> {
-  const { rows } = await wrap(
-    pool.query<{ outcome: DispatchOutcome }>(`SELECT sophia.dispatch_runtime_outbox($1, $2, $3) AS outcome`, [
-      projectId,
-      outboxId,
-      leaseToken,
-    ]),
-  )
-  return onlyRow(rows, 'dispatch_runtime_outbox').outcome
+  const args: [string, string, string] = [projectId, outboxId, leaseToken]
+  try {
+    const { rows } = await dispatchChecked(pool, args)
+    return onlyRow(rows, 'dispatch_runtime_outbox').outcome
+  } catch (error: unknown) {
+    if (pgError(error).code !== 'P0D03') throw classifyDbError(error)
+    const { rows } = await wrap(
+      pool.query<DispatchRow>('SELECT sophia.reconcile_native_static_design_denial($1, $2, $3) AS outcome', args),
+    )
+    return onlyRow(rows, 'reconcile_native_static_design_denial').outcome
+  }
 }
 
 /** Settle native rows left `outcome_unknown` by an expired lease, from what the database recorded. */

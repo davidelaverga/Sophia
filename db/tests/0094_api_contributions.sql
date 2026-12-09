@@ -42,6 +42,13 @@ DO $$ DECLARE f record; pickers text[]:=ARRAY['admit_research_task','admit_nativ
   'runtime_conversation_reserve','runtime_conversation_settle','runtime_cursor','runtime_record_observations','runtime_record_receipts',
   'runtime_hello','runtime_lease','runtime_poll','runtime_record_ready','runtime_status','contribution_runtime_of',
   'register_contribution_runtime','retire_contribution_runtime'];
+ -- M3 checks an authenticated reservation, a qualified installation, and an already chosen command runtime.
+ -- None picks an executor. The native grant/role picker checks above still exclude contribution resources.
+ native_scoped jsonb:='{
+  "check_native_static_design_reservation":["i.token_sha256=p_token","s.id=p_reservation","q.allowance_id=s.allowance_id"],
+  "native_static_design_runtime":["q.project_id,q.resource_id,q.runtime_unit_id,q.runtime_id"],
+  "guard_native_static_design_command":["project_id=r.project_id AND id=NEW.runtime_id","rt.id IS DISTINCT FROM r.runtime_id"]
+ }'::jsonb;
 BEGIN
  FOR f IN SELECT p.proname, p.prosrc FROM pg_proc p WHERE p.pronamespace='sophia'::regnamespace
    AND p.prosrc ~* 'from\s+sophia\.runtime_instances' LOOP
@@ -49,6 +56,9 @@ BEGIN
    IF position('contribution_resource' IN f.prosrc)=0 THEN RAISE EXCEPTION 'Picker % does not exclude contribution resources', f.proname; END IF;
   ELSIF f.proname=ANY(role_pinned) THEN
    IF position('sophia-conversation-v1' IN f.prosrc)=0 THEN RAISE EXCEPTION 'Pinned picker % no longer filters by its role', f.proname; END IF;
+  ELSIF native_scoped ? f.proname THEN
+   IF EXISTS(SELECT 1 FROM jsonb_array_elements_text(native_scoped->f.proname) fragment WHERE position(fragment IN f.prosrc)=0)
+   THEN RAISE EXCEPTION 'Native runtime lookup % lost its original scope', f.proname; END IF;
   ELSIF NOT f.proname=ANY(scoped) THEN
    RAISE EXCEPTION 'Unclassified runtime selector %: decide whether it must exclude contribution resources', f.proname;
   END IF;

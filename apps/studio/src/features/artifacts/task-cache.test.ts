@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { InfiniteQueryObserver, QueryClient, type InfiniteData } from '@tanstack/react-query'
+import { InfiniteQueryObserver, QueryClient, QueryObserver, type InfiniteData } from '@tanstack/react-query'
+import { ApiError } from '../../api/client.ts'
 import type { ProjectTask } from '../../api/vision.ts'
-import { onePerTask, taskChanged, taskRecorded, tasksKey } from './task-cache.ts'
-import { taskOrder } from './task-read.ts'
+import { onePerTask, taskChanged, taskRecorded, tasksKey, workspaceTaskKey } from './task-cache.ts'
+import { shownTaskReads, taskOrder, taskRead, tasksRefusedKey } from './task-read.ts'
 
 // SYNTHETIC client-cache regressions for c82's two automatic findings (4310419402, 4310419406), on a real TanStack
 // QueryClient and the actual cache helpers. The "server" below orders and pages as persistence/human-tasks.ts does:
@@ -92,6 +93,49 @@ describe('task cache (R on 878): a late write answer at the SAME revision never 
     assert.deepEqual(client.getQueryData<ProjectTask>(['tasks', 'one', P, read.taskId, 'davide'])?.from, origin)
   })
 })
+
+it(
+  'refreshes only the exact workspace detail after a write and keeps its read-refusal fence',
+  { timeout: 2000 },
+  async (t) => {
+    const client = new QueryClient()
+    t.after(() => client.clear())
+    const before = task(8)
+    const viewer = 'davide'
+    const queryKey = workspaceTaskKey(P, before.taskId, viewer)
+    const otherKey = workspaceTaskKey('another-project', before.taskId, viewer)
+    let reads = 0
+    let refused = false
+    const options = {
+      queryKey,
+      queryFn: taskRead(P, 'project', () => {
+        reads += 1
+        return refused ? Promise.reject(new ApiError(403, 'forbidden', 'No', 'never')) : Promise.resolve(before)
+      }),
+      staleTime: Infinity,
+      retry: false,
+    }
+    const initial = await client.fetchQuery(options)
+    client.setQueryData(otherKey, initial)
+    const observer = new QueryObserver(client, options)
+    const result = new Promise<void>((resolve) => {
+      t.after(
+        observer.subscribe((state) => {
+          if (state.isError) resolve()
+        }),
+      )
+    })
+    refused = true
+    taskChanged(client, { ...before, revision: 2, owner: A }, { projectId: P, viewer })
+    await result
+    const refusedAt = client.getQueryData<number>(tasksRefusedKey(P, 'project')) ?? 0
+    assert.equal(reads, 2)
+    assert.ok(refusedAt > initial.readFrom)
+    assert.deepEqual(client.getQueryData(queryKey), initial, 'the write receipt never replaces or stamps the read')
+    assert.equal(shownTaskReads([initial], false, refusedAt), undefined)
+    assert.equal(client.getQueryState(otherKey)?.isInvalidated, false)
+  },
+)
 
 describe('task cache (P on B20): a report’s task list is read-authoritative; a Create answer never fills it', () => {
   const origin = { artifactId: 'report-1', versionId: 'v-old', versionNumber: 1, passage: 'b1w0c3', quote: null }

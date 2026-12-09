@@ -269,7 +269,7 @@ function heldReplyTarget(version: unknown, target: unknown): string | null | und
 function heldStartFrom(value: unknown): Held<ConversationAsk> | null {
   if (!isRecord(value) || !isRecord(value.ask) || typeof value.ask.title !== 'string') return null
   const held = heldFrom(value)
-  if (held?.ask.addressingVersion !== 1 || held.ask.knowledgePassage) return null
+  if (!held || held.ask.knowledgePassage) return null
   return { ...held, ask: { ...held.ask, title: value.ask.title } }
 }
 
@@ -295,7 +295,7 @@ function keepInTab(place: string, state: Kept): void {
     held ? [[id, { key: held.key, ask: held.ask }]] : [],
   )
   const start = state.start.held
-  if (start?.ask.addressingVersion === 1) now.push([START, { key: start.key, ask: start.ask }])
+  if (start) now.push([START, { key: start.key, ask: start.ask }])
   keepHeld(tabOf(place), now.length > 0 ? Object.fromEntries(now) : null)
 }
 

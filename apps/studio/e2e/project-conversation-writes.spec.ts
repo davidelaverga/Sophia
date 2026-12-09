@@ -14,7 +14,7 @@ const titles = (page: Page) => rows(page).locator('.conv-title')
 const open = (page: Page) => page.getByRole('region', { name: 'Open conversation' })
 // The thread's messages: its own items, not those of a list inside one of Sophia's answers (C6).
 const messages = (page: Page) => open(page).locator('.conv-messages > li')
-const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this question with the team' })
+const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this conversation' })
 const send = (page: Page) => open(page).getByRole('button', { name: 'Send' })
 const form = (page: Page) => page.getByRole('form', { name: 'New conversation' })
 const served = (page: Page) => page.evaluate(() => [...(window.fixture?.served ?? [])])
@@ -77,7 +77,7 @@ test('writes · legacy Start works with a mention restored from an addressed dra
   await page.goto(PAGE)
   await list(page).getByRole('button', { name: 'New conversation' }).click()
   await form(page).getByRole('textbox', { name: 'Question' }).fill(title)
-  await form(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await form(page).getByRole('radio', { name: 'Message team' }).check()
   const kept = await page.evaluate(() => window.fixture?.kept()?.mentionDrafts)
   expect(kept?.['#start']?.['#general']).toEqual([ADDRESSED_MEMBER])
   await expect(form(page).getByRole('button', { name: 'Mention', exact: true })).toHaveCount(0)
@@ -92,7 +92,7 @@ test('writes · a message sent is listed last as You, once, the conversation goe
   page,
 }) => {
   await openBriefs(page)
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('One page, then a link to the sources.')
   await send(page).click()
   await expect(messages(page)).toHaveCount(3)
@@ -109,7 +109,7 @@ test('writes · a message sent is listed last as You, once, the conversation goe
 
 test('writes · asked, Sophia is answering until her answer is listed, after the feed moves', async ({ page }) => {
   await openBriefs(page)
-  await expect(open(page).getByRole('checkbox', { name: 'Ask Sophia' })).toBeChecked()
+  await expect(open(page).getByRole('radio', { name: 'Message Sophia' })).toBeChecked()
   await field(page).fill('Sophia, which do readers finish?')
   await send(page).click()
   await expect(open(page)).toContainText('Sophia is answering…')
@@ -130,7 +130,7 @@ test('writes · Send is unavailable with nothing written; Enter sends, Shift+Ent
   await send(page).click({ force: true })
   await field(page).press('Enter')
   expect(await written(page, 'conversation-message')).toEqual([])
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('First line')
   await field(page).press('Shift+Enter')
   await field(page).pressSequentially('second line')
@@ -146,7 +146,7 @@ test('writes · a lost reply says Not confirmed, and Send sends it again under i
   page,
 }) => {
   await openBriefs(page, '&send=lost')
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Did this one land?')
   await send(page).click()
   await expect(open(page)).toContainText('Not confirmed: “Did this one land?”')
@@ -162,7 +162,7 @@ test('writes · a message with no reply is still that message after another conv
   page,
 }) => {
   await openBriefs(page, '&send=lost')
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Did this one land?')
   await send(page).click()
   await expect(open(page)).toContainText('Not confirmed: “Did this one land?”')
@@ -182,7 +182,7 @@ test('writes · offline, the line says so before any press and nothing is writte
   context,
 }) => {
   await openBriefs(page, '&send=lost')
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Sent from the train.')
   await context.setOffline(true)
   const line = open(page).locator('.conv-compose .conv-note:not(.conv-notice)')
@@ -215,13 +215,13 @@ test('writes · offline, an empty field says words wait, never that a message wa
   context,
 }) => {
   await openBriefs(page)
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Ship it Friday.')
   await send(page).click()
   await expect(messages(page).last()).toContainText('Ship it Friday.')
   await expect(field(page)).toHaveValue('')
   // A live region added with its words is often not read: the polite line is there, empty, before the network goes.
-  const polite = open(page).locator('.conv-compose p[role="status"]')
+  const polite = open(page).locator('.conv-compose > p[role="status"]')
   await expect(polite).toHaveCount(1)
   await expect(polite).toHaveText('')
   await context.setOffline(true)
@@ -239,7 +239,7 @@ test('writes · offline, a message held with no reply is not confirmed, never un
   context,
 }) => {
   await openBriefs(page, '&send=lost')
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Did this one land?')
   await send(page).click()
   const line = open(page).locator('.conv-compose .conv-note:not(.conv-notice)')
@@ -291,7 +291,7 @@ test('writes · a message with no reply is offered again after a reload, and Sen
   page,
 }) => {
   await openBriefs(page, '&send=lost&server=kept')
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Did this one land?')
   await send(page).click()
   await expect(open(page)).toContainText('Not confirmed: “Did this one land?”')
@@ -319,7 +319,7 @@ test('writes · a message on its way is kept in the tab until its reply lands; r
   page,
 }) => {
   await openBriefs(page, '&send=slow&server=kept')
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Slow but sure.')
   await send(page).click()
   await expect.poll(() => heldInTab(page)).toHaveLength(1)
@@ -332,7 +332,7 @@ test('writes · a message on its way is kept in the tab until its reply lands; r
 
 test('writes · words written while a message is on its way stay when it lands', async ({ page }) => {
   await openBriefs(page, '&send=slow')
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('First part')
   await send(page).click()
   await field(page).fill('First part, and more')
@@ -368,11 +368,11 @@ test('writes · a draft survives a reload in its own conversation, and is gone o
   page,
 }) => {
   await openBriefs(page)
-  await open(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Half a thought')
   await reopenBriefs(page)
   await expect(field(page)).toHaveValue('Half a thought')
-  await expect(open(page).getByRole('checkbox', { name: 'Ask Sophia' })).not.toBeChecked()
+  await expect(open(page).getByRole('radio', { name: 'Message Sophia' })).not.toBeChecked()
   // Another conversation's composer holds none of it.
   await rows(page).filter({ hasText: 'What makes a report worth reading?' }).click()
   await expect(open(page).getByRole('heading', { level: 3 })).toHaveText('What makes a report worth reading?')
@@ -406,7 +406,7 @@ test('writes · New conversation: Start waits for both fields; started, it opens
   // A question is enough (C8, conversations-start.md); context is added if it helps.
   await expect(go).not.toHaveAttribute('aria-disabled', 'true')
   await form(page).getByRole('textbox', { name: 'Context, if it helps' }).fill('Finance or us?')
-  await form(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await form(page).getByRole('radio', { name: 'Message team' }).check()
   await go.click()
   await expect(form(page)).toHaveCount(0)
   await expect(titles(page).first()).toHaveText('Who checks the March figures?')
@@ -425,7 +425,7 @@ test('writes · a start with no reply is kept when the form is put away, and Sta
   await start.click()
   await form(page).getByRole('textbox', { name: 'Question' }).fill('Who checks the March figures?')
   await form(page).getByRole('textbox', { name: 'Context, if it helps' }).fill('Finance or us?')
-  await form(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await form(page).getByRole('radio', { name: 'Message team' }).check()
   await form(page).getByRole('button', { name: 'Start' }).click()
   await expect(form(page)).toContainText('Not confirmed: “Who checks the March figures?”')
   await form(page).getByRole('button', { name: 'Cancel' }).click()

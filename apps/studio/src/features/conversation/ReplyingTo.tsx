@@ -3,7 +3,6 @@
 // the focus; Escape in the field, or ✕, stops replying and keeps the words.
 import { useEffect, useRef, type RefObject } from 'react'
 import { Icon } from '@sophia/ui'
-import type { Target } from './discussion-view.ts'
 
 /** The message being answered: its entry, who wrote it, and its first words. */
 export interface Replying {
@@ -15,27 +14,19 @@ export interface Replying {
 /** While replying: the bar writes to the room, the field has the focus, and Escape in it stops replying. */
 export function useReplyBar(
   replying: Replying | null,
-  bar: { target: Target; choose: (target: Target) => void },
+  picked: Replying | null,
   field: RefObject<HTMLTextAreaElement | null>,
   onStop: () => void,
 ) {
   const id = replying?.id ?? null
-  const { choose, target } = bar
-  const latest = useRef({ choose, onStop })
+  const latest = useRef(onStop)
   useEffect(() => {
-    latest.current = { choose, onStop }
+    latest.current = onStop
   })
-  // A reply is the room's: should the bar go to Sophia meanwhile (its switch, or Sophia ready again), it stops.
-  const was = useRef(target)
+  // Only an explicit Reply press moves focus. The same click has already bound the room target.
   useEffect(() => {
-    if (id !== null && was.current === 'room' && target !== 'room') latest.current.onStop()
-    was.current = target
-  }, [id, target])
-  useEffect(() => {
-    if (id === null) return
-    latest.current.choose('room')
-    field.current?.focus()
-  }, [id, field])
+    if (picked !== null) field.current?.focus()
+  }, [picked, field])
   useEffect(() => {
     const el = field.current
     if (id === null || !el) return undefined
@@ -44,7 +35,7 @@ export function useReplyBar(
       // The reply goes, not the panel: Escape is spent here.
       e.preventDefault()
       e.stopPropagation()
-      latest.current.onStop()
+      latest.current()
     }
     el.addEventListener('keydown', onKey)
     return () => el.removeEventListener('keydown', onKey)

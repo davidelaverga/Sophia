@@ -159,7 +159,7 @@ test('type tip · while the bar writes to Sophia («Message Sophia…») it says
   await bar(page).blur()
   await settled(page)
   await expect(tip(page)).toHaveCount(0)
-  await page.getByRole('button', { name: /^To Sophia\. Send to the room instead/ }).click()
+  await page.getByRole('button', { name: /^To Sophia\. Change recipient to the room/ }).click()
   await expect(bar(page)).toHaveAttribute('placeholder', 'Message the room…')
   await expect(tip(page)).toBeVisible()
 })

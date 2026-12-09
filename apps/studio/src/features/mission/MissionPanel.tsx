@@ -5,7 +5,7 @@
 // refreshes with the project's events (the snapshot cursor) and after each write.
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import type { MissionContext, MissionEntry, MissionReceipt } from '@sophia/contracts'
+import type { MissionContext, MissionEntry, MissionFrame, MissionReceipt } from '@sophia/contracts'
 import { Tag, Tip } from '@sophia/ui'
 import {
   getMission,
@@ -42,9 +42,10 @@ interface Props {
   names: ReadonlyMap<string, string>
   onRevision?: (revision: number) => void
   exploreNote?: ((entry: MissionEntry) => ReactNode) | undefined
+  nativeDesign?: ((brief: MissionFrame | null) => ReactNode) | undefined
 }
 
-export function MissionPanel({ projectId, identity, cursor, me, names, onRevision, exploreNote }: Props) {
+export function MissionPanel({ projectId, identity, cursor, me, names, onRevision, exploreNote, nativeDesign }: Props) {
   const mission = useQuery({
     queryKey: [...missionKey(projectId), identity.name, cursor],
     queryFn: () => getMission(identity.token, projectId),
@@ -72,6 +73,7 @@ export function MissionPanel({ projectId, identity, cursor, me, names, onRevisio
     <section className="mission">
       <p className="mission-lede muted">{BRIEF_LEDE}</p>
       <DirectionLine ctx={ctx} />
+      {nativeDesign?.(mission.isPlaceholderData || frozen ? null : mission.data.mission)}
       {ctx.capabilities.propose.available && (
         <EditDirection ctx={ctx} projectId={projectId} identity={identity} onEditing={editing} />
       )}

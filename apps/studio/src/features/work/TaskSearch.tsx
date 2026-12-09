@@ -8,19 +8,23 @@ import { useCommands } from '../../app/useCommands.ts'
 /** What Tasks is searched for, as typed; empty when nothing is. */
 export const SearchQuery = createContext('')
 
-/** Whether some text answers a search: every word typed is in it, in any order, whatever its case. */
-export function answers(query: string, ...texts: readonly (string | null | undefined)[]): boolean {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const said = texts.join(' ').toLowerCase()
-  return words.every((w) => said.includes(w))
-}
+export { answers } from './task-search.ts'
 
-export function TaskSearch({ query, onChange }: { query: string; onChange: (query: string) => void }) {
+export function TaskSearch({
+  query,
+  onChange,
+  tasksOnly = false,
+}: {
+  query: string
+  onChange: (query: string) => void
+  tasksOnly?: boolean
+}) {
   const input = useRef<HTMLInputElement>(null)
+  const label = tasksOnly ? 'Search tasks' : 'Search goals and tasks'
   useCommands([
     {
       id: 'search-tasks',
-      words: 'Search goals and tasks',
+      words: label,
       group: 'view',
       key: '/',
       also: ['find'],
@@ -31,9 +35,9 @@ export function TaskSearch({ query, onChange }: { query: string; onChange: (quer
     <Search
       ref={input}
       className="resource-search task-search"
-      aria-label="Search goals and tasks"
+      aria-label={label}
       aria-keyshortcuts="/"
-      placeholder="Search goals, tasks, people…"
+      placeholder={tasksOnly ? 'Search tasks…' : 'Search goals, tasks, people…'}
       value={query}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {

@@ -549,6 +549,8 @@ function Personal({ v }: { v: View }) {
       epoch={v.personal?.epoch ?? v.projects.data?.personalEpoch}
       readBack={v.readBack}
       read={personalRead(v)}
+      spaceCurrent={v.space.isSuccess && !v.space.isFetching}
+      spaceChecking={v.space.isFetching}
       stale={staleOf(v)}
       projects={v.projects.data?.projects}
       projectsRead={projectsRead(v)}

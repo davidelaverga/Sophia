@@ -17,7 +17,7 @@ test('details · the context’s labels are words: the app’s sans, not capital
   await expect(label).toBeVisible()
   expect(await label.evaluate((el) => getComputedStyle(el).fontFamily)).not.toMatch(/mono/i)
   await expect(label).toHaveCSS('text-transform', 'none')
-  const hint = page.locator('.conv-compose-hint')
+  const hint = page.locator('.conv-destination-note')
   expect(await hint.evaluate((el) => getComputedStyle(el).fontFamily)).not.toMatch(/mono/i)
 })
 

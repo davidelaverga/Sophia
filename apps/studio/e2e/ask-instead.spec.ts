@@ -14,7 +14,7 @@ test.afterEach(async ({ page }) => {
 async function formAsks(page: Page) {
   await expect(form(page)).toBeVisible()
   await expect(form(page).getByRole('textbox', { name: 'Question' })).toHaveValue(WORDS)
-  await expect(form(page).getByRole('checkbox', { name: 'Ask Sophia' })).toBeChecked()
+  await expect(form(page).getByRole('radio', { name: 'Message Sophia' })).toBeChecked()
 }
 
 test('ask instead · Knowledge finding nothing offers the words to Sophia, in a new conversation', async ({ page }) => {

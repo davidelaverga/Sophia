@@ -1,10 +1,6 @@
-// Starting a conversation (docs/plans/project-conversation-writes.md; as writing, docs/plans/conversations-start.md,
-// C8): its question, then if it helps some context, «Ask Sophia», and Start, which wakes with a question alone (the
-// question is then the first message). Under the question, the project's proposals waiting to start from. Its words and
-// its intent are held by the view (held-write.ts): put away and opened again, the form finds them, and with no reply
-// Start sends the same intent again under its key, never a second conversation. Cancel puts the form away.
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useId, useRef, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
+import type { WorkspaceActionReadinessV1 } from '@sophia/contracts'
 import { Icon } from '@sophia/ui'
 import {
   startConversation,
@@ -14,10 +10,11 @@ import {
 } from '../../api/conversations.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
-import { Mark } from '../../app/Mark.tsx'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
 import { usesAddressedInput } from '../../app/vision.ts'
 import { artifactWords, useConversationArtifact, visibleArtifact } from './conversation-artifact.ts'
+import { useOnline } from '../personal/online.ts'
+import { WorkRecipient, workDestination } from './WorkRecipient.tsx'
 import { writeFailure } from './ConversationComposer.tsx'
 import { HeldConversationRetry } from './HeldConversationRetry.tsx'
 import { useComposerMentions } from './composer-mentions.tsx'
@@ -51,13 +48,10 @@ interface Props {
   onCancel: () => void
   /** The saved-text notice, before the reader's first message in the project; null after it. */
   notice: string | null
-  /**
-   * Sophia answers here now (the list's `capability.ask`). Where she doesn't, «Ask Sophia» still records the request, and
-   * the form says before Start that she won't answer, and why, as the open conversation's composer does.
-   */
-  answers: boolean
-  /** Why she doesn't, where she doesn't (the list's `capability.askReason`, askUnansweredWords). */
-  unanswered: string
+  readiness: WorkspaceActionReadinessV1
+  checking: boolean
+  current: boolean
+  onCheck: () => void
   /** The conversations here, for the one that already asks the question (docs/plans/same-question.md). */
   conversations: readonly ConversationSummary[]
   /** Opens one of them instead of starting another. */
@@ -86,28 +80,74 @@ export function HeldStartRetry({ projectId, identity, me, held, onHeld, onStarte
   )
 }
 
-/** A retry keeps the sent version even if its source is no longer readable. Fresh writes require the exact version. */
-function useStartWrite(props: Props, addressed: boolean, artifact: ReturnType<typeof useConversationArtifact>) {
-  const { projectId, identity, fields } = props
-  const mentions = useComposerMentions(
-    { projectId, conversationId: START, slot: artifact.versionId, me: props.me, identity },
-    addressed && props.writer === true && artifact.ready,
-    props.held,
-  )
-  const write = useHeldWrite<ConversationAsk, ConversationStarted>(
+function useStartReceipt(props: Props, artifact: ReturnType<typeof useConversationArtifact>) {
+  return useHeldWrite<ConversationAsk, ConversationStarted>(
     props.held,
     props.onHeld,
     (key, ask) =>
-      startConversation(identity.token, projectId, key, ask).catch((error: unknown) => {
+      startConversation(props.identity.token, props.projectId, key, ask).catch((error: unknown) => {
         if (ask.artifactVersionId) artifact.refresh()
+        if (ask.askSophia) props.onCheck()
         throw error
       }),
     { words: props.refused, onWords: props.onRefused, say: writeFailure },
     isAddressedWrite(props.held),
   )
-  const asked = askOf(fields)
-  const ready =
-    props.writer === true && (write.unknown !== null || (artifact.ready && mentions.ready && startable(fields)))
+}
+
+function startAsk(props: Props, addressed: boolean): ConversationAsk {
+  const { held, fields } = props
+  if (held) return held.ask
+  const written = fields.title.trim() !== '' || fields.text.trim() !== ''
+  return { ...fields, askSophia: fields.askSophia && (!addressed || written) }
+}
+
+function startAdmission(options: {
+  props: Props
+  online: boolean
+  targetReady: boolean
+  asked: ConversationAsk
+  addressed: boolean
+  retry: boolean
+}) {
+  const { props, online, targetReady, asked, addressed, retry } = options
+  const admitted = props.writer === true && props.current && online && targetReady
+  const destinationReady = !asked.askSophia || (!addressed && props.readiness.state === 'available')
+  return admitted && destinationReady && (retry || startable(props.fields))
+}
+
+function startOutcome(
+  write: ReturnType<typeof useStartReceipt>,
+  artifact: ReturnType<typeof useConversationArtifact>,
+  ready: boolean,
+): string | null {
+  if (!write.unknown) return write.refused
+  if (artifact.versionId && !artifact.version) return 'Not confirmed. Retry when the original version is available.'
+  return ready
+    ? `Not confirmed: “${firstWords(write.unknown.title)}”. Retry uses the original request.`
+    : 'Not confirmed. Retry when the original destination is available.'
+}
+
+function useStartWrite(props: Props, addressed: boolean, artifact: ReturnType<typeof useConversationArtifact>) {
+  const { projectId, identity } = props
+  const mentions = useComposerMentions(
+    { projectId, conversationId: START, slot: artifact.versionId, me: props.me, identity },
+    addressed && props.writer === true && artifact.ready,
+    props.held,
+  )
+  const write = useStartReceipt(props, artifact)
+  const online = useOnline()
+  const shown = startAsk(props, addressed)
+  const asked = askOf(shown)
+  const retry = write.unknown !== null
+  const ready = startAdmission({
+    props,
+    online,
+    targetReady: artifact.ready && mentions.ready,
+    asked,
+    addressed,
+    retry,
+  })
   const go = async () => {
     if (write.busy || !ready) return
     const ask = write.unknown ?? asked
@@ -127,20 +167,15 @@ function useStartWrite(props: Props, addressed: boolean, artifact: ReturnType<ty
       props.onStarted(started, ask)
     }
   }
-  const words = write.unknown
-    ? artifact.versionId && !artifact.version
-      ? 'Not confirmed. Start retries the same request.'
-      : `Not confirmed: “${firstWords(write.unknown.title)}”. Start sends it again; it won’t be started twice.`
-    : write.refused
-  // With no reply, the words are the held intent's: shown as sent, and not to be changed.
-  const shown = write.unknown ?? fields
   return {
     busy: write.busy,
-    fixed: write.busy || write.unknown !== null,
+    retry,
+    online,
+    fixed: write.busy || retry,
     shown,
     ready,
     go,
-    words,
+    words: startOutcome(write, artifact, ready),
     mentions: mentions.controls,
   }
 }
@@ -178,16 +213,26 @@ export function NewConversation(props: Props) {
     >
       <h3>New conversation</h3>
       {props.notice && <p className="conv-note conv-notice">{props.notice}</p>}
+      <WorkRecipient
+        destination={workDestination(write.shown.askSophia)}
+        readiness={props.readiness}
+        teamOnly={addressed}
+        fixed={write.fixed}
+        online={write.online}
+        checking={props.checking}
+        onChoose={(askSophia) => props.onFields({ ...props.fields, askSophia })}
+        onCheck={props.onCheck}
+      />
       <StartArtifact artifact={artifact} fixed={write.fixed} onClear={props.onClearArtifact} />
       {visibleArtifact(artifact) && (
         <>
-          <StartFields {...props} addressed={addressed} shown={write.shown} fixed={write.fixed} />
+          <StartFields {...props} shown={write.shown} fixed={write.fixed} />
           {write.mentions}
         </>
       )}
       <div className="conv-compose-acts">
         <button type="submit" className="pill" aria-disabled={!write.ready || write.busy || undefined}>
-          {write.busy ? 'Starting…' : 'Start'}
+          {write.busy ? 'Starting…' : write.retry ? 'Start again with original request' : 'Start'}
         </button>
         <button
           type="button"
@@ -232,17 +277,17 @@ function StartArtifact({
   )
 }
 
-function StartFields(props: Props & { addressed: boolean; shown: ConversationAsk; fixed: boolean }) {
-  const { addressed, shown, fixed, fields, onFields, answers, unanswered } = props
+function StartFields(props: Props & { shown: ConversationAsk; fixed: boolean }) {
+  const { shown, fixed, onFields } = props
   const question = useRef<HTMLInputElement>(null)
   const starters = useStarters(props)
   useEffect(() => question.current?.focus(), [])
   const same = fixed || props.artifactVersionId ? null : sameQuestion(shown.title, props.conversations)
   return (
     <Fields
-      {...{ question, shown, fixed, addressed, answers, unanswered }}
+      {...{ question, shown, fixed }}
       starters={fixed ? [] : starters}
-      onChange={(change) => onFields({ ...fields, ...change })}
+      onChange={(change) => onFields({ ...shown, ...change })}
       same={same && { title: same.title, open: () => props.onOpenExisting(same.id) }}
     />
   )
@@ -256,13 +301,10 @@ function Fields(props: {
   question: RefObject<HTMLInputElement | null>
   shown: ConversationAsk
   fixed: boolean
-  addressed: boolean
   starters: readonly string[]
   onChange: (change: Partial<ConversationAsk>) => void
   /** A conversation here that already asks it, and the press that opens it. */
   same: { title: string; open: () => void } | null
-  answers: boolean
-  unanswered: string
 }) {
   const { question, shown, fixed, onChange } = props
   return (
@@ -300,49 +342,6 @@ function Fields(props: {
         <span className="field-label">Context, if it helps</span>
         <textarea rows={3} value={shown.text} readOnly={fixed} onChange={(e) => onChange({ text: e.target.value })} />
       </label>
-      <AskSophia
-        addressed={props.addressed}
-        asked={shown.askSophia}
-        fixed={fixed}
-        answers={props.answers}
-        unanswered={props.unanswered}
-        onAsked={(askSophia) => onChange({ askSophia })}
-      />
-    </>
-  )
-}
-
-/** «Ask Sophia», and where she doesn't answer here, saying so and why before Start (as the open composer's hint does). */
-function AskSophia(props: {
-  addressed: boolean
-  asked: boolean
-  fixed: boolean
-  answers: boolean
-  unanswered: string
-  onAsked: (asked: boolean) => void
-}) {
-  const unanswered = props.asked && !props.answers
-  const note = useId()
-  if (props.addressed) return <p className="conv-note">Visible to project members</p>
-  return (
-    <>
-      <label className="conv-ask">
-        <input
-          type="checkbox"
-          checked={props.asked}
-          disabled={props.fixed}
-          aria-describedby={unanswered ? note : undefined}
-          onChange={(e) => props.onAsked(e.target.checked)}
-        />
-        <span className="conv-ask-box" aria-hidden />
-        <Mark />
-        Ask Sophia
-      </label>
-      {unanswered && (
-        <p id={note} className="conv-note conv-ask-unanswered">
-          {props.unanswered}: the question goes to the team.
-        </p>
-      )}
     </>
   )
 }

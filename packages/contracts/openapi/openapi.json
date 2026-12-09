@@ -22527,6 +22527,299 @@
         }
       }
     },
+    "/api/v1/projects/{projectId}/native-static-designs": {
+      "post": {
+        "operationId": "startNativeStaticDesign",
+        "summary": "Admit a script-free workflow direction report from the exact accepted saved Brief.",
+        "security": [
+          {
+            "supabaseBearer": []
+          }
+        ],
+        "tags": [
+          "native-static-design"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Immutable admission receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeStaticDesignReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current authority required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The saved terms changed and require new confirmation, or this key names an earlier different send.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or ineligible Brief",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Setup or readiness unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-sophia-release-goal": "M3-DTB",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NativeStaticDesignStart"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/native-static-designs/preflight": {
+      "get": {
+        "operationId": "readNativeStaticDesignPreflight",
+        "summary": "Check the caller’s qualified project-native grant without creating work.",
+        "security": [
+          {
+            "supabaseBearer": []
+          }
+        ],
+        "tags": [
+          "native-static-design"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Actor-scoped readiness",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeStaticDesignPreflight"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current authority required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale request or reused key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or ineligible Brief",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Setup or readiness unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-sophia-release-goal": "M3-DTB"
+      }
+    },
+    "/api/v1/projects/{projectId}/native-static-designs/{requestId}": {
+      "get": {
+        "operationId": "readNativeStaticDesign",
+        "summary": "Read the original admission for this actor while its sources remain eligible.",
+        "security": [
+          {
+            "supabaseBearer": []
+          }
+        ],
+        "tags": [
+          "native-static-design"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Immutable admission receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeStaticDesignReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current authority required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale request or reused key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or ineligible Brief",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Setup or readiness unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-sophia-release-goal": "M3-DTB"
+      }
+    },
     "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/turn-receipt": {
       "get": {
         "operationId": "readManagedExploreTurnReceipt",
@@ -22597,6 +22890,672 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/native-static-designs/{requestId}/feedback": {
+      "get": {
+        "operationId": "listNativeStaticDesignFeedback",
+        "summary": "Read feedback retained on the exact artifact version it addressed.",
+        "security": [
+          {
+            "supabaseBearer": []
+          }
+        ],
+        "tags": [
+          "native-static-design"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeStaticDesignFeedbackList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The saved target or terms changed, or this key names an earlier different send.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid or no longer visible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot currently answer the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "recordNativeStaticDesignFeedback",
+        "summary": "Keep version-addressed feedback without dispatching work.",
+        "security": [
+          {
+            "supabaseBearer": []
+          }
+        ],
+        "tags": [
+          "native-static-design"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Scoped response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeStaticDesignFeedback"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The saved target or terms changed, or this key names an earlier different send.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid or no longer visible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot currently answer the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NativeStaticDesignFeedbackStart"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revision-preflight": {
+      "post": {
+        "operationId": "getNativeStaticDesignRevisionPreflight",
+        "summary": "Read current terms for revising a published version from the accepted Brief.",
+        "security": [
+          {
+            "supabaseBearer": []
+          }
+        ],
+        "tags": [
+          "native-static-design"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeStaticDesignRevisionPreflight"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The saved target or terms changed, or this key names an earlier different send.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid or no longer visible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot currently answer the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NativeStaticDesignRevisionQuote"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revisions": {
+      "post": {
+        "operationId": "startNativeStaticDesignRevision",
+        "summary": "Admit a source amendment and independently reviewed static design on the same artifact.",
+        "security": [
+          {
+            "supabaseBearer": []
+          }
+        ],
+        "tags": [
+          "native-static-design"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Scoped response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeStaticDesignRevisionReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The saved target or terms changed, or this key names an earlier different send.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid or no longer visible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot currently answer the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NativeStaticDesignRevisionStart"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revisions/{revisionId}": {
+      "get": {
+        "operationId": "getNativeStaticDesignRevision",
+        "summary": "Read the original scoped amendment receipt.",
+        "security": [
+          {
+            "supabaseBearer": []
+          }
+        ],
+        "tags": [
+          "native-static-design"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "name": "revisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeStaticDesignRevisionReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The saved target or terms changed, or this key names an earlier different send.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid or no longer visible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot currently answer the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question": {
+      "get": {
+        "tags": [
+          "NativeStaticDesign"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "conversationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "viewedVersionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "operationId": "readStaticDesignWorkAsk",
+        "summary": "Check an exact design question in an existing Work conversation",
+        "responses": {
+          "200": {
+            "description": "Recorded under this actor and exact request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaticDesignWorkAvailability"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "NativeStaticDesign"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "operationId": "askStaticDesignWork",
+        "summary": "Ask Sophia in an existing Work conversation about one selected design",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaticDesignWorkQuestion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Recorded under this actor and exact request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationMessageSent"
                 }
               }
             }
@@ -49893,6 +50852,992 @@
           }
         },
         "description": "The exact bounded GitHub source excerpt freshly opened through the saved reply under current project authority, with the original retrieval receipt."
+      },
+      "WorkspaceMessageDestinationV1": {
+        "description": "Studio view for the selected message recipient and actual audience. Account, project, thread, room or exchange, and any reply or artifact target remain in their corresponding scopes. Membership, guest standing and write permission come from their existing reads.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "surface": {
+                "const": "personal"
+              },
+              "recipient": {
+                "const": "sophia"
+              },
+              "audience": {
+                "const": "private_owner"
+              }
+            },
+            "required": [
+              "surface",
+              "recipient",
+              "audience"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "surface": {
+                "const": "saved_work"
+              },
+              "recipient": {
+                "enum": [
+                  "team",
+                  "sophia"
+                ]
+              },
+              "audience": {
+                "const": "project_members"
+              }
+            },
+            "required": [
+              "surface",
+              "recipient",
+              "audience"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "surface": {
+                "const": "room_chat"
+              },
+              "recipient": {
+                "const": "room"
+              },
+              "audience": {
+                "const": "project_members"
+              }
+            },
+            "required": [
+              "surface",
+              "recipient",
+              "audience"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "surface": {
+                "const": "room_chat"
+              },
+              "recipient": {
+                "const": "sophia"
+              },
+              "audience": {
+                "const": "live_exchange",
+                "description": "Typed input goes to the room bridge. Replies are addressed to the sender and separately authorized project effects can be shared."
+              }
+            },
+            "required": [
+              "surface",
+              "recipient",
+              "audience"
+            ]
+          }
+        ]
+      },
+      "WorkspaceActionReadinessV1": {
+        "description": "Studio view for one intended action and its current scope, projected from the existing authority. Available is advice and each write still checks admission. Restoring a draft or a saved resource record supplies no readiness evidence. Reconciliation resolves the original attempted operation according to its transport.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "available"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "unavailable"
+              },
+              "reason": {
+                "type": "string",
+                "pattern": "^[a-z][a-z_0-9]{0,62}$",
+                "description": "A safe existing reason from this actor's scope or a local fact such as offline or older_version. Use generic wording for a code Studio does not recognize."
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "unverified",
+                  "reconciling"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          }
+        ]
+      },
+      "WorkspaceTaskFilterV1": {
+        "type": "string",
+        "enum": [
+          "all",
+          "for_you",
+          "waiting",
+          "complete"
+        ],
+        "description": "Studio Tasks filter on the same authorized project collection used for rows and counts. All includes every item in scope. For you includes open human work expressly assigned to the viewer and current actionable requests or decisions addressed to them. Waiting uses an observed pending dependency, request or lifecycle wait. Complete uses source-specific completion evidence. Review execution and the verdict about its candidate remain separate."
+      },
+      "WorkspaceRevisionTargetV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Studio report revision draft target. Artifact and version IDs identify the exact report version. Title and version number are display labels. The ordered selection may be empty while drafting. Only checked designed HTML section IDs may populate DesignEditRequest.sections, with this exact versionId and current admission checks.",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "artifactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The version's recorded display number, omitted when the version predates numbering."
+          },
+          "selection": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "designed_html"
+                  },
+                  "sectionIds": {
+                    "type": "array",
+                    "maxItems": 16,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,63}$"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "sectionIds"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Inspection only, using the checked Markdown for the chosen version, including when that version is viewed as PDF.",
+                "properties": {
+                  "kind": {
+                    "const": "markdown"
+                  },
+                  "headings": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "anchor": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The reader's Markdown heading anchor, including its underscore sentinel when used."
+                        },
+                        "blockIndex": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "The heading's index in the parsed Markdown when available to distinguish repeated anchors."
+                        }
+                      },
+                      "required": [
+                        "anchor"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "headings"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "projectId",
+          "artifactId",
+          "title",
+          "versionId",
+          "selection"
+        ]
+      },
+      "NativeStaticDesignBrief": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "decisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "revision",
+          "decisionId",
+          "sourceId",
+          "sha256"
+        ]
+      },
+      "NativeStaticDesignStart": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "briefRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "decisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "termsId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Opaque confirmation from current preflight. Use the same value and key to reconcile the original send."
+          }
+        },
+        "required": [
+          "briefRevision",
+          "decisionId",
+          "grantId",
+          "termsId"
+        ]
+      },
+      "NativeStaticDesignResource": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "routeId": {
+            "const": "research-sol-medium-v1"
+          },
+          "capUsd": {
+            "type": "string",
+            "pattern": "^[0-9]+[.][0-9]{6}$"
+          },
+          "currency": {
+            "const": "USD"
+          },
+          "payerLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "grantId",
+          "resourceId",
+          "label",
+          "routeId",
+          "capUsd",
+          "currency",
+          "payerLabel"
+        ]
+      },
+      "NativeStaticDesignPreflight": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "const": "unavailable"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "allOf": [
+              {
+                "not": {
+                  "type": "object",
+                  "required": [
+                    "resource"
+                  ],
+                  "properties": {
+                    "resource": {}
+                  }
+                }
+              },
+              {
+                "not": {
+                  "type": "object",
+                  "required": [
+                    "termsId"
+                  ],
+                  "properties": {
+                    "termsId": {}
+                  }
+                }
+              },
+              {
+                "not": {
+                  "type": "object",
+                  "required": [
+                    "brief"
+                  ],
+                  "properties": {
+                    "brief": {}
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "const": "ready"
+              },
+              "resource": {
+                "$ref": "#/components/schemas/NativeStaticDesignResource"
+              },
+              "termsId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "Opaque confirmation from current preflight. Use the same value and key to reconcile the original send."
+              },
+              "brief": {
+                "$ref": "#/components/schemas/NativeStaticDesignBrief"
+              }
+            },
+            "required": [
+              "state",
+              "resource",
+              "termsId",
+              "brief"
+            ]
+          }
+        ],
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "unavailable",
+              "ready"
+            ]
+          },
+          "resource": {
+            "$ref": "#/components/schemas/NativeStaticDesignResource"
+          },
+          "termsId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Opaque confirmation from current preflight. Use the same value and key to reconcile the original send."
+          },
+          "brief": {
+            "$ref": "#/components/schemas/NativeStaticDesignBrief"
+          }
+        }
+      },
+      "NativeStaticDesignReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taskId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/NativeStaticDesignBrief"
+          },
+          "sourceDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "policies": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "craft": {
+                "const": "static-workflow-directions-v1"
+              },
+              "review": {
+                "const": "static-workflow-review-v1"
+              }
+            },
+            "required": [
+              "craft",
+              "review"
+            ]
+          },
+          "resource": {
+            "$ref": "#/components/schemas/NativeStaticDesignResource"
+          },
+          "termsId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Opaque confirmation from current preflight. Use the same value and key to reconcile the original send."
+          }
+        },
+        "required": [
+          "id",
+          "taskId",
+          "brief",
+          "sourceDigest",
+          "policies",
+          "resource",
+          "termsId"
+        ]
+      },
+      "NativeStaticDesignFeedbackAddress": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "sourceDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "renditionSourceId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "renditionSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sectionId": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+          }
+        },
+        "required": [
+          "artifactId",
+          "versionId",
+          "sourceDigest",
+          "sourceSha256",
+          "renditionSourceId",
+          "renditionSha256",
+          "sectionId"
+        ]
+      },
+      "NativeStaticDesignFeedbackTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "sourceDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "renditionSourceId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "renditionSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sectionId": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+          },
+          "sectionSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "artifactId",
+          "versionId",
+          "sourceDigest",
+          "sourceSha256",
+          "renditionSourceId",
+          "renditionSha256",
+          "sectionId",
+          "sectionSha256"
+        ]
+      },
+      "NativeStaticDesignFeedbackStart": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "$ref": "#/components/schemas/NativeStaticDesignFeedbackAddress"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "target",
+          "text"
+        ]
+      },
+      "NativeStaticDesignFeedback": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "baseRequestId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "target": {
+            "$ref": "#/components/schemas/NativeStaticDesignFeedbackTarget"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "baseRequestId",
+          "target",
+          "text",
+          "createdAt"
+        ]
+      },
+      "NativeStaticDesignFeedbackList": {
+        "type": "array",
+        "maxItems": 100,
+        "items": {
+          "$ref": "#/components/schemas/NativeStaticDesignFeedback"
+        }
+      },
+      "NativeStaticDesignRevisionQuote": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "feedbackId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "briefRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "decisionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        },
+        "required": [
+          "feedbackId",
+          "briefRevision",
+          "decisionId"
+        ]
+      },
+      "NativeStaticDesignRevisionStart": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "feedbackId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "briefRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "decisionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "grantId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "termsId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "feedbackId",
+          "briefRevision",
+          "decisionId",
+          "grantId",
+          "termsId"
+        ]
+      },
+      "NativeStaticDesignRevisionPreflight": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "unavailable",
+              "ready"
+            ]
+          },
+          "brief": {
+            "$ref": "#/components/schemas/NativeStaticDesignBrief"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/NativeStaticDesignResource"
+          },
+          "termsId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "feedbackId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "target": {
+            "$ref": "#/components/schemas/NativeStaticDesignFeedbackTarget"
+          }
+        },
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "const": "unavailable"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "allOf": [
+              {
+                "not": {
+                  "type": "object",
+                  "properties": {
+                    "brief": {}
+                  },
+                  "required": [
+                    "brief"
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "type": "object",
+                  "properties": {
+                    "resource": {}
+                  },
+                  "required": [
+                    "resource"
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "type": "object",
+                  "properties": {
+                    "termsId": {}
+                  },
+                  "required": [
+                    "termsId"
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "type": "object",
+                  "properties": {
+                    "feedbackId": {}
+                  },
+                  "required": [
+                    "feedbackId"
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "type": "object",
+                  "properties": {
+                    "target": {}
+                  },
+                  "required": [
+                    "target"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "const": "ready"
+              },
+              "brief": {
+                "$ref": "#/components/schemas/NativeStaticDesignBrief"
+              },
+              "resource": {
+                "$ref": "#/components/schemas/NativeStaticDesignResource"
+              },
+              "termsId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "feedbackId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "target": {
+                "$ref": "#/components/schemas/NativeStaticDesignFeedbackTarget"
+              }
+            },
+            "required": [
+              "state",
+              "brief",
+              "resource",
+              "termsId",
+              "feedbackId",
+              "target"
+            ]
+          }
+        ]
+      },
+      "NativeStaticDesignRevisionReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "taskId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/NativeStaticDesignBrief"
+          },
+          "sourceDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "policies": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "craft": {
+                "const": "static-workflow-directions-v1"
+              },
+              "review": {
+                "const": "static-workflow-review-v1"
+              }
+            },
+            "required": [
+              "craft",
+              "review"
+            ]
+          },
+          "resource": {
+            "$ref": "#/components/schemas/NativeStaticDesignResource"
+          },
+          "termsId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Opaque confirmation from current preflight. Use the same value and key to reconcile the original send."
+          },
+          "baseRequestId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "feedbackId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "target": {
+            "$ref": "#/components/schemas/NativeStaticDesignFeedbackTarget"
+          }
+        },
+        "required": [
+          "id",
+          "taskId",
+          "brief",
+          "sourceDigest",
+          "policies",
+          "resource",
+          "termsId",
+          "baseRequestId",
+          "feedbackId",
+          "target"
+        ]
+      },
+      "StaticDesignWorkAvailability": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "relatedRevisionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "available"
+        ]
+      },
+      "StaticDesignWorkQuestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "viewedVersionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "relatedRevisionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "conversationId",
+          "viewedVersionId",
+          "relatedRevisionId",
+          "text"
+        ]
       }
     }
   }

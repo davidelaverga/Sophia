@@ -23,6 +23,7 @@
     "playwright.search.config.ts",
     "playwright.reliability.config.ts",
     "playwright.managed-explore.config.ts",
+    "playwright.native-static-design.config.ts",
     "playwright.melih-pilot.config.ts",
     "playwright.knowledge-work.config.ts",
     "fixtures/**/*.ts",
@@ -31,6 +32,7 @@
     "e2e-served/**/*.ts",
     "e2e-attention/**/*.ts",
     "e2e-search/**/*.ts",
-    "e2e-managed-explore/**/*.ts"
+    "e2e-managed-explore/**/*.ts",
+    "e2e-native-static-design/**/*.ts"
   ]
 }
