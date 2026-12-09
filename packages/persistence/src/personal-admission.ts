@@ -293,6 +293,46 @@ export async function retryPersonalAnswerInput(
   )
 }
 
+/** Older schemas have the answer writer but cannot recover a receipt without one. Never call it in recovery. */
+async function replay(
+  c: pg.PoolClient,
+  signature: string,
+  sql: string,
+  args: unknown[],
+): Promise<PersonalAnswerReceipt | null> {
+  const available = await c.query<{ installed: boolean }>('SELECT to_regprocedure($1) IS NOT NULL AS installed', [
+    signature,
+  ])
+  if (!available.rows[0]?.installed) return null
+  const { rows } = await c.query<{ receipt: unknown }>(sql, args)
+  const { receipt } = onlyRow(rows, signature)
+  if (receipt === null) return null
+  if (!isPersonalAnswerReceipt(receipt)) throw new Error(`${signature} returned an unexpected receipt`)
+  return receipt
+}
+
+export const replayPersonalAnswerSend = (c: pg.PoolClient, key: string, epoch: number, text: string) =>
+  replay(
+    c,
+    'sophia.replay_personal_answer_send(text,bigint,text)',
+    'SELECT sophia.replay_personal_answer_send($1,$2,$3) AS receipt',
+    [key, epochOf(epoch), text],
+  )
+
+export const replayPersonalAnswerRetry = (
+  c: pg.PoolClient,
+  key: string,
+  epoch: number,
+  inputId: string,
+  expectedSeq: number,
+) =>
+  replay(
+    c,
+    'sophia.replay_personal_answer_retry(text,bigint,uuid,integer)',
+    'SELECT sophia.replay_personal_answer_retry($1,$2,$3,$4) AS receipt',
+    [key, epochOf(epoch), inputOf(inputId), expectedOf(expectedSeq)],
+  )
+
 export interface PersonalAnswerCancel {
   inputId: string
   expectedSeq: number

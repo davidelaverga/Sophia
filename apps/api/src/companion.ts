@@ -65,6 +65,8 @@ export interface Companion {
   readonly mode: 'rehearsal' | 'live'
   /** The one person it answers live (#435 4304103151); none for a companion that serves anyone (the rehearsal). */
   readonly owner?: string
+  /** False when a live companion can only recover answers that were already settled. */
+  readonly newAnswersAvailable?: boolean
   /** `call` names the registered call this answer runs in; a live companion reserves and settles its cost under it. */
   answer(context: CompanionContext, signal: AbortSignal, call?: CompanionCall): Promise<CompanionReply>
   /** Sophia's welcome back after a quiet spell, from the conversation so far; `name` is who she greets. */
@@ -253,6 +255,10 @@ export class CompanionRunner {
 
   /** Whether it answers this person's turns live: the payer's one enrolled owner, or anyone for the rehearsal. */
   serves(actorId: string): boolean {
+    return this.companion.newAnswersAvailable !== false && this.belongsTo(actorId)
+  }
+
+  private belongsTo(actorId: string): boolean {
     return this.companion.owner === undefined || this.companion.owner === actorId.toLowerCase()
   }
 
@@ -273,7 +279,7 @@ export class CompanionRunner {
    * until the person asks again. Resolves when that run ends; it never rejects (a failure is reported by onError).
    */
   resume(actorId: string): Promise<void> {
-    if (this.closing || !this.serves(actorId)) return Promise.resolve()
+    if (this.closing || !this.belongsTo(actorId)) return Promise.resolve()
     const run = (async () => {
       const next = await withActor(this.pool, actorId, 'read', (c) => nextPersonalReply(c))
       // The answer's own failure is reported by its own handler (answer), once.
@@ -422,6 +428,7 @@ export class CompanionRunner {
     try {
       const kept = await withActor(this.pool, actorId, 'read', (c) => readPersonalSettledAnswer(c, turnId))
       if (kept !== null) return true
+      if (this.companion.newAnswersAvailable === false) return false
       const origin = await withActor(this.pool, actorId, 'read', (c) => readPersonalAnswerOrigin(c, turnId))
       if (origin === 'legacy') return true
       return (await personalAnswerGuardInstalled(this.pool)) && (await (this.companion.ready?.() ?? true))

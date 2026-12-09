@@ -314,6 +314,8 @@ export {
   isPersonalAnswerProfile,
   PERSONAL_ANSWER_V1,
   readPersonalAnswerDecisions,
+  replayPersonalAnswerRetry,
+  replayPersonalAnswerSend,
   retryPersonalAnswerInput,
   sendPersonalAnswerInput,
   type PersonalAnswerDecisionRecord,

@@ -21,6 +21,7 @@ import {
   type MockResponses,
   type MockResponsesRequest,
 } from '../../../tests/support/mock-responses.mjs'
+import { fixturePersonalCompanionFrom } from '../scripts/personal-fixture-companion.ts'
 import { buildApp } from './app.ts'
 import { createActorVerifier } from './auth.ts'
 import { personalCompanionFrom, type ConfiguredCompanion } from './companion-config.ts'
@@ -95,7 +96,7 @@ const env = (payer: string, ownerId: string = NOBODY) => ({
 async function liveApi(payer: string, ownerId: string, enroll = true, companionPool = pool): Promise<string> {
   // FIXTURE: the operator enrolls the payer for this test's owner (the only way an owner is pinned).
   if (enroll) await owner(`UPDATE sophia.personal_companion_payers SET owner_id=$2 WHERE payer=$1`, [payer, ownerId])
-  const configured = await personalCompanionFrom(env(payer, ownerId), companionPool)
+  const configured = await fixturePersonalCompanionFrom(env(payer, ownerId), companionPool)
   companions.push(configured)
   const verifyActor = createActorVerifier({ issuer: ISSUER, audience: 'authenticated', secret: SECRET })
   const app = buildApp({ pool, verifyActor, companion: configured.companion })
@@ -345,7 +346,7 @@ const recorded = (): Recorded[] => double.requests
 const sentText = (r: Recorded) => JSON.stringify(r.body)
 
 before(async () => {
-  db = await createTestDatabase()
+  db = await createTestDatabase(undefined, { syntheticPersonalDispatch: true })
   pool = createPool(db.apiUrl, { max: 8 })
   double = await startMockResponses()
   // The fake credential lives in this test process only: the adapter resolves the reference from the environment.
@@ -1111,39 +1112,24 @@ describe('the live personal companion (local provider double)', () => {
 })
 
 describe('the live companion’s configuration', () => {
-  it('starts only with complete settings, its credential reference set and its payer admitted', async () => {
+  it('keeps recovery available with complete owner settings regardless of credential or payer readiness', async () => {
     const base = env('test-payer')
-    assert.equal((await personalCompanionFrom({}, pool)).companion, null, 'unset: no companion, nothing composed')
+    assert.equal((await personalCompanionFrom({}, pool)).companion, null)
     await assert.rejects(personalCompanionFrom({ SOPHIA_COMPANION: 'live' }, pool), /SOPHIA_PERSONAL_COMPANION/)
-    await assert.rejects(
-      personalCompanionFrom(
-        { ...base, SOPHIA_PERSONAL_COMPANION: settingsFor('test-payer', { roleDigest: `sha256:${'0'.repeat(64)}` }) },
-        pool,
-      ),
-      /roleDigest/,
-    )
-    await assert.rejects(
-      personalCompanionFrom(
-        { ...base, SOPHIA_PERSONAL_COMPANION: settingsFor('test-payer', { prices: { input: 0.1 } }) },
-        pool,
-      ),
-      /prices/,
-    )
-    await assert.rejects(personalCompanionFrom({ ...base, [KEY_REF]: '' }, pool), /credential reference/)
-    await assert.rejects(personalCompanionFrom(env('never-admitted'), pool), /not admitted/)
-    // #435 4304103151: an owner missing from the settings, or not the one the payer is enrolled for, never starts live.
-    await assert.rejects(
-      personalCompanionFrom(
-        { ...base, SOPHIA_PERSONAL_COMPANION: settingsFor('test-payer', { owner: undefined }) },
-        pool,
-      ),
-      /owner/,
-    )
-    await assert.rejects(personalCompanionFrom(env('test-payer', randomUUID()), pool), /not admitted for its owner/)
+    for (const [change, issue] of [
+      [{ roleDigest: `sha256:${'0'.repeat(64)}` }, /roleDigest/],
+      [{ prices: { input: 0.1 } }, /prices/],
+      [{ owner: undefined }, /owner/],
+    ] as const)
+      await assert.rejects(
+        personalCompanionFrom({ ...base, SOPHIA_PERSONAL_COMPANION: settingsFor('test-payer', change) }, pool),
+        issue,
+      )
+    const unqualified = (await personalCompanionFrom({ ...env('never-admitted'), [KEY_REF]: '' }, pool)).companion
+    assert.deepEqual([unqualified?.owner, unqualified?.mode, unqualified?.newAnswersAvailable], [NOBODY, 'live', false])
     await assert.rejects(
       personalCompanionFrom({ SOPHIA_COMPANION: 'rehearse', NODE_ENV: 'production' }, pool),
       /development only/,
-      'production never runs the rehearsal',
     )
     await assert.rejects(personalCompanionFrom({ SOPHIA_COMPANION: 'on' }, pool), /rehearse, live or unset/)
   })
@@ -1487,7 +1473,7 @@ describe('a stale runner released after another wrote the reply (FND-C55, contro
     await owner(`UPDATE sophia.personal_companion_payers SET owner_id=$2 WHERE payer=$1`, ['c55-stale-payer', GUS])
     const runnerPool = createPool(db.apiUrl, { max: 4 })
     gatedPools.push(runnerPool)
-    const configured = await personalCompanionFrom(env('c55-stale-payer', GUS), gatedPool(held))
+    const configured = await fixturePersonalCompanionFrom(env('c55-stale-payer', GUS), gatedPool(held))
     companions.push(configured)
     const verifyActor = createActorVerifier({ issuer: ISSUER, audience: 'authenticated', secret: SECRET })
     const runner1 = buildApp({
@@ -1659,7 +1645,7 @@ describe('shutting down while an accepted answer is mid-stream (FND-C64)', () =>
     await owner(`UPDATE sophia.personal_companion_payers SET owner_id=$2 WHERE payer=$1`, ['c64-payer', JO])
     // FIXTURE: this case's own app and pools (closed here, as the server closes its own).
     const apiPool = createPool(db.apiUrl, { max: 4 })
-    const configured = await personalCompanionFrom(env('c64-payer', JO), apiPool)
+    const configured = await fixturePersonalCompanionFrom(env('c64-payer', JO), apiPool)
     const verifyActor = createActorVerifier({ issuer: ISSUER, audience: 'authenticated', secret: SECRET })
     const app = buildApp({ pool: apiPool, verifyActor, companion: configured.companion })
     await app.listen({ port: 0, host: '127.0.0.1' })
@@ -1783,7 +1769,7 @@ async function c65Episode(payer: string, opts: { failAfterReached?: boolean; own
   const companionPool = createPool(db.apiUrl, { max: 4 })
   owned.apiPool = apiPool
   owned.companionPool = companionPool
-  const configured = await personalCompanionFrom(env(payer, KAI), companionPool)
+  const configured = await fixturePersonalCompanionFrom(env(payer, KAI), companionPool)
   const verifyActor = createActorVerifier({ issuer: ISSUER, audience: 'authenticated', secret: SECRET })
   const app = buildApp({ pool: apiPool, verifyActor, companion: configured.companion })
   owned.app = app
@@ -1903,8 +1889,8 @@ describe('the actual server process: SIGTERM, then SIGINT, while an accepted ans
       [LEO],
     )
     const port = await freePort()
-    // The actual entry point (apps/api/src/server.ts), its own pool and live companion; the double in this process.
-    const child = spawn(process.execPath, ['apps/api/src/server.ts'], {
+    // The real server lifecycle and its own pool, supplied with the synthetic model service.
+    const child = spawn(process.execPath, ['apps/api/scripts/personal-fixture-server.ts'], {
       env: {
         PATH: process.env.PATH ?? '',
         HOST: '127.0.0.1',

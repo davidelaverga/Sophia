@@ -7,7 +7,7 @@
 // The owner is the verified token's subject, never a field. The trusted answer profile is the live companion's own,
 // built from its live settings for each write (CompanionRunner.answerProfile); no request names a profile, payer,
 // route or model, and the schemas are closed. Send and retry need the companion to answer this person live; anyone
-// else gets 503 with retry never (asking again won't make them its person) and nothing is kept. After a send or retry
+// else can recover only their own original receipt. A fresh request without a serving companion gets a 503. After a send or retry
 // commits, the owner's oldest waiting turn is resumed (R2): its answer is paid for only through 0102's effect guard.
 // Cancel wakes nothing; the decision read is effect-free and leaves out the frozen profile.
 //
@@ -28,11 +28,12 @@ import {
   cancelPersonalAnswerInput,
   PERSONAL_ANSWER_V1,
   readPersonalAnswerDecisions,
+  replayPersonalAnswerRetry,
+  replayPersonalAnswerSend,
   retryPersonalAnswerInput,
   sendPersonalAnswerInput,
   withActor,
   type PersonalAnswerDecisionRecord,
-  type PersonalAnswerProfile,
 } from '@sophia/persistence'
 import type { CompanionRunner } from '../companion.ts'
 import { idempotencyHeader } from './schemas.ts'
@@ -134,7 +135,8 @@ export function personalAnswerRoutes(
   { pool, companion }: { pool: pg.Pool; companion: CompanionRunner },
 ): void {
   const deps: Deps = { pool, companion, installed: installation(pool) }
-  decidingRoutes(app, deps)
+  sendRoute(app, deps)
+  retryRoute(app, deps)
   cancelRoute(app, deps)
   readRoute(app, deps)
 }
@@ -146,15 +148,8 @@ export function personalAnswerRoutes(
  */
 const notServed = (requestId: string) => ({ code: 'unavailable', message: NO_ANSWER, retry: 'never', requestId })
 
-/** The companion's trusted profile now, for whom it serves; none (its live settings make none) is an outage's 503. */
-function profileFor(companion: CompanionRunner): PersonalAnswerProfile {
-  const profile = companion.answerProfile()
-  if (!profile) throw new DomainError('unavailable', NO_ANSWER)
-  return profile
-}
-
-/** Send and retry: decided under the companion's profile now, then the owner's oldest waiting turn is resumed (R2). */
-function decidingRoutes(app: FastifyInstance, { pool, companion, installed }: Deps): void {
+/** Send wakes the oldest waiting turn only with a serving companion. */
+function sendRoute(app: FastifyInstance, { pool, companion, installed }: Deps): void {
   app.post<{ Headers: Headers; Body: PersonalAnswerSend }>(
     '/api/v1/personal/answers',
     {
@@ -162,8 +157,16 @@ function decidingRoutes(app: FastifyInstance, { pool, companion, installed }: De
     },
     async (req, reply) => {
       await installed()
-      if (!companion.serves(req.actorId)) return reply.status(503).send(notServed(req.id))
-      const profile = profileFor(companion)
+      const serves = companion.serves(req.actorId)
+      const profile = serves ? companion.answerProfile() : null
+      if (!profile) {
+        const prior = await withActor(pool, req.actorId, 'read', (c) =>
+          replayPersonalAnswerSend(c, req.headers['idempotency-key'], epochOf(req.headers), req.body.text),
+        )
+        if (prior) return reply.status(202).send(prior)
+        if (!serves) return reply.status(503).send(notServed(req.id))
+        throw new DomainError('unavailable', NO_ANSWER)
+      }
       const receipt: PersonalAnswerReceipt = await withActor(pool, req.actorId, 'write', (c) =>
         sendPersonalAnswerInput(c, req.headers['idempotency-key'], {
           contract: PERSONAL_ANSWER_V1,
@@ -178,7 +181,10 @@ function decidingRoutes(app: FastifyInstance, { pool, companion, installed }: De
       return reply.status(202).send(receipt)
     },
   )
+}
 
+/** Retry is scoped to the original input and expected decision. */
+function retryRoute(app: FastifyInstance, { pool, companion, installed }: Deps): void {
   app.post<{ Headers: Headers; Params: Params; Body: PersonalAnswerRetry }>(
     '/api/v1/personal/answers/:inputId/retry',
     {
@@ -191,12 +197,27 @@ function decidingRoutes(app: FastifyInstance, { pool, companion, installed }: De
     },
     async (req, reply) => {
       await installed()
-      if (!companion.serves(req.actorId)) return reply.status(503).send(notServed(req.id))
-      const profile = profileFor(companion)
+      const serves = companion.serves(req.actorId)
+      const profile = serves ? companion.answerProfile() : null
+      const inputId = canonicalId(req.params.inputId)
+      if (!profile) {
+        const prior = await withActor(pool, req.actorId, 'read', (c) =>
+          replayPersonalAnswerRetry(
+            c,
+            req.headers['idempotency-key'],
+            epochOf(req.headers),
+            inputId,
+            req.body.expectedSeq,
+          ),
+        )
+        if (prior) return reply.status(202).send(prior)
+        if (!serves) return reply.status(503).send(notServed(req.id))
+        throw new DomainError('unavailable', NO_ANSWER)
+      }
       const receipt: PersonalAnswerReceipt = await decided(() =>
         withActor(pool, req.actorId, 'write', (c) =>
           retryPersonalAnswerInput(c, req.headers['idempotency-key'], {
-            inputId: canonicalId(req.params.inputId),
+            inputId,
             expectedSeq: req.body.expectedSeq,
             epoch: epochOf(req.headers),
             profile,

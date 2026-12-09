@@ -268,7 +268,7 @@ async function earlierCall(person: string, payer: string, turnId: string, then: 
 }
 
 before(async () => {
-  db = await createTestDatabase()
+  db = await createTestDatabase(undefined, { syntheticPersonalDispatch: true })
   pool = createPool(db.apiUrl, { max: 12 })
   ownerPool = new pg.Pool({ connectionString: db.ownerUrl, max: 4 })
 })

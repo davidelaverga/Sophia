@@ -26,6 +26,8 @@ export interface TestDatabaseOptions {
   assembler?: boolean
   /** Inclusive numbered migration cutoff for an upgrade fixture. */
   throughMigration?: string
+  /** Opt in only for disposable Personal payer fixtures with an in-process or loopback model double. */
+  syntheticPersonalDispatch?: true
 }
 
 /** The conversation assembler role (0070): cluster-global, so its logins and installations never overlap in tests. */
@@ -84,14 +86,19 @@ export async function createEmptyDatabase(prefix = 'sophia_e'): Promise<EmptyDat
   }
 }
 
-async function applyMigrations(ownerUrl: string, dir: string, throughMigration?: string): Promise<void> {
+async function applyMigrations(ownerUrl: string, dir: string, options: TestDatabaseOptions): Promise<void> {
   const owner = new pg.Client({ connectionString: ownerUrl })
   await owner.connect()
   try {
     const files = readdirSync(dir)
-      .filter((f) => f.endsWith('.sql') && (throughMigration === undefined || f.slice(0, 4) <= throughMigration))
+      .filter(
+        (f) =>
+          f.endsWith('.sql') && (options.throughMigration === undefined || f.slice(0, 4) <= options.throughMigration),
+      )
       .toSorted()
     for (const file of files) await owner.query(readFileSync(join(dir, file), 'utf8'))
+    if (options.syntheticPersonalDispatch && files.includes('0157_personal_new_dispatch_hold.sql'))
+      await owner.query('ALTER TABLE sophia.personal_companion_payers ALTER COLUMN new_dispatch_held SET DEFAULT false')
   } finally {
     await owner.end()
   }
@@ -141,7 +148,7 @@ export async function createTestDatabase(
   }
   try {
     const [apiUrl, workerUrl, assemblerUrl] = await withClusterMigrationLock(async () => {
-      await applyMigrations(db.ownerUrl, migrationsDir, options.throughMigration)
+      await applyMigrations(db.ownerUrl, migrationsDir, options)
       return [
         await createLogin(db.ownerUrl, apiRole, 'sophia_api', password),
         await createLogin(db.ownerUrl, workerRole, 'sophia_worker', password),

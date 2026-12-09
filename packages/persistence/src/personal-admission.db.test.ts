@@ -198,7 +198,7 @@ async function serialized<A, B>(
 }
 
 before(async () => {
-  const db = await createTestDatabase(undefined, { assembler: true })
+  const db = await createTestDatabase(undefined, { assembler: true, syntheticPersonalDispatch: true })
   w = {
     db,
     owner: new pg.Pool({ connectionString: db.ownerUrl, max: 4 }),
