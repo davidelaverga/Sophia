@@ -1,0 +1,460 @@
+import { expect, test, type Page } from '@playwright/test'
+import type { ReportSource } from '@sophia/contracts'
+import { briefText, draft, finch, newTerms, oldTerms, reviewPath, title } from './finch.ts'
+
+const workspace = (page: Page) => page.getByRole('region', { name: 'Native static design' })
+const confirm = (page: Page) => workspace(page).getByRole('checkbox', { name: 'Use these design terms' })
+const start = (page: Page) => workspace(page).getByRole('button', { name: 'Start static design' })
+const stage = (page: Page) => page.getByRole('region', { name: 'Project room' })
+
+async function openBrief(page: Page, recovered = false) {
+  const toggle = page.locator('.panel-toggles [data-panel="brief"]')
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+  const name = recovered ? 'Design workspace' : 'Design from Brief'
+  await workspace(page).getByRole('button', { name, exact: true }).click()
+}
+
+async function accept(page: Page) {
+  await confirm(page).focus()
+  await page.keyboard.press('Space')
+  await start(page).focus()
+  await page.keyboard.press('Enter')
+}
+
+test('holds work when no resource qualifies or the terms name another Brief', async ({ page }) => {
+  const state = await finch(page, { unavailable: true })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await expect(workspace(page).getByText('No qualified design resource is available.')).toBeVisible()
+  await expect(start(page)).toHaveCount(0)
+  state.unavailable = false
+  state.mismatchedBrief = true
+  await workspace(page).getByRole('button', { name: 'Check design resources' }).click()
+  await expect(workspace(page).getByText('The accepted Brief changed.', { exact: false })).toBeVisible()
+  await expect(start(page)).toHaveCount(0)
+  expect(state.attempts).toEqual([])
+})
+
+test('confirms exact terms again after the cap changes and restores an unanswered request after reload', async ({
+  page,
+}, testInfo) => {
+  const state = await finch(page)
+  await page.goto(reviewPath)
+  const room = stage(page)
+  await room.evaluate((node) => node.setAttribute('data-native-design-room', 'same room'))
+  await openBrief(page)
+  await expect(workspace(page).getByText(briefText, { exact: false })).toBeVisible()
+  await expect(workspace(page).getByText('USD 1.00')).toBeVisible()
+  await expect(workspace(page).getByText('Fictional Sophia project allocation')).toBeVisible()
+  await expect(start(page)).toBeDisabled()
+  state.updated = true
+  await accept(page)
+  await expect(workspace(page).getByRole('alert')).toContainText('The design terms changed.')
+  await expect(workspace(page).getByText('USD 3.00')).toBeVisible()
+  await expect(start(page)).toBeDisabled()
+  expect(state.saved).toBeNull()
+  expect(state.attempts).toHaveLength(1)
+  expect(state.attempts[0]?.body).toMatchObject({ termsId: oldTerms })
+  await page.screenshot({ path: testInfo.outputPath('changed-terms.png') })
+
+  state.loseReply = true
+  await accept(page)
+  await expect(workspace(page).getByText('Not confirmed.', { exact: true })).toBeVisible()
+  await expect(room).toHaveAttribute('data-native-design-room', 'same room')
+  await page.reload()
+  await openBrief(page, true)
+  await expect(start(page)).toHaveCount(0)
+  await expect(workspace(page).getByText('Not confirmed.', { exact: true })).toBeVisible()
+  await workspace(page).getByRole('button', { name: 'Check original request' }).click()
+  await expect(workspace(page).getByText('The accepted request is queued.')).toBeVisible()
+  expect(state.attempts).toHaveLength(3)
+  expect(state.attempts[1]).toEqual(state.attempts[2])
+  expect(state.attempts[1]?.body).toMatchObject({ termsId: newTerms })
+  await page.getByRole('tab', { name: 'Chat', exact: true }).click()
+  await expect(page.getByRole('complementary', { name: 'Chat', exact: true })).toBeVisible()
+  await page.getByRole('tab', { name: 'Brief', exact: true }).click()
+  await expect(workspace(page).getByText('The accepted request is queued.')).toBeVisible()
+  expect(state.attempts).toHaveLength(3)
+})
+
+async function preview(page: Page) {
+  await workspace(page).getByRole('button', { name: 'Read static preview' }).click()
+  const frame = workspace(page).locator('iframe.report-html-frame')
+  await expect(frame).toHaveAttribute('sandbox', '')
+  return frame.contentFrame()
+}
+
+async function feedback(page: Page, version: number) {
+  await workspace(page).getByText(`Draft feedback for version ${version}`, { exact: true }).click()
+  return workspace(page).getByRole('textbox', { name: 'Change to make' })
+}
+
+test('reads checked Finch HTML and keeps the original B1 draft after viewing the retained B2 version', async ({
+  page,
+}, testInfo) => {
+  const state = await finch(page, { updated: true, published: true })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+  await expect(workspace(page).getByRole('heading', { name: title })).toBeVisible()
+  const html = await preview(page)
+  await expect(html.getByRole('heading', { name: 'A · Shore queue first' })).toBeVisible()
+  await expect(html.getByText('B1: A vessel team member acknowledges first.', { exact: false })).toBeVisible()
+  const b1 = await feedback(page, 2)
+  await workspace(page)
+    .getByRole('combobox', { name: 'Section', exact: true })
+    .selectOption({ label: 'Vessel handover' })
+  await b1.fill(draft)
+  await expect(workspace(page).getByText('Unsent draft. Native revision sending is unavailable.')).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('finch-b1-feedback.png') })
+
+  const selector = workspace(page).getByLabel('Displayed version')
+  await selector.selectOption({ label: 'Version 3' })
+  await expect(html.getByText(`B2: ${draft}`)).toBeVisible()
+  await expect(await feedback(page, 3)).toHaveValue('')
+  await selector.selectOption({ label: 'Version 2' })
+  await page.reload()
+  await openBrief(page, true)
+  await expect(selector.locator('option:checked')).toHaveText('Version 2')
+  await preview(page)
+  await expect(await feedback(page, 2)).toHaveValue(draft)
+  await expect(
+    workspace(page).getByRole('combobox', { name: 'Section', exact: true }).locator('option:checked'),
+  ).toHaveText('Vessel handover')
+  const olderId = await selector.locator('option:checked').getAttribute('value')
+  await workspace(page).getByRole('button', { name: 'Version history and comparison' }).click()
+  await expect(page.getByRole('complementary', { name: title })).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('version')).toBe(olderId)
+  expect(state.attempts).toHaveLength(1)
+})
+
+test('holds dispatch when the original request cannot be stored before sending', async ({ page }) => {
+  const state = await finch(page)
+  await page.addInitScript(() => {
+    const save: unknown = Reflect.get(Storage.prototype, 'setItem')
+    if (typeof save !== 'function') throw new Error('Storage unavailable')
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith('sophia.held.v1:') && key.includes('native-static-design'))
+        throw new DOMException('Storage blocked')
+      Reflect.apply(save, this, [key, value])
+    }
+  })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+  await expect(workspace(page).getByRole('alert')).toContainText('Starting work is held.')
+  expect(state.attempts).toEqual([])
+})
+
+test('dismisses only an acknowledged unavailable receipt after authoritative withdrawal', async ({ page }) => {
+  const state = await finch(page)
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+  await expect(workspace(page).getByText('The accepted request is queued.')).toBeVisible()
+  const originalReads = state.preflights
+  const original = state.saved?.id
+  expect(original).toBeTruthy()
+  state.updated = true
+  state.replacementBrief = true
+  state.receiptFailure = 'temporary'
+  await page.reload()
+  await openBrief(page, true)
+  const dismiss = workspace(page).getByRole('button', { name: 'Dismiss unavailable receipt' })
+  const retry = workspace(page).getByRole('button', { name: 'Check again' })
+  const unavailable = workspace(page).getByText('The design receipt is unavailable.')
+  await expect(unavailable).toBeVisible()
+  await expect(dismiss).toHaveCount(0)
+
+  for (const failure of ['forbidden', 'missing', 'other-invalid'] as const) {
+    state.receiptFailure = failure
+    const checked = page.waitForResponse((response) => response.url().endsWith(`/native-static-designs/${original}`))
+    await retry.click()
+    await checked
+    await expect(unavailable).toBeVisible()
+    await expect(dismiss).toHaveCount(0)
+  }
+  expect(state.preflights).toBe(originalReads)
+  expect(state.attempts).toHaveLength(1)
+
+  state.receiptFailure = 'withdrawn'
+  await retry.click()
+  await expect(dismiss).toBeVisible()
+  await page.reload()
+  await openBrief(page, true)
+  await expect(dismiss).toBeVisible()
+  expect(state.preflights).toBe(originalReads)
+  await dismiss.focus()
+  await page.keyboard.press('Enter')
+  await expect(workspace(page).getByRole('button', { name: 'Design from Brief', exact: true })).toBeFocused()
+  await expect(workspace(page).getByText('Fictional Finch replacement Brief', { exact: false })).toBeVisible()
+  await expect(workspace(page).getByText('USD 3.00')).toBeVisible()
+  await expect(start(page)).toBeDisabled()
+  await expect(confirm(page)).not.toBeChecked()
+  expect(state.attempts).toHaveLength(1)
+  expect(state.preflights).toBe(originalReads + 1)
+})
+
+test('gives the exact static version reading space and keeps the Room a keyboard action away', async ({ page }) => {
+  await finch(page, { published: true })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+
+  const room = page.locator('.panel-toggles [data-panel="brief"]')
+  const launch = workspace(page).getByRole('button', { name: 'Read static preview' })
+  await launch.focus()
+  await page.keyboard.press('Enter')
+  const pane = workspace(page).locator('iframe.report-html-frame')
+  const frame = pane.contentFrame()
+  await expect(frame.getByRole('heading', { name: 'A · Shore queue first' })).toBeVisible()
+  await expect(workspace(page).getByLabel('Displayed version')).toHaveValue('00000000-0000-4000-8000-000000000105')
+  const back = workspace(page).getByRole('button', { name: 'Back to Brief' })
+  await expect(back).toBeFocused()
+  const viewport = page.viewportSize()
+  if (!viewport) throw new Error('test needs a known width')
+  const bounds = await pane.boundingBox()
+  if (!bounds) throw new Error('checked preview must have a box')
+  expect(bounds.width).toBeGreaterThanOrEqual(viewport.width > 760 ? 540 : 340)
+  expect(bounds.y).toBeLessThan(320)
+  expect(bounds.height).toBeGreaterThan(500)
+
+  await page.keyboard.press('Enter')
+  await expect(launch).toBeFocused()
+  await expect(pane).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(pane).toBeVisible()
+  const showRoom = page.getByRole('button', { name: 'Show Sophia’s room' })
+  await expect(showRoom).toBeVisible()
+  await showRoom.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('complementary', { name: 'Brief', exact: true })).toBeHidden()
+  await expect(room).toBeFocused()
+  await expect(stage(page)).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(pane).toBeVisible()
+  await expect(workspace(page).getByLabel('Displayed version')).toHaveValue('00000000-0000-4000-8000-000000000105')
+})
+
+test('returns by keyboard from the phone Room to the earlier exact preview after a newer version arrives', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'The desktop room stays beside the preview.')
+  const state = await finch(page, { published: true, laterVisible: false })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+
+  const design = workspace(page)
+  const html = await preview(page)
+  await expect(html.getByText('B1: A vessel team member acknowledges first.', { exact: false })).toBeVisible()
+  const selected = design.getByLabel('Displayed version')
+  const originalId = '00000000-0000-4000-8000-000000000105'
+  await expect(selected).toHaveValue(originalId)
+  await expect(selected.locator('option')).toHaveCount(1)
+  const words = await feedback(page, 2)
+  const section = design.getByRole('combobox', { name: 'Section', exact: true })
+  await section.selectOption({ label: 'Vessel handover' })
+  await words.fill(draft)
+
+  await page.getByRole('button', { name: 'Show Sophia’s room', exact: true }).press('Enter')
+  const resume = stage(page).getByRole('button', { name: 'Back to preview · v2', exact: true })
+  await expect(resume).toHaveText('Back to preview · v2')
+  await expect(resume).toBeFocused()
+  await page.screenshot({ path: testInfo.outputPath('room-back-to-preview-v2.png') })
+
+  state.laterVisible = true
+  const versions = page.waitForResponse(
+    (response) => new URL(response.url()).pathname.endsWith('/versions') && response.status() === 200,
+  )
+  await page.keyboard.press('Enter')
+  expect(await (await versions).json()).toMatchObject([{ versionNumber: 3 }, { versionNumber: 2 }])
+  await expect(selected).toHaveValue(originalId)
+  await expect(html.getByText('B1: A vessel team member acknowledges first.', { exact: false })).toBeVisible()
+  await expect(await feedback(page, 2)).toHaveValue(draft)
+  await expect(section.locator('option:checked')).toHaveText('Vessel handover')
+  await page.screenshot({ path: testInfo.outputPath('restored-v2-unsent-feedback.png') })
+
+  await selected.selectOption({ label: 'Version 3' })
+  await expect(html.getByText(`B2: ${draft}`)).toBeVisible()
+  await expect(await feedback(page, 3)).toHaveValue('')
+  await expect(section).toHaveValue('')
+  await page.getByRole('button', { name: 'Show Sophia’s room', exact: true }).press('Enter')
+  await expect(stage(page).getByRole('button', { name: 'Back to preview · v3', exact: true })).toBeFocused()
+  expect(state.attempts).toHaveLength(1)
+})
+
+test('Escape after a refused phone Room return leaves the ordinary Brief control', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'The Room return is specific to the phone.')
+  const state = await finch(page, { published: true })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+
+  const design = workspace(page)
+  const html = await preview(page)
+  await design.getByLabel('Displayed version').selectOption({ label: 'Version 3' })
+  await expect(html.getByText(`B2: ${draft}`)).toBeVisible()
+  const words = await feedback(page, 3)
+  await design.getByRole('combobox', { name: 'Section', exact: true }).selectOption({ label: 'Vessel handover' })
+  await words.fill('Keep the original vessel entry visible.')
+  await page.getByRole('button', { name: 'Show Sophia’s room', exact: true }).press('Enter')
+  await expect(stage(page).getByRole('button', { name: 'Back to preview · v3', exact: true })).toBeFocused()
+
+  state.receiptFailure = 'forbidden'
+  const denial = page.waitForResponse(
+    (response) => response.request().method() === 'GET' && response.url().includes('/native-static-designs/'),
+  )
+  await page.keyboard.press('Enter')
+  expect((await denial).status()).toBe(403)
+  await expect(design.getByText('The design receipt is unavailable.')).toBeVisible()
+  await expect(design.locator('iframe')).toHaveCount(0)
+  await expect(words).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('current-receipt-refused.png') })
+
+  await page.getByRole('tab', { name: 'Brief', exact: true }).focus()
+  await page.keyboard.press('Escape')
+  await expect(stage(page).getByRole('button', { name: 'Brief', exact: true })).toBeFocused()
+  await expect(stage(page).getByRole('button', { name: /^Back to preview/ })).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('room-after-refused-return-escape.png') })
+  expect(state.attempts).toHaveLength(1)
+})
+
+test('credits only retained sources of the chosen design version and opens that exact Sources tab', async ({
+  page,
+}, testInfo) => {
+  const b1 = '00000000-0000-4000-8000-000000000105'
+  const later = '00000000-0000-4000-8000-000000000104'
+  const input: ReportSource = {
+    sourceId: '00000000-0000-4000-8000-000000000108',
+    kind: 'input',
+    provider: null,
+    title: null,
+    url: null,
+    coverage: null,
+    originHttpStatus: null,
+    limitations: [],
+    mime: 'text/markdown',
+    retrievedAt: null,
+  }
+  const amendedInput = {
+    ...input,
+    sourceId: '00000000-0000-4000-8000-000000000122',
+    title: 'Revised operations note',
+  }
+  const state = await finch(page, { published: true, sourceLists: { [b1]: [input], [later]: [amendedInput] } })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+  await preview(page)
+  const briefSource = workspace(page).getByRole('button', { name: 'Open cited source Accepted Brief 3' })
+  await expect(briefSource).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('accepted-brief-credit.png') })
+
+  const select = workspace(page).getByLabel('Displayed version')
+  await select.selectOption(later)
+  await expect(briefSource).toHaveCount(0)
+  const otherSource = workspace(page).getByRole('button', { name: 'Open cited source Revised operations note' })
+  await expect(otherSource).toBeVisible()
+  await otherSource.click()
+  const reader = page.getByRole('complementary', { name: title })
+  await expect(reader).toBeVisible()
+  await expect(reader.getByRole('tab', { name: 'Sources 1' })).toHaveAttribute('aria-selected', 'true')
+  await expect(reader.getByText('Revised operations note')).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('version')).toBe(later)
+
+  state.sourceLists = { [b1]: [input] }
+  await reader.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(reader).toBeHidden()
+  const briefToggle = page.locator('.panel-toggles [data-panel="brief"]')
+  if ((await briefToggle.getAttribute('aria-pressed')) !== 'true') await briefToggle.click()
+  await expect(select).toHaveValue(later)
+  await select.selectOption(b1)
+  await expect(briefSource).toBeVisible()
+  await select.selectOption(later)
+  await expect(workspace(page).getByText('Source unknown')).toBeVisible()
+  await expect(otherSource).toHaveCount(0)
+  await expect(briefSource).toHaveCount(0)
+  await expect(workspace(page).getByText('Draft feedback for version 3')).toBeVisible()
+})
+
+test('recovers the late original receipt after Home and checks access before exposing it', async ({ page }) => {
+  const fixture = await finch(page)
+  // Hold the authorized response at the browser's fetch boundary while navigation remounts the workspace.
+  await page.addInitScript(() => {
+    // The headless shell has no local speech service for the Home composer.
+    Reflect.deleteProperty(window, 'SpeechRecognition')
+    const fetch = window.fetch
+    window.fetch = async (input, init) => {
+      const response = await fetch(input, init)
+      const url = input instanceof Request ? input.url : input.toString()
+      if (init?.method === 'POST' && url.endsWith('/native-static-designs')) {
+        document.documentElement.dataset.fixtureNativeResponse = String(response.status)
+        await new Promise<void>((finish) =>
+          window.addEventListener('fixture-release-native-design', () => finish(), { once: true }),
+        )
+      }
+      return response
+    }
+  })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  const design = workspace(page)
+  await design.evaluate((node) => node.setAttribute('data-before-home', 'original'))
+  await accept(page)
+  await expect.poll(() => fixture.attempts.length).toBe(1)
+  await expect(page.locator('html')).toHaveAttribute('data-fixture-native-response', '202')
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await expect(design).toHaveCount(0)
+  await page.goBack()
+  await openBrief(page, true)
+  await expect(design).not.toHaveAttribute('data-before-home', 'original')
+  const couldRepeat = await design.getByRole('button', { name: 'Check original request' }).isVisible()
+  fixture.receiptFailure = 'forbidden'
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-release-native-design')))
+  await expect(design.getByText('The design receipt is unavailable.')).toBeVisible()
+  expect(couldRepeat).toBe(false)
+  await expect(design.getByText('The accepted request is queued.')).toHaveCount(0)
+  await expect(start(page)).toHaveCount(0)
+  await expect(design.getByRole('button', { name: 'Dismiss unavailable receipt' })).toHaveCount(0)
+  expect(fixture.attempts).toHaveLength(1)
+
+  fixture.receiptFailure = null
+  await design.getByRole('button', { name: 'Check again' }).click()
+  await expect(design.getByText('The accepted request is queued.')).toBeVisible()
+  expect(fixture.attempts).toHaveLength(1)
+})
+
+test('offers a fresh unchecked Brief after authorized research ends without starting HTML', async ({ page }) => {
+  const reason = 'The HTML was not designed: no capture renderer was asking for work when the report was published'
+  const state = await finch(page, { published: true, html: { state: 'not_started', reason } })
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+
+  const design = workspace(page)
+  const clear = design.getByRole('button', { name: 'Clear this request from the workspace' })
+  await expect(design.getByText(`${reason}.`, { exact: true })).toBeVisible()
+  await expect(clear).toBeVisible()
+  await expect(design.getByRole('button', { name: 'Read static preview' })).toHaveCount(0)
+
+  state.denyTaskRead = true
+  await page.reload()
+  await openBrief(page, true)
+  await expect(design.getByText('This design’s task status is unavailable.')).toBeVisible()
+  await expect(clear).toHaveCount(0)
+  await expect(start(page)).toHaveCount(0)
+
+  state.denyTaskRead = false
+  state.updated = true
+  await page.reload()
+  await openBrief(page, true)
+  await expect(clear).toBeVisible()
+  await clear.focus()
+  await page.keyboard.press('Enter')
+  await expect(design.getByRole('button', { name: 'Design from Brief', exact: true })).toBeFocused()
+  await expect(design.getByText('USD 3.00')).toBeVisible()
+  await expect(start(page)).toBeDisabled()
+  await expect(confirm(page)).not.toBeChecked()
+  expect(state.attempts).toHaveLength(1)
+})

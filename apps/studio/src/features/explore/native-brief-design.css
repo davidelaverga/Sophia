@@ -1,0 +1,226 @@
+.native-brief-design {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.native-design-body,
+.native-design-body form,
+.native-design-preview,
+.native-design-feedback {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.native-design-body {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--surface-well);
+  overflow-wrap: anywhere;
+}
+
+.native-design-brief,
+.native-design-body p,
+.native-design-preview h3 {
+  margin: 0;
+}
+
+.native-design-meta {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+
+.native-design-meta div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 8px;
+}
+
+.native-design-meta dt {
+  color: var(--text-3);
+}
+
+.native-design-meta dd {
+  margin: 0;
+}
+
+.native-design-select,
+.native-design-confirm {
+  display: grid;
+  gap: 6px;
+}
+
+.native-design-confirm {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  min-height: 36px;
+}
+
+.native-design-body select,
+.native-design-body textarea {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  color: var(--text);
+  background: var(--surface-well);
+}
+
+.native-design-body .pill {
+  justify-self: start;
+}
+
+.native-design-feedback:not([open]) > :not(summary) {
+  display: none;
+}
+
+.native-design-preview-head,
+.native-design-page {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.native-design-preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.native-design-preview-controls .native-design-select select {
+  max-width: 100%;
+  min-height: 34px;
+}
+
+.native-design-source-credit {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-small);
+}
+
+/* Leave space for the version picker and History alongside a long credited name. */
+@media (max-width: 520px) {
+  .native-design-source-credit {
+    max-width: min(31vw, 15ch);
+  }
+}
+
+.side-panel-room-name {
+  display: none;
+}
+
+/* The checked page is a reading surface within Brief. The Brief editor and its work stay mounted behind it. */
+.side-panel-body#side-brief:has(.native-design-preview[data-reading]) > :not(.mission),
+.side-panel-body#side-brief .mission:has(.native-design-preview[data-reading]) > :not(.native-brief-design),
+.native-brief-design:has(.native-design-preview[data-reading]) > :not(.native-design-body),
+.native-design-body:has(> .native-design-preview[data-reading]) > :not(.native-design-preview) {
+  display: none;
+}
+
+.native-design-body:has(> .native-design-preview[data-reading]) {
+  padding: 0;
+  border: 0;
+}
+
+.side-panel:has(#side-brief:not([hidden]) .native-design-preview[data-reading]) .side-panel-close {
+  width: auto;
+  padding-inline: 8px;
+  font-size: var(--type-small);
+  white-space: nowrap;
+}
+
+.side-panel:has(#side-brief:not([hidden]) .native-design-preview[data-reading])
+  .side-panel-close
+  > :not(.side-panel-room-name) {
+  display: none;
+}
+
+.side-panel:has(#side-brief:not([hidden]) .native-design-preview[data-reading]) .side-panel-room-name {
+  display: inline;
+}
+
+@media (min-width: 760.02px) {
+  .shell {
+    --native-design-reading-width: min(57vw, 880px);
+  }
+
+  .side-panel:has(#side-brief:not([hidden]) .native-design-preview[data-reading]) {
+    width: var(--native-design-reading-width);
+  }
+
+  .shell:has(.side-panel #side-brief:not([hidden]) .native-design-preview[data-reading]) .lobby {
+    right: calc(var(--native-design-reading-width) + var(--gutter));
+  }
+}
+
+.native-design-preview[data-reading] h3 {
+  font-size: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+.native-design-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 12px;
+}
+
+.native-design-review-actions > .native-design-feedback {
+  width: auto;
+  max-width: 100%;
+}
+
+.native-design-review-actions > .native-design-feedback[open] {
+  flex: 1 0 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+}
+
+.native-design-feedback summary {
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.native-design-page iframe.report-html-frame {
+  flex: none;
+  height: max(360px, calc(100dvh - 252px));
+  min-height: 360px;
+}
+
+/* Short review state at the head, detailed review and source limitations after the page. */
+.native-design-source-status {
+  color: var(--text-3);
+  font-size: var(--type-small);
+}
+
+.native-design-page .report-html-head,
+.native-design-page .report-limits {
+  order: 1;
+  margin: 8px 0 0;
+}
+
+.room-stage:has(.native-preview-return) {
+  --corner-room: 248px;
+}
+
+.panel-toggles .native-preview-return {
+  display: inline-flex;
+  width: auto;
+  padding-inline: 8px;
+  gap: 6px;
+  font-size: var(--type-small);
+  white-space: nowrap;
+}
