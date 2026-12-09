@@ -37,9 +37,6 @@ export const TARGET_WORDS: Record<Target, { label: string; placeholder: string }
   sophia: { label: 'To Sophia', placeholder: 'Message Sophia…' },
 }
 
-/** What a held message says: why it waits, and the way on. */
-export const HELD_WORDS = 'Sophia can’t take this message now. Send it to the room instead?'
-
 /**
  * What the bar's line says of the room's message while offline (costuras seam #8): what waits (offlineWords) in place
  * of what it said (`words`). The room's note in the chat's foot above it may say offline already. Under the lost

@@ -209,6 +209,7 @@ interface Fixture {
   updated: boolean
   published: boolean
   html?: ResearchProgress['html']
+  laterVisible: boolean
   denyTaskRead: boolean
   loseReply: boolean
   attempts: { key: string | undefined; body: unknown }[]
@@ -235,6 +236,8 @@ function start(route: Route, fixture: Fixture) {
   return route.fulfill({ status: 202, json: fixture.saved })
 }
 
+const retainedVersions = (laterVisible: boolean) => (laterVisible ? [version(true), version(false)] : [version(false)])
+
 function nativeRead(path: string, fixture: Fixture): unknown {
   if (path === `${base}/preflight`) {
     fixture.preflights++
@@ -250,7 +253,7 @@ function nativeRead(path: string, fixture: Fixture): unknown {
   if (path === `${base}/${request}`) return fixture.saved ?? undefined
   if (path.endsWith(`/native-tasks/${root}`)) return research(fixture.published, fixture.html)
   if (path.endsWith(`/native-tasks/${child}`)) return designed()
-  if (path.endsWith(`/artifacts/${artifact}/versions`)) return [version(true), version(false)]
+  if (path.endsWith(`/artifacts/${artifact}/versions`)) return retainedVersions(fixture.laterVisible)
   return versionSources(path, fixture.sourceLists) ?? source(path)
 }
 
@@ -289,6 +292,7 @@ export async function finch(page: Page, options: Partial<Fixture> = {}) {
     mismatchedBrief: false,
     updated: false,
     published: false,
+    laterVisible: true,
     denyTaskRead: false,
     loseReply: false,
     attempts: [],

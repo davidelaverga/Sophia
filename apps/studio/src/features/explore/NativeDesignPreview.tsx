@@ -1,6 +1,6 @@
 // Feedback stays with the verified static version and section the person chose. This lane saves local drafts only.
 import { useQuery } from '@tanstack/react-query'
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { ArtifactVersion } from '@sophia/contracts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
@@ -9,6 +9,7 @@ import { useDocumentViewer } from '../artifacts/viewer-context.ts'
 import { HtmlView, reviewTag } from '../artifacts/HtmlView.tsx'
 import { pageSections, type PageSection } from '../artifacts/page-sections.ts'
 import { useReportFence } from '../artifacts/report-read.ts'
+import { NativePreviewRoom, useCheckedPreviewRoom } from './native-preview-room.ts'
 import { NativeDesignSourceCredit, type AdmittedBriefSource } from './NativeDesignSourceCredit.tsx'
 
 interface Props {
@@ -46,7 +47,12 @@ export function NativeDesignPreview({
   askAbout,
 }: Props) {
   const selectionAt = { ...at, project: JSON.stringify([at.project, requestId, initial.artifactId, 'version']) }
-  const [selected, select] = useState(() => versionChoice(selectionAt, initial))
+  const returning = useContext(NativePreviewRoom)?.returning
+  const [selected, select] = useState(() =>
+    returning?.requestId === requestId && returning.artifactId === initial.artifactId
+      ? returning.versionId
+      : versionChoice(selectionAt, initial),
+  )
   const version = versions.find((item) => item.id === selected)
   const { ref, remember } = useReadingScroll(open)
   const bodyId = useId()
@@ -71,7 +77,7 @@ export function NativeDesignPreview({
       {open && (
         <div className="native-design-page" id={bodyId}>
           {version ? (
-            <CheckedDesign key={version.id} {...{ version, identity, visible, askAbout }} at={selectionAt} />
+            <CheckedDesign key={version.id} {...{ version, identity, visible, askAbout, requestId }} at={selectionAt} />
           ) : (
             <p role="status">This static preview is unavailable.</p>
           )}
@@ -153,7 +159,7 @@ function useReadingScroll(open: boolean) {
   return { ref, remember }
 }
 
-type CheckedProps = Pick<Props, 'identity' | 'at' | 'visible' | 'askAbout'> & { version: ArtifactVersion }
+type CheckedProps = Pick<Props, 'identity' | 'at' | 'visible' | 'askAbout' | 'requestId'> & { version: ArtifactVersion }
 
 function useStaticHtml({ version, identity, at, visible }: CheckedProps) {
   const { artifactId } = version
@@ -169,8 +175,9 @@ function useStaticHtml({ version, identity, at, visible }: CheckedProps) {
 }
 
 function CheckedDesign(props: CheckedProps) {
-  const { version, at, askAbout } = props
+  const { version, at, askAbout, requestId, visible } = props
   const { rendition, read, refused } = useStaticHtml(props)
+  useCheckedPreviewRoom(version, requestId, visible && read.isSuccess && !refused)
   const viewer = useDocumentViewer()
   if (refused || read.isError) return <p role="status">This static preview is unavailable.</p>
   if (!rendition || !read.data) return <p role="status">Checking the saved HTML…</p>

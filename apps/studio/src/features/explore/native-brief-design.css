@@ -217,3 +217,16 @@
   order: 1;
   margin: 8px 0 0;
 }
+
+.room-stage:has(.native-preview-return) {
+  --corner-room: 248px;
+}
+
+.panel-toggles .native-preview-return {
+  display: inline-flex;
+  width: auto;
+  padding-inline: 8px;
+  gap: 6px;
+  font-size: var(--type-small);
+  white-space: nowrap;
+}

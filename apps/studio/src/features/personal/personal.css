@@ -2694,3 +2694,16 @@
   flex-basis: 100%;
   margin: 0 0 4px;
 }
+
+.ps-destination {
+  color: var(--text-2);
+  font-size: var(--type-small);
+  padding-inline: 4px;
+}
+.ps-destination strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.ps-destination p {
+  margin: 4px 0 0;
+}

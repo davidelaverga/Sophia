@@ -55,7 +55,9 @@ export interface RolePreset {
   readonly goalContinuation: boolean
   readonly rawHostShell: false
   /** A specialist's task kind (the registry's task_kind): which service operations meter its model calls. */
-  readonly taskKind?: 'research' | 'source_review'
+  readonly taskKind?: (typeof SPECIALISTS)[number]['taskKind']
+  /** A purpose-scoped design role runs only on its explicit native route. */
+  readonly admissionPolicy?: string
 }
 
 const READ_WORKSPACE = ['read', 'glob', 'grep', 'read_image']
@@ -76,7 +78,7 @@ export const ROLE_PRESETS: Readonly<Record<RoleId, RolePreset>> = {
   'sophia-review-v1': preset('sophia-review-v1', false, [...READ_WORKSPACE]),
   'sophia-brief-v1': preset('sophia-brief-v1', false, []),
   // Specialists never continue through native goals: Sophia's episode owns their continuation.
-  ...(Object.fromEntries(SPECIALISTS.map((s) => [s.id, { ...preset(s.id, false, s.nativeTools), taskKind: s.taskKind }])) as Record<SpecialistId, RolePreset>),
+  ...(Object.fromEntries(SPECIALISTS.map((s) => [s.id, { ...preset(s.id, false, s.nativeTools), taskKind: s.taskKind, ...('admissionPolicy' in s ? { admissionPolicy: s.admissionPolicy } : {}) }])) as Record<SpecialistId, RolePreset>),
 }
 
 /**
@@ -103,7 +105,7 @@ export interface DesignRole {
 export const DESIGN_ROLES: ReadonlyMap<string, DesignRole> = new Map(
   SPECIALISTS.flatMap((s): Array<[string, DesignRole]> =>
     'promptSections' in s
-      ? [[s.id, { id: s.id, family: s.family, promptSections: s.promptSections, skills: s.skills, references: s.references, imageInput: s.imageInput }]]
+      ? [[s.id, { id: s.id, family: s.taskKind, promptSections: s.promptSections, skills: s.skills, references: s.references, imageInput: s.imageInput }]]
       : [],
   ),
 )

@@ -10,7 +10,7 @@ import type { WorkCommand, WorkDecisionAnswer, WorkReceipt, WorkResult } from '@
 import type { SendCommand } from '../../resources/SessionActs.tsx'
 import type { Disposition } from './answers.ts'
 import type { Decide } from './Decision.tsx'
-import type { ReadResult } from './results.ts'
+import type { ReadResult, ResultRef } from './results.ts'
 
 /** How an answer's receipt reads as the decision's disposition. */
 export function dispositionOf(receipt: WorkReceipt): Disposition {
@@ -105,14 +105,27 @@ async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+/** A ready result belongs to this exact record and version, and its body matches the observed digest. */
+export async function exactResult(ref: ResultRef, result: WorkResult): Promise<boolean> {
+  return (
+    result.state === 'ready' &&
+    result.workId === ref.work_id &&
+    result.sourceId === ref.source_id &&
+    result.versionId === ref.version_id &&
+    result.mediaType === ref.media_type &&
+    result.sha256 === ref.sha256 &&
+    result.text !== undefined &&
+    (await sha256Hex(result.text)) === ref.sha256
+  )
+}
+
 /** A result port over the result call: the exact version, shown only when its text hashes to the version's sha256. */
 export const readResultWith =
   (read: (workId: string, versionId: string) => Promise<WorkResult>): ReadResult =>
   async (ref) => {
     try {
       const result = await read(ref.work_id, ref.version_id)
-      if (result.state !== 'ready' || result.text === undefined || result.sha256 !== ref.sha256) return null
-      if ((await sha256Hex(result.text)) !== ref.sha256) return null
+      if (result.text === undefined || !(await exactResult(ref, result))) return null
       const verdict = result.verdict ? ` · ${VERDICT[result.verdict]}` : ''
       return { text: result.text, label: `Source review${verdict}` }
     } catch {

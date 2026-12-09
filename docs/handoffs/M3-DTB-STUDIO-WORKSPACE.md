@@ -26,6 +26,22 @@ Returning from Home follows the same scoped in-tab write. A pending send stays h
 
 A completed Research task can retain its Markdown while HTML never starts. The workspace shows the authorized handoff reason and offers an explicit clear only for a terminal, current task read. The saved request and Markdown stay available. Clearing the local workspace receipt uses a fresh accepted Brief preflight with confirmation unchecked.
 
+## People gutter check
+
+This test repair starts from published #623 `350da9f39` in `design-build/dec08-m3-people-gutter`. Davide Laverga owns the work. Codex GPT‑6.2 Sol high authored the check locally without a native runtime session. The commit containing this record changes only the browser check and this handoff.
+
+The expanded Brief uses **Show Sophia’s room**. Ordinary People still exposes **Close**, whose accessible name now comes from its text. The old check queried a removed `aria-label` attribute and measured a missing element. The repaired check measures the accessible Close button, keeps the desktop menu-edge tolerance, checks that Close is clickable, and verifies focus returns to the People toggle after keyboard activation. The 390 px check keeps the existing menu geometry and adds the actual 40 px or larger Close target, tapping it and verifying focus return.
+
+The default fixture reproduced the original failure on the starting commit. The repaired desktop and phone cases passed five times each. The opt-in Finch tests passed on both viewports for exact-version reading, returning to the Room, and retained B1 drafts. The results are from local Chromium fixtures. Review of the candidate and publication remain with their current owners.
+
+## Exact preview return from the phone Room
+
+This follow-up starts from published #623 `0a3caa2da330c55393680e78255fd483cc5a6011`. Davide Laverga owns the work. Codex GPT‑6.2 Sol high authored the private Studio change without a native runtime session. The commit containing this record is the candidate.
+
+On a phone, **Show Sophia’s room** hands focus to **Back to preview · v2** when the viewer has a checked v2 open. The Brief control carries the displayed version and restores that exact version under its existing receipt, artifact and account/project/actor scope. The label follows the displayed version. The usual authorization checks run on the return. Opening Brief consumes the Room action while the view rechecks its exact selection. If the receipt is refused, Escape returns focus to the neutral **Brief** control. The desktop preview retains its split Room layout and ordinary Brief toggle. The existing per-version draft and section storage remain the source of unsent feedback.
+
+The signed-in browser fixture initially serves only B1. After keyboard navigation to the Room it adds a newer version to the authorized versions response. The keyboard return restores B1, its exact section and its unsent wording. The newer version has an empty draft. A subsequent refused receipt exposes neither HTML nor draft. Separate authored Finch evidence moves the vessel acknowledgment wait rule into the compact B1 summary. It keeps Direction A’s immediate assignment and the historical artifacts. The synthetic fixture exercises no external provider or live publication.
+
 ## Remaining obligations
 
 Independent evaluation of the new layout, confined renderer qualification, external funding, a native B2 follow-up command, physical phone checks and production release remain separate evidence. The checked UI fixture exercises the rules and retained lineage without funding or executing an interactive Finch workflow.

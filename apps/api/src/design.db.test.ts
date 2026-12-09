@@ -14,12 +14,23 @@ import type { FastifyInstance } from 'fastify'
 import pg from 'pg'
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
-import type { MissionReceipt, RuntimeCommand } from '@sophia/contracts'
+import type {
+  MissionReceipt,
+  MissionWithdrawalPreview,
+  NativeStaticDesignFeedbackAddress,
+  RuntimeCommand,
+} from '@sophia/contracts'
 import {
   parseArtifactVersionList,
   parseMissionContext,
   parseNativeStaticDesignPreflight,
   parseNativeStaticDesignReceipt,
+  parseNativeStaticDesignFeedback,
+  parseNativeStaticDesignFeedbackList,
+  parseNativeStaticDesignRevisionPreflight,
+  parseNativeStaticDesignRevisionReceipt,
+  parseReportList,
+  parseReportSummary,
   parseSnapshot,
   parseSourceReviewAvailability,
 } from '@sophia/contracts/validate'
@@ -3150,6 +3161,12 @@ const STATIC_REVIEWER = {
 const B1_BRIEF =
   'Help a fictional fleet decide who acts first. A assigns immediately. B1 waits for vessel acknowledgement.'
 
+const B2_BRIEF =
+  'Revise B1 so only the chief engineer supplies the vessel explanation. Shore assignment waits for a non-blank explanation.'
+
+const B1_SUMMARY = 'Any vessel team member may acknowledge and release shore assignment.'
+const B2_SUMMARY = 'Only the chief engineer may explain; shore assignment waits.'
+
 const member = async (path: string, body?: unknown, key: string = randomUUID(), actor: string = A) =>
   call(path, {
     bearer: await token(actor),
@@ -3157,11 +3174,12 @@ const member = async (path: string, body?: unknown, key: string = randomUUID(), 
   })
 const nativePath = (w: World) => `/api/v1/projects/${w.projectId}/native-static-designs`
 
-async function acceptStaticBrief(w: World, statement: string) {
+async function acceptStaticBrief(w: World, statement: string, supportingEntryIds?: string[]) {
   const path = `/api/v1/projects/${w.projectId}/mission`
   const proposed = await member(`${path}/proposals`, {
     kind: 'mission',
     statement,
+    ...(supportingEntryIds ? { supportingEntryIds } : {}),
   })
   assert.equal(proposed.status, 202, proposed.text)
   const write = proposed.json as MissionReceipt
@@ -3195,11 +3213,13 @@ async function nativeStaticFixture() {
   return w
 }
 
-async function produceStaticResearch(w: World, sourceId: string) {
+async function produceStaticResearch(w: World, sourceId: string, amended = false) {
   const { at } = await sent(w, 'create', STATIC_RESEARCH.id)
   const ctx = await w.runtime('/v1/runtime/research/context', at)
   assert.equal(ctx.status, 200, ctx.text)
-  const workflow = 'A vessel team member can acknowledge the finding before shore assignment.'
+  const workflow = amended
+    ? 'Only the chief engineer can submit the explanation. Shore assignment requires nonblank text.'
+    : 'A vessel team member can acknowledge the finding before shore assignment.'
   const text = `# Fictional Finch\n\n## Shore first\n\nDirection A assigns immediately [${sourceId}].\n\n## Vessel response\n\n${workflow} [${sourceId}].\n`
   const draft = await w.runtime('/v1/runtime/research/draft', {
     ...at,
@@ -3211,12 +3231,15 @@ async function produceStaticResearch(w: World, sourceId: string) {
   const result = {
     draftSha256: draft.json.sha256,
     title: 'Fictional Finch',
-    summary: 'The two workflow directions.',
+    summary: amended ? B2_SUMMARY : B1_SUMMARY,
     resultSummary: 'The report compares the two fictional workflows.',
     limitations: ['These are fictional static scenes.'],
     citations: [sourceId],
+    ...(amended ? { changeNote: 'Revised Vessel response', retainedNote: 'Kept Shore first' } : {}),
   }
-  const done = await w.runtime('/v1/runtime/research/submit', { ...at, callId: 'native-submit', result })
+  let done = await w.runtime('/v1/runtime/research/submit', { ...at, callId: 'native-submit', result })
+  if (done.json.outcome === 'notes_rejected')
+    done = await w.runtime('/v1/runtime/research/submit', { ...at, callId: 'native-submit-facts', result })
   assert.equal(done.status, 200, done.text)
   assert.equal(done.json.outcome, 'published', done.text)
   return { artifactId: String(done.json.artifactId) }
@@ -3439,4 +3462,433 @@ describe('M3 denied independent review launch', () => {
       )
       assert.equal((await member(`${path}/${receipt.id}`)).text, start.text)
     })
+})
+
+async function queueStaticCandidate(w: World) {
+  const { at: design } = await sent(w, 'create', STATIC_DESIGNER.id)
+  const d = await drafted(w, design, { perSection: 2 })
+  const candidate = await submitCandidate(w, design, d)
+  assert.equal(candidate.status, 200, candidate.text)
+  assert.equal(candidate.json.outcome, 'reviewing', candidate.text)
+  return d
+}
+
+async function inspectStaticCandidate(w: World, d: Awaited<ReturnType<typeof queueStaticCandidate>>) {
+  const { at: review } = await sent(w, 'create', STATIC_REVIEWER.id)
+  assert.ok(d.shots)
+  await inspectAll(w, review, d.shots.names)
+  return review
+}
+
+const passStaticReview = (w: World, review: Awaited<ReturnType<typeof inspectStaticCandidate>>) =>
+  w.runtime('/v1/runtime/review/submit', {
+    ...review,
+    callId: 'pass-static-revision',
+    result: { verdict: 'pass', findings: [], seen: seenBy(review, 'review') },
+  })
+
+async function independentlyReviewStaticDesign(w: World) {
+  const d = await queueStaticCandidate(w)
+  const review = await inspectStaticCandidate(w, d)
+  const pass = await passStaticReview(w, review)
+  assert.equal(pass.status, 200, pass.text)
+  assert.equal(pass.json.decision?.outcome, 'published', pass.text)
+  return { versionId: String(pass.json.decision.versionId), sections: d.sections }
+}
+
+async function listedReport(artifactId: string) {
+  const response = await member('/api/v1/knowledge/reports?project=all')
+  assert.equal(response.status, 200, response.text)
+  const report = parseReportList(response.json).reports.find((entry) => entry.artifactId === artifactId)
+  assert.ok(report)
+  return report
+}
+
+const editStaticReportSummary = async (artifactId: string, expectedRevision: number, summary: string) =>
+  call(`/api/v1/artifacts/${artifactId}/summary`, {
+    method: 'PATCH',
+    bearer: await token(E),
+    body: { expectedRevision, summary },
+  })
+
+async function waitForReportRoutineLock(routine: string) {
+  for (let looked = 0; ; looked += 1) {
+    const { rows } = await owner((c) =>
+      c.query<{ waiting: boolean }>(
+        `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
+       AND wait_event_type='Lock' AND query LIKE $1) AS waiting`,
+        [`SELECT sophia.${routine}(%`],
+      ),
+    )
+    if (rows[0]?.waiting) return
+    assert.ok(looked < 500, `${routine} waiting for its artifact lock`)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
+
+async function finishStaticReviewAlongsideEdit(
+  w: World,
+  r: Awaited<ReturnType<typeof inspectStaticCandidate>>,
+  priorReport: Awaited<ReturnType<typeof listedReport>>,
+  summary: string,
+) {
+  return owner(async (holder) => {
+    await holder.query('BEGIN')
+    await holder.query('SELECT 1 FROM sophia.artifacts WHERE (project_id,id)=($1,$2) FOR UPDATE', [
+      w.projectId,
+      priorReport.artifactId,
+    ])
+    const edit = editStaticReportSummary(priorReport.artifactId, priorReport.summaryRevision, summary)
+    let publish: ReturnType<typeof passStaticReview> | undefined
+    try {
+      await waitForReportRoutineLock('edit_report_summary')
+      publish = passStaticReview(w, r)
+      await waitForReportRoutineLock('runtime_review_submit')
+    } finally {
+      await holder.query('COMMIT')
+      await Promise.allSettled([edit, publish])
+    }
+    assert.ok(publish)
+    return { edited: await edit, published: await publish }
+  })
+}
+
+async function versionHistory(artifactId: string) {
+  const versions = await member(`/api/v1/artifacts/${artifactId}/versions`)
+  assert.equal(versions.status, 200, versions.text)
+  return parseArtifactVersionList(versions.json)
+}
+
+async function publishedNativeB1(w: World) {
+  const brief = await acceptStaticBrief(w, B1_BRIEF)
+  const path = nativePath(w)
+  const preflight = parseNativeStaticDesignPreflight((await member(`${path}/preflight`)).json)
+  assert.equal(preflight.state, 'ready')
+  const admitted = await member(path, {
+    briefRevision: brief.revision,
+    decisionId: brief.decisionId,
+    grantId: preflight.resource.grantId,
+    termsId: preflight.termsId,
+  })
+  assert.equal(admitted.status, 202, admitted.text)
+  const receipt = parseNativeStaticDesignReceipt(admitted.json)
+  const { artifactId } = await produceStaticResearch(w, brief.sourceId)
+  const reviewed = await independentlyReviewStaticDesign(w)
+  const artifact = (await versionHistory(artifactId)).find((candidate) => candidate.id === reviewed.versionId)
+  const html = artifact?.renditions?.find((rendition) => rendition.format === 'html')
+  const sectionId = reviewed.sections.find((id) => id === 's2')
+  assert.ok(artifact && sectionId && html)
+  const target: NativeStaticDesignFeedbackAddress = {
+    artifactId,
+    versionId: artifact.id,
+    sourceDigest: receipt.sourceDigest,
+    sourceSha256: artifact.sourceHash,
+    renditionSourceId: html.sourceId,
+    renditionSha256: html.sha256,
+    sectionId,
+  }
+  return { receipt, target, root: `${path}/${receipt.id}` }
+}
+
+async function quotedNativeB2(
+  w: World,
+  b1: Awaited<ReturnType<typeof publishedNativeB1>>,
+  feedbackId: string,
+  supporting?: string[],
+) {
+  const brief = await acceptStaticBrief(w, B2_BRIEF, supporting)
+  const quoteBody = { feedbackId, briefRevision: brief.revision, decisionId: brief.decisionId }
+  const available = await member(`${b1.root}/revision-preflight`, quoteBody)
+  assert.equal(available.status, 200, available.text)
+  const quote = parseNativeStaticDesignRevisionPreflight(available.json)
+  assert.equal(quote.state, 'ready')
+  return { brief, quote, request: { ...quoteBody, grantId: quote.resource.grantId, termsId: quote.termsId } }
+}
+
+describe('M3 same-artifact native B2 revision', () => {
+  it('keeps checked B1 and its addressed feedback while staging the amendment, then publishes reviewed B2 on the same lineage', async () => {
+    const w = await nativeStaticFixture()
+    const b1 = await publishedNativeB1(w)
+    const b1Report = await listedReport(b1.target.artifactId)
+    assert.equal(b1Report.summary, B1_SUMMARY)
+    assert.equal(b1Report.summaryAuthorId, null)
+    assert.equal(b1Report.currentVersionId, b1.target.versionId)
+    const oldHtml = await member(`/api/v1/sources/${b1.target.renditionSourceId}/content`)
+    assert.equal(oldHtml.status, 200, oldHtml.text)
+    const feedbackBody = {
+      target: b1.target,
+      text: 'Change only the vessel response and the downstream handover condition.',
+    }
+    const bad = await member(`${b1.root}/feedback`, { ...feedbackBody, target: { ...b1.target, sectionId: 'unknown' } })
+    assert.equal(bad.status, 409, bad.text)
+    const spoof = await member(`${b1.root}/feedback`, {
+      ...feedbackBody,
+      target: { ...b1.target, renditionSha256: '0'.repeat(64) },
+    })
+    assert.equal(spoof.status, 409, spoof.text)
+    assert.equal((await member(`${b1.root}/feedback`, feedbackBody, randomUUID(), E)).status, 422)
+    const kept = await member(`${b1.root}/feedback`, feedbackBody, 'keep-b1')
+    assert.equal(kept.status, 202, kept.text)
+    assert.equal((await member(`${b1.root}/feedback`, feedbackBody, 'keep-b1')).text, kept.text)
+    const feedback = parseNativeStaticDesignFeedback(kept.json)
+    assert.equal(feedback.target.versionId, b1.target.versionId)
+    const { brief, quote, request } = await quotedNativeB2(w, b1, feedback.id)
+    assert.deepEqual(quote.target, feedback.target)
+    const stale = await member(`${b1.root}/revisions`, { ...request, termsId: 'a'.repeat(64) })
+    assert.deepEqual([stale.status, stale.json.code], [409, 'native_design_terms_changed'])
+    const [first, repeated] = await Promise.all([
+      member(`${b1.root}/revisions`, request, 'revise-b2'),
+      member(`${b1.root}/revisions`, request, 'revise-b2'),
+    ])
+    assert.equal(first.status, 202, first.text)
+    assert.equal(repeated.text, first.text)
+    const revision = parseNativeStaticDesignRevisionReceipt(first.json)
+    assert.notEqual(revision.taskId, b1.receipt.taskId)
+    assert.deepEqual(revision.target, feedback.target)
+    assert.deepEqual(revision.resource, quote.resource)
+    assert.deepEqual(revision.brief, quote.brief)
+    const allocation = await owner((c) =>
+      c.query<{ count: number }>(
+        `SELECT count(DISTINCT allowance_id)::int AS count FROM sophia.native_static_design_requests WHERE project_id=$1`,
+        [w.projectId],
+      ),
+    )
+    assert.equal(allocation.rows[0]?.count, 2)
+    const staged = await produceStaticResearch(w, brief.sourceId, true)
+    assert.equal(staged.artifactId, b1.target.artifactId)
+    assert.deepEqual(await listedReport(b1.target.artifactId), b1Report)
+    assert.equal((await versionHistory(b1.target.artifactId))[0]?.id, b1.target.versionId)
+    const b2 = await independentlyReviewStaticDesign(w)
+    const [current, original] = await versionHistory(b1.target.artifactId)
+    assert.ok(current && original)
+    assert.equal(current.id, b2.versionId)
+    const b2Report = await listedReport(b1.target.artifactId)
+    assert.equal(b2Report.currentVersionId, b2.versionId)
+    assert.equal(b2Report.summary, B2_SUMMARY)
+    assert.equal(b2Report.summaryAuthorId, null)
+    assert.equal(b2Report.summaryRevision, b1Report.summaryRevision + 1)
+    assert.ok(Date.parse(String(b2Report.summaryUpdatedAt)) >= Date.parse(String(b1Report.summaryUpdatedAt)))
+    assert.equal(current.parentId, b1.target.versionId)
+    assert.equal(current.versionNumber, (original.versionNumber ?? 0) + 1)
+    assert.notEqual(current.sourceHash, b1.target.sourceSha256)
+    const b2Html = current.renditions?.find((rendition) => rendition.format === 'html')
+    assert.equal(b2Html?.reviewState, 'reviewed')
+    const revisedHtml = await member(`/api/v1/sources/${b2Html.sourceId}/content`)
+    assert.equal(revisedHtml.status, 200, revisedHtml.text)
+    assert.match(revisedHtml.text, /Only the chief engineer can submit the explanation/)
+    assert.match(revisedHtml.text, /Shore assignment requires nonblank text/)
+    const { rows: proof } = await owner((c) =>
+      c.query<{ cited: boolean; approved: boolean; frozen: string }>(
+        `SELECT EXISTS(SELECT 1 FROM sophia.source_dependencies s WHERE (s.project_id,s.derived_source_id,s.source_id)=($1,$2,$3)) AS cited,
+         r.grant_id=$4 AND r.runtime_id=$5 AND r.cap_usd=$6 AS approved,r.frozen_sources::text AS frozen
+       FROM sophia.native_static_design_requests r WHERE (r.project_id,r.id)=($1,$7)`,
+        [
+          w.projectId,
+          current.sourceId,
+          brief.sourceId,
+          quote.resource.grantId,
+          w.runtimeId,
+          quote.resource.capUsd,
+          revision.id,
+        ],
+      ),
+    )
+    const joined = proof[0]
+    assert.ok(joined?.cited && joined.approved)
+    assert.deepEqual(JSON.parse(joined.frozen), [{ sourceId: brief.sourceId, sha256: brief.sha256 }])
+    assert.equal(sha(joined.frozen), revision.sourceDigest)
+    assert.equal(original.id, b1.target.versionId)
+    assert.equal((await member(`/api/v1/sources/${b1.target.renditionSourceId}/content`)).text, oldHtml.text)
+    assert.equal(
+      original.renditions?.find((rendition) => rendition.format === 'html')?.sha256,
+      b1.target.renditionSha256,
+    )
+    assert.equal((await member(`${b1.root}/revisions/${revision.id}`)).text, first.text)
+    assert.equal((await member(`${b1.root}/revisions`, request, 'revise-b2')).text, first.text)
+    assert.deepEqual(parseNativeStaticDesignFeedbackList((await member(`${b1.root}/feedback`)).json), [feedback])
+    const retainedFeedback = await member(`${b1.root}/feedback`, {
+      ...feedbackBody,
+      text: 'This feedback remains on B1.',
+    })
+    assert.equal(retainedFeedback.status, 202, retainedFeedback.text)
+    assert.equal(parseNativeStaticDesignFeedback(retainedFeedback.json).target.versionId, b1.target.versionId)
+    assert.equal((await member(`${b1.root}/revisions`, request)).status, 409)
+  })
+
+  it('commits newly withdrawn Brief evidence without re-admitting the revision or moving B1', async () => {
+    const w = await nativeStaticFixture()
+    const b1 = await publishedNativeB1(w)
+    const kept = await member(`${b1.root}/feedback`, { target: b1.target, text: 'Please change the vessel handover.' })
+    const feedback = parseNativeStaticDesignFeedback(kept.json)
+    const mission = `/api/v1/projects/${w.projectId}/mission`
+    const note = await member(`${mission}/entries`, {
+      kind: 'blocker',
+      epistemic: 'reported',
+      text: 'Fictional support for a chief engineer explanation.',
+    })
+    assert.equal(note.status, 202, note.text)
+    const { entryId } = note.json as MissionReceipt
+    assert.ok(entryId)
+    const { request } = await quotedNativeB2(w, b1, feedback.id, [entryId])
+    const first = await member(`${b1.root}/revisions`, request, 'before-correction')
+    assert.equal(first.status, 202, first.text)
+    const revision = parseNativeStaticDesignRevisionReceipt(first.json)
+    const withdrawal = `${mission}/entries/${entryId}/withdrawal`
+    const preview = await member(withdrawal)
+    assert.equal(preview.status, 200, preview.text)
+    const shown = preview.json as MissionWithdrawalPreview
+    const gone = await member(withdrawal, {
+      previewToken: shown.previewToken,
+      expectedAffected: {
+        entryIds: shown.entries.map(({ id }) => id),
+        decisions: shown.decisions.map((decision) => ({ id: decision.id, revision: decision.revision })),
+      },
+    })
+    assert.equal(gone.status, 202, gone.text)
+    const fresh = await member(`${b1.root}/revisions`, request)
+    assert.deepEqual([fresh.status, fresh.json.code], [409, 'native_design_terms_changed'])
+    await dispatchDue()
+    const events = await owner((c) =>
+      c.query(
+        `SELECT o.state, EXISTS(SELECT 1 FROM sophia.runtime_commands d WHERE (d.project_id,d.outbox_id)=(o.project_id,o.id)) AS sent
+       FROM sophia.outbox o JOIN sophia.jobs j ON (j.project_id,j.command_id)=(o.project_id,o.command_id)
+       WHERE (j.project_id,j.id)=($1,$2)`,
+        [w.projectId, revision.taskId],
+      ),
+    )
+    assert.ok(events.rows.length === 1 && events.rows[0]?.sent === false, JSON.stringify(events.rows))
+    const jobs = await owner((c) =>
+      c.query<{ count: number }>(`SELECT count(*)::int AS count FROM sophia.research_tasks WHERE project_id=$1`, [
+        w.projectId,
+      ]),
+    )
+    assert.equal(jobs.rows[0]?.count, 2)
+    assert.equal((await versionHistory(b1.target.artifactId))[0]?.id, b1.target.versionId)
+    assert.equal((await member(`${b1.root}/revisions/${revision.id}`)).status, 422)
+    assert.deepEqual(parseNativeStaticDesignFeedbackList((await member(`${b1.root}/feedback`)).json), [feedback])
+  })
+
+  it('keeps B1 stable if the B2 designer blocks after the new source was staged', async () => {
+    const w = await nativeStaticFixture()
+    const b1 = await publishedNativeB1(w)
+    const kept = await member(`${b1.root}/feedback`, { target: b1.target, text: 'Change the vessel response first.' })
+    const feedback = parseNativeStaticDesignFeedback(kept.json)
+    const { brief, request } = await quotedNativeB2(w, b1, feedback.id)
+    const start = await member(`${b1.root}/revisions`, request, 'blocked-b2')
+    assert.equal(start.status, 202, start.text)
+    await produceStaticResearch(w, brief.sourceId, true)
+    const { at } = await sent(w, 'create', STATIC_DESIGNER.id)
+    const blocked = await w.runtime('/v1/runtime/design/submit', {
+      ...at,
+      callId: 'blocked-b2',
+      blocker: { reason: 'The synthetic capture was unavailable.' },
+    })
+    assert.equal(blocked.status, 200, blocked.text)
+    assert.equal(blocked.json.outcome, 'blocked', blocked.text)
+    assert.equal((await versionHistory(b1.target.artifactId))[0]?.id, b1.target.versionId)
+    assert.equal((await member(`${b1.root}/revisions`, request, 'blocked-b2')).text, start.text)
+    assert.deepEqual(parseNativeStaticDesignFeedbackList((await member(`${b1.root}/feedback`)).json), [feedback])
+  })
+
+  it('settles an admitted B2 review refused before launch while the checked B1 and feedback stay available', async () => {
+    const w = await nativeStaticFixture()
+    const b1 = await publishedNativeB1(w)
+    const b1Report = await listedReport(b1.target.artifactId)
+    const kept = await member(`${b1.root}/feedback`, {
+      target: b1.target,
+      text: 'Update the vessel evidence required for handover.',
+    })
+    assert.equal(kept.status, 202, kept.text)
+    const feedback = parseNativeStaticDesignFeedback(kept.json)
+    const { brief, request } = await quotedNativeB2(w, b1, feedback.id)
+    const accepted = await member(`${b1.root}/revisions`, request, 'review-b2-stopped')
+    assert.equal(accepted.status, 202, accepted.text)
+    const revision = parseNativeStaticDesignRevisionReceipt(accepted.json)
+    await produceStaticResearch(w, brief.sourceId, true)
+    await queueStaticCandidate(w)
+    await owner((c) =>
+      c.query('UPDATE sophia.native_static_design_grants SET egress_revoked_at=now() WHERE id=$1', [
+        revision.resource.grantId,
+      ]),
+    )
+    await dispatchDue()
+    const { rows } = await owner((c) =>
+      c.query(
+        `SELECT d.state AS design,c.state AS candidate,r.verdict,o.state AS delivery,
+         EXISTS(SELECT 1 FROM sophia.runtime_commands cmd WHERE (cmd.project_id,cmd.outbox_id)=(o.project_id,o.id)) AS sent
+       FROM sophia.design_tasks d JOIN sophia.design_reviews r ON (r.project_id,r.design_job_id)=(d.project_id,d.job_id)
+       JOIN sophia.design_candidates c ON (c.project_id,c.id)=(r.project_id,r.candidate_id)
+       JOIN sophia.jobs j ON (j.project_id,j.id)=(r.project_id,r.job_id)
+       JOIN sophia.outbox o ON (o.project_id,o.command_id)=(j.project_id,j.command_id) AND o.destination='native.create'
+       WHERE (d.project_id,d.research_job_id)=($1,$2)`,
+        [w.projectId, revision.taskId],
+      ),
+    )
+    assert.deepEqual(rows, [
+      { design: 'failed', candidate: 'failed', verdict: 'blocked', delivery: 'denied', sent: false },
+    ])
+    assert.equal((await versionHistory(b1.target.artifactId))[0]?.id, b1.target.versionId)
+    assert.deepEqual(await listedReport(b1.target.artifactId), b1Report)
+    assert.equal((await member(`${b1.root}/revisions/${revision.id}`)).text, accepted.text)
+    assert.deepEqual(parseNativeStaticDesignFeedbackList((await member(`${b1.root}/feedback`)).json), [feedback])
+  })
+
+  for (const timing of ['before staging', 'during publication'] as const) {
+    it(`keeps a member-authored description saved ${timing} through successful B2 review`, async () => {
+      const w = await nativeStaticFixture()
+      const b1 = await publishedNativeB1(w)
+      const report = await listedReport(b1.target.artifactId)
+      const text = timing === 'before staging' ? B1_SUMMARY : 'Member note: see the chief engineer handover.'
+      const beforeStage =
+        timing === 'before staging'
+          ? await editStaticReportSummary(report.artifactId, report.summaryRevision, text)
+          : undefined
+      const kept = await member(`${b1.root}/feedback`, { target: b1.target, text: 'Check the vessel condition.' })
+      const feedback = parseNativeStaticDesignFeedback(kept.json)
+      const { brief, request } = await quotedNativeB2(w, b1, feedback.id)
+      const admitted = await member(`${b1.root}/revisions`, request)
+      assert.equal(admitted.status, 202, admitted.text)
+      await produceStaticResearch(w, brief.sourceId, true)
+      const stagedReport = await listedReport(report.artifactId)
+      const review = await inspectStaticCandidate(w, await queueStaticCandidate(w))
+      const { edited, published: reviewResult } = beforeStage
+        ? { edited: beforeStage, published: await passStaticReview(w, review) }
+        : await finishStaticReviewAlongsideEdit(w, review, stagedReport, text)
+      assert.equal(edited.status, 200, edited.text)
+      assert.equal(reviewResult.status, 200, reviewResult.text)
+      assert.equal(reviewResult.json.decision?.outcome, 'published', reviewResult.text)
+      const handEdit = parseReportSummary(edited.json)
+      if (beforeStage) assert.equal(stagedReport.summaryAuthorId, E)
+      const current = await listedReport(report.artifactId)
+      assert.equal(current.currentVersionId, reviewResult.json.decision.versionId)
+      assert.equal(current.summary, text)
+      assert.equal(current.summaryAuthorId, E)
+      assert.equal(current.summaryRevision, handEdit.summaryRevision)
+      assert.equal(Date.parse(current.summaryUpdatedAt ?? ''), Date.parse(handEdit.summaryUpdatedAt ?? ''))
+      assert.deepEqual(parseNativeStaticDesignFeedbackList((await member(`${b1.root}/feedback`)).json), [feedback])
+    })
+  }
+
+  it('keeps B1 report-list metadata and feedback after the independent B2 reviewer blocks publication', async () => {
+    const w = await nativeStaticFixture()
+    const b1 = await publishedNativeB1(w)
+    const report = await listedReport(b1.target.artifactId)
+    const kept = await member(`${b1.root}/feedback`, { target: b1.target, text: 'Check the proposed workflow.' })
+    const feedback = parseNativeStaticDesignFeedback(kept.json)
+    const { brief, request } = await quotedNativeB2(w, b1, feedback.id)
+    const admitted = await member(`${b1.root}/revisions`, request)
+    assert.equal(admitted.status, 202, admitted.text)
+    await produceStaticResearch(w, brief.sourceId, true)
+    const review = await inspectStaticCandidate(w, await queueStaticCandidate(w))
+    const rejected = await w.runtime('/v1/runtime/review/submit', {
+      ...review,
+      callId: 'blocked-b2-review',
+      blocker: { reason: 'Cannot verify the proposed handover evidence.' },
+    })
+    assert.equal(rejected.status, 200, rejected.text)
+    assert.equal(rejected.json.verdict, 'blocked', rejected.text)
+    assert.equal(rejected.json.decision?.outcome, 'ignored', rejected.text)
+    assert.deepEqual(await listedReport(report.artifactId), report)
+    assert.deepEqual(parseNativeStaticDesignFeedbackList((await member(`${b1.root}/feedback`)).json), [feedback])
+  })
 })

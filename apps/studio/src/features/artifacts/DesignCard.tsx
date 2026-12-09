@@ -5,7 +5,7 @@
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { TaskRefused } from './TaskRefused.tsx'
-import { useOwnedTaskDetail } from './task-detail.ts'
+import { nativeTaskDetailKey, useOwnedTaskDetail } from './task-detail.ts'
 import { ReportRefused } from './ReportRefused.tsx'
 import { useReportFence } from './report-read.ts'
 import type { NativeTask, NativeTaskDetail } from '@sophia/contracts'
@@ -25,6 +25,7 @@ interface Props {
   task: NativeTask
   projectId: string
   identity: Identity
+  readEpoch?: number | undefined
 }
 
 type Output = NonNullable<NonNullable<NativeTaskDetail['result']>['outputs']>[number]
@@ -33,10 +34,10 @@ type Output = NonNullable<NonNullable<NativeTaskDetail['result']>['outputs']>[nu
 const ACTIVE = WORKING_PHASES
 
 /** The design's detail, read again while it runs; its words; and its published page, once there is one. */
-function useDesign({ task, projectId, identity }: Props) {
+function useDesign({ task, projectId, identity, readEpoch }: Props) {
   // The task's own refusal (task-detail-read.ts) withholds its detail: design state, base version, page.
   const { detail, refused } = useOwnedTaskDetail({
-    queryKey: ['native-task', projectId, task.id, task.phase, task.resultSourceId, identity.name],
+    queryKey: nativeTaskDetailKey(projectId, task, identity.name, readEpoch),
     projectId,
     taskId: task.id,
     identity,

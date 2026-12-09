@@ -12,7 +12,6 @@ import type { ArtifactVersion } from '@sophia/contracts'
 import { reportLanguage } from '@sophia/report/language'
 import { Icon, ReadNote, Segmented, Tabs, Tip } from '@sophia/ui'
 import { listArtifactVersions, listReportSources } from '../../api/artifacts.ts'
-import { useMembership } from '../access/useAccess.ts'
 import { ReviseSections } from './ReviseSections.tsx'
 import type { Identity } from '../../app/dev-identity.ts'
 import { modalOnScreen, onScreen as isVisible, ShortcutScope } from '../../app/shortcuts.ts'
@@ -47,8 +46,10 @@ import {
   versionReadFailure,
   viewerFormats,
 } from './report-view.ts'
-import { reportRead, useReportFence } from './report-read.ts'
+import { fencedNow, reportRead, useReportFence } from './report-read.ts'
+import { retryRendition, useReportHtml } from './report-html.ts'
 import { ReportHistory } from './ReportHistory.tsx'
+import { reportVersionsKey } from './report-versions.ts'
 import { ReviewRow } from './ReviewRow.tsx'
 import { TaskList, useTasks } from './TaskList.tsx'
 import { openCount } from './task-view.ts'
@@ -65,6 +66,8 @@ interface Props {
   link: ReportLink
   /** What opened the report, as the viewer read it at the click; null for a deep link. */
   opener: React.RefObject<ViewerOpener | null>
+  /** The report dismissed in its own view by Close or the last Escape. Consumed on unmount. */
+  closedHere: React.RefObject<ReportLink | null>
   /** How many times a report was asked for: the one on screen asked for again keeps this pane (useFocusHandoff). */
   asked: number
   tab: ViewerTab
@@ -114,7 +117,7 @@ function usePaneData(identity: Identity, link: ReportLink, cursor: string | unde
   // before shows, the version, its text, renditions, sources and history all go with the list (report-read.ts).
   const refused = useReportFence(link.artifactId)
   const versions = useQuery({
-    queryKey: ['report-versions', link.artifactId, identity.name],
+    queryKey: reportVersionsKey(link.artifactId, identity.name),
     queryFn: reportRead(link.artifactId, () => listArtifactVersions(identity.token, link.artifactId)),
     select: (list: readonly ArtifactVersion[]) => (refused ? undefined : list),
   })
@@ -182,8 +185,6 @@ function usePaneData(identity: Identity, link: ReportLink, cursor: string | unde
 
 type PaneData = ReturnType<typeof usePaneData>
 
-const retryRead = (n: number, error: Error) => !(error instanceof HashMismatch) && n < 2
-
 /** The version's PDF and designed page, each read (and checked) only while it is the format on screen. */
 function useRenditions(identity: Identity, link: ReportLink, version: ArtifactVersion | undefined) {
   const rendition = renditionOf(version, 'pdf')
@@ -196,16 +197,9 @@ function useRenditions(identity: Identity, link: ReportLink, version: ArtifactVe
       ownedBytes(identity.token, rendition?.sourceId ?? '', rendition?.sha256 ?? '', link.artifactId)(ctx),
     enabled: showPdf,
     staleTime: Infinity,
-    retry: retryRead,
+    retry: retryRendition,
   })
-  // The designed page's text, checked against the rendition's hash: the frame shows exactly what downloads.
-  const html = useQuery({
-    queryKey: ['report-html', page?.sourceId, identity.name],
-    queryFn: (ctx) => ownedText(identity.token, page?.sourceId ?? '', page?.sha256 ?? '', link.artifactId)(ctx),
-    enabled: showHtml,
-    staleTime: Infinity,
-    retry: retryRead,
-  })
+  const html = useReportHtml(identity, link.artifactId, page, showHtml)
   const noPdf = pdfMissing(link.format, version)
   const noHtml = htmlMissing(link.format, version)
   return { rendition, page, showPdf, showHtml, noPdf, noHtml, pdf, html }
@@ -304,13 +298,14 @@ interface TopProps {
   call: ReactNode
   note: string | null
   tabs: ReactNode
+  revision: ReactNode
 }
 
 /**
  * The pane's top: its head, then (where the pane covers the dock or the mini dock) the call's switches and the note,
  * then its tabs.
  */
-function PaneTop({ topRef, head, review, call, note, tabs }: TopProps) {
+function PaneTop({ topRef, head, review, call, note, tabs, revision }: TopProps) {
   return (
     <div ref={topRef} className="report-pane-top">
       {head}
@@ -324,12 +319,50 @@ function PaneTop({ topRef, head, review, call, note, tabs }: TopProps) {
         </p>
       )}
       {tabs}
+      {revision}
     </div>
   )
 }
 
 /** Still in the page and on screen: somewhere the focus can go back to. */
-const shownNow = (el: HTMLElement) => el.isConnected && isVisible(el)
+const shownNow = (el: HTMLElement) =>
+  el !== document.body && el !== document.documentElement && el.isConnected && isVisible(el) && !el.closest('[inert]')
+
+/** A fallback must already be in sight so closing the reader never scrolls the list somewhere new. */
+function inView(el: HTMLElement): boolean {
+  if (!shownNow(el)) return false
+  const { left, right, top, bottom } = el.getBoundingClientRect()
+  const x = (Math.max(0, left) + Math.min(window.innerWidth, right)) / 2
+  const y = (Math.max(0, top) + Math.min(window.innerHeight, bottom)) / 2
+  return el.contains(document.elementFromPoint(x, y))
+}
+
+/** The exact report's project comes from the checked version, even in a shelf spanning several projects. */
+function closedReportProject(client: QueryClient, name: string, closed: ReportLink): string | undefined {
+  if (fencedNow({ client, artifactId: closed.artifactId })) return undefined
+  const versions = client.getQueryData<readonly ArtifactVersion[]>(reportVersionsKey(closed.artifactId, name))
+  const version = pick(versions, closed.versionId)
+  return version?.artifactId === closed.artifactId ? version.projectId : undefined
+}
+
+/** Recover from the current shelf only. An absent, filtered or refused report gives way to the shelf's search. */
+function knowledgeFocus(
+  shell: Element | null,
+  client: QueryClient,
+  name: string,
+  closed: ReportLink,
+): HTMLElement | null {
+  if (!shell?.matches('[data-view="knowledge"]')) return null
+  const shelf = shell.querySelector('.knowledge')
+  if (!shelf) return null
+  const projectId = closedReportProject(client, name, closed)
+  const card = projectId
+    ? shelf.querySelector<HTMLElement>(`[data-report-card-for="${CSS.escape(`${projectId}:${closed.artifactId}`)}"]`)
+    : null
+  const search = shelf.querySelector<HTMLElement>('input[type=search]')
+  const currentView = shell.querySelector<HTMLElement>('.view-nav [aria-current="page"]')
+  return [card, search, currentView].find((target) => target && inView(target)) ?? null
+}
 
 /** The corner toggle of the side panel `el` sits in (Chat for a chat notice's Open), or null. */
 function panelToggleOf(el: HTMLElement): HTMLElement | null {
@@ -344,14 +377,24 @@ const focused = () => (document.activeElement instanceof HTMLElement ? document.
  * Focus moves to the title on open. On close it returns to what opened the pane, or to the toggle of the side panel
  * that held it (focusReturn), unless it already went somewhere: the side panel opening in the pane's place moves it in.
  */
-function useFocusHandoff(opener: React.RefObject<ViewerOpener | null>, asked: number) {
+function useFocusHandoff({
+  opener,
+  asked,
+  closedHere,
+  link,
+  identity,
+}: Pick<Props, 'opener' | 'asked' | 'closedHere' | 'link' | 'identity'>) {
   const title = useRef<HTMLHeadingElement>(null)
+  const client = useQueryClient()
+  const { artifactId } = link
+  const { name } = identity
   // What had the focus as the pane came, read once and never the pane's own title (an effect run twice, as React's
   // development mode does, would read the title it just focused).
   const atMount = useRef<HTMLElement | null>(null)
   useEffect(() => {
     const active = focused()
     if (active !== title.current) atMount.current ??= active
+    const shell = title.current?.closest('.shell') ?? null
     title.current?.focus({ preventScroll: true })
     return () => {
       // Read at the close, on purpose: the same report opened again from elsewhere names its latest opener; one that
@@ -360,9 +403,14 @@ function useFocusHandoff(opener: React.RefObject<ViewerOpener | null>, asked: nu
       const target = opener.current
       const from = returnFrom(typeof target === 'function' ? target() : target, atMount.current)
       const free = focusFree(document.activeElement, document.body)
-      focusReturn(free, from, from ? panelToggleOf(from) : null, shownNow)?.focus({ preventScroll: true })
+      const closed = closedHere.current
+      const dismissed = closed?.artifactId === artifactId
+      if (dismissed) closedHere.current = null
+      const usual = focusReturn(free, from, from ? panelToggleOf(from) : null, shownNow)
+      const destination = usual ?? (free && dismissed ? knowledgeFocus(shell, client, name, closed) : null)
+      destination?.focus({ preventScroll: true })
     }
-  }, [opener])
+  }, [artifactId, client, closedHere, name, opener])
   // The same report asked for again (from another goal's sheet, which closed for it and gave the focus to its own row)
   // keeps this pane: what has the focus now, outside the pane, takes the first opening's place (Codex P2 on #448).
   const askedAt = useRef(asked)
@@ -398,11 +446,8 @@ function useCitation(tab: ViewerTab, onTab: (tab: ViewerTab) => void) {
 }
 
 /** What the pane does around what it shows: the version it pins, its keys, the focus and its top's height. */
-function usePaneBehaviour(
-  { link, opener, asked, onVersion, onFormat, onStepDown, onEnlarge }: Props,
-  data: PaneData,
-  showing: (to: string) => void,
-) {
+function usePaneBehaviour(props: Props, data: PaneData, showing: (to: string) => void) {
+  const { link, onVersion, onFormat, onStepDown, onEnlarge } = props
   usePinnedVersion(link, data.versions, onVersion)
   useEscape(onStepDown)
   const full = link.size === 'full'
@@ -415,7 +460,7 @@ function usePaneBehaviour(
       run: full ? onStepDown : onEnlarge,
     },
   ])
-  const title = useFocusHandoff(opener, asked)
+  const title = useFocusHandoff(props)
   // Back to the side pane with the focus on a call switch: beside the room the dock has them and the row is hidden,
   // so the focus goes to the title rather than stay on a button nobody sees.
   useEffect(() => {
@@ -470,7 +515,6 @@ export function DocumentPane(props: Props) {
   const { focusSource, cite, choose } = useCitation(tab, onTab)
   const full = link.size === 'full'
   const tasks = useTaskTab(props)
-  const revise = useRevise(props, data, onCurrent)
   return (
     <aside ref={pane} className="report-pane" data-size={link.size} aria-labelledby="report-pane-title">
       {!full && <div className="report-pane-grip" aria-hidden onPointerDown={width.drag} />}
@@ -494,6 +538,7 @@ export function DocumentPane(props: Props) {
           />
         }
         review={reviewOf(props, data)}
+        revision={revisionOf(props, data)}
         call={props.call}
         note={props.note}
         tabs={<PaneTabs tab={tab} onTab={choose} {...tabFacts(data)} tasks={tasks.open} onFormat={onFormat} />}
@@ -509,7 +554,6 @@ export function DocumentPane(props: Props) {
         recover={recover}
         changes={live.changes}
         tasks={tasks.list}
-        revise={revise}
         onReadAs={readAs}
       />
       <PaneStatus {...status} withheld={data.refused} />
@@ -518,15 +562,23 @@ export function DocumentPane(props: Props) {
   )
 }
 
-/** «Revise with Sophia…» (revise-section.md): an editor's or an admin's, on the current version's designed page. */
-function useRevise(props: Props, data: PaneData, onCurrent: boolean): ReactNode {
-  const role = useMembership(props.projectId, props.identity.name, props.identity.token).data?.role
-  const text = data.html.data?.text
-  if ((role !== 'admin' && role !== 'editor') || !onCurrent || !data.showHtml || !data.version || text === undefined) {
+/** An exact-version action stays in the reader's chrome across format and tab changes. */
+function revisionOf(props: Props, data: PaneData): ReactNode {
+  const { version, versions } = data
+  if (data.refused || version?.projectId !== props.projectId || version.artifactId !== props.link.artifactId)
     return null
-  }
+  if (version.state !== 'stable' && version.state !== 'superseded') return null
+  const current = versions.isError ? null : version.state === 'stable' && versions.data?.[0]?.id === version.id
   return (
-    <ReviseSections projectId={props.projectId} identity={props.identity} versionId={data.version.id} html={text} />
+    <ReviseSections
+      key={`revision:${version.id}`}
+      identity={props.identity}
+      version={version}
+      current={current}
+      page={data.page}
+      report={data.parsed}
+      reportFailed={data.text.isError}
+    />
   )
 }
 
@@ -589,8 +641,6 @@ interface BodyProps {
   changes: LiveChanges
   /** The Tasks tab's list (A17), under the vision flag. */
   tasks: ReactNode
-  /** «Revise with Sophia…» over the designed page, or null (useRevise). */
-  revise: ReactNode
   onReadAs: (format: ViewerFormat) => void
 }
 
@@ -669,9 +719,7 @@ function PaneBody(props: BodyProps) {
  * an isolated frame, never in MarkdownView or the Studio's own DOM, or the Markdown read in the reading voice (with
  * what changed in a version that arrived live).
  */
-function DocumentView(
-  props: Pick<BodyProps, 'data' | 'full' | 'onCite' | 'changes' | 'revise' | 'identity' | 'onReadAs'>,
-) {
+function DocumentView(props: Pick<BodyProps, 'data' | 'full' | 'onCite' | 'changes' | 'identity' | 'onReadAs'>) {
   const { data, full, onCite, changes } = props
   // What it was made for stands above the PDF and the designed page too (Codex P2 on #383); the Markdown says it in its
   // own flow, after the note on a missing format.
@@ -687,7 +735,7 @@ function DocumentView(
     return (
       <>
         {origin}
-        <HtmlTab data={data} full={full} revise={props.revise} onReadAs={props.onReadAs} />
+        <HtmlTab data={data} full={full} onReadAs={props.onReadAs} />
       </>
     )
   return <DocumentTab data={data} onCite={onCite} changes={changes} identity={props.identity} />
@@ -703,12 +751,11 @@ function TabContent({
   onVersion,
   changes,
   tasks,
-  revise,
   onReadAs,
 }: BodyProps) {
   return (
     <>
-      {tab === 'document' && <DocumentView {...{ data, full, onCite, changes, revise, identity, onReadAs }} />}
+      {tab === 'document' && <DocumentView {...{ data, full, onCite, changes, identity, onReadAs }} />}
       {tab === 'sources' && (
         <SourcesTab
           identity={identity}
@@ -1054,7 +1101,7 @@ function PdfTab({ data, full }: { data: PaneData; full: boolean }) {
 }
 
 /** The version's designed page, once its bytes matched the rendition's hash. */
-function HtmlTab({ data, full, revise, onReadAs }: Pick<BodyProps, 'data' | 'full' | 'revise' | 'onReadAs'>) {
+function HtmlTab({ data, full, onReadAs }: Pick<BodyProps, 'data' | 'full' | 'onReadAs'>) {
   if (data.html.isError) {
     return (
       <p className="muted" role="alert">
@@ -1071,7 +1118,6 @@ function HtmlTab({ data, full, revise, onReadAs }: Pick<BodyProps, 'data' | 'ful
       title={data.version?.title ?? 'Report'}
       rendition={data.page}
       full={full}
-      revise={revise}
       hasPdf={viewerFormats(data.version).includes('pdf')}
       onReadAs={onReadAs}
     />

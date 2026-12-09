@@ -49,7 +49,7 @@ test('times · the room’s messages and the turns with Sophia stand in one orde
   await bar.fill('First, to Sophia')
   await bar.press('Enter')
   await expect(discussion(page).locator('.call-line')).toContainText(['First, to Sophia'])
-  await page.getByRole('button', { name: /Send to the room instead/ }).click()
+  await page.getByRole('button', { name: /Change recipient to the room/ }).click()
   await bar.fill('Then, to the room')
   await bar.press('Enter')
   await expect(discussion(page).locator('.contribution').filter({ hasText: 'Then, to the room' })).toBeVisible()
@@ -74,7 +74,7 @@ test('times · a turn with Sophia stays the same line when a room message lands 
   await expect(line).toBeVisible()
   // Marked on the element itself: a line drawn anew would come back without it.
   await line.evaluate((li) => li.setAttribute('data-probe', 'kept'))
-  await page.getByRole('button', { name: /Send to the room instead/ }).click()
+  await page.getByRole('button', { name: /Change recipient to the room/ }).click()
   await bar.fill('A message after it')
   await bar.press('Enter')
   await expect(discussion(page).locator('.contribution').filter({ hasText: 'A message after it' })).toBeVisible()

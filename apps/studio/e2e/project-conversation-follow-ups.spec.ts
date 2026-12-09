@@ -14,8 +14,8 @@ const titles = (page: Page) => rows(page).locator('.conv-title')
 const open = (page: Page) => page.getByRole('region', { name: 'Open conversation' })
 // The thread's messages: its own items, not those of a list inside one of Sophia's answers (C6).
 const messages = (page: Page) => open(page).locator('.conv-messages > li')
-const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this question with the team' })
-const ask = (page: Page) => open(page).getByRole('checkbox', { name: 'Ask Sophia' })
+const field = (page: Page) => open(page).getByRole('textbox', { name: 'Continue this conversation' })
+const ask = (page: Page) => open(page).getByRole('radio', { name: 'Message Sophia' })
 const form = (page: Page) => page.getByRole('form', { name: 'New conversation' })
 const nav = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Project views' }).getByRole('link', { name, exact: true })
@@ -45,7 +45,7 @@ test('follow · a message with no reply survives a trip to Tasks and back, and g
   page,
 }) => {
   await openBriefs(page, '&send=lost')
-  await ask(page).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Did this one land?')
   await open(page).getByRole('button', { name: 'Send' }).click()
   await expect(open(page)).toContainText('Not confirmed: “Did this one land?”')
@@ -62,7 +62,7 @@ test('follow · a message with no reply survives a trip to Tasks and back, and g
 
 test('follow · «Ask Sophia» turned off stays off with its draft, after a trip to Tasks and back', async ({ page }) => {
   await openBriefs(page)
-  await ask(page).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Just for the team')
   await nav(page, 'Tasks').click()
   await nav(page, 'Conversations').click()
@@ -102,7 +102,7 @@ test('follow · Sophia is still awaited after another conversation was opened, a
   await row(page, BRIEFS).click()
   await expect(open(page)).toContainText('Sophia is answering…')
   // A message that doesn't ask her leaves the wait as it was.
-  await ask(page).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('And a plain note meanwhile.')
   await open(page).getByRole('button', { name: 'Send' }).click()
   await expect(messages(page).last()).toContainText('And a plain note meanwhile.')
@@ -120,7 +120,7 @@ test('follow · once Sophia’s answer is seen the wait is over, even after newe
   await expect(open(page)).toContainText('Sophia is answering…')
   await expect(open(page)).not.toContainText('Sophia is answering…')
   // A page's worth of plain messages: her answer is no longer in the newest page read.
-  await ask(page).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   for (const n of [1, 2, 3, 4, 5, 6]) {
     await field(page).fill(`Plain note ${String(n)}`)
     await open(page).getByRole('button', { name: 'Send' }).click()
@@ -160,7 +160,7 @@ test('follow · a receipt that lands after the account was forgotten writes noth
   page,
 }) => {
   await openBriefs(page, '&send=slow')
-  await ask(page).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Sent as the account goes')
   await open(page).getByRole('button', { name: 'Send' }).click()
   await expect.poll(async () => (await written(page, 'conversation-message')).length).toBe(1)
@@ -182,7 +182,7 @@ test('follow · a receipt that lands after the account was forgotten writes noth
 
 test('follow · an accepted message shows even when reading the conversation again fails', async ({ page }) => {
   await openBriefs(page, '&send=thenFail')
-  await ask(page).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('Kept, whatever the read says')
   await open(page).getByRole('button', { name: 'Send' }).click()
   await expect(messages(page).filter({ hasText: 'Kept, whatever the read says' })).toHaveCount(1)
@@ -206,7 +206,7 @@ test('follow · the project context says it is reading', async ({ page }) => {
 
 test('follow · Send says it is sending while the message is on its way', async ({ page }) => {
   await openBriefs(page, '&send=slow')
-  await ask(page).uncheck()
+  await open(page).getByRole('radio', { name: 'Message team' }).check()
   await field(page).fill('On its way')
   await open(page).getByRole('button', { name: 'Send' }).click()
   await expect(open(page).getByRole('button', { name: 'Sending…' })).toHaveAttribute('aria-disabled', 'true')
@@ -218,7 +218,7 @@ test('follow · the first conversation of an empty project starts', async ({ pag
   await list(page).getByRole('button', { name: 'New conversation' }).click()
   await form(page).getByRole('textbox', { name: 'Question' }).fill('Where do we start?')
   await form(page).getByRole('textbox', { name: 'Context, if it helps' }).fill('Here.')
-  await form(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await form(page).getByRole('radio', { name: 'Message team' }).check()
   await form(page).getByRole('button', { name: 'Start' }).click()
   await expect(open(page).getByRole('heading', { level: 3 })).toHaveText('Where do we start?')
   expect(await written(page, 'conversation-start')).toHaveLength(1)
@@ -231,7 +231,7 @@ test('follow · a start that lands after a row was pressed is listed, and the ro
   await list(page).getByRole('button', { name: 'New conversation' }).click()
   await form(page).getByRole('textbox', { name: 'Question' }).fill('A slow start')
   await form(page).getByRole('textbox', { name: 'Context, if it helps' }).fill('Taking its time.')
-  await form(page).getByRole('checkbox', { name: 'Ask Sophia' }).uncheck()
+  await form(page).getByRole('radio', { name: 'Message team' }).check()
   await form(page).getByRole('button', { name: 'Start' }).click()
   await expect(form(page).getByRole('button', { name: 'Starting…' })).toBeVisible()
   await row(page, BRIEFS).click()

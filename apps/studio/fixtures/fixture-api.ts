@@ -2,9 +2,11 @@
 // viewer's membership, the brief and a room token. Any other request is recorded and refused, so a check that
 // reached for something else fails instead of passing on a real service. A background update is an event on the
 // open stream: the Studio's own feed applies it and refetches the snapshot, as it does with the API.
+import { revisionPdf, revisionPdfSource } from './revision-pdf-data.ts'
 import { citedTextRead, withCitedInput } from './cited-text-data.ts'
 import type {
   ContributionReceipt,
+  DesignEditReceipt,
   ExchangeReceipt,
   FloorRequest,
   GoalCommand,
@@ -153,6 +155,11 @@ interface Project {
   failEdit?: boolean
   /** While set, requests to revise the page land but their replies wait (`window.fixture.holdEdit`). */
   editHeld?: (() => void)[] | null
+  editReplyLost?: boolean
+  editReceipts?: Map<string, DesignEditReceipt>
+  revisionTaskFailure?: 'forbidden' | 'unavailable' | false
+  revisionTaskHeld?: (() => void)[] | null
+  revisionPdf?: boolean
   /** The viewer is the project's only admin (`admins=1`): leaving is refused (project-leave.md). */
   soleAdmin?: boolean
   /** The viewer left the project (A22): it leaves their list. */
@@ -359,6 +366,7 @@ interface Project {
   carriedElsewhere?: boolean
   /** The reader's reports are in another project too (`reports=elsewhere`): its count is under the filters. */
   reportsElsewhere?: boolean
+  reportIdCollision?: boolean
   /** The report's card names a version its versions list doesn't hold yet (`card=ahead`): just published. */
   cardAhead?: boolean
   /** While set, the project list's reads wait for these (`window.fixture.holdProjects`). */
@@ -708,11 +716,15 @@ function archived(project: Project, init: RequestInit | undefined): Response {
   return json({ projectId: PROJECT, ...receipt })
 }
 
-/** A request to revise the page's sections (requestDesignEdit): recorded; refused once as a design under way. */
+/** A test can lose or hold an acknowledgement after the exact request was recorded. */
 function designEdited(project: Project, init: RequestInit | undefined): Response | Promise<Response> {
+  const response = designAdmitted(project, init)
+  if (project.editReplyLost) {
+    project.editReplyLost = false
+    return new Response('Service unavailable', { status: 503 })
+  }
   const held = project.editHeld
-  if (held) return new Promise((resolve) => held.push(() => resolve(designAdmitted(project, init))))
-  return designAdmitted(project, init)
+  return held ? new Promise((resolve) => held.push(() => resolve(response))) : response
 }
 
 function designAdmitted(project: Project, init: RequestInit | undefined): Response {
@@ -730,21 +742,33 @@ function designAdmitted(project: Project, init: RequestInit | undefined): Respon
   const field = (k: string): unknown => (typeof body === 'object' && body !== null ? Reflect.get(body, k) : undefined)
   const sections = field('sections')
   const versionId = field('versionId')
-  served.push(`html-edit:${Array.isArray(sections) ? sections.join(',') : ''}:${String(field('instruction'))}`)
+  const instruction = field('instruction')
+  const key = new Headers(init?.headers).get('idempotency-key') ?? ''
+  if (typeof versionId !== 'string' || typeof instruction !== 'string' || !Array.isArray(sections)) {
+    throw new Error('Invalid fixture design request')
+  }
+  const chosen = sections.filter((section): section is string => typeof section === 'string')
+  served.push(`html-edit-attempt:${key}:${versionId}:${chosen.join(',')}:${instruction}`)
+  const receipts = (project.editReceipts ??= new Map())
+  const prior = receipts.get(key)
+  if (prior) return accepted(prior)
+  served.push(`html-edit:${chosen.join(',')}:${instruction}`)
   const id = '00000000-0000-4000-8000-0000000009e1'
-  return new Response(
-    JSON.stringify({
-      taskId: id,
-      state: 'designing',
-      versionId,
-      baseCandidateId: id,
-      sections,
-      shell: false,
-      styles: false,
-    }),
-    { status: 202, headers: { 'content-type': 'application/json' } },
-  )
+  const receipt: DesignEditReceipt = {
+    taskId: id,
+    state: 'designing',
+    versionId,
+    baseCandidateId: id,
+    sections: chosen,
+    shell: false,
+    styles: false,
+  }
+  receipts.set(key, receipt)
+  return accepted(receipt)
 }
+
+const accepted = (receipt: DesignEditReceipt) =>
+  new Response(JSON.stringify(receipt), { status: 202, headers: { 'content-type': 'application/json' } })
 
 /** The project's own writes: its rename (A21), a member leaving it (A22), an admin's host controls (A24). */
 function projectWritten(
@@ -1775,7 +1799,10 @@ function reportsAnswer(project: Project, url: URL) {
   const list = project.cardAhead ? { ...listed, reports: listed.reports.map(ahead) } : listed
   if (!project.reportsElsewhere) return json(list)
   // The other project's report, under the same words and format; listed only when one is left.
-  const theirs = [elsewhereCard(ELSEWHERE.projectId, ELSEWHERE.title)].filter((c) => matchesFilter(c, filter))
+  const alternate = elsewhereCard(ELSEWHERE.projectId, ELSEWHERE.title)
+  const theirs = [{ ...alternate, artifactId: project.reportIdCollision ? REPORT : alternate.artifactId }].filter((c) =>
+    matchesFilter(c, filter),
+  )
   const projects = theirs.length > 0 ? [...list.projects, { ...ELSEWHERE, count: theirs.length }] : list.projects
   const asked = url.searchParams.get('project')
   if (asked === ELSEWHERE.projectId) return json({ reports: theirs, projects, nextCursor: null })
@@ -1812,16 +1839,44 @@ function answerReport(project: Project, method: string, url: URL, init: RequestI
   const listed = versionsOf(project, path)
   if (listed) return listed
   const source = /^\/api\/v1\/sources\/([0-9a-f-]{36})\/content$/.exec(path)?.[1]
-  const text = source ? content(source, project.textTampered, project.pageTampered) : null
+  const text = source ? reportContent(project, source) : null
   if (text) {
     served.push(`content:${source ?? ''}`)
     return textRead(project, text)
   }
   const cited = citedTextRead(REPORT, path)
   if (cited) return cited
-  if (path === `/api/v1/projects/${PROJECT}/native-tasks/${TASK}`) return taskRead(project)
-  if (path === `/api/v1/projects/${PROJECT}/native-tasks/${DESIGN_TASK}`) return designRead(project)
-  return workRead(project, path)
+  return reportTaskRead(project, path) ?? workRead(project, path)
+}
+
+function reportTaskRead(project: Project, path: string): Response | Promise<Response> | null {
+  const base = `/api/v1/projects/${PROJECT}/native-tasks/`
+  if (path === base + TASK) return taskRead(project)
+  if (path === base + DESIGN_TASK) return designRead(project)
+  const receipt = [...(project.editReceipts?.values() ?? [])].find(({ taskId }) => path === base + taskId)
+  if (!receipt) return null
+  return revisionTaskRead(project, receipt)
+}
+
+function revisionTaskRead(project: Project, receipt: DesignEditReceipt): Response | Promise<Response> | null {
+  served.push(`revision-task:${receipt.taskId}`)
+  if (project.revisionTaskFailure === 'forbidden') return refused('Fixture revision task refused')
+  if (project.revisionTaskFailure === 'unavailable') return Response.json(UNAVAILABLE, { status: 503 })
+  const { task, design } = designingTask()
+  if (!design) return null
+  const reply = json({
+    task: { ...task, id: receipt.taskId, actorId: membership.actorId },
+    design: { ...design, mode: 'edit', state: receipt.state, baseVersionId: receipt.versionId },
+    instruction: 'Fixture task text withheld by the revision status UI.',
+    result: null,
+  })
+  const held = project.revisionTaskHeld
+  return held ? new Promise((resolve) => held.push(() => resolve(reply))) : reply
+}
+
+function reportContent(project: Project, source: string) {
+  if (source === revisionPdfSource.sourceId && project.revisionPdf) return revisionPdfSource
+  return content(source, project.textTampered, project.pageTampered)
 }
 
 /** A report's versions (the fixture report's, or the older one's, which Knowledge's cover reads) and its sources. */
@@ -1988,7 +2043,7 @@ const PROPOSAL_READ = new RegExp(`^/api/v1/projects/${PROJECT}/plans/source-revi
  * reply is lost on its way back), so any key it was sent under is found; any other is not.
  */
 function proposalRead(p: NonNullable<Project['proposals']>, key: string): Response {
-  const recorded = p.sent.some((s) => s.key === key)
+  const recorded = p.sent.find((s) => s.key === key)
   p.reads?.push(`${recorded ? 'recorded' : 'not_found'} ${key}`)
   if (!recorded) {
     return new Response(
@@ -1996,7 +2051,10 @@ function proposalRead(p: NonNullable<Project['proposals']>, key: string): Respon
       { status: 422, headers: { 'content-type': 'application/json' } },
     )
   }
-  return new Response(proposalAnswered().body, { status: 200, headers: { 'content-type': 'application/json' } })
+  return new Response(proposalAnswered(recorded.body).body, {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  })
 }
 
 const REVIEW_NOT_ENABLED: SourceReviewAvailability = {
@@ -2367,6 +2425,15 @@ function versionsRead(project: Project): Response {
   }
   served.push(`versions:${String(project.reportVersions)}`)
   const listed = versions(project.reportVersions, project.reportTitle, project.pilot, project.designed, project.madeBy)
+  if (project.revisionPdf) {
+    return json(
+      listed.map((version) =>
+        version.versionNumber === 1
+          ? { ...version, renditions: [...(version.renditions ?? []), revisionPdf] }
+          : version,
+      ),
+    )
+  }
   if (project.madeBy !== 'unknown') return json(listed)
   // A kind no contract names, as an API serving the stored row unchanged would send it: a strict reader refuses it.
   const unknown = JSON.stringify(listed).replace('"kind":"design"', '"kind":"renovation"')
@@ -2384,12 +2451,12 @@ function proposed(p: NonNullable<Project['proposals']>, init: RequestInit | unde
   p.sent.push({ key: new Headers(init?.headers).get('idempotency-key') ?? '', body })
   if (p.how === 'held' && p.sent.length === 1) {
     // Recorded; its answer is on its way until the page lets it go.
-    return new Promise((reply) => p.held?.push((read) => reply(readThen(proposalAnswered(), read))))
+    return new Promise((reply) => p.held?.push((read) => reply(readThen(proposalAnswered(body), read))))
   }
   if (p.how === 'held' && p.sent.length === 2) return Promise.reject(new TypeError('Failed to fetch'))
   if (p.sent.length <= p.lose && p.how === 'lost') return Promise.reject(new TypeError('Failed to fetch'))
   if (p.sent.length <= p.lose) return Promise.resolve(new Response('{"plan":', { status: 200 }))
-  return Promise.resolve(proposalAnswered())
+  return Promise.resolve(proposalAnswered(body))
 }
 
 /**
@@ -2407,17 +2474,20 @@ function readThen(res: Response, read: () => void): Response {
 }
 
 /** Sophia's answer to a proposal: recorded, with its plan, decision and work. */
-function proposalAnswered(): Response {
+function proposalAnswered(body: unknown): Response {
+  const request = body !== null && typeof body === 'object' ? body : {}
+  const goalId: unknown = Reflect.get(request, 'goalId')
+  const goalRevision: unknown = Reflect.get(request, 'goalRevision')
   return new Response(
     JSON.stringify({
-      projectId: proposalId(0),
+      projectId: PROJECT,
       planId: proposalId(1),
       planRevision: 1,
       decisionId: proposalId(2),
       decisionRevision: 1,
       workId: proposalId(3),
-      goalId: proposalId(4),
-      goalRevision: 1,
+      goalId: typeof goalId === 'string' ? goalId : proposalId(4),
+      goalRevision: typeof goalRevision === 'number' ? goalRevision : 1,
       criteriaRef: 'goal:criteria:1',
       manifestSourceId: proposalId(5),
       allowanceUsd: 0.5,

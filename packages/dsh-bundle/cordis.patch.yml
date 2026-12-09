@@ -276,6 +276,18 @@
       config:
         id: sophia-visual-review-v1
         plugins: []
+    # M3 static workflow profiles are selected explicitly by the purpose-bound
+    # native admission. They use the same scoped tooling and renderer as SDD-01.
+    - id: preset-sophia-static-design-v1
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: sophia-static-design-v1
+        plugins: []
+    - id: preset-sophia-static-review-v1
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: sophia-static-review-v1
+        plugins: []
     # WBC-02 source reviewer. Identity only: its three review tools are the
     # bridge's, registered in its own scope.
     - id: preset-sophia-source-review-v1
@@ -349,6 +361,8 @@
           sophia-html-designer-v1: research-sol-medium-v1
           sophia-visual-review-v1: research-sol-medium-v1
           sophia-source-review-v1: source-review-luna-high-v1
+          sophia-static-design-v1: research-sol-medium-v1
+          sophia-static-review-v1: research-sol-medium-v1
         # The research providers' keys, by reference (the unit's research_sources); never an endpoint override.
         sources:
           tavilyKeyEnv: TAVILY_API_KEY

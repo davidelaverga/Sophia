@@ -9,6 +9,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { ownedText } from './download.ts'
 import { reportRead, useReportFence } from './report-read.ts'
+import { reportVersionsKey } from './report-versions.ts'
+import { useReportHtml } from './report-html.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ArtifactVersion, ReportCard } from '@sophia/contracts'
 import { listArtifactVersions } from '../../api/artifacts.ts'
@@ -58,7 +60,7 @@ function useCurrent(card: ReportCard, identity: Identity, near: boolean) {
   // The report's own refusal, wherever it was seen (the pane, a cover, a presentation): nothing read before it shows.
   const refused = useReportFence(card.artifactId)
   const versions = useQuery({
-    queryKey: ['report-versions', card.artifactId, identity.name],
+    queryKey: reportVersionsKey(card.artifactId, identity.name),
     queryFn: reportRead(card.artifactId, () => listArtifactVersions(identity.token, card.artifactId)),
     select: (list: readonly ArtifactVersion[]) => (refused ? undefined : list),
     enabled: near,
@@ -85,14 +87,8 @@ function useCurrent(card: ReportCard, identity: Identity, near: boolean) {
 function useCover(card: ReportCard, identity: Identity, near: boolean): Cover {
   const { version, failed } = useCurrent(card, identity, near)
   const page = renditionOf(version, 'html')
-  const html = useQuery({
-    queryKey: ['report-html', page?.sourceId, identity.name],
-    queryFn: (ctx) => ownedText(identity.token, page?.sourceId ?? '', page?.sha256 ?? '', card.artifactId)(ctx),
-    // Behind the tile's reach too: versions already in the cache (the viewer's) never read an off-screen page.
-    enabled: near && page !== undefined,
-    staleTime: Infinity,
-    retry: retryRead,
-  })
+  // Behind the tile's reach too: versions in the cache never read an off-screen page.
+  const html = useReportHtml(identity, card.artifactId, page, near)
   const text = useQuery({
     queryKey: ['report-text', version?.sourceId, identity.name],
     queryFn: (ctx) =>
