@@ -6,6 +6,7 @@ import type { NativeStaticDesignPreflight, NativeStaticDesignReceipt, NativeStat
 import { DomainError } from '@sophia/domain'
 import { withActor } from '@sophia/persistence'
 import { idempotencyHeader, projectParams, UUID_PATTERN } from './schemas.ts'
+import { staticDesignWorkRoutes } from './static-design-work.ts'
 
 export const NATIVE_STATIC_DESIGN_SCHEMA = `SELECT
   coalesce(has_function_privilege(to_regprocedure('sophia.start_native_static_design(uuid,bigint,uuid,uuid,text,text,boolean)'), 'EXECUTE'), false)
@@ -54,7 +55,13 @@ function startNativeStaticDesign(
   ])
 }
 
-export function nativeStaticDesignRoutes(app: FastifyInstance, pool: pg.Pool, admissions: boolean): void {
+export function nativeStaticDesignRoutes(
+  app: FastifyInstance,
+  pool: pg.Pool,
+  admissions: boolean,
+  workAsks: boolean,
+): void {
+  staticDesignWorkRoutes(app, pool, admissions && workAsks)
   app.get<{ Params: ProjectPath }>(
     `${base}/preflight`,
     { schema: { params: projectParams, response: { 200: { $ref: 'NativeStaticDesignPreflight#' } } } },

@@ -464,7 +464,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
 function registerMissionRoutes(app: FastifyInstance, deps: AppDeps, store: ByteStore | null): void {
   missionRoutes(app, { pool: deps.pool })
-  nativeStaticDesignRoutes(app, deps.pool, deps.nativeStaticDesign === true)
+  nativeStaticDesignRoutes(app, deps.pool, deps.nativeStaticDesign === true, deps.conversations === true)
   nativeStaticDesignRevisionRoutes(app, deps.pool, deps.nativeStaticDesign === true)
   if (deps.founderBuildHandoff === true) founderBuildRoutes(app, { pool: deps.pool, store })
   managedExploreRoutes(app, {

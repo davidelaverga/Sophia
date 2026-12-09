@@ -1,0 +1,190 @@
+{
+  "id": "A80",
+  "goal": "M3-DTB",
+  "title": "Explicit static design questions in Work",
+  "why": [
+    "Scope the question to one admitted design request and an explicitly viewed version.",
+    "Use the existing Work reply route after a separate evidence-egress qualification.",
+    "An eligible related revision has its own explicit Work egress and remains distinct from the version being read."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/StaticDesignWorkAvailability",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "relatedRevisionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["available"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/StaticDesignWorkQuestion",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "viewedVersionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "relatedRevisionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["conversationId", "viewedVersionId", "relatedRevisionId", "text"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1native-static-designs~1{requestId}~1question",
+      "value": {
+        "get": {
+          "tags": ["NativeStaticDesign"],
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "requestId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "conversationId",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "viewedVersionId",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "operationId": "readStaticDesignWorkAsk",
+          "summary": "Check an exact design question in an existing Work conversation",
+          "responses": {
+            "200": {
+              "description": "Recorded under this actor and exact request",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/StaticDesignWorkAvailability"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "post": {
+          "tags": ["NativeStaticDesign"],
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "requestId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            }
+          ],
+          "operationId": "askStaticDesignWork",
+          "summary": "Ask Sophia in an existing Work conversation about one selected design",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaticDesignWorkQuestion"
+                }
+              }
+            }
+          },
+          "responses": {
+            "202": {
+              "description": "Recorded under this actor and exact request",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ConversationMessageSent"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

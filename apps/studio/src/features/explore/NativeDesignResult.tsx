@@ -11,6 +11,7 @@ import type { Identity } from '../../app/dev-identity.ts'
 import type { HeldAt } from '../../app/held-in-tab.ts'
 import { NativeDesignPreview } from './NativeDesignPreview.tsx'
 import { nativeDesignOutcome } from './native-design-outcome.ts'
+import { NativeDesignWorkQuestion } from './NativeDesignWorkQuestion.tsx'
 
 export interface DesignReading {
   receiptId: string | null
@@ -90,6 +91,35 @@ function statusOf(run: ReturnType<typeof useDesignTasks>) {
   return nativeDesignOutcome(research?.task.state, research?.research?.html, design?.state)
 }
 
+function designQuestion(
+  { identity, projectId, receipt, visible }: Props,
+  versionId: string | null,
+  versionNumber?: number,
+): ReactNode {
+  return (
+    <NativeDesignWorkQuestion {...{ identity, projectId, versionId, versionNumber, visible }} requestId={receipt.id} />
+  )
+}
+
+function currentQuestion(
+  props: Props,
+  run: ReturnType<typeof useDesignTasks>,
+  published: string | undefined,
+  terminal: boolean,
+) {
+  const { root, child, research } = run
+  const canAsk =
+    !published &&
+    !terminal &&
+    !!research &&
+    !root.refused &&
+    !child.refused &&
+    !root.query.isError &&
+    !child.query.isError
+  if (!canAsk) return null
+  return props.askAbout ? props.askAbout(null) : designQuestion(props, null)
+}
+
 export function NativeDesignResult(props: Props) {
   const { receipt, onClear } = props
   const run = useDesignTasks(props)
@@ -107,6 +137,7 @@ export function NativeDesignResult(props: Props) {
         {receipt.resource.payerLabel} · {receipt.resource.currency} {receipt.resource.capUsd} cap
       </p>
       <p role="status">{status.message}</p>
+      {currentQuestion(props, run, published ?? undefined, status.clear)}
       {published && run.artifactId && <PublishedDesign {...props} artifactId={run.artifactId} versionId={published} />}
       {status.clear && (
         <button className="text-button" type="button" disabled={!run.current()} onClick={clear}>
@@ -117,17 +148,8 @@ export function NativeDesignResult(props: Props) {
   )
 }
 
-function PublishedDesign({
-  projectId,
-  identity,
-  visible,
-  at,
-  receipt,
-  artifactId,
-  versionId,
-  reading,
-  askAbout,
-}: Props & { artifactId: string; versionId: string }) {
+function PublishedDesign(props: Props & { artifactId: string; versionId: string }) {
+  const { projectId, identity, visible, at, receipt, artifactId, versionId, reading, askAbout } = props
   const refused = useReportFence(artifactId)
   const list = useQuery({
     queryKey: ['report-versions', artifactId, 'native-static-design', at.account],
@@ -150,7 +172,12 @@ function PublishedDesign({
   return (
     <NativeDesignPreview
       key={artifactId}
-      {...{ initial, versions, identity, at, visible, askAbout }}
+      {...{ initial, versions, identity, at, visible }}
+      askAbout={
+        askAbout ??
+        ((selectedId) =>
+          designQuestion(props, selectedId, versions.find((item) => item.id === selectedId)?.versionNumber))
+      }
       requestId={receipt.id}
       brief={receipt.brief}
       open={reading.receiptId === receipt.id}

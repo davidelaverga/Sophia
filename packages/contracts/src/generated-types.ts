@@ -453,6 +453,8 @@ export type NativeStaticDesignRevisionQuote = { "feedbackId": string; "briefRevi
 export type NativeStaticDesignRevisionStart = { "feedbackId": string; "briefRevision": number; "decisionId": string; "grantId": string; "termsId": string; };
 export type NativeStaticDesignRevisionPreflight = { "state": "unavailable"; } | { "state": "ready"; "brief": NativeStaticDesignBrief; "resource": NativeStaticDesignResource; "termsId": string; "feedbackId": string; "target": NativeStaticDesignFeedbackTarget; };
 export type NativeStaticDesignRevisionReceipt = { "id": string; "taskId": string; "brief": NativeStaticDesignBrief; "sourceDigest": string; "policies": { "craft": "static-workflow-directions-v1"; "review": "static-workflow-review-v1"; }; "resource": NativeStaticDesignResource; "termsId": string; "baseRequestId": string; "feedbackId": string; "target": NativeStaticDesignFeedbackTarget; };
+export type StaticDesignWorkAvailability = { "available": boolean; "relatedRevisionId"?: string; };
+export type StaticDesignWorkQuestion = { "conversationId": string; "viewedVersionId": string | null; "text": string; "relatedRevisionId": string | null; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -708,4 +710,6 @@ export interface Operations {
   "getNativeStaticDesignRevisionPreflight": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revision-preflight"; request: NativeStaticDesignRevisionQuote; response: NativeStaticDesignRevisionPreflight; };
   "startNativeStaticDesignRevision": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revisions"; request: NativeStaticDesignRevisionStart; response: NativeStaticDesignRevisionReceipt; };
   "getNativeStaticDesignRevision": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revisions/{revisionId}"; request: undefined; response: NativeStaticDesignRevisionReceipt; };
+  "readStaticDesignWorkAsk": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: undefined; response: StaticDesignWorkAvailability; };
+  "askStaticDesignWork": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: StaticDesignWorkQuestion; response: ConversationMessageSent; };
 }
