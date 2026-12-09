@@ -278,6 +278,12 @@
 .menu.resource-sort-menu {
   min-width: 100%;
 }
+/* The Resources room row bounds the list. In a short viewport the menu scrolls within that list's visible area. */
+main:has(+ .resource-room-row) .menu.resource-sort-menu {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  animation: none;
+}
 .resource-sort-label {
   font-family: var(--mono);
   font-size: var(--type-small);
@@ -2263,4 +2269,83 @@
 .resource-tile[data-catalog] .resource-tile-host {
   letter-spacing: normal;
   text-transform: none;
+}
+
+.resource-choices {
+  display: grid;
+  gap: 16px;
+  margin-block: 14px;
+}
+.resource-choices section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.resource-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 10px 20px;
+}
+.resource-choices :is(h3, h4, p, dl, dd) {
+  margin: 0;
+}
+.resource-choice-grid dl {
+  margin-block: 5px;
+}
+.resource-choice-grid dl div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+.resource-choices :is(p, dt, small) {
+  color: var(--text-2);
+}
+.resource-choices :is(p, dd) {
+  overflow-wrap: anywhere;
+}
+.resource-choices button {
+  justify-self: start;
+}
+
+/* The narrow Resources list scrolls above a reserved row for the existing room controls and notes. */
+#root:has(> :not([hidden]) > .shell > .resource-room-row) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+#root > :not([hidden]):has(> .shell > .resource-room-row),
+.shell:has(> .resource-room-row) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.shell:has(> .resource-room-row) > .topbar {
+  flex: none;
+}
+main:has(+ .resource-room-row) {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 24px;
+}
+.resource-room-row {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding: 8px var(--gutter) var(--floor);
+}
+.resource-room-row .mini-dock {
+  position: relative;
+  inset: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+  animation: none;
+}
+.resource-room-row .mini-dock .dock-notes {
+  position: static;
+  flex-basis: 100%;
+  width: auto;
+  max-width: none;
 }
