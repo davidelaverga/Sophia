@@ -435,27 +435,292 @@ test('keeps B1 feedback and reconciles the original confirmed revision request a
   expect(state.starts).toHaveLength(3)
   expect(state.starts[1]).toEqual(state.starts[2])
   await expect(design.getByLabel('Displayed version').locator('option')).toHaveCount(1)
-  await showPublishedRevision(page, state)
+  await showPublishedRevision(page, state, testInfo.outputPath('revision-published-while-viewing-b1.png'))
 })
 
-async function showPublishedRevision(page: Page, state: Awaited<ReturnType<typeof revisionFixture>>['state']) {
+async function showPublishedRevision(
+  page: Page,
+  state: Awaited<ReturnType<typeof revisionFixture>>['state'],
+  screenshot: string,
+) {
   state.published = true
   await page.reload()
   await openBrief(page, true)
   const document = await preview(page)
   await feedback(page, 2)
   const design = workspace(page)
-  await expect(design.getByText('Revision · The static design was published.')).toBeVisible()
+  const stillOnB1 = design.getByText('Revision published. You’re still viewing version 2.')
   const select = design.getByLabel('Displayed version')
+  await expect(select.locator('option:checked')).toHaveText('Version 2')
+  await expect(stillOnB1).toBeVisible()
+  await stillOnB1.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: screenshot })
   await select.selectOption({ label: 'Version 3' })
   await expect(document.getByText(`B2: ${draft}`)).toBeVisible()
   await expect(design.getByLabel('Saved feedback')).toHaveCount(0)
+  await expect(stillOnB1).toHaveCount(0)
   await select.selectOption({ label: 'Version 2' })
   await feedback(page, 2)
+  await expect(stillOnB1).toBeVisible()
   await expect(design.getByRole('paragraph').filter({ hasText: draft })).toHaveText(draft)
   expect(state.saves).toHaveLength(1)
   expect(state.starts).toHaveLength(3)
 }
+
+async function saveFeedbackComment(design: Locator, sectionId: string, text: string) {
+  await design.getByRole('combobox', { name: 'Section', exact: true }).selectOption(sectionId)
+  await design.getByRole('textbox', { name: 'Change to make' }).fill(text)
+  await design.getByRole('button', { name: 'Save feedback', exact: true }).click()
+}
+
+async function openTwoSavedComments(page: Page) {
+  const { base, state } = await revisionFixture(page)
+  const design = workspace(page)
+  const picked = design.getByLabel('Saved feedback').locator('option:checked')
+  await page.goto(reviewPath)
+  await openBrief(page)
+  await accept(page)
+  await preview(page)
+  const words = await feedback(page, 2)
+  await saveFeedbackComment(design, 'handover', 'Keep the vessel acknowledgment visible.')
+  await expect(picked).toHaveText('Vessel handover · Keep the vessel acknowledgment visible.')
+  await saveFeedbackComment(design, 'shore-first', 'Move queue timing into the opening.')
+  const secondText = 'A · Shore queue first · Move queue timing into the opening.'
+  await expect(picked).toHaveText(secondText)
+  await expect(words).toHaveValue('')
+
+  base.replacementBrief = true
+  await page.reload()
+  await openBrief(page, true)
+  await preview(page)
+  await feedback(page, 2)
+  await expect(picked).toHaveText(secondText)
+  const [first, second] = [...state.keptFeedback.values()]
+  if (!first || !second) throw new Error('need two verified feedback receipts')
+  return { state, design, first, second }
+}
+
+for (const replay of [false, true]) {
+  const phase = replay ? 'an original-key replay' : 'a delayed acknowledgment'
+  test(`quotes the newest or just saved B1 feedback and keeps a later pick through ${phase}`, async ({ page }) => {
+    const { state, design, first, second } = await openTwoSavedComments(page)
+    const saved = design.getByLabel('Saved feedback')
+    const section = design.getByRole('combobox', { name: 'Section', exact: true })
+    const words = design.getByRole('textbox', { name: 'Change to make' })
+    const check = design.getByRole('button', { name: 'Check revision terms' })
+    const startRevision = design.getByRole('button', { name: 'Start static revision' })
+    const confirmRevision = design.getByRole('checkbox', { name: 'Use these revision terms' })
+    await check.click()
+    await expect(confirmRevision).toBeVisible()
+    expect(state.quotes.at(-1)).toMatchObject({ feedbackId: second.id })
+    await confirmRevision.check()
+
+    // Choosing an existing comment requires fresh terms. A subsequent free save selects its acknowledgment.
+    await saved.selectOption(first.id)
+    await expect.poll(() => state.quotes.at(-1)).toMatchObject({ feedbackId: first.id })
+    await expect(confirmRevision).toBeVisible()
+    await expect(confirmRevision).not.toBeChecked()
+    await saveFeedbackComment(design, 'shore-first', 'Put assignment order above the notes.')
+    await expect(saved.locator('option:checked')).toHaveText(
+      'A · Shore queue first · Put assignment order above the notes.',
+    )
+    const third = [...state.keptFeedback.values()][2]
+    if (!third) throw new Error('need the newly saved feedback receipt')
+    await expect.poll(() => state.quotes.at(-1)).toMatchObject({ feedbackId: third.id })
+    await expect(confirmRevision).toBeVisible()
+    await expect(confirmRevision).not.toBeChecked()
+
+    const release = Promise.withResolvers<void>()
+    if (replay) state.loseFeedbackReply = true
+    else state.feedbackGate = release.promise
+    await saveFeedbackComment(design, 'handover', 'Keep the vessel handover note separate.')
+    await expect.poll(() => state.saves.length).toBe(4)
+    if (replay) await expect(design.getByText('Not confirmed.', { exact: true })).toBeVisible()
+    else await expect(design.getByText('Saving feedback…', { exact: true })).toBeVisible()
+    await saved.selectOption(first.id)
+    await section.selectOption('shore-first')
+    const later = 'Let the shore analyst review the assignment note.'
+    await words.fill(later)
+    if (replay) await design.getByRole('button', { name: 'Check original feedback' }).click()
+    else release.resolve()
+    await expect(design.getByRole('button', { name: 'Save feedback', exact: true })).toBeEnabled()
+    await expect(saved.locator('option')).toHaveCount(4)
+    expect(state.saves).toHaveLength(replay ? 5 : 4)
+    if (replay) expect(state.saves[4]).toEqual(state.saves[3])
+    expect(state.keptFeedback.size).toBe(4)
+    await expect(saved).toHaveValue(first.id)
+    await expect(words).toHaveValue(later)
+    await expect(section).toHaveValue('shore-first')
+
+    await check.click()
+    await expect(confirmRevision).not.toBeChecked()
+    await confirmRevision.check()
+    await startRevision.click()
+    await expect(design.getByText('Revision · The accepted request is queued.')).toBeVisible()
+    expect(state.quotes.at(-1)).toMatchObject({ feedbackId: first.id })
+    expect(state.starts).toHaveLength(1)
+    expect(state.starts[0]?.body).toMatchObject({ feedbackId: first.id })
+    expect(state.receipt?.target).toEqual(first.target)
+    await expect(words).toHaveValue(later)
+  })
+}
+
+async function reopenFeedbackFromHome(page: Page) {
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await expect(workspace(page)).toHaveCount(0)
+  await page.goBack()
+  await openBrief(page, true)
+  await preview(page)
+  await feedback(page, 2)
+}
+
+for (const replay of [false, true]) {
+  const phase = replay ? 'retrying the original save' : 'receiving the delayed acknowledgment'
+  test(`returns from Home with the pending feedback choice before ${phase}`, async ({ page }) => {
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, 'SpeechRecognition')
+    })
+    const { state, design, first } = await openTwoSavedComments(page)
+    const saved = design.getByLabel('Saved feedback')
+    const section = design.getByRole('combobox', { name: 'Section', exact: true })
+    const words = design.getByRole('textbox', { name: 'Change to make' })
+    const later = 'Please leave the new assignment draft with the shore team.'
+    const release = Promise.withResolvers<void>()
+    if (replay) state.loseFeedbackReply = true
+    else state.feedbackGate = release.promise
+    await saveFeedbackComment(design, 'handover', 'Replace the vessel label for the third comment.')
+    const holding = replay ? 'Not confirmed.' : 'Saving feedback…'
+    await expect(design.getByText(holding, { exact: true })).toBeVisible()
+    await saved.selectOption(first.id)
+    await section.selectOption('shore-first')
+    await words.fill(later)
+
+    await reopenFeedbackFromHome(page)
+    await expect(saved).toHaveValue(first.id)
+    await expect(design.getByText(holding, { exact: true })).toBeVisible()
+    if (replay) {
+      state.feedbackGate = release.promise
+      await design.getByRole('button', { name: 'Check original feedback' }).click()
+      await expect.poll(() => state.saves.length).toBe(4)
+      expect(state.saves[2]).toEqual(state.saves[3])
+    }
+    const refreshed = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' && response.url().endsWith('/feedback') && response.status() === 200,
+    )
+    release.resolve()
+    await refreshed
+    await expect(saved.locator('option')).toHaveCount(3)
+    await expect(saved).toHaveValue(first.id)
+    await expect(section).toHaveValue('shore-first')
+    await expect(words).toHaveValue(later)
+    await design.getByRole('button', { name: 'Check revision terms' }).click()
+    await expect(design.getByRole('checkbox', { name: 'Use these revision terms' })).toBeVisible()
+    expect(state.quotes.at(-1)).toMatchObject({ feedbackId: first.id })
+    expect(state.starts).toHaveLength(0)
+    expect(state.saves).toHaveLength(replay ? 4 : 3)
+    expect(state.keptFeedback.size).toBe(3)
+
+    // Once that pending save is settled, an ordinary reopen defaults to the newest authorized entry.
+    await reopenFeedbackFromHome(page)
+    await expect(saved.locator('option:checked')).toHaveText(
+      'Vessel handover · Replace the vessel label for the third comment.',
+    )
+    await expect(words).toHaveValue(later)
+  })
+}
+
+async function fillTabStorage(page: Page) {
+  const size = await page.evaluate(() => {
+    let fits = 0
+    let upper = 16 * 1024 * 1024
+    while (fits < upper) {
+      const length = Math.ceil((fits + upper) / 2)
+      try {
+        sessionStorage.setItem('synthetic-other-tab-state', 'x'.repeat(length))
+        fits = length
+      } catch (error) {
+        if (!(error instanceof DOMException) || error.name !== 'QuotaExceededError') throw error
+        upper = length - 1
+      }
+    }
+    return fits
+  })
+  expect(size).toBeGreaterThan(0)
+}
+
+test('retains the current feedback choice when pending selection hits tab storage quota', async ({ page }) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, 'SpeechRecognition')
+  })
+  const { state, design, first, second } = await openTwoSavedComments(page)
+  const recoverable = Promise.withResolvers<void>()
+  const saved = design.getByLabel('Saved feedback')
+  state.feedbackGate = recoverable.promise
+  await saveFeedbackComment(design, 'handover', 'Keep the third handover label by the vessel note.')
+  await expect(design.getByText('Saving feedback…', { exact: true })).toBeVisible()
+  await expect(saved).toHaveValue(second.id)
+  await fillTabStorage(page)
+  try {
+    await saved.selectOption(first.id)
+    await expect(design.getByText('This tab couldn’t keep that feedback choice.')).toBeVisible()
+    await expect(saved).toHaveValue(second.id)
+  } finally {
+    await page.evaluate(() => sessionStorage.removeItem('synthetic-other-tab-state'))
+  }
+  const section = design.getByRole('combobox', { name: 'Section', exact: true })
+  const words = design.getByRole('textbox', { name: 'Change to make' })
+  const later = 'Keep the amended shore draft intact.'
+  await section.selectOption('shore-first')
+  await words.fill(later)
+  await reopenFeedbackFromHome(page)
+  recoverable.resolve()
+  const third = [...state.keptFeedback.values()][2]
+  if (!third) throw new Error('need the third feedback receipt')
+  await expect(saved).toHaveValue(third.id)
+  await expect(design.getByRole('button', { name: 'Save feedback', exact: true })).toBeEnabled()
+  await expect(section).toHaveValue('shore-first')
+  await expect(words).toHaveValue(later)
+  await design.getByRole('button', { name: 'Check revision terms' }).click()
+  await expect(design.getByRole('checkbox', { name: 'Use these revision terms' })).toBeVisible()
+  expect(state.quotes).toEqual([expect.objectContaining({ feedbackId: third.id })])
+  expect(state.starts).toHaveLength(0)
+})
+
+test('withholds a pending choice missing from the fresh authorized feedback list', async ({ page }) => {
+  const { state, design, first } = await openTwoSavedComments(page)
+  const saved = design.getByLabel('Saved feedback')
+  state.loseFeedbackReply = true
+  await saveFeedbackComment(design, 'handover', 'Keep the third handover label by the vessel note.')
+  await expect(design.getByText('Not confirmed.', { exact: true })).toBeVisible()
+  await saved.selectOption(first.id)
+  await page.route('**/feedback', (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const allowed = [...state.keptFeedback.values()].filter((item) => item.id !== first.id).toReversed()
+    return route.fulfill({ json: allowed })
+  })
+  await page.reload()
+  await openBrief(page, true)
+  await preview(page)
+  await feedback(page, 2)
+  await expect(saved.locator('option')).toHaveCount(2)
+  await expect(saved.locator('option:checked')).toHaveText(
+    'Vessel handover · Keep the third handover label by the vessel note.',
+  )
+  await design.getByRole('button', { name: 'Check original feedback' }).click()
+  await expect(design.getByRole('button', { name: 'Check original feedback' })).toHaveCount(0)
+  await design.getByRole('button', { name: 'Check revision terms' }).click()
+  await expect(design.getByRole('checkbox', { name: 'Use these revision terms' })).toBeVisible()
+  const third = [...state.keptFeedback.values()][2]
+  if (!third) throw new Error('need the latest authorized feedback receipt')
+  expect(state.quotes.at(-1)).toMatchObject({ feedbackId: third.id })
+  expect(
+    state.quotes.some(
+      (quote) => typeof quote === 'object' && quote !== null && Reflect.get(quote, 'feedbackId') === first.id,
+    ),
+  ).toBe(false)
+  expect(state.saves[2]).toEqual(state.saves[3])
+})
 
 test('recovers the late original receipt after Home and checks access before exposing it', async ({ page }) => {
   const fixture = await finch(page)

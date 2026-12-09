@@ -21,7 +21,7 @@ import {
   type HeldFeedback,
 } from './native-design-followup-tab.ts'
 import { statusOf, useDesignTasks } from './native-design-progress.ts'
-import { useNativeDesignFeedback } from './useNativeDesignFeedback.ts'
+import { useNativeDesignFeedback, type FeedbackSaved } from './useNativeDesignFeedback.ts'
 import { followUpAt, useNativeDesignRevision } from './useNativeDesignRevision.ts'
 
 interface Props {
@@ -35,17 +35,32 @@ interface Props {
   draft: FeedbackDraftWords & { sectionId: string }
   sections: readonly PageSection[]
   clearDraft: (submitted: HeldFeedback) => void
+  viewedVersion: string
 }
 
 export function NativeDesignFollowUp(props: Props) {
   const { at, scope, target, visible, draft, clearDraft, sections } = props
   const feedback = useNativeDesignFeedback({ at: followUpAt(at, scope.requestId, 'feedback'), scope, target, visible })
+  const [picked, pick] = useState(() => feedback.restored)
+  // The server lists the most recently saved feedback first.
+  const selected = feedback.items.find((item) => item.id === picked?.id) ?? feedback.items[0]
+  const choose = (id: string) => {
+    const choice = feedback.choose(id)
+    if (choice) pick(choice)
+  }
+  const saved: FeedbackSaved = (submitted, received) => {
+    clearDraft(submitted)
+    pick((current) =>
+      current?.pendingKey === submitted.key ? current : { id: submitted.pickedFeedbackId ?? received.id },
+    )
+  }
   if (!visible || feedback.refused) return null
   const valid = sections.some((section) => section.id === draft.sectionId)
   return (
     <div className="native-design-follow-up">
-      <SaveFeedback {...{ feedback, valid, target, draft, clearDraft }} />
-      <SavedFeedback {...props} items={feedback.items} />
+      <SaveFeedback {...{ feedback, valid, target, draft, saved }} />
+      {feedback.unkeptChoice && <p role="status">This tab couldn’t keep that feedback choice.</p>}
+      <SavedFeedback {...props} items={feedback.items} feedback={selected} choose={choose} />
     </div>
   )
 }
@@ -57,9 +72,10 @@ function SaveFeedback({
   valid,
   target,
   draft,
-  clearDraft,
-}: Pick<Props, 'target' | 'draft' | 'clearDraft'> & {
+  saved,
+}: Pick<Props, 'target' | 'draft'> & {
   feedback: Feedback
+  saved: FeedbackSaved
   valid: boolean
 }) {
   if (feedback.record.kind === 'blocked') return <p role="status">This tab can’t recover the original feedback.</p>
@@ -69,7 +85,7 @@ function SaveFeedback({
     ) : (
       <>
         <p role="status">Not confirmed.</p>
-        <button type="button" className="text-button" onClick={() => feedback.retry(clearDraft)}>
+        <button type="button" className="text-button" onClick={() => feedback.retry(saved)}>
           Check original feedback
         </button>
       </>
@@ -94,7 +110,7 @@ function SaveFeedback({
           feedback.save(
             { target: { ...target, sectionId: draft.sectionId }, text },
             { words: draft.words, ...(draft.editId ? { editId: draft.editId } : {}) },
-            clearDraft,
+            saved,
           )
         }
       >
@@ -104,16 +120,20 @@ function SaveFeedback({
   )
 }
 
-function SavedFeedback(props: Props & { items: readonly NativeStaticDesignFeedback[] }) {
-  const { items, sections } = props
-  const [picked, pick] = useState<string | null>(null)
-  const feedback = items.find((item) => item.id === picked) ?? items.at(-1)
+function SavedFeedback(
+  props: Props & {
+    items: readonly NativeStaticDesignFeedback[]
+    feedback: NativeStaticDesignFeedback | undefined
+    choose: (id: string) => void
+  },
+) {
+  const { items, sections, feedback, choose } = props
   return (
     <>
       {items.length > 0 && (
         <label className="native-design-select">
           Saved feedback
-          <select value={feedback?.id} onChange={(event) => pick(event.target.value)}>
+          <select value={feedback?.id} onChange={(event) => choose(event.target.value)}>
             {items.map((item) => (
               <option key={item.id} value={item.id}>
                 {sections.find((section) => section.id === item.target.sectionId)?.label ?? item.target.sectionId}
@@ -227,11 +247,11 @@ function RevisionTerms({ state, brief }: { state: RevisionState; brief: MissionF
 }
 
 function RevisionStatus(
-  props: Pick<Props, 'at' | 'scope' | 'actorId' | 'identity' | 'visible' | 'target'> & {
+  props: Pick<Props, 'at' | 'scope' | 'actorId' | 'identity' | 'visible' | 'target' | 'viewedVersion'> & {
     receipt: NativeStaticDesignRevisionReceipt
   },
 ) {
-  const { at, scope, actorId, identity, visible, target, receipt } = props
+  const { at, scope, actorId, identity, visible, target, receipt, viewedVersion } = props
   const client = useQueryClient()
   const run = useDesignTasks({ at, projectId: scope.projectId, actorId, identity, visible, receipt })
   const version =
@@ -245,7 +265,7 @@ function RevisionStatus(
         exact: true,
       })
   }, [at.account, client, target.artifactId, version])
-  const status =
-    run.design?.state === 'published' && !version ? 'The revision result is unavailable.' : statusOf(run).message
+  if (version) return <p role="status">Revision published. You’re still viewing {viewedVersion}.</p>
+  const status = run.design?.state === 'published' ? 'The revision result is unavailable.' : statusOf(run).message
   return <p role="status">Revision · {status}</p>
 }

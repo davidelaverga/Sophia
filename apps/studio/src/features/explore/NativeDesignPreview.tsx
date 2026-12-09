@@ -258,8 +258,11 @@ function feedbackActions({
     renditionSha256: rendition.sha256,
   }
   const brief = currentBrief && currentBrief.revision > base.brief.revision ? currentBrief : null
+  const viewedVersion = versionName(version).toLowerCase()
   return (draft, clearDraft) => (
-    <NativeDesignFollowUp {...{ at, identity, scope, target, visible, actorId, brief, sections, draft, clearDraft }} />
+    <NativeDesignFollowUp
+      {...{ at, identity, scope, target, visible, actorId, brief, sections, draft, clearDraft, viewedVersion }}
+    />
   )
 }
 

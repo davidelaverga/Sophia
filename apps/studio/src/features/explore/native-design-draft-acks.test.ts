@@ -104,3 +104,27 @@ it('validates the wire limit before trimming and recovers Unicode whitespace acc
     assert.deepEqual(feedbackTab(withDraft), withDraft)
   }
 })
+
+it('retains a valid pending feedback choice as local metadata while preserving the original wire body', () => {
+  const id = '10000000-0000-4000-8000-000000000001'
+  const chosen = '10000000-0000-4000-8000-000000000002'
+  const hash = 'a'.repeat(64)
+  const original: HeldFeedback = {
+    kind: 'pending',
+    key: id,
+    body: {
+      text: 'Keep the earlier vessel instruction.',
+      target: {
+        artifactId: id,
+        versionId: id,
+        sourceDigest: hash,
+        sourceSha256: hash,
+        renditionSourceId: id,
+        renditionSha256: hash,
+        sectionId: 'earlier-section',
+      },
+    },
+  }
+  assert.deepEqual(feedbackTab({ ...original, pickedFeedbackId: chosen }), { ...original, pickedFeedbackId: chosen })
+  assert.deepEqual(feedbackTab({ ...original, pickedFeedbackId: 'unreadable choice' }), original)
+})

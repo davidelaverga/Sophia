@@ -18,6 +18,7 @@ export interface HeldFeedback {
   key: string
   body: NativeStaticDesignFeedbackStart
   draft?: FeedbackDraftWords
+  pickedFeedbackId?: string
 }
 
 export interface PendingRevision {
@@ -102,7 +103,14 @@ export function feedbackTab(value: unknown): HeldFeedback | null {
   const canonical = canonicalFeedbackBody(text)
   if (canonical === null) return null
   const draft = submittedDraft(prop(value, 'draft'), canonical)
-  return { kind: 'pending', key, body: { target, text }, ...(draft ? { draft } : {}) }
+  const pickedFeedbackId = prop(value, 'pickedFeedbackId')
+  return {
+    kind: 'pending',
+    key,
+    body: { target, text },
+    ...(draft ? { draft } : {}),
+    ...(uuid(pickedFeedbackId) ? { pickedFeedbackId } : {}),
+  }
 }
 
 function boundBrief(value: unknown): NativeStaticDesignBrief | null {

@@ -43,6 +43,7 @@ interface State {
   published: boolean
   changed: boolean
   saves: Call[]
+  quotes: unknown[]
   starts: Call[]
 }
 
@@ -52,11 +53,20 @@ const invalid = (route: Route, status: number, code: string) =>
     json: { code, message: 'Revision fixture refusal', requestId: revisionId, retry: 'never' },
   })
 
+function feedbackSection(body: object) {
+  const target: unknown = Reflect.get(body, 'target')
+  if (typeof target !== 'object' || target === null) throw new Error('need the feedback target')
+  const sectionId: unknown = Reflect.get(target, 'sectionId')
+  if (sectionId !== 'handover' && sectionId !== 'shore-first') throw new Error('need a checked fixture section')
+  return sectionId
+}
+
 async function keep(route: Route, state: State, sourceDigest: string) {
   const request = route.request()
   const body: unknown = request.postDataJSON()
   if (typeof body !== 'object' || body === null) throw new Error('need the feedback body')
   const text: unknown = Reflect.get(body, 'text')
+  const sectionId = feedbackSection(body)
   if (typeof text !== 'string') throw new Error('need feedback text')
   const received = { key: request.headers()['idempotency-key'], body }
   state.saves.push(received)
@@ -67,16 +77,16 @@ async function keep(route: Route, state: State, sourceDigest: string) {
     sourceSha256: b1.sourceHash,
     renditionSourceId: rendition.sourceId,
     renditionSha256: rendition.sha256,
-    sectionId: 'handover',
+    sectionId,
   }
   expect(body).toEqual({ target, text })
   if (!received.key) throw new Error('need the feedback idempotency key')
   const kept = state.keptFeedback.get(received.key) ?? {
     id: state.keptFeedback.size === 0 ? feedbackId : key(274 + state.keptFeedback.size),
     baseRequestId,
-    target: { ...target, sectionSha256: sha('Exact B1 Fixture Section') },
+    target: { ...target, sectionSha256: sha(sectionId) },
     text,
-    createdAt: '2026-12-08T10:00:00Z',
+    createdAt: new Date(Date.UTC(2026, 11, 8, 10, 0, state.keptFeedback.size)).toISOString(),
   }
   state.keptFeedback.set(received.key, kept)
   state.feedback ??= kept
@@ -90,15 +100,16 @@ async function keep(route: Route, state: State, sourceDigest: string) {
 
 type Base = Awaited<ReturnType<typeof finch>>
 
-function terms(state: State, base: Base) {
+function terms(state: State, base: Base, id: unknown) {
   const resource = base.saved?.resource
-  if (!state.feedback || !base.replacementBrief || !resource) return { state: 'unavailable' } as const
+  const selected = [...state.keptFeedback.values()].find((item) => item.id === id)
+  if (!selected || !base.replacementBrief || !resource) return { state: 'unavailable' } as const
   return {
     state: 'ready',
-    termsId: (state.changed ? '4' : '5').repeat(64),
+    termsId: sha(JSON.stringify([selected.id, selected.target, state.changed])),
     brief,
-    feedbackId,
-    target: state.feedback.target,
+    feedbackId: selected.id,
+    target: selected.target,
     resource: { ...resource, capUsd: state.changed ? '3.500000' : '1.500000' },
   } as const
 }
@@ -108,11 +119,11 @@ function start(route: Route, state: State, base: Base) {
   const body: unknown = request.postDataJSON()
   if (typeof body !== 'object' || body === null) throw new Error('need the revision body')
   state.starts.push({ key: request.headers()['idempotency-key'], body })
-  const ready = terms(state, base)
+  const ready = terms(state, base, Reflect.get(body, 'feedbackId'))
   if (ready.state !== 'ready' || !base.saved) return invalid(route, 503, 'unavailable')
   if (Reflect.get(body, 'termsId') !== ready.termsId) return invalid(route, 409, 'native_design_terms_changed')
   expect(body).toEqual({
-    feedbackId,
+    feedbackId: ready.feedbackId,
     briefRevision: brief.revision,
     decisionId: brief.decisionId,
     grantId: ready.resource.grantId,
@@ -128,7 +139,7 @@ function start(route: Route, state: State, base: Base) {
     sourceDigest: sha('Revised Finch source package'),
     target: ready.target,
     baseRequestId,
-    feedbackId,
+    feedbackId: ready.feedbackId,
   }
   if (state.loseReply) {
     state.loseReply = false
@@ -189,6 +200,7 @@ export async function revisionFixture(page: Page) {
     published: false,
     changed: false,
     saves: [],
+    quotes: [],
     starts: [],
   }
   await page.route(
@@ -200,7 +212,19 @@ export async function revisionFixture(page: Page) {
         if (request.method() === 'GET') return route.fulfill({ json: [...state.keptFeedback.values()].toReversed() })
         if (base.saved) return keep(route, state, base.saved.sourceDigest)
       }
-      if (path === `${address}/revision-preflight`) return route.fulfill({ json: terms(state, base) })
+      if (path === `${address}/revision-preflight`) {
+        const body: unknown = request.postDataJSON()
+        if (typeof body !== 'object' || body === null) throw new Error('need the preflight body')
+        state.quotes.push(body)
+        const ready = terms(state, base, Reflect.get(body, 'feedbackId'))
+        if (ready.state === 'ready')
+          expect(body).toEqual({
+            feedbackId: ready.feedbackId,
+            briefRevision: brief.revision,
+            decisionId: brief.decisionId,
+          })
+        return route.fulfill({ json: ready })
+      }
       if (path === `${address}/revisions`) return start(route, state, base)
       const item = reads(path, state)
       return item === undefined ? route.fallback() : route.fulfill({ json: item })
