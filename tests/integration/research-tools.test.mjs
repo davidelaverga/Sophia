@@ -36,9 +36,12 @@ test('a research attempt reads its task, writes a draft and pays for each model 
       ['sophia-research-md-v1', 'research-sol-medium-v1'],
       ['sophia-research-pdf-v1', 'research-sol-medium-v1'],
       ['sophia-source-review-v1', 'source-review-luna-high-v1'],
+      // Private readiness includes the opt-in M3 producer pair. This research attempt still uses its own role.
+      ['sophia-static-design-v1', 'research-sol-medium-v1'],
+      ['sophia-static-review-v1', 'research-sol-medium-v1'],
       ['sophia-visual-review-v1', 'research-sol-medium-v1'],
     ],
-    'the hello advertises the research and design roles on their route, and the source reviewer on its own (WBC-02)',
+    'the hello advertises the exact research, design and opt-in static workflow roster, with the source reviewer on its own route',
   )
   for (const role of hello.roles) assert.match(role.presetDigest, /^sha256:[0-9a-f]{64}$/)
 
@@ -74,7 +77,11 @@ test('a research attempt reads its task, writes a draft and pays for each model 
   // The research section is in the system prompt (the Responses API's developer message) of every request, the same
   // each time: a stable cached prefix.
   const system = (request) => request.body.input.find((item) => item.role === 'developer')?.content ?? ''
-  for (const request of w.llm.requests) assert.match(system(request), /# Research worker[\s\S]*## Markdown report/)
+  for (const request of w.llm.requests) {
+    assert.match(system(request), /# Research worker[\s\S]*## Markdown report/)
+    assert.doesNotMatch(system(request), /static-workflow-(?:directions|review)-v1/)
+    assert.equal(request.body.tools.some(({ name }) => /^(design|review)_/.test(name)), false)
+  }
   assert.equal(new Set(w.llm.requests.map(system)).size, 1)
 
   // Four model calls, each reserved before it left and settled from its usage, in order.

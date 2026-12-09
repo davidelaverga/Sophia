@@ -75,7 +75,7 @@ test('RF-0001: every work-record kind a text names is one the tool and the datab
   assert.deepEqual(kindsIn('(`design_record_work`, kind `risk_ledger`)').filter((k) => !kinds.includes(k)), ['risk_ledger'])
 })
 
-for (const role of [designer, reviewer]) {
+for (const role of DESIGN_ROLES.values()) {
   test(`${role.id}: every tool its texts name is its own, and every reference they name is in its scope and loads`, () => {
     const loaded = loadDesignAssets(role)
     assert.equal(loaded.ok, true, loaded.reason)
@@ -126,4 +126,22 @@ test('the designer still reads every reference of its four skills, and the maker
   for (const r of manifest.references) assert.equal(assets.references.has(r.id), true, r.id)
   const critique = assets.prompts.find((p) => p.name === 'sophia-visual-critique-v1').text
   assert.doesNotMatch(critique, /\breview_[a-z_]+|\[C4\.\d\]/, 'the reviewer\'s clauses are its own view, REVIEW.md')
+})
+
+test('the static workflow catalog is purpose-scoped and keeps the ordinary design profiles first-class', () => {
+  const registry = JSON.parse(readFileSync(join(REPO_ROOT, 'config/specialists.json'), 'utf8')).specialists
+  assert.deepEqual(registry.filter((role) => role.family === 'design' || role.family === 'design_review').map((role) => role.id), [designer.id, reviewer.id])
+  const maker = DESIGN_ROLES.get('sophia-static-design-v1')
+  const judge = DESIGN_ROLES.get('sophia-static-review-v1')
+  assert.deepEqual(maker.skills.slice(0, -1), designer.skills)
+  assert.deepEqual(judge.skills.slice(0, -1), reviewer.skills)
+  for (const [role, base, policy] of [[maker, designer, 'static-workflow-directions-v1'], [judge, reviewer, 'static-workflow-review-v1']]) {
+    assert.equal(roleOf(role.id).admissionPolicy, policy)
+    assert.equal(roleOf(base.id).admissionPolicy, undefined)
+    assert.deepEqual(roleOf(role.id).nativeTools, roleOf(base.id).nativeTools)
+    assert.equal(role.family, base.family)
+  }
+  const { assets } = loadDesignAssets(judge)
+  assert.equal(assets.references.has('sophia-static-workflow-v1'), false)
+  assert.doesNotMatch(assets.prompts.at(-1).text, /\bdesign_[a-z_]+/)
 })
