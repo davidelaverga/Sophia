@@ -713,4 +713,5 @@ export interface Operations {
   "getNativeStaticDesignRevision": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revisions/{revisionId}"; request: undefined; response: NativeStaticDesignRevisionReceipt; };
   "readStaticDesignWorkAsk": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: undefined; response: StaticDesignWorkAvailability; };
   "askStaticDesignWork": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: StaticDesignWorkQuestion; response: ConversationMessageSent; };
+  "recoverPersonalSavedAnswer": { method: "POST"; path: "/api/v1/personal/turns/{turnId}/recover-saved-answer"; request: undefined; response: PersonalReceipt; };
 }

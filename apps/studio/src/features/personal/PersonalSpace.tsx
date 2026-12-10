@@ -28,11 +28,11 @@ import { lightOf, notesLabel, readyFor } from './places-view.ts'
 import type { Handed } from './handed.ts'
 import { PersonalComposer, type SendOutcome } from './PersonalComposer.tsx'
 import { AiLine } from './AiDisclosure.tsx'
-import { usePresses } from './presses.ts'
+import { usePresses, type Presses } from './presses.ts'
 import { ReadNotes, type Read } from './ReadNotes.tsx'
 import { Talk } from './Talk.tsx'
 import type { PersonalWrites, ReadBack } from './usePersonal.ts'
-import { personalFailure, unsent } from './write-words.ts'
+import { personalFailure, replyRetryNotice, unsent } from './write-words.ts'
 
 interface Props {
   /** Not on screen (another place is): kept mounted, so a draft and the scroll survive. */
@@ -143,6 +143,29 @@ function keptSaid(
   )
 }
 
+function replyActions(
+  props: Props,
+  presses: Presses,
+  onFailed: (error: unknown) => void,
+): Pick<ConversationActions, 'retry' | 'replyScope' | 'replyReadiness'> {
+  const { writes, account, epoch, space } = props
+  return {
+    replyReadiness: personalReadiness(props).state,
+    replyScope: `${account}:${String(epoch)}:${space?.companion ?? ''}`,
+    retry: (turnId, recover, notice) =>
+      presses.press(turnId, async () => {
+        try {
+          await writes.retry(turnId, recover)
+        } catch (error: unknown) {
+          if (!writes.here(epoch)) return
+          const next = replyRetryNotice(error, recover)
+          if (next) notice(next)
+          else onFailed(error)
+        }
+      }),
+  }
+}
+
 /** Writes that say what happened, and offer Undo where it can be undone. */
 function useActions(
   props: Props,
@@ -174,7 +197,7 @@ function useActions(
     decide: (suggestion: PersonalSuggestion, decision) =>
       presses.press(suggestion.id, () => writes.decide(suggestion.id, decision).catch(onFailed)),
     openNotes: () => props.notes.set(true),
-    retry: (turnId) => presses.press(turnId, () => writes.retry(turnId).catch(onFailed)),
+    ...replyActions(props, presses, onFailed),
     readEarlier: () => props.readBack.readMore().catch(onFailed),
     readAgain: () => props.stale?.retry(),
     // Whether it was kept: a refused note's words go back into its form.

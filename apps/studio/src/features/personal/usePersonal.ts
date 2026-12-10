@@ -423,7 +423,7 @@ export function usePersonalWrites(identity: Identity, locked: boolean) {
         setSending(null)
       }
     },
-    retry: (turnId: string) => run((k, at) => retryPersonalTurn(token, k, at, turnId)),
+    retry: (turnId: string, recover = false) => run((k, at) => retryPersonalTurn(token, k, at, turnId, recover)),
     decide: (suggestionId: string, decision: 'keep' | 'dismiss') =>
       run((k, at) => decidePersonalSuggestion(token, k, at, suggestionId, decision)),
     // A note written straight into the notes has no turn behind it (personal-notes-write-find.md).

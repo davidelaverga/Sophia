@@ -453,8 +453,8 @@ export const sendPersonalTurn = (token: string, key: string, epoch: number, text
 export const resumePersonalSpace = (token: string, key: string, epoch: number, name: string | null) =>
   write(token, '/api/v1/personal/resume', key, epoch, name ? { name } : {})
 
-export const retryPersonalTurn = (token: string, key: string, epoch: number, turnId: string) =>
-  write(token, `/api/v1/personal/turns/${turnId}/retry`, key, epoch)
+export const retryPersonalTurn = (token: string, key: string, epoch: number, turnId: string, recover = false) =>
+  write(token, `/api/v1/personal/turns/${turnId}/${recover ? 'recover-saved-answer' : 'retry'}`, key, epoch)
 
 export const decidePersonalSuggestion = (
   token: string,

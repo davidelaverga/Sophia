@@ -1,0 +1,115 @@
+{
+  "id": "A85",
+  "goal": "PS-01",
+  "title": "Recover an already-settled Personal answer without starting inference",
+  "why": [
+    "A failed Personal turn does not say whether an already-settled answer is saved. An explicit recovery action must stay safe when provider availability changes.",
+    "Use the existing owner and epoch fences and the ordinary retry receipt. Restore a saved answer or return a prior receipt without waking the companion."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1personal~1turns~1{turnId}~1recover-saved-answer",
+      "value": {
+        "post": {
+          "operationId": "recoverPersonalSavedAnswer",
+          "summary": "Restore a settled answer for an owner’s Personal turn, or recover the original retry receipt under the same key. This operation never asks for a new answer.",
+          "tags": ["personal"],
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "turnId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            },
+            {
+              "name": "x-sophia-personal-epoch",
+              "in": "header",
+              "required": true,
+              "description": "The epoch of the space the write is made against (PersonalSpace.epoch, or ProjectList.personalEpoch). A write made against another epoch, so one issued before an erasure however late it arrives, is refused (409 request_erased) and writes nothing.",
+              "schema": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,14})$"
+              }
+            }
+          ],
+          "responses": {
+            "202": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PersonalReceipt"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthenticated"
+            },
+            "403": {
+              "description": "Not permitted: a guest, or a project the owner is not a member of",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Stale state (already decided, carried or answered) or idempotency mismatch",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "No saved answer is available for this owner and turn, or the request fails field constraints.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "The saved answer could not be restored. An unknown write outcome can be recovered with the same Idempotency-Key.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "x-sophia-implementation": "contract_only",
+          "x-sophia-release-goal": "PS-01"
+        }
+      }
+    }
+  ]
+}
