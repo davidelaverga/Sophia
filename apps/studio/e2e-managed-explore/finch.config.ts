@@ -10,6 +10,9 @@ const selection = process.env['FINCH_PRODUCER'] ?? 'controls'
 if (selection !== 'controls' && selection !== 'candidate')
   throw new Error('FINCH_PRODUCER must be controls or candidate')
 
+const f10 = process.env['FINCH_F10_EXPECTATION'] ?? 'blocked'
+if (f10 !== 'blocked' && f10 !== 'saved') throw new Error('FINCH_F10_EXPECTATION must be blocked or saved')
+
 const name = run ?? selection
 const servers = Array.isArray(base.webServer) ? base.webServer : []
 export default defineConfig({

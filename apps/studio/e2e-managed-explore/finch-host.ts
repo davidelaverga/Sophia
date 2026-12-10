@@ -2,7 +2,9 @@ import { expect, type Locator, type Page, type Route } from '@playwright/test'
 import { PROJECT } from '../fixtures/data.ts'
 import type { ExploreSession, ExploreTurn, ExploreVersion } from '../src/api/managed-explore.ts'
 import { fixtureSeed, fixtureSessionId, mockApi, projectRoute, shore, vessel } from './api-fixture.ts'
+import { mockFinchFeedback, versionFeedbackPath, type FeedbackMode } from './finch-feedback.ts'
 import { artifactPath, finchInputs, sha256, versions, type Producer, type Version } from './finch-input.ts'
+import { watchFeedbackRecovery } from './finch-recovery.ts'
 import { finchPreviewSource } from './preview.ts'
 
 const studioOrigin = 'http://127.0.0.1:5276'
@@ -79,7 +81,9 @@ function setupWrites(
   data: ExploreSession,
   all: ReadonlyMap<Version, ExploreVersion | undefined>,
   version: (key: Version) => ExploreVersion,
+  feedback: ReturnType<typeof mockFinchFeedback> | undefined,
 ) {
+  let permitCount = 0
   const approvals: Array<{ key: string | undefined; body: unknown }> = []
   const revisions: typeof approvals = []
   const permits: Array<{ versionId: string; request: unknown }> = []
@@ -91,23 +95,33 @@ function setupWrites(
     // No route in this harness reaches a provider or the production API.
     if (path === `${sessionApi}/turns`) {
       revisions.push({ body, key })
-      return route.fulfill({ json: { turnId } })
+      return route.fulfill({ status: 503 })
     }
     if (path === `${sessionApi}/approvals`) {
       approvals.push({ body, key })
       return acceptB2(route, data, version('B2'), key, body)
     }
+    const addressed = data.versions.find((candidate) => path === versionFeedbackPath(candidate))
+    if (feedback && addressed) return feedback.post(route, addressed, version('B2'))
+    const feedbackPermit = path.endsWith('/feedback/preview-permits')
     const mounted = [...all].find(
-      ([, candidate]) => path === `${sessionApi}/versions/${candidate?.id ?? ''}/preview-permits`,
+      ([, candidate]) =>
+        candidate &&
+        path === `${sessionApi}/versions/${candidate.id}${feedbackPermit ? '/feedback' : ''}/preview-permits`,
     )
     if (mounted?.[1] && data.versions.includes(mounted[1])) {
       const [name, candidate] = mounted
       permits.push({ versionId: candidate.id, request: body })
       const { id, entrySha256, manifestSha256 } = candidate
       expect(body).toEqual({ entrySha256, manifestSha256 })
+      const lease = feedback ? `-${String(++permitCount)}` : ''
+      const url = `${previewOrigin}${artifactPath(producer, name)}${lease}/index.html`
+      const viewId = sha256(new URL(url).pathname.split('/').at(-2) ?? '')
+      feedback?.grant(candidate, url, viewId, feedbackPermit)
       return route.fulfill({
         json: {
-          url: `${previewOrigin}${artifactPath(producer, name)}/index.html`,
+          url,
+          ...(feedbackPermit ? { viewId } : {}),
           expiresAt: new Date(Date.now() + 60_000).toISOString(),
           versionId: id,
           entrySha256,
@@ -121,7 +135,13 @@ function setupWrites(
   return { posts, approvals, revisions, permits, unexpectedWrites }
 }
 
-export async function finchHost(page: Page, producer: Producer, initial: readonly Version[], pending?: Version) {
+export async function finchHost(
+  page: Page,
+  producer: Producer,
+  initial: readonly Version[],
+  pending?: Version,
+  feedbackMode?: FeedbackMode,
+) {
   await page.context().route('**/*', (route) => {
     const origin = new URL(route.request().url()).origin
     return origin === studioOrigin || origin === previewOrigin ? route.continue() : route.abort('blockedbyclient')
@@ -153,7 +173,10 @@ export async function finchHost(page: Page, producer: Producer, initial: readonl
     data.revision++
   }
   await mockApi(page, { existingSession: true, savedBrief: fixture.contract.brief })
-  const { posts, ...calls } = setupWrites(producer, data, all, version)
+  const recovery =
+    feedbackMode === 'recover' ? await watchFeedbackRecovery(page, versionFeedbackPath(version('B1'))) : undefined
+  const feedback = feedbackMode ? mockFinchFeedback(page, feedbackMode, recovery) : undefined
+  const { posts, ...calls } = setupWrites(producer, data, all, version, feedback)
   await page.route(
     (url) => url.pathname.startsWith(api),
     (route) => {
@@ -164,10 +187,12 @@ export async function finchHost(page: Page, producer: Producer, initial: readonl
       if (pathname === `${api}/preflight`)
         return route.fulfill({ json: { seed: data.seed, funding: data.funding, sessionId: data.id } })
       if (pathname === sessionApi) return route.fulfill({ json: data })
+      const addressed = data.versions.find((candidate) => pathname === versionFeedbackPath(candidate))
+      if (addressed) return feedback ? feedback.read(route, addressed) : route.fulfill({ json: [] })
       return route.fallback()
     },
   )
-  return { ...calls, version, publish, revision: () => data.revision }
+  return { ...calls, version, publish, feedback }
 }
 
 export async function enterExplore(page: Page) {

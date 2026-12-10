@@ -149,15 +149,18 @@ const retainedFinchEntries = new Map<string, string>()
 
 function findFinch(url: string): FixtureContent | undefined {
   const match =
-    /^\/v1\/previews\/(finch-(demonstration|control|candidate)-(A|B1|B2|B3))\/(index|shell|document)\.html$/u.exec(url)
+    /^\/v1\/previews\/(finch-(demonstration|control|candidate)-(A|B1|B2|B3)(?:-[0-9]+)?)\/(index|shell|document)\.html$/u.exec(
+      url,
+    )
   if (!match) return undefined
   const [, permit, producerName, versionName, presentation] = match
   const producer = producers.find((name) => name === producerName)
   const version = versions.find((name) => name === versionName)
   if (!permit || !producer || !version) return undefined
-  const source = retainedFinchEntries.get(permit) ?? finchPreviewSource(producer, version)
+  const entry = `finch-${producer}-${version}`
+  const source = retainedFinchEntries.get(entry) ?? finchPreviewSource(producer, version)
   if (source === undefined) return undefined
-  retainedFinchEntries.set(permit, source)
+  retainedFinchEntries.set(entry, source)
   return { permit, presentation, source }
 }
 
