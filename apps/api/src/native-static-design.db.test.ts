@@ -251,6 +251,204 @@ async function waitForWorkerBlock(pid: number) {
   }
 }
 
+// A77 authority is deliberately insufficient to admit an interactive Explore session.
+it('keeps accepted-Brief static authority out of the legacy interactive admission paths', async (t) => {
+  const { projectId } = await seedProject(db.ownerUrl, { admin: ownerId, viewers: [viewerId] })
+  const { projectId: otherProject } = await seedProject(db.ownerUrl, { admin: ownerId })
+  const project = `/api/v1/projects/${projectId}`
+  const mission = `${project}/mission`
+  const staticPath = `${project}/native-static-designs`
+  const explorePath = `${project}/explore`
+  const noteText = 'Fictional Finch supporting evidence. The vessel acknowledges the event before the shore handoff.'
+  const noteInput = { kind: 'blocker', epistemic: 'reported', text: noteText }
+  const note = await missionWrite(`${mission}/entries`, noteInput)
+  assert.ok(note.entryId && note.sourceId && note.ledgerRevision)
+  const brief = await acceptBrief(projectId, finch, [note.entryId])
+  const {
+    rows: [accepted],
+  } = await owner.query<{ body: string }>('SELECT body FROM sophia.source_texts WHERE project_id=$1 AND source_id=$2', [
+    projectId,
+    brief.sourceId,
+  ])
+  assert.ok(accepted)
+  assert.ok(accepted.body.includes(finch))
+  assert.equal(createHash('sha256').update(accepted.body).digest('hex'), brief.sha256)
+  const equalBytes = await missionWrite(`${mission}/entries`, { ...noteInput, text: accepted.body })
+  assert.ok(equalBytes.entryId && equalBytes.sourceId && equalBytes.ledgerRevision)
+  assert.notEqual(equalBytes.sourceId, brief.sourceId)
+  const {
+    rows: [duplicate],
+  } = await owner.query<{ body: string }>('SELECT body FROM sophia.source_texts WHERE project_id=$1 AND source_id=$2', [
+    projectId,
+    equalBytes.sourceId,
+  ])
+  assert.equal(duplicate?.body, accepted.body)
+
+  const rt = await readyRuntime(projectId, roles)
+  assert.equal((await quoted(staticPath)).state, 'unavailable')
+  const grantId = await grant(projectId, rt.runtimeId)
+  const quote = await quoted(staticPath)
+  assert.equal(quote.state, 'ready')
+  const payload = { briefRevision: brief.revision, decisionId: brief.decisionId, grantId, termsId: quote.termsId }
+
+  const explore = buildApp({
+    pool,
+    verifyActor: createActorVerifier({ issuer, audience: 'authenticated', secret }),
+    managedExplore: true,
+  })
+  t.after(() => explore.close())
+
+  const cases = [
+    { label: 'accepted decision', id: brief.decisionId, revision: brief.revision },
+    { label: 'accepted source', id: brief.sourceId, revision: brief.revision },
+    { label: 'cited note', id: note.entryId, revision: note.ledgerRevision },
+    { label: 'uncited byte-identical note', id: equalBytes.entryId, revision: equalBytes.ledgerRevision },
+  ]
+  for (const { label, id, revision } of cases) {
+    const preflight = await request(`${explorePath}/preflight?seedEntryId=${id}&expectedSeedRevision=${revision}`, {
+      server: explore,
+    })
+    const start = await request(`${explorePath}/sessions`, {
+      server: explore,
+      payload: { seedEntryId: id, expectedSeedRevision: revision, routeId: route },
+    })
+    for (const res of [preflight, start]) {
+      assert.equal(res.statusCode, 503, res.body)
+      assert.equal(res.json<{ code: string }>().code, 'unavailable')
+    }
+    t.diagnostic(`${label}: legacy preflight and start 503 unavailable`)
+  }
+  const typed = await request(`${explorePath}/sessions`, { server: explore, payload })
+  assert.equal(typed.statusCode, 422, typed.body)
+  assert.equal(typed.json<{ code: string }>().code, 'invalid_request')
+  const generic = await request(`${project}/native-tasks`, { payload: { kind: 'prototype', ...payload } })
+  assert.equal(generic.statusCode, 410, generic.body)
+  assert.equal(generic.json<{ code: string }>().code, 'native_task_retired')
+
+  const key = randomUUID()
+  const [first, concurrent] = await Promise.all([
+    request(staticPath, { payload, key }),
+    request(staticPath, { payload, key }),
+  ])
+  assert.equal(first.statusCode, 202, first.body)
+  assert.equal(concurrent.statusCode, 202, concurrent.body)
+  assert.equal(concurrent.body, first.body)
+  const receipt = parseNativeStaticDesignReceipt(first.json())
+  const {
+    rows: [frozen],
+  } = await owner.query<{ frozenSources: unknown; decisionRevision: number; outputs: unknown }>(
+    `SELECT r.frozen_sources AS "frozenSources", r.decision_revision::int AS "decisionRevision",
+            t.body::jsonb->'outputs' AS outputs
+       FROM sophia.native_static_design_requests r
+       JOIN sophia.jobs j ON (j.project_id,j.id)=(r.project_id,r.task_id)
+       JOIN sophia.source_texts t ON (t.project_id,t.source_id)=(j.project_id,j.input_source_id)
+      WHERE r.project_id=$1 AND r.id=$2`,
+    [projectId, receipt.id],
+  )
+  assert.ok(frozen)
+  assert.deepEqual(frozen.outputs, ['markdown'])
+  assert.deepEqual(
+    frozen.frozenSources,
+    [
+      { sourceId: note.sourceId, sha256: createHash('sha256').update(noteText).digest('hex') },
+      { sourceId: brief.sourceId, sha256: brief.sha256 },
+    ].toSorted((a, b) => a.sourceId.localeCompare(b.sourceId)),
+  )
+
+  const wrongActor = await request(`${staticPath}/${receipt.id}`, { actor: viewerId })
+  const wrongProject = await request(`/api/v1/projects/${otherProject}/native-static-designs/${receipt.id}`)
+  assert.equal(wrongActor.statusCode, 422, wrongActor.body)
+  assert.equal(wrongProject.statusCode, 422, wrongProject.body)
+  for (const res of [wrongActor, wrongProject]) assert.equal(res.json<{ code: string }>().code, 'not_found')
+
+  const corrected = await missionWrite(`${mission}/entries/${note.entryId}/correction`, {
+    ...noteInput,
+    text: 'Corrected fictional Finch evidence. Hold the handoff for the next watch.',
+  })
+  assert.ok(corrected.entryId)
+  const afterCorrection = await request(staticPath, { payload })
+  assert.equal(afterCorrection.statusCode, 409, afterCorrection.body)
+  assert.equal(afterCorrection.json<{ code: string }>().code, 'native_design_terms_changed')
+  const historyAfterCorrection = await request(`${staticPath}/${receipt.id}`)
+  assert.equal(historyAfterCorrection.statusCode, 200, historyAfterCorrection.body)
+  assert.equal(historyAfterCorrection.body, first.body)
+
+  const newer = await acceptBrief(projectId, 'Updated fictional Finch decision. Hold the handoff for the next watch.')
+  assert.ok(newer.revision > brief.revision)
+  const stale = await request(staticPath, { payload })
+  assert.equal(stale.statusCode, 409, stale.body)
+  assert.equal(stale.json<{ code: string }>().code, 'native_design_terms_changed')
+  const historical = await request(staticPath, { payload, key, server: paused })
+  assert.equal(historical.statusCode, 202, historical.body)
+  assert.equal(historical.body, first.body)
+
+  const withdrawal = `${mission}/entries/${corrected.entryId}/withdrawal`
+  const preview = await request(withdrawal)
+  assert.equal(preview.statusCode, 200, preview.body)
+  const plan = preview.json<MissionWithdrawalPreview>()
+  await missionWrite(withdrawal, {
+    previewToken: plan.previewToken,
+    expectedAffected: {
+      entryIds: plan.entries.map(({ id }) => id),
+      decisions: plan.decisions.map(({ id, revision }) => ({ id, revision })),
+    },
+  })
+  const withdrawnRead = await request(`${staticPath}/${receipt.id}`)
+  const withdrawnReplay = await request(staticPath, { payload, key, server: paused })
+  for (const res of [withdrawnRead, withdrawnReplay]) {
+    assert.equal(res.statusCode, 422, res.body)
+    assert.equal(res.json<{ code: string }>().code, 'not_found')
+  }
+
+  const {
+    rows: [effects],
+  } = await owner.query(
+    `SELECT
+       (SELECT count(*)::int FROM sophia.managed_explore_sessions WHERE project_id=$1) AS explore_sessions,
+       (SELECT count(*)::int FROM sophia.managed_explore_versions WHERE project_id=$1) AS explore_versions,
+       (SELECT count(*)::int FROM sophia.outbox WHERE project_id=$1 AND destination='managed_explore.turn') AS explore_outbox,
+       (SELECT count(*)::int FROM sophia.runtime_commands WHERE project_id=$1) AS runtime_commands,
+       (SELECT count(*)::int FROM sophia.research_reservations WHERE project_id=$1) AS reservations,
+       (SELECT count(*)::int FROM sophia.native_static_design_requests WHERE project_id=$1) AS static_requests`,
+    [projectId],
+  )
+  assert.deepEqual(effects, {
+    explore_sessions: 0,
+    explore_versions: 0,
+    explore_outbox: 0,
+    runtime_commands: 0,
+    reservations: 0,
+    static_requests: 1,
+  })
+  t.diagnostic(
+    JSON.stringify({
+      projectId,
+      brief,
+      decisionRevision: frozen.decisionRevision,
+      sourceBytes: Buffer.byteLength(accepted.body),
+      frozenSources: frozen.frozenSources,
+      excludedSourceId: equalBytes.sourceId,
+      legacyTyped: typed.statusCode,
+      generic: generic.statusCode,
+      static: {
+        receipt: receipt.id,
+        sourceDigest: receipt.sourceDigest,
+        outputs: frozen.outputs,
+        concurrent: concurrent.statusCode,
+        wrongActor: wrongActor.statusCode,
+        wrongProject: wrongProject.statusCode,
+        staleAfterCorrection: afterCorrection.statusCode,
+        historyAfterCorrection: historyAfterCorrection.statusCode,
+        stale: stale.statusCode,
+        historical: historical.statusCode,
+        withdrawnRead: withdrawnRead.statusCode,
+        withdrawnReplay: withdrawnReplay.statusCode,
+      },
+      effects,
+    }),
+  )
+})
+
 describe('M3 native static design admission', () => {
   it('binds the ordinary accepted Brief, matches exact replays and reaches the scoped native design worker', async () => {
     const w = await setup()

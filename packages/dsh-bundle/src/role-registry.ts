@@ -38,12 +38,14 @@
 
 import { SPECIALISTS } from './specialists.generated.js'
 import type { SpecialistId } from './specialists.generated.js'
+import { INTERACTIVE_POLICY, INTERACTIVE_ROLE, INTERACTIVE_TOOL } from './native-interactive.js'
 
 export type RoleId =
   | 'sophia-guide-v1'
   | 'sophia-lead-v1'
   | 'sophia-research-v1'
   | 'sophia-prototype-v1'
+  | typeof INTERACTIVE_ROLE
   | 'sophia-review-v1'
   | 'sophia-brief-v1'
   | SpecialistId
@@ -75,6 +77,7 @@ export const ROLE_PRESETS: Readonly<Record<RoleId, RolePreset>> = {
   'sophia-lead-v1': preset('sophia-lead-v1', false, ['todo_write', 'skill', ...READ_WORKSPACE]),
   'sophia-research-v1': preset('sophia-research-v1', true, ['todo_write', 'skill', ...READ_WORKSPACE, ...GOALS, 'workflow']),
   'sophia-prototype-v1': preset('sophia-prototype-v1', true, ['todo_write', 'skill', ...READ_WORKSPACE, ...GOALS, 'workflow']),
+  [INTERACTIVE_ROLE]: { ...preset(INTERACTIVE_ROLE, false, [INTERACTIVE_TOOL]), admissionPolicy: INTERACTIVE_POLICY },
   'sophia-review-v1': preset('sophia-review-v1', false, [...READ_WORKSPACE]),
   'sophia-brief-v1': preset('sophia-brief-v1', false, []),
   // Specialists never continue through native goals: Sophia's episode owns their continuation.

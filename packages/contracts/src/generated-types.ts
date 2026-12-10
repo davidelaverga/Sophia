@@ -455,6 +455,16 @@ export type NativeStaticDesignRevisionPreflight = { "state": "unavailable"; } | 
 export type NativeStaticDesignRevisionReceipt = { "id": string; "taskId": string; "brief": NativeStaticDesignBrief; "sourceDigest": string; "policies": { "craft": "static-workflow-directions-v1"; "review": "static-workflow-review-v1"; }; "resource": NativeStaticDesignResource; "termsId": string; "baseRequestId": string; "feedbackId": string; "target": NativeStaticDesignFeedbackTarget; };
 export type StaticDesignWorkAvailability = { "available": boolean; "relatedRevisionId"?: string; };
 export type StaticDesignWorkQuestion = { "conversationId": string; "viewedVersionId": string | null; "text": string; "relatedRevisionId": string | null; };
+export type NativeInteractiveSource = { "sourceId": string; "sha256": string; };
+export type NativeInteractiveBrief = { "missionRevision": number; "decisionId": string; "decisionRevision": number; "sourceId": string; "sha256": string; "sources": ReadonlyArray<NativeInteractiveSource>; "sourceDigest": string; };
+export type NativeInteractiveResource = { "grantId": string; "resourceId": string; "resourceRevision": number; "runtimeUnitId": string; "label": string; "routeId": "native-interactive-v1"; "payerLabel": string; "capUsd": string; "currency": "USD"; "egress": "model-only-v1"; "routeDigest": string; "toolDigest": string; "egressDigest": string; "sandboxDigest": string; };
+export type NativeInteractiveStart = { "missionRevision": number; "decisionId": string; "decisionRevision": number; "grantId": string; "termsId": string; };
+export type NativeInteractivePreflight = { "state": "unavailable"; } | { "state": "ready"; "brief": NativeInteractiveBrief; "resource": NativeInteractiveResource; "termsId": string; };
+export type NativeInteractiveReceipt = { "id": string; "projectId": string; "actorId": string; "taskId": string; "goalId": string; "attemptId": string; "stage": "admitted"; "brief": NativeInteractiveBrief; "resource": NativeInteractiveResource; "termsId": string; };
+export type NativeInteractiveAllowance = { "capUsd": string; "committedUsd": string; };
+export type NativeInteractiveTaskContext = { "runId": string; "brief": NativeInteractiveBrief; "allowance": NativeInteractiveAllowance; };
+export type NativeInteractiveContextReply = NativeInteractiveTaskContext | ResearchSourcePage;
+export type NativeInteractiveSettlementRequest = { "attemptId": string; "nativeSessionId": string; "reservationId": string; "outcome": "uncertain"; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -713,4 +723,10 @@ export interface Operations {
   "getNativeStaticDesignRevision": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revisions/{revisionId}"; request: undefined; response: NativeStaticDesignRevisionReceipt; };
   "readStaticDesignWorkAsk": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: undefined; response: StaticDesignWorkAvailability; };
   "askStaticDesignWork": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: StaticDesignWorkQuestion; response: ConversationMessageSent; };
+  "readNativeInteractivePreflight": { method: "GET"; path: "/api/v1/projects/{projectId}/native-interactive-runs/preflight"; request: undefined; response: NativeInteractivePreflight; };
+  "startNativeInteractive": { method: "POST"; path: "/api/v1/projects/{projectId}/native-interactive-runs"; request: NativeInteractiveStart; response: NativeInteractiveReceipt; };
+  "readNativeInteractive": { method: "GET"; path: "/api/v1/projects/{projectId}/native-interactive-runs/{runId}"; request: undefined; response: NativeInteractiveReceipt; };
+  "runtimeNativeInteractiveContext": { method: "POST"; path: "/v1/runtime/native-interactive/context"; request: ResearchContextRequest; response: NativeInteractiveContextReply; };
+  "runtimeNativeInteractiveReserve": { method: "POST"; path: "/v1/runtime/native-interactive/reserve"; request: ResearchReserveRequest; response: ResearchReservation; };
+  "runtimeNativeInteractiveSettle": { method: "POST"; path: "/v1/runtime/native-interactive/settle"; request: NativeInteractiveSettlementRequest; response: ResearchSettlement; };
 }
