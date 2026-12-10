@@ -13,7 +13,12 @@ import { after, before, describe, it } from 'node:test'
 import type { FastifyInstance } from 'fastify'
 import { SignJWT } from 'jose'
 import pg from 'pg'
-import { parsePersonalReceipt, parsePersonalSpace, parsePersonalTurnPage } from '@sophia/contracts/validate'
+import {
+  asErrorBody,
+  parsePersonalReceipt,
+  parsePersonalSpace,
+  parsePersonalTurnPage,
+} from '@sophia/contracts/validate'
 import { createPool, withActor } from '@sophia/persistence'
 import { createTestDatabase, seedProject, type TestDatabase } from '@sophia/test-support'
 import {
@@ -857,9 +862,22 @@ describe('the live personal companion (local provider double)', () => {
       [['uncertain', 'usage_unknown']],
     )
 
-    // Asked again: the payer is held, so nothing is asked and the turn fails again.
-    await write(at, `/api/v1/personal/turns/${asked.id}/retry`, BEA, {})
-    assert.equal((await settled(at, BEA)).turns.find((t) => t.author === 'person')?.reply, 'failed')
+    // A fresh retry during the hold must leave the failed turn and the retry key as they are.
+    const retryPath = `/api/v1/personal/turns/${asked.id}/retry`
+    const against = { epoch: (await space(at, BEA)).epoch, key: randomUUID() }
+    const previousUsage = await usage('held-payer')
+    const denied = await call(at, retryPath, BEA, {}, against)
+    const error = asErrorBody(denied.json)
+    assert.deepEqual([denied.status, error?.code, error?.retry], [503, 'unavailable', 'safe_read'])
+    assert.deepEqual(await settled(at, BEA), failed)
+    assert.deepEqual(
+      await owner('SELECT 1 FROM sophia.personal_requests WHERE owner_id=$1 AND idempotency_key=$2', [
+        BEA,
+        against.key,
+      ]),
+      [],
+    )
+    assert.deepEqual(await usage('held-payer'), previousUsage)
     assert.equal(recorded().length, sentBefore + 1, 'a held payer asks the provider nothing')
 
     // An operator settles the uncertain call from the provider's record. FND-C62 (R2-B85-P1-UNCERTAIN), the policy
@@ -872,9 +890,12 @@ describe('the live personal companion (local provider double)', () => {
     await owner(`SELECT sophia.reconcile_personal_companion($1, 0, '{"inputTokens":0,"outputTokens":0}')`, [
       held.call_id,
     ])
-    await write(at, `/api/v1/personal/turns/${asked.id}/retry`, BEA, {})
+    const admitted = await call(at, retryPath, BEA, {}, against)
+    assert.equal(admitted.status, 202, JSON.stringify(admitted.json))
+    assert.equal(parsePersonalReceipt(admitted.json).turnId, asked.id)
     const fenced = await settled(at, BEA)
     assert.equal(fenced.turns.find((t) => t.id === asked.id)?.reply, 'failed', 'the reconciled turn stays fenced')
+    assert.deepEqual(await call(at, retryPath, BEA, {}, against), admitted, 'the accepted key replays the same receipt')
     assert.equal(recorded().length, sentBefore + 1, 'no second paid generation for that turn')
     double.script({ text: 'Here now.' })
     await write(at, '/api/v1/personal/turns', BEA, { text: 'A new question' })
