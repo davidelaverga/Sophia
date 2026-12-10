@@ -1,8 +1,17 @@
 // The conversation's rows (conversation-view.ts), rendered: day dividers that list the days, turns grouped by side, each
 // side's first turn marked by its half of Umbral, times on hover (a tap on touch), "Note this" on the person's own turns with its short form in their own
 // words, "Copy" on hers, Sophia's suggested note (keep it or let it go), and the wait for her reply.
-import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
-import type { PersonalSuggestion } from '@sophia/contracts'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react'
+import type { PersonalSuggestion, WorkspaceActionReadinessV1 } from '@sophia/contracts'
 import type { ShownTurn } from '../../api/personal.ts'
 import { Icon, Menu, MenuItem, usePopover } from '@sophia/ui'
 import { shownOf } from '../../app/rich-text.ts'
@@ -14,9 +23,11 @@ import { copyWords, CopyStillWriting } from './copy.ts'
 import type { Week } from './extras.ts'
 import { FindLens, Marked, type Lens } from './Find.tsx'
 import { useCapped } from './useCapped.ts'
-import { focusConversation, focusIfDropped, focusSoon } from './focus.ts'
+import { focusConversation, focusIfDropped, focusLater, focusSoon } from './focus.ts'
 import { noteFlight } from './note-flight.ts'
 import { WeekLook } from './WeekLook.tsx'
+import { observeRestoredPage } from './reply-refusals.ts'
+import { replyAvailabilityWords, type ReplyAvailabilityFeedback, type ReplyRetryNotice } from './write-words.ts'
 
 export interface ConversationActions {
   /**
@@ -28,7 +39,17 @@ export interface ConversationActions {
   openNotes: () => void
   /** Resolves to whether it was kept. */
   keepNote: (text: string, turnId: string, suggestion: PersonalSuggestion | null) => Promise<boolean>
-  retry: (turnId: string) => void
+  retry: (turnId: string, recover: boolean, notice: (result: ReplyRetryNotice | null) => void) => void
+  checkReplyAvailability: (
+    turnId: string,
+    notice: (result: ReplyRetryNotice | null) => void,
+    report: (result: ReplyAvailabilityFeedback) => void,
+  ) => void
+  /** Known readiness comes from the same authenticated read as the composer. */
+  replyReadiness: WorkspaceActionReadinessV1['state']
+  /** A change of owner or epoch drops a row's old refusal. Ordinary live reads cannot clear it. */
+  replyScope: string
+  replyRefused: (turnId: string) => boolean
   /** Whether the press for a suggestion or a turn asked again is being answered: it waits (presses.ts). */
   waits: (key: string) => boolean
   /** The page of days before those shown (a long conversation). */
@@ -350,14 +371,79 @@ function Stale({ asOf, onRetry }: { asOf: string; onRetry: () => void }) {
   )
 }
 
-/** Ask again waits while it is asked ("Asking…"): a second press asks nothing. */
-function Failed({ onRetry, waiting }: { onRetry: () => void; waiting: boolean }) {
+/** A later definitive hold expires a confirmation, even if a subsequent ordinary read reports live again. */
+function useReplyHoldGeneration(readiness: ConversationActions['replyReadiness']): number {
+  const held = readiness === 'unavailable'
+  const [previous, setPrevious] = useState({ held, generation: 0 })
+  if (held === previous.held) return previous.generation
+  const generation = previous.generation + Number(held)
+  setPrevious({ held, generation })
+  return generation
+}
+
+function useReplyNotice(turnId: string, actions: ConversationActions) {
+  const [local, setNotice] = useState<ReplyRetryNotice | null>(null)
+  const [checked, setChecked] = useState<{ result: ReplyAvailabilityFeedback; generation: number } | null>(null)
+  const refused = useSyncExternalStore(observeRestoredPage, () => actions.replyRefused(turnId))
+  const replyButton = useRef<HTMLButtonElement>(null)
+  const generation = useReplyHoldGeneration(actions.replyReadiness)
+  const notice = local ?? (refused ? 'refused' : null)
+  const canConfirm = actions.replyReadiness === 'available' && notice === null && checked?.generation === generation
+  const feedback = checked?.result === 'available' && !canConfirm ? null : checked?.result
+  return {
+    notice,
+    setNotice,
+    feedback: feedback ? replyAvailabilityWords[feedback] : '',
+    clearFeedback: () => setChecked(null),
+    replyButton,
+    check: () => {
+      const moveFocus = focusLater()
+      actions.checkReplyAvailability(turnId, setNotice, (result) => {
+        setChecked({ result, generation })
+        if (result === 'available') requestAnimationFrame(() => moveFocus(replyButton.current))
+      })
+    },
+  }
+}
+
+/** When new replies are unavailable, this row can only check for an already-saved answer. */
+function Failed({ turnId, actions }: { turnId: string; actions: ConversationActions }) {
+  const { notice, setNotice, feedback, clearFeedback, replyButton, check } = useReplyNotice(turnId, actions)
+  const waiting = actions.waits(turnId)
+  const recover = actions.replyReadiness === 'unavailable' || notice !== null
+  const canAct = recover ? notice !== 'unsupported' : actions.replyReadiness === 'available'
+  const label = recover ? 'Check for a saved answer' : 'Ask again'
+  const pending = recover ? 'Checking…' : 'Asking…'
+  const ask = () => {
+    if (waiting) return
+    clearFeedback()
+    actions.retry(turnId, recover, setNotice)
+    focusConversation()
+  }
   return (
-    <p className="c3-failed">
-      Sophia couldn’t answer this one.{' '}
-      <button className="text-button" type="button" aria-disabled={waiting || undefined} onClick={onRetry}>
-        {waiting ? 'Asking…' : 'Ask again'}
-      </button>
+    <p className="c3-failed" data-failed={turnId}>
+      Sophia couldn’t answer this one. {notice === 'missing' && <span role="status">No saved answer was found. </span>}
+      {notice === 'unsupported' && <span role="status">Saved answer checks are unavailable here.</span>}
+      {canAct && (
+        <button
+          ref={replyButton}
+          className="text-button"
+          type="button"
+          aria-disabled={waiting || undefined}
+          onClick={ask}
+        >
+          {waiting ? pending : label}
+        </button>
+      )}
+      {notice && (
+        <>
+          {' '}
+          <button className="text-button" type="button" aria-disabled={waiting || undefined} onClick={check}>
+            Check reply availability
+          </button>
+        </>
+      )}{' '}
+      <span role="status">{feedback}</span>
     </p>
   )
 }
@@ -407,14 +493,7 @@ function RowView({ row, turns, noteAt, setNoteAt, onDays, actions }: RowProps) {
       </p>
     )
   }
-  if (row.kind === 'failed') {
-    // Ask again goes as the wait begins: the focus goes to the conversation first.
-    const retry = () => {
-      actions.retry(row.turnId)
-      focusConversation()
-    }
-    return <Failed onRetry={retry} waiting={actions.waits(row.turnId)} />
-  }
+  if (row.kind === 'failed') return <Failed key={actions.replyScope} turnId={row.turnId} actions={actions} />
   return <Said row={row} actions={actions} />
 }
 

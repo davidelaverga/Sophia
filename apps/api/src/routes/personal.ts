@@ -14,10 +14,12 @@ import type {
   PersonalReceipt,
   PersonalResumeRequest,
   PersonalSuggestionDecision,
+  WorkspaceActionReadinessV1,
 } from '@sophia/contracts'
 import { DomainError } from '@sophia/domain'
 import {
   carryPersonalNote,
+  claimPersonalReply,
   decidePersonalSuggestion,
   erasePersonalSpace,
   fencePersonalWrite,
@@ -31,6 +33,7 @@ import {
   readPersonalSettledAnswer,
   readPersonalTurnsAfter,
   readPersonalTurnsBefore,
+  recordPersonalSettledReply,
   replayPersonalGreeting,
   replayPersonalRetry,
   replayPersonalTurn,
@@ -314,6 +317,51 @@ function conversationRoutes(app: FastifyInstance, { pool, companion }: Deps): vo
   )
 }
 
+/** Confirm current admission independently of older Personal reads, which may report live during a payer hold. */
+function replyAvailabilityRoute(app: FastifyInstance, { pool, companion }: Deps): void {
+  app.get<{ Headers: Epoch }>(
+    '/api/v1/personal/reply-availability',
+    { schema: { headers: epochHeader, response: { 200: { $ref: 'WorkspaceActionReadinessV1#' } } } },
+    async (req, reply): Promise<WorkspaceActionReadinessV1> => {
+      reply.header('Cache-Control', 'no-store')
+      return withActor(pool, req.actorId, 'read', async (c) => {
+        if ((await readPersonalEpoch(c)) !== epochOf(req.headers)) throw new DomainError('request_erased', ERASED_SINCE)
+        const state = (await companion?.verifiedReplyAvailability(c, req.actorId)) ?? 'unavailable'
+        return state === 'unavailable' ? { state, reason: 'companion_unavailable' } : { state }
+      })
+    },
+  )
+}
+
+const NO_SAVED_ANSWER = 'No saved answer was found for this turn.'
+
+/** Publish an already-settled answer in the same transaction. An unsuccessful check leaves the turn and key alone. */
+function savedAnswerRoute(app: FastifyInstance, { pool, companion }: Deps): void {
+  app.post<{ Params: { turnId: string }; Headers: Fenced }>(
+    '/api/v1/personal/turns/:turnId/recover-saved-answer',
+    { schema: writeSchema(idParams('turnId'), null) },
+    async (req, reply) => {
+      const key = req.headers['idempotency-key']
+      const { turnId } = req.params
+      const receipt = await fenced(pool, req.actorId, req.headers, async (c) => {
+        const prior = await replayPersonalRetry(c, key, turnId)
+        if (prior) return prior
+        if (companion?.liveOwner !== req.actorId.toLowerCase() || !(await readPersonalSettledAnswer(c, turnId)))
+          throw new DomainError('not_found', NO_SAVED_ANSWER)
+        const recovered = await retryPersonalTurn(c, key, turnId)
+        const claim = await claimPersonalReply(c, turnId)
+        if (!claim || !(await recordPersonalSettledReply(c, turnId, claim)))
+          throw new DomainError(
+            'unavailable',
+            'The saved answer couldn’t be restored right now. Check again in a moment.',
+          )
+        return recovered
+      })
+      return reply.status(202).send(receipt)
+    },
+  )
+}
+
 function noteRoutes(app: FastifyInstance, { pool }: Deps): void {
   app.post<{ Params: { suggestionId: string }; Headers: Fenced; Body: PersonalSuggestionDecision }>(
     '/api/v1/personal/suggestions/:suggestionId/decision',
@@ -403,6 +451,8 @@ export function personalRoutes(app: FastifyInstance, deps: Deps): void {
   readRoutes(app, deps)
   pageRoutes(app, deps)
   conversationRoutes(app, deps)
+  savedAnswerRoute(app, deps)
+  replyAvailabilityRoute(app, deps)
   noteRoutes(app, deps)
   crossingRoutes(app, deps)
 }

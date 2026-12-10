@@ -13,7 +13,16 @@ import {
   parsePersonalSpace,
   parseProjectList,
 } from '@sophia/contracts/validate'
-import { createPool, withActor } from '@sophia/persistence'
+import {
+  beginCompanionCall,
+  claimPersonalReply,
+  createPool,
+  reservePersonalAnswer,
+  retryPersonalTurn,
+  sendPersonalTurn,
+  settlePersonalCompanionAnswer,
+  withActor,
+} from '@sophia/persistence'
 import { createTestDatabase, seedProject } from '@sophia/test-support'
 import { buildApp } from './app.ts'
 import { createActorVerifier } from './auth.ts'
@@ -559,6 +568,9 @@ for (const through of ['0158', '0159']) {
   it(`the ${through} hold-era schema stays unavailable while owner reads and notes work`, async (t) => {
     const { app, owner, preparations } = await mountedCompanion(t, through)
     assert.equal(parsePersonalSpace((await request(app, '/api/v1/personal', owner)).json()).companion, 'unavailable')
+    const availability = await request(app, '/api/v1/personal/reply-availability', owner)
+    assert.equal(availability.statusCode, 200, availability.body)
+    assert.deepEqual(availability.json(), { state: 'unverified' })
     assert.equal(
       (await request(app, '/api/v1/personal/notes', owner, { text: 'A private note without the fence' })).statusCode,
       202,
@@ -776,11 +788,52 @@ async function registeredReservation(pool: pg.Pool, owner: string, payer: string
 const endRegistration = (pool: pg.Pool, owner: string, callId: string) =>
   withActor(pool, owner, 'write', (c) => c.query('SELECT sophia.end_companion_call($1)', [callId]))
 
-const reconcileUsage = (operator: pg.ClientBase, callId: string) =>
+const reconcileUsage = (operator: Pick<pg.ClientBase, 'query'>, callId: string) =>
   operator.query('SELECT sophia.reconcile_personal_companion($1,7,$2) AS done', [
     callId,
     '{"inputTokens":10,"outputTokens":5}',
   ])
+
+it('confirms Personal reply readiness only in the signed current owner and epoch, without admitting anything', async (t) => {
+  const { app, owner, payer, operator, pool, preparations } = await mountedCompanion(t)
+  const path = '/api/v1/personal/reply-availability'
+  const otherOwner = randomUUID()
+  const check = () => request(app, path, owner)
+  const unavailable = { state: 'unavailable', reason: 'companion_unavailable' }
+
+  const signedOut = await app.inject({ method: 'GET', url: path, headers: { 'x-sophia-personal-epoch': '0' } })
+  assert.equal(signedOut.statusCode, 401, signedOut.body)
+  const other = await request(app, path, otherOwner)
+  assert.equal(other.statusCode, 200, other.body)
+  assert.deepEqual(other.json(), unavailable)
+  const stale = await request(app, path, owner, undefined, { epoch: 1 })
+  assert.equal(stale.statusCode, 409, stale.body)
+  assert.equal(stale.json<{ code: string }>().code, 'request_erased')
+
+  const uncertain = await registeredReservation(pool, owner, payer)
+  await endRegistration(pool, owner, uncertain)
+  const before = await recordedPersonalWork(operator, owner)
+  const denied = await check()
+  assert.equal(denied.statusCode, 200, denied.body)
+  assert.equal(denied.headers['cache-control'], 'no-store')
+  assert.deepEqual(denied.json(), unavailable)
+  assert.deepEqual(await recordedPersonalWork(operator, owner), before)
+
+  assert.deepEqual((await reconcileUsage(operator, uncertain)).rows, [{ done: true }])
+  const reopened = await check()
+  assert.equal(reopened.statusCode, 200, reopened.body)
+  assert.equal(reopened.headers['cache-control'], 'no-store')
+  assert.deepEqual(reopened.json(), { state: 'available' })
+  assert.deepEqual(await recordedPersonalWork(operator, owner), before)
+  assert.deepEqual(await recordedPersonalWork(operator, otherOwner), {
+    turns: 0,
+    requests: 0,
+    decisions: 0,
+    launches: 0,
+    usage: 0,
+  })
+  assert.equal(preparations(), 0)
+})
 
 it('orders both A10 and A53 admissions after a concurrent accounting hold and reconciliation', async (t) => {
   const { app, owner, payer, operator, pool, preparations } = await mountedCompanion(t)
@@ -964,4 +1017,140 @@ it('samples registration expiry after the payer lock rather than when the HTTP t
     await deciding.query('ROLLBACK')
     deciding.release()
   }
+})
+
+const recoveryUrl = (turnId: string) => `${ordinaryTurns}/${turnId}/recover-saved-answer`
+
+async function retainedAnswer(pool: pg.Pool, owner: string, payer: string): Promise<string> {
+  return withActor(pool, owner, 'write', async (c) => {
+    const turn = await sendPersonalTurn(c, randomUUID(), 'A question whose answer was paid for')
+    assert.ok(turn.turnId)
+    const claim = await claimPersonalReply(c, turn.turnId)
+    assert.ok(claim)
+    const callId = randomUUID()
+    await beginCompanionCall(c, callId)
+    assert.equal(
+      await reservePersonalAnswer(c, { callId, turnId: turn.turnId, claim }, payer, 'private-test-route', 50),
+      'reserved',
+    )
+    assert.equal(
+      await settlePersonalCompanionAnswer(
+        c,
+        callId,
+        { micros: 7, counts: { inputTokens: 10, outputTokens: 5 } },
+        { text: 'Exact paid answer retained before publication.', suggestion: null },
+      ),
+      'kept',
+    )
+    return turn.turnId
+  })
+}
+
+async function failedQuestion(pool: pg.Pool, operator: pg.Pool, owner: string): Promise<string> {
+  const turn = await withActor(pool, owner, 'write', (c) =>
+    sendPersonalTurn(c, randomUUID(), 'An ordinary failed input'),
+  )
+  assert.ok(turn.turnId)
+  await operator.query("UPDATE sophia.personal_turns SET reply='failed' WHERE owner_id=$1 AND id=$2", [
+    owner,
+    turn.turnId,
+  ])
+  return turn.turnId
+}
+
+it('restores a real retained answer during a hold, with no scheduler wake or duplicate publication', async (t) => {
+  const { app, owner, payer, operator, pool, preparations } = await mountedCompanion(t)
+  const saved = await retainedAnswer(pool, owner, payer)
+  const otherTurn = await failedQuestion(pool, operator, owner)
+  await operator.query(
+    `UPDATE sophia.personal_turns SET asked_at=clock_timestamp()-interval '3 minutes',
+      answering_since=clock_timestamp()-interval '3 minutes' WHERE owner_id=$1 AND id=$2`,
+    [owner, saved],
+  )
+  await operator.query('UPDATE sophia.personal_companion_payers SET new_dispatch_held=true WHERE payer=$1', [payer])
+  assert.deepEqual((await personalReadiness(app, owner)).readiness, ['unavailable', 'unavailable'])
+  const before = await recordedPersonalWork(operator, owner)
+  const noSaved = await request(app, recoveryUrl(otherTurn), owner, {})
+  assert.equal(noSaved.statusCode, 422)
+  assert.equal(noSaved.json<{ message: string }>().message, 'No saved answer was found for this turn.')
+  const stranger = await request(app, recoveryUrl(saved), randomUUID(), {})
+  assert.equal(stranger.statusCode, noSaved.statusCode)
+  assert.equal(stranger.json<{ message: string }>().message, noSaved.json<{ message: string }>().message)
+  assert.deepEqual(await recordedPersonalWork(operator, owner), before)
+
+  const queued = await withActor(pool, owner, 'write', (c) =>
+    sendPersonalTurn(c, randomUUID(), 'An unrelated queued input'),
+  )
+  const withQueued = await recordedPersonalWork(operator, owner)
+  const key = randomUUID()
+  const restored = await request(app, recoveryUrl(saved), owner, {}, { key })
+  assert.equal(restored.statusCode, 202, restored.body)
+  assert.equal(parsePersonalReceipt(restored.json()).turnId, saved)
+  const again = await request(app, recoveryUrl(saved), owner, {}, { key })
+  assert.equal(again.body, restored.body)
+  const oldEndpoint = await request(app, `${ordinaryTurns}/${saved}/retry`, owner, {}, { key })
+  assert.equal(oldEndpoint.body, restored.body)
+  assert.equal((await request(app, recoveryUrl(otherTurn), owner, {}, { key })).statusCode, 409)
+  assert.equal((await request(app, recoveryUrl(saved), owner, {}, { key, epoch: 1 })).statusCode, 409)
+  assert.equal((await request(app, recoveryUrl(saved), owner, {})).statusCode, 422)
+  assert.deepEqual((await personalReadiness(app, owner)).answers, ['Exact paid answer retained before publication.'])
+  assert.deepEqual(await recordedPersonalWork(operator, owner), {
+    ...withQueued,
+    turns: withQueued.turns + 1,
+    requests: withQueued.requests + 1,
+  })
+  const { rows } = await operator.query('SELECT reply FROM sophia.personal_turns WHERE id=$1', [queued.turnId])
+  assert.deepEqual(rows, [{ reply: 'pending' }])
+  assert.equal(preparations(), 0)
+})
+
+it('a saved-answer check held at its epoch fence stays recovery-only after funding reopens', async (t) => {
+  const { app, owner, payer, operator, pool, preparations } = await mountedCompanion(t)
+  const turnId = await failedQuestion(pool, operator, owner)
+  const originalKey = randomUUID()
+  // An old accepted retry receipt is recoverable under its same key even after its turn failed again.
+  const prior = await withActor(pool, owner, 'write', (c) => retryPersonalTurn(c, originalKey, turnId))
+  await operator.query("UPDATE sophia.personal_turns SET reply='failed' WHERE id=$1", [turnId])
+  await operator.query('UPDATE sophia.personal_companion_payers SET new_dispatch_held=true WHERE payer=$1', [payer])
+  assert.deepEqual((await personalReadiness(app, owner)).readiness, ['unavailable', 'unavailable'])
+  const before = await recordedPersonalWork(operator, owner)
+  const readBack = await request(app, recoveryUrl(turnId), owner, {}, { key: originalKey })
+  assert.equal(readBack.statusCode, 202)
+  assert.deepEqual(parsePersonalReceipt(readBack.json()), prior)
+
+  const deciding = await operator.connect()
+  const pid = (await deciding.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]?.pid
+  assert.ok(pid)
+  try {
+    await deciding.query('BEGIN')
+    await deciding.query('SELECT owner_id FROM sophia.personal_spaces WHERE owner_id=$1 FOR UPDATE', [owner])
+    const check = request(app, recoveryUrl(turnId), owner, {})
+    let blocked = false
+    for (let i = 0; i < 80 && !blocked; i += 1) {
+      const locks = await operator.query<{ blocked: boolean }>(
+        `SELECT EXISTS (SELECT FROM pg_stat_activity WHERE query='SELECT sophia.personal_fence($1)'
+           AND $1::integer=ANY(pg_blocking_pids(pid))) AS blocked`,
+        [pid],
+      )
+      blocked = locks.rows[0]?.blocked === true
+      if (!blocked) await pause(15)
+    }
+    await deciding.query('UPDATE sophia.personal_companion_payers SET new_dispatch_held=false WHERE payer=$1', [payer])
+    await deciding.query('COMMIT')
+    assert.equal(blocked, true)
+    assert.equal((await check).statusCode, 422)
+    assert.deepEqual(await recordedPersonalWork(operator, owner), before)
+    assert.equal(preparations(), 0)
+  } finally {
+    await deciding.query('ROLLBACK')
+    deciding.release()
+  }
+
+  assert.deepEqual((await personalReadiness(app, owner)).readiness, ['live', 'live'])
+  const retryKey = randomUUID()
+  const fresh = await request(app, `${ordinaryTurns}/${turnId}/retry`, owner, {}, { key: retryKey })
+  assert.equal(fresh.statusCode, 202, fresh.body)
+  await answered(operator, turnId)
+  assert.equal((await request(app, recoveryUrl(turnId), owner, {}, { key: retryKey })).body, fresh.body)
+  assert.equal(preparations(), 1)
 })

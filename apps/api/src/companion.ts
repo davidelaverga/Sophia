@@ -41,6 +41,7 @@ import {
   type CompanionContext,
   type PersonalAnswerProfile,
   type PersonalTurnAdmission,
+  personalTurnAdmissionGuardInstalled,
 } from '@sophia/persistence'
 
 export interface CompanionReply {
@@ -265,6 +266,23 @@ export class CompanionRunner {
 
   async available(c: pg.PoolClient, actorId: string): Promise<boolean> {
     return this.serves(actorId) && (await (this.companion.payerAdmitted?.(c) ?? true))
+  }
+
+  /** A positive live check requires the mounted owner's payer and the current admission fence. */
+  async verifiedReplyAvailability(
+    c: pg.PoolClient,
+    actorId: string,
+  ): Promise<'available' | 'unavailable' | 'unverified'> {
+    if (!this.serves(actorId)) return 'unavailable'
+    if (this.mode === 'rehearsal') return 'available'
+    if (
+      !this.companion.owner ||
+      typeof this.companion.payerAdmitted !== 'function' ||
+      typeof this.companion.lockAdmission !== 'function' ||
+      !(await personalTurnAdmissionGuardInstalled(c))
+    )
+      return 'unverified'
+    return (await this.available(c, actorId)) ? 'available' : 'unavailable'
   }
 
   async lockAdmission(c: pg.PoolClient, actorId: string): Promise<PersonalTurnAdmission> {

@@ -297,6 +297,7 @@ export {
   personalCompanionAdmitted,
   lockPersonalTurnAdmission,
   personalTurnAdmissionAvailable,
+  personalTurnAdmissionGuardInstalled,
   type PersonalTurnAdmission,
   personalSettledAnswersInstalled,
   readPersonalSettledAnswer,

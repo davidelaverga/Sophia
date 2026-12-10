@@ -28,11 +28,12 @@ import { lightOf, notesLabel, readyFor } from './places-view.ts'
 import type { Handed } from './handed.ts'
 import { PersonalComposer, type SendOutcome } from './PersonalComposer.tsx'
 import { AiLine } from './AiDisclosure.tsx'
-import { usePresses } from './presses.ts'
+import { usePresses, type Presses } from './presses.ts'
+import { replyRefusals } from './reply-refusals.ts'
 import { ReadNotes, type Read } from './ReadNotes.tsx'
 import { Talk } from './Talk.tsx'
 import type { PersonalWrites, ReadBack } from './usePersonal.ts'
-import { personalFailure, unsent } from './write-words.ts'
+import { personalFailure, replyRetryNotice, unsent, type ReplyRetryNotice } from './write-words.ts'
 
 interface Props {
   /** Not on screen (another place is): kept mounted, so a draft and the scroll survive. */
@@ -143,6 +144,61 @@ function keptSaid(
   )
 }
 
+function replyActions(
+  props: Props,
+  presses: Presses,
+  onFailed: (error: unknown) => void,
+): Pick<ConversationActions, 'retry' | 'checkReplyAvailability' | 'replyRefused' | 'replyScope' | 'replyReadiness'> {
+  const { writes, account, epoch } = props
+  const refusals = replyRefusals(account, epoch)
+  const verify = async (turnId: string, notice: (result: ReplyRetryNotice | null) => void) => {
+    const observed = refusals.read(turnId)
+    const result = await writes.checkReplyAvailability(epoch)
+    if (!result || !writes.here(epoch)) return null
+    if (refusals.read(turnId) !== observed) return 'unverified'
+    if (result === 'available') {
+      if (!refusals.clear(turnId, observed)) return 'unverified'
+      notice(null)
+    }
+    return result
+  }
+  return {
+    replyReadiness: personalReadiness(props).state,
+    replyScope: JSON.stringify([account, epoch]),
+    replyRefused: (turnId) => refusals.read(turnId) !== null,
+    checkReplyAvailability: (turnId, notice, report) =>
+      presses.press(turnId, async () => {
+        report('checking')
+        const result = await verify(turnId, notice)
+        if (result) report(result)
+      }),
+    retry: (turnId, recover, notice) =>
+      presses.press(turnId, async () => {
+        if (!recover && refusals.read(turnId) !== null) {
+          notice('refused')
+          return
+        }
+        const remember = () => {
+          refusals.remember(turnId)
+          notice('refused')
+        }
+        try {
+          await writes.retry(turnId, recover, () => {
+            if (!recover && writes.here(epoch)) remember()
+          })
+        } catch (error: unknown) {
+          if (!writes.here(epoch)) return
+          const next = replyRetryNotice(error, recover)
+          if (next === 'refused') {
+            if (refusals.read(turnId) === null) remember()
+            await verify(turnId, notice)
+          } else if (next) notice(next)
+          else onFailed(error)
+        }
+      }),
+  }
+}
+
 /** Writes that say what happened, and offer Undo where it can be undone. */
 function useActions(
   props: Props,
@@ -174,7 +230,7 @@ function useActions(
     decide: (suggestion: PersonalSuggestion, decision) =>
       presses.press(suggestion.id, () => writes.decide(suggestion.id, decision).catch(onFailed)),
     openNotes: () => props.notes.set(true),
-    retry: (turnId) => presses.press(turnId, () => writes.retry(turnId).catch(onFailed)),
+    ...replyActions(props, presses, onFailed),
     readEarlier: () => props.readBack.readMore().catch(onFailed),
     readAgain: () => props.stale?.retry(),
     // Whether it was kept: a refused note's words go back into its form.
