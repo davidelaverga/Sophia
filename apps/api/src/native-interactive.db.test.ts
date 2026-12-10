@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { after, before, describe, it } from 'node:test'
+import type { StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { FastifyInstance } from 'fastify'
 import { SignJWT } from 'jose'
 import type pg from 'pg'
@@ -12,14 +13,18 @@ import type {
   NativeInteractiveContextReply,
   NativeInteractivePreflight,
   NativeInteractiveReceipt,
+  NativeInteractiveSettlementRequest,
   NativeInteractiveStart,
   ResearchReservation,
+  ResearchReserveRequest,
+  ResearchSettlement,
   ResearchSourcePage,
   RuntimeCommand,
 } from '@sophia/contracts'
 import {
   admitResearchTask,
   claimRuntimeOutbox,
+  contributionWrite,
   createPool,
   dispatchRuntimeOutbox,
   withActor,
@@ -29,8 +34,27 @@ import { dispatchOnce } from '@sophia/worker'
 import { buildApp } from './app.ts'
 import { createActorVerifier } from './auth.ts'
 import { composePersonalLlm } from './companion-dsh.ts'
-import { meterInteractiveCall } from '../../../packages/dsh-bundle/dist/native-interactive.js'
-import { TransportError } from '../../../packages/dsh-bundle/dist/transport.js'
+
+interface InteractiveMeteringModule {
+  meterInteractiveCall: (call: {
+    attemptId: string
+    nativeSessionId: string
+    provider: string
+    amountUsd: number
+    signal: AbortSignal
+    transport: {
+      interactiveReserve(body: ResearchReserveRequest): Promise<ResearchReservation>
+      interactiveSettle(body: NativeInteractiveSettlementRequest): Promise<ResearchSettlement>
+    }
+    next(): AsyncIterable<StreamChunk>
+    refuse(reason: string): AsyncIterable<StreamChunk>
+    reportUncertainFailure(reservationId: string): void
+  }) => AsyncIterable<StreamChunk>
+}
+
+interface BundleTransportModule {
+  TransportError: new (message: string, status: number) => Error
+}
 
 const admin = randomUUID()
 const author = randomUUID()
@@ -609,6 +633,86 @@ describe('signed native interactive admission', () => {
     )
   })
 
+  it('excludes a contribution resource from fresh interactive starts and both worker dispatch paths', async () => {
+    const w = await fixture()
+    await w.runtime.hello()
+    await releaseBrief(w, await fund(w))
+    const view = await quote(w)
+    assert.equal(view.state, 'ready')
+    const payload = confirmed(view)
+    const key = randomUUID()
+    const admitted = await request(w.path, { payload, key })
+    status(admitted, 202)
+    const run = admitted.json<NativeInteractiveReceipt>()
+
+    const { connectionId } = await withActor(pool, admin, 'write', async (c) => {
+      const { accountId } = await contributionWrite<{ accountId: string }>(c, 'account_create', randomUUID(), {
+        label: 'Synthetic contribution',
+        totalCapUsd: 1,
+      })
+      const connection = await contributionWrite<{ connectionId: string }>(c, 'connection_create', randomUUID(), {
+        accountId,
+        label: 'Synthetic connection',
+        custodianLabel: 'Disposable test',
+      })
+      await contributionWrite(c, 'grant_create', randomUUID(), {
+        connectionId: connection.connectionId,
+        projectId: w.projectId,
+        settings: {
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+          taskCapUsd: 1,
+          totalCapUsd: 1,
+          fundingPolicy: 'bounded_total_spend',
+          fundingAcknowledgementRef: 'fixture:contribution-acknowledgement',
+        },
+      })
+      return connection
+    })
+    // Keep ordinary Research readiness and the advertised interactive role to isolate the resource exclusion.
+    await owner.query("UPDATE sophia.api_connections SET state='connected',credential_revision=1 WHERE id=$1", [
+      connectionId,
+    ])
+    await owner.query(
+      `SELECT sophia.qualify_api_route('research-sol-medium-v1','gpt-6.1-sol','medium',
+       'fixture:synthetic-contribution-route',now()+interval '10 minutes')`,
+    )
+    const contribution = await owner.query(
+      `INSERT INTO sophia.api_contribution_runtimes(project_id,resource_id,runtime_id,connection_id,credential_revision)
+       SELECT project_id,resource_id,id,$3,1 FROM sophia.runtime_instances WHERE (project_id,id)=($1,$2)`,
+      [w.projectId, w.runtime.runtimeId, connectionId],
+    )
+    assert.equal(contribution.rowCount, 1)
+    const {
+      rows: [readiness],
+    } = await owner.query<{ reason: string | null }>(
+      'SELECT sophia.runtime_unavailable(rt) AS reason FROM sophia.runtime_instances rt WHERE (project_id,id)=($1,$2)',
+      [w.projectId, w.runtime.runtimeId],
+    )
+    assert.deepEqual(readiness, { reason: null })
+    assert.deepEqual(await quote(w), { state: 'unavailable' })
+    status(await request(w.path, { payload }), 409)
+    assert.equal((await request(w.path, { payload, key })).body, admitted.body)
+
+    const [claim] = await claimRuntimeOutbox(worker, 'contribution-resource-fixture', 1)
+    assert.ok(claim?.lease_token)
+    assert.equal(claim.project_id, w.projectId)
+    await assert.rejects(
+      worker.query('SELECT sophia.dispatch_runtime_outbox_checked($1,$2,$3)', [
+        claim.project_id,
+        claim.id,
+        claim.lease_token,
+      ]),
+      { code: 'P0I01' },
+    )
+    const denied = await dispatchRuntimeOutbox(worker, claim.project_id, claim.id, claim.lease_token)
+    assert.equal(denied.result, 'denied')
+    const commands = await owner.query('SELECT 1 FROM sophia.runtime_commands WHERE (project_id,attempt_id)=($1,$2)', [
+      w.projectId,
+      run.attemptId,
+    ])
+    assert.equal(commands.rowCount, 0)
+  })
+
   it('revokes transfer for a still-visible source without invalidating member history or relaying draft text', async (t) => {
     const w = await fixture()
     await w.runtime.hello()
@@ -788,6 +892,12 @@ describe('signed native interactive admission', () => {
   }
 
   it('keeps the full signed hold across installed Responses usage projections and competing model calls', async (t) => {
+    // Load the compiled runtime modules that test:db builds. Lint resolves their types from checked-in source.
+    const dist = new URL('../../../packages/dsh-bundle/dist/', import.meta.url)
+    const [{ meterInteractiveCall }, { TransportError }] = await Promise.all([
+      import(new URL('native-interactive.js', dist).href) as Promise<InteractiveMeteringModule>,
+      import(new URL('transport.js', dist).href) as Promise<BundleTransportModule>,
+    ])
     const w = await fixture()
     await w.runtime.hello()
     const grantId = await fund(w, '10.000000')
