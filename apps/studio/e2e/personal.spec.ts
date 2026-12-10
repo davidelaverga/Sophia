@@ -899,6 +899,26 @@ test('moments · at night the field asks “Still up?”; by day it doesn’t', 
   await expect(field(page)).toHaveAttribute('placeholder', 'Sophia can’t answer here yet')
 })
 
+test('personal · an unavailable companion keeps an unsent draft selectable without allowing a send', async ({
+  page,
+}) => {
+  const draft = 'A private draft to take with me.'
+  await page.goto(PAGE)
+  await field(page).fill(draft)
+  await page.goto(`${PAGE}?unavailable=1`)
+  await expect(field(page)).toHaveValue(draft)
+  await expect(field(page)).toHaveAttribute('readonly', '')
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled()
+  await field(page).selectText()
+  expect(
+    await field(page).evaluate((el) =>
+      el instanceof HTMLTextAreaElement ? el.selectionEnd - el.selectionStart : null,
+    ),
+  ).toBe(draft.length)
+  await field(page).press('Enter')
+  expect(await sent(page)).toEqual([])
+})
+
 test('@phone · moments · the day pill names the day alone, as the days’ menu does', async ({ page }) => {
   await page.goto(`${PAGE}?at=14:00`)
   await settled(page)

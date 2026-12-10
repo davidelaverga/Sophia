@@ -40,7 +40,7 @@ import { epochNow, erasedElsewhere } from './epoch.ts'
 import { once } from './once.ts'
 import { pollEvery } from './polling.ts'
 import { useSharedRead } from './shared-read.ts'
-import { readsAgain, refusedAsErased } from './write-words.ts'
+import { readsAgain, refusedAsErased, refusedAsUnavailable } from './write-words.ts'
 
 /** How often a client waiting for Sophia asks. */
 
@@ -349,6 +349,12 @@ function useRun(identity: Identity) {
       return receipt
     } catch (err: unknown) {
       if (readsAgain(err)) await readAfterRefusal(client, identity.name, err, projects)
+      else if (
+        refusedAsUnavailable(err) &&
+        stillSignedIn(accountOf(identity)) &&
+        client.getQueryData<SpaceRead>(space)?.epoch === at
+      )
+        await client.invalidateQueries({ queryKey: space, exact: true })
       throw err
     }
   }
@@ -436,8 +442,9 @@ export function usePersonalWrites(identity: Identity, locked: boolean) {
     takeBack: (releaseId: string, key?: string) =>
       run((k, at) => takeBackPersonalRelease(token, k, at, releaseId), true, key),
     erase: () => eraseSpace(client, identity, () => setErasures((n) => n + 1)),
-    /** The account these writes are under is still signed in here (signed-in.ts): not after leaving, or another. */
-    here: () => stillSignedIn(accountOf(identity)),
+    /** Whether the account, and optionally the space this write started in, is still shown here. */
+    here: (at?: number) =>
+      stillSignedIn(accountOf(identity)) && (at === undefined || epochRead(client, identity.name) === at),
   }
 }
 

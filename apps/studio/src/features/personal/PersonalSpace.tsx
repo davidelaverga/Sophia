@@ -545,13 +545,13 @@ interface Grows {
 
 /** Sending from the composer: how it went (SendOutcome); a failure is said, and the composer decides about the words. */
 const sender =
-  (writes: PersonalWrites, onFailed: (err: unknown) => void) =>
+  (writes: PersonalWrites, epoch: number | undefined, onFailed: (err: unknown) => void) =>
   async (text: string, key: string): Promise<SendOutcome> => {
     try {
       await writes.send(text, key)
       return 'sent'
     } catch (err: unknown) {
-      onFailed(err)
+      if (writes.here(epoch)) onFailed(err)
       return unsent(err)
     }
   }
@@ -629,7 +629,7 @@ function Composer(p: {
   const hidden = p.props.hidden || p.talking
   return (
     <PersonalComposer
-      key={writes.erasures}
+      key={JSON.stringify([account, epoch, writes.erasures])}
       {...{ account, epoch, hidden, busy: writes.busy, onBehind: writes.readAgain, starter: p.starter }}
       handed={p.props.handed}
       onHanded={p.props.onHanded}
@@ -645,7 +645,7 @@ function Composer(p: {
       }
       destination={<PersonalRecipient readiness={readiness} read={read} checking={spaceChecking ?? false} />}
       onListening={p.onListening}
-      onSend={sender(writes, p.onFailed)}
+      onSend={sender(writes, epoch, p.onFailed)}
       foot={<AiLine />}
     />
   )
