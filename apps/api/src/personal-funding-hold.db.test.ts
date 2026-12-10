@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { setTimeout as pause } from 'node:timers/promises'
 import { it, type TestContext } from 'node:test'
+import type { StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { FastifyInstance } from 'fastify'
 import { SignJWT } from 'jose'
 import pg from 'pg'
@@ -343,7 +344,18 @@ it('recovers original A53 send, retry and cancellation receipts after a dispatch
   assert.equal(preparations, 1)
 })
 
-async function mountedCompanion(t: TestContext, throughMigration?: string) {
+async function* ordinaryReply(): AsyncIterable<StreamChunk> {
+  await pause(0)
+  yield { type: 'text-delta', index: 0, text: 'Private fixture reply' }
+  yield { type: 'usage', usage: { inputTokens: 10, outputTokens: 5 } }
+  yield { type: 'finish', reason: { kind: 'stop' } }
+}
+
+async function mountedCompanion(
+  t: TestContext,
+  throughMigration?: string,
+  respond: (attempt: number) => AsyncIterable<StreamChunk> = ordinaryReply,
+) {
   const db = await createTestDatabase(undefined, throughMigration ? { throughMigration } : undefined)
   const operator = new pg.Pool({ connectionString: db.ownerUrl })
   const pool = createPool(db.apiUrl)
@@ -357,37 +369,35 @@ async function mountedCompanion(t: TestContext, throughMigration?: string) {
   let preparations = 0
   const model: PersonalLlm = {
     prepareCall: (config) => {
-      preparations += 1
-      return Promise.resolve({
-        config,
-        async *stream() {
-          await pause(0)
-          yield { type: 'text-delta', index: 0, text: 'Private fixture reply' }
-          yield { type: 'usage', usage: { inputTokens: 10, outputTokens: 5 } }
-          yield { type: 'finish', reason: { kind: 'stop' } }
-        },
-      })
+      const attempt = ++preparations
+      return Promise.resolve({ config, stream: () => respond(attempt) })
     },
   }
-  const settings = liveSettings(
-    JSON.stringify({
-      routeId: 'private-test-route',
-      owner,
-      payer,
-      roleDigest: PERSONAL_ROLE_DIGEST,
-      call: { provider: 'private-test-provider', model: 'synthetic-personal', reasoningEffort: null, maxTokens: 512 },
-      prices: { input: 0.1, cacheRead: 0, cacheWrite: 0, output: 0.5 },
-      profile: { apiKeyEnv: 'FIXTURE_NO_PROVIDER_KEY' },
-    }),
-  )
-  const app = buildApp({ pool, verifyActor, personalAnswers: true, companion: liveCompanion(settings, model, pool) })
+  const apps: FastifyInstance[] = []
+  function mount(who: string, configuredPayer: string): FastifyInstance {
+    const settings = liveSettings(
+      JSON.stringify({
+        routeId: 'private-test-route',
+        owner: who,
+        payer: configuredPayer,
+        roleDigest: PERSONAL_ROLE_DIGEST,
+        call: { provider: 'private-test-provider', model: 'synthetic-personal', reasoningEffort: null, maxTokens: 512 },
+        prices: { input: 0.1, cacheRead: 0.01, cacheWrite: 0.1, output: 0.5 },
+        profile: { apiKeyEnv: 'FIXTURE_NO_PROVIDER_KEY' },
+      }),
+    )
+    const app = buildApp({ pool, verifyActor, personalAnswers: true, companion: liveCompanion(settings, model, pool) })
+    apps.push(app)
+    return app
+  }
+  const app = mount(owner, payer)
   t.after(async () => {
-    await app.close()
+    await Promise.all(apps.map((service) => service.close()))
     await pool.end()
     await operator.end()
     await db.drop()
   })
-  return { app, owner, payer, operator, pool, preparations: () => preparations }
+  return { app, owner, payer, operator, pool, mount, preparations: () => preparations }
 }
 
 it('a hold on a mounted payer removes live readiness and refuses new A10 and A53 writes before any input is kept', async (t) => {
@@ -545,32 +555,48 @@ it('preserves A53 waiting and cancellation when a payer was reassigned, with ord
   assert.equal(preparations(), 0)
 })
 
-it('a hold schema without the admission boundary stays unavailable while owner reads and notes work', async (t) => {
-  const { app, owner, preparations } = await mountedCompanion(t, '0158')
-  assert.equal(parsePersonalSpace((await request(app, '/api/v1/personal', owner)).json()).companion, 'unavailable')
-  assert.equal(
-    (await request(app, '/api/v1/personal/notes', owner, { text: 'A private note without the fence' })).statusCode,
-    202,
-  )
-  assert.equal(
-    (await request(app, '/api/v1/personal/turns', owner, { text: 'Must wait for the fence' })).statusCode,
-    503,
-  )
-  assert.equal(
-    (await request(app, '/api/v1/personal/answers', owner, message('Wait for the fence too'))).statusCode,
-    503,
-  )
-  assert.equal(preparations(), 0)
-})
+for (const through of ['0158', '0159']) {
+  it(`the ${through} hold-era schema stays unavailable while owner reads and notes work`, async (t) => {
+    const { app, owner, preparations } = await mountedCompanion(t, through)
+    assert.equal(parsePersonalSpace((await request(app, '/api/v1/personal', owner)).json()).companion, 'unavailable')
+    assert.equal(
+      (await request(app, '/api/v1/personal/notes', owner, { text: 'A private note without the fence' })).statusCode,
+      202,
+    )
+    assert.equal(
+      (await request(app, '/api/v1/personal/turns', owner, { text: 'Must wait for the fence' })).statusCode,
+      503,
+    )
+    assert.equal(
+      (await request(app, '/api/v1/personal/answers', owner, message('Wait for the fence too'))).statusCode,
+      503,
+    )
+    assert.equal(preparations(), 0)
+  })
+}
 
 it('the admission helper is restricted to the API and discloses only the actorâ€™s own payer', async (t) => {
   const { app, owner, payer, operator, pool } = await mountedCompanion(t)
   const { rows } = await operator.query(
     `SELECT has_function_privilege('sophia_api','sophia.lock_personal_turn_admission(text)','EXECUTE') AS api,
       has_function_privilege('sophia_worker','sophia.lock_personal_turn_admission(text)','EXECUTE') AS worker,
-      has_table_privilege('sophia_api','sophia.personal_companion_payers','SELECT,UPDATE') AS payer_table`,
+      has_function_privilege('sophia_api','sophia.personal_turn_admission_status(text)','EXECUTE') AS read_api,
+      has_function_privilege('sophia_worker','sophia.personal_turn_admission_status(text)','EXECUTE') AS read_worker,
+      has_table_privilege('sophia_api','sophia.personal_companion_payers','SELECT,UPDATE') AS payer_table,
+      has_table_privilege('sophia_api','sophia.personal_companion_usage','SELECT,UPDATE') AS usage_table,
+      has_table_privilege('sophia_api','sophia.personal_companion_calls','SELECT,UPDATE') AS calls_table`,
   )
-  assert.deepEqual(rows, [{ api: true, worker: false, payer_table: false }])
+  assert.deepEqual(rows, [
+    {
+      api: true,
+      worker: false,
+      read_api: true,
+      read_worker: false,
+      payer_table: false,
+      usage_table: false,
+      calls_table: false,
+    },
+  ])
   const stranger = randomUUID()
   assert.equal((await request(app, '/api/v1/personal/notes', stranger, { text: 'An unrelated note' })).statusCode, 202)
   const result = await withActor(pool, stranger, 'write', (c) =>
@@ -582,4 +608,360 @@ it('the admission helper is restricted to the API and discloses only the actorâ€
     c.query('SELECT sophia.lock_personal_turn_admission($1) AS admission', [payer]),
   )
   assert.deepEqual(authorized.rows, [{ admission: 'active' }])
+  const readStatus = (who: string) =>
+    withActor(pool, who, 'read', (c) =>
+      c.query('SELECT sophia.personal_turn_admission_status($1) AS admission', [payer]),
+    )
+  assert.deepEqual((await readStatus(stranger)).rows, [{ admission: 'unavailable' }])
+  assert.deepEqual((await readStatus(owner)).rows, [{ admission: 'active' }])
+})
+
+const ordinaryTurns = '/api/v1/personal/turns'
+const versionedAnswers = '/api/v1/personal/answers'
+
+async function personalReadiness(app: FastifyInstance, owner: string) {
+  const ordinary = await request(app, '/api/v1/personal', owner)
+  const controlled = await request(app, '/api/v1/personal/answer-controls/space', owner)
+  assert.deepEqual([ordinary.statusCode, controlled.statusCode], [200, 200])
+  const history = parsePersonalSpace(ordinary.json())
+  return {
+    readiness: [history.companion, controlled.json<{ companion: string }>().companion],
+    answers: history.turns.filter((entry) => entry.author === 'sophia').map((entry) => entry.text),
+  }
+}
+
+async function recordedPersonalWork(database: pg.Pool, owner: string) {
+  const { rows } = await database.query<{
+    turns: number
+    requests: number
+    decisions: number
+    launches: number
+    usage: number
+  }>(
+    `SELECT (SELECT count(*)::int FROM sophia.personal_turns WHERE owner_id=$1) AS turns,
+      (SELECT count(*)::int FROM sophia.personal_requests WHERE owner_id=$1) AS requests,
+      (SELECT count(*)::int FROM sophia.personal_input_decisions WHERE owner_id=$1) AS decisions,
+      (SELECT count(*)::int FROM sophia.personal_answer_launches WHERE owner_id=$1) AS launches,
+      (SELECT count(*)::int FROM sophia.personal_companion_usage WHERE owner_id=$1) AS usage`,
+    [owner],
+  )
+  assert.ok(rows[0])
+  return rows[0]
+}
+
+async function answered(database: pg.Pool, turnId: string | null): Promise<void> {
+  assert.ok(turnId)
+  for (let i = 0; i < 160; i += 1) {
+    const { rows } = await database.query<{ reply: string }>('SELECT reply FROM sophia.personal_turns WHERE id=$1', [
+      turnId,
+    ])
+    if (rows[0]?.reply === 'answered') return
+    await pause(20)
+  }
+  assert.fail('the answer was not published')
+}
+
+it('keeps a healthy Personal queue, then refuses both new paths after a completed reply of unknown cost', async (t) => {
+  const entered = Promise.withResolvers<void>()
+  const open = Promise.withResolvers<void>()
+  const { app, owner, payer, operator, mount, preparations } = await mountedCompanion(
+    t,
+    undefined,
+    async function* (n) {
+      if (n === 1) {
+        entered.resolve()
+        await open.promise
+      }
+      yield { type: 'text-delta', index: 0, text: `Private test answer ${n}` }
+      if (n !== 3) yield { type: 'usage', usage: { inputTokens: 10, outputTokens: 5 } }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    },
+  )
+  const a53Key = randomUUID()
+  const a53Body = message('A versioned input queued behind the first healthy answer')
+  let queued
+  try {
+    assert.equal(
+      (await request(app, ordinaryTurns, owner, { text: 'A normally registered first answer' })).statusCode,
+      202,
+    )
+    await Promise.race([entered.promise, pause(3_000).then(() => assert.fail('first call was not registered'))])
+    assert.deepEqual(await personalReadiness(app, owner), { readiness: ['live', 'live'], answers: [] })
+    queued = await request(app, versionedAnswers, owner, a53Body, { key: a53Key })
+    assert.equal(queued.statusCode, 202, queued.body)
+    assert.equal(preparations(), 1)
+  } finally {
+    open.resolve()
+  }
+  const queuedReceipt = parsePersonalAnswerReceipt(queued.json())
+  assert.equal(queuedReceipt.decision.outcome, 'admitted')
+  await answered(operator, queuedReceipt.turnId)
+  assert.equal(preparations(), 2)
+
+  const a10Key = randomUUID()
+  const a10Body = { text: 'A complete answer whose cost is unresolved' }
+  const unknown = await request(app, ordinaryTurns, owner, a10Body, { key: a10Key })
+  assert.equal(unknown.statusCode, 202, unknown.body)
+  const unknownReceipt = parsePersonalReceipt(unknown.json())
+  await answered(operator, unknownReceipt.turnId)
+  const history = ['Private test answer 1', 'Private test answer 2', 'Private test answer 3']
+  assert.deepEqual(await personalReadiness(app, owner), { readiness: ['unavailable', 'unavailable'], answers: history })
+  const prior = await recordedPersonalWork(operator, owner)
+  assert.equal((await request(app, ordinaryTurns, owner, { text: 'An unadmitted A10' })).statusCode, 503)
+  assert.equal((await request(app, versionedAnswers, owner, message('An unadmitted A53'))).statusCode, 503)
+  assert.equal((await request(app, `${ordinaryTurns}/${unknownReceipt.turnId}/retry`, owner, {})).statusCode, 503)
+  assert.equal(
+    (await request(app, `${versionedAnswers}/${queuedReceipt.inputId}/retry`, owner, { expectedSeq: 1 })).statusCode,
+    503,
+  )
+  assert.equal((await request(app, ordinaryTurns, owner, a10Body, { key: a10Key })).body, unknown.body)
+  assert.equal((await request(app, versionedAnswers, owner, a53Body, { key: a53Key })).body, queued.body)
+  assert.equal((await request(app, ordinaryTurns, owner, { text: 'Changed A10' }, { key: a10Key })).statusCode, 409)
+  assert.equal((await request(app, versionedAnswers, owner, message('Changed A53'), { key: a53Key })).statusCode, 409)
+  assert.equal((await request(app, ordinaryTurns, owner, a10Body, { key: a10Key, epoch: 1 })).statusCode, 409)
+  assert.equal((await request(app, versionedAnswers, owner, a53Body, { key: a53Key, epoch: 1 })).statusCode, 409)
+
+  const stranger = randomUUID()
+  assert.deepEqual(await personalReadiness(app, stranger), { readiness: ['unavailable', 'unavailable'], answers: [] })
+  assert.equal((await request(app, ordinaryTurns, stranger, a10Body, { key: a10Key })).statusCode, 503)
+  assert.equal((await request(app, versionedAnswers, stranger, a53Body, { key: a53Key })).statusCode, 503)
+  const alternate = 'test-payer-with-no-outstanding-usage'
+  await operator.query(
+    'INSERT INTO sophia.personal_companion_payers(payer,owner_id,allowance_micros,new_dispatch_held) VALUES($1,$2,1000,false)',
+    [alternate, owner],
+  )
+  assert.deepEqual(await personalReadiness(mount(owner, alternate), owner), {
+    readiness: ['live', 'live'],
+    answers: history,
+  })
+  assert.deepEqual(await recordedPersonalWork(operator, owner), prior)
+  await operator.query('UPDATE sophia.personal_companion_payers SET owner_id=$1 WHERE payer=$2', [stranger, payer])
+  assert.deepEqual((await personalReadiness(app, owner)).readiness, ['unavailable', 'unavailable'])
+  assert.deepEqual(await personalReadiness(mount(stranger, payer), stranger), {
+    readiness: ['unavailable', 'unavailable'],
+    answers: [],
+  })
+  const waitingBody = message('A versioned waiting input after payer reassignment')
+  const waitingKey = randomUUID()
+  const waiting = await request(app, versionedAnswers, owner, waitingBody, { key: waitingKey })
+  assert.equal(waiting.statusCode, 202, waiting.body)
+  const waitReceipt = parsePersonalAnswerReceipt(waiting.json())
+  assert.deepEqual([waitReceipt.decision.outcome, waitReceipt.decision.reason], ['waiting', 'payer_unavailable'])
+  const cancel = await request(app, `${versionedAnswers}/${waitReceipt.inputId}/cancel`, owner, { expectedSeq: 1 })
+  assert.equal(cancel.statusCode, 202, cancel.body)
+  assert.equal(parsePersonalAnswerReceipt(cancel.json()).decision.outcome, 'cancelled')
+  assert.equal((await request(app, versionedAnswers, owner, waitingBody, { key: waitingKey })).body, waiting.body)
+  assert.equal(preparations(), 3)
+  const cost = await operator.query(
+    `SELECT state,reason,used_micros,usage FROM sophia.personal_companion_usage
+      WHERE payer=$1 AND state='uncertain'`,
+    [payer],
+  )
+  assert.deepEqual(cost.rows, [{ state: 'uncertain', reason: 'usage_unknown', used_micros: null, usage: null }])
+})
+
+async function registeredReservation(pool: pg.Pool, owner: string, payer: string): Promise<string> {
+  const callId = randomUUID()
+  await withActor(pool, owner, 'write', async (c) => {
+    await c.query('SELECT sophia.begin_companion_call($1)', [callId])
+    const result = await c.query<{ outcome: string }>(
+      'SELECT sophia.reserve_personal_companion($1,$2,$3,50) AS outcome',
+      [callId, payer, 'private-test-route'],
+    )
+    assert.equal(result.rows[0]?.outcome, 'reserved')
+  })
+  return callId
+}
+
+const endRegistration = (pool: pg.Pool, owner: string, callId: string) =>
+  withActor(pool, owner, 'write', (c) => c.query('SELECT sophia.end_companion_call($1)', [callId]))
+
+const reconcileUsage = (operator: pg.ClientBase, callId: string) =>
+  operator.query('SELECT sophia.reconcile_personal_companion($1,7,$2) AS done', [
+    callId,
+    '{"inputTokens":10,"outputTokens":5}',
+  ])
+
+it('orders both A10 and A53 admissions after a concurrent accounting hold and reconciliation', async (t) => {
+  const { app, owner, payer, operator, pool, preparations } = await mountedCompanion(t)
+  const deciding = await operator.connect()
+  const pid = (await deciding.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]?.pid
+  assert.ok(pid)
+  try {
+    for (const [url, body] of [
+      [ordinaryTurns, { text: 'An ordinary input during accounting' }],
+      [versionedAnswers, message('A versioned input during accounting')],
+    ] as const) {
+      const prepBefore = preparations()
+      const callId = await registeredReservation(pool, owner, payer)
+      const before = await recordedPersonalWork(operator, owner)
+      const key = randomUUID()
+      const afterHold = await withActor(pool, owner, 'write', async (c) => {
+        const holder = (await c.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]?.pid
+        assert.ok(holder)
+        assert.deepEqual(
+          (await c.query('SELECT sophia.hold_personal_companion($1,$2) AS done', [callId, 'usage_unknown'])).rows,
+          [{ done: true }],
+        )
+        const send = request(app, url, owner, body, { key })
+        return { send, blocked: await admissionWaitsFor(operator, holder) }
+      })
+      const refused = await afterHold.send
+      assert.equal(afterHold.blocked, true, 'HTTP admission waited for the held-usage write')
+      assert.equal(refused.statusCode, 503, refused.body)
+      assert.deepEqual((await personalReadiness(app, owner)).readiness, ['unavailable', 'unavailable'])
+      assert.deepEqual(await recordedPersonalWork(operator, owner), before)
+      assert.equal(preparations(), prepBefore)
+      await endRegistration(pool, owner, callId)
+
+      await deciding.query('BEGIN')
+      assert.deepEqual((await reconcileUsage(deciding, callId)).rows, [{ done: true }])
+      const send = request(app, url, owner, body, { key })
+      const blocked = await admissionWaitsFor(operator, pid)
+      await deciding.query('COMMIT')
+      const accepted = await send
+      assert.equal(blocked, true, 'HTTP admission waited for reconciliation to commit')
+      assert.equal(accepted.statusCode, 202, accepted.body)
+      const turnId =
+        url === ordinaryTurns
+          ? parsePersonalReceipt(accepted.json()).turnId
+          : parsePersonalAnswerReceipt(accepted.json()).turnId
+      await answered(operator, turnId)
+      assert.equal(preparations(), prepBefore + 1)
+      assert.deepEqual((await personalReadiness(app, owner)).readiness, ['live', 'live'])
+    }
+  } finally {
+    await deciding.query('ROLLBACK')
+    deciding.release()
+  }
+})
+
+it('holds an orphan reservation until reconciliation without making another call', async (t) => {
+  const { app, owner, payer, operator, pool, preparations } = await mountedCompanion(t)
+  const callId = await registeredReservation(pool, owner, payer)
+  assert.deepEqual((await personalReadiness(app, owner)).readiness, ['live', 'live'])
+  await endRegistration(pool, owner, callId)
+  assert.deepEqual((await personalReadiness(app, owner)).readiness, ['unavailable', 'unavailable'])
+  const before = await recordedPersonalWork(operator, owner)
+  assert.equal((await request(app, ordinaryTurns, owner, { text: 'Blocked behind orphan cost' })).statusCode, 503)
+  assert.equal(
+    (await request(app, versionedAnswers, owner, message('Also blocked behind orphan cost'))).statusCode,
+    503,
+  )
+  assert.deepEqual(await recordedPersonalWork(operator, owner), before)
+  const deciding = await operator.connect()
+  try {
+    assert.deepEqual((await reconcileUsage(deciding, callId)).rows, [{ done: true }])
+  } finally {
+    deciding.release()
+  }
+  assert.deepEqual((await personalReadiness(app, owner)).readiness, ['live', 'live'])
+  assert.equal(preparations(), 0)
+})
+
+it('holds cost behind an expired registration for A10 and A53 until existing cleanup and reconciliation', async (t) => {
+  const { app, owner, payer, operator, pool, preparations } = await mountedCompanion(t)
+  const originals = [
+    { url: ordinaryTurns, body: { text: 'An earlier A10 answer' }, key: randomUUID() },
+    { url: versionedAnswers, body: message('An earlier A53 answer'), key: randomUUID() },
+  ]
+  const receipts = []
+  for (const { url, body, key } of originals) {
+    const reply = await request(app, url, owner, body, { key })
+    assert.equal(reply.statusCode, 202, reply.body)
+    const turnId =
+      url === ordinaryTurns
+        ? parsePersonalReceipt(reply.json()).turnId
+        : parsePersonalAnswerReceipt(reply.json()).turnId
+    await answered(operator, turnId)
+    receipts.push(reply.body)
+  }
+
+  const callId = await registeredReservation(pool, owner, payer)
+  assert.deepEqual((await personalReadiness(app, owner)).readiness, ['live', 'live'])
+  const expired = await operator.query(
+    `UPDATE sophia.personal_companion_calls SET started_at=clock_timestamp()-interval '121 seconds'
+     WHERE owner_id=$1 AND call_id=$2`,
+    [owner, callId],
+  )
+  assert.equal(expired.rowCount, 1)
+  const before = await recordedPersonalWork(operator, owner)
+  const history = ['Private fixture reply', 'Private fixture reply']
+  assert.deepEqual(await personalReadiness(app, owner), { readiness: ['unavailable', 'unavailable'], answers: history })
+  const retryKey = randomUUID()
+  const retryBody = message('A genuinely new A53 answer after the earlier charge is resolved')
+  assert.equal((await request(app, ordinaryTurns, owner, { text: 'Blocked by expired registration' })).statusCode, 503)
+  assert.equal((await request(app, versionedAnswers, owner, retryBody, { key: retryKey })).statusCode, 503)
+  for (const [index, { url, body, key }] of originals.entries()) {
+    const replay = await request(app, url, owner, body, { key })
+    assert.equal(replay.statusCode, 202)
+    assert.equal(replay.body, receipts[index])
+  }
+  assert.deepEqual(await recordedPersonalWork(operator, owner), before)
+  assert.equal(preparations(), 2)
+  const reservation = await operator.query(
+    `SELECT u.state,u.used_micros,EXISTS(SELECT FROM sophia.personal_companion_calls c
+      WHERE c.call_id=u.call_id AND c.owner_id=u.owner_id) AS registered
+      FROM sophia.personal_companion_usage u WHERE u.call_id=$1`,
+    [callId],
+  )
+  assert.deepEqual(reservation.rows, [{ state: 'reserved', used_micros: null, registered: true }])
+  const deciding = await operator.connect()
+  try {
+    assert.deepEqual((await reconcileUsage(deciding, callId)).rows, [{ done: false }])
+    const cleanupCall = randomUUID()
+    await withActor(pool, owner, 'write', (c) => c.query('SELECT sophia.begin_companion_call($1)', [cleanupCall]))
+    await endRegistration(pool, owner, cleanupCall)
+    assert.deepEqual((await personalReadiness(app, owner)).readiness, ['unavailable', 'unavailable'])
+    assert.deepEqual((await reconcileUsage(deciding, callId)).rows, [{ done: true }])
+  } finally {
+    deciding.release()
+  }
+  assert.deepEqual(await personalReadiness(app, owner), { readiness: ['live', 'live'], answers: history })
+  assert.equal(preparations(), 2)
+  const accepted = await request(app, versionedAnswers, owner, retryBody, { key: retryKey })
+  assert.equal(accepted.statusCode, 202, accepted.body)
+  await answered(operator, parsePersonalAnswerReceipt(accepted.json()).turnId)
+  assert.equal(preparations(), 3)
+})
+
+it('samples registration expiry after the payer lock rather than when the HTTP transaction starts', async (t) => {
+  const { app, owner, payer, operator, pool, preparations } = await mountedCompanion(t)
+  const callId = await registeredReservation(pool, owner, payer)
+  assert.deepEqual((await personalReadiness(app, owner)).readiness, ['live', 'live'])
+  const deciding = await operator.connect()
+  const pid = (await deciding.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]?.pid
+  assert.ok(pid)
+  try {
+    await operator.query(
+      `UPDATE sophia.personal_companion_calls SET started_at=clock_timestamp()-interval '116 seconds'
+       WHERE owner_id=$1 AND call_id=$2`,
+      [owner, callId],
+    )
+    const recorded = await recordedPersonalWork(operator, owner)
+    await deciding.query('BEGIN')
+    await deciding.query('SELECT payer FROM sophia.personal_companion_payers WHERE payer=$1 FOR UPDATE', [payer])
+    const pending = request(app, versionedAnswers, owner, message('Waits on a recently registered payer'))
+    assert.equal(await admissionWaitsFor(operator, pid), true)
+    const unexpired = await deciding.query(
+      `SELECT started_at+interval '2 minutes'>clock_timestamp() AS still_live
+       FROM sophia.personal_companion_calls WHERE owner_id=$1 AND call_id=$2`,
+      [owner, callId],
+    )
+    assert.deepEqual(unexpired.rows, [{ still_live: true }])
+    await deciding.query(
+      `SELECT pg_sleep(greatest(0,extract(epoch FROM started_at+interval '2 minutes'-clock_timestamp()))+0.02)
+       FROM sophia.personal_companion_calls WHERE owner_id=$1 AND call_id=$2`,
+      [owner, callId],
+    )
+    await deciding.query('COMMIT')
+    const result = await pending
+    assert.equal(result.statusCode, 503, result.body)
+    assert.deepEqual(await recordedPersonalWork(operator, owner), recorded)
+    assert.deepEqual((await personalReadiness(app, owner)).readiness, ['unavailable', 'unavailable'])
+    assert.equal(preparations(), 0)
+  } finally {
+    await deciding.query('ROLLBACK')
+    deciding.release()
+  }
 })
