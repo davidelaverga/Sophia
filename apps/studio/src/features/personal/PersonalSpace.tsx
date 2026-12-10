@@ -153,13 +153,25 @@ function replyActions(
   const refusals = replyRefusals(account, epoch)
   const verify = async (turnId: string, notice: (result: ReplyRetryNotice | null) => void) => {
     const observed = refusals.read(turnId)
-    if ((await writes.checkReplyAvailability(epoch)) && refusals.clear(turnId, observed)) notice(null)
+    const result = await writes.checkReplyAvailability(epoch)
+    if (!result || !writes.here(epoch)) return null
+    if (refusals.read(turnId) !== observed) return 'unverified'
+    if (result === 'available') {
+      if (!refusals.clear(turnId, observed)) return 'unverified'
+      notice(null)
+    }
+    return result
   }
   return {
     replyReadiness: personalReadiness(props).state,
     replyScope: JSON.stringify([account, epoch]),
     replyRefused: (turnId) => refusals.read(turnId) !== null,
-    checkReplyAvailability: (turnId, notice) => presses.press(turnId, () => verify(turnId, notice)),
+    checkReplyAvailability: (turnId, notice, report) =>
+      presses.press(turnId, async () => {
+        report('checking')
+        const result = await verify(turnId, notice)
+        if (result) report(result)
+      }),
     retry: (turnId, recover, notice) =>
       presses.press(turnId, async () => {
         if (!recover && refusals.read(turnId) !== null) {

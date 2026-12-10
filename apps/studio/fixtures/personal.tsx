@@ -574,7 +574,7 @@ function useSimulated() {
       return receipt('send_turn')
     },
     retry: () => Promise.resolve(receipt('retry_turn')),
-    checkReplyAvailability: () => Promise.resolve(false),
+    checkReplyAvailability: () => Promise.resolve('unverified'),
     decide: () => Promise.resolve(receipt('decide_suggestion')),
     // A note kept is in the notes as the API reads it back.
     keep: (text, turnId) => {

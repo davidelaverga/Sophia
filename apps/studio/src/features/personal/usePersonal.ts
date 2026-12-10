@@ -41,7 +41,7 @@ import { epochNow, erasedElsewhere } from './epoch.ts'
 import { once } from './once.ts'
 import { pollEvery } from './polling.ts'
 import { useSharedRead } from './shared-read.ts'
-import { readsAgain, refusedAsErased, refusedAsUnavailable } from './write-words.ts'
+import { readsAgain, refusedAsErased, refusedAsUnavailable, type ReplyAvailabilityResult } from './write-words.ts'
 
 /** How often a client waiting for Sophia asks. */
 
@@ -385,14 +385,16 @@ function samePersonalSpace(client: QueryClient, identity: Identity) {
   return {
     /** Whether the account, and optionally the space this write started in, is still shown here. */
     here,
-    checkReplyAvailability: async (at: number | undefined) => {
-      if (at === undefined || !here(at)) return false
+    checkReplyAvailability: async (at: number | undefined): Promise<ReplyAvailabilityResult | null> => {
+      if (at === undefined || !here(at)) return null
       const space = ['personal', identity.name]
       if (client.getQueryData<SpaceRead>(space)?.companion === 'unavailable')
         await client.invalidateQueries({ queryKey: space, exact: true })
-      if (!here(at)) return false
-      const available = await readPersonalReplyAvailability(identity.token, at).catch(() => false)
-      return available && here(at)
+      if (!here(at)) return null
+      const result = await readPersonalReplyAvailability(identity.token, at).catch((err: unknown) =>
+        err instanceof ApiError && err.status === 404 ? ('unsupported' as const) : ('failed' as const),
+      )
+      return here(at) ? result : null
     },
   }
 }

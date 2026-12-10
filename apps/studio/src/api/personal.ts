@@ -458,7 +458,10 @@ export const readPersonalReplyAvailability = (token: string, epoch: number) =>
   callApi(
     '/api/v1/personal/reply-availability',
     { token, method: 'GET', headers: { 'x-sophia-personal-epoch': String(epoch) } },
-    (value) => !!value && typeof value === 'object' && 'state' in value && value.state === 'available',
+    (value) => {
+      const state = value && typeof value === 'object' && 'state' in value ? value.state : null
+      return state === 'available' || state === 'unavailable' ? state : 'unverified'
+    },
   )
 
 export const retryPersonalTurn = (token: string, key: string, epoch: number, turnId: string, recover = false) =>

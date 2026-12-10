@@ -21,6 +21,18 @@ export const refusedAsUnavailable = (err: unknown): boolean =>
 
 export type ReplyRetryNotice = 'refused' | 'missing' | 'unsupported'
 
+export const replyAvailabilityWords = {
+  checking: 'Checking reply availability…',
+  available: 'New replies are available.',
+  unavailable: 'New replies are still unavailable here.',
+  unverified: 'New reply availability couldn’t be confirmed.',
+  unsupported: 'This server can’t check reply availability.',
+  failed: 'Couldn’t check reply availability. Try again.',
+} as const
+
+export type ReplyAvailabilityFeedback = keyof typeof replyAvailabilityWords
+export type ReplyAvailabilityResult = Exclude<ReplyAvailabilityFeedback, 'checking'>
+
 /** Only a definitive Personal refusal changes the row's action. A missing route is safe on an older API. */
 export function replyRetryNotice(err: unknown, recover: boolean): ReplyRetryNotice | null {
   if (!recover) return refusedAsUnavailable(err) ? 'refused' : null

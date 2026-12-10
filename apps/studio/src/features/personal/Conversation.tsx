@@ -23,11 +23,11 @@ import { copyWords, CopyStillWriting } from './copy.ts'
 import type { Week } from './extras.ts'
 import { FindLens, Marked, type Lens } from './Find.tsx'
 import { useCapped } from './useCapped.ts'
-import { focusConversation, focusIfDropped, focusSoon } from './focus.ts'
+import { focusConversation, focusIfDropped, focusLater, focusSoon } from './focus.ts'
 import { noteFlight } from './note-flight.ts'
 import { WeekLook } from './WeekLook.tsx'
 import { observeRestoredPage } from './reply-refusals.ts'
-import type { ReplyRetryNotice } from './write-words.ts'
+import { replyAvailabilityWords, type ReplyAvailabilityFeedback, type ReplyRetryNotice } from './write-words.ts'
 
 export interface ConversationActions {
   /**
@@ -40,7 +40,11 @@ export interface ConversationActions {
   /** Resolves to whether it was kept. */
   keepNote: (text: string, turnId: string, suggestion: PersonalSuggestion | null) => Promise<boolean>
   retry: (turnId: string, recover: boolean, notice: (result: ReplyRetryNotice | null) => void) => void
-  checkReplyAvailability: (turnId: string, notice: (result: ReplyRetryNotice | null) => void) => void
+  checkReplyAvailability: (
+    turnId: string,
+    notice: (result: ReplyRetryNotice | null) => void,
+    report: (result: ReplyAvailabilityFeedback) => void,
+  ) => void
   /** Known readiness comes from the same authenticated read as the composer. */
   replyReadiness: WorkspaceActionReadinessV1['state']
   /** A change of owner or epoch drops a row's old refusal. Ordinary live reads cannot clear it. */
@@ -367,15 +371,44 @@ function Stale({ asOf, onRetry }: { asOf: string; onRetry: () => void }) {
   )
 }
 
+/** A later definitive hold expires a confirmation, even if a subsequent ordinary read reports live again. */
+function useReplyHoldGeneration(readiness: ConversationActions['replyReadiness']): number {
+  const held = readiness === 'unavailable'
+  const [previous, setPrevious] = useState({ held, generation: 0 })
+  if (held === previous.held) return previous.generation
+  const generation = previous.generation + Number(held)
+  setPrevious({ held, generation })
+  return generation
+}
+
 function useReplyNotice(turnId: string, actions: ConversationActions) {
   const [local, setNotice] = useState<ReplyRetryNotice | null>(null)
+  const [checked, setChecked] = useState<{ result: ReplyAvailabilityFeedback; generation: number } | null>(null)
   const refused = useSyncExternalStore(observeRestoredPage, () => actions.replyRefused(turnId))
-  return { notice: local ?? (refused ? 'refused' : null), setNotice }
+  const replyButton = useRef<HTMLButtonElement>(null)
+  const generation = useReplyHoldGeneration(actions.replyReadiness)
+  const notice = local ?? (refused ? 'refused' : null)
+  const canConfirm = actions.replyReadiness === 'available' && notice === null && checked?.generation === generation
+  const feedback = checked?.result === 'available' && !canConfirm ? null : checked?.result
+  return {
+    notice,
+    setNotice,
+    feedback: feedback ? replyAvailabilityWords[feedback] : '',
+    clearFeedback: () => setChecked(null),
+    replyButton,
+    check: () => {
+      const moveFocus = focusLater()
+      actions.checkReplyAvailability(turnId, setNotice, (result) => {
+        setChecked({ result, generation })
+        if (result === 'available') requestAnimationFrame(() => moveFocus(replyButton.current))
+      })
+    },
+  }
 }
 
 /** When new replies are unavailable, this row can only check for an already-saved answer. */
 function Failed({ turnId, actions }: { turnId: string; actions: ConversationActions }) {
-  const { notice, setNotice } = useReplyNotice(turnId, actions)
+  const { notice, setNotice, feedback, clearFeedback, replyButton, check } = useReplyNotice(turnId, actions)
   const waiting = actions.waits(turnId)
   const recover = actions.replyReadiness === 'unavailable' || notice !== null
   const canAct = recover ? notice !== 'unsupported' : actions.replyReadiness === 'available'
@@ -383,6 +416,7 @@ function Failed({ turnId, actions }: { turnId: string; actions: ConversationActi
   const pending = recover ? 'Checking…' : 'Asking…'
   const ask = () => {
     if (waiting) return
+    clearFeedback()
     actions.retry(turnId, recover, setNotice)
     focusConversation()
   }
@@ -391,23 +425,25 @@ function Failed({ turnId, actions }: { turnId: string; actions: ConversationActi
       Sophia couldn’t answer this one. {notice === 'missing' && <span role="status">No saved answer was found. </span>}
       {notice === 'unsupported' && <span role="status">Saved answer checks are unavailable here.</span>}
       {canAct && (
-        <button className="text-button" type="button" aria-disabled={waiting || undefined} onClick={ask}>
+        <button
+          ref={replyButton}
+          className="text-button"
+          type="button"
+          aria-disabled={waiting || undefined}
+          onClick={ask}
+        >
           {waiting ? pending : label}
         </button>
       )}
       {notice && (
         <>
           {' '}
-          <button
-            className="text-button"
-            type="button"
-            aria-disabled={waiting || undefined}
-            onClick={() => actions.checkReplyAvailability(turnId, setNotice)}
-          >
+          <button className="text-button" type="button" aria-disabled={waiting || undefined} onClick={check}>
             Check reply availability
           </button>
         </>
-      )}
+      )}{' '}
+      <span role="status">{feedback}</span>
     </p>
   )
 }
