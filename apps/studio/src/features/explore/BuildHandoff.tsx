@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  getBuildDestination,
+  getAvailableBuildDestination,
   getVerifiedBuildBlob,
   getVerifiedBuildManifest,
   gitShaPattern,
@@ -13,12 +13,16 @@ import {
   type BuildEvidence,
   type BuildScope,
   type RepositoryBinding,
+  type SourceDestinationEvidence,
+  type SourceEvidenceReceipt,
+  type SourceMatch,
+  type VerificationChecks,
   type VerificationReceipt,
 } from '../../api/explore-build-handoff.ts'
 import { buildReviewPath } from '../../app/route.ts'
 import type { getExploreHandoff } from '../../api/managed-explore.ts'
 import { saveBlob } from '../artifacts/download.ts'
-import { CurrentVerificationChecks, verificationKindLabel } from './BuildVerificationEvidence.tsx'
+import { CurrentVerificationChecks, SourceEvidenceFacts, verificationKindLabel } from './BuildVerificationEvidence.tsx'
 import { useExploreAdmission } from './useExploreAdmission.ts'
 
 interface Props {
@@ -31,7 +35,7 @@ function useBuild({ account, scope }: Props) {
   const parts = [scope.projectId, scope.sessionId, scope.approvalId]
   const read = useQuery({
     queryKey: ['explore-build-destination', account, ...parts],
-    queryFn: ({ signal }) => getBuildDestination(scope, signal),
+    queryFn: ({ signal }) => getAvailableBuildDestination(scope, signal),
     retry: false,
     gcTime: 0,
   })
@@ -95,19 +99,21 @@ export function BuildHandoff(props: Props) {
   const onAction = (action: BuildAction) => {
     if (canSend) void write.submit(action)
   }
+  const { destination, source } = read.data
   return (
     <section className="build-exchange" aria-label="Manual Build exchange">
       <BuildNotice {...build} />
-      {read.data.binding ? (
+      {destination.binding ? (
         <BoundHandoff
           {...props}
-          destination={read.data}
-          binding={read.data.binding}
+          destination={destination}
+          source={source}
+          binding={destination.binding}
           disabled={!canSend}
           onAction={onAction}
         />
       ) : (
-        <BindingForm revision={read.data.revision} disabled={!canSend} onAction={onAction} />
+        <BindingForm revision={destination.revision} disabled={!canSend} onAction={onAction} />
       )}
     </section>
   )
@@ -190,6 +196,7 @@ function BindingForm({ revision, disabled, onAction }: { revision: number; disab
 
 interface BoundProps extends Props {
   destination: BuildDestination
+  source: SourceDestinationEvidence | undefined
   binding: RepositoryBinding
   disabled: boolean
   onAction: OnAction
@@ -303,7 +310,7 @@ function briefNotes(approved: Props['approved']) {
 }
 
 function BuildPackage(props: BoundProps & { verified: VerifiedExport }) {
-  const { verified, scope, destination, disabled, onAction } = props
+  const { verified, scope, destination, source, disabled, onAction } = props
   const records = destination.returns.filter(
     (item) =>
       item.exportId === verified.id &&
@@ -321,7 +328,7 @@ function BuildPackage(props: BoundProps & { verified: VerifiedExport }) {
       <DownloadSource scope={scope} exportRecord={verified} />
       <ReturnForm revision={destination.revision} exportRecord={verified} disabled={disabled} onAction={onAction} />
       {records.length > 0 && (
-        <BuildEvidenceHistory scope={scope} records={records} verification={destination.verification} />
+        <BuildEvidenceHistory scope={scope} records={records} verification={destination.verification} source={source} />
       )}
     </>
   )
@@ -467,42 +474,102 @@ function ReturnForm({
   )
 }
 
-function founderVerificationStatus(verification: BuildDestination['verification'], currentId: string | undefined) {
+function founderVerificationStatus(
+  verification: BuildDestination['verification'],
+  currentId: string | undefined,
+  sourceMatch: SourceMatch | undefined,
+) {
   if (!verification) return 'Independent verification status unavailable'
   if (verification.status === 'reported') return 'An exact PR, merge and deployment are needed for verification'
+  if (!currentId) return 'Independent verification status unavailable'
   const checks = verification.checks
-  const checksPassed = !checks || (checks.sourceReview === 'passed' && checks.deployedApp === 'passed')
-  if (verification.status === 'verified_in_app' && currentId && checksPassed) return 'Verified in app'
-  return 'Awaiting independent verification'
+  if (checks) {
+    const issue = verificationIssue(checks)
+    if (issue) return issue
+    if (checks.sourceReview === 'pending' || checks.deployedApp === 'pending' || sourceMatch === 'pending')
+      return 'Awaiting independent verification'
+  }
+  if (verification.status === 'verified_in_app') return recordedPassHeadline(checks, sourceMatch)
+  return checks ? 'Independent verification incomplete' : 'Awaiting independent verification'
+}
+
+function recordedPassHeadline(checks: VerificationChecks | undefined, sourceMatch: SourceMatch | undefined) {
+  if (sourceMatch === undefined) return 'Recorded checks passed · exact source match unavailable'
+  if (sourceMatch === 'matched' && checks?.sourceReview === 'passed' && checks.deployedApp === 'passed')
+    return 'Verified in app'
+  return 'Independent verification incomplete'
+}
+
+const checkIssues = {
+  failed: ['Source review failed', 'Last recorded deployed app check failed'],
+  authority_withdrawn: ['Source reviewer authority withdrawn', 'Deployed app reviewer authority withdrawn'],
+  blocked: ['Source review blocked', 'Last recorded deployed app check blocked'],
+  unknown: ['Source review outcome unknown', 'Last recorded deployed app check outcome unknown'],
+  passed: [],
+  pending: [],
+} satisfies Record<VerificationChecks[keyof VerificationChecks], readonly string[]>
+
+function verificationIssue({ sourceReview, deployedApp }: VerificationChecks) {
+  if (sourceReview === 'failed' && deployedApp === 'failed') {
+    return 'Source review and last recorded deployed app check failed'
+  }
+  return [checkIssues[sourceReview][0], checkIssues[deployedApp][1]].filter(Boolean).join(' · ')
 }
 
 function BuildEvidenceHistory({
   scope,
   records,
   verification,
+  source,
 }: {
   scope: BuildScope
   records: BuildDestination['returns']
   verification: BuildDestination['verification']
+  source: SourceDestinationEvidence | undefined
 }) {
   const current = records.find((record) => record.id === verification?.currentReturnId)
-  const reviewable = current && verification?.status !== 'reported'
   const receipts = verification?.receipts ?? []
+  const sourceReceipts = source && new Map(source.sourceEvidenceReceipts.map((item) => [item.receiptId, item]))
   return (
     <div className="build-evidence-history">
-      <section aria-label="Current independent verification">
-        <h4>Current independent verification</h4>
-        <p role="status">{founderVerificationStatus(verification, current?.id)}</p>
-        {reviewable && verification?.checks && <CurrentVerificationChecks checks={verification.checks} />}
-        {reviewable && (
-          <CopyBuildText
-            name="Reviewer link"
-            text={new URL(buildReviewPath({ ...scope, returnId: current.id }), window.location.origin).href}
-          />
-        )}
-      </section>
-      <ReportedEvidence records={records} currentId={current?.id} receipts={receipts} />
+      <CurrentVerification
+        scope={scope}
+        currentId={current?.id}
+        verification={verification}
+        sourceMatch={source?.sourceMatch}
+      />
+      <ReportedEvidence records={records} currentId={current?.id} receipts={receipts} sourceReceipts={sourceReceipts} />
     </div>
+  )
+}
+
+function CurrentVerification({
+  scope,
+  currentId,
+  verification,
+  sourceMatch,
+}: {
+  scope: BuildScope
+  currentId: string | undefined
+  verification: BuildDestination['verification']
+  sourceMatch: SourceMatch | undefined
+}) {
+  const reviewableId = verification?.status === 'reported' ? undefined : currentId
+  const checks = verification?.checks
+  return (
+    <section aria-label="Current independent verification">
+      <h4>Current independent verification</h4>
+      <p role="status">{founderVerificationStatus(verification, currentId, sourceMatch)}</p>
+      {currentId && checks && (reviewableId || sourceMatch) && (
+        <CurrentVerificationChecks checks={checks} sourceMatch={sourceMatch} />
+      )}
+      {reviewableId && (
+        <CopyBuildText
+          name="Reviewer link"
+          text={new URL(buildReviewPath({ ...scope, returnId: reviewableId }), window.location.origin).href}
+        />
+      )}
+    </section>
   )
 }
 
@@ -510,10 +577,12 @@ function ReportedEvidence({
   records,
   currentId,
   receipts,
+  sourceReceipts,
 }: {
   records: BuildDestination['returns']
   currentId: string | undefined
   receipts: NonNullable<BuildDestination['verification']>['receipts']
+  sourceReceipts: ReadonlyMap<string, SourceEvidenceReceipt> | undefined
 }) {
   return (
     <section aria-label="Saved build evidence">
@@ -523,36 +592,65 @@ function ReportedEvidence({
           <li key={record.id}>
             {currentId && <p>{record.id === currentId ? 'Current return' : 'Earlier return'}</p>}
             {evidenceFields.map(({ name, label }) => (
-              <EvidenceFact key={name} label={label} detail={record[name]} />
+              <EvidenceFact
+                key={name}
+                label={name === 'deploymentReference' ? 'Reported deployment reference' : label}
+                detail={record[name]}
+              />
             ))}
-            <RecordedObservations receipts={receipts.filter(({ target }) => target.returnId === record.id)} />
+            <RecordedObservations
+              receipts={receipts.filter(({ target }) => target.returnId === record.id)}
+              sourceReceipts={sourceReceipts}
+            />
           </li>
         ))}
       </ul>
     </section>
   )
 }
-function RecordedObservations({ receipts }: { receipts: VerificationReceipt[] }) {
+function RecordedObservations({
+  receipts,
+  sourceReceipts,
+}: {
+  receipts: VerificationReceipt[]
+  sourceReceipts: ReadonlyMap<string, SourceEvidenceReceipt> | undefined
+}) {
   if (receipts.length === 0) return null
   return (
     <div className="build-recorded-observations">
       <p className="muted">Recorded observations</p>
       {receipts.map((receipt) => (
-        <details key={receipt.id}>
-          <summary>
-            {verificationKindLabel[receipt.kind]} · {receipt.outcome}
-          </summary>
-          <EvidenceFact label="Scenario" detail={receipt.scenario} />
-          <EvidenceFact label="Expected" detail={receipt.expected} />
-          <EvidenceFact label="Observed" detail={receipt.observed} />
-          <EvidenceFact label="Evidence reference" detail={receipt.evidenceReference} />
-          <EvidenceFact label="Mapped source commit" detail={receipt.mappingSourceSha} />
-          <EvidenceFact label="Observed deployed commit" detail={receipt.observedDeployedSha} />
-          <EvidenceFact label="Observed deployment URL" detail={receipt.observedDeploymentReference} />
-          <EvidenceFact label="Recorded" detail={receipt.recordedAt} />
-        </details>
+        <RecordedObservation key={receipt.id} receipt={receipt} sourceReceipts={sourceReceipts} />
       ))}
     </div>
+  )
+}
+function RecordedObservation({
+  receipt,
+  sourceReceipts,
+}: {
+  receipt: VerificationReceipt
+  sourceReceipts: ReadonlyMap<string, SourceEvidenceReceipt> | undefined
+}) {
+  const source = receipt.kind === 'source_review' ? sourceReceipts?.get(receipt.id) : undefined
+  return (
+    <details>
+      <summary>
+        {verificationKindLabel[receipt.kind]} · {receipt.outcome}
+      </summary>
+      <EvidenceFact label="Scenario" detail={receipt.scenario} />
+      <EvidenceFact label="Expected" detail={receipt.expected} />
+      <EvidenceFact label="Observed" detail={receipt.observed} />
+      <EvidenceFact label="Evidence reference" detail={receipt.evidenceReference} />
+      {source && <SourceEvidenceFacts evidence={source} />}
+      {receipt.kind === 'source_review' && sourceReceipts && !source && <p>No structured source evidence recorded</p>}
+      <EvidenceFact label="Mapped source commit" detail={receipt.mappingSourceSha} />
+      <EvidenceFact label="Observed deployed commit" detail={receipt.observedDeployedSha} />
+      <EvidenceFact label="Observed deployment URL" detail={receipt.observedDeploymentReference} />
+      <p>
+        Recorded <time dateTime={receipt.recordedAt}>{receipt.recordedAt}</time>
+      </p>
+    </details>
   )
 }
 function EvidenceFact({ label, detail }: { label: string; detail: ReactNode }) {

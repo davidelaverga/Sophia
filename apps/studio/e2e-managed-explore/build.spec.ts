@@ -132,8 +132,8 @@ test('reads exact verification outcomes in the founder handoff and keeps earlier
     checks: { sourceReview: 'unknown', deployedApp: 'pending' },
   }
   await openHandoff(page)
-  await expect(page.getByText('Awaiting independent verification')).toBeVisible()
   const current = page.getByRole('region', { name: 'Current independent verification' })
+  await expect(current.getByRole('status')).toHaveText('Source review outcome unknown')
   await expect(current.getByText('Unknown', { exact: true })).toBeVisible()
   await expect(current.getByText('Pending', { exact: true })).toBeVisible()
   await expect(page.getByText(verificationDeploymentReference, { exact: true })).toBeVisible()
@@ -171,12 +171,74 @@ test('reads exact verification outcomes in the founder handoff and keeps earlier
     ],
   }
   await openHandoff(page)
-  await expect(page.getByText('Verified in app')).toBeVisible()
+  await expect(current.getByRole('status')).toHaveText('Recorded checks passed · exact source match unavailable')
+  await expect(page.getByText('Verified in app', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Deployed app check · passed')).toBeVisible()
   await page
     .locator('.build-evidence-history')
     .screenshot({ path: info.outputPath('founder-verified.png'), animations: 'disabled' })
   await showWithdrawnAndEarlier(page, info, fixture)
+})
+
+test('joins measured source history by receipt and separates it from current checks', async ({ page }) => {
+  const fixture = await createReportedRelease(page)
+  const original = unknownReceipt(fixture.state.returns[0])
+  const matched = { ...original, outcome: 'passed' as const }
+  const failed = {
+    ...original,
+    id: '00000000-0000-4000-8000-000000000959',
+    kind: 'deployed_app' as const,
+    outcome: 'failed' as const,
+    observedDeployedSha: 'd'.repeat(40),
+    observedDeploymentReference: verificationDeploymentReference,
+  }
+  fixture.state.verification = {
+    status: 'awaiting_verification',
+    currentReturnId: returnId,
+    receipts: [failed, matched],
+    checks: { sourceReview: 'failed', deployedApp: 'failed' },
+  }
+  const destinationPath = `/handoff/${approval.id}/destination`
+  const reads: string[] = []
+  await page.route(
+    (url) => url.pathname.endsWith(destinationPath),
+    (route) => {
+      reads.push('legacy')
+      return route.fallback()
+    },
+  )
+  await page.route(
+    (url) => url.pathname.endsWith(`${destinationPath}/source-evidence`),
+    (route) => {
+      reads.push('exact')
+      return route.fulfill({
+        json: {
+          destination: fixture.state,
+          sourceMatch: 'unmatched',
+          sourceEvidenceReceipts: [
+            {
+              receiptId: matched.id,
+              observation: { reviewedCandidateSha: matched.target.candidateSha },
+              matchAtRecord: 'matched',
+            },
+          ],
+        },
+      })
+    },
+  )
+  await openHandoff(page)
+  const current = page.getByRole('region', { name: 'Current independent verification' })
+  await expect(current.getByRole('status')).toHaveText('Source review and last recorded deployed app check failed')
+  await expect(current.getByText('Failed', { exact: true })).toHaveCount(2)
+  const historicalSource = page.locator('details').filter({ has: page.getByText('Source review · passed') })
+  await historicalSource.locator('summary').click()
+  await expect(historicalSource.getByText('Source match at recording · Matched')).toBeVisible()
+  const historicalApp = page.locator('details').filter({ has: page.getByText('Deployed app check · failed') })
+  await historicalApp.locator('summary').click()
+  await expect(historicalApp.locator('time')).toHaveAttribute('datetime', failed.recordedAt)
+  await expect(historicalApp.getByText(failed.observedDeployedSha, { exact: true })).toBeVisible()
+  await expect(historicalApp.getByText(verificationDeploymentReference, { exact: true })).toBeVisible()
+  expect(new Set(reads.slice(reads.indexOf('exact')))).toEqual(new Set(['exact']))
 })
 
 async function showWithdrawnAndEarlier(page: Page, info: TestInfo, fixture: Awaited<ReturnType<typeof mockBuild>>) {
@@ -189,7 +251,8 @@ async function showWithdrawnAndEarlier(page: Page, info: TestInfo, fixture: Awai
   }
   await openHandoff(page)
   const current = page.getByRole('region', { name: 'Current independent verification' })
-  await expect(current.getByText('Reviewer authority withdrawn')).toBeVisible()
+  await expect(current.getByRole('status')).toHaveText('Source reviewer authority withdrawn')
+  await expect(current.getByText('Reviewer authority withdrawn', { exact: true })).toBeVisible()
   await expect(current.getByText('Passed', { exact: true })).toHaveCount(1)
   await expect(current.getByText('Verified in app')).toHaveCount(0)
   const saved = page.getByRole('region', { name: 'Saved build evidence' })

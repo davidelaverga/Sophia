@@ -2,20 +2,29 @@ import { useQuery } from '@tanstack/react-query'
 import { useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { ApiError } from '../../api/client.ts'
 import {
-  getBuildReview,
+  getAvailableBuildReview,
   gitShaPattern,
+  mergeLinkMethods,
+  parseSourceObservation,
+  parseVerificationAction,
   parseVerificationInput,
   sendBuildVerification,
   verificationOutcomes,
   type BuildReviewScope,
+  type VerificationAction,
   type VerificationInput,
-  type VerificationReceipt,
   type VerificationReview,
+  type VerificationSave,
 } from '../../api/explore-build-handoff.ts'
 import { Mark } from '../../app/Mark.tsx'
 import { HomeLink } from '../../app/SignIn.tsx'
 import { focusIfDropped } from '../personal/focus.ts'
-import { VerificationTarget, verificationKindLabel } from './BuildVerificationEvidence.tsx'
+import {
+  mergeMethodLabel,
+  sourceMatchLabel,
+  VerificationTarget,
+  verificationKindLabel,
+} from './BuildVerificationEvidence.tsx'
 import { useExploreAdmission } from './useExploreAdmission.ts'
 import './build-review.css'
 
@@ -99,8 +108,23 @@ function reviewFields(data: FormData, review: VerificationReview): VerificationI
   })
 }
 
+function sourceFields(data: FormData) {
+  const measured = (name: string) => formText(data, name).trim().toLowerCase() || undefined
+  const observedExportManifestSha256 = measured('observedExportManifestSha256')
+  const reviewedCandidateSha = measured('reviewedCandidateSha')
+  const reviewedMergeSha = measured('reviewedMergeSha')
+  const method = measured('mergeMethod')
+  const id = measured('retainedEvidenceId')
+  const sha256 = measured('retainedEvidenceSha256')
+  const mergeLink = reviewedMergeSha || method ? { reviewedMergeSha, method } : undefined
+  const retainedEvidence = id || sha256 ? { id, sha256 } : undefined
+  if (!observedExportManifestSha256 && !reviewedCandidateSha && !mergeLink && !retainedEvidence) return undefined
+  return parseSourceObservation({ observedExportManifestSha256, reviewedCandidateSha, mergeLink, retainedEvidence })
+}
+
 function useBuildReview({ scope, account }: Pick<Props, 'scope' | 'account'>) {
-  const [saved, setSaved] = useState<VerificationReceipt | null>(null)
+  // Keep the most recent receipt visible while the reviewer records a fresh observation.
+  const [saved, setSaved] = useState<VerificationSave | null>(null)
   const read = useQuery({
     queryKey: [
       'explore-build-verification',
@@ -110,7 +134,7 @@ function useBuildReview({ scope, account }: Pick<Props, 'scope' | 'account'>) {
       scope.approvalId,
       scope.returnId,
     ],
-    queryFn: ({ signal }) => getBuildReview(scope, signal),
+    queryFn: ({ signal }) => getAvailableBuildReview(scope, signal),
     retry: false,
     gcTime: 0,
   })
@@ -122,14 +146,14 @@ function useBuildReview({ scope, account }: Pick<Props, 'scope' | 'account'>) {
       part: 'managed-explore',
       project: JSON.stringify(['build-review', scope.projectId, scope.sessionId, scope.approvalId, scope.returnId]),
     },
-    parseVerificationInput,
+    parseVerificationAction,
     async (key, input) => {
       const pending = new AbortController()
       controller.current = pending
       try {
-        const receipt = await sendBuildVerification(scope, input, key, pending.signal)
-        setSaved(receipt)
-        return receipt
+        const result = await sendBuildVerification(scope, input, key, pending.signal)
+        setSaved(result)
+        return result
       } finally {
         if (controller.current === pending) controller.current = null
         if (!pending.signal.aborted) void read.refetch()
@@ -177,24 +201,19 @@ function ReviewContent({ read, write, saved, cancel }: ReviewState) {
     return <p role="status">This Build return is unavailable to this account.</p>
   }
   if (read.isPending) return <p role="status">Checking review access…</p>
-  const readFailure = read.isError && (
-    <p role="status">
-      The Build review could not be loaded.{' '}
-      <button type="button" className="text-button" onClick={() => void read.refetch()}>
-        Check again
-      </button>
-    </p>
-  )
+  const readFailure = read.isError && <ReviewReadFailure refetch={() => void read.refetch()} />
   if (!read.data) return readFailure
   const waitingForReview = read.isFetching || read.isError
+  const { exactSourceEvidence, kind, target } = read.data
   return (
-    <section className="build-review-content" aria-label={verificationKindLabel[read.data.kind]}>
-      <h2>{verificationKindLabel[read.data.kind]}</h2>
-      <VerificationTarget target={read.data.target} />
-      {saved && <p role="status">Verification saved · {saved.outcome}</p>}
+    <section className="build-review-content" aria-label={verificationKindLabel[kind]}>
+      <h2>{verificationKindLabel[kind]}</h2>
+      <VerificationTarget target={target} exactSourceEvidence={exactSourceEvidence} />
+      <ReviewCapability kind={kind} exactSourceEvidence={exactSourceEvidence} />
+      {saved && <SavedVerification saved={saved} />}
       {readFailure}
       <VerificationForm
-        key={saved?.id}
+        key={saved?.receipt.id}
         review={read.data}
         disabled={waitingForReview || write.state.status === 'sending' || write.state.status === 'unknown'}
         refocus={saved !== null}
@@ -202,6 +221,41 @@ function ReviewContent({ read, write, saved, cancel }: ReviewState) {
       />
       <ReviewNotice write={write} cancel={cancel} disabled={waitingForReview} />
     </section>
+  )
+}
+
+function ReviewReadFailure({ refetch }: { refetch: () => void }) {
+  return (
+    <p role="status">
+      The Build review could not be loaded.{' '}
+      <button type="button" className="text-button" onClick={refetch}>
+        Check again
+      </button>
+    </p>
+  )
+}
+
+function ReviewCapability({
+  kind,
+  exactSourceEvidence,
+}: Pick<VerificationReview, 'kind'> & { exactSourceEvidence: boolean }) {
+  if (kind !== 'source_review' || exactSourceEvidence) return null
+  return <p>Exact source evidence is unavailable on this server. You can still record your review.</p>
+}
+
+function SavedVerification({ saved }: { saved: VerificationSave }) {
+  if (!saved.exactSourceEvidence) return <p role="status">Verification saved · {saved.receipt.outcome}</p>
+  return (
+    <div role="status">
+      <p>Source review saved</p>
+      <p>Reviewer disposition · {saved.receipt.outcome}</p>
+      <p>
+        Source match at recording ·{' '}
+        {saved.sourceEvidence
+          ? sourceMatchLabel[saved.sourceEvidence.matchAtRecord]
+          : 'No structured evidence recorded'}
+      </p>
+    </div>
   )
 }
 
@@ -244,12 +298,12 @@ function VerificationForm({
   refocus,
   onSave,
 }: {
-  review: VerificationReview
+  review: VerificationReview & { exactSourceEvidence: boolean }
   disabled: boolean
   refocus: boolean
-  onSave: (input: VerificationInput) => void
+  onSave: (input: VerificationAction) => void
 }) {
-  const [invalid, setInvalid] = useState(false)
+  const [invalid, setInvalid] = useState<'verification' | 'source' | null>(null)
   const [ready, setReady] = useState(false)
   const outcome = useRef<HTMLSelectElement>(null)
   useLayoutEffect(() => {
@@ -262,32 +316,108 @@ function VerificationForm({
       onSubmit={(event) => {
         event.preventDefault()
         if (disabled) return
-        const input = reviewFields(new FormData(event.currentTarget), review)
-        setInvalid(input === null)
-        if (input) onSave(input)
+        const data = new FormData(event.currentTarget)
+        const verification = reviewFields(data, review)
+        if (!verification) {
+          setInvalid('verification')
+          return
+        }
+        setInvalid(null)
+        if (!review.exactSourceEvidence) {
+          onSave({ kind: 'standard', body: verification })
+          return
+        }
+        try {
+          const sourceObservation = sourceFields(data)
+          onSave({ kind: 'source-evidence', body: { verification, sourceObservation } })
+        } catch {
+          setInvalid('source')
+        }
       }}
     >
       <h3>Record verification</h3>
       <OutcomeField selectRef={outcome} />
       <ObservationFields />
-      {review.kind === 'deployed_app' && <DeploymentFields />}
-      <label>
-        Evidence URL (optional)
-        <span className="field">
-          <input name="evidenceReference" type="url" maxLength={500} />
-        </span>
-      </label>
-      {invalid && (
-        <p role="status">
-          {review.kind === 'deployed_app' && 'To pass, the measured deployment identities must match the return. '}
-          Keep each observation within 2,000 characters. If adding evidence, use an HTTPS URL without credentials, a
-          query or a fragment.
-        </p>
+      {review.exactSourceEvidence && (
+        <SourceFields compareMerge={review.target.candidateSha !== review.target.mergeSha} />
       )}
+      {review.kind === 'deployed_app' && <DeploymentFields />}
+      <EvidenceUrl supplementary={review.exactSourceEvidence} />
+      {invalid && <InvalidObservation issue={invalid} kind={review.kind} />}
       <button type="submit" className="pill primary" disabled={disabled || !ready}>
         Save verification
       </button>
     </form>
+  )
+}
+
+function EvidenceUrl({ supplementary }: { supplementary: boolean }) {
+  return (
+    <label>
+      {supplementary ? 'Supplementary evidence URL (optional)' : 'Evidence URL (optional)'}
+      <span className="field">
+        <input name="evidenceReference" type="url" maxLength={500} />
+      </span>
+    </label>
+  )
+}
+
+function InvalidObservation({ issue, kind }: { issue: 'source' | 'verification'; kind: VerificationReview['kind'] }) {
+  if (issue === 'source')
+    return (
+      <p role="status">
+        Use full Git commit hashes and 64-character SHA-256 digests. Enter both fields for a merge relationship or
+        retained evidence, or leave the pair blank. Use a UUID for the retained evidence ID.
+      </p>
+    )
+  return (
+    <p role="status">
+      {kind === 'deployed_app' && 'To pass, the measured deployment identities must match the return. '}
+      Keep each observation within 2,000 characters. If adding evidence, use an HTTPS URL without credentials, a query
+      or a fragment.
+    </p>
+  )
+}
+
+function MeasuredField({ name, label, maxLength = 64 }: { name: string; label: string; maxLength?: number }) {
+  return (
+    <label>
+      {label}
+      <span className="field">
+        <input name={name} maxLength={maxLength} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+      </span>
+    </label>
+  )
+}
+
+function SourceFields({ compareMerge }: { compareMerge: boolean }) {
+  return (
+    <fieldset className="build-review-measurements">
+      <legend>Independent source observations</legend>
+      <p>
+        Enter values from your checkout and use the evidence reference supplied by the operator. Leave unavailable
+        observations blank.
+      </p>
+      <MeasuredField name="observedExportManifestSha256" label="Observed export manifest SHA-256" />
+      <MeasuredField name="reviewedCandidateSha" label="Reviewed candidate commit" />
+      {compareMerge && <p>The reported candidate and merge differ. A match requires their reviewed relationship.</p>}
+      <MeasuredField name="reviewedMergeSha" label="Reviewed merge commit" />
+      <label>
+        Reviewed merge relationship
+        <span className="field">
+          <select name="mergeMethod" defaultValue="">
+            <option value="">Choose if observed</option>
+            {mergeLinkMethods.map((method) => (
+              <option key={method} value={method}>
+                {mergeMethodLabel[method]}
+              </option>
+            ))}
+          </select>
+        </span>
+      </label>
+      <MeasuredField name="retainedEvidenceId" label="Retained evidence ID" maxLength={36} />
+      <MeasuredField name="retainedEvidenceSha256" label="Retained evidence SHA-256" />
+    </fieldset>
   )
 }
 

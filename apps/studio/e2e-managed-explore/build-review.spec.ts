@@ -8,6 +8,7 @@ import { exportId, returnId, target, verificationDeploymentReference } from './b
 const address = { projectId: PROJECT, sessionId: fixtureSessionId, approvalId: approval.id, returnId }
 const path = buildReviewPath(address)
 const apiPath = `/api/v1/projects/${PROJECT}/explore/sessions/${fixtureSessionId}/handoff/${approval.id}/verifications`
+const sourcePath = `${apiPath}/source-evidence`
 const exactTarget = {
   returnId,
   exportId,
@@ -145,7 +146,7 @@ test('requires sign-in, scopes source review to the exact return and retries an 
   expect(fixture.posts[2]?.key).not.toBe(fixture.posts[0]?.key)
   expect(fixture.posts[2]?.body).toMatchObject({ expectedRevision: 5, outcome: 'passed', observed: retestObservation })
   expect(fixture.receipts.size).toBe(2)
-  expect(new Set(fixture.traffic)).toEqual(new Set([apiPath]))
+  expect(new Set(fixture.traffic)).toEqual(new Set([sourcePath, apiPath]))
 })
 
 test('a founder and a different return get the restricted door without any founder data reads', async ({ page }) => {
@@ -161,7 +162,7 @@ test('a founder and a different return get the restricted door without any found
   await signInAs(page, 'Source reviewer')
   await page.goto(buildReviewPath({ ...address, returnId: approval.id }))
   await expect(page.getByText('This Build return is unavailable to this account.')).toBeVisible()
-  expect(new Set(fixture.traffic)).toEqual(new Set([apiPath]))
+  expect(new Set(fixture.traffic)).toEqual(new Set([sourcePath, apiPath]))
   expect(fixture.posts).toEqual([])
 })
 
@@ -200,7 +201,101 @@ test('a deployment verifier confirms the exact mapping without overflowing a pho
     observedDeploymentReference: exactTarget.deploymentReference,
     scenario,
   })
-  expect(new Set(fixture.traffic)).toEqual(new Set([apiPath]))
+  expect(new Set(fixture.traffic)).toEqual(new Set([sourcePath, apiPath]))
+})
+
+async function routeMixedSourceReview(page: Page) {
+  const { receipts, posts } = await routeReview(page)
+  let exactAvailable = true
+  await page.route(
+    (url) => url.pathname === sourcePath,
+    async (route) => {
+      const request = route.request()
+      if (!exactAvailable) return route.fulfill({ status: 404 })
+      if (request.method() === 'GET')
+        return route.fulfill({ json: { revision: 4, kind: 'source_review', target: exactTarget } })
+      const key = request.headers()['idempotency-key'] ?? ''
+      const body: unknown = request.postDataJSON()
+      if (!body || typeof body !== 'object' || !('verification' in body) || !('sourceObservation' in body)) {
+        throw new Error('Expected structured source evidence')
+      }
+      if (!body.verification || typeof body.verification !== 'object') throw new Error('Expected verification input')
+      posts.push({ key, body })
+      const saved = receipts.get(key)
+      if (saved) return route.fulfill({ json: saved })
+      const receipt = {
+        ...body.verification,
+        id: '00000000-0000-4000-8000-000000000959',
+        target: exactTarget,
+        recordedAt: '2026-11-22T20:00:00Z',
+      }
+      receipts.set(key, {
+        receipt,
+        sourceEvidence: { receiptId: receipt.id, observation: body.sourceObservation, matchAtRecord: 'unmatched' },
+      })
+      exactAvailable = false
+      return route.abort()
+    },
+  )
+  return {
+    receipts,
+    posts,
+    switchToExact: () => {
+      exactAvailable = true
+    },
+  }
+}
+
+test('records independent source measurements and recovers the exact request across mixed API versions', async ({
+  page,
+}) => {
+  const { receipts, posts, switchToExact } = await routeMixedSourceReview(page)
+  await signInAs(page, 'Source reviewer')
+  await page.goto(path)
+  const fields = page.getByRole('group', { name: 'Independent source observations' })
+  await expect(page.getByText('Expected export manifest SHA-256')).toBeVisible()
+  await expect(page.getByText(exactTarget.exportSha256)).toBeVisible()
+  await expect(fields.getByLabel('Observed export manifest SHA-256')).toHaveValue('')
+  await expect(fields.getByLabel('Reviewed candidate commit')).toHaveValue('')
+  await expect(fields.getByLabel('Reviewed merge relationship')).toHaveValue('')
+  await fillObservation(page, 'passed')
+  await fields.getByLabel('Reviewed candidate commit').fill('d'.repeat(40))
+  await page.getByRole('button', { name: 'Save verification' }).click()
+  const retry = page.getByRole('button', { name: 'Retry same request' })
+  await expect(retry).toBeEnabled()
+  await page.reload()
+  await expect(page.getByText(/Exact source evidence is unavailable/)).toBeVisible()
+  await retry.click()
+  await expect(retry).toBeEnabled()
+  expect(posts).toHaveLength(1)
+  switchToExact()
+  await retry.click()
+  await expect(page.getByText('Reviewer disposition · passed')).toBeVisible()
+  await expect(page.getByText('Source match at recording · Unmatched')).toBeVisible()
+  expect(receipts.size).toBe(1)
+  expect(posts).toHaveLength(2)
+  expect(posts[0]).toEqual(posts[1])
+  expect(posts[0]?.body).toEqual({
+    verification: { ...sourceScenario, kind: 'source_review', outcome: 'passed', returnId, expectedRevision: 4 },
+    sourceObservation: { reviewedCandidateSha: 'd'.repeat(40) },
+  })
+})
+
+test('a scoped opt-in refusal hides the target without trying another route', async ({ page }) => {
+  const fixture = await routeReview(page)
+  await page.route(
+    (url) => url.pathname === sourcePath,
+    (route) =>
+      route.fulfill({
+        status: 404,
+        json: { code: 'not_found', message: 'Founder Build target not found', retry: 'never', requestId: returnId },
+      }),
+  )
+  await signInAs(page, 'Source reviewer')
+  await page.goto(path)
+  await expect(page.getByText('This Build return is unavailable to this account.')).toBeVisible()
+  await expect(page.getByText(exactTarget.candidateSha)).toHaveCount(0)
+  expect(fixture.traffic).toEqual([])
 })
 
 test('a failed deployment check can record the different deployed commit without inventing a mapping', async ({
