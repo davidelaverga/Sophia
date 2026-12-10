@@ -540,6 +540,8 @@ export {
   issueManagedExplorePreview,
   markManagedExplorePreviewServed,
   readManagedExploreEntry,
+  readManagedExploreFeedback,
+  recordManagedExploreFeedback,
   readManagedExploreHandoff,
   resolveManagedExplorePreviewEntry,
   type ManagedExplorePreviewEntry,

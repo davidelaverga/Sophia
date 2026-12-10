@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto'
 import type {
   ManagedExploreApprovalRequest,
   ManagedExploreDirectionSelection,
+  ManagedExploreFeedbackRequest,
   ManagedExplorePreviewRequest,
   ManagedExploreStartRequest,
   ManagedExploreTurnRequest,
@@ -11,6 +13,8 @@ import {
   admitManagedExploreTurn,
   approveManagedExploreVersion,
   issueManagedExplorePreview,
+  readManagedExploreFeedback,
+  recordManagedExploreFeedback,
   readManagedExploreEntry,
   readManagedExploreHandoff,
   type ManagedExploreRetainedEntry,
@@ -23,7 +27,7 @@ import {
   withActor,
   withoutActor,
 } from '@sophia/persistence'
-import type { FastifyInstance, FastifyReply } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import type { ByteStore } from '../byte-store.ts'
 import { withManagedExploreAccount, type ManagedExploreAccountConfig } from '../managed-explore-account.ts'
@@ -162,7 +166,9 @@ export function managedExploreRoutes(app: FastifyInstance, deps: Deps): void {
     })
     admissionRoutes(scoped, deps)
     sessionRoutes(scoped, deps)
-    retentionRoutes(scoped, deps, preview)
+    previewPermitRoutes(scoped, deps, preview)
+    retentionRoutes(scoped, deps)
+    feedbackRoutes(scoped, deps.pool)
     done()
   })
 }
@@ -228,31 +234,79 @@ const withTarget = (name: string) => ({
   required: [...sessionParams.required, name],
 })
 
-function retentionRoutes(app: FastifyInstance, { pool, store }: Deps, preview: URL | null): void {
-  app.post<{
-    Params: SessionPath & { versionId: string }
-    Headers: ExploreHeaders
-    Body: ManagedExplorePreviewRequest
-  }>(
-    `${base}/sessions/:sessionId/versions/:versionId/preview-permits`,
-    { schema: write(withTarget('versionId'), 'ManagedExplorePreviewRequest', 'ManagedExplorePreviewPermit', 200) },
+const versionRoute = `${base}/sessions/:sessionId/versions/:versionId`
+const versionParams = withTarget('versionId')
+type VersionPath = SessionPath & { versionId: string }
+
+function feedbackRoutes(app: FastifyInstance, pool: pg.Pool): void {
+  app.post<{ Params: VersionPath; Headers: ExploreHeaders; Body: ManagedExploreFeedbackRequest }>(
+    `${versionRoute}/feedback`,
+    { schema: write(versionParams, 'ManagedExploreFeedbackRequest', 'ManagedExploreFeedback') },
     async (req, reply) => {
       noStore(reply)
-      if (!preview || req.hostname.toLowerCase() === preview.hostname) {
-        throw new DomainError('unavailable', 'Managed Explore preview is unavailable')
-      }
-      const { projectId, sessionId, versionId } = req.params
-      const entry = await withActor(pool, req.actorId, 'read', (c) =>
-        readManagedExploreEntry(c, projectId, sessionId, versionId),
+      const result = await withActor(pool, req.actorId, 'write', (c) =>
+        recordManagedExploreFeedback(c, req.params, req.headers['idempotency-key'], req.body),
       )
-      await readRetainedEntry(entry, store)
-      const { token, ...lease } = await withActor(pool, req.actorId, 'write', (c) =>
-        issueManagedExplorePreview(c, { projectId, sessionId, versionId }, req.headers['idempotency-key'], req.body),
-      )
-      return { ...lease, url: new URL(`/v1/previews/${token}/index.html`, preview).href }
+      return reply.status(202).send(result)
     },
   )
+  app.get<{ Params: VersionPath; Querystring: { before?: string } }>(
+    `${versionRoute}/feedback`,
+    {
+      schema: {
+        params: versionParams,
+        querystring: { type: 'object', additionalProperties: false, properties: { before: uuid } },
+        response: { 200: schemaRef('ManagedExploreFeedbackList') },
+      },
+    },
+    async (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'read', (c) => readManagedExploreFeedback(c, req.params, req.query.before))
+    },
+  )
+}
 
+type PreviewPermitRoute = {
+  Params: VersionPath
+  Headers: ExploreHeaders
+  Body: ManagedExplorePreviewRequest
+}
+
+function previewPermitRoutes(app: FastifyInstance, { pool, store }: Deps, preview: URL | null): void {
+  const authorize = async (req: FastifyRequest<PreviewPermitRoute>, reply: FastifyReply) => {
+    noStore(reply)
+    if (!preview || req.hostname.toLowerCase() === preview.hostname) {
+      throw new DomainError('unavailable', 'Managed Explore preview is unavailable')
+    }
+    const { projectId, sessionId, versionId } = req.params
+    const entry = await withActor(pool, req.actorId, 'read', (c) =>
+      readManagedExploreEntry(c, projectId, sessionId, versionId),
+    )
+    await readRetainedEntry(entry, store)
+    const { token, ...lease } = await withActor(pool, req.actorId, 'write', (c) =>
+      issueManagedExplorePreview(c, req.params, req.headers['idempotency-key'], req.body),
+    )
+    return { token, permit: { ...lease, url: new URL(`/v1/previews/${token}/index.html`, preview).href } }
+  }
+
+  app.post<PreviewPermitRoute>(
+    `${versionRoute}/preview-permits`,
+    { schema: write(versionParams, 'ManagedExplorePreviewRequest', 'ManagedExplorePreviewPermit', 200) },
+    async (req, reply) => (await authorize(req, reply)).permit,
+  )
+  app.post<PreviewPermitRoute>(
+    `${versionRoute}/feedback/preview-permits`,
+    { schema: write(versionParams, 'ManagedExplorePreviewRequest', 'ManagedExploreFeedbackPreviewPermit', 200) },
+    async (req, reply) => {
+      const { token, permit } = await authorize(req, reply)
+      // The digest identifies this permit without granting access to the content listener.
+      const viewId = createHash('sha256').update(token, 'utf8').digest('hex')
+      return { ...permit, viewId }
+    },
+  )
+}
+
+function retentionRoutes(app: FastifyInstance, { pool, store }: Deps): void {
   app.post<{ Params: SessionPath; Headers: ExploreHeaders; Body: ManagedExploreApprovalRequest }>(
     `${base}/sessions/:sessionId/approvals`,
     { schema: write(sessionParams, 'ManagedExploreApprovalRequest', 'ManagedExploreApproval', 200) },
