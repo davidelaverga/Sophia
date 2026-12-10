@@ -2,6 +2,7 @@ import type {
   FounderBuildBindingRequest,
   FounderBuildExportRequest,
   FounderBuildReturnRequest,
+  FounderBuildSourceVerificationRequest,
   FounderBuildVerificationRequest,
 } from '@sophia/contracts'
 import { DomainError } from '@sophia/domain'
@@ -12,7 +13,9 @@ import {
   readFounderBuildDestination,
   readFounderBuildExport,
   readFounderBuildExportFile,
+  readFounderBuildSourceDestination,
   recordFounderBuildReturn,
+  recordFounderBuildSourceVerification,
   recordFounderBuildVerification,
   readFounderBuildVerification,
   withActor,
@@ -47,6 +50,16 @@ const write = (body: string, result: string) => ({
   body: ref(body),
   response: { 200: ref(result) },
 })
+const verificationRead = {
+  params: params(),
+  querystring: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['returnId'],
+    properties: { returnId: { type: 'string', pattern: UUID_PATTERN } },
+  },
+  response: { 200: ref('FounderBuildVerificationAccess') },
+}
 type Headers = { 'idempotency-key': string }
 type ExportPath = FounderBuildScope & { exportId: string }
 type FilePath = ExportPath & { fileId: string }
@@ -107,6 +120,14 @@ function registerReads(app: FastifyInstance, { pool, store }: Deps): void {
       return withActor(pool, req.actorId, 'read', (c) => readFounderBuildDestination(c, req.params))
     },
   )
+  app.get<{ Params: FounderBuildScope }>(
+    `${base}/destination/source-evidence`,
+    { schema: { params: params(), response: { 200: ref('FounderBuildSourceDestination') } } },
+    (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'read', (c) => readFounderBuildSourceDestination(c, req.params))
+    },
+  )
   app.get<{ Params: ExportPath }>(
     `${base}/exports/:exportId/manifest`,
     { schema: { params: params('exportId'), response: { 200: ref('FounderBuildExport') } } },
@@ -142,18 +163,7 @@ function registerReads(app: FastifyInstance, { pool, store }: Deps): void {
 function registerVerifications(app: FastifyInstance, pool: pg.Pool): void {
   app.get<{ Params: FounderBuildScope; Querystring: { returnId: string } }>(
     `${base}/verifications`,
-    {
-      schema: {
-        params: params(),
-        querystring: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['returnId'],
-          properties: { returnId: { type: 'string', pattern: UUID_PATTERN } },
-        },
-        response: { 200: ref('FounderBuildVerificationAccess') },
-      },
-    },
+    { schema: verificationRead },
     (req, reply) => {
       noStore(reply)
       return withActor(pool, req.actorId, 'read', (c) =>
@@ -168,6 +178,26 @@ function registerVerifications(app: FastifyInstance, pool: pg.Pool): void {
       noStore(reply)
       return withActor(pool, req.actorId, 'write', (c) =>
         recordFounderBuildVerification(c, req.params, req.headers['idempotency-key'], req.body),
+      )
+    },
+  )
+  app.get<{ Params: FounderBuildScope; Querystring: { returnId: string } }>(
+    `${base}/verifications/source-evidence`,
+    { schema: verificationRead },
+    (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'read', (c) =>
+        readFounderBuildVerification(c, req.params, req.query.returnId, true),
+      )
+    },
+  )
+  app.post<{ Params: FounderBuildScope; Headers: Headers; Body: FounderBuildSourceVerificationRequest }>(
+    `${base}/verifications/source-evidence`,
+    { schema: write('FounderBuildSourceVerificationRequest', 'FounderBuildSourceVerificationReceipt') },
+    (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'write', (c) =>
+        recordFounderBuildSourceVerification(c, req.params, req.headers['idempotency-key'], req.body),
       )
     },
   )

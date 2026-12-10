@@ -1,0 +1,539 @@
+{
+  "id": "A82",
+  "goal": "FOUNDER-EXPLORE-TO-BUILD-001",
+  "title": "Match independent source observations to the exact manual Build return",
+  "why": [
+    "Keep an attributed source review verdict separate from a server-side comparison of independently measured inputs.",
+    "Qualify a source pass with an authorized retained observation of the exact export manifest, reviewed candidate and, when different, their reviewed merge relationship.",
+    "Preserve the A69 observations as recorded. The current projection refers to the current reported return and last app observation.",
+    "Strict A68 and A69 readers keep their existing wire shapes. Dedicated source-evidence routes expose the measurements and outcome."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/FounderBuildSourceObservation",
+      "value": {
+        "description": "What the source reviewer independently observed. Partial or unmatched observations can be recorded. A hash of the A68 export manifest does not describe the whole manual transfer.",
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "observedExportManifestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "reviewedCandidateSha": {
+            "type": "string",
+            "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+          },
+          "mergeLink": {
+            "description": "Relationship actually reviewed from the observed candidate to the inspected merge. Required to match when the reported candidate and merge differ.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["reviewedMergeSha", "method"],
+            "properties": {
+              "reviewedMergeSha": {
+                "type": "string",
+                "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+              },
+              "method": {
+                "type": "string",
+                "enum": ["candidate_ancestor", "reviewed_patch_equivalence"]
+              }
+            }
+          },
+          "retainedEvidence": {
+            "description": "Reference to retained inspection evidence admitted for this exact source review grant. An external evidence URL is supplementary.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "sha256"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/FounderBuildSourceMatch",
+      "value": {
+        "type": "string",
+        "enum": ["pending", "unmatched", "matched"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/FounderBuildSourceEvidenceReceipt",
+      "value": {
+        "description": "Source measurements and the comparison recorded with an attributed review receipt.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["receiptId", "observation", "matchAtRecord"],
+        "properties": {
+          "receiptId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
+          },
+          "observation": {
+            "$ref": "#/components/schemas/FounderBuildSourceObservation"
+          },
+          "matchAtRecord": {
+            "$ref": "#/components/schemas/FounderBuildSourceMatch"
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/FounderBuildSourceVerificationRequest",
+      "value": {
+        "description": "Opt-in source verification write. The existing verification and idempotency scopes still apply.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["verification"],
+        "properties": {
+          "verification": {
+            "$ref": "#/components/schemas/FounderBuildVerificationRequest"
+          },
+          "sourceObservation": {
+            "$ref": "#/components/schemas/FounderBuildSourceObservation"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "type": "object",
+              "required": ["verification"],
+              "properties": {
+                "verification": {
+                  "type": "object",
+                  "required": ["kind"],
+                  "properties": {
+                    "kind": {
+                      "const": "deployed_app"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "type": "object",
+                "required": ["sourceObservation"],
+                "properties": {
+                  "sourceObservation": {}
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/FounderBuildSourceVerificationReceipt",
+      "value": {
+        "description": "The reviewer disposition and, if captured, the separate source identity comparison.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["receipt"],
+        "properties": {
+          "receipt": {
+            "$ref": "#/components/schemas/FounderBuildVerification"
+          },
+          "sourceEvidence": {
+            "$ref": "#/components/schemas/FounderBuildSourceEvidenceReceipt"
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/FounderBuildSourceDestination",
+      "value": {
+        "description": "Founder view of one reported return and its recorded observations. Application evidence retains its recording time and exact reported target.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["destination", "sourceMatch", "sourceEvidenceReceipts"],
+        "properties": {
+          "destination": {
+            "$ref": "#/components/schemas/FounderBuildDestination"
+          },
+          "sourceMatch": {
+            "$ref": "#/components/schemas/FounderBuildSourceMatch"
+          },
+          "sourceEvidenceReceipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FounderBuildSourceEvidenceReceipt"
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1handoff~1{approvalId}~1destination~1source-evidence",
+      "value": {
+        "get": {
+          "operationId": "readFounderBuildSourceDestination",
+          "tags": ["Founder Build"],
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "name": "sessionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "name": "approvalId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Authorized founder Build handoff record",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/FounderBuildSourceDestination"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Authentication required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Target unavailable in current scope",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Stale revision, changed admission key, or invalid retained state",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Invalid request",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Build handoff unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "summary": "Read the founder destination with exact source evidence"
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1handoff~1{approvalId}~1verifications~1source-evidence",
+      "value": {
+        "get": {
+          "operationId": "readFounderBuildSourceVerification",
+          "tags": ["Founder Build"],
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "name": "sessionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "name": "approvalId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "in": "query",
+              "name": "returnId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Authorized founder Build handoff record",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/FounderBuildVerificationAccess"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Authentication required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Target unavailable in current scope",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Stale revision, changed admission key, or invalid retained state",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Invalid request",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Build handoff unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "summary": "Read scoped review access for exact source evidence"
+        },
+        "post": {
+          "operationId": "recordFounderBuildSourceVerification",
+          "tags": ["Founder Build"],
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "name": "sessionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "name": "approvalId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Authorized founder Build handoff record",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/FounderBuildSourceVerificationReceipt"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Authentication required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Target unavailable in current scope",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Stale revision, changed admission key, or invalid retained state",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Invalid request",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Build handoff unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FounderBuildSourceVerificationRequest"
+                }
+              }
+            }
+          },
+          "summary": "Record a Build review with optional exact source observations"
+        }
+      }
+    }
+  ]
+}

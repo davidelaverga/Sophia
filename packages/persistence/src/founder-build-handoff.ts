@@ -8,6 +8,11 @@ import type {
   FounderBuildExportRequest,
   FounderBuildReturn,
   FounderBuildReturnRequest,
+  FounderBuildSourceDestination,
+  FounderBuildSourceMatch,
+  FounderBuildSourceObservation,
+  FounderBuildSourceVerificationReceipt,
+  FounderBuildSourceVerificationRequest,
   FounderBuildVerification,
   FounderBuildVerificationAccess,
   FounderBuildVerificationRequest,
@@ -26,8 +31,9 @@ async function buildQuery<T>(c: pg.PoolClient, sql: string, parameters: unknown[
   return onlyRow(rows, 'founder Build handoff').result
 }
 
+const readBuild = 'SELECT sophia.read_founder_build($1,$2,$3,$4,$5,$6) AS result'
 function read<T>(c: pg.PoolClient, scope: FounderBuildScope, kind: string, target?: string, fileId?: string) {
-  return buildQuery<T>(c, 'SELECT sophia.read_founder_build($1,$2,$3,$4,$5,$6) AS result', [
+  return buildQuery<T>(c, readBuild, [
     scope.projectId,
     scope.sessionId,
     scope.approvalId,
@@ -86,22 +92,43 @@ export const recordFounderBuildReturn = (
   request: FounderBuildReturnRequest,
 ) => write<FounderBuildReturn>(c, scope, 'return', key, request)
 
-async function verification<T>(c: pg.PoolClient, sql: string, args: unknown[]): Promise<T> {
+async function verification<T>(
+  c: pg.PoolClient,
+  sql: string,
+  args: unknown[],
+  requiresExactSourceEvidence = false,
+): Promise<T> {
   const installed = await buildQuery<boolean>(
     c,
     `SELECT to_regprocedure('sophia.read_founder_build_verification(uuid,uuid,uuid,uuid)') IS NOT NULL
-        AND to_regprocedure('sophia.write_founder_build_verification(uuid,uuid,uuid,text,jsonb)') IS NOT NULL AS result`,
-    [],
+        AND to_regprocedure('sophia.write_founder_build_verification(uuid,uuid,uuid,text,jsonb)') IS NOT NULL
+        AND (NOT $1::boolean
+          OR to_regprocedure('sophia.write_founder_build_source_verification(uuid,uuid,uuid,text,jsonb)') IS NOT NULL) AS result`,
+    [requiresExactSourceEvidence],
   )
   if (!installed) throw new DomainError('unavailable', 'Build verification is unavailable')
   return buildQuery<T>(c, sql, args)
 }
 
-export const readFounderBuildVerification = (c: pg.PoolClient, scope: FounderBuildScope, returnId: string) =>
+export const readFounderBuildSourceDestination = (c: pg.PoolClient, scope: FounderBuildScope) =>
+  verification<FounderBuildSourceDestination>(
+    c,
+    readBuild,
+    [scope.projectId, scope.sessionId, scope.approvalId, 'destination_source_evidence', null, null],
+    true,
+  )
+
+export const readFounderBuildVerification = (
+  c: pg.PoolClient,
+  scope: FounderBuildScope,
+  returnId: string,
+  exactSourceEvidence = false,
+) =>
   verification<FounderBuildVerificationAccess>(
     c,
     'SELECT sophia.read_founder_build_verification($1,$2,$3,$4) AS result',
     [scope.projectId, scope.sessionId, scope.approvalId, returnId],
+    exactSourceEvidence,
   )
 
 export const recordFounderBuildVerification = (
@@ -115,3 +142,36 @@ export const recordFounderBuildVerification = (
     'SELECT sophia.write_founder_build_verification($1,$2,$3,$4,$5) AS result',
     [scope.projectId, scope.sessionId, scope.approvalId, key, JSON.stringify(request)],
   )
+
+export async function recordFounderBuildSourceVerification(
+  c: pg.PoolClient,
+  scope: FounderBuildScope,
+  key: string,
+  request: FounderBuildSourceVerificationRequest,
+): Promise<FounderBuildSourceVerificationReceipt> {
+  const { sourceObservation, sourceMatchAtRecord, ...receipt } = await verification<
+    FounderBuildVerification & {
+      sourceObservation?: FounderBuildSourceObservation
+      sourceMatchAtRecord?: FounderBuildSourceMatch
+    }
+  >(
+    c,
+    'SELECT sophia.write_founder_build_source_verification($1,$2,$3,$4,$5) AS result',
+    [
+      scope.projectId,
+      scope.sessionId,
+      scope.approvalId,
+      key,
+      JSON.stringify({ ...request.verification, sourceObservation: request.sourceObservation }),
+    ],
+    true,
+  )
+  return {
+    receipt,
+    ...(sourceObservation && sourceMatchAtRecord
+      ? {
+          sourceEvidence: { receiptId: receipt.id, observation: sourceObservation, matchAtRecord: sourceMatchAtRecord },
+        }
+      : {}),
+  }
+}
