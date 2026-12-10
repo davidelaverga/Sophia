@@ -29,10 +29,11 @@ export interface ConversationActions {
   openNotes: () => void
   /** Resolves to whether it was kept. */
   keepNote: (text: string, turnId: string, suggestion: PersonalSuggestion | null) => Promise<boolean>
-  retry: (turnId: string, recover: boolean, notice: (result: ReplyRetryNotice) => void) => void
+  retry: (turnId: string, recover: boolean, notice: (result: ReplyRetryNotice | null) => void) => void
+  checkReplyAvailability: (turnId: string, notice: (result: ReplyRetryNotice | null) => void) => void
   /** Known readiness comes from the same authenticated read as the composer. */
   replyReadiness: WorkspaceActionReadinessV1['state']
-  /** A change of owner, epoch or observed availability drops a row's old refusal. */
+  /** A change of owner or epoch drops a row's old refusal. Ordinary live reads cannot clear it. */
   replyScope: string
   /** Whether the press for a suggestion or a turn asked again is being answered: it waits (presses.ts). */
   waits: (key: string) => boolean
@@ -360,7 +361,7 @@ function Failed({ turnId, actions }: { turnId: string; actions: ConversationActi
   const [notice, setNotice] = useState<ReplyRetryNotice | null>(null)
   const waiting = actions.waits(turnId)
   const recover = actions.replyReadiness === 'unavailable' || notice !== null
-  const canAct = notice !== 'unsupported' && (recover || actions.replyReadiness === 'available')
+  const canAct = recover ? notice !== 'unsupported' : actions.replyReadiness === 'available'
   const label = recover ? 'Check for a saved answer' : 'Ask again'
   const pending = recover ? 'Checking…' : 'Asking…'
   const ask = () => {
@@ -376,6 +377,19 @@ function Failed({ turnId, actions }: { turnId: string; actions: ConversationActi
         <button className="text-button" type="button" aria-disabled={waiting || undefined} onClick={ask}>
           {waiting ? pending : label}
         </button>
+      )}
+      {notice && (
+        <>
+          {' '}
+          <button
+            className="text-button"
+            type="button"
+            aria-disabled={waiting || undefined}
+            onClick={() => actions.checkReplyAvailability(turnId, setNotice)}
+          >
+            Check reply availability
+          </button>
+        </>
       )}
     </p>
   )

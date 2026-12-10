@@ -453,6 +453,14 @@ export const sendPersonalTurn = (token: string, key: string, epoch: number, text
 export const resumePersonalSpace = (token: string, key: string, epoch: number, name: string | null) =>
   write(token, '/api/v1/personal/resume', key, epoch, name ? { name } : {})
 
+/** Older Personal reads cannot confirm that a denied paid retry can now be offered. */
+export const readPersonalReplyAvailability = (token: string, epoch: number) =>
+  callApi(
+    '/api/v1/personal/reply-availability',
+    { token, method: 'GET', headers: { 'x-sophia-personal-epoch': String(epoch) } },
+    (value) => !!value && typeof value === 'object' && 'state' in value && value.state === 'available',
+  )
+
 export const retryPersonalTurn = (token: string, key: string, epoch: number, turnId: string, recover = false) =>
   write(token, `/api/v1/personal/turns/${turnId}/${recover ? 'recover-saved-answer' : 'retry'}`, key, epoch)
 

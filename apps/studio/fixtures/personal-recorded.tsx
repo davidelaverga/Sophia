@@ -114,6 +114,7 @@ function writesFor(erasures: number): PersonalWrites {
     resume: () => refused('resume'),
     send: () => refused('send'),
     retry: () => refused('retry'),
+    checkReplyAvailability: () => Promise.resolve(false),
     decide: () => refused('decide'),
     keep: () => refused('keep'),
     forget: () => refused('forget'),

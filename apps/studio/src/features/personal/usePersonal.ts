@@ -20,6 +20,7 @@ import {
   listProjects,
   readControlledWindow,
   readPersonalSpace,
+  readPersonalReplyAvailability,
   refusedAsControlled,
   resumePersonalSpace,
   retryPersonalTurn,
@@ -334,7 +335,12 @@ function useRun(identity: Identity) {
   const client = useQueryClient()
   const space = ['personal', identity.name]
   const work = ['projects', identity.name]
-  return async (write: (key: string, epoch: number) => Promise<PersonalReceipt>, projects = false, key?: string) => {
+  return async (
+    write: (key: string, epoch: number) => Promise<PersonalReceipt>,
+    projects = false,
+    key?: string,
+    onUnavailable?: () => void,
+  ) => {
     const at = epochRead(client, identity.name)
     try {
       const receipt = await once((k) => write(k, at), Date.now, key)
@@ -353,8 +359,10 @@ function useRun(identity: Identity) {
         refusedAsUnavailable(err) &&
         stillSignedIn(accountOf(identity)) &&
         client.getQueryData<SpaceRead>(space)?.epoch === at
-      )
+      ) {
+        onUnavailable?.()
         await client.invalidateQueries({ queryKey: space, exact: true })
+      }
       throw err
     }
   }
@@ -368,6 +376,24 @@ async function readAfterRefusal(client: QueryClient, name: string, err: unknown,
   if (projects) {
     await client.invalidateQueries({ queryKey: ['projects', name] })
     await client.invalidateQueries({ queryKey: ['vision', 'carried-in', name] })
+  }
+}
+
+function samePersonalSpace(client: QueryClient, identity: Identity) {
+  const here = (at?: number) =>
+    stillSignedIn(accountOf(identity)) && (at === undefined || epochRead(client, identity.name) === at)
+  return {
+    /** Whether the account, and optionally the space this write started in, is still shown here. */
+    here,
+    checkReplyAvailability: async (at: number | undefined) => {
+      if (at === undefined || !here(at)) return false
+      const space = ['personal', identity.name]
+      if (client.getQueryData<SpaceRead>(space)?.companion === 'unavailable')
+        await client.invalidateQueries({ queryKey: space, exact: true })
+      if (!here(at)) return false
+      const available = await readPersonalReplyAvailability(identity.token, at).catch(() => false)
+      return available && here(at)
+    },
   }
 }
 
@@ -423,7 +449,8 @@ export function usePersonalWrites(identity: Identity, locked: boolean) {
         setSending(null)
       }
     },
-    retry: (turnId: string, recover = false) => run((k, at) => retryPersonalTurn(token, k, at, turnId, recover)),
+    retry: (turnId: string, recover = false, onUnavailable?: () => void) =>
+      run((k, at) => retryPersonalTurn(token, k, at, turnId, recover), false, undefined, onUnavailable),
     decide: (suggestionId: string, decision: 'keep' | 'dismiss') =>
       run((k, at) => decidePersonalSuggestion(token, k, at, suggestionId, decision)),
     // A note written straight into the notes has no turn behind it (personal-notes-write-find.md).
@@ -442,9 +469,7 @@ export function usePersonalWrites(identity: Identity, locked: boolean) {
     takeBack: (releaseId: string, key?: string) =>
       run((k, at) => takeBackPersonalRelease(token, k, at, releaseId), true, key),
     erase: () => eraseSpace(client, identity, () => setErasures((n) => n + 1)),
-    /** Whether the account, and optionally the space this write started in, is still shown here. */
-    here: (at?: number) =>
-      stillSignedIn(accountOf(identity)) && (at === undefined || epochRead(client, identity.name) === at),
+    ...samePersonalSpace(client, identity),
   }
 }
 

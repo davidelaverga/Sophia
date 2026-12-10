@@ -32,7 +32,7 @@ import { usePresses, type Presses } from './presses.ts'
 import { ReadNotes, type Read } from './ReadNotes.tsx'
 import { Talk } from './Talk.tsx'
 import type { PersonalWrites, ReadBack } from './usePersonal.ts'
-import { personalFailure, replyRetryNotice, unsent } from './write-words.ts'
+import { personalFailure, replyRetryNotice, unsent, type ReplyRetryNotice } from './write-words.ts'
 
 interface Props {
   /** Not on screen (another place is): kept mounted, so a draft and the scroll survive. */
@@ -147,20 +147,27 @@ function replyActions(
   props: Props,
   presses: Presses,
   onFailed: (error: unknown) => void,
-): Pick<ConversationActions, 'retry' | 'replyScope' | 'replyReadiness'> {
-  const { writes, account, epoch, space } = props
+): Pick<ConversationActions, 'retry' | 'checkReplyAvailability' | 'replyScope' | 'replyReadiness'> {
+  const { writes, account, epoch } = props
+  const verify = async (notice: (result: ReplyRetryNotice | null) => void) => {
+    if (await writes.checkReplyAvailability(epoch)) notice(null)
+  }
   return {
     replyReadiness: personalReadiness(props).state,
-    replyScope: `${account}:${String(epoch)}:${space?.companion ?? ''}`,
+    replyScope: `${account}:${String(epoch)}`,
+    checkReplyAvailability: (turnId, notice) => presses.press(turnId, () => verify(notice)),
     retry: (turnId, recover, notice) =>
       presses.press(turnId, async () => {
         try {
-          await writes.retry(turnId, recover)
+          await writes.retry(turnId, recover, () => {
+            if (!recover && writes.here(epoch)) notice('refused')
+          })
         } catch (error: unknown) {
           if (!writes.here(epoch)) return
           const next = replyRetryNotice(error, recover)
           if (next) notice(next)
           else onFailed(error)
+          if (next === 'refused') await verify(notice)
         }
       }),
   }

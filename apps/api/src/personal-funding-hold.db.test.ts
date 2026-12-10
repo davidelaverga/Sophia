@@ -568,6 +568,9 @@ for (const through of ['0158', '0159']) {
   it(`the ${through} hold-era schema stays unavailable while owner reads and notes work`, async (t) => {
     const { app, owner, preparations } = await mountedCompanion(t, through)
     assert.equal(parsePersonalSpace((await request(app, '/api/v1/personal', owner)).json()).companion, 'unavailable')
+    const availability = await request(app, '/api/v1/personal/reply-availability', owner)
+    assert.equal(availability.statusCode, 200, availability.body)
+    assert.deepEqual(availability.json(), { state: 'unverified' })
     assert.equal(
       (await request(app, '/api/v1/personal/notes', owner, { text: 'A private note without the fence' })).statusCode,
       202,
@@ -785,11 +788,52 @@ async function registeredReservation(pool: pg.Pool, owner: string, payer: string
 const endRegistration = (pool: pg.Pool, owner: string, callId: string) =>
   withActor(pool, owner, 'write', (c) => c.query('SELECT sophia.end_companion_call($1)', [callId]))
 
-const reconcileUsage = (operator: pg.ClientBase, callId: string) =>
+const reconcileUsage = (operator: Pick<pg.ClientBase, 'query'>, callId: string) =>
   operator.query('SELECT sophia.reconcile_personal_companion($1,7,$2) AS done', [
     callId,
     '{"inputTokens":10,"outputTokens":5}',
   ])
+
+it('confirms Personal reply readiness only in the signed current owner and epoch, without admitting anything', async (t) => {
+  const { app, owner, payer, operator, pool, preparations } = await mountedCompanion(t)
+  const path = '/api/v1/personal/reply-availability'
+  const otherOwner = randomUUID()
+  const check = () => request(app, path, owner)
+  const unavailable = { state: 'unavailable', reason: 'companion_unavailable' }
+
+  const signedOut = await app.inject({ method: 'GET', url: path, headers: { 'x-sophia-personal-epoch': '0' } })
+  assert.equal(signedOut.statusCode, 401, signedOut.body)
+  const other = await request(app, path, otherOwner)
+  assert.equal(other.statusCode, 200, other.body)
+  assert.deepEqual(other.json(), unavailable)
+  const stale = await request(app, path, owner, undefined, { epoch: 1 })
+  assert.equal(stale.statusCode, 409, stale.body)
+  assert.equal(stale.json<{ code: string }>().code, 'request_erased')
+
+  const uncertain = await registeredReservation(pool, owner, payer)
+  await endRegistration(pool, owner, uncertain)
+  const before = await recordedPersonalWork(operator, owner)
+  const denied = await check()
+  assert.equal(denied.statusCode, 200, denied.body)
+  assert.equal(denied.headers['cache-control'], 'no-store')
+  assert.deepEqual(denied.json(), unavailable)
+  assert.deepEqual(await recordedPersonalWork(operator, owner), before)
+
+  assert.deepEqual((await reconcileUsage(operator, uncertain)).rows, [{ done: true }])
+  const reopened = await check()
+  assert.equal(reopened.statusCode, 200, reopened.body)
+  assert.equal(reopened.headers['cache-control'], 'no-store')
+  assert.deepEqual(reopened.json(), { state: 'available' })
+  assert.deepEqual(await recordedPersonalWork(operator, owner), before)
+  assert.deepEqual(await recordedPersonalWork(operator, otherOwner), {
+    turns: 0,
+    requests: 0,
+    decisions: 0,
+    launches: 0,
+    usage: 0,
+  })
+  assert.equal(preparations(), 0)
+})
 
 it('orders both A10 and A53 admissions after a concurrent accounting hold and reconciliation', async (t) => {
   const { app, owner, payer, operator, pool, preparations } = await mountedCompanion(t)

@@ -14,6 +14,7 @@ import type {
   PersonalReceipt,
   PersonalResumeRequest,
   PersonalSuggestionDecision,
+  WorkspaceActionReadinessV1,
 } from '@sophia/contracts'
 import { DomainError } from '@sophia/domain'
 import {
@@ -316,6 +317,22 @@ function conversationRoutes(app: FastifyInstance, { pool, companion }: Deps): vo
   )
 }
 
+/** Confirm current admission independently of older Personal reads, which may report live during a payer hold. */
+function replyAvailabilityRoute(app: FastifyInstance, { pool, companion }: Deps): void {
+  app.get<{ Headers: Epoch }>(
+    '/api/v1/personal/reply-availability',
+    { schema: { headers: epochHeader, response: { 200: { $ref: 'WorkspaceActionReadinessV1#' } } } },
+    async (req, reply): Promise<WorkspaceActionReadinessV1> => {
+      reply.header('Cache-Control', 'no-store')
+      return withActor(pool, req.actorId, 'read', async (c) => {
+        if ((await readPersonalEpoch(c)) !== epochOf(req.headers)) throw new DomainError('request_erased', ERASED_SINCE)
+        const state = (await companion?.verifiedReplyAvailability(c, req.actorId)) ?? 'unavailable'
+        return state === 'unavailable' ? { state, reason: 'companion_unavailable' } : { state }
+      })
+    },
+  )
+}
+
 const NO_SAVED_ANSWER = 'No saved answer was found for this turn.'
 
 /** Publish an already-settled answer in the same transaction. An unsuccessful check leaves the turn and key alone. */
@@ -435,6 +452,7 @@ export function personalRoutes(app: FastifyInstance, deps: Deps): void {
   pageRoutes(app, deps)
   conversationRoutes(app, deps)
   savedAnswerRoute(app, deps)
+  replyAvailabilityRoute(app, deps)
   noteRoutes(app, deps)
   crossingRoutes(app, deps)
 }
