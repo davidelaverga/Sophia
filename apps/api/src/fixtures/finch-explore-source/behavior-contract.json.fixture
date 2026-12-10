@@ -1,0 +1,33 @@
+{
+  "$schema": "behavior-contract.schema.json",
+  "fixture": "fictional-fleet-review",
+  "brief": "Help a fleet team decide who acts first on a weekly energy exception. Show two visibly different workflow directions using only this synthetic example, then build the one I select.",
+  "incident": {
+    "vessel": "MV Example Finch (fictional)",
+    "finding": "Weekly fuel consumption exceeds the planning estimate. The fleet team has no vessel explanation yet.",
+    "illustrativeVariancePercent": 8
+  },
+  "directions": {
+    "A": {
+      "title": "Shore queue first",
+      "firstActor": "shore analyst",
+      "show": "A fleet queue opens on the flagged vessel, variance and an unassigned shore action.",
+      "interaction": "The shore analyst can assign a follow-up immediately. Vessel context can be added afterwards."
+    },
+    "B": {
+      "title": "Vessel response first",
+      "firstActor": "vessel team",
+      "show": "A vessel reply form sits beside the shore handover. The shore action starts in Awaiting vessel response.",
+      "interaction": "In B1 a vessel team member can acknowledge the finding. The shore analyst can then assign a follow-up."
+    }
+  },
+  "selectionToTry": "B",
+  "revisionRequest": "Revise B1 to B2. Only the chief engineer can submit the vessel explanation. Shore assignment must wait for a non-blank explanation.",
+  "acceptance": {
+    "emptyExplanation": "In B2 both an empty string and a whitespace-only explanation leave the item awaiting the chief engineer and prevent assignment.",
+    "vesselRole": "A vessel team member without the chief engineer role cannot satisfy the requirement. The chief engineer can submit an explanation but cannot assign a shore action.",
+    "shoreRole": "The shore analyst cannot author the vessel explanation or assign early. After a valid chief engineer explanation, the analyst can read it and assign an action.",
+    "reload": "The prototype may use clearly labelled disposable local state. In the production build, a new authorized shore session sees the saved explanation, assignment and status after reload; the server enforces roles and transition order."
+  },
+  "exampleExplanation": "In this fictional scenario the vessel ran an additional generator during a planned maintenance exercise."
+}
