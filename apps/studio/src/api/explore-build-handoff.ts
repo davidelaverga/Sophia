@@ -161,18 +161,18 @@ const verificationChecks = (value: unknown) => ({
   deployedApp: verificationCheck(field(value, 'deployedApp')),
 })
 export type VerificationChecks = ReturnType<typeof verificationChecks>
-const verification = (value: unknown) => ({
+const verificationProjection = (value: unknown) => ({
   status: choice(field(value, 'status'), ['reported', 'awaiting_verification', 'verified_in_app']),
   currentReturnId: nullable(field(value, 'currentReturnId'), (input) => string(input, uuidPattern)),
   receipts: list(field(value, 'receipts'), verificationReceipt),
   checks: optional(field(value, 'checks'), verificationChecks),
 })
-const destination = (value: unknown) => ({
+const parseDestination = (value: unknown) => ({
   revision: positive(field(value, 'revision')),
   binding: nullable(field(value, 'binding'), parseBinding),
   export: nullable(field(value, 'export'), prepared),
   returns: list(field(value, 'returns'), reported),
-  verification: optional(field(value, 'verification'), verification),
+  verification: optional(field(value, 'verification'), verificationProjection),
 })
 const prepareInput = (value: unknown) => ({
   expectedRevision: positive(field(value, 'expectedRevision')),
@@ -186,7 +186,7 @@ const returnInput = (value: unknown) => ({
 
 export type RepositoryBinding = ReturnType<typeof parseBinding>
 export type BuildExport = ReturnType<typeof prepared>
-export type BuildDestination = ReturnType<typeof destination>
+export type BuildDestination = ReturnType<typeof parseDestination>
 export type BuildEvidence = ReturnType<typeof evidence>
 export type VerificationReceipt = ReturnType<typeof verificationReceipt>
 export type VerificationKind = VerificationReceipt['kind']
@@ -202,6 +202,60 @@ export const parseVerificationInput = (value: unknown) => ({
   returnId: property(value, 'returnId', uuidPattern),
 })
 export type VerificationInput = ReturnType<typeof parseVerificationInput>
+
+export const mergeLinkMethods = ['candidate_ancestor', 'reviewed_patch_equivalence'] as const
+const sourceMatch = (value: unknown) => choice(value, ['pending', 'unmatched', 'matched'])
+export type SourceMatch = ReturnType<typeof sourceMatch>
+
+export function parseSourceObservation(value: unknown) {
+  const observation = {
+    observedExportManifestSha256: optional(field(value, 'observedExportManifestSha256'), (input) =>
+      string(input, digestPattern),
+    ),
+    reviewedCandidateSha: optional(field(value, 'reviewedCandidateSha'), gitSha),
+    mergeLink: optional(field(value, 'mergeLink'), (link) => ({
+      reviewedMergeSha: property(link, 'reviewedMergeSha', gitShaPattern),
+      method: choice(field(link, 'method'), mergeLinkMethods),
+    })),
+    retainedEvidence: optional(field(value, 'retainedEvidence'), (retained) => ({
+      id: property(retained, 'id', uuidPattern),
+      sha256: property(retained, 'sha256', digestPattern),
+    })),
+  }
+  if (Object.values(observation).every((item) => item === undefined)) throw invalid()
+  return observation
+}
+
+const sourceEvidenceReceipt = (value: unknown) => ({
+  receiptId: property(value, 'receiptId', uuidPattern),
+  observation: parseSourceObservation(field(value, 'observation')),
+  matchAtRecord: sourceMatch(field(value, 'matchAtRecord')),
+})
+export type SourceEvidenceReceipt = ReturnType<typeof sourceEvidenceReceipt>
+const sourceDestination = (value: unknown) => ({
+  destination: parseDestination(field(value, 'destination')),
+  sourceMatch: sourceMatch(field(value, 'sourceMatch')),
+  sourceEvidenceReceipts: list(field(value, 'sourceEvidenceReceipts'), sourceEvidenceReceipt),
+})
+export type SourceDestinationEvidence = Omit<ReturnType<typeof sourceDestination>, 'destination'>
+
+function sourceVerificationRequest(value: unknown) {
+  const verification = parseVerificationInput(field(value, 'verification'))
+  if (verification.kind !== 'source_review') throw invalid()
+  return { verification, sourceObservation: optional(field(value, 'sourceObservation'), parseSourceObservation) }
+}
+export type VerificationAction =
+  | { kind: 'standard'; body: VerificationInput }
+  | { kind: 'source-evidence'; body: ReturnType<typeof sourceVerificationRequest> }
+
+export function parseVerificationAction(value: unknown): VerificationAction {
+  const kind = field(value, 'kind')
+  if (kind === 'source-evidence') return { kind, body: sourceVerificationRequest(field(value, 'body')) }
+  if (kind === 'standard') return { kind, body: parseVerificationInput(field(value, 'body')) }
+  // An unanswered A69 request saved in this tab before the update keeps its original route and payload.
+  return { kind: 'standard', body: parseVerificationInput(value) }
+}
+
 export type BuildAction =
   | { kind: 'repository-binding'; body: ReturnType<typeof bindingInput> }
   | { kind: 'exports'; body: ReturnType<typeof prepareInput> }
@@ -234,10 +288,18 @@ export interface BuildReviewScope extends BuildScope {
 }
 const verificationPath = (scope: BuildScope) => `${base(scope)}/verifications` as const
 
-export const getBuildReview = (scope: BuildReviewScope, signal: AbortSignal) =>
+function noSourceEvidence(error: unknown): error is ApiError {
+  return (
+    error instanceof ApiError &&
+    ((error.status === 404 && error.unstructuredHttp) ||
+      (error.status === 503 && error.code === 'unavailable' && error.message === 'Build verification is unavailable'))
+  )
+}
+
+const getBuildReview = (scope: BuildReviewScope, signal: AbortSignal, exact = false) =>
   callApi(
-    `${verificationPath(scope)}?returnId=${esc(scope.returnId)}`,
-    { token: scope.token, method: 'GET', memberRead: true, signal },
+    `${verificationPath(scope)}${exact ? '/source-evidence' : ''}?returnId=${esc(scope.returnId)}`,
+    { token: scope.token, method: 'GET', ...(exact ? {} : { memberRead: true }), signal },
     (value) => {
       const read = verificationReview(value)
       if (read.target.returnId !== scope.returnId) throw invalid()
@@ -245,24 +307,79 @@ export const getBuildReview = (scope: BuildReviewScope, signal: AbortSignal) =>
     },
   )
 
-export const sendBuildVerification = (
+export async function getAvailableBuildReview(scope: BuildReviewScope, signal: AbortSignal) {
+  try {
+    const review = await getBuildReview(scope, signal, true)
+    return { ...review, exactSourceEvidence: review.kind === 'source_review' }
+  } catch (error) {
+    if (!noSourceEvidence(error)) throw error
+    const review = await getBuildReview(scope, signal)
+    return { ...review, exactSourceEvidence: false }
+  }
+}
+
+function scopedReceipt(scope: BuildReviewScope, body: VerificationInput, value: unknown) {
+  const receipt = verificationReceipt(value)
+  if (receipt.target.returnId !== scope.returnId || receipt.kind !== body.kind || receipt.outcome !== body.outcome) {
+    throw invalid()
+  }
+  return receipt
+}
+
+export async function sendBuildVerification(
   scope: BuildReviewScope,
-  body: VerificationInput,
+  action: VerificationAction,
   key: string,
   signal: AbortSignal,
-) =>
-  callApi(verificationPath(scope), { token: scope.token, body, key, signal }, (value) => {
-    const receipt = verificationReceipt(value)
-    if (receipt.target.returnId !== scope.returnId || receipt.kind !== body.kind || receipt.outcome !== body.outcome) {
-      throw invalid()
-    }
-    return receipt
-  })
+) {
+  const init = { token: scope.token, body: action.body, key, signal }
+  if (action.kind === 'standard') {
+    const receipt = await callApi(verificationPath(scope), init, (value) => scopedReceipt(scope, action.body, value))
+    return { receipt, sourceEvidence: undefined, exactSourceEvidence: false }
+  }
+  try {
+    return await callApi(`${verificationPath(scope)}/source-evidence`, init, (value) => {
+      const receipt = scopedReceipt(scope, action.body.verification, field(value, 'receipt'))
+      const sourceEvidence = optional(field(value, 'sourceEvidence'), sourceEvidenceReceipt)
+      if (
+        (sourceEvidence && sourceEvidence.receiptId !== receipt.id) ||
+        JSON.stringify(sourceEvidence?.observation) !== JSON.stringify(action.body.sourceObservation)
+      ) {
+        throw invalid()
+      }
+      return { receipt, sourceEvidence, exactSourceEvidence: true }
+    })
+  } catch (error) {
+    // An older API may have answered a retry after the first request reached the newer API.
+    // Recover on the same route with the original key and body.
+    if (!noSourceEvidence(error)) throw error
+    throw new ApiError(error.status, error.code, error.message, 'same_admission_key', { cause: error })
+  }
+}
+export type VerificationSave = Awaited<ReturnType<typeof sendBuildVerification>>
 
 const exportPath = (scope: BuildScope, exportId: string) => `${base(scope)}/exports/${esc(exportId)}` as const
 
-export const getBuildDestination = (scope: BuildScope, signal: AbortSignal) =>
-  callApi(`${base(scope)}/destination`, { token: scope.token, method: 'GET', memberRead: true, signal }, destination)
+const getBuildDestination = (scope: BuildScope, signal: AbortSignal) =>
+  callApi(
+    `${base(scope)}/destination`,
+    { token: scope.token, method: 'GET', memberRead: true, signal },
+    parseDestination,
+  )
+
+export async function getAvailableBuildDestination(scope: BuildScope, signal: AbortSignal) {
+  try {
+    const { destination, ...source } = await callApi(
+      `${base(scope)}/destination/source-evidence`,
+      { token: scope.token, method: 'GET', signal },
+      sourceDestination,
+    )
+    return { destination, source }
+  } catch (error) {
+    if (!noSourceEvidence(error)) throw error
+    return { destination: await getBuildDestination(scope, signal), source: undefined }
+  }
+}
 
 export async function sendBuildAction(scope: BuildScope, action: BuildAction, key: string, signal: AbortSignal) {
   const path = `${base(scope)}/${action.kind}` as const
