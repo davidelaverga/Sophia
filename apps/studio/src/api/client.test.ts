@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { getConversationMessages, listConversations } from './conversations.ts'
+import { getAvailableBuildDestination, getAvailableBuildReview } from './explore-build-handoff.ts'
 import { getSince } from './vision.ts'
 import { afterEach, describe, it } from 'node:test'
 import { retryRead } from '../app/account-cache.ts'
@@ -574,4 +575,98 @@ describe('without memberRead, and for what it doesn’t cover, nothing changes',
     caller.abort()
     assert.deepEqual([(await stopped).code, (await stopped).retry], ['outcome_unknown', 'safe_read'])
   })
+})
+
+const buildScope = { projectId: P, sessionId: G, approvalId: G, returnId: G, token: 'build-token' }
+const buildPath = `/api/v1/projects/${P}/explore/sessions/${G}/handoff/${G}`
+const legacyDestination = { revision: 1, binding: null, export: null, returns: [], verification: undefined }
+const legacyReview = {
+  revision: 1,
+  kind: 'source_review',
+  target: {
+    returnId: G,
+    exportId: G,
+    exportSha256: 'a'.repeat(64),
+    repositoryId: '12',
+    repository: 'fixture/release',
+    candidateSha: 'b'.repeat(40),
+    pullRequestNumber: 7,
+    mergeSha: 'c'.repeat(40),
+    deploymentReference: 'https://fixture.example.test/release',
+    deployedSha: 'c'.repeat(40),
+  },
+}
+const buildReads = [
+  {
+    name: 'reviewer access',
+    read: (signal: AbortSignal) => getAvailableBuildReview(buildScope, signal),
+    exact: `${buildPath}/verifications/source-evidence?returnId=${G}`,
+    legacy: `${buildPath}/verifications?returnId=${G}`,
+    value: legacyReview,
+    result: { ...legacyReview, exactSourceEvidence: false },
+  },
+  {
+    name: 'founder destination',
+    read: (signal: AbortSignal) => getAvailableBuildDestination(buildScope, signal),
+    exact: `${buildPath}/destination/source-evidence`,
+    legacy: `${buildPath}/destination`,
+    value: legacyDestination,
+    result: { destination: legacyDestination, source: undefined },
+  },
+]
+
+describe('Build source-evidence reads', () => {
+  afterEach(() => {
+    globalThis.fetch = realFetch
+  })
+
+  for (const route of buildReads) {
+    for (const status of [401, 403]) {
+      it(`${route.name} refuses ${String(status)} before reading the open body`, async () => {
+        const seen: Seen = { events: [] }
+        globalThis.fetch = (input) => {
+          assert.ok(typeof input === 'string')
+          seen.events.push(input)
+          return Promise.resolve(watched(seen, openBody(seen, null, 'hangs'), status))
+        }
+        const error = await refusedWithin(seen, route.read(new AbortController().signal))
+        assert.deepEqual([error.status, error.code], [status, `http_${String(status)}`])
+        assert.deepEqual(seen.events, [route.exact, 'cancel', 'refused'])
+      })
+    }
+
+    it(`${route.name} retains the scoped 404 without a legacy read`, async () => {
+      const seen: Seen = { events: [] }
+      globalThis.fetch = (input) => {
+        assert.ok(typeof input === 'string')
+        seen.events.push(input)
+        return Promise.resolve(watched(seen, JSON.stringify(errorBody), 404))
+      }
+      const error = await refusedWithin(seen, route.read(new AbortController().signal))
+      assert.deepEqual([error.status, error.code, error.retry], [404, 'not_found', 'never'])
+      assert.deepEqual(seen.events, [route.exact, 'read:json', 'refused'])
+    })
+
+    it(`${route.name} reads the A69 route when the exact route or schema is absent`, async () => {
+      for (const unavailable of [
+        new Response('Route not found', { status: 404 }),
+        Response.json(
+          { ...errorBody, code: 'unavailable', message: 'Build verification is unavailable' },
+          { status: 503 },
+        ),
+      ]) {
+        const sent: [string, string | null][] = []
+        globalThis.fetch = (input, init) => {
+          assert.ok(typeof input === 'string')
+          sent.push([input, new Headers(init?.headers).get('authorization')])
+          return Promise.resolve(input === route.exact ? unavailable : Response.json(route.value))
+        }
+        assert.deepEqual(await route.read(new AbortController().signal), route.result)
+        assert.deepEqual(sent, [
+          [route.exact, 'Bearer build-token'],
+          [route.legacy, 'Bearer build-token'],
+        ])
+      }
+    })
+  }
 })

@@ -299,7 +299,7 @@ function noSourceEvidence(error: unknown): error is ApiError {
 const getBuildReview = (scope: BuildReviewScope, signal: AbortSignal, exact = false) =>
   callApi(
     `${verificationPath(scope)}${exact ? '/source-evidence' : ''}?returnId=${esc(scope.returnId)}`,
-    { token: scope.token, method: 'GET', ...(exact ? {} : { memberRead: true }), signal },
+    { token: scope.token, method: 'GET', ...(exact ? { doorRead: true } : { memberRead: true }), signal },
     (value) => {
       const read = verificationReview(value)
       if (read.target.returnId !== scope.returnId) throw invalid()
@@ -371,7 +371,7 @@ export async function getAvailableBuildDestination(scope: BuildScope, signal: Ab
   try {
     const { destination, ...source } = await callApi(
       `${base(scope)}/destination/source-evidence`,
-      { token: scope.token, method: 'GET', signal },
+      { token: scope.token, method: 'GET', doorRead: true, signal },
       sourceDestination,
     )
     return { destination, source }
