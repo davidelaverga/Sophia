@@ -455,6 +455,12 @@ export type NativeStaticDesignRevisionPreflight = { "state": "unavailable"; } | 
 export type NativeStaticDesignRevisionReceipt = { "id": string; "taskId": string; "brief": NativeStaticDesignBrief; "sourceDigest": string; "policies": { "craft": "static-workflow-directions-v1"; "review": "static-workflow-review-v1"; }; "resource": NativeStaticDesignResource; "termsId": string; "baseRequestId": string; "feedbackId": string; "target": NativeStaticDesignFeedbackTarget; };
 export type StaticDesignWorkAvailability = { "available": boolean; "relatedRevisionId"?: string; };
 export type StaticDesignWorkQuestion = { "conversationId": string; "viewedVersionId": string | null; "text": string; "relatedRevisionId": string | null; };
+export type FounderBuildSourceObservation = { "observedExportManifestSha256"?: string; "reviewedCandidateSha"?: string; "mergeLink"?: { "reviewedMergeSha": string; "method": "candidate_ancestor" | "reviewed_patch_equivalence"; }; "retainedEvidence"?: { "id": string; "sha256": string; }; };
+export type FounderBuildSourceMatch = "pending" | "unmatched" | "matched";
+export type FounderBuildSourceEvidenceReceipt = { "receiptId": string; "observation": FounderBuildSourceObservation; "matchAtRecord": FounderBuildSourceMatch; };
+export type FounderBuildSourceVerificationRequest = { "verification": FounderBuildVerificationRequest; "sourceObservation"?: FounderBuildSourceObservation; };
+export type FounderBuildSourceVerificationReceipt = { "receipt": FounderBuildVerification; "sourceEvidence"?: FounderBuildSourceEvidenceReceipt; };
+export type FounderBuildSourceDestination = { "destination": FounderBuildDestination; "sourceMatch": FounderBuildSourceMatch; "sourceEvidenceReceipts": ReadonlyArray<FounderBuildSourceEvidenceReceipt>; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -713,4 +719,7 @@ export interface Operations {
   "getNativeStaticDesignRevision": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revisions/{revisionId}"; request: undefined; response: NativeStaticDesignRevisionReceipt; };
   "readStaticDesignWorkAsk": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: undefined; response: StaticDesignWorkAvailability; };
   "askStaticDesignWork": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: StaticDesignWorkQuestion; response: ConversationMessageSent; };
+  "readFounderBuildSourceDestination": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}/destination/source-evidence"; request: undefined; response: FounderBuildSourceDestination; };
+  "readFounderBuildSourceVerification": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}/verifications/source-evidence"; request: undefined; response: FounderBuildVerificationAccess; };
+  "recordFounderBuildSourceVerification": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}/verifications/source-evidence"; request: FounderBuildSourceVerificationRequest; response: FounderBuildSourceVerificationReceipt; };
 }
