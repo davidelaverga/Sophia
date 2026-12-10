@@ -433,15 +433,25 @@ describe('A2 kept, lost and stale outcomes come first and stay as they were', ()
     }
   })
 
-  it('an uncertain earlier call stays lost: no call, no refusal, the ledger unchanged', async () => {
+  it('refuses a fresh retry of an uncertain earlier call without changing its turn or ledger', async () => {
     const { person, payer } = await enrolled()
     const auto = await admitted(person, profileOf(person, payer))
     await earlierCall(person, payer, auto.turnId, 'hold')
     await lapse(auto.turnId)
     const llm = new FakeLlm()
     const app = api(live(person, payer, llm, { maxTokens: 128 }))
-    assert.equal((await call(app, ['POST', `/api/v1/personal/turns/${auto.turnId}/retry`], person)).status, 202)
-    assert.equal(await settled(auto.turnId), 'failed')
+    const previousTurn = await turn(auto.turnId)
+    const key = randomUUID()
+    const retry = await call(app, ['POST', `/api/v1/personal/turns/${auto.turnId}/retry`], person, undefined, key)
+    assert.deepEqual(refusalOf(retry), [503, 'unavailable', 'safe_read'])
+    assert.deepEqual(await turn(auto.turnId), previousTurn)
+    const history = wire.parsePersonalSpace((await call(app, ['GET', '/api/v1/personal'], person)).json)
+    assert.equal(history.companion, 'unavailable')
+    assert.equal(history.turns.find((t) => t.id === auto.turnId)?.reply, 'failed')
+    assert.deepEqual(
+      await owner('SELECT 1 FROM sophia.personal_requests WHERE owner_id=$1 AND idempotency_key=$2', [person, key]),
+      [],
+    )
     assert.equal(llm.prepared, 0)
     assert.deepEqual(await usage(person), [{ state: 'uncertain', reason: 'usage_unknown' }])
     assert.deepEqual(await refusals(person), [])
