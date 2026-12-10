@@ -29,6 +29,7 @@ import type { Handed } from './handed.ts'
 import { PersonalComposer, type SendOutcome } from './PersonalComposer.tsx'
 import { AiLine } from './AiDisclosure.tsx'
 import { usePresses, type Presses } from './presses.ts'
+import { replyRefusals } from './reply-refusals.ts'
 import { ReadNotes, type Read } from './ReadNotes.tsx'
 import { Talk } from './Talk.tsx'
 import type { PersonalWrites, ReadBack } from './usePersonal.ts'
@@ -147,27 +148,40 @@ function replyActions(
   props: Props,
   presses: Presses,
   onFailed: (error: unknown) => void,
-): Pick<ConversationActions, 'retry' | 'checkReplyAvailability' | 'replyScope' | 'replyReadiness'> {
+): Pick<ConversationActions, 'retry' | 'checkReplyAvailability' | 'replyRefused' | 'replyScope' | 'replyReadiness'> {
   const { writes, account, epoch } = props
-  const verify = async (notice: (result: ReplyRetryNotice | null) => void) => {
-    if (await writes.checkReplyAvailability(epoch)) notice(null)
+  const refusals = replyRefusals(account, epoch)
+  const verify = async (turnId: string, notice: (result: ReplyRetryNotice | null) => void) => {
+    const observed = refusals.read(turnId)
+    if ((await writes.checkReplyAvailability(epoch)) && refusals.clear(turnId, observed)) notice(null)
   }
   return {
     replyReadiness: personalReadiness(props).state,
-    replyScope: `${account}:${String(epoch)}`,
-    checkReplyAvailability: (turnId, notice) => presses.press(turnId, () => verify(notice)),
+    replyScope: JSON.stringify([account, epoch]),
+    replyRefused: (turnId) => refusals.read(turnId) !== null,
+    checkReplyAvailability: (turnId, notice) => presses.press(turnId, () => verify(turnId, notice)),
     retry: (turnId, recover, notice) =>
       presses.press(turnId, async () => {
+        if (!recover && refusals.read(turnId) !== null) {
+          notice('refused')
+          return
+        }
+        const remember = () => {
+          refusals.remember(turnId)
+          notice('refused')
+        }
         try {
           await writes.retry(turnId, recover, () => {
-            if (!recover && writes.here(epoch)) notice('refused')
+            if (!recover && writes.here(epoch)) remember()
           })
         } catch (error: unknown) {
           if (!writes.here(epoch)) return
           const next = replyRetryNotice(error, recover)
-          if (next) notice(next)
+          if (next === 'refused') {
+            if (refusals.read(turnId) === null) remember()
+            await verify(turnId, notice)
+          } else if (next) notice(next)
           else onFailed(error)
-          if (next === 'refused') await verify(notice)
         }
       }),
   }

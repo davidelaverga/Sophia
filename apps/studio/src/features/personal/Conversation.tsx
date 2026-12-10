@@ -1,7 +1,16 @@
 // The conversation's rows (conversation-view.ts), rendered: day dividers that list the days, turns grouped by side, each
 // side's first turn marked by its half of Umbral, times on hover (a tap on touch), "Note this" on the person's own turns with its short form in their own
 // words, "Copy" on hers, Sophia's suggested note (keep it or let it go), and the wait for her reply.
-import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react'
 import type { PersonalSuggestion, WorkspaceActionReadinessV1 } from '@sophia/contracts'
 import type { ShownTurn } from '../../api/personal.ts'
 import { Icon, Menu, MenuItem, usePopover } from '@sophia/ui'
@@ -17,6 +26,7 @@ import { useCapped } from './useCapped.ts'
 import { focusConversation, focusIfDropped, focusSoon } from './focus.ts'
 import { noteFlight } from './note-flight.ts'
 import { WeekLook } from './WeekLook.tsx'
+import { observeRestoredPage } from './reply-refusals.ts'
 import type { ReplyRetryNotice } from './write-words.ts'
 
 export interface ConversationActions {
@@ -35,6 +45,7 @@ export interface ConversationActions {
   replyReadiness: WorkspaceActionReadinessV1['state']
   /** A change of owner or epoch drops a row's old refusal. Ordinary live reads cannot clear it. */
   replyScope: string
+  replyRefused: (turnId: string) => boolean
   /** Whether the press for a suggestion or a turn asked again is being answered: it waits (presses.ts). */
   waits: (key: string) => boolean
   /** The page of days before those shown (a long conversation). */
@@ -356,9 +367,15 @@ function Stale({ asOf, onRetry }: { asOf: string; onRetry: () => void }) {
   )
 }
 
+function useReplyNotice(turnId: string, actions: ConversationActions) {
+  const [local, setNotice] = useState<ReplyRetryNotice | null>(null)
+  const refused = useSyncExternalStore(observeRestoredPage, () => actions.replyRefused(turnId))
+  return { notice: local ?? (refused ? 'refused' : null), setNotice }
+}
+
 /** When new replies are unavailable, this row can only check for an already-saved answer. */
 function Failed({ turnId, actions }: { turnId: string; actions: ConversationActions }) {
-  const [notice, setNotice] = useState<ReplyRetryNotice | null>(null)
+  const { notice, setNotice } = useReplyNotice(turnId, actions)
   const waiting = actions.waits(turnId)
   const recover = actions.replyReadiness === 'unavailable' || notice !== null
   const canAct = recover ? notice !== 'unsupported' : actions.replyReadiness === 'available'
