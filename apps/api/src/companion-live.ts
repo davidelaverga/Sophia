@@ -24,6 +24,8 @@ import {
   isPersonalAnswerProfile,
   personalAnswerControlsInstalled,
   personalCompanionAdmitted,
+  lockPersonalTurnAdmission,
+  personalTurnAdmissionAvailable,
   personalSettledAnswersInstalled,
   readPersonalSettledAnswer,
   readPersonalWithheldAnswer,
@@ -743,6 +745,8 @@ export function liveCompanion(settings: LiveCompanionSettings, llm: PersonalLlm 
     greet: (_context, name) => Promise.resolve(rehearsalWelcome(name)),
     // Its payer is still admitted (0073 installed, and the operator's row kept).
     owner: settings.owner,
+    payerAdmitted: (c) => personalTurnAdmissionAvailable(c, settings.payer, settings.owner),
+    lockAdmission: (c) => lockPersonalTurnAdmission(c, settings.payer),
     // The trusted profile the Answer operation decides under, built from these settings when asked (never a client's).
     answerProfile: () => answerProfile(settings),
     ...(llm && {

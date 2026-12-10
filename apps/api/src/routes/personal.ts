@@ -167,12 +167,12 @@ function readRoutes(app: FastifyInstance, { pool, companion }: Deps): void {
     },
     async (req) => {
       const timeZone = req.query.timeZone ?? 'UTC'
-      const space = await withActor(pool, req.actorId, 'read', async (c) => {
+      return withActor(pool, req.actorId, 'read', async (c) => {
         await representable(c)
-        return readPersonalSpace(c, timeZone)
+        const space = await readPersonalSpace(c, timeZone)
+        const mode = companion && (await companion.available(c, req.actorId)) ? companion.mode : 'unavailable'
+        return { companion: mode, ...space }
       })
-      // Live only to whom it answers live (#435 4304290370): anyone else's own space reads as without a companion.
-      return { companion: companion?.serves(req.actorId) ? companion.mode : 'unavailable', ...space }
     },
   )
 
@@ -260,14 +260,16 @@ function conversationRoutes(app: FastifyInstance, { pool, companion }: Deps): vo
     { schema: writeSchema(null, 'PersonalMessage') },
     async (req, reply) => {
       const key = req.headers['idempotency-key']
-      // Nobody but the payer's enrolled owner is answered live (#435 4304103151): for anyone else, as where no companion
-      // runs, a new message is refused before anything is kept, and a retry gets the receipt its key keeps.
       if (!companion?.serves(req.actorId))
         return reply.status(202).send(await replayed(pool, req, (c) => replayPersonalTurn(c, key, req.body.text)))
-      const receipt = await fenced(pool, req.actorId, req.headers, (c) => sendPersonalTurn(c, key, req.body.text))
-      // Committed (a replay too): the person's oldest waiting turn is resumed, this one or one before it (A2 R2). A write
-      // that failed, or whose outcome is unknown, threw above and wakes nothing.
-      void companion.resume(req.actorId)
+      const { receipt, wake } = await fenced(pool, req.actorId, req.headers, async (c) => {
+        if ((await companion.lockAdmission(c, req.actorId)) === 'active')
+          return { receipt: await sendPersonalTurn(c, key, req.body.text), wake: true }
+        const prior = await replayPersonalTurn(c, key, req.body.text)
+        if (!prior) throw new DomainError('unavailable', NO_COMPANION)
+        return { receipt: prior, wake: false }
+      })
+      if (wake) void companion.resume(req.actorId)
       return reply.status(202).send(receipt)
     },
   )
@@ -296,17 +298,17 @@ function conversationRoutes(app: FastifyInstance, { pool, companion }: Deps): vo
     async (req, reply) => {
       const key = req.headers['idempotency-key']
       const { turnId } = req.params
-      const receipt = await fenced(pool, req.actorId, req.headers, async (c) => {
-        if (companion?.serves(req.actorId)) return retryPersonalTurn(c, key, turnId)
+      const { receipt, wake } = await fenced(pool, req.actorId, req.headers, async (c) => {
+        if ((await companion?.lockAdmission(c, req.actorId)) === 'active')
+          return { receipt: await retryPersonalTurn(c, key, turnId), wake: true }
         const prior = await replayPersonalRetry(c, key, turnId)
-        if (prior) return prior
-        // A written charge whose answer survives may be recovered without starting another provider call.
-        if (companion?.liveOwner === req.actorId.toLowerCase() && (await readPersonalSettledAnswer(c, turnId)))
-          return retryPersonalTurn(c, key, turnId)
-        throw new DomainError('unavailable', NO_COMPANION)
+        const kept = companion?.liveOwner === req.actorId.toLowerCase() && (await readPersonalSettledAnswer(c, turnId))
+        if (prior) return { receipt: prior, wake: Boolean(kept) }
+        if (!kept) throw new DomainError('unavailable', NO_COMPANION)
+        // The original charge already settled. Republish its saved answer without generating again.
+        return { receipt: await retryPersonalTurn(c, key, turnId), wake: true }
       })
-      // A settled answer can be written after the commit even while the provider path is closed.
-      void companion?.resume(req.actorId)
+      if (wake) void companion?.resume(req.actorId)
       return reply.status(202).send(receipt)
     },
   )

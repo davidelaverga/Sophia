@@ -40,6 +40,7 @@ import {
   withActor,
   type CompanionContext,
   type PersonalAnswerProfile,
+  type PersonalTurnAdmission,
 } from '@sophia/persistence'
 
 export interface CompanionReply {
@@ -71,6 +72,10 @@ export interface Companion {
   answer(context: CompanionContext, signal: AbortSignal, call?: CompanionCall): Promise<CompanionReply>
   /** Sophia's welcome back after a quiet spell, from the conversation so far; `name` is who she greets. */
   greet(context: Omit<CompanionContext, 'asked'>, name: string | null, signal: AbortSignal): Promise<string>
+  /** The current payer for this owner. An availability read never creates a space or wakes the runner. */
+  payerAdmitted?(c: pg.PoolClient): Promise<boolean>
+  /** Locks the funding decision until this owner's admission commits. */
+  lockAdmission?(c: pg.PoolClient): Promise<PersonalTurnAdmission>
   /** Whether what it needs outside this process is in place (/ready); none means nothing is needed. */
   ready?(): Promise<boolean>
   /**
@@ -253,9 +258,18 @@ export class CompanionRunner {
     return this.companion.mode
   }
 
-  /** Whether it answers this person's turns live: the payer's one enrolled owner, or anyone for the rehearsal. */
+  /** Whether this process can start answers for this actor. Live payer readiness is checked separately. */
   serves(actorId: string): boolean {
     return this.companion.newAnswersAvailable !== false && this.belongsTo(actorId)
+  }
+
+  async available(c: pg.PoolClient, actorId: string): Promise<boolean> {
+    return this.serves(actorId) && (await (this.companion.payerAdmitted?.(c) ?? true))
+  }
+
+  async lockAdmission(c: pg.PoolClient, actorId: string): Promise<PersonalTurnAdmission> {
+    if (!this.serves(actorId)) return 'unverified'
+    return this.companion.lockAdmission?.(c) ?? 'active'
   }
 
   private belongsTo(actorId: string): boolean {
