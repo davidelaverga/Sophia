@@ -18,12 +18,13 @@ import { keepHeld, keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/h
 import { DirectionOptions } from './DirectionOptions.tsx'
 import { ExploreFundingDetails, OpenBilling } from './ExploreFundingDetails.tsx'
 import { PrototypeReview } from './PrototypeReview.tsx'
+import { forgetSessionPreviewFeedback } from '../../app/preview-feedback-draft.ts'
 import { restoreExploreIntent, useExploreAdmission } from './useExploreAdmission.ts'
 import './managed-explore.css'
 
 const active = (turn: ExploreTurn) => ['queued', 'running', 'retaining', 'outcome_unknown'].includes(turn.status)
-const denied = (error: unknown) =>
-  error instanceof ApiError && ([401, 403, 404].includes(error.status) || error.code === 'unavailable')
+const refused = (error: unknown) => error instanceof ApiError && [401, 403, 404].includes(error.status)
+const denied = (error: unknown) => refused(error) || (error instanceof ApiError && error.code === 'unavailable')
 const TURN_STATUS: Record<ExploreTurn['status'], string | null> = {
   queued: 'Queued',
   running: 'Checking whether Codex started.',
@@ -91,6 +92,8 @@ function Turn({ turn, onBack }: { turn: ExploreTurn; onBack: () => void }) {
 interface Props {
   scope: ExploreScope
   account: string
+  actorId: string
+  mayKeepFeedback: () => boolean
   sessionId: string
   visible: boolean
   contentOrigin: string
@@ -99,15 +102,20 @@ interface Props {
   onRoom: () => void
 }
 
-function useSession({ scope, account, sessionId, visible }: Props) {
+function useSession({ scope, account, actorId, sessionId, visible }: Props) {
+  const { projectId } = scope
   const read = useQuery({
-    queryKey: ['explore-session', account, scope.projectId, sessionId],
+    queryKey: ['explore-session', account, projectId, actorId, sessionId],
     queryFn: ({ signal }) => getExploreSession(scope, sessionId, signal),
     enabled: visible,
     retry: false,
     gcTime: 0,
     refetchInterval: ({ state }) => (denied(state.error) ? false : state.data?.turns.some(active) ? 1800 : 15_000),
   })
+  const authorizationRefused = refused(read.error)
+  useEffect(() => {
+    if (authorizationRefused) forgetSessionPreviewFeedback({ account, projectId, actorId, sessionId })
+  }, [account, projectId, actorId, sessionId, authorizationRefused])
   const at: HeldAt = {
     account,
     part: 'managed-explore',
@@ -278,6 +286,7 @@ export function ManagedExploreSession(props: Props) {
           session={session}
           at={at}
           canSend={canSend}
+          feedbackReadReady={read.isSuccess && read.fetchStatus === 'idle'}
           completed={receipt.status === 'saved' ? (receipt.held?.args ?? null) : null}
           onAction={(action) => {
             if (action.type !== 'turn') void admission.submit(action)
@@ -292,10 +301,13 @@ interface WorkspaceProps {
   session: ExploreSession
   scope: ExploreScope
   account: string
+  actorId: string
+  mayKeepFeedback: () => boolean
   at: HeldAt
   visible: boolean
   contentOrigin: string
   canSend: boolean
+  feedbackReadReady: boolean
   completed: ExploreAction | null
   onBack: () => void
   onAction: (action: ExploreAction) => void

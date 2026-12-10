@@ -9,7 +9,10 @@ import {
   type ExploreSession,
   type ExploreVersion,
 } from '../../api/managed-explore.ts'
+import { draftsKey, keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
+import { useMounted } from '../../app/useMounted.ts'
 import { PrototypePreview } from './PrototypePreview.tsx'
+import { PREVIEW_FEEDBACK_LIMIT, previewFeedbackAt } from '../../app/preview-feedback-draft.ts'
 import type { CheckDisplayedPreview } from './preview-frame-proof.ts'
 import { BuildHandoff } from './BuildHandoff.tsx'
 
@@ -18,10 +21,12 @@ interface Props {
   session: ExploreSession
   scope: ExploreScope
   account: string
+  actorId: string
   contentOrigin: string
   disabled: boolean
   revisionBusy: boolean
-  completed: ExploreAction | null
+  feedbackReadReady: boolean
+  mayKeepFeedback: () => boolean
   onAction: (action: ExploreAction) => void
   onDiscussion: () => void
 }
@@ -96,20 +101,30 @@ function Handoff({
   )
 }
 
-function FeedbackForm({ version, session, disabled, revisionBusy, onAction, completed }: Props) {
-  const [feedback, setFeedback] = useState('')
+function readFeedback(at: HeldAt): string {
+  const kept = readTabDrafts(at)
+  return typeof kept === 'string' && kept.length <= PREVIEW_FEEDBACK_LIMIT ? kept : ''
+}
+
+function FeedbackForm({
+  version,
+  session,
+  disabled,
+  revisionBusy,
+  onAction,
+  at,
+  feedbackReadReady,
+  mayKeepFeedback,
+}: Props & { at: HeldAt }) {
+  // A resumed preview can still have session data cached while its authorization is checked again.
+  const [feedback, setFeedback] = useState(() => (feedbackReadReady ? readFeedback(at) : null))
   const id = useId()
+  const mounted = useMounted()
   useEffect(() => {
-    if (
-      completed?.type !== 'turn' ||
-      completed.body.kind !== 'revision' ||
-      completed.body.parentVersionId !== version.id
-    )
-      return
-    setFeedback((current) => (current.trim() === completed.body.instruction ? '' : current))
-  }, [completed, version.id])
+    if (feedback === null && feedbackReadReady) setFeedback(readFeedback(at))
+  }, [at, feedback, feedbackReadReady])
   const requestChange = () => {
-    const instruction = feedback.trim()
+    const instruction = feedback?.trim()
     if (!instruction || disabled || revisionBusy) return
     onAction({
       type: 'turn',
@@ -133,11 +148,17 @@ function FeedbackForm({ version, session, disabled, revisionBusy, onAction, comp
       <textarea
         id={id}
         rows={2}
-        maxLength={2000}
-        value={feedback}
-        onChange={(event) => setFeedback(event.target.value)}
+        maxLength={PREVIEW_FEEDBACK_LIMIT}
+        disabled={feedback === null}
+        value={feedback ?? ''}
+        onChange={(event) => {
+          if (!mounted.current || feedback === null || !mayKeepFeedback()) return
+          const words = event.target.value
+          setFeedback(words)
+          keepTabDrafts(at, words || null)
+        }}
       />
-      <button className="pill" type="submit" disabled={disabled || revisionBusy || !feedback.trim()}>
+      <button className="pill" type="submit" disabled={disabled || revisionBusy || !feedback?.trim()}>
         Request a change
       </button>
     </form>
@@ -247,9 +268,10 @@ function Approved({
 }
 
 export function PrototypeReview(props: Props) {
-  const { version, scope, session, contentOrigin, onDiscussion } = props
+  const { version, scope, session, account, actorId, contentOrigin, onDiscussion } = props
   const { id: sessionId } = session
   const { projectId, token } = scope
+  const feedbackAt = previewFeedbackAt({ account, projectId, actorId, sessionId }, version)
   const mint = useCallback(
     (signal: AbortSignal) => mintExplorePreview({ projectId, token }, sessionId, version, signal),
     [projectId, token, sessionId, version],
@@ -281,7 +303,7 @@ export function PrototypeReview(props: Props) {
         <p>{version.changeSummary}</p>
         {parent && <p className="muted">Revised from v{parent.number}</p>}
         <ReviewList name="Simulated behavior to replace" items={version.mockReplacements} />
-        <FeedbackForm {...props} />
+        <FeedbackForm key={draftsKey(feedbackAt)} {...props} at={feedbackAt} />
         {approval ? (
           <Approved {...props} approval={approval} />
         ) : (
