@@ -455,6 +455,9 @@ export type NativeStaticDesignRevisionPreflight = { "state": "unavailable"; } | 
 export type NativeStaticDesignRevisionReceipt = { "id": string; "taskId": string; "brief": NativeStaticDesignBrief; "sourceDigest": string; "policies": { "craft": "static-workflow-directions-v1"; "review": "static-workflow-review-v1"; }; "resource": NativeStaticDesignResource; "termsId": string; "baseRequestId": string; "feedbackId": string; "target": NativeStaticDesignFeedbackTarget; };
 export type StaticDesignWorkAvailability = { "available": boolean; "relatedRevisionId"?: string; };
 export type StaticDesignWorkQuestion = { "conversationId": string; "viewedVersionId": string | null; "text": string; "relatedRevisionId": string | null; };
+export type ManagedExploreSourcePackageFile = { "sourceId": string; "path": "source.html" | "source.json" | "index.html" | "behavior-contract.json" | "test-vectors.json"; "mime": "text/html" | "application/json"; "bytes": number; "sha256": string; };
+export type ManagedExploreSourcePackage = { "manifest": { "format": "sophia.prototype-source.v1"; "profile": "standalone-html-v1" | "html-css-v1"; "sessionId": string; "versionId": string; "parentVersionId": string | null; "directionId": string; "previewManifestSha256": string; "files": { "source": ManagedExploreSourcePackageFile; "export": ManagedExploreSourcePackageFile; "behavior": ManagedExploreSourcePackageFile; "vectors": ManagedExploreSourcePackageFile; }; "componentIds": ReadonlyArray<string>; "producer": { "adapter": "sophia.managed-explore.openai-agents.v1"; "runId": string; "routeId": string; "model": string; "inputSha256": string; "grantId": string; "credentialGeneration": string; }; "projectId": string; }; "sha256": string; };
+export type ManagedExploreSourcePackageContent = { "file": ManagedExploreSourcePackageFile; "text": string; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -713,4 +716,6 @@ export interface Operations {
   "getNativeStaticDesignRevision": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revisions/{revisionId}"; request: undefined; response: NativeStaticDesignRevisionReceipt; };
   "readStaticDesignWorkAsk": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: undefined; response: StaticDesignWorkAvailability; };
   "askStaticDesignWork": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: StaticDesignWorkQuestion; response: ConversationMessageSent; };
+  "getManagedExploreSourcePackage": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/versions/{versionId}/source-package"; request: undefined; response: ManagedExploreSourcePackage; };
+  "getManagedExploreSourcePackageFile": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/versions/{versionId}/source-package/files/{fileId}"; request: undefined; response: ManagedExploreSourcePackageContent; };
 }

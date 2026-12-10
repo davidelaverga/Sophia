@@ -12,6 +12,7 @@ import {
   approveManagedExploreVersion,
   issueManagedExplorePreview,
   readManagedExploreEntry,
+  readManagedExploreSourcePackage,
   readManagedExploreHandoff,
   type ManagedExploreRetainedEntry,
   resolveManagedExplorePreviewEntry,
@@ -163,6 +164,7 @@ export function managedExploreRoutes(app: FastifyInstance, deps: Deps): void {
     admissionRoutes(scoped, deps)
     sessionRoutes(scoped, deps)
     retentionRoutes(scoped, deps, preview)
+    sourcePackageRoutes(scoped, deps.pool)
     done()
   })
 }
@@ -275,6 +277,39 @@ function retentionRoutes(app: FastifyInstance, { pool, store }: Deps, preview: U
       noStore(reply)
       const { projectId, sessionId, approvalId } = req.params
       return withActor(pool, req.actorId, 'read', (c) => readManagedExploreHandoff(c, projectId, sessionId, approvalId))
+    },
+  )
+}
+
+function sourcePackageRoutes(app: FastifyInstance, pool: pg.Pool): void {
+  const path = `${base}/sessions/:sessionId/versions/:versionId/source-package`
+  const params = withTarget('versionId')
+  app.get<{ Params: SessionPath & { versionId: string } }>(
+    path,
+    { schema: { params, response: { 200: schemaRef('ManagedExploreSourcePackage') } } },
+    async (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'read', (c) => readManagedExploreSourcePackage(c, req.params))
+    },
+  )
+  app.get<{ Params: SessionPath & { versionId: string; fileId: string } }>(
+    `${path}/files/:fileId`,
+    {
+      schema: {
+        params: {
+          ...params,
+          properties: { ...params.properties, fileId: uuid },
+          required: [...params.required, 'fileId'],
+        },
+        response: { 200: schemaRef('ManagedExploreSourcePackageContent') },
+      },
+    },
+    async (req, reply) => {
+      noStore(reply)
+      void reply.header('x-content-type-options', 'nosniff')
+      return withActor(pool, req.actorId, 'read', (c) =>
+        readManagedExploreSourcePackage(c, req.params, req.params.fileId),
+      )
     },
   )
 }

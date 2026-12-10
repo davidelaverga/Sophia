@@ -1,0 +1,312 @@
+{
+  "id": "A83",
+  "goal": "M4-DTB",
+  "title": "Private Managed Explore authored source packages",
+  "why": [
+    "Bind independently addressable authored source, export and behavior evidence to an immutable Explore version.",
+    "Keep the existing preview and version response for v1 clients.",
+    "Read authored bytes under current founder and project scope as inert JSON."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExploreSourcePackageFile",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "path": {
+            "type": "string",
+            "enum": ["source.html", "source.json", "index.html", "behavior-contract.json", "test-vectors.json"]
+          },
+          "mime": {
+            "type": "string",
+            "enum": ["text/html", "application/json"]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2097152
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": ["sourceId", "path", "mime", "bytes", "sha256"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExploreSourcePackage",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "manifest": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "format": {
+                "const": "sophia.prototype-source.v1"
+              },
+              "profile": {
+                "type": "string",
+                "enum": ["standalone-html-v1", "html-css-v1"]
+              },
+              "sessionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "versionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "parentVersionId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "directionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "previewManifestSha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "files": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                  },
+                  "export": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                  },
+                  "behavior": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                  },
+                  "vectors": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                  }
+                },
+                "required": ["source", "export", "behavior", "vectors"]
+              },
+              "componentIds": {
+                "description": "Unique authored component markers on elements in the live document body. Template contents do not provide an address.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+                }
+              },
+              "producer": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "adapter": {
+                    "const": "sophia.managed-explore.openai-agents.v1"
+                  },
+                  "runId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "routeId": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "inputSha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "grantId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "credentialGeneration": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$"
+                  }
+                },
+                "required": ["adapter", "runId", "routeId", "model", "inputSha256", "grantId", "credentialGeneration"]
+              },
+              "projectId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "format",
+              "profile",
+              "sessionId",
+              "versionId",
+              "parentVersionId",
+              "directionId",
+              "previewManifestSha256",
+              "files",
+              "componentIds",
+              "producer",
+              "projectId"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": ["manifest", "sha256"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExploreSourcePackageContent",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["file", "text"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1source-package",
+      "value": {
+        "get": {
+          "operationId": "getManagedExploreSourcePackage",
+          "summary": "Read the private retained authored package for one exact Explore version",
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "sessionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "versionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Read the private retained authored package for one exact Explore version",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackage"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Source package or file unavailable to this actor"
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1source-package~1files~1{fileId}",
+      "value": {
+        "get": {
+          "operationId": "getManagedExploreSourcePackageFile",
+          "summary": "Read an exact private source-package file as UTF-8 text in JSON",
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "sessionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "versionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "fileId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Read an exact private source-package file as UTF-8 text in JSON",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackageContent"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Source package or file unavailable to this actor"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

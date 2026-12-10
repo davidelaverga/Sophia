@@ -1,6 +1,7 @@
 // OpenAI Managed Agents beta wire adapter for Explore. The dispatcher owns
 // admission, immutable submission keys, durable identity, and settlement.
 import { createHash } from 'node:crypto'
+import { PROTOTYPE_SOURCE_MAX_BYTES, PROTOTYPE_SOURCE_PATH } from '@sophia/design'
 
 const OPENAI_BASE = 'https://api.openai.com/v1'
 const SESSIONS = '/agents/sessions'
@@ -108,6 +109,11 @@ export interface ManagedExplorePrototype {
   byteLength: number
   sha256: string
   bytes: Buffer
+  source?: {
+    artifactId: string
+    requestId: string | null
+    bytes: Buffer
+  }
 }
 
 interface CreateSession {
@@ -130,6 +136,7 @@ interface Options {
   /** Override for a local fixture. Trusted code may inject fetch for tests. */
   baseUrl?: string
   timeoutMs?: number
+  allowSourcePackages?: boolean
 }
 
 type RequestMode = 'read' | 'create' | 'event'
@@ -416,11 +423,16 @@ function contentType(response: Response): string | undefined {
   return response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
 }
 
+async function readArtifactBytes(response: Response, signal: AbortSignal, length: number): Promise<Buffer> {
+  const bytes = await readBytes(response, length, signal)
+  if (contentType(response) !== 'application/octet-stream' || bytes?.length !== length) {
+    throw new ManagedExploreProviderError('artifact_invalid', 'terminal', response)
+  }
+  return bytes
+}
+
 function readPrototype(response: Response, signal: AbortSignal, length: number): Promise<Buffer> {
-  return readBytes(response, length, signal).then((bytes) => {
-    if (contentType(response) !== 'application/octet-stream' || bytes?.length !== length) {
-      throw new ManagedExploreProviderError('artifact_invalid', 'terminal', response)
-    }
+  return readArtifactBytes(response, signal, length).then((bytes) => {
     try {
       const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
       if (!/<(?:!doctype\s+html\b|[a-z][a-z\d-]*(?=[\s/>]))/i.test(text) || text.includes('\0'))
@@ -430,6 +442,35 @@ function readPrototype(response: Response, signal: AbortSignal, length: number):
     }
     return bytes
   })
+}
+
+function listedAttachment(row: ReturnType<typeof record>, limit: number) {
+  const id = row?.id
+  const length = row?.size_bytes
+  return isId(id) && integer(length) && length >= 1 && length <= limit ? { id, length } : null
+}
+
+function prototypeAttachments(
+  rows: ReturnType<typeof record>[],
+  allowSourcePackages: boolean,
+  requestId: string | null,
+) {
+  if (!rows.length) throw new ManagedExploreProviderError('artifact_missing', 'retry_read', requestId)
+  const rendition = listedAttachment(
+    rows.find((row) => row?.path === PROTOTYPE_PATH),
+    MAX_PROTOTYPE_BYTES,
+  )
+  const source = listedAttachment(
+    rows.find((row) => row?.path === PROTOTYPE_SOURCE_PATH),
+    PROTOTYPE_SOURCE_MAX_BYTES,
+  )
+  if (
+    !rendition ||
+    (rows.length !== 1 && !(allowSourcePackages && rows.length === 2 && source && source.id !== rendition.id))
+  ) {
+    throw new ManagedExploreProviderError('artifact_invalid', 'terminal', requestId)
+  }
+  return { rendition, source }
 }
 
 function providerBase(input: string | undefined): string {
@@ -477,6 +518,7 @@ export class ManagedExploreProvider {
   readonly #routeHeaders: Record<string, string>
   readonly #base: string
   readonly #timeoutMs: number
+  readonly #allowSourcePackages: boolean
 
   constructor(options: Options) {
     const timeoutMs = options.timeoutMs ?? 15_000
@@ -488,6 +530,7 @@ export class ManagedExploreProvider {
     this.#base = providerBase(options.baseUrl)
     this.#fetch = options.fetch ?? fetch
     this.#timeoutMs = timeoutMs
+    this.#allowSourcePackages = options.allowSourcePackages === true
   }
 
   #raw(request: WireRequest, signal: AbortSignal): Promise<Response> {
@@ -770,23 +813,11 @@ export class ManagedExploreProvider {
           (row) => row?.session_id === sessionId && row.turn_id === turnId && row.environment_id === environmentId,
         ),
     )
-    if (!value.length) throw new ManagedExploreProviderError('artifact_missing', 'retry_read', requestId)
-    const artifact = value[0]
-    const length = artifact?.size_bytes
-    if (
-      value.length !== 1 ||
-      artifact?.path !== PROTOTYPE_PATH ||
-      !isId(artifact.id) ||
-      !integer(length) ||
-      length < 1 ||
-      length > MAX_PROTOTYPE_BYTES
-    ) {
-      throw new ManagedExploreProviderError('artifact_invalid', 'terminal', requestId)
-    }
-    const artifactId = artifact.id
-    return this.#request(
+    const { rendition: entry, source } = prototypeAttachments(value, this.#allowSourcePackages, requestId)
+    const { id: artifactId, length } = entry
+    const rendition = await this.#request(
       { path: `${path}/${artifactId}/content`, mode: 'read', accept: 'application/octet-stream' },
-      async (response, signal) => {
+      async (response, signal): Promise<ManagedExplorePrototype> => {
         const bytes = await readPrototype(response, signal, length)
         return {
           artifactId,
@@ -794,12 +825,24 @@ export class ManagedExploreProvider {
           turnId,
           environmentId,
           path: PROTOTYPE_PATH,
-          mimeType: 'text/html; charset=utf-8' as const,
+          mimeType: 'text/html; charset=utf-8',
           byteLength: bytes.length,
           sha256: createHash('sha256').update(bytes).digest('hex'),
           bytes,
         }
       },
     )
+    if (!source) return rendition
+    const retainedSource = await this.#request(
+      { path: `${path}/${source.id}/content`, mode: 'read', accept: 'application/octet-stream' },
+      (response, signal) => readArtifactBytes(response, signal, source.length),
+    )
+    return {
+      ...rendition,
+      value: {
+        ...rendition.value,
+        source: { artifactId: source.id, requestId: retainedSource.requestId, bytes: retainedSource.value },
+      },
+    }
   }
 }

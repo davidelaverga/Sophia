@@ -1,3 +1,4 @@
+import type { PrototypeSourceDeclaration } from '@sophia/design'
 // Commits validated provider output with the lease and exact completed event that authorized it.
 import type { ManagedExploreDirection } from '@sophia/contracts'
 import type pg from 'pg'
@@ -28,6 +29,12 @@ export type ManagedExploreRetentionOutput = RetentionIdentity &
         acceptanceCriteria: string[]
         mockReplacements: string[]
         limitations?: string[]
+        sourcePackage?: {
+          declaration: PrototypeSourceDeclaration
+          bytes: Uint8Array
+          providerArtifactId?: string
+          providerRequestId?: string
+        }
       }
   )
 
@@ -50,14 +57,28 @@ export function retainManagedExploreOutput(
   output: ManagedExploreRetentionOutput,
   control?: ServiceControl,
 ): Promise<ManagedExploreRetentionResult> {
-  const { metadata, bytes } = splitOutput(output)
+  const { metadata, bytes, sourcePackage } = splitOutput(output)
   return withService(
     pool,
     async (c) => {
-      const { rows } = await c.query<{ result: ManagedExploreRetentionResult }>(
-        'SELECT sophia.retain_managed_explore_output($1,$2,$3,$4,$5) AS result',
-        [projectId, turnId, leaseToken, JSON.stringify(metadata), bytes],
-      )
+      const args = [projectId, turnId, leaseToken, JSON.stringify(metadata), bytes]
+      const { rows } = sourcePackage
+        ? await c.query<{ result: ManagedExploreRetentionResult }>(
+            'SELECT sophia.retain_managed_explore_source_package($1,$2,$3,$4,$5,$6,$7) AS result',
+            [
+              ...args,
+              JSON.stringify({
+                ...sourcePackage.declaration,
+                sourceArtifactId: sourcePackage.providerArtifactId ?? null,
+                sourceRequestId: sourcePackage.providerRequestId ?? null,
+              }),
+              Buffer.from(sourcePackage.bytes),
+            ],
+          )
+        : await c.query<{ result: ManagedExploreRetentionResult }>(
+            'SELECT sophia.retain_managed_explore_output($1,$2,$3,$4,$5) AS result',
+            args,
+          )
       return onlyRow(rows, 'managed Explore retention').result
     },
     control,
@@ -65,7 +86,7 @@ export function retainManagedExploreOutput(
 }
 
 function splitOutput(output: ManagedExploreRetentionOutput) {
-  if (output.kind === 'directions') return { metadata: output, bytes: null }
-  const { bytes, ...metadata } = output
-  return { metadata, bytes: Buffer.from(bytes) }
+  if (output.kind === 'directions') return { metadata: output, bytes: null, sourcePackage: undefined }
+  const { bytes, sourcePackage, ...metadata } = output
+  return { metadata, bytes: Buffer.from(bytes), sourcePackage }
 }

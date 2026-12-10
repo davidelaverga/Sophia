@@ -9,6 +9,8 @@ import type {
   ManagedExplorePreflight,
   ManagedExploreRevision,
   ManagedExploreSession,
+  ManagedExploreSourcePackage,
+  ManagedExploreSourcePackageContent,
   ManagedExploreStartReceipt,
   ManagedExploreStartRequest,
   ManagedExploreTurnReceipt,
@@ -117,6 +119,41 @@ export const readManagedExploreEntry = (c: pg.PoolClient, projectId: string, ses
     sessionId,
     versionId,
   ])
+
+interface SourcePackageVersion {
+  projectId: string
+  sessionId: string
+  versionId: string
+}
+
+export function readManagedExploreSourcePackage(
+  c: pg.PoolClient,
+  version: SourcePackageVersion,
+): Promise<ManagedExploreSourcePackage>
+export function readManagedExploreSourcePackage(
+  c: pg.PoolClient,
+  version: SourcePackageVersion,
+  fileId: string,
+): Promise<ManagedExploreSourcePackageContent>
+export async function readManagedExploreSourcePackage(
+  c: pg.PoolClient,
+  { projectId, sessionId, versionId }: SourcePackageVersion,
+  fileId?: string,
+): Promise<ManagedExploreSourcePackage | ManagedExploreSourcePackageContent> {
+  const availability = await c.query<{ installed: boolean }>(
+    "SELECT to_regprocedure('sophia.read_managed_explore_source_package(uuid,uuid,uuid,uuid)') IS NOT NULL AS installed",
+  )
+  if (!onlyRow(availability.rows, 'Explore source-package schema').installed) {
+    throw new DomainError('not_found', 'Explore source package not found')
+  }
+  const { rows } = await c.query<{ result: ManagedExploreSourcePackage | ManagedExploreSourcePackageContent | null }>(
+    'SELECT sophia.read_managed_explore_source_package($1,$2,$3,$4) AS result',
+    [projectId, sessionId, versionId, fileId ?? null],
+  )
+  const { result } = onlyRow(rows, 'Explore source package')
+  if (result === null) throw new DomainError('not_found', 'Explore source package not found')
+  return result
+}
 
 export const issueManagedExplorePreview = (
   c: pg.PoolClient,
