@@ -8,7 +8,7 @@
 
 **Starting worktree and commit.** The source brief used projection `d01df6ecead567f3c043e1377d8756908be686f0`, tree `707c54914c2bf9e22620d7d408e835fe7e74c838`. The follow-up started on `design-build/native-interactive-admission-main` in the `design-build-dec10-native-admission-main/Sophia` worktree, at commit `0321da4ced5fe90979f2ea6a6aff07d89f273742`, tree `bf04794ee44df066be6b79fb3a1b5769d7f39c66`.
 
-**Ending commit and changed files.** The PR implementation at `0321da4ce` contains the signed API, A88 contract and generated files, migration 0168, the native role and dsh bridge, persistence dispatch and tests. The follow-up commit containing this handoff changes the signed DB test and the contribution SQL catalog test. Its exact full commit and tree are recorded in the accompanying private verification receipt.
+**Ending commit and changed files.** The PR implementation at `0321da4ce` contains the signed API, A88 contract and generated files, migration 0168, the native role and dsh bridge, persistence dispatch and tests. The published review follow-up `0dd60f81ba6244f5b5e0c8544b91d5843b0f5e2f`, tree `e7ca4cf5c8fb25f64c01b030a5eaeaca132ec554`, added this handoff and changed the signed DB test and the contribution SQL catalog test. The next follow-up changes the existing contribution account-lock test. Its exact commit and tree are recorded in the private verification receipt.
 
 ## Outcome
 
@@ -22,6 +22,7 @@ The installed Responses adapter projects missing usage and explicitly reported z
 - The hosted review requested this implementation record. Hosted CI on `0321da4ce` found the new unclassified dispatcher lookup and two unsafe-type diagnostics from importing generated dsh files in a clean checkout. [Hosted review](https://github.com/davidelaverga/Sophia/pull/646#discussion_r4879031206)
 - The [signed API and disposable runtime tests](../../apps/api/src/native-interactive.db.test.ts) exercise exact released input bytes, denial of a byte-identical ineligible source, actor and project fences, stale decisions, changed terms and revocation, same-key and concurrent replay, the installed adapter against a loopback Responses fixture, and the pre-0168 worker path. The follow-up verifies that classifying an otherwise qualified fixture resource as a contribution blocks fresh preflight and start, triggers refusal in the prior worker path, and durably denies dispatch without queuing a command in the current path.
 - The [repository SQL guard](../../db/tests/0094_api_contributions.sql) tests the four new scoped runtime lookups, their qualification and dispatch delegation, and the contribution role filter. Unrecognized selectors still fail by default.
+- The [contribution account-lock tests](../../packages/persistence/src/inc01-coherent.db.test.ts) identify the transaction holding the account row in PostgreSQL's blocking graph. They still require the dispatch and paid-call paths to wait for the account update and honor the lowered limit after the transaction commits.
 - On disposable PostgreSQL 16.16, `pnpm test:sql` applied 133 migrations and passed all 16 SQL files. A separate disposable catalog with an unclassified selector failed the guard with its expected error. The focused run of `native-interactive.db.test.ts` passed all six tests, including the pre-0168 catalog control.
 
 ## Decisions and changes
