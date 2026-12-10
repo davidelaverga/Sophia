@@ -3,6 +3,9 @@ import type {
   ManagedExploreApproval,
   ManagedExploreApprovalRequest,
   ManagedExploreDirectionSelection,
+  ManagedExploreFeedback,
+  ManagedExploreFeedbackList,
+  ManagedExploreFeedbackRequest,
   ManagedExploreHandoff,
   ManagedExplorePreviewPermit,
   ManagedExplorePreviewRequest,
@@ -94,6 +97,38 @@ export const selectManagedExploreDirection = (
     [projectId, sessionId, key, directionId, expectedDirectionRevision, expectedSessionRevision],
   )
 
+interface ManagedExploreVersionPath {
+  projectId: string
+  sessionId: string
+  versionId: string
+}
+
+export const recordManagedExploreFeedback = (
+  c: pg.PoolClient,
+  { projectId, sessionId, versionId }: ManagedExploreVersionPath,
+  key: string,
+  request: ManagedExploreFeedbackRequest,
+) =>
+  exploreQuery<ManagedExploreFeedback>(c, 'SELECT sophia.record_managed_explore_feedback($1,$2,$3,$4,$5) AS result', [
+    projectId,
+    sessionId,
+    versionId,
+    key,
+    JSON.stringify(request),
+  ])
+
+export const readManagedExploreFeedback = (
+  c: pg.PoolClient,
+  { projectId, sessionId, versionId }: ManagedExploreVersionPath,
+  before?: string,
+) =>
+  exploreQuery<ManagedExploreFeedbackList>(c, 'SELECT sophia.read_managed_explore_feedback($1,$2,$3,$4) AS result', [
+    projectId,
+    sessionId,
+    versionId,
+    before ?? null,
+  ])
+
 interface ManagedExplorePreviewLease extends Omit<ManagedExplorePreviewPermit, 'url'> {
   token: string
 }
@@ -120,7 +155,7 @@ export const readManagedExploreEntry = (c: pg.PoolClient, projectId: string, ses
 
 export const issueManagedExplorePreview = (
   c: pg.PoolClient,
-  { projectId, sessionId, versionId }: { projectId: string; sessionId: string; versionId: string },
+  { projectId, sessionId, versionId }: ManagedExploreVersionPath,
   key: string,
   { manifestSha256, entrySha256 }: ManagedExplorePreviewRequest,
 ) =>

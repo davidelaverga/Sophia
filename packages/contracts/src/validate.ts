@@ -76,6 +76,9 @@ import {
   validateDesignRetryReceipt,
   validateNativeStaticDesignPreflight,
   validateNativeStaticDesignReceipt,
+  validateManagedExploreFeedbackPreviewPermit,
+  validateManagedExploreFeedback,
+  validateManagedExploreFeedbackList,
   validateNativeStaticDesignFeedback,
   validateNativeStaticDesignFeedbackList,
   validateNativeStaticDesignRevisionPreflight,
@@ -260,6 +263,13 @@ export function parseFrame(value: unknown): Event | CursorAdvance {
 export function isCursorAdvance(frame: Event | CursorAdvance): frame is CursorAdvance {
   return frame.type === 'cursor.advanced'
 }
+
+export const parseManagedExploreFeedbackPreviewPermit = parser(
+  'ManagedExploreFeedbackPreviewPermit',
+  validateManagedExploreFeedbackPreviewPermit,
+)
+export const parseManagedExploreFeedback = parser('ManagedExploreFeedback', validateManagedExploreFeedback)
+export const parseManagedExploreFeedbackList = parser('ManagedExploreFeedbackList', validateManagedExploreFeedbackList)
 
 export const parseNativeStaticDesignFeedback = parser('NativeStaticDesignFeedback', validateNativeStaticDesignFeedback)
 export const parseNativeStaticDesignFeedbackList = parser(

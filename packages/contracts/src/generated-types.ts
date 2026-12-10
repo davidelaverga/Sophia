@@ -455,6 +455,11 @@ export type NativeStaticDesignRevisionPreflight = { "state": "unavailable"; } | 
 export type NativeStaticDesignRevisionReceipt = { "id": string; "taskId": string; "brief": NativeStaticDesignBrief; "sourceDigest": string; "policies": { "craft": "static-workflow-directions-v1"; "review": "static-workflow-review-v1"; }; "resource": NativeStaticDesignResource; "termsId": string; "baseRequestId": string; "feedbackId": string; "target": NativeStaticDesignFeedbackTarget; };
 export type StaticDesignWorkAvailability = { "available": boolean; "relatedRevisionId"?: string; };
 export type StaticDesignWorkQuestion = { "conversationId": string; "viewedVersionId": string | null; "text": string; "relatedRevisionId": string | null; };
+export type ManagedExploreFeedbackPreviewPermit = { "url": string; "expiresAt": string; "versionId": string; "manifestSha256": string; "entrySha256": string; "viewId": string; };
+export type ManagedExploreFeedbackTarget = { "scope": "version"; "viewId": string; "manifestSha256": string; "entrySha256": string; };
+export type ManagedExploreFeedbackRequest = { "target": ManagedExploreFeedbackTarget; "text": string; };
+export type ManagedExploreFeedback = { "id": string; "projectId": string; "sessionId": string; "artifactId": string; "versionId": string; "actorId": string; "target": ManagedExploreFeedbackTarget; "operation": "comment"; "status": "submitted"; "text": string; "servedAt": string; "createdAt": string; };
+export type ManagedExploreFeedbackList = ReadonlyArray<ManagedExploreFeedback>;
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -713,4 +718,7 @@ export interface Operations {
   "getNativeStaticDesignRevision": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/revisions/{revisionId}"; request: undefined; response: NativeStaticDesignRevisionReceipt; };
   "readStaticDesignWorkAsk": { method: "GET"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: undefined; response: StaticDesignWorkAvailability; };
   "askStaticDesignWork": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: StaticDesignWorkQuestion; response: ConversationMessageSent; };
+  "readManagedExploreFeedback": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/versions/{versionId}/feedback"; request: undefined; response: ManagedExploreFeedbackList; };
+  "recordManagedExploreFeedback": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/versions/{versionId}/feedback"; request: ManagedExploreFeedbackRequest; response: ManagedExploreFeedback; };
+  "issueManagedExploreFeedbackPreviewPermit": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/versions/{versionId}/feedback/preview-permits"; request: ManagedExplorePreviewRequest; response: ManagedExploreFeedbackPreviewPermit; };
 }
