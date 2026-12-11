@@ -1,14 +1,15 @@
 // Personal answers (INC03-CC-003 A2, contract amendment A53, migrations 0101 and 0102; docs/plans/personal-answers.md).
 // The owner's message under the versioned Answer operation `personal_answer_v1`: kept as an automatic_v1 input and
-// decided at once (admitted, or waiting while the payer is not admitted), then retried or cancelled only explicitly,
+// decided at once (admitted or waiting if the payer was removed; an explicit dispatch hold refuses a fresh request),
+// then retried or cancelled only explicitly,
 // each under its own Idempotency-Key and the decision seq it expects. Every replay returns the receipt that mutation
 // remembered (0101), never a newer decision.
 //
 // The owner is the verified token's subject, never a field. The trusted answer profile is the live companion's own,
 // built from its live settings for each write (CompanionRunner.answerProfile); no request names a profile, payer,
 // route or model, and the schemas are closed. Send and retry need the companion to answer this person live; anyone
-// else can recover only their own original receipt. A fresh request without a serving companion gets a 503. After a send or retry
-// commits, the owner's oldest waiting turn is resumed (R2): its answer is paid for only through 0102's effect guard.
+// else can recover only their own original receipt. A fresh request without a serving companion gets a 503. An admitted
+// send or retry can wake the owner's oldest waiting turn (R2). Its answer is paid for only through the effect guard.
 // Cancel wakes nothing; the decision read is effect-free and leaves out the frozen profile.
 //
 // A52's record-only POST /api/v1/personal/inputs and the legacy Personal routes are untouched. Mounted only when the API
@@ -26,6 +27,7 @@ import type {
 import { DomainError } from '@sophia/domain'
 import {
   cancelPersonalAnswerInput,
+  fencePersonalWrite,
   PERSONAL_ANSWER_V1,
   readPersonalAnswerDecisions,
   replayPersonalAnswerRetry,
@@ -34,6 +36,7 @@ import {
   sendPersonalAnswerInput,
   withActor,
   type PersonalAnswerDecisionRecord,
+  type PersonalAnswerProfile,
 } from '@sophia/persistence'
 import type { CompanionRunner } from '../companion.ts'
 import { idempotencyHeader } from './schemas.ts'
@@ -148,8 +151,46 @@ export function personalAnswerRoutes(
  */
 const notServed = (requestId: string) => ({ code: 'unavailable', message: NO_ANSWER, retry: 'never', requestId })
 
+type AnswerOperation = (c: pg.PoolClient, profile: PersonalAnswerProfile) => Promise<PersonalAnswerReceipt>
+type AnswerReplay = (c: pg.PoolClient) => Promise<PersonalAnswerReceipt | null>
+
+async function storeAnswer(
+  { pool, companion }: Deps,
+  actorId: string,
+  epoch: number,
+  write: AnswerOperation,
+  replay: AnswerReplay,
+): Promise<{ receipt: PersonalAnswerReceipt; wake: boolean } | null> {
+  const profile = companion.serves(actorId) ? companion.answerProfile() : null
+  if (!profile) {
+    const prior = await withActor(pool, actorId, 'read', replay)
+    return prior ? { receipt: prior, wake: false } : null
+  }
+  return withActor(pool, actorId, 'write', async (c) => {
+    await fencePersonalWrite(c, epoch)
+    const funding = await companion.lockAdmission(c, actorId)
+    if (funding === 'active') return { receipt: await write(c, profile), wake: true }
+    const prior = await replay(c)
+    if (prior) return { receipt: prior, wake: false }
+    if (funding !== 'unavailable') throw new DomainError('unavailable', NO_ANSWER)
+
+    // A53 can keep a waiting input if its payer has been removed. Recheck before commit in case the original owner
+    // was reenrolled between the first (missing row) check and the SQL writer's decision.
+    const receipt = await write(c, profile)
+    const current = await companion.lockAdmission(c, actorId)
+    if (
+      current === 'held' ||
+      current === 'unverified' ||
+      (receipt.decision.outcome === 'admitted' && current !== 'active')
+    )
+      throw new DomainError('unavailable', NO_ANSWER)
+    return { receipt, wake: receipt.decision.outcome === 'admitted' }
+  })
+}
+
 /** Send wakes the oldest waiting turn only with a serving companion. */
-function sendRoute(app: FastifyInstance, { pool, companion, installed }: Deps): void {
+function sendRoute(app: FastifyInstance, deps: Deps): void {
+  const { companion, installed } = deps
   app.post<{ Headers: Headers; Body: PersonalAnswerSend }>(
     '/api/v1/personal/answers',
     {
@@ -157,34 +198,29 @@ function sendRoute(app: FastifyInstance, { pool, companion, installed }: Deps): 
     },
     async (req, reply) => {
       await installed()
-      const serves = companion.serves(req.actorId)
-      const profile = serves ? companion.answerProfile() : null
-      if (!profile) {
-        const prior = await withActor(pool, req.actorId, 'read', (c) =>
-          replayPersonalAnswerSend(c, req.headers['idempotency-key'], epochOf(req.headers), req.body.text),
-        )
-        if (prior) return reply.status(202).send(prior)
-        if (!serves) return reply.status(503).send(notServed(req.id))
+      const key = req.headers['idempotency-key']
+      const epoch = epochOf(req.headers)
+      const result = await storeAnswer(
+        deps,
+        req.actorId,
+        epoch,
+        (c, profile) =>
+          sendPersonalAnswerInput(c, key, { contract: PERSONAL_ANSWER_V1, epoch, text: req.body.text, profile }),
+        (c) => replayPersonalAnswerSend(c, key, epoch, req.body.text),
+      )
+      if (!result) {
+        if (!companion.serves(req.actorId)) return reply.status(503).send(notServed(req.id))
         throw new DomainError('unavailable', NO_ANSWER)
       }
-      const receipt: PersonalAnswerReceipt = await withActor(pool, req.actorId, 'write', (c) =>
-        sendPersonalAnswerInput(c, req.headers['idempotency-key'], {
-          contract: PERSONAL_ANSWER_V1,
-          epoch: epochOf(req.headers),
-          text: req.body.text,
-          profile,
-        }),
-      )
-      // Committed (a replay too): the owner's oldest waiting turn is resumed; its answer passes 0102's guard. A write
-      // that failed, or whose outcome is unknown, threw above and wakes nothing.
-      void companion.resume(req.actorId)
-      return reply.status(202).send(receipt)
+      if (result.wake) void companion.resume(req.actorId)
+      return reply.status(202).send(result.receipt)
     },
   )
 }
 
 /** Retry is scoped to the original input and expected decision. */
-function retryRoute(app: FastifyInstance, { pool, companion, installed }: Deps): void {
+function retryRoute(app: FastifyInstance, deps: Deps): void {
+  const { companion, installed } = deps
   app.post<{ Headers: Headers; Params: Params; Body: PersonalAnswerRetry }>(
     '/api/v1/personal/answers/:inputId/retry',
     {
@@ -197,35 +233,25 @@ function retryRoute(app: FastifyInstance, { pool, companion, installed }: Deps):
     },
     async (req, reply) => {
       await installed()
-      const serves = companion.serves(req.actorId)
-      const profile = serves ? companion.answerProfile() : null
+      const key = req.headers['idempotency-key']
+      const epoch = epochOf(req.headers)
       const inputId = canonicalId(req.params.inputId)
-      if (!profile) {
-        const prior = await withActor(pool, req.actorId, 'read', (c) =>
-          replayPersonalAnswerRetry(
-            c,
-            req.headers['idempotency-key'],
-            epochOf(req.headers),
-            inputId,
-            req.body.expectedSeq,
-          ),
-        )
-        if (prior) return reply.status(202).send(prior)
-        if (!serves) return reply.status(503).send(notServed(req.id))
-        throw new DomainError('unavailable', NO_ANSWER)
-      }
-      const receipt: PersonalAnswerReceipt = await decided(() =>
-        withActor(pool, req.actorId, 'write', (c) =>
-          retryPersonalAnswerInput(c, req.headers['idempotency-key'], {
-            inputId,
-            expectedSeq: req.body.expectedSeq,
-            epoch: epochOf(req.headers),
-            profile,
-          }),
+      const expectedSeq = req.body.expectedSeq
+      const result = await decided(() =>
+        storeAnswer(
+          deps,
+          req.actorId,
+          epoch,
+          (c, profile) => retryPersonalAnswerInput(c, key, { inputId, expectedSeq, epoch, profile }),
+          (c) => replayPersonalAnswerRetry(c, key, epoch, inputId, expectedSeq),
         ),
       )
-      void companion.resume(req.actorId)
-      return reply.status(202).send(receipt)
+      if (!result) {
+        if (!companion.serves(req.actorId)) return reply.status(503).send(notServed(req.id))
+        throw new DomainError('unavailable', NO_ANSWER)
+      }
+      if (result.wake) void companion.resume(req.actorId)
+      return reply.status(202).send(result.receipt)
     },
   )
 }

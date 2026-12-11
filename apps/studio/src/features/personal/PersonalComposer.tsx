@@ -346,7 +346,8 @@ function Field({ field, text, state, placeholder, counted, onChange, onSend }: F
       // No maxLength: it counts UTF-16 units, not characters. Past the most, the count says how far over (Count).
       placeholder={placeholder}
       value={text}
-      disabled={state === 'loading' || state === 'unavailable'}
+      disabled={state === 'loading' || (state === 'unavailable' && !text)}
+      readOnly={state === 'unavailable'}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {

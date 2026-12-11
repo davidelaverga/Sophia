@@ -295,6 +295,9 @@ export {
 export {
   holdPersonalCompanion,
   personalCompanionAdmitted,
+  lockPersonalTurnAdmission,
+  personalTurnAdmissionAvailable,
+  type PersonalTurnAdmission,
   personalSettledAnswersInstalled,
   readPersonalSettledAnswer,
   reservePersonalAnswer,
