@@ -44,6 +44,9 @@ test('updates · narrowed by person: what Lucía proposed stays, what names nobo
 test('updates · every line goes where it lives: a decision to the brief, open in the Studio view', async ({ page }) => {
   const decided = since(page).getByRole('region', { name: 'Decided' })
   await expect(decided.getByRole('button', { name: 'In the brief' })).toHaveCount(1)
+  // The line is the press (say-less.md): where it goes is its name's end and its tip, not words beside every line.
+  await expect(decided.getByRole('button', { name: 'In the brief' })).toContainText('Keep the room checks on fixtures')
+  await expect(decided.locator('.text-button')).toHaveCount(0)
   await expect(
     since(page).getByRole('region', { name: 'Still open' }).getByRole('button', { name: 'In the brief' }),
   ).toHaveCount(1)

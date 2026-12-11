@@ -20,6 +20,7 @@ import {
 import { VISION } from '../../app/vision.ts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { Tip } from '@sophia/ui'
 import type { Membership, Snapshot } from '@sophia/contracts'
 import { useAdmission } from '../../api/useAdmission.ts'
 import { closeMeeting, getRecap, listMeetings, type MeetingRecap, type MeetingReceipt } from '../../api/vision.ts'
@@ -306,6 +307,29 @@ export interface LineGo {
   task: (taskId: string) => void
 }
 
+/**
+ * A line of Updates that lives somewhere (docs/plans/say-less.md): the line is the press. Where it goes was
+ * a text button beside every line, the same two words six times on a screen; now an arrow marks the press and its tip
+ * says where. The name keeps the words for a screen reader, after the line's own.
+ */
+function LinePress({ line, go }: { line: RecapSection['lines'][number]; go: LineGo }) {
+  const where = line.to === 'task' ? 'Open the task' : 'In the brief'
+  return (
+    <button
+      type="button"
+      className="recap-go has-tip"
+      aria-label={`${line.text.replace(/[.!?…]+$/, '')}. ${where}`}
+      onClick={() => (line.to === 'task' ? go.task(line.key) : go.brief())}
+    >
+      <span className="recap-line">{line.text}</span>
+      <span className="recap-go-mark" aria-hidden>
+        →
+      </span>
+      <Tip label={where} side="top" align="start" />
+    </button>
+  )
+}
+
 interface PartProps {
   section: RecapSection
   records: Records
@@ -348,20 +372,15 @@ export function RecapPart({ section, records, onOpen, go, level = 3 }: PartProps
           const made = viewer ? madeOf(line.key) : undefined
           return (
             <li key={line.key}>
-              <span className="recap-line">{line.text}</span>
+              {!made && go && line.to ? (
+                <LinePress line={line} go={go} />
+              ) : (
+                <span className="recap-line">{line.text}</span>
+              )}
               <span className="recap-by">{line.by}</span>
               {made && (
                 <button type="button" className="text-button" onClick={() => open(made)}>
                   Open
-                </button>
-              )}
-              {!made && go && line.to && (
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() => (line.to === 'task' ? go.task(line.key) : go.brief())}
-                >
-                  {line.to === 'task' ? 'Open the task' : 'In the brief'}
                 </button>
               )}
             </li>

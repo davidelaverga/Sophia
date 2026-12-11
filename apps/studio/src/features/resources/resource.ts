@@ -408,14 +408,18 @@ export const capacityLine = (obs: QuotaObservation | undefined, now: Date) => ca
 
 export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** Beside the view's count: how many hosts are online and how many requests wait. Never a capacity total. */
+/**
+ * Beside the view's count: how many hosts are online, and that nothing waits. Never a capacity total. What does wait is
+ * said once, by the line under the head (ResourcePanel's `Attention`: each resource, how many, on whom), so the count
+ * is left out here; it stays only for a request on a resource this list doesn't hold, which that line can't say.
+ */
 export function summary(resources: Resource[], actions: RequiredAction[]): string {
   const online = resources.filter((r) => r.host.state === 'online').length
-  const waiting = actions.filter((a) => a.state === 'open').length
-  return [
-    `${online} ${online === 1 ? 'host' : 'hosts'} online`,
-    waiting ? `${plural(waiting, 'request')} waiting` : 'nothing waiting',
-  ].join(' · ')
+  const hosts = `${online} ${online === 1 ? 'host' : 'hosts'} online`
+  const open = actions.filter((a) => a.state === 'open')
+  if (open.length === 0) return `${hosts} · nothing waiting`
+  const said = open.every((a) => resources.some((r) => r.id === a.resourceId))
+  return said ? hosts : `${hosts} · ${plural(open.length, 'request')} waiting`
 }
 
 /**
