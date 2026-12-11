@@ -11,6 +11,9 @@ import {
   hitSource,
   localHits,
   marked,
+  hitWords,
+  plainWords,
+  snippetWords,
   readSearch,
   refusalSeen,
   searchOrder,
@@ -214,6 +217,47 @@ describe('the words marked, and a long text cut around them', () => {
     assert.ok(cut.includes('the checklist'))
     assert.ok(cut.length <= 82)
     assert.equal(around('short text', 'text', 80), 'short text')
+  })
+})
+
+describe('a snippet’s words, without the marks of its source', () => {
+  it('sets a table’s cells apart and drops its rules', () => {
+    const row = '| Product | Standard | Notes | | --- | :---: | ---: | | Alfa | Matter 1.2 | ships in Q3 |'
+    assert.equal(plainWords(row), 'Product · Standard · Notes · Alfa · Matter 1.2 · ships in Q3')
+  })
+  it('drops heading, emphasis and code marks, and keeps a link’s words', () => {
+    assert.equal(
+      plainWords('## Summary **Two** of `three` [products](https://example.test/p) ship'),
+      'Summary Two of three products ship',
+    )
+    assert.equal(plainWords('- first --- second'), 'first second')
+  })
+  it('keeps words that carry a hyphen or an underscore, and plain text as it is', () => {
+    assert.equal(plainWords('Release REL-2026-07 ships with snake_case'), 'Release REL-2026-07 ships with snake_case')
+    assert.equal(plainWords('| --- | --- |'), '')
+  })
+  it('leaves what is not a mark: a sum, a glob, a lone pipe, a number sign', () => {
+    assert.equal(plainWords('2*3=6 and 5 * 4'), '2*3=6 and 5 * 4')
+    assert.equal(plainWords('apps/**/*.test.ts and foo__bar'), 'apps/**/*.test.ts and foo__bar')
+    assert.equal(plainWords('a | b, or x || y'), 'a | b, or x || y')
+    assert.equal(plainWords('issue # 12 is open'), 'issue # 12 is open')
+    assert.equal(plainWords('*kept* and __bold__ and ***both***'), 'kept and bold and both')
+  })
+  it('leaves no cell’s dot at a cut end of what the sheet shows', () => {
+    const snippet = `| | Pilot | Previous | ${'| cell '.repeat(40)}| report | ${'| cell '.repeat(40)}|`
+    const shown = snippetWords({ kind: 'report_section', snippet }, 'report')
+    assert.ok(shown.startsWith('…') && shown.endsWith('…'), shown)
+    assert.ok(!/^…\s*·|·\s*…$/.test(shown), shown)
+    assert.ok(shown.includes('report') && !shown.includes('|'), shown)
+    assert.equal(snippetWords({ kind: 'report', snippet: '| | Pilot | Previous |' }, 'pilot'), 'Pilot · Previous')
+  })
+  it('changes only a report’s snippet: a message, a note or a decision keeps its own words', () => {
+    const snippet = '> 50% of teams | **all** of them | use `__init__` | daily'
+    for (const kind of ['message', 'note', 'decision', 'recap'] as const) {
+      assert.equal(hitWords({ kind, snippet }), snippet)
+      assert.equal(snippetWords({ kind, snippet }, 'teams'), snippet)
+    }
+    assert.equal(hitWords({ kind: 'report', snippet }), '50% of teams · all of them · use init · daily')
   })
 })
 

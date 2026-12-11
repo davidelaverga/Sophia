@@ -448,6 +448,8 @@ function SentNote({ state, invitations, onRetry }: SentNoteProps) {
 
 function MembersTab({ context, onGuests }: { context: SheetContext; onGuests: () => void }) {
   const { query, refresh } = useInviteList(context)
+  // The email field's role is held here, so «From your projects» knows what the line under that field already says.
+  const role = useState<MemberRole>('editor')
   if (context.membership?.role !== 'admin') {
     return (
       <section className="sheet-tab-body">
@@ -465,18 +467,24 @@ function MembersTab({ context, onGuests }: { context: SheetContext; onGuests: ()
       <p className="sheet-lead">
         A member works in the project with you. The invitation is bound to one email: only that person can accept it.
       </p>
-      <FromYourProjects context={context} onSent={refresh} />
-      <MemberForm context={context} invitations={members} onSent={refresh} />
+      <FromYourProjects context={context} onSent={refresh} said={role[0]} />
+      <MemberForm context={context} invitations={members} onSent={refresh} role={role} />
       <InvitationList invitations={members} token={context.identity.token} onChange={refresh} />
       <InProject context={context} />
     </section>
   )
 }
 
-function MemberForm({ context, invitations, onSent }: FormProps) {
+type MemberRole = 'editor' | 'viewer'
+
+function MemberForm({
+  context,
+  invitations,
+  onSent,
+  role: [role, setRole],
+}: FormProps & { role: [MemberRole, (role: MemberRole) => void] }) {
   const address = useAddressField('member-email')
   const { email } = address
-  const [role, setRole] = useState<'editor' | 'viewer'>('editor')
   const create = useAdmission<InvitationCreate, Invitation>((key, body) =>
     createInvitation(context.identity.token, context.projectId, key, body),
   )

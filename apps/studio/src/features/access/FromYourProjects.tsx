@@ -71,7 +71,14 @@ function SentNotes({ state }: { state: Sent }) {
   )
 }
 
-export function FromYourProjects({ context, onSent }: { context: SheetContext; onSent: () => void }) {
+interface Props {
+  context: SheetContext
+  onSent: () => void
+  /** The role whose sentence the email field's line says just under this group: said once (docs/plans/say-less.md). */
+  said: Role
+}
+
+export function FromYourProjects({ context, onSent, said }: Props) {
   const { people, chosen, toggle, role, setRole, state, send } = useChoice(context, onSent)
   if (people.length === 0 && state.failed.length === 0 && state.sent === 0) return null
   return (
@@ -107,7 +114,8 @@ export function FromYourProjects({ context, onSent }: { context: SheetContext; o
           {state.sending ? 'Inviting…' : `Invite ${String(chosen.size)}`}
         </button>
       </div>
-      <p className="role-note">{ROLE_NOTE[role]}</p>
+      {/* The same role as the field under it: that field's line says what it may do, once. Another role says its own. */}
+      {role !== said && <p className="role-note">{ROLE_NOTE[role]}</p>}
       <SentNotes state={state} />
     </fieldset>
   )

@@ -185,7 +185,8 @@ test('RES-03 · Davide is told where to answer it, and the page still answers no
 
 test('what waits on an owner is one line on top, and it opens that resource', async ({ page }) => {
   await page.goto(PAGE)
-  await expect(page.getByText('2 hosts online · 1 request waiting')).toBeVisible()
+  // The head counts the hosts; what waits is said by the line alone (said once, on top).
+  await expect(page.locator('.resources-summary')).toHaveText('2 hosts online')
   const line = page.getByRole('button', { name: /1 request waits on Davide/ })
   const first = await tile(page, 'Davide · Codex').boundingBox()
   expect((await line.boundingBox())?.y ?? Infinity, 'above the tiles').toBeLessThan(first?.y ?? 0)
