@@ -61,6 +61,22 @@ async function dispatchChecked(pool: pg.Pool, ids: [string, string, string]) {
   }
 }
 
+async function dispatchWithInteractiveFence(pool: pg.Pool, ids: [string, string, string]) {
+  const checked = () =>
+    pool.query<DispatchRow>(`SELECT sophia.dispatch_native_interactive_checked($1, $2, $3) AS outcome`, ids)
+  try {
+    return await checked()
+  } catch (error) {
+    if (pgError(error).code !== '42883') throw error
+  }
+  // An older catalog keeps its exact existing dispatch path. An undefined function inside a present
+  // new wrapper is a failure, never authority to bypass its purpose-specific guard.
+  const { rows } = await pool.query<{ installed: boolean }>(
+    `SELECT to_regprocedure('sophia.dispatch_native_interactive_checked(uuid,uuid,uuid)') IS NOT NULL AS installed`,
+  )
+  return onlyRow(rows, 'native interactive dispatch migration').installed ? checked() : dispatchChecked(pool, ids)
+}
+
 /** Dispatch one claimed row under its lease. A lost lease raises invalid_state: reconcile, never resend. */
 export async function dispatchRuntimeOutbox(
   pool: pg.Pool,
@@ -70,7 +86,7 @@ export async function dispatchRuntimeOutbox(
 ): Promise<DispatchOutcome> {
   const args: [string, string, string] = [projectId, outboxId, leaseToken]
   try {
-    const { rows } = await dispatchChecked(pool, args)
+    const { rows } = await dispatchWithInteractiveFence(pool, args)
     return onlyRow(rows, 'dispatch_runtime_outbox').outcome
   } catch (error: unknown) {
     if (pgError(error).code !== 'P0D03') throw classifyDbError(error)

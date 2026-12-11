@@ -240,6 +240,11 @@
       config:
         id: sophia-prototype-v1
         plugins: []
+    - id: preset-sophia-native-interactive-v1
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: sophia-native-interactive-v1
+        plugins: []
     - id: preset-sophia-review-v1
       name: '@deepseek-ai/dsh-agent-preset'
       config:

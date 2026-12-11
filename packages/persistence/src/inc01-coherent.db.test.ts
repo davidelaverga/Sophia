@@ -9,7 +9,7 @@
 // SYNTHETIC; no provider, model or native host is called. Expected values come from each migration's own contract.
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { after, before, describe, it } from 'node:test'
+import { after, before, describe, it, type TestContext } from 'node:test'
 import pg from 'pg'
 import type { RuntimeCommand, RuntimeReceipt, RuntimeRole } from '@sophia/contracts'
 import { createTestDatabase, registerRuntime, seedProject, type TestDatabase } from '@sophia/test-support'
@@ -223,8 +223,8 @@ async function deliver(who: RuntimeCaller, attemptId: string): Promise<At> {
   await service((c) => recordRuntimeReceipts(c, who, [receipt]))
   return { attemptId, nativeSessionId: `sophia-${attemptId}` }
 }
-const reserve = (who: RuntimeCaller, at: At, callId: string, amountUsd: number) =>
-  service((c) =>
+const reserve = (who: RuntimeCaller, at: At, callId: string, amountUsd: number, connection = api) =>
+  withService(connection, (c) =>
     runtimeResearchReserve(c, who, { ...at, callId, kind: 'model', provider: 'openai-research', amountUsd }),
   )
 
@@ -749,21 +749,43 @@ describe('a rebuilt contributed task takes a slot only within its account and gr
   })
 
   /** Holds the account row, lets `act` wait on it, then lowers the account's limit from 2 to 1 and commits. */
-  const lowered = async (w: CWorld, query: string, act: () => Promise<unknown>) => {
+  const lowered = async (t: TestContext, w: CWorld, url: string, act: (waiter: pg.Pool) => Promise<unknown>) => {
+    type WaitingConnection = { pid: number; query: string }
     const holder = await ownerPool.connect()
+    // The unique name follows this one-client pool if the current worker retries on the older catalog.
+    const applicationName = `coherent-account-waiter-${randomUUID()}`
+    const waiter = new pg.Pool({ connectionString: url, max: 1, application_name: applicationName })
     try {
       await holder.query('BEGIN')
-      await holder.query(`SELECT 1 FROM sophia.api_accounts WHERE id=$1 FOR UPDATE`, [w.accountId])
-      const pending = act()
+      const {
+        rows: [locked],
+      } = await holder.query<{ pid: number }>(
+        `SELECT pg_backend_pid() AS pid FROM sophia.api_accounts WHERE id=$1 FOR UPDATE`,
+        [w.accountId],
+      )
+      assert.ok(locked)
+      const pending = act(waiter)
       const deadline = Date.now() + 8000
       for (;;) {
-        const waiting = await one<{ n: number }>(
-          `SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type='Lock' AND pid<>pg_backend_pid()
-             AND query LIKE $1`,
-          [`%${query}%`],
+        const matches: WaitingConnection[] = await rows<WaitingConnection>(
+          `SELECT pid, query FROM pg_stat_activity WHERE datname=current_database() AND application_name=$1
+             AND wait_event_type='Lock' AND $2=ANY(pg_blocking_pids(pid))`,
+          [applicationName, locked.pid],
         )
-        if (waiting.n > 0) break
-        assert.ok(Date.now() < deadline, `${query} never waited on the account row`)
+        assert.ok(matches.length <= 1, `${applicationName} matched multiple blocked connections`)
+        const waiting = matches[0]
+        if (waiting) {
+          t.diagnostic(
+            JSON.stringify({
+              accountId: w.accountId,
+              waiterPid: waiting.pid,
+              blockerPid: locked.pid,
+              entryPoint: /^SELECT sophia\.(\w+)\(/u.exec(waiting.query)?.[1],
+            }),
+          )
+          break
+        }
+        assert.ok(Date.now() < deadline, `${applicationName} never waited on account row held by ${locked.pid}`)
         await new Promise((resolve) => setTimeout(resolve, 50))
       }
       // Before the wait the account had room (limit 2: the original's call and this task); after it, it has not.
@@ -773,17 +795,36 @@ describe('a rebuilt contributed task takes a slot only within its account and gr
     } finally {
       await holder.query('ROLLBACK').catch(() => undefined)
       holder.release()
+      await waiter.end()
     }
   }
 
-  it('capacity is read after the account row’s wait at dispatch: a limit lowered meanwhile denies the create', async () => {
-    const d = await contributionWorld({ accountConcurrency: 2, grantConcurrency: 2 })
-    const rd = (await rebuiltAfter(d, 'reserved')).r
-    await lowered(d, 'runtime_outbox', dispatchAll)
-    await assertDenied(d, rd, 'account')
-  })
+  for (const dispatcher of ['current worker', 'prior checked worker'] as const) {
+    it(`capacity is read after the account row’s wait at dispatch (${dispatcher}): a limit lowered meanwhile denies the create`, async (t) => {
+      const d = await contributionWorld({ accountConcurrency: 2, grantConcurrency: 2 })
+      const rd = (await rebuiltAfter(d, 'reserved')).r
+      const { command_id } = await one<{ command_id: string }>(
+        'SELECT command_id FROM sophia.jobs WHERE (project_id,id)=($1,$2)',
+        [d.projectId, rd.id],
+      )
+      const claimed = await claimRuntimeOutbox(worker, 'coherent-worker', 50, 30)
+      const create = claimed.find(
+        (row) => row.project_id === d.projectId && row.command_id === command_id && row.destination === 'native.create',
+      )
+      assert.ok(create?.lease_token)
+      for (const row of claimed)
+        if (row !== create) await dispatchRuntimeOutbox(worker, row.project_id, row.id, row.lease_token!)
+      const { project_id, id, lease_token } = create
+      await lowered(t, d, db.workerUrl, (waiter) =>
+        dispatcher === 'current worker'
+          ? dispatchRuntimeOutbox(waiter, project_id, id, lease_token)
+          : waiter.query('SELECT sophia.dispatch_runtime_outbox_checked($1,$2,$3)', [project_id, id, lease_token]),
+      )
+      await assertDenied(d, rd, 'account')
+    })
+  }
 
-  it('capacity is read after the account row’s wait at the paid call: a limit lowered meanwhile refuses it', async () => {
+  it('capacity is read after the account row’s wait at the paid call: a limit lowered meanwhile refuses it', async (t) => {
     // Delivered with room (limit 2: the original's call and this task).
     const p = await contributionWorld({ accountConcurrency: 2, grantConcurrency: 2 })
     const rp = (await rebuiltAfter(p, 'reserved')).r
@@ -791,7 +832,7 @@ describe('a rebuilt contributed task takes a slot only within its account and gr
     const at = await deliver(p.who, rp.attempt_id)
     const kept = await reservationsOf(p)
     assert.equal(
-      await lowered(p, 'runtime_research_reserve', () => codeOf(reserve(p.who, at, 'raced', 0.01))),
+      await lowered(t, p, db.apiUrl, (waiter) => codeOf(reserve(p.who, at, 'raced', 0.01, waiter))),
       'account_busy',
     )
     assert.deepEqual(await reservationsOf(p), kept, 'nothing new is reserved')

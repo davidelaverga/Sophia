@@ -23,6 +23,8 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto'
+import { mkdtempSync } from 'node:fs'
+import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { foldConsumedWork } from '@deepseek-ai/dsh-agent'
 import type { Agent, AgentHandle, AgentOptions, AgentSetup } from '@deepseek-ai/dsh-agent'
@@ -48,6 +50,10 @@ import { loadDesignAssets, type AssetsOutcome, type LoadedAssets } from './desig
 import { designTools, type ImageStore } from './design-tools.js'
 import { REVIEW_PROMPT } from './review-prompt.js'
 import { boundedAccounts, reviewAccounts, reviewTools } from './review-tools.js'
+import {
+  INTERACTIVE_PROMPT, INTERACTIVE_ROLE, INTERACTIVE_ROUTE, INTERACTIVE_TOOL,
+  interactiveInputTool, interactivePresetDigest, meterInteractiveCall, type InteractiveSettings,
+} from './native-interactive.js'
 import { DESIGN_ROLES, roleOf } from './role-registry.js'
 import type { DesignRole, RolePreset } from './role-registry.js'
 import { foldLog, Journal, strongestFence } from './session-events.js'
@@ -76,6 +82,7 @@ export interface BridgeSettings {
   readonly replies?: ReplyControllerSettings | null
   /** Conversation replies in service mode (CON-01 B2): one public prepareCall/stream per reply, no Agent or home. */
   readonly replyService?: ReplyServiceSettings | null
+  readonly interactive?: InteractiveSettings | null
   readonly protocolVersion: 1
   readonly bundle: string
   readonly dshVersion: string
@@ -337,6 +344,26 @@ export class ControlBridge {
     // before it leaves, settled from the usage it reports (SMC-M03 S4).
     const offStream = ctx.on('llm/stream', (options: GenerateOptions, next: () => AsyncIterable<StreamChunk>) => {
       const attempt = this.attemptForSession(options.sessionId)
+      if (attempt?.role?.id === INTERACTIVE_ROLE) {
+        const profile = this.settings.interactive
+        if (!profile || !this.transport || !attempt.identity || attempt.fence !== 'active') {
+          return this.refuseCall(attempt, options, 'interactive model route unavailable')
+        }
+        const { route } = profile
+        if (options.purpose !== undefined || options.maxTokens === undefined ||
+          (options.reasoningEffort ?? null) !== route.reasoningEffort ||
+          options.tools?.some((tool) => tool.name !== INTERACTIVE_TOOL) ||
+          offRoute(options, route, route.maxTokens)) {
+          return this.refuseCall(attempt, options, 'interactive model call differs from its qualified route or tool policy')
+        }
+        return meterInteractiveCall({
+          transport: this.transport, attemptId: attempt.attemptId, nativeSessionId: attempt.sessionId,
+          provider: route.provider, amountUsd: estimateCallUsd(options, route.prices, route.maxTokens),
+          signal: options.signal, next: () => next(),
+          refuse: (reason) => this.refuseCall(attempt, options, reason),
+          reportUncertainFailure: (id) => this.settings.log(`interactive reservation ${id} remains committed; uncertainty report failed`),
+        })
+      }
       const route = attempt?.identity?.route
       const problem = route ? offRoute(options, route, this.ceilingFor(route)) : null
       if (attempt === undefined || route === undefined) return next()
@@ -491,7 +518,8 @@ export class ControlBridge {
 
   /** The named route an identity's route is, or undefined for the default route. */
   private namedRoute(route: RouteSpec): RouteConfig | undefined {
-    return Object.values(this.settings.routes).find((r) => r.provider === route.provider && r.model === route.model && r.reasoningEffort === route.reasoningEffort)
+    return Object.entries(this.settings.routes).find(([id, r]) => id !== INTERACTIVE_ROUTE &&
+      r.provider === route.provider && r.model === route.model && r.reasoningEffort === route.reasoningEffort)?.[1]
   }
 
   /** A named route's output ceiling, or null for the default route (its cap is the default model's). */
@@ -508,7 +536,10 @@ export class ControlBridge {
   private async advertisedRoles(): Promise<RuntimeRole[]> {
     const roles: RuntimeRole[] = []
     if (this.replyServiceSettings) roles.push(serviceRole(this.replyServiceSettings))
-    for (const [roleId, routeId] of Object.entries(this.settings.roleRoutes).sort(([a], [b]) => a.localeCompare(b))) {
+    const configured = Object.entries(this.settings.roleRoutes).filter(([role, route]) =>
+      role !== INTERACTIVE_ROLE && route !== INTERACTIVE_ROUTE)
+    if (this.settings.interactive) configured.push([INTERACTIVE_ROLE, INTERACTIVE_ROUTE])
+    for (const [roleId, routeId] of configured.sort(([a], [b]) => a.localeCompare(b))) {
       const role = roleOf(roleId)
       if (!role) continue
       const design = DESIGN_ROLES.get(role.id)
@@ -693,6 +724,12 @@ export class ControlBridge {
       const visible = this.ctx.tools.schemas().map((schema) => schema.name)
       const deny = visible.filter((name) => !role.nativeTools.has(name))
       if (deny.length > 0) agentCtx.tools.restrict({ deny })
+      if (role.id === INTERACTIVE_ROLE) {
+        if (!this.transport || !this.settings.interactive) throw new ProtocolError('interactive input transport unavailable')
+        agentCtx.tools.register(interactiveInputTool(this.transport, (exec) => this.toolSession(exec.agent)))
+        return
+      }
+
       // The research tools exist only in a research agent's own scope (SMC-M03 S4), and only those its role names,
       // with the research section of its system prompt; the review tools likewise only in a source reviewer's
       // (WBC-02), with the reviewer's instruction.
@@ -807,6 +844,9 @@ export class ControlBridge {
       if (command.kind === 'stop') return await this.restop(attempt, command)
       return reject('the attempt is stopped; a stopped native session is never resumed')
     }
+    if (attempt?.role?.id === INTERACTIVE_ROLE && ['resume', 'steer', 'input'].includes(command.kind)) {
+      return reject('interactive input changes require a distinct admitted start')
+    }
     const retryable = command.kind === 'resume' && !attempt?.identityMismatch
     if (attempt?.unrecovered && !retryable && command.kind !== 'inspect' && command.kind !== 'stop') {
       return reject(`the attempt was not recovered after restart (${attempt.unrecovered}); send \`resume\``)
@@ -824,7 +864,8 @@ export class ControlBridge {
       }
     } catch (error) {
       if (error instanceof ProtocolError) return reject(error.message)
-      return [this.receipt(attemptId, command.commandId, 'failed', attempt?.sessionId ?? null, null, (error as Error).message)]
+      return [this.receipt(attemptId, command.commandId, 'failed', attempt?.sessionId ?? null, null,
+        attempt?.role?.id === INTERACTIVE_ROLE ? 'interactive runtime failed' : (error as Error).message)]
     }
   }
 
@@ -844,6 +885,14 @@ export class ControlBridge {
    * model). A create that names a route must name exactly this one; there is no fallback to another route.
    */
   private routeFor(role: RolePreset, requested: string | undefined): ExecutionIdentity['route'] {
+    if (role.id === INTERACTIVE_ROLE) {
+      const qualified = this.settings.interactive
+      if (!qualified || !this.transport || requested !== INTERACTIVE_ROUTE) {
+        throw new ProtocolError('interactive role requires the qualified named route')
+      }
+      const { provider, model, reasoningEffort } = qualified.route
+      return { provider, model, reasoningEffort }
+    }
     const id = this.settings.roleRoutes[role.id] ?? 'default'
     if (role.admissionPolicy && (id === 'default' || requested === undefined)) {
       throw new ProtocolError(`role ${role.id} requires its named route in an admitted control command`)
@@ -886,7 +935,12 @@ export class ControlBridge {
       references: [...assets.assets.references.values()].map(({ id, sha256 }) => [id, sha256]),
     } : undefined
     const digest = createHash('sha256').update(JSON.stringify({ preset: role.id, definition: document.content, policy, composition })).digest('hex')
-    return { id: role.id, digest: `sha256:${digest}` }
+    const baseDigest = `sha256:${digest}`
+    if (role.id === INTERACTIVE_ROLE) {
+      if (!this.settings.interactive) throw new ProtocolError('interactive profile unavailable')
+      return { id: role.id, digest: interactivePresetDigest(this.settings.interactive, baseDigest) }
+    }
+    return { id: role.id, digest: baseDigest }
   }
 
   /**
@@ -979,6 +1033,7 @@ export class ControlBridge {
     const logged = foldLog(this.journal.read(attempt.sessionId))
     const role = roleOf(logged.role)
     if (!role) throw new ProtocolError(`the attempt's recorded role ${JSON.stringify(logged.role)} is not defined in this runtime unit; refusing to resume`)
+    if (role.id === INTERACTIVE_ROLE) throw new ProtocolError('interactive attempts cannot resume on a new lease')
     const identity = await this.resumeIdentity(attempt, role, logged.identity)
     attempt.role = role
     // Fence before dsh loads the session: retained inbox or goal work must
@@ -1135,11 +1190,16 @@ export class ControlBridge {
       const identity = await this.createIdentity(attempt, role, command.payload.route)
       attempt.identity = identity
       try {
-        attempt.handle = await this.ctx.agents.create({ sessionId: attempt.sessionId, meta: { cwd: this.settings.workspace, agentPreset: role.id }, agentOptions: this.agentOptions(identity.route), setup: this.setupFor(role) })
+        const profile = role.id === INTERACTIVE_ROLE ? this.settings.interactive : null
+        const cwd = profile ? mkdtempSync(join(this.settings.journalDir, 'interactive-')) : this.settings.workspace
+        const agentOptions = this.agentOptions(identity.route)
+        if (profile) agentOptions.maxTokens = profile.route.maxTokens
+        attempt.handle = await this.ctx.agents.create({ sessionId: attempt.sessionId, meta: { cwd, agentPreset: role.id }, agentOptions, setup: this.setupFor(role) })
       } catch (error) {
         // A persisted session with this deterministic id means an earlier
         // create reached dsh before a crash: resume it instead of forking work,
         // under the journaled fence from its first step.
+        if (role.id === INTERACTIVE_ROLE) throw error
         attempt.fence = strongestFence(attempt.fence, foldLog(this.journal.read(attempt.sessionId)).fence)
         attempt.handle = await this.resumeWith(attempt, role, identity, false).catch(() => { throw error })
         this.adopt(attempt, attempt.handle.agent)
@@ -1148,7 +1208,7 @@ export class ControlBridge {
     const agent = this.agentOf(attempt)
     const prior = attempt.receipts.get(command.commandId)
     if (prior) return [prior]
-    const text = commandText(command)
+    const text = role.id === INTERACTIVE_ROLE ? INTERACTIVE_PROMPT : commandText(command)
     if (!text) {
       const seq = this.append(attempt, command, null, null)
       // A re-executed create never lifts a fence the attempt carries.
@@ -1508,6 +1568,8 @@ export class ControlBridge {
 
   private enqueueObservation(attempt: AttemptState, event: SessionEvent): void {
     if (!this.transport || !OBSERVATION_TYPE.test(event.type)) return
+    const interactive = attempt.role?.id === INTERACTIVE_ROLE
+    if (interactive && event.type !== 'turn/end') return
     const observation: Observation = {
       runtimeUnitId: this.settings.runtimeUnitId,
       attemptId: attempt.attemptId,
@@ -1515,7 +1577,9 @@ export class ControlBridge {
       nativeSeq: event.seq,
       type: event.type,
       durable: true,
-      data: summarize(event),
+      data: interactive && event.type === 'turn/end'
+        ? { reason: { kind: event.data.reason.kind === 'completed' ? 'completed' : 'ended' } }
+        : summarize(event),
     }
     // Checked before queueing, for the same reason as receipts.
     if (!wire.RuntimeObservation(observation)) {

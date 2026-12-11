@@ -40,6 +40,7 @@ import type { ManagedExploreAccountConfig } from './managed-explore-account.ts'
 import { MANAGED_EXPLORE_SCHEMA, managedExploreRoutes } from './routes/managed-explore.ts'
 import { NATIVE_STATIC_DESIGN_SCHEMA, nativeStaticDesignRoutes } from './routes/native-static-design.ts'
 import { nativeStaticDesignRevisionRoutes } from './routes/native-static-design-revision.ts'
+import { NATIVE_INTERACTIVE_SCHEMA, nativeInteractiveRoutes } from './routes/native-interactive.ts'
 import { FOUNDER_BUILD_SCHEMA, founderBuildRoutes } from './routes/founder-build-handoff.ts'
 import { personalRoutes } from './routes/personal.ts'
 import { personalInputRoutes } from './routes/personal-inputs.ts'
@@ -196,6 +197,8 @@ export interface AppDeps {
   managedExplore?: boolean
   /** Native static design starts are off by default. A separate verified project grant is still required. */
   nativeStaticDesign?: boolean
+  /** Private interactive starts require an explicit application opt-in and separate installation qualification. */
+  nativeInteractive?: boolean
   /** Optional display-only API account observation, scoped to one project, founder and route. */
   managedExploreAccountSnapshot?: ManagedExploreAccountConfig | undefined
   /** Manual Build handoff with an independently installed destination grant. Off by default. */
@@ -466,6 +469,7 @@ function registerMissionRoutes(app: FastifyInstance, deps: AppDeps, store: ByteS
   missionRoutes(app, { pool: deps.pool })
   nativeStaticDesignRoutes(app, deps.pool, deps.nativeStaticDesign === true, deps.conversations === true)
   nativeStaticDesignRevisionRoutes(app, deps.pool, deps.nativeStaticDesign === true)
+  nativeInteractiveRoutes(app, deps.pool, deps.nativeInteractive === true)
   if (deps.founderBuildHandoff === true) founderBuildRoutes(app, { pool: deps.pool, store })
   managedExploreRoutes(app, {
     pool: deps.pool,
@@ -747,6 +751,7 @@ interface Health {
   apiContributions: boolean
   managedExplore: boolean
   nativeStaticDesign: boolean
+  nativeInteractive: boolean
   founderBuildHandoff: boolean
   commit: string | null
 }
@@ -768,6 +773,7 @@ const healthOf = (deps: AppDeps): Health => ({
   apiContributions: deps.apiContributions === true,
   managedExplore: deps.managedExplore === true,
   nativeStaticDesign: deps.nativeStaticDesign === true,
+  nativeInteractive: deps.nativeInteractive === true,
   founderBuildHandoff: deps.founderBuildHandoff === true,
   commit: deps.commit ?? null,
 })
@@ -791,6 +797,7 @@ async function schemaReady(
     apiContributions,
     managedExplore,
     nativeStaticDesign,
+    nativeInteractive,
     founderBuildHandoff,
   }: Health,
 ): Promise<boolean> {
@@ -812,6 +819,7 @@ async function schemaReady(
     [apiContributions, CONTRIBUTION_FUNDING_SCHEMA],
     [managedExplore, MANAGED_EXPLORE_SCHEMA],
     [nativeStaticDesign, NATIVE_STATIC_DESIGN_SCHEMA],
+    [nativeInteractive, NATIVE_INTERACTIVE_SCHEMA],
     [founderBuildHandoff, FOUNDER_BUILD_SCHEMA],
   ] as const
   for (const [enabled, sql] of parts) {

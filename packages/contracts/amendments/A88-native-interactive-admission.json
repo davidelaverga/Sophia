@@ -1,0 +1,706 @@
+{
+  "id": "A88",
+  "goal": "M04-DTB",
+  "title": "Native interactive Brief admission and runtime input binding",
+  "why": [
+    "Confirm the exact current accepted decision, mission revision and frozen source identities with a purpose-qualified interactive resource.",
+    "Require a dedicated native role, explicit metered route and scoped egress. Keep the existing static and legacy grants separate.",
+    "Require a separate exact-source release to the qualified resource for every Brief input. Citation or member visibility alone does not permit model egress.",
+    "Reuse the native command and authenticated attempt protocol. Bounded input reads and model accounting do not retain or publish a prototype.",
+    "The installed adapter does not retain original terminal-usage completeness. Interactive reservations stay fully committed as uncertain and cannot accept a monetary settlement through the runtime."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveSource",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": ["sourceId", "sha256"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveBrief",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "missionRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "decisionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "decisionRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "sourceId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/NativeInteractiveSource"
+            }
+          },
+          "sourceDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "missionRevision",
+          "decisionId",
+          "decisionRevision",
+          "sourceId",
+          "sha256",
+          "sources",
+          "sourceDigest"
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveResource",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grantId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "resourceId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "resourceRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "runtimeUnitId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "routeId": {
+            "type": "string",
+            "const": "native-interactive-v1"
+          },
+          "payerLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "capUsd": {
+            "type": "string",
+            "pattern": "^[0-9]{1,6}\\.[0-9]{6}$"
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          },
+          "egress": {
+            "type": "string",
+            "const": "model-only-v1"
+          },
+          "routeDigest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "toolDigest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "egressDigest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "sandboxDigest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "grantId",
+          "resourceId",
+          "resourceRevision",
+          "runtimeUnitId",
+          "label",
+          "routeId",
+          "payerLabel",
+          "capUsd",
+          "currency",
+          "egress",
+          "routeDigest",
+          "toolDigest",
+          "egressDigest",
+          "sandboxDigest"
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveStart",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "missionRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "decisionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "decisionRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "grantId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "termsId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": ["missionRevision", "decisionId", "decisionRevision", "grantId", "termsId"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractivePreflight",
+      "value": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "const": "unavailable"
+              }
+            },
+            "required": ["state"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "const": "ready"
+              },
+              "brief": {
+                "$ref": "#/components/schemas/NativeInteractiveBrief"
+              },
+              "resource": {
+                "$ref": "#/components/schemas/NativeInteractiveResource"
+              },
+              "termsId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "required": ["state", "brief", "resource", "termsId"]
+          }
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveReceipt",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "projectId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "actorId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "taskId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "goalId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "attemptId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "stage": {
+            "type": "string",
+            "const": "admitted"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/NativeInteractiveBrief"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/NativeInteractiveResource"
+          },
+          "termsId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "actorId",
+          "taskId",
+          "goalId",
+          "attemptId",
+          "stage",
+          "brief",
+          "resource",
+          "termsId"
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveAllowance",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "capUsd": {
+            "type": "string",
+            "pattern": "^[0-9]{1,6}\\.[0-9]{6}$"
+          },
+          "committedUsd": {
+            "type": "string",
+            "pattern": "^[0-9]{1,6}\\.[0-9]{6}$"
+          }
+        },
+        "required": ["capUsd", "committedUsd"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveTaskContext",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/NativeInteractiveBrief"
+          },
+          "allowance": {
+            "$ref": "#/components/schemas/NativeInteractiveAllowance"
+          }
+        },
+        "required": ["runId", "brief", "allowance"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveContextReply",
+      "value": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/NativeInteractiveTaskContext"
+          },
+          {
+            "$ref": "#/components/schemas/ResearchSourcePage"
+          }
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveSettlementRequest",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "nativeSessionId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$"
+          },
+          "reservationId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "outcome": {
+            "type": "string",
+            "const": "uncertain"
+          }
+        },
+        "required": ["attemptId", "nativeSessionId", "reservationId", "outcome"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1native-interactive-runs~1preflight",
+      "value": {
+        "get": {
+          "operationId": "readNativeInteractivePreflight",
+          "summary": "Quote only a qualified interactive installation for the current accepted Brief.",
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "tags": ["native-interactive"],
+          "responses": {
+            "200": {
+              "description": "Current view or durable receipt",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NativeInteractivePreflight"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "parameters": [
+            {
+              "name": "projectId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "in": "path"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1native-interactive-runs",
+      "value": {
+        "post": {
+          "operationId": "startNativeInteractive",
+          "summary": "Confirm the quoted Brief, payer, allowance and interactive route together.",
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "tags": ["native-interactive"],
+          "responses": {
+            "202": {
+              "description": "Current view or durable receipt",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NativeInteractiveReceipt"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "parameters": [
+            {
+              "name": "projectId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "in": "path"
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeInteractiveStart"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1native-interactive-runs~1{runId}",
+      "value": {
+        "get": {
+          "operationId": "readNativeInteractive",
+          "summary": "Read an eligible receipt as its original project member.",
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "tags": ["native-interactive"],
+          "responses": {
+            "200": {
+              "description": "Current view or durable receipt",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NativeInteractiveReceipt"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "parameters": [
+            {
+              "name": "projectId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "in": "path"
+            },
+            {
+              "name": "runId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "in": "path"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1v1~1runtime~1native-interactive~1context",
+      "value": {
+        "post": {
+          "operationId": "runtimeNativeInteractiveContext",
+          "summary": "Read verified input metadata or one eligible page under the native attempt.",
+          "security": [
+            {
+              "runtimeCapability": []
+            }
+          ],
+          "tags": ["runtime"],
+          "responses": {
+            "200": {
+              "description": "Current view or durable receipt",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NativeInteractiveContextReply"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchContextRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1v1~1runtime~1native-interactive~1reserve",
+      "value": {
+        "post": {
+          "operationId": "runtimeNativeInteractiveReserve",
+          "summary": "Reserve a model-only call on the admitted route under its allowance.",
+          "security": [
+            {
+              "runtimeCapability": []
+            }
+          ],
+          "tags": ["runtime"],
+          "responses": {
+            "200": {
+              "description": "Current view or durable receipt",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ResearchReservation"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchReserveRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1v1~1runtime~1native-interactive~1settle",
+      "value": {
+        "post": {
+          "operationId": "runtimeNativeInteractiveSettle",
+          "summary": "Keep the entire reservation committed when the runtime cannot verify original terminal model usage.",
+          "security": [
+            {
+              "runtimeCapability": []
+            }
+          ],
+          "tags": ["runtime"],
+          "responses": {
+            "200": {
+              "description": "Current view or durable receipt",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ResearchSettlement"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeInteractiveSettlementRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

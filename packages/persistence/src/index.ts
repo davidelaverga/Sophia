@@ -585,3 +585,12 @@ export {
 } from './managed-explore-retention.ts'
 export { recordManagedExploreWorkerReadiness } from './managed-explore-worker-readiness.ts'
 export * from './source-bound-work-reply.ts'
+
+export {
+  readNativeInteractive,
+  readNativeInteractivePreflight,
+  runtimeNativeInteractiveContext,
+  runtimeNativeInteractiveReserve,
+  runtimeNativeInteractiveSettle,
+  startNativeInteractive,
+} from './native-interactive.ts'

@@ -62,6 +62,8 @@ import type {
   ResearchCapture,
   ResearchCaptureRequest,
   ResearchContextReply,
+  NativeInteractiveContextReply,
+  NativeInteractiveSettlementRequest,
   ResearchContextRequest,
   ResearchDraft,
   ResearchDraftRequest,
@@ -232,6 +234,21 @@ export class ServiceTransport {
   async conversationAcknowledged(body: RuntimeConversationAcknowledgedRequest, signal?: AbortSignal): Promise<RuntimeConversationAcknowledgement> {
     checked('conversation acknowledgement request', wire.RuntimeConversationAcknowledgedRequest, body)
     return checked('conversation acknowledgement', wire.RuntimeConversationAcknowledgement, await this.request('POST', '/v1/runtime/conversation/acknowledged', body, signal))
+  }
+
+  async interactiveContext(body: ResearchContextRequest, signal?: AbortSignal): Promise<NativeInteractiveContextReply> {
+    checked('interactive context request', wire.ResearchContextRequest, body)
+    return checked('interactive context', wire.NativeInteractiveContextReply, await this.request('POST', '/v1/runtime/native-interactive/context', body, signal))
+  }
+
+  async interactiveReserve(body: ResearchReserveRequest, signal?: AbortSignal): Promise<ResearchReservation> {
+    checked('interactive reserve request', wire.ResearchReserveRequest, body)
+    return checked('interactive reservation', wire.ResearchReservation, await this.request('POST', '/v1/runtime/native-interactive/reserve', body, signal))
+  }
+
+  async interactiveSettle(body: NativeInteractiveSettlementRequest, signal?: AbortSignal): Promise<ResearchSettlement> {
+    checked('interactive settle request', wire.NativeInteractiveSettlementRequest, body)
+    return checked('interactive settlement', wire.ResearchSettlement, await this.request('POST', '/v1/runtime/native-interactive/settle', body, signal))
   }
 
   // The research tools' operations (SMC-M03 S4, A11): each request and reply checked against the contract.
