@@ -41,8 +41,8 @@ import { nativeTaskDetailKey, nativeTaskRead } from '../src/features/artifacts/t
 import { taskFenceKey, type TaskFence } from '../src/features/artifacts/task-detail-read.ts'
 import { taskFenceDelivery } from './task-fence-delivery.ts'
 import { watchRevisionAccess } from '../src/app/revision-retention.ts'
-import { lockKey, OPEN } from '../src/features/personal/lock.ts'
-import { useLock } from '../src/features/personal/useLock.ts'
+import { lockKey, OPEN, shownLock } from '../src/features/personal/lock.ts'
+import { useLock, useScreenShared } from '../src/features/personal/useLock.ts'
 import { Toast, useToast } from '../src/app/Toast.tsx'
 import { messagesKey } from '../src/features/conversations/conversation-list.ts'
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
@@ -2116,20 +2116,21 @@ function mentionedEvent(id: string, revision: number) {
 
 /** The padlock's control for a check (window.fixture.setPadlock), set once the page's padlock is mounted. */
 const padlock = { set: (_locked: boolean) => {} }
-// `padlock=call`: a call that begins shuts the padlock, as SignedIn's does (useLock), and the toast says so when it was
-// open (lock-notice-on-join.md); otherwise this page's calls leave it.
-const CALL_SHUTS = query.get('padlock') === 'call'
+// `padlock=screen`: a screen this page's call shares hides the space, as SignedIn's does (hide-while-sharing.md);
+// otherwise this page's shares leave it.
+const SHARE_HIDES = query.get('padlock') === 'screen'
 // `padlock=shut`: the page opens with the padlock already shut on this device, as it was left (lock.ts's stored value).
 if (query.get('padlock') === 'shut') localStorage.setItem(lockKey(accountOf(identity)), 'you')
 
 function Project({ background }: { background: boolean }) {
   const [view, setView] = useState<View>(viewOf(query.get('place')))
   const [privacy, setPrivacy] = useState(false)
-  const [inCall, setInCall] = useState(false)
+  const [sharing, setSharing] = useState(false)
   // The personal padlock as SignedIn holds it, on the same device storage (another tab's lock reaches it too), and what
   // it forgets while shut (SignedIn's useForgetWhileLocked).
   const toast = useToast()
-  const [lock, setLock] = useLock(accountOf(identity), CALL_SHUTS && inCall ? PROJECT : null, toast.show)
+  const [padlockNow, setLock] = useLock(accountOf(identity))
+  const lock = shownLock(padlockNow, useScreenShared(SHARE_HIDES && sharing))
   padlock.set = (locked) => setLock(locked ? { locked: true, by: 'you' } : OPEN)
   useEffect(() => {
     if (lock.locked) forgetPersonalReads(queryClient)
@@ -2150,7 +2151,7 @@ function Project({ background }: { background: boolean }) {
         onSignOut={nothing}
         showRoleNotice={toast.show}
         joinOnOpen={query.get('call') === 'on'}
-        onCall={(call) => setInCall(call !== null)}
+        onCall={(call) => setSharing(call?.sending.screen ?? false)}
         background={background}
         resources={
           DEMO ? (
@@ -2160,8 +2161,7 @@ function Project({ background }: { background: boolean }) {
           ) : undefined
         }
       />
-      {/* Keep the live region for padlock checks. Other fixtures mount it for a real notice only. */}
-      {(CALL_SHUTS || toast.notice) && <Toast notice={toast.notice} onHide={toast.hide} />}
+      {toast.notice && <Toast notice={toast.notice} onHide={toast.hide} />}
     </PersonalLocked.Provider>
   )
 }

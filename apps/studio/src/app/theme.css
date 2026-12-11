@@ -4574,7 +4574,7 @@ button.contribution-quote:hover {
 }
 /* A phone's room keeps its corner (Chat, People, Brief) just above the dock (the stage's own query, min-height 720 px):
    the toast rises over it, by the corner's 52 px and a gap, rather than covering Chat and People for its 8 s
-   (lock-notice-on-join.md: every join that locks the personal space now says so). The page's height stands in for the
+   (lock-notice-on-join.md; any toast in a phone call). The page's height stands in for the
    stage's, so a phone a little shorter may lift it where the corner stayed up top: higher, never over a control. */
 @media (max-width: 560px) and (min-height: 720px) {
   :root:has(.room-stage > .stage-corner) .toast {
