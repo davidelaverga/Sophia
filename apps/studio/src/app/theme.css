@@ -7195,7 +7195,9 @@ button.contribution-quote:hover {
   position: relative;
   grid-column: 2;
   display: inline-flex;
-  align-items: baseline;
+  /* Its words and its arrow start at the top, each in a line of its own: laid on one baseline, the arrow's face (a
+     fallback's, different on each system) made the press as tall as that face asked, 25 px on CI's and 24 here. */
+  align-items: flex-start;
   gap: 8px;
   min-width: 0;
   /* On the press scale (control-heights.md): a 20 px line and 2 px each way, 24, as a text button; the margins take
@@ -7210,6 +7212,9 @@ button.contribution-quote:hover {
 }
 .recap-go-mark {
   flex: none;
+  /* One line tall whatever face draws it. */
+  height: 1lh;
+  overflow: hidden;
   color: var(--text-3);
   transition:
     color var(--motion-fast) var(--ease),

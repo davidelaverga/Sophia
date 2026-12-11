@@ -99,3 +99,12 @@
 - **Left as they are (P3):** a line's words inside a press can't be selected with the pointer; at about twice the
   text size NEXT's checkpoint drops to its own line (the head is then as it was before); a line with nothing under it
   (nobody named, no moment kept) lets the press reach into the gap to the next, which wins its own.
+
+## After CI's first run (#647, 2026-12-11)
+
+- One spec failed of the room's three parts: `control-heights.spec.ts` on Updates read the line's press at 25 px. Its
+  words and its arrow lay on one baseline, and the arrow is drawn by a fallback face that differs by system: on CI's
+  it asked 1 px more than the line. They now start at the top, the arrow in a box one line tall (`1lh`), so the press
+  is its 20 px line and 2 px each way whatever face draws the arrow: 24 measured in a browser at 1280 px, and 24 again
+  with the arrow forced to a serif and to a monospace face. Every other browser spec passed on that run, the three
+  edited here among them.
