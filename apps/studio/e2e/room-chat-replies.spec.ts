@@ -456,6 +456,8 @@ const roomAttempts = (page: Page) =>
   })
 
 test('replies · a valid restored target is visible and a lost reply preserves its parent and key', async ({ page }) => {
+  // The initial load and three reloads share the journey budget. Each locator assertion keeps its default deadline.
+  test.setTimeout(60_000)
   const words = 'A saved reply about the Finch handoff.'
   const next = 'A second draft about the same handoff.'
   const parent = await reopenReplyDraft(page, words)
