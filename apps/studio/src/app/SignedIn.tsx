@@ -1,8 +1,7 @@
 // The signed-in Studio (docs/plans/signed-in-later.md): Home, the personal space and the projects, with what keeps
 // them together. Its own chunk: a sign-in page never downloads it; App loads it once a session is there.
 import { withoutResources } from '../api/needs.ts'
-import type { ProjectList, Snapshot } from '@sophia/contracts'
-import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { callEnded, NOTICE } from '../features/personal/notice-view.ts'
 import { Places, type Opening } from '../features/personal/Places.tsx'
@@ -11,14 +10,13 @@ import { OPEN } from '../features/personal/lock.ts'
 import { useLock, useUnlockOnReturn } from '../features/personal/useLock.ts'
 import { useCallSeen } from '../features/personal/useSinceNews.ts'
 import { ProjectShell, type ProjectCall } from '../features/studio/ProjectShell.tsx'
-import { snapshotKey } from '../features/studio/useProjectFeed.ts'
 import { AccountMenu } from './AccountMenu.tsx'
 import { PersonalLocked, forgetPersonalReads } from './account-cache.ts'
 import { accountOf } from './auth-callback.ts'
 import { oneCall } from './one-call.ts'
 import { OpeningPrepares } from './opening-prepares.ts'
 import type { Identity } from './dev-identity.ts'
-import { joinStands, projectOnScreen, shownView, type Place } from './route.ts'
+import { joinStands, shownView, type Place } from './route.ts'
 import { ATTENTION } from './attention.ts'
 import { NATIVE_RESOURCES } from './native-resources.ts'
 import { ProjectResources } from '../features/resources/ProjectResources.tsx'
@@ -41,18 +39,15 @@ interface SignedInProps {
   onSignOutEverywhere: () => Promise<boolean>
 }
 
-/**
- * Told when a call ends: the call as it was, why when this person didn't leave it (call-end.ts), and the project whose
- * opening ended it (useOneCallInSight), or null.
- */
-type OnEnded = (call: ProjectCall, note: string | null, opened: string | null) => void
+/** Told when a call ends: the call as it was, and why when this person didn't leave it (call-end.ts). */
+type OnEnded = (call: ProjectCall, note: string | null) => void
 
 /**
  * One call at a time, wherever the person is (one-call.ts). A project whose room holds the call stays mounted when the
- * person goes home or to their personal space (out of sight, taking no keys), so the call goes on; the places' bar
- * shows it. A call starting in another project ends the one before, without a word: the person asked for the new one.
- * `leaveFor` leaves a call because another project opened, and its end says which (call-ends-on-open.md). What a call
- * held was in front of the person, so Home never tells them it as news once it ends (home-since-you-looked.md).
+ * person goes home, to their personal space or to another project (out of sight, taking no keys), so the call goes on;
+ * the places' bar or the project's head shows it (call-stays-across-projects.md). A call starting in another project
+ * ends the one before, without a word: the person asked for the new one. What a call held was in front of the person,
+ * so Home never tells them it as news once it ends (home-since-you-looked.md).
  */
 function useCall(ended: RefObject<OnEnded | null>, identity: Identity) {
   const [call, setCall] = useState<ProjectCall | null>(null)
@@ -64,22 +59,16 @@ function useCall(ended: RefObject<OnEnded | null>, identity: Identity) {
       if (!said) return
       if (said.leave) void said.leave.leave()
       setCall(next)
-      if (said.ended) ended.current?.(said.ended.call, note, said.ended.opened)
+      if (said.ended) ended.current?.(said.ended, note)
     },
     [ended, one],
   )
-  const leaveFor = useCallback(
-    (left: ProjectCall, opened: string) => {
-      if (one.leaving(left, opened)) void left.leave()
-    },
-    [one],
-  )
-  return [call, report, leaveFor] as const
+  return [call, report] as const
 }
 
 /**
- * The call as the places' bar shows it: where, what is being sent, text mode, what Sophia is looking at, what stopped a
- * device, back to it, and each off switch.
+ * The call as the places' bar and another project's head show it: where, what is being sent, text mode, what Sophia is
+ * looking at, what stopped a device, back to it, and each off switch.
  */
 const inCall = (call: ProjectCall, onReturn: () => void): InCall & { projectId: string } => ({
   projectId: call.projectId,
@@ -97,34 +86,18 @@ const inCall = (call: ProjectCall, onReturn: () => void): InCall & { projectId: 
   onScreen: (on) => void call.setScreenShare(on),
 })
 
-/** A project's title as this page last read it for `viewer`: in Work's list, else its own snapshot; null if neither. */
-const titleRead = (client: QueryClient, viewer: string, projectId: string): string | null =>
-  client.getQueryData<ProjectList>(['projects', viewer])?.projects.find((p) => p.projectId === projectId)?.title ??
-  client.getQueryData<Snapshot>(snapshotKey(projectId, viewer))?.title ??
-  null
-
-/**
- * A call that ends says so in the toast where its room can't (callEnded): when opening another project ended it, with
- * Rejoin, which opens the call's project and joins it. So does a sign-in link that failed.
- */
+/** A call that ends says so in the toast where its room can't (callEnded). So does a sign-in link that failed. */
 function useSayings(input: {
   ended: RefObject<OnEnded | null>
   say: ShowToast
   project: string | null
   notice: string | undefined
-  /** The account whose reads name the opened project (titleRead). */
-  viewer: string
-  /** A project opened, its call joined when asked (opening). */
-  open: (projectId: string, joins: boolean) => void
 }) {
-  const { ended, say, project, notice, viewer, open } = input
-  const client = useQueryClient()
+  const { ended, say, project, notice } = input
   useEffect(() => {
-    ended.current = (endedCall, note, opened) => {
-      const how = opened === null ? {} : { opened: titleRead(client, viewer, opened) }
-      const said = callEnded({ title: endedCall.title, note, here: project === endedCall.projectId, ...how })
-      if (said?.act) say(said.message, () => open(endedCall.projectId, true), said.act)
-      else if (said) say(said.message)
+    ended.current = (endedCall, note) => {
+      const said = callEnded({ title: endedCall.title, note, here: project === endedCall.projectId })
+      if (said) say(said)
     }
   })
   useEffect(() => {
@@ -162,21 +135,6 @@ function useJoinRequest(onScreen: string | null) {
 
 /** What a project is asked to do as it opens: join its room, or open its Invite sheet. */
 type OpenAsks = ReturnType<typeof useJoinRequest>
-
-/**
- * One call, and the project or place on screen with it: opening another project leaves the call (the toast says
- * so, with Rejoin), and the call's project stays on screen until it has (projectOnScreen). A project's bar has no room
- * for another room's call, and nothing may keep sending out of sight.
- */
-function useOneCallInSight(
-  call: ProjectCall | null,
-  project: string | null,
-  leaveFor: (call: ProjectCall, opened: string) => void,
-) {
-  useEffect(() => {
-    if (call && project && project !== call.projectId) leaveFor(call, project)
-  }, [call, project, leaveFor])
-}
 
 /**
  * Nothing personal stays in memory while the padlock is shut, wherever the person is (Places may not be mounted), and
@@ -228,8 +186,10 @@ function useSheetsAtHome(leave: () => void) {
 interface ShellsProps {
   /** The project on screen, and the one out of sight whose room holds the call. */
   ids: readonly string[]
-  /** The project on screen (projectOnScreen): the one asked for, or the call's until it has left. */
+  /** The project on screen: the one asked for. */
   onScreen: string | null
+  /** The call, when its room is another project's: the one on screen shows it in its head. */
+  elsewhere: (InCall & { projectId: string }) | null
   identity: Identity
   account: React.ReactNode
   routing: ReturnType<typeof useProjectRoute>
@@ -264,6 +224,7 @@ function ProjectShells(props: ShellsProps) {
               background={id !== onScreen}
               routed={id === route.projectId}
               onCall={(next, note) => onCall(id, next, note)}
+              elsewhere={id === onScreen ? props.elsewhere : null}
               joinOnOpen={asks.joining === id}
               onJoinHandled={asks.handled}
               inviteOnOpen={asks.inviting === id}
@@ -351,19 +312,18 @@ function SignedIn(props: SignedInProps) {
   const { route, open, openAt, leave, goTo } = routing
   const toast = useToast()
   const ended = useRef<OnEnded | null>(null)
-  const [call, reportCall, leaveFor] = useCall(ended, identity)
+  const [call, reportCall] = useCall(ended, identity)
   const join = useJoinRequest(route.projectId)
   const [lock, setLock, lockedNow] = useLock(accountOf(identity), call?.projectId ?? null, toast.show)
   const project = route.projectId
   const openProject = opening(join.ask, open, join.askInvite)
   useProviderReturn({ call, project, place: route.place, setLock, goTo, say: toast.show })
-  useOneCallInSight(call, project, leaveFor)
-  useSayings({ ended, say: toast.show, project, notice, viewer: identity.name, open: openProject })
+  useSayings({ ended, say: toast.show, project, notice })
   const sheets = useSheetsAtHome(leave)
   const out = signOuts(toast.show, props)
   const actions = accountActions(sheets, onChooseDev, out)
-  const onScreen = projectOnScreen(project, call?.projectId ?? null)
-  const ids = [onScreen, call && call.projectId !== onScreen ? call.projectId : null].filter(
+  const elsewhere = call && project && call.projectId !== project ? inCall(call, () => open(call.projectId)) : null
+  const ids = [project, call && call.projectId !== project ? call.projectId : null].filter(
     (id): id is string => id !== null,
   )
   return (
@@ -371,7 +331,8 @@ function SignedIn(props: SignedInProps) {
       <ShellsUnderLock
         locked={lock.locked}
         ids={ids}
-        onScreen={onScreen}
+        onScreen={project}
+        elsewhere={elsewhere}
         identity={identity}
         account={<AccountMenu identity={identity} where="project" actions={actions} />}
         routing={routing}
