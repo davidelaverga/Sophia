@@ -1,7 +1,8 @@
-// The signed-in account's read refusals discard that scope's revision drafts even away from the reader.
+// The signed-in account's read refusals discard protected drafts even away from their editors.
 // This account-lifecycle code can load before the signed-in Studio, without loading its API client.
 import type { QueryClient, QueryState } from '@tanstack/react-query'
 import { forgetExactTabDrafts } from './held-in-tab.ts'
+import { forgetProjectPreviewFeedback } from './preview-feedback-draft.ts'
 
 export const REVISION_PART = 'report-revision'
 
@@ -27,14 +28,73 @@ function lostEditor(data: unknown): boolean {
   return typeof data === 'object' && data !== null && 'role' in data && data.role === 'viewer'
 }
 
+/** Definitive current project evidence is shared by persistent cleanup and open editors. */
+export function projectDraftReadRefused(kind: unknown, state: QueryState<unknown, unknown> | undefined): boolean {
+  if (!state || (kind !== 'membership' && kind !== 'snapshot')) return false
+  return unauthorized(state.error) || (kind === 'membership' && state.status === 'success' && lostEditor(state.data))
+}
+
+export const PROJECT_DRAFT_FENCE = 'project-draft-read-fence'
+type ProjectRead = 'membership' | 'snapshot'
+
+const projectDraftFenceKey = (projectId: string, viewer: string) => [PROJECT_DRAFT_FENCE, projectId, viewer]
+
+export function projectDraftsFenced(client: QueryClient, projectId: string, viewer: string): boolean {
+  return (client.getQueryData<readonly ProjectRead[]>(projectDraftFenceKey(projectId, viewer))?.length ?? 0) > 0
+}
+
+function verifiedEditor(data: unknown): boolean {
+  return (
+    typeof data === 'object' && data !== null && 'role' in data && (data.role === 'admin' || data.role === 'editor')
+  )
+}
+
+function projectReadOutcome(
+  kind: ProjectRead,
+  state: QueryState<unknown, unknown>,
+  event: 'error' | 'success',
+): boolean | null {
+  if (event === 'error') return unauthorized(state.error) ? true : null
+  if (state.status !== 'success') return null
+  if (kind === 'snapshot') return false
+  if (lostEditor(state.data)) return true
+  return verifiedEditor(state.data) ? false : null
+}
+
+// A new network error can replace a denial in QueryState while the older authorized data stays cached.
+function rememberProjectDraftAccess(
+  client: QueryClient,
+  queryKey: unknown,
+  state: QueryState<unknown, unknown>,
+  event: 'error' | 'success',
+): void {
+  if (!Array.isArray(queryKey)) return
+  const kind: unknown = queryKey[0]
+  const projectId: unknown = queryKey[1]
+  const viewer: unknown = queryKey[2]
+  if ((kind !== 'membership' && kind !== 'snapshot') || typeof projectId !== 'string' || typeof viewer !== 'string')
+    return
+  const refused = projectReadOutcome(kind, state, event)
+  if (refused === null) return
+
+  const key = projectDraftFenceKey(projectId, viewer)
+  const before = client.getQueryData<readonly ProjectRead[]>(key) ?? []
+  if (before.includes(kind) === refused) return
+  const after = refused ? [...before, kind] : before.filter((item) => item !== kind)
+  if (after.length === 0) client.removeQueries({ queryKey: key, exact: true })
+  else {
+    client.setQueryDefaults(key, { gcTime: Infinity, staleTime: Infinity })
+    client.setQueryData(key, after)
+  }
+}
+
 function refusedTarget(key: unknown, state: QueryState<unknown, unknown>) {
   if (!Array.isArray(key)) return null
   const kind: unknown = key[0]
   const id: unknown = key[1]
   if (typeof id !== 'string') return null
   if (kind === 'report-fence' && reportRefused(state.data)) return { artifactId: id }
-  if (kind === 'membership' && state.status === 'success' && lostEditor(state.data)) return { projectId: id }
-  if ((kind === 'membership' || kind === 'snapshot') && unauthorized(state.error)) return { projectId: id }
+  if (projectDraftReadRefused(kind, state)) return { projectId: id }
   return null
 }
 
@@ -42,11 +102,15 @@ export function watchRevisionAccess(client: QueryClient, account: string | null)
   if (!account) return () => undefined
   return client.getQueryCache().subscribe((event) => {
     if (event.type !== 'updated') return
+    const action = event.action
+    if (action.type === 'error' || (action.type === 'success' && !action.manual))
+      rememberProjectDraftAccess(client, event.query.queryKey, event.query.state, action.type)
     const gone = refusedTarget(event.query.queryKey, event.query.state)
     if (!gone) return
     const matches = (scope: readonly unknown[]) =>
       gone.projectId !== undefined ? gone.projectId === scope[0] : gone.artifactId === scope[2]
     forgetExactTabDrafts(account, REVISION_PART, matches)
+    if (gone.projectId !== undefined) forgetProjectPreviewFeedback(account, gone.projectId)
     client.removeQueries({
       predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
         queryKey[0] === REVISION_PART && matches(queryKey.slice(1)),
