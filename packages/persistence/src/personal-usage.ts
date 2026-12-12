@@ -80,20 +80,26 @@ export async function personalCompanionAdmitted(
 export type PersonalTurnAdmission = 'active' | 'held' | 'unavailable' | 'unverified'
 
 async function personalTurnAdmissionSchema(c: pg.PoolClient): Promise<'guarded' | 'legacy' | 'unverified'> {
-  const { rows } = await c.query<{ lock_available: boolean; hold_installed: boolean }>(
-    `SELECT to_regprocedure('sophia.lock_personal_turn_admission(text)') IS NOT NULL AS lock_available,
+  const { rows } = await c.query<{ guard_installed: boolean; hold_installed: boolean }>(
+    `SELECT to_regprocedure('sophia.lock_personal_turn_admission(text)') IS NOT NULL
+      AND to_regprocedure('sophia.personal_turn_admission_status(text)') IS NOT NULL AS guard_installed,
       EXISTS (SELECT FROM pg_attribute WHERE attrelid=to_regclass('sophia.personal_companion_payers')
         AND attname='new_dispatch_held' AND NOT attisdropped) AS hold_installed`,
   )
   const schema = onlyRow(rows, 'personal turn admission boundary')
-  if (schema.lock_available) return 'guarded'
+  if (schema.guard_installed) return 'guarded'
   return schema.hold_installed ? 'unverified' : 'legacy'
 }
 
 /** A read of the owner's current funded readiness plus the capability to enforce it at admission. */
-export async function personalTurnAdmissionAvailable(c: pg.PoolClient, payer: string, owner: string): Promise<boolean> {
+export async function personalTurnAdmissionAvailable(c: pg.PoolClient, payer: string): Promise<boolean> {
   const schema = await personalTurnAdmissionSchema(c)
-  return schema === 'legacy' || (schema === 'guarded' && (await personalCompanionAdmitted(c, payer, owner)))
+  if (schema !== 'guarded') return schema === 'legacy'
+  const { rows } = await c.query<{ admission: PersonalTurnAdmission }>(
+    'SELECT sophia.personal_turn_admission_status($1) AS admission',
+    [payer],
+  )
+  return onlyRow(rows, 'personal_turn_admission_status').admission === 'active'
 }
 
 /** In the same write transaction as the turn. Old databases without the hold retain their existing contract. */
