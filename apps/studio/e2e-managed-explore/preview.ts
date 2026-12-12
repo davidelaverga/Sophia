@@ -8,6 +8,9 @@ import {
   previewShell,
 } from '../../api/src/routes/prototype-preview-presentation.ts'
 
+import { finchControl } from './finch-control.ts'
+import { candidateSource, producers, sha256, versions, type Producer, type Version } from './finch-input.ts'
+
 const studioOrigin = 'http://127.0.0.1:5276'
 const previewOrigin = 'http://localhost:5277'
 export const fixedNavigation = 'http://127.0.0.1:5278/preview-test-fixed-destination'
@@ -33,6 +36,14 @@ export function prototype(version: number) {
       respond.onclick = () => { assign.disabled = false; status.textContent = 'Ready for shore'; };
       assign.onclick = () => { status.textContent = 'Follow-up assigned'; };
     </script></body></html>`
+}
+
+export function finchPreviewSource(producer: Producer, version: Version): string | undefined {
+  if (producer === 'control') return finchControl(version)
+  if (producer === 'candidate') return candidateSource(version)
+  if (version === 'B1') return prototype(1)
+  if (version === 'B2') return prototype(2)
+  return undefined
 }
 
 export function navigationPrototype(kind: string): string {
@@ -111,24 +122,70 @@ function fixtureGetAllowed(request: IncomingMessage, presentation: string | unde
   )
 }
 
+interface FixtureContent {
+  permit: string | undefined
+  presentation: string | undefined
+  source: string
+}
+
+function sendFixture(
+  request: IncomingMessage,
+  response: ServerResponse,
+  allowed: boolean,
+  { permit, presentation, source }: FixtureContent,
+  digest = sha256(source),
+) {
+  const { headers, body } = fixturePresentation(presentation, permit, source)
+  if (request.method === 'HEAD') {
+    if (!allowed || presentation !== 'index') return response.writeHead(404).end()
+    return response.writeHead(200, { ...headers, 'x-sophia-preview-entry-sha256': digest }).end()
+  }
+  if (!fixtureGetAllowed(request, presentation)) return response.writeHead(404).end()
+  return response.writeHead(200, headers).end(body)
+}
+
+// Serve the same retained bytes across the HEAD, shell and document requests of one local run.
+const retainedFinchEntries = new Map<string, string>()
+
+function findFinch(url: string): FixtureContent | undefined {
+  const match =
+    /^\/v1\/previews\/(finch-(demonstration|control|candidate)-(A|B1|B2|B3)(?:-[0-9]+)?)\/(index|shell|document)\.html$/u.exec(
+      url,
+    )
+  if (!match) return undefined
+  const [, permit, producerName, versionName, presentation] = match
+  const producer = producers.find((name) => name === producerName)
+  const version = versions.find((name) => name === versionName)
+  if (!permit || !producer || !version) return undefined
+  const entry = `finch-${producer}-${version}`
+  const source = retainedFinchEntries.get(entry) ?? finchPreviewSource(producer, version)
+  if (source === undefined) return undefined
+  retainedFinchEntries.set(entry, source)
+  return { permit, presentation, source }
+}
+
 if (import.meta.main)
   createServer((request, response) => {
-    if (request.url === '/health') return response.end('ok')
+    const url = request.url ?? ''
+    if (url === '/health') return response.end('ok')
+    const allowed = fixtureCors(request, response)
+    if (url.startsWith('/v1/previews/finch-')) {
+      try {
+        const finch = findFinch(url)
+        if (!finch) return response.writeHead(404).end()
+        return sendFixture(request, response, allowed, finch)
+      } catch {
+        return response.writeHead(500).end()
+      }
+    }
     const match =
       /^\/v1\/previews\/(synthetic-(?:(missing-|wrong-hash-)?v([12])|(early|external|local|ancestor|intrinsics)))\/(index|shell|document)\.html$/u.exec(
-        request.url ?? '',
+        url,
       )
-    const allowed = fixtureCors(request, response)
     if (!match || match[2] === 'missing-') return response.writeHead(404).end()
     const [, permit, variant, versionText, navigation, presentation] = match
     const version = Number(versionText)
     const source = navigation ? navigationPrototype(navigation) : prototype(version)
-    const { headers, body } = fixturePresentation(presentation, permit, source)
-    if (request.method === 'HEAD') {
-      if (!allowed || presentation !== 'index') return response.writeHead(404).end()
-      const digest = variant === 'wrong-hash-' ? '0'.repeat(64) : createHash('sha256').update(source).digest('hex')
-      return response.writeHead(200, { ...headers, 'x-sophia-preview-entry-sha256': digest }).end()
-    }
-    if (!fixtureGetAllowed(request, presentation)) return response.writeHead(404).end()
-    return response.writeHead(200, headers).end(body)
+    const digest = variant === 'wrong-hash-' ? '0'.repeat(64) : sha256(source)
+    return sendFixture(request, response, allowed, { permit, presentation, source }, digest)
   }).listen(5277, 'localhost')

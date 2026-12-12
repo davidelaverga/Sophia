@@ -28,6 +28,9 @@ export const fixtureSessionId = session
 export const heldTurnKey = 'd83c5d40-704d-414b-80f0-98aae03501db'
 export const heldInstruction = 'Keep the first screen focused on the weekly exception.'
 const seed = { entryId: note.id, revision: note.ledgerRevision, text: brief, sha256: seedHash }
+export function fixtureSeed(text: string) {
+  return { ...seed, text }
+}
 const funding: ExploreSession['funding'] = { routeId: 'synthetic-funded-project', label: 'OpenAI API credits' }
 
 export const shore: ExploreDirection = {
@@ -108,6 +111,7 @@ interface Fixture {
   }
   data: Omit<ExploreSession, 'funding'> & { funding: FundingWire }
   options: {
+    savedBrief?: string
     ineligible?: boolean
     fundingSnapshot?: ExploreAccountSnapshot | null
     fundingRouteMismatch?: boolean
@@ -129,10 +133,10 @@ const notFound = (route: Route) => route.fulfill({ status: 404 })
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-function roomRead(route: Route, path: string) {
+function roomRead(route: Route, path: string, savedBrief = brief) {
   if (path.endsWith('/membership')) return json(route, membership)
   if (path.endsWith('/snapshot')) return json(route, snapshot(3, false))
-  if (path.endsWith('/mission')) return json(route, mission(3, [note]))
+  if (path.endsWith('/mission')) return json(route, mission(3, [{ ...note, text: savedBrief }]))
   if (path.endsWith('/me/profile')) return json(route, { displayName: 'Founder', chosen: true, revision: 1 })
   if (path.endsWith('/events')) return route.fulfill({ contentType: 'text/event-stream', body: ': fixture\n\n' })
   return notFound(route)
@@ -337,7 +341,7 @@ export async function mockApi(page: Page, options: Fixture['options'] = {}) {
     (route) => {
       const request = route.request()
       const url = new URL(request.url())
-      if (!url.pathname.startsWith(explore)) return roomRead(route, url.pathname)
+      if (!url.pathname.startsWith(explore)) return roomRead(route, url.pathname, options.savedBrief)
       expect(request.headers()['authorization']).toBe('Bearer synthetic-founder')
       return request.method() === 'GET' ? exploreRead(route, url, fixture) : exploreWrite(route, url.pathname, fixture)
     },
