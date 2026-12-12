@@ -744,6 +744,7 @@ async function inspectChoices({
   await auth(context)
   const page = await signedIn(context, origin)
   await page.goto(`${origin}/p/${PROJECT}/resources?work=lost&vision=off`)
+  await settled(page)
   const design = page.getByRole('region', { name: 'Design and conversation' })
   const coding = page.getByRole('region', { name: 'Repository coding' })
   await expect(design).toBeVisible()
@@ -874,6 +875,7 @@ async function roomResourcePage(context: BrowserContext, origin: string) {
   await auth(context)
   const page = await signedIn(context, origin)
   await page.goto(`${origin}/p/${PROJECT}/resources?work=lost&vision=off`)
+  await settled(page)
   await expect(tiles(page)).toHaveCount(2)
   return page
 }
