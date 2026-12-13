@@ -1792,9 +1792,12 @@
 }
 
 /* The header holds the room's dock (a wide screen, a view other than the Studio): it stays in sight over a full or
-   narrow pane, so the pane does not repeat its switches and note with the same names (Codex on #254). */
+   narrow pane, so the pane does not repeat its switches and note with the same names (Codex on #254). So does the pill
+   of a call in another project's room (call-stays-across-projects.md). */
 .shell:has(.topbar .mini-dock) .report-pane .report-pane-call,
-.shell:has(.topbar .mini-dock) .report-pane .report-pane-note {
+.shell:has(.topbar .mini-dock) .report-pane .report-pane-note,
+.shell:has(.topbar .room-pill) .report-pane .report-pane-call,
+.shell:has(.topbar .room-pill) .report-pane .report-pane-note {
   display: none;
 }
 

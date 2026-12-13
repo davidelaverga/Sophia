@@ -9,7 +9,7 @@
 // holds that account's requests for that path until `release()`, as a slow API's answer is. `attention=a34` (kept in
 // the tab too): Updates' «since» and «seen» are A34's, strict and each account's own (attention-data.ts), and
 // `appFixture.attention` says what they were asked. `projects=two` (kept in the tab too): Work's list holds Research
-// notes after the fixture project, so a call can be left by opening another (call-ends-on-open.md).
+// notes after the fixture project, so another can open while a call goes on (call-stays-across-projects.md).
 // `first=1` (kept in the tab too): Home's first run (home-first-run.md), for someone with nothing yet: no projects (until
 // one is made: the fixture's own), none archived, a name already chosen; the one made is the fixture's project.
 // `appFixture.expireToken()`: every token the API has seen is refused from now on, as the API refuses an expired one

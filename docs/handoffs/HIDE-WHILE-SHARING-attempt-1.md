@@ -150,3 +150,15 @@ Changed files: Studio only.
   before.
 - **Not covered:** a share that starts within about a millisecond of a new tab opening, before its lock is granted. It
   is learned from its message instead.
+
+## Main merged in after #632, #633 and #648 (2026-12-13)
+
+- `SignedIn.tsx`: main's lines (#632 keeps the call across projects, with no `useOneCallInSight`) without the call in
+  `useProviderReturn`, as this branch has it.
+- `app-auth.spec.ts`: a join says nothing here, so the checks that let the join's notice through (`JOIN_NOTICE`, from
+  #632) now expect no toast at all.
+- `toast-holds.spec.ts` (#648) raised its toast with a join under `padlock=call`, and neither is left here. It now
+  raises the notice the room page still has: the person steps down to Viewer once Marco is an admin («… is now a
+  viewer.»). In the desktop app's pane, that toast held for 10 s under the pointer with its line paused, and went once
+  the pointer left.
+
