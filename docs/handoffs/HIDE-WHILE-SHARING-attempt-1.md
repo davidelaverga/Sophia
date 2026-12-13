@@ -121,3 +121,32 @@ Changed files: Studio only.
   - After «Stop sharing» the lock was gone. Tab 2 reloaded, and the hidden lines were gone and `/api/v1/personal` was
     read.
 - Lint, the Studio's types and Prettier clean; Studio unit tests 2801 of 2803 (the 2 Windows-only failures as before).
+
+## CI after the third round (2026-12-13)
+
+- **Two room checks failed, both from the 400 ms a new tab waited.** The tab asked only once Home appeared, and for
+  400 ms the space counted as shut. The reads already made were dropped (SignedIn forgets what was read while shut) and
+  then made again:
+  - `app-auth.spec.ts:696`: her light went from 0.49 to 0.00 as it reached Personal, and rose again.
+  - `mentions.spec.ts:921`: the earlier cursor's needs read was forgotten, leaving 1 variant where the test keeps 2.
+- **The fix:**
+  - A first question reads the locks at once. Each tab that shares holds its own lock, so the answer needn't wait for
+    words. None held: the space shows. One held: hidden, as before.
+  - The question goes out as the page starts: `main.tsx`, the app fixture and the room fixture call
+    `browserScreens.start()`. Not when the module loads, because a node test that imports it would keep a
+    BroadcastChannel open.
+  - Where Web Locks are missing, nothing changes: the 400 ms wait stays.
+- **Unit tests:**
+  - New: with no lock held, a new tab shows the space on its first read. With one held, it is hidden on its first
+    read, before any answer.
+  - The tests of the 400 ms wait now run without locks, where that wait still applies.
+  - A control mutant that skips the immediate read fails the first new test.
+- **In the desktop app's pane** (`vite.app.config.ts`, hidden pane):
+  - Home: `browserScreens.shared()` was already false when Account appeared.
+  - Room fixture: false on its first read.
+  - The pane can't replay the light's frames: a hidden page doesn't run its animations, and with or without the fix it
+    shows 0 at the first frame. CI's run is the check for that.
+- Lint, the Studio's types and Prettier clean. Studio and ui unit tests 2846 of 2848, the 2 Windows-only failures as
+  before.
+- **Not covered:** a share that starts within about a millisecond of a new tab opening, before its lock is granted. It
+  is learned from its message instead.

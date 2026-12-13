@@ -42,6 +42,7 @@ import { taskFenceKey, type TaskFence } from '../src/features/artifacts/task-det
 import { taskFenceDelivery } from './task-fence-delivery.ts'
 import { watchRevisionAccess } from '../src/app/revision-retention.ts'
 import { lockKey, OPEN, shownLock } from '../src/features/personal/lock.ts'
+import { browserScreens } from '../src/features/personal/screen-shared.ts'
 import { useLock, useScreenShared } from '../src/features/personal/useLock.ts'
 import { Toast, useToast } from '../src/app/Toast.tsx'
 import { messagesKey } from '../src/features/conversations/conversation-list.ts'
@@ -2221,6 +2222,9 @@ const revisionAdmission =
         enforcement: 'Hard limit in the fixture',
       }
     : null
+
+// As main.tsx: the tabs are asked whether one shares a screen as the page starts (hide-while-sharing.md).
+browserScreens.start()
 
 createRoot(root).render(
   <StrictMode>

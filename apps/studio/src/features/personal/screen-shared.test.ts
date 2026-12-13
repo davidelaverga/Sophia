@@ -114,14 +114,36 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
     assert.equal(call.screens.shared(), false)
   })
 
-  it('a tab that opens counts as shared until the tabs had time to answer, then shows the space if none shares', () => {
-    const b = browser()
+  it('where the browser keeps no locks, a tab that opens counts as shared until the tabs had time to answer', () => {
+    const b = browser({ locks: false })
     const home = b.tab('home')
     assert.equal(home.screens.shared(), true, 'asking: a share may run that it has not heard of yet')
     b.wait(ANSWER_MS - 1)
     assert.equal(home.screens.shared(), true)
     b.wait(1)
     assert.equal(home.screens.shared(), false)
+  })
+
+  it('a tab that opens reads the locks at once: none held, the space shows without waiting for answers', () => {
+    const b = browser()
+    const call = b.tab('call')
+    b.settled(call)
+    const home = b.tab('home')
+    assert.equal(home.screens.shared(), false, 'no tab holds a share lock: nothing to wait for')
+    call.screens.share(true)
+    assert.equal(home.screens.shared(), true, 'a share said later is still heard')
+  })
+
+  it('a tab that opens while another shares reads its lock at once, before any answer', () => {
+    const b = browser({ queued: true })
+    const call = b.tab('call')
+    b.settled(call)
+    call.screens.share(true)
+    b.deliver()
+    const late = b.tab('late')
+    assert.equal(late.screens.shared(), true, 'its lock is held: shared from the first read')
+    b.wait(ANSWER_MS)
+    assert.equal(late.screens.shared(), true)
   })
 
   it('a tab that opens during a share asks, and hears it', () => {
@@ -136,7 +158,7 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
   })
 
   it('a tab that opens during a share keeps the space hidden while the answer is on its way (Codex P1 on #631)', () => {
-    const b = browser({ queued: true })
+    const b = browser({ queued: true, locks: false })
     const call = b.tab('call')
     b.settled(call)
     call.screens.share(true)
@@ -199,9 +221,9 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
     call.screens.share(true)
     call.busy()
     const late = b.tab('late')
-    assert.equal(late.screens.shared(), true, 'asking')
-    b.wait(ANSWER_MS)
     assert.equal(late.screens.shared(), true, 'never heard of, but its lock is held: it shares')
+    b.wait(ANSWER_MS)
+    assert.equal(late.screens.shared(), true, 'still held after the time to answer')
     call.free()
     assert.equal(late.screens.shared(), true, 'its late answer agrees')
     call.screens.share(false)
@@ -247,7 +269,7 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
   })
 
   it('tells its listeners when what it reads changes, and only then', () => {
-    const b = browser()
+    const b = browser({ locks: false })
     const home = b.tab('home')
     const call = b.tab('call')
     let told = 0

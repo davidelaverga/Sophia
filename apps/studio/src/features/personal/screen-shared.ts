@@ -1,12 +1,13 @@
 // Which tabs of this browser share a screen from a call (hide-while-sharing.md): while one does, the personal space is
 // hidden in every tab, since that screen may show it. Each tab says on one BroadcastChannel when its call's screen share
 // goes on or off, and off as the page goes away. A tab that opens asks who shares, and so does one that comes back into
-// sight. A tab that opens counts as shared until its first question had ANSWER_MS to be answered: the answers come later
-// than its first read (Codex P1 on #631). While it shares, a tab holds a Web Lock that the browser releases if the page
-// goes away without a word, and the locks held are the browser's own answer: once the time to answer is up, a tab that
-// holds one shares, heard of or not (a tab too busy to answer still captures its screen), and a share heard of is let go
-// only when its tab says it stopped or its lock is gone (Codex P1s on #631). Where the browser can't tell, a share heard
-// of is kept. Without a BroadcastChannel only this tab's share is known.
+// sight; the page asks as it starts (`start`), so the answer is in before anything personal shows. While it shares, a
+// tab holds a Web Lock that the browser releases if the page goes away without a word, and the locks held are the
+// browser's own answer: a tab that opens reads them at once, and a tab that holds one shares, heard of or not (a tab too
+// busy to answer still captures its screen). Where the browser keeps no locks, a tab that opens counts as shared until
+// its first question had ANSWER_MS to be answered, since the answers come later than its first read (Codex P1 on #631).
+// A share heard of is let go only when its tab says it stopped or its lock is gone (Codex P1s on #631); where the
+// browser can't tell, it is kept. Without a BroadcastChannel only this tab's share is known.
 
 const CHANNEL = 'sophia.screen.v1'
 
@@ -99,12 +100,21 @@ function settle(known: Known, round: Set<string>, holding: ReadonlySet<string> |
   if (changed) known.told()
 }
 
-/** Ask who shares (saying so first when this tab does); once the time to answer is up, the locks held are read. */
+/**
+ * Ask who shares (saying so first when this tab does). A first question reads the locks at once, where the browser keeps
+ * them: each tab that shares holds its own, so the answer needn't wait for words. Once the time to answer is up, the
+ * locks held are read again.
+ */
 function ask(known: Known, env: ScreenEnv, ch: ScreenChannel) {
   const round = new Set<string>()
   known.answered = round
   if (known.mine) post(ch, { tab: env.id, sharing: true })
   post(ch, { ask: true })
+  if (known.asking) {
+    env.holders((holding) => {
+      if (holding && known.asking) settle(known, round, holding)
+    })
+  }
   env.later(() => {
     if (known.answered !== round) return // a later ask waits for its own answers
     known.answered = null
@@ -148,6 +158,10 @@ export function screenTabs(env: ScreenEnv) {
     return ch
   }
   return {
+    /** Asks now, ahead of the first read: the page calls it as it starts, so the answer is in before Home shows. */
+    start: (): void => {
+      opened()
+    },
     /** This tab's call shares a screen (`on`), or stopped: said to the other tabs when it changes. */
     share: (on: boolean): void => {
       const ch = opened()
