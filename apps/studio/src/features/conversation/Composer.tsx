@@ -169,8 +169,14 @@ function ChatStart({ starting, room, inRoom, onStart, member }: StartProps) {
       <button
         type="button"
         className="pill warm chat-start"
+        // «Write to Sophia» sends the focus here (useAimFocus, write-to-sophia-focus.md).
+        data-sophia-way
         disabled={starting || !ready}
         aria-describedby={note ? noteId : undefined}
+        // Enter presses on keydown and repeats while held: the Enter that brought the focus here is not a second press.
+        onKeyDown={(e) => {
+          if (e.repeat) e.preventDefault()
+        }}
         onClick={onStart}
       >
         {label}

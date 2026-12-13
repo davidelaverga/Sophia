@@ -3,7 +3,7 @@
 // are shared. The chat and the brief sit in a side panel beside the stage, as meeting apps have them, so the
 // stage keeps Sophia's light and the people at its centre; the panel is this viewer's own, like the lens.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useState, type ComponentProps, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { MESSAGE, TODO } from '../resources/link.ts'
 import { ProjectTasks } from '../artifacts/ProjectTasks.tsx'
 import { TASKS } from '../../app/tasks.ts'
@@ -63,6 +63,26 @@ const COMING: Record<Exclude<Lens, 'converse'>, { title: string; body: string }>
  * whose toggle opened it, and what is new behind it (a reply that finished while the person read Goals still marks
  * Chat when they come back). `studio`: the room is on screen, so an open tab is in view.
  */
+type SetPanel = Dispatch<SetStateAction<Panel | null>>
+
+/** What the address names opens its panel on it, while the room is on screen. */
+function useAddressedOpens(studio: boolean, setPanel: SetPanel, setOpener: SetPanel) {
+  // A message named in the address (a mention from Home, A37): the chat opens on it.
+  const message = useAddressed(MESSAGE)
+  useEffect(() => {
+    if (!studio || !message.id) return
+    setPanel('chat')
+    setOpener('chat')
+  }, [studio, message.id, message.seq, setPanel, setOpener])
+  // A person's task named in the address (A39, #todo-): the brief opens on it, where the project's tasks are.
+  const todo = useAddressed(TODO)
+  useEffect(() => {
+    if (!studio || !todo.id || !TASKS) return
+    setPanel('brief')
+    setOpener('brief')
+  }, [studio, todo.id, todo.seq, setPanel, setOpener])
+}
+
 export function useRoomPanel(
   snapshot: Snapshot | undefined,
   room: ProjectRoom,
@@ -92,26 +112,16 @@ export function useRoomPanel(
   }, [studio, panel, moves])
   const unread = useUnread(chatSignature(snapshot, room.chat, room.notices), studio && panel === 'chat')
   const peek = useChatPeek(snapshot, room, me, studio && panel === 'chat')
-  // A message named in the address (a mention from Home, A37): the chat opens on it.
-  const message = useAddressed(MESSAGE)
-  useEffect(() => {
-    if (!studio || !message.id) return
-    setPanel('chat')
-    setOpener('chat')
-  }, [studio, message.id, message.seq])
-  // A person's task named in the address (A39, #todo-): the brief opens on it, where the project's tasks are.
-  const todo = useAddressed(TODO)
-  useEffect(() => {
-    if (!studio || !todo.id || !TASKS) return
-    setPanel('brief')
-    setOpener('brief')
-  }, [studio, todo.id, todo.seq])
+  useAddressedOpens(studio, setPanel, setOpener)
   const brief = useBriefUpdates(studio && panel === 'brief')
   // A passage asked about from the report (PassageBar), until the chat's message takes it.
   const [asked, setAsked] = useState<Passage | null>(null)
+  // «Write to Sophia» presses, counted: each one sends the focus to her way in (useAimFocus).
+  const [aim, setAim] = useState(0)
   return {
     panel,
     opener,
+    aim,
     unread,
     /** A new message from someone else, beside the closed chat for a moment (chat-pace.md). */
     peek,
@@ -127,6 +137,12 @@ export function useRoomPanel(
     },
     /** The chat's message took the passage. */
     answered: () => setAsked(null),
+    /** «Write to Sophia»: Chat opens, or stays open, and the focus goes to her way in (write-to-sophia-focus.md). */
+    write: () => {
+      setPanel('chat')
+      setOpener('chat')
+      setAim((n) => n + 1)
+    },
     /** A corner toggle or its key opens, swaps or closes the panel, and is where the focus returns on closing. */
     toggle: (p: Panel) => {
       setPanel((open) => toggled(open, p))
@@ -159,16 +175,13 @@ function useFirstStep({ projectId, identity, snapshot, room, panel }: FirstFor) 
   }).data
   const fresh = isNew({ ledger: ledger?.readState, goals: snapshot?.goals.length ?? 0, inCall: room.status !== 'idle' })
   if (!fresh) return {}
-  const write = () => {
-    if (panel.panel !== 'chat') panel.toggle('chat')
-  }
   // Both quiet: the dock's Join the room stays the one primary press on the stage.
   const presses = (
     <>
       <Button kind="pill" onClick={() => void room.join()}>
         Talk it through
       </Button>
-      <Button kind="pill" onClick={write}>
+      <Button kind="pill" onClick={panel.write}>
         Write to Sophia
       </Button>
     </>
@@ -366,10 +379,9 @@ export function StudioShell(props: Props) {
   const native = useRoomNativePreview({ projectId, identity, me }, owns, membership?.role, panel)
   const common = { projectId, identity, me, names, exploreNote: explore.note, nativeDesign: native.design }
   const who = { me, names, guests: useKnownGuests(room) }
-  const chatOpen = panel.panel === 'chat'
-  const captions = useStageCaptions(held, room, chatOpen, who)
+  const captions = useStageCaptions(held, room, panel.panel === 'chat', who)
   const stageExtras = { snapshot, room, made, panel, common, spoken: latestSpoken(held), catchUp, background }
-  const { present, under, showing } = useUnderTheLine(stageExtras, chatOpen)
+  const { present, under, showing } = useUnderTheLine(stageExtras, panel.panel === 'chat')
   // The page's main part, unless out of sight for its call: then another page has it. The element itself stays the
   // same, so going Home and back keeps everything under it (a brief being written, the chat's place): only its role
   // follows (Codex on #569).
@@ -392,6 +404,7 @@ export function StudioShell(props: Props) {
       <SidePanel
         open={panel.panel}
         opener={panel.opener}
+        aim={panel.aim}
         onOpen={panel.show}
         onClose={native.closePanel}
         chat={
