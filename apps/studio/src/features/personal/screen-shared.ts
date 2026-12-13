@@ -2,15 +2,15 @@
 // hidden in every tab, since that screen may show it. Each tab says on one BroadcastChannel when its call's screen share
 // goes on or off, and off as the page goes away. A tab that opens asks who shares, and so does one that comes back into
 // sight. A tab that opens counts as shared until its first question had ANSWER_MS to be answered: the answers come later
-// than its first read (Codex P1 on #631). A share heard of is let go only when its tab says it stopped, or on a reliable
-// sign that the tab is gone: while it shares, a tab holds a Web Lock that the browser releases if the page goes away
-// without a word. A tab too busy to answer in time still captures its screen, so a missed answer alone drops nothing
-// (Codex P1 on #631); where the browser can't tell, the share is kept. Without a BroadcastChannel only this tab's share
-// is known.
+// than its first read (Codex P1 on #631). While it shares, a tab holds a Web Lock that the browser releases if the page
+// goes away without a word, and the locks held are the browser's own answer: once the time to answer is up, a tab that
+// holds one shares, heard of or not (a tab too busy to answer still captures its screen), and a share heard of is let go
+// only when its tab says it stopped or its lock is gone (Codex P1s on #631). Where the browser can't tell, a share heard
+// of is kept. Without a BroadcastChannel only this tab's share is known.
 
 const CHANNEL = 'sophia.screen.v1'
 
-/** How long the tabs have to answer «who shares?» before a silent one's lock is read (and a new tab's space may show). */
+/** How long the tabs have to answer «who shares?» before the locks held are read (and a new tab's space may show). */
 export const ANSWER_MS = 400
 
 /** As much of a BroadcastChannel as this reads. A BroadcastChannel takes no target origin: it reaches this origin. */
@@ -30,8 +30,8 @@ export interface ScreenEnv {
   later: (fn: () => void, ms: number) => void
   /** This tab holds its share's lock (`on`), or lets it go; the browser lets it go too if the page dies. */
   hold: (on: boolean) => void
-  /** Whether that tab still holds its share's lock: true when the browser can't tell, so the share is kept. */
-  alive: (tab: string, answer: (alive: boolean) => void) => void
+  /** The tabs that hold a share's lock now, this one aside: null when the browser can't tell. */
+  holders: (answer: (tabs: ReadonlySet<string> | null) => void) => void
 }
 
 interface Said {
@@ -79,7 +79,27 @@ function hear(known: Known, me: string, ch: ScreenChannel, data: unknown) {
   if (had !== data.sharing) known.told()
 }
 
-/** Ask who shares (saying so first when this tab does); a sharing tab that doesn't answer in time has its lock read. */
+/**
+ * After a round's time: the locks held say who shares, heard of or not; a silent tab is gone only once its lock is.
+ * Until the locks are read, a first question still counts as asking, so nothing shows in between.
+ */
+function settle(known: Known, round: Set<string>, holding: ReadonlySet<string> | null) {
+  let changed = known.asking
+  known.asking = false
+  for (const tab of known.others) {
+    if (round.has(tab) || !holding || holding.has(tab)) continue
+    known.others.delete(tab)
+    changed = true
+  }
+  for (const tab of holding ?? []) {
+    if (known.others.has(tab)) continue
+    known.others.add(tab)
+    changed = true
+  }
+  if (changed) known.told()
+}
+
+/** Ask who shares (saying so first when this tab does); once the time to answer is up, the locks held are read. */
 function ask(known: Known, env: ScreenEnv, ch: ScreenChannel) {
   const round = new Set<string>()
   known.answered = round
@@ -88,15 +108,7 @@ function ask(known: Known, env: ScreenEnv, ch: ScreenChannel) {
   env.later(() => {
     if (known.answered !== round) return // a later ask waits for its own answers
     known.answered = null
-    const asked = known.asking
-    known.asking = false
-    const silent = [...known.others].filter((tab) => !round.has(tab))
-    // Silent is not gone: the share counts until its lock says the tab went away.
-    for (const tab of silent)
-      env.alive(tab, (alive) => {
-        if (!alive && known.others.delete(tab)) known.told()
-      })
-    if (asked) known.told()
+    env.holders((holding) => settle(known, round, holding))
   }, ANSWER_MS)
 }
 
@@ -162,7 +174,8 @@ export function screenTabs(env: ScreenEnv) {
 export type ScreenTabs = ReturnType<typeof screenTabs>
 
 /** A tab's share lock, by the tab's name on the channel. */
-const lockOf = (tab: string) => `${CHANNEL}.${tab}`
+const LOCK = `${CHANNEL}.`
+const lockOf = (tab: string) => `${LOCK}${tab}`
 
 /** The Web Locks of this browser, where the page may use them (a secure context), as draft.ts reads them. */
 const webLocks = (): LockManager | undefined => (typeof navigator === 'undefined' ? undefined : navigator.locks)
@@ -213,12 +226,14 @@ export const browserScreens = screenTabs({
     setTimeout(fn, ms)
   },
   hold: lockWhile(lockOf(TAB)),
-  alive: (tab, answer) => {
+  holders: (answer) => {
     const locks = webLocks()
-    if (!locks) return answer(true)
+    if (!locks) return answer(null)
+    const tabs = (names: (string | undefined)[]) =>
+      new Set(names.flatMap((name) => (name?.startsWith(LOCK) ? [name.slice(LOCK.length)] : [])))
     locks.query().then(
-      ({ held = [] }) => answer(held.some((lock) => lock.name === lockOf(tab))),
-      () => answer(true),
+      ({ held = [] }) => answer(new Set([...tabs(held.map((lock) => lock.name))].filter((tab) => tab !== TAB))),
+      () => answer(null),
     )
   },
 })

@@ -55,7 +55,7 @@ function browser({ queued = false, locks = true } = {}) {
         if (on) held.add(id)
         else held.delete(id)
       },
-      alive: (other, answer) => answer(!locks || held.has(other)),
+      holders: (answer) => answer(locks ? new Set([...held].filter((other) => other !== id)) : null),
     })
     return {
       screens,
@@ -190,6 +190,22 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
     assert.equal(home.screens.shared(), true, 'its late answer keeps it')
     call.screens.share(false)
     assert.equal(home.screens.shared(), false, 'said stopped: the space may show')
+  })
+
+  it('a tab that opens while the sharing tab is too busy to answer keeps the space hidden, from its lock (Codex P1 on #631)', () => {
+    const b = browser()
+    const call = b.tab('call')
+    b.settled(call)
+    call.screens.share(true)
+    call.busy()
+    const late = b.tab('late')
+    assert.equal(late.screens.shared(), true, 'asking')
+    b.wait(ANSWER_MS)
+    assert.equal(late.screens.shared(), true, 'never heard of, but its lock is held: it shares')
+    call.free()
+    assert.equal(late.screens.shared(), true, 'its late answer agrees')
+    call.screens.share(false)
+    assert.equal(late.screens.shared(), false, 'said stopped: the space may show')
   })
 
   it('where the browser can’t tell a silent tab is gone, the share it said is kept', () => {

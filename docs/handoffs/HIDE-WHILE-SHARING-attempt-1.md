@@ -103,3 +103,21 @@ Changed files: Studio only.
   - For the 4 s sampled every 100 ms, Home kept both «Hidden while you share your screen» lines, and no
     `/api/v1/personal` read was asked.
 - Lint, the Studio's types and Prettier clean; Studio unit tests 2800 of 2802 (the 2 Windows-only failures as before).
+
+## Codex's P1 on a new tab's first question (2026-12-13, third round)
+
+- **A tab that opened while the sharing tab was busy had no share to keep.** Its `known.others` was empty, so the lock
+  check of the last round had nothing to look at, and once the time to answer ran out the space showed. The locks held
+  are now the browser's own answer: after each round's time `holders()` lists the tabs that hold a share lock, and
+  each one counts as sharing whether its message came or not. A silent tab is still let go only once its lock is gone.
+  A first question counts as asking until the locks are read, so nothing shows in between. Where Web Locks are missing,
+  `holders()` answers null: a share heard of is kept, and none is added.
+- New unit case: a tab opens while the sharing tab is too busy to hear anything. It is still hidden after
+  `ANSWER_MS`, from the lock, and shows the space only once the share stops. A control mutant that adds no lock holders
+  fails it.
+- In the desktop app's pane, against `vite.app.config.ts`:
+  - Tab 1 shared its screen, then its main thread was held for 7 s. Tab 2 reloaded Home at once.
+  - At 4 s Home had both «Hidden while you share your screen» lines, and none of its 9 requests read `/api/v1/personal`.
+  - After «Stop sharing» the lock was gone. Tab 2 reloaded, and the hidden lines were gone and `/api/v1/personal` was
+    read.
+- Lint, the Studio's types and Prettier clean; Studio unit tests 2801 of 2803 (the 2 Windows-only failures as before).
