@@ -62,7 +62,7 @@ const registered = async (actor: string) => {
 }
 
 before(async () => {
-  db = await createTestDatabase()
+  db = await createTestDatabase(undefined, { syntheticPersonalDispatch: true })
   pool = createPool(db.apiUrl, { max: 4 })
   await owner(
     `INSERT INTO sophia.personal_companion_payers(payer, owner_id, allowance_micros) VALUES ('p-one', $1, 1000), ('p-two', $1, 1000)`,

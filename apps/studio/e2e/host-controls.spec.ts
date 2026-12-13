@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 // An admin mutes or removes someone in the call (docs/plans/host-controls.md, A24): the side panel's People lists
 // everyone, you first, and an admin's menu on each other member mutes their microphone while it is on, or takes them
@@ -7,6 +7,9 @@ import { expect, test, type Page } from '@playwright/test'
 const MARCO = '00000000-0000-4000-8000-0000000000b1'
 const LUCIA = '00000000-0000-4000-8000-0000000000b2'
 const leave = (page: Page) => page.getByRole('button', { name: 'Leave the room' })
+const peopleToggle = (page: Page) => page.locator('.panel-toggles [data-panel="people"]')
+const peopleClose = (page: Page) =>
+  page.getByRole('complementary', { name: 'People', exact: true }).getByRole('button', { name: 'Close', exact: true })
 const list = (page: Page) => page.getByRole('list', { name: 'People in the call' })
 const actions = (page: Page, name: string) => list(page).getByRole('button', { name: `Actions for ${name}` })
 const menu = (page: Page, name: string) => page.getByRole('menu', { name: `Actions for ${name}` })
@@ -15,7 +18,7 @@ const served = (page: Page) => page.evaluate(() => [...(window.fixture?.served ?
 async function enter(page: Page, query = '') {
   await page.goto(`/room.html?call=on&people=2${query}`)
   await expect(leave(page).first()).toBeVisible()
-  await page.locator('.panel-toggles [data-panel="people"]').click()
+  await peopleToggle(page).click()
   await expect(list(page)).toBeVisible()
 }
 
@@ -270,17 +273,17 @@ const arrived = (page: Page) =>
 
 /** Where People's parts stand against the panel's: the tabs' line, Close's end, «Mute everyone», and each row, with its
  * menu's opener where it has one. A part that is absent measures NaN, so every check on it fails. */
-const peopleRead = (page: Page) =>
-  page.evaluate(() => {
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate sends only this function to the page
+const peopleRead = (close: Locator) =>
+  close.evaluate((button) => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the evaluated callback runs in the browser
     const edges = (el: Element | null | undefined) => {
       const r = el?.getBoundingClientRect()
       return { left: r?.left ?? NaN, right: r?.right ?? NaN, width: r?.width ?? NaN, height: r?.height ?? NaN }
     }
-    const panel = document.querySelector('.side-panel')
+    const panel = button.closest('.side-panel')
     return {
       line: edges(panel?.querySelector('#side-tab-chat')).left,
-      close: edges(panel?.querySelector('.side-panel-head > [aria-label="Close"]')).right,
+      close: edges(button),
       mute: edges(panel?.querySelector('.people-head button')),
       rows: [...(panel?.querySelectorAll('.people > li') ?? [])].map((li) => ({
         row: edges(li),
@@ -300,7 +303,8 @@ test('host · People sits on the panel’s gutter; each menu ends where Close do
   await page.setViewportSize({ width: 1440, height: 900 })
   await enter(page)
   await arrived(page)
-  const { line, close, mute, rows, openers, edge } = await peopleRead(page)
+  const close = peopleClose(page)
+  const { line, close: closeBox, mute, rows, openers, edge } = await peopleRead(close)
   expect(rows).toHaveLength(3)
   for (const { row, name } of rows) {
     expect(name.left).toBeCloseTo(line, 0)
@@ -313,7 +317,7 @@ test('host · People sits on the panel’s gutter; each menu ends where Close do
   expect(openers).toHaveLength(2)
   for (const { row, opener } of openers) {
     expect(opener).toMatchObject({ width: 32, height: 32 })
-    expect(opener.right).toBeCloseTo(close, 0)
+    expect(opener.right).toBeCloseTo(closeBox.right, 0)
     expect(opener.right).toBeLessThanOrEqual(edge - 12)
     expect(opener.right).toBeLessThanOrEqual(row.right + 0.5)
   }
@@ -321,6 +325,10 @@ test('host · People sits on the panel’s gutter; each menu ends where Close do
   const marco = list(page).locator('li', { hasText: 'Marco' })
   await marco.hover()
   await expect(marco).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await close.click({ trial: true })
+  await close.press('Enter')
+  await expect(list(page)).toBeHidden()
+  await expect(peopleToggle(page)).toBeFocused()
 })
 
 test('host · @phone People on a phone: rows on the gutter, every menu a finger’s size inside its row', async ({
@@ -328,7 +336,10 @@ test('host · @phone People on a phone: rows on the gutter, every menu a finger�
 }) => {
   await enter(page)
   await arrived(page)
-  const { rows, openers, edge } = await peopleRead(page)
+  const close = peopleClose(page)
+  const { close: closeBox, rows, openers, edge } = await peopleRead(close)
+  expect(closeBox.width).toBeGreaterThanOrEqual(40)
+  expect(closeBox.height).toBeGreaterThanOrEqual(40)
   expect(rows).toHaveLength(3)
   for (const { name } of rows) expect(name.left).toBeCloseTo(16, 0)
   expect(openers).toHaveLength(2)
@@ -338,4 +349,7 @@ test('host · @phone People on a phone: rows on the gutter, every menu a finger�
     expect(opener.right).toBeLessThanOrEqual(row.right + 0.5)
     expect(opener.right).toBeLessThanOrEqual(edge - 8)
   }
+  await close.tap()
+  await expect(list(page)).toBeHidden()
+  await expect(peopleToggle(page)).toBeFocused()
 })

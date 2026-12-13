@@ -20,6 +20,7 @@ interface Specialist {
   outputs: string[]
   route: string
   native_tools: string[]
+  admission_policy?: string
   prompt_sections?: string[]
   skills?: string[]
   references?: string[]
@@ -149,6 +150,7 @@ function generated(specialists: readonly Specialist[]): string {
       `    route: ${quote(s.route)},`,
       `    routeSpec: ${routeLiteral(routes.get(s.route) ?? missingRoute(s))},`,
       `    nativeTools: [${s.native_tools.map(quote).join(', ')}],`,
+      ...(s.admission_policy ? [`    admissionPolicy: ${quote(s.admission_policy)},`] : []),
       // SDD-01's fields, only where the registry sets them.
       ...(s.prompt_sections ? [`    promptSections: [${s.prompt_sections.map(quote).join(', ')}],`] : []),
       ...(s.skills ? [`    skills: [${s.skills.map(quote).join(', ')}],`] : []),

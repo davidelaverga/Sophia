@@ -20,6 +20,7 @@ interface ImportMetaEnv {
   readonly VITE_SOPHIA_VISION?: string
   /** "1" where the founder Explore API is available. Defaults to off. */
   readonly VITE_SOPHIA_MANAGED_EXPLORE?: string
+  readonly VITE_SOPHIA_NATIVE_STATIC_DESIGN?: string
   readonly VITE_SOPHIA_PREVIEW_ORIGIN?: string
   readonly VITE_SOPHIA_CONVERSATIONS?: string
   readonly VITE_SOPHIA_CONVERSATION_INPUT_ADDRESSING?: string

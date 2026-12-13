@@ -442,7 +442,7 @@ function gated(
 }
 
 before(async () => {
-  db = await createTestDatabase()
+  db = await createTestDatabase(undefined, { syntheticPersonalDispatch: true })
   pool = createPool(db.apiUrl, { max: 16 })
   ownerPool = new pg.Pool({ connectionString: db.ownerUrl, max: 4 })
 })
@@ -515,6 +515,70 @@ describe('A3 the launch fence: a control before, between and after reservation a
       ['denied'],
     )
     assert.equal(await reply(x.turnId), 'withdrawn')
+  })
+
+  for (const [change, set, reason] of [
+    ['puts dispatch on hold', 'new_dispatch_held=true', 'not_admitted'],
+    ['lowers the allowance', 'allowance_micros=1', 'allowance_reduced'],
+  ] as const) {
+    it(`releases the unlaunched reservation when the operator ${change}`, async (t) => {
+      const s = held(t)
+      const { person, payer } = await enrolled()
+      const llm = new FakeLlm()
+      const g = s.gated(pool, 'begin_personal_answer_launch', 'before')
+      const app = api(live(person, payer, llm, g.pool), { personalAnswers: true })
+      const sent = await call(app, 'POST', '/api/v1/personal/answers', person, {
+        body: { answerContract: 'personal_answer_v1', text: 'Fictional launch under the displayed authority' },
+      })
+      assert.equal(sent.status, 202, sent.body)
+      const receipt = wire.parsePersonalAnswerReceipt(sent.json)
+      assert.equal(receipt.decision.outcome, 'admitted')
+      await g.reached()
+      assert.deepEqual(
+        (await usage(person)).map((row) => row.state),
+        ['reserved'],
+      )
+      await owner(`UPDATE sophia.personal_companion_payers SET ${set} WHERE payer=$1`, [payer])
+      g.release()
+      await until(async () => (await reply(receipt.turnId)) === 'failed', 'the denied reply was recorded')
+      assert.equal(llm.prepared, 0)
+      assert.deepEqual(
+        (await usage(person)).map((row) => [row.state, row.reason]),
+        [['released', 'refused_before_launch']],
+      )
+      assert.deepEqual(
+        await owner('SELECT state, refused_reason FROM sophia.personal_answer_launches WHERE owner_id=$1', [person]),
+        [{ state: 'refused', refused_reason: reason }],
+      )
+    })
+  }
+
+  it('settles an already-issued launch once after a funding hold and cap reduction', async (t) => {
+    const s = held(t)
+    const { person, payer } = await enrolled()
+    const llm = new FakeLlm()
+    const stream = Promise.withResolvers<void>()
+    t.after(() => stream.resolve())
+    llm.streamGate = stream.promise
+    const r = runner(live(person, payer, llm))
+    const x = await admitted(person, payer)
+    const answering = s.track(r.answer(person, x.turnId))
+    try {
+      await until(() => Promise.resolve(llm.asked === 1), 'the already-granted fixture reached its provider')
+      await owner(
+        'UPDATE sophia.personal_companion_payers SET new_dispatch_held=true,allowance_micros=1 WHERE payer=$1',
+        [payer],
+      )
+    } finally {
+      stream.resolve()
+    }
+    await answering
+    assert.deepEqual(
+      (await usage(person)).map((row) => row.state),
+      ['settled'],
+    )
+    assert.equal(await answers(x.turnId), 1)
+    assert.equal(llm.asked, 1)
   })
 
   it('launched first, the control waiting on its COMMIT: at most the one granted call runs; its answer is withheld', async (t) => {

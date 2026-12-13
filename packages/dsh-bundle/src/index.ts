@@ -23,6 +23,7 @@ import type { ReplyServiceSettings } from './reply-service.js'
 import type { ResearchSources } from './research-tools.js'
 import { roleOf } from './role-registry.js'
 import { createJinaReader } from './source-jina.js'
+import { INTERACTIVE_ROLE, INTERACTIVE_ROUTE, interactiveSettings, parseInteractiveConfig, type InteractiveConfig } from './native-interactive.js'
 import { createTavilySearch } from './source-tavily.js'
 
 export { ControlBridge } from './control-bridge.js'
@@ -85,6 +86,7 @@ export interface ControlBridgeConfig {
    * to the digest the grant was pinned with (0067). Unset or unpriced, the mode is unavailable and nothing dispatches.
    */
   readonly replies: { readonly mode: 'service'; readonly routeId: string; readonly executorDigestEnv: string } | null
+  readonly interactive: InteractiveConfig | null
 }
 
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/
@@ -92,7 +94,7 @@ const ENV_NAME = /^[A-Z][A-Z0-9_]*$/
 const ROUTE_ID = /^[a-z][a-z0-9-]{0,62}[a-z0-9]$/
 const ROUTE_PART = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/
 const EFFORT = /^[a-z]{1,16}$/
-const CONFIG_KEYS = new Set(['protocolVersion', 'serviceUrlEnv', 'tokenEnv', 'runtimeUnitEnv', 'workspaceEnv', 'routes', 'roleRoutes', 'sources', 'replies'])
+const CONFIG_KEYS = new Set(['protocolVersion', 'serviceUrlEnv', 'tokenEnv', 'runtimeUnitEnv', 'workspaceEnv', 'routes', 'roleRoutes', 'sources', 'replies', 'interactive'])
 const PRICE_KEYS = ['input', 'cacheRead', 'cacheWrite', 'output'] as const
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -187,6 +189,9 @@ function parseRoleRoutes(value: unknown, routes: Readonly<Record<string, RouteCo
   if (!isRecord(value)) throw new TypeError(`${name}: roleRoutes must be a map of role id to route id`)
   const roleRoutes: Record<string, string> = {}
   for (const [role, route] of Object.entries(value)) {
+    if (role === INTERACTIVE_ROLE || route === INTERACTIVE_ROUTE) {
+      throw new TypeError(`${name}: configure interactive work through its scoped qualification`)
+    }
     if (!roleOf(role)) throw new TypeError(`${name}: roleRoutes names ${JSON.stringify(role)}, which is not one of this bundle's roles`)
     if (typeof route !== 'string' || (route !== 'default' && !Object.hasOwn(routes, route))) {
       throw new TypeError(`${name}: roleRoutes maps ${role} to ${JSON.stringify(route)}, which is neither default nor an allowed route`)
@@ -202,7 +207,7 @@ function parseReplies(value: unknown, routes: Readonly<Record<string, RouteConfi
     throw new TypeError(`${name}: replies are mode, routeId and executorDigestEnv`)
   }
   if (value.mode !== 'service') throw new TypeError(`${name}: replies.mode must be service`)
-  if (typeof value.routeId !== 'string' || !Object.hasOwn(routes, value.routeId)) {
+  if (typeof value.routeId !== 'string' || value.routeId === INTERACTIVE_ROUTE || !Object.hasOwn(routes, value.routeId)) {
     throw new TypeError(`${name}: replies.routeId must be one of this unit's routes`)
   }
   if (typeof value.executorDigestEnv !== 'string' || !ENV_NAME.test(value.executorDigestEnv)) {
@@ -293,6 +298,7 @@ export function parseConfig(config: unknown): ControlBridgeConfig {
     roleRoutes: parseRoleRoutes(raw.roleRoutes, routes),
     sources: parseSources(raw.sources),
     replies: parseReplies(raw.replies, routes),
+    interactive: parseInteractiveConfig(raw.interactive),
   }
 }
 
@@ -346,6 +352,7 @@ export function apply(ctx: Context, config: unknown): void {
     research: researchSources(settings.sources),
     replies: null, // The native child composition is not qualified; only service mode may run, when configured.
     replyService: replyServiceSettings(settings.replies, settings.routes, process.env, log, loadedClosure),
+    interactive: interactiveSettings(settings.interactive, settings.routes[INTERACTIVE_ROUTE], process.env, loadedClosure),
     log,
   })
   current = bridge

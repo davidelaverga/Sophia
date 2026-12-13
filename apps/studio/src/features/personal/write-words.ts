@@ -12,6 +12,13 @@ export const movedOn = (err: unknown): boolean => err instanceof ApiError && MOV
 /** Refused because the space was erased since this page read it: what was read is from before the erasure. */
 export const refusedAsErased = (err: unknown): boolean => err instanceof ApiError && err.code === 'request_erased'
 
+/** The Personal API's definitive refusal to keep a message when no companion can answer. */
+export const refusedAsUnavailable = (err: unknown): boolean =>
+  err instanceof ApiError &&
+  err.status === 503 &&
+  err.code === 'unavailable' &&
+  err.message === 'Sophia can’t answer here yet. Nothing was kept.'
+
 /** The space is read again after this failure: it moved on, or no answer came back and it may have changed. */
 export const readsAgain = (err: unknown): boolean =>
   movedOn(err) || (err instanceof ApiError && err.code === 'outcome_unknown')

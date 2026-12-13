@@ -47,3 +47,13 @@ Changed files: Studio only.
   - The narrow float (`.call-afloat`) and its notes above it are new CSS, not seen in a browser yet.
 - **Conflicts.** This touches `SignedIn.tsx` beside #631 (hide-while-sharing). Whichever lands second needs a small
   merge.
+
+## After CI's first run (2026-12-13)
+
+- The new test failed at «nothing ended, so nothing is said»: one toast was up. It was the join's own notice
+  (lock-notice-on-join.md, «Your personal space locked, …»), shown for 8 s when `inCallAtHome` joins with an open
+  padlock and still up when Research notes opens. The test now leaves that notice out, as the call-rejoin test in the
+  same file already did; both read one `JOIN_NOTICE`.
+- Part 2's two time-outs (`melih-pilot-fixtures.spec.ts:84`, `room-chat-replies.spec.ts:458`) are main's multi-reload
+  journeys, given time on main by `ae88c7f0a`; main is merged in.
+- Still not run here: Opera is open on Luis's machine, so Playwright waits for CI.

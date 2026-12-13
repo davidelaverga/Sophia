@@ -205,6 +205,7 @@ const LOBBY_CHANGES = ['knock', 'admit', 'deny', 'block', 'unblock']
 const TASK_SUMMARIES = [
   'draft_brief',
   'research',
+  'native_interactive',
   'waiting',
   'running',
   'result_ready',

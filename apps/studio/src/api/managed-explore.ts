@@ -156,15 +156,9 @@ const parsePermit = (value: unknown) => ({
   manifestSha256: digest(field(value, 'manifestSha256')),
   entrySha256: digest(field(value, 'entrySha256')),
 })
-const readStart = (value: unknown) => ({ sessionId: text(field(value, 'sessionId')) })
 const readTurn = (value: unknown) => ({ turnId: text(field(value, 'turnId')) })
 const readRevision = (value: unknown) => ({ revision: integer(field(value, 'revision')) })
 
-export const parseExploreStart = (value: unknown) => ({
-  seedEntryId: text(field(value, 'seedEntryId')),
-  expectedSeedRevision: integer(field(value, 'expectedSeedRevision')),
-  routeId: text(field(value, 'routeId')),
-})
 const parseExploreTurn = (value: unknown) => {
   const directionId = field(value, 'directionId')
   const parentVersionId = field(value, 'parentVersionId')
@@ -193,11 +187,17 @@ export type ExploreVersion = ReturnType<typeof parseVersion>
 export type ExploreTurn = ReturnType<typeof parseTurn>
 export type ExploreDirection = ReturnType<typeof parseDirection>
 export type ExploreApproval = ReturnType<typeof parseApproval>
-export type ExploreStart = ReturnType<typeof parseExploreStart>
-export type ExploreAction =
-  | { type: 'turn'; body: ReturnType<typeof parseExploreTurn> }
+export type ExploreReviewAction =
   | { type: 'select'; body: ReturnType<typeof parseExploreDirection> }
   | { type: 'approve'; body: ReturnType<typeof parseExploreApproval> }
+
+export type ExploreAction = ExploreReviewAction | { type: 'turn'; body: ReturnType<typeof parseExploreTurn> }
+
+export function parseExploreReviewAction(value: unknown): ExploreReviewAction {
+  const action = parseExploreAction(value)
+  if (action.type === 'turn') throw invalid()
+  return action
+}
 
 export function parseExploreAction(value: unknown): ExploreAction {
   const type = choice(field(value, 'type'), ['turn', 'select', 'approve'])
@@ -234,9 +234,6 @@ export const getExplorePreflight = (
     parsePreflight,
   )
 
-export const startExplore = ({ projectId, token }: ExploreScope, body: ExploreStart, key: string) =>
-  callApi(`${base(projectId)}/sessions`, { token, body, key }, readStart)
-
 export async function getExploreSession({ projectId, token }: ExploreScope, sessionId: string, signal: AbortSignal) {
   const session = await callApi(
     sessionPath(projectId, sessionId),
@@ -247,17 +244,22 @@ export async function getExploreSession({ projectId, token }: ExploreScope, sess
   return session
 }
 
+export const getExploreTurnReceipt = ({ projectId, token }: ExploreScope, sessionId: string, key: string) =>
+  callApi(
+    `${sessionPath(projectId, sessionId)}/turn-receipt`,
+    { method: 'GET', token, headers: { 'idempotency-key': key }, memberRead: true },
+    readTurn,
+  )
+
 export async function sendExploreAction(
   { projectId, token }: ExploreScope,
   sessionId: string,
-  action: ExploreAction,
+  action: ExploreReviewAction,
   key: string,
 ) {
   const path = sessionPath(projectId, sessionId)
   const init = { token, key, body: action.body }
   switch (action.type) {
-    case 'turn':
-      return callApi(`${path}/turns`, init, readTurn)
     case 'select':
       return callApi(`${path}/direction-selection`, init, readRevision)
     case 'approve':

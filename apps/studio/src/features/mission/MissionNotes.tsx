@@ -100,8 +100,8 @@ function Note({ entry, ctx, projectId, identity, me, names, onEditing, exploreNo
   const actions = noteActions(ctx, entry, me)
   return (
     <li className="mission-note">
+      {/* Its kind is its section's heading (NewestNotes), said once: no tag repeats it on each note. */}
       <span className="mission-note-meta">
-        <Tag tone="lav">{ENTRY_KIND[entry.kind]}</Tag>
         <span className="muted">
           {EPISTEMIC[entry.epistemic]} · {wording(entry)} ·{' '}
           {authorLabel(entry.actorId, me, names, entry.authorName ?? null)}

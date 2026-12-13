@@ -29,6 +29,7 @@ interface PanelProps {
   opener: Panel | null
   /** A tab inside the panel, its Close or Esc. */
   onOpen: (panel: Panel | null) => void
+  onClose?: () => void
   chat: ReactNode
   /** Everyone in the call, with an admin's acts on each (host-controls.md). */
   people: ReactNode
@@ -116,7 +117,7 @@ function usePanelTop(open: Panel | null, top: RefObject<HTMLElement | null>) {
   }, [open, top])
 }
 
-export function SidePanel({ open, opener, onOpen, chat, people, brief, call, note }: PanelProps) {
+export function SidePanel({ open, opener, onOpen, onClose, chat, people, brief, call, note }: PanelProps) {
   const body: Record<Panel, ReactNode> = { chat, people, brief }
   const panel = useRef<HTMLElement>(null)
   const top = useRef<HTMLDivElement>(null)
@@ -138,7 +139,7 @@ export function SidePanel({ open, opener, onOpen, chat, people, brief, call, not
       }}
     >
       <div ref={top} className="side-panel-top">
-        <PanelHead open={open} onOpen={onOpen} />
+        <PanelHead open={open} onOpen={onOpen} onClose={onClose ?? (() => onOpen(null))} />
         {/* Its own row, which wraps: the head keeps its tabs and Close whatever is on (a phone's 390 px). */}
         <div className="side-panel-call">{call}</div>
         {/* For the eye only: the dock's own note, still in the accessibility tree under the panel, is announced. */}
@@ -165,7 +166,7 @@ export function SidePanel({ open, opener, onOpen, chat, people, brief, call, not
 }
 
 /** The panel's tabs (arrow keys move between them) and its Close. */
-function PanelHead({ open, onOpen }: Pick<PanelProps, 'open' | 'onOpen'>) {
+function PanelHead({ open, onOpen, onClose }: Pick<PanelProps, 'open' | 'onOpen' | 'onClose'>) {
   return (
     <header className="side-panel-head">
       {open && (
@@ -178,7 +179,9 @@ function PanelHead({ open, onOpen }: Pick<PanelProps, 'open' | 'onOpen'>) {
           idFor={(p) => `side-tab-${p}`}
         />
       )}
-      <button type="button" className="round has-tip" aria-label="Close" onClick={() => onOpen(null)}>
+      <button type="button" className="round has-tip side-panel-close" onClick={onClose}>
+        <span className="sr-only side-panel-close-name">Close</span>
+        <span className="side-panel-room-name">Show Sophia’s room</span>
         <Icon name="close" />
         <Tip label="Close" keys="Esc" side="bottom" align="end" />
       </button>
@@ -188,6 +191,7 @@ function PanelHead({ open, onOpen }: Pick<PanelProps, 'open' | 'onOpen'>) {
 
 interface ToggleProps {
   open: Panel | null
+  briefReturn?: string | undefined
   /** Opens this panel, swaps to it, or closes it when it is the one open (useRoomPanel). */
   onToggle: (panel: Panel) => void
   /** New messages since the chat was last in view. */
@@ -202,12 +206,12 @@ const ICON: Record<Panel, IconName> = { chat: 'chat', people: 'people', brief: '
 const KEY: Record<Panel, string> = { chat: 'C', people: 'P', brief: 'B' }
 
 /** The stage's corner: the chat and the brief, each a toggle, with a dot for what is new. */
-export function PanelToggles({ open, onToggle, unread, updated, peek = null }: ToggleProps) {
+export function PanelToggles({ open, onToggle, unread, updated, peek = null, briefReturn }: ToggleProps) {
   const dot: Record<Panel, boolean> = { chat: unread, people: false, brief: updated }
   return (
     <>
       <ChatPeek peek={peek} onOpen={() => onToggle('chat')} />
-      <TogglesRow open={open} onToggle={onToggle} dot={dot} />
+      <TogglesRow open={open} onToggle={onToggle} dot={dot} briefReturn={briefReturn} />
     </>
   )
 }
@@ -230,24 +234,33 @@ function ChatPeek({ peek, onOpen }: { peek: Peek | null; onOpen: () => void }) {
   )
 }
 
-function TogglesRow({ open, onToggle, dot }: Pick<ToggleProps, 'open' | 'onToggle'> & { dot: Record<Panel, boolean> }) {
+function TogglesRow({
+  open,
+  onToggle,
+  dot,
+  briefReturn,
+}: Pick<ToggleProps, 'open' | 'onToggle' | 'briefReturn'> & { dot: Record<Panel, boolean> }) {
   return (
     <div className="panel-toggles">
-      {PANELS.map((p) => (
-        <button
-          key={p}
-          type="button"
-          className="round has-tip"
-          data-panel={p}
-          aria-pressed={open === p}
-          aria-label={dot[p] ? `${PANEL_TITLE[p]}, something new` : PANEL_TITLE[p]}
-          onClick={() => onToggle(p)}
-        >
-          <Icon name={ICON[p]} />
-          {dot[p] && <span className="toggle-dot" aria-hidden />}
-          <Tip label={PANEL_TITLE[p]} keys={KEY[p]} side="top" align="end" />
-        </button>
-      ))}
+      {PANELS.map((p) => {
+        const back = p === 'brief' && open === null ? briefReturn : undefined
+        return (
+          <button
+            key={p}
+            type="button"
+            className={back ? 'round native-preview-return' : 'round has-tip'}
+            data-panel={p}
+            aria-pressed={back ? undefined : open === p}
+            aria-label={back ?? (dot[p] ? `${PANEL_TITLE[p]}, something new` : PANEL_TITLE[p])}
+            onClick={() => onToggle(p)}
+          >
+            <Icon name={ICON[p]} />
+            {back && <span>{back}</span>}
+            {dot[p] && <span className="toggle-dot" aria-hidden />}
+            {!back && <Tip label={PANEL_TITLE[p]} keys={KEY[p]} side="top" align="end" />}
+          </button>
+        )
+      })}
     </div>
   )
 }

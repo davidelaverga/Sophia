@@ -9,9 +9,9 @@
 -- * Each refusal is one bounded row per owner, input, decision and epoch; no reservation, binding or decision follows.
 BEGIN;
 -- The synthetic payers, written as the migration owner (as an operator would): one admitted for each owner.
-INSERT INTO sophia.personal_companion_payers(payer,owner_id,allowance_micros)
- VALUES('sql-102-payer','00000000-0000-0000-0000-00000000102a',1000000000),
-  ('sql-102-other','00000000-0000-0000-0000-00000000102b',1000000000);
+INSERT INTO sophia.personal_companion_payers(payer,owner_id,allowance_micros,new_dispatch_held)
+ VALUES('sql-102-payer','00000000-0000-0000-0000-00000000102a',1000000000,false),
+  ('sql-102-other','00000000-0000-0000-0000-00000000102b',1000000000,false);
 CREATE TEMP TABLE q102(k text PRIMARY KEY, v jsonb) ON COMMIT DROP;
 INSERT INTO q102 VALUES('profile',jsonb_build_object('version',1,'owner','00000000-0000-0000-0000-00000000102a',
  'payer','sql-102-payer','routeId','sql-102-route','roleDigest','sha256:'||repeat('a',64),

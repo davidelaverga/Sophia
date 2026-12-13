@@ -10,8 +10,8 @@
 --   reason; admitted (C3) or refused-and-remembered (C3'), or cancelled (C4: its turn stays recorded).
 -- * Revisions, replay, path binding, another owner, seq 100, the log's cursor, the view and the erasure.
 BEGIN;
-INSERT INTO sophia.personal_companion_payers(payer,owner_id,allowance_micros)
- VALUES('sql-103-payer','00000000-0000-0000-0000-00000000103a',1000000000);
+INSERT INTO sophia.personal_companion_payers(payer,owner_id,allowance_micros,new_dispatch_held)
+ VALUES('sql-103-payer','00000000-0000-0000-0000-00000000103a',1000000000,false);
 CREATE TEMP TABLE q103(k text PRIMARY KEY, v jsonb) ON COMMIT DROP;
 INSERT INTO q103 VALUES('profile',jsonb_build_object('version',1,'owner','00000000-0000-0000-0000-00000000103a',
  'payer','sql-103-payer','routeId','sql-103-route','roleDigest','sha256:'||repeat('a',64),
@@ -328,8 +328,8 @@ BEGIN
  INSERT INTO q103 VALUES('cap',jsonb_build_object('input',i));
 END $$;
 RESET ROLE;
-INSERT INTO sophia.personal_companion_payers(payer,owner_id,allowance_micros)
- VALUES('sql-103-later','00000000-0000-0000-0000-00000000103a',1000000000);
+INSERT INTO sophia.personal_companion_payers(payer,owner_id,allowance_micros,new_dispatch_held)
+ VALUES('sql-103-later','00000000-0000-0000-0000-00000000103a',1000000000,false);
 SET LOCAL ROLE sophia_api;
 DO $$ DECLARE i uuid:=(SELECT (v->>'input')::uuid FROM q103 WHERE k='cap'); r jsonb; rc jsonb;
 BEGIN

@@ -82,6 +82,8 @@ test('synthetic Knowledge · v1 stays selected through publication and its link 
 })
 
 test('synthetic Knowledge · an explicitly selected v2 link reopens and reloads v2', async ({ page, baseURL }) => {
+  // Four Studio document loads share the journey budget. Passage and focus assertions keep their default deadline.
+  test.setTimeout(60_000)
   await publishWhileV1Selected(page, appOrigin(baseURL))
   const v1Address = page.url()
   await showV2(page)

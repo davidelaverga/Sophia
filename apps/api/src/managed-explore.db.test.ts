@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { after, before, it } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { FastifyInstance } from 'fastify'
@@ -16,10 +17,14 @@ import type {
   MissionReceipt,
 } from '@sophia/contracts'
 import {
+  claimManagedExploreDispatch,
   createPool,
+  prepareManagedExploreDispatch,
+  recordManagedExploreDispatch,
   markManagedExplorePreviewServed,
   readSnapshot,
   recordManagedExploreWorkerReadiness,
+  recordMissionEntry,
   shownReach,
   startExchange,
   withActor,
@@ -60,7 +65,7 @@ async function token(actor: string): Promise<string> {
 }
 
 before(async () => {
-  db = await createTestDatabase()
+  db = await createTestDatabase(undefined, { throughMigration: '0147' })
   pool = createPool(db.apiUrl)
   owner = createPool(db.ownerUrl)
   await owner.query('UPDATE sophia.managed_explore_pilot_budget SET cap_micros=100000000 WHERE singleton')
@@ -308,7 +313,7 @@ it('uses a real saved voice note and atomically admits one authorized start acro
   await addGrant(projectId)
   assert.equal((await request(preflight, { server: off })).statusCode, 503)
   assert.equal((await off.inject('/ready')).statusCode, 200)
-  assert.equal((await app.inject('/ready')).statusCode, 200)
+  assert.equal((await app.inject('/ready')).statusCode, 503)
   assert.equal((await request(preflight, { actor: editor })).statusCode, 503)
   assert.equal((await request(preflight, { actor: viewer })).statusCode, 503)
   assert.equal((await request(preflight.replace(/=\d+$/, '=9007199254740992'))).statusCode, 422)
@@ -650,3 +655,175 @@ it('serializes the scoped funding observation only after the founder preflight o
     await configured.close()
   }
 })
+
+async function legacySpendFixture(route: string) {
+  const { projectId } = await seedProject(db.ownerUrl, { admin, editors: [founder] })
+  const note = await recordVoiceNote(projectId)
+  assert.ok(note.entryId)
+  await addGrant(projectId, route)
+  const root = `/api/v1/projects/${projectId}/explore`
+  const key = randomUUID()
+  const payload = { seedEntryId: note.entryId, expectedSeedRevision: note.ledgerRevision, routeId: route }
+  const created = await request(`${root}/sessions`, { payload, key })
+  assert.equal(created.statusCode, 202, created.body)
+  const { sessionId } = created.json<ManagedExploreStartReceipt>()
+  const scope = { ...workerRoute, routeId: route, workerId: 'mixed-worker-fixture', leaseSeconds: 60, allowSend: true }
+  const preflight = `${root}/preflight?seedEntryId=${note.entryId}&expectedSeedRevision=${note.ledgerRevision}`
+  return { projectId, scope, sessionId, root, preflight, payload, key }
+}
+
+it('closes best-effort funding at normal entry and after provider route rotation', async () => {
+  const prior = await legacySpendFixture('cash-policy-existing')
+  const possible = await legacySpendFixture('cash-policy-possible')
+  const pending = await legacySpendFixture('cash-policy-queued')
+  const existing = await claimManagedExploreDispatch(worker, prior.scope)
+  const unknown = await claimManagedExploreDispatch(worker, possible.scope)
+  assert.ok(existing)
+  assert.ok(unknown)
+  const create = await prepareManagedExploreDispatch(worker, existing, { kind: 'create' })
+  assert.equal(create.kind, 'create')
+  assert.equal((await prepareManagedExploreDispatch(worker, unknown, { kind: 'create' })).kind, 'create')
+  await recordManagedExploreDispatch(worker, existing, {
+    kind: 'created',
+    operationId: existing.createOperationId,
+    providerSessionId: 'sess_existing',
+    environmentId: 'env_existing',
+    model: existing.model,
+    sessionLimitCents: existing.sessionLimitCents,
+    networkAccess: 'disabled',
+  })
+  await recordManagedExploreDispatch(worker, existing, {
+    kind: 'environment',
+    providerSessionId: 'sess_existing',
+    environmentId: 'env_existing',
+    status: 'ready',
+  })
+  const turns = `${prior.root}/sessions/${prior.sessionId}/turns`
+  const current = (await request(`${prior.root}/sessions/${prior.sessionId}`)).json<ManagedExploreSession>()
+  const payload = { kind: 'text', instruction: 'A prior continuation.', expectedSessionRevision: current.revision }
+  const key = randomUUID()
+  const priorTurn = await request(turns, { payload, key })
+  assert.equal(priorTurn.statusCode, 202, priorTurn.body)
+  const migration = await readFile('db/migrations/0151_managed_explore_openai_spend_policy.sql', 'utf8')
+  const migrating = await owner.connect()
+  try {
+    await assert.rejects(migrating.query(migration), {
+      code: '55000',
+      message: 'Drain Managed Explore send leases before applying the OpenAI spend policy',
+    })
+    await migrating.query('ROLLBACK')
+  } finally {
+    migrating.release()
+  }
+  await owner.query("UPDATE sophia.outbox SET lease_until=clock_timestamp()-interval '1 second' WHERE id=ANY($1)", [
+    [existing.outboxId, unknown.outboxId],
+  ])
+  await owner.query(migration)
+  assert.equal((await app.inject('/ready')).statusCode, 200)
+  const replay = await request(turns, { payload, key })
+  assert.equal(replay.statusCode, 202, replay.body)
+  assert.deepEqual(replay.json(), priorTurn.json())
+  await verifyReadOnlyReceipt(prior, possible, key, priorTurn.json<ManagedExploreTurnReceipt>())
+
+  const observed = await claimManagedExploreDispatch(worker, { ...possible.scope, allowSend: false })
+  assert.ok(observed)
+  assert.deepEqual(await prepareManagedExploreDispatch(worker, observed, { kind: 'create' }), { kind: 'observe' })
+  const noEvent = await claimManagedExploreDispatch(worker, prior.scope)
+  assert.ok(noEvent)
+  assert.deepEqual(await prepareManagedExploreDispatch(worker, noEvent, { kind: 'event', predecessorRootId: null }), {
+    kind: 'denied',
+    reason: 'funding_unavailable',
+  })
+  await proveClosedProviderRoute(prior)
+  const queued = await claimManagedExploreDispatch(worker, pending.scope)
+  assert.equal(queued?.sessionId, pending.sessionId)
+  assert.ok(queued)
+  assert.deepEqual(await prepareManagedExploreDispatch(worker, queued, { kind: 'create' }), {
+    kind: 'denied',
+    reason: 'funding_unavailable',
+  })
+  assert.equal(await claimManagedExploreDispatch(worker, pending.scope), null)
+})
+
+async function verifyReadOnlyReceipt(
+  prior: Awaited<ReturnType<typeof legacySpendFixture>>,
+  other: Awaited<ReturnType<typeof legacySpendFixture>>,
+  key: string,
+  expected: ManagedExploreTurnReceipt,
+) {
+  const receiptPath = `${prior.root}/sessions/${prior.sessionId}/turn-receipt`
+  const recovered = await request(receiptPath, { key })
+  assert.equal(recovered.statusCode, 200, recovered.body)
+  assert.equal(recovered.headers['cache-control'], 'private, no-store')
+  assert.deepEqual(recovered.json(), expected)
+  assert.equal((await request(receiptPath)).statusCode, 404)
+  assert.equal((await request(receiptPath, { key: prior.key })).statusCode, 404)
+  assert.equal((await request(receiptPath, { actor: editor, key })).statusCode, 404)
+  assert.equal((await request(`${other.root}/sessions/${other.sessionId}/turn-receipt`, { key })).statusCode, 404)
+}
+
+async function proveClosedProviderRoute({
+  projectId,
+  sessionId,
+  root,
+  preflight,
+  payload,
+  key,
+}: Awaited<ReturnType<typeof legacySpendFixture>>) {
+  const refreshed = {
+    ...workerRoute,
+    routeId: 'cash-policy-relinked',
+    providerOrg: 'different-org',
+    providerProject: 'different-project',
+    credentialGeneration: 2,
+  }
+  await owner.query(
+    `UPDATE sophia.managed_explore_grants SET revision=revision+1,route_id=$2,provider_org=$3,
+      provider_project=$4,credential_generation=$5,per_session_micros=20000 WHERE project_id=$1`,
+    [projectId, refreshed.routeId, refreshed.providerOrg, refreshed.providerProject, refreshed.credentialGeneration],
+  )
+  await recordManagedExploreWorkerReadiness(worker, refreshed, workerInstance, true)
+  await assert.rejects(
+    owner.query('UPDATE sophia.managed_explore_grants SET enabled=true WHERE project_id=$1', [projectId]),
+    { code: '23514', constraint: 'managed_explore_openai_agents_hard_spend_required' },
+  )
+  const original = await request(preflight)
+  assert.equal(original.statusCode, 200, original.body)
+  assert.equal(original.json<ManagedExplorePreflight>().funding.paidWorkStatus, 'hard_spend_boundary_unverified')
+  const receipt = await request(`${root}/sessions`, { payload, key })
+  assert.equal(receipt.statusCode, 202, receipt.body)
+  assert.deepEqual(receipt.json(), { sessionId })
+
+  const newNote = await withActor(pool, founder, 'write', (c) =>
+    recordMissionEntry(c, projectId, randomUUID(), {
+      kind: 'expectation',
+      epistemic: 'reported',
+      text: 'A second saved Brief after the payer scope changed.',
+    }),
+  )
+  assert.ok(newNote.entryId)
+  const next = {
+    seedEntryId: newNote.entryId,
+    expectedSeedRevision: newNote.ledgerRevision,
+    routeId: refreshed.routeId,
+  }
+  const nextPreflight = `${root}/preflight?seedEntryId=${next.seedEntryId}&expectedSeedRevision=${next.expectedSeedRevision}`
+  assert.equal((await request(nextPreflight)).statusCode, 503)
+  assert.equal((await request(`${root}/sessions`, { payload: next })).statusCode, 503)
+  const saved = await request(`${root}/sessions/${sessionId}`)
+  assert.equal(saved.statusCode, 200, saved.body)
+  const revision = saved.json<ManagedExploreSession>().revision
+  assert.equal(
+    (
+      await request(`${root}/sessions/${sessionId}/turns`, {
+        payload: { kind: 'text', instruction: 'Future work is closed.', expectedSessionRevision: revision },
+      })
+    ).statusCode,
+    503,
+  )
+  const { rows } = await owner.query(
+    `SELECT count(*)::int AS count FROM sophia.outbox WHERE project_id=$1 AND destination='managed_explore.turn'`,
+    [projectId],
+  )
+  assert.deepEqual(rows, [{ count: 2 }])
+}
