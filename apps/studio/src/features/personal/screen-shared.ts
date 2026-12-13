@@ -1,14 +1,16 @@
 // Which tabs of this browser share a screen from a call (hide-while-sharing.md): while one does, the personal space is
 // hidden in every tab, since that screen may show it. Each tab says on one BroadcastChannel when its call's screen share
 // goes on or off, and off as the page goes away. A tab that opens asks who shares, and so does one that comes back into
-// sight; a tab that doesn't answer within ANSWER_MS is dropped (it went away without a word). Until then it still counts,
-// so the space never shows for a moment while a share runs. A tab that opens counts as shared until its first question
-// had that time to be answered: the answers come later than its first read (Codex P1 on #631). Without a
-// BroadcastChannel only this tab's share is known.
+// sight. A tab that opens counts as shared until its first question had ANSWER_MS to be answered: the answers come later
+// than its first read (Codex P1 on #631). A share heard of is let go only when its tab says it stopped, or on a reliable
+// sign that the tab is gone: while it shares, a tab holds a Web Lock that the browser releases if the page goes away
+// without a word. A tab too busy to answer in time still captures its screen, so a missed answer alone drops nothing
+// (Codex P1 on #631); where the browser can't tell, the share is kept. Without a BroadcastChannel only this tab's share
+// is known.
 
 const CHANNEL = 'sophia.screen.v1'
 
-/** How long the tabs have to answer «who shares?» before one that said it shares is taken to be gone. */
+/** How long the tabs have to answer «who shares?» before a silent one's lock is read (and a new tab's space may show). */
 export const ANSWER_MS = 400
 
 /** As much of a BroadcastChannel as this reads. A BroadcastChannel takes no target origin: it reaches this origin. */
@@ -26,6 +28,10 @@ export interface ScreenEnv {
   /** The page comes back into sight, or back from the back-forward cache. */
   onBack: (fn: () => void) => void
   later: (fn: () => void, ms: number) => void
+  /** This tab holds its share's lock (`on`), or lets it go; the browser lets it go too if the page dies. */
+  hold: (on: boolean) => void
+  /** Whether that tab still holds its share's lock: true when the browser can't tell, so the share is kept. */
+  alive: (tab: string, answer: (alive: boolean) => void) => void
 }
 
 interface Said {
@@ -73,7 +79,7 @@ function hear(known: Known, me: string, ch: ScreenChannel, data: unknown) {
   if (had !== data.sharing) known.told()
 }
 
-/** Ask who shares (saying so first when this tab does); a sharing tab that doesn't answer in time is dropped. */
+/** Ask who shares (saying so first when this tab does); a sharing tab that doesn't answer in time has its lock read. */
 function ask(known: Known, env: ScreenEnv, ch: ScreenChannel) {
   const round = new Set<string>()
   known.answered = round
@@ -84,9 +90,13 @@ function ask(known: Known, env: ScreenEnv, ch: ScreenChannel) {
     known.answered = null
     const asked = known.asking
     known.asking = false
-    const gone = [...known.others].filter((tab) => !round.has(tab))
-    for (const tab of gone) known.others.delete(tab)
-    if (gone.length > 0 || asked) known.told()
+    const silent = [...known.others].filter((tab) => !round.has(tab))
+    // Silent is not gone: the share counts until its lock says the tab went away.
+    for (const tab of silent)
+      env.alive(tab, (alive) => {
+        if (!alive && known.others.delete(tab)) known.told()
+      })
+    if (asked) known.told()
   }, ANSWER_MS)
 }
 
@@ -113,9 +123,14 @@ export function screenTabs(env: ScreenEnv) {
     if (!ch) return null
     ch.addEventListener('message', (e) => hear(known, env.id, ch, e.data))
     env.onLeave(() => {
-      if (known.mine) post(ch, { tab: env.id, sharing: false })
+      if (!known.mine) return
+      post(ch, { tab: env.id, sharing: false })
+      env.hold(false)
     })
-    env.onBack(() => ask(known, env, ch))
+    env.onBack(() => {
+      if (known.mine) env.hold(true)
+      ask(known, env, ch)
+    })
     known.asking = true
     ask(known, env, ch)
     return ch
@@ -126,6 +141,7 @@ export function screenTabs(env: ScreenEnv) {
       const ch = opened()
       if (known.mine === on) return
       known.mine = on
+      env.hold(on)
       if (ch) post(ch, { tab: env.id, sharing: on })
       known.told()
     },
@@ -145,9 +161,44 @@ export function screenTabs(env: ScreenEnv) {
 
 export type ScreenTabs = ReturnType<typeof screenTabs>
 
-/** This browser's tabs: a BroadcastChannel where there is one. */
+/** A tab's share lock, by the tab's name on the channel. */
+const lockOf = (tab: string) => `${CHANNEL}.${tab}`
+
+/** The Web Locks of this browser, where the page may use them (a secure context), as draft.ts reads them. */
+const webLocks = (): LockManager | undefined => (typeof navigator === 'undefined' ? undefined : navigator.locks)
+
+/** Holds the Web Lock `name` while asked to: a request in flight that is no longer wanted lets it go as it comes. */
+function lockWhile(name: string): (on: boolean) => void {
+  let wanted = false
+  let running = false
+  let release: (() => void) | null = null
+  const take = (locks: LockManager) => {
+    running = true
+    const held = () =>
+      wanted
+        ? new Promise<void>((done) => {
+            release = done
+          })
+        : undefined
+    void locks.request(name, held).finally(() => {
+      running = false
+      release = null
+      if (wanted) take(locks)
+    })
+  }
+  return (on) => {
+    wanted = on
+    if (!on) release?.()
+    const locks = webLocks()
+    if (on && !running && locks) take(locks)
+  }
+}
+
+const TAB = crypto.randomUUID()
+
+/** This browser's tabs: a BroadcastChannel where there is one, and Web Locks to know a silent tab is gone. */
 export const browserScreens = screenTabs({
-  id: crypto.randomUUID(),
+  id: TAB,
   open: () => (typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL)),
   onLeave: (fn) => window.addEventListener('pagehide', fn),
   onBack: (fn) => {
@@ -160,5 +211,14 @@ export const browserScreens = screenTabs({
   },
   later: (fn, ms) => {
     setTimeout(fn, ms)
+  },
+  hold: lockWhile(lockOf(TAB)),
+  alive: (tab, answer) => {
+    const locks = webLocks()
+    if (!locks) return answer(true)
+    locks.query().then(
+      ({ held = [] }) => answer(held.some((lock) => lock.name === lockOf(tab))),
+      () => answer(true),
+    )
   },
 })

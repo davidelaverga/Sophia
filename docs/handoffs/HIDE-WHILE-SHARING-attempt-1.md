@@ -78,3 +78,28 @@ Changed files: Studio only.
     limit) and the hidden lines went.
   - The `asking` window itself (the first 400 ms) couldn't be seen from outside the page. Its wording is the unit tests'.
 - Still not run here: the e2e specs (Opera is open). The light theme.
+
+## Codex's P1 on a slow sharing tab (2026-12-13, second round)
+
+- **A missed answer dropped a share that was still running.** A sharing tab whose main thread was held up past
+  `ANSWER_MS` was taken to be gone when another tab came back into sight, so that tab read and showed the space while
+  the screen was still captured. A share heard of is now let go only when its tab says it stopped, or on a reliable
+  sign that the tab is gone. While it shares, a tab holds a Web Lock (`sophia.screen.v1.<tab>`), which the browser
+  releases if the page dies, and a silent tab's share is dropped only once `navigator.locks.query()` no longer lists
+  that lock. Where the browser has no Web Locks, the share is kept; a reload asks afresh. The lock is taken and
+  released as `draft.ts` reads Web Locks. A request still in flight that is no longer wanted lets the lock go as it
+  comes.
+- `screen-shared.test.ts` has three new cases:
+  - a tab too busy to hear anything keeps the space hidden while it holds its lock, its late answer keeps it, and its
+    stop lets the space show;
+  - without Web Locks, a crashed tab's share is kept and a fresh tab hears none;
+  - the crash case now drops the share because its lock is gone.
+
+  A control mutant that drops every silent tab, as before, fails 2 cases.
+- In the desktop app's pane, against `vite.app.config.ts`:
+  - Tab 1 shared its screen in Fixture project's room, and `navigator.locks.query()` listed its lock.
+  - Tab 2 on Home asked again (its page made visible) while tab 1's main thread was held for 2.5 s. Tab 1's answer
+    came 2505 ms after the question.
+  - For the 4 s sampled every 100 ms, Home kept both «Hidden while you share your screen» lines, and no
+    `/api/v1/personal` read was asked.
+- Lint, the Studio's types and Prettier clean; Studio unit tests 2800 of 2802 (the 2 Windows-only failures as before).

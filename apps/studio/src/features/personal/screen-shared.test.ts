@@ -2,22 +2,37 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { ANSWER_MS, screenTabs, type ScreenChannel } from './screen-shared.ts'
 
+interface Tab {
+  heard: ((e: { data: unknown }) => void)[]
+  gone: boolean
+  /** Its main thread is held up: what reaches it waits in `backlog` until it is free. */
+  busy: boolean
+  backlog: unknown[]
+}
+
 /**
  * One browser's tabs, in the check's hands: what a tab posts reaches every other tab; time moves when told. `queued`:
  * a post arrives only when the check delivers it, later than the read after it, as a real BroadcastChannel's does.
+ * `locks: false`: a browser without Web Locks, which can't tell whether a silent tab is gone.
  */
-function browser({ queued = false } = {}) {
-  const tabs: { heard: ((e: { data: unknown }) => void)[]; gone: boolean }[] = []
+function browser({ queued = false, locks = true } = {}) {
+  const tabs: Tab[] = []
+  /** The share locks held, by tab: the browser lets a tab's go when the tab dies. */
+  const held = new Set<string>()
   let timers: { at: number; fn: () => void }[] = []
   let posts: (() => void)[] = []
   let now = 0
   const tab = (id: string, withChannel = true) => {
-    const me = { heard: [] as ((e: { data: unknown }) => void)[], gone: false }
+    const me: Tab = { heard: [], gone: false, busy: false, backlog: [] }
     const leave: (() => void)[] = []
     const back: (() => void)[] = []
     tabs.push(me)
     const reach = (data: unknown) => {
-      for (const other of tabs) if (other !== me && !other.gone) for (const fn of other.heard) fn({ data })
+      for (const other of tabs) {
+        if (other === me || other.gone) continue
+        if (other.busy) other.backlog.push(data)
+        else for (const fn of other.heard) fn({ data })
+      }
     }
     const channel: ScreenChannel = {
       postMessage: (data) => {
@@ -35,13 +50,31 @@ function browser({ queued = false } = {}) {
       onLeave: (fn) => leave.push(fn),
       onBack: (fn) => back.push(fn),
       later: (fn, ms) => timers.push({ at: now + ms, fn }),
+      hold: (on) => {
+        if (!locks) return
+        if (on) held.add(id)
+        else held.delete(id)
+      },
+      alive: (other, answer) => answer(!locks || held.has(other)),
     })
     return {
       screens,
       leaves: () => leave.forEach((fn) => fn()),
-      /** Gone without a word: a crash. */
+      /** Gone without a word: a crash. The browser lets its lock go. */
       crashes: () => {
         me.gone = true
+        held.delete(id)
+      },
+      /** Too busy to hear anything for a while, its share still running. */
+      busy: () => {
+        me.busy = true
+      },
+      /** Free again: what reached it meanwhile is heard now. */
+      free: () => {
+        me.busy = false
+        const waiting = me.backlog
+        me.backlog = []
+        for (const data of waiting) for (const fn of me.heard) fn({ data })
       },
       comesBack: () => back.forEach((fn) => fn()),
     }
@@ -127,7 +160,7 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
     assert.equal(home.screens.shared(), false)
   })
 
-  it('a sharing tab gone without a word is dropped once a tab back in sight gets no answer, never before', () => {
+  it('a sharing tab gone without a word is dropped once a tab back in sight gets no answer and its lock is gone', () => {
     const b = browser()
     const home = b.tab('home')
     const call = b.tab('call')
@@ -140,6 +173,38 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
     assert.equal(home.screens.shared(), true, 'still waiting for answers: the space never shows for a moment')
     b.wait(1)
     assert.equal(home.screens.shared(), false)
+  })
+
+  it('a sharing tab too busy to answer in time keeps the space hidden while it holds its lock (Codex P1 on #631)', () => {
+    const b = browser()
+    const home = b.tab('home')
+    const call = b.tab('call')
+    b.settled(home, call)
+    call.screens.share(true)
+    call.busy()
+    home.comesBack()
+    b.wait(ANSWER_MS)
+    assert.equal(home.screens.shared(), true, 'silent, not gone: its screen is still captured')
+    call.free()
+    b.wait(ANSWER_MS)
+    assert.equal(home.screens.shared(), true, 'its late answer keeps it')
+    call.screens.share(false)
+    assert.equal(home.screens.shared(), false, 'said stopped: the space may show')
+  })
+
+  it('where the browser can’t tell a silent tab is gone, the share it said is kept', () => {
+    const b = browser({ locks: false })
+    const home = b.tab('home')
+    const call = b.tab('call')
+    b.settled(home, call)
+    call.screens.share(true)
+    call.crashes()
+    home.comesBack()
+    b.wait(ANSWER_MS)
+    assert.equal(home.screens.shared(), true, 'the privacy guard stays: a reload asks afresh')
+    const reloaded = b.tab('home-again')
+    b.settled(reloaded)
+    assert.equal(reloaded.screens.shared(), false, 'nobody answers a fresh tab: no share is heard of')
   })
 
   it('a tab back in sight keeps a share that answers', () => {
