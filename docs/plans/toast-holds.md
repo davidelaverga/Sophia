@@ -47,3 +47,15 @@
 ## Not verified
 
 - A real Tab to a real Undo (the personal space's «kept» notice), a screen reader, a phone.
+
+## After the review (independent reader, 2026-12-13, before the push)
+
+No P1 or P2. Three P3s, all taken:
+
+- A comment line was 192 columns; it is rewrapped.
+- On a touch screen whose main pointer hovers, a tap left `:hover` on the toast, so a new notice, or a blur, could
+  hold it with no leave to come. The pointer is now kept by the toast's own enter and leave, never by `:hover`.
+- A notice that came while the last one's Undo had the focus kept that same button as where its Undo hands the focus
+  back, and the button goes with the toast. It now keeps the last notice's place instead.
+
+Measured in the browser before these changes; lint, types and the unit tests after.
