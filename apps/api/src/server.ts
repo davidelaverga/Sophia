@@ -109,6 +109,13 @@ function founderBuildHandoffFromEnv(): boolean {
   return true
 }
 
+function nativeStaticDesignFromEnv(): boolean {
+  const value = optional('SOPHIA_NATIVE_STATIC_DESIGN')
+  if (value === undefined || value === 'off') return false
+  if (value !== 'on') throw new Error('SOPHIA_NATIVE_STATIC_DESIGN is on, off or unset')
+  return true
+}
+
 const addressedInputs =
   optional('SOPHIA_CONVERSATION_INPUT_ADDRESSING') === 'replay'
     ? 'replay'
@@ -135,6 +142,7 @@ const app = buildApp({
   managedExplore: managedExploreAdmissionsFromEnv(),
   managedExploreAccountSnapshot: managedExploreAccountFromEnv(optional('SOPHIA_MANAGED_EXPLORE_ACCOUNT_SNAPSHOT')),
   founderBuildHandoff: founderBuildHandoffFromEnv(),
+  nativeStaticDesign: nativeStaticDesignFromEnv(),
   managedExplorePreviewOrigin: optional('SOPHIA_MANAGED_EXPLORE_PREVIEW_ORIGIN'),
   ...(mediaBridgeTokenSha256 ? { mediaBridgeTokenSha256 } : {}),
   ...(livekitUrl

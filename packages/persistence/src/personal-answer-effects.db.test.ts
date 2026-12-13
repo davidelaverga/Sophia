@@ -113,7 +113,7 @@ const effects = async (p: Person) => ({
 })
 
 before(async () => {
-  const db = await createTestDatabase(undefined, { assembler: false })
+  const db = await createTestDatabase(undefined, { assembler: false, syntheticPersonalDispatch: true })
   w = {
     db,
     owner: new pg.Pool({ connectionString: db.ownerUrl, max: 4 }),

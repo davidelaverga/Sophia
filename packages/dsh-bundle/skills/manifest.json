@@ -72,6 +72,18 @@
         "gitBlob": "cf27ed13b88c0082228fc5db11fcce9e5516d64a"
       },
       "viewOf": "sophia-visual-critique-v1"
+    },
+    {
+      "id": "sophia-static-workflow-v1",
+      "path": "sophia-static-workflow-v1/SKILL.md",
+      "sha256": "4278997f28084d1de839802695199a28a66e24b708e9ccb9b207d91d4f6bb04a",
+      "source": "docs/coordination/SDD-01/RAVEN_STATIC_WORKFLOW_PARITY.md"
+    },
+    {
+      "id": "sophia-static-workflow-review-v1",
+      "path": "sophia-static-workflow-v1/REVIEW.md",
+      "sha256": "80571a857d6550636d799f4eb9e5b4f2581ab200dc05642a9a8528063df91b7b",
+      "source": "docs/coordination/SDD-01/RAVEN_STATIC_WORKFLOW_PARITY.md"
     }
   ],
   "references": [

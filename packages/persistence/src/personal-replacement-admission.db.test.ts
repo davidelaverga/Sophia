@@ -34,7 +34,7 @@ async function within<T>(label: string, promise: Promise<T>): Promise<T> {
 }
 
 before(async () => {
-  db = await createTestDatabase(undefined, { assembler: false })
+  db = await createTestDatabase(undefined, { assembler: false, syntheticPersonalDispatch: true })
   owner = new pg.Pool({ connectionString: db.ownerUrl, max: 4 })
   api = new pg.Pool({ connectionString: db.apiUrl, max: 4 })
 })

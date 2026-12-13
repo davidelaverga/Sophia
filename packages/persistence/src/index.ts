@@ -295,6 +295,9 @@ export {
 export {
   holdPersonalCompanion,
   personalCompanionAdmitted,
+  lockPersonalTurnAdmission,
+  personalTurnAdmissionAvailable,
+  type PersonalTurnAdmission,
   personalSettledAnswersInstalled,
   readPersonalSettledAnswer,
   reservePersonalAnswer,
@@ -314,6 +317,8 @@ export {
   isPersonalAnswerProfile,
   PERSONAL_ANSWER_V1,
   readPersonalAnswerDecisions,
+  replayPersonalAnswerRetry,
+  replayPersonalAnswerSend,
   retryPersonalAnswerInput,
   sendPersonalAnswerInput,
   type PersonalAnswerDecisionRecord,
@@ -544,6 +549,7 @@ export {
   type ManagedExploreRetainedEntry,
   readManagedExplorePreflight,
   readManagedExploreSession,
+  readManagedExploreTurnReceipt,
   selectManagedExploreDirection,
   startManagedExplore,
 } from './managed-explore.ts'
@@ -579,3 +585,12 @@ export {
 } from './managed-explore-retention.ts'
 export { recordManagedExploreWorkerReadiness } from './managed-explore-worker-readiness.ts'
 export * from './source-bound-work-reply.ts'
+
+export {
+  readNativeInteractive,
+  readNativeInteractivePreflight,
+  runtimeNativeInteractiveContext,
+  runtimeNativeInteractiveReserve,
+  runtimeNativeInteractiveSettle,
+  startNativeInteractive,
+} from './native-interactive.ts'

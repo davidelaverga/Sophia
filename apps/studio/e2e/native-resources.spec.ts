@@ -227,6 +227,8 @@ for (const status of [401, 403, 404]) {
       status === 401 ? 'Your session has ended.' : 'can’t be read with your access',
     )
     await expect(tiles(page)).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Design and conversation' })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Repository coding' })).toHaveCount(0)
     // Never repeated by itself: no read follows the refusal.
     const asked = await page.evaluate(() => window.nativeFixture?.requests.length ?? 0)
     // Fixed wait kept: negative check: no read may follow in this window, and no event marks an absence
@@ -254,26 +256,39 @@ test('a refused token is renewed once, and the read goes on with the new one', a
   expect(subjects.length).toBeLessThanOrEqual(4)
 })
 
-test('failed, unavailable, empty and loading are each their own: none says an empty catalog but empty', async ({
-  page,
-}) => {
+test('failed, unavailable and loading stay distinct without showing catalog choices', async ({ page }) => {
+  const coding = page.getByRole('region', { name: 'Repository coding' })
   await page.goto(`${PAGE}?case=failed`)
   await expect(page.locator('.resources-read')).toHaveText(/Couldn’t read the resources\.\s*Try again/)
+  await expect(coding).toHaveCount(0)
   await page.goto(`${PAGE}?case=unavailable`)
   await expect(page.locator('.resources-read')).toContainText('Resources can’t be read here right now.')
   await expect(page.locator('main')).not.toContainText(/Coming/i)
-  await page.goto(`${PAGE}?case=empty`)
-  await expect(page.locator('main')).toContainText('No tool is enrolled for this project yet.')
-  await expect(view(page).locator('.view-head .count')).toHaveText('0')
-  // How one comes to be listed, and no way offered here that doesn't exist (UX04).
-  await expect(page.locator('main')).toContainText(
-    'Each owner enrolls their own tool from the computer it runs on; Studio doesn’t enroll tools.',
-  )
-  await expect(view(page).getByRole('button')).toHaveCount(0)
-  await expect(view(page).getByRole('link')).toHaveCount(0)
+  await expect(coding).toHaveCount(0)
   await page.goto(`${PAGE}?case=loading`)
   await expect(page.getByText('Reading the resources…')).toBeAttached()
   await expect(view(page).locator('.view-head .count')).toHaveText('–')
+  await expect(view(page)).not.toContainText('No tool is enrolled for this project yet.')
+  await expect(page.getByRole('region', { name: 'Design and conversation' })).toHaveCount(0)
+  await expect(coding).toHaveCount(0)
+})
+
+test('an empty catalog explains enrollment and only offers navigation to the Brief', async ({ page }) => {
+  await page.goto(`${PAGE}?case=empty`)
+  await expect(view(page)).toContainText('No tool is enrolled for this project yet.')
+  await expect(view(page).locator('.view-head .count')).toHaveText('0')
+  await expect(tiles(page)).toHaveCount(0)
+  await expect(view(page)).toContainText(ENROLLMENT)
+  // The only control leads to the project's Brief. There are no enrollment, setup or spending actions.
+  await expect(view(page).getByRole('button')).toHaveText(['Open project Brief'])
+  await expect(view(page).getByRole('link')).toHaveCount(0)
+  await page
+    .getByRole('region', { name: 'Repository coding' })
+    .getByRole('button', { name: 'Open project Brief', exact: true })
+    .click()
+  await expect(page.getByRole('tab', { name: 'Brief', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(view(page)).toHaveCount(0)
+  expect(await page.evaluate(() => window.nativeFixture?.writes)).toEqual([])
 })
 
 test('a read whose owner and reader disagree is a failed read, never rows shown', async ({ page }) => {

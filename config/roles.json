@@ -82,6 +82,17 @@
       "scope": "current authorized project and assignment"
     },
     {
+      "id": "sophia-native-interactive-v1",
+      "model_route": "native-interactive-v1",
+      "effort": null,
+      "tool_allowlist": ["interactive_read_input"],
+      "goal_continuation": false,
+      "raw_host_shell": false,
+      "model_configuration_write": false,
+      "consumer_oauth": false,
+      "scope": "exact accepted Brief sources released to the qualified installation"
+    },
+    {
       "id": "sophia-review-v1",
       "model_route": "native-work",
       "effort": "high",

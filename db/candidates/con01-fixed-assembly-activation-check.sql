@@ -2,8 +2,8 @@
 -- Run with search_path=pg_catalog (for example PGOPTIONS=-csearch_path=pg_catalog).
 -- Every returned row holds the fixed mode's activation; zero rows are required, and so is re-running after any role,
 -- policy, object or privilege change. It grants, revokes and terminates nothing; no migration runner applies it.
--- It sits BESIDE the login route's Q13 check (con01-s3-assembler-activation-check.sql), which is unchanged, stays that
--- route's gate and is not passed by this one. What differs, and why (the stated policy change, not a Q13 result):
+-- The login route remains subject to its own Q13 check (con01-s3-assembler-activation-check.sql).
+-- The fixed route qualifies its separate topology and session cutover:
 -- * There is no execution login to check. Instead no session may act as the assembler at all: it is a bare NOLOGIN
 --   role, a member of nothing, with no member but its recorded D-Q13 creator edge. Its privileges, PUBLIC-derived ones
 --   included (TEMP, routine EXECUTE, CONNECT anywhere), are therefore exercised only inside its eight fixed readers,
@@ -17,8 +17,8 @@
 --   but a superuser's or the trusted owner's must have begun after it, visibly to the role running this check (pg_stat_activity shows another login's
 --   start only with pg_read_all_stats): an earlier or unseen one holds until it closes. Nothing here terminates it.
 --   Run it in a transaction of its own: pg_stat_activity is read once per transaction and kept until it ends.
--- Every shared reviewed identity (relations, row security, policies, view, triggers, function definitions) is the
--- login route's, byte for byte, plus the 0084 functions. Fails closed: a missing role or object is a hold.
+-- Both routes bind the same versioned compiler and scoped Work definitions; the fixed route additionally binds
+-- the 0084 functions. Fails closed: a missing required role or object is a hold.
 WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler'),
      t AS (SELECT oid FROM pg_database WHERE datname=current_database()),
      -- D-Q13: the one membership a trusted non-superuser installer cannot avoid, on a role it created fresh (0070's
@@ -47,11 +47,73 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
      -- policy, row security, view or SECURITY DEFINER body/owner changes (independent review P1).
      -- Private S3 helpers and triggers are bound too: the entry points run through them. The kept trigger has
      -- exactly two reviewed definitions, S3 and S4; neither identity grants any extra execution privilege.
-     fn_defs(f,h) AS (VALUES
+     -- Classify the installed compiler by catalog footprint. Any A80 object selects the complete 0155+0156
+     -- baseline; an incomplete install, a mixed baseline, or later body drift therefore holds. These are source
+     -- pins, never values enrolled from the database being qualified.
+     -- Exact 0155 sidecar signatures. Hash the complete name-ordered descriptors so dropped attributes, widened
+     -- column types/nullability, altered defaults, or invalidated checks and cross-project keys cannot qualify.
+     a80_tables(r,columns_sha,constraints_sha) AS (VALUES
+      ('static_design_work_egress','f8d868121f3662560d3012fb555b31fc8fc08df490e67bd35f6eedd234360f34',
+       '38935433f7022d04341e0ef737b858efc18184ba288c7d9f36900f2791427950'),
+      ('static_design_work_questions','b00e0b84c0470b175f0b81522e6b07eebc0282307df6f1523a8bc1ea13ee8d6b',
+       'be8563799a7f6375cde700d38a7f5c6486e13bffef3896f7192d64521b8c976b')),
+     a80_catalog AS (
+      SELECT t.*,c.oid,c.relowner,c.relkind,c.relrowsecurity,c.relforcerowsecurity,c.relacl
+      FROM a80_tables t LEFT JOIN pg_namespace n ON n.nspname='sophia'
+      LEFT JOIN pg_class c ON c.relnamespace=n.oid AND c.relname=t.r),
+     a80_shape AS (
+      SELECT c.r,c.columns_sha,c.constraints_sha,
+       (SELECT encode(sha256(convert_to(jsonb_agg(jsonb_build_array(a.attname,
+          format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,
+          a.attcollation::regcollation::text,pg_get_expr(d.adbin,d.adrelid)) ORDER BY a.attname COLLATE "C")::text,'UTF8')),'hex')
+        FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
+        WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped) AS installed_columns,
+       (SELECT encode(sha256(convert_to(jsonb_agg(jsonb_build_array(k.conname,k.contype,k.convalidated,k.condeferrable,
+          k.condeferred,pg_get_constraintdef(k.oid)) ORDER BY k.conname COLLATE "C")::text,'UTF8')),'hex')
+        FROM pg_constraint k WHERE k.conrelid=c.oid) AS installed_constraints
+      FROM a80_catalog c),
+     context_checks(r,k,legacy,a80) AS (VALUES
+      ('conversation_reply_contexts','conversation_reply_contexts_renderer_check',
+       '3de3fd2191b5d190483f7ef92cb637ca','b7c0c3a5cbba3e80b5fb1943109d2e7b'),
+      ('conversation_reply_sources','conversation_reply_sources_kind_check',
+       '6cc7d1d1505978719a1b39b3c626614c','d9ce51f5c056438ff11f327055e0cacf')),
+     context_catalog AS (
+      SELECT e.*,k.convalidated,md5(pg_get_constraintdef(k.oid)) AS installed
+      FROM context_checks e LEFT JOIN pg_namespace n ON n.nspname='sophia'
+      LEFT JOIN pg_class c ON c.relnamespace=n.oid AND c.relname=e.r
+      LEFT JOIN pg_constraint k ON k.conrelid=c.oid AND k.conname=e.k AND k.contype='c'),
+     compiler AS (
+      SELECT (EXISTS(SELECT FROM a80_catalog WHERE oid IS NOT NULL)
+       OR EXISTS(SELECT FROM context_catalog WHERE installed=a80)
+       OR EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+           WHERE n.nspname='sophia' AND starts_with(p.proname,'static_design_work_'))) AS a80,
+       (to_regclass('sophia.native_static_design_feedback') IS NOT NULL OR EXISTS(
+        SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='sophia' AND p.proname IN
+         ('native_static_design_revision_current','native_static_design_feedback_eligible','native_static_design_feedback_target'))) AS a79),
+     compiler_defs(f,legacy,a80) AS (VALUES
+      ('sophia.conversation_assembly_begin(uuid,integer,uuid)','2dcfc3e89145bfd589bcad27ace97d2c','ca8717d6f0437ec78e0762b01c7968a3'),
+      ('sophia.conversation_record_context(uuid,integer,uuid,jsonb)','55f808251fc28192c89d890231a5833b','e09ed083a305ef9cb0eed7982eefdf56')),
+     -- The new record path calls these private functions as the installation owner. No assembler, worker, API, or
+     -- PUBLIC EXECUTE is expected. The optional A79 chain is bound when present; standalone A80 never consults it.
+     scoped_defs(f,h,requires_a79) AS (VALUES
+      ('sophia.native_static_design_sources_visible(uuid,jsonb)','f3fb8ceba6408c89bdafcdad8074b1c1',false),
+      ('sophia.static_design_work_egress_current(sophia.static_design_work_egress)','29fa2c440af677fbbdff2f7ab4a96bae',false),
+      ('sophia.static_design_work_egress_immutable()','851dfe1c1427b8f0bad6f0932931f5fe',false),
+      ('sophia.static_design_work_packet(uuid,uuid)','bcc9ae2f9954614c453aec1ed480a973',false),
+      ('sophia.static_design_work_question_current(sophia.static_design_work_questions,boolean)','9df47550f3f42f5137970e42a46bf90b',false),
+      ('sophia.static_design_work_retained_revision(sophia.native_static_design_requests,uuid,uuid)','fc2e6aa25d37fe0ef2821becf24a55bf',false),
+      ('sophia.static_design_work_scoped_stage(sophia.native_static_design_requests,uuid,uuid)','9b2fcdfe626b27f1ecbb4d45506eff67',false),
+      ('sophia.static_design_work_stage(sophia.native_static_design_requests)','a9abfa9949f15ee302828f6e57e0914d',false),
+      ('sophia.static_design_work_stage_lines(jsonb)','2f1cbb4e7eb514431cfc4339b0807b59',false),
+      ('sophia.static_design_work_version(sophia.native_static_design_requests,uuid)','9f0611e9b3f76efa4cc7bfa51c9e9eaf',false),
+      ('sophia.native_static_design_feedback_eligible(sophia.native_static_design_requests,sophia.native_static_design_feedback,boolean)',
+       'bec475ecd2cb3a747ed188629e53fcc9',true),
+      ('sophia.native_static_design_feedback_target(sophia.native_static_design_requests,jsonb,boolean)','76f398d5fd4839d438937bef05203479',true),
+      ('sophia.native_static_design_revision_current(sophia.native_static_design_requests)','5e618222e3e2237c9c4df0271969413f',true)),
+     shared_defs(f,h) AS (VALUES
       ('sophia.actor_id()','27098852bf55bc01c3c6b938a646491c'),
       ('sophia.actor_label(uuid,uuid,text)','8c748d42671b0a38ad081382766d1ffd'),
       ('sophia.conversation_actor_label(uuid,uuid,text)','7857e0b2f76c2c7757522e82814a8722'),
-      ('sophia.conversation_assembly_begin(uuid,integer,uuid)','2dcfc3e89145bfd589bcad27ace97d2c'),
       ('sophia.conversation_assembly_claim(uuid,integer)','cf3f6396296e09db6e6106ea29246b85'),
       ('sophia.conversation_assembly_close(uuid,integer,uuid,text)','f7e4015a596e08ad598ba466408197b2'),
       ('sophia.conversation_assembly_current(sophia.conversation_replies,integer,uuid)','86e5cbaaca4fd81b134ef94c66663811'),
@@ -73,7 +135,6 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       ('sophia.conversation_context_scrub(uuid,uuid,integer,text)','b6a614f67c65c249f368f099e5765fb4'),
       ('sophia.conversation_context_template(text,jsonb)','8db1bae2b5a9d505c47c7e7b310e1cd3'),
       ('sophia.conversation_context_time(timestamp with time zone)','aaf27bfea0dcc8fcfceec04f1b482904'),
-      ('sophia.conversation_record_context(uuid,integer,uuid,jsonb)','55f808251fc28192c89d890231a5833b'),
       ('sophia.is_member(uuid)','73e40f4a2d8d6af95f8d414c6c2ee784'),
       ('sophia.is_task_kind(text)','ab5390873bf78035cc94d99466f49d12'),
       ('sophia.kept_name(text)','6206e79ec9c0e29173324e2fb00f85c9'),
@@ -83,6 +144,10 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       ('sophia.conversation_assembler_admitted()','edbde52747c0a279cd36678631e6d4a7'),
       ('sophia.conversation_fixed_assembly_selected()','19ed4297589bc604604f9f82483a2520'),
       ('sophia.conversation_fixed_assembly_whole()','8dd96a9401380701956dfc1ccf0a68eb')),
+     fn_defs(f,h) AS (
+      SELECT f,h FROM shared_defs
+      UNION ALL SELECT f,CASE WHEN v.a80 THEN d.a80 ELSE d.legacy END FROM compiler_defs d CROSS JOIN compiler v
+      UNION ALL SELECT f,h FROM scoped_defs d CROSS JOIN compiler v WHERE v.a80 AND (NOT d.requires_a79 OR v.a79)),
      -- The eight fixed readers (0084), owned by the assembler; any other definition holds.
      reader_defs(f,h) AS (VALUES
       ('sophia.conversation_assembly_count_entries(uuid,integer,uuid,text)','0cc657ab6ff2ffd2ec5f78e1214525d6'),
@@ -117,7 +182,7 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
      fn_acl_delta AS (
       (SELECT * FROM fn_acl_expected EXCEPT SELECT * FROM fn_acl_actual)
       UNION ALL (SELECT * FROM fn_acl_actual EXCEPT SELECT * FROM fn_acl_expected)),
-     trigger_defs(n,r,h) AS (VALUES
+     shared_trigger_defs(n,r,h) AS (VALUES
       ('conversation_assembly_claims_kept','conversation_assembly_claims','6671e60cf3e32d6eb960205d7d44c3f6'),
       ('conversation_context_message_scrub','conversation_messages','89f7af8328ab7282490c0db0aed9c79d'),
       ('conversation_context_reply_scrub','conversation_replies','6bda093a3c0804feb7c43bd07156dd4e'),
@@ -128,6 +193,10 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       ('conversation_reply_contexts_kept','conversation_reply_contexts','3dfe10eab960e0ccaf0cd5018d5e0371'),
       ('conversation_reply_messages_kept','conversation_reply_messages','90a70d4dc67720d9a00cfdf68250b38d'),
       ('conversation_reply_sources_kept','conversation_reply_sources','ecc9d9b73fa1b68b706dd3b05d682a27')),
+     trigger_defs(n,r,h) AS (
+      SELECT n,r,h FROM shared_trigger_defs
+      UNION ALL SELECT 'static_design_work_egress_terms','static_design_work_egress','228843b8ce600f7a94ebf44829c5606e'
+       FROM compiler WHERE a80),
      shared_quals(r,h) AS (SELECT r,CASE r
       WHEN 'projects' THEN '2755e13246aa841a78d079f595642542'
       WHEN 'conversation_messages' THEN 'e76fc23de87f4b338688e22f5ab4d6b1'
@@ -253,6 +322,21 @@ UNION ALL SELECT 'hold','semantic: row security or relation identity changed: '|
 UNION ALL SELECT 'hold','semantic: read policies changed'
  WHERE EXISTS((SELECT * FROM expected_policies EXCEPT SELECT * FROM actual_policies)
     UNION ALL (SELECT * FROM actual_policies EXCEPT SELECT * FROM expected_policies))
+UNION ALL SELECT 'hold','semantic: context constraint changed: '||e.r||'.'||e.k
+ FROM context_catalog e CROSS JOIN compiler v
+ WHERE e.convalidated IS DISTINCT FROM true OR e.installed IS DISTINCT FROM (CASE WHEN v.a80 THEN e.a80 ELSE e.legacy END)
+UNION ALL SELECT 'hold','semantic: scoped Work relation or authority changed: '||c.r
+ FROM a80_catalog c CROSS JOIN compiler v LEFT JOIN pg_roles o ON o.oid=c.relowner
+ WHERE v.a80 AND (c.oid IS NULL OR o.rolname IS DISTINCT FROM 'postgres' OR c.relkind<>'r'
+  OR NOT c.relrowsecurity OR c.relforcerowsecurity
+  OR EXISTS(SELECT FROM aclexplode(c.relacl) x WHERE x.grantee<>c.relowner)
+  OR EXISTS(SELECT FROM pg_attribute att CROSS JOIN LATERAL aclexplode(att.attacl) x
+      WHERE att.attrelid=c.oid AND x.grantee<>c.relowner)
+  OR EXISTS(SELECT FROM pg_policy p WHERE p.polrelid=c.oid))
+UNION ALL SELECT 'hold','semantic: scoped Work columns changed: '||s.r
+ FROM a80_shape s CROSS JOIN compiler v WHERE v.a80 AND s.installed_columns IS DISTINCT FROM s.columns_sha
+UNION ALL SELECT 'hold','semantic: scoped Work constraints changed: '||s.r
+ FROM a80_shape s CROSS JOIN compiler v WHERE v.a80 AND s.installed_constraints IS DISTINCT FROM s.constraints_sha
 UNION ALL SELECT 'hold','semantic: native task view changed'
  WHERE (SELECT md5(pg_get_viewdef(c.oid))||' '||array_to_string(c.reloptions,',') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
          WHERE n.nspname='sophia' AND c.relname='native_task_view' AND c.relkind='v')

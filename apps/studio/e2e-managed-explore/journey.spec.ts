@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
-import { brief, feedback, mockApi, projectRoute, shore, vessel } from './api-fixture.ts'
+import { brief, feedback, heldTurnKey, mockApi, projectRoute, shore, vessel } from './api-fixture.ts'
 
 async function openBrief(page: Page) {
   await page.locator('.panel-toggles [data-panel="brief"]').click()
@@ -31,6 +31,13 @@ test('the pilot renders an unavailable preflight without a paid action', async (
   expect(calls.writes).toEqual([])
 })
 
+async function tryDisabledButton(button: Locator) {
+  await expect(button).toBeDisabled()
+  await button.evaluate((element) => {
+    if (element instanceof HTMLButtonElement) element.click()
+  })
+}
+
 async function compareAndOpen({
   page,
   workspace,
@@ -42,15 +49,16 @@ async function compareAndOpen({
   calls: Awaited<ReturnType<typeof mockApi>>
   testInfo: TestInfo
 }) {
-  await workspace.getByRole('button', { name: 'Compare two directions' }).click()
   const directions = workspace.getByRole('region', { name: 'Compare design directions' })
   await expect(directions.getByRole('heading', { name: shore.label })).toBeVisible()
   await expect(directions.getByRole('heading', { name: vessel.label })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('directions.png') })
+  await directions.getByRole('button', { name: `Select ${shore.label}` }).click()
+  const build = workspace.getByRole('button', { name: 'Build this prototype' })
+  await tryDisabledButton(build)
   await directions.getByRole('button', { name: `Select ${vessel.label}` }).click()
-  expect(calls.writes.filter(({ request }) => request['kind'] === 'prototype')).toHaveLength(0)
-  await workspace.getByRole('button', { name: 'Build this prototype' }).click()
-  await workspace.getByRole('button', { name: 'Open v1 · Latest', exact: true }).click()
+  expect(calls.writes.filter(({ path }) => path.endsWith('/turns'))).toHaveLength(0)
+  await workspace.getByRole('button', { name: 'Open v1', exact: true }).click()
 }
 
 async function tryV1(workspace: Locator) {
@@ -88,7 +96,8 @@ async function reviseAndApprove({
   testInfo: TestInfo
 }) {
   await workspace.getByRole('textbox', { name: 'Feedback on v1' }).fill(feedback)
-  await workspace.getByRole('button', { name: 'Request a change' }).click()
+  const request = workspace.getByRole('button', { name: 'Request a change' })
+  await tryDisabledButton(request)
   if (isMobile) await workspace.getByRole('button', { name: 'Back to discussion' }).click()
   await expect(workspace.getByRole('textbox', { name: 'Message Codex' })).toHaveValue(
     'A draft to keep while trying the prototype.',
@@ -114,60 +123,77 @@ async function reviseAndApprove({
   await page.screenshot({ path: testInfo.outputPath('build-handoff.png') })
 }
 
-test('the real room opens and resumes the exact saved brief, prototype and approval', async ({
-  page,
-  isMobile,
-}, testInfo) => {
-  const calls = await mockApi(page, { uncertain: true })
-  await page.goto(projectRoute)
-  await openBrief(page)
-  const room = page.getByRole('region', { name: 'Project room' })
-  await room.evaluate((stage) => stage.setAttribute('data-mounted-room', 'initial'))
-  await page.getByRole('button', { name: 'Explore with Codex' }).click()
-  const confirmation = page.getByRole('region', { name: 'Confirm the saved brief' })
-  await expect(confirmation.getByText(brief)).toBeVisible()
-  await expect(confirmation.getByText('OpenAI API credits', { exact: true })).toBeVisible()
-  expect(calls.writes).toEqual([])
-  await page.screenshot({ path: testInfo.outputPath('brief.png') })
-  await confirmation.getByRole('button', { name: 'Start Explore' }).click()
-  const workspace = page.getByRole('complementary', { name: 'Explore workspace' })
-  await expect(workspace.getByRole('heading', { name: 'Explore with Codex' })).toBeFocused()
-  await expect(room).toHaveAttribute('data-mounted-room', 'initial')
+async function checkPaidTextHeld(workspace: Locator) {
   const message = workspace.getByRole('textbox', { name: 'Message Codex' })
-  await message.fill('Keep the first screen focused on the weekly exception.')
-  await workspace.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(workspace.getByRole('button', { name: 'Retry same request' })).toBeVisible()
-  await page.reload()
-  await resume(page)
-  await workspace.getByRole('button', { name: 'Retry same request' }).click()
-  const textWrites = calls.writes.filter(({ request }) => request['kind'] === 'text')
-  expect(textWrites).toHaveLength(2)
-  expect(textWrites[0]).toEqual(textWrites[1])
-  await expect(workspace.getByText('I’ll keep the weekly exception at the center.')).toHaveCount(1)
-  await expect(message).toHaveValue('')
   await message.fill('A draft to keep while trying the prototype.')
-  await compareAndOpen({ page, workspace, calls, testInfo })
-  const frame = await tryV1(workspace)
-  await reviseAndApprove({ page, workspace, frame, isMobile, testInfo })
-  const v1Document = frame.contentFrame()
-  const v2Document = frame.contentFrame()
-  await page.reload()
-  await resume(page)
-  expect(calls.writes.filter(({ path }) => path.endsWith('/sessions'))).toHaveLength(1)
-  await workspace.getByRole('button', { name: 'Open v2 · Latest · Approved' }).scrollIntoViewIfNeeded()
-  await page.screenshot({ path: testInfo.outputPath('history.png') })
-  calls.rejectPermits = true
-  await workspace.getByRole('button', { name: 'Open v2 · Latest · Approved' }).click()
-  await expect(workspace.getByText('This version’s preview couldn’t be opened.')).toBeVisible()
-  await expect(frame).toHaveCount(0)
-  calls.rejectPermits = false
-  await workspace.getByRole('button', { name: 'Reopen this version' }).click()
-  await expect(v2Document.getByRole('textbox', { name: 'Chief engineer explanation' })).toBeVisible()
-  if (isMobile) await workspace.getByRole('button', { name: 'Back to discussion' }).click()
-  await workspace.getByRole('button', { name: 'Open v1', exact: true }).click()
-  await expect(v1Document.getByRole('button', { name: 'Acknowledge exception' })).toBeVisible()
-  await expect(workspace.getByText('Approved · v2', { exact: true })).toHaveCount(0)
-})
+  const send = workspace.getByRole('button', { name: 'Send', exact: true })
+  await tryDisabledButton(send)
+  await message.press('Enter')
+  await message.fill('A draft to keep while trying the prototype.')
+}
+
+for (const wire of ['legacy', 'unfamiliar'] as const) {
+  test(`retains artifacts, approval and manual Build with ${wire} funding and sends no paid POST`, async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    test.setTimeout(60_000)
+    const calls = await mockApi(page, {
+      existingVersions: true,
+      heldTurn: true,
+      unknownPaidWorkStatus: wire === 'unfamiliar',
+    })
+    await page.goto(projectRoute)
+    await openBrief(page)
+    const room = page.getByRole('region', { name: 'Project room' })
+    await room.evaluate((stage) => stage.setAttribute('data-mounted-room', 'initial'))
+    await page.getByRole('button', { name: 'Explore with Codex' }).click()
+    const confirmation = page.getByRole('region', { name: 'Confirm the saved brief' })
+    await expect(confirmation.getByText(brief)).toBeVisible()
+    await expect(confirmation.getByText('OpenAI API credits', { exact: true })).toBeVisible()
+    expect(calls.writes).toEqual([])
+    await page.screenshot({ path: testInfo.outputPath('brief.png') })
+    await confirmation.getByRole('button', { name: 'Resume Explore' }).click()
+    const workspace = page.getByRole('complementary', { name: 'Explore workspace' })
+    await expect(workspace.getByRole('heading', { name: 'Explore with Codex' })).toBeFocused()
+    await expect(room).toHaveAttribute('data-mounted-room', 'initial')
+    await checkPaidTextHeld(workspace)
+    const checkReceipt = workspace.getByRole('button', { name: 'Check previous request' })
+    await checkReceipt.click()
+    await expect(workspace.getByRole('status').filter({ hasText: 'Not confirmed.' })).toBeVisible()
+    expect(calls.receiptReads).toEqual([heldTurnKey])
+    expect(calls.writes).toEqual([])
+    await compareAndOpen({ page, workspace, calls, testInfo })
+    const frame = await tryV1(workspace)
+    await reviseAndApprove({ page, workspace, frame, isMobile, testInfo })
+    await page.reload()
+    await resume(page)
+    calls.receiptAvailable = true
+    await checkReceipt.click()
+    await expect(workspace.getByText('Previous Explore request is saved.')).toBeVisible()
+    await expect(workspace.getByText('Saved historical reply.')).toHaveCount(1)
+    expect(calls.receiptReads).toEqual([heldTurnKey, heldTurnKey])
+    expect(calls.writes.filter(({ path }) => /\/(sessions|turns)$/.test(path))).toEqual([])
+    const v1Document = frame.contentFrame()
+    const v2Document = frame.contentFrame()
+    await page.reload()
+    await resume(page)
+    expect(calls.writes.filter(({ path }) => path.endsWith('/sessions'))).toHaveLength(0)
+    await workspace.getByRole('button', { name: 'Open v2 · Latest · Approved' }).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: testInfo.outputPath('history.png') })
+    calls.rejectPermits = true
+    await workspace.getByRole('button', { name: 'Open v2 · Latest · Approved' }).click()
+    await expect(workspace.getByText('This version’s preview couldn’t be opened.')).toBeVisible()
+    await expect(frame).toHaveCount(0)
+    calls.rejectPermits = false
+    await workspace.getByRole('button', { name: 'Reopen this version' }).click()
+    await expect(v2Document.getByRole('textbox', { name: 'Chief engineer explanation' })).toBeVisible()
+    if (isMobile) await workspace.getByRole('button', { name: 'Back to discussion' }).click()
+    await workspace.getByRole('button', { name: 'Open v1', exact: true }).click()
+    await expect(v1Document.getByRole('button', { name: 'Acknowledge exception' })).toBeVisible()
+    await expect(workspace.getByText('Approved · v2', { exact: true })).toHaveCount(0)
+  })
+}
 
 for (const [previewPath, status] of [
   ['missing-', 404],

@@ -74,6 +74,12 @@ import {
   validateConversationErasure,
   validateDesignEditReceipt,
   validateDesignRetryReceipt,
+  validateNativeStaticDesignPreflight,
+  validateNativeStaticDesignReceipt,
+  validateNativeStaticDesignFeedback,
+  validateNativeStaticDesignFeedbackList,
+  validateNativeStaticDesignRevisionPreflight,
+  validateNativeStaticDesignRevisionReceipt,
   validateReceipt,
   validateRoomSession,
   validateRoomToken,
@@ -199,6 +205,11 @@ export const parseConversationWithdrawal = parser('ConversationWithdrawal', vali
 export const parseConversationErasure = parser('ConversationErasure', validateConversationErasure)
 export const parseDesignEditReceipt = parser('DesignEditReceipt', validateDesignEditReceipt)
 export const parseDesignRetryReceipt = parser('DesignRetryReceipt', validateDesignRetryReceipt)
+export const parseNativeStaticDesignPreflight = parser(
+  'NativeStaticDesignPreflight',
+  validateNativeStaticDesignPreflight,
+)
+export const parseNativeStaticDesignReceipt = parser('NativeStaticDesignReceipt', validateNativeStaticDesignReceipt)
 /**
  * One page of a project's native resource catalog (A51). A tolerant reader like the rest: a property the contract does
  * not list is dropped, not refused. The schema's relational meaning (owner and viewer agreement, the operations' set
@@ -249,3 +260,17 @@ export function parseFrame(value: unknown): Event | CursorAdvance {
 export function isCursorAdvance(frame: Event | CursorAdvance): frame is CursorAdvance {
   return frame.type === 'cursor.advanced'
 }
+
+export const parseNativeStaticDesignFeedback = parser('NativeStaticDesignFeedback', validateNativeStaticDesignFeedback)
+export const parseNativeStaticDesignFeedbackList = parser(
+  'NativeStaticDesignFeedbackList',
+  validateNativeStaticDesignFeedbackList,
+)
+export const parseNativeStaticDesignRevisionPreflight = parser(
+  'NativeStaticDesignRevisionPreflight',
+  validateNativeStaticDesignRevisionPreflight,
+)
+export const parseNativeStaticDesignRevisionReceipt = parser(
+  'NativeStaticDesignRevisionReceipt',
+  validateNativeStaticDesignRevisionReceipt,
+)

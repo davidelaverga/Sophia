@@ -150,6 +150,29 @@ export function marked(text: string, query: string): { text: string; mark: boole
   return pieces
 }
 
+/**
+ * A report's snippet without the marks of its source (docs/plans/say-less.md). The API cuts it from the report's
+ * Markdown on one line (`ts_headline`, persistence/search.ts), so a table reached the sheet as pipes and rules. Read as
+ * Markdown reads them: a table's cells are set apart by a middle dot (pipes make a table only with a rule or three
+ * single ones: «a | b» and «x || y» stay), and rules, heading marks, emphasis marks that open or close a word, code
+ * ticks and a link's address go. What is not a mark stays: `REL-2026-07`, `snake_case`, `foo__bar`, «2*3=6», a glob's
+ * `**`.
+ */
+export function plainWords(text: string): string {
+  const table = /(^|[\s|]):?-{3,}:?(?=$|[\s|])/.test(text) || (text.match(/(?<!\|)\|(?!\|)/g) ?? []).length >= 3
+  const words = text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(^|[\s|]):?-{3,}:?(?=$|[\s|])/g, '$1')
+    .replace(/^#{1,6}\s+|(^|\s)#{2,6}\s+/g, '$1')
+    .replace(/(?<![\w/*])\*{1,3}(?=[^\s*/])|(?<=[^\s*/])\*{1,3}(?![\w/*])/g, '')
+    .replace(/(?<![\w/])__(?=[^\s_])|(?<=[^\s_])__(?![\w/])/g, '')
+    .replace(/`+|~~+/g, '')
+  return (table ? words.replace(/\s*\|[\s|]*/g, ' · ') : words)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(?:[-+*>·](?: |$))+|(?: ·)+$/g, '')
+}
+
 /** A long text cut to about `size` characters around the first word the query found, an ellipsis where it was cut. */
 export function around(text: string, query: string, size = 160): string {
   if (text.length <= size) return text
@@ -169,6 +192,19 @@ let order = 0
  * before a refusal stays before it. A page loaded afresh starts again, with an empty cache.
  */
 export const searchOrder = (): number => ++order
+
+/** The hits whose snippet is cut from Markdown: a report and its sections. Any other is a person's or Sophia's words. */
+const MARKDOWN_HITS: ReadonlySet<SearchHit['kind']> = new Set(['report', 'report_section'])
+
+/** A hit's own words: a report's without its source's marks, every other kind's as they were written. */
+export const hitWords = (hit: Pick<SearchHit, 'kind' | 'snippet'>): string =>
+  MARKDOWN_HITS.has(hit.kind) ? plainWords(hit.snippet) : hit.snippet
+
+/** A hit's snippet as the sheet shows it: its words cut around the match, no cell's dot left at a cut end. */
+export function snippetWords(hit: Pick<SearchHit, 'kind' | 'snippet'>, query: string): string {
+  const cut = around(hitWords(hit), query)
+  return MARKDOWN_HITS.has(hit.kind) ? cut.replace(/^(…?)(?:· ?)+/, '$1').replace(/(?: ?·)+(…?)$/, '$1') : cut
+}
 
 /** One page read, with when it was set out: before its answer, however late that comes. */
 export async function readSearch(read: () => Promise<SearchPage>): Promise<SearchRead> {

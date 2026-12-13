@@ -318,12 +318,11 @@ function spaceRoute(app: FastifyInstance, { pool, installed, companion }: Deps):
     async (req) => {
       await installed()
       const timeZone = req.query.timeZone ?? 'UTC'
-      const space = await withActor(pool, req.actorId, 'read', (c) => readPersonalControlledSpace(c, timeZone))
-      return {
-        spaceContract: 'personal_controlled_space_v1' as const,
-        companion: companion?.serves(req.actorId) ? companion.mode : 'unavailable',
-        ...space,
-      }
+      return withActor(pool, req.actorId, 'read', async (c) => {
+        const space = await readPersonalControlledSpace(c, timeZone)
+        const mode = companion && (await companion.available(c, req.actorId)) ? companion.mode : 'unavailable'
+        return { spaceContract: 'personal_controlled_space_v1' as const, companion: mode, ...space }
+      })
     },
   )
 }
