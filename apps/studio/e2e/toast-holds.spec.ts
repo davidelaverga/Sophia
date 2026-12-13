@@ -1,5 +1,6 @@
 // The toast's eight seconds wait while it is pointed at (docs/plans/toast-holds.md). The page's clock is Playwright's,
-// so its time is counted, not slept. `padlock=call` makes a join say the padlock shut: the notice this page raises.
+// so its time is counted, not slept: `fastForward` jumps it, as a room page run frame by frame through 30 s outlasts
+// the test's own time in CI. `padlock=call` makes a join say the padlock shut: the notice this page raises.
 import { expect, test, type Page } from '@playwright/test'
 
 const ROOM = '/room.html?people=2&padlock=call'
@@ -19,7 +20,7 @@ const said = async (page: Page) => {
 test('toast holds · left alone, it goes when its eight seconds are over', async ({ page }) => {
   await said(page)
   await expect(toast(page)).not.toHaveAttribute('data-held')
-  await page.clock.runFor(8000)
+  await page.clock.fastForward(8000)
   await expect(toast(page)).not.toContainText(SAID)
 })
 
@@ -27,7 +28,8 @@ test('toast holds · pointed at, its time and its line wait; left, it runs out w
   await said(page)
   await toast(page).hover()
   await expect(toast(page)).toHaveAttribute('data-held', '')
-  await page.clock.runFor(30_000)
+  await page.clock.fastForward(30_000)
+  await expect(toast(page)).toHaveAttribute('data-held', '')
   await expect(toast(page)).toHaveText(SAID)
   const line = toast(page).locator('.toast-time')
   expect(await line.evaluate((t) => getComputedStyle(t).animationPlayState)).toBe('paused')
@@ -35,6 +37,6 @@ test('toast holds · pointed at, its time and its line wait; left, it runs out w
   await page.mouse.move(0, 0)
   await expect(toast(page)).not.toHaveAttribute('data-held')
   expect(await line.evaluate((t) => getComputedStyle(t).animationPlayState)).toBe('running')
-  await page.clock.runFor(8000)
+  await page.clock.fastForward(8000)
   await expect(toast(page)).not.toContainText(SAID)
 })

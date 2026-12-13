@@ -59,3 +59,8 @@ No P1 or P2. Three P3s, all taken:
   back, and the button goes with the toast. It now keeps the last notice's place instead.
 
 Measured in the browser before these changes; lint, types and the unit tests after.
+
+## After the first CI run
+
+- On the room page, both cases timed out at 30 s. `page.clock.runFor` runs every frame in between, and 8 s and 30 s of the room's frames outlast the test's own time on CI. The cases now use `fastForward`, which jumps the clock and fires the toast's one timer when it falls due. The held case also checks that the toast is still held after its 30 s.
+- In the desktop app's pane, with real time, the pointer held over the toast for 7 s past its eight kept it shown and held (`data-held`), so the hold itself was not at fault.
