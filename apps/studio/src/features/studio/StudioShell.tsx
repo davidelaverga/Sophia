@@ -27,6 +27,7 @@ import { NativePreviewRoom, useNativePreviewRoom } from '../explore/native-previ
 import { NativeBriefDesign, NATIVE_STATIC_DESIGN } from '../explore/NativeBriefDesign.tsx'
 import { missionKey } from '../mission/mission-view.ts'
 import { FIRST_LINE, isNew } from './first-step.ts'
+import { CallPillSwitches, type InCall } from '../voice/CallPill.tsx'
 import { CallSwitches, sendingOf } from '../voice/CallSwitches.tsx'
 import { RoomStage } from '../voice/RoomStage.tsx'
 import { LookingIndicator } from '../voice/SophiaControls.tsx'
@@ -197,6 +198,11 @@ interface Props {
    * visible but not routed: it neither reads nor writes the other's address (Codex on #242).
    */
   routed?: boolean
+  /**
+   * A call in another project, going on while this one is open: where the panel covers the room on a phone, its row
+   * holds that call's switches and Leave instead, as a report's head does (Codex on #632).
+   */
+  elsewhere?: InCall | null
 }
 
 /**
@@ -350,6 +356,15 @@ function RoomPanelToggles({ panel, briefReturn }: { panel: RoomPanel; briefRetur
   )
 }
 
+/** The panel's call row and its note: this room's, or another project's call going on while this one is open. */
+function panelCallOf(room: ProjectRoom, looking: string | null, open: Panel | null, elsewhere?: InCall | null) {
+  if (elsewhere) return { call: <CallPillSwitches call={elsewhere} />, note: elsewhere.note }
+  return {
+    call: <PanelCallSwitches room={room} looking={looking} />,
+    note: panelNote(open, room.mediaError, room.error),
+  }
+}
+
 export function StudioShell(props: Props) {
   const { projectId, identity, room, snapshot, panel, looking, captions: held, made, catchUp = null } = props
   const background = props.background ?? false
@@ -361,7 +376,7 @@ export function StudioShell(props: Props) {
   const me = membership?.actorId ?? ''
   const names = useKnownNames(room)
   useShellKeys(setLens, panel)
-  const call = <PanelCallSwitches room={room} looking={looking} />
+  const { call, note } = panelCallOf(room, looking, panel.panel, props.elsewhere)
   const explore = useStudioExplore({ projectId, identity, owns, membership, panel, call })
   const native = useRoomNativePreview({ projectId, identity, me }, owns, membership?.role, panel)
   const common = { projectId, identity, me, names, exploreNote: explore.note, nativeDesign: native.design }
@@ -409,7 +424,7 @@ export function StudioShell(props: Props) {
         people={<PeoplePanel room={room} projectId={projectId} identity={identity} />}
         brief={<BriefWithTasks common={common} cursor={snapshot?.cursor} onRevision={panel.brief.onRevision} />}
         call={call}
-        note={panelNote(panel.panel, room.mediaError, room.error)}
+        note={note}
       />
     </div>
   )

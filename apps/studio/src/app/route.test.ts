@@ -8,7 +8,6 @@ import {
   parseRoute,
   pathIsFor,
   PLACES,
-  projectOnScreen,
   routePath,
   shownView,
   VIEWS,
@@ -68,15 +67,6 @@ describe('a join asked for on opening a project', () => {
     assert.equal(opensJoinPage('/join', 'loading'), true)
     assert.equal(opensJoinPage('/join', 'signed_in'), true)
     assert.equal(opensJoinPage(`/p/${P}/studio`, 'signed_in'), false)
-  })
-})
-
-describe('the project on screen', () => {
-  it('is the one asked for, but while a call runs in another, that one until the call has left', () => {
-    assert.equal(projectOnScreen('p2', null), 'p2')
-    assert.equal(projectOnScreen('p1', 'p1'), 'p1')
-    assert.equal(projectOnScreen('p2', 'p1'), 'p1', 'its controls stay in sight; the other opens after')
-    assert.equal(projectOnScreen(null, 'p1'), null, 'in the places, the call goes on out of sight')
   })
 })
 
