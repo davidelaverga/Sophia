@@ -57,3 +57,26 @@ Changed files: Studio only.
 - Part 2's two time-outs (`melih-pilot-fixtures.spec.ts:84`, `room-chat-replies.spec.ts:458`) are main's multi-reload
   journeys, given time on main by `ae88c7f0a`; main is merged in.
 - Still not run here: Opera is open on Luis's machine, so Playwright waits for CI.
+
+## Codex P1s and the P2 (2026-12-13)
+
+- **P1, the pill missing on the Studio view and behind a shut door** (narrow screens): `useDockPlace` now returns the
+  other room's pill as `afloat`, which the shell mounts after the body, so neither the Studio view nor `AccessNotice`
+  replaces it. On the Studio view the room's own dock and corner hold the foot, so the pill goes under the corner,
+  where a phone's lobby card goes (`top: calc(var(--topbar) + 132px)`), its notes under it; the lobby moves under the
+  pill.
+- **P1, the pill under the report viewer** (a phone): the report's head carries the other room's switches and Leave
+  (`CallPillSwitches`) and that call's note, in place of this room's (none: one call at a time). Where the head's pill
+  is in sight (a wide screen), the report's row is hidden, as it is beside the mini dock.
+- **P2, focus after Leave on the floating pill**: the bar is the project's header when the pill is out of it.
+- **Measured in the pane** (`vite.app.config.ts` on 5198, Davide's synthetic session, `work=lost&projects=two`, in a
+  call in Fixture project, Research notes opened). Positions are without the fixture's «Simulated» line, which
+  `--topbar` doesn't count:
+  - 390×844: the pill 157–374 × 224–270; no overlap with the lenses, the corner (bottom), the dock or the stage body.
+  - 390×667 (light stage, the corner under the lenses at 164–215): 9 px clear.
+  - 375×667 and 375×812, touch: no overlap.
+  - Knowledge's «Fixture report» at 375×812: the report covers the pill, and its row shows Microphone and Leave. Leave
+    there was hit by `elementFromPoint`, «You left Fixture project.», then no pill and an empty row.
+  - At 1280 the row is hidden and the head shows the pill.
+- **New e2e**: the narrow case on the Studio view and in a report, Leave from the report's head. It hasn't run here:
+  Opera is open.

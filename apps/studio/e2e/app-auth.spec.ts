@@ -1843,6 +1843,27 @@ test('places · opening another project in a call keeps the call: that project�
   await expect(headPill(page)).toHaveCount(0)
 })
 
+test('places · on a narrow screen another project keeps the call in reach: afloat on its Studio view, in a report’s head (Codex P1s on #632)', async ({
+  context,
+}) => {
+  const page = await inCallAtHome(context)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openResearchNotes(page)
+  // The Studio view replaces the body, which held the floating pill: the shell mounts it now.
+  const afloat = page.locator('.call-afloat:visible .room-pill')
+  await expect(afloat.getByRole('button', { name: 'In Fixture project', exact: true })).toBeVisible()
+  await expect(headPill(page), 'not in the head as well').toHaveCount(0)
+  // A report covers the pill on a phone: its head carries the call's switches and Leave, not this room's (none).
+  await page.locator('.topbar:visible').getByRole('link', { name: 'Knowledge', exact: true }).click()
+  await page.getByRole('button', { name: 'Fixture report', exact: true }).click()
+  const row = page.locator('.report-pane .report-pane-call')
+  await expect(row.getByRole('button', { name: 'Microphone' })).toBeVisible()
+  await row.getByRole('button', { name: 'Leave the room' }).click()
+  await expect(shownToast(page)).toContainText('You left Fixture project.')
+  await expect(page.locator('.call-afloat')).toHaveCount(0)
+  await expect(row.getByRole('button')).toHaveCount(0)
+})
+
 test('places · Leave pressed in the bar keeps «You left …», with nothing to press (call-ends-on-open.md)', async ({
   context,
 }) => {

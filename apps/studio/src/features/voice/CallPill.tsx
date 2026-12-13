@@ -56,12 +56,13 @@ export function CallPill({ call }: { call: InCall }) {
  * The pill goes when the call ends, however it ends (Leave, another tab taking the call, a lost connection): a focus
  * inside it goes to its bar's mark, which stays, never to the page (where the next letter would be a place's key).
  * Only a focus the pill took with it: one that went elsewhere meanwhile (⌘K's palette, opened as the call was ending)
- * stays where it is, or the palette's typing would go to the page's keys.
+ * stays where it is, or the palette's typing would go to the page's keys. Floating on a narrow screen, the pill is out
+ * of the bar: its project's header is the bar then (Codex P2 on #632).
  */
 function useFocusAfterCall(pill: RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
     const el = pill.current
-    const bar = el?.closest('.topbar')
+    const bar = el?.closest('.topbar') ?? el?.closest('.shell')?.querySelector('.topbar')
     return () => {
       if (!el?.contains(document.activeElement)) return
       requestAnimationFrame(() => {

@@ -4338,6 +4338,22 @@ button.contribution-quote:hover {
   right: 0;
   bottom: calc(100% + 6px);
 }
+/* On the Studio view the room's own dock and its corner hold the foot (and the corner moves with the stage's height),
+   so the pill goes under the corner, where a phone's lobby card goes, its notes under it. The lobby, when someone
+   knocks, comes under the pill. */
+.shell[data-view='studio'] .call-afloat {
+  top: calc(var(--topbar) + 132px);
+  bottom: auto;
+}
+.shell[data-view='studio'] .call-afloat .room-pill-notes {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+@media (max-width: 560px) {
+  .shell[data-view='studio']:has(.call-afloat) .lobby {
+    top: calc(var(--topbar) + 132px + 60px);
+  }
+}
 /* Touch: the pill grows with its switches, at the Studio's touch size. */
 @media (pointer: coarse) {
   .room-pill {
