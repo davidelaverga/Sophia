@@ -1,6 +1,7 @@
-// Where a link of the Studio's own leads within the project a message is read in (docs/plans/studio-links-in-place.md):
-// its view, what its fragment names and the report it opens. Any other address opens in a new tab: another site,
-// another project (opening one leaves the call), a place, an invitation, a passage or any other parameter.
+// Where a link of the Studio's own leads (docs/plans/studio-links-in-place.md): its project, its view, what its fragment
+// names and the report it opens. One to this project is followed in its shell, one to another opens that project here
+// as a pick from Work would, and the call goes on (call-stays-across-projects.md). Any other address opens in a new tab:
+// another site, a place, an invitation, a passage or any other parameter.
 import { createContext } from 'react'
 import { PASSAGE_PARAM, readReportLink, REPORT_PARAMS, type ReportLink } from '../features/artifacts/report-link.ts'
 import { parseRoute, type View } from './route.ts'
@@ -15,7 +16,12 @@ export interface InProject {
 
 const reportParam = (name: string) => name !== PASSAGE_PARAM && REPORT_PARAMS.some((p) => p === name)
 
-export function inProject(href: string, origin: string, projectId: string): InProject | null {
+/** A link into one of the Studio's projects: which, and where in it. */
+export interface InStudio extends InProject {
+  projectId: string
+}
+
+export function inStudio(href: string, origin: string): InStudio | null {
   let url: URL
   try {
     url = new URL(href)
@@ -23,12 +29,15 @@ export function inProject(href: string, origin: string, projectId: string): InPr
     return null
   }
   const route = parseRoute(url.pathname)
-  if (url.origin !== origin || route.projectId !== projectId.toLowerCase()) return null
+  if (url.origin !== origin || !route.projectId) return null
   const names = [...new URLSearchParams(url.search).keys()]
   const report = readReportLink(url.search)
   if (!names.every(reportParam) || (names.length > 0 && !report)) return null
-  return { view: route.view, hash: url.hash, report }
+  return { projectId: route.projectId, view: route.view, hash: url.hash, report }
 }
+
+/** Whose link it is: this project's, followed in its shell, or another's, opened here. */
+export const isThisProject = (at: InStudio, projectId: string) => at.projectId === projectId.toLowerCase()
 
 /** What following a link here acts on: the shell's views, the address and the report viewer (InPlaceLinks). */
 export interface Here {
