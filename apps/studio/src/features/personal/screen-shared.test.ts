@@ -2,20 +2,28 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { ANSWER_MS, screenTabs, type ScreenChannel } from './screen-shared.ts'
 
-/** One browser's tabs, in the check's hands: what a tab posts reaches every other tab; time moves when told. */
-function browser() {
+/**
+ * One browser's tabs, in the check's hands: what a tab posts reaches every other tab; time moves when told. `queued`:
+ * a post arrives only when the check delivers it, later than the read after it, as a real BroadcastChannel's does.
+ */
+function browser({ queued = false } = {}) {
   const tabs: { heard: ((e: { data: unknown }) => void)[]; gone: boolean }[] = []
   let timers: { at: number; fn: () => void }[] = []
+  let posts: (() => void)[] = []
   let now = 0
   const tab = (id: string, withChannel = true) => {
     const me = { heard: [] as ((e: { data: unknown }) => void)[], gone: false }
     const leave: (() => void)[] = []
     const back: (() => void)[] = []
     tabs.push(me)
+    const reach = (data: unknown) => {
+      for (const other of tabs) if (other !== me && !other.gone) for (const fn of other.heard) fn({ data })
+    }
     const channel: ScreenChannel = {
       postMessage: (data) => {
         if (me.gone) return
-        for (const other of tabs) if (other !== me && !other.gone) for (const fn of other.heard) fn({ data })
+        if (queued) posts.push(() => reach(data))
+        else reach(data)
       },
       addEventListener: (_type, fn) => {
         me.heard.push(fn)
@@ -44,7 +52,18 @@ function browser() {
     timers = timers.filter((t) => t.at > now)
     for (const t of due) t.fn()
   }
-  return { tab, wait }
+  /** Every post made so far arrives (the posts they cause wait for the next delivery). */
+  const deliver = () => {
+    const due = posts
+    posts = []
+    for (const fn of due) fn()
+  }
+  /** Tabs opened and their first question answered (or not) in time. */
+  const settled = (...opened: { screens: { shared: () => boolean } }[]) => {
+    for (const t of opened) t.screens.shared()
+    wait(ANSWER_MS)
+  }
+  return { tab, wait, deliver, settled }
 }
 
 describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
@@ -52,6 +71,7 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
     const b = browser()
     const home = b.tab('home')
     const call = b.tab('call')
+    b.settled(home, call)
     assert.equal(home.screens.shared(), false)
     call.screens.share(true)
     assert.equal(home.screens.shared(), true)
@@ -61,12 +81,38 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
     assert.equal(call.screens.shared(), false)
   })
 
+  it('a tab that opens counts as shared until the tabs had time to answer, then shows the space if none shares', () => {
+    const b = browser()
+    const home = b.tab('home')
+    assert.equal(home.screens.shared(), true, 'asking: a share may run that it has not heard of yet')
+    b.wait(ANSWER_MS - 1)
+    assert.equal(home.screens.shared(), true)
+    b.wait(1)
+    assert.equal(home.screens.shared(), false)
+  })
+
   it('a tab that opens during a share asks, and hears it', () => {
     const b = browser()
     const call = b.tab('call')
+    b.settled(call)
     call.screens.share(true)
     const late = b.tab('late')
     assert.equal(late.screens.shared(), true)
+    b.wait(ANSWER_MS)
+    assert.equal(late.screens.shared(), true, 'the sharing tab answered: it stays')
+  })
+
+  it('a tab that opens during a share keeps the space hidden while the answer is on its way (Codex P1 on #631)', () => {
+    const b = browser({ queued: true })
+    const call = b.tab('call')
+    b.settled(call)
+    call.screens.share(true)
+    b.deliver()
+    const late = b.tab('late')
+    assert.equal(late.screens.shared(), true, 'nothing heard yet: the first read keeps it hidden')
+    b.deliver() // its question reaches the sharing tab, whose answer is posted
+    assert.equal(late.screens.shared(), true, 'the answer is still on its way')
+    b.deliver() // the answer arrives
     b.wait(ANSWER_MS)
     assert.equal(late.screens.shared(), true, 'the sharing tab answered: it stays')
   })
@@ -75,7 +121,7 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
     const b = browser()
     const home = b.tab('home')
     const call = b.tab('call')
-    home.screens.shared()
+    b.settled(home, call)
     call.screens.share(true)
     call.leaves()
     assert.equal(home.screens.shared(), false)
@@ -85,7 +131,7 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
     const b = browser()
     const home = b.tab('home')
     const call = b.tab('call')
-    home.screens.shared()
+    b.settled(home, call)
     call.screens.share(true)
     call.crashes()
     assert.equal(home.screens.shared(), true, 'nothing said yet: it still counts')
@@ -100,7 +146,7 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
     const b = browser()
     const home = b.tab('home')
     const call = b.tab('call')
-    home.screens.shared()
+    b.settled(home, call)
     call.screens.share(true)
     home.comesBack()
     b.wait(ANSWER_MS)
@@ -111,7 +157,7 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
     const b = browser()
     const home = b.tab('home')
     const call = b.tab('call')
-    home.screens.shared()
+    b.settled(home, call)
     call.screens.share(true)
     call.leaves()
     assert.equal(home.screens.shared(), false)
@@ -125,19 +171,22 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
     const call = b.tab('call')
     let told = 0
     home.screens.subscribe(() => told++)
+    b.settled(home, call)
+    assert.equal(told, 1, 'the first answers are in: the space may show')
     call.screens.share(true)
     call.screens.share(true)
-    assert.equal(told, 1)
-    call.screens.share(false)
     assert.equal(told, 2)
+    call.screens.share(false)
+    assert.equal(told, 3)
   })
 
   it('without a channel, only this tab’s own share is known', () => {
     const b = browser()
     const alone = b.tab('alone', false)
     const call = b.tab('call')
+    b.settled(call)
     call.screens.share(true)
-    assert.equal(alone.screens.shared(), false)
+    assert.equal(alone.screens.shared(), false, 'nothing to ask: nothing waits')
     alone.screens.share(true)
     assert.equal(alone.screens.shared(), true)
   })

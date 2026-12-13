@@ -5,14 +5,22 @@
 // (hide-while-sharing.md): `shownLock` is the two, as the places read them. One stored value is the padlock (useLock).
 import type { LockedBy } from './places-view.ts'
 
-export type Lock = { locked: false } | { locked: true; by: LockedBy }
+/**
+ * `asking`: this tab has just opened and the other tabs haven't had time to say whether one shares a screen
+ * (screen-shared.ts). The space stays shut, but the places say nothing of why: most often no screen is shared.
+ */
+export type Lock = { locked: false } | { locked: true; by: LockedBy | 'asking' }
 
 export const OPEN: Lock = { locked: false }
 
 /** Close the side. A lock already set keeps who set it. */
 export const shut = (lock: Lock, by: LockedBy): Lock => (lock.locked ? lock : { locked: true, by })
 
-export const lockedBy = (lock: Lock): LockedBy | null => (lock.locked ? lock.by : null)
+/** Who hid the space, as the places say it: nothing while the tabs are still asked (`asking`). */
+export const lockedBy = (lock: Lock): LockedBy | null => (lock.locked && lock.by !== 'asking' ? lock.by : null)
+
+/** Whether the space is shut only while the tabs are asked whether one shares a screen. */
+export const asking = (lock: Lock): boolean => lock.locked && lock.by === 'asking'
 
 export const lockKey = (account: string) => `sophia.personal.lock.v1.${account}`
 
@@ -26,9 +34,12 @@ export function storedLock(value: string | null): Lock {
   return { locked: true, by: 'you' }
 }
 
-/** What the places show: the person's padlock, or else a screen shared from a call while it lasts. */
-export const shownLock = (padlock: Lock, sharing: boolean): Lock =>
-  padlock.locked || !sharing ? padlock : { locked: true, by: 'screen' }
+/** Whether a screen is shared from a call in this browser, or may be: the tabs are still asked (useScreenShared). */
+export type Sharing = boolean | 'asking'
+
+/** What the places show: the person's padlock, or else a screen shared from a call while it lasts (or may). */
+export const shownLock = (padlock: Lock, sharing: Sharing): Lock =>
+  padlock.locked || sharing === false ? padlock : { locked: true, by: sharing === 'asking' ? 'asking' : 'screen' }
 
 type Kept = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 

@@ -8,6 +8,7 @@ import { callEnded, NOTICE } from '../features/personal/notice-view.ts'
 import { Places, type Opening } from '../features/personal/Places.tsx'
 import type { InCall } from '../features/personal/PlacesBar.tsx'
 import { OPEN, shownLock } from '../features/personal/lock.ts'
+import { browserScreens } from '../features/personal/screen-shared.ts'
 import { useLock, useScreenShared, useUnlockOnReturn } from '../features/personal/useLock.ts'
 import { useCallSeen } from '../features/personal/useSinceNews.ts'
 import { ProjectShell, type ProjectCall } from '../features/studio/ProjectShell.tsx'
@@ -217,8 +218,11 @@ function useProviderReturn(input: {
  * the padlock does, only while it lasts (hide-while-sharing.md).
  */
 function useShownLock(identity: Identity, call: ProjectCall | null) {
-  const [padlock, setLock, lockedNow] = useLock(accountOf(identity))
+  const [padlock, setLock, padlockNow] = useLock(accountOf(identity))
   const lock = shownLock(padlock, useScreenShared(call?.sending.screen ?? false))
+  // A late write (a copy) checks again as it lands: a share begun since, in this tab or another, hides the space too
+  // (Codex P2 on #631).
+  const lockedNow = useCallback(() => padlockNow() || browserScreens.shared(), [padlockNow])
   return [lock, setLock, lockedNow] as const
 }
 

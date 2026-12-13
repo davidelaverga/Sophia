@@ -25,7 +25,7 @@ import {
   homeRowFor,
   placesAccount,
 } from './focus.ts'
-import { OPEN, lockedBy, type Lock } from './lock.ts'
+import { OPEN, asking, lockedBy, type Lock } from './lock.ts'
 import { NOTICE } from './notice-view.ts'
 import { PlaceDialogs } from './PlaceDialogs.tsx'
 import { PlacesBar, type InCall } from './PlacesBar.tsx'
@@ -683,14 +683,16 @@ function Sheets({ v }: { v: View }) {
  * the places, wherever the person is: SignedIn.)
  */
 function useShutSpace({ place, lock, onGo }: PlacesProps, setNotes: (open: boolean) => void) {
+  // Shut only while the tabs are asked whether one shares (a tab just opened): the space stays, unread, until they say.
+  const shut = lock.locked && !asking(lock)
   useEffect(() => {
-    if (place !== 'personal' || !lock.locked) return
+    if (place !== 'personal' || !shut) return
     onGo('home', true)
     focusPersonalSwitch()
-  }, [place, lock.locked, onGo])
+  }, [place, shut, onGo])
   useEffect(() => {
-    if (lock.locked) setNotes(false)
-  }, [lock.locked, setNotes])
+    if (shut) setNotes(false)
+  }, [shut, setNotes])
 }
 
 /**

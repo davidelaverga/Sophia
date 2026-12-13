@@ -2,7 +2,9 @@
 // hidden in every tab, since that screen may show it. Each tab says on one BroadcastChannel when its call's screen share
 // goes on or off, and off as the page goes away. A tab that opens asks who shares, and so does one that comes back into
 // sight; a tab that doesn't answer within ANSWER_MS is dropped (it went away without a word). Until then it still counts,
-// so the space never shows for a moment while a share runs. Without a BroadcastChannel only this tab's share is known.
+// so the space never shows for a moment while a share runs. A tab that opens counts as shared until its first question
+// had that time to be answered: the answers come later than its first read (Codex P1 on #631). Without a
+// BroadcastChannel only this tab's share is known.
 
 const CHANNEL = 'sophia.screen.v1'
 
@@ -52,6 +54,8 @@ interface Known {
   mine: boolean
   /** The tabs that answered the latest «who shares?», while it waits for answers. */
   answered: Set<string> | null
+  /** The first «who shares?» is still waiting for answers: a share may run that this tab hasn't heard of yet. */
+  asking: boolean
   told: () => void
 }
 
@@ -78,9 +82,11 @@ function ask(known: Known, env: ScreenEnv, ch: ScreenChannel) {
   env.later(() => {
     if (known.answered !== round) return // a later ask waits for its own answers
     known.answered = null
+    const asked = known.asking
+    known.asking = false
     const gone = [...known.others].filter((tab) => !round.has(tab))
     for (const tab of gone) known.others.delete(tab)
-    if (gone.length > 0) known.told()
+    if (gone.length > 0 || asked) known.told()
   }, ANSWER_MS)
 }
 
@@ -91,9 +97,15 @@ export function screenTabs(env: ScreenEnv) {
     others: new Set(),
     mine: false,
     answered: null,
+    asking: false,
     told: () => listeners.forEach((fn) => fn()),
   }
   let channel: ScreenChannel | null | undefined
+  const state = (): 'shared' | 'asking' | 'none' => {
+    opened()
+    if (known.mine || known.others.size > 0) return 'shared'
+    return known.asking ? 'asking' : 'none'
+  }
   const opened = (): ScreenChannel | null => {
     if (channel !== undefined) return channel
     const ch = env.open()
@@ -104,6 +116,7 @@ export function screenTabs(env: ScreenEnv) {
       if (known.mine) post(ch, { tab: env.id, sharing: false })
     })
     env.onBack(() => ask(known, env, ch))
+    known.asking = true
     ask(known, env, ch)
     return ch
   }
@@ -116,11 +129,10 @@ export function screenTabs(env: ScreenEnv) {
       if (ch) post(ch, { tab: env.id, sharing: on })
       known.told()
     },
-    /** Whether a tab of this browser, this one included, shares a screen. */
-    shared: (): boolean => {
-      opened()
-      return known.mine || known.others.size > 0
-    },
+    /** Whether a tab of this browser, this one included, shares a screen, or may: the first answers aren't in yet. */
+    shared: (): boolean => state() !== 'none',
+    /** The same, with «may» apart: `asking` while the first answers aren't in and no share is heard of. */
+    state,
     subscribe: (fn: () => void): (() => void) => {
       opened()
       listeners.add(fn)

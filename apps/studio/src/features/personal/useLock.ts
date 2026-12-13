@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { orLate } from '../../app/deadline.ts'
 import { unlockAfterRedirect } from '../../app/reauth.ts'
-import { lockKey, lockStore, storedLock, type Lock } from './lock.ts'
+import { lockKey, lockStore, storedLock, type Lock, type Sharing } from './lock.ts'
 import { browserScreens, type ScreenTabs } from './screen-shared.ts'
 
 /** The browser's storage, or null where even asking for it throws (the padlock then starts shut: lockStore). */
@@ -53,11 +53,12 @@ export function useLock(account: string): readonly [Lock, (next: Lock) => void, 
  * Whether a screen is shared from a call in this browser (screen-shared.ts): this tab's (`own`, said to the others while
  * it lasts) or another tab's. This tab's own share counts from the render that has it.
  */
-export function useScreenShared(own: boolean, screens: ScreenTabs = browserScreens): boolean {
+export function useScreenShared(own: boolean, screens: ScreenTabs = browserScreens): Sharing {
   useEffect(() => screens.share(own), [own, screens])
   useEffect(() => () => screens.share(false), [screens])
-  const anyTab = useSyncExternalStore(screens.subscribe, screens.shared)
-  return own || anyTab
+  const anyTab = useSyncExternalStore(screens.subscribe, screens.state)
+  if (own || anyTab === 'shared') return true
+  return anyTab === 'asking' ? 'asking' : false
 }
 
 /** How long the check of a provider's return may take before the person is told it couldn't be read. */

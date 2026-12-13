@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { lockedBy, lockStore, OPEN, shownLock, storedLock } from './lock.ts'
+import { asking, lockedBy, lockStore, OPEN, shownLock, storedLock } from './lock.ts'
 
 const SCREEN = { locked: true, by: 'screen' } as const
 const YOU = { locked: true, by: 'you' } as const
@@ -42,6 +42,15 @@ describe('the personal padlock', () => {
     assert.deepEqual(shownLock(OPEN, true), SCREEN)
     assert.deepEqual(shownLock(YOU, true), YOU, 'locked by the person during a share: it stays theirs after it')
     assert.deepEqual(shownLock(YOU, false), YOU)
+  })
+
+  it('keeps the space shut while the tabs are asked whether one shares, and says nothing of why (Codex P1 on #631)', () => {
+    const shown = shownLock(OPEN, 'asking')
+    assert.equal(shown.locked, true, 'nothing personal is read or shown yet')
+    assert.equal(asking(shown), true)
+    assert.equal(lockedBy(shown), null, 'most often no screen is shared: the places do not say it is')
+    assert.deepEqual(shownLock(YOU, 'asking'), YOU, 'the person’s padlock is said as before')
+    assert.equal(asking(SCREEN), false)
   })
 
   it('keeps one stored value for every tab, and tells this tab’s readers of each change', () => {

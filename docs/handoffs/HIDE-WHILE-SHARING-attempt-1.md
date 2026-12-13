@@ -52,3 +52,29 @@ Changed files: Studio only.
   existing ones in the same elements: the door's meta, the edge's tip, Needs you's quiet line, the toast.
 - **The real share across two tabs.** A real LiveKit share in one tab with Home open in another isn't checked; the
   module's own tests cover the channel.
+
+## Codex's two P1s and the P2 (2026-12-13)
+
+- **P1, a new tab showed the space before the sharing tab answered.** A tab now counts as `asking` until its first
+  «who shares?» has had `ANSWER_MS` to be answered: `screenTabs().state()` is `shared`, `asking` or `none`. The places
+  get `{ locked: true, by: 'asking' }`, so nothing personal is read or shown. They say nothing about why, since usually
+  nobody is sharing: `lockedBy` reads null, so the door and Needs you look as they do while loading. `useShutSpace`
+  doesn't send someone on Personal back Home while the tabs are asked.
+  - `screen-shared.test.ts`:
+    - a channel whose posts arrive later than the next read, as a real BroadcastChannel's do;
+    - the first read waits `ANSWER_MS` when nobody shares.
+  - `lock.test.ts`: `asking`. A control mutant that ignores `asking` fails the 2 new channel cases.
+- **P2, the late copy's guard.** `lockedNow` now also reads the browser's shares live, so a copy that lands after a
+  share began in this tab or another is emptied.
+- **P1, the browser checks.** Run in the desktop app's pane: `vite.app.config.ts` on 5198, Davide's synthetic session,
+  `work=lost`.
+  - Tab 1 joined Fixture project's room and pressed «Share your screen».
+  - Tab 2 opened Home (1280 wide): the door read «Open · Hidden while you share your screen».
+    `appFixture.asked` held no `/api/v1/personal`.
+  - Tab 2 reloaded during the share: the same, and still no personal read.
+  - At 390×844, reloaded during the share: Needs you read «Hidden while you share your screen.», and so did the door.
+    No personal read.
+  - «Stop sharing» in tab 1: tab 2 asked `GET /api/v1/personal` (the fixture doesn't serve it; that's the fixture's
+    limit) and the hidden lines went.
+  - The `asking` window itself (the first 400 ms) couldn't be seen from outside the page. Its wording is the unit tests'.
+- Still not run here: the e2e specs (Opera is open). The light theme.
