@@ -293,20 +293,24 @@ function backTo(id: string, lane: string): HTMLElement | null {
 function Foot({ plan, operable, keys }: { plan: WorkPlan; operable: boolean; keys: SheetKeys }) {
   return (
     <p className="task-sheet-plan muted">
-      Plan r{plan.revision} · {operable ? 'accepted' : 'proposed, not accepted yet'} · <kbd>J</kbd> <kbd>K</kbd> the
-      next and the one before
-      {keys.hold && (
-        <>
-          {' '}
-          · <kbd>H</kbd> hold or resume
-        </>
-      )}
-      {keys.stop && (
-        <>
-          {' '}
-          · <kbd>S</kbd> stop
-        </>
-      )}
+      Plan r{plan.revision} · {operable ? 'accepted' : 'proposed, not accepted yet'}
+      {/* Apart from the plan's words, so a screen with no keyboard drops the keys alone (board.css). */}
+      <span className="task-sheet-keys">
+        {' '}
+        · <kbd>J</kbd> <kbd>K</kbd> the next and the one before
+        {keys.hold && (
+          <>
+            {' '}
+            · <kbd>H</kbd> hold or resume
+          </>
+        )}
+        {keys.stop && (
+          <>
+            {' '}
+            · <kbd>S</kbd> stop
+          </>
+        )}
+      </span>
     </p>
   )
 }

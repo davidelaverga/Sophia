@@ -5770,10 +5770,13 @@ button.contribution-quote:hover {
     inset: -12px;
   }
 }
-/* Touch: no keyboard to hint at and no hover to wait for, so keys and tips stay out of the way. */
+/* Touch: no keyboard to hint at and no hover to wait for, so keys and tips stay out of the way: a pill's key, a
+   command's in the palette, a menu row's (touch-keys.md). The rows themselves stay: what they do is done by a finger. */
 @media (hover: none) {
   .tip,
-  .pill kbd {
+  .pill kbd,
+  .palette-row kbd,
+  .menu-detail:has(> .menu-key) {
     display: none;
   }
 }
