@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 // A link to the project a message is read in opens here (docs/plans/studio-links-in-place.md): its view, what its
 // fragment names and its report, in this page, and the call stays. A report open beside the work closes when the link
-// names none, and Back opens it again. Another site or another project keeps its new tab.
+// names none, and Back opens it again. Another project opens here too, where the app can (call-stays-across-projects.md:
+// the call goes on in its head); another site keeps its new tab.
 // Every message and address here is synthetic.
 
 const PROJECT = '00000000-0000-4000-8000-0000000000aa'
@@ -54,12 +55,21 @@ test('in place · a report’s link opens it in the viewer, here', async ({ page
   expect(page.context().pages()).toHaveLength(1)
 })
 
-test('in place · a link to another site or another project keeps its new tab', async ({ page }) => {
-  for (const address of ['https://example.com/deck', `${HERE}/p/00000000-0000-4000-8000-0000000000ab/goals`]) {
-    const link = await linkInChat(page, address)
-    await expect(link).toHaveAttribute('target', '_blank')
-    await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-  }
+test('in place · a link to another site keeps its new tab', async ({ page }) => {
+  const link = await linkInChat(page, 'https://example.com/deck')
+  await expect(link).toHaveAttribute('target', '_blank')
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+})
+
+test('in place · a link to another project opens it here, at what it names, from inside a call', async ({ page }) => {
+  const other = '00000000-0000-4000-8000-0000000000ab'
+  const link = await linkInChat(page, `${HERE}/p/${other}/goals#goal-g1`)
+  await expect(link).not.toHaveAttribute('target', /.*/)
+  await link.click()
+  await expect
+    .poll(() => page.evaluate(() => [...(window.fixture?.served ?? [])]))
+    .toContain(`opened:${other}/goals#goal-g1`)
+  expect(page.context().pages()).toHaveLength(1)
 })
 
 /** Conversations at the first one, with the report open beside them, and a link to this address in its thread. */

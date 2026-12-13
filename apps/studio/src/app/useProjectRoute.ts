@@ -7,6 +7,7 @@ import { lensKept } from '../features/studio/viewer-state.ts'
 import { ADDRESS_NAMED } from '../features/resources/useAddressed.ts'
 import { ADDRESS_MOVED, HOME, isJoinPath, parseRoute, routePath, type Place, type Route, type View } from './route.ts'
 import { legalDoc } from './legal.ts'
+import type { InStudio } from './in-place.ts'
 
 const current = (): Route => parseRoute(window.location.pathname)
 
@@ -69,6 +70,18 @@ export function useProjectRoute() {
       // A shell kept mounted (Home shown during a call) heard the route move before the record was named: it is told
       // again once the fragment is in (useAddressed; Codex on #245).
       if (at.requestId || at.decisionId || at.taskId || at.messageId) window.dispatchEvent(new Event(ADDRESS_NAMED))
+    },
+    /**
+     * Where a link of the Studio's own names, in another project: its view, its report and its fragment, in one entry
+     * (studio-links-in-place.md). A shell kept mounted for a call hears the fragment once it is in (useAddressed).
+     */
+    openLink: (at: InStudio) => {
+      go(
+        { projectId: at.projectId, view: at.view, place: 'work' },
+        false,
+        (at.report ? withReportLink('', at.report) : '') + at.hash,
+      )
+      if (at.hash) window.dispatchEvent(new Event(ADDRESS_NAMED))
     },
     show: (view: View) => go({ ...route, view }),
     /** Out of the project, back to the two doors. */

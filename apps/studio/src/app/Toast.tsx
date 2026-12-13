@@ -1,9 +1,11 @@
 // The toast: one line for a result whose place is not on screen (a note carried away, a room left from elsewhere,
 // the padlock shut), with Undo when it can be undone. One at a time for eight seconds, the time left drawn along its
-// foot; a new one replaces the last. A result whose place stays on screen is said there instead, as the lobby says
-// "Declined … · Let in instead". It rests above the floor (--floor), so it never covers the dock or a message bar.
+// foot; pointed at or holding the focus, its time waits (docs/plans/toast-holds.md). A new one replaces the last. A
+// result whose place stays on screen is said there instead, as the lobby says "Declined … · Let in instead". It rests
+// above the floor (--floor), so it never covers the dock or a message bar.
 // The words come from the caller's view module.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { toastClock, type ToastClock } from './toast-clock.ts'
 
 export interface Notice {
   id: number
@@ -33,22 +35,77 @@ export function useToast() {
   const next = useRef(0)
   const show = useCallback((message: string, undo?: () => void, act = 'Undo') => {
     next.current += 1
-    setNotice({ id: next.current, message, undo: undo ?? null, act, from: focused() })
+    const id = next.current
+    const at = focused()
+    // Come while the last notice's own press has the focus: that press stays and is this one's, so its Undo hands the
+    // focus back where the last one's would have, never to itself as it goes.
+    setNotice((last) => ({
+      id,
+      message,
+      undo: undo ?? null,
+      act,
+      from: at?.closest('.toast') ? (last?.from ?? null) : at,
+    }))
   }, [])
   const hide = useCallback(() => setNotice(null), [])
-  useEffect(() => {
-    if (!notice) return undefined
-    const timer = setTimeout(hide, SHOWN_MS)
-    return () => clearTimeout(timer)
-  }, [notice, hide])
   return { notice, show, hide }
+}
+
+/**
+ * The toast's eight seconds, kept by the toast itself (it is what is pointed at): they run from each new notice and
+ * wait while it is attended. `data-held` says so to the line along its foot, which waits with them.
+ */
+function useShownTime(notice: Notice | null, onHide: () => void) {
+  const box = useRef<HTMLDivElement>(null)
+  const clock = useRef<ToastClock | null>(null)
+  // A pointer over it, by its own enter and leave: a finger's tap leaves `:hover` behind on what it touched, even on a
+  // computer whose main pointer hovers, and no leave would come to let the time run again.
+  const over = useRef(false)
+  // The time runs from the notice alone: a caller's `onHide` made anew on a render never starts it over.
+  const end = useEffectEvent(onHide)
+  useEffect(() => {
+    const el = box.current
+    if (!notice || !el) return undefined
+    const time = toastClock(SHOWN_MS, () => end())
+    clock.current = time
+    // A notice that comes under the pointer, or while the last one's press has the focus, starts held.
+    const held = over.current || el.contains(document.activeElement)
+    el.toggleAttribute('data-held', held)
+    if (held) time.hold()
+    return () => {
+      time.cancel()
+      clock.current = null
+      el.removeAttribute('data-held')
+    }
+  }, [notice])
+  const hold = (on: boolean) => {
+    box.current?.toggleAttribute('data-held', on)
+    if (on) clock.current?.hold()
+    else clock.current?.release()
+  }
+  const pointer = (on: boolean) => {
+    over.current = on
+    hold(on || !!box.current?.contains(document.activeElement))
+  }
+  return { box, hold, pointer, over }
 }
 
 export type ShowToast = ReturnType<typeof useToast>['show']
 
 export function Toast({ notice, onHide }: { notice: Notice | null; onHide: () => void }) {
+  const { box, hold, pointer, over } = useShownTime(notice, onHide)
   return (
-    <div className="toast" data-shown={notice ? '' : undefined} role="status" aria-live="polite">
+    <div
+      ref={box}
+      className="toast"
+      data-shown={notice ? '' : undefined}
+      role="status"
+      aria-live="polite"
+      onPointerEnter={() => pointer(true)}
+      onPointerLeave={() => pointer(false)}
+      onFocus={() => hold(true)}
+      onBlur={(e) => hold(e.currentTarget.contains(e.relatedTarget) || over.current)}
+    >
       <span>{notice?.message}</span>
       {notice?.undo && (
         <button

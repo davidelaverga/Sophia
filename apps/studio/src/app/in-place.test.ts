@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { followHere, inProject, type Here, type InProject } from './in-place.ts'
+import { followHere, inStudio, isThisProject, type Here, type InProject } from './in-place.ts'
 import type { View } from './route.ts'
 
 const ORIGIN = 'https://studio.example'
 const PROJECT = '00000000-0000-4000-8000-0000000000aa'
 const REPORT = '00000000-0000-4000-8000-0000000000b1'
-const at = (path: string) => inProject(`${ORIGIN}${path}`, ORIGIN, PROJECT)
+const OTHER = '00000000-0000-4000-8000-0000000000ab'
+/** Where a link of this project leads, without its project; null for one followed elsewhere or not at all. */
+function at(path: string): InProject | null {
+  const followed = inStudio(`${ORIGIN}${path}`, ORIGIN)
+  if (!followed || !isThisProject(followed, PROJECT)) return null
+  const { projectId: _, ...where } = followed
+  return where
+}
 
 test('a link to this project: its view, its fragment and its report', () => {
   assert.deepEqual(at(`/p/${PROJECT}/conversations#conversation-c2`), {
@@ -22,14 +29,25 @@ test('a link to this project: its view, its fragment and its report', () => {
   })
 })
 
-test('anything else is not followed here: another origin, project or place, an invitation, a passage', () => {
-  assert.equal(inProject(`https://elsewhere.example/p/${PROJECT}/goals`, ORIGIN, PROJECT), null)
-  assert.equal(at('/p/00000000-0000-4000-8000-0000000000ab/goals'), null)
-  assert.equal(at('/personal'), null)
-  assert.equal(at('/join#token'), null)
-  assert.equal(at(`/p/${PROJECT}/knowledge?report=${REPORT}&passage=p1`), null)
-  assert.equal(at(`/p/${PROJECT}/goals?utm=x`), null)
-  assert.equal(inProject('not an address', ORIGIN, PROJECT), null)
+test('a link to another project of the Studio: that project, its view, its fragment and its report', () => {
+  const other = inStudio(`${ORIGIN}/p/${OTHER.toUpperCase()}/goals?report=${REPORT}#goal-g1`, ORIGIN)
+  assert.ok(other)
+  assert.equal(isThisProject(other, PROJECT), false)
+  assert.deepEqual(other, {
+    projectId: OTHER,
+    view: 'goals',
+    hash: '#goal-g1',
+    report: { artifactId: REPORT, versionId: null, size: 'side', format: 'markdown' },
+  })
+})
+
+test('anything else is not followed here: another origin, a place, an invitation, a passage, another parameter', () => {
+  assert.equal(inStudio(`https://elsewhere.example/p/${PROJECT}/goals`, ORIGIN), null)
+  assert.equal(inStudio(`${ORIGIN}/personal`, ORIGIN), null)
+  assert.equal(inStudio(`${ORIGIN}/join#token`, ORIGIN), null)
+  assert.equal(inStudio(`${ORIGIN}/p/${OTHER}/knowledge?report=${REPORT}&passage=p1`, ORIGIN), null)
+  assert.equal(inStudio(`${ORIGIN}/p/${OTHER}/goals?utm=x`, ORIGIN), null)
+  assert.equal(inStudio('not an address', ORIGIN), null)
 })
 
 /** A shell at Conversations with a report open: what following does, in order. `pushes`: the router's view push. */

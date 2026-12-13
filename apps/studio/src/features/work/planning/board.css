@@ -1037,6 +1037,12 @@
   font-family: var(--mono);
   font-size: var(--type-label);
 }
+/* Touch: no keyboard to press them on (task-sheet-links-keys.md left it as one rule, V13); the plan's line stays. */
+@media (hover: none) {
+  .task-sheet-keys {
+    display: none;
+  }
+}
 
 /* ---- Live: what a session last reported (its ring and dot are shared, in resources.css). ---- */
 .task-tile-activity {
