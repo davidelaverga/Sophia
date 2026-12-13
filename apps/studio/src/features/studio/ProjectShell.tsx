@@ -910,6 +910,7 @@ function ProjectBody(props: BodyProps) {
           catchUp={catchUp.card}
           background={background}
           routed={props.routed}
+          elsewhere={props.elsewhere ?? null}
         />
       </>,
     )

@@ -1864,6 +1864,28 @@ test('places · on a narrow screen another project keeps the call in reach: aflo
   await expect(row.getByRole('button')).toHaveCount(0)
 })
 
+test('places · on a phone another project’s side panel keeps the call’s switches and Leave in its head (Codex P1 on #632)', async ({
+  context,
+}) => {
+  const page = await inCallAtHome(context)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openResearchNotes(page)
+  // On a phone the panel covers everything under the header, the floating pill with it.
+  await page.locator('.stage-corner:visible').getByRole('button', { name: 'Chat', exact: true }).click()
+  const row = page.locator('.side-panel:visible .side-panel-call')
+  const microphone = row.getByRole('button', { name: 'Microphone' })
+  await expect(microphone).toBeVisible()
+  const hit = await microphone.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.side-panel-call')
+  })
+  expect(hit, 'nothing covers the switch').toBe(true)
+  await row.getByRole('button', { name: 'Leave the room' }).click()
+  await expect(shownToast(page)).toContainText('You left Fixture project.')
+  await expect(page.locator('.call-afloat')).toHaveCount(0)
+  await expect(row.getByRole('button')).toHaveCount(0)
+})
+
 test('places · Leave pressed in the bar keeps «You left …», with nothing to press (call-ends-on-open.md)', async ({
   context,
 }) => {
