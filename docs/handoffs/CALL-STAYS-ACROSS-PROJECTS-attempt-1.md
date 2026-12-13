@@ -80,3 +80,16 @@ Changed files: Studio only.
   - At 1280 the row is hidden and the head shows the pill.
 - **New e2e**: the narrow case on the Studio view and in a report, Leave from the report's head. It hasn't run here:
   Opera is open.
+
+## Codex's P1 on the side panel (2026-12-13, second round)
+
+- **On a phone the side panel covered the other project's call.** At 760 px and below Chat, People and Brief cover
+  everything under the header (`z-index: 30`), the floating pill (`z-index: 10`) with it, and the panel's call row held
+  this room's switches, none when not in its call. `StudioShell` now takes `elsewhere`: its panel's row and note are
+  that call's (`CallPillSwitches`, with Leave), as a report's head already was.
+- New e2e test «on a phone another project's side panel keeps the call's switches and Leave in its head»: at 390 × 844,
+  Chat open on Research notes, Microphone shown and not covered (`elementFromPoint`), Leave ends the call.
+- In the desktop app's pane, the same steps against `vite.app.config.ts`:
+  - Microphone and Leave in the panel's row at y 161, neither covered;
+  - Leave said «You left Fixture project.», and the pill and the row were empty.
+- Lint, the Studio's types and Prettier clean; Studio unit tests 2781 of 2783 (the 2 Windows-only failures as before).
