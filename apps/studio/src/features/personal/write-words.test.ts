@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { ApiError } from '../../api/client.ts'
-import { movedOn, personalFailure, readsAgain, refusedAsErased, unsent } from './write-words.ts'
+import { movedOn, personalFailure, readsAgain, refusedAsErased, refusedAsUnavailable, unsent } from './write-words.ts'
 
 const refused = (code: string, status = 409) => new ApiError(status, code, 'database words', 'never')
 
@@ -57,4 +57,12 @@ describe('a space that is full', () => {
     )
     assert.equal(movedOn(refused('notes_full')), false)
   })
+})
+
+it('distinguishes a definitive Personal eligibility refusal from other 503s and ambiguous requests', () => {
+  const message = 'Sophia can’t answer here yet. Nothing was kept.'
+  assert.equal(refusedAsUnavailable(new ApiError(503, 'unavailable', message, 'safe_read')), true)
+  assert.equal(refusedAsUnavailable(new ApiError(503, 'unavailable', 'Database unavailable', 'safe_read')), false)
+  assert.equal(refusedAsUnavailable(new ApiError(503, 'http_503', message, 'same_admission_key')), false)
+  assert.equal(refusedAsUnavailable(new ApiError(0, 'outcome_unknown', message, 'same_admission_key')), false)
 })

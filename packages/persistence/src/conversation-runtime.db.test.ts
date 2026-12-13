@@ -2600,8 +2600,84 @@ const frozenCancellationUpdates: Record<string, string> = {
   'S4-SOURCE':
     "   UPDATE sophia.conversation_replies SET state='cancelled', reason=why, settled_at=t\n    WHERE project_id=p_project AND id=r.id;\n",
 }
+
+// 0155 independently qualifies an explicit design scope. Verify each permitted insertion verbatim, then compare
+// the original bodies with their existing sealed hashes and retain their owner, security and grant checks.
+const staticWorkInsertions: Record<string, ReadonlyArray<readonly [text: string, count: number]>> = {
+  conversation_assembly_begin: [
+    [
+      ` AND NOT EXISTS(SELECT 1 FROM sophia.static_design_work_questions q
+  WHERE q.project_id=r.project_id AND q.reply_id=conversation_messages.reply_id)`,
+      2,
+    ],
+  ],
+  conversation_record_context: [
+    [" scoped record; saved_renderer text:='sophia.conversation-context.v1'; hash_extra jsonb:='{}';\n", 1],
+    [
+      `
+ SELECT * INTO scoped FROM sophia.static_design_work_packet(r.project_id,r.id);
+ IF FOUND THEN
+  joined:=scoped.fragment;
+  bl:=octet_length(convert_to(joined,'UTF8'));
+  IF bl>126976 THEN RAISE EXCEPTION 'source_ineligible' USING ERRCODE='22023'; END IF;
+  saved_renderer:='sophia.static-design-work-context.v1';
+  frags:=scoped.fragments;
+  k.earlier_count:=0; km:=0;
+  coverage:=jsonb_build_object('messages',jsonb_build_object('read',0,'included',0,'omitted',0,
+   'fromSeq',NULL,'cutoffSeq',r.cutoff_seq,'askIncluded',1),
+   'sources',jsonb_build_object('included',cardinality(scoped.source_ids)));
+  hash_extra:=jsonb_build_object('coverage',coverage,'fragments',frags);
+  m_id:=ARRAY[r.message_id]; m_seq:=ARRAY[ask.o_seq]; m_role:=ARRAY['ask'::text]; m_sha:=ARRAY[ask.o_sha256];
+  s_kind:='{}'; s_ref:='{}'; s_src:='{}'; s_sha:='{}'; s_rev:='{}';
+  FOR item IN SELECT id,sha256,eligibility_revision FROM sophia.source_objects
+    WHERE project_id=r.project_id AND id=ANY(scoped.source_ids) ORDER BY id LOOP
+   s_kind:=s_kind||'static_design'::text; s_ref:=s_ref||item.id; s_src:=s_src||item.id;
+   s_sha:=s_sha||item.sha256; s_rev:=s_rev||item.eligibility_revision;
+  END LOOP;
+ END IF;
+`,
+      1,
+    ],
+  ],
+  conversation_reply_verdict: [
+    [
+      `
+ IF o_privacy IS NULL AND EXISTS(SELECT 1 FROM sophia.static_design_work_questions q
+   WHERE (q.project_id,q.reply_id)=(r.project_id,r.id) AND NOT sophia.static_design_work_question_current(q,false))
+ THEN o_privacy:='source_out_of_scope'; END IF;
+`,
+      1,
+    ],
+  ],
+}
+
+const staticWorkRecordReplacements = [
+  [
+    "convert_to((jsonb_build_object('replyId',r.id,'attempt',k.attempt,",
+    "convert_to(jsonb_build_object('replyId',r.id,'attempt',k.attempt,",
+  ],
+  ['u(id,seq,role,sha)))||hash_extra)::text', 'u(id,seq,role,sha)))::text'],
+  ["'renderer',saved_renderer,'predicate'", "'renderer','sophia.conversation-context.v1','predicate'"],
+  [
+    "joined,bl,saved_renderer,'sophia.mission-context.v1'",
+    "joined,bl,'sophia.conversation-context.v1','sophia.mission-context.v1'",
+  ],
+] as const
+
 function restoredFrozenBody(identity: FunctionIdentity) {
   let body = identity.body
+  for (const [text, count] of staticWorkInsertions[identity.proname] ?? []) {
+    const parts = body.split(text)
+    assert.equal(parts.length - 1, count, `0155 insertion in ${identity.proname}`)
+    body = parts.join('')
+  }
+  if (identity.proname === 'conversation_record_context') {
+    for (const [current, original] of staticWorkRecordReplacements) {
+      const parts = body.split(current)
+      assert.equal(parts.length, 2, `0155 hash or renderer replacement: ${current}`)
+      body = parts.join(original)
+    }
+  }
   if (identity.proname === 'conversation_withdrawn_from') body = removeInsertion(body, 'W1-DECL')
   const markers: Record<string, string> = {
     conversation_withdrawn_from: 'W1',
@@ -2762,17 +2838,43 @@ async function assertWork0145Additions(c: pg.Client) {
   ])
 }
 
-async function promotedRelations(c: pg.Client) {
+async function promotedRelations(c: pg.Client, withStaticWork = false) {
   const laterRelations = [...LATER_0067.relations, WORK_0145.relation].map((r) => `'${r}'`).join(',')
   const selected = `n.nspname='sophia' AND t.relname LIKE 'conversation_%'
     AND t.relname NOT IN ('conversation_executions','conversation_cancellations',${laterRelations})`
   const result: Record<string, unknown> = {}
-  result.constraints = (
-    await c.query(`SELECT t.relname,k.conname,k.contype,k.convalidated,
+  const constraints = (
+    await c.query<{
+      relname: string
+      conname: string
+      definition: string
+    }>(`SELECT t.relname,k.conname,k.contype,k.convalidated,
     pg_get_constraintdef(k.oid,true) AS definition FROM pg_constraint k
     JOIN pg_class t ON t.oid=k.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace
     WHERE ${selected} ORDER BY t.relname,k.conname`)
   ).rows.filter(notLater('constraints', 'conname'))
+  if (withStaticWork) {
+    const current = constraints.find(
+      (row) => row.relname === 'conversation_reply_sources' && row.conname === 'conversation_reply_sources_kind_check',
+    )
+    assert.ok(current)
+    assert.equal(
+      current.definition,
+      "CHECK (kind = ANY (ARRAY['mission'::text, 'constraint'::text, 'pending'::text, 'static_design'::text]))",
+    )
+    current.definition = current.definition.replace(", 'static_design'::text", '')
+    const renderer = constraints.find(
+      (row) =>
+        row.relname === 'conversation_reply_contexts' && row.conname === 'conversation_reply_contexts_renderer_check',
+    )
+    assert.ok(renderer)
+    assert.equal(
+      renderer.definition,
+      "CHECK (renderer = ANY (ARRAY['sophia.conversation-context.v1'::text, 'sophia.static-design-work-context.v1'::text]))",
+    )
+    renderer.definition = "CHECK (renderer = 'sophia.conversation-context.v1'::text)"
+  }
+  result.constraints = constraints
   result.columns = (
     await c.query(`SELECT t.relname,a.attname,a.attnum,a.atttypid::regtype::text AS type,
     a.attnotnull,pg_get_expr(d.adbin,d.adrelid) AS default FROM pg_attribute a
@@ -2863,7 +2965,7 @@ describe('CON migration preservation (real PostgreSQL)', () => {
         try {
           await c.query('ALTER ROLE sophia_conversation_assembler RENAME TO con01_runtime_installed')
           await applySealedCandidates(c)
-          assert.deepEqual(await promotedRelations(owner), await promotedRelations(c))
+          assert.deepEqual(await promotedRelations(owner, true), await promotedRelations(c))
         } finally {
           await c.query('ROLLBACK')
         }
@@ -2945,7 +3047,7 @@ describe('CON migration preservation (real PostgreSQL)', () => {
     })
   }
 
-  it('promotes every frozen function unchanged except the three approved cancelling UPDATEs', async () => {
+  it('preserves every frozen function outside the approved cancellation updates and scoped design additions', async () => {
     const functions = await functionIdentities(owner, Object.keys(frozenFunctions))
     const currentUser = (await owner.query<{ name: string }>('SELECT current_user AS name')).rows[0]?.name
     assert.equal(functions.length, Object.keys(frozenFunctions).length)

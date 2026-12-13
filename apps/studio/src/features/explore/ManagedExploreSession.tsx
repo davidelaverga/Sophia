@@ -3,7 +3,9 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../../api/client.ts'
 import {
   getExploreSession,
+  getExploreTurnReceipt,
   parseExploreAction,
+  parseExploreReviewAction,
   sendExploreAction,
   type ExploreAction,
   type ExploreFunding,
@@ -12,16 +14,17 @@ import {
   type ExploreTurn,
 } from '../../api/managed-explore.ts'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
-import { keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
+import { keepHeld, keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
 import { DirectionOptions } from './DirectionOptions.tsx'
 import { ExploreFundingDetails, OpenBilling } from './ExploreFundingDetails.tsx'
 import { PrototypeReview } from './PrototypeReview.tsx'
-import { useExploreAdmission } from './useExploreAdmission.ts'
+import { forgetSessionPreviewFeedback } from '../../app/preview-feedback-draft.ts'
+import { restoreExploreIntent, useExploreAdmission } from './useExploreAdmission.ts'
 import './managed-explore.css'
 
 const active = (turn: ExploreTurn) => ['queued', 'running', 'retaining', 'outcome_unknown'].includes(turn.status)
-const denied = (error: unknown) =>
-  error instanceof ApiError && ([401, 403, 404].includes(error.status) || error.code === 'unavailable')
+const refused = (error: unknown) => error instanceof ApiError && [401, 403, 404].includes(error.status)
+const denied = (error: unknown) => refused(error) || (error instanceof ApiError && error.code === 'unavailable')
 const TURN_STATUS: Record<ExploreTurn['status'], string | null> = {
   queued: 'Queued',
   running: 'Checking whether Codex started.',
@@ -89,6 +92,8 @@ function Turn({ turn, onBack }: { turn: ExploreTurn; onBack: () => void }) {
 interface Props {
   scope: ExploreScope
   account: string
+  actorId: string
+  mayKeepFeedback: () => boolean
   sessionId: string
   visible: boolean
   contentOrigin: string
@@ -97,28 +102,80 @@ interface Props {
   onRoom: () => void
 }
 
-function useSession({ scope, account, sessionId, visible }: Props) {
+function useSession({ scope, account, actorId, sessionId, visible }: Props) {
+  const { projectId } = scope
   const read = useQuery({
-    queryKey: ['explore-session', account, scope.projectId, sessionId],
+    queryKey: ['explore-session', account, projectId, actorId, sessionId],
     queryFn: ({ signal }) => getExploreSession(scope, sessionId, signal),
     enabled: visible,
     retry: false,
     gcTime: 0,
     refetchInterval: ({ state }) => (denied(state.error) ? false : state.data?.turns.some(active) ? 1800 : 15_000),
   })
+  const authorizationRefused = refused(read.error)
+  useEffect(() => {
+    if (authorizationRefused) forgetSessionPreviewFeedback({ account, projectId, actorId, sessionId })
+  }, [account, projectId, actorId, sessionId, authorizationRefused])
   const at: HeldAt = {
     account,
     part: 'managed-explore',
     project: JSON.stringify([scope.projectId, 'session', sessionId]),
   }
-  const admission = useExploreAdmission(at, parseExploreAction, async (key, action) => {
-    try {
-      return await sendExploreAction(scope, sessionId, action, key)
-    } finally {
-      await read.refetch()
-    }
+  const reviewAt = { ...at, project: JSON.stringify([scope.projectId, 'session-review', sessionId]) }
+  const admission = useExploreAdmission(
+    reviewAt,
+    parseExploreReviewAction,
+    async (key, action) => {
+      try {
+        return await sendExploreAction(scope, sessionId, action, key)
+      } finally {
+        await read.refetch()
+      }
+    },
+    at,
+  )
+  const receipt = useHistoricalTurnReceipt(at, scope, sessionId, read.refetch)
+  return { read, admission, at, receipt, authorizationLost: denied(read.error) }
+}
+
+function useHistoricalTurnReceipt(at: HeldAt, scope: ExploreScope, sessionId: string, refresh: () => Promise<unknown>) {
+  const [held] = useState(() => {
+    const intent = restoreExploreIntent(at, parseExploreAction)
+    return intent?.args.type === 'turn' ? intent : null
   })
-  return { read, admission, at, authorizationLost: denied(read.error) }
+  const [status, setStatus] = useState<'idle' | 'checking' | 'unconfirmed' | 'saved'>('idle')
+  const check = async () => {
+    if (!held) return
+    setStatus('checking')
+    try {
+      await getExploreTurnReceipt(scope, sessionId, held.key)
+    } catch {
+      setStatus('unconfirmed')
+      return
+    }
+    if (restoreExploreIntent(at, parseExploreAction)?.key === held.key) keepHeld(at, null)
+    setStatus('saved')
+    void refresh()
+  }
+  return { held, status, check }
+}
+
+function HistoricalTurnNotice({ held, status, check }: ReturnType<typeof useHistoricalTurnReceipt>) {
+  if (!held) return null
+  if (status === 'saved')
+    return (
+      <p className="explore-read-note" role="status">
+        Previous Explore request is saved.
+      </p>
+    )
+  return (
+    <div className="explore-read-note" role="status">
+      {status === 'unconfirmed' ? 'Not confirmed.' : 'Check the previous Explore request.'}{' '}
+      <button type="button" className="text-button" disabled={status === 'checking'} onClick={() => void check()}>
+        Check previous request
+      </button>
+    </div>
+  )
 }
 
 function ExploreHeader({
@@ -215,21 +272,25 @@ function SessionNotice({ read, admission, authorizationLost }: ReturnType<typeof
 
 export function ManagedExploreSession(props: Props) {
   const state = useSession(props)
-  const { read, admission, at, authorizationLost } = state
+  const { read, admission, at, receipt, authorizationLost } = state
   const session = authorizationLost ? undefined : read.data
   const canSend = read.isSuccess && admission.state.status !== 'unknown' && admission.state.status !== 'sending'
   return (
     <aside className="managed-explore" aria-label="Explore workspace" hidden={!props.visible} data-typing-scope>
       <ExploreHeader {...props} funding={session?.funding} />
       <SessionNotice {...state} />
+      {session && <HistoricalTurnNotice {...receipt} />}
       {session && (
         <ExploreWorkspace
           {...props}
           session={session}
           at={at}
           canSend={canSend}
-          completed={admission.state.status === 'done' ? admission.state.args : null}
-          onAction={(action) => void admission.submit(action)}
+          feedbackReadReady={read.isSuccess && read.fetchStatus === 'idle'}
+          completed={receipt.status === 'saved' ? (receipt.held?.args ?? null) : null}
+          onAction={(action) => {
+            if (action.type !== 'turn') void admission.submit(action)
+          }}
         />
       )}
     </aside>
@@ -240,31 +301,26 @@ interface WorkspaceProps {
   session: ExploreSession
   scope: ExploreScope
   account: string
+  actorId: string
+  mayKeepFeedback: () => boolean
   at: HeldAt
   visible: boolean
   contentOrigin: string
   canSend: boolean
+  feedbackReadReady: boolean
   completed: ExploreAction | null
   onBack: () => void
   onAction: (action: ExploreAction) => void
 }
 
 type DiscussionProps = Pick<WorkspaceProps, 'session' | 'canSend' | 'onAction'>
-const hasQueue = (session: ExploreSession) => session.turns.some(({ status }) => status === 'queued')
 
-function ExploreComposer({
-  at,
-  session,
-  canSend,
-  onAction,
-  completed,
-}: DiscussionProps & Pick<WorkspaceProps, 'at' | 'completed'>) {
+function ExploreComposer({ at, completed }: Pick<WorkspaceProps, 'at' | 'completed'>) {
   const composerId = useId()
   const [draft, setDraft] = useState(() => {
     const kept = readTabDrafts(at)
     return typeof kept === 'string' ? kept : ''
   })
-  const busy = !canSend || hasQueue(session)
   const { account, project } = at
   useEffect(() => {
     if (completed?.type !== 'turn' || completed.body.kind !== 'text') return
@@ -274,19 +330,8 @@ function ExploreComposer({
       return ''
     })
   }, [account, completed, project])
-  const sendText = () => {
-    const instruction = draft.trim()
-    if (busy || !instruction) return
-    onAction({ type: 'turn', body: { kind: 'text', instruction, expectedSessionRevision: session.revision } })
-  }
   return (
-    <form
-      className="explore-composer"
-      onSubmit={(event) => {
-        event.preventDefault()
-        sendText()
-      }}
-    >
+    <form className="explore-composer" onSubmit={(event) => event.preventDefault()}>
       <label htmlFor={composerId}>Message Codex</label>
       <div>
         <textarea
@@ -300,7 +345,7 @@ function ExploreComposer({
             keepTabDrafts(at, text || null)
           }}
         />
-        <button className="pill primary" type="submit" disabled={busy || !draft.trim()}>
+        <button className="pill primary" type="button" disabled>
           Send
         </button>
       </div>
@@ -309,16 +354,9 @@ function ExploreComposer({
 }
 
 function DirectionActions({ session, canSend, onAction }: DiscussionProps) {
-  const busy = !canSend || hasQueue(session)
-  const activeKinds = session.turns.filter(active).map(({ kind }) => kind)
   const chosen = session.directions.find(({ id }) => id === session.selectedDirectionId)
   const build = chosen && !session.versions.some(({ directionId }) => directionId === chosen.id)
   const expectedSessionRevision = session.revision
-  const request = (kind: 'directions' | 'prototype', instruction: string, directionId?: string) =>
-    onAction({
-      type: 'turn',
-      body: { kind, instruction, expectedSessionRevision, ...(directionId ? { directionId } : {}) },
-    })
   return (
     <>
       {session.directions.length === 2 ? (
@@ -338,22 +376,12 @@ function DirectionActions({ session, canSend, onAction }: DiscussionProps) {
           }
         />
       ) : (
-        <button
-          type="button"
-          className="pill"
-          disabled={busy || activeKinds.includes('directions')}
-          onClick={() => request('directions', 'Show two distinct design directions for the saved brief.')}
-        >
+        <button type="button" className="pill" disabled>
           Compare two directions
         </button>
       )}
       {build && (
-        <button
-          type="button"
-          className="pill primary"
-          disabled={busy || activeKinds.includes('prototype')}
-          onClick={() => request('prototype', `Build the ${chosen.label} prototype.`, chosen.id)}
-        >
+        <button type="button" className="pill primary" disabled>
           Build this prototype
         </button>
       )}
@@ -397,6 +425,14 @@ function VersionHistory({
   )
 }
 
+function PaidWorkNotice() {
+  return (
+    <p>
+      New provider work is unavailable. The session budget is best effort and a hard spending boundary is unverified.
+    </p>
+  )
+}
+
 function ExploreWorkspace(props: WorkspaceProps) {
   const { session, visible, canSend } = props
   const [viewed, setViewed] = useState<string | null>(null)
@@ -430,6 +466,7 @@ function ExploreWorkspace(props: WorkspaceProps) {
               <Turn key={turn.id} turn={turn} onBack={props.onBack} />
             ))}
           </ol>
+          <PaidWorkNotice />
           <DirectionActions {...props} />
           <VersionHistory session={session} viewed={version?.id} onOpen={openVersion} />
         </div>
@@ -443,7 +480,7 @@ function ExploreWorkspace(props: WorkspaceProps) {
               key={version.id}
               version={version}
               disabled={!canSend}
-              revisionBusy={hasQueue(session)}
+              revisionBusy
               onDiscussion={backToDiscussion}
             />
           )}

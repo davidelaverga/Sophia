@@ -436,6 +436,96 @@ describe('0084 enabled: the fixed mode end to end, and every boundary at the wor
       assert.ok(!body.includes(secret), 'no database credential reaches the runtime')
   })
 
+  it('both gates hold a mixed legacy/A80 compiler, changed scoped storage and definitions, and extra authority', async () => {
+    const beginFn = 'sophia.conversation_assembly_begin(uuid,integer,uuid)'
+    const packetFn = 'sophia.static_design_work_packet(uuid,uuid)'
+    const c = await w.owner.connect()
+    try {
+      await c.query('SET search_path=pg_catalog')
+      const inspect = async (gate: string, args: string[] = []) =>
+        (await c.query<{ what: string }>(gate, args)).rows.map(({ what }) => what)
+      // This installed database is in fixed mode. The login gate still checks the same catalog while withholding
+      // login activation on topology. The exclusive Q13 suite separately proves a clean admitted login.
+      const loginName = 'sophia_unadmitted_fixture_login'
+      const loginBaseline = await inspect(LOGIN_CHECK, [loginName])
+      assert.ok(loginBaseline.length > 0)
+      assert.deepEqual(await inspect(FIXED_CHECK), [])
+      const definition = (
+        await c.query<{ definition: string }>('SELECT pg_get_functiondef($1::regprocedure) AS definition', [beginFn])
+      ).rows[0]!.definition
+      const legacy = definition.replaceAll(
+        / AND NOT EXISTS\(SELECT 1 FROM sophia\.static_design_work_questions q\n  WHERE q\.project_id=r\.project_id AND q\.reply_id=conversation_messages\.reply_id\)/g,
+        '',
+      )
+      assert.equal(createHash('md5').update(legacy).digest('hex'), '2dcfc3e89145bfd589bcad27ace97d2c')
+      const cases = [
+        [legacy, 'semantic: function definition or owner changed: ' + beginFn],
+        [
+          'ALTER FUNCTION ' + packetFn + ' SET statement_timeout = 1000',
+          'semantic: function definition or owner changed: ' + packetFn,
+        ],
+        [
+          'ALTER FUNCTION ' + packetFn + ' OWNER TO sophia_worker',
+          'semantic: function definition or owner changed: ' + packetFn,
+        ],
+        [
+          'GRANT EXECUTE ON FUNCTION ' + packetFn + ' TO PUBLIC',
+          'required: function ACL changed: ' + packetFn + ' / PUBLIC',
+        ],
+        [
+          'ALTER TABLE sophia.static_design_work_questions RENAME TO partial_static_design_work_questions',
+          'semantic: scoped Work relation or authority changed: static_design_work_questions',
+        ],
+        [
+          'ALTER TABLE sophia.static_design_work_questions DROP COLUMN contextualized_at',
+          'semantic: scoped Work columns changed: static_design_work_questions',
+        ],
+        [
+          'ALTER TABLE sophia.static_design_work_questions ALTER COLUMN stage TYPE text',
+          'semantic: scoped Work columns changed: static_design_work_questions',
+        ],
+        [
+          'ALTER TABLE sophia.static_design_work_egress ALTER COLUMN route_id DROP NOT NULL',
+          'semantic: scoped Work columns changed: static_design_work_egress',
+        ],
+        [
+          'ALTER TABLE sophia.static_design_work_questions DROP CONSTRAINT static_design_work_questions_project_id_egress_id_fkey',
+          'semantic: scoped Work constraints changed: static_design_work_questions',
+        ],
+        [
+          'ALTER TABLE sophia.static_design_work_egress DROP CONSTRAINT static_design_work_egress_grant_revision_check',
+          'semantic: scoped Work constraints changed: static_design_work_egress',
+        ],
+        [
+          'GRANT SELECT(stage) ON sophia.static_design_work_questions TO sophia_api',
+          'semantic: scoped Work relation or authority changed: static_design_work_questions',
+        ],
+        [
+          'ALTER TABLE sophia.conversation_reply_sources DROP CONSTRAINT conversation_reply_sources_kind_check',
+          'semantic: context constraint changed: conversation_reply_sources.conversation_reply_sources_kind_check',
+        ],
+        [
+          'ALTER TABLE sophia.static_design_work_egress DISABLE TRIGGER static_design_work_egress_terms',
+          'semantic: trigger registration or enabled state changed: static_design_work_egress.static_design_work_egress_terms',
+        ],
+      ] as const
+      for (const [sql, expected] of cases) {
+        await c.query('BEGIN')
+        try {
+          await c.query(sql)
+          assert.ok((await inspect(FIXED_CHECK)).includes(expected), 'fixed: ' + expected)
+          assert.ok((await inspect(LOGIN_CHECK, [loginName])).includes(expected), 'login: ' + expected)
+        } finally {
+          await c.query('ROLLBACK')
+        }
+        assert.deepEqual(await inspect(FIXED_CHECK), [])
+        assert.deepEqual(await inspect(LOGIN_CHECK, [loginName]), loginBaseline)
+      }
+    } finally {
+      c.release(true)
+    }
+  })
+
   it('the worker can be no assembler, and reads nothing without a claim it began in the same transaction', async () => {
     const s = await ask(w, await project(w))
     await asWorker(w, async (c) => {

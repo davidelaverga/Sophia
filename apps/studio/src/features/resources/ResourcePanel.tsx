@@ -2,7 +2,7 @@
 // they grow to tens, with one line on top only while a request waits on an owner. A tile opens the resource's sheet,
 // where everything else is. It goes in ProjectShell's `resources`. Its owner's acts (guidance, Hold, Stop) and effort
 // requests go out through `onAct` and `onEffort`, to whoever the host passes; nothing here calls a tool.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { EmptyState, Search as SearchField, Segmented, Skeleton } from '@sophia/ui'
 import { useCommands } from '../../app/useCommands.ts'
 import { useClock } from './clock.ts'
@@ -88,6 +88,7 @@ interface Props {
   scope?: string
   /** Read from A51's catalog, how far (INC01-DES-002); absent for every other source. */
   catalog?: CatalogRead
+  choices?: ReactNode
 }
 
 /** The requests known to the panel's parts: none where they aren't reported, which no part then says as none. */
@@ -644,6 +645,7 @@ export function ResourcePanel(given: Props) {
         {ultra ? 'Ultracode, for everyone, for a moment.' : ''}
       </p>
       <ViewHead resources={resources} actions={actions} loading={props.loading} catalog={props.catalog} />
+      {props.choices}
       {!props.loading && props.catalog && resources.length > 0 && (
         <CatalogCue read={props.catalog} loaded={resources.length} />
       )}

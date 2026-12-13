@@ -5,6 +5,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import type {
+  NativeInteractiveSettlementRequest,
   ResearchCaptureRequest,
   ResearchContextRequest,
   ResearchDraftRequest,
@@ -34,6 +35,9 @@ import {
   runtimeConversationSettle,
   runtimeConversationAcknowledged,
   runtimeHello,
+  runtimeNativeInteractiveContext,
+  runtimeNativeInteractiveReserve,
+  runtimeNativeInteractiveSettle,
   runtimePoll,
   runtimeResearchCapture,
   runtimeResearchContext,
@@ -62,6 +66,9 @@ export const RUNTIME_ROUTES: ReadonlySet<string> = new Set([
   '/v1/runtime/conversation/settle',
   '/v1/runtime/conversation/acknowledged',
 
+  '/v1/runtime/native-interactive/context',
+  '/v1/runtime/native-interactive/reserve',
+  '/v1/runtime/native-interactive/settle',
   '/v1/runtime/research/context',
   '/v1/runtime/research/reserve',
   '/v1/runtime/research/settle',
@@ -193,51 +200,72 @@ export function runtimeRoutes(app: FastifyInstance, { pool, hub }: Deps): void {
   )
 }
 
+const runtimeToolShape = (body: string, response: string, bodyLimit = RESEARCH_BODY_LIMIT) => ({
+  bodyLimit,
+  schema: { headers: runtimeHeaders, body: { $ref: `${body}#` }, response: { 200: { $ref: `${response}#` } } },
+})
+
+/** Interactive context and accounting use the same scoped runtime authentication and wire bounds. */
+export function nativeInteractiveRuntimeRoutes(app: FastifyInstance, pool: pg.Pool): void {
+  const bodyLimit = 16 * 1024
+  app.post<{ Body: ResearchContextRequest }>(
+    '/v1/runtime/native-interactive/context',
+    runtimeToolShape('ResearchContextRequest', 'NativeInteractiveContextReply', bodyLimit),
+    async (req) => withService(pool, (c) => runtimeNativeInteractiveContext(c, callerOf(req), req.body)),
+  )
+  app.post<{ Body: ResearchReserveRequest }>(
+    '/v1/runtime/native-interactive/reserve',
+    runtimeToolShape('ResearchReserveRequest', 'ResearchReservation', bodyLimit),
+    async (req) => withService(pool, (c) => runtimeNativeInteractiveReserve(c, callerOf(req), req.body)),
+  )
+  app.post<{ Body: NativeInteractiveSettlementRequest }>(
+    '/v1/runtime/native-interactive/settle',
+    runtimeToolShape('NativeInteractiveSettlementRequest', 'ResearchSettlement', bodyLimit),
+    async (req) => withService(pool, (c) => runtimeNativeInteractiveSettle(c, callerOf(req), req.body)),
+  )
+}
+
 /** The research tools' operations (SMC-M03 S4, A11): authenticated like observations, then fenced in SQL. */
 export function researchRoutes(app: FastifyInstance, pool: pg.Pool): void {
-  const research = (body: string, response: string) => ({
-    bodyLimit: RESEARCH_BODY_LIMIT,
-    schema: { headers: runtimeHeaders, body: { $ref: `${body}#` }, response: { 200: { $ref: `${response}#` } } },
-  })
   app.post<{ Body: ResearchContextRequest }>(
     '/v1/runtime/research/context',
-    research('ResearchContextRequest', 'ResearchContextReply'),
+    runtimeToolShape('ResearchContextRequest', 'ResearchContextReply'),
     async (req) => withService(pool, (c) => runtimeResearchContext(c, callerOf(req), req.body)),
   )
   app.post<{ Body: ResearchReserveRequest }>(
     '/v1/runtime/research/reserve',
-    research('ResearchReserveRequest', 'ResearchReservation'),
+    runtimeToolShape('ResearchReserveRequest', 'ResearchReservation'),
     async (req) => withService(pool, (c) => runtimeResearchReserve(c, callerOf(req), req.body)),
   )
   app.post<{ Body: ResearchSettleRequest }>(
     '/v1/runtime/research/settle',
-    research('ResearchSettleRequest', 'ResearchSettlement'),
+    runtimeToolShape('ResearchSettleRequest', 'ResearchSettlement'),
     async (req) => withService(pool, (c) => runtimeResearchSettle(c, callerOf(req), req.body)),
   )
   app.post<{ Body: ResearchCaptureRequest }>(
     '/v1/runtime/research/capture',
-    research('ResearchCaptureRequest', 'ResearchCapture'),
+    runtimeToolShape('ResearchCaptureRequest', 'ResearchCapture'),
     async (req) => withService(pool, (c) => runtimeResearchCapture(c, callerOf(req), req.body)),
   )
   app.post<{ Body: ResearchDraftRequest }>(
     '/v1/runtime/research/draft',
-    research('ResearchDraftRequest', 'ResearchDraft'),
+    runtimeToolShape('ResearchDraftRequest', 'ResearchDraft'),
     async (req) => withService(pool, (c) => runtimeResearchDraft(c, callerOf(req), req.body)),
   )
   app.post<{ Body: ResearchSubmitRequest }>(
     '/v1/runtime/research/submit',
-    research('ResearchSubmitRequest', 'ResearchSubmission'),
+    runtimeToolShape('ResearchSubmitRequest', 'ResearchSubmission'),
     async (req) => withService(pool, (c) => runtimeResearchSubmit(c, callerOf(req), req.body)),
   )
   // The PDF (S5b, 0031): the API prints the draft with the report template inside the same transaction.
   app.post<{ Body: ResearchRenderRequest }>(
     '/v1/runtime/research/render',
-    research('ResearchRenderRequest', 'ResearchRender'),
+    runtimeToolShape('ResearchRenderRequest', 'ResearchRender'),
     async (req) => withService(pool, (c) => runtimeResearchRender(c, callerOf(req), req.body)),
   )
   app.post<{ Body: ResearchRenderResultRequest }>(
     '/v1/runtime/research/render-result',
-    research('ResearchRenderResultRequest', 'ResearchRender'),
+    runtimeToolShape('ResearchRenderResultRequest', 'ResearchRender'),
     async (req) => withService(pool, (c) => runtimeResearchRenderResult(c, callerOf(req), req.body)),
   )
 }

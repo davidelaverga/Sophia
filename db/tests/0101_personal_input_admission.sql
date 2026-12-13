@@ -7,8 +7,8 @@
 -- * Decisions are append-only; the profile is closed and for the calling owner only; sophia_api writes nothing directly.
 BEGIN;
 -- The synthetic payer this owner is admitted for, written as the migration owner (as an operator would).
-INSERT INTO sophia.personal_companion_payers(payer,owner_id,allowance_micros)
- VALUES('sql-101-payer','00000000-0000-0000-0000-00000000101a',1000);
+INSERT INTO sophia.personal_companion_payers(payer,owner_id,allowance_micros,new_dispatch_held)
+ VALUES('sql-101-payer','00000000-0000-0000-0000-00000000101a',1000,false);
 CREATE TEMP TABLE p101 ON COMMIT DROP AS SELECT jsonb_build_object('version',1,
  'owner','00000000-0000-0000-0000-00000000101a','payer','sql-101-payer','routeId','sql-101-route',
  'roleDigest','sha256:'||repeat('a',64),'provider','sql-101-provider','model','synthetic-model',

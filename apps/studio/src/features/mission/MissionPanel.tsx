@@ -5,7 +5,7 @@
 // refreshes with the project's events (the snapshot cursor) and after each write.
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import type { MissionContext, MissionEntry, MissionReceipt } from '@sophia/contracts'
+import type { MissionContext, MissionEntry, MissionFrame, MissionReceipt } from '@sophia/contracts'
 import { Tag, Tip } from '@sophia/ui'
 import {
   getMission,
@@ -42,9 +42,37 @@ interface Props {
   names: ReadonlyMap<string, string>
   onRevision?: (revision: number) => void
   exploreNote?: ((entry: MissionEntry) => ReactNode) | undefined
+  nativeDesign?: ((brief: MissionFrame | null) => ReactNode) | undefined
 }
 
-export function MissionPanel({ projectId, identity, cursor, me, names, onRevision, exploreNote }: Props) {
+/** The order the agreed kinds are read in. */
+const AGREED_ORDER = ['mission', 'constraint', 'lesson'] as const satisfies readonly (keyof typeof AGREED_KIND)[]
+
+/**
+ * What the team agreed, each kind under its word, said once (docs/plans/say-less.md): the word stood as a tag on every
+ * line, «Constraint» five times in the demo's brief. Headed as the notes under it are (`NewestNotes`).
+ */
+function Agreed({ agreed }: { agreed: MissionContext['constraints'] }) {
+  const kinds = AGREED_ORDER.filter((kind) => agreed.some((d) => d.kind === kind))
+  return (
+    <div className="brief-sections" role="group" aria-label="Agreed constraints and lessons">
+      {kinds.map((kind) => (
+        <section key={kind} aria-label={AGREED_KIND[kind]}>
+          <h3>{AGREED_KIND[kind]}</h3>
+          <ul className="mission-agreed">
+            {agreed
+              .filter((d) => d.kind === kind)
+              .map((d) => (
+                <li key={d.id}>{d.statement}</li>
+              ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+export function MissionPanel({ projectId, identity, cursor, me, names, onRevision, exploreNote, nativeDesign }: Props) {
   const mission = useQuery({
     queryKey: [...missionKey(projectId), identity.name, cursor],
     queryFn: () => getMission(identity.token, projectId),
@@ -72,6 +100,7 @@ export function MissionPanel({ projectId, identity, cursor, me, names, onRevisio
     <section className="mission">
       <p className="mission-lede muted">{BRIEF_LEDE}</p>
       <DirectionLine ctx={ctx} />
+      {nativeDesign?.(mission.isPlaceholderData || frozen ? null : mission.data.mission)}
       {ctx.capabilities.propose.available && (
         <EditDirection ctx={ctx} projectId={projectId} identity={identity} onEditing={editing} />
       )}
@@ -80,15 +109,7 @@ export function MissionPanel({ projectId, identity, cursor, me, names, onRevisio
           The brief changed. Your edit is kept; review the latest version after saving or cancelling.
         </p>
       )}
-      {ctx.constraints.length > 0 && (
-        <ul className="mission-agreed" aria-label="Agreed constraints and lessons">
-          {ctx.constraints.map((d) => (
-            <li key={d.id}>
-              <Tag tone="lav">{AGREED_KIND[d.kind]}</Tag> {d.statement}
-            </li>
-          ))}
-        </ul>
-      )}
+      {ctx.constraints.length > 0 && <Agreed agreed={ctx.constraints} />}
       <PendingDecision {...parts} />
       <NewestNotes {...parts} />
       {ctx.capabilities.recordNote.available && <AddNote {...parts} />}

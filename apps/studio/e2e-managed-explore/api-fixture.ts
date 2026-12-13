@@ -1,6 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test'
 import { mission, membership, PROJECT, snapshot } from '../fixtures/data.ts'
 import { goalNote } from '../fixtures/brief-data.ts'
+import { heldKey } from '../src/app/held-in-tab.ts'
 import { entryHash, prototype } from './preview.ts'
 import type {
   ExploreAccountSnapshot,
@@ -24,7 +25,12 @@ export const projectRoute = `/p/${PROJECT}/studio`
 const explore = `/api/v1/projects/${PROJECT}/explore`
 const session = '00000000-0000-4000-8000-000000000901'
 export const fixtureSessionId = session
+export const heldTurnKey = 'd83c5d40-704d-414b-80f0-98aae03501db'
+export const heldInstruction = 'Keep the first screen focused on the weekly exception.'
 const seed = { entryId: note.id, revision: note.ledgerRevision, text: brief, sha256: seedHash }
+export function fixtureSeed(text: string) {
+  return { ...seed, text }
+}
 const funding: ExploreSession['funding'] = { routeId: 'synthetic-funded-project', label: 'OpenAI API credits' }
 
 export const shore: ExploreDirection = {
@@ -91,31 +97,35 @@ export const approval: ExploreApproval = {
 type Write = { path: string; key: string; request: Record<string, unknown> }
 type FundingWire = Omit<ExploreSession['funding'], 'accountSnapshot'> & {
   accountSnapshot?: ExploreAccountSnapshot | null
+  paidWorkStatus?: string
 }
 interface Fixture {
   calls: {
     writes: Write[]
     preflights: number
     sessionReads: string[]
+    receiptReads: string[]
+    receiptAvailable: boolean
     rejectPermits: boolean
     preflightTemporary: boolean
   }
   data: Omit<ExploreSession, 'funding'> & { funding: FundingWire }
   options: {
+    savedBrief?: string
     ineligible?: boolean
     fundingSnapshot?: ExploreAccountSnapshot | null
     fundingRouteMismatch?: boolean
     preflightUnavailable?: 'opaque' | 'temporary'
     initialTurn?: Pick<ExploreTurn, 'status' | 'error'>
     existingSession?: boolean
-    startReplyLost?: boolean
-    uncertain?: boolean
+    hardSpendUnverified?: boolean
+    heldTurn?: boolean
+    unknownPaidWorkStatus?: boolean
     existingVersions?: boolean
     approvedVersion?: boolean
     previewPath?: 'missing-' | 'wrong-hash-'
   }
   started: boolean
-  lostTextResponse: boolean
 }
 
 const json = (route: Route, body: unknown) => route.fulfill({ json: body })
@@ -123,13 +133,22 @@ const notFound = (route: Route) => route.fulfill({ status: 404 })
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-function roomRead(route: Route, path: string) {
+function roomRead(route: Route, path: string, savedBrief = brief) {
   if (path.endsWith('/membership')) return json(route, membership)
   if (path.endsWith('/snapshot')) return json(route, snapshot(3, false))
-  if (path.endsWith('/mission')) return json(route, mission(3, [note]))
+  if (path.endsWith('/mission')) return json(route, mission(3, [{ ...note, text: savedBrief }]))
   if (path.endsWith('/me/profile')) return json(route, { displayName: 'Founder', chosen: true, revision: 1 })
   if (path.endsWith('/events')) return route.fulfill({ contentType: 'text/event-stream', body: ': fixture\n\n' })
   return notFound(route)
+}
+
+function readHeldReceipt(route: Route, fixture: Fixture) {
+  const key = route.request().headers()['idempotency-key'] ?? ''
+  fixture.calls.receiptReads.push(key)
+  const turn = fixture.data.turns[0]
+  return fixture.calls.receiptAvailable && key === heldTurnKey && turn
+    ? json(route, { turnId: turn.id })
+    : notFound(route)
 }
 
 function exploreRead(route: Route, url: URL, fixture: Fixture) {
@@ -170,6 +189,7 @@ function exploreRead(route: Route, url: URL, fixture: Fixture) {
         },
       ],
     })
+  if (url.pathname.endsWith('/turn-receipt')) return readHeldReceipt(route, fixture)
   if (url.pathname.endsWith(`/sessions/${session}`)) fixture.calls.sessionReads.push(session)
   return json(route, fixture.data)
 }
@@ -186,58 +206,18 @@ function previewPermit({ path, request }: Write, { calls, options }: Fixture) {
   }
 }
 
-function turnAccepted(route: Route, fixture: Fixture, payload: Write['request']) {
-  const { data, options } = fixture
-  const { kind, instruction } = payload
-  const turnId = `00000000-0000-4000-8000-${String(data.revision).padStart(12, '9')}`
-  let resultVersionId: string | null = null
-  if (typeof instruction !== 'string') throw new Error('Studio sent a turn without an instruction')
-  switch (kind) {
-    case 'text':
-      break
-    case 'directions':
-      data.directions = [shore, vessel]
-      break
-    case 'prototype':
-      expect(payload['directionId']).toBe(vessel.id)
-      data.versions.push(v1)
-      resultVersionId = v1.id
-      break
-    case 'revision':
-      expect(payload['parentVersionId']).toBe(v1.id)
-      expect(instruction).toBe(feedback)
-      data.versions.push(v2)
-      resultVersionId = v2.id
-      break
-    default:
-      throw new Error('Studio submitted an unexpected kind of turn')
-  }
-  data.turns.push({
-    id: turnId,
-    kind,
-    status: 'completed',
-    instruction,
-    reply: kind === 'text' ? 'I’ll keep the weekly exception at the center.' : null,
-    resultVersionId,
-    error: null,
-  })
-  if (options.uncertain && kind === 'text' && !fixture.lostTextResponse) {
-    fixture.lostTextResponse = true
-    return route.abort()
-  }
-  return json(route, { turnId })
-}
-
 function decide(route: Route, fixture: Fixture, write: Write) {
   const { data } = fixture
   const { path, request } = write
   if (path.endsWith('/direction-selection')) {
+    const direction = data.directions.find(({ id }) => id === request['directionId'])
+    if (!direction) throw new Error('The saved direction should exist')
     expect(request).toEqual({
-      directionId: vessel.id,
-      expectedDirectionRevision: vessel.revision,
+      directionId: direction.id,
+      expectedDirectionRevision: direction.revision,
       expectedSessionRevision: data.revision - 1,
     })
-    data.selectedDirectionId = vessel.id
+    data.selectedDirectionId = direction.id
     return json(route, { revision: data.revision })
   }
   if (path.endsWith('/approvals')) {
@@ -250,8 +230,7 @@ function decide(route: Route, fixture: Fixture, write: Write) {
     data.approvals.push(approval)
     return json(route, approval)
   }
-  expect(path.endsWith('/turns')).toBe(true)
-  return turnAccepted(route, fixture, request)
+  throw new Error('Unexpected Explore write')
 }
 
 function firstTurn(status: Pick<ExploreTurn, 'status' | 'error'>): ExploreTurn {
@@ -271,32 +250,63 @@ function exploreWrite(route: Route, path: string, fixture: Fixture) {
   const key = route.request().headers()['idempotency-key'] ?? ''
   expect(key).toBeTruthy()
   const write = { path, key, request }
-  const replay = fixture.calls.writes.some((call) => call.key === key)
   fixture.calls.writes.push(write)
-  if (path.endsWith('/sessions')) {
-    expect(request).toEqual({
-      seedEntryId: seed.entryId,
-      expectedSeedRevision: seed.revision,
-      routeId: funding.routeId,
-    })
-    const first = !fixture.started
-    fixture.started = true
-    const initial = fixture.options.initialTurn
-    if (first && initial) fixture.data.turns.push(firstTurn(initial))
-    if (first && fixture.options.startReplyLost) return route.abort()
-    return json(route, { sessionId: session })
+  if (path.endsWith('/sessions') || path.endsWith('/turns')) {
+    return route.fulfill({ status: 503 })
   }
   if (path.endsWith('/preview-permits')) return json(route, previewPermit(write, fixture))
-  if (path.endsWith('/turns') && replay) return json(route, { turnId: fixture.data.turns.at(-1)?.id })
   expect(request['expectedSessionRevision']).toBe(fixture.data.revision)
   fixture.data.revision++
   return decide(route, fixture, write)
 }
 
-function fundingFor({ fundingSnapshot, fundingRouteMismatch }: Fixture['options']): FundingWire {
-  return fundingSnapshot === undefined || fundingRouteMismatch
-    ? funding
-    : { ...funding, accountSnapshot: fundingSnapshot }
+function fundingFor(options: Fixture['options']): FundingWire {
+  const { fundingSnapshot, fundingRouteMismatch } = options
+  return {
+    ...funding,
+    ...(fundingSnapshot === undefined || fundingRouteMismatch ? {} : { accountSnapshot: fundingSnapshot }),
+    ...(options.hardSpendUnverified ? { paidWorkStatus: 'hard_spend_boundary_unverified' } : {}),
+    ...(options.unknownPaidWorkStatus ? { paidWorkStatus: 'unfamiliar_future_status' } : {}),
+  }
+}
+
+function existingTurns(options: Fixture['options']): ExploreTurn[] {
+  if (options.heldTurn) {
+    return [
+      {
+        ...firstTurn({ status: 'completed', error: null }),
+        instruction: heldInstruction,
+        reply: 'Saved historical reply.',
+      },
+    ]
+  }
+  return options.existingSession && options.initialTurn ? [firstTurn(options.initialTurn)] : []
+}
+
+async function seedHeldTurn(page: Page) {
+  await page.addInitScript(
+    ({ storageKey, key, instruction }) => {
+      if (!sessionStorage.getItem('held-fixture-seeded')) {
+        sessionStorage.setItem('held-fixture-seeded', 'true')
+        sessionStorage.setItem(
+          storageKey,
+          JSON.stringify({
+            key,
+            args: { type: 'turn', body: { kind: 'text', expectedSessionRevision: 1, instruction } },
+          }),
+        )
+      }
+    },
+    {
+      storageKey: heldKey({
+        account: 'Founder',
+        part: 'managed-explore',
+        project: JSON.stringify([PROJECT, 'session', session]),
+      }),
+      key: heldTurnKey,
+      instruction: heldInstruction,
+    },
+  )
 }
 
 export async function mockApi(page: Page, options: Fixture['options'] = {}) {
@@ -305,6 +315,8 @@ export async function mockApi(page: Page, options: Fixture['options'] = {}) {
       writes: [],
       preflights: 0,
       sessionReads: [],
+      receiptReads: [],
+      receiptAvailable: false,
       rejectPermits: false,
       preflightTemporary: options.preflightUnavailable === 'temporary',
     },
@@ -313,7 +325,7 @@ export async function mockApi(page: Page, options: Fixture['options'] = {}) {
       revision: 1,
       seed,
       funding: fundingFor(options),
-      turns: options.existingSession && options.initialTurn ? [firstTurn(options.initialTurn)] : [],
+      turns: existingTurns(options),
       directions: options.existingVersions ? [shore, vessel] : [],
       selectedDirectionId: options.existingVersions ? vessel.id : null,
       versions: options.existingVersions ? [v1, v2] : [],
@@ -321,15 +333,15 @@ export async function mockApi(page: Page, options: Fixture['options'] = {}) {
     },
     options,
     started: (options.existingVersions ?? false) || (options.existingSession ?? false),
-    lostTextResponse: false,
   }
   await page.addInitScript(() => sessionStorage.setItem('sophia.dev.identity', 'Founder'))
+  if (options.heldTurn) await seedHeldTurn(page)
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
     (route) => {
       const request = route.request()
       const url = new URL(request.url())
-      if (!url.pathname.startsWith(explore)) return roomRead(route, url.pathname)
+      if (!url.pathname.startsWith(explore)) return roomRead(route, url.pathname, options.savedBrief)
       expect(request.headers()['authorization']).toBe('Bearer synthetic-founder')
       return request.method() === 'GET' ? exploreRead(route, url, fixture) : exploreWrite(route, url.pathname, fixture)
     },

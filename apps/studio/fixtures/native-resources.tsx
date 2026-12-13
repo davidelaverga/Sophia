@@ -12,7 +12,7 @@
 // `signin=app`: the app's way to sign in again is given, as SignedIn gives it, and only counted here (`signIns`).
 // `window.nativeFixture`: `requests` (each catalog read: its cursor, its token's subject, its project), `hold()` (the
 // next read waits) and `release(kind)` (`page1`, `page2`, `all`, `404`), `switchProject()`, `switchAccount()`,
-// `signIns` (each press of Sign in again, where `signin=app` gives it).
+// `signIns` (each press of Sign in again, where `signin=app` gives it), and `writes` (attempted API mutations).
 import '@fontsource-variable/geist/wght.css'
 import '@fontsource-variable/geist-mono/wght.css'
 import type { ProjectNativeResource, ProjectNativeResourcePage } from '@sophia/contracts'
@@ -20,6 +20,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renewTokensWith } from '../src/api/renew.ts'
+import type { View } from '../src/app/route.ts'
 import { ShortcutScope } from '../src/app/shortcuts.ts'
 import { ProjectResources } from '../src/features/resources/ProjectResources.tsx'
 import { ResourcePanel } from '../src/features/resources/ResourcePanel.tsx'
@@ -33,6 +34,7 @@ declare global {
   interface Window {
     nativeFixture?: {
       requests: { after: string | null; subject: string | null; project: string }[]
+      writes: { method: string; path: string }[]
       hold: () => void
       release: (kind: Release) => void
       switchProject: () => void
@@ -321,11 +323,21 @@ if (CASE === 'renew') {
 }
 
 const requests: NonNullable<Window['nativeFixture']>['requests'] = []
+const writes: NonNullable<Window['nativeFixture']>['writes'] = []
 let held: ((kind: Release) => void) | null = null
 let holdNext = false
+function recordFixtureWrites(input: RequestInfo | URL, init?: RequestInit) {
+  const url = new URL(input instanceof Request ? input.url : input, window.location.href)
+  const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
+  if (url.pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    writes.push({ method, path: url.pathname })
+  }
+  return url
+}
+
 const shell = window.fetch
 window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-  const url = new URL(input instanceof Request ? input.url : String(input), window.location.href)
+  const url = recordFixtureWrites(input, init)
   const match = /^\/api\/v1\/projects\/([^/]+)\/native-resources$/.exec(url.pathname)
   if (!match?.[1]) return shell(input, init)
   const token = new Headers(init?.headers).get('authorization')?.replace(/^Bearer /, '') ?? ''
@@ -356,10 +368,12 @@ const viewerOf = (luis: boolean) => (luis ? { name: 'Luis', sub: LUIS } : { name
 function Catalog() {
   const [luis, setLuis] = useState(query.get('viewer') === 'luis')
   const [project, setProject] = useState(PROJECT)
+  const [view, setView] = useState<View>('resources')
   const viewer = viewerOf(luis)
   useEffect(() => {
     window.nativeFixture = {
       requests,
+      writes,
       hold: () => {
         holdNext = true
       },
@@ -377,10 +391,10 @@ function Catalog() {
   return (
     <ProjectShell
       projectId={PROJECT}
-      view="resources"
+      view={view}
       identity={identity}
       account={null}
-      onShow={nothing}
+      onShow={setView}
       onLeave={nothing}
       onWork={nothing}
       onSignOut={nothing}

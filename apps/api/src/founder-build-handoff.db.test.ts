@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { after, before, it } from 'node:test'
@@ -80,7 +81,7 @@ const store: ByteStore = {
 }
 
 before(async () => {
-  db = await createTestDatabase()
+  db = await createTestDatabase(undefined, { throughMigration: '0147' })
   owner = createPool(db.ownerUrl)
   await owner.query('UPDATE sophia.managed_explore_pilot_budget SET cap_micros=100000000 WHERE singleton')
   pool = createPool(db.apiUrl)
@@ -265,7 +266,7 @@ it('binds a private target, exports the original bytes and retains reported retu
   const bind = `${path}/repository-binding`
   const prepare = `${path}/exports`
   assert.equal((await off.inject('/ready')).statusCode, 200)
-  assert.equal((await app.inject('/ready')).statusCode, 200)
+  assert.equal((await app.inject('/ready')).statusCode, 503)
   assert.equal((await call(destination, { server: off })).statusCode, 404)
   assert.equal((await call(destination, { actor: editor })).statusCode, 404)
   const empty = await call(destination)
@@ -816,4 +817,16 @@ it('does not move an in-flight verification onto a replacement grant after revoc
     f.projectId,
   ])
   assert.deepEqual(rows, [{ grant_id: replacement }])
+})
+
+it('retains the founder-operated Build handoff after new Managed Explore spend closes', async () => {
+  const { projectId, sessionId, approvalId, path } = await approveFixture()
+  await installTarget(projectId, sessionId, approvalId)
+  await owner.query(await readFile('db/migrations/0151_managed_explore_openai_spend_policy.sql', 'utf8'))
+  assert.equal((await app.inject('/ready')).statusCode, 200)
+  const support = await call(`${path}/repository-binding`, { payload: { ...target, expectedRevision: 1 } })
+  assert.equal(support.statusCode, 200, support.body)
+  const destination = await call(`${path}/destination`)
+  assert.equal(destination.statusCode, 200, destination.body)
+  assert.equal(destination.json<FounderBuildDestination>().binding?.repository, target.repository)
 })

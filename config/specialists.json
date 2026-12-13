@@ -127,6 +127,76 @@
       "workflow": false,
       "peer": false,
       "raw_host_shell": false
+    },
+    {
+      "id": "sophia-static-design-v1",
+      "family": "static_design",
+      "task_kind": "design",
+      "outputs": ["html"],
+      "route": "research-sol-medium-v1",
+      "native_tools": [
+        "design_read_context",
+        "design_read_reference",
+        "design_record_work",
+        "design_write_source",
+        "design_patch_source",
+        "design_render",
+        "design_inspect_render",
+        "design_submit_candidate",
+        "design_report_blocker"
+      ],
+      "output_profile": "html-design-v1",
+      "admission": { "required": ["research_version"], "optional_preferences": [] },
+      "admission_policy": "static-workflow-directions-v1",
+      "source_policy": "frozen-package-v1",
+      "continuation_owner": "sophia_episode",
+      "workflow": false,
+      "peer": false,
+      "raw_host_shell": false,
+      "prompt_sections": ["sophia-html-designer", "sophia-html-procedure"],
+      "skills": [
+        "sophia-visual-foundation-v1",
+        "sophia-editorial-html-v1",
+        "sophia-web-finish-v1",
+        "sophia-visual-critique-v1",
+        "sophia-static-workflow-v1"
+      ],
+      "references": ["critique/*", "editorial/*", "foundation/*", "web/*"],
+      "image_input": true
+    },
+    {
+      "id": "sophia-static-review-v1",
+      "family": "static_design_review",
+      "task_kind": "design_review",
+      "outputs": ["review"],
+      "route": "research-sol-medium-v1",
+      "native_tools": [
+        "review_read_context",
+        "review_read_reference",
+        "review_inspect_render",
+        "review_submit_result"
+      ],
+      "output_profile": "visual-review-v1",
+      "admission": { "required": ["candidate"], "optional_preferences": [] },
+      "admission_policy": "static-workflow-review-v1",
+      "source_policy": "frozen-package-v1",
+      "continuation_owner": "sophia_episode",
+      "workflow": false,
+      "peer": false,
+      "raw_host_shell": false,
+      "prompt_sections": ["sophia-visual-reviewer"],
+      "skills": [
+        "sophia-visual-critique-review-v1",
+        "sophia-static-workflow-review-v1"
+      ],
+      "references": [
+        "critique/anti-slop-review",
+        "critique/gallery-index",
+        "critique/gallery/*",
+        "web/precedents-index",
+        "web/precedents/*"
+      ],
+      "image_input": true
     }
   ]
 }

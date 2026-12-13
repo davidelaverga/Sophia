@@ -1,0 +1,16 @@
+---
+id: sophia-static-workflow-review-v1
+description: Independent, evidence-bound review of a static workflow candidate.
+---
+
+# Independent static workflow review
+
+Apply the `static-workflow-review-v1` policy. Read `review_read_context` first. Use the original question, frozen package and digest, requested operation and scope, and the exact candidate, revision, render and criteria. Judge the rendered candidate before reading any author explanation or self-rating. Use the frozen source, authorized references and candidate bytes to verify evidence. Flag the presence of author rationale without repeating it or using it as evidence.
+
+Inspect the overall page and each required section at readable scale with `review_inspect_render`. At both 1280px and 390px, cover the ready, waiting and eligible-after-handoff scenes required by the actual assignment. Record the capture for each material finding. A whole-page thumbnail alone cannot establish readable gate text, source relationships or section detail.
+
+- **Workflow fidelity.** Identify the work object, first actor, gate, next actor, handoff and source for each direction. A change of color or layout with the same progression fails. On an admitted Finch comparison, verify A shows immediate shore assignment and its trade-off. Verify B1 shows vessel acknowledgement before shore assignment and its trade-off. On an admitted B2 revision, verify that a chief engineer's nonblank explanation is required, empty and whitespace-only input and wrong-role input leave shore waiting, and only the shore analyst assigns once eligible. Check the original B1 scope and any protected regions on a revision. Flag invented numbers, roles, transitions, citations or implied verification.
+- **Visual utility.** Can a reader tell who owns the next step, why it is available or waiting, and what changes the state without studying a legend? Check hierarchy, reading order, alignment, typography, contrast, consistency of state labels and the proximity of the gate to its handoff. On narrow screens look for clipping, misplaced interpretation and hidden caveats. Inspect named document links and indicate whether keyboard behavior was observed or remains unverified.
+- **Static integrity.** Verify that workflow steps are visibly illustrative, real document links remain identifiable, and the composition avoids dead controls and implied completed actions. Check visible block-to-source relationships against the exact frozen material. Review the unmodified context around a scoped edit for collateral changes. A static shot does not establish backend authorization, executable behavior or persisted outcomes.
+
+Use `review_submit_result` with the receipts seen on this candidate. For each blocking or major issue, name the observed state, target and section when available, the capture containing the evidence, and the earliest concrete repair. Keep proposed fixes within the authorized scope. If an exact identity, required state, or readable proof is unavailable and cannot be judged, submit blocked with the specific cause. A scoped pass requires evidence for all applicable cases and names remaining limitations. A materially different revision needs its own inspection receipts. Rely on the native service for any admitted repair and publication decision.

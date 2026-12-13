@@ -2,9 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useId, useRef } from 'react'
 import type { MissionEntry } from '@sophia/contracts'
 import { ApiError } from '../../api/client.ts'
-import { getExplorePreflight, parseExploreStart, startExplore, type ExploreScope } from '../../api/managed-explore.ts'
+import { getExplorePreflight, type ExploreScope } from '../../api/managed-explore.ts'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
-import { useExploreAdmission } from './useExploreAdmission.ts'
 import { ExploreFundingDetails } from './ExploreFundingDetails.tsx'
 import './managed-explore.css'
 
@@ -91,6 +90,22 @@ function ExplorePreflight(props: ConfirmationProps) {
   const slow = useSlow(preflight.isPending)
   return (
     <section id={props.id} className="explore-confirm" aria-label="Confirm the saved brief">
+      <dl>
+        <div>
+          <dt>Sophia allocation</dt>
+          <dd>Funding is unavailable for this Explore.</dd>
+        </div>
+        <div>
+          <dt>Owner API grant</dt>
+          <dd>
+            New Explore work requires a verified hard spending boundary. The provider session budget is best effort.
+          </dd>
+        </div>
+        <div>
+          <dt>Owner-native Codex subscription</dt>
+          <dd>Manual Build after approval, in your signed-in Codex checkout.</dd>
+        </div>
+      </dl>
       {preflight.isPending && <p role="status">{slow ? SLOW_NOTE : 'Checking Explore availability…'}</p>}
       {preflight.isError && (
         <PreflightUnavailable
@@ -101,13 +116,7 @@ function ExplorePreflight(props: ConfirmationProps) {
       )}
       {preflight.isSuccess &&
         (exactSeed(preflight.data, props.entry) ? (
-          <ConfirmedNote
-            {...props}
-            view={preflight.data}
-            refresh={async () => {
-              await preflight.refetch()
-            }}
-          />
+          <ConfirmedNote view={preflight.data} onSession={props.onSession} onCancel={props.onCancel} />
         ) : (
           <p role="status">The saved brief changed. Reopen it to review the current note.</p>
         ))}
@@ -117,37 +126,10 @@ function ExplorePreflight(props: ConfirmationProps) {
 
 function ConfirmedNote({
   view,
-  account,
-  scope,
-  entry,
   onSession,
   onCancel,
-  refresh,
-}: ConfirmationProps & { view: Preflight; refresh: () => Promise<void> }) {
-  const { state, send, reset } = useExploreAdmission(
-    { account, part: 'managed-explore', project: JSON.stringify([scope.projectId, 'seed', entry.id]) },
-    parseExploreStart,
-    (key, args) => startExplore(scope, args, key),
-  )
-  const { status } = state
-  const waiting = useSlow(status === 'sending')
-  const queueEffect = useId()
-  const open = (sessionId: string) => {
-    onSession(sessionId)
-    onCancel()
-  }
-  const start = async () => {
-    const receipt = await send({
-      seedEntryId: view.seed.entryId,
-      expectedSeedRevision: view.seed.revision,
-      routeId: view.funding.routeId,
-    })
-    if (receipt) open(receipt.sessionId)
-    else void refresh()
-  }
-  const resumeId = view.sessionId
-  if (status === 'rejected')
-    return <PreflightUnavailable error={state.error} onBack={onCancel} onCheck={() => void refresh().then(reset)} />
+}: Pick<ConfirmationProps, 'onSession' | 'onCancel'> & { view: Preflight }) {
+  const { sessionId } = view
   return (
     <>
       <div className="explore-confirm-detail">
@@ -156,63 +138,23 @@ function ConfirmedNote({
       </div>
       <blockquote>{view.seed.text}</blockquote>
       <ExploreFundingDetails funding={view.funding} />
-      {status === 'unknown' && !resumeId && <p role="status">Checking whether Explore started.</p>}
-      {waiting && <p role="status">{SLOW_NOTE}</p>}
-      <ConfirmActions
-        resumeId={resumeId}
-        status={status}
-        descriptionId={queueEffect}
-        onResume={open}
-        onStart={() => void start()}
-        onCancel={onCancel}
-      />
-    </>
-  )
-}
-
-function ConfirmActions({
-  resumeId,
-  status,
-  descriptionId,
-  onResume,
-  onStart,
-  onCancel,
-}: {
-  resumeId: string | null
-  status: 'idle' | 'sending' | 'done' | 'unknown'
-  descriptionId: string
-  onResume: (id: string) => void
-  onStart: () => void
-  onCancel: () => void
-}) {
-  const sending = status === 'sending'
-  return (
-    <div className="explore-confirm-actions">
-      {!resumeId && (
-        <p className="muted" id={descriptionId}>
-          Sends this brief to the Explore queue. Codex uses your OpenAI API credits when it runs.
-        </p>
-      )}
       <div className="control-row">
-        {resumeId && !sending ? (
-          <button type="button" className="pill primary" onClick={() => onResume(resumeId)}>
-            Resume Explore
-          </button>
-        ) : (
+        {sessionId && (
           <button
             type="button"
             className="pill primary"
-            disabled={sending}
-            aria-describedby={resumeId ? undefined : descriptionId}
-            onClick={onStart}
+            onClick={() => {
+              onSession(sessionId)
+              onCancel()
+            }}
           >
-            {sending ? 'Starting…' : status === 'unknown' ? 'Retry same start' : 'Start Explore'}
+            Resume Explore
           </button>
         )}
-        <button type="button" className="text-button" disabled={sending} onClick={onCancel}>
-          Cancel
+        <button type="button" className="text-button" onClick={onCancel}>
+          Back to Brief
         </button>
       </div>
-    </div>
+    </>
   )
 }

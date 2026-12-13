@@ -42,6 +42,30 @@ DO $$ DECLARE f record; pickers text[]:=ARRAY['admit_research_task','admit_nativ
   'runtime_conversation_reserve','runtime_conversation_settle','runtime_cursor','runtime_record_observations','runtime_record_receipts',
   'runtime_hello','runtime_lease','runtime_poll','runtime_record_ready','runtime_status','contribution_runtime_of',
   'register_contribution_runtime','retire_contribution_runtime'];
+ -- M3 checks an authenticated reservation, a qualified installation, and an already chosen command runtime.
+ -- A88 resolves an installation pinned by the actor's grant or the already admitted binding/command.
+ -- Each A88 path checks qualification before fresh work; the worker's generic fallback also serves contributed Research.
+ native_scoped jsonb:='{
+  "check_native_static_design_reservation":["i.token_sha256=p_token","s.id=p_reservation","q.allowance_id=s.allowance_id"],
+  "native_static_design_runtime":["q.project_id,q.resource_id,q.runtime_unit_id,q.runtime_id"],
+  "guard_native_static_design_command":["project_id=r.project_id AND id=NEW.runtime_id","rt.id IS DISTINCT FROM r.runtime_id"],
+  "read_native_interactive_preflight":[
+   "project_id=p_project AND actor_id=sophia.actor_id()", "(project_id,id)=(p_project,q.runtime_id)",
+   "IF sophia.native_interactive_qualified(q,rt) THEN"],
+  "start_native_interactive":[
+   "(project_id,id,actor_id)=(p_project,p_grant,actor)", "(project_id,id)=(p_project,q.runtime_id) FOR SHARE",
+   "OR NOT sophia.native_interactive_qualified(q,rt) THEN"],
+  "guard_native_interactive_command":[
+   "(project_id,attempt_id)=(NEW.project_id,NEW.attempt_id)", "(project_id,id)=(NEW.project_id,NEW.binding_id)",
+   "(project_id,id)=(NEW.project_id,NEW.runtime_id)", "sophia.native_interactive_delivery_ineligible(o,b,rt)",
+   "IF reason IS NOT NULL THEN RAISE EXCEPTION"],
+  "dispatch_native_interactive_checked":[
+   "(project_id,id)=(p_project,p_outbox) FOR UPDATE", "o.state=''dispatching'' AND o.lease_token=p_lease",
+   "(r.project_id,r.attempt_id)=(b0.project_id,b0.attempt_id)", "(b0.project_id,b0.id)=(o.project_id,o.binding_id)",
+   "(project_id,resource_id,runtime_unit_id)=(b.project_id,b.resource_id,b.runtime_unit_id)", "AND state=''active''",
+   "sophia.native_interactive_delivery_ineligible(o,b,rt)", "RETURN sophia.deny_native_delivery(o,c,reason)",
+   "RETURN sophia.dispatch_runtime_outbox_checked(p_project,p_outbox,p_lease)"]
+ }'::jsonb;
 BEGIN
  FOR f IN SELECT p.proname, p.prosrc FROM pg_proc p WHERE p.pronamespace='sophia'::regnamespace
    AND p.prosrc ~* 'from\s+sophia\.runtime_instances' LOOP
@@ -49,12 +73,24 @@ BEGIN
    IF position('contribution_resource' IN f.prosrc)=0 THEN RAISE EXCEPTION 'Picker % does not exclude contribution resources', f.proname; END IF;
   ELSIF f.proname=ANY(role_pinned) THEN
    IF position('sophia-conversation-v1' IN f.prosrc)=0 THEN RAISE EXCEPTION 'Pinned picker % no longer filters by its role', f.proname; END IF;
+  ELSIF native_scoped ? f.proname THEN
+   IF EXISTS(SELECT 1 FROM jsonb_array_elements_text(native_scoped->f.proname) fragment WHERE position(fragment IN f.prosrc)=0)
+   THEN RAISE EXCEPTION 'Native runtime lookup % lost its original scope', f.proname; END IF;
   ELSIF NOT f.proname=ANY(scoped) THEN
    RAISE EXCEPTION 'Unclassified runtime selector %: decide whether it must exclude contribution resources', f.proname;
   END IF;
  END LOOP;
  IF (SELECT count(DISTINCT p.proname) FROM pg_proc p WHERE p.pronamespace='sophia'::regnamespace AND p.proname=ANY(pickers))<>cardinality(pickers) THEN
   RAISE EXCEPTION 'A listed picker is missing'; END IF;
+ IF position('AND NOT sophia.contribution_resource(q.project_id,q.resource_id)' IN pg_get_functiondef(
+     'sophia.native_interactive_qualified(sophia.native_interactive_grants,sophia.runtime_instances)'::regprocedure))=0
+ OR position('(rt.project_id,rt.id,rt.resource_id,rt.runtime_unit_id)=(q.project_id,q.runtime_id,q.resource_id,q.runtime_unit_id)' IN pg_get_functiondef(
+     'sophia.native_interactive_qualified(sophia.native_interactive_grants,sophia.runtime_instances)'::regprocedure))=0
+ OR position('sophia.native_interactive_qualified(q,rt)' IN pg_get_functiondef(
+     'sophia.native_interactive_current(sophia.native_interactive_runs,sophia.runtime_instances)'::regprocedure))=0
+ OR position('IF NOT coalesce(sophia.native_interactive_current(r,rt),false) THEN' IN pg_get_functiondef(
+     'sophia.native_interactive_delivery_ineligible(sophia.outbox,sophia.execution_bindings,sophia.runtime_instances)'::regprocedure))=0
+ THEN RAISE EXCEPTION 'Native interactive qualification or delivery no longer excludes contribution resources'; END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='runtime_instances_contribution_roles' AND tgrelid='sophia.runtime_instances'::regclass AND tgenabled='O') THEN
   RAISE EXCEPTION 'The contribution role trigger is missing'; END IF;
 END $$;
@@ -156,6 +192,7 @@ DO $$ DECLARE r jsonb; legacy uuid;
  v_roles jsonb:=jsonb_build_array(jsonb_build_object('id','sophia-research-md-v1','route','research-sol-medium-v1'),
   jsonb_build_object('id','sophia-html-designer-v1','route','research-sol-medium-v1'),
   jsonb_build_object('id','sophia-visual-review-v1','route','research-sol-medium-v1'),
+  jsonb_build_object('id','sophia-native-interactive-v1','route','native-interactive-v1'),
   jsonb_build_object('id','sophia-source-review-v1','route','source-review-luna-high-v1'));
 BEGIN
  r:=sophia.register_contribution_runtime('94000000-0000-0000-0000-0000000000a1',current_setting('t94.conn')::uuid,'unit-test',sha256('contribution'),false);

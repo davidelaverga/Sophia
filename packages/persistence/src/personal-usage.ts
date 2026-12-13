@@ -77,6 +77,42 @@ export async function personalCompanionAdmitted(
   return onlyRow(rows, 'personal_companion_admitted').admitted
 }
 
+export type PersonalTurnAdmission = 'active' | 'held' | 'unavailable' | 'unverified'
+
+async function personalTurnAdmissionSchema(c: pg.PoolClient): Promise<'guarded' | 'legacy' | 'unverified'> {
+  const { rows } = await c.query<{ guard_installed: boolean; hold_installed: boolean }>(
+    `SELECT to_regprocedure('sophia.lock_personal_turn_admission(text)') IS NOT NULL
+      AND to_regprocedure('sophia.personal_turn_admission_status(text)') IS NOT NULL AS guard_installed,
+      EXISTS (SELECT FROM pg_attribute WHERE attrelid=to_regclass('sophia.personal_companion_payers')
+        AND attname='new_dispatch_held' AND NOT attisdropped) AS hold_installed`,
+  )
+  const schema = onlyRow(rows, 'personal turn admission boundary')
+  if (schema.guard_installed) return 'guarded'
+  return schema.hold_installed ? 'unverified' : 'legacy'
+}
+
+/** A read of the owner's current funded readiness plus the capability to enforce it at admission. */
+export async function personalTurnAdmissionAvailable(c: pg.PoolClient, payer: string): Promise<boolean> {
+  const schema = await personalTurnAdmissionSchema(c)
+  if (schema !== 'guarded') return schema === 'legacy'
+  const { rows } = await c.query<{ admission: PersonalTurnAdmission }>(
+    'SELECT sophia.personal_turn_admission_status($1) AS admission',
+    [payer],
+  )
+  return onlyRow(rows, 'personal_turn_admission_status').admission === 'active'
+}
+
+/** In the same write transaction as the turn. Old databases without the hold retain their existing contract. */
+export async function lockPersonalTurnAdmission(c: pg.PoolClient, payer: string): Promise<PersonalTurnAdmission> {
+  const schema = await personalTurnAdmissionSchema(c)
+  if (schema !== 'guarded') return schema === 'legacy' ? 'active' : 'unverified'
+  const locked = await c.query<{ admission: PersonalTurnAdmission }>(
+    'SELECT sophia.lock_personal_turn_admission($1) AS admission',
+    [payer],
+  )
+  return onlyRow(locked.rows, 'lock_personal_turn_admission').admission
+}
+
 /** What a settlement with its answer did (0078): kept with the answer, settled with nothing kept, or not settled. */
 export type PersonalSettledOutcome = 'kept' | 'settled' | 'not_settled'
 

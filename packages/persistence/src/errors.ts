@@ -97,6 +97,8 @@ const RULES: readonly Rule[] = [
   { sqlstate: '55000', when: (m) => m.startsWith('No research runtime'), code: 'native_capability_unavailable' },
   // SDD-01 (0040): HTML needs a ready designer and a capture renderer asking for work; nothing is admitted without them.
   { sqlstate: '55000', when: (m) => m.startsWith('HTML design is unavailable'), code: 'html_unavailable' },
+  { sqlstate: 'P0D04', code: 'native_design_terms_changed' },
+  { sqlstate: 'P0D05', code: 'unavailable' },
   // 0032: a rendition needs a render runner that is asking for work.
   { sqlstate: '55000', when: (m) => m.startsWith('No PDF renderer'), code: 'native_capability_unavailable' },
   { sqlstate: '55000', when: (m) => m === 'Research gate closed', code: 'research_gate_closed' },
