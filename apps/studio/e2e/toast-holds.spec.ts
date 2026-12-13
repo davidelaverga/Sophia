@@ -1,0 +1,40 @@
+// The toast's eight seconds wait while it is pointed at (docs/plans/toast-holds.md). The page's clock is Playwright's,
+// so its time is counted, not slept. `padlock=call` makes a join say the padlock shut: the notice this page raises.
+import { expect, test, type Page } from '@playwright/test'
+
+const ROOM = '/room.html?people=2&padlock=call'
+const SAID = 'Your personal space locked, so nothing private shows if you share your screen.'
+
+const join = (page: Page) =>
+  page.getByRole('navigation', { name: 'Room controls' }).getByRole('button', { name: /^Join the room/ })
+const toast = (page: Page) => page.getByRole('status').filter({ has: page.locator('.toast-time') })
+
+const said = async (page: Page) => {
+  await page.clock.install()
+  await page.goto(ROOM)
+  await join(page).click()
+  await expect(toast(page)).toHaveText(SAID)
+}
+
+test('toast holds · left alone, it goes when its eight seconds are over', async ({ page }) => {
+  await said(page)
+  await expect(toast(page)).not.toHaveAttribute('data-held')
+  await page.clock.runFor(8000)
+  await expect(toast(page)).not.toContainText(SAID)
+})
+
+test('toast holds · pointed at, its time and its line wait; left, it runs out what it had', async ({ page }) => {
+  await said(page)
+  await toast(page).hover()
+  await expect(toast(page)).toHaveAttribute('data-held', '')
+  await page.clock.runFor(30_000)
+  await expect(toast(page)).toHaveText(SAID)
+  const line = toast(page).locator('.toast-time')
+  expect(await line.evaluate((t) => getComputedStyle(t).animationPlayState)).toBe('paused')
+
+  await page.mouse.move(0, 0)
+  await expect(toast(page)).not.toHaveAttribute('data-held')
+  expect(await line.evaluate((t) => getComputedStyle(t).animationPlayState)).toBe('running')
+  await page.clock.runFor(8000)
+  await expect(toast(page)).not.toContainText(SAID)
+})

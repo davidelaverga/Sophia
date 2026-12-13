@@ -4622,6 +4622,10 @@ button.contribution-quote:hover {
 .toast[data-shown] .toast-time {
   animation: toast-time 8s linear forwards;
 }
+/* Pointed at or holding the focus, its time waits (docs/plans/toast-holds.md), and the line that draws it with it. */
+.toast[data-held] .toast-time {
+  animation-play-state: paused;
+}
 @keyframes toast-time {
   from {
     width: 100%;
