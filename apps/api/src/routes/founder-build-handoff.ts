@@ -1,18 +1,34 @@
 import type {
   FounderBuildBindingRequest,
   FounderBuildExportRequest,
+  FounderBuildFullVerificationRequest,
+  FounderBuildPrepareTransferRequest,
   FounderBuildReturnRequest,
+  FounderBuildSourceVerificationRequest,
+  FounderBuildTransferFileRole,
+  FounderBuildTransferReturnRequest,
   FounderBuildVerificationRequest,
 } from '@sophia/contracts'
 import { DomainError } from '@sophia/domain'
 import {
   bindFounderBuildRepository,
   prepareFounderBuildExport,
+  prepareFounderBuildTransfer,
   readFounderBuildBindingEntry,
+  readFounderBuildCurrentTransfer,
   readFounderBuildDestination,
   readFounderBuildExport,
   readFounderBuildExportFile,
+  readFounderBuildFullReview,
+  readFounderBuildFullVerification,
+  readFounderBuildSourceDestination,
+  readFounderBuildTransfer,
+  readFounderBuildTransferBundle,
+  readFounderBuildTransferFile,
   recordFounderBuildReturn,
+  recordFounderBuildFullReview,
+  recordFounderBuildSourceVerification,
+  recordFounderBuildTransferReturn,
   recordFounderBuildVerification,
   readFounderBuildVerification,
   withActor,
@@ -47,9 +63,22 @@ const write = (body: string, result: string) => ({
   body: ref(body),
   response: { 200: ref(result) },
 })
+const verificationRead = {
+  params: params(),
+  querystring: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['returnId'],
+    properties: { returnId: { type: 'string', pattern: UUID_PATTERN } },
+  },
+  response: { 200: ref('FounderBuildVerificationAccess') },
+}
 type Headers = { 'idempotency-key': string }
 type ExportPath = FounderBuildScope & { exportId: string }
 type FilePath = ExportPath & { fileId: string }
+type TransferPath = FounderBuildScope & { transferId: string }
+type FullReviewPath = TransferPath & { returnId: string }
+type TransferFilePath = TransferPath & { role: FounderBuildTransferFileRole }
 
 interface Deps {
   pool: pg.Pool
@@ -107,6 +136,14 @@ function registerReads(app: FastifyInstance, { pool, store }: Deps): void {
       return withActor(pool, req.actorId, 'read', (c) => readFounderBuildDestination(c, req.params))
     },
   )
+  app.get<{ Params: FounderBuildScope }>(
+    `${base}/destination/source-evidence`,
+    { schema: { params: params(), response: { 200: ref('FounderBuildSourceDestination') } } },
+    (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'read', (c) => readFounderBuildSourceDestination(c, req.params))
+    },
+  )
   app.get<{ Params: ExportPath }>(
     `${base}/exports/:exportId/manifest`,
     { schema: { params: params('exportId'), response: { 200: ref('FounderBuildExport') } } },
@@ -142,18 +179,7 @@ function registerReads(app: FastifyInstance, { pool, store }: Deps): void {
 function registerVerifications(app: FastifyInstance, pool: pg.Pool): void {
   app.get<{ Params: FounderBuildScope; Querystring: { returnId: string } }>(
     `${base}/verifications`,
-    {
-      schema: {
-        params: params(),
-        querystring: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['returnId'],
-          properties: { returnId: { type: 'string', pattern: UUID_PATTERN } },
-        },
-        response: { 200: ref('FounderBuildVerificationAccess') },
-      },
-    },
+    { schema: verificationRead },
     (req, reply) => {
       noStore(reply)
       return withActor(pool, req.actorId, 'read', (c) =>
@@ -168,6 +194,183 @@ function registerVerifications(app: FastifyInstance, pool: pg.Pool): void {
       noStore(reply)
       return withActor(pool, req.actorId, 'write', (c) =>
         recordFounderBuildVerification(c, req.params, req.headers['idempotency-key'], req.body),
+      )
+    },
+  )
+  app.get<{ Params: FounderBuildScope; Querystring: { returnId: string } }>(
+    `${base}/verifications/source-evidence`,
+    { schema: verificationRead },
+    (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'read', (c) =>
+        readFounderBuildVerification(c, req.params, req.query.returnId, true),
+      )
+    },
+  )
+  app.post<{ Params: FounderBuildScope; Headers: Headers; Body: FounderBuildSourceVerificationRequest }>(
+    `${base}/verifications/source-evidence`,
+    { schema: write('FounderBuildSourceVerificationRequest', 'FounderBuildSourceVerificationReceipt') },
+    (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'write', (c) =>
+        recordFounderBuildSourceVerification(c, req.params, req.headers['idempotency-key'], req.body),
+      )
+    },
+  )
+}
+
+function downloadTransfer(reply: FastifyReply, text: string, fileName: string) {
+  return reply
+    .type('text/plain; charset=utf-8')
+    .headers({
+      'content-disposition': `attachment; filename="${fileName}"`,
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "sandbox; default-src 'none'",
+    })
+    .send(Buffer.from(text, 'utf8'))
+}
+
+// Accept advertises the caller's ability to validate the precision receipt before any transfer effect.
+function transferScope<T extends FounderBuildScope>(req: {
+  params: T
+  headers: { accept?: string | undefined }
+}): T & { precisionTransfer: boolean } {
+  return {
+    ...req.params,
+    precisionTransfer:
+      req.headers.accept === 'application/json; profile=precision-build' ||
+      req.headers.accept === 'text/plain; profile=precision-build',
+  }
+}
+
+function registerTransferReads(app: FastifyInstance, pool: pg.Pool): void {
+  app.get<{ Params: FounderBuildScope }>(
+    `${base}/transfers`,
+    { schema: { params: params(), response: { 200: ref('FounderBuildCurrentTransfer') } } },
+    (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'read', (c) => readFounderBuildCurrentTransfer(c, transferScope(req)))
+    },
+  )
+  const transferPath = `${base}/transfers/:transferId`
+  const transferParams = params('transferId')
+  app.get<{ Params: TransferPath }>(
+    transferPath,
+    { schema: { params: transferParams, response: { 200: ref('FounderBuildTransferStatus') } } },
+    (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'read', (c) =>
+        readFounderBuildTransfer(c, transferScope(req), req.params.transferId),
+      )
+    },
+  )
+  app.get<{ Params: TransferPath }>(
+    `${transferPath}/bundle`,
+    { schema: { params: transferParams } },
+    async (req, reply) => {
+      noStore(reply)
+      const { text } = await withActor(pool, req.actorId, 'read', (c) =>
+        readFounderBuildTransferBundle(c, transferScope(req), req.params.transferId),
+      )
+      return downloadTransfer(reply, text, 'sophia-build-transfer.json')
+    },
+  )
+  const fileParams = params('transferId', 'role')
+  app.get<{ Params: TransferFilePath }>(
+    `${transferPath}/files/:role`,
+    {
+      schema: {
+        params: { ...fileParams, properties: { ...fileParams.properties, role: ref('FounderBuildTransferFileRole') } },
+      },
+    },
+    async (req, reply) => {
+      noStore(reply)
+      const { transferId, role } = req.params
+      const { file, text } = await withActor(pool, req.actorId, 'read', (c) =>
+        readFounderBuildTransferFile(c, transferScope(req), transferId, role),
+      )
+      if (
+        !/^(source\.(html|json)|index\.html|behavior-contract\.json|test-vectors\.json|brief\.txt|build-brief\.txt)$/u.test(
+          file.path,
+        )
+      ) {
+        throw new DomainError('invalid_state', 'Invalid Build transfer filename')
+      }
+      return downloadTransfer(reply, text, file.path)
+    },
+  )
+}
+
+function registerTransferWrites(app: FastifyInstance, pool: pg.Pool): void {
+  app.post<{ Params: FounderBuildScope; Headers: Headers; Body: FounderBuildPrepareTransferRequest }>(
+    `${base}/transfers`,
+    { schema: write('FounderBuildPrepareTransferRequest', 'FounderBuildTransferReceipt') },
+    (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'write', (c) =>
+        prepareFounderBuildTransfer(c, transferScope(req), req.headers['idempotency-key'], req.body),
+      )
+    },
+  )
+  app.post<{ Params: TransferPath; Headers: Headers; Body: FounderBuildTransferReturnRequest }>(
+    `${base}/transfers/:transferId/returns`,
+    {
+      schema: {
+        ...write('FounderBuildTransferReturnRequest', 'FounderBuildTransferReturn'),
+        params: params('transferId'),
+      },
+    },
+    (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'write', (c) =>
+        recordFounderBuildTransferReturn(
+          c,
+          transferScope(req),
+          req.params.transferId,
+          req.headers['idempotency-key'],
+          req.body,
+        ),
+      )
+    },
+  )
+}
+
+function registerFullReviews(app: FastifyInstance, pool: pg.Pool): void {
+  const transferPath = `${base}/transfers/:transferId`
+  const review = `${transferPath}/returns/:returnId/verification`
+  const reviewParams = params('transferId', 'returnId')
+  app.get<{ Params: TransferPath }>(
+    `${transferPath}/verification`,
+    { schema: { params: params('transferId'), response: { 200: ref('FounderBuildFullVerificationStatus') } } },
+    (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'read', (c) =>
+        readFounderBuildFullVerification(c, transferScope(req), req.params.transferId),
+      )
+    },
+  )
+  app.get<{ Params: FullReviewPath }>(
+    review,
+    { schema: { params: reviewParams, response: { 200: ref('FounderBuildFullVerificationAccess') } } },
+    (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'read', (c) =>
+        readFounderBuildFullReview(c, transferScope(req), req.params.transferId, req.params.returnId),
+      )
+    },
+  )
+  app.post<{ Params: FullReviewPath; Headers: Headers; Body: FounderBuildFullVerificationRequest }>(
+    review,
+    {
+      schema: {
+        ...write('FounderBuildFullVerificationRequest', 'FounderBuildFullVerificationReceipt'),
+        params: reviewParams,
+      },
+    },
+    (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'write', (c) =>
+        recordFounderBuildFullReview(c, transferScope(req), req.headers['idempotency-key'], req.body),
       )
     },
   )
@@ -188,6 +391,9 @@ export function founderBuildRoutes(app: FastifyInstance, deps: Deps): void {
     registerReads(scoped, deps)
     registerWrites(scoped, deps)
     registerVerifications(scoped, deps.pool)
+    registerTransferReads(scoped, deps.pool)
+    registerTransferWrites(scoped, deps.pool)
+    registerFullReviews(scoped, deps.pool)
     done()
   })
 }

@@ -114,21 +114,24 @@ function WorkSourceLinks({
     { origin: window.location.origin, pathname: route, search: '', hash: '' },
     report,
     knowledge.locator,
+    { keepOnReload: true },
   )
   return (
     <ul className="work-source-links" aria-label="Sources for this answer">
       <li>
         <a href={knowledgeHref}>Knowledge passage</a>
       </li>
-      <li>
-        {hasGitHubProvenance(github) && githubSourceHref(github) ? (
-          <button type="button" className="text-button" onClick={() => onReadSource(github)}>
-            {GITHUB_PRESENTATION[github.provider].label} · {github.path} · lines {linesOf(github)}
-          </button>
-        ) : (
-          <span>GitHub citation unavailable</span>
-        )}
-      </li>
+      {github && (
+        <li>
+          {hasGitHubProvenance(github) && githubSourceHref(github) ? (
+            <button type="button" className="text-button" onClick={() => onReadSource(github)}>
+              {GITHUB_PRESENTATION[github.provider].label} · {github.path} · lines {linesOf(github)}
+            </button>
+          ) : (
+            <span>GitHub citation unavailable</span>
+          )}
+        </li>
+      )}
     </ul>
   )
 }
@@ -215,7 +218,7 @@ export function useWorkSource(work: WorkLocation, messages: readonly Conversatio
       },
     )
   }
-  const stillServed = read && messages.some((message) => message.id === read.answerId && message.sourceReceipts)
+  const stillServed = read && messages.some((message) => message.id === read.answerId && message.sourceReceipts?.github)
   useEffect(() => {
     if (!read || stillServed || read.result.state === 'denied') return
     inFlight.current?.abort()

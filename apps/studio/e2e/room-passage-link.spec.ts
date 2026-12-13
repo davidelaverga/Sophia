@@ -85,6 +85,27 @@ test('link · Link copies where the passage is, with no word of it; opened, it i
   await expect(page).not.toHaveURL(/passage=/)
 })
 
+test('link · a kept exact citation is placed and focused after reload, until the reader changes versions', async ({
+  page,
+}) => {
+  await open(page)
+  await paragraph(page, 'Read it once.').selectText()
+  const link = await copyLink(page)
+  link.searchParams.set('keepPassage', '1')
+  await page.goto(`${link.pathname}${link.search}&versions=2`)
+  await expect(linked(page)).toBeFocused()
+  await page.reload()
+  await expect(linked(page)).toHaveText('Read it once.')
+  await expect(linked(page)).toBeInViewport()
+  await expect(linked(page)).toBeFocused()
+  await expect(page).toHaveURL(/passage=.+keepPassage=1/)
+  await expect.poll(() => lit(page)).toEqual(['Read it once'])
+  await pane(page).getByRole('button', { name: 'Show it' }).click()
+  await expect(pane(page).getByText('Read it once, then again.')).toBeVisible()
+  await expect(linked(page)).toHaveCount(0)
+  await expect(page).not.toHaveURL(/passage=|keepPassage=/)
+})
+
 test('link · a selection begun and ended mid-word takes the words whole', async ({ page }) => {
   await open(page)
   await select(page, { text: 'The fixture holds.', at: 1 }, { text: 'The fixture holds.', at: 15 })

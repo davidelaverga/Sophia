@@ -1,0 +1,20 @@
+{
+  "id": "A100",
+  "goal": "M05-DTB",
+  "title": "Bind a native precision edit to its published property map",
+  "why": [
+    "Carry the server-retained map digest in the edit address for newly qualified Finch B2s.",
+    "Keep the original address for the historical prepared fixture and its saved edit receipts."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExplorePrecisionAddress/properties/mappingSha256",
+      "value": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$",
+        "description": "Digest of the version-bound property map retained during publication. Historical fixture addresses omit this field."
+      }
+    }
+  ]
+}

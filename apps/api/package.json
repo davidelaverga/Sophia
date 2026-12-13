@@ -21,9 +21,11 @@
     "@sophia/domain": "workspace:*",
     "@sophia/persistence": "workspace:*",
     "@sophia/report": "workspace:*",
+    "css-tree": "3.2.1",
     "fastify": "5.12.5",
     "jose": "6.2.12",
     "livekit-server-sdk": "2.19.1",
+    "parse5": "8.0.1",
     "pg": "8.23.0"
   },
   "devDependencies": {
@@ -32,6 +34,7 @@
     "@sophia/paperclip-plugin": "workspace:*",
     "@sophia/test-support": "workspace:*",
     "@sophia/worker": "workspace:*",
+    "@types/css-tree": "3.2.0",
     "@types/pg": "8.23.1"
   }
 }

@@ -19,6 +19,28 @@ export const refusedAsUnavailable = (err: unknown): boolean =>
   err.code === 'unavailable' &&
   err.message === 'Sophia can’t answer here yet. Nothing was kept.'
 
+export type ReplyRetryNotice = 'refused' | 'missing' | 'unsupported'
+
+export const replyAvailabilityWords = {
+  checking: 'Checking reply availability…',
+  available: 'New replies are available.',
+  unavailable: 'New replies are still unavailable here.',
+  unverified: 'New reply availability couldn’t be confirmed.',
+  unsupported: 'This server can’t check reply availability.',
+  failed: 'Couldn’t check reply availability. Try again.',
+} as const
+
+export type ReplyAvailabilityFeedback = keyof typeof replyAvailabilityWords
+export type ReplyAvailabilityResult = Exclude<ReplyAvailabilityFeedback, 'checking'>
+
+/** Only a definitive Personal refusal changes the row's action. A missing route is safe on an older API. */
+export function replyRetryNotice(err: unknown, recover: boolean): ReplyRetryNotice | null {
+  if (!recover) return refusedAsUnavailable(err) ? 'refused' : null
+  if (!(err instanceof ApiError)) return null
+  if (err.status === 404) return 'unsupported'
+  return err.code === 'not_found' && err.message === 'No saved answer was found for this turn.' ? 'missing' : null
+}
+
 /** The space is read again after this failure: it moved on, or no answer came back and it may have changed. */
 export const readsAgain = (err: unknown): boolean =>
   movedOn(err) || (err instanceof ApiError && err.code === 'outcome_unknown')

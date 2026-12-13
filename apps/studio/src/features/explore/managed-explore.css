@@ -379,6 +379,20 @@
   margin: 4px 0 0;
   padding-left: 1.25em;
 }
+.prototype-approval-pending {
+  display: grid;
+  justify-items: start;
+  justify-self: stretch;
+  min-inline-size: 0;
+  gap: 6px;
+  padding: 4px 0 4px 12px;
+  border-inline-start: 2px solid var(--line-3);
+}
+.prototype-approval-pending ul {
+  margin-block-start: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .prototype-handoff code {
   overflow-wrap: anywhere;
 }
@@ -398,7 +412,12 @@
     z-index: 30;
     border-left: 0;
   }
-  .managed-explore-call:not(:empty) {
+  /* When Explore covers the floating call pill, its own switches take over the visible and keyboard controls. */
+  .shell:has(.managed-explore:not([hidden]) .managed-explore-call:not(:empty)) .call-afloat {
+    visibility: hidden;
+  }
+  /* Another project's call is already reachable when its pill is in the header. */
+  .shell:not(:has(.topbar .room-pill)) .managed-explore-call:not(:empty) {
     display: flex;
     grid-column: 1 / -1;
     grid-row: 2;
@@ -457,4 +476,27 @@
 }
 .build-recorded-observations {
   margin-top: 8px;
+}
+
+.native-interactive-revision {
+  display: grid;
+  gap: var(--s-2, 8px);
+  justify-items: start;
+  border-top: 1px solid var(--line);
+  padding-block-start: 1rem;
+  overflow-wrap: anywhere;
+}
+.native-interactive-revision :is(h4, p, blockquote, dl) {
+  margin: 0;
+}
+.native-interactive-revision blockquote {
+  white-space: pre-wrap;
+}
+
+.preview-feedback-revision {
+  display: block;
+  margin-block: 4px 8px;
+}
+.preview-feedback-revision[aria-current='true'] {
+  text-decoration: underline;
 }

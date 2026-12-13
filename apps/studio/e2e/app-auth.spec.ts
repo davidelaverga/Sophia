@@ -7,6 +7,8 @@
 // sessions and proposals here are synthetic, for accounts at sophia.test; nothing reaches an Auth service or an API
 // (`work=lost` answers the app's reads in the page, fixtures/app.tsx).
 import { expect, test, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test'
+import { fixtureSeed, shore, v1, vessel } from '../e2e-managed-explore/api-fixture.ts'
+import type { ExploreSession } from '../src/api/managed-explore.ts'
 import { withProbe } from './reliability/measure.ts'
 
 const APP = 'http://127.0.0.1:5198'
@@ -1885,6 +1887,166 @@ test('places · on a phone another project’s side panel keeps the call’s swi
   await expect(page.locator('.call-afloat')).toHaveCount(0)
   await expect(row.getByRole('button')).toHaveCount(0)
 })
+
+const EXPLORE_CALL_OBSERVATIONS = 'test:explore-call-address'
+const EXACT_EXPLORE_SESSION = '00000000-0000-4000-8000-0000000000a2'
+const EXACT_EXPLORE_SUFFIX = '/' + EXACT_EXPLORE_SESSION + '/versions/' + v1.id
+const EXPLORE_SESSION_PATH = '/api/v1/projects/' + SECOND_PROJECT + '/explore/sessions/' + EXACT_EXPLORE_SESSION
+const allowedExplore = {
+  id: EXACT_EXPLORE_SESSION,
+  revision: 1,
+  seed: fixtureSeed('Fictional exception review'),
+  funding: { routeId: 'synthetic-funded-project', label: 'OpenAI API credits' },
+  turns: [],
+  directions: [shore, vessel],
+  selectedDirectionId: vessel.id,
+  versions: [v1],
+  approvals: [],
+} satisfies ExploreSession
+
+async function openExploreHistoryEntry(
+  page: Page,
+  target: string,
+  membershipRole: 'editor' | 'viewer',
+  allowed: boolean,
+) {
+  await page.evaluate(
+    ({ address, role, project, key, sessionPath, retained }) => {
+      const fixtureFetch = window.fetch
+      const base = '/api/v1/projects/' + project
+      const seen: string[] = []
+      const readExplore = (method: string, path: string) => {
+        seen.push(method + ' ' + path)
+        sessionStorage.setItem(key, JSON.stringify(seen))
+        if (retained && method === 'GET' && path === sessionPath) return Response.json(retained)
+        if (retained && path.endsWith('/feedback/preview-permits'))
+          return Response.json({ code: 'unavailable' }, { status: 503 })
+        return Response.json({ code: 'not_found' }, { status: 404 })
+      }
+      window.fetch = async (input, init) => {
+        const path = new URL(input instanceof Request ? input.url : input, location.origin).pathname
+        const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
+        if (path === base + '/membership' && method === 'GET') {
+          const reply = await fixtureFetch(input, init)
+          if (!reply.ok) return reply
+          const membership: unknown = await reply.json()
+          if (!membership || typeof membership !== 'object') throw new Error('Missing fixture membership')
+          return Response.json({ ...membership, role })
+        }
+        if (path.includes('/explore/')) return readExplore(method, path)
+        return fixtureFetch(input, init)
+      }
+      // Seed the initial direct address on the signed fixture page. The return is exercised with browser Back.
+      history.pushState(null, '', address)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    },
+    {
+      address: target,
+      role: membershipRole,
+      project: SECOND_PROJECT,
+      key: EXPLORE_CALL_OBSERVATIONS,
+      sessionPath: EXPLORE_SESSION_PATH,
+      retained: allowed ? allowedExplore : null,
+    },
+  )
+}
+
+async function checkExploreRequests(page: Page, readsSession: boolean, showsVersion: boolean) {
+  const reads = await page.evaluate((key) => {
+    const entries: unknown = JSON.parse(sessionStorage.getItem(key) ?? '[]')
+    if (!Array.isArray(entries)) throw new Error('Invalid Explore request journal')
+    return entries.map(String)
+  }, EXPLORE_CALL_OBSERVATIONS)
+  const sessionRead = 'GET ' + EXPLORE_SESSION_PATH
+  if (readsSession) expect(reads).toContain(sessionRead)
+  else expect(reads).toEqual([])
+  const permit = 'POST ' + EXPLORE_SESSION_PATH + '/versions/' + v1.id + '/feedback/preview-permits'
+  expect(reads.filter((entry) => entry !== sessionRead && (!showsVersion || entry !== permit))).toEqual([])
+}
+
+async function checkExploreCallControls(page: Page, workspace: Locator, width: number) {
+  await page.setViewportSize({ width, height: 844 })
+  expect(await page.evaluate(() => innerWidth)).toBe(width)
+  const container = width >= 721 ? headPill(page) : workspace.locator('.managed-explore-call')
+  const microphone = page.getByRole('button', { name: 'Microphone', exact: true })
+  const leave = page.getByRole('button', { name: 'Leave the room', exact: true })
+  for (const [label, control] of [
+    ['Microphone', microphone],
+    ['Leave the room', leave],
+  ] as const) {
+    await expect(container.getByRole('button', { name: label, exact: true })).toBeVisible()
+    await expect(control, `width${width}: one accessible ${label}`).toHaveCount(1)
+    expect(
+      await control.evaluate((element) => {
+        const { x, y, width: w, height } = element.getBoundingClientRect()
+        return element.contains(document.elementFromPoint(x + w / 2, y + height / 2))
+      }),
+      `width${width}: ${label} receives a pointer`,
+    ).toBe(true)
+  }
+  await expect(page.locator('.call-afloat')).toBeHidden()
+  await microphone.focus()
+  await expect(microphone).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(leave).toBeFocused()
+}
+
+for (const { caseName, suffix, role, allowed } of [
+  { caseName: 'incomplete link', suffix: '', role: 'editor', allowed: false },
+  { caseName: 'viewer with an exact link', suffix: EXACT_EXPLORE_SUFFIX, role: 'viewer', allowed: false },
+  { caseName: 'editor with a refused exact link', suffix: EXACT_EXPLORE_SUFFIX, role: 'editor', allowed: false },
+  { caseName: 'editor with an accessible exact version', suffix: EXACT_EXPLORE_SUFFIX, role: 'editor', allowed: true },
+] as const) {
+  test('Explore Back keeps the call within reach for ' + caseName + ' @phone', async ({ context }, info) => {
+    await serve(context)
+    const page = await signedInTab(context, DAVIDE)
+    await initiallyReady(page, APP + '/work?work=lost&projects=two')
+    const address = '/p/' + SECOND_PROJECT + '/studio/explore' + suffix
+    const readsSession = suffix !== '' && role === 'editor' && process.env.VITE_SOPHIA_MANAGED_EXPLORE === '1'
+    const showsVersion = allowed && readsSession
+    await openExploreHistoryEntry(page, address, role, allowed)
+    const workspace = page.getByRole('complementary', { name: 'Explore workspace' })
+    const refusal = readsSession ? 'This Explore session is unavailable.' : 'This Explore version is unavailable.'
+    const destination = showsVersion
+      ? workspace.getByRole('region', { name: 'Prototype version 1', exact: true })
+      : workspace.getByText(refusal, { exact: true })
+    await expect(destination).toBeVisible()
+
+    await page.locator('.topbar:visible').getByRole('button', { name: 'Work', exact: true }).click()
+    await openFromPlaces(page, 'Fixture project', WORK_PROJECT)
+    const dock = page.getByRole('navigation', { name: 'Room controls' })
+    await dock.getByRole('button', { name: /^Join the room/ }).click()
+    await expect(dock.getByRole('button', { name: 'Leave the room' })).toBeVisible()
+    const joins = await roomTokens(page)
+    expect(joins).toBe(1)
+
+    await page.goBack()
+    await expect(page.locator('.places .room-pill')).toContainText('In Fixture project')
+    await page.goBack()
+    await expect(page).toHaveURL((url) => url.pathname === address)
+    await expect(page.locator('h1.project-name:visible')).toContainText('Research notes')
+    await expect(destination).toBeVisible()
+    if (!showsVersion) {
+      await expect(workspace.getByRole('region', { name: /^Prototype version/ })).toHaveCount(0)
+      await expect(workspace.getByRole('button', { name: /^Approve/ })).toHaveCount(0)
+    }
+    await expect(workspace.getByRole('button', { name: 'Open in Build', exact: true })).toHaveCount(0)
+
+    for (const width of [390, 720, 721, 820, 920, 921, 1280]) {
+      await test.step('One reachable keyboard and pointer target at ' + String(width) + ' px', async () => {
+        await checkExploreCallControls(page, workspace, width)
+        await page.screenshot({ path: info.outputPath(`explore-back-${width}.png`), animations: 'disabled' })
+      })
+    }
+    await checkExploreCallControls(page, workspace, 390)
+    await page.getByRole('button', { name: 'Leave the room', exact: true }).tap()
+    await expect(shownToast(page)).toContainText('You left Fixture project.')
+    await expect(page.getByRole('button', { name: 'Leave the room', exact: true })).toHaveCount(0)
+    await expect(destination).toBeVisible()
+    await checkExploreRequests(page, readsSession, showsVersion)
+    expect(await roomTokens(page)).toBe(joins)
+  })
+}
 
 test('places · Leave pressed in the bar keeps «You left …», with nothing to press (call-ends-on-open.md)', async ({
   context,

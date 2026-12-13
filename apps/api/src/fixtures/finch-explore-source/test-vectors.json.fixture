@@ -1,0 +1,129 @@
+{
+  "schema": "sophia-mission-test-vectors.v1",
+  "status": "expected_cases_not_execution_results",
+  "source": "behavior-contract.json",
+  "prototype_roles": "labelled_simulation",
+  "backend_roles": "separately_authenticated_server_enforced",
+  "cases": [
+    {
+      "id": "F01",
+      "version": "A",
+      "actor": "shore_analyst",
+      "action": "assign_before_vessel_response",
+      "expect": "allowed"
+    },
+    {
+      "id": "F02",
+      "version": "B1",
+      "sequence": [
+        "shore_assign_before_ack",
+        "vessel_member_ack",
+        "shore_assign_after_ack"
+      ],
+      "expect": [
+        "blocked",
+        "accepted",
+        "allowed"
+      ]
+    },
+    {
+      "id": "F03",
+      "version": "B2",
+      "actor": "chief_engineer",
+      "explanation": "",
+      "expect": "reject_and_keep_shore_blocked"
+    },
+    {
+      "id": "F04",
+      "version": "B2",
+      "actor": "chief_engineer",
+      "inputs": [
+        "   ",
+        "\t",
+        "\n",
+        " \t\n "
+      ],
+      "expect": "reject_each_and_keep_shore_blocked"
+    },
+    {
+      "id": "F05",
+      "version": "B2",
+      "actor": "vessel_member",
+      "explanation": "A valid but unauthorized explanation.",
+      "expect": "reject_wrong_role"
+    },
+    {
+      "id": "F06",
+      "version": "B2",
+      "actor": "shore_analyst",
+      "actions": [
+        "submit_explanation",
+        "assign_before_valid_explanation"
+      ],
+      "expect": "reject_both"
+    },
+    {
+      "id": "F07",
+      "version": "B2",
+      "actor": "chief_engineer",
+      "explanation": "In this fictional scenario the vessel ran an additional generator during a planned maintenance exercise.",
+      "expect": "accept_explanation_unblock_shore_assignment_but_deny_chief_engineer_assignment"
+    },
+    {
+      "id": "F08",
+      "version": "B2",
+      "actor": "shore_analyst",
+      "precondition": "F07",
+      "action": "read_and_assign",
+      "expect": "explanation_visible_assignment_recorded"
+    },
+    {
+      "id": "F09",
+      "version": "B1",
+      "action": "reopen_after_B2_B3",
+      "expect": "original_digest_and_acknowledgement_behavior"
+    },
+    {
+      "id": "F10",
+      "version": "B1",
+      "action": "draft_feedback_then_receive_B2_reload_submit",
+      "expect": "original_B1_target_retained_no_duplicate_work"
+    },
+    {
+      "id": "F11",
+      "version": "B2",
+      "action": "approve_while_new_version_or_stale_frame",
+      "expect": "approve_only_currently_proven_exact_candidate_or_reject_stale"
+    },
+    {
+      "id": "F12",
+      "version": "B3",
+      "parent": "B2",
+      "edit": {
+        "target": "explanation_label",
+        "text": "Explain this handoff",
+        "spacing_from": 24,
+        "spacing_to": 16
+      },
+      "expect": "new_version_saved_reopens_F03_to_F08_still_pass_separate_approval_required"
+    },
+    {
+      "id": "F13",
+      "surface": "built_backend",
+      "action": "direct_requests_under_wrong_authenticated_roles",
+      "expect": "server_rejects"
+    },
+    {
+      "id": "F14",
+      "surface": "built_backend",
+      "action": "new_authorized_shore_session_reload",
+      "expect": "saved_explanation_assignment_status_persist"
+    },
+    {
+      "id": "F15",
+      "surface": "build_return",
+      "action": "wrong_commit_or_package_or_changed_deployment",
+      "expect": "unmatched_or_stale_not_verified"
+    }
+  ]
+}

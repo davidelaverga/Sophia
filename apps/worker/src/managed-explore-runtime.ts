@@ -26,6 +26,9 @@ For directions, return only one JSON object with the directions key and an array
 
 For prototype or revision, publish one small, self-contained UTF-8 HTML file at /workspace/outputs/index.html. Aim for 128 KiB or less so a later revision can read the original bytes. Use inline CSS, script and fictional data with no external resources, navigations or network. Include a visible initial, blocked and successful state, keyboard usability and reset. For revision, preserve unrelated behavior from the supplied exact parent and apply the founder's change. Save only one JSON object as the final reply, with changeSummary (nonempty string), acceptanceCriteria (1 to 16 nonempty strings), mockReplacements and limitations (each 0 to 16 nonempty strings). Use no Markdown fences or extra keys. Each string fits 1,000 UTF-8 bytes. Text alone does not publish a file.`
 
+const SOURCE_PACKAGE_INSTRUCTIONS = `For the following explicitly opted-in requests, the source package rules override the one-file and four-key output rules. When the prototype request is a JSON object with "request" and "sourcePackageEvidence", or the revision includes parent.sourcePackage, retain a source package. Copy the exact "behaviorContract" and "testVectors" strings from the top-level sourcePackageEvidence. Sophia resolves each omitted field from the retained parent before dispatch. Keep the original four final-answer keys and add "sourcePackage" with only these keys: "profile", "componentIds", "behaviorContract", and "testVectors". Include the exact input JSON documents as UTF-8 strings. Each must fit 24,576 bytes. Mark every selected component exactly once on an authored element in the live document body with data-component-id matching its stable semantic ID. Keep markers out of template contents.
+Use "standalone-html-v1" when index.html is the complete authored document and is exported unchanged. To keep authored HTML and CSS separately editable inside one source document, use "html-css-v1". Publish an additional /workspace/outputs/source.json with only "html" and "css" string keys. In html, put one <!-- sophia:styles --> slot for the CSS. Publish index.html by replacing that exact slot with <style>, the css string, and </style>, preserving all other bytes. For a revision whose envelope includes parent.sourcePackage, use that exact authored source as the base and publish an updated package with the effective evidence. Other prototype turns may still use the original single-file format.`
+
 const DISPATCH_PROCEDURES = [
   'sophia.claim_managed_explore_dispatch(text,text,bigint,text,text,integer,boolean)',
   'sophia.read_managed_explore_dispatch(uuid,uuid,uuid)',
@@ -34,6 +37,7 @@ const DISPATCH_PROCEDURES = [
   'sophia.refuse_managed_explore_session(uuid,uuid,uuid,text,text,text,text)',
   'sophia.retain_managed_explore_output(uuid,uuid,uuid,jsonb,bytea)',
 ]
+const SOURCE_PACKAGE_PROCEDURE = 'sophia.retain_managed_explore_source_package(uuid,uuid,uuid,jsonb,bytea,jsonb,bytea)'
 const PASS_MS = 20_000
 const SQL_MS = 4_000
 const LEASE_SECONDS = 60
@@ -46,6 +50,7 @@ type Config =
       mode: 'observe' | 'send'
       scope: ManagedExploreDispatchScope
       apiKey: string
+      allowSourcePackages?: boolean
     }
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -77,6 +82,7 @@ export function managedExploreConfig(env: Env, workerId: string): Config {
       allowSend: mode === 'send',
     },
     apiKey: setting(env, 'SOPHIA_MANAGED_EXPLORE_OPENAI_API_KEY', /^[\x21-\x7e]+$/),
+    ...(env.SOPHIA_MANAGED_EXPLORE_SOURCE_PACKAGES === 'on' ? { allowSourcePackages: true } : {}),
   }
 }
 
@@ -84,8 +90,12 @@ function standaloneSqlControl(): ServiceControl {
   return { signal: AbortSignal.timeout(SQL_MS), deadline: performance.now() + SQL_MS }
 }
 
-async function checkReadiness(pool: pg.Pool, sending: boolean): Promise<void> {
-  const procedures = sending ? [...DISPATCH_PROCEDURES, READINESS_PROCEDURE] : DISPATCH_PROCEDURES
+async function checkReadiness(pool: pg.Pool, sending: boolean, sourcePackages: boolean): Promise<void> {
+  const procedures = [
+    ...DISPATCH_PROCEDURES,
+    ...(sending ? [READINESS_PROCEDURE] : []),
+    ...(sourcePackages ? [SOURCE_PACKAGE_PROCEDURE] : []),
+  ]
   const ready = await withService(
     pool,
     async (client) => {
@@ -176,7 +186,7 @@ export async function managedExploreWorkerFromConfig(
 ): Promise<ManagedExploreWorker | null> {
   if (config.mode === 'off') return null
   const sending = config.mode === 'send'
-  await checkReadiness(pool, sending)
+  await checkReadiness(pool, sending, config.allowSourcePackages ?? false)
   const instanceId = randomUUID()
   let mayHaveAnnounced = false
   let renewAt = 0
@@ -202,12 +212,14 @@ export async function managedExploreWorkerFromConfig(
       }
       const provider = createManagedExploreProvider({
         apiKey: config.apiKey,
+        allowSourcePackages: config.allowSourcePackages ?? false,
         organizationId: config.scope.providerOrg,
         projectId: config.scope.providerProject,
         fetch: (input, init) =>
           fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([pass.signal, init.signal]) : pass.signal }),
       })
       const retainOutput = managedExploreRetention({
+        allowSourcePackages: config.allowSourcePackages ?? false,
         readTurnText: (sessionId, rootId) => provider.readTurnText(sessionId, rootId),
         write: async (identity, output) => {
           await writer(pool, identity, output, sqlControl(pass))
@@ -216,7 +228,7 @@ export async function managedExploreWorkerFromConfig(
       await dispatchManagedExplorePass(config.scope, {
         provider,
         store: dispatchStore(pool, pass),
-        instructions: INSTRUCTIONS,
+        instructions: config.allowSourcePackages ? `${INSTRUCTIONS}\n\n${SOURCE_PACKAGE_INSTRUCTIONS}` : INSTRUCTIONS,
         retainOutput,
         maySend: () => sending && maySend(),
       })

@@ -1,0 +1,46 @@
+{
+  "id": "A97",
+  "goal": "M4-DTB",
+  "title": "Explicitly select an eligible Work passage for a native prototype question",
+  "why": [
+    "Offer signed holders the intersection of already-shared messages in the named Work conversation and the exact related child's eligible released sources.",
+    "Keep selection optional and preserve the existing address, idempotency and egress rules."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/InteractiveWorkPassageChoice",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "messageId": { "type": "string", "format": "uuid" },
+          "sourceId": { "type": "string", "format": "uuid" },
+          "text": { "type": "string", "minLength": 1, "maxLength": 2048 }
+        },
+        "required": ["messageId", "sourceId", "text"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/InteractiveWorkAvailability/properties/passages",
+      "value": {
+        "type": "array",
+        "maxItems": 12,
+        "items": { "$ref": "#/components/schemas/InteractiveWorkPassageChoice" },
+        "description": "Recent eligible messages with a unique released source for this exact address, when explicitly requested and supported."
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1work-question/get/parameters/-",
+      "value": {
+        "name": "includePassages",
+        "in": "query",
+        "required": false,
+        "description": "Set true on an exact related-run availability read without a selected passage to list eligible existing Work messages.",
+        "schema": { "type": "string", "enum": ["true", "false"] }
+      }
+    }
+  ]
+}

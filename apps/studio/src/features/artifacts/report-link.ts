@@ -19,8 +19,10 @@ export interface ReportLink {
 
 /** A passage of the version a link names (passage-link.ts): gone with any step of the viewer, as the others are. */
 export const PASSAGE_PARAM = 'passage'
+/** Work citations keep their exact locator on reload. This affects placement only. */
+export const KEEP_PASSAGE_PARAM = 'keepPassage'
 
-export const REPORT_PARAMS = ['report', 'version', 'view', 'format', PASSAGE_PARAM] as const
+export const REPORT_PARAMS = ['report', 'version', 'view', 'format', PASSAGE_PARAM, KEEP_PASSAGE_PARAM] as const
 
 const formatOf = (value: string | null): ViewerFormat => (value === 'pdf' || value === 'html' ? value : 'markdown')
 
@@ -57,11 +59,14 @@ export function withReportLink(search: string, link: ReportLink | null): string 
  * stays with it, so a passage's link survives the route settling as the page opens.
  */
 export function reportSearch(search: string): string {
-  const out = withReportLink('', readReportLink(search))
-  const passage = new URLSearchParams(search).get(PASSAGE_PARAM)
+  const link = readReportLink(search)
+  const out = withReportLink('', link)
+  const params = new URLSearchParams(search)
+  const passage = params.get(PASSAGE_PARAM)
   if (!out || !passage) return out
   const q = new URLSearchParams(out)
   q.set(PASSAGE_PARAM, passage)
+  if (link?.versionId && params.get(KEEP_PASSAGE_PARAM) === '1') q.set(KEEP_PASSAGE_PARAM, '1')
   return `?${q.toString()}`
 }
 

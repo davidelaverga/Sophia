@@ -1,8 +1,17 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 import type { Membership, Snapshot, WorkspaceTaskFilterV1 } from '@sophia/contracts'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { EmptyState, Icon, Skeleton } from '@sophia/ui'
 import type { Identity } from '../../app/dev-identity.ts'
 import { TASKS } from '../../app/tasks.ts'
+import {
+  PROJECT_DRAFT_FENCE,
+  projectDraftReadRefused,
+  projectDraftRefusal,
+  projectSnapshotNeedsFreshRead,
+} from '../../app/revision-retention.ts'
+import { membershipKey } from '../access/useAccess.ts'
+import { snapshotKey } from '../studio/useProjectFeed.ts'
 import { ProjectNewTask } from '../artifacts/PassageTask.tsx'
 import { TaskRefused } from '../artifacts/TaskRefused.tsx'
 import { useNearScreen } from '../explore/useNearScreen.ts'
@@ -14,13 +23,22 @@ import {
   FILTERS,
   canonicalRows,
   humanRow,
+  interactiveRow,
+  interactiveVisibleToViewer,
   proposedGoalFor,
   rowKey,
   taskCollection,
   type WorkspaceRow,
 } from './planning/workspace-rows.ts'
 import { TaskSearch } from './TaskSearch.tsx'
-import { PREFIX, WorkspaceGoalDetail, WorkspaceNativeRefusal, WorkspaceTaskDetail } from './WorkspaceTaskDetail.tsx'
+import {
+  PREFIX,
+  WorkspaceGoalDetail,
+  WorkspaceNativeRefusal,
+  WorkspaceTaskDetail,
+  type NativeResultHref,
+  type OpenNativeResult,
+} from './WorkspaceTaskDetail.tsx'
 import { useWorkspaceHumanTasks } from './workspace-human-tasks.ts'
 import { useWorkspaceNativeTasks } from './workspace-native-tasks.ts'
 import './workspace-tasks.css'
@@ -36,6 +54,8 @@ interface Props {
   retryBoard?: (() => void) | undefined
   entry?: ServedWork['entry']
   onOpenStudio: () => void
+  nativeResultHref?: NativeResultHref | undefined
+  onOpenNativeResult?: OpenNativeResult | undefined
 }
 
 type Selection = { kind: keyof typeof PREFIX; id: string }
@@ -392,12 +412,53 @@ function detailOf(
     return membership && human.selected ? humanRow(human.selected, membership.actorId) : undefined
   }
   return rows.find(
-    (r) => r.id === named.id && (r.kind === named.kind || (r.kind === 'native' && named.kind === 'work')),
+    (r) =>
+      r.id === named.id &&
+      (r.kind === named.kind || (named.kind === 'work' && (r.kind === 'native' || r.kind === 'interactive'))),
   )
 }
 
 const incompleteBoard = (board: ServedTaskBoard, failed: boolean) =>
   failed || board.coverage === 'partial' || board.coverage === 'unavailable'
+
+function currentViewerProgress(membership: string, snapshot: string, refusal: ReturnType<typeof projectDraftRefusal>) {
+  return membership === 'success' && snapshot === 'success' && refusal !== 'denied' ? 'progress' : 'hidden'
+}
+
+function interactiveAccess(client: QueryClient, projectId: string, viewer: string, actorId: string | undefined) {
+  const member = client.getQueryState<Membership>(membershipKey(projectId, viewer))
+  const snapshot = client.getQueryState<Snapshot>(snapshotKey(projectId, viewer))
+  const snapshotDenied =
+    projectDraftReadRefused('snapshot', snapshot) || projectSnapshotNeedsFreshRead(client, projectId, viewer)
+  if (!member?.data || member.data.actorId !== actorId) return 'hidden'
+  if (snapshot?.data?.projectId !== projectId || snapshotDenied) return 'hidden'
+
+  // Only a signed viewer read can lift a definitive membership denial for the member's progress.
+  const membershipFence = projectDraftRefusal(client, projectId, viewer, 'membership')
+  if (member.data.role === 'viewer') return currentViewerProgress(member.status, snapshot.status, membershipFence)
+  return membershipFence || projectDraftReadRefused('membership', member) ? 'hidden' : 'results'
+}
+
+function useInteractiveRows({ membership, identity: { name: viewer }, projectId }: Props) {
+  const client = useQueryClient()
+  const actorId = membership?.actorId
+  const subscribe = useCallback(
+    (onChange: () => void) =>
+      client.getQueryCache().subscribe(({ query, type }) => {
+        if (type !== 'updated' && type !== 'removed') return
+        const key: unknown = query.queryKey
+        if (!Array.isArray(key) || key[1] !== projectId || key[2] !== viewer) return
+        if (key[0] === 'snapshot' || key[0] === 'membership' || key[0] === PROJECT_DRAFT_FENCE) onChange()
+      }),
+    [client, projectId, viewer],
+  )
+  const access = useSyncExternalStore(subscribe, () => interactiveAccess(client, projectId, viewer, actorId))
+  // Use the successful cache update that lifted the fence, before the shell's observer delivers its snapshot prop.
+  const snapshot = useSyncExternalStore(subscribe, () => client.getQueryData<Snapshot>(snapshotKey(projectId, viewer)))
+  if (access === 'hidden') return []
+  const runs = snapshot?.nativeInteractiveRuns ?? []
+  return (access === 'progress' ? runs.filter(interactiveVisibleToViewer) : runs).map(interactiveRow)
+}
 
 function useProjection(props: Props, current: Selection | null, query: string) {
   const { projectId, identity, snapshot, membership, board, boardReading, boardFailed } = props
@@ -415,7 +476,7 @@ function useProjection(props: Props, current: Selection | null, query: string) {
     board.viewerId !== null,
     snapshot?.work,
   )
-  const rows = canonicalRows([...board.rows, ...humanRows, ...nativeRows])
+  const rows = canonicalRows([...board.rows, ...humanRows, ...nativeRows, ...useInteractiveRows(props)])
   const collection = taskCollection(rows, query, goals)
   const loading = boardReading || human.loading || !snapshot
   const boardPartial = incompleteBoard(board, boardFailed)

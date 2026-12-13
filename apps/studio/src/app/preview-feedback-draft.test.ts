@@ -2,8 +2,18 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, it } from 'node:test'
 import { QueryClient } from '@tanstack/react-query'
 import { keepHeld, keepTabDrafts, readHeld, readTabDrafts, tabDraftsOnlyOf, type HeldAt } from './held-in-tab.ts'
-import { forgetSessionPreviewFeedback, previewFeedbackAt } from './preview-feedback-draft.ts'
-import { projectDraftReadRefused, projectDraftsFenced, watchRevisionAccess } from './revision-retention.ts'
+import {
+  forgetSessionPreviewFeedback,
+  forgetVersionPreviewFeedback,
+  previewFeedbackAt,
+} from './preview-feedback-draft.ts'
+import {
+  projectDraftReadRefused,
+  projectDraftRefusal,
+  projectDraftsFenced,
+  projectSnapshotNeedsFreshRead,
+  watchRevisionAccess,
+} from './revision-retention.ts'
 
 const scope = { account: 'account', actorId: 'member', projectId: 'project', sessionId: 'session' }
 const b1 = { id: 'B1', entrySha256: 'a'.repeat(64), manifestSha256: 'b'.repeat(64) }
@@ -67,6 +77,44 @@ it('clears only that actor’s preview feedback after an Explore session refusal
     assert.equal(readTabDrafts(at), 'Fixture wording')
 })
 
+it('drops only the refused version’s draft and original keyed write', () => {
+  const revision = { ...sameBytes, path: [...(sameBytes.path ?? []), 'native-interactive-revision'] }
+  const otherRevision = { ...otherVersion, path: [...(otherVersion.path ?? []), 'native-interactive-revision'] }
+  const target = { key: 'held feedback', text: 'Original Finch words' }
+  for (const at of [
+    sameBytes,
+    revision,
+    otherVersion,
+    otherRevision,
+    otherAccount,
+    otherActor,
+    otherProject,
+    otherSession,
+    otherEntry,
+    discussion,
+  ]) {
+    keepHeld(at, target)
+    keepTabDrafts(at, target.text)
+  }
+  forgetVersionPreviewFeedback(sameBytes)
+  assert.equal(readHeld(sameBytes), null)
+  assert.equal(readHeld(revision), null)
+  assert.equal(readTabDrafts(sameBytes), null)
+  for (const at of [
+    otherVersion,
+    otherRevision,
+    otherAccount,
+    otherActor,
+    otherProject,
+    otherSession,
+    otherEntry,
+    discussion,
+  ]) {
+    assert.deepEqual(readHeld(at), target)
+    assert.equal(readTabDrafts(at), target.text)
+  }
+})
+
 const affectedProjectDrafts = [sameBytes, otherVersion, otherActor, otherSession]
 const unrelatedDrafts = [otherAccount, otherProject, discussion]
 const words = 'Unsent feedback'
@@ -76,12 +124,12 @@ function withProjectDrafts(check: (client: QueryClient) => Promise<void> | void)
   const stop = watchRevisionAccess(client, scope.account)
   const receipt = { key: 'original-legacy-key', instruction: 'Earlier held request' }
   for (const at of [...affectedProjectDrafts, ...unrelatedDrafts]) keepTabDrafts(at, words)
-  keepHeld(discussion, receipt)
+  for (const at of [...affectedProjectDrafts, ...unrelatedDrafts]) keepHeld(at, receipt)
   return Promise.resolve()
     .then(() => check(client))
     .then(() => {
       for (const at of unrelatedDrafts) assert.equal(readTabDrafts(at), words)
-      assert.deepEqual(readHeld(discussion), receipt)
+      for (const at of unrelatedDrafts) assert.deepEqual(readHeld(at), receipt)
     })
     .finally(() => {
       stop()
@@ -101,7 +149,10 @@ for (const kind of ['membership', 'snapshot'] as const) {
   it(`clears the account’s managed preview drafts on a definitive project ${kind} refusal without a mounted editor`, () =>
     withProjectDrafts(async (client) => {
       await assert.rejects(failedProjectRead(client, kind, 403))
-      for (const at of affectedProjectDrafts) assert.equal(readTabDrafts(at), null)
+      for (const at of affectedProjectDrafts) {
+        assert.equal(readTabDrafts(at), null)
+        assert.equal(readHeld(at), null)
+      }
     }))
 }
 
@@ -156,6 +207,47 @@ it('keeps the last membership refusal while the old editor is cached and transie
     await successfulProjectRead(client, 'membership', editor)
     assert.equal(fenced(), false)
     for (const at of affectedProjectDrafts) assert.equal(readTabDrafts(at), null)
+  }))
+
+it('distinguishes a signed viewer from cached membership following a refusal', () =>
+  withProjectDrafts(async (client) => {
+    const key = ['membership', scope.projectId, 'viewer']
+    const viewer = { role: 'viewer', actorId: scope.actorId }
+    const last = () => projectDraftRefusal(client, scope.projectId, 'viewer', 'membership')
+    await successfulProjectRead(client, 'membership', { ...viewer, role: 'editor' })
+    await assert.rejects(failedProjectRead(client, 'membership', 403))
+    await assert.rejects(failedProjectRead(client, 'membership', 503))
+    client.setQueryData(key, viewer)
+    assert.equal(last(), 'denied')
+    await successfulProjectRead(client, 'snapshot', { cursor: '2' })
+    assert.equal(last(), 'denied')
+    await successfulProjectRead(client, 'membership', viewer)
+    assert.equal(last(), 'viewer')
+    assert.equal(projectDraftsFenced(client, scope.projectId, 'viewer'), true)
+  }))
+
+it('requires a new signed snapshot before displaying private work after membership denial', () =>
+  withProjectDrafts(async (client) => {
+    const member = { role: 'editor', actorId: scope.actorId }
+    const waiting = () => projectSnapshotNeedsFreshRead(client, scope.projectId, 'viewer')
+    await successfulProjectRead(client, 'membership', member)
+    await successfulProjectRead(client, 'snapshot', { cursor: '1' })
+    const old = Promise.withResolvers<{ cursor: string }>()
+    const olderSnapshot = client.fetchQuery({
+      queryKey: ['snapshot', scope.projectId, 'viewer'],
+      queryFn: () => old.promise,
+    })
+    await assert.rejects(failedProjectRead(client, 'membership', 403))
+    await successfulProjectRead(client, 'membership', member)
+    old.resolve({ cursor: '2' })
+    await olderSnapshot
+    assert.equal(projectDraftsFenced(client, scope.projectId, 'viewer'), false)
+    assert.equal(waiting(), true)
+    await assert.rejects(failedProjectRead(client, 'snapshot', 503))
+    client.setQueryData(['snapshot', scope.projectId, 'viewer'], { cursor: '2' })
+    assert.equal(waiting(), true)
+    await successfulProjectRead(client, 'snapshot', { cursor: '3' })
+    assert.equal(waiting(), false)
   }))
 
 it('keeps a verified viewer and a snapshot denial independently through later transient errors', () =>

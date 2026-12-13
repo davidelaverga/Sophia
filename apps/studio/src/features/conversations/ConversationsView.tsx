@@ -33,6 +33,8 @@ import { isAddressedWrite, type Held } from './held-write.ts'
 import { HeldRetryRefusal } from './HeldConversationRetry.tsx'
 import { HeldStartRetry, NewConversation } from './NewConversation.tsx'
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
+import { SIMULATED_WORK_ASK } from '../../app/native-resources.ts'
+import { ADDRESSED_CONVERSATION_INPUTS } from '../../app/vision.ts'
 import { WorkPassageQuestion } from './WorkPassageQuestion.tsx'
 import { ContextToggle, OpenConversation } from './OpenConversation.tsx'
 import { ProjectContext } from './ProjectContext.tsx'
@@ -915,7 +917,7 @@ function useTalk(projectId: string, name: string) {
     /** Erased since (its reply, or a whole list without it): an answer that comes late keeps nothing of it. */
     gone: () => latest().erased[id] === true,
     draft: kept.drafts[id] ?? '',
-    askSophia: kept.asks[id] ?? true,
+    askSophia: kept.asks[id] ?? !(SIMULATED_WORK_ASK && ADDRESSED_CONVERSATION_INPUTS),
     onAskSophia: (on: boolean) => change((k) => ({ ...k, asks: withEntry(k.asks, id, on) })),
     onDraft: (text: string) => change((k) => ({ ...k, drafts: withEntry(k.drafts, id, text) })),
     /** Clears a draft only if it still holds what was sent: words written since stay. */

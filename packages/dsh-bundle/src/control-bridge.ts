@@ -51,11 +51,14 @@ import { designTools, type ImageStore } from './design-tools.js'
 import { REVIEW_PROMPT } from './review-prompt.js'
 import { boundedAccounts, reviewAccounts, reviewTools } from './review-tools.js'
 import {
-  INTERACTIVE_PROMPT, INTERACTIVE_ROLE, INTERACTIVE_ROUTE, INTERACTIVE_TOOL,
-  interactiveInputTool, interactivePresetDigest, meterInteractiveCall, type InteractiveSettings,
+  FINCH_PROMPT, FINCH_RESULT_TOOL, INTERACTIVE_PROMPT, INTERACTIVE_ROLE, INTERACTIVE_ROUTE, INTERACTIVE_TOOL,
+  REVISION_RESULT_TOOL, REVISION_ROLE, REVISION_ROUTE, REVISION_TOOL_DIGEST, isInteractiveRole, isInteractiveRoute,
+  awaitInteractiveDelivery, finchResultTool, interactiveInputTool, interactivePresetDigest, meterInteractiveCall,
+  type InteractiveSettings, type InteractiveSubmission,
 } from './native-interactive.js'
+import { REVISION_PROMPT, RevisionExposure, revisionInputTool, revisionResultTool } from './native-interactive-revision.js'
 import { DESIGN_ROLES, roleOf } from './role-registry.js'
-import type { DesignRole, RolePreset } from './role-registry.js'
+import type { DesignRole, RoleId, RolePreset } from './role-registry.js'
 import { foldLog, Journal, strongestFence } from './session-events.js'
 import type { CommandEntry, DeliveryTarget, ExecutionIdentity, FenceState, StashedMessage } from './session-events.js'
 import { ServiceTransport, TransportError } from './transport.js'
@@ -83,6 +86,7 @@ export interface BridgeSettings {
   /** Conversation replies in service mode (CON-01 B2): one public prepareCall/stream per reply, no Agent or home. */
   readonly replyService?: ReplyServiceSettings | null
   readonly interactive?: InteractiveSettings | null
+  readonly interactiveRevision?: InteractiveSettings | null
   readonly protocolVersion: 1
   readonly bundle: string
   readonly dshVersion: string
@@ -137,6 +141,14 @@ interface AttemptState {
    * restart the service refuses the first ordinary call again ("finalizing"), which enters the step again.
    */
   finalizing: boolean
+  finchCreate?: {
+    readonly commandId: string
+    readonly authorityEpoch: number
+    readonly bindingSha256?: string
+    readonly exposure?: RevisionExposure
+    acknowledged: boolean
+    claimed: boolean
+  }
 }
 
 /** What a tool outside the finalize set is told while its attempt finalizes. */
@@ -264,6 +276,37 @@ export class ControlBridge {
     return attempt ? { attemptId: attempt.attemptId, nativeSessionId: attempt.sessionId } : null
   }
 
+  private interactiveProfile(id: RoleId | undefined): InteractiveSettings | null {
+    if (id === INTERACTIVE_ROLE) return this.settings.interactive ?? null
+    if (id === REVISION_ROLE) return this.settings.interactiveRevision ?? null
+    return null
+  }
+
+  private finchScope(agent: Agent | undefined, tool: string, claim: boolean): InteractiveSubmission | null {
+    if (!agent) return null
+    const attempt = this.bySession.get(agent.id)
+    const create = attempt?.finchCreate
+    if (!attempt || !create || create.claimed || attempt.handle?.agent !== agent ||
+      !attempt.role?.nativeTools.has(tool)) return null
+    const current = () => attempt.fence === 'active' && attempt.epoch === create.authorityEpoch
+    if (!current()) return null
+    if (claim) create.claimed = true
+    return {
+      attemptId: attempt.attemptId, nativeSessionId: attempt.sessionId,
+      commandId: create.commandId, authorityEpoch: create.authorityEpoch,
+      ...(create.bindingSha256 ? { bindingSha256: create.bindingSha256 } : {}),
+      signal: this.stopping.signal,
+      waitForDelivery: (signal) => awaitInteractiveDelivery(current, () => create.acknowledged, signal),
+    }
+  }
+
+  private revisionScope(agent: Agent | undefined, tool: string, claim: boolean) {
+    const exposure = agent && this.bySession.get(agent.id)?.finchCreate?.exposure
+    if (!exposure) return null
+    const scope = this.finchScope(agent, tool, claim)
+    return scope && { ...scope, exposure }
+  }
+
   /** A design role's assets, verified once against the bundle's manifest. */
   private assetsFor(role: DesignRole): AssetsOutcome {
     let outcome = this.designAssets.get(role.id)
@@ -344,22 +387,32 @@ export class ControlBridge {
     // before it leaves, settled from the usage it reports (SMC-M03 S4).
     const offStream = ctx.on('llm/stream', (options: GenerateOptions, next: () => AsyncIterable<StreamChunk>) => {
       const attempt = this.attemptForSession(options.sessionId)
-      if (attempt?.role?.id === INTERACTIVE_ROLE) {
-        const profile = this.settings.interactive
-        if (!profile || !this.transport || !attempt.identity || attempt.fence !== 'active') {
+      if (attempt && isInteractiveRole(attempt.role?.id)) {
+        const profile = this.interactiveProfile(attempt.role?.id)
+        if (!profile || !this.transport || !attempt.identity || attempt.fence !== 'active' || attempt.finchCreate?.claimed) {
           return this.refuseCall(attempt, options, 'interactive model route unavailable')
         }
         const { route } = profile
+        const revision = attempt.role?.id === REVISION_ROLE ? attempt.finchCreate : undefined
+        if (attempt.role?.id === REVISION_ROLE && !revision?.bindingSha256) {
+          return this.refuseCall(attempt, options, 'interactive revision create is unavailable')
+        }
         if (options.purpose !== undefined || options.maxTokens === undefined ||
           (options.reasoningEffort ?? null) !== route.reasoningEffort ||
-          options.tools?.some((tool) => tool.name !== INTERACTIVE_TOOL) ||
+          options.tools?.some((tool) => !attempt.role?.nativeTools.has(tool.name)) ||
           offRoute(options, route, route.maxTokens)) {
           return this.refuseCall(attempt, options, 'interactive model call differs from its qualified route or tool policy')
         }
         return meterInteractiveCall({
           transport: this.transport, attemptId: attempt.attemptId, nativeSessionId: attempt.sessionId,
           provider: route.provider, amountUsd: estimateCallUsd(options, route.prices, route.maxTokens),
-          signal: options.signal, next: () => next(),
+          signal: options.signal,
+          next: () => revision?.exposure ? revision.exposure.stream(options.messages, next) : next(),
+          ...(revision ? { beforeReserve: () => awaitInteractiveDelivery(
+            () => attempt.fence === 'active' && attempt.epoch === revision.authorityEpoch,
+            () => revision.acknowledged,
+            AbortSignal.any([this.stopping.signal, ...(options.signal ? [options.signal] : []), AbortSignal.timeout(10_000)]),
+          ) } : {}),
           refuse: (reason) => this.refuseCall(attempt, options, reason),
           reportUncertainFailure: (id) => this.settings.log(`interactive reservation ${id} remains committed; uncertainty report failed`),
         })
@@ -518,7 +571,7 @@ export class ControlBridge {
 
   /** The named route an identity's route is, or undefined for the default route. */
   private namedRoute(route: RouteSpec): RouteConfig | undefined {
-    return Object.entries(this.settings.routes).find(([id, r]) => id !== INTERACTIVE_ROUTE &&
+    return Object.entries(this.settings.routes).find(([id, r]) => !isInteractiveRoute(id) &&
       r.provider === route.provider && r.model === route.model && r.reasoningEffort === route.reasoningEffort)?.[1]
   }
 
@@ -537,10 +590,11 @@ export class ControlBridge {
     const roles: RuntimeRole[] = []
     if (this.replyServiceSettings) roles.push(serviceRole(this.replyServiceSettings))
     const configured = Object.entries(this.settings.roleRoutes).filter(([role, route]) =>
-      role !== INTERACTIVE_ROLE && route !== INTERACTIVE_ROUTE)
+      !isInteractiveRole(role) && !isInteractiveRoute(route))
     if (this.settings.interactive) configured.push([INTERACTIVE_ROLE, INTERACTIVE_ROUTE])
+    if (this.settings.interactiveRevision) configured.push([REVISION_ROLE, REVISION_ROUTE])
     for (const [roleId, routeId] of configured.sort(([a], [b]) => a.localeCompare(b))) {
-      const role = roleOf(roleId)
+      const role = roleOf(roleId, this.settings.interactive?.finchB1?.toolDigest)
       if (!role) continue
       const design = DESIGN_ROLES.get(role.id)
       const route = this.settings.routes[routeId]
@@ -727,6 +781,17 @@ export class ControlBridge {
       if (role.id === INTERACTIVE_ROLE) {
         if (!this.transport || !this.settings.interactive) throw new ProtocolError('interactive input transport unavailable')
         agentCtx.tools.register(interactiveInputTool(this.transport, (exec) => this.toolSession(exec.agent)))
+        const evidence = this.settings.interactive.finchB1
+        if (evidence && role.nativeTools.has(FINCH_RESULT_TOOL)) {
+          agentCtx.tools.register(finchResultTool(this.transport, evidence, (exec) => this.finchScope(exec.agent, FINCH_RESULT_TOOL, true)))
+        }
+        return
+      }
+
+      if (role.id === REVISION_ROLE) {
+        if (!this.transport || !this.settings.interactiveRevision) throw new ProtocolError('interactive revision transport unavailable')
+        agentCtx.tools.register(revisionInputTool(this.transport, (exec) => this.revisionScope(exec.agent, INTERACTIVE_TOOL, false)))
+        agentCtx.tools.register(revisionResultTool(this.transport, (exec) => this.revisionScope(exec.agent, REVISION_RESULT_TOOL, true)))
         return
       }
 
@@ -844,7 +909,7 @@ export class ControlBridge {
       if (command.kind === 'stop') return await this.restop(attempt, command)
       return reject('the attempt is stopped; a stopped native session is never resumed')
     }
-    if (attempt?.role?.id === INTERACTIVE_ROLE && ['resume', 'steer', 'input'].includes(command.kind)) {
+    if (isInteractiveRole(attempt?.role?.id) && ['resume', 'steer', 'input'].includes(command.kind)) {
       return reject('interactive input changes require a distinct admitted start')
     }
     const retryable = command.kind === 'resume' && !attempt?.identityMismatch
@@ -865,7 +930,7 @@ export class ControlBridge {
     } catch (error) {
       if (error instanceof ProtocolError) return reject(error.message)
       return [this.receipt(attemptId, command.commandId, 'failed', attempt?.sessionId ?? null, null,
-        attempt?.role?.id === INTERACTIVE_ROLE ? 'interactive runtime failed' : (error as Error).message)]
+        isInteractiveRole(attempt?.role?.id) ? 'interactive runtime failed' : (error as Error).message)]
     }
   }
 
@@ -885,9 +950,10 @@ export class ControlBridge {
    * model). A create that names a route must name exactly this one; there is no fallback to another route.
    */
   private routeFor(role: RolePreset, requested: string | undefined): ExecutionIdentity['route'] {
-    if (role.id === INTERACTIVE_ROLE) {
-      const qualified = this.settings.interactive
-      if (!qualified || !this.transport || requested !== INTERACTIVE_ROUTE) {
+    if (isInteractiveRole(role.id)) {
+      const qualified = this.interactiveProfile(role.id)
+      const routeId = role.id === REVISION_ROLE ? REVISION_ROUTE : INTERACTIVE_ROUTE
+      if (!qualified || !this.transport || requested !== routeId) {
         throw new ProtocolError('interactive role requires the qualified named route')
       }
       const { provider, model, reasoningEffort } = qualified.route
@@ -936,9 +1002,10 @@ export class ControlBridge {
     } : undefined
     const digest = createHash('sha256').update(JSON.stringify({ preset: role.id, definition: document.content, policy, composition })).digest('hex')
     const baseDigest = `sha256:${digest}`
-    if (role.id === INTERACTIVE_ROLE) {
-      if (!this.settings.interactive) throw new ProtocolError('interactive profile unavailable')
-      return { id: role.id, digest: interactivePresetDigest(this.settings.interactive, baseDigest) }
+    if (isInteractiveRole(role.id)) {
+      const profile = this.interactiveProfile(role.id)
+      if (!profile) throw new ProtocolError('interactive profile unavailable')
+      return { id: role.id, digest: interactivePresetDigest(profile, baseDigest, role.id === REVISION_ROLE) }
     }
     return { id: role.id, digest: baseDigest }
   }
@@ -1033,7 +1100,7 @@ export class ControlBridge {
     const logged = foldLog(this.journal.read(attempt.sessionId))
     const role = roleOf(logged.role)
     if (!role) throw new ProtocolError(`the attempt's recorded role ${JSON.stringify(logged.role)} is not defined in this runtime unit; refusing to resume`)
-    if (role.id === INTERACTIVE_ROLE) throw new ProtocolError('interactive attempts cannot resume on a new lease')
+    if (isInteractiveRole(role.id)) throw new ProtocolError('interactive attempts cannot resume on a new lease')
     const identity = await this.resumeIdentity(attempt, role, logged.identity)
     attempt.role = role
     // Fence before dsh loads the session: retained inbox or goal work must
@@ -1171,7 +1238,15 @@ export class ControlBridge {
     if (existing && !existing.unsettled.has(command.commandId)) {
       return [this.receipt(attemptId, command.commandId, 'rejected', existing.sessionId, null, 'the attempt already has a native session; use `resume`')]
     }
-    const role = roleOf(command.payload.role)
+    const finch = this.settings.interactive?.finchB1
+    const role = roleOf(command.payload.role, finch?.toolDigest)
+    const toolDigest = 'interactiveToolDigest' in command.payload ? command.payload.interactiveToolDigest : undefined
+    const bindingSha256 = 'interactiveRevisionBindingSha256' in command.payload
+      ? command.payload.interactiveRevisionBindingSha256 : undefined
+    const expectedTool = role?.id === REVISION_ROLE ? REVISION_TOOL_DIGEST : role?.id === INTERACTIVE_ROLE ? finch?.toolDigest : undefined
+    if (expectedTool !== toolDigest || (role?.id === REVISION_ROLE) !== (bindingSha256 !== undefined)) {
+      throw new ProtocolError('create does not match the installed interactive tool qualification')
+    }
     if (!role) throw new ProtocolError(`create requires payload.role, one of this bundle's role presets; got ${JSON.stringify(command.payload.role)}`)
     // A role whose native preset or route this unit cannot compose is refused before any attempt state exists.
     if (!existing) {
@@ -1190,7 +1265,7 @@ export class ControlBridge {
       const identity = await this.createIdentity(attempt, role, command.payload.route)
       attempt.identity = identity
       try {
-        const profile = role.id === INTERACTIVE_ROLE ? this.settings.interactive : null
+        const profile = this.interactiveProfile(role.id)
         const cwd = profile ? mkdtempSync(join(this.settings.journalDir, 'interactive-')) : this.settings.workspace
         const agentOptions = this.agentOptions(identity.route)
         if (profile) agentOptions.maxTokens = profile.route.maxTokens
@@ -1199,7 +1274,7 @@ export class ControlBridge {
         // A persisted session with this deterministic id means an earlier
         // create reached dsh before a crash: resume it instead of forking work,
         // under the journaled fence from its first step.
-        if (role.id === INTERACTIVE_ROLE) throw error
+        if (isInteractiveRole(role.id)) throw error
         attempt.fence = strongestFence(attempt.fence, foldLog(this.journal.read(attempt.sessionId)).fence)
         attempt.handle = await this.resumeWith(attempt, role, identity, false).catch(() => { throw error })
         this.adopt(attempt, attempt.handle.agent)
@@ -1208,7 +1283,19 @@ export class ControlBridge {
     const agent = this.agentOf(attempt)
     const prior = attempt.receipts.get(command.commandId)
     if (prior) return [prior]
-    const text = role.id === INTERACTIVE_ROLE ? INTERACTIVE_PROMPT : commandText(command)
+    let text: string | undefined
+    if (isInteractiveRole(role.id)) {
+      const revision = role.id === REVISION_ROLE
+      if (revision || finch) {
+        attempt.finchCreate ??= {
+          commandId: command.commandId, authorityEpoch, ...(bindingSha256 ? { bindingSha256, exposure: new RevisionExposure() } : {}),
+          acknowledged: false, claimed: false,
+        }
+      }
+      text = revision ? REVISION_PROMPT : finch ? FINCH_PROMPT : INTERACTIVE_PROMPT
+    } else {
+      text = commandText(command)
+    }
     if (!text) {
       const seq = this.append(attempt, command, null, null)
       // A re-executed create never lifts a fence the attempt carries.
@@ -1568,7 +1655,7 @@ export class ControlBridge {
 
   private enqueueObservation(attempt: AttemptState, event: SessionEvent): void {
     if (!this.transport || !OBSERVATION_TYPE.test(event.type)) return
-    const interactive = attempt.role?.id === INTERACTIVE_ROLE
+    const interactive = isInteractiveRole(attempt.role?.id)
     if (interactive && event.type !== 'turn/end') return
     const observation: Observation = {
       runtimeUnitId: this.settings.runtimeUnitId,
@@ -1592,6 +1679,11 @@ export class ControlBridge {
   /** Journal acknowledged incorporation receipts, so a restart re-sends only the ones the service lacks. */
   private receiptsAcknowledged(batch: readonly RuntimeReceipt[]): void {
     for (const r of batch) {
+      if (r.stage === 'delivered') {
+        const attempt = this.attempts.get(r.attemptId)
+        const create = attempt?.finchCreate
+        if (r.nativeSessionId === attempt?.sessionId && create?.commandId === r.commandId) create.acknowledged = true
+      }
       if (r.stage === 'incorporation_observed' && r.nativeSessionId) {
         this.journal.append(r.nativeSessionId, 'sophia/receipted', { commandId: r.commandId, stage: 'incorporation_observed' })
       }

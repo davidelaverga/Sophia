@@ -4,6 +4,8 @@ import type { ConversationCapability, NativeStaticDesignResource } from '@sophia
 import { listConversations } from '../../api/conversations.ts'
 import { readDesignTerms } from '../../api/native-static-design.ts'
 import { clock } from '../../app/time-words.ts'
+import { CREATIVE_FLOW_RESOURCE_SIMULATION } from '../../app/native-resources.ts'
+import { CreativeFlowResources, UNVERIFIED_FUNDING } from './CreativeFlowResources.tsx'
 import { ADDRESSED_CONVERSATION_INPUTS, CONVERSATIONS } from '../../app/vision.ts'
 import { NATIVE_STATIC_DESIGN } from '../explore/NativeBriefDesign.tsx'
 import { useProjectGo } from '../studio/project-go.tsx'
@@ -145,7 +147,7 @@ export function ProjectResourceChoices(props: Props) {
           </div>
           <div>
             <h4>Owner API funding</h4>
-            <p>Eligible OpenAI and Claude grants and any purchased API balance are unverified here.</p>
+            {CREATIVE_FLOW_RESOURCE_SIMULATION ? <CreativeFlowResources {...props} /> : <p>{UNVERIFIED_FUNDING}</p>}
           </div>
           <div>
             <h4>Sophia allocation</h4>

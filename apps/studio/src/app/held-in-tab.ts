@@ -49,6 +49,36 @@ function session(): Store | null {
   }
 }
 
+/** Keep a fresh intent only if the tab can read back the exact bytes without replacing an earlier intent. */
+export function retainExactHeld(at: HeldAt, value: unknown, store: Store | null = session()) {
+  if (!store) return 'unavailable'
+  const key = heldKey(at)
+  let written = false
+  try {
+    const current = store.getItem(key)
+    if (current !== null && current !== 'null') return 'occupied'
+    const exact = JSON.stringify(value)
+    store.setItem(key, exact)
+    written = true
+    if (store.getItem(key) === exact) return 'retained'
+  } catch {
+    // Refused or unreadable.
+  }
+  if (written) keepAt(key, null, store)
+  return 'unavailable'
+}
+
+/** A response can settle only the exact intent still held at its scope. */
+export function clearExactHeld(at: HeldAt, value: unknown, store: Store | null = session()): boolean {
+  if (!store) return false
+  const key = heldKey(at)
+  try {
+    return store.getItem(key) === JSON.stringify(value) && keepAt(key, null, store)
+  } catch {
+    return false
+  }
+}
+
 /** What the tab keeps for `at`, as it was kept (its part reads its own shape); null for none or an unreadable one. */
 export const readHeld = (at: HeldAt, store: Store | null = session()): unknown => readAt(heldKey(at), store)
 
@@ -188,11 +218,32 @@ export function forgetExactTabDrafts(
   matches: (scope: readonly unknown[]) => boolean,
   store: Store | null = session(),
 ): void {
+  forgetMatching(DRAFTS, account, part, matches, store)
+}
+
+/** A refusal may also discard a held intent that contains the same private words. */
+export function forgetExactHeld(
+  account: string,
+  part: HeldAt['part'],
+  matches: (scope: readonly unknown[]) => boolean,
+  store: Store | null = session(),
+): void {
+  forgetMatching(PREFIX, account, part, matches, store)
+}
+
+function forgetMatching(
+  prefix: string,
+  account: string,
+  part: HeldAt['part'],
+  matches: (scope: readonly unknown[]) => boolean,
+  store: Store | null,
+): void {
   if (!store) return
   try {
     const keys = Array.from({ length: store.length }, (_, i) => store.key(i))
     for (const key of keys) {
-      if (key?.startsWith(DRAFTS) && matchingDraft(key, account, part, matches)) forgetOne(key, store)
+      if (key?.startsWith(prefix) && matchingScope(key.slice(prefix.length), account, part, matches))
+        forgetOne(key, store)
     }
   } catch {
     // The browser currently denies this tab access to its store; the app withholds the draft in memory as well.
@@ -207,14 +258,14 @@ function forgetOne(key: string, store: Store): void {
   }
 }
 
-function matchingDraft(
+function matchingScope(
   key: string,
   account: string,
   part: HeldAt['part'],
   matches: (scope: readonly unknown[]) => boolean,
 ): boolean {
   try {
-    const scope: unknown = JSON.parse(key.slice(DRAFTS.length))
+    const scope: unknown = JSON.parse(key)
     return Array.isArray(scope) && scope[0] === account && scope[1] === part && matches(scope.slice(2))
   } catch {
     return false

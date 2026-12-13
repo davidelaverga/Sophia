@@ -1,4 +1,4 @@
-import { forgetExactTabDrafts, type HeldAt } from './held-in-tab.ts'
+import { forgetExactHeld, forgetExactTabDrafts, type HeldAt } from './held-in-tab.ts'
 
 const part = 'managed-explore'
 const kind = 'preview-feedback'
@@ -25,10 +25,23 @@ export function previewFeedbackAt(
 
 const inProject = (key: readonly unknown[], projectId: string) => key[0] === projectId && key[1] === kind
 
+function forgetManagedFeedback(account: string, matches: (key: readonly unknown[]) => boolean): void {
+  forgetExactTabDrafts(account, part, matches)
+  forgetExactHeld(account, part, matches)
+}
+
 export function forgetSessionPreviewFeedback({ account, projectId, actorId, sessionId }: SessionScope): void {
-  forgetExactTabDrafts(account, part, (key) => inProject(key, projectId) && key[2] === actorId && key[3] === sessionId)
+  forgetManagedFeedback(account, (key) => inProject(key, projectId) && key[2] === actorId && key[3] === sessionId)
 }
 
 export function forgetProjectPreviewFeedback(account: string, projectId: string): void {
-  forgetExactTabDrafts(account, part, (key) => inProject(key, projectId))
+  forgetManagedFeedback(account, (key) => inProject(key, projectId))
+}
+
+export function forgetVersionPreviewFeedback(at: HeldAt): void {
+  forgetManagedFeedback(
+    at.account,
+    (key) =>
+      key[0] === at.project && at.path !== undefined && at.path.every((segment, index) => key[index + 1] === segment),
+  )
 }

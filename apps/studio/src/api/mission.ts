@@ -12,6 +12,7 @@ import type {
   MissionReceipt,
   MissionWithdrawalPreview,
   MissionWithdrawalRequest,
+  RoomMissionEntryRequest,
 } from '@sophia/contracts'
 import {
   parseMissionContext,
@@ -19,12 +20,34 @@ import {
   parseMissionReceipt,
   parseMissionWithdrawalPreview,
 } from '@sophia/contracts/validate'
-import { callApi } from './client.ts'
+import { ApiError, callApi } from './client.ts'
 
 const base = (projectId: string) => `/api/v1/projects/${projectId}/mission` as const
 
-export const getMission = (token: string, projectId: string): Promise<MissionContext> =>
-  callApi(`${base(projectId)}?names=1`, { token, method: 'GET' }, parseMissionContext)
+export async function getMission(
+  token: string,
+  projectId: string,
+): Promise<MissionContext & { roomNotesAvailable?: true }> {
+  const opts = { token, method: 'GET' } as const
+  try {
+    const mission = await callApi(`${base(projectId)}?names=1&roomOrigins=1`, opts, parseMissionContext)
+    return { ...mission, roomNotesAvailable: true }
+  } catch (error: unknown) {
+    // A prior API rejects the unknown query parameter. A prior database lacks the optional projection.
+    if (!(error instanceof ApiError) || !['invalid_request', 'projection_unavailable'].includes(error.code)) throw error
+    return callApi(`${base(projectId)}?names=1`, opts, parseMissionContext)
+  }
+}
+
+/** Save a Room message at the revision the editor chose. */
+export const saveRoomMissionEntry = (
+  token: string,
+  projectId: string,
+  contributionId: string,
+  key: string,
+  body: RoomMissionEntryRequest,
+): Promise<MissionReceipt> =>
+  callApi(`${base(projectId)}/entries/from-room/${contributionId}`, { token, body, key }, parseMissionReceipt)
 
 /** A note in the member's own words. */
 export const recordMissionEntry = (

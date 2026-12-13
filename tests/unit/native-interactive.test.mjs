@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdtemp, mkdir, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { test } from 'node:test'
@@ -8,6 +8,7 @@ import { ControlBridge, RouteRefused } from '../../packages/dsh-bundle/dist/cont
 import { parseCommand } from '../../packages/dsh-bundle/dist/protocol.js'
 import { parseConfig } from '../../packages/dsh-bundle/dist/index.js'
 import {
+  FINCH_TOOL_DIGEST,
   INTERACTIVE_PROMPT,
   INTERACTIVE_ROLE,
   INTERACTIVE_ROUTE,
@@ -46,6 +47,19 @@ test('native interactive route is closed without a loaded matching closure and a
   assert.throws(() => parseConfig({
     protocolVersion: 1, routes: { [INTERACTIVE_ROUTE]: route }, roleRoutes: { 'sophia-brief-v1': INTERACTIVE_ROUTE },
   }), /scoped qualification/)
+})
+
+test('Finch qualification requires the exact pinned tool and original product fixture bytes', async () => {
+  const files = ['behavior-contract.json', 'test-vectors.json'].map((name) =>
+    readFile(new URL('../../apps/api/src/fixtures/finch-explore-source/' + name + '.fixture', import.meta.url), 'utf8'))
+  const [behaviorContract, testVectors] = await Promise.all(files)
+  const finchB1 = { behaviorContract, testVectors, toolDigest: FINCH_TOOL_DIGEST }
+  const parse = (qualification) => parseConfig({ protocolVersion: 1, interactive: { ...config, finchB1: qualification } })
+  assert.deepEqual(parse(finchB1).interactive.finchB1, finchB1)
+  for (const invalid of [{ ...finchB1, behaviorContract: behaviorContract + '\n' },
+    { ...finchB1, testVectors: testVectors + ' ' }, { ...finchB1, toolDigest: digest('an unqualified toolset') }]) {
+    assert.throws(() => parse(invalid), /approved fixture bytes/)
+  }
 })
 
 test('the bound bridge composes only the input tool and meters an in-process fake through the interactive route', async (t) => {

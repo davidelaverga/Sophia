@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Goal } from '@sophia/contracts'
+import type { Goal, NativeInteractiveProgress } from '@sophia/contracts'
 import { expect, test, type Page } from '@playwright/test'
 import { DESIGNED } from '../fixtures/report-data.ts'
 import { assignment, goal, item, plan, view } from '../src/features/work/planning/board-samples.ts'
@@ -141,25 +141,58 @@ const proposedFixture = (): BoardView => {
 type ResultMode = 'ready' | 'refused' | 'mismatched'
 
 interface FixtureTransport {
-  board: BoardView
-  mode: ResultMode
+  planReply: BoardView | { code: string; message: string; retry: string; requestId: string }
+  planStatus: number
   project: string
   review: string
   version: string
-  text: string
-  sha: string
+  result: object
   finchGoal: Goal
+  runs?: NativeInteractiveProgress[] | undefined
+}
+
+interface InteractiveReadFixture {
+  status?: 403 | 503
+  viewer?: boolean
+  runs?: NativeInteractiveProgress[] | undefined
+}
+
+declare global {
+  interface Window {
+    interactiveReadFixture?: InteractiveReadFixture
+  }
 }
 
 /** Supply synthetic GET replies through the room fixture’s installed transport. */
-function installBoardFixture({ board, mode, project, review, version, text, sha, finchGoal }: FixtureTransport) {
+function installBoardFixture({
+  planReply,
+  planStatus,
+  project,
+  review,
+  version,
+  result,
+  finchGoal,
+  runs,
+}: FixtureTransport) {
   let fetch = window.fetch
+  window.interactiveReadFixture = { runs }
   const base = `/api/v1/projects/${project}`
-  const snapshot = async (reply: Response) => {
+  const resultPath = `${base}/work/${review}/result?version=${version}`
+  const readWithPatch = async (input: RequestInfo | URL, init: RequestInit | undefined, patch: object) => {
+    const reply = await fetch(input, init)
     if (!reply.ok) return reply
     const data: unknown = await reply.json()
-    if (typeof data !== 'object' || data === null) return Response.json(data)
-    return Response.json({ ...data, title: 'Example Finch', goals: [finchGoal] })
+    return Response.json(typeof data === 'object' && data !== null ? { ...data, ...patch } : data)
+  }
+  const snapshot = (input: RequestInfo | URL, init: RequestInit | undefined) => {
+    const current = window.interactiveReadFixture
+    const status = current?.status
+    if (status) {
+      const code = status === 403 ? 'forbidden' : 'unavailable'
+      return Response.json({ code, message: 'Fixture reply', retry: 'never', requestId: project }, { status })
+    }
+    const patch = { title: 'Example Finch', goals: [finchGoal], nativeInteractiveRuns: current?.runs }
+    return readWithPatch(input, init, patch)
   }
   Object.defineProperty(window, 'fetch', {
     configurable: true,
@@ -170,47 +203,38 @@ function installBoardFixture({ board, mode, project, review, version, text, sha,
       const url = new URL(input instanceof Request ? input.url : String(input), location.href)
       const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
       if (method !== 'GET') return fetch(input, init)
-      if (url.pathname === `${base}/snapshot`) return fetch(input, init).then(snapshot)
-      if (url.pathname === `${base}/plans`)
-        return Promise.resolve(
-          mode === 'refused'
-            ? Response.json(
-                { code: 'forbidden', message: 'Unavailable', retry: 'never', requestId: project },
-                { status: 403 },
-              )
-            : Response.json(board),
-        )
-      if (url.pathname === `${base}/work/${review}/result` && url.searchParams.get('version') === version) {
-        return Promise.resolve(
-          Response.json({
-            state: 'ready',
-            workId: review,
-            sourceId: version,
-            versionId: mode === 'mismatched' ? project : version,
-            mediaType: 'text/markdown',
-            sha256: sha,
-            text,
-            verdict: 'changes_required',
-          }),
-        )
-      }
+      if (url.pathname === `${base}/snapshot`) return Promise.resolve(snapshot(input, init))
+      if (url.pathname === `${base}/membership` && window.interactiveReadFixture?.viewer)
+        return readWithPatch(input, init, { role: 'viewer' })
+      if (url.pathname === `${base}/plans`) return Promise.resolve(Response.json(planReply, { status: planStatus }))
+      if (url.pathname + url.search === resultPath) return Promise.resolve(Response.json(result))
       return fetch(input, init)
     },
   })
 }
 
-async function open(page: Page, mode: ResultMode = 'ready', board = fixture()) {
+async function open(page: Page, mode: ResultMode = 'ready', board = fixture(), runs?: NativeInteractiveProgress[]) {
   const checked = readBoardView(board)
   if (!checked.ok) throw new Error(checked.problems.join('\n'))
+  const refused = { code: 'forbidden', message: 'Unavailable', retry: 'never', requestId: PROJECT }
   await page.addInitScript(installBoardFixture, {
-    board,
-    mode,
+    planReply: mode === 'refused' ? refused : board,
+    planStatus: mode === 'refused' ? 403 : 200,
     project: PROJECT,
     review: REVIEW,
     version: VERSION,
-    text: RESULT,
-    sha: SHA,
     finchGoal: FINCH_GOAL,
+    runs,
+    result: {
+      state: 'ready',
+      workId: REVIEW,
+      sourceId: VERSION,
+      versionId: mode === 'mismatched' ? PROJECT : VERSION,
+      mediaType: 'text/markdown',
+      sha256: SHA,
+      text: RESULT,
+      verdict: 'changes_required',
+    },
   })
   await page.goto('/room.html?place=work&humantasks=seed')
   await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible()
@@ -226,6 +250,95 @@ async function selectAndCount(page: Page, label: string, count: number) {
     .click()
   await expect(cards(page)).toHaveCount(count)
 }
+
+for (const width of [1280, 390]) {
+  test(`workspace tasks · authoritative interactive progress keeps the task address and filters at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 })
+    const runningId = '00000000-0000-4000-8000-0000000000d8'
+    const queuedId = '00000000-0000-4000-8000-0000000000d9'
+    const base = { runId: REVIEW, goalId: GOAL, attemptId: VERSION, revision: 1 }
+    await open(page, 'ready', fixture(), [
+      { ...base, taskId: runningId, stage: 'running' },
+      { ...base, runId: PROTOTYPE, taskId: queuedId, stage: 'queued' },
+    ])
+    const queued = page.locator(`[data-task="${queuedId}"]`)
+    const running = page.locator(`[data-task="${runningId}"]`)
+    await expect(queued).toContainText('Queued')
+    await expect(running).toContainText('Running')
+    await expect(result(page)).toBeVisible()
+    await screenshot(page, `finch-progress-${width}.png`)
+    await selectAndCount(page, 'Waiting', 3)
+    await expect(queued).toBeVisible()
+    await expect(running).toHaveCount(0)
+    await queued.click()
+    await expect(page).toHaveURL(new RegExp(`#task-${queuedId}$`))
+    await page.reload()
+    const sheet = page.getByRole('dialog', { name: 'Interactive prototype' })
+    await expect(sheet).toBeFocused()
+    await expect(sheet).toContainText('Queued')
+    await expect(sheet.getByRole('link')).toHaveCount(0)
+    await expect(sheet.getByRole('button', { name: /start|authorize/i })).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    await screenshot(page, `finch-queued-sheet-${width}.png`)
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
+  })
+}
+
+test('workspace tasks · a project denial fences cached private progress until the latest allowed read', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  const base = { runId: REVIEW, goalId: GOAL, attemptId: VERSION, revision: 1 }
+  const previous = '00000000-0000-4000-8000-0000000000d8'
+  const current = '00000000-0000-4000-8000-0000000000d9'
+  await open(page, 'ready', fixture(), [{ ...base, taskId: previous, stage: 'running' }])
+  const cached = page.locator(`[data-task="${previous}"]`)
+  await expect(cached).toContainText('Running')
+  await cached.click()
+  const sheet = page.getByRole('dialog', { name: 'Interactive prototype' })
+  await expect(sheet).toBeVisible()
+
+  const refresh = (status: 403 | 503 | null) =>
+    page.evaluate(
+      ([projectId, responseStatus]) => {
+        const reads = window.interactiveReadFixture
+        if (!reads) throw new Error('Interactive reads not installed')
+        if (responseStatus) reads.status = responseStatus
+        else delete reads.status
+        window.fixture?.refetch(['snapshot', projectId])
+      },
+      [PROJECT, status] as const,
+    )
+  await refresh(403)
+  await expect(page.getByRole('heading', { name: 'No access to this project' })).toBeVisible()
+  await expect(sheet).toHaveCount(0)
+
+  await refresh(503)
+  await expect(result(page)).toBeVisible({ timeout: 12_000 })
+  await expect(cached).toHaveCount(0)
+  await expect(sheet).toHaveCount(0)
+
+  await page.evaluate(
+    ([projectId, pending]) => {
+      const reads = window.interactiveReadFixture
+      if (!reads) throw new Error('Interactive reads not installed')
+      reads.viewer = true
+      reads.runs = [pending]
+      window.fixture?.refetch(['membership', projectId])
+    },
+    [PROJECT, { ...base, taskId: current, stage: 'queued' }] as const,
+  )
+  await expect(page.getByRole('button', { name: 'New task' })).toHaveCount(0)
+  await expect(cached).toHaveCount(0)
+  await refresh(null)
+  await expect(page.locator(`[data-task="${current}"]`)).toContainText('Queued')
+  await expect(cached).toHaveCount(0)
+  await expect(sheet).toHaveCount(0)
+  await expect(result(page)).toBeVisible()
+})
 
 test('workspace tasks · all filters, search, exact result and keyboard share the same collection', async ({ page }) => {
   await open(page)

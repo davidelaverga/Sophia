@@ -1,0 +1,245 @@
+{
+  "id": "A95",
+  "goal": "FOUNDER-EXPLORE-TO-BUILD-001",
+  "title": "Transfer an exact native child under the incumbent owner grant",
+  "why": [
+    "Use the explicit native approval and its retained source authority without switching to the current Brief or child.",
+    "Describe the original accepted native Brief and the unselected alternative in the pinned Finch behavior bytes. Do not invent a legacy direction receipt.",
+    "Keep note-based transfer receipts and independently scoped return evidence compatible."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/FounderBuildNativeBrief",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "missionRevision",
+          "decisionId",
+          "decisionRevision",
+          "sourceId",
+          "sha256",
+          "sources",
+          "sourceDigest"
+        ],
+        "properties": {
+          "missionRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "decisionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "decisionRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["sourceId", "sha256"],
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            }
+          },
+          "sourceDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/FounderBuildNativeApprovalOrigin",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["runId", "bindingSha256", "approvedAt", "directionEvidence"],
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "bindingSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "directionEvidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["selected", "notSelected"],
+            "properties": {
+              "selected": {
+                "const": "B"
+              },
+              "notSelected": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "const": "A"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/components/schemas/FounderBuildTransferManifest/properties/brief",
+      "value": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["entryId", "revision", "sourceId", "sha256"],
+            "properties": {
+              "entryId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "sourceId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/FounderBuildNativeBrief"
+          }
+        ]
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/components/schemas/FounderBuildTransferManifest/properties/assetProfile/enum",
+      "value": ["a83_self_contained", "native_self_contained"]
+    },
+    {
+      "op": "replace",
+      "path": "/components/schemas/FounderBuildTransferManifest/properties/directions/minItems",
+      "value": 1
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/FounderBuildTransferManifest/properties/nativeApproval",
+      "value": {
+        "$ref": "#/components/schemas/FounderBuildNativeApprovalOrigin"
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/FounderBuildTransferManifest/allOf",
+      "value": [
+        {
+          "if": {
+            "properties": {
+              "assetProfile": {
+                "const": "native_self_contained"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "required": ["nativeApproval"],
+            "properties": {
+              "brief": {
+                "$ref": "#/components/schemas/FounderBuildNativeBrief"
+              },
+              "directions": {
+                "maxItems": 1,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "else": {
+            "not": {
+              "required": ["nativeApproval"],
+              "type": "object"
+            },
+            "properties": {
+              "brief": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["entryId", "revision", "sourceId", "sha256"],
+                "properties": {
+                  "entryId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "sourceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "directions": {
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "type": "object"
+        }
+      ]
+    }
+  ]
+}

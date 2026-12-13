@@ -2,6 +2,7 @@ const permitPath = /^\/v1\/previews\/[A-Za-z0-9_-]+\/index\.html$/u
 const loopback = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
 export interface PreviewPermit {
+  viewId?: string | undefined
   url: string
   expiresAt: string
   entrySha256: string

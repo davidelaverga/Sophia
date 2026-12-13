@@ -6,6 +6,7 @@
 // address; members read it through actor_label. Nothing here reaches a model:
 // asking Sophia records a reply request that says its own state.
 import type { FastifyInstance } from 'fastify'
+import { DomainError } from '@sophia/domain'
 import type pg from 'pg'
 import type {
   ConversationMessageSent,
@@ -24,12 +25,12 @@ import {
   readConversationSummary,
   nameActor,
   readFeedPosition,
-  sendConversationMessage,
   startConversation,
   withActor,
   withdrawConversationMessage,
   type ConversationReceipt,
 } from '@sophia/persistence'
+import { savedWorkSend } from '../creative-flow-ask.ts'
 import { sourceBoundWorkReadRoute } from '../source-bound-work-reply.ts'
 import type { ProjectGitHubContents } from '../project-github-contents.ts'
 import { namesOf } from './profile.ts'
@@ -94,7 +95,12 @@ async function written(c: pg.PoolClient, r: ConversationReceipt): Promise<Conver
 
 export function projectConversationRoutes(
   app: FastifyInstance,
-  deps: { pool: pg.Pool; sourceBoundWork?: boolean; projectGitHubContents?: ProjectGitHubContents | undefined },
+  deps: {
+    pool: pg.Pool
+    sourceBoundWork?: boolean
+    projectGitHubContents?: ProjectGitHubContents | undefined
+    simulateAsk?: boolean
+  },
 ): void {
   readRoutes(app, deps)
   if (deps.sourceBoundWork) sourceBoundWorkReadRoute(app, deps.pool, deps.projectGitHubContents)
@@ -154,7 +160,10 @@ function readRoutes(
 }
 
 /** Start and continue: writers, once per key, read back under the writer in the same transaction. */
-function writeRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }): void {
+function writeRoutes(
+  app: FastifyInstance,
+  { pool, simulateAsk = false }: { pool: pg.Pool; simulateAsk?: boolean },
+): void {
   app.post<{ Params: { projectId: string }; Headers: { 'idempotency-key': string }; Body: ConversationStart }>(
     '/api/v1/projects/:projectId/conversations',
     {
@@ -166,6 +175,8 @@ function writeRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }): void {
       },
     },
     async (req, reply) => {
+      if (req.headers['x-sophia-simulation-selection'] !== undefined || (simulateAsk && req.body.askSophia))
+        throw new DomainError('invalid_state', 'Open a saved conversation to ask with a simulated binding')
       const started = await withActor(pool, req.actorId, 'write', async (c): Promise<ConversationStarted> => {
         const r = await startConversation(
           c,
@@ -195,16 +206,7 @@ function writeRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }): void {
     },
     async (req, reply) => {
       const sent = await withActor(pool, req.actorId, 'write', async (c) =>
-        written(
-          c,
-          await sendConversationMessage(
-            c,
-            req.params.conversationId,
-            req.headers['idempotency-key'],
-            req.body,
-            await nameActor(c, namesOf(req)),
-          ),
-        ),
+        written(c, await savedWorkSend(c, req, await nameActor(c, namesOf(req)), simulateAsk)),
       )
       return reply.status(202).send(sent)
     },

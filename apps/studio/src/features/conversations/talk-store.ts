@@ -216,7 +216,19 @@ function heldAskFrom(value: Record<string, unknown>): MessageAsk | null {
 }
 
 function restoreHeldDetails(ask: MessageAsk, value: Record<string, unknown>): MessageAsk | null {
-  return restoreHeldPassage(ask, value.knowledgePassage) && restoreHeldMentions(ask, value.mentions) ? ask : null
+  return restoreHeldPassage(ask, value.knowledgePassage) &&
+    restoreHeldMentions(ask, value.mentions) &&
+    restoreHeldSimulation(ask, value.simulationSelection)
+    ? ask
+    : null
+}
+
+function restoreHeldSimulation(ask: MessageAsk, stored: unknown): boolean {
+  if (stored === undefined) return true
+  const ordinaryAsk = ask.askSophia && ask.addressingVersion === undefined
+  if (typeof stored !== 'string' || stored.length > 114 || (!ordinaryAsk && !ask.knowledgePassage)) return false
+  ask.simulationSelection = stored
+  return true
 }
 
 function restoreHeldPassage(ask: MessageAsk, stored: unknown): boolean {

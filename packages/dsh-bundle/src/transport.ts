@@ -63,6 +63,12 @@ import type {
   ResearchCaptureRequest,
   ResearchContextReply,
   NativeInteractiveContextReply,
+  NativeInteractiveTaskContext,
+  NativeInteractiveRevisionRuntimeInput,
+  NativeInteractiveResultReceipt,
+  NativeInteractiveResultRequest,
+  NativeInteractiveRevisionResultReceipt,
+  NativeInteractiveRevisionResultRequest,
   NativeInteractiveSettlementRequest,
   ResearchContextRequest,
   ResearchDraft,
@@ -73,6 +79,7 @@ import type {
   ResearchReservation,
   ResearchReserveRequest,
   ResearchSettleRequest,
+  ResearchSourcePage,
   ResearchSettlement,
   ResearchSubmission,
   ResearchSubmitRequest,
@@ -236,14 +243,49 @@ export class ServiceTransport {
     return checked('conversation acknowledgement', wire.RuntimeConversationAcknowledgement, await this.request('POST', '/v1/runtime/conversation/acknowledged', body, signal))
   }
 
-  async interactiveContext(body: ResearchContextRequest, signal?: AbortSignal): Promise<NativeInteractiveContextReply> {
+  private async interactiveInput(body: ResearchContextRequest, signal?: AbortSignal): Promise<NativeInteractiveContextReply> {
     checked('interactive context request', wire.ResearchContextRequest, body)
     return checked('interactive context', wire.NativeInteractiveContextReply, await this.request('POST', '/v1/runtime/native-interactive/context', body, signal))
+  }
+
+  async interactiveContext(body: ResearchContextRequest, signal?: AbortSignal): Promise<NativeInteractiveContextReply> {
+    const reply = await this.interactiveInput(body, signal)
+    if (!('text' in reply) && reply.revision !== undefined) throw new TransportError('unexpected interactive revision input')
+    return reply
+  }
+
+  async interactiveRevisionContext(body: ResearchContextRequest, signal?: AbortSignal):
+    Promise<(NativeInteractiveTaskContext & { revision: NativeInteractiveRevisionRuntimeInput }) | ResearchSourcePage> {
+    const reply = await this.interactiveInput(body, signal)
+    if ('text' in reply) return reply
+    if (reply.revision) return { ...reply, revision: reply.revision }
+    throw new TransportError('expected interactive revision input')
   }
 
   async interactiveReserve(body: ResearchReserveRequest, signal?: AbortSignal): Promise<ResearchReservation> {
     checked('interactive reserve request', wire.ResearchReserveRequest, body)
     return checked('interactive reservation', wire.ResearchReservation, await this.request('POST', '/v1/runtime/native-interactive/reserve', body, signal))
+  }
+
+  async interactiveResult(body: NativeInteractiveResultRequest, signal?: AbortSignal): Promise<NativeInteractiveResultReceipt> {
+    checked('interactive result input', wire.NativeInteractiveResultRequest, body)
+    return checked(
+      'interactive result',
+      wire.NativeInteractiveResultReceipt,
+      await this.request('POST', '/v1/runtime/native-interactive/result', body, signal),
+    )
+  }
+
+  async interactiveRevisionResult(
+    body: NativeInteractiveRevisionResultRequest,
+    signal?: AbortSignal,
+  ): Promise<NativeInteractiveRevisionResultReceipt> {
+    checked('interactive revision result input', wire.NativeInteractiveRevisionResultRequest, body)
+    return checked(
+      'interactive revision result',
+      wire.NativeInteractiveRevisionResultReceipt,
+      await this.request('POST', '/v1/runtime/native-interactive/revision-result', body, signal),
+    )
   }
 
   async interactiveSettle(body: NativeInteractiveSettlementRequest, signal?: AbortSignal): Promise<ResearchSettlement> {

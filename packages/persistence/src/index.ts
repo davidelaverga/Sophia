@@ -224,6 +224,7 @@ export {
   previewMissionWithdrawal,
   proposeMissionChange,
   recordMissionEntry,
+  saveRoomMissionEntry,
   setMissionNoteConsent,
   setMissionNotePolicy,
   shownReach,
@@ -297,6 +298,7 @@ export {
   personalCompanionAdmitted,
   lockPersonalTurnAdmission,
   personalTurnAdmissionAvailable,
+  personalTurnAdmissionGuardInstalled,
   type PersonalTurnAdmission,
   personalSettledAnswersInstalled,
   readPersonalSettledAnswer,
@@ -520,6 +522,7 @@ export {
   type ResearchTaskFunding,
 } from './api-contributions.ts'
 export { readProjectNativeResources } from './project-resources.ts'
+export { changeCreativeFlowResource, readCreativeFlowResources } from './creative-flow-resources.ts'
 export {
   createOwnerHostPairing,
   DbExchangeStore,
@@ -543,6 +546,11 @@ export {
   issueManagedExplorePreview,
   markManagedExplorePreviewServed,
   readManagedExploreEntry,
+  readManagedExplorePrecision,
+  saveManagedExplorePrecision,
+  readManagedExploreFeedback,
+  recordManagedExploreFeedback,
+  readManagedExploreSourcePackage,
   readManagedExploreHandoff,
   resolveManagedExplorePreviewEntry,
   type ManagedExplorePreviewEntry,
@@ -568,11 +576,22 @@ export {
 export {
   bindFounderBuildRepository,
   prepareFounderBuildExport,
+  prepareFounderBuildTransfer,
   readFounderBuildBindingEntry,
+  readFounderBuildCurrentTransfer,
   readFounderBuildDestination,
   readFounderBuildExport,
   readFounderBuildExportFile,
+  readFounderBuildFullReview,
+  readFounderBuildFullVerification,
+  readFounderBuildSourceDestination,
+  readFounderBuildTransfer,
+  readFounderBuildTransferBundle,
+  readFounderBuildTransferFile,
   recordFounderBuildReturn,
+  recordFounderBuildFullReview,
+  recordFounderBuildSourceVerification,
+  recordFounderBuildTransferReturn,
   readFounderBuildVerification,
   recordFounderBuildVerification,
   type FounderBuildScope,
@@ -587,10 +606,17 @@ export { recordManagedExploreWorkerReadiness } from './managed-explore-worker-re
 export * from './source-bound-work-reply.ts'
 
 export {
+  quoteNativeInteractiveRevision,
   readNativeInteractive,
   readNativeInteractivePreflight,
+  readNativeInteractiveProgress,
+  readNativeInteractiveRevisionPreflight,
   runtimeNativeInteractiveContext,
   runtimeNativeInteractiveReserve,
+  runtimeNativeInteractiveResult,
+  runtimeNativeInteractiveRevisionResult,
+  type NativeFinchPrecisionMapping,
   runtimeNativeInteractiveSettle,
   startNativeInteractive,
+  startNativeInteractiveRevision,
 } from './native-interactive.ts'

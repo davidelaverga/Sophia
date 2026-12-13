@@ -1,0 +1,1008 @@
+{
+  "id": "A89",
+  "goal": "M04-DTB",
+  "title": "Version-bound native Finch publication",
+  "why": [
+    "Commit one selected Finch B1 in the existing Explore store under its delivered A88 attempt.",
+    "Keep runtime result, signed progress, preview capability and signed authored-package access distinct.",
+    "Preserve the immutable admission receipt and the legacy note session and package wire formats."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveResultFile",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2097152
+          }
+        },
+        "required": ["sha256", "text"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveResultRequest",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "attemptId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "nativeSessionId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$"
+          },
+          "commandId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "authorityEpoch": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "submissionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "briefSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "selection": {
+            "const": "B"
+          },
+          "direction": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "firstActor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "nextStep": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "rationale": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "tradeoff": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ManagedExploreDirectionStep"
+                },
+                "maxItems": 6,
+                "minItems": 2
+              },
+              "edges": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ManagedExploreDirectionEdge"
+                },
+                "maxItems": 8,
+                "minItems": 1
+              }
+            },
+            "required": ["id", "label", "firstActor", "nextStep", "rationale", "tradeoff", "steps", "edges"]
+          },
+          "profile": {
+            "type": "string",
+            "enum": ["standalone-html-v1", "html-css-v1"]
+          },
+          "componentIds": {
+            "description": "Unique authored component markers on elements in the live document body. Template contents do not provide an address.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            }
+          },
+          "source": {
+            "$ref": "#/components/schemas/NativeInteractiveResultFile"
+          },
+          "export": {
+            "$ref": "#/components/schemas/NativeInteractiveResultFile"
+          },
+          "behaviorContract": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24576
+          },
+          "testVectors": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24576
+          },
+          "changeSummary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "acceptanceCriteria": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "maxItems": 40,
+            "minItems": 1
+          },
+          "mockReplacements": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "maxItems": 40,
+            "minItems": 0
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "maxItems": 40,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "runId",
+          "attemptId",
+          "nativeSessionId",
+          "commandId",
+          "authorityEpoch",
+          "submissionId",
+          "briefSha256",
+          "sourceDigest",
+          "selection",
+          "direction",
+          "profile",
+          "componentIds",
+          "source",
+          "export",
+          "behaviorContract",
+          "testVectors",
+          "changeSummary",
+          "acceptanceCriteria",
+          "mockReplacements",
+          "limitations"
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveResultPointer",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "versionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "directionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "entrySha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "packageSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": ["sessionId", "versionId", "directionId", "entrySha256", "manifestSha256", "packageSha256"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveAccounting",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Accounting as recorded when the exact result was retained. A held amount is still committed and is not an actual charge.",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["no_unverified_usage", "unverified"]
+          },
+          "heldUsd": {
+            "type": "string",
+            "pattern": "^[0-9]{1,6}\\.[0-9]{6}$"
+          }
+        },
+        "required": ["state", "heldUsd"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveResultReceipt",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "goalId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "taskId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "attemptId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "submissionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "stage": {
+            "const": "draft_ready"
+          },
+          "result": {
+            "$ref": "#/components/schemas/NativeInteractiveResultPointer"
+          },
+          "accounting": {
+            "$ref": "#/components/schemas/NativeInteractiveAccounting"
+          }
+        },
+        "required": [
+          "runId",
+          "goalId",
+          "taskId",
+          "attemptId",
+          "submissionId",
+          "revision",
+          "stage",
+          "result",
+          "accounting"
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveProgress",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "goalId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "taskId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "attemptId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "stopping",
+              "stopped",
+              "outcome_unknown",
+              "ended_without_result",
+              "draft_ready"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["completed_without_result", "runtime_ended", "authority_lost", "result_unavailable"]
+          },
+          "result": {
+            "$ref": "#/components/schemas/NativeInteractiveResultPointer"
+          },
+          "accounting": {
+            "$ref": "#/components/schemas/NativeInteractiveAccounting"
+          }
+        },
+        "required": ["runId", "goalId", "taskId", "attemptId", "revision", "stage"],
+        "allOf": [
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "stage": {
+                  "const": "draft_ready"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "required": ["result"],
+              "properties": {
+                "result": {}
+              }
+            },
+            "else": {
+              "type": "object",
+              "not": {
+                "type": "object",
+                "required": ["result"],
+                "properties": {
+                  "result": {}
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "stage": {
+                  "const": "ended_without_result"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "required": ["reason"],
+              "properties": {
+                "reason": {}
+              }
+            },
+            "else": {
+              "type": "object",
+              "not": {
+                "type": "object",
+                "required": ["reason"],
+                "properties": {
+                  "reason": {}
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "stage": {
+                  "const": "draft_ready"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "required": ["accounting"],
+              "properties": {
+                "accounting": {}
+              }
+            },
+            "else": {
+              "type": "object",
+              "not": {
+                "type": "object",
+                "required": ["accounting"],
+                "properties": {
+                  "accounting": {}
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveExploreSession",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ManagedExploreTurn"
+            }
+          },
+          "directions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ManagedExploreDirection"
+            }
+          },
+          "selectedDirectionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ManagedExploreVersion"
+            }
+          },
+          "approvals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ManagedExploreApproval"
+            }
+          },
+          "origin": {
+            "const": "native_interactive"
+          },
+          "runId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/NativeInteractiveBrief"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "turns",
+          "directions",
+          "selectedDirectionId",
+          "versions",
+          "approvals",
+          "origin",
+          "runId",
+          "brief"
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveExploreSourcePackage",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "manifest": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "format": {
+                "const": "sophia.prototype-source.native.v1"
+              },
+              "profile": {
+                "type": "string",
+                "enum": ["standalone-html-v1", "html-css-v1"]
+              },
+              "sessionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "versionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "parentVersionId": {
+                "type": "null"
+              },
+              "directionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "previewManifestSha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "files": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                  },
+                  "export": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                  },
+                  "behavior": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                  },
+                  "vectors": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                  }
+                },
+                "required": ["source", "export", "behavior", "vectors"]
+              },
+              "componentIds": {
+                "description": "Unique authored component markers on elements in the live document body. Template contents do not provide an address.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+                }
+              },
+              "producer": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "adapter": {
+                    "const": "sophia.native-interactive.v1"
+                  },
+                  "runId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "goalId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "taskId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "attemptId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "submissionId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "bindingId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "nativeSessionId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$"
+                  },
+                  "authorityEpoch": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "runtimeId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "runtimeLeaseId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "runtimeUnitId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "resourceId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "resourceRevision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "grantId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "termsId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "routeId": {
+                    "const": "native-interactive-v1"
+                  },
+                  "provider": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 63
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "bundle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "dshVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "executorDigest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "presetDigest": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  },
+                  "routeDigest": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  },
+                  "toolDigest": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  },
+                  "sandboxDigest": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  },
+                  "egressDigest": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "adapter",
+                  "runId",
+                  "goalId",
+                  "taskId",
+                  "attemptId",
+                  "submissionId",
+                  "commandId",
+                  "bindingId",
+                  "nativeSessionId",
+                  "authorityEpoch",
+                  "runtimeId",
+                  "runtimeLeaseId",
+                  "runtimeUnitId",
+                  "resourceId",
+                  "resourceRevision",
+                  "grantId",
+                  "termsId",
+                  "routeId",
+                  "provider",
+                  "model",
+                  "bundle",
+                  "dshVersion",
+                  "executorDigest",
+                  "presetDigest",
+                  "routeDigest",
+                  "toolDigest",
+                  "sandboxDigest",
+                  "egressDigest"
+                ]
+              },
+              "projectId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "selection": {
+                "const": "B"
+              },
+              "viewport": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "width": {
+                    "const": 1280
+                  },
+                  "height": {
+                    "const": 800
+                  }
+                },
+                "required": ["width", "height"]
+              },
+              "runtime": {
+                "const": "sophia.prototype-preview.sandbox.v1"
+              },
+              "assets": {
+                "const": "self-contained"
+              },
+              "brief": {
+                "$ref": "#/components/schemas/NativeInteractiveBrief"
+              },
+              "releases": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "releaseId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                    },
+                    "sourceId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": ["releaseId", "sourceId", "sha256"]
+                },
+                "maxItems": 8,
+                "minItems": 1
+              },
+              "releasesSha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "format",
+              "profile",
+              "sessionId",
+              "versionId",
+              "parentVersionId",
+              "directionId",
+              "previewManifestSha256",
+              "files",
+              "componentIds",
+              "producer",
+              "projectId",
+              "selection",
+              "viewport",
+              "runtime",
+              "assets",
+              "brief",
+              "releases",
+              "releasesSha256"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": ["manifest", "sha256"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExploreSessionView",
+      "value": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ManagedExploreSession"
+          },
+          {
+            "$ref": "#/components/schemas/NativeInteractiveExploreSession"
+          }
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExploreRetainedPackage",
+      "value": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ManagedExploreSourcePackage"
+          },
+          {
+            "$ref": "#/components/schemas/NativeInteractiveExploreSourcePackage"
+          }
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1native-interactive-runs~1{runId}~1progress",
+      "value": {
+        "get": {
+          "operationId": "readNativeInteractiveProgress",
+          "summary": "Read current native task progress and its exact retained version as the authorized project member.",
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "tags": ["native-interactive"],
+          "responses": {
+            "200": {
+              "description": "Current task progress",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NativeInteractiveProgress"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "parameters": [
+            {
+              "name": "projectId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "in": "path"
+            },
+            {
+              "name": "runId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "in": "path"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1v1~1runtime~1native-interactive~1result",
+      "value": {
+        "post": {
+          "operationId": "runtimeNativeInteractiveResult",
+          "summary": "Commit one version-bound Finch B1 from its delivered native attempt.",
+          "security": [
+            {
+              "runtimeCapability": []
+            }
+          ],
+          "tags": ["runtime"],
+          "responses": {
+            "200": {
+              "description": "Exact committed result receipt",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NativeInteractiveResultReceipt"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeInteractiveResultRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}/get/responses/200/content/application~1json/schema",
+      "value": {
+        "$ref": "#/components/schemas/ManagedExploreSessionView"
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1source-package/get/responses/200/content/application~1json/schema",
+      "value": {
+        "$ref": "#/components/schemas/ManagedExploreRetainedPackage"
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/Snapshot/properties/nativeInteractiveRuns",
+      "value": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/NativeInteractiveProgress"
+        }
+      }
+    }
+  ]
+}

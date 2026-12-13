@@ -15,6 +15,11 @@ const SESSION = { attemptId: '11111111-1111-4111-8111-111111111111', nativeSessi
 const INPUT = '22222222-2222-4222-8222-222222222222'
 const PRIVATE = 'The acquisition of Northwind closes on 12 November pending the final audit.'
 
+const published = (body, extra = {}) => ({
+  taskId: 't', outcome: 'published', artifactId: 'a', versionId: 'v', versionNumber: 1,
+  sourceId: 's', sha256: body.result.draftSha256, resultSourceId: 'r', ...extra,
+})
+
 /** A fake service: the task, its one input, reservations, settlements, captures and drafts, all recorded. */
 function fakeService(overrides = {}) {
   const calls = []
@@ -26,7 +31,7 @@ function fakeService(overrides = {}) {
       if (overrides.context) return overrides.context(body)
       if (body.sourceId === undefined) {
         return {
-          taskId: 't', rootTaskId: 't', question: 'Which sandboxes do PDF renderers use?', outputs: ['markdown'], preferences: {}, assumptions: [],
+          taskId: overrides.taskId?.(body) ?? 't', rootTaskId: 't', question: 'Which sandboxes do PDF renderers use?', outputs: ['markdown'], preferences: {}, assumptions: [],
           inputs: [{ ref: `input:${INPUT}`, sourceId: INPUT, sha256: 'a'.repeat(64), mime: 'text/plain', byteLength: PRIVATE.length }],
           urls: [], base: null, allowance: { capUsd: 5, headroomUsd: 0.5, committedUsd: 0, searchesLeft: 5, readsLeft: 8 }, draft: null,
           roster: [{ name: 'Giulia Rossi', email: 'giulia@example.com' }],
@@ -64,7 +69,7 @@ function fakeService(overrides = {}) {
       calls.push(['submit', body])
       if (overrides.submit) return overrides.submit(body)
       return body.result
-        ? { taskId: 't', outcome: 'published', artifactId: 'a', versionId: 'v', versionNumber: 1, sourceId: 's', sha256: body.result.draftSha256, resultSourceId: 'r' }
+        ? published(body)
         : { taskId: 't', outcome: 'blocked', resultSourceId: 'r' }
     },
   }
@@ -98,11 +103,14 @@ function fakeSources({ search, read, addresses = ['93.184.215.14'] } = {}) {
   }
 }
 
-const exec = (callId = 'call_1') => ({ callId, name: 'x', arguments: {}, signal: new AbortController().signal })
+const exec = (callId = 'call_1') => ({
+  callId, name: 'x', arguments: {}, signal: new AbortController().signal, conclusions: 0,
+  concludeTurn() { this.conclusions += 1 },
+})
 
 function tools(service, sources, session = SESSION) {
   const lines = []
-  const list = researchTools({ client: service.client, sources: sources.sources, sessionOf: () => session, log: (l) => lines.push(l) })
+  const list = researchTools({ client: service.client, sources: sources.sources, sessionOf: typeof session === 'function' ? session : () => session, log: (l) => lines.push(l) })
   return { byName: Object.fromEntries(list.map((t) => [t.name, t])), lines }
 }
 
@@ -264,40 +272,197 @@ test('a search billed above its reservation is settled at what it cost, never cl
   assert.equal(lines.filter((l) => /above the 0\.01 USD it reserved/.test(l)).length, 1)
 })
 
-test('research_submit_result: the current draft with its citations, once; research_report_blocker: the reason', async () => {
-  const service = fakeService()
+const submission = {
+  draftSha256: 'c'.repeat(64), title: 'T', summary: 'S', resultSummary: 'R',
+  citations: ['33333333-3333-4333-8333-333333333333'], changeNote: 'Added costs.',
+}
+
+
+test('research_submit_result concludes only after the current draft’s publication receipt arrives', async () => {
+  const receipt = Promise.withResolvers()
+  const submitted = Promise.withResolvers()
+  const service = fakeService({ submit: (body) => {
+    submitted.resolve(body)
+    return receipt.promise
+  } })
   const { byName } = tools(service, fakeSources())
-  const out = await byName.research_submit_result.execute(
-    { draftSha256: 'c'.repeat(64), title: 'T', summary: 'S', resultSummary: 'R', citations: ['33333333-3333-4333-8333-333333333333'], changeNote: 'Added costs.' },
-    exec('call_s'),
-  )
-  assert.deepEqual([out.outcome, out.versionNumber], ['published', 1])
-  const body = service.calls.find(([k]) => k === 'submit')[1]
+  const call = exec('call_s')
+  const result = byName.research_submit_result.execute(submission, call)
+  const body = await submitted.promise
   assert.deepEqual([body.callId, body.result.limitations, body.result.changeNote, 'blocker' in body], ['call_s', [], 'Added costs.', false])
-  const blocked = await byName.research_report_blocker.execute({ reason: 'Behind a login.', remainingWork: 'Find a mirror.' }, exec('call_b'))
-  assert.equal(blocked.outcome, 'blocked')
-  assert.deepEqual(service.calls.filter(([k]) => k === 'submit')[1][1].blocker, { reason: 'Behind a login.', remainingWork: 'Find a mirror.' })
-  const stale = fakeService({ submit: () => { throw new TransportError('stale', 409, 'stale_revision') } })
-  const refused = await tools(stale, fakeSources()).byName.research_submit_result.execute(
-    { draftSha256: 'c'.repeat(64), title: 'T', summary: 'S', resultSummary: 'R', citations: ['33333333-3333-4333-8333-333333333333'] },
-    exec(),
-  )
-  assert.equal(refused.code, 'stale_revision')
+  assert.equal(call.conclusions, 0)
+  receipt.resolve(published(body))
+  const out = await result
+  assert.deepEqual([out.outcome, out.versionNumber, out.sha256, call.conclusions], ['published', 1, submission.draftSha256, 1])
+  assert.deepEqual(service.kinds(), ['context', 'submit'])
 })
 
-test('research_submit_result: notes the service refused tell the model what disagreed, and the task goes on', async () => {
+test('two in-flight terminal receipts for the same task conclude only once', async () => {
+  const receipt = Promise.withResolvers()
+  const service = fakeService({ submit: () => receipt.promise })
+  const { byName } = tools(service, fakeSources())
+  await byName.research_read_context.execute({}, exec())
+  const calls = [exec('call_first'), exec('call_second')]
+  const outcomes = calls.map((call) => byName.research_submit_result.execute(submission, call))
+  assert.deepEqual(service.kinds(), ['context', 'submit', 'submit'])
+  receipt.resolve(published({ result: submission }))
+  const [first, second] = await Promise.all(outcomes)
+  assert.deepEqual([first.outcome, second.code], ['published', 'unverified_submission'])
+  assert.deepEqual(calls.map(({ conclusions }) => conclusions), [1, 0])
+})
+
+test('research_report_blocker concludes a recorded blocker once', async () => {
+  const service = fakeService()
+  const { byName } = tools(service, fakeSources())
+  const call = exec('call_b')
+  const blocked = await byName.research_report_blocker.execute({ reason: 'Behind a login.', remainingWork: 'Find a mirror.' }, call)
+  assert.deepEqual([blocked.outcome, blocked.resultSourceId, call.conclusions], ['blocked', 'r', 1])
+  assert.deepEqual(service.calls.find(([op]) => op === 'submit')[1].blocker, { reason: 'Behind a login.', remainingWork: 'Find a mirror.' })
+  assert.deepEqual(service.kinds(), ['context', 'submit'])
+})
+
+test('publication with a PDF, with a missing PDF, or with an admitted design task concludes the research turn', async () => {
+  for (const [extra, expected] of [
+    [{ pdf: { state: 'produced', sourceId: 'pdf' } }, 'Its PDF is published with it.'],
+    [{ pdf: { state: 'not_produced', reason: 'Render failed.' } }, 'Published as Markdown only: Render failed.'],
+    [{ html: { state: 'designing', taskId: 'design' } }, 'The task has ended'],
+  ]) {
+    const service = fakeService({ submit: (body) => published(body, extra) })
+    const { byName } = tools(service, fakeSources())
+    const call = exec()
+    const out = await byName.research_submit_result.execute(submission, call)
+    assert.equal(out.outcome, 'published')
+    assert.ok(out.note.includes(expected), out.note)
+    for (const [field, value] of Object.entries(extra)) assert.deepEqual(out[field], value)
+    assert.equal(call.conclusions, 1)
+  }
+})
+
+test('submit refusal and malformed or mismatched terminal receipts surface without concluding', async () => {
+  for (const [submit, expected] of [
+    [() => { throw new TransportError('stale', 409, 'stale_revision') }, 'stale_revision'],
+    [() => { throw new TransportError('rejected', 422, 'invalid_request') }, 'invalid_request'],
+    [() => { throw new Error('submission does not match the runtime contract') }, 'invalid_request'],
+    [() => ({ taskId: 't', outcome: 'blocked', resultSourceId: 'r' }), 'unverified_submission'],
+    [(body) => published(body, { versionId: undefined }), 'unverified_submission'],
+    [(body) => published(body, { sha256: 'd'.repeat(64) }), 'unverified_submission'],
+  ]) {
+    const service = fakeService({ submit })
+    const call = exec()
+    const out = await tools(service, fakeSources()).byName.research_submit_result.execute(submission, call)
+    assert.equal(out.code, expected)
+    assert.equal(call.conclusions, 0)
+    assert.deepEqual(service.kinds(), ['context', 'submit'])
+  }
+
+  for (const [submit, expected] of [
+    [() => { throw new TransportError('forbidden', 403, 'forbidden') }, 'forbidden'],
+    [() => ({ taskId: 't', outcome: 'blocked' }), 'unverified_submission'],
+    [() => ({ taskId: 't', outcome: 'notes_rejected' }), 'unverified_submission'],
+  ]) {
+    const service = fakeService({ submit })
+    const call = exec()
+    const out = await tools(service, fakeSources()).byName.research_report_blocker.execute({ reason: 'Behind a login.' }, call)
+    assert.equal(out.code, expected)
+    assert.equal(call.conclusions, 0)
+  }
+})
+
+test('a foreign task receipt is withheld for publication, blockers, and rejected notes', async () => {
+  for (const [tool, args, response] of [
+    ['research_submit_result', submission, (body) => published(body, { taskId: 'foreign' })],
+    ['research_report_blocker', { reason: 'Missing source.' }, () => ({ taskId: 'foreign', outcome: 'blocked', resultSourceId: 'other' })],
+    ['research_submit_result', submission, () => ({ taskId: 'foreign', outcome: 'notes_rejected', problems: ['Foreign task detail.'] })],
+  ]) {
+    const service = fakeService({ submit: response })
+    const { byName } = tools(service, fakeSources())
+    assert.equal((await byName.research_read_context.execute({}, exec())).taskId, 't')
+    const call = exec()
+    const refusal = await byName[tool].execute(args, call)
+    assert.deepEqual(Object.keys(refusal).sort(), ['code', 'message'])
+    assert.equal(refusal.code, 'unverified_submission')
+    assert.equal(call.conclusions, 0)
+    assert.deepEqual(service.kinds(), ['context', 'submit'])
+  }
+})
+
+test('task binding stays isolated by both attempt and native session', async () => {
+  const otherSession = { ...SESSION, nativeSessionId: 'sophia-other' }
+  const otherAttempt = { ...SESSION, attemptId: '11111111-1111-4111-8111-111111111112' }
+  const taskId = (session) => session.nativeSessionId === otherSession.nativeSessionId ? 'session-task'
+    : session.attemptId === otherAttempt.attemptId ? 'attempt-task' : 't'
+  const service = fakeService({
+    taskId,
+    submit: (body) => published(body, { taskId: body.callId === 'call_foreign' ? 't' : taskId(body) }),
+  })
+  const { byName } = tools(service, fakeSources(), (call) => call.session)
+  const original = { ...exec('call_original'), session: SESSION }
+  assert.equal((await byName.research_read_context.execute({}, original)).taskId, 't')
+  for (const session of [otherSession, otherAttempt]) {
+    const foreign = { ...exec('call_foreign'), session }
+    assert.equal((await byName.research_submit_result.execute(submission, foreign)).code, 'unverified_submission')
+    assert.equal(foreign.conclusions, 0)
+    const matching = { ...exec('call_matching'), session }
+    assert.equal((await byName.research_submit_result.execute(submission, matching)).taskId, taskId(session))
+    assert.equal(matching.conclusions, 1)
+  }
+  assert.equal((await byName.research_submit_result.execute(submission, original)).taskId, 't')
+  assert.equal(original.conclusions, 1)
+  assert.deepEqual(service.calls.filter(([op]) => op === 'context').map(([, body]) => body), [SESSION, otherSession, otherAttempt])
+})
+
+test('a missing or conflicting context leaves the task unverified and sends no submit', async () => {
+  for (const [tool, args] of [
+    ['research_submit_result', submission],
+    ['research_report_blocker', { reason: 'Missing source.' }],
+  ]) {
+    const missing = fakeService({ context: () => ({ sourceId: INPUT, text: '' }) })
+    const missingTool = tools(missing, fakeSources()).byName[tool]
+    const noContext = exec()
+    assert.equal((await missingTool.execute(args, noContext)).code, 'unverified_submission')
+    assert.equal(noContext.conclusions, 0)
+    assert.deepEqual(missing.kinds(), ['context'])
+
+    let identity = 't'
+    const conflicting = fakeService({ taskId: () => identity })
+    const { byName } = tools(conflicting, fakeSources())
+    assert.equal((await byName.research_read_context.execute({}, exec())).taskId, 't')
+    identity = 'foreign'
+    const refusal = await byName.research_read_context.execute({}, exec())
+    assert.equal(refusal.code, 'unverified_task')
+    assert.equal(JSON.stringify(refusal).includes(identity), false)
+    const noProof = exec()
+    assert.equal((await byName[tool].execute(args, noProof)).code, 'unverified_submission')
+    assert.equal(noProof.conclusions, 0)
+    assert.deepEqual(conflicting.kinds(), ['context', 'context'])
+  }
+})
+
+test('research_submit_result leaves a rejected draft correctable, and an explicit later publish concludes it', async () => {
   const sections = { added: ['Pricing'], revised: [], removed: ['Conclusion'], unchanged: ['Hosts'], conclusionChanged: true }
   const problems = ['The note calls the conclusion unchanged, but it changed.']
-  const service = fakeService({ submit: () => ({ taskId: 't', outcome: 'notes_rejected', problems, sections }) })
+  const revisedHash = 'd'.repeat(64)
+  const service = fakeService({
+    submit: (body) => body.result.draftSha256 === revisedHash
+      ? published(body)
+      : { taskId: 't', outcome: 'notes_rejected', problems, sections },
+    draft: () => ({ sourceId: 's', sha256: revisedHash, seq: 2 }),
+  })
   const { byName } = tools(service, fakeSources())
-  const out = await byName.research_submit_result.execute(
-    { draftSha256: 'c'.repeat(64), title: 'T', summary: 'S', resultSummary: 'R', citations: ['33333333-3333-4333-8333-333333333333'], changeNote: 'Same conclusion.' },
-    exec('call_s'),
-  )
-  assert.deepEqual([out.outcome, out.problems, out.sections], ['notes_rejected', problems, sections])
+  const rejected = exec('call_s')
+  const out = await byName.research_submit_result.execute({ ...submission, changeNote: 'Same conclusion.' }, rejected)
+  assert.deepEqual([out.outcome, out.problems, out.sections, rejected.conclusions], ['notes_rejected', problems, sections, 0])
   assert.match(out.note, /^Not published: .*Submit again/)
-  await byName.research_read_context.execute({}, exec('call_c'))
-  assert.equal(service.kinds().at(-1), 'context', 'the tools still run: the task has not ended')
+  assert.deepEqual(service.kinds(), ['context', 'submit'], 'the refusal did not edit or retry on its own')
+
+  const edit = exec('call_edit')
+  await byName.research_write_draft.execute({ text: '# Revised draft', expectedSha256: submission.draftSha256 }, edit)
+  assert.equal(edit.conclusions, 0)
+  const retry = exec('call_retry')
+  const saved = await byName.research_submit_result.execute({ ...submission, draftSha256: revisedHash }, retry)
+  assert.deepEqual([saved.outcome, saved.sha256, retry.conclusions], ['published', revisedHash, 1])
+  assert.deepEqual(service.kinds(), ['context', 'submit', 'draft', 'submit'])
+  assert.deepEqual(service.calls.filter(([op]) => op !== 'context').map(([, body]) => body.callId), ['call_s', 'call_edit', 'call_retry'])
 })
 
 test('provider text is cut well formed: the service refuses an unpaired surrogate', () => {

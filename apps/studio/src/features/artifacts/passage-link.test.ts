@@ -40,6 +40,21 @@ describe('the link to a passage', () => {
     assert.equal(link.searchParams.get('tab'), 'x')
   })
 
+  it('keeps the reload option only with an exact passage and clears it when the viewer steps', () => {
+    const link = new URL(passageLink(here, report, at, { keepOnReload: true }))
+    assert.equal(link.searchParams.get('keepPassage'), '1')
+    assert.equal(new URLSearchParams(reportSearch(link.search)).get('keepPassage'), '1')
+    assert.equal(new URL(passageLink(here, report, at)).searchParams.has('keepPassage'), false)
+    link.searchParams.delete('version')
+    assert.equal(new URLSearchParams(reportSearch(link.search)).has('keepPassage'), false)
+    assert.equal(
+      new URLSearchParams(withReportLink(link.search, { ...report, size: 'full', format: 'markdown' })).has(
+        'keepPassage',
+      ),
+      false,
+    )
+  })
+
   it('is read back, and nothing that isn’t one is', () => {
     assert.deepEqual(readLocator(`?passage=${locatorParam(at)}`), at)
     assert.equal(readLocator('?passage=The%20fixture%20holds'), null)

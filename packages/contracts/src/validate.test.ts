@@ -132,6 +132,45 @@ describe('@sophia/contracts/validate', () => {
     assert.deepEqual(parseProjectCreated({ projectId: P, cursor: '0' }), { projectId: P, cursor: '0' })
   })
 
+  it('reads every native run stage inside the Studio snapshot without stripping result or reason', () => {
+    const run = { runId: P, taskId: G, goalId: G, attemptId: G, revision: 3 }
+    const result = {
+      sessionId: P,
+      directionId: G,
+      versionId: G,
+      entrySha256: '1'.repeat(64),
+      manifestSha256: '2'.repeat(64),
+      packageSha256: '3'.repeat(64),
+    }
+    const open = ['queued', 'running', 'stopping', 'stopped', 'outcome_unknown'].map((stage) => ({ ...run, stage }))
+    const reasons = ['completed_without_result', 'runtime_ended', 'authority_lost', 'result_unavailable']
+    const ended = reasons.map((reason) => ({ ...run, stage: 'ended_without_result', reason }))
+    const accounting = { state: 'unverified', heldUsd: '0.050000' }
+    const child = {
+      ...run,
+      stage: 'draft_ready',
+      result: { ...result, parentVersionId: P, lineageRevision: 2 },
+      accounting,
+    }
+    const valid = {
+      ...snapshot,
+      nativeInteractiveRuns: [...open, ...ended, { ...run, stage: 'draft_ready', result, accounting }, child],
+    }
+    assert.deepEqual(parseSnapshot(structuredClone(valid)), valid)
+    assert.deepEqual(parseSnapshot(structuredClone(snapshot)), snapshot)
+    for (const invalid of [
+      { ...run, stage: 'draft_ready', accounting },
+      { ...run, stage: 'draft_ready', result },
+      { ...run, stage: 'ended_without_result' },
+      { ...run, stage: 'running', result },
+      { ...run, stage: 'draft_ready', result, accounting, reason: reasons[0] },
+      { ...child, result: { ...result, parentVersionId: P } },
+      { ...child, result: { ...result, lineageRevision: 2 } },
+    ]) {
+      assert.throws(() => parseSnapshot({ ...snapshot, nativeInteractiveRuns: [invalid] }), ContractViolation)
+    }
+  })
+
   it('rejects what a cast would have let through', () => {
     const cases: Array<[string, () => unknown, RegExp]> = [
       ['missing field', () => parseSnapshot({ ...snapshot, goals: undefined }), /goals/],

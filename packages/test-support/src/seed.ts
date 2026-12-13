@@ -7,6 +7,36 @@ export interface SeededProject {
   sourceId: string
 }
 
+interface ProjectWithMembers {
+  projectId: string
+  title?: string
+  admin: string
+  editors?: string[]
+  viewers?: string[]
+}
+
+/** Seed only the project and its memberships through a disposable database's owner connection. */
+export async function seedProjectWithMembers(client: Pick<pg.Client, 'query'>, fixture: ProjectWithMembers) {
+  const { projectId, title = 'Synthetic project', admin, editors = [], viewers = [] } = fixture
+  await client.query('INSERT INTO sophia.projects(id, title, created_by) VALUES ($1, $2, $3)', [
+    projectId,
+    title,
+    admin,
+  ])
+  const members: Array<[string, string]> = [
+    [admin, 'admin'],
+    ...editors.map((actor): [string, string] => [actor, 'editor']),
+    ...viewers.map((actor): [string, string] => [actor, 'viewer']),
+  ]
+  for (const [actor, role] of members) {
+    await client.query('INSERT INTO sophia.project_members(project_id, actor_id, role) VALUES ($1, $2, $3)', [
+      projectId,
+      actor,
+      role,
+    ])
+  }
+}
+
 /**
  * Synthetic project with members and one ready goal, written through the migration owner because
  * membership invitation handlers do not exist yet (db README: "remaining product handlers").
@@ -23,23 +53,7 @@ export async function seedProject(
   const sourceId = randomUUID()
   try {
     await c.query('BEGIN')
-    await c.query(`INSERT INTO sophia.projects(id, title, created_by) VALUES ($1, $2, $3)`, [
-      projectId,
-      opts.title ?? 'Synthetic project',
-      opts.admin,
-    ])
-    const members: Array<[string, string]> = [
-      [opts.admin, 'admin'],
-      ...(opts.editors ?? []).map((a): [string, string] => [a, 'editor']),
-      ...(opts.viewers ?? []).map((a): [string, string] => [a, 'viewer']),
-    ]
-    for (const [actor, role] of members) {
-      await c.query(`INSERT INTO sophia.project_members(project_id, actor_id, role) VALUES ($1, $2, $3)`, [
-        projectId,
-        actor,
-        role,
-      ])
-    }
+    await seedProjectWithMembers(c, { ...opts, projectId })
     await c.query(
       `INSERT INTO sophia.project_revisions(project_id, revision, frame, accepted_by) VALUES ($1, 1, '{}', $2)`,
       [projectId, opts.admin],

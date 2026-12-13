@@ -1,0 +1,224 @@
+{
+  "id": "A87",
+  "goal": "December Design to Build \u2014 Room contribution to Brief",
+  "title": "Save a selected Room message with its original source",
+  "why": [
+    "A signed editor or admin may save a current written Room contribution by project, contribution ID and expected revision. The note points to the original source and stores the original actor separately from the saver.",
+    "A Brief cites the saved mission entry through supportingEntryIds. Matching text never grants Room provenance.",
+    "The Studio opts in to Room note provenance. The source remains governed by Room correction and withdrawal."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/RoomMissionEntryRequest",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["expectedRevision"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/RoomMissionOrigin",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contributionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "authorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authorName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 320
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": ["current", "unavailable"]
+          }
+        },
+        "required": ["projectId", "contributionId", "revision", "sourceId", "sha256", "authorId", "authorName", "state"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/MissionEntry/properties/roomOrigin",
+      "value": {
+        "$ref": "#/components/schemas/RoomMissionOrigin"
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/MissionReceipt/properties/operation/enum/-",
+      "value": "save_room_note"
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1mission/get/parameters/-",
+      "value": {
+        "name": "roomOrigins",
+        "in": "query",
+        "description": "Opt in to Room supporting notes and their original-source references.",
+        "schema": {
+          "type": "string",
+          "enum": ["1"]
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1mission~1entries~1from-room~1{contributionId}",
+      "value": {
+        "post": {
+          "operationId": "saveRoomMissionEntry",
+          "summary": "Save a selected Room message as a Brief supporting note",
+          "tags": ["mission"],
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            },
+            {
+              "name": "contributionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "responses": {
+            "202": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/MissionReceipt"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthenticated"
+            },
+            "403": {
+              "description": "Not permitted",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Stale revision, idempotency mismatch or a proposal no longer pending",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Request fails the declared schema or semantic field constraints",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Dependent service unavailable; a write's outcome is reconciled with the same Idempotency-Key",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "x-sophia-implementation": "contract_only",
+          "x-sophia-release-goal": "SMC-M01",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomMissionEntryRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

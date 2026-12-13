@@ -3,18 +3,14 @@
 // history of notes and decisions. It reads the same MissionContext Sophia reads by voice. It is not a form: nothing
 // here must be typed for the conversation to work, and an empty field is one plain line, not an empty card. It
 // refreshes with the project's events (the snapshot cursor) and after each write.
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { MissionContext, MissionEntry, MissionFrame, MissionReceipt } from '@sophia/contracts'
 import { Tag, Tip } from '@sophia/ui'
-import {
-  getMission,
-  decideMissionChange,
-  proposeMissionChange,
-  setNoteConsent,
-  setNotePolicy,
-} from '../../api/mission.ts'
+import { decideMissionChange, proposeMissionChange, setNoteConsent, setNotePolicy } from '../../api/mission.ts'
+import { accountOf } from '../../app/auth-callback.ts'
 import { useAdmission } from '../../api/useAdmission.ts'
+import { useStudioBrief } from './useStudioBrief.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { authorLabel } from '../conversation/conversation-view.ts'
 import {
@@ -30,6 +26,7 @@ import {
   PROPOSAL_KIND,
   SAVE_DIRECTION_NOTE,
   writeControls,
+  type RoomSupportState,
 } from './mission-view.ts'
 import { AddNote, MoreNotes, NewestNotes } from './MissionNotes.tsx'
 
@@ -72,39 +69,96 @@ function Agreed({ agreed }: { agreed: MissionContext['constraints'] }) {
   )
 }
 
-export function MissionPanel({ projectId, identity, cursor, me, names, onRevision, exploreNote, nativeDesign }: Props) {
-  const mission = useQuery({
-    queryKey: [...missionKey(projectId), identity.name, cursor],
-    queryFn: () => getMission(identity.token, projectId),
-    placeholderData: keepPreviousData,
+export function MissionPanel(props: Props) {
+  return <ProjectMissionPanel key={JSON.stringify([props.projectId, accountOf(props.identity)])} {...props} />
+}
+
+function useBriefRead({ projectId, identity, cursor, onRevision }: Props) {
+  const { mission, access } = useStudioBrief(projectId, identity, cursor)
+  const last = useRef<{ generation: number; context: MissionContext } | null>(null)
+  const previous = last.current?.generation === access.generation ? last.current.context : null
+  const status = roomSupportStatus({
+    checking: mission.isFetching || mission.isPlaceholderData,
+    checked: mission.isSuccess && mission.data.roomNotesAvailable === true,
+    paused: mission.isPaused,
   })
   useEffect(() => {
-    if (mission.data) onRevision?.(mission.data.ledgerRevision)
-  }, [mission.data, onRevision])
+    if (access.denied) {
+      last.current = null
+      return
+    }
+    if (!mission.data || !mission.isSuccess || mission.isPlaceholderData || mission.isFetching) return
+    const known = last.current?.generation === access.generation ? last.current.context : null
+    last.current = {
+      generation: access.generation,
+      context: waitForRoomNotes(mission.data, status === 'checked' ? null : known),
+    }
+    onRevision?.(mission.data.ledgerRevision)
+  }, [access, mission.data, mission.isSuccess, mission.isPlaceholderData, mission.isFetching, onRevision, status])
+  return {
+    ctx: access.denied ? null : briefWhileReading(mission.data ?? previous, status, previous),
+    status,
+    failed: mission.isError || mission.isPaused,
+    placeholder: mission.isPlaceholderData,
+    denied: access.denied,
+    generation: access.generation,
+    retry: () => void mission.refetch(),
+  }
+}
+
+function roomSupportStatus({
+  checking,
+  checked,
+  paused,
+}: {
+  checking: boolean
+  checked: boolean
+  paused: boolean
+}): RoomSupportState {
+  if (paused) return 'unverified'
+  if (checking) return 'checking'
+  return checked ? 'checked' : 'unverified'
+}
+
+function ProjectMissionPanel(props: Props) {
+  const brief = useBriefRead(props)
+  if (!brief.ctx) return <BriefStatus brief={brief} ctx={null} />
+  return <BriefContents key={brief.generation} {...props} brief={brief} context={brief.ctx} />
+}
+
+function BriefContents({
+  projectId,
+  identity,
+  me,
+  names,
+  exploreNote,
+  nativeDesign,
+  brief,
+  context,
+}: Props & {
+  brief: ReturnType<typeof useBriefRead>
+  context: MissionContext
+}) {
   const [frozen, freeze] = useState<MissionContext | null>(null)
   const [editors, setEditors] = useState<ReadonlySet<string>>(new Set())
   const editing = (id: string, on: boolean) => {
-    if (on && editors.size === 0 && mission.data) freeze(mission.data)
+    if (on && editors.size === 0) freeze(withoutRoomNotes(context))
     const next = new Set(editors)
     if (on) next.add(id)
     else next.delete(id)
     setEditors(next)
     if (next.size === 0) freeze(null)
   }
-  if (mission.isPending) return null
-  // Unavailable is said as such: it is never shown as an empty mission.
-  if (mission.isError) return <p className="mission muted">The brief couldn’t be read just now.</p>
-  const ctx = frozen ?? mission.data
-  const parts = { ctx, projectId, identity, me, names, onEditing: editing, exploreNote }
+  const ctx = liveRoomNotes(frozen, context)
+  const parts = { ctx, projectId, identity, me, names, onEditing: editing, exploreNote, roomSupport: brief.status }
   return (
     <section className="mission">
       <p className="mission-lede muted">{BRIEF_LEDE}</p>
       <DirectionLine ctx={ctx} />
-      {nativeDesign?.(mission.isPlaceholderData || frozen ? null : mission.data.mission)}
-      {ctx.capabilities.propose.available && (
-        <EditDirection ctx={ctx} projectId={projectId} identity={identity} onEditing={editing} />
-      )}
-      {frozen && mission.data.ledgerRevision > frozen.ledgerRevision && (
+      <BriefStatus brief={brief} ctx={ctx} />
+      {nativeDesign?.(brief.placeholder || brief.failed || frozen ? null : context.mission)}
+      {ctx.capabilities.propose.available && <EditDirection {...parts} readFailed={brief.failed} />}
+      {frozen && context.ledgerRevision > frozen.ledgerRevision && (
         <p className="muted">
           The brief changed. Your edit is kept; review the latest version after saving or cancelling.
         </p>
@@ -121,15 +175,105 @@ export function MissionPanel({ projectId, identity, cursor, me, names, onRevisio
   )
 }
 
+function withoutRoomNotes(ctx: MissionContext): MissionContext {
+  return {
+    ...ctx,
+    entries: ctx.entries.filter((entry) => !entry.roomOrigin),
+    history: ctx.history.filter((entry) => !entry.roomOrigin),
+  }
+}
+
+const hasRoomNotes = (ctx: MissionContext) => [...ctx.entries, ...ctx.history].some((entry) => entry.roomOrigin)
+
+const redactedRoomNotes = (notes: readonly MissionEntry[]) =>
+  notes.flatMap((entry) =>
+    entry.roomOrigin ? [{ ...entry, text: null, sha256: null, roomOrigin: { ...entry.roomOrigin, sha256: null } }] : [],
+  )
+
+/** Keep the exact IDs and attribution of the last read while checking the source again. */
+function waitForRoomNotes(ctx: MissionContext, last: MissionContext | null): MissionContext {
+  const ordinary = withoutRoomNotes(ctx)
+  const known = hasRoomNotes(ctx) ? ctx : last
+  return {
+    ...ordinary,
+    entries: ordinary.entries.concat(redactedRoomNotes(known?.entries ?? [])),
+    history: ordinary.history.concat(redactedRoomNotes(known?.history ?? [])),
+  }
+}
+
+function briefWhileReading(ctx: MissionContext | null, status: RoomSupportState, last: MissionContext | null) {
+  return ctx && status !== 'checked' ? waitForRoomNotes(ctx, last) : ctx
+}
+
+/** Room notes always use the current read, including while another note or the Brief is being edited. */
+function liveRoomNotes(frozen: MissionContext | null, latest: MissionContext): MissionContext {
+  if (!frozen) return latest
+  return {
+    ...frozen,
+    entries: frozen.entries.concat(latest.entries.filter((entry) => entry.roomOrigin)),
+    history: frozen.history.concat(latest.history.filter((entry) => entry.roomOrigin)),
+    pending: latest.pending,
+  }
+}
+
+function BriefStatus({ brief, ctx }: { brief: ReturnType<typeof useBriefRead>; ctx: MissionContext | null }) {
+  if (ctx && hasRoomNotes(ctx)) return <RoomSupportNotice status={brief.status} retry={brief.retry} />
+  if (brief.denied)
+    return (
+      <p className="mission muted" role="status">
+        You don’t have access to this Brief.
+      </p>
+    )
+  if (brief.failed) return <BriefReadNotice retry={brief.retry} />
+  return null
+}
+
+function BriefReadNotice({ retry }: { retry?: (() => void) | undefined }) {
+  return (
+    <p className="mission muted" role="status">
+      The brief couldn’t be read just now. {retry && <ReadAgain retry={retry} />}
+    </p>
+  )
+}
+
+function ReadAgain({ retry }: { retry: () => void }) {
+  return (
+    <button type="button" className="text-button" onClick={retry}>
+      Retry brief
+    </button>
+  )
+}
+
+function RoomSupportNotice({ status, retry }: { status: RoomSupportState; retry: () => void }) {
+  if (status === 'checked') return null
+  return (
+    <p className="muted" role="status">
+      {status === 'checking' ? 'Checking supporting Room notes…' : 'Couldn’t check supporting Room notes.'}{' '}
+      {status === 'unverified' && <ReadAgain retry={retry} />}
+    </p>
+  )
+}
+
+function citesRoom(ctx: MissionContext, decision: Pick<MissionContext['decided'][number], 'supportingEntryIds'>) {
+  return [...ctx.entries, ...ctx.history].some(
+    (entry) => entry.roomOrigin && decision.supportingEntryIds.includes(entry.id),
+  )
+}
+
 /** The brief the team accepted, or how a new project begins; nothing while there is none to show. */
 function DirectionLine({ ctx }: { ctx: MissionContext }) {
   const aim = direction(ctx)
   if (!aim) return null
+  const accepted = ctx.decided.find((decision) => decision.id === ctx.mission?.decisionId)
+  const cites = accepted && citesRoom(ctx, accepted) ? citesLine(ctx, accepted) : null
   return (
-    <p className="mission-direction">
-      <span className={aim.accepted ? '' : 'muted'}>{aim.statement}</span>
-      {aim.purpose && <span className="mission-purpose muted">{aim.purpose}</span>}
-    </p>
+    <>
+      <p className="mission-direction">
+        <span className={aim.accepted ? '' : 'muted'}>{aim.statement}</span>
+        {aim.purpose && <span className="mission-purpose muted">{aim.purpose}</span>}
+      </p>
+      {cites && <p className="muted">{cites}</p>}
+    </>
   )
 }
 
@@ -139,70 +283,63 @@ interface PartProps {
   identity: Identity
   me: string
   names: ReadonlyMap<string, string>
+  roomSupport: RoomSupportState
 }
 
-function useDirectionEdit({
-  ctx,
-  projectId,
-  identity,
-  onEditing,
-}: {
-  ctx: MissionContext
-  projectId: string
-  identity: Identity
-  onEditing: (id: string, on: boolean) => void
-}) {
+function useDirectionEdit({ ctx, projectId, identity, onEditing }: DirectionProps) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
+  const [selected, setSelected] = useState<string[]>([])
   const queryClient = useQueryClient()
-  const write = useAdmission<string, MissionReceipt>(async (key, statement) => {
-    const receipt = await proposeMissionChange(identity.token, projectId, key, {
-      kind: 'mission',
-      statement,
-      purpose: ctx.mission?.purpose ?? null,
-      destination: ctx.mission?.destination ?? null,
-      origin: ctx.mission?.origin ?? null,
-      supersedesDecisionId: ctx.mission?.decisionId ?? null,
-    })
-    await queryClient.invalidateQueries({ queryKey: missionKey(projectId) })
-    return receipt
-  })
+  const write = useAdmission<{ statement: string; supportingEntryIds: string[] }, MissionReceipt>(
+    async (key, proposal) => {
+      const receipt = await proposeMissionChange(identity.token, projectId, key, {
+        kind: 'mission',
+        ...proposal,
+        purpose: ctx.mission?.purpose ?? null,
+        destination: ctx.mission?.destination ?? null,
+        origin: ctx.mission?.origin ?? null,
+        supersedesDecisionId: ctx.mission?.decisionId ?? null,
+      })
+      await queryClient.invalidateQueries({ queryKey: missionKey(projectId) })
+      return receipt
+    },
+  )
   const controls = writeControls(write.state.status)
   const close = () => {
     setOpen(false)
     onEditing('direction', false)
   }
   const save = async () => {
-    if (await write.submit(text.trim())) close()
+    if (await write.submit({ statement: text.trim(), supportingEntryIds: selected })) close()
   }
   const retry = async () => {
     if (await write.retry()) close()
   }
   const begin = () => {
     setText(ctx.mission?.statement ?? '')
+    setSelected([])
     setOpen(true)
     onEditing('direction', true)
   }
-  return { open, text, setText, write, controls, close, save, retry, begin }
+  const toggle = (id: string) => {
+    setSelected((ids) => (ids.includes(id) ? ids.filter((entryId) => entryId !== id) : [...ids, id]))
+  }
+  return { open, text, setText, selected, toggle, write, controls, close, save, retry, begin }
 }
 
-function EditDirection({
-  ctx,
-  projectId,
-  identity,
-  onEditing,
-}: {
+type DirectionProps = {
   ctx: MissionContext
   projectId: string
   identity: Identity
   onEditing: (id: string, on: boolean) => void
-}) {
-  const { open, text, setText, write, controls, close, save, retry, begin } = useDirectionEdit({
-    ctx,
-    projectId,
-    identity,
-    onEditing,
-  })
+  roomSupport: RoomSupportState
+  readFailed: boolean
+}
+
+function EditDirection(props: DirectionProps) {
+  const { ctx, roomSupport, readFailed } = props
+  const { open, text, setText, selected, toggle, write, controls, close, save, retry, begin } = useDirectionEdit(props)
   // Who accepts it, said in Save's tip and to a screen reader, not as a sentence under it («Say less»: Codex on #331).
   const noteId = useId()
   if (!open)
@@ -211,16 +348,29 @@ function EditDirection({
         {ctx.mission ? 'Edit brief' : 'Add brief'}
       </button>
     )
+  const notes = ctx.entries.filter((entry) => entry.roomOrigin?.state === 'current')
+  const checked = roomSupport === 'checked'
+  const missing = checked ? selected.filter((id) => !notes.some((entry) => entry.id === id)) : []
+  const waitingForSelection = !checked && selected.length > 0
+  const blocked = readFailed || missing.length > 0 || waitingForSelection
   return (
     <div className="mission-edit">
       <label htmlFor="brief-direction">Brief</label>
       <textarea id="brief-direction" value={text} maxLength={2000} rows={3} onChange={(e) => setText(e.target.value)} />
+      <RoomNotePicker
+        notes={notes}
+        selected={selected}
+        disabled={!controls.canSubmit || !checked}
+        status={roomSupport}
+        missing={missing}
+        toggle={toggle}
+      />
       <div className="control-row">
         <button
           type="button"
           className="pill has-tip"
           aria-describedby={noteId}
-          disabled={!text.trim() || !controls.canSubmit}
+          disabled={!text.trim() || !controls.canSubmit || blocked}
           onClick={() => void save()}
         >
           Save brief
@@ -233,7 +383,7 @@ function EditDirection({
           Cancel
         </button>
         {controls.canRetry && (
-          <button type="button" className="text-button" onClick={() => void retry()}>
+          <button type="button" className="text-button" disabled={waitingForSelection} onClick={() => void retry()}>
             Not confirmed: try again
           </button>
         )}
@@ -243,6 +393,56 @@ function EditDirection({
   )
 }
 
+function RoomNotePicker({
+  notes,
+  selected,
+  disabled,
+  status,
+  missing,
+  toggle,
+}: {
+  notes: MissionEntry[]
+  selected: string[]
+  disabled: boolean
+  status: RoomSupportState
+  missing: string[]
+  toggle: (id: string) => void
+}) {
+  if (notes.length === 0 && selected.length === 0) return null
+  return (
+    <fieldset className="mission-room-support" disabled={disabled} aria-busy={status === 'checking' || undefined}>
+      <legend>Supporting Room notes</legend>
+      {notes.map((entry) => (
+        <label key={entry.id}>
+          <input
+            type="checkbox"
+            checked={selected.includes(entry.id)}
+            disabled={selected.length >= 8 && !selected.includes(entry.id)}
+            onChange={() => toggle(entry.id)}
+          />
+          <span>
+            {entry.text && <>{entry.text} · </>}
+            <span className="muted">{entry.roomOrigin?.authorName ?? 'A member'}</span>
+          </span>
+        </label>
+      ))}
+      {missing.length > 0 && (
+        <button type="button" className="text-button" onClick={() => missing.forEach(toggle)}>
+          Remove unavailable notes
+        </button>
+      )}
+    </fieldset>
+  )
+}
+
+function canAcceptProposal(
+  ctx: MissionContext,
+  proposal: MissionContext['pending'][number],
+  roomSupport: RoomSupportState,
+) {
+  return !proposal.stale && (roomSupport === 'checked' || !citesRoom(ctx, proposal))
+}
+
 interface Choice {
   proposalId: string
   revision: number
@@ -250,7 +450,7 @@ interface Choice {
 }
 
 /** The newest pending proposal, who proposed it, and the member's own Accept or Reject when they may decide. */
-function PendingDecision({ ctx, projectId, identity, me, names }: PartProps) {
+function PendingDecision({ ctx, projectId, identity, me, names, roomSupport }: PartProps) {
   const queryClient = useQueryClient()
   const decide = useAdmission<Choice, MissionReceipt>(async (key, c) => {
     try {
@@ -265,6 +465,7 @@ function PendingDecision({ ctx, projectId, identity, me, names }: PartProps) {
   const focus = pendingFocus(ctx)
   if (!focus) return null
   const { proposal, alternatives } = focus
+  const canAccept = canAcceptProposal(ctx, proposal, roomSupport)
   const cites = citesLine(ctx, proposal)
   // After no reply only Try again (the same key) is offered: a fresh Accept could decide twice.
   const controls = writeControls(decide.state.status)
@@ -278,14 +479,14 @@ function PendingDecision({ ctx, projectId, identity, me, names }: PartProps) {
       <p className="muted">
         Proposed by {authorLabel(proposal.proposedBy, me, names, proposal.proposedByName ?? null)}
         {alternatives > 0 ? `; ${String(alternatives)} other proposal${alternatives > 1 ? 's' : ''} pending` : ''}.
-        {proposal.stale ? ' The accepted brief changed since; it can’t be accepted as it is.' : ''}
+        {proposal.stale ? ' The brief or its supporting notes changed. This proposal can’t be accepted.' : ''}
       </p>
       {ctx.capabilities.decide.available && (
         <div className="control-row">
           <button
             type="button"
             className="pill primary"
-            disabled={!controls.canSubmit || proposal.stale}
+            disabled={!controls.canSubmit || !canAccept}
             onClick={() => choose('accept')}
           >
             Accept
@@ -331,7 +532,7 @@ function Decided({ ctx, me, names }: Pick<PartProps, 'ctx' | 'me' | 'names'>) {
   )
 }
 
-type PolicyProps = Omit<PartProps, 'me' | 'names'>
+type PolicyProps = Omit<PartProps, 'me' | 'names' | 'roomSupport'>
 
 /** A note-policy write: its refusal is shown beside the control, and the mission is read again either way. */
 function usePolicyWrite(projectId: string) {

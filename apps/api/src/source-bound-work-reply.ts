@@ -10,12 +10,16 @@ import {
   listReportSources,
   lockWorkGitHubConnection,
   markSourceBoundRead,
+  prepareKnowledgeOnlyWork,
   prepareSourceBoundWork,
+  readConversationMessage,
   readWorkCodeReceipt,
   withActor,
   type SourceBoundResult,
+  type SyntheticWorkMode,
 } from '@sophia/persistence'
 import { resolveMarkdownPassage } from '@sophia/report'
+import { answerSelectedWorkflow, isSyntheticReportQuestion } from './source-bound-work-simulated-answer.ts'
 import { createSyntheticGitHubSource, syntheticGitHubTarget, type GitHubSourceRead } from './synthetic-github-source.ts'
 import {
   isPinnedGitHubContentsSource,
@@ -27,6 +31,7 @@ import {
 export const SOURCE_BOUND_WORK_SCHEMA = `SELECT
   to_regprocedure('sophia.prepare_source_bound_work(uuid,text,text)') IS NOT NULL
   AND to_regprocedure('sophia.read_source_bound_work(uuid,uuid)') IS NOT NULL
+  AND to_regprocedure('sophia.prepare_knowledge_only_work(uuid)') IS NOT NULL
   AND to_regprocedure('sophia.finish_source_bound_work(uuid,text,text,jsonb)') IS NOT NULL AS ok`
 
 export const PROJECT_GITHUB_CONTENTS_SCHEMA = `SELECT
@@ -43,6 +48,7 @@ export const contentsSchema = (contents: ProjectGitHubContents) =>
 interface WorkSend {
   actorId: string
   inputId: string
+  messageId: string
   conversationId: string
 }
 
@@ -123,13 +129,39 @@ async function fromSources(
   )
   if (!passage) return { status: 'source_changed' }
   if (Buffer.byteLength(passage, 'utf8') > 2048) return { status: 'source_unavailable' }
+  if (mode === 'knowledge_only') {
+    const question = await admittedQuestion(client, send)
+    await markSourceBoundRead(client, inputId)
+    const body = answerSelectedWorkflow(question, passage)
+    return body
+      ? { status: 'answered', body, receipts: { version: 1, knowledge } }
+      : { status: 'insufficient_evidence' }
+  }
   if (prepared.github) {
     if (contents?.provider !== prepared.github.provider || !isPinnedGitHubContentsSource(prepared.github))
       return { status: 'denied' }
     await markSourceBoundRead(client, inputId)
-    const code = await contents.read(prepared.github, { kind: 'retrieval', projectId, ...send })
+    const code = await contents.read(prepared.github, {
+      kind: 'retrieval',
+      projectId,
+      actorId,
+      inputId,
+      conversationId: send.conversationId,
+    })
     return answer(knowledge, passage, code, contents.provider)
   }
+  return fromSyntheticReport(client, send, { projectId, knowledge, mode }, passage)
+}
+
+async function fromSyntheticReport(
+  client: pg.PoolClient,
+  send: WorkSend,
+  { projectId, knowledge, mode }: Pick<Prepared, 'projectId' | 'knowledge'> & { mode: SyntheticWorkMode },
+  passage: string,
+): Promise<SourceBoundResult> {
+  const { actorId, inputId } = send
+  if (!isSyntheticReportQuestion(await admittedQuestion(client, send), passage))
+    return { status: 'insufficient_evidence' }
   const { repositoryId, commitSha, path } = syntheticGitHubTarget
   const scope = { projectId, actorId }
   const failure = mode === 'normal' || mode === 'instruction' ? undefined : mode
@@ -145,13 +177,26 @@ async function fromSources(
   return answer(knowledge, passage, code)
 }
 
+async function admittedQuestion(client: pg.PoolClient, send: WorkSend): Promise<string> {
+  const saved = await readConversationMessage(client, send.messageId)
+  if (saved.author !== 'member' || saved.actorId !== send.actorId || saved.withdrawn || !saved.text)
+    throw new DomainError('forbidden', 'Work question unavailable')
+  return saved.text
+}
+
 export async function settleSourceBoundWork(
   client: pg.PoolClient,
   send: WorkSend,
   contents?: ProjectGitHubContents,
+  simulationSelection?: string,
 ): Promise<void> {
   const { repositoryId, commitSha } = syntheticGitHubTarget
-  const prepared = await prepareSourceBoundWork(client, send.inputId, repositoryId, commitSha, contents?.provider)
+  const knowledgeOnly = contents ? null : await prepareKnowledgeOnlyWork(client, send.inputId, simulationSelection)
+  const prepared =
+    simulationSelection === undefined
+      ? (knowledgeOnly ??
+        (await prepareSourceBoundWork(client, send.inputId, repositoryId, commitSha, contents?.provider)))
+      : knowledgeOnly
   if (!prepared) return
   const result = prepared.status === 'ready' ? await fromSources(client, send, prepared, contents) : prepared
   await finishSourceBoundWork(client, send.inputId, result)

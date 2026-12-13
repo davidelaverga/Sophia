@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import type pg from 'pg'
 import type { MissionContext, MissionDecision, MissionEntry, MissionFrame, MissionNotePolicy } from '@sophia/contracts'
 import { safeInt } from './bigint.ts'
+import { requireRoomMissionSupport } from './mission.ts'
 
 export const MISSION_CONTEXT_COMPILER = 'sophia.mission-context.v1'
 /** No transcript is buffered or retained in this candidate: the declared bounds are zero (binding §4.4). */
@@ -25,6 +26,7 @@ export interface MissionReader {
    * before refuses a property it doesn't know, and the voice guide names people only as who they are to the speaker.
    */
   names?: boolean
+  roomOrigins?: boolean
 }
 
 type Role = 'admin' | 'editor' | 'viewer'
@@ -60,6 +62,7 @@ interface DecisionRow {
   decided_by_name: string | null
   body_source_id: string
   sha256: string
+  support_unavailable?: boolean
 }
 
 interface EntryRow {
@@ -85,6 +88,7 @@ interface EntryRow {
   observed_at: Date
   recorded_at: Date
   changed_at: Date | null
+  room_origin?: MissionEntry['roomOrigin'] | null
 }
 
 const iso = (d: Date) => d.toISOString()
@@ -102,7 +106,7 @@ export interface FixedClaim {
  * Where the reads run: SQL under the reader's row security, people named by `labels`; or the fixed readers of the
  * claim this transaction has begun (0084), which derive the project and the asker from it themselves.
  */
-type Reads = { labels: Labels } | { claim: FixedClaim }
+type Reads = { labels: Labels; roomOrigins?: boolean } | { claim: FixedClaim }
 
 /** One fixed reader's rows: a name fixed here, the claim, and a variant word fixed here. */
 async function fixed<T extends pg.QueryResultRow>(c: pg.PoolClient, reader: string, k: FixedClaim, variant?: string) {
@@ -199,10 +203,16 @@ const DECISION_SETS: Readonly<Record<DecisionSet, { where: string; order: string
 
 async function readDecisions({ c, reads, projectId }: LedgerRead, set: DecisionSet) {
   if ('claim' in reads) return fixed<DecisionRow>(c, 'read_decisions', reads.claim, set)
-  const { labels } = reads
+  const { labels, roomOrigins } = reads
   const { where, order, limit } = DECISION_SETS[set]
+  const support =
+    roomOrigins && set === 'pending'
+      ? `, EXISTS (SELECT 1 FROM sophia.mission_entries e
+                    WHERE e.project_id = d.project_id AND e.id = ANY(d.supporting_entry_ids)
+                      AND e.room_contribution_id IS NOT NULL AND e.state <> 'current') AS support_unavailable`
+      : ''
   const { rows } = await c.query<DecisionRow>(
-    `SELECT * FROM (SELECT ${decisionColumns(labels)} FROM sophia.decisions d
+    `SELECT * FROM (SELECT ${decisionColumns(labels)}${support} FROM sophia.decisions d
         JOIN sophia.source_objects s ON s.project_id = d.project_id AND s.id = d.body_source_id
        WHERE d.project_id = $1 AND d.proposal IS NOT NULL AND ${where}
        ORDER BY ${order} DESC, d.id DESC LIMIT ${String(limit)}) latest
@@ -229,7 +239,7 @@ function toDecision(r: DecisionRow, missionRevision: number, names: boolean): Mi
     proposedVia: r.origin,
     createdAt: iso(r.created_at),
     baseMissionRevision: base,
-    stale: r.state === 'proposed' && base !== null && base !== missionRevision,
+    stale: r.state === 'proposed' && (r.support_unavailable === true || (base !== null && base !== missionRevision)),
     supersedesDecisionId: r.supersedes_decision_id,
     supportingEntryIds: r.supporting_entry_ids,
     decidedBy: r.decided_by,
@@ -248,6 +258,12 @@ const entryColumns = (labels: Labels) => `e.id, e.kind, e.epistemic, e.state, t.
   (SELECT n.id FROM sophia.mission_entries n WHERE n.project_id = e.project_id AND n.supersedes_entry_id = e.id LIMIT 1) AS superseded_by,
   e.goal_id, e.decision_id, e.source_id, s.sha256, e.ledger_revision, e.observed_at, e.recorded_at, e.changed_at`
 
+const ROOM_ORIGIN = `CASE WHEN e.room_contribution_id IS NOT NULL THEN jsonb_build_object(
+  'projectId', e.project_id, 'contributionId', e.room_contribution_id, 'revision', e.room_contribution_revision,
+  'sourceId', e.source_id, 'sha256', CASE WHEN t.source_id IS NOT NULL THEN e.room_source_sha256 END,
+  'authorId', e.room_author_id, 'authorName', sophia.actor_label(e.project_id,e.room_author_id,c.author_name),
+  'state', CASE WHEN t.source_id IS NOT NULL THEN 'current' ELSE 'unavailable' END) END AS room_origin`
+
 /** The two entry reads of a ledger, by name, as the fixed reader names them too. */
 type EntrySet = 'current' | 'past'
 const ENTRY_SETS: Readonly<Record<EntrySet, { states: string[]; limit: number }>> = {
@@ -262,12 +278,22 @@ async function readEntries(c: pg.PoolClient, reads: Reads, projectId: string, se
     const count = await fixed<{ n: string }>(c, 'count_entries', reads.claim, set)
     return { rows, more: Math.max(0, safeInt(count[0]?.n ?? '0', 'entries') - rows.length) }
   }
-  const { labels } = reads
+  const { labels, roomOrigins } = reads
   const { states, limit } = ENTRY_SETS[set]
+  const roomJoin = roomOrigins
+    ? 'LEFT JOIN sophia.contributions c ON (c.project_id,c.id) = (e.project_id,e.room_contribution_id)'
+    : ''
+  const sourceScope = roomOrigins
+    ? `AND (e.room_contribution_id IS NULL OR (
+          e.state = 'current' AND c.state = 'current' AND c.revision = e.room_contribution_revision
+          AND c.actor_id = e.room_author_id AND c.source_id = s.id
+          AND s.scope = 'project' AND s.eligible AND s.state = 'ready' AND s.sha256 = e.room_source_sha256))`
+    : ''
   const { rows } = await c.query<EntryRow>(
     // LEFT JOINs: a withdrawn note's source is deleted and hidden by RLS, and its tombstone still belongs in history.
-    `SELECT * FROM (SELECT ${entryColumns(labels)} FROM sophia.mission_entries e
-        LEFT JOIN sophia.source_objects s ON s.project_id = e.project_id AND s.id = e.source_id
+    `SELECT * FROM (SELECT ${entryColumns(labels)}${roomOrigins ? `, ${ROOM_ORIGIN}` : ''} FROM sophia.mission_entries e
+        ${roomJoin}
+        LEFT JOIN sophia.source_objects s ON s.project_id = e.project_id AND s.id = e.source_id ${sourceScope}
         LEFT JOIN sophia.source_texts t ON t.project_id = s.project_id AND t.source_id = s.id
        WHERE e.project_id = $1 AND e.state = ANY($2)
        ORDER BY e.recorded_at DESC, e.id DESC LIMIT ${String(limit)}) latest
@@ -275,7 +301,7 @@ async function readEntries(c: pg.PoolClient, reads: Reads, projectId: string, se
     [projectId, states],
   )
   const { rows: count } = await c.query<{ n: string }>(
-    `SELECT count(*) AS n FROM sophia.mission_entries WHERE project_id = $1 AND state = ANY($2)`,
+    `SELECT count(*) AS n FROM sophia.mission_entries e WHERE e.project_id = $1 AND e.state = ANY($2)`,
     [projectId, states],
   )
   return { rows, more: Math.max(0, safeInt(count[0]?.n ?? '0', 'entries') - rows.length) }
@@ -302,7 +328,8 @@ function toEntry(r: EntryRow, names: boolean): MissionEntry {
     goalId: r.goal_id,
     decisionId: r.decision_id,
     sourceId: r.source_id,
-    sha256: withdrawn ? null : r.sha256,
+    sha256: withdrawn || (r.room_origin && r.body === null) ? null : r.sha256,
+    ...(r.room_origin && { roomOrigin: { ...r.room_origin, authorName: names ? r.room_origin.authorName : null } }),
     ledgerRevision: safeInt(r.ledger_revision, 'entry.ledgerRevision'),
     observedAt: iso(r.observed_at),
     recordedAt: iso(r.recorded_at),
@@ -460,12 +487,19 @@ async function readLedger(c: pg.PoolClient, reads: Reads, projectId: string, mis
  * The mission context for one reader. Call inside withActor(..., "read"): RLS limits every table to the reader's
  * projects, so a non-member gets `null`.
  */
-export function readMissionContext(
+export async function readMissionContext(
   c: pg.PoolClient,
   projectId: string,
   reader: MissionReader,
 ): Promise<MissionContext | null> {
-  return missionContext(c, { labels: 'api' }, projectId, reader)
+  const roomOrigins = reader.channel === 'studio' && reader.roomOrigins === true
+  if (roomOrigins) {
+    await requireRoomMissionSupport(c)
+    await c.query("SELECT set_config('sophia.mission_room_origins','1',true)")
+  }
+  const context = await missionContext(c, { labels: 'api', roomOrigins }, projectId, reader)
+  if (roomOrigins) await c.query("SELECT set_config('sophia.mission_room_origins','',true)")
+  return context
 }
 
 /**

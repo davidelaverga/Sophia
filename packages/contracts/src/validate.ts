@@ -76,6 +76,11 @@ import {
   validateDesignRetryReceipt,
   validateNativeStaticDesignPreflight,
   validateNativeStaticDesignReceipt,
+  validateNativeInteractiveExploreSession,
+  validateInteractiveWorkAvailability,
+  validateManagedExploreFeedbackPreviewPermit,
+  validateManagedExploreFeedback,
+  validateManagedExploreFeedbackList,
   validateNativeStaticDesignFeedback,
   validateNativeStaticDesignFeedbackList,
   validateNativeStaticDesignRevisionPreflight,
@@ -89,6 +94,7 @@ import {
   validateProjectTask,
   validateProjectTaskList,
   validateProjectNativeResourcePage,
+  validateCreativeFlowResourceView,
   validatePersonalAnswerReceipt,
   validatePersonalAnswerDecisionList,
   validatePersonalAnswerControlReceipt,
@@ -124,6 +130,14 @@ function parser<T>(schema: string, validate: ValidateFunction<T>): (value: unkno
 }
 
 export const parseSnapshot = parser('Snapshot', validateSnapshot)
+export const parseInteractiveWorkAvailability = parser(
+  'InteractiveWorkAvailability',
+  validateInteractiveWorkAvailability,
+)
+export const parseNativeInteractiveExploreSession = parser(
+  'NativeInteractiveExploreSession',
+  validateNativeInteractiveExploreSession,
+)
 export const parseReceipt = parser('Receipt', validateReceipt)
 export const parseProjectCreated = parser('ProjectCreated', validateProjectCreated)
 export const parseProjectRenamed = parser('ProjectRenamed', validateProjectRenamed)
@@ -216,6 +230,7 @@ export const parseNativeStaticDesignReceipt = parser('NativeStaticDesignReceipt'
  * and order, nextCursor against complete) is left to the consumer that reads it.
  */
 export const parseProjectNativeResourcePage = parser('ProjectNativeResourcePage', validateProjectNativeResourcePage)
+export const parseCreativeFlowResourceView = parser('CreativeFlowResourceView', validateCreativeFlowResourceView)
 /**
  * A Personal Answer receipt (A53): the decision its own send, retry or cancel made. Tolerant like the rest; the pairing
  * of the operation with its decision's operation is left to the consumer.
@@ -260,6 +275,13 @@ export function parseFrame(value: unknown): Event | CursorAdvance {
 export function isCursorAdvance(frame: Event | CursorAdvance): frame is CursorAdvance {
   return frame.type === 'cursor.advanced'
 }
+
+export const parseManagedExploreFeedbackPreviewPermit = parser(
+  'ManagedExploreFeedbackPreviewPermit',
+  validateManagedExploreFeedbackPreviewPermit,
+)
+export const parseManagedExploreFeedback = parser('ManagedExploreFeedback', validateManagedExploreFeedback)
+export const parseManagedExploreFeedbackList = parser('ManagedExploreFeedbackList', validateManagedExploreFeedbackList)
 
 export const parseNativeStaticDesignFeedback = parser('NativeStaticDesignFeedback', validateNativeStaticDesignFeedback)
 export const parseNativeStaticDesignFeedbackList = parser(

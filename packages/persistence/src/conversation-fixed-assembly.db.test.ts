@@ -26,6 +26,8 @@ import {
   previewMissionWithdrawal,
   proposeMissionChange,
   recordMissionEntry,
+  saveRoomMissionEntry,
+  submitContribution,
   sendConversationMessage,
   shownReach,
   startConversation,
@@ -57,8 +59,8 @@ interface World {
   worker: pg.Pool
 }
 
-async function open(assembler: boolean): Promise<World> {
-  const db = await createTestDatabase(undefined, { assembler })
+async function open(assembler: boolean, throughMigration?: string): Promise<World> {
+  const db = await createTestDatabase(undefined, { assembler, ...(throughMigration && { throughMigration }) })
   return {
     db,
     owner: new pg.Pool({ connectionString: db.ownerUrl, max: 2 }),
@@ -319,6 +321,340 @@ async function read(c: pg.PoolClient, sql: string, args: unknown[]) {
   }
 }
 
+it('passes the fixed operator check on the prior release without an A87 policy', async () => {
+  const w = await open(false, '0158')
+  try {
+    await cutover(w)
+    await enable(w)
+    assert.deepEqual(await holds(w, FIXED_CHECK), [])
+  } finally {
+    await close(w)
+  }
+})
+
+it('A103 preserves the prior A96 catalog and both checks require the complete projection', async (t) => {
+  // Start at the reviewed A96/A97 catalog. The A103 migration is independent of the later precision edit.
+  const w = await open(false, '0179')
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const login = 'sophia_unadmitted_fixture_login'
+  const loginBaseline = await holds(w, LOGIN_CHECK, [login])
+  assert.ok(loginBaseline.length > 0 && !loginBaseline.some((hold) => hold.startsWith('semantic:')))
+  assert.deepEqual(await holds(w, FIXED_CHECK), [])
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const inspect = async (gate: string, args: string[] = []) =>
+      (await c.query<{ what: string }>(gate, args)).rows.map(({ what }) => what)
+    const fn = 'sophia.interactive_work_packet(uuid,uuid)'
+    const previous = await c.query<{ definition: string }>(
+      'SELECT pg_get_functiondef($1::regprocedure) AS definition',
+      [fn],
+    )
+    await c.query(
+      readFileSync(
+        new URL('../../../db/migrations/0186_interactive_work_revision_projection.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    assert.deepEqual(await inspect(FIXED_CHECK), [])
+    assert.deepEqual(await inspect(LOGIN_CHECK, [login]), loginBaseline)
+    for (const [sql, expected] of [
+      [previous.rows[0]!.definition, 'semantic: function definition or owner changed: ' + fn],
+      [
+        'ALTER TABLE sophia.interactive_work_questions DROP COLUMN projection_revision',
+        'semantic: scoped Work columns changed: interactive_work_questions',
+      ],
+      [
+        'ALTER TABLE sophia.interactive_work_questions ALTER COLUMN projection_revision SET DEFAULT 1',
+        'semantic: scoped Work columns changed: interactive_work_questions',
+      ],
+      [
+        'ALTER TABLE sophia.interactive_work_questions DROP CONSTRAINT interactive_work_questions_projection_revision_check',
+        'semantic: scoped Work constraints changed: interactive_work_questions',
+      ],
+      ['GRANT EXECUTE ON FUNCTION ' + fn + ' TO PUBLIC', 'required: function ACL changed: ' + fn + ' / PUBLIC'],
+    ] as const) {
+      await c.query('BEGIN')
+      try {
+        await c.query(sql)
+        assert.ok((await inspect(FIXED_CHECK)).includes(expected), 'fixed: ' + expected)
+        assert.ok((await inspect(LOGIN_CHECK, [login])).includes(expected), 'login: ' + expected)
+      } finally {
+        await c.query('ROLLBACK')
+      }
+      assert.deepEqual(await inspect(FIXED_CHECK), [])
+      assert.deepEqual(await inspect(LOGIN_CHECK, [login]), loginBaseline)
+    }
+  } finally {
+    c.release()
+  }
+})
+
+const PRECISION_CATALOG_HOLD = 'semantic: mapped precision catalog incomplete or changed'
+const PRECISION_READBACK = [
+  'sophia.managed_explore_verified_package(sophia.managed_explore_versions,uuid)',
+  'sophia.managed_explore_version_entry(sophia.managed_explore_versions,uuid)',
+].map((fn) => 'semantic: function definition or owner changed: ' + fn)
+const UNADMITTED_GATE_LOGIN = 'sophia_unadmitted_precision_fixture'
+
+async function activationGateHolds(c: pg.PoolClient) {
+  const fixed = await c.query<{ what: string }>(FIXED_CHECK)
+  const login = await c.query<{ what: string }>(LOGIN_CHECK, [UNADMITTED_GATE_LOGIN])
+  return [fixed.rows.map(({ what }) => what).toSorted(), login.rows.map(({ what }) => what).toSorted()]
+}
+
+const CREATIVE_FLOW_EXECUTION = [
+  'sophia.conversation_delivery_ineligible(sophia.outbox)',
+  'sophia.conversation_execution_claim(uuid,uuid,text,bigint)',
+  'sophia.conversation_execution_go(uuid,uuid,text,bigint)',
+  'sophia.runtime_conversation_reserve(bytea,text,text,jsonb)',
+] as const
+const EXECUTION_DEFINITION_HOLD = 'semantic: function definition or owner changed: '
+const CREATIVE_FLOW_HELPER = 'sophia.creative_flow_check_work_command(sophia.runtime_commands,uuid)'
+
+async function functionDefinitions(c: pg.PoolClient, signatures: readonly string[]) {
+  const { rows } = await c.query<{ signature: string; definition: string }>(
+    'SELECT f AS signature,pg_get_functiondef(f::regprocedure) AS definition FROM unnest($1::text[]) f ORDER BY f',
+    [signatures],
+  )
+  return rows
+}
+
+async function assertActivationMutation(c: pg.PoolClient, baseline: string[][], sql: string, expected: string) {
+  await c.query('BEGIN')
+  try {
+    await c.query(sql)
+    for (const [index, reasons] of (await activationGateHolds(c)).entries())
+      assert.ok(
+        reasons.includes(expected),
+        `${index === 0 ? 'fixed' : 'login'}: ${expected}. Observed ${reasons.join(', ')}`,
+      )
+  } finally {
+    await c.query('ROLLBACK')
+  }
+  assert.deepEqual(await activationGateHolds(c), baseline)
+}
+
+it('keeps the historical holds and only qualifies the complete 0193 Work installation', async (t) => {
+  const w = await open(false, '0186')
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const historical = await activationGateHolds(c)
+    assert.deepEqual(historical[0], [])
+    assert.ok(historical[1]?.length && historical[1].every((hold) => !hold.startsWith('semantic:')))
+    const old = await functionDefinitions(c, CREATIVE_FLOW_EXECUTION)
+    const files = [
+      '0187_creative_flow_owner_ask.sql',
+      '0188_creative_flow_resource_selection.sql',
+      '0189_knowledge_only_source_bound_work.sql',
+      '0190_creative_flow_simulated_work_ask.sql',
+      '0191_creative_flow_combined_work.sql',
+      '0192_creative_flow_authority_after_wait.sql',
+    ]
+    for (const file of files) {
+      await c.query(readFileSync(new URL(`../../../db/migrations/${file}`, import.meta.url), 'utf8'))
+      const actual = await activationGateHolds(c)
+      for (const name of CREATIVE_FLOW_EXECUTION.slice(1, 3)) {
+        const expected = EXECUTION_DEFINITION_HOLD + name
+        assert.ok(
+          actual.every((rows) => rows.includes(expected)),
+          file + ': ' + name,
+        )
+      }
+    }
+    const beforePostWrite = await functionDefinitions(c, CREATIVE_FLOW_EXECUTION.slice(1, 3))
+    await c.query(
+      readFileSync(
+        new URL('../../../db/migrations/0193_creative_flow_execution_postwrite_fence.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    assert.deepEqual(await activationGateHolds(c), historical)
+    for (const { signature, definition } of [...old, ...beforePostWrite])
+      await assertActivationMutation(c, historical, definition, EXECUTION_DEFINITION_HOLD + signature)
+  } finally {
+    c.release(true)
+  }
+})
+
+it('holds tampering in every Work boundary, its helper authority, and its guarded relations and triggers', async (t) => {
+  const w = await open(false)
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const baseline = await activationGateHolds(c)
+    assert.deepEqual(baseline[0], [])
+    const installed = await functionDefinitions(c, CREATIVE_FLOW_EXECUTION)
+    assert.equal(installed.length, CREATIVE_FLOW_EXECUTION.length)
+    for (const { signature, definition } of installed) {
+      const tampered = definition.replace('AS $function$', 'AS $function$ -- changed body')
+      assert.notEqual(tampered, definition)
+      await assertActivationMutation(c, baseline, tampered, EXECUTION_DEFINITION_HOLD + signature)
+    }
+    const cases = [
+      [`DROP FUNCTION ${CREATIVE_FLOW_HELPER}`, EXECUTION_DEFINITION_HOLD + CREATIVE_FLOW_HELPER],
+      [
+        `ALTER FUNCTION ${CREATIVE_FLOW_HELPER} OWNER TO sophia_worker`,
+        EXECUTION_DEFINITION_HOLD + CREATIVE_FLOW_HELPER,
+      ],
+      [
+        `GRANT EXECUTE ON FUNCTION ${CREATIVE_FLOW_HELPER} TO PUBLIC`,
+        `required: function ACL changed: ${CREATIVE_FLOW_HELPER} / PUBLIC`,
+      ],
+      [
+        'REVOKE EXECUTE ON FUNCTION sophia.runtime_conversation_reserve(bytea,text,text,jsonb) FROM sophia_api',
+        'required: function ACL changed: sophia.runtime_conversation_reserve(bytea,text,text,jsonb) / sophia_api',
+      ],
+      [
+        'ALTER TABLE sophia.creative_flow_private_executors RENAME TO partial_private_executors',
+        'semantic: Creative Flow scoped storage or authority changed: creative_flow_private_executors',
+      ],
+      [
+        'GRANT SELECT ON sophia.creative_flow_operations TO sophia_worker',
+        'semantic: Creative Flow scoped storage or authority changed: creative_flow_operations',
+      ],
+      [
+        'ALTER TABLE sophia.creative_flow_resource_selections DISABLE TRIGGER ALL',
+        'semantic: Creative Flow scoped storage or authority changed: creative_flow_resource_selections',
+      ],
+      [
+        'DROP INDEX sophia.conversation_grants_current',
+        'semantic: Creative Flow index changed: conversation_grants.conversation_grants_current',
+      ],
+      [
+        'ALTER FUNCTION sophia.conversation_ledger_kept() SET statement_timeout=1000',
+        EXECUTION_DEFINITION_HOLD + 'sophia.conversation_ledger_kept()',
+      ],
+      [
+        'ALTER TABLE sophia.conversation_dispatch_provenance DISABLE TRIGGER creative_flow_simulation_dispatch',
+        'semantic: Creative Flow trigger set changed: conversation_dispatch_provenance.creative_flow_simulation_dispatch',
+      ],
+      [
+        'CREATE TRIGGER extra_work_reserve AFTER UPDATE ON sophia.conversation_reservations ' +
+          'FOR EACH ROW EXECUTE FUNCTION sophia.creative_flow_note_simulation_reservation()',
+        'semantic: Creative Flow trigger set changed: conversation_reservations.extra_work_reserve',
+      ],
+    ] as const
+    for (const [sql, expected] of cases) await assertActivationMutation(c, baseline, sql, expected)
+  } finally {
+    c.release(true)
+  }
+})
+
+it('A98 preserves the pre-precision holds and qualifies only the complete mapped catalog', async (t) => {
+  const w = await open(false, '0179')
+  t.after(() => close(w))
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const historical = await activationGateHolds(c)
+    assert.ok(historical.every((rows) => rows.length > 0 && rows.every((hold) => !hold.includes('managed_explore'))))
+    const partial = historical.map((rows) => [...rows, ...PRECISION_READBACK, PRECISION_CATALOG_HOLD].toSorted())
+    const checkpoints = [
+      ['0180_native_explore_precision_edit.sql', partial],
+      ['0181_interactive_work_passage_post_labels.sql', partial],
+      ['0182_native_explore_precision_summary.sql', partial],
+      ['0183_native_finch_precision_map.sql', historical],
+      ['0184_native_precision_question_preflight.sql', historical],
+      ['0185_founder_build_precision_transfer.sql', historical],
+      ['0186_interactive_work_revision_projection.sql', historical],
+    ] as const
+    t.diagnostic(
+      JSON.stringify({ migration: '0179', fixedHolds: historical[0]?.length, loginHolds: historical[1]?.length }),
+    )
+    for (const [file, expected] of checkpoints) {
+      await c.query(readFileSync(new URL(`../../../db/migrations/${file}`, import.meta.url), 'utf8'))
+      const actual = await activationGateHolds(c)
+      assert.deepEqual(actual, expected, file)
+      t.diagnostic(JSON.stringify({ migration: file, fixedHolds: actual[0]?.length, loginHolds: actual[1]?.length }))
+    }
+  } finally {
+    c.release()
+  }
+})
+
+it('A98 and A103 hold drift, mixed footprints and extra authority independently', async (t) => {
+  const w = await open(false)
+  t.after(() => close(w))
+  const c = await w.owner.connect()
+  const map = 'sophia.managed_explore_precision_maps'
+  const binding =
+    'sophia.managed_explore_precision_binding(sophia.managed_explore_versions,sophia.managed_explore_source_packages)'
+  const runtime = 'sophia.runtime_native_interactive_revision_result(bytea,text,text,jsonb,bytea,bytea,jsonb)'
+  const packet = 'sophia.interactive_work_packet(uuid,uuid)'
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const baseline = await activationGateHolds(c)
+    assert.ok(baseline.every((rows) => !rows.some((hold) => hold.includes('mapped precision catalog'))))
+    const previousReaders = readFileSync(
+      new URL('../../../db/migrations/0174_native_interactive_revision_result.sql', import.meta.url),
+      'utf8',
+    ).match(/^CREATE OR REPLACE FUNCTION sophia\.managed_explore_(version_entry|verified_package)\([\s\S]*?^\$\$;/gm)
+    assert.ok(previousReaders)
+    assert.equal(previousReaders.length, 2)
+    const cases = [
+      ['historical readers with mapped storage', previousReaders.join('\n')],
+      [
+        'unknown reader',
+        'ALTER FUNCTION sophia.managed_explore_version_entry(sophia.managed_explore_versions,uuid) SET statement_timeout=1000',
+      ],
+      ['transitive helper', `ALTER FUNCTION ${binding} SET statement_timeout=1000`],
+      ['helper owner', `ALTER FUNCTION ${binding} OWNER TO sophia_worker`],
+      ['helper public grant', `GRANT EXECUTE ON FUNCTION ${binding} TO PUBLIC`],
+      ['missing API grant', `REVOKE EXECUTE ON FUNCTION ${runtime} FROM sophia_api`],
+      ['missing map', `ALTER TABLE ${map} RENAME TO partial_managed_explore_precision_maps`],
+      ['shape', `ALTER TABLE ${map} ALTER COLUMN mapping DROP NOT NULL`],
+      [
+        'map foreign key',
+        `ALTER TABLE ${map} DROP CONSTRAINT managed_explore_precision_map_project_id_session_id_versio_fkey`,
+      ],
+      ['RLS', `ALTER TABLE ${map} DISABLE ROW LEVEL SECURITY`],
+      ['extra map grant', `GRANT SELECT ON ${map} TO sophia_worker`],
+      ['extra map column grant', `GRANT SELECT(mapping) ON ${map} TO sophia_worker`],
+      ['map immutability', `ALTER TABLE ${map} DISABLE TRIGGER managed_explore_precision_map_immutable`],
+      [
+        'version immutability',
+        'ALTER TABLE sophia.managed_explore_versions DISABLE TRIGGER managed_explore_native_version_immutable',
+      ],
+      [
+        'A103 packet',
+        `ALTER FUNCTION ${packet} SET statement_timeout=1000`,
+        'semantic: function definition or owner changed: ' + packet,
+      ],
+    ] as const
+    for (const [label, sql, otherHold] of cases) {
+      await c.query('BEGIN')
+      try {
+        await c.query(sql)
+        const actual = await activationGateHolds(c)
+        actual.forEach((rows, index) => {
+          assert.ok(rows.includes(otherHold ?? PRECISION_CATALOG_HOLD), label)
+          assert.ok(
+            (baseline[index] ?? []).every((hold) => rows.includes(hold)),
+            label + ' preserved prior holds',
+          )
+          assert.equal(rows.includes(PRECISION_CATALOG_HOLD), otherHold === undefined, label)
+        })
+        t.diagnostic(JSON.stringify({ drift: label, fixedHolds: actual[0]?.length, loginHolds: actual[1]?.length }))
+      } finally {
+        await c.query('ROLLBACK')
+      }
+    }
+    assert.deepEqual(await activationGateHolds(c), baseline)
+  } finally {
+    c.release()
+  }
+})
+
 describe('0084 installed and not enabled: OFF', () => {
   let w: World
   before(async () => {
@@ -365,6 +701,18 @@ describe('0084: the same records render the same context through the login route
     assert.ok(w.db.assemblerUrl && w.db.assemblerRole)
     const projectId = await project(w)
     await ledger(w, projectId)
+    const message = await withActor(w.api, B, 'write', (c) =>
+      submitContribution(c, projectId, randomUUID(), {
+        intent: 'discuss',
+        text: 'The exact Room citation stays out of automatic mission context.',
+        source: null,
+        threadId: null,
+        artifactVersionId: null,
+      }),
+    )
+    const saved = await withActor(w.api, E, 'write', (c) =>
+      saveRoomMissionEntry(c, projectId, message.contributionId, randomUUID(), { expectedRevision: 1 }),
+    )
     const s = await ask(w, projectId)
     const { k, viaLogin } = await asLogin(w.db.assemblerUrl, async (login) => {
       const claimed = await claimAs(login, s.replyId, true)
@@ -394,12 +742,14 @@ describe('0084: the same records render the same context through the login route
     // The decided list and the history are read too (the rejected proposal, the withdrawn note's place, not its text).
     const ctx = await asWorker(w, async (c) => {
       const b = await begin(c, k, false)
+      await c.query("SELECT set_config('sophia.mission_room_origins','1',true)")
       const m = await readMissionContextFixed(c, k, b.projectId, { actorId: b.askedBy, channel: 'studio' })
       await c.query('ROLLBACK')
       return m
     })
     assert.ok(ctx?.decided.some((d) => d.state === 'rejected' && d.statement === 'Drop the list view'))
     assert.ok(ctx?.history.some((h) => h.state === 'withdrawn' && h.text === null))
+    assert.ok(!ctx?.entries.some((note) => note.id === saved.entryId))
     assert.ok(!viaFixed.text.includes('Old guess'))
   })
 })
@@ -436,7 +786,7 @@ describe('0084 enabled: the fixed mode end to end, and every boundary at the wor
       assert.ok(!body.includes(secret), 'no database credential reaches the runtime')
   })
 
-  it('both gates hold a mixed legacy/A80 compiler, changed scoped storage and definitions, and extra authority', async () => {
+  it('both gates hold mixed compiler baselines, changed scoped storage and definitions, and extra authority', async () => {
     const beginFn = 'sophia.conversation_assembly_begin(uuid,integer,uuid)'
     const packetFn = 'sophia.static_design_work_packet(uuid,uuid)'
     const c = await w.owner.connect()
@@ -453,13 +803,44 @@ describe('0084 enabled: the fixed mode end to end, and every boundary at the wor
       const definition = (
         await c.query<{ definition: string }>('SELECT pg_get_functiondef($1::regprocedure) AS definition', [beginFn])
       ).rows[0]!.definition
-      const legacy = definition.replaceAll(
+      const a80 = definition.replaceAll(
+        / AND NOT EXISTS\(SELECT 1 FROM sophia\.interactive_work_questions q\n  WHERE q\.project_id=r\.project_id AND q\.reply_id=conversation_messages\.reply_id\)/g,
+        '',
+      )
+      assert.equal(createHash('md5').update(a80).digest('hex'), 'ca8717d6f0437ec78e0762b01c7968a3')
+      const legacy = a80.replaceAll(
         / AND NOT EXISTS\(SELECT 1 FROM sophia\.static_design_work_questions q\n  WHERE q\.project_id=r\.project_id AND q\.reply_id=conversation_messages\.reply_id\)/g,
         '',
       )
       assert.equal(createHash('md5').update(legacy).digest('hex'), '2dcfc3e89145bfd589bcad27ace97d2c')
+      const oldEgress = readFileSync(
+        new URL('../../../db/migrations/0177_interactive_work_questions.sql', import.meta.url),
+        'utf8',
+      ).match(/^CREATE FUNCTION sophia\.interactive_work_egress_current\([\s\S]*?^\$\$;/m)?.[0]
+      assert.ok(oldEgress, 'original statement-time egress function')
       const cases = [
         [legacy, 'semantic: function definition or owner changed: ' + beginFn],
+        [a80, 'semantic: function definition or owner changed: ' + beginFn],
+        [
+          oldEgress.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION'),
+          'semantic: function definition or owner changed: sophia.interactive_work_egress_current(sophia.interactive_work_egress)',
+        ],
+        [
+          'ALTER TABLE sophia.interactive_work_questions DROP COLUMN observed_at',
+          'semantic: scoped Work columns changed: interactive_work_questions',
+        ],
+        [
+          'ALTER TABLE sophia.interactive_work_egress DISABLE TRIGGER interactive_work_egress_terms',
+          'semantic: trigger registration or enabled state changed: interactive_work_egress.interactive_work_egress_terms',
+        ],
+        [
+          'GRANT EXECUTE ON FUNCTION sophia.interactive_work_packet(uuid,uuid) TO PUBLIC',
+          'required: function ACL changed: sophia.interactive_work_packet(uuid,uuid) / PUBLIC',
+        ],
+        [
+          'ALTER FUNCTION sophia.native_interactive_result_lineage_visible(sophia.native_interactive_runs,jsonb) SET statement_timeout=1000',
+          'semantic: function definition or owner changed: sophia.native_interactive_result_lineage_visible(sophia.native_interactive_runs,jsonb)',
+        ],
         [
           'ALTER FUNCTION ' + packetFn + ' SET statement_timeout = 1000',
           'semantic: function definition or owner changed: ' + packetFn,
@@ -521,6 +902,39 @@ describe('0084 enabled: the fixed mode end to end, and every boundary at the wor
         assert.deepEqual(await inspect(FIXED_CHECK), [])
         assert.deepEqual(await inspect(LOGIN_CHECK, [loginName]), loginBaseline)
       }
+    } finally {
+      c.release(true)
+    }
+  })
+
+  it('pins the A87 Room reference policy without changing the fixed entry and count readers', async () => {
+    const policy = 'mission_room_reference_read ON sophia.mission_entries'
+    const login = 'sophia_unadmitted_fixture_login'
+    const c = await w.owner.connect()
+    try {
+      await c.query('SET search_path=pg_catalog')
+      const inspect = async (gate: string, args: string[] = []) =>
+        (await c.query<{ what: string }>(gate, args)).rows.map(({ what }) => what)
+      assert.deepEqual(await inspect(FIXED_CHECK), [])
+      assert.ok(!(await inspect(LOGIN_CHECK, [login])).some((hold) => hold.startsWith('semantic:')))
+      for (const statement of [`ALTER POLICY ${policy} USING(true)`, `DROP POLICY ${policy}`]) {
+        await c.query('BEGIN')
+        try {
+          await c.query(statement)
+          assert.ok((await inspect(FIXED_CHECK)).includes('semantic: read policies changed'))
+          assert.ok((await inspect(LOGIN_CHECK, [login])).includes('semantic: read policies changed'))
+        } finally {
+          await c.query('ROLLBACK')
+        }
+      }
+      await c.query('BEGIN')
+      try {
+        await c.query('DROP FUNCTION sophia.save_room_mission_entry(uuid,uuid,bigint,text)')
+        assert.ok((await inspect(FIXED_CHECK)).includes('semantic: Room support footprint is incomplete'))
+      } finally {
+        await c.query('ROLLBACK')
+      }
+      assert.deepEqual(await inspect(FIXED_CHECK), [])
     } finally {
       c.release(true)
     }

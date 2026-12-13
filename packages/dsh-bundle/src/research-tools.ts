@@ -26,7 +26,12 @@ import type { JinaReader } from './source-jina.js'
 import type { TavilySearch } from './source-tavily.js'
 import { TransportError } from './transport.js'
 import type { ServiceTransport } from './transport.js'
-import type { ResearchRender, ResearchSourcePage, ResearchTaskContext } from './runtime-wire-types.generated.js'
+import type {
+  ResearchRender,
+  ResearchSourcePage,
+  ResearchSubmitRequest,
+  ResearchTaskContext,
+} from './runtime-wire-types.generated.js'
 
 /** The attempt and native session a research tool works for. */
 export interface ResearchSession {
@@ -88,8 +93,10 @@ const UNCHECKED =
   'The private inputs could not all be checked, so no web search runs for this task. Work from the inputs, the ' +
   'pages you already read and the URLs the person gave, and say so in the limitations.'
 
-/** What the bridge keeps per attempt: the roster, the inputs, the guard once built, and what each stored source is. */
+/** The bridge's task context for one attempt and native session. */
 interface AttemptCache {
+  /** Undefined before the first task read. Null means task context returned conflicting identities. */
+  taskId?: string | null
   roster: RosterMember[]
   inputs: Set<string>
   /** The disclosure guard over the whole private context; null until it was built from every page of it. */
@@ -125,6 +132,16 @@ const MESSAGES: Readonly<Record<string, string>> = {
 const NOTES_REJECTED =
   'Not published: your changeNote or retainedNote disagrees with what changed (see problems and sections). Submit ' +
   'again with notes that match; if they still disagree, the report is published with notes written from the facts.'
+
+const UNVERIFIED_TASK = {
+  code: 'unverified_task',
+  message: 'The research task could not be verified for this session.',
+}
+
+const UNVERIFIED_SUBMISSION = {
+  code: 'unverified_submission',
+  message: 'The research submission could not be verified. Check the task before retrying.',
+}
 
 /** What a render's state asks of the model next. */
 function renderNote(state: ResearchRender['state']): string {
@@ -213,11 +230,13 @@ function taskView(context: ResearchTaskContext) {
 
 export function researchTools(deps: ResearchToolDeps): ToolDefinition[] {
   const caches = new Map<string, AttemptCache>()
+  const cacheKey = (session: ResearchSession) => JSON.stringify([session.attemptId, session.nativeSessionId])
   const cacheOf = (session: ResearchSession): AttemptCache => {
-    let cache = caches.get(session.attemptId)
+    const key = cacheKey(session)
+    let cache = caches.get(key)
     if (!cache) {
       cache = { roster: [], inputs: new Set(), guard: null, unchecked: null, kinds: new Map() }
-      caches.set(session.attemptId, cache)
+      caches.set(key, cache)
     }
     return cache
   }
@@ -228,17 +247,55 @@ export function researchTools(deps: ResearchToolDeps): ToolDefinition[] {
   }
   const ids = (session: ResearchSession) => ({ attemptId: session.attemptId, nativeSessionId: session.nativeSessionId })
 
-  /** Read the task and remember its roster and inputs. */
-  async function overview(session: ResearchSession, signal: AbortSignal): Promise<ResearchTaskContext> {
-    const reply = await deps.client.researchContext(ids(session), signal)
-    if (!('question' in reply)) throw new Error('The Sophia service answered the task context with a page.')
+  /** Bind the service's task to the session before keeping the associated roster and inputs. */
+  async function overview(session: ResearchSession, signal: AbortSignal): Promise<ResearchTaskContext | null> {
     const cache = cacheOf(session)
+    const reply = await deps.client.researchContext(ids(session), signal)
+    if (!('question' in reply) || !reply.taskId) return null
+    if (cache.taskId !== undefined && cache.taskId !== reply.taskId) {
+      cache.taskId = null
+      return null
+    }
+    cache.taskId = reply.taskId
     cache.roster = reply.roster.map((m) => ({ name: m.name, email: m.email }))
     for (const input of reply.inputs) {
       cache.inputs.add(input.sourceId)
       cache.kinds.set(input.sourceId, 'admitted_input')
     }
     return reply
+  }
+
+  /** Only a verified receipt for the bound task can close the native turn. */
+  async function submitForTask(
+    session: ResearchSession,
+    fields: Pick<ResearchSubmitRequest, 'result' | 'blocker'>,
+    exec: ToolRunContext,
+  ): Promise<Json> {
+    const key = cacheKey(session)
+    const cache = cacheOf(session)
+    if (cache.taskId === undefined && !(await overview(session, exec.signal))) return UNVERIFIED_SUBMISSION
+    const taskId = cache.taskId
+    if (!taskId || caches.get(key) !== cache) return UNVERIFIED_SUBMISSION
+    const done = await deps.client.researchSubmit({ ...ids(session), callId: callKeyOf(exec.callId), ...fields })
+    if (done.taskId !== taskId || cache.taskId !== taskId || caches.get(key) !== cache) return UNVERIFIED_SUBMISSION
+
+    let note = 'Recorded. The task has ended.'
+    if (fields.result) {
+      if (done.outcome === 'notes_rejected') return asJson({ ...done, note: NOTES_REJECTED })
+      if (
+        done.outcome !== 'published' || done.sha256 !== fields.result.draftSha256 ||
+        !done.artifactId || !done.versionId || !done.versionNumber || !done.sourceId || !done.resultSourceId
+      ) return UNVERIFIED_SUBMISSION
+      const pdf = done.pdf?.state === 'produced' ? ' Its PDF is published with it.' : done.pdf ? ` Published as Markdown only: ${done.pdf.reason ?? 'the PDF was not produced'}.` : ''
+      note = `Published.${pdf} The task has ended; Sophia tells the team.`
+    } else if (done.outcome !== 'blocked' || !done.resultSourceId) {
+      return UNVERIFIED_SUBMISSION
+    }
+    const result = asJson({ ...done, note })
+    caches.delete(key)
+    // The verified terminal receipt has already closed the goal's model allowance.
+    exec.concludeTurn()
+    return result
   }
 
   /**
@@ -266,8 +323,10 @@ export function researchTools(deps: ResearchToolDeps): ToolDefinition[] {
    */
   async function guardFor(session: ResearchSession, signal: AbortSignal): Promise<QueryGuard | null> {
     const cache = cacheOf(session)
+    if (cache.taskId === null) return null
     if (cache.guard || cache.unchecked) return cache.guard
     const task = await overview(session, signal)
+    if (!task) return null
     const privateIds = [...task.inputs.map((i) => i.sourceId), ...(task.base ? [task.base.sourceId] : [])]
     const texts: string[] = []
     let budget = GUARD_TEXT_LIMIT
@@ -281,6 +340,7 @@ export function researchTools(deps: ResearchToolDeps): ToolDefinition[] {
       budget -= text.length
       texts.push(text)
     }
+    if (cache.taskId !== task.taskId) return null
     cache.guard = createQueryGuard({ privateTexts: texts, roster: cache.roster })
     return cache.guard
   }
@@ -340,7 +400,10 @@ export function researchTools(deps: ResearchToolDeps): ToolDefinition[] {
     async execute(args, exec): Promise<Json> {
       const session = sessionOf(exec)
       try {
-        if (args.sourceId === undefined) return asJson(taskView(await overview(session, exec.signal)))
+        if (args.sourceId === undefined) {
+          const task = await overview(session, exec.signal)
+          return task ? asJson(taskView(task)) : UNVERIFIED_TASK
+        }
         const page = await deps.client.researchContext({ ...ids(session), sourceId: args.sourceId, offset: args.offset ?? 0 }, exec.signal)
         if (!('text' in page)) throw new Error('The Sophia service answered a page request with the task.')
         return pageView(session, page)
@@ -636,9 +699,7 @@ export function researchTools(deps: ResearchToolDeps): ToolDefinition[] {
     async execute(args, exec): Promise<Json> {
       const session = sessionOf(exec)
       try {
-        const done = await deps.client.researchSubmit({
-          ...ids(session),
-          callId: callKeyOf(exec.callId),
+        return await submitForTask(session, {
           result: {
             draftSha256: args.draftSha256,
             title: args.title,
@@ -649,11 +710,7 @@ export function researchTools(deps: ResearchToolDeps): ToolDefinition[] {
             ...(args.changeNote ? { changeNote: args.changeNote } : {}),
             ...(args.retainedNote ? { retainedNote: args.retainedNote } : {}),
           },
-        })
-        if (done.outcome === 'notes_rejected') return asJson({ ...done, note: NOTES_REJECTED })
-        caches.delete(session.attemptId)
-        const pdf = done.pdf?.state === 'produced' ? ' Its PDF is published with it.' : done.pdf ? ` Published as Markdown only: ${done.pdf.reason ?? 'the PDF was not produced'}.` : ''
-        return asJson({ ...done, note: `Published.${pdf} The task has ended; Sophia tells the team.` })
+        }, exec)
       } catch (error) {
         if (error instanceof TransportError && error.code === 'invalid_state') return renderRefusal(session, error, null, exec.signal)
         if (error instanceof TransportError) return serviceProblem(error)
@@ -681,13 +738,9 @@ export function researchTools(deps: ResearchToolDeps): ToolDefinition[] {
     async execute(args, exec): Promise<Json> {
       const session = sessionOf(exec)
       try {
-        const done = await deps.client.researchSubmit({
-          ...ids(session),
-          callId: callKeyOf(exec.callId),
+        return await submitForTask(session, {
           blocker: { reason: args.reason, ...(args.remainingWork ? { remainingWork: args.remainingWork } : {}) },
-        })
-        caches.delete(session.attemptId)
-        return asJson({ ...done, note: 'Recorded. The task has ended.' })
+        }, exec)
       } catch (error) {
         if (error instanceof TransportError) return serviceProblem(error)
         throw error

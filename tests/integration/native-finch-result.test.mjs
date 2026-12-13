@@ -1,0 +1,891 @@
+import assert from 'node:assert/strict'
+import { createHash, createHmac, randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { createServer, request } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { after, before, describe, test } from 'node:test'
+import { buildApp } from '../../apps/api/src/app.ts'
+import { createActorVerifier } from '../../apps/api/src/auth.ts'
+import { managedExplorePreviewReader } from '../../apps/api/src/routes/managed-explore.ts'
+import { createPrototypePreviewContentHandler } from '../../apps/api/src/routes/prototype-preview-content.ts'
+import { dispatchOnce } from '../../apps/worker/src/index.ts'
+import { createPool, markManagedExplorePreviewServed } from '../../packages/persistence/src/index.ts'
+import { createTestDatabase, registerRuntime, seedProject } from '../../packages/test-support/src/index.ts'
+import { RUNTIME_DIR, loadRuntimeUnit } from '../../scripts/lib/common.mjs'
+import { parseCordisYaml } from '../../scripts/lib/patch-lint.mjs'
+import { assertRecordedArtifacts, executorClosureDigest, homeLayout, installProfile } from '../../scripts/lib/profile.mjs'
+import { launchRuntime } from '../../scripts/lib/runtime.mjs'
+import { startMockLlm } from '../support/mock-llm.mjs'
+import { sessionEvents } from '../support/native-log.mjs'
+
+const skip = !process.env.SOPHIA_DISPOSABLE_DATABASE_URL && 'needs SOPHIA_DISPOSABLE_DATABASE_URL'
+const unit = loadRuntimeUnit()
+const issuer = 'https://synthetic-installed-finch.invalid/auth/v1'
+const fixtureSecret = 'synthetic-installed-finch-actor-signing-key'
+const studioOrigin = 'https://finch-studio.invalid'
+const previewOrigin = 'https://finch-preview.invalid'
+const admin = randomUUID()
+const author = randomUUID()
+const role = 'sophia-native-interactive-v1'
+const routeId = 'native-interactive-v1'
+const readInput = 'interactive_read_input'
+const submit = 'interactive_submit_finch_b1'
+const route = {
+  provider: 'fixture-finch',
+  model: 'mock-model',
+  reasoningEffort: null,
+  maxTokens: 4096,
+  prices: { input: 1, cacheRead: 0, cacheWrite: 0, output: 2 },
+}
+const resultPath = '/v1/runtime/native-interactive/result'
+const revisionResultPath = '/v1/runtime/native-interactive/revision-result'
+const revisionRole = 'sophia-native-interactive-revision-v1'
+const revisionRouteId = 'native-interactive-revision-v1'
+const revisionSubmit = 'interactive_submit_finch_b2'
+const originalRevisionClosure = 'ea231db6c9821f0a704f2f3a4a48f4d3358d1fab3cd81a1a00b222c4ab68836d'
+const revisionMigrations = readdirSync('db/migrations').filter((name) => /^(0171|0172|0173|0174)_/.test(name)).sort()
+const sha = (text) => createHash('sha256').update(text, 'utf8').digest('hex')
+const digest = (text) => 'sha256:' + sha(text)
+const toolDigest = digest(['sophia.native-interactive-inputs.v1', readInput, submit].join('\n'))
+const revisionToolDigest = digest(['sophia.native-interactive-revision-inputs.v1', readInput, revisionSubmit].join('\n'))
+const legacyDigest = digest(['sophia.native-interactive-inputs.v1', readInput].join('\n'))
+const sandboxDigest = digest('fixture isolated cwd')
+const egressDigest = digest('fixture loopback model')
+const routeDigest = digest(JSON.stringify([
+  'sophia.native-interactive-route.v1', routeId, route.provider, route.model, null, route.maxTokens, 1, 0, 0, 2,
+]))
+const revisionRouteDigest = digest(JSON.stringify([
+  'sophia.native-interactive-route.v1', revisionRouteId, route.provider, route.model, null, route.maxTokens, 1, 0, 0, 2,
+]))
+const evidence = (name) => readFileSync(new URL(
+  '../../apps/api/src/fixtures/finch-explore-source/' + name + '.fixture', import.meta.url,
+), 'utf8')
+const behaviorContract = evidence('behavior-contract.json')
+const testVectors = evidence('test-vectors.json')
+const html = evidence('B1.html').replace('id="ack"', 'id="ack" data-component-id="vessel_response"')
+const revisionHtml = evidence('B2.html').replace('id="vessel-response"', 'id="vessel-response" data-component-id="vessel_response"')
+const lanternFeedback = 'Keep the approved role progression. Rename the shore queue to LANTERN-47.'
+const direction = {
+  label: 'Vessel response first',
+  firstActor: 'Vessel team member',
+  nextStep: 'Acknowledge the finding',
+  rationale: 'Make the receiving role acknowledge the exception before the handoff.',
+  tradeoff: 'Shore waits for vessel acknowledgement.',
+  steps: [
+    { id: 'acknowledge', label: 'Acknowledge the finding', lane: 'vessel' },
+    { id: 'assign', label: 'Assign a shore follow-up', lane: 'shore' },
+  ],
+  edges: [{ from: 'acknowledge', to: 'assign' }],
+}
+const authorized = (sub) => {
+  const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const body = part({ alg: 'HS256' }) + '.' + part({
+    sub, iss: issuer, aud: 'authenticated', role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 600,
+  })
+  return 'Bearer ' + body + '.' + createHmac('sha256', fixtureSecret).update(body).digest('base64url')
+}
+
+function overlay(baseURL, finch, revision) {
+  const rows = parseCordisYaml(readFileSync('packages/dsh-bundle/cordis.patch.yml', 'utf8'))
+  const bridge = rows.flatMap((row) => row.insert ?? []).find((row) => row.id === 'sophia-control-bridge').config
+  return JSON.stringify([
+    { id: 'llm-pi-ai', config: { providers: {
+      [route.provider]: {
+        api: 'openai-completions', apiKeyEnv: 'FIXTURE_FINCH_MODEL',
+        baseURL, models: [{ id: route.model, contextWindow: 32768, maxTokens: route.maxTokens, reasoningEfforts: false }],
+      },
+    } } },
+    { id: 'agent-default-model', config: { provider: route.provider, model: route.model } },
+    { id: 'sophia-control-bridge', config: {
+      ...bridge,
+      routes: { ...bridge.routes, [routeId]: route, ...(revision ? { [revisionRouteId]: route } : {}) },
+      ...(revision ? { interactiveRevision: {
+        executorDigestEnv: 'FIXTURE_FINCH_REVISION_CLOSURE', egressDigest, sandboxDigest,
+      } } : {}),
+      interactive: {
+        executorDigestEnv: 'FIXTURE_FINCH_CLOSURE', egressDigest, sandboxDigest,
+        ...(finch ? { finchB1: { toolDigest, behaviorContract, testVectors } } : {}),
+      },
+    } },
+  ])
+}
+
+async function until(read, label, timeout = 20_000) {
+  const end = Date.now() + timeout
+  for (;;) {
+    const found = await read()
+    if (found) return found
+    assert.ok(Date.now() < end, label)
+    await delay(30)
+  }
+}
+
+/** Forward the installed runtime's exact request body. Test controls only perturb timing or the database. */
+async function runtimeProxy(base, control) {
+  const trace = []
+  const server = createServer((incoming, downstream) => {
+    void (async () => {
+      const chunks = []
+      for await (const chunk of incoming) chunks.push(chunk)
+      const bytes = Buffer.concat(chunks)
+      const path = new URL(incoming.url, base).pathname
+      const isCall = incoming.method === 'POST'
+      const entry = { path, bytes, payload: bytes.length ? JSON.parse(bytes.toString()) : null }
+      if (isCall) trace.push(entry)
+      const send = async (target, payload) => {
+        const headers = { ...incoming.headers, host: new URL(base).host }
+        const body = payload === undefined ? bytes : Buffer.from(JSON.stringify(payload))
+        headers['content-length'] = String(body.length)
+        return new Promise((resolve, reject) => {
+          const upstream = request(new URL(target, base), { method: incoming.method, headers }, (response) => {
+            const responseChunks = []
+            response.on('data', (chunk) => responseChunks.push(chunk))
+            response.on('error', reject)
+            response.on('end', () => resolve({
+              status: response.statusCode, headers: response.headers, body: Buffer.concat(responseChunks),
+            }))
+          })
+          upstream.on('error', reject)
+          upstream.end(body)
+        })
+      }
+      const effect = await control?.(entry, send, trace)
+      if (effect === 'unforwarded') {
+        entry.status = 503
+        downstream.writeHead(503, { 'content-type': 'application/json' }).end('{}')
+        return
+      }
+      const response = await send(incoming.url)
+      entry.status = response.status
+      if (path === resultPath || path === revisionResultPath) entry.reply = JSON.parse(response.body.toString())
+      if (effect === 'drop-ack') downstream.destroy()
+      else downstream.writeHead(response.status, response.headers).end(response.body)
+    })().catch((error) => {
+      downstream.statusCode = 502
+      downstream.end()
+      server.emit('fixture-error', error)
+    })
+  }).listen(0, '127.0.0.1')
+  const errors = []
+  server.on('fixture-error', (error) => errors.push(error))
+  await once(server, 'listening')
+  return {
+    url: 'http://127.0.0.1:' + server.address().port,
+    trace,
+    errors,
+    close: async () => {
+      server.closeAllConnections()
+      await new Promise((resolve) => server.close(resolve))
+    },
+  }
+}
+
+describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL, ordinary worker)', { skip }, () => {
+  let db, owner, worker, apiPool, app, base, scratch, pristine
+  let counter = 0
+  let upgraded
+
+  before(async () => {
+    db = await createTestDatabase(undefined, { assembler: false, throughMigration: '0169' })
+    owner = createPool(db.ownerUrl)
+    worker = createPool(db.workerUrl)
+    apiPool = createPool(db.apiUrl)
+    app = buildApp({
+      pool: apiPool, verifyActor: createActorVerifier({ issuer, audience: 'authenticated', secret: fixtureSecret }),
+      nativeInteractive: true, nativeInteractiveRevision: revisionMigrations.some((name) => name.startsWith('0173_')),
+      managedExplorePreviewOrigin: previewOrigin, corsOrigins: [studioOrigin],
+    })
+    base = await app.listen({ host: '127.0.0.1', port: 0 })
+    scratch = mkdtempSync(join(tmpdir(), 'sophia-installed-finch-'))
+    pristine = homeLayout(join(scratch, 'pristine'))
+    assertRecordedArtifacts(unit, RUNTIME_DIR)
+    installProfile({ unit, runtimeDir: RUNTIME_DIR, layout: pristine })
+  })
+
+  after(async () => {
+    await app?.close()
+    await Promise.all([owner?.end(), worker?.end(), apiPool?.end()])
+    await db?.drop()
+    if (scratch) rmSync(scratch, { recursive: true, force: true })
+  })
+
+  const applyA90 = () => upgraded ??= owner.query(readFileSync('db/migrations/0170_native_finch_result_tool.sql', 'utf8'))
+  let revisionUpgrade
+  const applyRevision = () => revisionUpgrade ??= (async () => {
+    assert.equal(revisionMigrations.length, 4, 'integration requires the exact A92 and A93 migrations')
+    await applyA90()
+    for (const migration of revisionMigrations) await owner.query(readFileSync('db/migrations/' + migration, 'utf8'))
+  })()
+  const sql = async (query, values) => (await owner.query(query, values)).rows
+  const send = async (path, { actor = author, payload, expected = 200, key = randomUUID(), authorization = authorized(actor) } = {}) => {
+    const response = await fetch(new URL(path, base), {
+      method: payload === undefined ? 'GET' : 'POST',
+      headers: { authorization, 'idempotency-key': key, 'content-type': 'application/json' },
+      ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
+    })
+    const body = await response.text()
+    assert.equal(response.status, expected, body)
+    return body ? JSON.parse(body) : null
+  }
+
+  async function briefFor(project, options) {
+    const mission = project + '/mission'
+    const note = await send(mission + '/entries', {
+      actor: admin, expected: 202,
+      payload: { kind: 'blocker', epistemic: 'reported', text: 'Fictional Finch evidence.' },
+    })
+    const directionId = randomUUID()
+    const statement = [
+      'Finch — design a weekly energy exception simulation for the vessel and shore.',
+      ...(options.briefHint ? [options.briefHint] : []),
+      'Finch B1 direction B ' + directionId,
+      'Finch B1 behavior SHA-256 ' + (options.wrongBrief ? sha('different evidence') : sha(behaviorContract)),
+      'Finch B1 vectors SHA-256 ' + sha(testVectors),
+    ].filter((line) => !options.missingPin || !line.startsWith('Finch B1 ' + options.missingPin + ' ')).concat(
+      options.conflictingPin ? ['Finch B1 ' + options.conflictingPin + ' SHA-256 ' + sha('conflicting evidence')] : [],
+    ).join('\n')
+    const proposal = await send(mission + '/proposals', {
+      actor: admin, expected: 202,
+      payload: { kind: 'mission', statement, supportingEntryIds: [note.entryId] },
+    })
+    const decision = await send(mission + '/proposals/' + proposal.decisionId + '/decision', {
+      actor: admin, expected: 202, payload: { decision: 'accept', expectedRevision: proposal.decisionRevision },
+    })
+    const { mission: brief } = await send(mission)
+    return { brief, note, directionId, decision }
+  }
+
+  async function qualify(w, {
+    grantTool = toolDigest, grantClosure = w.closure, expiresAfter = 600,
+    grantPreset = w.preset, pricedRoute = routeDigest, sourceIds = [w.brief.sourceId, w.note.sourceId],
+  } = {}) {
+    const id = randomUUID()
+    const legacy = grantTool === legacyDigest
+    await owner.query(
+      `INSERT INTO sophia.native_interactive_grants(project_id,id,budget_id,actor_id,resource_id,resource_revision,
+       runtime_id,runtime_unit_id,project_grant_revision,project_approval_ref,payer_label,cap_usd,provider,model,
+       bundle,dsh_version,executor_digest,preset_digest,route_digest,sandbox_digest,egress_digest${legacy ? '' : ',tool_digest'},
+       install_evidence_ref,egress_evidence_ref,expires_at)
+       SELECT r.project_id,$2,$3,$4,e.id,e.revision,r.id,r.runtime_unit_id,g.revision,g.approval_ref,'Synthetic Finch payer',
+        0.4,$5,$6,$7,$8,$9,$10,$11,$12,$13${legacy ? '' : ',$15'},'fixture:install:'||$2::uuid,'fixture:egress:'||$2::uuid,
+        clock_timestamp()+$14::double precision*interval '1 second'
+       FROM sophia.runtime_instances r
+       JOIN sophia.executor_resources e ON (e.project_id,e.id)=(r.project_id,r.resource_id)
+       JOIN sophia.research_grants g ON g.project_id=r.project_id WHERE r.id=$1`,
+      [
+        w.runtimeId, id, w.budget, author, route.provider, route.model,
+        unit.sophia_bundle.name + '@' + unit.sophia_bundle.version, unit.dsh.package_version,
+        grantClosure, grantPreset, pricedRoute, sandboxDigest, egressDigest, expiresAfter, ...(legacy ? [] : [grantTool]),
+      ],
+    )
+    for (const sourceId of sourceIds) {
+      await owner.query(
+        `INSERT INTO sophia.native_interactive_source_releases(project_id,grant_id,source_id,source_sha256,release_evidence_ref)
+         SELECT project_id,$2,id,sha256,'fixture:release:'||gen_random_uuid()
+         FROM sophia.source_objects WHERE (project_id,id)=($1,$3)`,
+        [w.projectId, id, sourceId],
+      )
+    }
+    return id
+  }
+
+  async function world(t, options = {}) {
+    if (!options.throughA89) await applyA90()
+    const layout = homeLayout(join(scratch, 'case-' + counter++))
+    cpSync(pristine.root, layout.root, { recursive: true, verbatimSymlinks: true })
+    const llm = await startMockLlm()
+    t.after(() => llm.close())
+    const { projectId } = await seedProject(db.ownerUrl, { admin, editors: [author] })
+    const { runtimeId, token } = await registerRuntime(db.ownerUrl, { projectId, admin, runtimeUnitId: unit.id })
+    const project = '/api/v1/projects/' + projectId
+    const sources = await briefFor(project, options)
+    const budget = randomUUID()
+    await owner.query("SELECT sophia.set_research_grant($1,'enabled',5,20,'web-pilot-v1','approval:synthetic-finch-installed')", [projectId])
+    await owner.query(
+      `INSERT INTO sophia.native_interactive_budgets(id,project_id,payer_ref,provider_budget_ref,hard_limit_evidence_ref,cap_usd)
+       VALUES($1,$2,'fixture:installed-finch-payer','fixture:budget:'||$1::uuid,'fixture:hard-limit:'||$1::uuid,0.6)`,
+      [budget, projectId],
+    )
+    const enabled = options.finch !== false
+    const selected = overlay(llm.baseURL, enabled, options.revision)
+    const closure = (await executorClosureDigest({ unit, runtimeDir: RUNTIME_DIR, layout, overlays: [selected] })).digest
+    const legacyClosure = options.compareClosure || options.wrongPin
+      ? (await executorClosureDigest({
+          unit, runtimeDir: RUNTIME_DIR, layout, overlays: [overlay(llm.baseURL, false)],
+        })).digest
+      : undefined
+    // The identity-only DSH preset uses its resolved registry document as issued by the installed bundle.
+    // Read the measured base from the deterministic policy and the document shape already pinned in the installer.
+    const nativeTools = enabled ? [readInput, submit].sort() : [readInput]
+    const policy = { nativeTools, goalContinuation: false, rawHostShell: false }
+    const preset = digest(JSON.stringify({
+      preset: role, definition: '[]\n', policy,
+    }))
+    const w = {
+      ...sources, project, projectId, path: project + '/native-interactive-runs', runtimeId, budget,
+      layout, llm, closure, legacyClosure, preset,
+      revisionPreset: digest(JSON.stringify({
+        preset: revisionRole, definition: '[]\n',
+        policy: { nativeTools: [readInput, revisionSubmit], goalContinuation: false, rawHostShell: false },
+      })),
+    }
+    const proxy = await runtimeProxy(base, (...args) => options.control?.(w, ...args))
+    t.after(() => proxy.close())
+    const runtime = launchRuntime({
+      unit, runtimeDir: RUNTIME_DIR, layout, bridge: { url: proxy.url, token },
+      overlays: [selected],
+      extraEnv: {
+        FIXTURE_FINCH_CLOSURE: options.wrongPin ? legacyClosure : closure,
+        FIXTURE_FINCH_MODEL: 'synthetic',
+        ...(options.revision ? { FIXTURE_FINCH_REVISION_CLOSURE: options.revisionClosure ?? closure } : {}),
+      },
+    })
+    t.after(() => runtime.stop())
+    try {
+      await until(() => {
+        assert.equal(runtime.child.exitCode, null, runtime.stderr())
+        return proxy.trace.find((item) => item.path === '/v1/runtime/ready' && item.status === 204)
+      }, 'installed runtime ready', 60_000)
+      await until(() => /readiness=ready/.test(runtime.stderr()), 'the bridge completed startup')
+    } catch (error) {
+      throw new Error(runtime.stderr(), { cause: error })
+    }
+    return Object.assign(w, { proxy, runtime })
+  }
+
+  const quote = (w) => send(w.path + '/preflight')
+  const confirm = (view) => ({
+    missionRevision: view.brief.missionRevision, decisionRevision: view.brief.decisionRevision,
+    decisionId: view.brief.decisionId, grantId: view.resource.grantId, termsId: view.termsId,
+  })
+
+  async function admit(w, options = {}) {
+    const grantId = await qualify(w, options)
+    const view = await quote(w)
+    assert.equal(view.state, 'ready', JSON.stringify({
+      view, role: w.proxy.trace.find((item) => item.path === '/v1/runtime/hello')?.payload.roles.find((entry) => entry.id === role),
+      expected: { preset: w.preset, closure: w.closure },
+    }))
+    assert.equal(view.resource.toolDigest, options.grantTool ?? toolDigest)
+    const key = randomUUID()
+    const payload = confirm(view)
+    const receipt = await send(w.path, { payload, key, expected: 202 })
+    assert.deepEqual(receipt.resource, view.resource)
+    assert.equal(receipt.resource.grantId, grantId)
+    return { receipt, key, payload, view }
+  }
+
+  function script(w, htmlBytes = html) {
+    w.llm.script(
+      { toolCall: { name: readInput, arguments: { sourceId: w.brief.sourceId } } },
+      { toolCall: { name: submit, arguments: {
+        html: htmlBytes, direction, componentIds: ['vessel_response'],
+        changeSummary: 'Finch B1 acknowledges on the vessel before shore assignment.',
+        acceptanceCriteria: ['The vessel team acknowledges before the shore analyst assigns.'],
+        mockReplacements: [], limitations: ['Simulation only. State resets on reload.'],
+      } } },
+    )
+  }
+
+  const progress = (w, id) => send(w.path + '/' + id + '/progress')
+  async function run(w, admission) {
+    const { receipt } = admission
+    assert.equal((await dispatchOnce(worker, { workerId: 'native-finch-installed', batchSize: 50 }))
+      .outcomes.filter((item) => item.result === 'enqueued').length, 1)
+    await until(() => w.proxy.trace.find((entry) => entry.path === '/v1/runtime/observations' && entry.status === 204 &&
+      entry.payload.observations.some(({ attemptId }) => attemptId === receipt.attemptId)),
+      'installed terminal observation: ' + w.runtime.stderr())
+    if (w.proxy.errors.length > 0) throw w.proxy.errors[0]
+    return progress(w, receipt.id)
+  }
+
+  const previewContent = (contentOrigin = previewOrigin, parentOrigin = studioOrigin) =>
+    createPrototypePreviewContentHandler({
+      previewOrigin: contentOrigin, studioOrigin: parentOrigin, readPermit: managedExplorePreviewReader(apiPool, null),
+      recordServed: (permitToken) => markManagedExplorePreviewServed(apiPool, permitToken),
+    })
+  const frameRequest = (url) => new Request(new URL('document.html', url), {
+    headers: { 'sec-fetch-dest': 'iframe', 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'same-origin' },
+  })
+
+  async function checkPreview(permit, entrySha256) {
+    const handle = previewContent()
+    const entry = await handle(new Request(permit.url, { method: 'HEAD', headers: { origin: studioOrigin } }))
+    assert.equal(entry.status, 200)
+    assert.equal(entry.headers.get('x-sophia-preview-entry-sha256'), entrySha256)
+    const frame = await handle(frameRequest(permit.url))
+    assert.equal(frame.status, 200)
+    assert.match(frame.headers.get('content-security-policy'), /connect-src 'none'.*sandbox allow-scripts$/u)
+    assert.match(await frame.text(), /data-component-id="vessel_response"/u)
+  }
+
+  async function saveRevisionFeedback(w, result, text) {
+    const { sessionId, versionId, manifestSha256, entrySha256 } = result
+    const version = w.project + '/explore/sessions/' + sessionId + '/versions/' + versionId
+    const permit = await send(version + '/feedback/preview-permits', { payload: { manifestSha256, entrySha256 } })
+    await checkPreview(permit, entrySha256)
+    const feedback = await send(version + '/feedback', {
+      payload: { target: { scope: 'version', viewId: permit.viewId, manifestSha256, entrySha256 }, text }, expected: 202,
+    })
+    return { feedback, version }
+  }
+
+  function revisionInstallation(w) {
+    const advertised = w.proxy.trace.find(({ path }) => path === '/v1/runtime/hello').payload.roles
+    const expected = digest([
+      'sophia.native-interactive-revision-profile.v1', w.revisionPreset, w.closure, revisionRouteDigest,
+      revisionToolDigest, egressDigest, sandboxDigest, route.provider, route.model,
+    ].join('\n'))
+    const revision = advertised.find(({ id }) => id === revisionRole)
+    assert.deepEqual(revision, { id: revisionRole, route: revisionRouteId, presetDigest: expected })
+    return {
+      role: revisionRole, route: revisionRouteId, archive: unit.sophia_bundle.archive_sha256,
+      closure: w.closure, preset: w.revisionPreset, fingerprint: expected, routeDigest: revisionRouteDigest,
+      toolDigest: revisionToolDigest, sandboxDigest, egressDigest, loopbackModelUrl: w.llm.baseURL,
+    }
+  }
+
+  async function admitRevision(w, root, b1, feedback, version) {
+    const { missionRevision, decisionId, decisionRevision } = root.brief
+    const target = {
+      feedbackId: feedback.id, expectedLineageRevision: 1, missionRevision, decisionId, decisionRevision,
+      manifestSha256: b1.manifestSha256, entrySha256: b1.entrySha256,
+    }
+    const preflight = await send(version + '/revision-preflight', { payload: target })
+    assert.equal(preflight.state, 'target_ready')
+    const { binding, bindingSha256 } = preflight
+    const payload = { ...target, bindingSha256 }
+    const parentFiles = Object.values(binding.parent.files)
+    const sourceIds = [...binding.brief.sources, ...parentFiles].map(({ sourceId }) => sourceId)
+    const grantId = await qualify(w, {
+      grantTool: revisionToolDigest, grantPreset: w.revisionPreset, pricedRoute: revisionRouteDigest, sourceIds,
+    })
+    await owner.query(
+      `INSERT INTO sophia.native_interactive_revision_releases(project_id,grant_id,binding_sha256,feedback_id,release_evidence_ref)
+       VALUES($1,$2,$3,$4,'fixture:b2-feedback:'||($4::uuid)::text)`,
+      [w.projectId, grantId, bindingSha256, feedback.id],
+    )
+    const quote = await send(version + '/revision-quote', { payload })
+    assert.equal(quote.state, 'ready', JSON.stringify(quote))
+    assert.equal(quote.resource.grantId, grantId)
+    assert.equal(quote.resource.toolDigest, revisionToolDigest)
+    const key = randomUUID()
+    const body = { ...payload, grantId, termsId: quote.termsId }
+    const start = () => send(version + '/revisions', { payload: body, key, expected: 202 })
+    const receipt = await start()
+    assert.equal(receipt.bindingSha256, bindingSha256)
+    assert.notEqual(receipt.attemptId, root.attemptId)
+    return { receipt, binding, start }
+  }
+
+  function revisionSubmission(htmlBytes, changeSummary) {
+    return { name: revisionSubmit, arguments: {
+      html: htmlBytes,
+      direction: {
+        ...direction, firstActor: 'Chief engineer', nextStep: 'Submit a nonblank explanation', rationale: 'Give shore vessel context before assignment.',
+      },
+      componentIds: ['vessel_response'],
+      changeSummary,
+      acceptanceCriteria: ['Only the chief engineer can submit a nonblank explanation.', 'Shore assigns only after receiving an explanation.'],
+      mockReplacements: [], limitations: ['Simulation only. State resets on reload.'],
+    } }
+  }
+
+  function scriptRevision(w, binding, submission) {
+    const { source, behavior, vectors } = binding.parent.files
+    w.llm.script(
+      { toolCall: { name: readInput, arguments: {} } },
+      { toolCall: { name: readInput, arguments: { sourceId: source.sourceId, limit: 20 } } },
+      { toolCalls: [
+        { name: readInput, arguments: { sourceId: source.sourceId, offset: 20 } },
+        ...[binding.brief.sourceId, behavior.sourceId, vectors.sourceId]
+          .map((sourceId) => ({ name: readInput, arguments: { sourceId } })),
+      ] },
+      { toolCall: submission },
+    )
+  }
+
+  async function verifyRevision(t, w, b1, feedback, child, result, modelStart, fixture) {
+    const { runId, attemptId } = result
+    const { revisionHtml: expectedHtml, parentHtml, briefHint, otherFeedback } = fixture
+    assert.deepEqual(result.result, {
+      ...result.result, parentVersionId: b1.versionId, sessionId: b1.sessionId, directionId: b1.directionId,
+      lineageRevision: 2, entrySha256: sha(expectedHtml),
+    })
+    assert.notEqual(result.result.versionId, b1.versionId)
+    assert.equal(result.accounting.state, 'unverified')
+    assert.ok(Number(result.accounting.heldUsd) > 0)
+
+    const requests = w.proxy.trace.filter(({ path }) => path === revisionResultPath)
+    assert.equal(requests.length, 2)
+    assert.deepEqual(requests[0].bytes, requests[1].bytes)
+    assert.deepEqual(requests.map(({ status }) => status), [200, 200])
+    assert.deepEqual(requests[0].reply, requests[1].reply)
+    const request = requests[0].payload
+    assert.equal(request.runId, runId)
+    assert.equal(request.attemptId, attemptId)
+    assert.equal(request.bindingSha256, child.bindingSha256)
+    assert.equal(request.direction.id, b1.directionId)
+    assert.equal(request.source.text, expectedHtml)
+    assert.equal(request.export.text, expectedHtml)
+    assert.equal(request.behaviorContract, behaviorContract)
+    assert.equal(request.testVectors, testVectors)
+    assert.ok(!('parentVersionId' in request) && !('sessionId' in request))
+
+    const terminal = w.proxy.trace.find((entry) => entry.path === '/v1/runtime/observations' &&
+      entry.payload.observations.some((observation) => observation.attemptId === attemptId))
+    assert.ok(w.proxy.trace.indexOf(terminal) > w.proxy.trace.indexOf(requests[1]))
+    const events = await until(() => {
+      const current = sessionEvents(w.layout.dshHome, request.nativeSessionId)
+      return current.some(({ type }) => type === 'turn/end') && current
+    }, 'native B2 terminal event flushed')
+    const nativeEnd = events.find(({ type }) => type === 'turn/end')
+    const outputs = events.filter((event) => event.type === 'tool/result' && JSON.stringify(event).includes('draft_ready'))
+    assert.equal(nativeEnd.data.reason.kind, 'completed')
+    assert.equal(outputs.length, 1)
+    assert.ok(outputs[0].seq < nativeEnd.seq)
+    const calls = w.llm.requests.slice(modelStart)
+    assert.equal(calls.length, 4)
+    for (const call of calls) assert.deepEqual(call.tools.map(({ function: tool }) => tool.name).sort(), [readInput, revisionSubmit])
+    assert.ok(!JSON.stringify(calls[0].messages).includes(feedback.text))
+    assert.doesNotMatch(JSON.stringify(calls[0].messages), /chief engineer|nonblank|LANTERN-47/iu)
+    const authoring = calls.at(-1).messages
+    const toolResults = authoring.filter(({ role }) => role === 'tool').map(({ content }) => content)
+    const includes = (expected) => toolResults.some((content) => typeof content === 'string' && content.includes(expected))
+    const savedComment = (text) => 'title: Saved Finch feedback\n---\n' + text + '\n</sophia-source>'
+    assert.ok(includes(savedComment(feedback.text)), 'the producing model request must carry the exact saved feedback')
+    assert.ok(includes(briefHint), 'the producing model request must carry the admitted Brief')
+    assert.ok(includes(behaviorContract) && includes(testVectors), 'the producing model request must carry both evidence files')
+    assert.ok(!includes(savedComment(otherFeedback)), 'the other project’s feedback must be absent')
+    const parentChars = [...parentHtml]
+    assert.ok(includes('next_offset="20"') && includes(parentChars.slice(0, 20).join('')))
+    assert.ok(includes('offset="20"') && includes(parentChars.slice(20).join('')), 'the author received both parent source pages')
+
+    const run = await sql(
+      `SELECT a.reserved_usd::text AS reserved,a.spent_usd::text AS spent,a.uncertain_usd::text AS held,
+        (SELECT count(*)::int FROM sophia.research_reservations s
+          WHERE s.project_id=r.project_id AND s.allowance_id=r.allowance_id AND s.state='uncertain' AND s.settled_usd IS NULL) AS closed,
+        (SELECT count(*)::int FROM sophia.runtime_commands cmd WHERE cmd.attempt_id=r.attempt_id) AS commands
+       FROM sophia.native_interactive_runs r JOIN sophia.research_allowances a ON (a.project_id,a.id)=(r.project_id,r.allowance_id)
+       WHERE r.id=$1`, [runId],
+    )
+    assert.deepEqual(run, [{ reserved: '0.000000', spent: '0.000000', held: result.accounting.heldUsd, closed: 4, commands: 1 }])
+
+    const session = w.project + '/explore/sessions/' + b1.sessionId
+    const newer = session + '/versions/' + result.result.versionId
+    const packagePath = newer + '/source-package'
+    const retained = await send(packagePath)
+    assert.equal(retained.sha256, result.result.packageSha256)
+    assert.equal(retained.manifest.parentVersionId, b1.versionId)
+    assert.equal(retained.manifest.producer.executorDigest, w.closure)
+    assert.equal(retained.manifest.producer.toolDigest, revisionToolDigest)
+    assert.equal(retained.manifest.revision.bindingSha256, request.bindingSha256)
+    assert.equal(retained.manifest.revision.feedback.id, feedback.id)
+    assert.equal(retained.manifest.revision.feedback.bodySha256, sha(feedback.text))
+    const { source, export: rendition } = retained.manifest.files
+    assert.notEqual(source.sourceId, rendition.sourceId)
+    for (const file of [source, rendition]) {
+      assert.equal(file.sha256, sha(expectedHtml))
+      assert.deepEqual(await send(packagePath + '/files/' + file.sourceId), { file, text: expectedHtml })
+    }
+    const permit = await send(newer + '/preview-permits', {
+      payload: { manifestSha256: result.result.manifestSha256, entrySha256: result.result.entrySha256 },
+    })
+    await checkPreview(permit, result.result.entrySha256)
+    await send(packagePath + '/files/' + source.sourceId, {
+      expected: 401, authorization: 'Bearer ' + new URL(permit.url).pathname.split('/')[3],
+    })
+    const older = await send(session + '/versions/' + b1.versionId + '/source-package')
+    assert.equal(older.sha256, b1.packageSha256)
+    assert.equal((await send(session)).versions.length, 2)
+    t.diagnostic(JSON.stringify({ kind: 'signed installed B2 with verified model input', ...revisionInstallation(w), attemptId, runId,
+      nativeSessionId: request.nativeSessionId, terminalSeq: nativeEnd.seq, toolSeq: outputs[0].seq,
+      submissionId: request.submissionId, bindingSha256: request.bindingSha256, result: result.result, accounting: result.accounting,
+      feedbackId: feedback.id, feedbackSha256: sha(feedback.text), modelRequests: calls.length }))
+  }
+
+  async function verifyResult(t, w, admission, result) {
+    const { receipt } = admission
+    const { sessionId, versionId, manifestSha256, entrySha256 } = result.result
+    const nativeSessionId = 'sophia-' + receipt.attemptId
+    const version = w.project + '/explore/sessions/' + sessionId + '/versions/' + versionId
+    const packPath = version + '/source-package'
+    const pack = await send(packPath)
+    assert.equal(pack.sha256, result.result.packageSha256)
+    const { manifest } = pack
+    assert.equal(manifest.profile, 'standalone-html-v1')
+    assert.deepEqual(manifest.componentIds, ['vessel_response'])
+    assert.equal(manifest.directionId, w.directionId)
+    assert.equal(manifest.producer.nativeSessionId, nativeSessionId)
+    assert.equal(manifest.producer.attemptId, receipt.attemptId)
+    assert.equal(manifest.producer.executorDigest, w.closure)
+    assert.equal(manifest.producer.toolDigest, toolDigest)
+    assert.equal(manifest.producer.resourceId, receipt.resource.resourceId)
+    assert.equal(manifest.producer.termsId, admission.receipt.termsId)
+    const { source, export: rendition, behavior, vectors } = manifest.files
+    assert.notEqual(source.sourceId, rendition.sourceId)
+    for (const [file, text] of [[source, html], [rendition, html], [behavior, behaviorContract], [vectors, testVectors]]) {
+      assert.equal(file.sha256, sha(text))
+      assert.deepEqual(await send(packPath + '/files/' + file.sourceId), { file, text })
+    }
+    const authoredPath = packPath + '/files/' + source.sourceId
+    await send(authoredPath, { actor: admin, expected: 404 })
+    const permit = await send(version + '/preview-permits', { payload: { manifestSha256, entrySha256 } })
+    const token = new URL(permit.url).pathname.split('/')[3]
+    await send(authoredPath, { authorization: 'Bearer ' + token, expected: 401 })
+    const rendered = await previewContent()(frameRequest(permit.url))
+    assert.equal(rendered.status, 200)
+    assert.match(rendered.headers.get('content-security-policy'), /connect-src 'none'.*sandbox allow-scripts$/u)
+    assert.match(await rendered.text(), /data-component-id="vessel_response"/u)
+    const executable = process.env.SOPHIA_TEST_FINCH_BROWSER
+    if (executable) {
+      const { exerciseNativeFinchPreview } = await import('../../apps/studio/e2e-managed-explore/native-finch-preview.ts')
+      t.diagnostic(JSON.stringify(await exerciseNativeFinchPreview(executable, previewContent, permit.url, entrySha256)))
+    }
+    const events = await until(() => {
+      const log = sessionEvents(w.layout.dshHome, nativeSessionId)
+      return log.some((event) => event.type === 'turn/end') && log
+    }, 'native turn/end flushed')
+    const ends = events.filter((event) => event.type === 'turn/end')
+    assert.equal(ends.length, 1)
+    assert.equal(ends[0].data.reason.kind, 'completed')
+    const toolResults = events.filter((event) => event.type === 'tool/result' && JSON.stringify(event).includes('draft_ready'))
+    assert.equal(toolResults.length, 1)
+    assert.ok(toolResults[0].seq < ends[0].seq)
+    t.diagnostic(JSON.stringify({
+      archive: unit.sophia_bundle.archive_sha256, unit: unit.id,
+      issuer, role, routeDigest, preset: w.preset, closure: w.closure, toolDigest, nativeSessionId,
+      producer: manifest.producer, versionId, source: source.sha256, rendition: rendition.sha256,
+      manifestSha256, packageSha256: pack.sha256, toolSeq: toolResults[0].seq, terminalSeq: ends[0].seq,
+    }))
+  }
+
+  test('preserves the original A89 quote, admission key and installed read-only behavior through 0170', async (t) => {
+    const w = await world(t, { finch: false, throughA89: true })
+    const admission = await admit(w, { grantTool: legacyDigest })
+    await applyA90()
+    assert.deepEqual(await quote(w), admission.view)
+    assert.deepEqual(await send(w.path, { payload: admission.payload, key: admission.key, expected: 202 }), admission.receipt)
+    w.llm.script({ text: html })
+    assert.equal((await run(w, admission)).stage, 'ended_without_result')
+    assert.deepEqual(w.llm.requests[0].tools.map(({ function: tool }) => tool.name), [readInput])
+    assert.ok(!w.proxy.trace.some(({ path }) => path === resultPath))
+  })
+
+  test('advertises a separately measured B2 route only through its qualified installed overlay', async (t) => {
+    const w = await world(t, { revision: true, finch: false })
+    t.diagnostic(JSON.stringify(revisionInstallation(w)))
+    assert.equal(w.llm.requests.length, 0)
+    const b1 = await world(t)
+    const advertised = b1.proxy.trace.find(({ path }) => path === '/v1/runtime/hello').payload.roles
+    assert.ok(!advertised.some(({ id }) => id === revisionRole))
+    const stale = await world(t, { revision: true, revisionClosure: originalRevisionClosure })
+    const staleRoles = stale.proxy.trace.find(({ path }) => path === '/v1/runtime/hello').payload.roles
+    assert.ok(staleRoles.some(({ id }) => id === role))
+    assert.ok(!staleRoles.some(({ id }) => id === revisionRole))
+    assert.equal(stale.llm.requests.length, 0)
+  })
+
+  test('retains one signed B1 and recovers its original dropped acknowledgement in the same native tool call', async (t) => {
+    const w = await world(t, { control: (_w, entry, _send, trace) => {
+      if (entry.path === resultPath && trace.filter((item) => item.path === resultPath).length === 1) return 'drop-ack'
+    } })
+    const admission = await admit(w)
+    await send(w.path, { payload: { ...admission.payload, termsId: sha('different quote') }, expected: 409 })
+    script(w)
+    const result = await run(w, admission)
+    assert.equal(result.stage, 'draft_ready')
+    const attempts = w.proxy.trace.filter((item) => item.path === resultPath)
+    assert.equal(attempts.length, 2)
+    assert.deepEqual(attempts.map(({ status }) => status), [200, 200])
+    assert.deepEqual(attempts[0].bytes, attempts[1].bytes)
+    assert.deepEqual(attempts[0].reply, attempts[1].reply)
+    const delivered = w.proxy.trace.findIndex((entry) => entry.path === '/v1/runtime/receipts' &&
+      entry.payload.receipts.some((receipt) => receipt.stage === 'delivered'))
+    assert.ok(delivered >= 0 && delivered < w.proxy.trace.indexOf(attempts[0]))
+    assert.ok(w.proxy.trace.indexOf(attempts[1]) < w.proxy.trace.findIndex((entry) => entry.path === '/v1/runtime/observations'))
+    assert.deepEqual(w.llm.requests.map((req) => req.tools.map(({ function: tool }) => tool.name).sort()),
+      [[readInput, submit], [readInput, submit]])
+    assert.match(JSON.stringify(w.llm.requests[1].messages), /Finch B1 direction B/u)
+    const reservations = await sql(
+      `SELECT s.id,s.reserved_usd::text AS amount,s.state,s.settled_usd AS actual,a.cap_usd::text AS cap,budget.payer_ref
+       FROM sophia.native_interactive_runs r JOIN sophia.research_allowances a ON (a.project_id,a.id)=(r.project_id,r.allowance_id)
+       JOIN sophia.research_reservations s ON (s.project_id,s.allowance_id)=(a.project_id,a.id)
+       JOIN sophia.native_interactive_grants q ON (q.project_id,q.id)=(r.project_id,r.grant_id)
+       JOIN sophia.native_interactive_budgets budget ON (budget.project_id,budget.id)=(q.project_id,q.budget_id)
+       WHERE r.id=$1`, [admission.receipt.id],
+    )
+    assert.equal(reservations.length, 2)
+    for (const reservation of reservations) {
+      assert.equal(reservation.state, 'uncertain')
+      assert.equal(reservation.actual, null)
+      assert.equal(reservation.cap, admission.receipt.resource.capUsd)
+      assert.equal(reservation.payer_ref, 'fixture:installed-finch-payer')
+    }
+    assert.equal(result.accounting.state, 'unverified')
+    assert.equal(Number(result.accounting.heldUsd), Number(reservations.reduce((sum, item) => sum + Number(item.amount), 0).toFixed(6)))
+    assert.equal((await sql('SELECT count(*)::int AS count FROM sophia.native_interactive_results WHERE project_id=$1', [w.projectId]))[0].count, 1)
+    assert.equal((await sql('SELECT count(*)::int AS count FROM sophia.managed_explore_versions WHERE project_id=$1', [w.projectId]))[0].count, 1)
+    assert.equal((await sql('SELECT count(*)::int AS count FROM sophia.runtime_commands WHERE project_id=$1', [w.projectId]))[0].count, 1)
+    await send(w.path, { payload: { ...admission.payload, termsId: sha('changed receipt') }, key: admission.key, expected: 409 })
+    assert.deepEqual(await send(w.path, { payload: admission.payload, key: admission.key, expected: 202 }), admission.receipt)
+    await verifyResult(t, w, admission, result)
+  })
+
+  test('refuses qualification across a different grant, tool policy or loaded closure', async (t) => {
+    const upgraded = await world(t, { compareClosure: true })
+    const oldGrant = await qualify(upgraded, { grantTool: legacyDigest, grantClosure: upgraded.legacyClosure })
+    assert.deepEqual(await quote(upgraded), { state: 'unavailable' })
+    await owner.query('UPDATE sophia.native_interactive_grants SET revoked_at=now() WHERE id=$1', [oldGrant])
+    const wrongClosure = await qualify(upgraded, { grantClosure: upgraded.legacyClosure })
+    assert.deepEqual(await quote(upgraded), { state: 'unavailable' })
+    await owner.query('UPDATE sophia.native_interactive_grants SET revoked_at=now() WHERE id=$1', [wrongClosure])
+    await qualify(upgraded)
+    const ready = await quote(upgraded)
+    assert.equal(ready.state, 'ready')
+    await send(upgraded.path, { payload: { ...confirm(ready), grantId: oldGrant }, expected: 409 })
+    const unpinned = await world(t, { wrongPin: true })
+    const advertised = unpinned.proxy.trace.find(({ path }) => path === '/v1/runtime/hello').payload.roles
+    assert.ok(!advertised.some(({ id }) => id === role))
+    await qualify(unpinned)
+    assert.deepEqual(await quote(unpinned), { state: 'unavailable' })
+  })
+
+  const control = {
+    terminalFirst: async (w, entry, send) => {
+      if (entry.path !== resultPath) return
+      const { attemptId, nativeSessionId } = entry.payload
+      const response = await send('/v1/runtime/observations', { observations: [{
+        runtimeUnitId: unit.id, attemptId, nativeSessionId, nativeSeq: 900, type: 'turn/end', durable: true,
+        data: { reason: { kind: 'completed' } },
+      }] })
+      assert.equal(response.status, 204, response.body.toString())
+    },
+    expired: async (w, entry) => {
+      if (entry.path !== resultPath) return
+      await until(async () => (await sql(
+        'SELECT expires_at<=clock_timestamp() AS expired FROM sophia.native_interactive_grants WHERE project_id=$1', [w.projectId],
+      ))[0].expired, 'synthetic grant expired')
+    },
+    openReservation: async (w, entry, _send, trace) => {
+      if (entry.path.endsWith('/settle')) {
+        const first = trace.find(({ path }) => path.endsWith('/settle'))
+        if (entry.payload.reservationId !== first.payload.reservationId) return 'unforwarded'
+      }
+      if (entry.path === resultPath) {
+        const [balance] = await sql('SELECT reserved_usd::float8 AS open FROM sophia.research_allowances WHERE project_id=$1', [w.projectId])
+        assert.ok(balance.open > 0, 'real second-call reservation is durably open when A89 checks retention')
+      }
+    },
+    overrun: async (w, entry) => {
+      if (entry.path === resultPath) await owner.query('UPDATE sophia.research_allowances SET overrun_usd=0.01 WHERE project_id=$1', [w.projectId])
+    },
+  }
+  for (const field of ['behavior', 'vectors']) {
+    for (const kind of ['conflictingPin', 'missingPin']) {
+      test('refuses a Brief with a ' + field + ' ' + (kind === 'conflictingPin' ? 'conflict' : 'omission') + ' before publication', async (t) => {
+        const w = await world(t, { [kind]: field })
+        const admission = await admit(w)
+        script(w)
+        assert.equal((await run(w, admission)).stage, 'ended_without_result')
+        assert.equal(w.llm.requests.length, 2)
+        assert.ok(!w.proxy.trace.some(({ path }) => path === resultPath))
+        assert.equal((await sql('SELECT count(*)::int AS count FROM sophia.native_interactive_results WHERE project_id=$1', [w.projectId]))[0].count, 0)
+      })
+    }
+  }
+
+  for (const [name, expected] of [
+    ['textOnly', null], ['wrongBrief', null], ['terminalFirst', 409], ['expired', 409],
+    ['invalidRendition', 422], ['openReservation', 409], ['overrun', 409],
+  ]) {
+    test(name + ' cannot publish through the installed Finch producer', async (t) => {
+      const w = await world(t, { control: control[name], wrongBrief: name === 'wrongBrief' })
+      const admission = await admit(w, name === 'expired' ? { expiresAfter: 6 } : {})
+      if (name === 'textOnly') w.llm.script({ text: html })
+      else script(w, name === 'invalidRendition' ? html.replace('<main>', '<main><img src="https://blocked.invalid/probe">') : html)
+      const final = await run(w, admission)
+      assert.equal(final.stage, 'ended_without_result')
+      const resultCalls = w.proxy.trace.filter(({ path }) => path === resultPath)
+      if (name === 'expired') {
+        assert.ok(resultCalls.length > 0)
+        for (const call of resultCalls) {
+          await until(() => call.status, 'expired result refused')
+          assert.equal(call.status, expected)
+          assert.deepEqual(call.bytes, resultCalls[0].bytes)
+        }
+      } else {
+        assert.deepEqual(resultCalls.map(({ status }) => status), expected === null ? [] : [expected])
+      }
+      assert.equal(w.llm.requests.length, name === 'textOnly' ? 1 : 2)
+      assert.equal((await sql('SELECT count(*)::int AS count FROM sophia.native_interactive_results WHERE project_id=$1', [w.projectId]))[0].count, 0)
+      assert.equal((await sql('SELECT count(*)::int AS count FROM sophia.managed_explore_versions WHERE project_id=$1', [w.projectId]))[0].count, 0)
+    })
+  }
+
+  async function revisionWorld(t, { feedbackText, parentHtml, briefHint }, control) {
+    await applyRevision()
+    const w = await world(t, { revision: true, control, briefHint })
+    const root = await admit(w)
+    script(w, parentHtml)
+    const b1 = await run(w, root)
+    assert.equal(b1.stage, 'draft_ready')
+    const { feedback, version } = await saveRevisionFeedback(w, b1.result, feedbackText)
+    const child = await admitRevision(w, root.receipt, b1.result, feedback, version)
+    return { w, b1: b1.result, feedback, child, llmStart: w.llm.requests.length }
+  }
+
+  const knownFeedback = JSON.parse(behaviorContract).revisionRequest
+  for (const fixture of [
+    { name: 'known Finch feedback', feedbackText: knownFeedback, otherFeedback: lanternFeedback,
+      briefHint: 'Synthetic Brief input: priority is readable onboard workflow.', parentHtml: html, revisionHtml,
+      changeSummary: 'Require the chief engineer to explain before enabling shore assignment.' },
+    { name: 'distinct LANTERN-47 feedback', feedbackText: lanternFeedback, otherFeedback: knownFeedback,
+      briefHint: 'Synthetic Brief input: shore queue naming must use the operations label.',
+      parentHtml: html.replace('MV Example Finch (fictional)', 'MV Harbor Finch (fictional)'),
+      revisionHtml: revisionHtml.replace('MV Example Finch (fictional)', 'MV Harbor Finch (fictional)')
+        .replace('<h2>Shore handover</h2>', '<h2>LANTERN-47</h2>'),
+      changeSummary: 'Label the shore queue LANTERN-47 while retaining the approved role progression.' },
+  ]) {
+    test('publishes the installed Finch B2 from ' + fixture.name + ' and replays its lost acknowledgement', async (t) => {
+      const { w, b1, feedback, child, llmStart } = await revisionWorld(t, fixture, (_w, entry, _send, trace) => {
+        if (entry.path === revisionResultPath && trace.filter((item) => item.path === revisionResultPath).length === 1) return 'drop-ack'
+      })
+      scriptRevision(w, child.binding, revisionSubmission(fixture.revisionHtml, fixture.changeSummary))
+      const b2 = await run(w, child)
+      assert.equal(b2.stage, 'draft_ready', JSON.stringify({
+        b2, runtime: w.runtime.stderr(), calls: w.llm.requests.length - llmStart,
+        revision: w.proxy.trace.filter(({ path }) => path === revisionResultPath).map(({ status, reply }) => ({ status, reply })),
+      }))
+      await verifyRevision(t, w, b1, feedback, child.receipt, b2, llmStart, fixture)
+      assert.deepEqual(await child.start(), child.receipt)
+      assert.equal((await dispatchOnce(worker, { workerId: 'native-finch-exact-replay', batchSize: 50 }))
+        .outcomes.filter(({ result }) => result === 'enqueued').length, 0)
+      assert.equal(w.llm.requests.length, llmStart + 4)
+      assert.equal(w.proxy.trace.filter(({ path }) => path === resultPath).length, 1)
+    })
+  }
+
+  for (const sameResponseRead of [false, true]) {
+    const scenario = sameResponseRead ? 'read and submit in the same response' : 'submit on the first response'
+    test('refuses installed Finch B2 when the model would ' + scenario, async (t) => {
+      const { w, b1, child, llmStart } = await revisionWorld(t, { feedbackText: lanternFeedback, parentHtml: html })
+      const submit = revisionSubmission(revisionHtml, 'Premature scripted submission with the original fixture.')
+      w.llm.script(sameResponseRead ? { toolCalls: [{ name: readInput, arguments: {} }, submit] } : { toolCall: submit })
+      const b2 = await run(w, child)
+      assert.equal(b2.stage, 'ended_without_result')
+      assert.equal(w.proxy.trace.filter(({ path }) => path === revisionResultPath).length, 0)
+      assert.equal(w.llm.requests.length, llmStart + 1)
+      assert.ok(!JSON.stringify(w.llm.requests[llmStart].messages).includes(lanternFeedback))
+      assert.deepEqual(await child.start(), child.receipt)
+      assert.equal((await dispatchOnce(worker, { workerId: 'native-finch-refusal-exact-replay', batchSize: 50 }))
+        .outcomes.filter(({ result }) => result === 'enqueued').length, 0)
+      assert.equal(w.llm.requests.length, llmStart + 1)
+      assert.equal((await send(w.project + '/explore/sessions/' + b1.sessionId)).versions.length, 1)
+    })
+  }
+
+})

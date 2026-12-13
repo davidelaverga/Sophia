@@ -5,6 +5,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import type {
+  NativeInteractiveResultRequest,
+  NativeInteractiveRevisionResultRequest,
   NativeInteractiveSettlementRequest,
   ResearchCaptureRequest,
   ResearchContextRequest,
@@ -24,6 +26,7 @@ import type {
   RuntimeReady,
   RuntimeReceiptBatch,
 } from '@sophia/contracts'
+import { parsePrototypeSourceDeclaration, prototypeEntrySha256, validatePrototypeSource } from '@sophia/design'
 import { DomainError } from '@sophia/domain'
 import {
   recordRuntimeObservations,
@@ -37,6 +40,8 @@ import {
   runtimeHello,
   runtimeNativeInteractiveContext,
   runtimeNativeInteractiveReserve,
+  runtimeNativeInteractiveResult,
+  runtimeNativeInteractiveRevisionResult,
   runtimeNativeInteractiveSettle,
   runtimePoll,
   runtimeResearchCapture,
@@ -52,6 +57,7 @@ import {
 } from '@sophia/persistence'
 import type { NotificationHub } from '../notification-hub.ts'
 import { DESIGN_ROUTES } from './design.ts'
+import { qualifyFinchPrecision } from './finch-precision-mapping.ts'
 
 /** The routes a runtime capability may call, and nothing else may: checked by exact route in app.ts. */
 export const RUNTIME_ROUTES: ReadonlySet<string> = new Set([
@@ -69,6 +75,8 @@ export const RUNTIME_ROUTES: ReadonlySet<string> = new Set([
   '/v1/runtime/native-interactive/context',
   '/v1/runtime/native-interactive/reserve',
   '/v1/runtime/native-interactive/settle',
+  '/v1/runtime/native-interactive/result',
+  '/v1/runtime/native-interactive/revision-result',
   '/v1/runtime/research/context',
   '/v1/runtime/research/reserve',
   '/v1/runtime/research/settle',
@@ -205,6 +213,30 @@ const runtimeToolShape = (body: string, response: string, bodyLimit = RESEARCH_B
   schema: { headers: runtimeHeaders, body: { $ref: `${body}#` }, response: { 200: { $ref: `${response}#` } } },
 })
 
+function verifiedPrototypeResult({
+  source,
+  export: rendition,
+  profile,
+  componentIds,
+  behaviorContract,
+  testVectors,
+}: NativeInteractiveResultRequest) {
+  const declaration = parsePrototypeSourceDeclaration({ profile, componentIds, behaviorContract, testVectors })
+  const sourceBytes = Buffer.from(source.text, 'utf8')
+  const entryBytes = Buffer.from(rendition.text, 'utf8')
+  if (
+    !declaration ||
+    !source.text.isWellFormed() ||
+    !rendition.text.isWellFormed() ||
+    prototypeEntrySha256(sourceBytes) !== source.sha256 ||
+    prototypeEntrySha256(entryBytes) !== rendition.sha256 ||
+    !validatePrototypeSource(sourceBytes, entryBytes, declaration)
+  ) {
+    throw new DomainError('invalid_request', 'Native prototype source, export or components failed validation')
+  }
+  return { sourceBytes, entryBytes }
+}
+
 /** Interactive context and accounting use the same scoped runtime authentication and wire bounds. */
 export function nativeInteractiveRuntimeRoutes(app: FastifyInstance, pool: pg.Pool): void {
   const bodyLimit = 16 * 1024
@@ -222,6 +254,30 @@ export function nativeInteractiveRuntimeRoutes(app: FastifyInstance, pool: pg.Po
     '/v1/runtime/native-interactive/settle',
     runtimeToolShape('NativeInteractiveSettlementRequest', 'ResearchSettlement', bodyLimit),
     async (req) => withService(pool, (c) => runtimeNativeInteractiveSettle(c, callerOf(req), req.body)),
+  )
+  app.post<{ Body: NativeInteractiveResultRequest }>(
+    '/v1/runtime/native-interactive/result',
+    runtimeToolShape('NativeInteractiveResultRequest', 'NativeInteractiveResultReceipt', 6 * 1024 * 1024),
+    async (req) => {
+      const caller = callerOf(req)
+      const { sourceBytes, entryBytes } = verifiedPrototypeResult(req.body)
+      return withService(pool, (c) => runtimeNativeInteractiveResult(c, caller, req.body, sourceBytes, entryBytes))
+    },
+  )
+  app.post<{ Body: NativeInteractiveRevisionResultRequest }>(
+    '/v1/runtime/native-interactive/revision-result',
+    runtimeToolShape(
+      'NativeInteractiveRevisionResultRequest',
+      'NativeInteractiveRevisionResultReceipt',
+      6 * 1024 * 1024,
+    ),
+    async (req) => {
+      const caller = callerOf(req)
+      const verified = verifiedPrototypeResult(req.body)
+      const { profile, source, componentIds } = req.body
+      const mapping = profile === 'standalone-html-v1' ? qualifyFinchPrecision(source.text, componentIds) : null
+      return withService(pool, (c) => runtimeNativeInteractiveRevisionResult(c, caller, req.body, verified, mapping))
+    },
   )
 }
 

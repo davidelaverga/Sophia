@@ -1,15 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { API_BASE } from '../../api/base.ts'
+import { ApiError } from '../../api/client.ts'
 import { READ_TIMEOUT_MS } from '../../api/timeouts.ts'
 import { boundedFetch } from '../../app/bounded-fetch.ts'
 import { bindPreviewFrame, type CheckDisplayedPreview } from './preview-frame-proof.ts'
 import { parsePreviewUrl, previewAddress, type PreviewPermit } from './preview-address.ts'
 
+export interface DisplayedExploreView {
+  check: CheckDisplayedPreview
+  checkApproval: CheckDisplayedPreview
+  viewId: string | undefined
+}
+
 interface Props {
   version: Pick<PreviewPermit, 'entrySha256' | 'manifestSha256'> & { id: string; number: number }
   mint: (signal: AbortSignal) => Promise<PreviewPermit & { versionId: string }>
   contentOrigin: string
-  onFrame: (check: CheckDisplayedPreview | null) => void
+  onFrame: (proof: DisplayedExploreView | null) => void
+  onPermitAccess: (allowed: boolean) => void
 }
 
 const MAX_VIEW_MS = 10 * 60_000
@@ -19,15 +27,22 @@ interface OpenPreview {
   status: 'ready'
   url: URL
   showUntil: number
+  viewId: string | undefined
   signal: AbortSignal
 }
 
 type Preview = { status: 'loading' | 'expired' | 'unavailable' } | OpenPreview
 
-function usePreview({ version, mint, contentOrigin, onFrame }: Props, attempt: number) {
+const permitMatches = (permit: PreviewPermit & { versionId: string }, version: Props['version']) =>
+  permit.versionId === version.id &&
+  permit.entrySha256 === version.entrySha256 &&
+  permit.manifestSha256 === version.manifestSha256
+
+function usePreview({ version, mint, contentOrigin, onFrame, onPermitAccess }: Props, attempt: number) {
   const [state, setState] = useState<{ mint: Props['mint']; preview: Preview }>()
   useEffect(() => {
     const controller = new AbortController()
+    const active = () => !controller.signal.aborted
     const show = (preview: Preview) => setState({ mint, preview })
     let expiry: ReturnType<typeof setTimeout> | undefined
     show({ status: 'loading' })
@@ -35,37 +50,48 @@ function usePreview({ version, mint, contentOrigin, onFrame }: Props, attempt: n
     void mint(controller.signal).then(
       async (permit) => {
         const apiOrigin = parsePreviewUrl(API_BASE || '/', location.origin)?.origin ?? ''
-        const url =
-          permit.versionId === version.id
-            ? previewAddress(permit, version, { contentOrigin, studioOrigin: location.origin, apiOrigin })
-            : null
+        const matches = permitMatches(permit, version)
+        const url = matches
+          ? previewAddress(permit, version, { contentOrigin, studioOrigin: location.origin, apiOrigin })
+          : null
+        if (!active()) return
         if (!url) {
-          if (!controller.signal.aborted) show({ status: 'unavailable' })
+          if (!matches) onPermitAccess(false)
+          show({ status: 'unavailable' })
           return
         }
+        onPermitAccess(true)
         const confirmed = await confirmEntry(url, version.entrySha256, controller.signal)
-        if (controller.signal.aborted) return
+        if (!active()) return
         if (!confirmed) {
           show({ status: 'unavailable' })
           return
         }
         // The content host checks expiry. Bound local display without comparing the browser's wall clock to the server's.
-        show({ status: 'ready', url, showUntil: performance.now() + MAX_VIEW_MS, signal: controller.signal })
+        show({
+          status: 'ready',
+          url,
+          viewId: permit.viewId,
+          showUntil: performance.now() + MAX_VIEW_MS,
+          signal: controller.signal,
+        })
         expiry = setTimeout(() => {
           controller.abort()
           onFrame(null)
           show({ status: 'expired' })
         }, MAX_VIEW_MS)
       },
-      () => {
-        if (!controller.signal.aborted) show({ status: 'unavailable' })
+      (error: unknown) => {
+        if (!active()) return
+        if (error instanceof ApiError && [401, 403, 404].includes(error.status)) onPermitAccess(false)
+        show({ status: 'unavailable' })
       },
     )
     return () => {
       controller.abort()
       clearTimeout(expiry)
     }
-  }, [attempt, contentOrigin, mint, onFrame, version])
+  }, [attempt, contentOrigin, mint, onFrame, onPermitAccess, version])
   const preview: Preview = state?.mint === mint ? state.preview : { status: 'loading' }
   return { preview, reject: () => setState({ mint, preview: { status: 'unavailable' } }) }
 }
@@ -87,6 +113,15 @@ async function confirmEntry(url: URL, expected: string, signal: AbortSignal): Pr
   }
 }
 
+async function checkApprovalView(preview: OpenPreview, entrySha256: string, check: CheckDisplayedPreview) {
+  const token = preview.url.pathname.split('/')[3]
+  if (!preview.viewId || !token || preview.signal.aborted) return false
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))
+  const viewId = Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  if (viewId !== preview.viewId || !(await confirmEntry(preview.url, entrySha256, preview.signal))) return false
+  return check()
+}
+
 function ConfirmedFrame({
   preview,
   version,
@@ -104,7 +139,16 @@ function ConfirmedFrame({
   useEffect(() => {
     const binding = bindPreviewFrame(preview, {
       shellWindow: () => frame.current?.contentWindow,
-      onFrame,
+      onFrame: (check) =>
+        onFrame(
+          check
+            ? {
+                check,
+                checkApproval: () => checkApprovalView(preview, version.entrySha256, check),
+                viewId: preview.viewId,
+              }
+            : null,
+        ),
       onUnavailable: () => unavailable.current(),
     })
     shellLoaded.current = binding.load
@@ -113,7 +157,7 @@ function ConfirmedFrame({
       shellLoaded.current = null
       binding.disconnect()
     }
-  }, [preview, onFrame])
+  }, [preview, onFrame, version.entrySha256])
 
   if (!listening)
     return (

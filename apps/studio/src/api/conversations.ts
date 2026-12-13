@@ -52,7 +52,11 @@ interface WriteAddressing {
 
 export type ConversationAsk = ConversationStart & WriteAddressing
 export type MessageAsk = ConversationSend &
-  WriteAddressing & { replyToMessageId?: string | null; knowledgePassage?: KnowledgePassage }
+  WriteAddressing & {
+    replyToMessageId?: string | null
+    knowledgePassage?: KnowledgePassage
+    simulationSelection?: string
+  }
 export type ConversationStarted = LegacyConversationStarted | (ConversationInputStarted & { reply: null })
 export type MessageSent = ConversationMessageSent | (ConversationInputRecorded & { reply: ConversationReply | null })
 /** A page of a conversation's messages, oldest first; `before` reads the page before it. */
@@ -138,12 +142,16 @@ export async function sendConversationMessage(
     mentions = [],
     artifactVersionId,
     knowledgePassage,
+    simulationSelection,
   }: MessageAsk,
 ): Promise<MessageSent> {
   if (knowledgePassage && (addressingVersion !== 1 || artifactVersionId)) {
     throw new ApiError(422, 'validation', 'The selected passage requires addressed Work Send.', 'never')
   }
   const conversation = `/api/v1/conversations/${conversationId}` as const
+  const precondition = simulationSelection
+    ? { headers: { 'x-sophia-simulation-selection': `"${simulationSelection}"` } }
+    : {}
   if (addressingVersion === 1) {
     const body = {
       interactionContract: 'automatic_v1',
@@ -156,12 +164,16 @@ export async function sendConversationMessage(
     } satisfies AddressedConversationInputSend
     const saved = await callApi(
       `${conversation}/inputs/addressed`,
-      { token, key, body },
+      { token, key, body, ...precondition },
       parseConversationInputRecorded,
     )
     return { ...saved, reply: knowledgePassage ? saved.message.ask : null }
   }
-  return callApi(`${conversation}/messages`, { token, key, body: { text, askSophia } }, parseConversationMessageSent)
+  return callApi(
+    `${conversation}/messages`,
+    { token, key, body: { text, askSophia }, ...precondition },
+    parseConversationMessageSent,
+  )
 }
 
 /** Withdraw a message (its author, or an admin), once per key. */

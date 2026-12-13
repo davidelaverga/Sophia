@@ -40,7 +40,12 @@ import type { ManagedExploreAccountConfig } from './managed-explore-account.ts'
 import { MANAGED_EXPLORE_SCHEMA, managedExploreRoutes } from './routes/managed-explore.ts'
 import { NATIVE_STATIC_DESIGN_SCHEMA, nativeStaticDesignRoutes } from './routes/native-static-design.ts'
 import { nativeStaticDesignRevisionRoutes } from './routes/native-static-design-revision.ts'
-import { NATIVE_INTERACTIVE_SCHEMA, nativeInteractiveRoutes } from './routes/native-interactive.ts'
+import { interactiveWorkRoutes } from './routes/interactive-work.ts'
+import {
+  NATIVE_INTERACTIVE_REVISION_SCHEMA,
+  NATIVE_INTERACTIVE_SCHEMA,
+  nativeInteractiveRoutes,
+} from './routes/native-interactive.ts'
 import { FOUNDER_BUILD_SCHEMA, founderBuildRoutes } from './routes/founder-build-handoff.ts'
 import { personalRoutes } from './routes/personal.ts'
 import { personalInputRoutes } from './routes/personal-inputs.ts'
@@ -70,6 +75,7 @@ import { RUNTIME_ROUTES, conversationRuntimeRoutes, researchRoutes, runtimeRoute
 import { OWNER_RUNNER_SCHEMA, runnerOperationRoutes, type OwnerRunnerAdmissions } from './routes/runner-operations.ts'
 import { apiContributionRoutes } from './routes/api-contributions.ts'
 import { projectResourceRoutes } from './routes/project-resources.ts'
+import { creativeFlowResourceRoutes } from './routes/creative-flow-resources.ts'
 import { sourceRoutes } from './routes/sources.ts'
 import type { LiveKitConfig } from './livekit.ts'
 import { NotificationHub } from './notification-hub.ts'
@@ -197,8 +203,14 @@ export interface AppDeps {
   managedExplore?: boolean
   /** Native static design starts are off by default. A separate verified project grant is still required. */
   nativeStaticDesign?: boolean
+  /** Mounted only by the explicitly composed local simulation. */
+  creativeFlowResourceSimulation?: true
+  /** Explicit test composition for the ordinary saved Work Ask. */
+  creativeFlowAskSimulation?: true
   /** Private interactive starts require an explicit application opt-in and separate installation qualification. */
   nativeInteractive?: boolean
+  /** Private child admission has its own opt-in and does not inherit the root start switch. */
+  nativeInteractiveRevision?: boolean
   /** Optional display-only API account observation, scoped to one project, founder and route. */
   managedExploreAccountSnapshot?: ManagedExploreAccountConfig | undefined
   /** Manual Build handoff with an independently installed destination grant. Off by default. */
@@ -469,7 +481,8 @@ function registerMissionRoutes(app: FastifyInstance, deps: AppDeps, store: ByteS
   missionRoutes(app, { pool: deps.pool })
   nativeStaticDesignRoutes(app, deps.pool, deps.nativeStaticDesign === true, deps.conversations === true)
   nativeStaticDesignRevisionRoutes(app, deps.pool, deps.nativeStaticDesign === true)
-  nativeInteractiveRoutes(app, deps.pool, deps.nativeInteractive === true)
+  nativeInteractiveRoutes(app, deps.pool, deps.nativeInteractive === true, deps.nativeInteractiveRevision === true)
+  interactiveWorkRoutes(app, deps.pool, deps.conversations === true)
   if (deps.founderBuildHandoff === true) founderBuildRoutes(app, { pool: deps.pool, store })
   managedExploreRoutes(app, {
     pool: deps.pool,
@@ -488,6 +501,7 @@ function registerMissionRoutes(app: FastifyInstance, deps: AppDeps, store: ByteS
 function registerNativeRunner(app: FastifyInstance, deps: AppDeps): void {
   runnerOperationRoutes(app, { pool: deps.pool, admissions: deps.ownerRunnerAdmissions ?? 'off' })
   projectResourceRoutes(app, { pool: deps.pool })
+  if (deps.creativeFlowResourceSimulation) creativeFlowResourceRoutes(app, deps.pool)
 }
 
 /**
@@ -693,9 +707,18 @@ function localContents(deps: AppDeps) {
 /** Mount the saved-conversation and addressed-input routes under their configured switches. */
 function registerConversationWrites(app: FastifyInstance, deps: AppDeps): void {
   const projectGitHubContents = localContents(deps)
+  if (
+    deps.creativeFlowAskSimulation &&
+    (!deps.creativeFlowResourceSimulation ||
+      !deps.conversations ||
+      projectGitHubContents ||
+      (deps.conversationInputs && (!deps.syntheticSourceBoundWork || deps.conversationInputAddressing !== true)))
+  )
+    throw new Error('Creative Flow simulation requires local Resources and an explicitly composed Work mode')
   if (deps.conversations)
     projectConversationRoutes(app, {
       pool: deps.pool,
+      simulateAsk: deps.creativeFlowAskSimulation === true,
       sourceBoundWork: deps.syntheticSourceBoundWork === true,
       projectGitHubContents,
     })
@@ -705,6 +728,7 @@ function registerConversationWrites(app: FastifyInstance, deps: AppDeps): void {
       pool: deps.pool,
       observeInputs: observationOn(deps),
       replayOnly: deps.conversationInputAddressing === 'replay',
+      simulateKnowledge: deps.creativeFlowAskSimulation === true,
       sourceBoundWork: deps.syntheticSourceBoundWork === true,
       projectGitHubContents,
     })
@@ -752,6 +776,7 @@ interface Health {
   managedExplore: boolean
   nativeStaticDesign: boolean
   nativeInteractive: boolean
+  nativeInteractiveRevision: boolean
   founderBuildHandoff: boolean
   commit: string | null
 }
@@ -774,6 +799,7 @@ const healthOf = (deps: AppDeps): Health => ({
   managedExplore: deps.managedExplore === true,
   nativeStaticDesign: deps.nativeStaticDesign === true,
   nativeInteractive: deps.nativeInteractive === true,
+  nativeInteractiveRevision: deps.nativeInteractiveRevision === true,
   founderBuildHandoff: deps.founderBuildHandoff === true,
   commit: deps.commit ?? null,
 })
@@ -798,6 +824,7 @@ async function schemaReady(
     managedExplore,
     nativeStaticDesign,
     nativeInteractive,
+    nativeInteractiveRevision,
     founderBuildHandoff,
   }: Health,
 ): Promise<boolean> {
@@ -820,6 +847,7 @@ async function schemaReady(
     [managedExplore, MANAGED_EXPLORE_SCHEMA],
     [nativeStaticDesign, NATIVE_STATIC_DESIGN_SCHEMA],
     [nativeInteractive, NATIVE_INTERACTIVE_SCHEMA],
+    [nativeInteractiveRevision, NATIVE_INTERACTIVE_REVISION_SCHEMA],
     [founderBuildHandoff, FOUNDER_BUILD_SCHEMA],
   ] as const
   for (const [enabled, sql] of parts) {

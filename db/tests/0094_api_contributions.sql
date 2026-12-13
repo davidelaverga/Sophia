@@ -55,6 +55,12 @@ DO $$ DECLARE f record; pickers text[]:=ARRAY['admit_research_task','admit_nativ
   "start_native_interactive":[
    "(project_id,id,actor_id)=(p_project,p_grant,actor)", "(project_id,id)=(p_project,q.runtime_id) FOR SHARE",
    "OR NOT sophia.native_interactive_qualified(q,rt) THEN"],
+  "quote_native_interactive_revision":[
+   "(project_id,actor_id)=(p_project,sophia.actor_id())", "(project_id,id)=(p_project,q.runtime_id)",
+   "tool_digest=sophia.native_interactive_revision_tool_digest()", "sophia.native_interactive_revision_terms(q,rt"],
+  "start_native_interactive_revision":[
+   "(g.project_id,g.id,g.actor_id)=(p_project,grant_id,actor)", "(project_id,id)=(p_project,q.runtime_id) FOR SHARE",
+   "sophia.native_interactive_revision_terms(q,rt", "IF terms->>''termsId'' IS DISTINCT FROM p_request->>''termsId'' THEN"],
   "guard_native_interactive_command":[
    "(project_id,attempt_id)=(NEW.project_id,NEW.attempt_id)", "(project_id,id)=(NEW.project_id,NEW.binding_id)",
    "(project_id,id)=(NEW.project_id,NEW.runtime_id)", "sophia.native_interactive_delivery_ineligible(o,b,rt)",
@@ -64,7 +70,11 @@ DO $$ DECLARE f record; pickers text[]:=ARRAY['admit_research_task','admit_nativ
    "(r.project_id,r.attempt_id)=(b0.project_id,b0.attempt_id)", "(b0.project_id,b0.id)=(o.project_id,o.binding_id)",
    "(project_id,resource_id,runtime_unit_id)=(b.project_id,b.resource_id,b.runtime_unit_id)", "AND state=''active''",
    "sophia.native_interactive_delivery_ineligible(o,b,rt)", "RETURN sophia.deny_native_delivery(o,c,reason)",
-   "RETURN sophia.dispatch_runtime_outbox_checked(p_project,p_outbox,p_lease)"]
+   "RETURN sophia.dispatch_runtime_outbox_checked(p_project,p_outbox,p_lease)"],
+  "native_interactive_progress":[
+   "IF NOT sophia.native_interactive_visible(r) THEN RETURN NULL",
+   "(project_id,id)=(r.project_id,r.grant_id)", "(project_id,id)=(r.project_id,q.runtime_id)",
+   "sophia.native_interactive_current(r,rt)"]
  }'::jsonb;
 BEGIN
  FOR f IN SELECT p.proname, p.prosrc FROM pg_proc p WHERE p.pronamespace='sophia'::regnamespace
@@ -88,6 +98,8 @@ BEGIN
      'sophia.native_interactive_qualified(sophia.native_interactive_grants,sophia.runtime_instances)'::regprocedure))=0
  OR position('sophia.native_interactive_qualified(q,rt)' IN pg_get_functiondef(
      'sophia.native_interactive_current(sophia.native_interactive_runs,sophia.runtime_instances)'::regprocedure))=0
+ OR position('sophia.native_interactive_qualified(q,rt)' IN pg_get_functiondef(
+     'sophia.native_interactive_revision_terms(sophia.native_interactive_grants,sophia.runtime_instances,text,jsonb,jsonb,jsonb)'::regprocedure))=0
  OR position('IF NOT coalesce(sophia.native_interactive_current(r,rt),false) THEN' IN pg_get_functiondef(
      'sophia.native_interactive_delivery_ineligible(sophia.outbox,sophia.execution_bindings,sophia.runtime_instances)'::regprocedure))=0
  THEN RAISE EXCEPTION 'Native interactive qualification or delivery no longer excludes contribution resources'; END IF;

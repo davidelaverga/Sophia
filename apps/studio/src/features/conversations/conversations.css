@@ -702,6 +702,7 @@
   /* The room's dock floats over this pane's foot: its last line stays clear of it. */
   padding: 22px 22px calc(var(--floor) + 72px);
   overflow: auto;
+  overflow-wrap: anywhere;
   background: var(--surface-well);
 }
 .conv-context-head {

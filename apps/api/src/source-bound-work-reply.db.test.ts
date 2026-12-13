@@ -169,6 +169,18 @@ it('persists and reloads one exact Work answer on concurrent identical sends, in
   assert.equal((await evidence(first.input.id))?.reads, 1)
 })
 
+it('preserves the report pipeline, commit and timing scope and refuses an unrelated Work question', async () => {
+  for (const text of ['Which commit contains the report pipeline?', 'How long does the selected version take?']) {
+    const attempt = recorded(await send({ ...question(), text }))
+    assert.equal(attempt.message.ask?.state, 'answered')
+    assert.equal((await evidence(attempt.input.id))?.reads, 1)
+  }
+  const unrelated = recorded(await send({ ...question(), text: 'Who said a shore analyst can assign first?' }))
+  assert.equal(unrelated.message.ask?.reason, 'insufficient_evidence')
+  assert.equal(unrelated.message.ask?.answerId, null)
+  assert.equal((await evidence(unrelated.input.id))?.reads, 0)
+})
+
 it('fences exact source mismatch, role, project, repository, grant and readback after revocation', async () => {
   const ref = question().knowledgePassage
   assert.ok(ref)
@@ -254,8 +266,10 @@ it('reports bounded provider failures and includes the inert instruction in the 
   const answer = (await history())
     .json<ConversationMessagePage>()
     .messages.find((m) => m.id === result.message.ask?.answerId)
-  assert.equal(answer?.sourceReceipts?.github.endLine, 6)
-  assert.equal(answer.sourceReceipts?.github.commitSha, syntheticGitHubTarget.commitSha)
+  assert.ok(answer?.sourceReceipts?.github)
+  const { github } = answer.sourceReceipts
+  assert.equal(github.endLine, 6)
+  assert.equal(github.commitSha, syntheticGitHubTarget.commitSha)
   assert.match(answer.text ?? '', /validates the project/)
   assert.doesNotMatch(answer.text ?? '', /published to production|ignore the question/i)
   assert.equal((await evidence(result.input.id))?.reads, 1)

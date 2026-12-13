@@ -269,12 +269,13 @@ export function askUnansweredWords(reason: string | null): string {
 }
 
 const WORK_BLOCKED = new Map([
+  ['insufficient_evidence', 'The selected passage doesn’t contain enough evidence to answer.'],
   ['source_changed', 'The selected source changed. Select the passage again to ask.'],
-  ['source_unavailable', 'A required source wasn’t available. Sophia didn’t answer.'],
+  ['source_unavailable', 'A source for this reply isn’t available in Work.'],
   ['denied', 'Permission to answer from the selected sources was denied.'],
 ])
 
-/** What a request that ended without an answer says, under the message that asked; null for any other. */
+/** The current status of an ended request, shown under the message that asked. */
 export function replyEndWords(r: Pick<ConversationReply, 'state' | 'reason'>): string | null {
   if (r.state === 'blocked') {
     const work = WORK_BLOCKED.get(r.reason ?? '')
