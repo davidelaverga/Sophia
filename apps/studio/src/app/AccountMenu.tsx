@@ -209,7 +209,10 @@ export function AccountMenu({ identity, where, actions }: Props) {
           <Appearance />
           <MenuItem onClick={pick(() => setSheet('settings'))}>Settings…</MenuItem>
           <MenuSep />
-          <MenuItem detail={keyLabel('mod+/', onMac)} onClick={pick(() => askCommands('index'))}>
+          <MenuItem
+            detail={<span className="menu-key">{keyLabel('mod+/', onMac)}</span>}
+            onClick={pick(() => askCommands('index'))}
+          >
             Keyboard shortcuts
           </MenuItem>
           {/* Only where it goes somewhere: a Studio with no crash service offers no dead end (crash-feedback.md). */}
