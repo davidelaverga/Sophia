@@ -594,7 +594,9 @@ function useDockFocus(wide: boolean) {
 /**
  * The room's dock where the width puts it: in the header on a wide screen, floating (outside the header) on a narrow
  * one; nowhere on the Studio view (the room is the view) or behind a shut door (a closed door shows no project action).
- * A call in another project's room takes its place on every view, behind a shut door too: it goes on, in sight.
+ * A call in another project's room takes its place on every view, behind a shut door too: it goes on, in sight. On a
+ * narrow screen it floats as `afloat`, which the shell mounts itself, outside the body that the Studio view and a shut
+ * door replace (Codex P1 on #632).
  */
 function useDockPlace(
   room: ProjectRoom,
@@ -608,11 +610,11 @@ function useDockPlace(
   if (elsewhere) {
     const pill = <CallPill call={elsewhere} />
     return wide
-      ? { inHeader: pill, floating: null }
-      : { inHeader: null, floating: <div className="call-afloat">{pill}</div> }
+      ? { inHeader: pill, floating: null, afloat: null }
+      : { inHeader: null, floating: null, afloat: <div className="call-afloat">{pill}</div> }
   }
   const dock = shown ? headerDock(room, snapshot, onOpen) : null
-  return wide ? { inHeader: dock, floating: null } : { inHeader: null, floating: dock }
+  return wide ? { inHeader: dock, floating: null, afloat: null } : { inHeader: null, floating: dock, afloat: null }
 }
 
 /** The header's title: the project's name once read, and for an admin the press that opens its menu. */
@@ -688,11 +690,7 @@ export function ProjectShell(props: Props) {
         ) : (
           <CameWhileAway.Provider value={whileAway}>
             <ProjectBody
-              view={view}
-              projectId={projectId}
-              identity={identity}
-              room={room}
-              membership={membership}
+              {...{ view, projectId, identity, room, membership, elsewhere }}
               snapshot={snapshot.data}
               pulse={<WorkPulse feed={feed} connection={connection} />}
               onShow={onShow}
@@ -706,6 +704,7 @@ export function ProjectShell(props: Props) {
             />
           </CameWhileAway.Provider>
         )}
+        {dockAt.afloat}
       </div>
     </CallKeptInReach>
   )
@@ -829,6 +828,8 @@ interface BodyProps {
   search: { open: boolean; onClose: () => void }
   /** The room's dock when the header has no room for it (a narrow screen): floating, mounted outside the header. */
   floating: React.ReactNode
+  /** The call in another project's room, or null: the report's head carries its switches where it covers its pill. */
+  elsewhere: InCall | null
 }
 
 /** The door, and an archived project's line over it (archive-project.md): on every view, as the lobby is. */
@@ -997,10 +998,15 @@ function WithViewer({
   snapshot,
   onShow,
   membership,
+  elsewhere,
   children,
 }: ViewerProps) {
   const studio = view === 'studio'
   const { askInWork, destination } = useWorkPassageEntry({ projectId, identity, view, membership })
+  // A call in another project's room: its switches and Leave, as its pill's, which the pane covers on a phone (Codex P1
+  // on #632). This room has no call of this person's then: one call at a time.
+  const call = elsewhere ? <CallPillSwitches call={elsewhere} /> : <PanelCallSwitches room={room} looking={looking} />
+  const note = elsewhere ? elsewhere.note : (room.mediaError ?? room.error)
   return (
     <DocumentViewerProvider
       projectId={projectId}
@@ -1017,8 +1023,8 @@ function WithViewer({
       chatUnread={panel.unread}
       // The keys work wherever the pane covers a dock: the Studio's in the room, the mini dock's in every other view,
       // whose commands stay registered under the pane; the tips say them (Codex P2 on #326).
-      call={<PanelCallSwitches room={room} looking={looking} />}
-      note={room.mediaError ?? room.error}
+      call={call}
+      note={note}
     >
       <InPlaceLinks projectId={projectId} view={view} onShow={onShow}>
         {children}
