@@ -38,6 +38,22 @@ test('from projects · an admin picks two people and invites them with one role;
   await expect(tab.locator('.invitation-list li', { hasText: 'noor@example.test' })).toContainText('viewer')
 })
 
+test('from projects · what a role may do is said once; a second role says its own (say-less.md)', async ({ page }) => {
+  const tab = await members(page)
+  const from = tab.getByRole('group', { name: 'From your projects' })
+  const editors = 'Editors work on the goals and tasks, and invite and let in guests.'
+  const viewers = 'Viewers read the project and change nothing.'
+  // Both choices are Editor: the line under the email field says it for both.
+  await expect(tab.getByText(editors)).toHaveCount(1)
+  await expect(from.locator('.role-note')).toHaveCount(0)
+  await from.getByLabel('Invite as').selectOption('viewer')
+  await expect(from.locator('.role-note')).toHaveText(viewers)
+  await expect(tab.getByText(editors)).toHaveCount(1)
+  await tab.getByLabel('Role', { exact: true }).selectOption('viewer')
+  await expect(tab.getByText(viewers)).toHaveCount(1)
+  await expect(from.locator('.role-note')).toHaveCount(0)
+})
+
 test('from projects · with nobody to offer, the section isn’t there and the email field is', async ({ page }) => {
   const tab = await members(page, '&invitable=none')
   await expect(tab.getByRole('group', { name: 'From your projects' })).toHaveCount(0)

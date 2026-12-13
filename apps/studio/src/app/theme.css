@@ -5728,6 +5728,43 @@ button.contribution-quote:hover {
   .sheet-head .round {
     min-width: 40px;
   }
+  /* Invite, down to its icon on a phone: its target reaches into the gaps beside it, the row as it was. */
+  .invite-button {
+    position: relative;
+  }
+  .invite-button::after {
+    content: '';
+    position: absolute;
+    inset: -2px -4px;
+  }
+  /* The two documents under a door, on two lines 16 px apart: the first reaches up into the line's own margin and
+     the second down, so neither takes the other's press (the line's margin for it: beside its own rules, below). */
+  .signin-legal a,
+  .settings-links a,
+  .legal-mark {
+    position: relative;
+  }
+  .signin-legal a::after,
+  .settings-links a::after,
+  .legal-mark::after {
+    content: '';
+    position: absolute;
+  }
+  .signin-legal a:first-of-type::after {
+    inset: -20px -6px 0;
+  }
+  .signin-legal a:last-of-type::after {
+    inset: 0 -6px -20px;
+  }
+  /* In Settings they stand side by side, 16 px apart, 8 px under «How privacy works», whose own target reaches 7 px
+     down: 1 px up, the rest down, and half the gap each way. */
+  .settings-links a::after {
+    inset: -1px -8px -20px;
+  }
+  /* The way back from the terms and the privacy notice. */
+  .legal-mark::after {
+    inset: -12px;
+  }
 }
 /* Touch: no keyboard to hint at and no hover to wait for, so keys and tips stay out of the way. */
 @media (hover: none) {
@@ -7152,6 +7189,61 @@ button.contribution-quote:hover {
   /* Its own width, by its words: the track's room left over would otherwise stretch it, its word centred far off. */
   justify-self: start;
 }
+/* A line that lives somewhere is the press itself (docs/plans/say-less.md): its words, then an arrow where
+   «In the brief» stood on every line. The arrow wakes and the words underline under the pointer or the focus. */
+.updates-part > .recap-section .recap-go {
+  position: relative;
+  grid-column: 2;
+  display: inline-flex;
+  /* Its words and its arrow start at the top, each in a line of its own: laid on one baseline, the arrow's face (a
+     fallback's, different on each system) made the press as tall as that face asked, 25 px on CI's and 24 here. */
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  /* On the press scale (control-heights.md): a 20 px line and 2 px each way, 24, as a text button; the margins take
+     them back, so the row keeps its height. */
+  padding: 2px 0;
+  margin: -2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.recap-go-mark {
+  flex: none;
+  /* One line tall whatever face draws it. */
+  height: 1lh;
+  overflow: hidden;
+  color: var(--text-3);
+  transition:
+    color var(--motion-fast) var(--ease),
+    transform var(--motion-fast) var(--ease);
+}
+.recap-go:hover .recap-line,
+.recap-go:focus-visible .recap-line {
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--halo-text-rgb) / 0.35);
+  text-underline-offset: 3px;
+}
+.recap-go:hover .recap-go-mark,
+.recap-go:focus-visible .recap-go-mark {
+  color: var(--halo-text);
+  transform: translateX(2px);
+}
+/* Under a finger the press takes the line and the one under it that says who and when: 46 px. */
+@media (pointer: coarse) {
+  .updates-part > .recap-section .recap-go::after {
+    content: '';
+    position: absolute;
+    inset: -6px -4px -16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .recap-go-mark {
+    transition: none;
+  }
+}
 .updates-part > [data-kind='decided'] li::before {
   width: 8px;
   height: 4px;
@@ -7599,6 +7691,17 @@ button.contribution-quote:hover {
   font-size: var(--type-small);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A phone leaves the line 278 px, and one that quotes what Sophia kept lost 360 px of it (docs/plans/say-less.md):
+   there it takes a second line before it is cut. A desk keeps the one line (goals-overview.md). */
+@media (max-width: 760px) {
+  .goal-row-line {
+    display: -webkit-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
 }
 .goal-health {
   color: var(--text-2);
@@ -8146,6 +8249,18 @@ button.contribution-quote:hover {
 .project-name-open[aria-expanded='true'] {
   background: var(--state-hover);
 }
+/* Under a finger the name's press is 40 px tall, its look and the bar's line as they were (docs/plans/say-less.md):
+   the title doesn't clip here (above), so the target reaches past its 24 px. */
+@media (pointer: coarse) {
+  .project-name-open {
+    position: relative;
+  }
+  .project-name-open::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+  }
+}
 .project-name-text {
   min-width: 0;
   overflow: hidden;
@@ -8221,6 +8336,13 @@ button.contribution-quote:hover {
 /* Under the pointer the link answers in the full ink (press-answers.spec). */
 .signin-legal a:hover {
   color: var(--text);
+}
+/* Under a finger each document's press reaches 20 px past its line (the touch rules above): the line stands that far
+   from the button over it, so the first never takes that button's press. */
+@media (pointer: coarse) {
+  .screen-body p.signin-legal {
+    margin-top: 20px;
+  }
 }
 
 /* The terms and the privacy notice: a reading column on the page's ground, the mark above, the way on below. */

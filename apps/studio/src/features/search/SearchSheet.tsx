@@ -35,6 +35,8 @@ import {
   hitSource,
   localHits,
   marked,
+  hitWords,
+  snippetWords,
   searchPages,
   searchRefusedKey,
   shownPages,
@@ -421,6 +423,8 @@ function Found({ hit, q, onOpen }: { hit: LocalHit; q: string; onOpen: (hit: Loc
 }
 
 function Hit({ hit, q, onHit }: { hit: SearchHit; q: string; onHit: (hit: SearchHit) => void }) {
+  // Its words, without the marks of a report's source: a table's pipes and rules say nothing here.
+  const words = hitWords(hit)
   return (
     <li>
       <button type="button" className="search-hit" onClick={() => onHit(hit)}>
@@ -428,9 +432,9 @@ function Hit({ hit, q, onHit }: { hit: SearchHit; q: string; onHit: (hit: Search
           <Marked text={hit.title} q={q} />
         </span>
         {/* A decision or a note is its own words: its title says them already; a long one is cut around the match. */}
-        {hit.snippet !== hit.title && (
+        {words !== '' && hit.snippet !== hit.title && words !== hit.title && (
           <span className="search-hit-snippet">
-            <Marked text={around(hit.snippet, q)} q={q} />
+            <Marked text={snippetWords(hit, q)} q={q} />
           </span>
         )}
         <span className="search-hit-source">{hitSource(hit, DATE_WORDS)}</span>

@@ -672,6 +672,19 @@ main:has(+ .resource-room-row) .menu.resource-sort-menu {
 }
 /* On touch, the bar and the scale reach wider than they draw (36–40 px, CONTRIBUTING): their look stays thin. */
 @media (pointer: coarse) {
+  /* What waits, said as a line of words: its target reaches past them, as a text button's does. */
+  /* Two lines of them, one over the other on a phone, stand twice the reach apart: neither takes the other's press. */
+  .resources-attention {
+    row-gap: 16px;
+  }
+  .attention-item {
+    position: relative;
+  }
+  .attention-item::after {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+  }
   .effort-button::before {
     content: '';
     position: absolute;

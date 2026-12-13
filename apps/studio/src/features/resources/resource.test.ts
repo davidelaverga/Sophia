@@ -135,11 +135,22 @@ describe('a resource’s capacity', () => {
 
 const r = (state: Resource['host']['state']) => ({ host: { state, observedAt: null } }) as Resource
 
+const on = (resourceId: string) => ({ state: 'open', resourceId }) as RequiredAction
+
 describe('the panel’s summary and meter', () => {
   it('counts hosts online and requests waiting, and never capacity', () => {
-    const open = { state: 'open' } as RequiredAction
+    const open = { state: 'open', resourceId: 'not-listed' } as RequiredAction
     assert.equal(summary([r('online'), r('online'), r('unknown')], [open]), '2 hosts online · 1 request waiting')
     assert.equal(summary([r('offline')], []), '0 hosts online · nothing waiting')
+  })
+  it('leaves what waits to the line under the head, which names it, and counts only what that line can’t say', () => {
+    const held = { ...r('online'), id: 'r1' }
+    assert.equal(summary([held, r('online')], [on('r1'), on('r1')]), '2 hosts online')
+    assert.equal(summary([held], [on('r1'), on('gone')]), '1 host online · 2 requests waiting')
+    assert.equal(
+      summary([held], [{ state: 'resolved', resourceId: 'r1' } as RequiredAction]),
+      '1 host online · nothing waiting',
+    )
   })
 
   it('gives a meter only for a percentage known to apply', () => {

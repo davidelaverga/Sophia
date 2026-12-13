@@ -2035,6 +2035,15 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  /* Its title too (docs/plans/say-less.md): what is asked is the row's whole point, and a phone cut it at 207 px
+     («Claude Code asks to run the export…»). Two lines hold it; a longer one ends in an ellipsis there. */
+  .places .hw-needs-here .hw-t {
+    display: -webkit-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
   .places .hw-go {
     grid-area: go;
   }
@@ -2095,6 +2104,7 @@
 @media (pointer: coarse) {
   .places .chip-private,
   .places .c3-notes-toggle,
+  .places .c3-find-toggle,
   .places .c3-talk-toggle,
   .places .hw-mic,
   .places .c3-daypill,
@@ -2478,6 +2488,14 @@
 .places .c3-find button {
   min-width: 28px;
   min-height: 28px;
+}
+/* Under a finger its three round presses are 40 px, as the bar's others (docs/plans/say-less.md). Only those: a text
+   button gets its target from its `::after`, and Work's finder holds a segmented control with its own touch height. */
+@media (pointer: coarse) {
+  .places .c3-find > .ghost {
+    min-width: 40px;
+    min-height: 40px;
+  }
 }
 .places .msgs mark {
   border-radius: var(--r-1);
