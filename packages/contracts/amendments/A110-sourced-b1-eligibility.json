@@ -1,0 +1,114 @@
+{
+  "id": "A110",
+  "goal": "CF-04J",
+  "title": "Signed sourced B1 admission and exact Research eligibility",
+  "why": ["Publish the read-only 0203 check and bind the existing B1 operation to its atomic sourced start contract."],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/SourcedExploreEligibilityRequest",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grantId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "sourcedInput": {
+            "$ref": "#/components/schemas/SourcedExploreInput"
+          }
+        },
+        "required": ["grantId", "sourcedInput"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/SourcedExploreEligibility",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "eligible": {
+            "type": "boolean"
+          }
+        },
+        "required": ["eligible"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1native-interactive-runs~1sourced-eligibility",
+      "value": {
+        "post": {
+          "operationId": "readSourcedExploreEligibility",
+          "summary": "Check the exact Research version and citations against the quoted grant.",
+          "description": "A read-only check for the signed editor. Returns eligibility for the submitted input only. B1 admission still rechecks the current terms and release.",
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          ],
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "tags": ["native-interactive"],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcedExploreEligibilityRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Advisory eligibility of the exact submitted binding.",
+              "headers": {
+                "cache-control": {
+                  "schema": {
+                    "const": "private, no-store"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SourcedExploreEligibility"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1native-interactive-runs/post/requestBody/content/application~1json/schema",
+      "value": {
+        "$ref": "#/components/schemas/NativeSourcedExploreStart"
+      }
+    }
+  ]
+}

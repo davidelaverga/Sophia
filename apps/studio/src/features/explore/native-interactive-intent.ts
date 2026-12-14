@@ -1,4 +1,10 @@
-import type { MissionFrame, NativeInteractiveReceipt, NativeInteractiveStart } from '@sophia/contracts'
+import type {
+  MissionFrame,
+  NativeInteractiveReceipt,
+  NativeSourcedExploreStart,
+  SourcedExploreInput,
+} from '@sophia/contracts'
+import { parseSourcedExploreInput } from '@sophia/contracts/validate'
 import { isInteractiveQuote, type InteractiveQuote } from '../../api/native-interactive.ts'
 import { prop, uuid } from './native-design-tab.ts'
 
@@ -52,6 +58,7 @@ export function matchesViewedBrief(viewed: MissionFrame, { brief }: InteractiveQ
 interface InteractiveIntent {
   key: string
   quote: InteractiveQuote
+  sourcedInput?: SourcedExploreInput
   admitted: { id: string; taskId: string } | null
 }
 
@@ -69,13 +76,25 @@ function storedInteractiveIntent(value: unknown): PendingInteractive | AdmittedI
   const key = prop(value, 'key')
   const quote = prop(value, 'quote')
   if (!uuid(key) || !isInteractiveQuote(quote) || quote.resource.toolDigest !== FINCH_TOOL_DIGEST) return null
+  const source = prop(value, 'sourcedInput')
+  const frozen = storedSourcedInput(source)
+  if (frozen === null) return null
+  const intent = { key, quote, ...(frozen ? { sourcedInput: frozen } : {}) }
   const admitted = prop(value, 'admitted')
-  if (admitted === null) return { key, quote, admitted }
+  if (admitted === null) return { ...intent, admitted }
   const id = prop(admitted, 'id')
   const taskId = prop(admitted, 'taskId')
-  return uuid(id) && uuid(taskId) ? { key, quote, admitted: { id, taskId } } : null
+  return uuid(id) && uuid(taskId) ? { ...intent, admitted: { id, taskId } } : null
 }
 
+function storedSourcedInput(value: unknown): SourcedExploreInput | null | undefined {
+  if (value === undefined) return undefined
+  try {
+    return parseSourcedExploreInput(value)
+  } catch {
+    return null
+  }
+}
 export function storedInteractiveRequests(value: unknown): InteractiveRequests | null {
   const previous = storedInteractiveIntent(value)
   if (previous) return previous.admitted ? { pending: null, receipts: [previous] } : { pending: previous, receipts: [] }
@@ -94,13 +113,17 @@ export function storedInteractiveRequests(value: unknown): InteractiveRequests |
   return { pending, receipts }
 }
 
-export function interactiveStartOf({ brief, resource, termsId }: InteractiveQuote): NativeInteractiveStart {
+export function interactiveStartOf({
+  quote: { brief, resource, termsId },
+  sourcedInput,
+}: Pick<InteractiveIntent, 'quote' | 'sourcedInput'>): NativeSourcedExploreStart {
   return {
     missionRevision: brief.missionRevision,
     decisionId: brief.decisionId,
     decisionRevision: brief.decisionRevision,
     grantId: resource.grantId,
     termsId,
+    ...(sourcedInput ? { sourcedInput } : {}),
   }
 }
 

@@ -547,6 +547,25 @@ export type FounderBuildPrecisionApprovalOrigin = { "operationId": string; "pare
 export type CreativeFlowResourceBinding = { "resourceId": string; "provider": "openai"; "organization": string; "providerProject": string; "payer": string; "model": "gpt-6-luna"; "allowedTools": ReadonlyArray<string>; "status": "eligible" | "unknown" | "expired" | "revoked"; "fundingEvidence": "verified_simulated" | "unknown"; "expiresAt": string | null; "capMicros": number | null; };
 export type CreativeFlowResourceView = { "mode": "simulation"; "projectId": string; "selectionRevision": string; "connectedResourceId": string | null; "resources": ReadonlyArray<CreativeFlowResourceBinding>; };
 export type CreativeFlowResourceChange = { "action": "connect" | "revoke"; "resourceId": string; "selectionRevision": string; };
+export type LocalWorkResearchStart = { "question": string; "briefDecisionId": string; };
+export type LocalWorkResearchReceipt = { "scope": { "conversationId": string; "briefDecisionId": string; }; "message": ConversationMessage; "input": ConversationInputRef; "task": NativeTaskReceipt; };
+export type CreativeFlowLiveResourceBinding = { "resourceId": string; "provider": "openai"; "organization": string; "providerProject": string; "payer": string; "model": "gpt-6-luna"; "allowedTools": ReadonlyArray<string>; "status": "eligible" | "unknown" | "expired" | "revoked"; "fundingEvidence": "verified_no_cash" | "unknown"; "expiresAt": string | null; "capMicros": number | null; };
+export type CreativeFlowLiveResourceView = { "mode": "live"; "projectId": string; "selectionRevision": string; "connectedResourceId": string | null; "resources": ReadonlyArray<CreativeFlowLiveResourceBinding>; };
+export type CreativeFlowLiveAsk = { "text": string; "resourceId": string; "selectionRevision": string; };
+export type SourcedExploreBrief = { "missionRevision": number; "decisionId": string; "decisionRevision": number; "sourceId": string; "sha256": string; "sourceDigest": string; };
+export type SourcedExploreResearch = { "taskId": string; "artifactId": string; "versionId": string; "sourceId": string; "sha256": string; "citationSourceId"?: string; };
+export type SourcedExplorePreview = { "versionId": string; "number": number; "parentVersionId": string | null; "entrySha256": string; "manifestSha256": string; };
+export type SourcedExploreDirection = { "id": string; "revision": number; "label": string; "firstActor": string; "nextStep": string; "rationale": string; "tradeoff": string; "steps": ReadonlyArray<ManagedExploreDirectionStep>; "edges": ReadonlyArray<ManagedExploreDirectionEdge>; "research": SourcedExploreResearch; "preview": SourcedExplorePreview | null; };
+export type SourcedExplorePair = { "projectId": string; "sessionId": string; "sessionRevision": number; "brief": SourcedExploreBrief; "selectedDirectionId": string | null; "directions": ReadonlyArray<SourcedExploreDirection>; };
+export type SourcedExploreInput = { "versionId": string; "sourceId": string; "sha256": string; "citationA": string; "citationB": string; };
+export type SourcedExploreInputReceipt = { "runId": string; "versionId": string; "sourceId": string; "sha256": string; };
+export type NativeSourcedExploreContext = { "versionId": string; "sourceId": string; "sha256": string; "citationA": string; "citationB": string; "runId": string; "briefSha256": string; "sourceDigest": string; "text": string; };
+export type NativeSourcedExploreResultRequest = { "a": { "direction": NativeInteractiveResultDirection; "entry": NativeInteractiveResultFile; "changeSummary": string; }; "b": NativeInteractiveResultRequest; "research": SourcedExploreInput; };
+export type NativeSourcedExploreStart = { "missionRevision": number; "decisionId": string; "decisionRevision": number; "grantId": string; "termsId": string; "sourcedInput"?: SourcedExploreInput; };
+export type SourcedExploreEligibilityRequest = { "grantId": string; "sourcedInput": SourcedExploreInput; };
+export type SourcedExploreEligibility = { "eligible": boolean; };
+export type ManagedExploreFixedPreviewPermit = { "url": string; "expiresAt": string; "versionId": string; "manifestSha256": string; "entrySha256": string; "capability": string; };
+export type ManagedExploreFixedFeedbackPreviewPermit = { "url": string; "expiresAt": string; "versionId": string; "manifestSha256": string; "entrySha256": string; "viewId": string; "capability": string; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -782,7 +801,7 @@ export interface Operations {
   "readManagedExploreSession": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}"; request: undefined; response: ManagedExploreSessionView; };
   "admitManagedExploreTurn": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/turns"; request: ManagedExploreTurnRequest; response: ManagedExploreTurnReceipt; };
   "selectManagedExploreDirection": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/direction-selection"; request: ManagedExploreDirectionSelection; response: ManagedExploreRevision; };
-  "issueManagedExplorePreviewPermit": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/versions/{versionId}/preview-permits"; request: ManagedExplorePreviewRequest; response: ManagedExplorePreviewPermit; };
+  "issueManagedExplorePreviewPermit": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/versions/{versionId}/preview-permits"; request: ManagedExplorePreviewRequest; response: ManagedExplorePreviewPermit | ManagedExploreFixedPreviewPermit; };
   "approveManagedExploreVersion": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/approvals"; request: ManagedExploreApprovalRequest; response: ManagedExploreApproval; };
   "readManagedExploreHandoff": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}"; request: undefined; response: ManagedExploreHandoff; };
   "readFounderBuildDestination": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}/destination"; request: undefined; response: FounderBuildDestination; };
@@ -807,7 +826,7 @@ export interface Operations {
   "askStaticDesignWork": { method: "POST"; path: "/api/v1/projects/{projectId}/native-static-designs/{requestId}/question"; request: StaticDesignWorkQuestion; response: ConversationMessageSent; };
   "readManagedExploreFeedback": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/versions/{versionId}/feedback"; request: undefined; response: ManagedExploreFeedbackList; };
   "recordManagedExploreFeedback": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/versions/{versionId}/feedback"; request: ManagedExploreFeedbackRequest; response: ManagedExploreFeedback; };
-  "issueManagedExploreFeedbackPreviewPermit": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/versions/{versionId}/feedback/preview-permits"; request: ManagedExplorePreviewRequest; response: ManagedExploreFeedbackPreviewPermit; };
+  "issueManagedExploreFeedbackPreviewPermit": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/versions/{versionId}/feedback/preview-permits"; request: ManagedExplorePreviewRequest; response: ManagedExploreFeedbackPreviewPermit | ManagedExploreFixedFeedbackPreviewPermit; };
   "readFounderBuildSourceDestination": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}/destination/source-evidence"; request: undefined; response: FounderBuildSourceDestination; };
   "readFounderBuildSourceVerification": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}/verifications/source-evidence"; request: undefined; response: FounderBuildVerificationAccess; };
   "recordFounderBuildSourceVerification": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}/verifications/source-evidence"; request: FounderBuildSourceVerificationRequest; response: FounderBuildSourceVerificationReceipt; };
@@ -826,7 +845,7 @@ export interface Operations {
   "recordFounderBuildFullReview": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/handoff/{approvalId}/transfers/{transferId}/returns/{returnId}/verification"; request: FounderBuildFullVerificationRequest; response: FounderBuildFullVerificationReceipt; };
   "saveRoomMissionEntry": { method: "POST"; path: "/api/v1/projects/{projectId}/mission/entries/from-room/{contributionId}"; request: RoomMissionEntryRequest; response: MissionReceipt; };
   "readNativeInteractivePreflight": { method: "GET"; path: "/api/v1/projects/{projectId}/native-interactive-runs/preflight"; request: undefined; response: NativeInteractivePreflight; };
-  "startNativeInteractive": { method: "POST"; path: "/api/v1/projects/{projectId}/native-interactive-runs"; request: NativeInteractiveStart; response: NativeInteractiveReceipt; };
+  "startNativeInteractive": { method: "POST"; path: "/api/v1/projects/{projectId}/native-interactive-runs"; request: NativeSourcedExploreStart; response: NativeInteractiveReceipt; };
   "readNativeInteractive": { method: "GET"; path: "/api/v1/projects/{projectId}/native-interactive-runs/{runId}"; request: undefined; response: NativeInteractiveReceipt; };
   "runtimeNativeInteractiveContext": { method: "POST"; path: "/v1/runtime/native-interactive/context"; request: ResearchContextRequest; response: NativeInteractiveContextReply; };
   "runtimeNativeInteractiveReserve": { method: "POST"; path: "/v1/runtime/native-interactive/reserve"; request: ResearchReserveRequest; response: ResearchReservation; };
@@ -845,4 +864,14 @@ export interface Operations {
   "preflightManagedExplorePrecisionQuestion": { method: "POST"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/versions/{versionId}/precision-edit/{componentId}/question-preflight"; request: ManagedExplorePrecisionQuestionPreflightRequest; response: ManagedExplorePrecisionQuestionPreflight; };
   "readCreativeFlowResources": { method: "GET"; path: "/api/v1/projects/{projectId}/creative-flow-resources"; request: undefined; response: CreativeFlowResourceView; };
   "changeCreativeFlowResource": { method: "PUT"; path: "/api/v1/projects/{projectId}/creative-flow-resources"; request: CreativeFlowResourceChange; response: CreativeFlowResourceView; };
+  "startLocalWorkResearch": { method: "POST"; path: "/api/v1/conversations/{conversationId}/research"; request: LocalWorkResearchStart; response: LocalWorkResearchReceipt; };
+  "readCreativeFlowLiveResources": { method: "GET"; path: "/api/v1/projects/{projectId}/creative-flow-live-resources"; request: undefined; response: CreativeFlowLiveResourceView; };
+  "changeCreativeFlowLiveResource": { method: "PUT"; path: "/api/v1/projects/{projectId}/creative-flow-live-resources"; request: CreativeFlowResourceChange; response: CreativeFlowLiveResourceView; };
+  "sendCreativeFlowLiveAsk": { method: "POST"; path: "/api/v1/conversations/{conversationId}/creative-flow-live-ask"; request: CreativeFlowLiveAsk; response: ConversationMessageSent; };
+  "startQualifiedWorkResearch": { method: "POST"; path: "/api/v1/conversations/{conversationId}/research/qualified"; request: LocalWorkResearchStart; response: LocalWorkResearchReceipt; };
+  "getSourcedExplorePair": { method: "GET"; path: "/api/v1/projects/{projectId}/explore/sessions/{sessionId}/sourced-pair"; request: undefined; response: SourcedExplorePair; };
+  "bindNativeSourcedExploreInput": { method: "POST"; path: "/api/v1/projects/{projectId}/native-interactive-runs/{runId}/sourced-input"; request: SourcedExploreInput; response: SourcedExploreInputReceipt; };
+  "runtimeNativeSourcedExploreContext": { method: "POST"; path: "/v1/runtime/native-interactive/sourced-context"; request: ResearchContextRequest; response: NativeSourcedExploreContext; };
+  "runtimeNativeSourcedExploreResult": { method: "POST"; path: "/v1/runtime/native-interactive/sourced-result"; request: NativeSourcedExploreResultRequest; response: NativeInteractiveResultReceipt; };
+  "readSourcedExploreEligibility": { method: "POST"; path: "/api/v1/projects/{projectId}/native-interactive-runs/sourced-eligibility"; request: SourcedExploreEligibilityRequest; response: SourcedExploreEligibility; };
 }

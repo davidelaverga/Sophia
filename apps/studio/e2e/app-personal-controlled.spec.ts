@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Locator, type Page, type Response } from '@playwright/test'
 
 // INC03-DES-001: a controlled Personal space through the actual Studio app (fixtures/app.tsx: App, its sign-in and the
 // Supabase client, unchanged), signed in by a synthetic Auth service and with every API read answered here, in the
@@ -334,6 +334,28 @@ async function openPersonal(page: Page) {
   await page.getByRole('button', { name: 'Personal', exact: true }).click()
 }
 
+const isControlledResponse = (response: Response) =>
+  response.ok() &&
+  response.request().method() === 'GET' &&
+  response.url().split('?')[0] === `${APP}/api/v1/personal/answer-controls/space`
+
+async function openWithControlledSpace(page: Page, personal: Locator) {
+  const received = { controlledSpace: false }
+  const remember = (response: Response) => {
+    received.controlledSpace ||= isControlledResponse(response)
+  }
+  // A cold open can receive the controlled space before navigation finishes.
+  page.on('response', remember)
+  try {
+    await page.goto(`${APP}/app.html`)
+    // The signed-in reader mounts after the document loads.
+    await personal.waitFor({ state: 'visible' })
+    if (!received.controlledSpace) await page.waitForResponse(isControlledResponse, { timeout: 5000 })
+  } finally {
+    page.off('response', remember)
+  }
+}
+
 const statusOf = (page: Page, t: Turn) => page.locator(`[data-control="${t.id}"]`)
 
 /** Every controlled message's status, as the cold open shows it. */
@@ -382,13 +404,13 @@ for (const size of ['desktop', '@phone']) {
     world.space = () => ({ json: space(h, { turns: recorded, inputs, pending: false }) })
     const { ledger } = await serve(context, world)
     const page = await signedIn(context)
-    await page.clock.install()
-    await page.goto(`${APP}/app.html`)
-    await expect.poll(() => asked(ledger).controlled).toBeGreaterThan(0)
-    // Enter while the clock is stopped so the delayed landing is still pending when focus moves.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
     const places = page.getByRole('group', { name: 'Places' })
     const personal = places.getByRole('button', { name: 'Personal', exact: true })
+    await openWithControlledSpace(page, personal)
+    expect(asked(ledger).controlled).toBeGreaterThan(0)
+    // Enter while the clock is stopped so the delayed landing is still pending when focus moves.
+    await page.clock.install()
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
     await personal.click()
     await page.clock.runFor(100)
     const status = page.locator('[data-recorded]')

@@ -1,0 +1,182 @@
+{
+  "id": "A106",
+  "goal": "CF-STD-06",
+  "title": "Record the signed Work question and admit bounded local Finch Research",
+  "why": [
+    "One deliberate saved Work action retains the signed question and admits Research atomically.",
+    "The editor confirms the current accepted Brief and the server chooses its eligible local sources and simulated runtime.",
+    "A replay reuses the same intent while authority and its exact scope still hold."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/LocalWorkResearchStart",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "pattern": "\\S"
+          },
+          "briefDecisionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        },
+        "required": ["question", "briefDecisionId"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/LocalWorkResearchReceipt",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scope": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "conversationId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "briefDecisionId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            "required": ["conversationId", "briefDecisionId"]
+          },
+          "message": {
+            "$ref": "#/components/schemas/ConversationMessage"
+          },
+          "input": {
+            "$ref": "#/components/schemas/ConversationInputRef",
+            "description": "The saved Work message receipt. Its effect describes recording alone. The Research decision is the task receipt in this response."
+          },
+          "task": {
+            "$ref": "#/components/schemas/NativeTaskReceipt"
+          }
+        },
+        "required": ["scope", "message", "input", "task"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1conversations~1{conversationId}~1research",
+      "value": {
+        "post": {
+          "operationId": "startLocalWorkResearch",
+          "summary": "Start simulated Finch Research from saved Work",
+          "description": "Available in the explicit loopback Finch profile. Records the signed editor’s question and admits one task as one Research operation. A new task requires the current Work write gate and a new Work input. The server verifies one exact Finch behavior line in the accepted Brief and selects only eligible sources and the operator-registered simulated runtime.",
+          "x-sophia-local-profile": "finch-v1",
+          "parameters": [
+            {
+              "name": "conversationId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalWorkResearchStart"
+                }
+              }
+            }
+          },
+          "responses": {
+            "202": {
+              "description": "The exact conversation and Brief scope, saved question, and asynchronous Research decision. An identical key and body recover only their already paired task while the actor, question, Brief and evidence remain eligible. The matched replay records no new input or task, including while Work is read-only.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/LocalWorkResearchReceipt"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Authentication required.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Current project write access, Work admission settings, or Finch evidence eligibility refused the request.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "The local Finch operation is disabled."
+            },
+            "409": {
+              "description": "The question or Brief changed or was erased, the key names a different intent, or its prior input has no paired Research decision.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Invalid request or the selected Brief or fixture is ineligible.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "The isolated Research capability or fixture grant is unavailable, or the admission outcome is unknown.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "tags": ["conversations"],
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -3,13 +3,15 @@ import { type KeyboardEvent, type ReactNode, type RefObject, useId, useLayoutEff
 import type { WorkspaceActionReadinessV1 } from '@sophia/contracts'
 import { Icon, isQuestion, NextAskHint, nextAskKey, questionKey } from '@sophia/ui'
 import type { ApiError } from '../../api/client.ts'
+import { LiveAskRefusal, sendLiveAsk } from '../../api/creative-flow-live.ts'
 import { sendConversationMessage, type MessageAsk, type MessageSent } from '../../api/conversations.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
 import { usesAddressedInput } from '../../app/vision.ts'
-import { SIMULATED_WORK_ASK } from '../../app/native-resources.ts'
+import { CREATIVE_FLOW_RESEARCH_EXPLORE, LIVE_WORK_ASK, SIMULATED_WORK_ASK } from '../../app/native-resources.ts'
 import { offlineWords, useOnline } from '../personal/online.ts'
+import { liveSelectionKey } from '../resources/useLiveWorkSelection.ts'
 import { ReplyArtifact } from './ReplyArtifact.tsx'
 import { visibleArtifact, type useConversationArtifact } from './conversation-artifact.ts'
 import { useComposerMentions } from './composer-mentions.tsx'
@@ -25,7 +27,9 @@ import {
 import { isAddressedWrite, useHeldWrite, type Held } from './held-write.ts'
 import { passageWriteFailure } from './WorkPassageQuestion.tsx'
 import { useSimulatedAskBinding } from './useSimulatedAskBinding.ts'
+import { LiveWorkAskControl, useLiveAskAbort, useLiveAskAction } from './LiveWorkAsk.tsx'
 import { WorkRecipient, workDestination } from './WorkRecipient.tsx'
+import { LOCAL_WORK_RESEARCH, WorkResearch } from './WorkResearch.tsx'
 import { setListsData } from './list-data.ts'
 import type { Suggestion } from './next-ask.ts'
 import { useNextAsk, type NextAskSource } from './useNextAsk.ts'
@@ -104,13 +108,21 @@ function useFieldKeys(
 
 /** What a refused write says, in words a person can act on. */
 export function writeFailure(err: ApiError): string {
+  if (err instanceof LiveAskRefusal) return err.message
   if (err.code === 'forbidden') return 'That isn’t yours to write here.'
   return 'That didn’t go through. Try again.'
+}
+
+function liveScope({ identity, projectId, me }: Pick<Props, 'identity' | 'projectId' | 'me'>) {
+  return { token: identity.token, projectId, subject: me }
 }
 
 function useMessageReceipt(props: Props, refreshBinding: (() => unknown) | null) {
   const { identity, conversationId, held, onHeld } = props
   const { artifact } = props.context
+  const scope = liveScope(props)
+  const liveSignal = useLiveAskAbort(scope, conversationId)
+  const queryClient = useQueryClient()
   const refusal = {
     words: props.refused,
     onWords: props.onRefused,
@@ -119,15 +131,29 @@ function useMessageReceipt(props: Props, refreshBinding: (() => unknown) | null)
   return useHeldWrite<MessageAsk, MessageSent>(
     held,
     onHeld,
-    (key, ask) =>
-      sendConversationMessage(identity.token, conversationId, key, ask).catch((error: unknown) => {
+    (key, ask) => {
+      if (ask.liveSelection) {
+        if (!LIVE_WORK_ASK) throw new LiveAskRefusal(503, 'projection_unavailable', 'Live Work is unavailable here.')
+        return sendLiveAsk(scope, conversationId, key, {
+          text: ask.text,
+          selection: ask.liveSelection,
+          held: held !== null,
+          signal: liveSignal(),
+        }).catch((error: unknown) => {
+          void queryClient.invalidateQueries({ queryKey: liveSelectionKey(scope), exact: true })
+          props.onCheck()
+          throw error
+        })
+      }
+      return sendConversationMessage(identity.token, conversationId, key, ask).catch((error: unknown) => {
         if (ask.artifactVersionId) artifact.refresh()
         if (ask.askSophia || ask.knowledgePassage) props.onCheck()
         if (ask.simulationSelection) refreshBinding?.()
         throw error
-      }),
+      })
+    },
     refusal,
-    isAddressedWrite(held),
+    isAddressedWrite(held) || !!held?.ask.liveSelection,
   )
 }
 
@@ -180,10 +206,15 @@ function useSaveMessage(
   const clear = props.held?.ask.knowledgePassage ? undefined : props.onClearIf
   const queryClient = useQueryClient()
   const write = useMessageReceipt(props, refreshBinding)
+  const sending = useRef(false)
   /** The draft, or a quick ask's words (Sophia asked, the draft left as it is). */
   const send = async (ask: MessageAsk, fromDraft: boolean) => {
     // Undefined too for an account forgotten meanwhile: its receipt never comes back into the cache.
-    const sent = await write.run(ask)
+    if (sending.current) return false
+    sending.current = true
+    const sent = await write.run(ask).finally(() => {
+      sending.current = false
+    })
     if (!sent) return false
     // The conversation erased while this was on its way: its receipt (its words) goes into no page and no list.
     if (props.gone()) return false
@@ -214,6 +245,20 @@ function useSaveMessage(
   return { write, send }
 }
 
+function ordinarySendAllowed(
+  props: Props,
+  write: ReturnType<typeof useMessageReceipt>,
+  state: { asks: boolean; canAsk: boolean; admitted: boolean; passage: PassageRetryReadiness | null },
+) {
+  if (state.passage) return state.passage === 'available'
+  if (props.held?.ask.liveSelection) return false
+  return state.admitted && (!state.asks || state.canAsk || Boolean(write.unknown?.simulationSelection))
+}
+
+function canAskWithoutContext(admitted: boolean, slot: string | null, mentions: readonly string[]) {
+  return admitted && slot === null && mentions.length === 0
+}
+
 /** The message's write: the held intent again, or the draft as a new one; the draft cleared only if unchanged. */
 function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
   const { projectId, me, conversationId, identity, draft } = props
@@ -232,9 +277,7 @@ function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
   const { addressedDraft, contextConflict } = ordinaryAskContext(addressed, asks, slot, mentions.ids.length)
   const canAsk = replyAvailable && simulation.available && !contextConflict
   const passage = passageRetryReadiness(props, online, admitted)
-  const allowed = passage
-    ? passage === 'available'
-    : admitted && (!asks || canAsk || Boolean(write.unknown?.simulationSelection))
+  const allowed = ordinarySendAllowed(props, write, { asks, canAsk, admitted, passage })
   const ready = allowed && (write.unknown?.text ?? draft).trim() !== ''
   const go = async () => {
     if (write.busy || !ready) return
@@ -248,6 +291,15 @@ function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
     admitted && canAsk && !write.busy && !write.unknown
       ? await send(withSimulationSelection({ text: words, askSophia: true }, simulation.observed), false)
       : null
+  const live = useLiveAskAction(
+    liveScope(props),
+    {
+      draft,
+      available: canAskWithoutContext(admitted, slot, mentions.ids),
+      held: props.held,
+    },
+    send,
+  )
   const offline = !online
   const line = lineOf(write, offline, draft, unavailable, allowed)
   return {
@@ -261,7 +313,9 @@ function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
     held: write.unknown,
     offline,
     passage,
+    live,
     mentions: mentions.controls,
+    researchMentionFree: mentions.ids.length === 0,
   }
 }
 
@@ -474,6 +528,8 @@ export function ConversationComposer(props: Props) {
     >
       {props.notice && <p className="conv-note conv-notice">{props.notice}</p>}
       <MessageSurface {...{ props, addressed, asks, write }} />
+      <LiveWorkAskControl action={write.live} />
+      <ResearchControl {...{ props, write, addressed }} />
       {asks && !write.held && write.simulationUnavailable && (
         <p className="conv-note">Connect an eligible simulated OpenAI binding in Resources to ask Sophia.</p>
       )}
@@ -484,6 +540,28 @@ export function ConversationComposer(props: Props) {
       )}
       <Note words={write.words} slow={slow} polite={write.polite} />
     </form>
+  )
+}
+
+function ResearchControl({
+  props,
+  write,
+  addressed,
+}: {
+  props: Props
+  write: ReturnType<typeof useMessageWrite>
+  addressed: boolean
+}) {
+  if (!CREATIVE_FLOW_RESEARCH_EXPLORE && !(LOCAL_WORK_RESEARCH && addressed)) return null
+  const available =
+    props.canSend &&
+    props.context.slot === null &&
+    write.researchMentionFree &&
+    !write.busy &&
+    !write.offline &&
+    !write.held
+  return (
+    <WorkResearch key={props.conversationId} {...props} available={available} funded={CREATIVE_FLOW_RESEARCH_EXPLORE} />
   )
 }
 
@@ -524,19 +602,18 @@ function ComposerRecipient({
   props,
   addressed,
   asks,
-  offline,
-  passage,
+  write,
   passageId,
   checkPassageAccess,
 }: {
   props: Props
   addressed: boolean
   asks: boolean
-  offline: boolean
-  passage: PassageRetryReadiness | null
+  write: ReturnType<typeof useMessageWrite>
   passageId: string
   checkPassageAccess: () => void
 }) {
+  const { passage, offline, live } = write
   if (passage) return <PassageRetryContext id={passageId} state={passage} onCheck={checkPassageAccess} />
   return (
     <WorkRecipient
@@ -546,6 +623,7 @@ function ComposerRecipient({
       fixed={props.held !== null}
       online={!offline}
       checking={props.checking}
+      separateAskAvailable={live?.sendsDraft === true}
       onChoose={props.onAskSophia}
       onCheck={props.onCheck}
     />
@@ -578,7 +656,7 @@ function MessageSurface({
   return (
     <div ref={surface} className="conv-compose-surface" data-addressed={addressed || undefined}>
       {!passage && <ComposeContext props={props} mentions={mentions} addressed={addressed} />}
-      <ComposerRecipient {...{ props, addressed, asks, offline, passage, passageId, checkPassageAccess }} />
+      <ComposerRecipient {...{ props, addressed, asks, write, passageId, checkPassageAccess }} />
       <FieldBox
         draft={draft}
         grows={grows}
@@ -595,6 +673,7 @@ function MessageSurface({
           busy={busy}
           retry={held !== null}
           asks={asks}
+          hidden={!!held?.liveSelection}
           description={passage ? `${passageId}-purpose ${passageId}` : undefined}
         />
       </FieldBox>
@@ -675,14 +754,17 @@ function SendButton({
   busy,
   retry,
   asks,
+  hidden,
   description,
 }: {
   ready: boolean
   busy: boolean
   retry: boolean
   asks: boolean
+  hidden: boolean
   description: string | undefined
 }) {
+  if (hidden) return null
   return (
     <button
       type="submit"

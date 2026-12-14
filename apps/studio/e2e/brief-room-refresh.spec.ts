@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import type { MissionDecision, MissionEntry } from '@sophia/contracts'
+import type { MissionDecision, MissionEntry, MissionReceipt } from '@sophia/contracts'
 
 const projectId = '00000000-0000-4000-8000-0000000000aa'
 const decisionId = '00000000-0000-4000-8000-0000000000ad'
@@ -132,6 +132,97 @@ async function newCursor(page: Page, held: boolean) {
     window.fixture?.holdMission(hold)
     window.fixture?.bumpTask('', null, true)
   }, held)
+}
+
+/** The Room-save endpoint is the only fixture write added here. The Brief read projects its recorded origin. */
+async function roomSave(page: Page, contributionId: string, text: string) {
+  const kept = note(firstId, text)
+  const origin = kept.roomOrigin
+  if (!origin) throw new Error('Expected a Room entry fixture')
+  const savedEntry = { ...kept, roomOrigin: { ...origin, contributionId, revision: 2, authorId: saver } }
+  const savedReceipt: MissionReceipt = {
+    status: 'committed',
+    operation: 'save_room_note',
+    projectId,
+    entryId: savedEntry.id,
+    decisionId: null,
+    decisionRevision: null,
+    decision: null,
+    sourceId: savedEntry.sourceId,
+    sha256: savedEntry.sha256,
+    affected: [savedEntry.id],
+    ledgerRevision: 3,
+    missionRevision: 1,
+    eligibilityRevision: 1,
+    cursor: '3',
+  }
+  await page.evaluate(
+    ({ entry, receipt, contribution }) => {
+      const fixtureFetch = window.fetch
+      const mission = '/api/v1/projects/' + receipt.projectId + '/mission'
+      const saves: { body: unknown; key: string | null }[] = []
+      const readBrief = async (reply: Response) => {
+        if (!reply.ok || saves.length === 0) return reply
+        const base: unknown = await reply.json()
+        if (!base || typeof base !== 'object') throw new Error('Missing fixture Brief')
+        return Response.json({ ...base, entries: [entry], ledgerRevision: receipt.ledgerRevision })
+      }
+      window.fetch = async (input, init) => {
+        const path = new URL(input instanceof Request ? input.url : input, location.origin).pathname
+        if (path === mission + '/entries/from-room/' + contribution && init?.method === 'POST') {
+          const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : null
+          saves.push({ body, key: new Headers(init.headers).get('idempotency-key') })
+          sessionStorage.setItem('test.room-save-requests', JSON.stringify(saves))
+          return Response.json(receipt, { status: 202 })
+        }
+        const reply = await fixtureFetch(input, init)
+        return path === mission && init?.method === 'GET' ? readBrief(reply) : reply
+      }
+    },
+    { entry: savedEntry, receipt: savedReceipt, contribution: contributionId },
+  )
+}
+
+for (const viewport of ['', ' @phone']) {
+  test(
+    'Room message edit and Save to Brief use distinct actions and keep the corrected revision' + viewport,
+    async ({ page }) => {
+      await page.goto('/room.html?call=on&discussion=mine&acts=1')
+      await page.getByRole('button', { name: 'Chat', exact: true }).click()
+      const original = 'Meet at nine by the north door.'
+      const corrected = 'Meet at ten by the north door.'
+      const discussion = page.getByRole('list', { name: 'Recent discussion' })
+      const initial = discussion.locator('[data-message]').filter({ hasText: original })
+      const id = await initial.getAttribute('data-message')
+      expect(id).toBeTruthy()
+      if (!id) throw new Error('Missing Room message identity')
+      await roomSave(page, id, corrected)
+
+      const message = discussion.locator(`[data-message="${id}"]`)
+      await message.getByRole('button', { name: 'Edit', exact: true }).click()
+      const editor = message.locator('form.message-edit')
+      await editor.getByRole('textbox', { name: 'Edit your message', exact: true }).fill(corrected)
+      await expect(discussion.getByRole('button', { name: 'Save to Brief', exact: true })).toBeVisible()
+      await editor.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect(message.getByText(corrected, { exact: true })).toBeVisible()
+      expect(await page.evaluate(() => sessionStorage.getItem('test.room-save-requests'))).toBeNull()
+
+      await message.getByRole('button', { name: 'Save to Brief', exact: true }).click()
+      await expect(message.getByRole('button', { name: 'Saved to Brief', exact: true })).toBeDisabled()
+      const saves = await page.evaluate(() => {
+        const requests: unknown = JSON.parse(sessionStorage.getItem('test.room-save-requests') ?? '[]')
+        return requests
+      })
+      expect(saves).toEqual([{ body: { expectedRevision: 2 }, key: expect.stringMatching(/^[0-9a-f-]{36}$/u) }])
+
+      const brief = page.getByRole('tabpanel', { name: 'Brief' })
+      await page.getByRole('tab', { name: 'Brief', exact: true }).click()
+      await expect(brief.getByText(corrected, { exact: true })).toBeVisible()
+      await expect(brief.getByText(original, { exact: true })).toHaveCount(0)
+      await expect(brief.getByText(/Room message by .*Revision 2.*Saved by/u)).toBeVisible()
+      expect(await page.evaluate(() => window.fixture?.unexpected ?? [])).toEqual([])
+    },
+  )
 }
 
 test('Room note refresh preserves the checked IDs and draft until availability is confirmed @phone', async ({

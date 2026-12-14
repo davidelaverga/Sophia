@@ -4,8 +4,8 @@ import type { ConversationCapability, NativeStaticDesignResource } from '@sophia
 import { listConversations } from '../../api/conversations.ts'
 import { readDesignTerms } from '../../api/native-static-design.ts'
 import { clock } from '../../app/time-words.ts'
-import { CREATIVE_FLOW_RESOURCE_SIMULATION } from '../../app/native-resources.ts'
-import { CreativeFlowResources, UNVERIFIED_FUNDING } from './CreativeFlowResources.tsx'
+import { CREATIVE_FLOW_RESOURCE_SIMULATION, LIVE_WORK_ASK } from '../../app/native-resources.ts'
+import { CreativeFlowResources, LiveCreativeFlowResources, UNVERIFIED_FUNDING } from './CreativeFlowResources.tsx'
 import { ADDRESSED_CONVERSATION_INPUTS, CONVERSATIONS } from '../../app/vision.ts'
 import { NATIVE_STATIC_DESIGN } from '../explore/NativeBriefDesign.tsx'
 import { useProjectGo } from '../studio/project-go.tsx'
@@ -129,6 +129,12 @@ function ConversationChoice(props: Props) {
   )
 }
 
+function ApiFundingChoice(props: Props) {
+  if (LIVE_WORK_ASK) return <LiveCreativeFlowResources {...props} />
+  if (CREATIVE_FLOW_RESOURCE_SIMULATION) return <CreativeFlowResources {...props} />
+  return <p>{UNVERIFIED_FUNDING}</p>
+}
+
 export function ProjectResourceChoices(props: Props) {
   const id = useId()
   const go = useProjectGo()
@@ -147,7 +153,7 @@ export function ProjectResourceChoices(props: Props) {
           </div>
           <div>
             <h4>Owner API funding</h4>
-            {CREATIVE_FLOW_RESOURCE_SIMULATION ? <CreativeFlowResources {...props} /> : <p>{UNVERIFIED_FUNDING}</p>}
+            <ApiFundingChoice {...props} />
           </div>
           <div>
             <h4>Sophia allocation</h4>

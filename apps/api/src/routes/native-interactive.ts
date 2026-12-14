@@ -17,7 +17,17 @@ import {
   startNativeInteractiveRevision,
   withActor,
 } from '@sophia/persistence'
-import { nativeInteractiveRuntimeRoutes } from './runtime.ts'
+import {
+  bindSourcedExploreAdmission,
+  nativeInteractiveAdmissionKey,
+  type SourcedExploreInput,
+} from '../../../../packages/persistence/src/native-interactive.ts'
+import { nativeInteractiveRuntimeRoutes, nativeSourcedExploreRuntimeRoutes } from './runtime.ts'
+import {
+  sourcedExploreEligibilityRoute,
+  sourcedExploreInputRoute,
+  sourcedExploreInputSchema,
+} from './sourced-explore-pair.ts'
 import { idempotencyHeader, projectParams, UUID_PATTERN } from './schemas.ts'
 
 export const NATIVE_INTERACTIVE_SCHEMA = `SELECT bool_and(
@@ -67,6 +77,8 @@ interface RevisionPath extends ProjectPath {
   sessionId: string
   versionId: string
 }
+
+type NativeInteractiveStartBody = NativeInteractiveStart & { sourcedInput?: SourcedExploreInput }
 
 async function checkInstalled(pool: pg.Pool): Promise<void> {
   const { rows } = await pool.query<{ ok: boolean }>(NATIVE_INTERACTIVE_SCHEMA)
@@ -143,15 +155,83 @@ function nativeInteractiveRevisionAdmissionRoutes(app: FastifyInstance, pool: pg
     async (req, reply) => {
       reply.header('cache-control', 'private, no-store')
       await installed()
-      const receipt = await withActor(pool, req.actorId, 'write', (c) =>
-        startNativeInteractiveRevision(c, req.params, req.body, req.headers['idempotency-key'], enabled),
-      )
+      const receipt = await withActor(pool, req.actorId, 'write', async (c) => {
+        const key = await nativeInteractiveAdmissionKey(
+          c,
+          req.params.projectId,
+          req.headers['idempotency-key'],
+          false,
+          (other) => startNativeInteractiveRevision(c, req.params, req.body, other, false),
+        )
+        return startNativeInteractiveRevision(c, req.params, req.body, key, enabled)
+      })
       return reply.status(202).send(receipt)
     },
   )
 }
 
-function nativeInteractiveRootRoutes(app: FastifyInstance, pool: pg.Pool, admissions: boolean): void {
+async function requireSourcedAdmission(c: pg.PoolClient, enabled: boolean): Promise<void> {
+  if (!enabled) throw new DomainError('unavailable', 'Sourced Explore admission is unavailable.')
+  const { rows } = await c.query<{ installed: boolean }>(
+    `SELECT has_function_privilege(
+      to_regprocedure('sophia.bind_native_sourced_explore(uuid,uuid,uuid,uuid,text,uuid,uuid)'),'EXECUTE'
+    ) AS installed`,
+  )
+  if (rows[0]?.installed !== true) throw new DomainError('unavailable', 'Sourced Explore admission is unavailable.')
+}
+
+function nativeInteractiveStartSchema(app: FastifyInstance) {
+  // Extend the registered request schema while keeping its existing validation rules.
+  const start = app.getSchema('NativeInteractiveStart')
+  if (
+    typeof start !== 'object' ||
+    start === null ||
+    !('$id' in start) ||
+    !('properties' in start) ||
+    typeof start.properties !== 'object' ||
+    start.properties === null
+  )
+    throw new Error('The native interactive start schema is unavailable')
+  const { $id: _id, properties, ...startSchema } = start
+  return { ...startSchema, properties: { ...properties, sourcedInput: sourcedExploreInputSchema } }
+}
+
+function nativeInteractiveStartRoute(app: FastifyInstance, pool: pg.Pool, admissions: boolean, sourced: boolean): void {
+  app.post<{ Params: ProjectPath; Headers: { 'idempotency-key': string }; Body: NativeInteractiveStartBody }>(
+    base,
+    {
+      bodyLimit: 16 * 1024,
+      schema: {
+        params: projectParams,
+        headers: idempotencyHeader,
+        body: nativeInteractiveStartSchema(app),
+        response: { 202: { $ref: 'NativeInteractiveReceipt#' } },
+      },
+    },
+    async (req, reply) => {
+      reply.header('cache-control', 'private, no-store')
+      await checkInstalled(pool)
+      const { projectId } = req.params
+      const { sourcedInput, ...input } = req.body
+      const receipt = await withActor(pool, req.actorId, 'write', async (c) => {
+        if (sourcedInput) await requireSourcedAdmission(c, sourced && admissions)
+        const key = await nativeInteractiveAdmissionKey(
+          c,
+          projectId,
+          req.headers['idempotency-key'],
+          sourcedInput !== undefined,
+          (other) => startNativeInteractive(c, projectId, input, other, false),
+        )
+        const run = await startNativeInteractive(c, projectId, input, key, admissions)
+        if (sourcedInput) await bindSourcedExploreAdmission(c, projectId, run.id, sourcedInput)
+        return run
+      })
+      return reply.status(202).send(receipt)
+    },
+  )
+}
+
+function nativeInteractiveRootRoutes(app: FastifyInstance, pool: pg.Pool, admissions: boolean, sourced: boolean): void {
   app.get<{ Params: ProjectPath }>(
     `${base}/preflight`,
     { schema: { params: projectParams, response: { 200: { $ref: 'NativeInteractivePreflight#' } } } },
@@ -163,26 +243,7 @@ function nativeInteractiveRootRoutes(app: FastifyInstance, pool: pg.Pool, admiss
       )
     },
   )
-  app.post<{ Params: ProjectPath; Headers: { 'idempotency-key': string }; Body: NativeInteractiveStart }>(
-    base,
-    {
-      bodyLimit: 16 * 1024,
-      schema: {
-        params: projectParams,
-        headers: idempotencyHeader,
-        body: { $ref: 'NativeInteractiveStart#' },
-        response: { 202: { $ref: 'NativeInteractiveReceipt#' } },
-      },
-    },
-    async (req, reply) => {
-      reply.header('cache-control', 'private, no-store')
-      await checkInstalled(pool)
-      const receipt = await withActor(pool, req.actorId, 'write', (c) =>
-        startNativeInteractive(c, req.params.projectId, req.body, req.headers['idempotency-key'], admissions),
-      )
-      return reply.status(202).send(receipt)
-    },
-  )
+  nativeInteractiveStartRoute(app, pool, admissions, sourced)
   app.get<{ Params: ProjectPath & { runId: string } }>(
     `${base}/:runId`,
     { schema: { params: runParams, response: { 200: { $ref: 'NativeInteractiveReceipt#' } } } },
@@ -211,9 +272,15 @@ export function nativeInteractiveRoutes(
   pool: pg.Pool,
   admissions: boolean,
   revisions: boolean,
+  sourced: boolean,
 ): void {
   nativeInteractiveRuntimeRoutes(app, pool)
-  nativeInteractiveRootRoutes(app, pool, admissions)
+  if (sourced && admissions) {
+    sourcedExploreEligibilityRoute(app, pool)
+    sourcedExploreInputRoute(app, pool)
+    nativeSourcedExploreRuntimeRoutes(app, pool)
+  }
+  nativeInteractiveRootRoutes(app, pool, admissions, sourced)
   nativeInteractiveRevisionPreflightRoute(app, pool)
   nativeInteractiveRevisionAdmissionRoutes(app, pool, revisions)
 }

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
 import { ApiError } from '../../api/client.ts'
 import {
   getExploreSession,
@@ -16,8 +16,10 @@ import {
   type ExploreVersion,
 } from '../../api/managed-explore.ts'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
+import { CREATIVE_FLOW_RESEARCH_EXPLORE } from '../../app/native-resources.ts'
 import { keepHeld, keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
-import { DirectionOptions } from './DirectionOptions.tsx'
+import { DirectionOptions, type DirectionPreviewNavigation } from './DirectionOptions.tsx'
+import { SourcedDirectionActions } from './SourcedDirectionActions.tsx'
 import { ExploreFundingDetails, OpenBilling } from './ExploreFundingDetails.tsx'
 import { PrototypeReview } from './PrototypeReview.tsx'
 import { isCurrentChild, type NativeApprovalAccess } from './NativePrototypeApproval.tsx'
@@ -384,7 +386,7 @@ function RetainedWorkspace({
         feedbackReadReady={read.isSuccess && read.fetchStatus === 'idle'}
         completed={receipt.status === 'saved' ? (receipt.held?.args ?? null) : null}
         onAction={(action) => {
-          if (!native && action.type !== 'turn') void admission.submit(action)
+          if (canSend && props.mayKeepFeedback() && action.type !== 'turn') void admission.submit(action)
         }}
       />
     </>
@@ -467,7 +469,7 @@ function ExploreComposer({ at, completed }: Pick<WorkspaceProps, 'at' | 'complet
   )
 }
 
-function DirectionActions({ session, canSend, onAction }: DiscussionProps) {
+function DirectionActions({ session, canSend, onAction, ...preview }: DiscussionProps & DirectionPreviewNavigation) {
   const chosen = session.directions.find(({ id }) => id === session.selectedDirectionId)
   const build = chosen && !session.versions.some(({ directionId }) => directionId === chosen.id)
   const expectedSessionRevision = session.revision
@@ -476,18 +478,21 @@ function DirectionActions({ session, canSend, onAction }: DiscussionProps) {
       {session.directions.length === 2 ? (
         <DirectionOptions
           directions={session.directions}
+          versions={session.versions}
           selected={session.selectedDirectionId}
-          disabled={!canSend}
-          onSelect={(direction) =>
-            onAction({
-              type: 'select',
-              body: {
-                directionId: direction.id,
-                expectedDirectionRevision: direction.revision,
-                expectedSessionRevision,
-              },
-            })
-          }
+          {...preview}
+          selection={{
+            disabled: !canSend,
+            onSelect: (direction) =>
+              onAction({
+                type: 'select',
+                body: {
+                  directionId: direction.id,
+                  expectedDirectionRevision: direction.revision,
+                  expectedSessionRevision,
+                },
+              }),
+          }}
         />
       ) : (
         <button type="button" className="pill" disabled>
@@ -547,7 +552,14 @@ function PaidWorkNotice() {
   )
 }
 
-function NoteDiscussion({ session, onBack, canSend, onAction }: DiscussionProps & Pick<Props, 'onBack'>) {
+function NoteDiscussion({
+  session,
+  onBack,
+  ...props
+}: DiscussionProps &
+  DirectionPreviewNavigation &
+  Pick<Props, 'onBack' | 'scope' | 'account' | 'actorId' | 'visible'> &
+  Pick<WorkspaceProps, 'refreshSession'>) {
   return (
     <>
       <details className="explore-seed">
@@ -560,8 +572,54 @@ function NoteDiscussion({ session, onBack, canSend, onAction }: DiscussionProps 
         ))}
       </ol>
       <PaidWorkNotice />
-      <DirectionActions session={session} canSend={canSend} onAction={onAction} />
+      {CREATIVE_FLOW_RESEARCH_EXPLORE ? (
+        <SourcedDirectionActions {...props} session={session} />
+      ) : (
+        <DirectionActions {...props} session={session} />
+      )}
     </>
+  )
+}
+
+function WorkspaceDiscussion({
+  atDiscussion,
+  version,
+  openVersion,
+  ...props
+}: WorkspaceProps & {
+  atDiscussion: Ref<HTMLDivElement>
+  version: ExploreVersion | undefined
+  openVersion: (id: string) => void
+}) {
+  const { session, visible, addressedVersionId } = props
+  const native = 'origin' in session
+  const directionPreview: DirectionPreviewNavigation = {
+    viewed: version?.id,
+    onOpenVersion: (retained) => {
+      if (visible && props.mayKeepFeedback() && props.canSaveFeedback(retained)) openVersion(retained.id)
+    },
+  }
+  return (
+    <section className="explore-discussion" aria-label={native ? 'Prototype versions' : 'Codex discussion'}>
+      <div className="explore-discussion-scroll" ref={atDiscussion} tabIndex={-1}>
+        {native ? (
+          <p className="explore-seed">Accepted Brief · revision {session.brief.missionRevision}</p>
+        ) : (
+          <NoteDiscussion {...props} {...directionPreview} session={session} />
+        )}
+        {addressedVersionId !== undefined && !version && <p role="status">This prototype version is unavailable.</p>}
+        <VersionHistory session={session} viewed={version?.id} onOpen={openVersion} />
+        {native && session.directions.length > 0 && (
+          <DirectionOptions
+            directions={session.directions}
+            versions={session.versions}
+            selected={session.selectedDirectionId}
+            {...directionPreview}
+          />
+        )}
+      </div>
+      {!native && <ExploreComposer {...props} />}
+    </section>
   )
 }
 
@@ -589,18 +647,7 @@ function ExploreWorkspace(props: WorkspaceProps) {
       data-has-preview={!!version || undefined}
       data-phone-preview={(!!version && previewOnPhone) || undefined}
     >
-      <section className="explore-discussion" aria-label={native ? 'Prototype versions' : 'Codex discussion'}>
-        <div className="explore-discussion-scroll" ref={discussion} tabIndex={-1}>
-          {native ? (
-            <p className="explore-seed">Accepted Brief · revision {session.brief.missionRevision}</p>
-          ) : (
-            <NoteDiscussion {...props} session={session} />
-          )}
-          {addressedVersionId !== undefined && !version && <p role="status">This prototype version is unavailable.</p>}
-          <VersionHistory session={session} viewed={version?.id} onOpen={openVersion} />
-        </div>
-        {!native && <ExploreComposer {...props} />}
-      </section>
+      <WorkspaceDiscussion {...props} atDiscussion={discussion} version={version} openVersion={openVersion} />
       {version && (
         <div className="explore-review-scroll" ref={review} tabIndex={-1}>
           {visible && (

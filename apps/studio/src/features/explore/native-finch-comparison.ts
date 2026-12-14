@@ -1,4 +1,6 @@
 import type { MissionFrame } from '@sophia/contracts'
+import { tokenSubject } from '../../app/auth-callback.ts'
+import type { Identity } from '../../app/dev-identity.ts'
 import { prop, uuid } from './native-design-tab.ts'
 import { isFinchBrief } from './native-interactive-intent.ts'
 
@@ -51,10 +53,8 @@ export function readFinchComparisonBinding(value: unknown): FinchComparisonBindi
 }
 
 interface ComparisonScope {
-  dev: boolean
   hostname: string
-  fixtureIdentity: boolean
-  account: string
+  account: string | null
   actorId: string
   projectId: string
   current: boolean
@@ -63,8 +63,32 @@ interface ComparisonScope {
 
 const isLoopback = (hostname: string) => ['127.0.0.1', 'localhost', '[::1]'].includes(hostname)
 
+function loopbackHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return (
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      isLoopback(url.hostname) &&
+      !url.username &&
+      !url.password
+    )
+  } catch {
+    return false
+  }
+}
+
+/** A same-origin API shares the loopback check on Studio itself. */
+export function localFinchComparisonServices(authUrl: string | undefined, apiUrl: string | undefined): boolean {
+  return !!authUrl && loopbackHttpUrl(authUrl) && (!apiUrl || loopbackHttpUrl(apiUrl))
+}
+
+/** The active project membership supplies authority. Here the signed account must also have the bound subject. */
+export function signedFinchComparisonAccount(identity: Identity): string | null {
+  return identity.role === 'guest' ? null : tokenSubject(identity.token)
+}
+
 export function finchComparisonKey(binding: FinchComparisonBinding | null, scope: ComparisonScope): string | null {
-  if (!binding || !scope.dev || !isLoopback(scope.hostname) || !scope.fixtureIdentity || !scope.current) return null
+  if (!binding || !isLoopback(scope.hostname) || !scope.current) return null
   if (scope.actorId !== binding.actorId || scope.account !== binding.actorId || scope.projectId !== binding.projectId)
     return null
   const brief = scope.brief

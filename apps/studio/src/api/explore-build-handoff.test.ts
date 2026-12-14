@@ -2,7 +2,12 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { canonicalJson } from '@sophia/coordination'
-import { findBuildTransfer, type VerifiedBuildExport } from './explore-build-handoff.ts'
+import {
+  findBuildTransfer,
+  getFullBuildVerification,
+  matchesCurrentFullBuildVerification,
+  type VerifiedBuildExport,
+} from './explore-build-handoff.ts'
 
 const id = (suffix: number) => `10000000-0000-4000-8000-${String(suffix).padStart(12, '0')}`
 const scope = { projectId: id(1), sessionId: id(2), approvalId: id(3), token: 'fixture' }
@@ -117,5 +122,91 @@ test('opts into a precision transfer and checks its separately identified parent
     effects: ['edit_checkout'],
   })
   precision.precisionApproval.parent.versionId = id(14)
+  await assert.rejects(read())
+})
+
+test('checks current full-transfer verification against the exact owner return', async (t) => {
+  const prior = transferStatus('native_self_contained', ['edit_checkout'])
+  const candidateSha = 'a'.repeat(40)
+  const mergeSha = 'b'.repeat(40)
+  const deployedSha = 'c'.repeat(40)
+  const deploymentReference = 'https://finch.example.test/'
+  const currentReturn = {
+    id: id(12),
+    status: 'reported',
+    exportId: exportRecord.id,
+    exportSha256: exportRecord.sha256,
+    repositoryId: exportRecord.manifest.repositoryId,
+    candidateSha,
+    mergeSha,
+    deployedSha,
+    deploymentReference,
+  }
+  let wire: unknown = {
+    ...prior,
+    currentReturn,
+    currentReturnScope: 'full_transfer',
+    sourceCheck: 'awaiting_full_transfer_source_review',
+  }
+  t.mock.method(globalThis, 'fetch', () => Promise.resolve(Response.json(wire)))
+  const signal = new AbortController().signal
+  const { status } = await findBuildTransfer(scope, exportRecord, signal)
+  assert.ok(status)
+  const { transfer, revision } = status
+  const { id: transferId, sha256: transferSha256, manifest } = transfer
+  const sourceTarget = {
+    ...currentReturn,
+    format: 'full_transfer_v1',
+    returnId: currentReturn.id,
+    transferId,
+    transferSha256,
+    approvalId: manifest.approvalId,
+    versionId: manifest.versionId,
+    repository: manifest.repository,
+    baseRef: 'refs/heads/main',
+    seedCommit: manifest.seedCommit,
+    implementationRef: 'refs/heads/Finch/Local-Review',
+    pullRequestNumber: null,
+  }
+  const release = {
+    id: id(13),
+    sha256: 'a'.repeat(64),
+    reference: 'release-fixture',
+    observedAt: '2026-12-14T10:00:00Z',
+    identity: {
+      environment: 'qa',
+      deploymentId: 'generation-2',
+      deploymentReference,
+      deployedSha,
+      mappingSourceSha: mergeSha,
+      artifactSha256: 'b'.repeat(64),
+      configurationSha256: 'c'.repeat(64),
+    },
+  }
+  const reply = {
+    revision,
+    currentReturnId: currentReturn.id,
+    status: 'stale',
+    sourceTarget,
+    appTarget: { ...sourceTarget, release },
+    checks: { sourceReview: 'passed', deployedApp: 'stale' },
+    receipts: [],
+  }
+  wire = reply
+  const read = () => getFullBuildVerification(scope, transfer, signal)
+  const stale = await read()
+  assert.equal(stale.checks.deployedApp, 'stale')
+  assert.equal(matchesCurrentFullBuildVerification(stale, status), true)
+
+  for (const identity of [
+    { ...release.identity, deployedSha: 'd'.repeat(40) },
+    { ...release.identity, deploymentReference: 'https://other.example.test/' },
+  ]) {
+    wire = { ...reply, appTarget: { ...sourceTarget, release: { ...release, identity } } }
+    assert.equal(matchesCurrentFullBuildVerification(await read(), status), false)
+  }
+  wire = { ...reply, revision: revision - 1 }
+  assert.equal(matchesCurrentFullBuildVerification(await read(), status), false)
+  wire = { ...reply, sourceTarget: { ...sourceTarget, versionId: id(14) } }
   await assert.rejects(read())
 })

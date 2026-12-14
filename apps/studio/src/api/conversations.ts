@@ -33,6 +33,7 @@ import {
   parseConversationWithdrawal,
 } from '@sophia/contracts/validate'
 import { ApiError, callApi } from './client.ts'
+import type { LiveSelection } from './creative-flow-live.ts'
 
 export type {
   ConversationErasure,
@@ -56,6 +57,7 @@ export type MessageAsk = ConversationSend &
     replyToMessageId?: string | null
     knowledgePassage?: KnowledgePassage
     simulationSelection?: string
+    liveSelection?: LiveSelection
   }
 export type ConversationStarted = LegacyConversationStarted | (ConversationInputStarted & { reply: null })
 export type MessageSent = ConversationMessageSent | (ConversationInputRecorded & { reply: ConversationReply | null })
@@ -143,8 +145,11 @@ export async function sendConversationMessage(
     artifactVersionId,
     knowledgePassage,
     simulationSelection,
+    liveSelection,
   }: MessageAsk,
 ): Promise<MessageSent> {
+  if (liveSelection)
+    throw new ApiError(409, 'invalid_state', 'Use the explicit live Ask control for this draft.', 'never')
   if (knowledgePassage && (addressingVersion !== 1 || artifactVersionId)) {
     throw new ApiError(422, 'validation', 'The selected passage requires addressed Work Send.', 'never')
   }

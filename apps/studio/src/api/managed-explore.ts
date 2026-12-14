@@ -17,6 +17,7 @@ import {
   parseManagedExploreFeedback,
   parseManagedExploreFeedbackList,
   parseManagedExploreFeedbackPreviewPermit,
+  parseManagedExploreFixedFeedbackPreviewPermit,
 } from '@sophia/contracts/validate'
 import { sha256Hex, utf8 } from '../features/artifacts/download.ts'
 import { ApiError, callApi } from './client.ts'
@@ -385,6 +386,21 @@ export async function mintExplorePreview(
     if (!(error instanceof ApiError) || error.status !== 404 || signal.aborted) throw error
     return callApi(`${path}/preview-permits`, options, parsePermit)
   }
+}
+
+/** Fixed mode requires the exact feedback view and has no legacy route fallback. */
+export function mintFixedExplorePreview(
+  { projectId, token }: ExploreScope,
+  sessionId: string,
+  { id, entrySha256, manifestSha256 }: ExploreVersion,
+  signal: AbortSignal,
+) {
+  const path = `${sessionPath(projectId, sessionId)}/versions/${esc(id)}/feedback/preview-permits` as const
+  return callApi(
+    path,
+    { token, body: { entrySha256, manifestSha256 }, key: crypto.randomUUID(), signal },
+    parseManagedExploreFixedFeedbackPreviewPermit,
+  )
 }
 
 const parseHandoffFile = (value: unknown) => ({

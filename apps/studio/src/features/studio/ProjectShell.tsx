@@ -893,7 +893,7 @@ function ProjectBody(props: BodyProps) {
   const catchUp = useCatchUp(room, { projectId, identity, me: membership?.actorId ?? '', names: useKnownNames(room) })
   // Around the viewer too: a report's source goes to the conversation or meeting it came from (project-go.tsx).
   const withViewer = (body: React.ReactNode) => (
-    <ProjectGoProvider onShow={onShow}>
+    <ProjectGoProvider onShow={onShow} researchProjectId={canInvite(membership) ? projectId : undefined}>
       <WithViewer {...props} panel={panel} looking={looking}>
         {body}
         <ProjectSheets {...props} panel={panel} catchUp={catchUp.sheet} />

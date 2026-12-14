@@ -11,6 +11,7 @@ import type { SourceOrigin } from '../../api/vision.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useProjectGo } from '../studio/project-go.tsx'
 import { CitedText, type CitingVersion } from './CitedText.tsx'
+import { SourcedB1Picker } from './SourcedB1Picker.tsx'
 import { useDocumentViewer } from './viewer-context.ts'
 import { safeHref } from './markdown.ts'
 import { focusFree, hostOf, sourceTitle, sourceWords } from './report-view.ts'
@@ -47,7 +48,14 @@ export function SourcesTab(
         }
       : null
   const citing = version && { identity, artifactId: version.artifactId, versionId: version.id }
-  return <SourcesList {...list} origins={origins} onOrigin={onOrigin} citing={citing} />
+  return (
+    <>
+      <SourcesList {...list} origins={origins} onOrigin={onOrigin} citing={citing} />
+      {version && list.sources && !list.failed && (
+        <SourcedB1Picker key={version.id} {...{ identity, version }} sources={list.sources} numbers={list.numbers} />
+      )}
+    </>
+  )
 }
 
 export function SourcesList({ sources, numbers, failed, focus, origins, onOrigin = null, citing }: Props) {

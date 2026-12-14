@@ -21,12 +21,16 @@ function scriptValue(value: string): string {
   return JSON.stringify(value).replaceAll('<', '\\u003c')
 }
 
-const shellRuntime = `(documentUrl, studioOrigin) => {
+const shellRuntime = `(documentUrl, studioOrigin, fixed) => {
   const frame = document.createElement('iframe');
   frame.title = 'Retained interactive prototype';
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.referrerPolicy = 'no-referrer';
   let port, hasLoaded = false, invalid = false, ready = false, pending, readinessTimer;
+  const shellNonce = fixed ? crypto.randomUUID() : null;
+  const target = fixed ? 'sophia-preview-' + shellNonce : null;
+  let awaitingBinding = fixed, bindingOffered = false;
+  if (target) frame.name = target;
   const tell = (kind, id) => parent.postMessage({kind, id}, studioOrigin);
   const invalidate = () => {
     if (invalid) return;
@@ -47,11 +51,20 @@ const shellRuntime = `(documentUrl, studioOrigin) => {
     if (invalid) return;
     if (event.source === parent && event.origin === studioOrigin) {
       const data = event.data;
+      if (awaitingBinding && bindingOffered && data?.kind === 'preview-bind' &&
+          data.shellNonce === shellNonce &&
+          typeof data.nonce === 'string' &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(data.nonce)) {
+        awaitingBinding = false;
+        clearTimeout(readinessTimer);
+        readinessTimer = setTimeout(invalidate, 10000);
+        parent.postMessage({kind: 'preview-bound', target, shellNonce, nonce: data.nonce}, studioOrigin);
+      }
       if (ready && data?.kind === 'preview-check' && typeof data.id === 'string') challenge(data.id);
       return;
     }
     // The bootstrap is the first script and its first message from this WindowProxy transfers the capability.
-    if (port || event.origin !== 'null' || event.source !== frame.contentWindow) return;
+    if (awaitingBinding || port || event.origin !== 'null' || event.source !== frame.contentWindow) return;
     if (event.data !== 'preview-channel' || event.ports.length !== 1) {
       invalidate();
       return;
@@ -76,6 +89,13 @@ const shellRuntime = `(documentUrl, studioOrigin) => {
     if (hasLoaded) challenge();
   });
   frame.addEventListener('load', () => {
+    if (awaitingBinding) {
+      if (bindingOffered) return invalidate();
+      bindingOffered = true;
+      readinessTimer = setTimeout(invalidate, 5000);
+      parent.postMessage({kind: 'preview-target', target, shellNonce}, studioOrigin);
+      return;
+    }
     if (hasLoaded) {
       if (!ready || pending) {
         invalidate();
@@ -87,17 +107,18 @@ const shellRuntime = `(documentUrl, studioOrigin) => {
       tell('preview-rechecking');
     }
     hasLoaded = true;
+    clearTimeout(readinessTimer);
     readinessTimer = setTimeout(invalidate, 3000);
     challenge();
   });
-  frame.src = documentUrl;
+  if (!fixed) frame.src = documentUrl;
   document.body.append(frame);
 }`
 
-export function previewShell(documentUrl: string, studioOrigin: string): string {
+export function previewShell(documentUrl: string, studioOrigin: string, fixed = false): string {
   return `<!doctype html><html><head><meta charset="utf-8"><title>Prototype preview</title>
 <style>html,body{margin:0;width:100%;height:100%}iframe{display:block;width:100%;height:100%;border:0}</style>
-</head><body><script>(${shellRuntime})(${scriptValue(documentUrl)},${scriptValue(studioOrigin)})</script></body></html>`
+</head><body><script>(${shellRuntime})(${scriptValue(documentUrl)},${scriptValue(studioOrigin)},${String(fixed)})</script></body></html>`
 }
 
 /** Insert trusted code before any source script. The original bytes and hash remain the export identity. */

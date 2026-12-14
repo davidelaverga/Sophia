@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { LocalWorkResearchReceipt, SourcedExploreDirection, SourcedExplorePair } from '@sophia/contracts'
+import { researchExploreEnabled } from '../app/native-resources.ts'
+import { matchesSourcedSession, sourcedSelection, sourcedVersions } from '../features/explore/sourced-selection.ts'
+import type { ExploreVersion } from './managed-explore.ts'
+import { readSourcedPair } from './sourced-explore.ts'
+import { startWorkResearch } from './work-research.ts'
+
+const id = (n: number) => `f1f10000-0000-4000-8000-${String(n).padStart(12, '0')}`
+const scope = { projectId: id(1), conversationId: id(2), me: id(3), token: 'fictional', funded: true }
+const request = { briefDecisionId: id(4), question: 'Where does fictional Finch hand work back?' }
+const key = id(5)
+const receipt: LocalWorkResearchReceipt = {
+  scope: { conversationId: scope.conversationId, briefDecisionId: request.briefDecisionId },
+  message: {
+    id: id(6),
+    seq: 1,
+    author: 'member',
+    actorId: scope.me,
+    name: 'Fictional Finch owner',
+    text: request.question,
+    at: '2026-12-14T12:00:00Z',
+    withdrawn: null,
+    ask: null,
+    replyTo: null,
+  },
+  input: { id: id(7), interactionContract: 'automatic_v1', contractVersion: 1, state: 'recorded', effect: 'none' },
+  task: {
+    projectId: scope.projectId,
+    taskId: id(8),
+    commandId: id(9),
+    goalId: id(10),
+    attemptId: id(11),
+    kind: 'research',
+    stage: 'admitted',
+    cursor: '1',
+    goalRevision: 1,
+    authorityEpoch: 1,
+    contextSourceId: id(12),
+  },
+}
+
+test('the signed Research and Explore build switch defaults off and excludes simulation', () => {
+  const on = { VITE_SOPHIA_CREATIVE_FLOW_RESEARCH_EXPLORE: '1' }
+  assert.equal(researchExploreEnabled(undefined), false)
+  assert.equal(researchExploreEnabled({ VITE_SOPHIA_CREATIVE_FLOW_LIVE_WORK: '1' }), false)
+  assert.equal(researchExploreEnabled(on), true)
+  for (const conflict of [
+    { VITE_SOPHIA_LOCAL_CREATIVE_FLOW: 'finch-v1' },
+    { VITE_SOPHIA_CREATIVE_FLOW_RESOURCE_SIMULATION: '1' },
+    { VITE_SOPHIA_CREATIVE_FLOW_ASK_SIMULATION: '1' },
+  ])
+    assert.equal(researchExploreEnabled({ ...on, ...conflict }), false)
+})
+
+test('funded Research sends the exact Brief and key, binds the receipt, and keeps denials on the same route', async (t) => {
+  let answer = Response.json(receipt, { status: 202 })
+  const fetcher = t.mock.method(globalThis, 'fetch', (path: string, init?: RequestInit) => {
+    const headers = new Headers(init?.headers)
+    assert.equal(path, `/api/v1/conversations/${scope.conversationId}/research/qualified`)
+    assert.equal(init?.method, 'POST')
+    assert.equal(headers.get('authorization'), 'Bearer fictional')
+    assert.equal(headers.get('idempotency-key'), key)
+    assert.equal(init?.body, JSON.stringify(request))
+    return Promise.resolve(answer)
+  })
+  assert.deepEqual(await startWorkResearch(scope, key, request), receipt)
+  answer = Response.json({ ...receipt, scope: { ...receipt.scope, briefDecisionId: id(13) } }, { status: 202 })
+  await assert.rejects(startWorkResearch(scope, key, request), {
+    code: 'contract_violation',
+    retry: 'same_admission_key',
+  })
+  answer = Response.json(
+    { code: 'forbidden', message: 'Research is unavailable here.', requestId: id(25), retry: 'never' },
+    { status: 403 },
+  )
+  await assert.rejects(startWorkResearch(scope, key, request), { code: 'forbidden', retry: 'never' })
+  assert.equal(fetcher.mock.callCount(), 3)
+})
+
+const hash = 'a'.repeat(64)
+const research = { taskId: receipt.task.taskId, artifactId: id(14), versionId: id(15), sourceId: id(16), sha256: hash }
+const preview = { versionId: id(17), number: 2, parentVersionId: id(18), entrySha256: hash, manifestSha256: hash }
+const a: SourcedExploreDirection = {
+  id: id(19),
+  revision: 3,
+  label: 'Shore leads',
+  firstActor: 'Shore',
+  nextStep: 'Assign',
+  rationale: 'Shore can assign the handoff.',
+  tradeoff: 'Shore must be available.',
+  steps: [
+    { id: 'shore', label: 'Assign', lane: 'shore' },
+    { id: 'vessel', label: 'Accept', lane: 'vessel' },
+  ],
+  edges: [{ from: 'shore', to: 'vessel' }],
+  research,
+  preview,
+}
+const pair: SourcedExplorePair = {
+  projectId: scope.projectId,
+  sessionId: id(20),
+  sessionRevision: 7,
+  selectedDirectionId: null,
+  brief: {
+    decisionId: request.briefDecisionId,
+    decisionRevision: 1,
+    missionRevision: 2,
+    sourceId: id(21),
+    sha256: hash,
+    sourceDigest: hash,
+  },
+  directions: [a, { ...a, id: id(22), label: 'Vessel leads', preview: null }],
+}
+
+test('the signed pair reader keeps the saved Research reference and fails closed on denial or a mismatch', async (t) => {
+  let answer = Response.json(pair)
+  const signal = new AbortController().signal
+  t.mock.method(globalThis, 'fetch', (path: string, init?: RequestInit) => {
+    assert.equal(path, `/api/v1/projects/${scope.projectId}/explore/sessions/${pair.sessionId}/sourced-pair`)
+    assert.equal(init?.method, 'GET')
+    assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer fictional')
+    return Promise.resolve(answer)
+  })
+  assert.deepEqual(await readSourcedPair(scope, pair.sessionId, signal), pair)
+  answer = Response.json({ ...pair, projectId: id(23) })
+  await assert.rejects(readSourcedPair(scope, pair.sessionId, signal), { code: 'contract_violation' })
+  answer = Response.json(
+    { code: 'not_found', message: 'Sourced Explore pair not found', requestId: id(25), retry: 'never' },
+    { status: 404 },
+  )
+  await assert.rejects(readSourcedPair(scope, pair.sessionId, signal), { status: 404, retry: 'never' })
+})
+
+test('reloading a signed native pair preserves the exact citation on each direction', async (t) => {
+  const [first, second] = pair.directions
+  assert.ok(first && second)
+  const retained = {
+    ...pair,
+    selectedDirectionId: second.id,
+    directions: [
+      { ...first, research: { ...first.research, citationSourceId: id(26) } },
+      { ...second, research: { ...second.research, citationSourceId: id(27) } },
+    ],
+  }
+  const fetcher = t.mock.method(globalThis, 'fetch', () => Promise.resolve(Response.json(retained)))
+  const read = () => readSourcedPair(scope, pair.sessionId, new AbortController().signal)
+  assert.deepEqual(await read(), retained)
+  assert.deepEqual(await read(), retained)
+  assert.equal(fetcher.mock.callCount(), 2)
+})
+
+test('selection and preview use only the exact revisions in the sourced pair', () => {
+  const session = {
+    id: pair.sessionId,
+    revision: pair.sessionRevision,
+    selectedDirectionId: null,
+    directions: pair.directions.map((direction) => ({
+      ...direction,
+      steps: [...direction.steps],
+      edges: [...direction.edges],
+    })),
+  }
+  assert.ok(matchesSourcedSession(pair, session))
+  assert.equal(matchesSourcedSession(pair, { ...session, revision: 8 }), false)
+  assert.deepEqual(sourcedSelection(pair, a.id), {
+    type: 'select',
+    body: { directionId: a.id, expectedDirectionRevision: 3, expectedSessionRevision: 7 },
+  })
+  assert.equal(sourcedSelection({ ...pair, selectedDirectionId: a.id }, a.id), null)
+  const exact: ExploreVersion = {
+    id: preview.versionId,
+    number: preview.number,
+    parentVersionId: preview.parentVersionId,
+    directionId: a.id,
+    entrySha256: preview.entrySha256,
+    manifestSha256: preview.manifestSha256,
+    changeSummary: 'Saved review',
+    acceptanceCriteria: [],
+    mockReplacements: [],
+  }
+  assert.deepEqual(sourcedVersions(pair, [{ ...exact, entrySha256: 'b'.repeat(64) }]), [])
+  assert.deepEqual(sourcedVersions(pair, [exact, { ...exact, id: id(24), number: 3 }]), [exact])
+})

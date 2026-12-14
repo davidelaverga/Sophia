@@ -75,6 +75,8 @@ import {
 } from '@sophia/persistence'
 import { createTestDatabase, registerRuntime, seedProject, type TestDatabase } from '@sophia/test-support'
 import { dispatchOnce } from '@sophia/worker'
+import type { NativeSourcedExploreResultRequest } from '../../../packages/persistence/src/native-interactive.ts'
+import type { SourcedExplorePair } from '../../../packages/persistence/src/sourced-explore-pair.ts'
 import { buildApp } from './app.ts'
 import { createActorVerifier } from './auth.ts'
 import { exerciseFullVerifier } from './fixtures/finch-explore-source/founder-full-verifier-checks.ts'
@@ -86,6 +88,7 @@ import { createVerifierServing } from './fixtures/finch-explore-source/full-veri
 import { managedExplorePreviewReader } from './routes/managed-explore.ts'
 import { createPrototypePreviewContentHandler, previewRequestHeaders } from './routes/prototype-preview-content.ts'
 import { composePersonalLlm } from './companion-dsh.ts'
+import { withStockServer } from './stock-server.testing.ts'
 import {
   validateNativeInteractiveContextReply,
   validateRuntimeCommand,
@@ -439,7 +442,7 @@ function finchPins(direction: string, behavior: string, vectors: string, fault?:
   return [...pins, fault.kind === 'noncanonical' ? '\t' + conflict.toLowerCase() : conflict]
 }
 
-async function openFinch(options: { tools?: string; evidence?: EvidenceFault } = {}) {
+async function prepareFinch(options: { tools?: string; evidence?: EvidenceFault }) {
   const [behaviorContract, testVectors, b1] = await Promise.all([
     finchFile('behavior-contract.json'),
     finchFile('test-vectors.json'),
@@ -455,7 +458,20 @@ async function openFinch(options: { tools?: string; evidence?: EvidenceFault } =
   assert.equal(view.state, 'ready')
   const payload = confirmed(view)
   const key = randomUUID()
-  const admission = await request(w.path, { payload, key })
+  return { w, key, payload, grantId, behaviorContract, testVectors, b1, directionId, pins }
+}
+
+async function openFinch(options: { tools?: string; evidence?: EvidenceFault } = {}) {
+  const prepared = await prepareFinch(options)
+  const { w, key, payload } = prepared
+  return dispatchFinch(prepared, await request(w.path, { payload, key }))
+}
+
+async function dispatchFinch(
+  prepared: Awaited<ReturnType<typeof prepareFinch>>,
+  admission: Awaited<ReturnType<typeof request>>,
+) {
+  const { w, key, payload, grantId, behaviorContract, testVectors, b1, directionId, pins } = prepared
   status(admission, 202)
   const run = admission.json<NativeInteractiveReceipt>()
   const progressPath = `${w.path}/${run.id}/progress`
@@ -1532,6 +1548,169 @@ async function fenceRace(projectId: string, first: () => Promise<RuntimeReply>, 
   }
 }
 
+async function publishPairResearch(w: Fixture) {
+  const runtime = await runtimeFixture(w.projectId, db.ownerUrl, app, `pair-research-${randomUUID()}`)
+  const reportRole = 'sophia-research-md-v1'
+  const reportRoute = 'research-sol-medium-v1'
+  await runtime.hello(digest('fixture sourced pair report'), reportRole, reportRoute)
+  const citation = w.note.sourceId
+  const alternativeCitation = w.brief.sourceId
+  assert.ok(citation)
+  const admitted = await withActor(pool, author, 'write', (client) =>
+    admitResearchTask(client, w.projectId, {
+      key: randomUUID(),
+      exchangeId: null,
+      request: {
+        question: 'Which of two fictional Finch workflows assigns first?',
+        outputs: ['markdown'],
+        inputSourceIds: [citation, alternativeCitation],
+      },
+      specialist: { role: reportRole, route: reportRoute },
+    }),
+  )
+  assert.ok('admitted' in admitted)
+  assert.equal((await dispatch()).outcomes.filter((item) => item.result === 'enqueued').length, 1)
+  const batch = await runtime.call('commands?after=0&waitMs=0')
+  status(batch, 200)
+  const create = batch.json<{ commands: { command: RuntimeCommand }[] }>().commands[0]?.command
+  assert.ok(create && create.kind === 'create')
+  const attempt = { attemptId: create.binding.attemptId, nativeSessionId: `sophia-${create.binding.attemptId}` }
+  const text = `# Fictional Finch
+
+Shore leads in A [${citation}]. The vessel acknowledges first in B [${alternativeCitation}].
+`
+  const draft = await runtime.call('research/draft', { ...attempt, callId: 'draft', expectedSha256: null, text })
+  status(draft, 200)
+  const publication = await runtime.call('research/submit', {
+    ...attempt,
+    callId: 'submit',
+    result: {
+      draftSha256: sha(text),
+      title: 'Finch actor comparison',
+      summary: 'Two fictional workflows.',
+      resultSummary: 'The first actor differs.',
+      limitations: ['Fictional data.'],
+      citations: [citation, alternativeCitation],
+    },
+  })
+  status(publication, 200)
+  const v = publication.json<{ versionId: string; sourceId: string; sha256: string; outcome: string }>()
+  assert.equal(v.outcome, 'published')
+  return {
+    input: {
+      versionId: v.versionId,
+      sourceId: v.sourceId,
+      sha256: v.sha256,
+      citationA: citation,
+      citationB: alternativeCitation,
+    },
+    text,
+  }
+}
+
+async function queuedSourcedStarts(projectId: string) {
+  const { rows } = await owner.query<{ runId: string; sameWrite: boolean; citationA: string; citationB: string }>(
+    `SELECT r.id AS "runId", i.xmin=o.xmin AS "sameWrite", i.citation_a AS "citationA", i.citation_b AS "citationB"
+     FROM sophia.native_interactive_runs r
+     JOIN sophia.jobs j ON (j.project_id,j.id)=(r.project_id,r.task_id)
+     JOIN sophia.outbox o ON (o.project_id,o.command_id)=(j.project_id,j.command_id)
+     LEFT JOIN sophia.native_sourced_explore_inputs i ON (i.project_id,i.run_id)=(r.project_id,r.id)
+     WHERE r.project_id=$1 AND o.destination='native.create' AND o.state='pending'`,
+    [projectId],
+  )
+  return rows
+}
+
+async function sourcedStartEffects(projectId: string) {
+  const { rows } = await owner.query<{
+    runs: string
+    jobs: string
+    allowances: string
+    inputs: string
+    outbox: string
+  }>(
+    `SELECT
+      (SELECT count(*) FROM sophia.native_interactive_runs WHERE project_id=$1) AS runs,
+      (SELECT count(*) FROM sophia.jobs WHERE project_id=$1) AS jobs,
+      (SELECT count(*) FROM sophia.research_allowances WHERE project_id=$1) AS allowances,
+      (SELECT count(*) FROM sophia.native_sourced_explore_inputs WHERE project_id=$1) AS inputs,
+      (SELECT count(*) FROM sophia.outbox WHERE project_id=$1) AS outbox`,
+    [projectId],
+  )
+  return rows
+}
+
+function sourcedEligibilityCheck(
+  prepared: Awaited<ReturnType<typeof prepareFinch>>,
+  input: Awaited<ReturnType<typeof publishPairResearch>>['input'],
+) {
+  const { w, grantId } = prepared
+  const path = w.path + '/sourced-eligibility'
+  const payload = { grantId, sourcedInput: input }
+  const check = async (
+    expected: boolean,
+    opts: { actor?: string; projectId?: string; payload?: typeof payload } = {},
+  ) => {
+    const response = await request(path.replace(w.projectId, opts.projectId ?? w.projectId), {
+      payload: opts.payload ?? payload,
+      ...(opts.actor ? { actor: opts.actor } : {}),
+    })
+    status(response, 200)
+    assert.equal(response.headers['cache-control'], 'private, no-store')
+    assert.deepEqual(response.json(), { eligible: expected })
+  }
+  return { path, payload, check }
+}
+
+async function assertSourcedEligibilityBoundaries(
+  prepared: Awaited<ReturnType<typeof prepareFinch>>,
+  eligibility: ReturnType<typeof sourcedEligibilityCheck>,
+) {
+  const { w, payload: start } = prepared
+  const { path, payload, check } = eligibility
+  const nativeOnly = buildApp({
+    pool,
+    verifyActor: createActorVerifier({ issuer, audience: 'authenticated', secret }),
+    nativeInteractive: true,
+  })
+  try {
+    status(await request(path, { payload, server: nativeOnly }), 404)
+  } finally {
+    await nativeOnly.close()
+  }
+  const unsigned = await app.inject({ method: 'POST', url: path, payload })
+  status(unsigned, 401)
+  status(await request(path, { payload: { ...payload, actorId: author } }), 422)
+  status(
+    await request(path, { payload: { ...payload, sourcedInput: { ...payload.sourcedInput, actorId: author } } }),
+    422,
+  )
+  await check(false, { actor: admin })
+  await check(false, { actor: unrelated })
+  await check(false, { projectId: w.otherProject })
+  await check(false, { payload: { ...payload, grantId: randomUUID() } })
+  await check(false, {
+    payload: { ...payload, sourcedInput: { ...payload.sourcedInput, sha256: sha('wrong report') } },
+  })
+  await check(false, { payload: { ...payload, sourcedInput: { ...payload.sourcedInput, citationB: randomUUID() } } })
+
+  const live = await fetch(baseUrl + path, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${await signedActor(author)}`, 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(5000),
+  })
+  assert.equal(live.status, 200)
+  assert.equal(live.headers.get('cache-control'), 'private, no-store')
+  assert.deepEqual(await live.json(), { eligible: true })
+  status(
+    await request(w.path, {
+      payload: { ...start, termsId: sha('different quote'), sourcedInput: payload.sourcedInput },
+    }),
+    409,
+  )
+}
+
 async function openInteractiveFixtureServers() {
   worker = createPool(db.workerUrl)
   pool = createPool(db.apiUrl)
@@ -1542,6 +1721,7 @@ async function openInteractiveFixtureServers() {
     conversations: true,
     founderBuildHandoff: true,
     nativeInteractive: true,
+    sourcedExplore: true,
     managedExplorePreviewOrigin: previewOrigin,
     corsOrigins: [studioOrigin],
   })
@@ -1629,6 +1809,14 @@ describe('signed native interactive admission', () => {
     assert.deepEqual(run.resource, view.resource)
     assert.equal(run.projectId, w.projectId)
     assert.equal(run.actorId, author)
+    const conflictingSourcedInput = {
+      versionId: randomUUID(),
+      sourceId: w.brief.sourceId,
+      sha256: w.brief.sha256,
+      citationA: w.note.sourceId,
+      citationB: w.brief.sourceId,
+    }
+    status(await request(w.path, { payload: { ...payload, sourcedInput: conflictingSourcedInput }, key }), 409)
     const {
       rows: [provenance],
     } = await owner.query<{ encoded: string; releases: { releaseId: string; sourceId: string; sha256: string }[] }>(
@@ -2848,6 +3036,287 @@ describe('signed native interactive admission', () => {
     status(await w.runtime.call(path, { ...result, bindingSha256, parentVersionId: randomUUID() }), 422)
     status(await w.runtime.call(path, { ...result, bindingSha256 }), installed ? 422 : 503)
     assert.deepEqual(await revisionEffects(sample), effectsBefore)
+  })
+
+  it('retains the signed sourced native pair with exact Research and preserves the B revision lineage', async (t) => {
+    const prepared = await prepareFinch({ tools: resultToolDigest })
+    const { w, grantId, payload, key } = prepared
+    const { input, text } = await publishPairResearch(w)
+    const eligibility = sourcedEligibilityCheck(prepared, input)
+    const startSourced = (sourcedInput: object = input) =>
+      request(w.path, { payload: { ...payload, sourcedInput }, key })
+    const beforeStart = await sourcedStartEffects(w.projectId)
+    await eligibility.check(false)
+    status(await startSourced(), 422)
+    assert.deepEqual(await sourcedStartEffects(w.projectId), beforeStart)
+    await release(w.projectId, grantId, input.sourceId)
+    await assertSourcedEligibilityBoundaries(prepared, eligibility)
+    await owner.query("UPDATE sophia.runtime_instances SET seen_at=now()-interval '2 minutes' WHERE id=$1", [
+      w.runtime.runtimeId,
+    ])
+    await eligibility.check(false)
+    status(await startSourced(), 409)
+    await owner.query('UPDATE sophia.runtime_instances SET seen_at=now() WHERE id=$1', [w.runtime.runtimeId])
+    await eligibility.check(true)
+    status(await request(w.path, { payload: { ...payload, sourcedInput: input }, key, server: paused }), 503)
+    status(await request(w.path, { payload: { ...payload, sourcedInput: input }, key, actor: admin }), 409)
+    status(await startSourced({ ...input, grantId }), 422)
+    status(await startSourced({ ...input, citationA: w.clone.sourceId }), 422)
+    assert.deepEqual(await sourcedStartEffects(w.projectId), beforeStart)
+    const [admission, replay] = await Promise.all([startSourced(), startSourced()])
+    status(admission, 202)
+    status(replay, 202)
+    assert.deepEqual(replay.json(), admission.json())
+    status(await startSourced({ ...input, citationA: input.citationB }), 409)
+    status(await request(w.path, { payload, key }), 409)
+    assert.deepEqual(await queuedSourcedStarts(w.projectId), [
+      {
+        runId: admission.json<NativeInteractiveReceipt>().id,
+        sameWrite: true,
+        citationA: input.citationA,
+        citationB: input.citationB,
+      },
+    ])
+    const sample = await dispatchFinch(prepared, admission)
+    const { run, attempt, result } = sample
+    status(await w.runtime.call(resultCommand, result), 409)
+
+    const html =
+      '<!doctype html><main><button id="assign">Assign now</button><output id="status"></output><script>document.getElementById("assign").onclick=()=>document.getElementById("status").textContent="Assigned by shore"</script></main>'
+    const pair = {
+      b: result,
+      a: {
+        direction: {
+          id: randomUUID(),
+          label: 'Shore assigns first',
+          firstActor: 'Shore analyst',
+          nextStep: 'Assign immediately',
+          rationale: 'Route the fault from the shore queue.',
+          tradeoff: 'The vessel gets the assignment later.',
+          steps: [
+            { id: 'assign', label: 'Assign', lane: 'shore' },
+            { id: 'read', label: 'Read assignment', lane: 'vessel' },
+          ],
+          edges: [{ from: 'assign', to: 'read' }],
+        },
+        entry: { text: html, sha256: sha(html) },
+        changeSummary: 'The shore analyst can assign immediately.',
+      },
+      research: input,
+    } satisfies NativeSourcedExploreResultRequest
+    const path = 'native-interactive/sourced-result'
+    const context = 'native-interactive/sourced-context'
+    status(await w.runtime.call(path, pair), 409)
+    const fetched = await w.runtime.call(context, attempt)
+    status(fetched, 200)
+    assert.deepEqual(fetched.json(), {
+      ...input,
+      text,
+      runId: run.id,
+      briefSha256: result.briefSha256,
+      sourceDigest: result.sourceDigest,
+    })
+    status(await w.runtime.call(path, { ...pair, research: { ...input, sha256: sha('wrong research') } }), 409)
+    status(await w.runtime.call(path, { ...pair, a: { ...pair.a, entry: result.export } }), 422)
+    const committed = await w.runtime.call(path, pair)
+    status(committed, 200)
+    const receipt = committed.json<NativeInteractiveResultReceipt>()
+    assert.deepEqual((await w.runtime.call(path, pair)).json(), receipt)
+    status(await w.runtime.call(path, { ...pair, a: { ...pair.a, changeSummary: 'Different A' } }), 409)
+    const retainedStartReplay = await startSourced()
+    status(retainedStartReplay, 202)
+    assert.deepEqual(retainedStartReplay.json(), admission.json())
+    const session = `/api/v1/projects/${w.projectId}/explore/sessions/${receipt.result.sessionId}`
+    const scoped = await request(session + '/sourced-pair')
+    status(scoped, 200)
+    const read = scoped.json<SourcedExplorePair>()
+    const [a, b] = read.directions
+    assert.deepEqual(
+      [a.id, b.id, read.selectedDirectionId],
+      [pair.a.direction.id, result.direction.id, result.direction.id],
+    )
+    assert.equal(a.research.sha256, input.sha256)
+    assert.equal(b.research.citationSourceId, input.citationB)
+    assert.ok(a.preview && b.preview)
+    const alternative = await request(`${session}/versions/${a.preview.versionId}/preview-permits`, {
+      payload: { entrySha256: a.preview.entrySha256, manifestSha256: a.preview.manifestSha256 },
+    })
+    status(alternative, 200)
+    const content = previewContent()
+    const preview = await content(new Request(alternative.json<{ url: string }>().url))
+    assert.equal(preview.status, 200)
+    assert.equal(await preview.text(), html)
+    const b1 = `${session}/versions/${b.preview.versionId}`
+    const mint = await request(b1 + '/feedback/preview-permits', {
+      payload: { entrySha256: b.preview.entrySha256, manifestSha256: b.preview.manifestSha256 },
+    })
+    status(mint, 200)
+    const permit = parseManagedExploreFeedbackPreviewPermit(mint.json<unknown>())
+    const document = await content(
+      new Request(new URL('document.html', permit.url), {
+        headers: { 'sec-fetch-dest': 'iframe', 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'same-origin' },
+      }),
+    )
+    assert.equal(document.status, 200)
+    const behavior: unknown = JSON.parse(result.behaviorContract)
+    assert.ok(
+      behavior &&
+        typeof behavior === 'object' &&
+        'revisionRequest' in behavior &&
+        typeof behavior.revisionRequest === 'string',
+    )
+    const feedback = await request(b1 + '/feedback', {
+      payload: {
+        text: behavior.revisionRequest,
+        target: {
+          scope: 'version',
+          viewId: permit.viewId,
+          manifestSha256: permit.manifestSha256,
+          entrySha256: permit.entrySha256,
+        },
+      },
+    })
+    status(feedback, 202)
+    const b2 = await openFinchChild(
+      savedFinchTarget(sample, receipt, parseManagedExploreFeedback(feedback.json<unknown>())),
+    )
+    status(await b2.deliver(), 204)
+    const b2Html = await finchFile('B2-precision.html')
+    const b2File = { text: b2Html, sha256: sha(b2Html) }
+    const retained = await b2.child.call(revisionResultCommand, {
+      ...b2.result,
+      source: b2File,
+      export: b2File,
+      componentIds: ['vessel_response', 'explanation_label'],
+    })
+    status(retained, 200)
+    const child = retained.json<NativeInteractiveRevisionResultReceipt>()
+    assert.equal(child.result.parentVersionId, b.preview.versionId)
+    assert.equal(child.result.lineageRevision, 2)
+    const current = await request(session + '/sourced-pair')
+    status(current, 200)
+    assert.deepEqual(
+      current.json<SourcedExplorePair>().directions.map((d) => d.preview?.versionId),
+      [a.preview.versionId, child.result.versionId],
+    )
+    status(await request(b1 + '/feedback'), 200)
+    const base = child.result
+    const basePath = `${session}/versions/${base.versionId}`
+    const baseMint = await request(basePath + '/feedback/preview-permits', {
+      payload: { entrySha256: base.entrySha256, manifestSha256: base.manifestSha256 },
+    })
+    status(baseMint, 200)
+    const basePermit = parseManagedExploreFeedbackPreviewPermit(baseMint.json<unknown>())
+    const baseDocument = await content(
+      new Request(new URL('document.html', basePermit.url), {
+        headers: { 'sec-fetch-dest': 'iframe', 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'same-origin' },
+      }),
+    )
+    assert.equal(baseDocument.status, 200)
+    const exactSession = await request(session)
+    status(exactSession, 200)
+    const approved = await request(session + '/approvals', {
+      payload: {
+        prototypeVersionId: base.versionId,
+        expectedManifestDigest: base.manifestSha256,
+        expectedSessionRevision: exactSession.json<NativeInteractiveExploreSession>().revision,
+        acceptanceCriteria: b2.result.acceptanceCriteria,
+        viewId: basePermit.viewId,
+      },
+    })
+    status(approved, 200)
+    const edit = basePath + '/precision-edit/explanation_label'
+    const selection = await request(edit)
+    status(selection, 200)
+    const selected = selection.json<ManagedExplorePrecisionSelection>()
+    assert.deepEqual(selected.before, { text: 'Vessel explanation', spacingPx: 24 })
+    const patch = { base: selected.base, after: { text: 'Explain this handoff', spacingPx: 16 } }
+    const edited = await request(edit + '/preview', { payload: patch })
+    status(edited, 200)
+    const draft = edited.json<ManagedExplorePrecisionDraft>()
+    const save = await request(edit + '/save', {
+      payload: { patch, previewEntrySha256: draft.entrySha256, confirmed: true },
+    })
+    status(save, 200)
+    const b3 = save.json<ManagedExplorePrecisionReceipt>()
+    assert.equal(b3.parentVersionId, base.versionId)
+    assert.equal(b3.lineageRevision, 3)
+    const expanded = await request(session)
+    status(expanded, 200)
+    assert.deepEqual(
+      expanded.json<NativeInteractiveExploreSession>().approvals.map((approval) => approval.versionId),
+      [base.versionId],
+    )
+    const final = await request(session + '/sourced-pair')
+    status(final, 200)
+    assert.deepEqual(
+      final.json<SourcedExplorePair>().directions.map((d) => d.preview?.versionId),
+      [a.preview.versionId, b3.versionId],
+    )
+
+    const originalFeedback = await request(b1 + '/feedback')
+    status(originalFeedback, 200)
+    assert.deepEqual(originalFeedback.json(), [feedback.json()])
+    assert.equal((await content(new Request(permit.url))).status, 200)
+    await withStockServer(
+      {
+        SOPHIA_API_DATABASE_URL: db.apiUrl,
+        SUPABASE_JWT_ISSUER: issuer,
+        SUPABASE_JWT_SECRET: secret,
+        SOPHIA_CONVERSATIONS: 'on',
+        SOPHIA_CREATIVE_FLOW_LIVE_RESEARCH: 'on',
+        SOPHIA_SOURCED_EXPLORE: 'on',
+      },
+      async (stockOrigin) => {
+        assert.equal((await fetch(stockOrigin + '/ready', { signal: AbortSignal.timeout(5000) })).status, 200)
+        const headers = { authorization: `Bearer ${await signedActor(author)}` }
+        const readStockPair = () =>
+          fetch(stockOrigin + session + '/sourced-pair', { headers, signal: AbortSignal.timeout(5000) })
+        const stockPair = await readStockPair()
+        assert.equal(stockPair.status, 200)
+        assert.equal(stockPair.headers.get('cache-control'), 'private, no-store')
+        assert.deepEqual(await stockPair.json(), final.json())
+        const stockEligibility = await fetch(stockOrigin + eligibility.path, {
+          method: 'POST',
+          headers: { ...headers, 'content-type': 'application/json' },
+          body: JSON.stringify(eligibility.payload),
+          signal: AbortSignal.timeout(5000),
+        })
+        assert.equal(stockEligibility.status, 404, 'the sourced stock opt-in alone leaves native admission off')
+        const releaseUpdate = await owner.query(
+          'UPDATE sophia.native_interactive_source_releases SET revoked_at=now() WHERE (project_id,grant_id,source_id)=($1,$2,$3)',
+          [w.projectId, grantId, input.sourceId],
+        )
+        assert.equal(releaseUpdate.rowCount, 1)
+        const denied = await readStockPair()
+        assert.equal(denied.status, 404)
+        assert.doesNotMatch(await denied.text(), new RegExp(input.sourceId, 'u'))
+      },
+    )
+    status(await request(session + '/sourced-pair'), 404)
+    const afterRevocation = await sourcedStartEffects(w.projectId)
+    await eligibility.check(false)
+    status(await startSourced(), 422)
+    status(await request(w.path, { payload: { ...payload, sourcedInput: input }, key: randomUUID() }), 422)
+    assert.deepEqual(await sourcedStartEffects(w.projectId), afterRevocation)
+    assert.deepEqual(await queuedSourcedStarts(w.projectId), [])
+    assert.equal((await content(new Request(permit.url))).status, 404)
+    t.diagnostic(
+      JSON.stringify({
+        projectId: w.projectId,
+        runId: run.id,
+        sessionId: receipt.result.sessionId,
+        brief: read.brief,
+        research: input,
+        a: a.preview,
+        b1: b.preview,
+        b2: base,
+        b3,
+        feedbackId: parseManagedExploreFeedback(feedback.json()).id,
+        approvalId: approved.json<ManagedExploreApproval>().id,
+        revokedPreviewStatus: 404,
+      }),
+    )
   })
 
   it('commits exact Finch B1 from the signed typed transport and reopens its private Explore version', async (t) => {

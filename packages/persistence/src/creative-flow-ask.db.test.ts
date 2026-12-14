@@ -20,6 +20,14 @@ import {
   type CreativeFlowOutcome,
   type CreativeFlowReceipt,
 } from './creative-flow-ask.ts'
+import {
+  claimCreativeFlowLive,
+  finishCreativeFlowLive,
+  queueCreativeFlowLive,
+  readCreativeFlowLive,
+  type CreativeFlowLiveIntent,
+  type CreativeFlowLiveStage,
+} from './creative-flow-live-funding.ts'
 import { pgError } from './errors.ts'
 import { createPool, withActor, withService } from './tx.ts'
 
@@ -450,12 +458,17 @@ async function commitWithWaiter<T>(
   return pending
 }
 
-async function budgetWait<T>(start: () => Promise<T>, statement: string, values: readonly unknown[]): Promise<T> {
+async function budgetWait<T>(
+  start: () => Promise<T>,
+  statement: string,
+  values: readonly unknown[],
+  lockStatement = 'SELECT 1 FROM sophia.creative_flow_budget FOR UPDATE',
+): Promise<T> {
   const blocker = await store.connect()
   let pending: Promise<T> | undefined
   try {
     await blocker.query('BEGIN')
-    await blocker.query('SELECT 1 FROM sophia.creative_flow_budget FOR UPDATE')
+    await blocker.query(lockStatement)
     const { rows } = await store.query<{ deadline: Date }>(statement, [...values])
     const deadline = rows[0]?.deadline
     assert.ok(deadline)
@@ -569,4 +582,390 @@ test('the private queue binds the caller digest and prevents a direct incumbent 
   assert.deepEqual(await claim(a, id), denied)
   assert.equal((await ask(a, 'other-key', d)).reason, 'reply_already_admitted')
   assert.deepEqual(await ledger(d), [])
+})
+
+const liveRoutes = {
+  ask: CREATIVE_FLOW_OPENAI_ROUTE,
+  research: 'finch-research-v1',
+  design: 'finch-design-v1',
+  prototype: 'finch-prototype-v1',
+} satisfies Record<CreativeFlowLiveStage, string>
+
+async function qualifyPromo(f: Fixture, limit = 150_000_000) {
+  await store.query(
+    `INSERT INTO sophia.creative_flow_live_payer(resource_id,no_cash_evidence_ref,isolation_evidence_ref,
+     external_limit_micros,attested_at,assurance_expiry,promotional_expiry)
+     SELECT id,no_cash_evidence_ref,$2,$3,clock_timestamp(),$4,$4 FROM sophia.creative_flow_resources WHERE id=$1`,
+    [f.selection.resourceId, randomUUID(), limit, futureExpiry()],
+  )
+}
+
+async function qualifyStage(f: Fixture, phase: CreativeFlowLiveStage, limit = 150_000_000, operationLimit = limit) {
+  await store.query(
+    `INSERT INTO sophia.creative_flow_live_stage_grants(resource_id,stage,route_id,executor_digest,
+     grant_limit_micros,operation_limit_micros,expiry) VALUES($1,$2,$3,$4,$5,$6,$7)`,
+    [f.selection.resourceId, phase, liveRoutes[phase], EXECUTOR, limit, operationLimit, futureExpiry()],
+  )
+}
+
+function liveStage(f: Fixture, phase: Exclude<CreativeFlowLiveStage, 'ask'>, modelMicros: number, toolMicros = 0) {
+  return {
+    ...f.selection,
+    stage: phase,
+    routeId: liveRoutes[phase],
+    workId: randomUUID(),
+    deadline: futureExpiry(),
+    modelMicros,
+    toolMicros,
+  } satisfies CreativeFlowLiveIntent
+}
+
+function queueLive(f: Fixture, key: string, intent: CreativeFlowLiveIntent) {
+  return withActor(store, f.owner, 'write', (client) => queueCreativeFlowLive(client, f.projectId, key, intent))
+}
+
+function claimLive(f: Fixture, id: string, executor = EXECUTOR) {
+  return withService(store, (client) => claimCreativeFlowLive(client, f.projectId, id, executor))
+}
+
+function finishLive(f: Fixture, id: string, result: CreativeFlowOutcome) {
+  return withService(store, (client) => finishCreativeFlowLive(client, f.projectId, id, result))
+}
+
+async function committed() {
+  const { rows } = await store.query<{ total: string }>('SELECT sophia.creative_flow_committed(NULL) AS total')
+  return rows[0]?.total
+}
+
+test('live pilot is empty by default and requires exact qualified time, payer and stage evidence', async () => {
+  await enableBudget()
+  const f = await fixture()
+  const quote = liveStage(f, 'research', 120, 25)
+  const unqualified = await queueLive(f, 'missing-payer', quote)
+  assert.equal(unqualified.reason, 'promotional_payer_unverified')
+  assert.equal((await queueLive(f, 'missing-payer', quote)).operationId, unqualified.operationId)
+  assert.equal(await committed(), '0')
+  await assert.rejects(qualifyStage(f, 'research'), (error: unknown) => pgError(error).code === '23503')
+  await assert.rejects(
+    store.query(
+      `INSERT INTO sophia.creative_flow_live_payer(resource_id,no_cash_evidence_ref,isolation_evidence_ref,
+       external_limit_micros,attested_at,assurance_expiry,promotional_expiry)
+       SELECT id,no_cash_evidence_ref,$2,1000,clock_timestamp(),$3,'2027-01-11' FROM sophia.creative_flow_resources WHERE id=$1`,
+      [f.selection.resourceId, randomUUID(), futureExpiry()],
+    ),
+    (error: unknown) => pgError(error).code === '23514',
+  )
+  await qualifyPromo(f)
+  assert.equal((await queueLive(f, 'missing-stage', liveStage(f, 'research', 120))).reason, 'live_stage_unavailable')
+  await qualifyStage(f, 'research')
+  const fresh = liveStage(f, 'research', 120)
+  assert.equal((await queueLive(f, 'missing-payer', fresh)).reason, 'key_conflict')
+  assert.equal((await queueLive(f, 'different-key', quote)).reason, 'work_already_admitted')
+  assert.equal((await queueLive(f, 'unbounded', { ...fresh, deadline: '2027-01-11' })).reason, 'live_binding_required')
+  assert.equal(
+    (await queueLive(f, 'wrong-route', { ...fresh, routeId: liveRoutes.design })).reason,
+    'live_stage_unavailable',
+  )
+  await assert.rejects(createContributionConnection(f), isolatedPayerRefusal)
+  assert.equal(await committed(), '0')
+  const privileges = await store.query<{ count: string }>(
+    `SELECT count(*) FROM (VALUES ('sophia_api'),('sophia_worker')) r(name)
+     CROSS JOIN (VALUES ('sophia.queue_creative_flow_live(uuid,text,jsonb)'),('sophia.read_creative_flow_live(uuid,text)'),
+      ('sophia.claim_creative_flow_live(uuid,uuid,text)'),('sophia.finish_creative_flow_live(uuid,uuid,text,bigint)')) p(signature)
+     WHERE has_function_privilege(r.name,p.signature,'EXECUTE')`,
+  )
+  assert.equal(privileges.rows[0]?.count, '0')
+})
+
+test('live Ask, Research, Design and Prototype count known use plus full outstanding model and tools up to $150', async () => {
+  await enableBudget()
+  const f = await fixture()
+  await qualifyPromo(f)
+  for (const phase of ['ask', 'research', 'design', 'prototype'] as const) await qualifyStage(f, phase)
+  const askIntent = {
+    ...(await savedAsk(f)),
+    stage: 'ask',
+    workId: randomUUID(),
+    deadline: futureExpiry(),
+    modelMicros: 32_000_000,
+    toolMicros: 8_000_000,
+  } satisfies CreativeFlowLiveIntent
+  const askId = operation(await queueLive(f, 'ask-live', askIntent))
+  const askSend = (await claimLive(f, askId)).send
+  assert.equal(askSend?.stage, 'ask')
+  assert.equal(askSend?.routeId, CREATIVE_FLOW_OPENAI_ROUTE)
+  assert.equal(askSend?.secretRef, f.secretRef)
+  assert.equal(askSend?.boundMicros, 40_000_000)
+  assert.deepEqual(await ledger(askIntent), [{ state: 'reserved', reserved: '40000000', settled: null }])
+  await finishLive(f, askId, { state: 'settled', usedMicros: 35_000_000 })
+  assert.deepEqual(await ledger(askIntent), [{ state: 'settled', reserved: '40000000', settled: '35000000' }])
+  assert.equal(await savedBody(askIntent), DRAFT)
+  const research = liveStage(f, 'research', 40_000_000, 10_000_000)
+  const researchId = operation(await queueLive(f, 'research-live', research))
+  assert.equal((await claimLive(f, researchId)).send?.routeId, liveRoutes.research)
+  const refused = await finishLive(f, researchId, { state: 'refused', usedMicros: 25_000_000 })
+  assert.equal(refused.state, 'refused')
+  assert.deepEqual(await finishLive(f, researchId, { state: 'refused', usedMicros: 25_000_000 }), refused)
+  assert.equal(
+    (await finishLive(f, researchId, { state: 'refused', usedMicros: 25_000_001 })).reason,
+    'outcome_conflict',
+  )
+  assert.deepEqual(await queueLive(f, 'research-live', research), refused)
+  assert.equal((await claimLive(f, researchId)).send, undefined)
+  assert.equal(await committed(), '60000000')
+  const designId = operation(await queueLive(f, 'design-live', liveStage(f, 'design', 69_000_000, 1_000_000)))
+  assert.equal((await claimLive(f, designId)).send?.stage, 'design')
+  assert.equal(await committed(), '130000000')
+  await finishLive(f, designId, { state: 'settled', usedMicros: 60_000_000 })
+  const proto = liveStage(f, 'prototype', 20_000_000, 10_000_000)
+  assert.equal((await queueLive(f, 'one-over', { ...proto, toolMicros: 10_000_001 })).reason, 'shared_limit')
+  const protoId = operation(await queueLive(f, 'exact-cap', proto))
+  assert.equal((await claimLive(f, protoId)).send?.toolMicros, 10_000_000)
+  assert.equal((await finishLive(f, protoId, { state: 'uncertain', usedMicros: null })).state, 'uncertain')
+  assert.equal(await committed(), '150000000')
+  assert.equal((await queueLive(f, 'above-after-timeout', liveStage(f, 'research', 1))).reason, 'shared_limit')
+  assert.equal((await queueLive(f, 'new-key', proto)).reason, 'work_already_admitted')
+})
+
+test('live stage and isolated promotional limits bound cumulative exposure below the pilot limit', async () => {
+  await enableBudget()
+  const f = await fixture()
+  await qualifyPromo(f, 5_000_000)
+  await qualifyStage(f, 'design', 4_000_000, 3_000_000)
+  await qualifyStage(f, 'research')
+  assert.equal((await queueLive(f, 'op-bound', liveStage(f, 'design', 3_000_000, 1))).reason, 'live_operation_limit')
+  const first = operation(await queueLive(f, 'first-live', liveStage(f, 'design', 3_000_000)))
+  assert.ok((await claimLive(f, first)).send)
+  await finishLive(f, first, { state: 'settled', usedMicros: 2_500_000 })
+  assert.equal((await queueLive(f, 'grant-bound', liveStage(f, 'design', 1_500_000, 1))).reason, 'live_grant_limit')
+  assert.equal((await queueLive(f, 'promo-bound', liveStage(f, 'research', 2_500_000, 1))).reason, 'live_grant_limit')
+  assert.equal(await committed(), '2500000')
+  operation(await queueLive(f, 'exact-promo', liveStage(f, 'research', 2_500_000)))
+  assert.equal(await committed(), '5000000')
+})
+
+test('live cross-stage single flight and original key survive competing claims and a fresh pool', async () => {
+  await enableBudget()
+  const f = await fixture()
+  await qualifyPromo(f)
+  await qualifyStage(f, 'research')
+  await qualifyStage(f, 'prototype')
+  const requests = [liveStage(f, 'research', 800, 230), liveStage(f, 'prototype', 900)] as const
+  const decision = await Promise.all(requests.map((intent) => queueLive(f, intent.stage, intent)))
+  const index = decision.findIndex((value) => value.state === 'queued')
+  const winner = decision[index]
+  const original = requests[index]
+  assert.ok(winner && original)
+  assert.equal(decision[1 - index]?.reason, 'live_in_flight')
+  const id = operation(winner)
+  const claims = await Promise.all([claimLive(f, id), claimLive(f, id)])
+  assert.equal(claims.filter(({ send }) => send !== undefined).length, 1)
+  assert.equal(claims.find(({ send }) => send !== undefined)?.send?.workId, original.workId)
+  await store.end()
+  store = createPool(db.ownerUrl)
+  assert.equal((await claimLive(f, id)).send, undefined)
+  assert.equal((await queueLive(f, original.stage, original)).state, 'claimed')
+  assert.equal((await queueLive(f, 'rotated-key', original)).reason, 'work_already_admitted')
+  await finishLive(f, id, { state: 'uncertain', usedMicros: null })
+  assert.equal((await claimLive(f, id)).send, undefined)
+  assert.equal((await queueLive(f, original.stage, original)).state, 'uncertain')
+  assert.equal(
+    (await withActor(store, f.owner, 'read', (c) => readCreativeFlowLive(c, f.projectId, original.stage)))?.state,
+    'uncertain',
+  )
+  assert.equal(
+    await withActor(store, f.other, 'read', (c) => readCreativeFlowLive(c, f.projectId, original.stage)),
+    null,
+  )
+  assert.equal((await queueLive(f, original.stage, { ...original, toolMicros: 1 })).reason, 'key_conflict')
+  assert.equal((await queueLive(f, 'alternate-stage', liveStage(f, 'research', 1))).reason, 'live_in_flight')
+  assert.equal((await finishLive(f, id, { state: 'settled', usedMicros: 0 })).reason, 'outcome_conflict')
+  assert.equal(await committed(), String(original.modelMicros + original.toolMicros))
+})
+
+test('live Ask deadline after a shared-budget wait rolls back the private reply reservation and retains the draft', async () => {
+  await enableBudget()
+  const f = await fixture()
+  await qualifyPromo(f)
+  await qualifyStage(f, 'ask')
+  const intent = {
+    ...(await savedAsk(f)),
+    stage: 'ask',
+    workId: randomUUID(),
+    deadline: new Date(Date.now() + 1800).toISOString(),
+  } satisfies CreativeFlowLiveIntent
+  const id = operation(await queueLive(f, 'near-deadline', intent))
+  const denied = await budgetWait(() => claimLive(f, id), 'SELECT $1::timestamptz AS deadline', [intent.deadline])
+  assert.equal(denied.reason, 'live_deadline_elapsed')
+  assert.equal(denied.send, undefined)
+  assert.deepEqual(await queueLive(f, 'near-deadline', intent), denied)
+  assert.deepEqual(await ledger(intent), [])
+  assert.equal(await committed(), '0')
+  assert.equal(await savedBody(intent), DRAFT)
+})
+
+test('live claims fence a wrong executor and revoked terms without making the original work reusable', async () => {
+  await enableBudget()
+  const f = await fixture()
+  const old = operation(await stage(f, 'legacy', 200))
+  assert.equal((await claimLive(f, old)).reason, 'operation_unavailable')
+  assert.equal((await claim(f, old)).state, 'claimed')
+  await assert.rejects(qualifyPromo(f), (error: unknown) => pgError(error).code === '55000')
+  const legacyOutcome = await finish(f, old, { state: 'refused', usedMicros: 0 })
+  await qualifyPromo(f)
+  await qualifyStage(f, 'research')
+  await qualifyStage(f, 'ask')
+  assert.deepEqual(await stage(f, 'legacy', 200), legacyOutcome)
+  const research = liveStage(f, 'research', 120, 25)
+  const id = operation(await queueLive(f, 'wrong-executor', research))
+  const denied = await claimLive(f, id, '0'.repeat(64))
+  assert.equal(denied.reason, 'live_executor_unavailable')
+  assert.equal(denied.send, undefined)
+  assert.deepEqual(await claimLive(f, id), denied)
+  assert.equal((await queueLive(f, 'replacement-key', research)).reason, 'work_already_admitted')
+  const askIntent = {
+    ...(await savedAsk(f)),
+    stage: 'ask',
+    workId: randomUUID(),
+    deadline: futureExpiry(),
+  } satisfies CreativeFlowLiveIntent
+  const askId = operation(await queueLive(f, 'revoke-stage', askIntent))
+  await store.query(
+    "UPDATE sophia.creative_flow_live_stage_grants SET revoked_at=clock_timestamp() WHERE resource_id=$1 AND stage='ask'",
+    [f.selection.resourceId],
+  )
+  const revoked = await claimLive(f, askId)
+  assert.equal(revoked.reason, 'live_stage_unavailable')
+  assert.equal(revoked.send, undefined)
+  assert.deepEqual(await ledger(askIntent), [])
+  assert.deepEqual(await queueLive(f, 'revoke-stage', askIntent), revoked)
+  assert.equal(await committed(), '0')
+})
+
+const isolatedPayerRefusal = (error: unknown) =>
+  error instanceof DomainError &&
+  error.code === 'contribution_unavailable' &&
+  pgError(error.cause).code === '55000' &&
+  error.message === 'Contribution unavailable: creative_flow_payer_isolated'
+
+function draftContribution(client: pg.PoolClient, f: Fixture) {
+  return client.query<{ state: string }>(
+    "SELECT sophia.api_connection_create($1,'Fictional competing route','fixture')->>'state' AS state",
+    [f.selection.payerAccountId],
+  )
+}
+
+function createContributionConnection(f: Fixture) {
+  return withActor(api, f.owner, 'write', (client) => draftContribution(client, f))
+}
+
+test('live claim and contribution creation serialize, including through revocation and outstanding work', async () => {
+  await enableBudget()
+  const f = await fixture()
+  await qualifyPromo(f)
+  await qualifyStage(f, 'design')
+  const id = operation(await queueLive(f, 'live', liveStage(f, 'design', 700, 33)))
+  const blocked = await commitWithWaiter(
+    async (client) => assert.ok((await claimCreativeFlowLive(client, f.projectId, id, EXECUTOR)).send),
+    () =>
+      createContributionConnection(f).then(
+        () => null,
+        (error: unknown) => error,
+      ),
+  )
+  assert.ok(isolatedPayerRefusal(blocked))
+  await store.query('UPDATE sophia.creative_flow_live_payer SET revoked_at=clock_timestamp()')
+  await assert.rejects(createContributionConnection(f), isolatedPayerRefusal)
+  await finishLive(f, id, { state: 'refused', usedMicros: 0 })
+  assert.equal((await createContributionConnection(f)).rows[0]?.state, 'draft')
+  assert.equal((await queueLive(f, 'new-live', liveStage(f, 'design', 120))).reason, 'promotional_payer_unverified')
+})
+
+for (const commitConnection of [true, false]) {
+  test(`payer enrollment observes a competing connection transaction on ${commitConnection ? 'commit' : 'rollback'}`, async () => {
+    const f = await fixture()
+    const blocker = await store.connect()
+    let enrolled: Promise<unknown> | undefined
+    try {
+      await blocker.query('BEGIN')
+      await blocker.query("SELECT set_config('sophia.actor_id',$1,true)", [f.owner])
+      assert.equal((await draftContribution(blocker, f)).rows[0]?.state, 'draft')
+      enrolled = qualifyPromo(f).then(
+        () => null,
+        (error: unknown) => error,
+      )
+      await waitForBlock(blocker)
+      if (commitConnection) await blocker.query('COMMIT')
+    } finally {
+      await blocker.query('ROLLBACK')
+      blocker.release()
+    }
+    const result = await enrolled
+    if (commitConnection) {
+      assert.equal(pgError(result).code, '55000')
+      assert.equal(pgError(result).message, 'Creative Flow payer already has a connection or outstanding work')
+    } else {
+      assert.equal(result, null)
+      await assert.rejects(createContributionConnection(f), isolatedPayerRefusal)
+    }
+  })
+}
+
+test('legacy wrappers cannot claim or finish a live row and no legacy send can run during live uncertainty', async () => {
+  await enableBudget()
+  const f = await fixture()
+  const otherPayer = await fixture({ owner: OWNER_B })
+  await qualifyPromo(f)
+  await qualifyStage(f, 'ask')
+  const draft = await savedAsk(f)
+  const intent = {
+    ...draft,
+    stage: 'ask',
+    workId: randomUUID(),
+    deadline: futureExpiry(),
+  } satisfies CreativeFlowLiveIntent
+
+  const liveId = operation(await queueLive(f, 'live-ask', intent))
+  const legacyDraft = await savedAsk(f)
+  assert.equal((await ask(f, 'legacy-same-payer', legacyDraft)).reason, 'promotional_payer_unverified')
+  assert.equal((await claim(f, liveId)).reason, 'operation_unavailable')
+  assert.equal((await claim(f, liveId, null)).reason, 'operation_unavailable')
+  assert.deepEqual(await ledger(draft), [])
+  assert.ok((await claimLive(f, liveId)).send)
+  assert.equal((await finish(f, liveId, { state: 'refused', usedMicros: 0 })).reason, 'operation_unavailable')
+  assert.equal((await ledger(draft))[0]?.state, 'reserved')
+  await finishLive(f, liveId, { state: 'uncertain', usedMicros: null })
+  await store.query('UPDATE sophia.creative_flow_live_payer SET revoked_at=clock_timestamp()')
+  await assert.rejects(createContributionConnection(f), isolatedPayerRefusal)
+  assert.equal((await ask(f, 'legacy-after-revoke', legacyDraft)).reason, 'promotional_payer_unverified')
+  const secondId = operation(await stage(otherPayer, 'other-payer', 100))
+  assert.equal((await claim(otherPayer, secondId)).reason, 'live_in_flight')
+  assert.equal((await claimLive(otherPayer, secondId)).reason, 'operation_unavailable')
+  assert.equal(await savedBody(draft), DRAFT)
+})
+
+test('live Ask denies without exposure when the canonical grant expires during the final stage-lock wait', async () => {
+  await enableBudget()
+  const f = await fixture()
+  await qualifyPromo(f)
+  await qualifyStage(f, 'ask')
+  const draft = await savedAsk(f)
+  const intent = {
+    ...draft,
+    stage: 'ask',
+    workId: randomUUID(),
+    deadline: futureExpiry(),
+  } satisfies CreativeFlowLiveIntent
+  const receipt = await budgetWait(
+    () => queueLive(f, 'live-ask', intent),
+    expireGrant,
+    [f.projectId],
+    'SELECT 1 FROM sophia.creative_flow_live_stage_grants FOR UPDATE',
+  )
+  assert.equal(receipt.state, 'denied')
+  assert.equal(receipt.reason, 'ask_grant_unavailable')
+  assert.deepEqual(await queueLive(f, 'live-ask', intent), receipt)
+  assert.deepEqual(await ledger(draft), [])
+  assert.equal(await committed(), '0')
+  assert.equal(await savedBody(draft), DRAFT)
 })

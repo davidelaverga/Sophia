@@ -28,6 +28,7 @@ import {
   SOURCE_BOUND_WORK_SCHEMA,
 } from './source-bound-work-reply.ts'
 import { createLoopbackGitHubContents } from './project-github-contents.ts'
+import type { PrototypePreviewTransport } from './prototype-preview-transport.ts'
 import { createPublicGitHubContents, type PublicContentsPilot } from './public-github-contents.ts'
 import { conversationRoutes } from './routes/conversations.ts'
 import { exchangeRoutes } from './routes/exchanges.ts'
@@ -38,6 +39,7 @@ import { MEDIA_ROUTES, mediaRoutes } from './routes/media.ts'
 import { missionRoutes } from './routes/mission.ts'
 import type { ManagedExploreAccountConfig } from './managed-explore-account.ts'
 import { MANAGED_EXPLORE_SCHEMA, managedExploreRoutes } from './routes/managed-explore.ts'
+import { sourcedExplorePairRoutes } from './routes/sourced-explore-pair.ts'
 import { NATIVE_STATIC_DESIGN_SCHEMA, nativeStaticDesignRoutes } from './routes/native-static-design.ts'
 import { nativeStaticDesignRevisionRoutes } from './routes/native-static-design-revision.ts'
 import { interactiveWorkRoutes } from './routes/interactive-work.ts'
@@ -76,6 +78,10 @@ import { OWNER_RUNNER_SCHEMA, runnerOperationRoutes, type OwnerRunnerAdmissions 
 import { apiContributionRoutes } from './routes/api-contributions.ts'
 import { projectResourceRoutes } from './routes/project-resources.ts'
 import { creativeFlowResourceRoutes } from './routes/creative-flow-resources.ts'
+import { creativeFlowLiveRoutes } from './routes/creative-flow-live.ts'
+import { LIVE_WORK_SCHEMA } from './creative-flow-live.ts'
+import { liveWorkResearchRoutes } from './routes/live-work-research.ts'
+import { signedCreativeFlowFailure } from './signed-creative-flow.ts'
 import { sourceRoutes } from './routes/sources.ts'
 import type { LiveKitConfig } from './livekit.ts'
 import { NotificationHub } from './notification-hub.ts'
@@ -201,12 +207,18 @@ export interface AppDeps {
   apiContributions?: boolean
   /** Managed Explore admissions are off unless explicitly enabled by the operator. */
   managedExplore?: boolean
+  /** Signed sourced-pair readback requires explicit composition and the separate preview provenance fence. */
+  sourcedExplore?: boolean
   /** Native static design starts are off by default. A separate verified project grant is still required. */
   nativeStaticDesign?: boolean
   /** Mounted only by the explicitly composed local simulation. */
   creativeFlowResourceSimulation?: true
   /** Explicit test composition for the ordinary saved Work Ask. */
   creativeFlowAskSimulation?: true
+  /** Signed owner-bound live selection and private Work admission. Off unless explicitly composed. */
+  creativeFlowLiveWork?: true
+  /** Funded, model-only Work Research has a separate signed admission switch. */
+  creativeFlowLiveResearch?: boolean
   /** Private interactive starts require an explicit application opt-in and separate installation qualification. */
   nativeInteractive?: boolean
   /** Private child admission has its own opt-in and does not inherit the root start switch. */
@@ -217,6 +229,7 @@ export interface AppDeps {
   founderBuildHandoff?: boolean
   /** Distinct HTTPS origin hosting the exact-file preview handler. Prototype permits require it. */
   managedExplorePreviewOrigin?: string | undefined
+  managedExplorePreviewTransport?: PrototypePreviewTransport | undefined
 }
 
 /**
@@ -481,14 +494,22 @@ function registerMissionRoutes(app: FastifyInstance, deps: AppDeps, store: ByteS
   missionRoutes(app, { pool: deps.pool })
   nativeStaticDesignRoutes(app, deps.pool, deps.nativeStaticDesign === true, deps.conversations === true)
   nativeStaticDesignRevisionRoutes(app, deps.pool, deps.nativeStaticDesign === true)
-  nativeInteractiveRoutes(app, deps.pool, deps.nativeInteractive === true, deps.nativeInteractiveRevision === true)
+  nativeInteractiveRoutes(
+    app,
+    deps.pool,
+    deps.nativeInteractive === true,
+    deps.nativeInteractiveRevision === true,
+    deps.sourcedExplore === true,
+  )
   interactiveWorkRoutes(app, deps.pool, deps.conversations === true)
   if (deps.founderBuildHandoff === true) founderBuildRoutes(app, { pool: deps.pool, store })
+  if (deps.sourcedExplore === true) sourcedExplorePairRoutes(app, deps.pool)
   managedExploreRoutes(app, {
     pool: deps.pool,
     store,
     admissions: deps.managedExplore === true,
     accountSnapshot: deps.managedExploreAccountSnapshot,
+    previewTransport: deps.managedExplorePreviewTransport,
     ...(deps.managedExplorePreviewOrigin ? { previewOrigin: deps.managedExplorePreviewOrigin } : {}),
     ...(deps.corsOrigins ? { studioOrigins: deps.corsOrigins } : {}),
   })
@@ -502,6 +523,8 @@ function registerNativeRunner(app: FastifyInstance, deps: AppDeps): void {
   runnerOperationRoutes(app, { pool: deps.pool, admissions: deps.ownerRunnerAdmissions ?? 'off' })
   projectResourceRoutes(app, { pool: deps.pool })
   if (deps.creativeFlowResourceSimulation) creativeFlowResourceRoutes(app, deps.pool)
+  if (deps.creativeFlowLiveWork) creativeFlowLiveRoutes(app, deps.pool)
+  liveWorkResearchRoutes(app, { pool: deps.pool, enabled: deps.creativeFlowLiveResearch === true })
 }
 
 /**
@@ -540,6 +563,16 @@ function refuseMisconfiguration(deps: AppDeps): void {
   inputsOn(deps)
   answersOn(deps)
   replacementAdmissionOn(deps)
+  if (
+    deps.creativeFlowLiveWork &&
+    (!deps.conversations || deps.creativeFlowResourceSimulation || deps.creativeFlowAskSimulation)
+  )
+    throw new Error('Live Creative Flow Work requires conversations and a separate composition from simulation')
+  if (
+    deps.creativeFlowLiveResearch &&
+    (!deps.conversations || deps.creativeFlowResourceSimulation || deps.creativeFlowAskSimulation)
+  )
+    throw new Error('Live Creative Flow Research requires conversations and a separate composition from simulation')
 }
 
 /**
@@ -774,10 +807,13 @@ interface Health {
   ownerRunners: boolean
   apiContributions: boolean
   managedExplore: boolean
+  sourcedExplore: boolean
   nativeStaticDesign: boolean
   nativeInteractive: boolean
   nativeInteractiveRevision: boolean
   founderBuildHandoff: boolean
+  creativeFlowLiveWork: boolean
+  creativeFlowLiveResearch: boolean
   commit: string | null
 }
 
@@ -797,10 +833,13 @@ const healthOf = (deps: AppDeps): Health => ({
   ownerRunners: deps.ownerRunnerAdmissions === 'admit',
   apiContributions: deps.apiContributions === true,
   managedExplore: deps.managedExplore === true,
+  sourcedExplore: deps.sourcedExplore === true,
   nativeStaticDesign: deps.nativeStaticDesign === true,
   nativeInteractive: deps.nativeInteractive === true,
   nativeInteractiveRevision: deps.nativeInteractiveRevision === true,
   founderBuildHandoff: deps.founderBuildHandoff === true,
+  creativeFlowLiveWork: deps.creativeFlowLiveWork === true,
+  creativeFlowLiveResearch: deps.creativeFlowLiveResearch === true,
   commit: deps.commit ?? null,
 })
 
@@ -826,6 +865,7 @@ async function schemaReady(
     nativeInteractive,
     nativeInteractiveRevision,
     founderBuildHandoff,
+    creativeFlowLiveWork,
   }: Health,
 ): Promise<boolean> {
   const part = async (on: boolean, sql: string) => !on || (await pool.query<{ ok: boolean }>(sql)).rows[0]?.ok === true
@@ -849,6 +889,7 @@ async function schemaReady(
     [nativeInteractive, NATIVE_INTERACTIVE_SCHEMA],
     [nativeInteractiveRevision, NATIVE_INTERACTIVE_REVISION_SCHEMA],
     [founderBuildHandoff, FOUNDER_BUILD_SCHEMA],
+    [creativeFlowLiveWork, LIVE_WORK_SCHEMA],
   ] as const
   for (const [enabled, sql] of parts) {
     if (!(await part(enabled, sql))) return false
@@ -862,7 +903,8 @@ function registerHealth(app: FastifyInstance, pool: pg.Pool, health: Health): vo
   app.get('/ready', async (_req, reply) => {
     try {
       await checkRoleSafety(pool)
-      if (!(await schemaReady(pool, health))) return await reply.status(503).send({ ready: false, reason: 'schema' })
+      if (!(await schemaReady(pool, health)) || (await signedCreativeFlowFailure(pool, health)))
+        return await reply.status(503).send({ ready: false, reason: 'schema' })
       // The live companion's payer is still admitted (0073): without it no personal answer could be asked.
       if (!(await companionReady(companion))) return await reply.status(503).send({ ready: false, reason: 'companion' })
       return { ready: true }

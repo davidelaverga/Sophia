@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   getExploreHandoff,
   mintExplorePreview,
+  mintFixedExplorePreview,
   type ExploreAction,
   type ExploreApproval,
   type ExploreScope,
@@ -20,6 +21,7 @@ import { NATIVE_INTERACTIVE_REVISION, revisionHeldAt } from './useNativeInteract
 import { ApprovalForm } from './ApprovalForm.tsx'
 import { NativePrototypeApproval, type NativeApprovalAccess } from './NativePrototypeApproval.tsx'
 import { NativePrecisionReview, RetainedPrecisionComparison } from './NativePrecisionReview.tsx'
+import { FIXED_PREVIEW_MODE } from './preview-address.ts'
 
 interface Props {
   version: ExploreVersion
@@ -297,9 +299,13 @@ function usePrototypeFrame({
   account,
   actorId,
 }: Props) {
+  const mintPreview =
+    import.meta.env.VITE_SOPHIA_MANAGED_EXPLORE_PREVIEW_TRANSPORT === FIXED_PREVIEW_MODE
+      ? mintFixedExplorePreview
+      : mintExplorePreview
   const mint = useCallback(
-    (signal: AbortSignal) => mintExplorePreview({ projectId, token }, sessionId, version, signal),
-    [projectId, token, sessionId, version],
+    (signal: AbortSignal) => mintPreview({ projectId, token }, sessionId, version, signal),
+    [mintPreview, projectId, token, sessionId, version],
   )
   const [confirmed, setConfirmed] = useState<{ mint: typeof mint; proof: DisplayedExploreView } | null>(null)
   const [feedbackOffered, offerFeedback] = useState<{ mint: typeof mint } | null>(null)

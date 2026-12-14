@@ -27,6 +27,8 @@ export async function startFixtureService({ token = randomUUID(), runtimeUnitId,
   // The runtime research operations (SMC-M03 S4, A11): every call recorded; each answered by a test's handler, or by
   // a well-formed default (an empty task, a reservation, its settlement, a capture, a draft).
   const research = []
+  const nativeInteractive = []
+  const nativeHandlers = new Map()
   let researchSeq = 0
   const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
   const researchDefaults = {
@@ -134,6 +136,14 @@ export async function startFixtureService({ token = randomUUID(), runtimeUnitId,
       const answer = (state.research[op] ?? researchDefaults[op])(json)
       return answer && answer.status ? reply(answer.status, answer.body) : reply(200, answer)
     }
+    const nativeOp = req.method === 'POST' && /^\/v1\/runtime\/native-interactive\/([a-z-]+)$/.exec(url.pathname)?.[1]
+    if (nativeOp && nativeHandlers.has(nativeOp)) {
+      nativeInteractive.push({ op: nativeOp, body: json, serialized: body })
+      notify()
+      const answer = nativeHandlers.get(nativeOp)(json)
+      if (answer?.dropAcknowledgement === true) return res.destroy()
+      return answer?.status ? reply(answer.status, answer.body) : reply(200, answer)
+    }
     const designOp = req.method === 'POST' && /^\/v1\/runtime\/((?:design|review)\/[a-z-]+)$/.exec(url.pathname)?.[1]
     if (designOp) {
       design.push({ op: designOp, body: json })
@@ -185,6 +195,8 @@ export async function startFixtureService({ token = randomUUID(), runtimeUnitId,
     readiness,
     /** Every research operation the runtime called, in order: `{ op, body }`. */
     research,
+    nativeInteractive,
+    onNativeInteractive: (op, handler) => nativeHandlers.set(op, handler),
     /**
      * Answer one research operation with `handler(body)`: a reply body, or `{ status, body }` for a refusal such as
      * `{ status: 409, body: { code: 'research_limit_reached' } }`. Null restores the default.

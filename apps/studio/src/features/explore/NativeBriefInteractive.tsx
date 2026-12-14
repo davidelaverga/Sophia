@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { useContext, useId, useRef, useState } from 'react'
 import type { MissionFrame } from '@sophia/contracts'
 import type { InteractiveQuote } from '../../api/native-interactive.ts'
@@ -8,6 +9,9 @@ import { InPlace } from '../../app/in-place.ts'
 import { routePath } from '../../app/route.ts'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
 import { linkHash, TASK } from '../resources/link.ts'
+import { useProjectResearchHandoff } from '../studio/project-go.tsx'
+import { checkB1Research } from './sourced-b1-input.ts'
+import { SOURCED_B1 } from './sourced-b1-mode.ts'
 import {
   FINCH_TOOL_DIGEST,
   interactiveQuoteKey,
@@ -16,17 +20,22 @@ import {
 } from './native-interactive-intent.ts'
 import { useInteractiveReceipt, useNativeInteractive, type InteractiveReceiptScope } from './useNativeInteractive.ts'
 import { NativeFinchComparison } from './NativeFinchComparison.tsx'
-import { finchComparisonKey, readFinchComparisonBinding } from './native-finch-comparison.ts'
+import {
+  finchComparisonKey,
+  localFinchComparisonServices,
+  readFinchComparisonBinding,
+  signedFinchComparisonAccount,
+} from './native-finch-comparison.ts'
 import './native-brief-design.css'
 
-export const NATIVE_INTERACTIVE =
-  import.meta.env.VITE_SOPHIA_NATIVE_INTERACTIVE === '1' &&
-  import.meta.env.VITE_SOPHIA_MANAGED_EXPLORE === '1' &&
-  Boolean(import.meta.env.VITE_SOPHIA_PREVIEW_ORIGIN)
+export { NATIVE_INTERACTIVE } from './sourced-b1-mode.ts'
 
-const comparisonBinding = import.meta.env.DEV
-  ? readFinchComparisonBinding(import.meta.env.VITE_SOPHIA_LOCAL_FINCH_COMPARISON)
-  : null
+const comparisonBinding =
+  import.meta.env.DEV ||
+  (import.meta.env.VITE_SOPHIA_LOCAL_CREATIVE_FLOW === 'finch-v1' &&
+    localFinchComparisonServices(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_API_URL))
+    ? readFinchComparisonBinding(import.meta.env.VITE_SOPHIA_LOCAL_FINCH_COMPARISON)
+    : null
 
 interface Props {
   projectId: string
@@ -73,7 +82,7 @@ export function NativeBriefInteractive({ projectId, identity, actorId, brief, vi
       {label && active && (
         <div id={id} ref={body} className="native-design-body" tabIndex={-1}>
           <InteractiveRequest
-            {...{ state, brief }}
+            {...{ state, brief, scope }}
             onAdvance={() => body.current?.focus({ preventScroll: true })}
             onBack={() => {
               setOpen(false)
@@ -89,17 +98,18 @@ export function NativeBriefInteractive({ projectId, identity, actorId, brief, vi
 
 function LocalFinchComparison({ projectId, identity, actorId, brief, visible, mayAct }: Props) {
   if (!visible || !comparisonBinding) return null
+  if (
+    import.meta.env.DEV &&
+    !devIdentities.some((candidate) => candidate.name === identity.name && candidate.token === identity.token)
+  )
+    return null
   const comparison = finchComparisonKey(comparisonBinding, {
-    dev: import.meta.env.DEV,
     hostname: window.location.hostname,
-    account: accountOf(identity),
+    account: import.meta.env.DEV ? accountOf(identity) : signedFinchComparisonAccount(identity),
     actorId,
     projectId,
     brief,
     current: mayAct(),
-    fixtureIdentity: devIdentities.some(
-      (candidate) => candidate.name === identity.name && candidate.token === identity.token,
-    ),
   })
   return comparison ? <NativeFinchComparison key={comparison} mayAct={mayAct} /> : null
 }
@@ -117,16 +127,19 @@ const START_NOTICE = {
   changed: 'The accepted Brief or resource terms changed. Review a fresh quote before starting.',
   'stale-replay': 'The original request didn’t start a run. Review fresh terms before starting.',
   refused: 'Sophia refused the request. Check project access and the Brief’s sources.',
+  'research-unavailable': 'The exact Research and citations couldn’t be confirmed for these terms.',
 }
 
 function InteractiveRequest({
   state,
   brief,
+  scope,
   onAdvance,
   onBack,
 }: {
   state: RequestState
   brief: MissionFrame | null
+  scope: InteractiveReceiptScope
   onAdvance: () => void
   onBack: () => void
 }) {
@@ -139,6 +152,8 @@ function InteractiveRequest({
     return (
       <HeldStart
         quote={pending.quote}
+        sourced={pending.sourcedInput !== undefined}
+        notice={notice}
         canResend={brief !== null}
         onResend={() => {
           onAdvance()
@@ -147,17 +162,21 @@ function InteractiveRequest({
         onBack={onBack}
       />
     )
-  if (state.forFinch) return <RequestTerms {...{ state, brief, onAdvance }} />
+  if (state.forFinch) return <RequestTerms {...{ state, brief, scope, onAdvance }} />
   return notice && <p role="alert">{START_NOTICE[notice]}</p>
 }
 
 function HeldStart({
   quote: { brief, resource },
+  sourced,
+  notice,
   canResend,
   onResend,
   onBack,
 }: {
   quote: InteractiveQuote
+  sourced: boolean
+  notice: RequestState['notice']
   canResend: boolean
   onResend: () => void
   onBack: () => void
@@ -167,8 +186,9 @@ function HeldStart({
       <p role="status">
         Not confirmed. Prototype request from Brief {brief.missionRevision}. Resending can start the original Finch B1
         run if it hasn’t started. The agreed maximum stays {resource.currency} {resource.capUsd}, paid by{' '}
-        {resource.payerLabel}.
+        {resource.payerLabel}.{sourced && ' Resending keeps the original Research version and citations.'}
       </p>
+      {notice && <p role="alert">{START_NOTICE[notice]}</p>}
       <button type="button" className="pill" disabled={!canResend} onClick={onResend}>
         Resend original start
       </button>
@@ -206,10 +226,12 @@ function ReceiptStatus({ intent, scope, mayAct }: ReceiptProps) {
 function RequestTerms({
   state,
   brief,
+  scope,
   onAdvance,
 }: {
   state: RequestState
   brief: MissionFrame | null
+  scope: InteractiveReceiptScope
   onAdvance: () => void
 }) {
   const { terms, notice } = state
@@ -219,7 +241,13 @@ function RequestTerms({
     <>
       {notice && <p role="alert">{START_NOTICE[notice]}</p>}
       {typeof view !== 'string' ? (
-        <ConfirmQuote key={interactiveQuoteKey(view)} quote={view} onConfirm={state.confirm} onAdvance={onAdvance} />
+        <ConfirmQuote
+          key={interactiveQuoteKey(view)}
+          quote={view}
+          scope={scope}
+          onConfirm={state.confirm}
+          onAdvance={onAdvance}
+        />
       ) : (
         <>
           <p role="status">{view}</p>
@@ -255,25 +283,51 @@ function termsView(terms: RequestState['terms'], brief: MissionFrame | null, slo
 
 function ConfirmQuote({
   quote,
+  scope,
   onConfirm,
   onAdvance,
 }: {
   quote: InteractiveQuote
-  onConfirm: (key: string) => void
+  scope: InteractiveReceiptScope
+  onConfirm: RequestState['confirm']
   onAdvance: () => void
 }) {
   const [confirmed, setConfirmed] = useState(false)
   const { brief, resource } = quote
+  const research = useSourcedQuote(scope, quote)
+  const ready = confirmed && (!research.selection || research.eligible)
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault()
-        if (!confirmed) return
+        if (!ready) return
         setConfirmed(false)
         onAdvance()
-        onConfirm(interactiveQuoteKey(quote))
+        onConfirm(interactiveQuoteKey(quote), research.selection ?? undefined)
       }}
     >
+      <QuoteSummary brief={brief} resource={resource} />
+      <SourcedQuoteNotice
+        research={research}
+        onClear={() => {
+          setConfirmed(false)
+          research.clear()
+        }}
+      />
+      <label className="native-design-confirm">
+        <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
+        Use these terms for one run
+      </label>
+      <button type="submit" className="pill primary" disabled={!ready}>
+        Start interactive prototype
+      </button>
+    </form>
+  )
+}
+
+function QuoteSummary({ brief, resource }: Pick<InteractiveQuote, 'brief' | 'resource'>) {
+  return (
+    <>
       <p className="native-design-brief">
         <strong>Finch B1</strong> · Accepted Brief {brief.missionRevision}
       </p>
@@ -293,14 +347,73 @@ function ConfirmQuote({
           </dd>
         </div>
       </dl>
-      <label className="native-design-confirm">
-        <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
-        Use these terms for one run
-      </label>
-      <button type="submit" className="pill primary" disabled={!confirmed}>
-        Start interactive prototype
+    </>
+  )
+}
+
+function useSourcedQuote(scope: InteractiveReceiptScope, quote: InteractiveQuote) {
+  const handoff = useProjectResearchHandoff()
+  const candidate = handoff?.research
+  const selection =
+    SOURCED_B1 && candidate?.projectId === scope.projectId && candidate.account === scope.account ? candidate : null
+  const checked = useQuery({
+    queryKey: [
+      'sourced-b1-eligibility',
+      scope.account,
+      scope.projectId,
+      scope.actorId,
+      interactiveQuoteKey(quote),
+      selection?.input,
+    ],
+    queryFn: ({ signal }) =>
+      selection ? checkB1Research(scope, quote.resource.grantId, selection, signal) : Promise.resolve(false),
+    enabled: selection !== null,
+    gcTime: 0,
+    retry: false,
+  })
+  return {
+    selection,
+    eligible: checked.isSuccess && !checked.isFetching && checked.data,
+    checking: checked.isFetching || checked.isPending,
+    check: checked.refetch,
+    clear: () => handoff?.clearResearch(),
+  }
+}
+
+function SourcedQuoteNotice({
+  research,
+  onClear,
+}: {
+  research: ReturnType<typeof useSourcedQuote>
+  onClear: () => void
+}) {
+  const { selection, eligible, checking } = research
+  if (!selection) return null
+  const [a, b] = selection.citations
+  return (
+    <div className="native-design-brief">
+      <p>
+        {selection.title}
+        {selection.versionNumber ? ` · v${selection.versionNumber}` : ''}
+      </p>
+      <p>Direction A · {a}</p>
+      <p>Direction B · {b}</p>
+      <p role="status">
+        {checking
+          ? 'Checking the Research release…'
+          : eligible
+            ? 'Research is eligible for these terms.'
+            : 'Research is unavailable for these terms.'}
+      </p>
+      {!eligible && !checking && (
+        <button type="button" className="text-button" onClick={() => void research.check()}>
+          Check Research again
+        </button>
+      )}{' '}
+      <button type="button" className="text-button" onClick={onClear}>
+        Continue without Research
       </button>
-    </form>
+    </div>
   )
 }
 

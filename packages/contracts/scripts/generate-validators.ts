@@ -88,6 +88,7 @@ const EXPORTS = [
   'ConversationMessageSent',
   'ConversationInputStarted',
   'ConversationInputRecorded',
+  'LocalWorkResearchReceipt',
   'ConversationArtifactVersion',
   'ConversationWithdrawal',
   'ConversationErasure',
@@ -96,6 +97,12 @@ const EXPORTS = [
   'NativeStaticDesignPreflight',
   'NativeStaticDesignReceipt',
   'NativeInteractiveExploreSession',
+  'SourcedExplorePair',
+  'SourcedExploreInput',
+  'SourcedExploreInputReceipt',
+  'SourcedExploreEligibility',
+  'NativeSourcedExploreContext',
+  'NativeSourcedExploreResultRequest',
   'InteractiveWorkAvailability',
   'ManagedExploreFeedbackPreviewPermit',
   'ManagedExploreFeedback',
@@ -106,6 +113,7 @@ const EXPORTS = [
   'NativeStaticDesignRevisionReceipt',
   'ProjectNativeResourcePage',
   'CreativeFlowResourceView',
+  'CreativeFlowLiveResourceView',
   'PersonalAnswerReceipt',
   'PersonalAnswerDecisionList',
   'PersonalAnswerControlReceipt',
@@ -114,6 +122,8 @@ const EXPORTS = [
   'PersonalControlledTurnPage',
   'PersonalControlledExport',
   'PersonalControlledSpace',
+  'ManagedExploreFixedPreviewPermit',
+  'ManagedExploreFixedFeedbackPreviewPermit',
 ] as const
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')

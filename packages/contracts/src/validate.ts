@@ -69,6 +69,7 @@ import {
   validateConversationMessageSent,
   validateConversationInputStarted,
   validateConversationInputRecorded,
+  validateLocalWorkResearchReceipt,
   validateConversationArtifactVersion,
   validateConversationWithdrawal,
   validateConversationErasure,
@@ -77,8 +78,16 @@ import {
   validateNativeStaticDesignPreflight,
   validateNativeStaticDesignReceipt,
   validateNativeInteractiveExploreSession,
+  validateSourcedExplorePair,
+  validateSourcedExploreInput,
+  validateSourcedExploreInputReceipt,
+  validateSourcedExploreEligibility,
+  validateNativeSourcedExploreContext,
+  validateNativeSourcedExploreResultRequest,
   validateInteractiveWorkAvailability,
   validateManagedExploreFeedbackPreviewPermit,
+  validateManagedExploreFixedPreviewPermit,
+  validateManagedExploreFixedFeedbackPreviewPermit,
   validateManagedExploreFeedback,
   validateManagedExploreFeedbackList,
   validateNativeStaticDesignFeedback,
@@ -95,6 +104,7 @@ import {
   validateProjectTaskList,
   validateProjectNativeResourcePage,
   validateCreativeFlowResourceView,
+  validateCreativeFlowLiveResourceView,
   validatePersonalAnswerReceipt,
   validatePersonalAnswerDecisionList,
   validatePersonalAnswerControlReceipt,
@@ -137,6 +147,18 @@ export const parseInteractiveWorkAvailability = parser(
 export const parseNativeInteractiveExploreSession = parser(
   'NativeInteractiveExploreSession',
   validateNativeInteractiveExploreSession,
+)
+export const parseSourcedExplorePair = parser('SourcedExplorePair', validateSourcedExplorePair)
+export const parseSourcedExploreInput = parser('SourcedExploreInput', validateSourcedExploreInput)
+export const parseSourcedExploreInputReceipt = parser('SourcedExploreInputReceipt', validateSourcedExploreInputReceipt)
+export const parseSourcedExploreEligibility = parser('SourcedExploreEligibility', validateSourcedExploreEligibility)
+export const parseNativeSourcedExploreContext = parser(
+  'NativeSourcedExploreContext',
+  validateNativeSourcedExploreContext,
+)
+export const parseNativeSourcedExploreResultRequest = parser(
+  'NativeSourcedExploreResultRequest',
+  validateNativeSourcedExploreResultRequest,
 )
 export const parseReceipt = parser('Receipt', validateReceipt)
 export const parseProjectCreated = parser('ProjectCreated', validateProjectCreated)
@@ -211,6 +233,7 @@ export const parseConversationStarted = parser('ConversationStarted', validateCo
 export const parseConversationMessageSent = parser('ConversationMessageSent', validateConversationMessageSent)
 export const parseConversationInputStarted = parser('ConversationInputStarted', validateConversationInputStarted)
 export const parseConversationInputRecorded = parser('ConversationInputRecorded', validateConversationInputRecorded)
+export const parseLocalWorkResearchReceipt = parser('LocalWorkResearchReceipt', validateLocalWorkResearchReceipt)
 export const parseConversationArtifactVersion = parser(
   'ConversationArtifactVersion',
   validateConversationArtifactVersion,
@@ -231,6 +254,10 @@ export const parseNativeStaticDesignReceipt = parser('NativeStaticDesignReceipt'
  */
 export const parseProjectNativeResourcePage = parser('ProjectNativeResourcePage', validateProjectNativeResourcePage)
 export const parseCreativeFlowResourceView = parser('CreativeFlowResourceView', validateCreativeFlowResourceView)
+export const parseCreativeFlowLiveResourceView = parser(
+  'CreativeFlowLiveResourceView',
+  validateCreativeFlowLiveResourceView,
+)
 /**
  * A Personal Answer receipt (A53): the decision its own send, retry or cancel made. Tolerant like the rest; the pairing
  * of the operation with its decision's operation is left to the consumer.
@@ -279,6 +306,14 @@ export function isCursorAdvance(frame: Event | CursorAdvance): frame is CursorAd
 export const parseManagedExploreFeedbackPreviewPermit = parser(
   'ManagedExploreFeedbackPreviewPermit',
   validateManagedExploreFeedbackPreviewPermit,
+)
+export const parseManagedExploreFixedPreviewPermit = parser(
+  'ManagedExploreFixedPreviewPermit',
+  validateManagedExploreFixedPreviewPermit,
+)
+export const parseManagedExploreFixedFeedbackPreviewPermit = parser(
+  'ManagedExploreFixedFeedbackPreviewPermit',
+  validateManagedExploreFixedFeedbackPreviewPermit,
 )
 export const parseManagedExploreFeedback = parser('ManagedExploreFeedback', validateManagedExploreFeedback)
 export const parseManagedExploreFeedbackList = parser('ManagedExploreFeedbackList', validateManagedExploreFeedbackList)

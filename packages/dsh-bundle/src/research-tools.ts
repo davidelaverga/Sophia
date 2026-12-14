@@ -28,10 +28,24 @@ import { TransportError } from './transport.js'
 import type { ServiceTransport } from './transport.js'
 import type {
   ResearchRender,
+  ResearchReservation,
   ResearchSourcePage,
   ResearchSubmitRequest,
   ResearchTaskContext,
 } from './runtime-wire-types.generated.js'
+
+/** A paid model operation needs a current reservation for the requested purpose and full ceiling. */
+export function reservedModel(
+  reservation: ResearchReservation,
+  purpose: ResearchReservation['purpose'],
+  minimumUsd: number,
+): string {
+  if (reservation.state !== 'reserved' || reservation.kind !== 'model' || reservation.purpose !== purpose ||
+    reservation.amountUsd < minimumUsd || reservation.target !== null) {
+    throw new TransportError('the service did not return a usable model reservation')
+  }
+  return reservation.reservationId
+}
 
 /** The attempt and native session a research tool works for. */
 export interface ResearchSession {
@@ -53,7 +67,7 @@ export interface ResearchSources {
 
 export interface ResearchToolDeps {
   readonly client: ResearchClient
-  readonly sources: ResearchSources
+  readonly sources: ResearchSources | null
   /** The research attempt that owns the calling agent, or null outside one. */
   readonly sessionOf: (exec: ToolRunContext) => ResearchSession | null
   readonly log: (line: string) => void
@@ -428,6 +442,7 @@ export function researchTools(deps: ResearchToolDeps): ToolDefinition[] {
     async execute(args, exec): Promise<Json> {
       const session = sessionOf(exec)
       const query = args.query.trim()
+      if (!deps.sources) throw new Error('Web search is unavailable in this Research runtime.')
       if (query.length === 0 || query.length > 400) return { code: 'bad_request', message: 'A query is 1 to 400 characters.' }
       let reservationId: string
       try {
@@ -495,6 +510,7 @@ export function researchTools(deps: ResearchToolDeps): ToolDefinition[] {
       const session = sessionOf(exec)
       let reservationId: string
       let url: string
+      if (!deps.sources) throw new Error('Web reading is unavailable in this Research runtime.')
       try {
         const reservation = await deps.client.researchReserve({ ...ids(session), callId: callKeyOf(exec.callId), kind: 'read', provider: 'jina', amountUsd: READ_RESERVE_USD, targetRef: args.ref })
         reservationId = reservation.reservationId

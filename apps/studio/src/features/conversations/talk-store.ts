@@ -218,9 +218,20 @@ function heldAskFrom(value: Record<string, unknown>): MessageAsk | null {
 function restoreHeldDetails(ask: MessageAsk, value: Record<string, unknown>): MessageAsk | null {
   return restoreHeldPassage(ask, value.knowledgePassage) &&
     restoreHeldMentions(ask, value.mentions) &&
-    restoreHeldSimulation(ask, value.simulationSelection)
+    restoreHeldSimulation(ask, value.simulationSelection) &&
+    restoreHeldLive(ask, value.liveSelection)
     ? ask
     : null
+}
+
+function restoreHeldLive(ask: MessageAsk, stored: unknown): boolean {
+  if (stored === undefined) return true
+  if (!isRecord(stored) || !ask.askSophia || ask.addressingVersion || ask.simulationSelection) return false
+  const { projectId, resourceId, selectionRevision } = stored
+  if (!isUuid(projectId) || !isUuid(resourceId) || typeof selectionRevision !== 'string') return false
+  if (!/^[1-9][0-9]{0,18}:(0|[1-9][0-9]{0,18})$/.test(selectionRevision)) return false
+  ask.liveSelection = { projectId, resourceId, selectionRevision }
+  return true
 }
 
 function restoreHeldSimulation(ask: MessageAsk, stored: unknown): boolean {
@@ -281,7 +292,7 @@ function heldReplyTarget(version: unknown, target: unknown): string | null | und
 function heldStartFrom(value: unknown): Held<ConversationAsk> | null {
   if (!isRecord(value) || !isRecord(value.ask) || typeof value.ask.title !== 'string') return null
   const held = heldFrom(value)
-  if (!held || held.ask.knowledgePassage) return null
+  if (!held || held.ask.knowledgePassage || held.ask.liveSelection) return null
   return { ...held, ask: { ...held.ask, title: value.ask.title } }
 }
 

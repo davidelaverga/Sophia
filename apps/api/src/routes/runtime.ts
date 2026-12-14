@@ -26,7 +26,12 @@ import type {
   RuntimeReady,
   RuntimeReceiptBatch,
 } from '@sophia/contracts'
-import { parsePrototypeSourceDeclaration, prototypeEntrySha256, validatePrototypeSource } from '@sophia/design'
+import {
+  hasOnlyLocalPrototypeResources,
+  parsePrototypeSourceDeclaration,
+  prototypeEntrySha256,
+  validatePrototypeSource,
+} from '@sophia/design'
 import { DomainError } from '@sophia/domain'
 import {
   recordRuntimeObservations,
@@ -59,6 +64,13 @@ import type { NotificationHub } from '../notification-hub.ts'
 import { DESIGN_ROUTES } from './design.ts'
 import { qualifyFinchPrecision } from './finch-precision-mapping.ts'
 
+import {
+  runtimeNativeSourcedExploreContext,
+  runtimeNativeSourcedExploreResult,
+  type NativeSourcedExploreResultRequest,
+} from '../../../../packages/persistence/src/native-interactive.ts'
+import { sourcedExploreInputSchema } from './sourced-explore-pair.ts'
+
 /** The routes a runtime capability may call, and nothing else may: checked by exact route in app.ts. */
 export const RUNTIME_ROUTES: ReadonlySet<string> = new Set([
   '/v1/runtime/hello',
@@ -76,6 +88,8 @@ export const RUNTIME_ROUTES: ReadonlySet<string> = new Set([
   '/v1/runtime/native-interactive/reserve',
   '/v1/runtime/native-interactive/settle',
   '/v1/runtime/native-interactive/result',
+  '/v1/runtime/native-interactive/sourced-context',
+  '/v1/runtime/native-interactive/sourced-result',
   '/v1/runtime/native-interactive/revision-result',
   '/v1/runtime/research/context',
   '/v1/runtime/research/reserve',
@@ -277,6 +291,62 @@ export function nativeInteractiveRuntimeRoutes(app: FastifyInstance, pool: pg.Po
       const { profile, source, componentIds } = req.body
       const mapping = profile === 'standalone-html-v1' ? qualifyFinchPrecision(source.text, componentIds) : null
       return withService(pool, (c) => runtimeNativeInteractiveRevisionResult(c, caller, req.body, verified, mapping))
+    },
+  )
+}
+
+export function nativeSourcedExploreRuntimeRoutes(app: FastifyInstance, pool: pg.Pool): void {
+  app.post<{ Body: ResearchContextRequest }>(
+    '/v1/runtime/native-interactive/sourced-context',
+    { bodyLimit: 4096, schema: { headers: runtimeHeaders, body: { $ref: 'ResearchContextRequest#' } } },
+    async (req, reply) => {
+      reply.header('cache-control', 'private, no-store')
+      return withService(pool, (c) => runtimeNativeSourcedExploreContext(c, callerOf(req), req.body))
+    },
+  )
+  app.post<{ Body: NativeSourcedExploreResultRequest }>(
+    '/v1/runtime/native-interactive/sourced-result',
+    {
+      bodyLimit: 10 * 1024 * 1024,
+      schema: {
+        headers: runtimeHeaders,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['a', 'b', 'research'],
+          properties: {
+            a: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['direction', 'entry', 'changeSummary'],
+              properties: {
+                direction: { $ref: 'NativeInteractiveResultDirection#' },
+                entry: { $ref: 'NativeInteractiveResultFile#' },
+                changeSummary: { type: 'string', minLength: 1, maxLength: 2000 },
+              },
+            },
+            b: { $ref: 'NativeInteractiveResultRequest#' },
+            research: sourcedExploreInputSchema,
+          },
+        },
+        response: { 200: { $ref: 'NativeInteractiveResultReceipt#' } },
+      },
+    },
+    async (req) => {
+      const who = callerOf(req)
+      const { a, b } = req.body
+      const verified = verifiedPrototypeResult(b)
+      const alternateBytes = Buffer.from(a.entry.text, 'utf8')
+      if (
+        !a.entry.text.isWellFormed() ||
+        prototypeEntrySha256(alternateBytes) !== a.entry.sha256 ||
+        !hasOnlyLocalPrototypeResources(alternateBytes)
+      ) {
+        throw new DomainError('invalid_request', 'Native A prototype failed validation')
+      }
+      return withService(pool, (c) =>
+        runtimeNativeSourcedExploreResult(c, who, req.body, { ...verified, alternateBytes }),
+      )
     },
   )
 }

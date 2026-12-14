@@ -29,10 +29,12 @@ async function bind(page: Page) {
   await form.getByLabel('GitHub repository (owner/name)').fill(target.repository)
   await form.getByLabel('GitHub repository ID').fill(target.repositoryId)
   await form.getByLabel('Default branch').fill(target.defaultBranch)
-  await form.getByLabel('Full README seed commit').fill(target.seedCommit.toUpperCase())
+  await form.getByLabel('Full seed commit').fill(target.seedCommit.toUpperCase())
   const action = form.getByRole('button', { name: 'Bind repository' })
   await expect(action).toBeDisabled()
-  await form.getByRole('checkbox', { name: /confirm the repository is private/ }).check()
+  await form
+    .getByRole('checkbox', { name: /confirm the repository is private.*empty initial commit or a README seed/ })
+    .check()
   await action.click()
   await expect(form.getByRole('button', { name: 'Retry same request' })).toBeVisible()
 }
@@ -69,6 +71,8 @@ test('binds once, verifies exact source bytes, and restores reported evidence af
   await openHandoff(page)
   await page.getByRole('button', { name: 'Retry same request' }).click()
   await expect(page.getByRole('heading', { name: target.repository })).toBeVisible()
+  await page.getByText('Seed commit', { exact: true }).click()
+  await expect(page.getByText(target.seedCommit, { exact: true })).toBeVisible()
   expect(fixture.calls).toHaveLength(2)
   expect(fixture.calls[0]).toEqual(fixture.calls[1])
   fixture.corruptManifest = true
@@ -118,7 +122,7 @@ async function prepareRenderExport(page: Page) {
   await handoff.getByLabel('GitHub repository (owner/name)').fill(target.repository)
   await handoff.getByLabel('GitHub repository ID').fill(target.repositoryId)
   await handoff.getByLabel('Default branch').fill(target.defaultBranch)
-  await handoff.getByLabel('Full README seed commit').fill(target.seedCommit)
+  await handoff.getByLabel('Full seed commit').fill(target.seedCommit)
   await handoff.getByRole('checkbox', { name: /confirm the repository is private/ }).check()
   await handoff.getByRole('button', { name: 'Bind repository' }).click()
   await handoff.getByRole('button', { name: 'Prepare export' }).click()

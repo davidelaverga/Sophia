@@ -483,6 +483,312 @@ it('keeps the historical holds and only qualifies the complete 0193 Work install
   }
 })
 
+it('both gates require the complete joined Work catalog for any later live footprint', async (t) => {
+  const w = await open(false, '0194')
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const funding = await activationGateHolds(c)
+    assert.deepEqual(funding[0], [])
+    assert.ok(funding[1]?.includes('no such login'))
+    assert.ok(funding[1]?.every((hold) => !hold.startsWith('semantic:')))
+    const askDispatches =
+      'semantic: Creative Flow scoped storage or authority changed: creative_flow_live_ask_dispatches'
+
+    await assertActivationMutation(
+      c,
+      funding,
+      'ALTER TABLE sophia.creative_flow_operations ADD COLUMN live_selection_revision text',
+      askDispatches,
+    )
+    await assertActivationMutation(
+      c,
+      funding,
+      'CREATE UNIQUE INDEX creative_flow_operations_project_id ON sophia.creative_flow_operations(project_id,id)',
+      askDispatches,
+    )
+
+    const files = [
+      '0195_creative_flow_live_work.sql',
+      '0196_sourced_explore_pair.sql',
+      '0197_creative_flow_live_research_preflight.sql',
+      '0198_creative_flow_live_ask_completion.sql',
+      '0199_sourced_explore_preview.sql',
+    ]
+    for (const file of files) {
+      await c.query(readFileSync(new URL(`../../../db/migrations/${file}`, import.meta.url), 'utf8'))
+      const actual = await activationGateHolds(c)
+      if (file < '0198') {
+        assert.ok(
+          actual.every((rows) => rows.includes(askDispatches)),
+          file,
+        )
+      } else {
+        assert.deepEqual(actual, funding, file)
+      }
+    }
+
+    const settle = 'sophia.record_creative_flow_live_ask_outcome(uuid,uuid,text,uuid,jsonb)'
+    const readSelection = 'sophia.read_creative_flow_live_resource_selection(uuid)'
+    const research = 'sophia.start_qualified_work_research(uuid,uuid,text,text)'
+    const brief = 'sophia.native_static_design_current_brief(uuid,bigint,uuid)'
+    const cases = [
+      [`ALTER FUNCTION ${research} OWNER TO sophia_api`, EXECUTION_DEFINITION_HOLD + research],
+      [`ALTER FUNCTION ${brief} SET statement_timeout=1000`, EXECUTION_DEFINITION_HOLD + brief],
+      [`ALTER FUNCTION ${settle} SET statement_timeout=1000`, EXECUTION_DEFINITION_HOLD + settle],
+      [
+        `GRANT EXECUTE ON FUNCTION ${settle} TO sophia_worker`,
+        `required: function ACL changed: ${settle} / sophia_worker`,
+      ],
+      [
+        `REVOKE EXECUTE ON FUNCTION ${readSelection} FROM sophia_api`,
+        `required: function ACL changed: ${readSelection} / sophia_api`,
+      ],
+      [
+        'ALTER TABLE sophia.creative_flow_live_resource_selections RENAME TO partial_live_selections',
+        'semantic: Creative Flow scoped storage or authority changed: creative_flow_live_resource_selections',
+      ],
+      [
+        'ALTER TABLE sophia.creative_flow_live_research_reviews DISABLE TRIGGER creative_flow_live_research_review_immutable',
+        'semantic: Creative Flow trigger set changed: creative_flow_live_research_reviews.creative_flow_live_research_review_immutable',
+      ],
+      [
+        'GRANT SELECT (source_sha256) ON sophia.creative_flow_live_ask_egress TO sophia_api',
+        'semantic: Creative Flow scoped storage or authority changed: creative_flow_live_ask_egress',
+      ],
+      [
+        'ALTER TABLE sophia.creative_flow_live_ask_egress DROP CONSTRAINT creative_flow_live_ask_egress_draft_sha256_check',
+        'semantic: Creative Flow scoped storage or authority changed: creative_flow_live_ask_egress',
+      ],
+      ['ALTER TABLE sophia.creative_flow_live_ask_dispatches DISABLE ROW LEVEL SECURITY', askDispatches],
+      ['ALTER TABLE sophia.creative_flow_live_ask_dispatches DISABLE TRIGGER ALL', askDispatches],
+      [
+        'ALTER TABLE sophia.source_objects DISABLE TRIGGER creative_flow_live_ask_source_withdrawn',
+        'semantic: Creative Flow trigger set changed: source_objects.creative_flow_live_ask_source_withdrawn',
+      ],
+      [
+        'DROP INDEX sophia.creative_flow_live_ask_egress_source',
+        'semantic: Creative Flow index changed: creative_flow_live_ask_egress.creative_flow_live_ask_egress_source',
+      ],
+      [
+        'CREATE INDEX extra_dispatch_index ON sophia.creative_flow_live_ask_dispatches(authorized_at)',
+        'semantic: unexpected joined Creative Flow index: creative_flow_live_ask_dispatches.extra_dispatch_index',
+      ],
+      [
+        'CREATE TABLE sophia.creative_flow_live_unreviewed (id uuid)',
+        'semantic: unexpected Creative Flow relation: creative_flow_live_unreviewed',
+      ],
+    ] as const
+    for (const [sql, expected] of cases) await assertActivationMutation(c, funding, sql, expected)
+  } finally {
+    c.release(true)
+  }
+})
+
+it('both gates qualify the complete 0200 funded Research catalog and hold partial or mixed installations', async (t) => {
+  const w = await open(false, '0199')
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const joined = await activationGateHolds(c)
+    assert.deepEqual(joined[0], [])
+    assert.ok(joined[1]?.includes('no such login'))
+    assert.ok(joined[1]?.every((hold) => !hold.startsWith('semantic:')))
+    const storageHold = 'semantic: Creative Flow scoped storage or authority changed: '
+    const triggerHold = 'semantic: Creative Flow trigger set changed: '
+    const commandTrigger = 'runtime_commands.creative_flow_research_command'
+    const sender = 'sophia.claim_creative_flow_research_model_send(bytea,text,text,jsonb)'
+    const scope = 'sophia.research_scope_of(bytea,text,text,jsonb,boolean)'
+
+    await assertActivationMutation(
+      c,
+      joined,
+      'CREATE TABLE sophia.creative_flow_research_executors (id uuid)',
+      storageHold + 'creative_flow_research_sends',
+    )
+    await assertActivationMutation(
+      c,
+      joined,
+      'CREATE TRIGGER creative_flow_research_command BEFORE INSERT ON sophia.runtime_commands ' +
+        'FOR EACH ROW EXECUTE FUNCTION sophia.creative_flow_resource_immutable()',
+      EXECUTION_DEFINITION_HOLD + sender,
+    )
+
+    const replaced = [
+      'sophia.start_qualified_work_research(uuid,uuid,text,text)',
+      'sophia.runtime_poll(bytea,text,text,bigint,integer)',
+      'sophia.native_delivery_ineligible(sophia.outbox,sophia.goals,sophia.commands,sophia.execution_bindings,sophia.runtime_instances)',
+      scope,
+      'sophia.runtime_research_context(bytea,text,text,jsonb)',
+      'sophia.reserve_research(uuid,uuid,text,text,text,numeric,text)',
+      'sophia.research_task_funding(uuid,uuid)',
+      'sophia.runtime_research_settle(bytea,text,text,jsonb)',
+    ]
+    const old = await functionDefinitions(c, replaced)
+    assert.equal(old.length, replaced.length)
+    const oldScope = old.find(({ signature }) => signature === scope)?.definition
+    assert.ok(oldScope)
+    const partialScope = oldScope.replace(
+      ' s:=ROW(rt.project_id',
+      ' PERFORM sophia.creative_flow_research_require_scope(rt.project_id,j.id,rt.id,rt.resource_id,p_fence);\n' +
+        ' s:=ROW(rt.project_id',
+    )
+    assert.notEqual(partialScope, oldScope)
+    await assertActivationMutation(c, joined, partialScope, EXECUTION_DEFINITION_HOLD + sender)
+
+    await c.query(
+      readFileSync(new URL('../../../db/migrations/0200_creative_flow_funded_research.sql', import.meta.url), 'utf8'),
+    )
+    assert.deepEqual(await activationGateHolds(c), joined)
+
+    for (const { signature, definition } of old)
+      await assertActivationMutation(c, joined, definition, EXECUTION_DEFINITION_HOLD + signature)
+
+    const routingHelper = 'sophia.runtime_lease(bytea,text,text)'
+    const cases = [
+      [`ALTER FUNCTION ${routingHelper} SET statement_timeout=1000`, EXECUTION_DEFINITION_HOLD + routingHelper],
+      [`GRANT EXECUTE ON FUNCTION ${sender} TO sophia_api`, `required: function ACL changed: ${sender} / sophia_api`],
+      [
+        'REVOKE EXECUTE ON FUNCTION sophia.runtime_research_context(bytea,text,text,jsonb) FROM sophia_api',
+        'required: function ACL changed: sophia.runtime_research_context(bytea,text,text,jsonb) / sophia_api',
+      ],
+      [
+        'ALTER TABLE sophia.creative_flow_research_runs RENAME TO partial_funded_research_runs',
+        storageHold + 'creative_flow_research_runs',
+      ],
+      [
+        'ALTER TABLE sophia.creative_flow_research_executors DISABLE ROW LEVEL SECURITY',
+        storageHold + 'creative_flow_research_executors',
+      ],
+      [
+        'ALTER TABLE sophia.creative_flow_research_sends DISABLE TRIGGER ALL',
+        storageHold + 'creative_flow_research_sends',
+      ],
+      ['GRANT UPDATE ON sophia.research_reservations TO sophia_worker', storageHold + 'research_reservations'],
+      [
+        'CREATE POLICY unreviewed_research_read ON sophia.research_allowances FOR SELECT TO sophia_api USING (true)',
+        storageHold + 'research_allowances',
+      ],
+      [
+        'ALTER TABLE sophia.runtime_commands DISABLE TRIGGER creative_flow_research_command',
+        triggerHold + commandTrigger,
+      ],
+      [
+        'ALTER TABLE sophia.research_reservations DISABLE TRIGGER creative_flow_research_settlement_guard',
+        triggerHold + 'research_reservations.creative_flow_research_settlement_guard',
+      ],
+      [
+        'ALTER TABLE sophia.jobs DISABLE TRIGGER creative_flow_research_close_job',
+        triggerHold + 'jobs.creative_flow_research_close_job',
+      ],
+      [
+        'DROP INDEX sophia.creative_flow_research_one_executor',
+        'semantic: Creative Flow index changed: creative_flow_research_executors.creative_flow_research_one_executor',
+      ],
+      [
+        'CREATE INDEX extra_research_sends ON sophia.creative_flow_research_sends(claimed_at)',
+        'semantic: unexpected joined Creative Flow index: creative_flow_research_sends.extra_research_sends',
+      ],
+    ] as const
+    for (const [sql, expected] of cases) await assertActivationMutation(c, joined, sql, expected)
+  } finally {
+    c.release(true)
+  }
+})
+
+it('both gates qualify the complete 0201 native sourced Explore catalog and hold partial or mixed installs', async (t) => {
+  const w = await open(false, '0200')
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const baseline = await activationGateHolds(c)
+    assert.deepEqual(baseline[0], [])
+    assert.ok(baseline[1]?.includes('no such login'))
+    assert.ok(baseline[1]?.every((hold) => !hold.startsWith('semantic:')))
+    const inputs = 'sophia.native_sourced_explore_inputs'
+    const inputsHold = 'semantic: Creative Flow scoped storage or authority changed: native_sourced_explore_inputs'
+    await assertActivationMutation(
+      c,
+      baseline,
+      'ALTER TABLE sophia.managed_explore_versions ADD COLUMN comparison_run_id uuid',
+      inputsHold,
+    )
+    await assertActivationMutation(
+      c,
+      baseline,
+      'ALTER TABLE sophia.managed_explore_versions DROP CONSTRAINT managed_explore_versions_project_id_session_id_number_key',
+      inputsHold,
+    )
+    await assertActivationMutation(
+      c,
+      baseline,
+      'ALTER TABLE sophia.managed_explore_direction_evidence ALTER COLUMN turn_id DROP NOT NULL',
+      inputsHold,
+    )
+
+    const entry = 'sophia.managed_explore_version_entry(sophia.managed_explore_versions,uuid)'
+    const old = await functionDefinitions(c, [
+      entry,
+      'sophia.managed_explore_session_source_allowed(sophia.managed_explore_sessions)',
+      'sophia.runtime_native_interactive_result(bytea,text,text,jsonb,bytea,bytea)',
+      'sophia.read_sourced_explore_pair(uuid,uuid)',
+      'sophia.read_managed_explore_session(uuid,uuid)',
+    ])
+    assert.equal(old.length, 5)
+    await c.query(
+      readFileSync(new URL('../../../db/migrations/0201_native_sourced_explore.sql', import.meta.url), 'utf8'),
+    )
+    assert.deepEqual(await activationGateHolds(c), baseline)
+    for (const { signature, definition } of old) {
+      await assertActivationMutation(
+        c,
+        baseline,
+        definition,
+        signature === entry ? PRECISION_CATALOG_HOLD : EXECUTION_DEFINITION_HOLD + signature,
+      )
+    }
+
+    const context = 'sophia.runtime_native_sourced_explore_context(bytea,text,text,jsonb)'
+    const lock =
+      'sophia.lock_native_sourced_explore_report(sophia.native_interactive_runs,sophia.native_sourced_explore_inputs)'
+    const cases = [
+      [`ALTER FUNCTION ${lock} SET statement_timeout=1000`, EXECUTION_DEFINITION_HOLD + lock],
+      [
+        `REVOKE EXECUTE ON FUNCTION ${context} FROM sophia_api`,
+        `required: function ACL changed: ${context} / sophia_api`,
+      ],
+      [`GRANT EXECUTE ON FUNCTION ${lock} TO sophia_worker`, `required: function ACL changed: ${lock} / sophia_worker`],
+      [`ALTER TABLE ${inputs} DISABLE TRIGGER ALL`, inputsHold],
+      [`ALTER TABLE ${inputs} FORCE ROW LEVEL SECURITY`, inputsHold],
+      [`GRANT SELECT (source_id) ON ${inputs} TO sophia_api`, inputsHold],
+      [
+        'ALTER TABLE sophia.managed_explore_direction_evidence DISABLE TRIGGER mark_sourced_explore_preview_scope',
+        'semantic: Creative Flow trigger set changed: managed_explore_direction_evidence.mark_sourced_explore_preview_scope',
+      ],
+      [
+        'DROP INDEX sophia.managed_explore_one_native_alternative',
+        'semantic: Creative Flow index changed: managed_explore_versions.managed_explore_one_native_alternative',
+      ],
+      [
+        'CREATE INDEX extra_sourced_input ON sophia.native_sourced_explore_inputs(source_id)',
+        'semantic: unexpected joined Creative Flow index: native_sourced_explore_inputs.extra_sourced_input',
+      ],
+    ] as const
+    for (const [sql, expected] of cases) await assertActivationMutation(c, baseline, sql, expected)
+  } finally {
+    c.release(true)
+  }
+})
+
 it('holds tampering in every Work boundary, its helper authority, and its guarded relations and triggers', async (t) => {
   const w = await open(false)
   t.after(() => close(w))
@@ -1269,4 +1575,284 @@ describe('#487 P1: a session that assumed the assembler before the cutover', () 
       await Promise.all([operator.end(), other.end()])
     }
   })
+})
+
+it('both operator catalog gates hold partial 0202 Ask metering and three-rate writer drift', async (t) => {
+  const w = await open(false, '0201')
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const baseline = await activationGateHolds(c)
+    const writer = 'sophia.record_creative_flow_live_ask_outcome(uuid,uuid,text,uuid,jsonb)'
+    const storageHold = 'semantic: Creative Flow scoped storage or authority changed: creative_flow_live_ask_egress'
+    const [legacy] = await functionDefinitions(c, [writer])
+    assert.ok(legacy)
+    await assertActivationMutation(
+      c,
+      baseline,
+      'ALTER TABLE sophia.creative_flow_live_ask_egress ADD COLUMN cache_write_micros_per_million integer',
+      storageHold,
+    )
+    await c.query(
+      readFileSync(new URL('../../../db/migrations/0202_creative_flow_live_ask_metering.sql', import.meta.url), 'utf8'),
+    )
+    assert.deepEqual(await activationGateHolds(c), baseline)
+    await assertActivationMutation(c, baseline, legacy.definition, EXECUTION_DEFINITION_HOLD + writer)
+    await assertActivationMutation(
+      c,
+      baseline,
+      'ALTER TABLE sophia.creative_flow_live_ask_egress DROP CONSTRAINT creative_flow_live_ask_luna_standard_price',
+      storageHold,
+    )
+  } finally {
+    c.release(true)
+  }
+})
+
+it('both operator catalog gates qualify 0203 only with exact 0202 metering and eligibility authority', async (t) => {
+  const w = await open(false, '0201')
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const baseline = await activationGateHolds(c)
+    assert.deepEqual(baseline[0], [])
+    const signature = 'sophia.read_native_sourced_explore_eligibility(uuid,uuid,uuid,uuid,text,uuid,uuid)'
+    const release = 'native_interactive_source_releases'
+    const storageHold = 'semantic: Creative Flow scoped storage or authority changed: '
+    const eligibility = readFileSync(
+      new URL('../../../db/migrations/0203_native_sourced_eligibility.sql', import.meta.url),
+      'utf8',
+    )
+    await assertActivationMutation(
+      c,
+      baseline,
+      eligibility.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, ''),
+      storageHold + 'creative_flow_live_ask_egress',
+    )
+    await c.query(
+      readFileSync(new URL('../../../db/migrations/0202_creative_flow_live_ask_metering.sql', import.meta.url), 'utf8'),
+    )
+    assert.deepEqual(await activationGateHolds(c), baseline)
+    await c.query(eligibility)
+    assert.deepEqual(await activationGateHolds(c), baseline)
+    const [reviewed] = await functionDefinitions(c, [signature])
+    assert.ok(reviewed)
+    const alias = 'sophia.unreviewed_report_read(uuid,uuid,uuid,uuid,text,uuid,uuid)'
+    await assertActivationMutation(
+      c,
+      baseline,
+      reviewed.definition.replace('read_native_sourced_explore_eligibility', 'unreviewed_report_read'),
+      'semantic: unexpected Creative Flow function: ' + alias,
+    )
+
+    for (const [sql, hold] of [
+      [`ALTER FUNCTION ${signature} SET statement_timeout=1000`, EXECUTION_DEFINITION_HOLD + signature],
+      [`ALTER FUNCTION ${signature} RENAME TO displaced_eligibility`, EXECUTION_DEFINITION_HOLD + signature],
+      [`ALTER FUNCTION ${signature} OWNER TO sophia_api`, EXECUTION_DEFINITION_HOLD + signature],
+      [
+        `ALTER FUNCTION sophia.read_native_interactive_preflight(uuid,boolean) STABLE`,
+        EXECUTION_DEFINITION_HOLD + 'sophia.read_native_interactive_preflight(uuid,boolean)',
+      ],
+      [`GRANT EXECUTE ON FUNCTION ${signature} TO PUBLIC`, `required: function ACL changed: ${signature} / PUBLIC`],
+      [
+        `GRANT EXECUTE ON FUNCTION ${signature} TO sophia_worker`,
+        `required: function ACL changed: ${signature} / sophia_worker`,
+      ],
+      [
+        `REVOKE EXECUTE ON FUNCTION ${signature} FROM sophia_api`,
+        `required: function ACL changed: ${signature} / sophia_api`,
+      ],
+      [`GRANT SELECT (source_id) ON sophia.${release} TO sophia_api`, storageHold + release],
+      [
+        `ALTER TABLE sophia.${release} DISABLE TRIGGER native_interactive_immutable_release`,
+        `semantic: Creative Flow trigger set changed: ${release}.native_interactive_immutable_release`,
+      ],
+    ] as const)
+      await assertActivationMutation(c, baseline, sql, hold)
+  } finally {
+    c.release(true)
+  }
+})
+
+it('both operator catalog gates qualify the exact 0204 Research continuation and refuse mixed metering', async (t) => {
+  const w = await open(false, '0202')
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const baseline = await activationGateHolds(c)
+    assert.deepEqual(baseline[0], [])
+    const meter = readFileSync('db/migrations/0204_creative_flow_research_settlement.sql', 'utf8')
+    const claim = 'sophia.claim_creative_flow_research_metered_send(bytea,text,text,jsonb,jsonb)'
+    const receipt = 'sophia.record_creative_flow_research_metered_response(uuid,jsonb)'
+    const settlement = 'sophia.end_research_reservation(uuid,uuid,text,numeric,jsonb,text)'
+    const legacy = 'sophia.claim_creative_flow_research_model_send(bytea,text,text,jsonb)'
+    const eligibility = 'sophia.read_native_sourced_explore_eligibility(uuid,uuid,uuid,uuid,text,uuid,uuid)'
+    const storageHold = 'semantic: Creative Flow scoped storage or authority changed: '
+    await assertActivationMutation(
+      c,
+      baseline,
+      meter.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, ''),
+      EXECUTION_DEFINITION_HOLD + eligibility,
+    )
+    await assertActivationMutation(
+      c,
+      baseline,
+      'ALTER TABLE sophia.creative_flow_research_sends ADD COLUMN metered_response jsonb',
+      storageHold + 'creative_flow_research_meter_policies',
+    )
+    await c.query(
+      readFileSync(new URL('../../../db/migrations/0203_native_sourced_eligibility.sql', import.meta.url), 'utf8'),
+    )
+    assert.deepEqual(await activationGateHolds(c), baseline)
+    const previous = await functionDefinitions(c, [
+      legacy,
+      settlement,
+      'sophia.runtime_research_context(bytea,text,text,jsonb)',
+      'sophia.close_creative_flow_research(uuid,uuid)',
+    ])
+    assert.equal(previous.length, 4)
+    await c.query(meter)
+    assert.deepEqual(await activationGateHolds(c), baseline)
+    for (const { signature, definition } of previous)
+      await assertActivationMutation(c, baseline, definition, EXECUTION_DEFINITION_HOLD + signature)
+
+    for (const [sql, hold] of [
+      [`ALTER FUNCTION ${claim} SET statement_timeout=1000`, EXECUTION_DEFINITION_HOLD + claim],
+      [`GRANT EXECUTE ON FUNCTION ${claim} TO PUBLIC`, `required: function ACL changed: ${claim} / PUBLIC`],
+      [`GRANT EXECUTE ON FUNCTION ${receipt} TO sophia_api`, `required: function ACL changed: ${receipt} / sophia_api`],
+      [
+        `GRANT EXECUTE ON FUNCTION ${receipt} TO sophia_worker`,
+        `required: function ACL changed: ${receipt} / sophia_worker`,
+      ],
+      [
+        'ALTER TABLE sophia.creative_flow_research_sends DROP CONSTRAINT creative_flow_research_meter_send_shape',
+        storageHold + 'creative_flow_research_sends',
+      ],
+      [
+        'ALTER TABLE sophia.creative_flow_research_meter_policies DISABLE TRIGGER creative_flow_research_meter_policy_digest',
+        'semantic: Creative Flow trigger set changed: creative_flow_research_meter_policies.creative_flow_research_meter_policy_digest',
+      ],
+      [
+        'DROP INDEX sophia.creative_flow_research_meter_response_once',
+        'semantic: Creative Flow index changed: creative_flow_research_sends.creative_flow_research_meter_response_once',
+      ],
+      [
+        'ALTER TABLE sophia.research_reservations DISABLE TRIGGER creative_flow_research_settlement_guard',
+        'semantic: Creative Flow trigger set changed: research_reservations.creative_flow_research_settlement_guard',
+      ],
+    ] as const)
+      await assertActivationMutation(c, baseline, sql, hold)
+  } finally {
+    c.release(true)
+  }
+})
+
+it('both operator catalog gates qualify the complete 0205 Finch profile and hold drift', async (t) => {
+  const w = await open(false, '0203')
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const baseline = await activationGateHolds(c)
+    assert.deepEqual(baseline[0], [])
+    const research = readFileSync('db/migrations/0204_creative_flow_research_settlement.sql', 'utf8')
+    const finch = readFileSync('db/migrations/0205_creative_flow_finch_metering.sql', 'utf8')
+    const claim = 'sophia.claim_creative_flow_finch_send(bytea,text,text,jsonb)'
+    const authorize = 'sophia.authorize_creative_flow_finch_send(bytea,text,text,uuid,jsonb)'
+    const outcome = 'sophia.record_creative_flow_finch_outcome(uuid,jsonb)'
+    const closeFinch = 'sophia.close_creative_flow_finch(uuid,uuid)'
+    const preview = 'sophia.resolve_managed_explore_preview(text)'
+    const storageHold = 'semantic: Creative Flow scoped storage or authority changed: '
+    await assertActivationMutation(
+      c,
+      baseline,
+      finch.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, ''),
+      EXECUTION_DEFINITION_HOLD + 'sophia.creative_flow_research_meter_role(name)',
+    )
+    await c.query(research)
+    assert.deepEqual(await activationGateHolds(c), baseline)
+    await assertActivationMutation(
+      c,
+      baseline,
+      'CREATE TABLE sophia.creative_flow_finch_runs (run_id uuid)',
+      storageHold + 'creative_flow_finch_policies',
+    )
+    await c.query(finch)
+    assert.deepEqual(await activationGateHolds(c), baseline)
+
+    const [closer] = await functionDefinitions(c, [closeFinch])
+    assert.ok(closer)
+    const alias = 'unreviewed_prototype_close'
+    await assertActivationMutation(
+      c,
+      baseline,
+      closer.definition.replace('close_creative_flow_finch', alias),
+      'semantic: unexpected Creative Flow function: sophia.' + alias + '(uuid,uuid)',
+    )
+    const role = 'sophia_0205_sender_fixture'
+    const viewer = 'sophia_0205_viewer_fixture'
+    for (const [sql, hold] of [
+      [`ALTER FUNCTION ${claim} SET statement_timeout=1000`, EXECUTION_DEFINITION_HOLD + claim],
+      [`ALTER FUNCTION ${authorize} OWNER TO sophia_api`, EXECUTION_DEFINITION_HOLD + authorize],
+      [`DROP FUNCTION ${outcome}`, EXECUTION_DEFINITION_HOLD + outcome],
+      [`GRANT EXECUTE ON FUNCTION ${claim} TO PUBLIC`, `required: function ACL changed: ${claim} / PUBLIC`],
+      [
+        `GRANT EXECUTE ON FUNCTION ${authorize} TO sophia_api`,
+        `required: function ACL changed: ${authorize} / sophia_api`,
+      ],
+      [
+        `GRANT EXECUTE ON FUNCTION ${outcome} TO sophia_worker`,
+        `required: function ACL changed: ${outcome} / sophia_worker`,
+      ],
+      [
+        `CREATE ROLE ${role} LOGIN NOINHERIT; GRANT USAGE ON SCHEMA sophia TO ${role}; ` +
+          `GRANT EXECUTE ON FUNCTION ${claim}, ${authorize}, ${outcome} TO ${role}`,
+        `required: function ACL changed: ${claim} / ${role}`,
+      ],
+      [
+        `CREATE ROLE ${viewer} LOGIN NOINHERIT; GRANT USAGE ON SCHEMA sophia TO ${viewer}; ` +
+          `GRANT EXECUTE ON FUNCTION ${preview} TO ${viewer}`,
+        `required: function ACL changed: ${preview} / ${viewer}`,
+      ],
+      [
+        'ALTER TABLE sophia.creative_flow_finch_policies DISABLE ROW LEVEL SECURITY',
+        storageHold + 'creative_flow_finch_policies',
+      ],
+      [
+        'GRANT SELECT (operation_id) ON sophia.creative_flow_finch_runs TO sophia_api',
+        storageHold + 'creative_flow_finch_runs',
+      ],
+      ['ALTER TABLE sophia.creative_flow_finch_sends DISABLE TRIGGER ALL', storageHold + 'creative_flow_finch_sends'],
+      [
+        'ALTER TABLE sophia.creative_flow_operations DISABLE TRIGGER creative_flow_finch_hold_guard',
+        'semantic: Creative Flow trigger set changed: creative_flow_operations.creative_flow_finch_hold_guard',
+      ],
+      [
+        'ALTER TABLE sophia.jobs DISABLE TRIGGER creative_flow_finch_close_job',
+        'semantic: Creative Flow trigger set changed: jobs.creative_flow_finch_close_job',
+      ],
+      [
+        'DROP INDEX sophia.creative_flow_finch_response_once',
+        'semantic: Creative Flow index changed: creative_flow_finch_sends.creative_flow_finch_response_once',
+      ],
+      [
+        'CREATE INDEX extra_finch_claim ON sophia.creative_flow_finch_sends(authorized_at)',
+        'semantic: unexpected joined Creative Flow index: creative_flow_finch_sends.extra_finch_claim',
+      ],
+    ] as const)
+      await assertActivationMutation(c, baseline, sql, hold)
+  } finally {
+    c.release(true)
+  }
 })

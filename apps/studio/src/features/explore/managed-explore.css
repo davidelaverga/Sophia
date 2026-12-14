@@ -242,9 +242,15 @@
   font-size: var(--type-small);
   font-weight: 600;
 }
-.explore-direction > .pill {
-  align-self: flex-start;
+.explore-direction-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: auto;
+}
+.explore-direction-actions [aria-current='true'] {
+  border-color: var(--halo);
+  color: var(--halo-text);
 }
 .explore-workflow {
   padding: 8px;
@@ -412,6 +418,13 @@
     z-index: 30;
     border-left: 0;
   }
+  /* The report viewer (12) covers Explore where they overlap. */
+  .shell:has(> .report-pane) .managed-explore {
+    z-index: 11;
+  }
+  .shell:has(> .report-pane[data-size='full']) .managed-explore {
+    visibility: hidden;
+  }
   /* When Explore covers the floating call pill, its own switches take over the visible and keyboard controls. */
   .shell:has(.managed-explore:not([hidden]) .managed-explore-call:not(:empty)) .call-afloat {
     visibility: hidden;
@@ -430,6 +443,13 @@
   .explore-workspace[data-phone-preview] .explore-discussion,
   .explore-workspace:not([data-phone-preview]) .explore-review-scroll {
     display: none;
+  }
+}
+
+@media (width <= 760px) {
+  /* The report covers the whole workspace here, including when its size is set to side. */
+  .shell:has(> .report-pane) .managed-explore {
+    visibility: hidden;
   }
 }
 

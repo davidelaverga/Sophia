@@ -15,6 +15,7 @@ import {
   INTERACTIVE_TOOL,
   interactivePresetDigest,
   interactiveSettings,
+  meterInteractiveCall,
 } from '../../packages/dsh-bundle/dist/native-interactive.js'
 
 const sha = (text) => createHash('sha256').update(text).digest('hex')
@@ -56,6 +57,10 @@ test('Finch qualification requires the exact pinned tool and original product fi
   const finchB1 = { behaviorContract, testVectors, toolDigest: FINCH_TOOL_DIGEST }
   const parse = (qualification) => parseConfig({ protocolVersion: 1, interactive: { ...config, finchB1: qualification } })
   assert.deepEqual(parse(finchB1).interactive.finchB1, finchB1)
+  assert.equal(parse(finchB1).interactive.sourcedPair, undefined)
+  assert.equal(parseConfig({ protocolVersion: 1, interactive: { ...config, finchB1, sourcedPair: true } }).interactive.sourcedPair, true)
+  assert.throws(() => parseConfig({ protocolVersion: 1, interactive: { ...config, sourcedPair: true } }), /qualified Finch root/)
+  assert.throws(() => parseConfig({ protocolVersion: 1, interactiveRevision: { ...config, sourcedPair: true } }), /configuration requires/)
   for (const invalid of [{ ...finchB1, behaviorContract: behaviorContract + '\n' },
     { ...finchB1, testVectors: testVectors + ' ' }, { ...finchB1, toolDigest: digest('an unqualified toolset') }]) {
     assert.throws(() => parse(invalid), /approved fixture bytes/)
@@ -211,4 +216,33 @@ test('the bound bridge composes only the input tool and meters an in-process fak
   assert.equal(fakeFetch.mock.callCount(), sentBeforeObservation)
   const continuation = await bridge.execute({ ...command, commandId: randomUUID(), kind: 'input', payload: { text: 'foreign input' } })
   assert.equal(continuation[0].stage, 'rejected')
+})
+
+
+test('native Prototype refuses a model send when qualification is lost while reserving', async () => {
+  const reservationId = randomUUID()
+  const settled = []
+  let current = true
+  let modelCalls = 0
+  const transport = {
+    async interactiveReserve(body) {
+      current = false
+      return { reservationId, state: 'reserved', kind: 'model', purpose: 'call', amountUsd: body.amountUsd, target: null }
+    },
+    async interactiveSettle(body) {
+      settled.push(body)
+      return { reservationId, state: 'uncertain', settledUsd: null }
+    },
+  }
+  const call = {
+    attemptId: randomUUID(), nativeSessionId: 'fictional-prototype', transport,
+    provider: 'fixture-native-local', amountUsd: 0.02, current: () => current,
+    async *next() { modelCalls += 1; yield { type: 'text-delta', text: 'fictional' } },
+    async *refuse(reason) { yield* []; throw new RouteRefused(reason) },
+    reportUncertainFailure() { assert.fail('the issued authorization did not settle') },
+  }
+  const drain = async () => { for await (const _chunk of meterInteractiveCall(call)) {} }
+  await assert.rejects(drain(), /stopped before dispatch/)
+  assert.equal(modelCalls, 0)
+  assert.deepEqual(settled, [{ attemptId: call.attemptId, nativeSessionId: call.nativeSessionId, reservationId, outcome: 'uncertain' }])
 })

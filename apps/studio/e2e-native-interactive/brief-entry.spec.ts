@@ -1,5 +1,12 @@
+import { createHash } from 'node:crypto'
 import { expect, test, type Page, type Route } from '@playwright/test'
-import type { MissionFrame, NativeInteractiveReceipt } from '@sophia/contracts'
+import type {
+  ArtifactVersion,
+  MissionFrame,
+  NativeInteractiveReceipt,
+  ReportSource,
+  SourcedExploreInput,
+} from '@sophia/contracts'
 import type { InteractiveQuote } from '../src/api/native-interactive.ts'
 import { mockApi } from '../e2e-managed-explore/api-fixture.ts'
 import { ME, PROJECT, mission } from '../fixtures/data.ts'
@@ -318,4 +325,130 @@ test('ships with the prototype entry off by default', async ({ page }) => {
   await expect(entry(page)).toHaveCount(0)
   expect(state.reads).toEqual([])
   expect(state.posts).toEqual([])
+})
+
+const researchId = id(101)
+const researchText = `# Fictional Finch evidence\n\nShore can assign the handoff [${id(104)}]. The vessel can acknowledge it [${id(105)}].\n`
+const sourcedInput: SourcedExploreInput = {
+  versionId: id(102),
+  sourceId: id(103),
+  sha256: createHash('sha256').update(researchText).digest('hex'),
+  citationA: id(104),
+  citationB: id(105),
+}
+
+async function serveSourcedReport(page: Page) {
+  const version: ArtifactVersion = {
+    id: sourcedInput.versionId,
+    artifactId: researchId,
+    projectId: PROJECT,
+    parentId: null,
+    sourceId: sourcedInput.sourceId,
+    sourceHash: sourcedInput.sha256,
+    versionNumber: 2,
+    state: 'stable',
+    previewId: null,
+    format: 'markdown',
+    exportEditability: 'source_editable',
+    title: 'Saved Finch Research',
+    trigger: { kind: 'research', taskId: id(106) },
+  }
+  const sources: ReportSource[] = [sourcedInput.citationA, sourcedInput.citationB].map((sourceId, index) => ({
+    sourceId,
+    title: index === 0 ? 'Shore assignment' : 'Vessel acknowledgement',
+    kind: 'input',
+    provider: null,
+    url: null,
+    coverage: null,
+    originHttpStatus: null,
+    limitations: [],
+    mime: 'text/markdown',
+    retrievedAt: null,
+  }))
+  const versions = `/api/v1/artifacts/${researchId}/versions`
+  await page.route(`**${versions}`, (route) => route.fulfill({ json: [version] }))
+  await page.route(`**${versions}/${version.id}/sources`, (route) => route.fulfill({ json: { sources } }))
+  await page.route(`**/api/v1/sources/${version.sourceId}/content?*`, (route) =>
+    route.fulfill({
+      json: {
+        sourceId: version.sourceId,
+        sha256: version.sourceHash,
+        mime: 'text/markdown',
+        byteLength: Buffer.byteLength(researchText),
+        filename: 'finch-research.md',
+        disposition: 'inline',
+        text: researchText,
+        downloadUrl: null,
+        expiresAt: null,
+      },
+    }),
+  )
+}
+
+async function sourcedReport(page: Page) {
+  await serveSourcedReport(page)
+  const expected = { grantId: quote.resource.grantId, sourcedInput }
+  let eligible = false
+  const checks: unknown[] = []
+  await page.route(`**${path}/sourced-eligibility`, async (route) => {
+    expect(await route.request().headerValue('authorization')).toBe('Bearer synthetic-founder')
+    const body: unknown = route.request().postDataJSON()
+    expect(body).toEqual(expected)
+    checks.push(body)
+    return route.fulfill({ json: { eligible } })
+  })
+  return {
+    checks,
+    allow: (allowed: boolean) => {
+      eligible = allowed
+    },
+  }
+}
+
+test('carries exact saved Research into B1, holds denial, and replays the same sourced start after reload', async ({
+  page,
+}) => {
+  const state = await fixture(page)
+  const research = await sourcedReport(page)
+  await page.goto(`/p/${PROJECT}/work?report=${researchId}&version=${sourcedInput.versionId}`)
+  const reportPane = page.getByRole('complementary', { name: 'Saved Finch Research' })
+  await reportPane.getByRole('tab', { name: /Sources/ }).click()
+  await reportPane.getByLabel('Direction A citation').selectOption({ label: 'Citation 1 · Shore assignment' })
+  await reportPane.getByLabel('Direction B citation').selectOption({ label: 'Citation 2 · Vessel acknowledgement' })
+  await reportPane.getByRole('button', { name: 'Use this Research in B1' }).click()
+  await disclosure(page).click()
+  await expect(entry(page).getByText('Saved Finch Research · v2')).toBeVisible()
+  await expect(entry(page).getByText('Research is unavailable for these terms.')).toBeVisible()
+  await entry(page).getByRole('checkbox').check()
+  await expect(start(page)).toBeDisabled()
+  expect(state.posts).toEqual([])
+  expect(research.checks).toHaveLength(1)
+
+  research.allow(true)
+  const checkResearch = entry(page).getByRole('button', { name: 'Check Research again' })
+  await checkResearch.click()
+  await expect(start(page)).toBeEnabled()
+  research.allow(false)
+  await start(page).click()
+  await expect(entry(page).getByRole('alert')).toContainText('Research and citations couldn’t be confirmed')
+  expect(state.posts).toEqual([])
+
+  research.allow(true)
+  await checkResearch.click()
+  state.willWrite((route) => route.abort('failed'))
+  await expect(entry(page).getByText('Research is eligible for these terms.')).toBeVisible()
+  await expect(start(page)).toBeDisabled()
+  await confirm(page)
+  await expect(entry(page).getByText(/Resending keeps the original Research version and citations/)).toBeVisible()
+  expect(state.posts).toHaveLength(1)
+  expect(state.posts[0]?.body).toMatchObject({ grantId: quote.resource.grantId, sourcedInput })
+  await page.reload()
+  await disclosure(page, 'Prototype request').click()
+  const previousChecks = research.checks.length
+  state.willWrite((route) => route.fulfill({ status: 202, json: receipt }))
+  await entry(page).getByRole('button', { name: 'Resend original start' }).click()
+  await expect(entry(page).getByRole('link', { name: 'Finch B1 task · Brief 3' })).toBeVisible()
+  expect(state.posts).toHaveLength(2)
+  expect(state.posts[1]).toEqual(state.posts[0])
+  expect(research.checks).toHaveLength(previousChecks)
 })

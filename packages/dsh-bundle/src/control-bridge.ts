@@ -45,7 +45,9 @@ import { RetainedQueue } from './retained-queue.js'
 import { wire } from './runtime-wire.generated.js'
 import type { RuntimeCommand, RuntimeReceipt, ReceiptStage } from './protocol.js'
 import { PDF_PROMPT, RESEARCH_PROMPT } from './research-prompt.js'
-import { FINALIZE_NOTICE, FINALIZE_TOOL_NAMES, researchTools, type ResearchSources } from './research-tools.js'
+import { FINALIZE_NOTICE, FINALIZE_TOOL_NAMES, researchTools, reservedModel, type ResearchSources } from './research-tools.js'
+import { FUNDED_RESEARCH_INPUT, FUNDED_RESEARCH_PROMPT, FUNDED_RESEARCH_PROVIDER, FUNDED_RESEARCH_ROLE, FUNDED_RESEARCH_ROUTE, FundedResearchCatalog, type FundedResearchSender } from './funded-research.js'
+import { FUNDED_FINCH_PROVIDER, FundedFinchCatalog, type FundedFinchSender } from './funded-finch.js'
 import { loadDesignAssets, type AssetsOutcome, type LoadedAssets } from './design-assets.js'
 import { designTools, type ImageStore } from './design-tools.js'
 import { REVIEW_PROMPT } from './review-prompt.js'
@@ -57,13 +59,14 @@ import {
   type InteractiveSettings, type InteractiveSubmission,
 } from './native-interactive.js'
 import { REVISION_PROMPT, RevisionExposure, revisionInputTool, revisionResultTool } from './native-interactive-revision.js'
-import { DESIGN_ROLES, roleOf } from './role-registry.js'
+import { SOURCED_FINCH_PROMPT, SourcedExposure, sourcedFinchResultTool } from './native-interactive-sourced.js'
+import { DESIGN_ROLES, ROLE_PRESETS, roleOf } from './role-registry.js'
 import type { DesignRole, RoleId, RolePreset } from './role-registry.js'
 import { foldLog, Journal, strongestFence } from './session-events.js'
 import type { CommandEntry, DeliveryTarget, ExecutionIdentity, FenceState, StashedMessage } from './session-events.js'
 import { ServiceTransport, TransportError } from './transport.js'
 import type { HelloReply, Observation, ServiceBinding, UnrecoveredBinding } from './transport.js'
-import type { ResearchReserveRequest, RuntimeCommandBatch, RuntimeRole } from './runtime-wire-types.generated.js'
+import type { ResearchReserveRequest, ResearchSettleRequest, RuntimeCommandBatch, RuntimeRole } from './runtime-wire-types.generated.js'
 
 /** One model route: the provider route, the model and the reasoning effort (null: the model's default). */
 export type RouteSpec = ExecutionIdentity['route']
@@ -108,6 +111,8 @@ export interface BridgeSettings {
   readonly roleRoutes: Readonly<Record<string, string>>
   /** The research providers (SMC-M03 S4); absent, research roles are offered no research tools. */
   readonly research: ResearchSources | null
+  readonly fundedResearch?: FundedResearchSender
+  readonly fundedFinch?: FundedFinchSender
   readonly log: (line: string) => void
 }
 
@@ -141,11 +146,14 @@ interface AttemptState {
    * restart the service refuses the first ordinary call again ("finalizing"), which enters the step again.
    */
   finalizing: boolean
+  fundedCreate?: { readonly commandId: string; acknowledged: boolean }
+  finchFunding?: { ordinal: number; inFlight: boolean; failed: boolean }
   finchCreate?: {
     readonly commandId: string
     readonly authorityEpoch: number
     readonly bindingSha256?: string
     readonly exposure?: RevisionExposure
+    readonly sourced?: SourcedExposure
     acknowledged: boolean
     claimed: boolean
   }
@@ -223,6 +231,19 @@ export class ControlBridge {
   readiness: BridgeReadiness = { state: 'not_ready', reason: 'starting' }
 
   constructor(private readonly ctx: Context, private readonly settings: BridgeSettings) {
+    if (settings.fundedResearch && (!settings.service || settings.research || settings.replies || settings.replyService ||
+      settings.interactive || settings.interactiveRevision || Object.keys(settings.routes).length || Object.keys(settings.roleRoutes).length)) {
+      throw new ProtocolError('funded Research requires an isolated runtime without other Sophia roles or credential routes')
+    }
+    const finch = settings.fundedFinch
+    if (finch && (!settings.service || settings.fundedResearch || settings.research || settings.replies || settings.replyService ||
+      Object.keys(settings.routes).length || Object.keys(settings.roleRoutes).length ||
+      !finch.matches(settings.interactive, 'b1') || !finch.matches(settings.interactiveRevision, 'b2'))) {
+      throw new ProtocolError('funded Finch requires both isolated interactive profiles and no other Sophia routes')
+    }
+    if (!finch && [settings.interactive, settings.interactiveRevision].some((profile) => profile?.route.provider === FUNDED_FINCH_PROVIDER)) {
+      throw new ProtocolError('isolated Finch requires a private sender')
+    }
     this.journal = new Journal(settings.journalDir)
     this.replyServiceSettings = validServiceSettings(settings.replyService ?? null, settings.log)
     this.transport = settings.service
@@ -243,10 +264,10 @@ export class ControlBridge {
       delayMs: 50,
       onAck: (batch) => this.acknowledged(batch),
     })
-    this.researchToolset = this.transport && settings.research
+    this.researchToolset = this.transport && (settings.research || settings.fundedResearch)
       ? researchTools({
           client: this.transport,
-          sources: settings.research,
+          sources: settings.fundedResearch ? null : settings.research,
           sessionOf: (exec) => this.toolSession(exec.agent),
           log: settings.log,
         })
@@ -307,6 +328,35 @@ export class ControlBridge {
     return scope && { ...scope, exposure }
   }
 
+  private sourcedScope(agent: Agent | undefined) {
+    const sourced = agent && this.bySession.get(agent.id)?.finchCreate?.sourced
+    if (!sourced) return null
+    const scope = this.finchScope(agent, FINCH_RESULT_TOOL, true)
+    return scope && { ...scope, sourced }
+  }
+
+  /** 0201 authorizes the read only after the parked native create is durably acknowledged. */
+  private prepareSourcedCreate(attempt: AttemptState, create: NonNullable<AttemptState['finchCreate']>): void {
+    const { sourced } = create
+    const agent = attempt.handle?.agent
+    const transport = this.transport
+    if (!sourced || !agent || !transport) return
+    const current = () => !this.stopping.signal.aborted && attempt.fence === 'active' && attempt.epoch === create.authorityEpoch
+    if (!current()) return
+    const prepare = async () => agent.runMaintenance(async (maintenance) => {
+      const signal = AbortSignal.any([maintenance, this.stopping.signal, AbortSignal.timeout(10_000)])
+      try {
+        const report = await sourced.read(transport, { attemptId: attempt.attemptId, nativeSessionId: attempt.sessionId }, signal)
+        if (current() && !signal.aborted) agent.inject(report)
+      } catch {
+        this.settings.log('the admitted sourced Explore input could not be verified')
+      }
+      // On a missing or invalid read, let the native turn report the stream refusal without reserving or sending.
+      if (current() && !maintenance.aborted) this.rewakePending(agent)
+    })
+    void prepare().catch(() => this.settings.log('the sourced Explore native turn could not start'))
+  }
+
   /** A design role's assets, verified once against the bundle's manifest. */
   private assetsFor(role: DesignRole): AssetsOutcome {
     let outcome = this.designAssets.get(role.id)
@@ -349,9 +399,19 @@ export class ControlBridge {
     return role.imageInput ? this.imageProblem(route) : null
   }
 
+  /** The paid Research, Design and Prototype roles that must end after a provider failure. */
+  private isPaidCreative(attempt: AttemptState): boolean {
+    const role = attempt.role
+    return role !== null && (role.taskKind === 'research' || DESIGN_ROLES.has(role.id) || isInteractiveRole(role.id))
+  }
+
   /** Install fences and observers, then connect. Returns the disposer. */
   start(): () => Promise<void> {
     const ctx = this.ctx
+    const funded = this.settings.fundedResearch
+    const finch = this.settings.fundedFinch
+    const offFunded = funded ? ctx.llm.registerAdapter([FUNDED_RESEARCH_PROVIDER], new FundedResearchCatalog(funded.policy)) : undefined
+    const offFinch = finch ? ctx.llm.registerAdapter([FUNDED_FINCH_PROVIDER], new FundedFinchCatalog(finch.policy)) : undefined
     const offPreStep = ctx.on('agent/pre-step', async (payload, next) => {
       const attempt = this.bySession.get(payload.agent.id)
       if (!attempt || attempt.fence === 'active') return next()
@@ -368,6 +428,12 @@ export class ControlBridge {
     // attempt that owns them, so a role cannot be escaped through a child.
     const attemptGuard: ToolGuard = (execution) => {
       const attempt = this.attemptFor(execution.agent ?? ctx.agents.currentInitiator())
+      if (funded && (!attempt || attempt.role?.id !== FUNDED_RESEARCH_ROLE || !FINALIZE_TOOL_NAMES.has(execution.name))) {
+        return 'This isolated Research runtime may only use its retained-source, draft and terminal tools.'
+      }
+      if (finch && (!attempt?.finchFunding || !isInteractiveRole(attempt.role?.id))) {
+        return 'This isolated Finch runtime may only use the admitted interactive tools.'
+      }
       if (!attempt) return undefined
       if (attempt.fence !== 'active') return `Sophia work is ${attempt.fence}; no tool may run until an explicit Resume.`
       if (!attempt.role) return 'This Sophia attempt has no role; no native tool may run.'
@@ -376,6 +442,11 @@ export class ControlBridge {
       return undefined
     }
     const offGuard = ctx.tools.guard(attemptGuard)
+    // The pinned adapter disables SDK retries. Stop the separate native Agent recovery for paid creative work.
+    const offRecover = ctx.on('agent/request-error', async ({ agent }, next) => {
+      const attempt = this.attemptFor(agent)
+      return funded || finch || (attempt && this.isPaidCreative(attempt)) ? undefined : next()
+    }, { global: true, prepend: true })
     // Every model call made for a bound attempt runs on the route the attempt recorded (SMC-M03): its turns, its
     // workflow children and its compaction. A program or tool that names another provider, model or effort, or asks
     // for more output than the route's ceiling (M03-RF-0003), is refused before any request leaves, so a role cannot
@@ -387,12 +458,27 @@ export class ControlBridge {
     // before it leaves, settled from the usage it reports (SMC-M03 S4).
     const offStream = ctx.on('llm/stream', (options: GenerateOptions, next: () => AsyncIterable<StreamChunk>) => {
       const attempt = this.attemptForSession(options.sessionId)
+      if (funded || options.provider === FUNDED_RESEARCH_PROVIDER || attempt?.identity?.route.provider === FUNDED_RESEARCH_PROVIDER) {
+        if (!funded || !attempt || attempt.sessionId !== options.sessionId || attempt.role?.id !== FUNDED_RESEARCH_ROLE ||
+          attempt.identity?.route.provider !== FUNDED_RESEARCH_PROVIDER || !this.sendFence(attempt, options)()) {
+          return refuse('isolated funded Research dispatch is unavailable')
+        }
+        return this.meterFundedResearch(attempt, options, funded)
+      }
+      if ((finch || options.provider === FUNDED_FINCH_PROVIDER) &&
+        (!finch || !attempt?.finchFunding || attempt.sessionId !== options.sessionId || !isInteractiveRole(attempt.role?.id))) {
+        return refuse('isolated Finch dispatch is unavailable')
+      }
       if (attempt && isInteractiveRole(attempt.role?.id)) {
         const profile = this.interactiveProfile(attempt.role?.id)
         if (!profile || !this.transport || !attempt.identity || attempt.fence !== 'active' || attempt.finchCreate?.claimed) {
           return this.refuseCall(attempt, options, 'interactive model route unavailable')
         }
         const { route } = profile
+        const sourced = attempt.finchCreate?.sourced
+        if (profile.sourcedPair && !sourced?.presented(options.messages)) {
+          return this.refuseCall(attempt, options, 'the verified sourced Explore report is unavailable in this request')
+        }
         const revision = attempt.role?.id === REVISION_ROLE ? attempt.finchCreate : undefined
         if (attempt.role?.id === REVISION_ROLE && !revision?.bindingSha256) {
           return this.refuseCall(attempt, options, 'interactive revision create is unavailable')
@@ -403,26 +489,48 @@ export class ControlBridge {
           offRoute(options, route, route.maxTokens)) {
           return this.refuseCall(attempt, options, 'interactive model call differs from its qualified route or tool policy')
         }
-        return meterInteractiveCall({
-          transport: this.transport, attemptId: attempt.attemptId, nativeSessionId: attempt.sessionId,
-          provider: route.provider, amountUsd: estimateCallUsd(options, route.prices, route.maxTokens),
-          signal: options.signal,
-          next: () => revision?.exposure ? revision.exposure.stream(options.messages, next) : next(),
-          ...(revision ? { beforeReserve: () => awaitInteractiveDelivery(
+        const transport = this.transport
+        const ids = { attemptId: attempt.attemptId, nativeSessionId: attempt.sessionId }
+        const expose = (stream: () => AsyncIterable<StreamChunk>) =>
+          sourced ? sourced.stream(stream) : revision?.exposure ? revision.exposure.stream(options.messages, stream) : stream()
+        const beforeReserve = sourced ? () => sourced.requireCurrent(transport, ids,
+          AbortSignal.any([this.stopping.signal, ...(options.signal ? [options.signal] : []), AbortSignal.timeout(5_000)]))
+          : revision ? () => awaitInteractiveDelivery(
             () => attempt.fence === 'active' && attempt.epoch === revision.authorityEpoch,
             () => revision.acknowledged,
             AbortSignal.any([this.stopping.signal, ...(options.signal ? [options.signal] : []), AbortSignal.timeout(10_000)]),
-          ) } : {}),
+          ) : undefined
+        if (finch) return expose(() => this.meterFundedFinch(attempt, options, finch, beforeReserve))
+        let amountUsd: number
+        try {
+          amountUsd = estimateCallUsd(options, route.prices, route.maxTokens)
+        } catch (error) {
+          return this.refuseCall(attempt, options, (error as Error).message)
+        }
+        return meterInteractiveCall({
+          transport, ...ids,
+          provider: route.provider, amountUsd,
+          signal: options.signal,
+          current: this.sendFence(attempt, options),
+          next: () => expose(next),
+          ...(beforeReserve ? { beforeReserve } : {}),
           refuse: (reason) => this.refuseCall(attempt, options, reason),
           reportUncertainFailure: (id) => this.settings.log(`interactive reservation ${id} remains committed; uncertainty report failed`),
         })
       }
       const route = attempt?.identity?.route
       const problem = route ? offRoute(options, route, this.ceilingFor(route)) : null
-      if (attempt === undefined || route === undefined) return next()
+      if (attempt === undefined) return next()
+      const paid = this.isPaidCreative(attempt)
+      if (paid && (!route || !this.sendFence(attempt, options)())) {
+        return this.refuseCall(attempt, options, 'creative model route or authority unavailable')
+      }
+      if (route === undefined) return next()
       if (problem !== null) return this.refuseCall(attempt, options, problem)
       const named = this.namedRoute(route)
-      if (!named?.prices || !this.transport) return next()
+      if (!named?.prices || !this.transport) return paid
+        ? this.refuseCall(attempt, options, 'creative model route has no accounting authority')
+        : next()
       return attempt.role && DESIGN_ROLES.has(attempt.role.id)
         ? this.meteredDesign(attempt, options, named, named.prices, next)
         : this.metered(attempt, options, named, named.prices, next)
@@ -435,7 +543,10 @@ export class ControlBridge {
       this.replyService?.dispose()
       offPreStep()
       offGuard()
+      offRecover()
       offStream()
+      offFunded?.()
+      offFinch?.()
       offEvent()
       await Promise.all([this.receiptQueue.flush(), this.observationQueue.flush()])
     }
@@ -450,6 +561,9 @@ export class ControlBridge {
     try {
       const roles = await this.advertisedRoles()
       hello = await this.transport.hello({ bundle: this.settings.bundle, protocolVersion: this.settings.protocolVersion, dshVersion: this.settings.dshVersion, ...(roles.length > 0 ? { roles } : {}) })
+      if (this.settings.fundedFinch && hello.projectId !== this.settings.fundedFinch.policy.projectId) {
+        throw new ProtocolError('funded Finch service project differs from the private policy')
+      }
     } catch (error) {
       this.setReadiness({ state: 'not_ready', reason: `Sophia service hello failed: ${(error as Error).message}` })
       return
@@ -587,14 +701,17 @@ export class ControlBridge {
    * become resolvable; a role whose preset still cannot be activated is not advertised.
    */
   private async advertisedRoles(): Promise<RuntimeRole[]> {
+    const funded = this.settings.fundedResearch
+    if (this.settings.fundedFinch && !this.settings.fundedFinch.deliverable()) return []
     const roles: RuntimeRole[] = []
     if (this.replyServiceSettings) roles.push(serviceRole(this.replyServiceSettings))
-    const configured = Object.entries(this.settings.roleRoutes).filter(([role, route]) =>
+    const configured = funded ? [[FUNDED_RESEARCH_ROLE, FUNDED_RESEARCH_ROUTE]] : Object.entries(this.settings.roleRoutes).filter(([role, route]) =>
       !isInteractiveRole(role) && !isInteractiveRoute(route))
     if (this.settings.interactive) configured.push([INTERACTIVE_ROLE, INTERACTIVE_ROUTE])
     if (this.settings.interactiveRevision) configured.push([REVISION_ROLE, REVISION_ROUTE])
     for (const [roleId, routeId] of configured.sort(([a], [b]) => a.localeCompare(b))) {
-      const role = roleOf(roleId, this.settings.interactive?.finchB1?.toolDigest)
+      if (!funded && (routeId === FUNDED_RESEARCH_ROUTE || this.settings.routes[routeId]?.provider === FUNDED_RESEARCH_PROVIDER)) continue
+      const role = funded ? this.fundedRole() : roleOf(roleId, this.settings.interactive?.finchB1?.toolDigest)
       if (!role) continue
       const design = DESIGN_ROLES.get(role.id)
       const route = this.settings.routes[routeId]
@@ -633,9 +750,128 @@ export class ControlBridge {
     agent?.steer(createUserMessage({ content: [{ type: 'text', text: FINALIZE_NOTICE }], source: { kind: 'user' } }))
   }
 
+  private sendFence(attempt: AttemptState, options: GenerateOptions): () => boolean {
+    const epoch = attempt.epoch
+    return () => attempt.fence === 'active' && attempt.epoch === epoch &&
+      !options.signal?.aborted && !this.stopping.signal.aborted
+  }
+
+  private fundedRole(): RolePreset {
+    return { ...ROLE_PRESETS[FUNDED_RESEARCH_ROLE], nativeTools: FINALIZE_TOOL_NAMES }
+  }
+
+  private async *meterFundedFinch(
+    attempt: AttemptState,
+    options: GenerateOptions,
+    sender: FundedFinchSender,
+    beforeReserve: (() => Promise<void>) | undefined,
+  ): AsyncGenerator<StreamChunk> {
+    const { transport } = this
+    const { service } = this.settings
+    const { finchCreate: create, finchFunding: funding } = attempt
+    const phase = attempt.role?.id === REVISION_ROLE ? 'b2' : 'b1'
+    if (!transport || !service || !create || !funding || !beforeReserve || funding.failed || funding.inFlight ||
+      funding.ordinal >= sender.policy[phase].maxCalls) throw new RouteRefused('funded Finch call is unavailable')
+
+    const active = this.sendFence(attempt, options)
+    const current = () => active() && attempt.epoch === create.authorityEpoch
+    const signal = AbortSignal.any([this.stopping.signal, ...(options.signal ? [options.signal] : [])])
+    const ids = { attemptId: attempt.attemptId, nativeSessionId: attempt.sessionId }
+    let result: Awaited<ReturnType<FundedFinchSender['send']>>
+    funding.inFlight = true
+    try {
+      const prepared = sender.prepare(phase, options)
+      await beforeReserve()
+      if (!current() || !create.acknowledged || !sender.deliverable()) throw new RouteRefused('funded Finch authority is unavailable')
+      const callId = `llm-${randomUUID()}`
+      const ordinal = ++funding.ordinal
+      const amountUsd = prepared.boundMicros / 1_000_000
+      const reservation = await transport.interactiveReserve({ ...ids, callId, kind: 'model',
+        provider: FUNDED_FINCH_PROVIDER, amountUsd, purpose: 'call' }, AbortSignal.any([signal, AbortSignal.timeout(10_000)]))
+      const nativeReservationId = reservedModel(reservation, 'call', amountUsd)
+      try {
+        if (reservation.amountUsd !== amountUsd) throw new RouteRefused('funded Finch native reservation differs from its maximum')
+        result = await sender.send(prepared, { ...ids, callId, ordinal, nativeReservationId,
+          tokenSha256: createHash('sha256').update(service.token).digest('hex'),
+          runtimeUnitId: this.settings.runtimeUnitId, bridgeInstanceId: this.instanceId,
+          commandId: create.commandId, authorityEpoch: create.authorityEpoch, revisionBindingSha256: create.bindingSha256 ?? null,
+        }, signal, current)
+      } finally {
+        const receipt = await transport.interactiveSettle({ ...ids, reservationId: nativeReservationId, outcome: 'uncertain' }, AbortSignal.timeout(10_000))
+        if (receipt.reservationId !== nativeReservationId || receipt.state !== 'uncertain' || receipt.settledUsd !== null) {
+          throw new RouteRefused('funded Finch native uncertainty receipt did not match')
+        }
+      }
+    } catch {
+      funding.failed = true
+      throw new RouteRefused('funded Finch dispatch or accounting could not be verified')
+    } finally {
+      funding.inFlight = false
+    }
+    if (!current() || !sender.deliverable()) throw new RouteRefused('funded Finch authority ended before output delivery')
+    yield* this.fundedModelOutput(result)
+  }
+
+  private async *meterFundedResearch(attempt: AttemptState, options: GenerateOptions, sender: FundedResearchSender): AsyncGenerator<StreamChunk> {
+    const transport = this.transport
+    const service = this.settings.service
+    if (!transport || !service) throw new RouteRefused('isolated Research accounting is unavailable')
+    const ids = { attemptId: attempt.attemptId, nativeSessionId: attempt.sessionId }
+    const current = this.sendFence(attempt, options)
+    let prepared: ReturnType<FundedResearchSender['prepare']>
+    let reservationId: string
+    const signal = AbortSignal.any([this.stopping.signal, ...(options.signal ? [options.signal] : [])])
+    try {
+      prepared = sender.prepare(options, costOfUsage)
+      if (!attempt.fundedCreate) throw new RouteRefused('funded Research create is unavailable')
+      await awaitInteractiveDelivery(current, () => attempt.fundedCreate?.acknowledged === true,
+        AbortSignal.any([signal, AbortSignal.timeout(10_000)]))
+      if (!current()) throw new RouteRefused('funded Research stopped before reservation')
+      const reservation = await transport.researchReserve({ ...ids, callId: `llm-${randomUUID()}`, kind: 'model',
+        provider: FUNDED_RESEARCH_PROVIDER, amountUsd: prepared.amountUsd, purpose: 'call' }, AbortSignal.timeout(10_000))
+      reservationId = reservedModel(reservation, 'call', prepared.amountUsd)
+      if (reservation.amountUsd !== prepared.amountUsd) throw new RouteRefused('funded Research reservation differs from the quote')
+    } catch {
+      throw new RouteRefused('funded Research could not prepare and reserve the quoted call')
+    }
+    let result: Awaited<ReturnType<FundedResearchSender['send']>>
+    try {
+      if (!current()) throw new RouteRefused('funded Research stopped before dispatch')
+      result = await sender.send(prepared, {
+        tokenSha256: createHash('sha256').update(service.token).digest(), runtimeUnitId: this.settings.runtimeUnitId,
+        bridgeInstanceId: this.instanceId, request: { ...ids, reservationId },
+      }, signal, current, costOfUsage)
+    } catch {
+      await transport.researchSettle({ ...ids, reservationId, outcome: 'uncertain' }, AbortSignal.timeout(10_000))
+        .catch(() => this.settings.log('funded Research reservation remains committed after a failed uncertainty report'))
+      throw new RouteRefused('funded Research send or usage could not be verified')
+    }
+    try {
+      const receipt = await transport.researchSettle({ ...ids, reservationId, outcome: 'settled', costUsd: result.costUsd,
+        providerRequestId: result.providerRequestId,
+        usage: { ...usageOf(result.usage), provider: FUNDED_RESEARCH_PROVIDER, model: sender.policy.model } }, AbortSignal.timeout(10_000))
+      if (receipt.reservationId !== reservationId || receipt.state !== 'settled' || receipt.settledUsd !== result.costUsd) throw new Error('unexpected settlement receipt')
+    } catch {
+      throw new RouteRefused('funded Research settlement could not be verified')
+    }
+    if (!current()) throw new RouteRefused('funded Research stopped before result delivery')
+    yield* this.fundedModelOutput(result)
+  }
+
+  private *fundedModelOutput(result: { blocks: ContentBlock[]; usage: TokenUsage }): Generator<StreamChunk> {
+    for (const [index, block] of result.blocks.entries()) {
+      yield { type: 'block-start', index, blockType: block.type }
+      if (block.type === 'text') yield { type: 'text-delta', index, text: block.text }
+      if (block.type === 'tool-call') yield { type: 'tool-call-delta', index, id: block.id, name: block.name, argumentsDelta: block.arguments }
+      yield { type: 'block-end', index, block }
+    }
+    yield { type: 'usage', usage: result.usage }
+    yield { type: 'finish', reason: { kind: result.blocks.some((block) => block.type === 'tool-call') ? 'tool-calls' : 'stop' } }
+  }
+
   /**
    * One model call metered against its attempt's allowance: reserved before it leaves (refused, and journaled, when
-   * the allowance cannot cover it), then settled from the usage it reported, or uncertain when it reported none. A
+   * the allowance cannot cover it), then settled from complete usage, or uncertain when the usage is ambiguous. A
    * call that cost more than it reserved is settled at its cost and journaled as an overrun (M03-RF-0010).
    */
   private metered(attempt: AttemptState, options: GenerateOptions, route: RouteConfig, prices: RoutePrices, next: () => AsyncIterable<StreamChunk>): AsyncIterable<StreamChunk> {
@@ -650,6 +886,7 @@ export class ControlBridge {
     const overrun = (reservationId: string, reservedUsd: number, costUsd: number) =>
       this.journal.append(attempt.sessionId, 'sophia/spend-overrun', { ...who, reservationId, reservedUsd, costUsd })
     const finalize = () => this.enterFinalize(attempt, options.sessionId)
+    const current = this.sendFence(attempt, options)
     // A source review (WBC-02) meters through its own operations, under its work's allowance and its eight-request
     // cap, and has no finalize step: a refused reservation refuses the call, and the model is told why. Each of its
     // reservations and settlements waits a bounded time and is sent again under the same id; a cancelled call sends
@@ -658,24 +895,32 @@ export class ControlBridge {
     const reviewing = review ? reviewAccounts(transport) : null
     const accounts = reviewing
       ? { reserve: (body: ResearchReserveRequest) => reviewing.reserve(body, options.signal), settle: reviewing.settle, what: 'review' }
-      : { reserve: transport.researchReserve.bind(transport), settle: transport.researchSettle.bind(transport), what: 'research' }
+      : {
+          reserve: (body: ResearchReserveRequest) => transport.researchReserve(body, AbortSignal.timeout(10_000)),
+          settle: (body: Parameters<typeof transport.researchSettle>[0]) => transport.researchSettle(body, AbortSignal.timeout(10_000)),
+          what: 'research',
+        }
     return (async function* () {
       let reservationId: string
-      const amountUsd = estimateCallUsd(options, prices, route.maxTokens)
-      // No abort signal: a reservation the service made must come back to be settled, never be orphaned by a cancel.
-      // A review's waits for its deadline only, and is sent again under the same callId.
-      const reserve = (purpose: 'call' | 'partial_result') =>
-        accounts.reserve({ ...ids, callId: `llm-${randomUUID()}`, kind: 'model', provider: route.provider, amountUsd, purpose })
+      let amountUsd: number
+      // Research accounting waits to its deadline independently of Stop. A lost reservation reply cannot dispatch a call.
+      // Source review retains its existing bounded same-key accounting recovery.
+      const reserve = async (purpose: 'call' | 'partial_result') => {
+        if (!current()) throw new RouteRefused('the model call was stopped before reservation')
+        const reservation = await accounts.reserve({ ...ids, callId: `llm-${randomUUID()}`, kind: 'model', provider: route.provider, amountUsd, purpose })
+        return reservedModel(reservation, purpose, amountUsd)
+      }
       try {
-        if (attempt.finalizing) reservationId = (await reserve('partial_result')).reservationId
+        amountUsd = estimateCallUsd(options, prices, route.maxTokens)
+        if (attempt.finalizing) reservationId = await reserve('partial_result')
         else {
           try {
-            reservationId = (await reserve('call')).reservationId
+            reservationId = await reserve('call')
           } catch (error) {
             // Only the service's refusal of an ordinary research call enters the finalize step; it checks the step again.
-            if (review || !(error instanceof TransportError && error.code === 'research_limit_reached')) throw error
+            if (review || !current() || !(error instanceof TransportError && error.code === 'research_limit_reached')) throw error
             finalize()
-            reservationId = (await reserve('partial_result')).reservationId
+            reservationId = await reserve('partial_result')
           }
         }
       } catch (error) {
@@ -683,22 +928,25 @@ export class ControlBridge {
         yield* refused(`this ${accounts.what}'s allowance could not reserve the model call (${why})`)
         return
       }
+      const started = current()
       let usage: TokenUsage | null = null
+      let complete = false
       try {
+        if (!started) {
+          yield* refused('the model call was stopped before dispatch')
+          return
+        }
         for await (const chunk of next()) {
           if (chunk.type === 'usage') usage = chunk.usage
+          if (chunk.type === 'finish') complete = successfulModelFinish(chunk)
           yield chunk
         }
       } finally {
-        const costUsd = usage ? costOfUsage(usage, prices) : null
-        if (costUsd !== null && costUsd > amountUsd) overrun(reservationId, amountUsd, costUsd)
+        if (!review && (!complete || !completeModelUsage(usage))) usage = null
+        const settlement = modelSettlement(started, usage, route, prices, (reason) => log(`model call ${reservationId}: ${reason}`))
+        if (settlement.costUsd !== undefined && settlement.costUsd > amountUsd) overrun(reservationId, amountUsd, settlement.costUsd)
         try {
-          await accounts.settle({
-            ...ids,
-            reservationId,
-            outcome: usage ? 'settled' : 'uncertain',
-            ...(usage && costUsd !== null ? { costUsd, usage: { ...usageOf(usage), provider: route.provider, model: route.model } } : {}),
-          })
+          await accounts.settle({ ...ids, reservationId, ...settlement })
         } catch (error) {
           log(`settling model call ${reservationId} failed: ${(error as Error).message}; the service reconciles it`)
         }
@@ -718,6 +966,7 @@ export class ControlBridge {
     const transport = this.transport!
     const ids = { attemptId: attempt.attemptId, nativeSessionId: attempt.sessionId }
     const log = this.settings.log
+    const current = this.sendFence(attempt, options)
     const refused = (reason: string) => {
       this.journal.append(attempt.sessionId, 'sophia/spend-refused', { attemptId: attempt.attemptId, sessionId: String(options.sessionId), reason })
       return refuse(reason)
@@ -727,31 +976,36 @@ export class ControlBridge {
       settle: (body, signal) => transport.designSettle(body, signal),
     })
     return (async function* () {
-      const amountUsd = estimateCallUsd(options, prices, route.maxTokens)
       let reservationId: string
       try {
+        const amountUsd = estimateCallUsd(options, prices, route.maxTokens)
         const body = { ...ids, callId: `llm-${randomUUID()}`, kind: 'model' as const, provider: route.provider, amountUsd, purpose: 'call' as const }
-        reservationId = (await accounts.reserve(body, options.signal)).reservationId
+        if (!current()) throw new RouteRefused('the model call was stopped before reservation')
+        const reservation = await accounts.reserve(body, options.signal)
+        reservationId = reservedModel(reservation, 'call', amountUsd)
       } catch (error) {
         const why = error instanceof TransportError && error.code ? error.code : (error as Error).message
         yield* refused(`this design's allowance could not reserve the model call (${why})`)
         return
       }
+      const started = current()
       let usage: TokenUsage | null = null
+      let complete = false
       try {
+        if (!started) {
+          yield* refused('the model call was stopped before dispatch')
+          return
+        }
         for await (const chunk of next()) {
           if (chunk.type === 'usage') usage = chunk.usage
+          if (chunk.type === 'finish') complete = successfulModelFinish(chunk)
           yield chunk
         }
       } finally {
-        const costUsd = usage ? costOfUsage(usage, prices) : null
+        if (!complete || !completeModelUsage(usage)) usage = null
+        const settlement = modelSettlement(started, usage, route, prices, (reason) => log(`model call ${reservationId}: ${reason}`))
         try {
-          await accounts.settle({
-            ...ids,
-            reservationId,
-            outcome: usage ? 'settled' : 'uncertain',
-            ...(usage && costUsd !== null ? { costUsd, usage: { ...usageOf(usage), provider: route.provider, model: route.model } } : {}),
-          })
+          await accounts.settle({ ...ids, reservationId, ...settlement })
         } catch (error) {
           log(`settling design model call ${reservationId} failed: ${(error as Error).message}; the service reconciles it`)
         }
@@ -783,7 +1037,9 @@ export class ControlBridge {
         agentCtx.tools.register(interactiveInputTool(this.transport, (exec) => this.toolSession(exec.agent)))
         const evidence = this.settings.interactive.finchB1
         if (evidence && role.nativeTools.has(FINCH_RESULT_TOOL)) {
-          agentCtx.tools.register(finchResultTool(this.transport, evidence, (exec) => this.finchScope(exec.agent, FINCH_RESULT_TOOL, true)))
+          agentCtx.tools.register(this.settings.interactive.sourcedPair
+            ? sourcedFinchResultTool(this.transport, evidence, (exec) => this.sourcedScope(exec.agent))
+            : finchResultTool(this.transport, evidence, (exec) => this.finchScope(exec.agent, FINCH_RESULT_TOOL, true)))
         }
         return
       }
@@ -814,6 +1070,10 @@ export class ControlBridge {
     if (!prompts) throw new ProtocolError(`this runtime unit has no system prompt service for the ${kind} section`)
     if (kind === 'review') {
       prompts.section({ name: 'sophia-source-review', order: REVIEW_PROMPT.order, text: REVIEW_PROMPT.text, interpolate: false })
+      return
+    }
+    if (this.settings.fundedResearch) {
+      prompts.section({ name: 'sophia-funded-research', order: RESEARCH_PROMPT.order, text: FUNDED_RESEARCH_PROMPT, interpolate: false })
       return
     }
     prompts.section({ name: 'sophia-research', order: RESEARCH_PROMPT.order, text: RESEARCH_PROMPT.text, interpolate: false })
@@ -893,10 +1153,21 @@ export class ControlBridge {
     // Reply ownership/transport stay outside goal history. The production reply configuration remains disabled.
     // Controller admission is retained asynchronously so this serial queue can promptly deliver Stop.
     if ('conversationReplyId' in command.binding) {
+      if (this.settings.fundedFinch) return reject('isolated Finch does not accept conversation commands')
       if (this.replyService) return this.replyService.execute(command)
       return this.replies?.execute(command) ?? reject('conversation_child_unqualified')
     }
     if (command.kind === 'retire') return reject('retire_requires_reply_owner')
+    if (this.settings.fundedResearch && (['resume', 'steer', 'input'].includes(command.kind) ||
+      command.binding.projectId !== this.settings.fundedResearch.policy.projectId || command.binding.resourceId !== this.settings.fundedResearch.policy.nativeResourceId)) {
+      return reject('isolated Research command is outside its qualified binding')
+    }
+    const finch = this.settings.fundedFinch
+    if (finch && (['resume', 'steer', 'input'].includes(command.kind) ||
+      command.binding.projectId !== finch.policy.projectId || command.binding.resourceId !== finch.policy.nativeResourceId ||
+      (command.kind === 'create' && (!isInteractiveRole(command.payload.role) || !finch.deliverable())))) {
+      return reject('isolated Finch command is outside its qualified binding')
+    }
 
     const attempt = this.attempts.get(attemptId)
     const prior = attempt?.receipts.get(command.commandId)
@@ -950,6 +1221,10 @@ export class ControlBridge {
    * model). A create that names a route must name exactly this one; there is no fallback to another route.
    */
   private routeFor(role: RolePreset, requested: string | undefined): ExecutionIdentity['route'] {
+    if (this.settings.fundedResearch) {
+      if (role.id !== FUNDED_RESEARCH_ROLE || requested !== FUNDED_RESEARCH_ROUTE || !this.transport) throw new ProtocolError('isolated Research requires its named route')
+      return { provider: FUNDED_RESEARCH_PROVIDER, model: this.settings.fundedResearch.policy.model, reasoningEffort: null }
+    }
     if (isInteractiveRole(role.id)) {
       const qualified = this.interactiveProfile(role.id)
       const routeId = role.id === REVISION_ROLE ? REVISION_ROUTE : INTERACTIVE_ROUTE
@@ -960,6 +1235,7 @@ export class ControlBridge {
       return { provider, model, reasoningEffort }
     }
     const id = this.settings.roleRoutes[role.id] ?? 'default'
+    if (id === FUNDED_RESEARCH_ROUTE || this.settings.routes[id]?.provider === FUNDED_RESEARCH_PROVIDER) throw new ProtocolError('funded Research requires an isolated runtime')
     if (role.admissionPolicy && (id === 'default' || requested === undefined)) {
       throw new ProtocolError(`role ${role.id} requires its named route in an admitted control command`)
     }
@@ -995,7 +1271,7 @@ export class ControlBridge {
     const assets = role.admissionPolicy && design ? this.assetsFor(design) : undefined
     if (assets && !assets.ok) throw new ProtocolError(`role ${role.id} cannot load its design assets: ${assets.reason}`)
     // Preserve legacy preset digests. The purpose-scoped presets also pin their executable instructions and references.
-    const composition = assets?.ok ? {
+    const composition = this.settings.fundedResearch ? { fundedResearchPrompt: FUNDED_RESEARCH_PROMPT } : assets?.ok ? {
       admissionPolicy: role.admissionPolicy,
       prompts: assets.assets.prompts.map(({ name, sha256 }) => [name, sha256]),
       references: [...assets.assets.references.values()].map(({ id, sha256 }) => [id, sha256]),
@@ -1017,6 +1293,9 @@ export class ControlBridge {
    */
   private async createIdentity(attempt: AttemptState, role: RolePreset, requestedRoute: string | undefined): Promise<ExecutionIdentity> {
     const recorded = foldLog(this.journal.read(attempt.sessionId)).identity
+    if (recorded && (this.settings.fundedResearch || this.settings.fundedFinch)) {
+      throw new ProtocolError('funded creative work cannot reuse a recorded native identity')
+    }
     if (recorded) return { runtimeUnitId: recorded.runtimeUnitId, preset: recorded.preset, route: recorded.route }
     const identity: ExecutionIdentity = { runtimeUnitId: this.settings.runtimeUnitId, preset: await this.presetIdentity(role), route: this.routeFor(role, requestedRoute) }
     this.journal.append(attempt.sessionId, 'sophia/identity', { ...identity, attemptId: attempt.attemptId, source: 'create', evidence: null })
@@ -1097,6 +1376,7 @@ export class ControlBridge {
    * silently resumes under a different permission composition.
    */
   private async resumeNative(attempt: AttemptState): Promise<AgentHandle> {
+    if (this.settings.fundedResearch) throw new ProtocolError('funded Research cannot resume on a new lease')
     const logged = foldLog(this.journal.read(attempt.sessionId))
     const role = roleOf(logged.role)
     if (!role) throw new ProtocolError(`the attempt's recorded role ${JSON.stringify(logged.role)} is not defined in this runtime unit; refusing to resume`)
@@ -1239,7 +1519,12 @@ export class ControlBridge {
       return [this.receipt(attemptId, command.commandId, 'rejected', existing.sessionId, null, 'the attempt already has a native session; use `resume`')]
     }
     const finch = this.settings.interactive?.finchB1
-    const role = roleOf(command.payload.role, finch?.toolDigest)
+    const sourcedPair = command.payload.role === INTERACTIVE_ROLE && this.settings.interactive?.sourcedPair
+    const funded = this.settings.fundedResearch
+    if (funded && (command.payload.role !== FUNDED_RESEARCH_ROLE || command.payload.route !== FUNDED_RESEARCH_ROUTE || commandText(command) !== FUNDED_RESEARCH_INPUT)) {
+      throw new ProtocolError('isolated Research requires the qualified create instruction')
+    }
+    const role = funded ? this.fundedRole() : roleOf(command.payload.role, finch?.toolDigest)
     const toolDigest = 'interactiveToolDigest' in command.payload ? command.payload.interactiveToolDigest : undefined
     const bindingSha256 = 'interactiveRevisionBindingSha256' in command.payload
       ? command.payload.interactiveRevisionBindingSha256 : undefined
@@ -1255,7 +1540,12 @@ export class ControlBridge {
     }
     const attempt = existing ?? this.newAttempt(attemptId, authorityEpoch)
     attempt.role ??= role
+    if (funded) attempt.fundedCreate ??= { commandId: command.commandId, acknowledged: false }
+    if (this.settings.fundedFinch) attempt.finchFunding ??= { ordinal: 0, inFlight: false, failed: false }
     const live = existing ? null : this.ctx.agents.get(attempt.sessionId)
+    if (live && funded) throw new ProtocolError('funded Research cannot adopt an existing native session')
+    if (live && this.settings.fundedFinch) throw new ProtocolError('funded Finch cannot adopt an existing native session')
+    if (live && sourcedPair) throw new ProtocolError('sourced Explore cannot adopt an existing native session')
     if (existing) {
       // Reconciled from its binding already; its session is live.
     } else if (live) {
@@ -1269,12 +1559,13 @@ export class ControlBridge {
         const cwd = profile ? mkdtempSync(join(this.settings.journalDir, 'interactive-')) : this.settings.workspace
         const agentOptions = this.agentOptions(identity.route)
         if (profile) agentOptions.maxTokens = profile.route.maxTokens
+        if (funded) agentOptions.maxTokens = funded.policy.maxOutputTokens
         attempt.handle = await this.ctx.agents.create({ sessionId: attempt.sessionId, meta: { cwd, agentPreset: role.id }, agentOptions, setup: this.setupFor(role) })
       } catch (error) {
         // A persisted session with this deterministic id means an earlier
         // create reached dsh before a crash: resume it instead of forking work,
         // under the journaled fence from its first step.
-        if (isInteractiveRole(role.id)) throw error
+        if (funded || isInteractiveRole(role.id)) throw error
         attempt.fence = strongestFence(attempt.fence, foldLog(this.journal.read(attempt.sessionId)).fence)
         attempt.handle = await this.resumeWith(attempt, role, identity, false).catch(() => { throw error })
         this.adopt(attempt, attempt.handle.agent)
@@ -1289,10 +1580,11 @@ export class ControlBridge {
       if (revision || finch) {
         attempt.finchCreate ??= {
           commandId: command.commandId, authorityEpoch, ...(bindingSha256 ? { bindingSha256, exposure: new RevisionExposure() } : {}),
+          ...(sourcedPair ? { sourced: new SourcedExposure() } : {}),
           acknowledged: false, claimed: false,
         }
       }
-      text = revision ? REVISION_PROMPT : finch ? FINCH_PROMPT : INTERACTIVE_PROMPT
+      text = revision ? REVISION_PROMPT : sourcedPair ? SOURCED_FINCH_PROMPT : finch ? FINCH_PROMPT : INTERACTIVE_PROMPT
     } else {
       text = commandText(command)
     }
@@ -1480,6 +1772,7 @@ export class ControlBridge {
     attempt.targets.set(message.id, target)
     attempt.pendingIncorporation.set(message.id, command.commandId)
     if (target === 'next-step') agent.steer(message)
+    else if (command.kind === 'create' && attempt.finchCreate?.sourced) agent.send(message, target, false)
     else agent.followup(message)
     return [this.record(attempt, command, 'delivered', seq, await this.settled(attempt, agent, command))]
   }
@@ -1682,7 +1975,12 @@ export class ControlBridge {
       if (r.stage === 'delivered') {
         const attempt = this.attempts.get(r.attemptId)
         const create = attempt?.finchCreate
-        if (r.nativeSessionId === attempt?.sessionId && create?.commandId === r.commandId) create.acknowledged = true
+        if (r.nativeSessionId === attempt?.sessionId && create?.commandId === r.commandId && !create.acknowledged) {
+          create.acknowledged = true
+          if (create.sourced) this.prepareSourcedCreate(attempt, create)
+        }
+        const fundedCreate = attempt?.fundedCreate
+        if (r.nativeSessionId === attempt?.sessionId && fundedCreate?.commandId === r.commandId) fundedCreate.acknowledged = true
       }
       if (r.stage === 'incorporation_observed' && r.nativeSessionId) {
         this.journal.append(r.nativeSessionId, 'sophia/receipted', { commandId: r.commandId, stage: 'incorporation_observed' })
@@ -1741,9 +2039,7 @@ async function* refuse(reason: string): AsyncGenerator<StreamChunk> {
 }
 
 /**
- * Input tokens a request can count: three ASCII characters a token, above what the tokenizer counts for prose and
- * code, and every other UTF-16 unit a token of its own, so accented letters, other scripts and emoji, which the
- * tokenizer packs less densely, are not underestimated (M03-RF-0010).
+ * Character-based input heuristic (M03-RF-0010): three ASCII characters per token and one token per other UTF-16 unit.
  */
 export function estimateInputTokens(text: string): number {
   const other = text.replace(/[\u0000-\u007f]/g, '').length
@@ -1751,21 +2047,80 @@ export function estimateInputTokens(text: string): number {
 }
 
 /**
- * The most one model call can cost on a priced route: its request's input at the dearest input-side price (uncached,
- * cache read or cache write, so a cache write never costs more than was reserved) and its whole output ceiling.
+ * Reservation estimate using heuristic input tokens at the dearest input price and the whole output ceiling.
+ * Dispatch still requires the service's reservation. The heuristic is not a provider charge bound.
  */
 export function estimateCallUsd(options: GenerateOptions, prices: RoutePrices, ceiling: number): number {
   const tokens = estimateInputTokens(JSON.stringify([options.system ?? '', options.messages, options.tools ?? []]))
   const output = typeof options.maxTokens === 'number' ? Math.min(options.maxTokens, ceiling) : ceiling
   const inputPrice = Math.max(prices.input, prices.cacheRead, prices.cacheWrite)
-  const usd = (tokens * inputPrice + output * prices.output) / 1_000_000
-  return Math.min(Math.max(Number(usd.toFixed(6)), 0.000001), 1000)
+  return Math.max(modelWireUsd(roundedModelMicros([[tokens, inputPrice], [output, prices.output]])), 0.000001)
+}
+
+function successfulModelFinish(chunk: Extract<StreamChunk, { type: 'finish' }>): boolean {
+  return chunk.reason.kind === 'stop' || chunk.reason.kind === 'tool-calls' || chunk.reason.kind === 'max-tokens'
+}
+
+function completeModelUsage(usage: TokenUsage | null): boolean {
+  if (usage === null) return false
+  const { inputTokens, outputTokens, totalTokens, cacheReadTokens = 0, cacheWriteTokens = 0 } = usage
+  if ([inputTokens, outputTokens, totalTokens, cacheReadTokens, cacheWriteTokens].some((value) => count(value) === null)) return false
+  // The pinned Responses adapter fills absent counters with zero. Require a positive aggregate on both
+  // sides and reconcile the independent total. Cache read and write counts are disjoint from uncached input.
+  const inputTotal = inputTokens + cacheReadTokens + cacheWriteTokens
+  const combined = inputTotal + outputTokens
+  return inputTotal > 0 && outputTokens > 0 && Number.isSafeInteger(combined) && combined === totalTokens
 }
 
 /** What one model call cost from the usage it reported (dsh's counts are disjoint). */
 export function costOfUsage(usage: TokenUsage, prices: RoutePrices): number {
-  const usd = (usage.inputTokens * prices.input + (usage.cacheReadTokens ?? 0) * prices.cacheRead + (usage.cacheWriteTokens ?? 0) * prices.cacheWrite + usage.outputTokens * prices.output) / 1_000_000
-  return Math.min(Number(usd.toFixed(6)), 1000)
+  const { inputTokens, outputTokens, cacheReadTokens = 0, cacheWriteTokens = 0 } = usage
+  return modelWireUsd(roundedModelMicros([
+    [inputTokens, prices.input], [outputTokens, prices.output],
+    [cacheReadTokens, prices.cacheRead], [cacheWriteTokens, prices.cacheWrite],
+  ]))
+}
+
+/** Price in USD per million tokens is numerically the price in micro-USD per token. */
+function roundedModelMicros(parts: ReadonlyArray<readonly [tokens: number, price: number]>): bigint {
+  // Use the decimal form of the configured price and add exact products before rounding once.
+  const terms = parts.map(([tokens, price]) => {
+    if (count(tokens) === null || !Number.isFinite(price) || price < 0) throw new RouteRefused('invalid model pricing inputs')
+    const [decimal, exponent = '0'] = String(price).split('e')
+    const [whole, fraction = ''] = decimal.split('.')
+    return { product: BigInt(tokens) * BigInt(whole + fraction), scale: fraction.length - Number(exponent) }
+  })
+  const scale = Math.max(0, ...terms.map((term) => term.scale))
+  const divisor = 10n ** BigInt(scale)
+  const total = terms.reduce((sum, term) => sum + term.product * 10n ** BigInt(scale - term.scale), 0n)
+  return (total + divisor - 1n) / divisor
+}
+
+class ModelPriceOutsideWire extends RouteRefused {
+  constructor(readonly micros: bigint) {
+    super(`${micros} micro-USD exceeds the model accounting request limit of 1000 USD`)
+  }
+}
+
+function modelWireUsd(micros: bigint): number {
+  // ResearchReserveRequest and ResearchSettleRequest both cap the numeric USD amount at 1000.
+  if (micros > 1_000_000_000n) throw new ModelPriceOutsideWire(micros)
+  return Number(micros) / 1_000_000
+}
+
+function modelSettlement(started: boolean, usage: TokenUsage | null, route: RouteSpec, prices: RoutePrices, log: (reason: string) => void): Pick<ResearchSettleRequest, 'outcome' | 'costUsd' | 'usage'> {
+  if (!started) return { outcome: 'released' }
+  if (!usage) return { outcome: 'uncertain' }
+  const observed = { ...usageOf(usage), provider: route.provider, model: route.model }
+  try {
+    return { outcome: 'settled', costUsd: costOfUsage(usage, prices), usage: observed }
+  } catch (error) {
+    log((error as Error).message)
+    // Keep the reservation committed and retain the exact charge for reconciliation when the API cannot settle it.
+    return error instanceof ModelPriceOutsideWire
+      ? { outcome: 'uncertain', usage: { ...observed, unsettledCostMicros: error.micros.toString() } }
+      : { outcome: 'uncertain' }
+  }
 }
 
 /** Upper bound of a step's assistant text forwarded to the service (a drafted brief fits well within it). */

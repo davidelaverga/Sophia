@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import type { MissionFrame } from '@sophia/contracts'
-import { finchComparisonKey, readFinchComparisonBinding, SHORE_FIRST, VESSEL_FIRST } from './native-finch-comparison.ts'
+import {
+  finchComparisonKey,
+  localFinchComparisonServices,
+  readFinchComparisonBinding,
+  SHORE_FIRST,
+  signedFinchComparisonAccount,
+  VESSEL_FIRST,
+} from './native-finch-comparison.ts'
 
 const projectId = '93e8c127-58c5-4121-a159-4c0f82ae70b0'
 const actorId = '122dcfff-64e5-4db4-b781-5cdc682c996a'
@@ -31,9 +38,7 @@ const brief = {
   acceptedAt: '2026-12-13T00:00:00Z',
 } satisfies MissionFrame
 const scope = {
-  dev: true,
   hostname: '127.0.0.1',
-  fixtureIdentity: true,
   account: actorId,
   actorId,
   projectId,
@@ -48,12 +53,11 @@ it('reads an explicit local binding and defaults to off for missing or malformed
   assert.equal(finchComparisonKey(null, scope), null)
 })
 
-it('requires local development, the exact active authenticated fixture identity and current editor access', () => {
+it('requires a loopback Studio, the exact active account and actor, and current editor access', () => {
   assert.ok(finchComparisonKey(binding, scope))
   for (const denied of [
-    { dev: false },
     { hostname: 'studio.example.test' },
-    { fixtureIdentity: false },
+    { account: null },
     { current: false },
     { account: 'different-account' },
     { actorId: sourceId },
@@ -61,6 +65,41 @@ it('requires local development, the exact active authenticated fixture identity 
     { brief: null },
   ])
     assert.equal(finchComparisonKey(binding, { ...scope, ...denied }), null)
+})
+
+it('requires loopback Auth and API for the opted-in build', () => {
+  const localAuth = 'http://127.0.0.1:54321'
+  assert.equal(localFinchComparisonServices(localAuth, 'https://[::1]:8787'), true)
+  assert.equal(localFinchComparisonServices('http://localhost:54321/auth', undefined), true)
+  for (const [auth, api] of [
+    [undefined, 'http://127.0.0.1:8787'],
+    ['https://auth.example.test', undefined],
+    ['http://127.0.0.1.example.test', undefined],
+    ['ftp://localhost:54321', undefined],
+    ['http://user@localhost:54321', undefined],
+    [localAuth, 'https://api.example.test'],
+    [localAuth, 'localhost:8787'],
+  ])
+    assert.equal(localFinchComparisonServices(auth, api), false)
+})
+
+// The fixture token supplies a claim for matching. Current membership is checked separately.
+const tokenWithSubject = (sub?: string) =>
+  'fixture.' + Buffer.from(JSON.stringify({ sub })).toString('base64url') + '.fixture'
+
+it('matches a signed-in account by its subject and excludes guests and fallback names', () => {
+  const identity = { name: actorId, role: '', token: tokenWithSubject(actorId) }
+  const account = signedFinchComparisonAccount(identity)
+  assert.ok(finchComparisonKey(binding, { ...scope, account }))
+  for (const changed of [
+    { role: 'guest' },
+    { token: tokenWithSubject(sourceId) },
+    { token: tokenWithSubject() },
+    { token: 'fixture' },
+  ]) {
+    const changedAccount = signedFinchComparisonAccount({ ...identity, ...changed })
+    assert.equal(finchComparisonKey(binding, { ...scope, account: changedAccount }), null)
+  }
 })
 
 it('recognizes the accepted synthetic source and both exact directions', () => {

@@ -12,6 +12,7 @@ import {
   getVerifiedBuildBlob,
   getVerifiedBuildManifest,
   gitShaPattern,
+  matchesCurrentFullBuildVerification,
   parseBuildAction,
   parseTransferLocator,
   repositoryPattern,
@@ -23,7 +24,6 @@ import {
   type BuildScope,
   type BuildTransfer,
   type BuildTransferStatus,
-  type FullVerificationStatus,
   type RepositoryBinding,
   type SourceDestinationEvidence,
   type SourceEvidenceReceipt,
@@ -278,7 +278,7 @@ const bindingFields = [
   { name: 'repository', label: 'GitHub repository (owner/name)' },
   { name: 'repositoryId', label: 'GitHub repository ID', pattern: '[0-9]+', maxLength: 30 },
   { name: 'defaultBranch', label: 'Default branch' },
-  { name: 'seedCommit', label: 'Full README seed commit', maxLength: 64 },
+  { name: 'seedCommit', label: 'Full seed commit', maxLength: 64 },
 ] as const
 
 function bindingTarget(data: FormData) {
@@ -339,7 +339,8 @@ function BindingForm({
           disabled={disabled}
           onChange={(event) => confirm(event.target.checked)}
         />
-        I confirm the repository is private and starts at this README seed commit.
+        I confirm the repository is private and starts at this approved seed commit, either an empty initial commit or a
+        README seed.
       </label>
       {error && <p role="status">Enter the full repository name, numeric ID, branch and seed commit.</p>}
       <button type="submit" className="pill primary" disabled={disabled || !confirmed}>
@@ -375,7 +376,7 @@ function BoundHandoff(props: BoundProps) {
           : 'Repository details independently checked'}
       </p>
       <details>
-        <summary>README seed commit</summary>
+        <summary>Seed commit</summary>
         <code>{binding.seedCommit}</code>
       </details>
       {pendingExport ? (
@@ -507,6 +508,7 @@ function TransferExchange(props: PackageProps) {
         {...props}
         status={read.data.status}
         disabled={props.disabled || read.isFetching}
+        transferRefreshing={read.isFetching}
         recheckTransfer={() => void read.refetch()}
       />
     )
@@ -591,6 +593,7 @@ function OpenTransfer({ disabled, onOpen }: { disabled: boolean; onOpen: (id: st
 
 interface SealedTransferProps extends PackageProps {
   status: BuildTransferStatus
+  transferRefreshing: boolean
   recheckTransfer: () => void
 }
 
@@ -644,6 +647,7 @@ function OwnerImplementationGuidance({ transfer }: { transfer: BuildTransfer }) 
     ? 'Run backend tests for direct role checks and recovery in a fresh authorized session. Retain the results.'
     : 'Test execution awaits separate authorization. Once authorized, retain the direct role and fresh-session test results.'
   const steps = [
+    'Open Codex with your own signed-in account. Check your subscription allowance before starting.',
     'Bring the verified full bundle to your authorized checkout. Use its retained behavior contract and test vectors.',
     'Where the preview simulates roles or resets state, implement the contract with authenticated roles, server-enforced permissions and durable storage.',
     testing,
@@ -723,7 +727,7 @@ function NativeTransferBoundary({
   return (
     <dl className="build-verification-checks">
       <div>
-        <dt>Authorized owner account</dt>
+        <dt>Authorized Sophia holder</dt>
         <dd>
           <code>{manifest.recipient}</code>
         </dd>
@@ -771,7 +775,13 @@ function TransferHistory(props: SealedTransferProps) {
   )
 }
 
-function FullTransferVerification({ account, scope, status, recheckTransfer }: SealedTransferProps) {
+function FullTransferVerification({
+  account,
+  scope,
+  status,
+  transferRefreshing,
+  recheckTransfer,
+}: SealedTransferProps) {
   const { transfer, currentReturn, currentReturnScope } = status
   const returnId = currentReturnScope === 'full_transfer' ? (currentReturn?.id ?? null) : null
   const read = useQuery({
@@ -780,7 +790,8 @@ function FullTransferVerification({ account, scope, status, recheckTransfer }: S
     retry: false,
     gcTime: 0,
   })
-  if (read.isFetching || read.isPending) return <p role="status">Checking full-transfer verification…</p>
+  if (transferRefreshing || read.isFetching || read.isPending)
+    return <p role="status">Checking full-transfer verification…</p>
   const recheck = () => {
     recheckTransfer()
     void read.refetch()
@@ -788,13 +799,16 @@ function FullTransferVerification({ account, scope, status, recheckTransfer }: S
   if (read.isError)
     return <FullVerificationFailure error={read.error} hasFullReturn={returnId !== null} recheck={recheck} />
   const projection = read.data
-  if (!matchesCurrentProjection(projection, status, returnId))
+  if (!matchesCurrentFullBuildVerification(projection, status))
     return <FullVerificationNotice message="The Build return or its checks changed." recheck={recheck} />
   return (
     <>
       <section aria-label="Current full-transfer verification">
         <h4>Current full-transfer verification</h4>
         <FullVerificationState status={projection} />
+        <button type="button" className="text-button" onClick={recheck}>
+          Refresh verification status
+        </button>
         {returnId && projection.sourceTarget && (
           <CopyBuildText
             name="Full-transfer reviewer link"
@@ -806,23 +820,6 @@ function FullTransferVerification({ account, scope, status, recheckTransfer }: S
       </section>
       <FullVerificationHistory status={projection} />
     </>
-  )
-}
-
-function matchesCurrentProjection(
-  projection: FullVerificationStatus,
-  status: BuildTransferStatus,
-  returnId: string | null,
-) {
-  if (projection.currentReturnId !== returnId || projection.revision < status.revision) return false
-  const { sourceTarget: target } = projection
-  if (!target) return true
-  const { currentReturn } = status
-  return (
-    currentReturn !== null &&
-    target.candidateSha === currentReturn.candidateSha &&
-    target.mergeSha === currentReturn.mergeSha &&
-    target.pullRequestNumber === (currentReturn.pullRequestNumber ?? null)
   )
 }
 

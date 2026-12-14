@@ -1997,55 +1997,53 @@ for (const { caseName, suffix, role, allowed } of [
   { caseName: 'editor with a refused exact link', suffix: EXACT_EXPLORE_SUFFIX, role: 'editor', allowed: false },
   { caseName: 'editor with an accessible exact version', suffix: EXACT_EXPLORE_SUFFIX, role: 'editor', allowed: true },
 ] as const) {
-  test('Explore Back keeps the call within reach for ' + caseName + ' @phone', async ({ context }, info) => {
-    await serve(context)
-    const page = await signedInTab(context, DAVIDE)
-    await initiallyReady(page, APP + '/work?work=lost&projects=two')
-    const address = '/p/' + SECOND_PROJECT + '/studio/explore' + suffix
-    const readsSession = suffix !== '' && role === 'editor' && process.env.VITE_SOPHIA_MANAGED_EXPLORE === '1'
-    const showsVersion = allowed && readsSession
-    await openExploreHistoryEntry(page, address, role, allowed)
-    const workspace = page.getByRole('complementary', { name: 'Explore workspace' })
-    const refusal = readsSession ? 'This Explore session is unavailable.' : 'This Explore version is unavailable.'
-    const destination = showsVersion
-      ? workspace.getByRole('region', { name: 'Prototype version 1', exact: true })
-      : workspace.getByText(refusal, { exact: true })
-    await expect(destination).toBeVisible()
+  for (const width of [390, 720, 721, 820, 920, 921, 1280]) {
+    test(`Explore Back keeps the call within reach for ${caseName} at ${width}px @phone`, async ({ context }) => {
+      await serve(context)
+      const page = await signedInTab(context, DAVIDE)
+      await initiallyReady(page, APP + '/work?work=lost&projects=two')
+      const address = '/p/' + SECOND_PROJECT + '/studio/explore' + suffix
+      const readsSession = suffix !== '' && role === 'editor' && process.env.VITE_SOPHIA_MANAGED_EXPLORE === '1'
+      const showsVersion = allowed && readsSession
+      await openExploreHistoryEntry(page, address, role, allowed)
+      const workspace = page.getByRole('complementary', { name: 'Explore workspace' })
+      const refusal = readsSession ? 'This Explore session is unavailable.' : 'This Explore version is unavailable.'
+      const destination = showsVersion
+        ? workspace.getByRole('region', { name: 'Prototype version 1', exact: true })
+        : workspace.getByText(refusal, { exact: true })
+      await expect(destination).toBeVisible()
 
-    await page.locator('.topbar:visible').getByRole('button', { name: 'Work', exact: true }).click()
-    await openFromPlaces(page, 'Fixture project', WORK_PROJECT)
-    const dock = page.getByRole('navigation', { name: 'Room controls' })
-    await dock.getByRole('button', { name: /^Join the room/ }).click()
-    await expect(dock.getByRole('button', { name: 'Leave the room' })).toBeVisible()
-    const joins = await roomTokens(page)
-    expect(joins).toBe(1)
+      await page.locator('.topbar:visible').getByRole('button', { name: 'Work', exact: true }).click()
+      await openFromPlaces(page, 'Fixture project', WORK_PROJECT)
+      const dock = page.getByRole('navigation', { name: 'Room controls' })
+      await dock.getByRole('button', { name: /^Join the room/ }).click()
+      await expect(dock.getByRole('button', { name: 'Leave the room' })).toBeVisible()
+      const joins = await roomTokens(page)
+      expect(joins).toBe(1)
 
-    await page.goBack()
-    await expect(page.locator('.places .room-pill')).toContainText('In Fixture project')
-    await page.goBack()
-    await expect(page).toHaveURL((url) => url.pathname === address)
-    await expect(page.locator('h1.project-name:visible')).toContainText('Research notes')
-    await expect(destination).toBeVisible()
-    if (!showsVersion) {
-      await expect(workspace.getByRole('region', { name: /^Prototype version/ })).toHaveCount(0)
-      await expect(workspace.getByRole('button', { name: /^Approve/ })).toHaveCount(0)
-    }
-    await expect(workspace.getByRole('button', { name: 'Open in Build', exact: true })).toHaveCount(0)
+      await page.goBack()
+      await expect(page.locator('.places .room-pill')).toContainText('In Fixture project')
+      await page.goBack()
+      await expect(page).toHaveURL((url) => url.pathname === address)
+      await expect(page.locator('h1.project-name:visible')).toContainText('Research notes')
+      await expect(destination).toBeVisible()
+      if (!showsVersion) {
+        await expect(workspace.getByRole('region', { name: /^Prototype version/ })).toHaveCount(0)
+        await expect(workspace.getByRole('button', { name: /^Approve/ })).toHaveCount(0)
+      }
+      await expect(workspace.getByRole('button', { name: 'Open in Build', exact: true })).toHaveCount(0)
 
-    for (const width of [390, 720, 721, 820, 920, 921, 1280]) {
-      await test.step('One reachable keyboard and pointer target at ' + String(width) + ' px', async () => {
-        await checkExploreCallControls(page, workspace, width)
-        await page.screenshot({ path: info.outputPath(`explore-back-${width}.png`), animations: 'disabled' })
-      })
-    }
-    await checkExploreCallControls(page, workspace, 390)
-    await page.getByRole('button', { name: 'Leave the room', exact: true }).tap()
-    await expect(shownToast(page)).toContainText('You left Fixture project.')
-    await expect(page.getByRole('button', { name: 'Leave the room', exact: true })).toHaveCount(0)
-    await expect(destination).toBeVisible()
-    await checkExploreRequests(page, readsSession, showsVersion)
-    expect(await roomTokens(page)).toBe(joins)
-  })
+      // Exercise the return from header to phone controls on the same call before leaving.
+      if (width === 390) await checkExploreCallControls(page, workspace, 1280)
+      await checkExploreCallControls(page, workspace, width)
+      await page.getByRole('button', { name: 'Leave the room', exact: true }).tap()
+      await expect(shownToast(page)).toContainText('You left Fixture project.')
+      await expect(page.getByRole('button', { name: 'Leave the room', exact: true })).toHaveCount(0)
+      await expect(destination).toBeVisible()
+      await checkExploreRequests(page, readsSession, showsVersion)
+      expect(await roomTokens(page)).toBe(joins)
+    })
+  }
 }
 
 test('places · Leave pressed in the bar keeps «You left …», with nothing to press (call-ends-on-open.md)', async ({

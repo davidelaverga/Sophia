@@ -751,6 +751,30 @@ function fullVerificationStatus(value: unknown, transfer: BuildTransfer) {
 
 export type FullVerificationStatus = ReturnType<typeof fullVerificationStatus>
 
+export function matchesCurrentFullBuildVerification(projection: FullVerificationStatus, status: BuildTransferStatus) {
+  const { currentReturn, currentReturnScope } = status
+  const returnId = currentReturnScope === 'full_transfer' && currentReturn ? currentReturn.id : null
+  if (projection.currentReturnId !== returnId || projection.revision < status.revision) return false
+  const { sourceTarget: target } = projection
+  if (!target) return true
+  return (
+    currentReturn !== null &&
+    target.candidateSha === currentReturn.candidateSha &&
+    target.mergeSha === currentReturn.mergeSha &&
+    target.pullRequestNumber === (currentReturn.pullRequestNumber ?? null) &&
+    matchesReportedDeployment(currentReturn, projection.appTarget?.release)
+  )
+}
+
+function matchesReportedDeployment(currentReturn: BuildEvidence, release: FullVerificationRelease | undefined) {
+  if (!release) return true
+  const { deployedSha, deploymentReference } = currentReturn
+  return (
+    (deployedSha === undefined || deployedSha === release.identity.deployedSha) &&
+    (deploymentReference === undefined || deploymentReference === release.identity.deploymentReference)
+  )
+}
+
 export function getFullBuildVerification(scope: BuildScope, transfer: BuildTransfer, signal: AbortSignal) {
   return callApi(
     `${transferPath(scope, transfer.id)}/verification`,

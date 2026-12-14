@@ -241,7 +241,7 @@ test('call keys, byte clamps and links', () => {
   assert.deepEqual(linksOf('[a](https://x.org/1) [b](http://x.org/2) [c](https://x.org/1) [d](ftp://x.org)'), ['https://x.org/1', 'http://x.org/2'])
 })
 
-test('a model call is reserved at its worst case and settled at its reported usage', () => {
+test('a model estimate includes the full output ceiling and uses the highest input price', () => {
   const prices = { input: 2, cacheRead: 0.1, cacheWrite: 2.5, output: 10 }
   const options = { provider: 'openai-research', model: 'gpt-6.1-sol', system: 's'.repeat(2998), messages: [], tools: [] }
   const estimate = estimateCallUsd(options, prices, 16000)
@@ -249,7 +249,7 @@ test('a model call is reserved at its worst case and settled at its reported usa
   assert.equal(estimateCallUsd({ ...options, maxTokens: 8000 }, prices, 16000) < estimate, true, 'a smaller cap reserves less')
   assert.equal(costOfUsage({ inputTokens: 1000, outputTokens: 500, cacheReadTokens: 10000, cacheWriteTokens: 2000 }, prices), (1000 * 2 + 10000 * 0.1 + 2000 * 2.5 + 500 * 10) / 1e6)
   assert.equal(costOfUsage({ inputTokens: 1000, outputTokens: 500 }, prices), (1000 * 2 + 500 * 10) / 1e6, 'absent cache counters are zero')
-  // M03-RF-0010: whatever share of the input is written to the cache, the call stays within what it reserved.
+  // M03-RF-0010: charge the heuristic input count at the cache-write price when that is the highest rate.
   const sent = Math.ceil(JSON.stringify([options.system, options.messages, options.tools]).length / 3)
   assert.ok(estimate >= costOfUsage({ inputTokens: 0, outputTokens: 16000, cacheWriteTokens: sent }, prices), 'all of it written to the cache')
   // Text the tokenizer packs less densely than English prose is counted a token a character, not one per three.

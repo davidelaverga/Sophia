@@ -1,0 +1,455 @@
+{
+  "id": "A107",
+  "goal": "CF-LIVE-04C",
+  "title": "Signed owner selection and explicit live OpenAI Work Ask",
+  "why": [
+    "The signed owner sees the safe scope, terms and current selection for this project. Client-supplied funding, credentials and executor fields are refused.",
+    "The live Ask owns a separate route and one explicit request key. Team, ordinary Work and test simulation retain their existing routes."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/CreativeFlowLiveResourceBinding",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "provider": {
+            "type": "string",
+            "enum": ["openai"]
+          },
+          "organization": {
+            "type": "string",
+            "pattern": "^org[-_][a-zA-Z0-9_-]{1,100}$"
+          },
+          "providerProject": {
+            "type": "string",
+            "pattern": "^proj[-_][a-zA-Z0-9_-]{1,100}$"
+          },
+          "payer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "model": {
+            "type": "string",
+            "const": "gpt-6-luna"
+          },
+          "allowedTools": {
+            "type": "array",
+            "maxItems": 0,
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": ["eligible", "unknown", "expired", "revoked"]
+          },
+          "fundingEvidence": {
+            "type": "string",
+            "enum": ["verified_no_cash", "unknown"]
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "capMicros": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 150000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "resourceId",
+          "provider",
+          "organization",
+          "providerProject",
+          "payer",
+          "model",
+          "allowedTools",
+          "status",
+          "fundingEvidence",
+          "expiresAt",
+          "capMicros"
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/CreativeFlowLiveResourceView",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "live"
+          },
+          "projectId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "selectionRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}:(0|[1-9][0-9]{0,18})$"
+          },
+          "connectedResourceId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreativeFlowLiveResourceBinding"
+            }
+          }
+        },
+        "required": ["mode", "projectId", "selectionRevision", "connectedResourceId", "resources"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/CreativeFlowLiveAsk",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "resourceId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "selectionRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}:(0|[1-9][0-9]{0,18})$"
+          }
+        },
+        "required": ["text", "resourceId", "selectionRevision"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1creative-flow-live-resources",
+      "value": {
+        "get": {
+          "operationId": "readCreativeFlowLiveResources",
+          "summary": "Inspect live OpenAI bindings owned for this project",
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Current owner-scoped live projection",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CreativeFlowLiveResourceView"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Authentication required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "The actor cannot use this live Work scope",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "The live Work route is disabled",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Invalid request",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Live Work is unavailable or the outcome is unconfirmed",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "put": {
+          "operationId": "changeCreativeFlowLiveResource",
+          "summary": "Connect, switch or revoke an existing eligible live OpenAI binding",
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreativeFlowResourceChange"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Current owner-scoped live projection",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CreativeFlowLiveResourceView"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Authentication required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "The actor cannot use this live Work scope",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "The live Work route is disabled",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Current live authority, selection or request key was refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Invalid request",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Live Work is unavailable or the outcome is unconfirmed",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1conversations~1{conversationId}~1creative-flow-live-ask",
+      "value": {
+        "post": {
+          "operationId": "sendCreativeFlowLiveAsk",
+          "summary": "Explicitly ask Sophia through the observed live OpenAI binding",
+          "description": "The server confirms current owner, grant, funding and selection authority. A successful response saves the question and admits one private reply under the request key. It is not a provider receipt.",
+          "parameters": [
+            {
+              "name": "conversationId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreativeFlowLiveAsk"
+                }
+              }
+            }
+          },
+          "responses": {
+            "202": {
+              "description": "Saved Work question and private reply admission",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ConversationMessageSent"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Authentication required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "The actor cannot use this live Work scope",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "The live Work route is disabled",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Current live authority, selection or request key was refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Invalid request",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Live Work is unavailable or the outcome is unconfirmed",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

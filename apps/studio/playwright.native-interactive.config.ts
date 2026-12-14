@@ -20,6 +20,7 @@ export default defineConfig({
       ...defaults,
       VITE_SOPHIA_MANAGED_EXPLORE: '1',
       VITE_SOPHIA_NATIVE_INTERACTIVE: on ? '1' : '',
+      VITE_SOPHIA_CREATIVE_FLOW_RESEARCH_EXPLORE: on ? '1' : '',
       VITE_SOPHIA_PREVIEW_ORIGIN: 'https://finch-preview.invalid',
     },
   })),

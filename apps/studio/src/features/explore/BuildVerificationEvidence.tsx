@@ -360,7 +360,7 @@ export function FullVerificationState({ status }: { status: FullVerificationStat
   const release = status.appTarget?.release
   return (
     <>
-      <p role="status">{app ? 'Verified in app' : fullHeadline(status)}</p>
+      <p role="status">{app ? 'Recorded checks match the current deployment' : fullHeadline(status)}</p>
       {app && (
         <p>
           App check observed <ObservationTime value={app.evidence.observedAt} />

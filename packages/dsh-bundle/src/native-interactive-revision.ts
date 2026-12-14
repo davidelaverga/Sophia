@@ -192,15 +192,19 @@ const textOutput = {
   render: (_args: unknown, value: string) => [{ type: 'text' as const, text: value }],
 }
 
+export const revisionInputSchema = {
+  name: INTERACTIVE_TOOL,
+  description: 'List the released Finch Brief and exact B1 files and read the saved feedback. Supply a listed source ID to read its exact passage.',
+  parameters: {
+    sourceId: { type: 'string', description: 'Omit to list the released source IDs and read saved feedback.' },
+    offset: { type: 'integer', description: 'Continue from the previous page’s next offset.' },
+    limit: { type: 'integer', description: 'Maximum characters on the returned page, from 1 to 6000.' },
+  },
+} as const
+
 export function revisionInputTool(transport: Transport, localScope: Scope) {
   return defineTool({
-    name: INTERACTIVE_TOOL,
-    description: 'List the released Finch Brief and exact B1 files and read the saved feedback. Supply a listed source ID to read its exact passage.',
-    parameters: {
-      sourceId: { type: 'string', description: 'Omit to list the released source IDs and read saved feedback.' },
-      offset: { type: 'integer', description: 'Continue from the previous page’s next offset.' },
-      limit: { type: 'integer', description: 'Maximum characters on the returned page, from 1 to 6000.' },
-    },
+    ...revisionInputSchema,
     output: textOutput,
     async execute(args, exec) {
       const scope = localScope(exec)
@@ -270,11 +274,15 @@ async function verifiedRevisionInputs(
   return { context, behaviorContract, testVectors }
 }
 
+export const revisionResultSchema = {
+  name: REVISION_RESULT_TOOL,
+  description: 'Finish the native Finch B2 turn by retaining one standalone child of the admitted B1.',
+  parameters: FINCH_RESULT_PARAMETERS,
+} as const
+
 export function revisionResultTool(transport: Transport, claim: Scope) {
   return defineTool({
-    name: REVISION_RESULT_TOOL,
-    description: 'Finish the native Finch B2 turn by retaining one standalone child of the admitted B1.',
-    parameters: FINCH_RESULT_PARAMETERS,
+    ...revisionResultSchema,
     output: textOutput,
     async execute(args, exec) {
       const scope = claim(exec)

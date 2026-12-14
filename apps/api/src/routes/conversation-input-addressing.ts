@@ -24,6 +24,9 @@ import { contentsSchema, settleSourceBoundWork, SOURCE_BOUND_WORK_SCHEMA } from 
 import type { ProjectGitHubContents } from '../project-github-contents.ts'
 import { namesOf } from './profile.ts'
 import { idempotencyHeader, projectParams, UUID_PATTERN } from './schemas.ts'
+import { localWorkResearchRoutes } from './work-research.ts'
+
+const localResearchRequested = () => process.env['SOPHIA_LOCAL_CREATIVE_FLOW']?.trim() === 'finch-v1'
 
 export const CONVERSATION_INPUT_ADDRESSING_SCHEMA = `SELECT
   to_regprocedure('sophia.start_conversation_addressed_input(uuid,text,text,text,text,text,jsonb)') IS NOT NULL
@@ -100,6 +103,8 @@ export function conversationInputAddressingRoutes(
     await addressingInstalled()
     if (versionId !== undefined) await artifactVersionInstalled()
   }
+  if (!replayOnly && sourceBoundWork && simulateKnowledge && localResearchRequested())
+    localWorkResearchRoutes(app, pool, installed)
   registerArtifactVersionRead(app, pool, artifactVersionInstalled)
   const observe = observeInputs && !replayOnly ? savedInputObserver(pool) : undefined
   registerAddressedStart(app, pool, installed, { observe, replayOnly })

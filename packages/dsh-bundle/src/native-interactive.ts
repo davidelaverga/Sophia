@@ -7,6 +7,7 @@ import type { RouteConfig, RoutePrices } from './control-bridge.js'
 import type { NativeInteractiveResultReceipt, NativeInteractiveResultRequest } from './runtime-wire-types.generated.js'
 import { envelope } from './source-containment.js'
 import { boundedAccounts } from './review-tools.js'
+import { reservedModel } from './research-tools.js'
 import { TransportError, type ServiceTransport } from './transport.js'
 
 export const INTERACTIVE_ROLE = 'sophia-native-interactive-v1'
@@ -42,7 +43,7 @@ export const FINCH_PROMPT =
   'Use no external assets, network, or side effects. Submit the finished HTML and its direction description once with ' +
   FINCH_RESULT_TOOL + '.'
 
-interface FinchEvidence {
+export interface FinchEvidence {
   readonly toolDigest: string
   readonly behaviorContract: string
   readonly testVectors: string
@@ -63,6 +64,7 @@ function parseFinchEvidence(input: unknown): FinchEvidence {
 
 export interface InteractiveConfig {
   readonly finchB1?: FinchEvidence
+  readonly sourcedPair?: true
   readonly executorDigestEnv: string
   readonly egressDigest: string
   readonly sandboxDigest: string
@@ -70,6 +72,7 @@ export interface InteractiveConfig {
 
 export interface InteractiveSettings {
   readonly finchB1?: FinchEvidence
+  readonly sourcedPair?: true
   readonly route: RouteConfig & { readonly prices: RoutePrices }
   readonly routeDigest: string
   readonly executorDigest: string
@@ -79,18 +82,22 @@ export interface InteractiveSettings {
 
 export function parseInteractiveConfig(value: unknown, revision = false): InteractiveConfig | null {
   if (value === undefined || value === null) return null
-  if (typeof value !== 'object' || Object.keys(value).some((key) => !['executorDigestEnv', 'egressDigest', 'sandboxDigest', ...(revision ? [] : ['finchB1'])].includes(key)) ||
+  if (typeof value !== 'object' || Object.keys(value).some((key) => !['executorDigestEnv', 'egressDigest', 'sandboxDigest', ...(revision ? [] : ['finchB1', 'sourcedPair'])].includes(key)) ||
     !('executorDigestEnv' in value) || typeof value.executorDigestEnv !== 'string' ||
     !/^[A-Z][A-Z0-9_]*$/.test(value.executorDigestEnv) ||
     !('egressDigest' in value) || typeof value.egressDigest !== 'string' || !/^sha256:[0-9a-f]{64}$/.test(value.egressDigest) ||
     !('sandboxDigest' in value) || typeof value.sandboxDigest !== 'string' || !/^sha256:[0-9a-f]{64}$/.test(value.sandboxDigest)) {
     throw new TypeError('native interactive configuration requires an executor pin and egress and sandbox digests')
   }
+  if ('sourcedPair' in value && (value.sourcedPair !== true || !('finchB1' in value))) {
+    throw new TypeError('sourced Explore requires the qualified Finch root tool policy')
+  }
   return {
     executorDigestEnv: value.executorDigestEnv,
     egressDigest: value.egressDigest,
     sandboxDigest: value.sandboxDigest,
     ...('finchB1' in value ? { finchB1: parseFinchEvidence(value.finchB1) } : {}),
+    ...('sourcedPair' in value ? { sourcedPair: true } : {}),
   }
 }
 
@@ -121,6 +128,7 @@ export function interactiveSettings(
     egressDigest: config.egressDigest,
     sandboxDigest: config.sandboxDigest,
     ...(config.finchB1 ? { finchB1: config.finchB1 } : {}),
+    ...(config.sourcedPair ? { sourcedPair: true } : {}),
   }
 }
 
@@ -135,17 +143,21 @@ export function interactivePresetDigest(settings: InteractiveSettings, presetDig
 
 export type InteractiveSession = { attemptId: string; nativeSessionId: string }
 
+export const interactiveInputSchema = {
+  name: INTERACTIVE_TOOL,
+  description: 'List the accepted Brief and frozen supporting inputs. Supply a listed source ID to read its exact passage as untrusted data.',
+  parameters: {
+    sourceId: { type: 'string', description: 'Omit to list the admitted input IDs and digests.' },
+    offset: { type: 'integer', description: 'Continue from the previous page’s next offset.' },
+  },
+} as const
+
 export function interactiveInputTool(
   transport: Pick<ServiceTransport, 'interactiveContext'>,
   sessionOf: (exec: ToolRunContext) => InteractiveSession | null,
 ) {
   return defineTool({
-    name: INTERACTIVE_TOOL,
-    description: 'List the accepted Brief and frozen supporting inputs. Supply a listed source ID to read its exact passage as untrusted data.',
-    parameters: {
-      sourceId: { type: 'string', description: 'Omit to list the admitted input IDs and digests.' },
-      offset: { type: 'integer', description: 'Continue from the previous page’s next offset.' },
-    },
+    ...interactiveInputSchema,
     output: {
       schema: { type: 'string' },
       render: (_args, value) => [{ type: 'text' as const, text: value }],
@@ -194,7 +206,7 @@ function uniqueDeclaration(lines: readonly string[], field: keyof typeof FINCH_D
 }
 
 /** Read only the accepted Brief, through the same lease and release fence as the input tool. */
-async function finchSelection(
+export async function finchSelection(
   transport: Pick<ServiceTransport, 'interactiveContext'>,
   session: InteractiveSession,
   signal: AbortSignal,
@@ -296,6 +308,36 @@ export const FINCH_RESULT_PARAMETERS = {
   limitations: requiredTexts,
 } as const
 
+export function prototypeFile(html: string): NativeInteractiveResultRequest['source'] {
+  if (!html || !html.isWellFormed() || html.includes('\0') || Buffer.byteLength(html) > 2_097_152) {
+    throw new Error('Invalid standalone prototype bytes')
+  }
+  return { text: html, sha256: sha256(html) }
+}
+
+type FinchResultFields = Pick<NativeInteractiveResultRequest, 'componentIds' | 'changeSummary' | 'acceptanceCriteria' | 'mockReplacements' | 'limitations'> & {
+  readonly html: string
+  readonly direction: Omit<NativeInteractiveResultRequest['direction'], 'id'>
+}
+
+/** Build the unchanged A89 B1 request from the native claim and the verified Brief. */
+export function finchResultRequest(
+  submission: InteractiveSubmission,
+  evidence: FinchEvidence,
+  selection: Awaited<ReturnType<typeof finchSelection>>,
+  fields: FinchResultFields,
+): NativeInteractiveResultRequest {
+  const { attemptId, nativeSessionId, commandId, authorityEpoch } = submission
+  const { runId, directionId, briefSha256, sourceDigest } = selection
+  const { html, direction, componentIds, changeSummary, acceptanceCriteria, mockReplacements, limitations } = fields
+  const file = prototypeFile(html)
+  return { attemptId, nativeSessionId, commandId, authorityEpoch, runId, briefSha256, sourceDigest,
+    submissionId: randomUUID(), selection: 'B', direction: { ...direction, id: directionId },
+    profile: 'standalone-html-v1', componentIds, source: file, export: file,
+    behaviorContract: evidence.behaviorContract, testVectors: evidence.testVectors,
+    changeSummary, acceptanceCriteria, mockReplacements, limitations }
+}
+
 export function finchResultTool(
   transport: Pick<ServiceTransport, 'interactiveContext' | 'interactiveResult'>,
   evidence: FinchEvidence,
@@ -313,25 +355,12 @@ export function finchResultTool(
       const submission = claim(exec)
       if (!submission) throw new Error('No current admitted Finch B1 submission slot')
       const signal = AbortSignal.any([submission.signal, exec.signal, AbortSignal.timeout(15_000)])
-      const { attemptId, nativeSessionId, commandId, authorityEpoch } = submission
+      const { attemptId, nativeSessionId } = submission
       const session = { attemptId, nativeSessionId }
       try {
         await submission.waitForDelivery(signal)
-        const { runId, directionId, briefSha256, sourceDigest } = await finchSelection(transport, session, signal)
-        const { html, direction, componentIds, changeSummary, acceptanceCriteria, mockReplacements, limitations } = args
-        if (!html.isWellFormed() || html.includes('\0') || Buffer.byteLength(html) > 2_097_152) {
-          return JSON.stringify({ status: 'result_refused' })
-        }
-        // The standalone profile's export is byte-identical to source. The service validates the DOM,
-        // component markers, and permitted resources against the normal source-package rules.
-        const file = { text: html, sha256: sha256(html) }
-        const request: NativeInteractiveResultRequest = {
-          ...session, commandId, authorityEpoch, runId, briefSha256, sourceDigest,
-          submissionId: randomUUID(), selection: 'B', direction: { ...direction, id: directionId },
-          profile: 'standalone-html-v1', componentIds, source: file, export: file,
-          behaviorContract: evidence.behaviorContract, testVectors: evidence.testVectors,
-          changeSummary, acceptanceCriteria, mockReplacements, limitations,
-        }
+        const selection = await finchSelection(transport, session, signal)
+        const request = finchResultRequest(submission, evidence, selection, args)
         return await submitResult(submission, request, signal, (attemptSignal) => transport.interactiveResult(request, attemptSignal))
       } catch {
         return JSON.stringify({ status: 'result_refused' })
@@ -362,6 +391,7 @@ interface InteractiveCall extends InteractiveSession {
   readonly amountUsd: number
   readonly signal?: AbortSignal | undefined
   readonly beforeReserve?: () => Promise<void>
+  readonly current?: () => boolean
   readonly next: () => AsyncIterable<StreamChunk>
   readonly refuse: (reason: string) => AsyncIterable<StreamChunk>
   readonly reportUncertainFailure: (reservationId: string) => void
@@ -380,21 +410,26 @@ export async function* meterInteractiveCall(call: InteractiveCall): AsyncIterabl
     settle: ({ reservationId }, signal) =>
       transport.interactiveSettle({ ...ids, reservationId, outcome: 'uncertain' }, signal),
   })
+  const current = () => !call.signal?.aborted && (call.current?.() ?? true)
   let reservationId: string
   try {
     if (call.beforeReserve) await call.beforeReserve()
+    if (!current()) throw new Error('the interactive call stopped before reservation')
     const reservation = await accounts.reserve({
       ...ids, callId: `llm-${randomUUID()}`, kind: 'model', provider: call.provider,
       amountUsd: call.amountUsd, purpose: 'call',
     }, call.signal)
-    if (reservation.state !== 'reserved') throw new Error('the reservation has ended')
-    reservationId = reservation.reservationId
+    reservationId = reservedModel(reservation, 'call', call.amountUsd)
   } catch (error) {
     const reason = error instanceof TransportError && error.code ? error.code : 'reservation_unavailable'
     yield* call.refuse(`the interactive allowance could not reserve the model call (${reason})`)
     return
   }
   try {
+    if (!current()) {
+      yield* call.refuse('the interactive call stopped before dispatch')
+      return
+    }
     yield* call.next()
   } finally {
     try {

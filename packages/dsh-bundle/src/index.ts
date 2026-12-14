@@ -17,6 +17,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import { ControlBridge } from './control-bridge.js'
+import { FUNDED_RESEARCH_PROVIDER, FUNDED_RESEARCH_ROUTE } from './funded-research.js'
 import { ClosureUnverifiable, executorClosure, loadedClosureInputs } from './executor-identity.js'
 import type { BridgeReadiness, RouteConfig, RoutePrices } from './control-bridge.js'
 import type { ReplyServiceSettings } from './reply-service.js'
@@ -27,6 +28,12 @@ import { INTERACTIVE_ROUTE, REVISION_ROUTE, interactiveSettings, isInteractiveRo
 import { createTavilySearch } from './source-tavily.js'
 
 export { ControlBridge } from './control-bridge.js'
+export { FundedResearchSender } from './funded-research.js'
+export type { FundedResearchPolicy, FundedResearchPrivateAccess } from './funded-research.js'
+export { FUNDED_FINCH_MODEL, FUNDED_FINCH_PROVIDER, FundedFinchSender, fundedFinchToolSchemas } from './funded-finch.js'
+export type {
+  FundedFinchCallBinding, FundedFinchDispatchRequest, FundedFinchPolicy, FundedFinchPrivateAccess, FundedFinchSettlement,
+} from './funded-finch.js'
 export { foldLog } from './session-events.js'
 export { parseCommand, ProtocolError } from './protocol.js'
 export type { RuntimeCommand, RuntimeReceipt, WorkBinding } from './protocol.js'
@@ -111,6 +118,7 @@ function parseRoutes(value: unknown): Record<string, RouteConfig> {
     const extra = Object.keys(route).filter((key) => !['provider', 'model', 'reasoningEffort', 'maxTokens', 'prices'].includes(key))
     if (extra.length > 0) throw new TypeError(`${name}: route ${id} has unknown fields ${extra.join(', ')}`)
     const { provider, model, reasoningEffort } = route
+    if (id === FUNDED_RESEARCH_ROUTE || provider === FUNDED_RESEARCH_PROVIDER) throw new TypeError(`${name}: funded Research requires an isolated runtime`)
     if (typeof provider !== 'string' || !ROUTE_PART.test(provider)) throw new TypeError(`${name}: route ${id} needs a provider`)
     if (typeof model !== 'string' || !ROUTE_PART.test(model)) throw new TypeError(`${name}: route ${id} needs a model`)
     if (reasoningEffort !== undefined && reasoningEffort !== null && (typeof reasoningEffort !== 'string' || !EFFORT.test(reasoningEffort))) {

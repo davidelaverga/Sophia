@@ -39,6 +39,7 @@ export function WorkRecipient({
   fixed,
   online,
   checking,
+  separateAskAvailable = false,
   onChoose,
   onCheck,
 }: {
@@ -48,6 +49,7 @@ export function WorkRecipient({
   fixed: boolean
   online: boolean
   checking: boolean
+  separateAskAvailable?: boolean
   onChoose: (askSophia: boolean) => void
   onCheck: () => void
 }) {
@@ -55,11 +57,7 @@ export function WorkRecipient({
   const note = useId()
   const sophia = destination.recipient === 'sophia'
   const canCheck = online && !checking && sophia && !teamOnly && readiness.state !== 'available'
-  const status = !online
-    ? 'Offline. Your draft stays here.'
-    : teamOnly && sophia
-      ? 'Sophia replies are unavailable here. Choose Message team to change the destination.'
-      : recipientStatus(sophia, readiness, checking)
+  const status = recipientStatus(sophia, readiness, { online, teamOnly, checking, separateAskAvailable })
 
   return (
     <div className="conv-destination">
@@ -87,8 +85,30 @@ export function WorkRecipient({
   )
 }
 
-function recipientStatus(sophia: boolean, readiness: WorkspaceActionReadinessV1, checking: boolean) {
+function recipientStatus(
+  sophia: boolean,
+  readiness: WorkspaceActionReadinessV1,
+  {
+    online,
+    teamOnly,
+    checking,
+    separateAskAvailable,
+  }: {
+    online: boolean
+    teamOnly: boolean
+    checking: boolean
+    separateAskAvailable: boolean
+  },
+) {
+  if (!online) return 'Offline. Your draft stays here.'
   if (!sophia) return 'Sending posts to the conversation without requesting a Sophia reply.'
+  const status = teamOnly
+    ? 'Sophia replies are unavailable here. Choose Message team to change the destination.'
+    : replyStatus(readiness, checking)
+  return separateAskAvailable ? `The send arrow uses Message Sophia. ${status}` : status
+}
+
+function replyStatus(readiness: WorkspaceActionReadinessV1, checking: boolean) {
   if (readiness.state === 'available') return 'Requests a reply from Sophia.'
   if (checking) return 'Checking whether Sophia can answer…'
   if (readiness.state === 'unavailable') return unavailableWords(readiness.reason)

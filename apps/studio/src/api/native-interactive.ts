@@ -1,4 +1,5 @@
-import type { NativeInteractivePreflight, NativeInteractiveReceipt, NativeInteractiveStart } from '@sophia/contracts'
+import type { NativeInteractivePreflight, NativeInteractiveReceipt, Operations } from '@sophia/contracts'
+import { parseSourcedExploreEligibility } from '@sophia/contracts/validate'
 import { callApi } from './client.ts'
 import { exactly, list, problemsOf, record, text, whole, type Check } from './shape.ts'
 
@@ -81,8 +82,17 @@ const path = (projectId: string) => `/api/v1/projects/${projectId}/native-intera
 export const readInteractiveTerms = ({ projectId, token }: Scope, signal: AbortSignal) =>
   callApi(`${path(projectId)}/preflight`, { method: 'GET', memberRead: true, token, signal }, parseInteractivePreflight)
 
-export const startInteractive = ({ projectId, token }: Scope, key: string, body: NativeInteractiveStart) =>
-  callApi(path(projectId), { token, key, body }, parseInteractiveReceipt)
+export const startInteractive = (
+  { projectId, token }: Scope,
+  key: string,
+  body: Operations['startNativeInteractive']['request'],
+) => callApi(path(projectId), { token, key, body }, parseInteractiveReceipt)
+
+export const readSourcedEligibility = (
+  { projectId, token }: Scope,
+  body: Operations['readSourcedExploreEligibility']['request'],
+  signal: AbortSignal,
+) => callApi(`${path(projectId)}/sourced-eligibility`, { token, body, signal }, parseSourcedExploreEligibility)
 
 export const readInteractiveReceipt = ({ projectId, token }: Scope, id: string, signal: AbortSignal) =>
   callApi(`${path(projectId)}/${id}`, { method: 'GET', memberRead: true, token, signal }, parseInteractiveReceipt)
