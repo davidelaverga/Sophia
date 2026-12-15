@@ -27,6 +27,8 @@ interface PanelProps {
   open: Panel | null
   /** The corner toggle that opened the panel, or last swapped it: closing hands the focus back to it. */
   opener: Panel | null
+  /** «Write to Sophia» presses, counted: each sends the focus to her way in (useAimFocus). */
+  aim?: number
   /** A tab inside the panel, its Close or Esc. */
   onOpen: (panel: Panel | null) => void
   onClose?: () => void
@@ -56,8 +58,9 @@ function openingTarget(open: Panel, root: HTMLElement | null): HTMLElement | nul
 
 /**
  * Opening moves focus in: to the message bar where a keyboard is at hand, else to the tab (no keyboard jumps up on a
- * phone, and Chat with Sophia is never focused for a stray Space to press). Closing hands it back to the corner toggle
- * that opened the panel, or last swapped it, also after another tab was chosen inside (focusStep).
+ * phone, and Chat with Sophia is never focused by an opening, for a stray Space to press: only «Write to Sophia», a
+ * press toward her, puts the focus there, useAimFocus). Closing hands it back to the corner toggle that opened the
+ * panel, or last swapped it, also after another tab was chosen inside (focusStep).
  */
 function usePanelFocus(open: Panel | null, opener: Panel | null, panel: RefObject<HTMLElement | null>) {
   const previous = useRef(open)
@@ -73,6 +76,21 @@ function usePanelFocus(open: Panel | null, opener: Panel | null, panel: RefObjec
         : document.querySelector<HTMLElement>(`.panel-toggles [data-panel="${move.back}"]`)
     target?.focus({ preventScroll: true })
   }, [open, panel])
+}
+
+/**
+ * After each «Write to Sophia» press, the focus goes to her way in (Join in text to chat with Sophia), whether the press
+ * opened the chat or found it open (write-to-sophia-focus.md). Declared after usePanelFocus, it runs after the opening's
+ * own focus and wins. Where there is no way in to press (in her conversation already, or the room not ready), the focus
+ * stays where it was. The count at mount is taken as seen, so a panel mounted again moves nothing.
+ */
+function useAimFocus(aim: number, panel: RefObject<HTMLElement | null>) {
+  const seen = useRef(aim)
+  useEffect(() => {
+    if (aim === seen.current) return
+    seen.current = aim
+    panel.current?.querySelector<HTMLElement>('[data-sophia-way]:not(:disabled)')?.focus({ preventScroll: true })
+  }, [aim, panel])
 }
 
 /**
@@ -117,11 +135,12 @@ function usePanelTop(open: Panel | null, top: RefObject<HTMLElement | null>) {
   }, [open, top])
 }
 
-export function SidePanel({ open, opener, onOpen, onClose, chat, people, brief, call, note }: PanelProps) {
+export function SidePanel({ open, opener, aim = 0, onOpen, onClose, chat, people, brief, call, note }: PanelProps) {
   const body: Record<Panel, ReactNode> = { chat, people, brief }
   const panel = useRef<HTMLElement>(null)
   const top = useRef<HTMLDivElement>(null)
   usePanelFocus(open, opener, panel)
+  useAimFocus(aim, panel)
   useEscFromNowhere(open, onOpen)
   usePanelTop(open, top)
   return (
