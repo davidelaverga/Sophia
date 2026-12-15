@@ -487,7 +487,7 @@ test('sign out · one that fails says so, the person still in; Try again signs o
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   // The browser's storage refuses to let the session go while the root says so: the sign-out fails, the session stays.
   await page.evaluate((key) => {
@@ -624,7 +624,7 @@ test('browser-account · navigating to Work stores the flag under the subject, a
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE, { [OTHER_PART]: '{}' })
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   // Navigate to Work via shortcut: Places writes `last = work` under the subject.
   await page.keyboard.press('w')
@@ -740,7 +740,7 @@ test('browser-account · viewer-state lens restores under same subject after ema
     JSON.stringify({ lens: 'explore', drafts: {} }),
   ] as const)
   // Navigate to the project's studio: the lens should restore from the seeded state.
-  await page.goto(`${APP}/p/${WORK_PROJECT}/studio?work=lost`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/studio?work=lost`)
   await expect(account(page)).toBeVisible()
   await expect(page.locator('#lens-explore[aria-selected="true"]')).toBeVisible()
   // Davide changes address: same subject, the lens stays.
@@ -795,7 +795,7 @@ test('browser-account · pending Send survives USER_UPDATED: sent message appear
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE, { [OTHER_PART]: '{}' })
-  await page.goto(`${APP}/p/${WORK_PROJECT}/conversations?work=lost`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/conversations?work=lost`)
   const list = page.locator('section[aria-label="All conversations"]')
   await expect(list).toBeVisible()
   // Open the first conversation (reading): its newest page has 6 messages.
@@ -861,7 +861,7 @@ test('browser-account · another account at the same address sends its own Unarc
     return route.fulfill({ json: { projectId: WORK_PROJECT, archived: false, cursor: '2' } })
   })
   const page = await signedInTab(context, DAVIDE, { [OTHER_PART]: '{}' })
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   const work = page.locator('[data-place-view="work"]')
   const unarchive = async () => {
@@ -922,7 +922,7 @@ test('browser-account · at Home the palette and the index know the places’ ke
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/`)
+  await initiallyReady(page, `${APP}/`)
   await expect(account(page)).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
   const palette = page.getByRole('dialog', { name: 'Commands' })
@@ -1463,7 +1463,7 @@ test('legal · a sign-out in another tab forgets the views’ unsent words here 
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   const key = viewerKeyOf(DAVIDE.id, WORK_PROJECT)
   await page.evaluate(
@@ -1492,7 +1492,7 @@ test('seam · signed out in another tab: the sign-in says so politely, once, and
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   await anotherTab(context, null)
   await expect(emailField(page)).toBeVisible()
@@ -1558,7 +1558,7 @@ test('seam · an open tab’s refresh refused for another cause: its sign-in end
   // A refresh token used twice: an earlier refresh's answer was lost on the way, and the client tried the old token.
   refusedWith.set(context, 'refresh_token_already_used')
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   await tokenRunsOut(page, DAVIDE)
   await expect(emailField(page)).toBeVisible()
