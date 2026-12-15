@@ -148,9 +148,9 @@ jobs:
         if: always() && steps.postgres.outputs.container != ''
         env:
           POSTGRES_CONTAINER: ${{ steps.postgres.outputs.container }}
-          REPORT_POSTGRES_LOGS: ${{ failure() || cancelled() }}
+          JOB_STATUS: ${{ job.status }}
         run: |
-          if [ "$REPORT_POSTGRES_LOGS" = true ]; then
+          if [ "$JOB_STATUS" != success ]; then
             docker logs "$POSTGRES_CONTAINER" || echo '::warning::Could not read the PostgreSQL logs'
           fi
           docker rm --force --volumes "$POSTGRES_CONTAINER"
