@@ -161,4 +161,10 @@ Changed files: Studio only.
   raises the notice the room page still has: the person steps down to Viewer once Marco is an admin («… is now a
   viewer.»). In the desktop app's pane, that toast held for 10 s under the pointer with its line paused, and went once
   the pointer left.
+- CI on `72e092216`: both toast checks failed at their last line, `not.toContainText` on a toast that wasn't there. The
+  role notice's toast is taken off the page as it goes (the pane's check above found none), so the checks now expect no
+  toast at all (`toHaveCount(0)`).
+- Codex's P2 4906832762 (a lock read taken before a stop and answered after it adds the stopped share back, so the
+  space stays hidden until the next round or a reload) goes to the follow-up list, by Luis's rule for P2s after the
+  P1s are answered. It fails closed: the space is hidden longer, never shown during a share.
 
