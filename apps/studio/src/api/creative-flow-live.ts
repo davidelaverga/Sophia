@@ -70,16 +70,37 @@ export function sameLiveSelection(a: LiveSelection | null, b: LiveSelection): bo
 }
 
 export class LiveAskRefusal extends ApiError {
-  constructor(status: number, code: string, message: string, retry: ApiError['retry'] = 'never') {
-    super(status, code, message, retry)
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    retry: ApiError['retry'] = 'never',
+    unstructuredHttp = false,
+  ) {
+    super(status, code, message, retry, { unstructuredHttp })
   }
 }
 
 const changed = () =>
   new LiveAskRefusal(409, 'stale_revision', 'The live OpenAI binding changed. Your draft is still here.')
 
-async function checkSelection(scope: LiveResourceScope, selection: LiveSelection, signal?: AbortSignal) {
-  if (selection.projectId !== scope.projectId) throw changed()
+interface LiveAskIntent {
+  text: string
+  selection: LiveSelection
+  held?: boolean
+  signal?: AbortSignal
+}
+
+async function checkAskIntent(scope: LiveResourceScope, { selection, held, signal }: LiveAskIntent) {
+  const sameProject = selection.projectId === scope.projectId
+  if (held) {
+    // Only the signed endpoint can settle the held request. A local cancellation leaves its outcome unknown.
+    if (!sameProject || signal?.aborted)
+      throw new LiveAskRefusal(503, 'projection_unavailable', 'Live Work access couldn’t be confirmed.')
+    return
+  }
+  if (!sameProject) throw changed()
+  if (signal?.aborted) throw cancelled()
   const view = await readLiveResources(scope, signal).catch(() => {
     throw new LiveAskRefusal(
       503,
@@ -88,23 +109,19 @@ async function checkSelection(scope: LiveResourceScope, selection: LiveSelection
     )
   })
   if (!sameLiveSelection(eligibleLiveSelection(view), selection)) throw changed()
+  if (signal?.aborted) throw cancelled()
 }
+
+const cancelled = () =>
+  new LiveAskRefusal(409, 'invalid_state', 'The live Ask was cancelled. Your draft is still here.')
 
 export async function sendLiveAsk(
   scope: LiveResourceScope,
   conversationId: string,
   key: string,
-  intent: { text: string; selection: LiveSelection; held?: boolean; signal?: AbortSignal },
+  intent: LiveAskIntent,
 ) {
-  try {
-    await checkSelection(scope, intent.selection, intent.signal)
-    intent.signal?.throwIfAborted()
-  } catch (error: unknown) {
-    // A failed preflight says nothing about an earlier unanswered POST with the same key.
-    if (intent.held) throw new LiveAskRefusal(503, 'projection_unavailable', 'Live Work access couldn’t be confirmed.')
-    if (error instanceof LiveAskRefusal) throw error
-    throw new LiveAskRefusal(409, 'invalid_state', 'The live Ask was cancelled. Your draft is still here.')
-  }
+  await checkAskIntent(scope, intent)
   const { resourceId, selectionRevision } = intent.selection
   const body: CreativeFlowLiveAsk = { text: intent.text, resourceId, selectionRevision }
   const route = `/api/v1/conversations/${encodeURIComponent(conversationId)}/creative-flow-live-ask` as const
@@ -131,6 +148,7 @@ export async function sendLiveAsk(
       error.code,
       'Live Ask couldn’t be admitted. Your draft is still here.',
       error.retry,
+      error.unstructuredHttp,
     )
   }
 }

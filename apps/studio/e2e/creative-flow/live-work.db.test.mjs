@@ -322,7 +322,7 @@ async function connectFromResources(page, projectUrl, resource) {
 }
 
 /** @param {import('@playwright/test').Page} page */
-async function askAndRecover(page, path) {
+async function askAndLoseReceipt(page) {
   /** @type {PromiseWithResolvers<{ status: number, body: unknown, key: string | undefined, ask: unknown }>} */
   const delivered = Promise.withResolvers()
   const routePattern = '**/creative-flow-live-ask'
@@ -356,23 +356,73 @@ async function askAndRecover(page, path) {
   await page.unroute(routePattern)
   await expect(page.getByRole('button', { name: 'Retry live OpenAI Ask' })).toBeEnabled()
   await expect(page.getByText(liveDraftDescription)).toHaveCount(0)
-  await page.reload()
-  const replay = page.waitForResponse(
-    (response) => response.url().endsWith(path) && response.request().method() === 'POST',
-  )
-  await page.getByRole('button', { name: 'Retry live OpenAI Ask' }).click()
-  const response = await replay
-  assert.equal(response.status(), 202)
-  assert.equal(response.request().headers()['idempotency-key'], first.key)
-  assert.deepEqual(response.request().postDataJSON(), first.ask)
-  assert.deepEqual(await response.json(), first.body)
-  await expect(draftField(page)).toHaveValue('')
-  await expect(page.getByText(question, { exact: true })).toBeVisible()
   return first
 }
 
+/** @param {import('@playwright/test').Page} page
+ * @param {string} path
+ * @param {Awaited<ReturnType<typeof askAndLoseReceipt>>} first
+ */
+async function recoverRevokedAsk(page, path, first) {
+  const recover = page.getByRole('button', { name: 'Retry live OpenAI Ask' })
+  const send = page.getByRole('button', { name: 'Send to team' })
+  const post = (/** @type {import('@playwright/test').Request} */ request) =>
+    request.url().endsWith(path) && request.method() === 'POST'
+  /** @type {import('@playwright/test').Request[]} */
+  const posts = []
+  page.on('request', (request) => {
+    if (post(request)) posts.push(request)
+  })
+
+  await page.reload()
+  await expect(draftField(page)).toHaveValue(question)
+  await expect(recover).toBeEnabled()
+  await expect(send).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Send to Sophia' })).toHaveCount(0)
+  assert.equal(posts.length, 0, 'Reload must not submit or retry the held Ask')
+
+  // A temporary untyped response cannot settle the held request either.
+  const routeUnavailable = (/** @type {import('@playwright/test').Route} */ route) =>
+    post(route.request())
+      ? route.fulfill({
+          status: 404,
+          body: 'Route temporarily unavailable',
+          headers: { 'access-control-allow-origin': new URL(page.url()).origin },
+        })
+      : route.continue()
+  const pattern = '**/creative-flow-live-ask'
+  await page.route(pattern, routeUnavailable)
+  const unavailable = page.waitForResponse((response) => post(response.request()))
+  await recover.click()
+  assert.equal((await unavailable).status(), 404)
+  await page.unroute(pattern, routeUnavailable)
+  await expect(recover).toBeEnabled()
+  await expect(draftField(page)).toHaveValue(question)
+  assert.equal(posts.length, 1)
+
+  const replay = page.waitForResponse((response) => post(response.request()))
+  await recover.click()
+  const response = await replay
+  assert.equal(response.status(), 202)
+  for (const attempt of posts) {
+    assert.equal(attempt.headers()['idempotency-key'], first.key)
+    assert.deepEqual(attempt.postDataJSON(), first.ask)
+  }
+  const receipt = await response.json()
+  assert.equal(receipt.message.id, first.body.message.id)
+  assert.equal(receipt.reply.id, first.body.reply.id)
+  assert.equal(receipt.reply.state, 'blocked')
+  await expect(draftField(page)).toHaveValue('')
+  await expect(recover).toHaveCount(0)
+  await expect(page.getByText(question, { exact: true })).toHaveCount(1)
+  await draftField(page).fill('A new fictional Team note.')
+  await page.getByRole('radio', { name: 'Message team' }).check()
+  await expect(send).toBeEnabled()
+  assert.equal(posts.length, 2)
+}
+
 test(
-  'signed compiled Studio connects, asks, recovers its key, keeps a denied draft, and revokes across project switches',
+  'signed Studio recovers a lost live Ask after the binding is revoked and keeps a refused draft',
   { timeout: 150_000 },
   async (t) => {
     const db = await createTestDatabase(undefined, { assembler: false })
@@ -421,7 +471,7 @@ test(
     await desktop.getByRole('button', { name: 'Send to team' }).click()
     assert.equal((await team).status(), 202)
     assert.equal((await (await team).json()).sophia, 'not_asked')
-    const first = await askAndRecover(desktop, workPath + '/creative-flow-live-ask')
+    const first = await askAndLoseReceipt(desktop)
     for (const canary of binding.canaries) assert.ok(!JSON.stringify(first.body).includes(canary))
 
     const phone = await pageFor(browser, studio, session, 390)
@@ -456,13 +506,13 @@ test(
     await expect(recipient).not.toHaveAccessibleDescription(/The send arrow uses Message Sophia/)
     const fenced = await request(workPath + '/creative-flow-live-ask', 'POST', first.ask, randomUUID())
     assert.equal(fenced.status, 409)
-    const historical = await request(workPath + '/creative-flow-live-ask', 'POST', first.ask, first.key)
-    assert.equal(historical.status, 202)
-    const receipt = await historical.json()
-    assert.equal(receipt.message.id, first.body.message.id)
-    assert.equal(receipt.reply.state, 'blocked')
+    await recoverRevokedAsk(desktop, workPath + '/creative-flow-live-ask', first)
 
-    const outside = await pageFor(browser, studio, identity(auth, secret, editor, 'Finch fictional editor'), 390)
+    const editorSession = identity(auth, secret, editor, 'Finch fictional editor')
+    const editorRequest = signedRequest(apiOrigin, editorSession)
+    const otherActor = await editorRequest(workPath + '/creative-flow-live-ask', 'POST', first.ask, first.key)
+    assert.equal(otherActor.status, 403)
+    const outside = await pageFor(browser, studio, editorSession, 390)
     await outside.goto(root + '/resources')
     await expect(outside.getByRole('heading', { name: 'Owner API funding' })).toBeVisible()
     await expect(outside.getByText(/purchased API balance are unverified/)).toBeVisible()
@@ -476,10 +526,13 @@ test(
       (SELECT count(*)::int FROM sophia.conversation_messages WHERE project_id=$1) AS messages,
       (SELECT jsonb_agg(state ORDER BY state) FROM sophia.creative_flow_operations WHERE project_id=$1) AS operations,
       (SELECT count(*)::int FROM sophia.conversation_reservations WHERE project_id=$1) AS reservations,
+      (SELECT count(*)::int FROM sophia.creative_flow_live_ask_dispatches WHERE project_id=$1) AS dispatches,
       (SELECT count(*)::int FROM sophia.work_attempts WHERE project_id=$1) AS attempts,
       (SELECT count(*)::int FROM sophia.outbox WHERE project_id=$1) AS outbox`,
       [projectId],
     )
-    assert.deepEqual(effects.rows, [{ messages: 3, operations: ['denied'], reservations: 0, attempts: 0, outbox: 0 }])
+    assert.deepEqual(effects.rows, [
+      { messages: 3, operations: ['denied'], reservations: 0, dispatches: 0, attempts: 0, outbox: 0 },
+    ])
   },
 )

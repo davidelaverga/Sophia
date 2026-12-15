@@ -682,7 +682,10 @@ export async function assertLocalCreativeFlowDatabase(
     signed.sourcedExplore === true
   const { rows } = await withoutActor(pool, async (client) => {
     // PostgreSQL renders timestamp constants in catalog definitions using the session's date settings.
-    await client.query("SET LOCAL search_path=pg_catalog; SET LOCAL TIME ZONE 'UTC'; SET LOCAL DateStyle TO 'ISO, YMD'")
+    // Compiling the catalog plan with LLVM can take seconds even though the read itself is small.
+    await client.query(
+      "SET LOCAL search_path=pg_catalog; SET LOCAL TIME ZONE 'UTC'; SET LOCAL DateStyle TO 'ISO, YMD'; SET LOCAL jit=off",
+    )
     return client.query<FinchDatabase>(FINCH_DATABASE, [JSON.stringify(FINCH_CATALOG_PROFILES), allowRestrictedLogins])
   })
   const peer = rows[0]

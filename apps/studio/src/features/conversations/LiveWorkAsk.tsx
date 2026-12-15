@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef } from 'react'
-import { type LiveResourceScope, eligibleLiveSelection, sameLiveSelection } from '../../api/creative-flow-live.ts'
+import { type LiveResourceScope, eligibleLiveSelection } from '../../api/creative-flow-live.ts'
 import type { MessageAsk } from '../../api/conversations.ts'
 import { LIVE_WORK_ASK } from '../../app/native-resources.ts'
 import { useLiveWorkSelection } from '../resources/useLiveWorkSelection.ts'
@@ -25,21 +25,11 @@ export function useLiveAskAbort(scope: LiveResourceScope, conversationId: string
 interface AskContext {
   draft: string
   available: boolean
+  canRecover: boolean
   held: Held<MessageAsk> | null
 }
 
 type LiveButton = { ready: boolean; label: string; note: string | null; sendsDraft: boolean; go: () => void }
-
-function liveIntent(context: AskContext, selection: ReturnType<typeof eligibleLiveSelection>): MessageAsk | null {
-  const { available, held, draft } = context
-  if (!available || !selection) return null
-  if (held) {
-    const original = held.ask.liveSelection
-    return !held.sending && original && sameLiveSelection(selection, original) ? held.ask : null
-  }
-  const text = draft.trim()
-  return text === '' ? null : { text, askSophia: true, liveSelection: selection }
-}
 
 export function useLiveAskAction(
   scope: LiveResourceScope,
@@ -47,44 +37,40 @@ export function useLiveAskAction(
   send: (ask: MessageAsk, fromDraft: boolean) => Promise<boolean>,
 ): LiveButton | null {
   const read = useLiveWorkSelection(scope)
-  const { held, available } = context
-  const original = Boolean(held?.ask.liveSelection)
-  const view = LIVE_WORK_ASK && read.isSuccess && !read.isFetching ? read.data : null
-  if (!original && (!available || !view || held)) return null
-  const selection = view ? eligibleLiveSelection(view) : null
-  const intent = liveIntent(context, selection)
+  const { held, available, canRecover, draft } = context
+  if (held?.ask.liveSelection) return heldLiveAsk(held, canRecover, send)
+
+  if (!LIVE_WORK_ASK || !available || held || !read.isSuccess || read.isFetching) return null
+  const selection = eligibleLiveSelection(read.data)
+  const text = draft.trim()
+  const ready = selection !== null && text !== ''
   return {
-    ready: intent !== null,
-    label: liveLabel(original, held),
-    note: buttonNotice(context, { selection, original, intent }),
-    sendsDraft: !original && selection !== null,
+    ready,
+    label: 'Ask Sophia with OpenAI',
+    note: selection ? null : 'Connect an eligible live OpenAI binding in Resources.',
+    sendsDraft: selection !== null,
     go: () => {
-      if (intent) void send(intent, true)
+      if (ready) void send({ text, askSophia: true, liveSelection: selection }, true)
     },
   }
 }
 
-function liveLabel(original: boolean, held: AskContext['held']): string {
-  if (!original) return 'Ask Sophia with OpenAI'
-  return held?.sending ? 'Sending live Ask…' : 'Retry live OpenAI Ask'
-}
-
-function buttonNotice(
-  { held }: AskContext,
-  {
-    selection,
-    original,
-    intent,
-  }: {
-    selection: ReturnType<typeof eligibleLiveSelection>
-    original: boolean
-    intent: MessageAsk | null
-  },
-) {
-  if (original && !intent && !held?.sending)
-    return 'The original live binding couldn’t be verified. Your draft is still here.'
-  if (!original && !selection) return 'Connect an eligible live OpenAI binding in Resources.'
-  return null
+function heldLiveAsk(
+  held: Held<MessageAsk>,
+  canRecover: boolean,
+  send: (ask: MessageAsk, fromDraft: boolean) => Promise<boolean>,
+): LiveButton {
+  // The signed endpoint checks the saved receipt before admitting against today's binding.
+  const ready = LIVE_WORK_ASK && canRecover && !held.sending
+  return {
+    ready,
+    label: held.sending ? 'Sending live Ask…' : 'Retry live OpenAI Ask',
+    note: LIVE_WORK_ASK ? null : 'Live Work is unavailable here. Your draft is still here.',
+    sendsDraft: false,
+    go: () => {
+      if (ready) void send(held.ask, true)
+    },
+  }
 }
 
 export function LiveWorkAskControl({ action }: { action: LiveButton | null }) {

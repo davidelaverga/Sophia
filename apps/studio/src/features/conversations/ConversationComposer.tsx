@@ -296,12 +296,14 @@ function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
     {
       draft,
       available: canAskWithoutContext(admitted, slot, mentions.ids),
+      canRecover: online && props.canSend,
       held: props.held,
     },
     send,
   )
   const offline = !online
-  const line = lineOf(write, offline, draft, unavailable, allowed)
+  const liveReady = live?.ready === true
+  const line = lineOf(write, offline, draft, unavailable && !liveReady, allowed || liveReady)
   return {
     busy: write.busy,
     ready,

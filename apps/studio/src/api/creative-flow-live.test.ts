@@ -118,3 +118,34 @@ test('a refused explicit live Ask uses the exact key and binding, with no ordina
     },
   ])
 })
+
+test('recovery sends the saved intent once without consulting the current binding', async (t) => {
+  const fetcher = t.mock.method(globalThis, 'fetch', (url: string, init?: RequestInit) => {
+    assert.equal(url, `/api/v1/conversations/${thread}/creative-flow-live-ask`)
+    assert.equal(init?.method, 'POST')
+    assert.equal(new Headers(init?.headers).get('authorization'), `Bearer ${scope.token}`)
+    assert.equal(new Headers(init?.headers).get('idempotency-key'), 'same-key')
+    assert.equal(
+      init?.body,
+      JSON.stringify({ text: question, resourceId: selection.resourceId, selectionRevision: '1:2' }),
+    )
+    return Promise.resolve(new Response('Temporarily unavailable', { status: 404 }))
+  })
+
+  await assert.rejects(sendLiveAsk(scope, thread, 'same-key', { text: question, selection, held: true }), {
+    code: 'http_404',
+    unstructuredHttp: true,
+  })
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
+test('recovery sends nothing outside the saved project or after the conversation was left', async (t) => {
+  const fetcher = t.mock.method(globalThis, 'fetch')
+  const aborted = AbortSignal.abort()
+  for (const previous of [{ selection: { ...selection, projectId: thread } }, { selection, signal: aborted }]) {
+    await assert.rejects(sendLiveAsk(scope, thread, 'same-key', { text: question, ...previous, held: true }), {
+      code: 'projection_unavailable',
+    })
+  }
+  assert.equal(fetcher.mock.callCount(), 0)
+})
