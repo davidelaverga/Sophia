@@ -2207,6 +2207,7 @@ interface FunctionIdentity extends pg.QueryResultRow {
   definition: string
   owner: string
   secdef: boolean
+  volatility: string
   config: string[]
   acl: string[] | null
   body: string
@@ -2284,7 +2285,8 @@ async function functionIdentities(c: pg.Client, names: readonly string[]) {
   return (
     await c.query<FunctionIdentity>(
       `SELECT proname,pg_get_functiondef(oid) AS definition,prosrc AS body,
-    proowner::regrole::text AS owner,prosecdef AS secdef,proconfig AS config,proacl::text[] AS acl FROM pg_proc
+    proowner::regrole::text AS owner,prosecdef AS secdef,provolatile AS volatility,
+    proconfig AS config,proacl::text[] AS acl FROM pg_proc
     WHERE pronamespace='sophia'::regnamespace AND proname=ANY($1) ORDER BY proname`,
       [names],
     )
@@ -2347,6 +2349,25 @@ const retirementInsertions: Record<string, string> = {
 }
 function restoredShared(identity: FunctionIdentity) {
   let definition = identity.definition
+  let volatility = identity.volatility
+  if (identity.proname === 'native_delivery_ineligible') {
+    // 0200 rechecks the live Research binding under locks and against wall-clock expiry.
+    assert.equal(volatility, 'v', '0200 Research delivery must be VOLATILE')
+    assert.equal(identity.secdef, true, '0200 Research delivery must be SECURITY DEFINER')
+    const researchDelivery = 'sophia.creative_flow_research_delivery'
+    const researchGuard = `  WHEN ${researchDelivery}(o,b,rt) IS NOT NULL
+   THEN 'the qualified Work Research binding changed'
+`
+    const caseStart = 'AS $function$\n SELECT CASE\n'
+    const noGoal = "  -- CON-N1-BEGIN\n  WHEN g.id IS NULL THEN 'delivery has no goal'\n  -- CON-N1-END\n"
+    const guardedCase = caseStart + researchGuard + noGoal
+    assert.equal(definition.split(researchDelivery).length - 1, 1, 'exactly one 0200 Research delivery check')
+    assert.ok(definition.includes(guardedCase), 'exact 0200 Research delivery guard before CON-N1')
+    definition = definition
+      .replace(guardedCase, caseStart + noGoal)
+      .replace('\n SECURITY DEFINER\n', '\n STABLE SECURITY DEFINER\n')
+    volatility = 's'
+  }
   const retirement = retirementInsertions[identity.proname]
   if (retirement) {
     const pattern = new RegExp(
@@ -2362,7 +2383,7 @@ function restoredShared(identity: FunctionIdentity) {
       .replace(/\/\* CON-CURSOR-BEGIN \*\/[\s\S]*?\/\* CON-CURSOR-END \*\//, '')
       .replace(/\/\* CON-CURSOR-TAIL-BEGIN \*\/[\s\S]*?\/\* CON-CURSOR-TAIL-END \*\//, '')
   }
-  return { ...identity, definition, body: undefined }
+  return { ...identity, definition, volatility, body: undefined }
 }
 
 // Immutable 7d8f415f S1-S4 function bodies (S4 deliberately supersedes S3 context_kept).
