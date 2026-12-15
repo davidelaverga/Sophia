@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto'
-import { hasOnlyLocalPrototypeResources } from '@sophia/design'
+import {
+  hasOnlyLocalPrototypeResources,
+  parsePrototypeSourceDeclaration,
+  validatePrototypeSource,
+} from '@sophia/design'
 import type { ManagedExploreRetentionOutput } from '@sophia/persistence'
 import type { ManagedExploreRetentionCallback } from './managed-explore-dispatch.ts'
 import { ManagedExploreProviderError, type ManagedExplorePrototype } from './managed-explore-provider.ts'
@@ -101,9 +105,10 @@ function notesList(value: unknown, min: number): value is string[] {
   return Array.isArray(value) && value.length >= min && value.length <= 16 && value.every((item) => bounded(item))
 }
 
-export function parseManagedExplorePrototypeNotes(text: string): PrototypeNotes | null {
-  const value = parseBoundedJson(text)
-  if (!exact(value, ['changeSummary', 'acceptanceCriteria', 'mockReplacements', 'limitations'])) return null
+const notesFields = ['changeSummary', 'acceptanceCriteria', 'mockReplacements', 'limitations'] as const
+
+function prototypeNotes(value: unknown): PrototypeNotes | null {
+  if (!exact(value, notesFields)) return null
   const { changeSummary, acceptanceCriteria, mockReplacements, limitations } = value
   if (
     !bounded(changeSummary) ||
@@ -113,6 +118,48 @@ export function parseManagedExplorePrototypeNotes(text: string): PrototypeNotes 
   )
     return null
   return { changeSummary, acceptanceCriteria, mockReplacements, limitations }
+}
+
+export function parseManagedExplorePrototypeNotes(text: string): PrototypeNotes | null {
+  return prototypeNotes(parseBoundedJson(text))
+}
+
+function validSourceArtifact(source: NonNullable<ManagedExplorePrototype['source']>, renditionId: string): boolean {
+  return (
+    PROVIDER_ID.test(source.artifactId) &&
+    source.artifactId !== renditionId &&
+    (source.requestId === null || PROVIDER_ID.test(source.requestId))
+  )
+}
+
+function validatedSourcePackage(input: unknown, artifact: ManagedExplorePrototype): PrototypeOutput['sourcePackage'] {
+  const declaration = parsePrototypeSourceDeclaration(input)
+  const source = artifact.source
+  if (!declaration || (declaration.profile === 'html-css-v1') !== Boolean(source)) return undefined
+  if (source && !validSourceArtifact(source, artifact.artifactId)) return undefined
+  const bytes = source?.bytes ?? artifact.bytes
+  if (!validatePrototypeSource(bytes, artifact.bytes, declaration)) return undefined
+  return {
+    declaration,
+    bytes,
+    ...(source ? { providerArtifactId: source.artifactId } : {}),
+    ...(source?.requestId ? { providerRequestId: source.requestId } : {}),
+  }
+}
+
+function prototypeReceipt(
+  text: string,
+  artifact: ManagedExplorePrototype,
+  allowSourcePackages: boolean,
+): (PrototypeNotes & Pick<PrototypeOutput, 'sourcePackage'>) | null {
+  const value = parseBoundedJson(text)
+  if (!allowSourcePackages || !exact(value, [...notesFields, 'sourcePackage'])) {
+    return artifact.source ? null : prototypeNotes(value)
+  }
+  const { sourcePackage, ...rest } = value
+  const notes = prototypeNotes(rest)
+  const validated = validatedSourcePackage(sourcePackage, artifact)
+  return notes && validated ? { ...notes, sourcePackage: validated } : null
 }
 
 // The transport promises these values after verification. Keep the retention boundary's runtime checks explicit.
@@ -158,45 +205,41 @@ function isExactArtifact({ artifact, root, environmentId, outputRequestId }: Art
   )
 }
 
-export function managedExploreRetention({
-  readTurnText,
-  write,
-}: {
+interface RetentionDependencies {
+  allowSourcePackages?: boolean
   readTurnText: (sessionId: string, rootId: string) => Promise<{ value: string | null }>
   write: (
     identity: Parameters<ManagedExploreRetentionCallback>[0],
     output: ManagedExploreRetentionOutput,
   ) => Promise<void>
-}): ManagedExploreRetentionCallback {
-  return async (identity, output) => {
-    const { root, event, environmentId } = output
-    const reference = { ...event, rootId: root.id, environmentId }
-    if (root.status !== 'completed' || root.sessionId !== event.providerSessionId || root.id === event.previousRootId)
-      return 'invalid'
-    if (output.kind === 'directions') {
-      const directions = parseManagedExploreDirections(output.text)
-      if (!directions) return 'invalid'
-      await write(identity, { kind: 'directions', ...reference, directions })
-      return 'settled'
-    }
-    if (!isExactArtifact(output)) return 'invalid'
-    const { artifact } = output
-    const receipt = await readTurnText(root.sessionId, root.id).catch(
-      (error: unknown): 'invalid' | 'pending' | 'history_limit' => {
-        if (error instanceof ManagedExploreProviderError) {
-          if (error.code === 'page_limit') return 'history_limit'
-          if (error.disposition === 'terminal') return 'invalid'
-        }
-        return 'pending'
-      },
-    )
-    if (typeof receipt === 'string') return receipt
-    if (!receipt.value?.trim()) return 'missing'
-    const notes = parseManagedExplorePrototypeNotes(receipt.value)
-    if (!notes) return 'invalid'
+}
+
+function retainReadFailure(error: unknown): 'invalid' | 'pending' | 'history_limit' {
+  if (error instanceof ManagedExploreProviderError) {
+    if (error.code === 'page_limit') return 'history_limit'
+    if (error.disposition === 'terminal') return 'invalid'
+  }
+  return 'pending'
+}
+
+async function retainArtifact(
+  identity: Parameters<ManagedExploreRetentionCallback>[0],
+  output: ArtifactOutput,
+  { allowSourcePackages = false, write, readTurnText }: RetentionDependencies,
+): ReturnType<ManagedExploreRetentionCallback> {
+  if (!isExactArtifact(output)) return 'invalid'
+  const { artifact, root, event, environmentId } = output
+  const receipt = await readTurnText(root.sessionId, root.id).catch(retainReadFailure)
+  if (typeof receipt === 'string') return receipt
+  if (!receipt.value?.trim()) return 'missing'
+  const notes = prototypeReceipt(receipt.value, artifact, allowSourcePackages)
+  if (!notes) return 'invalid'
+  try {
     await write(identity, {
       kind: 'prototype',
-      ...reference,
+      ...event,
+      rootId: root.id,
+      environmentId,
       ...notes,
       artifactId: artifact.artifactId,
       path: artifact.path,
@@ -205,6 +248,23 @@ export function managedExploreRetention({
       bytes: artifact.bytes,
       ...(output.outputRequestId === null ? {} : { artifactRequestId: output.outputRequestId }),
     })
+  } catch (error) {
+    // The write rolled back, so the existing dispatch path can settle a refused output.
+    if (error instanceof Error && 'code' in error && error.code === 'invalid_request') return 'invalid'
+    throw error
+  }
+  return 'settled'
+}
+
+export function managedExploreRetention(deps: RetentionDependencies): ManagedExploreRetentionCallback {
+  return async (identity, output) => {
+    const { root, event, environmentId } = output
+    if (root.status !== 'completed' || root.sessionId !== event.providerSessionId || root.id === event.previousRootId)
+      return 'invalid'
+    if (output.kind !== 'directions') return retainArtifact(identity, output, deps)
+    const directions = parseManagedExploreDirections(output.text)
+    if (!directions) return 'invalid'
+    await deps.write(identity, { kind: 'directions', ...event, rootId: root.id, environmentId, directions })
     return 'settled'
   }
 }

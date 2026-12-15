@@ -25,6 +25,9 @@ const SERVICE_PROVIDER = 'openai-conversation'
 const LOOPBACK = /^http:\/\/127\.0\.0\.1:([1-9][0-9]{0,4})(\/v1)?$/
 const BUNDLE_DIR = join(REPO_ROOT, 'packages', 'dsh-bundle')
 
+/** Hold explicit and overlay-based requests at the same boundary. A config hash cannot enforce host isolation. */
+export const PROTOTYPE_HOST_UNQUALIFIED = 'prototype_host_unqualified: enforced Prototype sandbox and egress isolation and a recorded priced Prototype route are required'
+
 /**
  * The recorded bundle's bridge and provider rows, and its own parseConfig: read from the archive whose sha256 the unit
  * records, and the built `dist/` imported only when every one of its files is that archive's.
@@ -63,6 +66,13 @@ export function overlayRows(rows) {
   const other = ids.filter((id) => id !== BRIDGE && id !== PROVIDERS)
   if (other.length > 0) throw new Error(`the service overlay may set only ${BRIDGE} (and ${PROVIDERS} for a loopback test endpoint), not ${other.join(', ')}`)
   const bridge = rows.find((row) => row.id === BRIDGE)?.config
+  if (bridge) {
+    const routes = bridge.routes ?? {}
+    if (Object.hasOwn(bridge, 'interactive') || Object.hasOwn(bridge, 'interactiveRevision') ||
+        Object.hasOwn(routes, 'native-interactive-v1') || Object.hasOwn(routes, 'native-interactive-revision-v1')) {
+      throw new Error(PROTOTYPE_HOST_UNQUALIFIED)
+    }
+  }
   if (bridge?.replies?.mode !== 'service') throw new Error(`the service overlay sets no service replies on ${BRIDGE}`)
   return { bridge, providers: rows.find((row) => row.id === PROVIDERS)?.config }
 }

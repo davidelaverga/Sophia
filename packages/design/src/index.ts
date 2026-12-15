@@ -138,3 +138,11 @@ export const contentOf = (
   limitations: readonly string[],
   citable?: Iterable<string>,
 ): ContentPackage => contentPackage(markdown, limitations, citable)
+
+export {
+  parsePrototypeSourceDeclaration,
+  validatePrototypeSource,
+  PROTOTYPE_SOURCE_MAX_BYTES,
+  PROTOTYPE_SOURCE_PATH,
+  type PrototypeSourceDeclaration,
+} from './prototype-source.ts'

@@ -63,6 +63,12 @@ import type {
   ResearchCaptureRequest,
   ResearchContextReply,
   NativeInteractiveContextReply,
+  NativeInteractiveTaskContext,
+  NativeInteractiveRevisionRuntimeInput,
+  NativeInteractiveResultReceipt,
+  NativeInteractiveResultRequest,
+  NativeInteractiveRevisionResultReceipt,
+  NativeInteractiveRevisionResultRequest,
   NativeInteractiveSettlementRequest,
   ResearchContextRequest,
   ResearchDraft,
@@ -73,6 +79,7 @@ import type {
   ResearchReservation,
   ResearchReserveRequest,
   ResearchSettleRequest,
+  ResearchSourcePage,
   ResearchSettlement,
   ResearchSubmission,
   ResearchSubmitRequest,
@@ -123,6 +130,46 @@ export class TransportError extends Error {
   constructor(message: string, readonly status?: number, readonly code?: string, readonly detail?: string) {
     super(message)
   }
+}
+
+/** Migration 0201's inline API shapes. Ordinary B1 input and the B receipt use the generated contract. */
+export interface SourcedExploreBinding {
+  readonly versionId: string
+  readonly sourceId: string
+  readonly sha256: string
+  readonly citationA: string
+  readonly citationB: string
+}
+export interface SourcedExploreContext extends SourcedExploreBinding {
+  readonly runId: string
+  readonly briefSha256: string
+  readonly sourceDigest: string
+  readonly text: string
+}
+export interface SourcedExploreResultRequest {
+  readonly a: {
+    readonly direction: NativeInteractiveResultRequest['direction']
+    readonly entry: NativeInteractiveResultRequest['export']
+    readonly changeSummary: string
+  }
+  readonly b: NativeInteractiveResultRequest
+  readonly research: SourcedExploreBinding
+}
+
+const SOURCED_UUID_FIELDS = ['runId', 'versionId', 'sourceId', 'citationA', 'citationB'] as const
+const SOURCED_DIGEST_FIELDS = ['sha256', 'briefSha256', 'sourceDigest'] as const
+const SOURCED_UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+const SOURCED_SHA = /^[0-9a-f]{64}$/
+
+function sourcedExploreContext(reply: unknown): SourcedExploreContext {
+  if (!reply || typeof reply !== 'object' || Object.keys(reply).length !== 9) throw new TransportError('invalid sourced Explore context')
+  const data = reply as Record<string, unknown>
+  if (typeof data.text !== 'string' || !data.text || !data.text.isWellFormed() || Buffer.byteLength(data.text) > 262_144 ||
+    !SOURCED_UUID_FIELDS.every((key) => typeof data[key] === 'string' && SOURCED_UUID.test(data[key])) ||
+    !SOURCED_DIGEST_FIELDS.every((key) => typeof data[key] === 'string' && SOURCED_SHA.test(data[key]))) {
+    throw new TransportError('invalid sourced Explore context')
+  }
+  return data as unknown as SourcedExploreContext
 }
 
 /** The most of an `invalid_request` refusal's message a TransportError keeps. */
@@ -236,14 +283,60 @@ export class ServiceTransport {
     return checked('conversation acknowledgement', wire.RuntimeConversationAcknowledgement, await this.request('POST', '/v1/runtime/conversation/acknowledged', body, signal))
   }
 
-  async interactiveContext(body: ResearchContextRequest, signal?: AbortSignal): Promise<NativeInteractiveContextReply> {
+  private async interactiveInput(body: ResearchContextRequest, signal?: AbortSignal): Promise<NativeInteractiveContextReply> {
     checked('interactive context request', wire.ResearchContextRequest, body)
     return checked('interactive context', wire.NativeInteractiveContextReply, await this.request('POST', '/v1/runtime/native-interactive/context', body, signal))
+  }
+
+  async interactiveContext(body: ResearchContextRequest, signal?: AbortSignal): Promise<NativeInteractiveContextReply> {
+    const reply = await this.interactiveInput(body, signal)
+    if (!('text' in reply) && reply.revision !== undefined) throw new TransportError('unexpected interactive revision input')
+    return reply
+  }
+
+  async interactiveSourcedContext(body: Pick<ResearchContextRequest, 'attemptId' | 'nativeSessionId'>, signal?: AbortSignal): Promise<SourcedExploreContext> {
+    checked('sourced context request', wire.ResearchContextRequest, body)
+    return sourcedExploreContext(await this.request('POST', '/v1/runtime/native-interactive/sourced-context', body, signal))
+  }
+
+  async interactiveRevisionContext(body: ResearchContextRequest, signal?: AbortSignal):
+    Promise<(NativeInteractiveTaskContext & { revision: NativeInteractiveRevisionRuntimeInput }) | ResearchSourcePage> {
+    const reply = await this.interactiveInput(body, signal)
+    if ('text' in reply) return reply
+    if (reply.revision) return { ...reply, revision: reply.revision }
+    throw new TransportError('expected interactive revision input')
   }
 
   async interactiveReserve(body: ResearchReserveRequest, signal?: AbortSignal): Promise<ResearchReservation> {
     checked('interactive reserve request', wire.ResearchReserveRequest, body)
     return checked('interactive reservation', wire.ResearchReservation, await this.request('POST', '/v1/runtime/native-interactive/reserve', body, signal))
+  }
+
+  async interactiveResult(body: NativeInteractiveResultRequest, signal?: AbortSignal): Promise<NativeInteractiveResultReceipt> {
+    checked('interactive result input', wire.NativeInteractiveResultRequest, body)
+    return checked(
+      'interactive result',
+      wire.NativeInteractiveResultReceipt,
+      await this.request('POST', '/v1/runtime/native-interactive/result', body, signal),
+    )
+  }
+
+  async interactiveSourcedResult(body: SourcedExploreResultRequest, signal?: AbortSignal): Promise<NativeInteractiveResultReceipt> {
+    checked('sourced result B input', wire.NativeInteractiveResultRequest, body.b)
+    return checked('sourced result receipt', wire.NativeInteractiveResultReceipt,
+      await this.request('POST', '/v1/runtime/native-interactive/sourced-result', body, signal))
+  }
+
+  async interactiveRevisionResult(
+    body: NativeInteractiveRevisionResultRequest,
+    signal?: AbortSignal,
+  ): Promise<NativeInteractiveRevisionResultReceipt> {
+    checked('interactive revision result input', wire.NativeInteractiveRevisionResultRequest, body)
+    return checked(
+      'interactive revision result',
+      wire.NativeInteractiveRevisionResultReceipt,
+      await this.request('POST', '/v1/runtime/native-interactive/revision-result', body, signal),
+    )
   }
 
   async interactiveSettle(body: NativeInteractiveSettlementRequest, signal?: AbortSignal): Promise<ResearchSettlement> {
@@ -258,16 +351,16 @@ export class ServiceTransport {
     return checked('research context', wire.ResearchContextReply, await this.request('POST', '/v1/runtime/research/context', body, signal))
   }
 
-  /** Never takes a signal: a reservation the service made comes back to be settled, never orphaned by a cancel. */
-  async researchReserve(body: ResearchReserveRequest): Promise<ResearchReservation> {
+  /** A model accounting deadline is independent of the model cancellation signal. */
+  async researchReserve(body: ResearchReserveRequest, deadline?: AbortSignal): Promise<ResearchReservation> {
     checked('reservation request', wire.ResearchReserveRequest, body)
-    return checked('reservation', wire.ResearchReservation, await this.request('POST', '/v1/runtime/research/reserve', body))
+    return checked('reservation', wire.ResearchReservation, await this.request('POST', '/v1/runtime/research/reserve', body, deadline))
   }
 
-  /** Never takes a signal: a call that was paid for is accounted even when its tool is cancelled. */
-  async researchSettle(body: ResearchSettleRequest): Promise<ResearchSettlement> {
+  /** A paid call is still accounted after cancellation, within any independent accounting deadline. */
+  async researchSettle(body: ResearchSettleRequest, deadline?: AbortSignal): Promise<ResearchSettlement> {
     checked('settlement request', wire.ResearchSettleRequest, body)
-    return checked('settlement', wire.ResearchSettlement, await this.request('POST', '/v1/runtime/research/settle', body))
+    return checked('settlement', wire.ResearchSettlement, await this.request('POST', '/v1/runtime/research/settle', body, deadline))
   }
 
   async researchCapture(body: ResearchCaptureRequest, signal?: AbortSignal): Promise<ResearchCapture> {

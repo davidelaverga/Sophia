@@ -11,7 +11,9 @@ import type {
   MissionReceipt,
   MissionWithdrawalPreview,
   MissionWithdrawalRequest,
+  RoomMissionEntryRequest,
 } from '@sophia/contracts'
+import { DomainError } from '@sophia/domain'
 import { onlyRow } from './rows.ts'
 
 /**
@@ -50,6 +52,30 @@ export interface Presented {
 async function receipt(c: pg.PoolClient, statement: string, sql: string, params: unknown[]): Promise<MissionReceipt> {
   const { rows } = await c.query<{ receipt: MissionReceipt }>(sql, params)
   return onlyRow(rows, statement).receipt
+}
+
+export async function requireRoomMissionSupport(c: pg.PoolClient): Promise<void> {
+  const { rows } = await c.query<{ installed: boolean }>(
+    "SELECT to_regprocedure('sophia.save_room_mission_entry(uuid,uuid,bigint,text)') IS NOT NULL AS installed",
+  )
+  if (!rows[0]?.installed) throw new DomainError('projection_unavailable', 'Room notes are unavailable')
+}
+
+/** Save the selected written Room revision without copying its source. */
+export async function saveRoomMissionEntry(
+  c: pg.PoolClient,
+  projectId: string,
+  contributionId: string,
+  idempotencyKey: string,
+  write: RoomMissionEntryRequest,
+): Promise<MissionReceipt> {
+  await requireRoomMissionSupport(c)
+  return receipt(c, 'save_room_mission_entry', 'SELECT sophia.save_room_mission_entry($1, $2, $3, $4) AS receipt', [
+    projectId,
+    contributionId,
+    write.expectedRevision,
+    idempotencyKey,
+  ])
 }
 
 /** Record a note or a correction. Call inside withActor(..., "write"). */

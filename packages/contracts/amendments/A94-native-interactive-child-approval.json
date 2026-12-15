@@ -1,0 +1,20 @@
+{
+  "id": "A94",
+  "goal": "M04-DTB",
+  "title": "Bind explicit native child approval to an exact served view",
+  "why": [
+    "A native child approval proves which eligible retained rendition the signed holder was served.",
+    "Note-origin approvals keep their existing request and receipt. The approval itself grants no Build authority."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExploreApprovalRequest/properties/viewId",
+      "value": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$",
+        "description": "Required for native child approval. Use the viewId from the version's feedback preview permit after serving its document. Omit for note-origin approval."
+      }
+    }
+  ]
+}

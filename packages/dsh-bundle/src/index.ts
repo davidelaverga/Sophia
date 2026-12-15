@@ -17,16 +17,23 @@ import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import { ControlBridge } from './control-bridge.js'
+import { FUNDED_RESEARCH_PROVIDER, FUNDED_RESEARCH_ROUTE } from './funded-research.js'
 import { ClosureUnverifiable, executorClosure, loadedClosureInputs } from './executor-identity.js'
 import type { BridgeReadiness, RouteConfig, RoutePrices } from './control-bridge.js'
 import type { ReplyServiceSettings } from './reply-service.js'
 import type { ResearchSources } from './research-tools.js'
 import { roleOf } from './role-registry.js'
 import { createJinaReader } from './source-jina.js'
-import { INTERACTIVE_ROLE, INTERACTIVE_ROUTE, interactiveSettings, parseInteractiveConfig, type InteractiveConfig } from './native-interactive.js'
+import { INTERACTIVE_ROUTE, REVISION_ROUTE, interactiveSettings, isInteractiveRole, isInteractiveRoute, parseInteractiveConfig, type InteractiveConfig } from './native-interactive.js'
 import { createTavilySearch } from './source-tavily.js'
 
 export { ControlBridge } from './control-bridge.js'
+export { FundedResearchSender } from './funded-research.js'
+export type { FundedResearchPolicy, FundedResearchPrivateAccess } from './funded-research.js'
+export { FUNDED_FINCH_MODEL, FUNDED_FINCH_PROVIDER, FundedFinchSender, fundedFinchToolSchemas } from './funded-finch.js'
+export type {
+  FundedFinchCallBinding, FundedFinchDispatchRequest, FundedFinchPolicy, FundedFinchPrivateAccess, FundedFinchSettlement,
+} from './funded-finch.js'
 export { foldLog } from './session-events.js'
 export { parseCommand, ProtocolError } from './protocol.js'
 export type { RuntimeCommand, RuntimeReceipt, WorkBinding } from './protocol.js'
@@ -87,6 +94,7 @@ export interface ControlBridgeConfig {
    */
   readonly replies: { readonly mode: 'service'; readonly routeId: string; readonly executorDigestEnv: string } | null
   readonly interactive: InteractiveConfig | null
+  readonly interactiveRevision: InteractiveConfig | null
 }
 
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/
@@ -94,7 +102,7 @@ const ENV_NAME = /^[A-Z][A-Z0-9_]*$/
 const ROUTE_ID = /^[a-z][a-z0-9-]{0,62}[a-z0-9]$/
 const ROUTE_PART = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/
 const EFFORT = /^[a-z]{1,16}$/
-const CONFIG_KEYS = new Set(['protocolVersion', 'serviceUrlEnv', 'tokenEnv', 'runtimeUnitEnv', 'workspaceEnv', 'routes', 'roleRoutes', 'sources', 'replies', 'interactive'])
+const CONFIG_KEYS = new Set(['protocolVersion', 'serviceUrlEnv', 'tokenEnv', 'runtimeUnitEnv', 'workspaceEnv', 'routes', 'roleRoutes', 'sources', 'replies', 'interactive', 'interactiveRevision'])
 const PRICE_KEYS = ['input', 'cacheRead', 'cacheWrite', 'output'] as const
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -110,6 +118,7 @@ function parseRoutes(value: unknown): Record<string, RouteConfig> {
     const extra = Object.keys(route).filter((key) => !['provider', 'model', 'reasoningEffort', 'maxTokens', 'prices'].includes(key))
     if (extra.length > 0) throw new TypeError(`${name}: route ${id} has unknown fields ${extra.join(', ')}`)
     const { provider, model, reasoningEffort } = route
+    if (id === FUNDED_RESEARCH_ROUTE || provider === FUNDED_RESEARCH_PROVIDER) throw new TypeError(`${name}: funded Research requires an isolated runtime`)
     if (typeof provider !== 'string' || !ROUTE_PART.test(provider)) throw new TypeError(`${name}: route ${id} needs a provider`)
     if (typeof model !== 'string' || !ROUTE_PART.test(model)) throw new TypeError(`${name}: route ${id} needs a model`)
     if (reasoningEffort !== undefined && reasoningEffort !== null && (typeof reasoningEffort !== 'string' || !EFFORT.test(reasoningEffort))) {
@@ -189,7 +198,7 @@ function parseRoleRoutes(value: unknown, routes: Readonly<Record<string, RouteCo
   if (!isRecord(value)) throw new TypeError(`${name}: roleRoutes must be a map of role id to route id`)
   const roleRoutes: Record<string, string> = {}
   for (const [role, route] of Object.entries(value)) {
-    if (role === INTERACTIVE_ROLE || route === INTERACTIVE_ROUTE) {
+    if (isInteractiveRole(role) || isInteractiveRoute(route)) {
       throw new TypeError(`${name}: configure interactive work through its scoped qualification`)
     }
     if (!roleOf(role)) throw new TypeError(`${name}: roleRoutes names ${JSON.stringify(role)}, which is not one of this bundle's roles`)
@@ -207,7 +216,7 @@ function parseReplies(value: unknown, routes: Readonly<Record<string, RouteConfi
     throw new TypeError(`${name}: replies are mode, routeId and executorDigestEnv`)
   }
   if (value.mode !== 'service') throw new TypeError(`${name}: replies.mode must be service`)
-  if (typeof value.routeId !== 'string' || value.routeId === INTERACTIVE_ROUTE || !Object.hasOwn(routes, value.routeId)) {
+  if (typeof value.routeId !== 'string' || isInteractiveRoute(value.routeId) || !Object.hasOwn(routes, value.routeId)) {
     throw new TypeError(`${name}: replies.routeId must be one of this unit's routes`)
   }
   if (typeof value.executorDigestEnv !== 'string' || !ENV_NAME.test(value.executorDigestEnv)) {
@@ -299,6 +308,7 @@ export function parseConfig(config: unknown): ControlBridgeConfig {
     sources: parseSources(raw.sources),
     replies: parseReplies(raw.replies, routes),
     interactive: parseInteractiveConfig(raw.interactive),
+    interactiveRevision: parseInteractiveConfig(raw.interactiveRevision, true),
   }
 }
 
@@ -337,6 +347,9 @@ export function apply(ctx: Context, config: unknown): void {
   const workspace = process.env[settings.workspaceEnv] ?? process.cwd()
   if (!isAbsolute(workspace)) throw new TypeError(`${name}: ${settings.workspaceEnv} must be an absolute path`)
   log(`loaded ${BUNDLE.name}@${BUNDLE.version} protocolVersion=${settings.protocolVersion} runtimeUnit=${unit ?? '(unset)'}`)
+  // Both interactive slots may share the same installation. Measure its loaded closure once per startup.
+  let closureDigest: string | undefined
+  const measuredClosure = () => closureDigest ??= loadedClosure()
   const bridge = new ControlBridge(ctx, {
     protocolVersion: PROTOCOL_VERSION,
     bundle: `${BUNDLE.name}@${BUNDLE.version}`,
@@ -351,8 +364,9 @@ export function apply(ctx: Context, config: unknown): void {
     roleRoutes: settings.roleRoutes,
     research: researchSources(settings.sources),
     replies: null, // The native child composition is not qualified; only service mode may run, when configured.
-    replyService: replyServiceSettings(settings.replies, settings.routes, process.env, log, loadedClosure),
-    interactive: interactiveSettings(settings.interactive, settings.routes[INTERACTIVE_ROUTE], process.env, loadedClosure),
+    replyService: replyServiceSettings(settings.replies, settings.routes, process.env, log, measuredClosure),
+    interactive: interactiveSettings(settings.interactive, settings.routes[INTERACTIVE_ROUTE], process.env, measuredClosure),
+    interactiveRevision: interactiveSettings(settings.interactiveRevision, settings.routes[REVISION_ROUTE], process.env, measuredClosure, REVISION_ROUTE),
     log,
   })
   current = bridge

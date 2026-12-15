@@ -1,0 +1,35 @@
+{
+  "id": "A99",
+  "goal": "M4-DTB",
+  "title": "Distinguish already-shared Work posts offered as evidence",
+  "why": [
+    "Identical eligible text can occur in multiple Work messages. Show the original Work post that the member actually chooses.",
+    "Keep the earlier availability projections unchanged for existing callers."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/InteractiveWorkPassageChoice/properties/post",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The original message position and, when available, the poster's ordinary Work display label. This does not describe the released source's author.",
+        "properties": {
+          "number": { "type": "string", "pattern": "^[1-9][0-9]{0,18}$" },
+          "postedBy": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 320 }, { "type": "null" }] }
+        },
+        "required": ["number", "postedBy"]
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1work-question/get/parameters/8/description",
+      "value": "Set true for eligible existing Work messages, or labeled to include their already-visible post labels. Use an exact related-run availability read without a selected passage."
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1work-question/get/parameters/8/schema/enum/-",
+      "value": "labeled"
+    }
+  ]
+}

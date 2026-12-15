@@ -29,7 +29,7 @@ export function inStudio(href: string, origin: string): InStudio | null {
     return null
   }
   const route = parseRoute(url.pathname)
-  if (url.origin !== origin || !route.projectId) return null
+  if (url.origin !== origin || !route.projectId || route.exploreResult !== undefined) return null
   const names = [...new URLSearchParams(url.search).keys()]
   const report = readReportLink(url.search)
   if (!names.every(reportParam) || (names.length > 0 && !report)) return null

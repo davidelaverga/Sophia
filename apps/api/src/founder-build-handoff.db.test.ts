@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { after, before, it } from 'node:test'
@@ -8,6 +8,11 @@ import type {
   FounderBuildDestination,
   FounderBuildExport,
   FounderBuildReturn,
+  FounderBuildSourceDestination,
+  FounderBuildSourceMatch,
+  FounderBuildSourceObservation,
+  FounderBuildSourceVerificationReceipt,
+  FounderBuildSourceVerificationRequest,
   FounderBuildVerification,
   FounderBuildVerificationAccess,
   FounderBuildVerificationRequest,
@@ -37,10 +42,12 @@ const founder = randomUUID()
 const editor = randomUUID()
 const deployedVerifier = randomUUID()
 const implementationAuthor = randomUUID()
+const replacementReviewer = randomUUID()
 const issuer = 'https://build-fixture.example.test/auth/v1'
 const secret = 'synthetic-foundation-build-signing-secret'
 const previewOrigin = 'https://build-fixture-preview.example.test'
 const routeId = 'fixture-explore'
+const workerInstance = randomUUID()
 const html = Buffer.from('<!doctype html>\r\n<title>Fictional port fixture</title>\r\n', 'utf8')
 const entrySha256 = createHash('sha256').update(html).digest('hex')
 const criteria = ['The port team can assign a fault.\r\nUse the original text.']
@@ -80,22 +87,11 @@ const store: ByteStore = {
   },
 }
 
-before(async () => {
+async function startBuildFixture() {
   db = await createTestDatabase(undefined, { throughMigration: '0147' })
   owner = createPool(db.ownerUrl)
   await owner.query('UPDATE sophia.managed_explore_pilot_budget SET cap_micros=100000000 WHERE singleton')
   pool = createPool(db.apiUrl)
-  const worker = createPool(db.workerUrl)
-  try {
-    await recordManagedExploreWorkerReadiness(
-      worker,
-      { routeId, providerOrg: 'fixture-org', providerProject: 'fixture-project', credentialGeneration: 1 },
-      randomUUID(),
-      true,
-    )
-  } finally {
-    await worker.end()
-  }
   const verifyActor = createActorVerifier({ issuer, audience: 'authenticated', secret })
   app = buildApp({
     pool,
@@ -106,12 +102,15 @@ before(async () => {
     founderBuildHandoff: true,
   })
   off = buildApp({ pool, verifyActor })
-})
+}
 
-after(async () => {
+async function stopBuildFixture() {
   await Promise.all([app?.close(), off?.close(), owner?.end(), pool?.end()])
   await db?.drop()
-})
+}
+
+before(startBuildFixture)
+after(stopBuildFixture)
 
 async function call(
   path: string,
@@ -137,7 +136,7 @@ async function startPrototype() {
   const { projectId } = await seedProject(db.ownerUrl, {
     admin: founder,
     editors: [editor],
-    viewers: [deployedVerifier, implementationAuthor],
+    viewers: [deployedVerifier, implementationAuthor, replacementReviewer],
   })
   const note = await withActor(pool, founder, 'write', (c) =>
     recordMissionEntry(c, projectId, randomUUID(), {
@@ -156,14 +155,25 @@ async function startPrototype() {
       true,true,now()+interval '1 hour',now()+interval '1 hour')`,
     [projectId, founder, routeId],
   )
-  const { sessionId } = await withActor(pool, founder, 'write', (c) =>
-    startManagedExplore(c, projectId, randomUUID(), {
-      seedEntryId,
-      expectedSeedRevision: note.ledgerRevision,
-      routeId,
-    }),
-  )
-  return { projectId, sessionId }
+  const worker = createPool(db.workerUrl)
+  try {
+    await recordManagedExploreWorkerReadiness(
+      worker,
+      { routeId, providerOrg: 'fixture-org', providerProject: 'fixture-project', credentialGeneration: 1 },
+      workerInstance,
+      true,
+    )
+    const { sessionId } = await withActor(pool, founder, 'write', (c) =>
+      startManagedExplore(c, projectId, randomUUID(), {
+        seedEntryId,
+        expectedSeedRevision: note.ledgerRevision,
+        routeId,
+      }),
+    )
+    return { projectId, sessionId }
+  } finally {
+    await worker.end()
+  }
 }
 
 async function approveFixture() {
@@ -829,4 +839,380 @@ it('retains the founder-operated Build handoff after new Managed Explore spend c
   const destination = await call(`${path}/destination`)
   assert.equal(destination.statusCode, 200, destination.body)
   assert.equal(destination.json<FounderBuildDestination>().binding?.repository, target.repository)
+})
+
+async function retainSourceEvidence(grantId: string, observation: FounderBuildSourceObservation, output: string) {
+  const { rows } = await owner.query<{ id: string; sha256: string }>(
+    'INSERT INTO sophia.founder_build_source_evidence(grant_id,observation,inspection_output) VALUES($1,$2,$3) RETURNING id,sha256',
+    [grantId, observation, output],
+  )
+  const retained = rows[0]
+  assert.ok(retained)
+  return retained
+}
+
+function sourceMatchAtRecord(response: Awaited<ReturnType<typeof call>>): FounderBuildSourceMatch {
+  const { sourceEvidence } = response.json<FounderBuildSourceVerificationReceipt>()
+  assert.ok(sourceEvidence)
+  return sourceEvidence.matchAtRecord
+}
+
+it('A82 qualifies only exact current source observations and preserves historical review evidence', async () => {
+  // Start with a separate historical database. The preceding test closes new Explore admission in its database.
+  await stopBuildFixture()
+  await startBuildFixture()
+  const f = await verificationFixture()
+  const returned = await f.report(3, reportedTuple)
+  const pin = { ...f.bound, ...reportedTuple, repository: target.repository, returnId: returned.id }
+  const path = f.path + '/verifications'
+  const sourcePath = path + '/source-evidence'
+  const sourceDestinationPath = f.path + '/destination/source-evidence'
+  const sourceGrant = await installVerification(f, pin, { reviewer: editor, kind: 'source_review' })
+  assert.ok(sourceGrant)
+  await installVerification(f, pin, { reviewer: deployedVerifier, kind: 'deployed_app' })
+
+  const sameCommit = await verificationFixture()
+  const sameCommitReport = { ...reportedTuple, mergeSha: reportedTuple.candidateSha }
+  const sameReturn = await sameCommit.report(3, sameCommitReport)
+  const samePin = { ...sameCommit.bound, ...sameCommitReport, repository: target.repository, returnId: sameReturn.id }
+  const sameGrant = await installVerification(sameCommit, samePin, { reviewer: editor, kind: 'source_review' })
+  assert.ok(sameGrant)
+  await installVerification(sameCommit, samePin, { reviewer: deployedVerifier, kind: 'deployed_app' })
+
+  const write = (
+    {
+      sourceObservation,
+      ...verification
+    }: FounderBuildVerificationRequest & { sourceObservation?: FounderBuildSourceObservation },
+    actor = editor,
+    key: string = randomUUID(),
+  ) =>
+    sourceObservation
+      ? call(sourcePath, { payload: { verification, sourceObservation }, actor, key })
+      : call(path, { payload: verification, actor, key })
+  const readSourceDestination = async () => {
+    const response = await call(sourceDestinationPath)
+    assert.equal(response.statusCode, 200, response.body)
+    return response.json<FounderBuildSourceDestination>()
+  }
+  const legacy = verificationPayload(returned, 4)
+  const legacyKey = randomUUID()
+  const oldSource = await write(legacy, editor, legacyKey)
+  assert.equal(oldSource.statusCode, 200, oldSource.body)
+  const oldApp = await write(deploymentPayload(returned, 5, pin), deployedVerifier)
+  assert.equal(oldApp.statusCode, 200, oldApp.body)
+  assert.equal((await f.destination()).verification?.status, 'verified_in_app')
+
+  const exact = {
+    observedExportManifestSha256: pin.exportSha256,
+    reviewedCandidateSha: pin.candidateSha,
+    mergeLink: { reviewedMergeSha: pin.mergeSha, method: 'candidate_ancestor' },
+  } satisfies FounderBuildSourceObservation
+  const unsupported = await write({ ...legacy, expectedRevision: 6, sourceObservation: exact })
+  assert.equal(unsupported.statusCode, 503, unsupported.body)
+  assert.equal((await call(sourceDestinationPath)).statusCode, 503)
+  assert.equal((await call(sourcePath + '?returnId=' + returned.id, { actor: editor })).statusCode, 503)
+
+  const migrations = (await readdir('db/migrations'))
+    .filter((name) => name.endsWith('.sql') && name.slice(0, 4) > '0147' && name.slice(0, 4) <= '0161')
+    .toSorted()
+  for (const migration of migrations) {
+    await owner.query(await readFile('db/migrations/' + migration, 'utf8'))
+  }
+
+  const check = async (
+    revision: number,
+    sourceMatch: FounderBuildSourceMatch,
+    sourceReview: NonNullable<NonNullable<FounderBuildDestination['verification']>['checks']>['sourceReview'],
+    deployedApp: NonNullable<NonNullable<FounderBuildDestination['verification']>['checks']>['deployedApp'] = 'passed',
+  ) => {
+    const exactDestination = await readSourceDestination()
+    const current = await f.destination()
+    assert.deepEqual(exactDestination.destination, current)
+    const raw = await withActor(pool, founder, 'read', (c) =>
+      c.query<{ result: unknown }>("SELECT sophia.read_founder_build($1,$2,$3,'destination',NULL,NULL) AS result", [
+        f.projectId,
+        f.sessionId,
+        f.approvalId,
+      ]),
+    )
+    assert.deepEqual(raw.rows[0]?.result, current)
+    assert.equal(current.revision, revision)
+    assert.equal(exactDestination.sourceMatch, sourceMatch)
+    assert.deepEqual(current.verification?.checks, { sourceReview, deployedApp })
+    assert.equal(
+      current.verification?.status,
+      sourceReview === 'passed' && deployedApp === 'passed' ? 'verified_in_app' : 'awaiting_verification',
+    )
+    return current
+  }
+  const afterUpgrade = await check(6, 'pending', 'pending')
+  assert.deepEqual(afterUpgrade.verification?.receipts, [oldSource.json(), oldApp.json()])
+  assert.equal((await write(legacy, editor, legacyKey)).body, oldSource.body)
+  const sourceAccess = await call(path + '?returnId=' + returned.id, { actor: editor })
+  assert.equal(sourceAccess.statusCode, 200, sourceAccess.body)
+  assert.deepEqual(Object.keys(sourceAccess.json()).toSorted(), ['kind', 'revision', 'target'])
+  const sourceEvidenceAccess = await call(sourcePath + '?returnId=' + returned.id, { actor: editor })
+  assert.equal(sourceEvidenceAccess.statusCode, 200, sourceEvidenceAccess.body)
+  assert.deepEqual(sourceEvidenceAccess.json(), sourceAccess.json())
+  assert.equal((await call(sourcePath + '?returnId=' + returned.id)).statusCode, 404)
+  assert.equal((await call(sourceDestinationPath, { actor: editor })).statusCode, 404)
+  const appAccess = await call(path + '?returnId=' + returned.id, { actor: deployedVerifier })
+  assert.equal(appAccess.statusCode, 200, appAccess.body)
+  assert.deepEqual(Object.keys(appAccess.json()).toSorted(), ['kind', 'revision', 'target'])
+  await assert.rejects(pool.query('SELECT observation FROM sophia.founder_build_source_evidence'), { code: '42501' })
+
+  const sourceRequest = (
+    expectedRevision: number,
+    observed: string,
+    sourceObservation?: FounderBuildSourceObservation,
+  ) =>
+    ({
+      returnId: returned.id,
+      kind: 'source_review',
+      outcome: 'passed',
+      scenario: legacy.scenario,
+      expected: legacy.expected,
+      expectedRevision,
+      observed,
+      ...(sourceObservation ? { sourceObservation } : {}),
+    }) satisfies FounderBuildVerificationRequest & { sourceObservation?: FounderBuildSourceObservation }
+  const observe = async (
+    revision: number,
+    observed: string,
+    observation: FounderBuildSourceObservation | undefined,
+    expected: FounderBuildSourceMatch | undefined,
+  ) => {
+    const accepted = await write(sourceRequest(revision, observed, observation))
+    assert.equal(accepted.statusCode, 200, accepted.body)
+    if (observation) {
+      const { receipt, sourceEvidence } = accepted.json<FounderBuildSourceVerificationReceipt>()
+      assert.equal(receipt.outcome, 'passed')
+      assert.deepEqual(sourceEvidence, { receiptId: receipt.id, observation, matchAtRecord: expected })
+    } else {
+      const receipt = accepted.json<FounderBuildVerification>()
+      assert.equal(receipt.outcome, 'passed')
+      assert.equal(Object.hasOwn(receipt, 'sourceObservation'), false)
+    }
+  }
+
+  await observe(6, 'An original client recorded a disposition after the migration.', undefined, undefined)
+  await check(7, 'pending', 'pending')
+
+  const noEvidence = await write({
+    ...sourceRequest(7, 'The fixture mentioned an external reference only.', exact),
+    evidenceReference: 'https://review-fixture.example.test/evidence/supplement-only',
+  })
+  assert.equal(noEvidence.statusCode, 200, noEvidence.body)
+  assert.equal(sourceMatchAtRecord(noEvidence), 'pending')
+  await check(8, 'pending', 'pending')
+
+  await observe(
+    8,
+    'The inspected package is from a different export.',
+    {
+      ...exact,
+      observedExportManifestSha256: 'a'.repeat(64),
+    },
+    'unmatched',
+  )
+  await check(9, 'unmatched', 'failed')
+
+  const wrongCandidate = { ...exact, reviewedCandidateSha: 'f'.repeat(40) }
+  const wrongEvidence = await retainSourceEvidence(
+    sourceGrant,
+    wrongCandidate,
+    'Fixture output for a different candidate.',
+  )
+  await observe(
+    9,
+    'The retained inspection found a different candidate.',
+    {
+      ...wrongCandidate,
+      retainedEvidence: wrongEvidence,
+    },
+    'unmatched',
+  )
+  await check(10, 'unmatched', 'failed')
+
+  const unlinked = {
+    observedExportManifestSha256: exact.observedExportManifestSha256,
+    reviewedCandidateSha: exact.reviewedCandidateSha,
+  }
+  const unlinkedEvidence = await retainSourceEvidence(sourceGrant, unlinked, 'Fixture output omits the merge check.')
+  await observe(
+    10,
+    'The candidate and merge differ and I retained no linkage.',
+    {
+      ...unlinked,
+      retainedEvidence: unlinkedEvidence,
+    },
+    'pending',
+  )
+  await check(11, 'pending', 'pending')
+
+  const badLink = { ...exact, mergeLink: { ...exact.mergeLink, reviewedMergeSha: 'f'.repeat(40) } }
+  await observe(11, 'The inspection linked the candidate to a different merge.', badLink, 'unmatched')
+  await check(12, 'unmatched', 'failed')
+
+  const foreignEvidence = await retainSourceEvidence(
+    sameGrant,
+    exact,
+    'The same tuple in another independent review scope.',
+  )
+  await observe(
+    12,
+    'The evidence reference belongs to a different grant.',
+    {
+      ...exact,
+      retainedEvidence: foreignEvidence,
+    },
+    'unmatched',
+  )
+  await check(13, 'unmatched', 'failed')
+
+  await observe(
+    13,
+    'The referenced retained content records a different candidate.',
+    {
+      ...exact,
+      retainedEvidence: wrongEvidence,
+    },
+    'unmatched',
+  )
+  await check(14, 'unmatched', 'failed')
+
+  const retainedEvidence = await retainSourceEvidence(
+    sourceGrant,
+    exact,
+    'Fixture observed export, reviewed candidate and ancestry output.',
+  )
+  const exactObservation = { ...exact, retainedEvidence }
+  const stale = await write(sourceRequest(13, 'An older binding revision may not be used.', exactObservation))
+  assert.equal(stale.statusCode, 409, stale.body)
+  const appSourceFields = await write(
+    {
+      ...deploymentPayload(returned, 14, pin),
+      sourceObservation: exactObservation,
+    },
+    deployedVerifier,
+  )
+  assert.equal(appSourceFields.statusCode, 422, appSourceFields.body)
+  await check(14, 'unmatched', 'failed')
+
+  const pass = sourceRequest(14, 'I inspected the actual source identities and merge linkage.', exactObservation)
+  const passKey = randomUUID()
+  const accepted = await write(pass, editor, passKey)
+  assert.equal(accepted.statusCode, 200, accepted.body)
+  assert.equal(sourceMatchAtRecord(accepted), 'matched')
+  await check(15, 'matched', 'passed')
+  assert.equal((await write(pass, editor, passKey)).body, accepted.body)
+
+  const alternate = await retainSourceEvidence(sourceGrant, exact, 'Another attachment for the same observation.')
+  const duplicate = await write({
+    ...pass,
+    expectedRevision: 15,
+    sourceObservation: { ...exact, retainedEvidence: alternate },
+  })
+  assert.equal(duplicate.statusCode, 409, duplicate.body)
+  const changedKeyReplay = await write(
+    { ...pass, sourceObservation: { ...exact, retainedEvidence: alternate } },
+    editor,
+    passKey,
+  )
+  assert.equal(changedKeyReplay.statusCode, 409, changedKeyReplay.body)
+
+  await owner.query(
+    'UPDATE sophia.founder_build_source_evidence SET withdrawn_at=clock_timestamp() WHERE grant_id=$1 AND id=$2',
+    [sourceGrant, retainedEvidence.id],
+  )
+  const withdrawn = await check(15, 'unmatched', 'failed')
+  const acceptedEvidence = accepted.json<FounderBuildSourceVerificationReceipt>()
+  assert.deepEqual(withdrawn.verification?.receipts.at(-1), acceptedEvidence.receipt)
+  assert.deepEqual((await readSourceDestination()).sourceEvidenceReceipts.at(-1), acceptedEvidence.sourceEvidence)
+  assert.equal((await write(pass, editor, passKey)).body, accepted.body)
+
+  await observe(
+    15,
+    'A fresh inspection under the same grant matched both source identities and the merge.',
+    {
+      ...exact,
+      retainedEvidence: alternate,
+    },
+    'matched',
+  )
+  await check(16, 'matched', 'passed')
+
+  await owner.query('UPDATE sophia.founder_build_verification_grants SET enabled=false WHERE id=$1', [sourceGrant])
+  await check(16, 'pending', 'authority_withdrawn')
+  assert.equal((await write(pass, editor, passKey)).statusCode, 404)
+  await owner.query('UPDATE sophia.founder_build_verification_grants SET enabled=true WHERE id=$1', [sourceGrant])
+
+  const changedDeployment = {
+    ...deploymentPayload(returned, 16, pin),
+    observedDeployedSha: 'f'.repeat(40),
+    observed: 'A new observation measured a different SHA at the same reported deployment URL.',
+    evidenceReference: 'https://test-fixture.example.test/observations/changed-sha',
+  }
+  assert.equal((await write(changedDeployment, deployedVerifier)).statusCode, 409)
+  const reportedChange = await write({ ...changedDeployment, outcome: 'failed' }, deployedVerifier)
+  assert.equal(reportedChange.statusCode, 200, reportedChange.body)
+  await check(17, 'matched', 'passed', 'failed')
+  const replacement = await f.report(17, { ...reportedTuple, deployedSha: 'f'.repeat(40) })
+  const next = await check(18, 'pending', 'pending', 'pending')
+  assert.equal(next.verification?.currentReturnId, replacement.id)
+  assert(next.verification?.receipts.some((receipt) => receipt.id === acceptedEvidence.receipt.id))
+  assert.equal((await write(pass, editor, passKey)).statusCode, 404)
+
+  const identical = {
+    observedExportManifestSha256: samePin.exportSha256,
+    reviewedCandidateSha: samePin.candidateSha,
+  }
+  const identicalEvidence = await retainSourceEvidence(
+    sameGrant,
+    identical,
+    'Fixture observed one commit as both candidate and merge.',
+  )
+  const sameRoute = sameCommit.path + '/verifications'
+  const sameSource = await call(sameRoute + '/source-evidence', {
+    actor: editor,
+    payload: {
+      verification: verificationPayload(sameReturn, 4),
+      sourceObservation: { ...identical, retainedEvidence: identicalEvidence },
+    } satisfies FounderBuildSourceVerificationRequest,
+  })
+  assert.equal(sameSource.statusCode, 200, sameSource.body)
+  assert.equal(sourceMatchAtRecord(sameSource), 'matched')
+  const sameApp = await call(sameRoute, {
+    actor: deployedVerifier,
+    payload: deploymentPayload(sameReturn, 5, samePin),
+  })
+  assert.equal(sameApp.statusCode, 200, sameApp.body)
+  assert.equal((await sameCommit.destination()).verification?.status, 'verified_in_app')
+
+  await assert.rejects(
+    owner.query("UPDATE sophia.founder_build_source_evidence SET inspection_output='Replaced later' WHERE id=$1", [
+      identicalEvidence.id,
+    ]),
+    { code: '22023' },
+  )
+  await owner.query('UPDATE sophia.founder_build_verification_grants SET reviewer_id=$2 WHERE id=$1', [
+    sameGrant,
+    replacementReviewer,
+  ])
+  assert.equal((await sameCommit.destination()).verification?.checks?.sourceReview, 'authority_withdrawn')
+  const rotated = await call(sameRoute + '/source-evidence', {
+    actor: replacementReviewer,
+    payload: {
+      verification: {
+        ...verificationPayload(sameReturn, 6),
+        observed: 'A new reviewer cannot inherit evidence admitted for the former reviewer.',
+        evidenceReference: 'https://review-fixture.example.test/evidence/reviewer-changed',
+      },
+      sourceObservation: { ...identical, retainedEvidence: identicalEvidence },
+    } satisfies FounderBuildSourceVerificationRequest,
+  })
+  assert.equal(rotated.statusCode, 200, rotated.body)
+  assert.equal(sourceMatchAtRecord(rotated), 'unmatched')
+  assert.equal((await sameCommit.destination()).verification?.status, 'awaiting_verification')
 })

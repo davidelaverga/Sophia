@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { StaticDesignWorkAvailability, StaticDesignWorkQuestion } from '@sophia/contracts'
 import { parseConversationMessageSent } from '@sophia/contracts/validate'
@@ -8,13 +7,12 @@ import { listConversations } from '../../api/conversations.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { keepHeld, keepTabDrafts, readHeld, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
-import { Sheet } from '../../app/Sheet.tsx'
-import { isTopDialog } from '../../app/useDialog.ts'
 import { CONVERSATIONS } from '../../app/vision.ts'
 import { listKey, messagesKey } from '../conversations/conversation-list.ts'
 import { useHeldWrite, type Held } from '../conversations/held-write.ts'
 import { currentGeneration } from '../conversations/talk-store.ts'
 import { useProjectGo } from '../studio/project-go.tsx'
+import { NamedWorkQuestionSheet, WorkQuestionDestination } from './NamedWorkQuestionSheet.tsx'
 
 interface Props {
   projectId: string
@@ -267,34 +265,6 @@ function useQuestionSend({ projectId, requestId, versionId, identity, at, close 
 
 type Destinations = ReturnType<typeof useDestination>
 
-function Destination({
-  destination,
-  choose,
-  locked,
-  data,
-}: {
-  destination: string
-  choose: (value: string) => void
-  locked: boolean
-  data: Destinations
-}) {
-  if (locked) return <p>{data.selected?.title ?? 'Previously selected Work conversation'}</p>
-  return (
-    <label className="work-passage-field">
-      Existing Work conversation
-      <select value={destination} onChange={(event) => choose(event.target.value)}>
-        <option value="">Choose a conversation</option>
-        {destination && !data.selected && <option value={destination}>Previously selected Work conversation</option>}
-        {data.rows.map((row) => (
-          <option key={row.id} value={row.id}>
-            {row.title}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
 function QuestionStatus({
   data,
   locked,
@@ -326,21 +296,6 @@ function subjectName(
     : `About ${which}, its approved sources and the original design’s stage.`
 }
 
-function closeQuestionOnEscape(event: KeyboardEvent<HTMLDivElement>, close: () => void) {
-  if (
-    event.key !== 'Escape' ||
-    event.defaultPrevented ||
-    !(event.target instanceof Node) ||
-    !event.currentTarget.contains(event.target) ||
-    !isTopDialog(event.currentTarget)
-  )
-    return
-  // React bubbles keys from the portal into the Brief. Give this Escape to the active sheet only.
-  event.preventDefault()
-  event.stopPropagation()
-  close()
-}
-
 function QuestionSheet(props: SheetProps) {
   const { close, returnTo, versionId, versionNumber } = props
   const { held, write, send } = useQuestionSend(props)
@@ -354,17 +309,16 @@ function QuestionSheet(props: SheetProps) {
     ready &&
     void send({ conversationId: destination, viewedVersionId: versionId, relatedRevisionId, text: text.trim() })
   const button = write.busy ? 'Sending…' : write.unknown ? 'Retry Send' : 'Send question'
-  return createPortal(
-    <Sheet
+  return (
+    <NamedWorkQuestionSheet
       title="Ask about this design in Work"
       id="native-design-work-question"
-      onClose={close}
+      close={close}
       returnTo={returnTo}
-      onKeyDown={(event) => closeQuestionOnEscape(event, close)}
     >
       <p>{subjectName(versionId, versionNumber, relatedRevisionId)}</p>
       <p>The Work conversation and any reply are visible to project members.</p>
-      <Destination {...{ destination, choose, locked, data }} />
+      <WorkQuestionDestination {...{ destination, choose, locked }} rows={data.rows} />
       <label className="work-passage-field">
         Your question
         <textarea
@@ -388,7 +342,6 @@ function QuestionSheet(props: SheetProps) {
           Discard draft
         </button>
       )}
-    </Sheet>,
-    document.body,
+    </NamedWorkQuestionSheet>
   )
 }

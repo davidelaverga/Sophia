@@ -4,6 +4,7 @@
 // open; the view takes it once, so Back or a later visit opens nothing by itself.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
+import type { SourcedB1Research } from '../explore/sourced-b1-input.ts'
 import type { View } from '../../app/route.ts'
 import { CONVERSATIONS } from '../../app/vision.ts'
 import { ADDRESS_NAMED } from '../resources/useAddressed.ts'
@@ -14,7 +15,7 @@ export type Arrival =
   /** A new conversation, its question these words and Sophia asked (docs/plans/ask-instead.md). */
   | { view: 'conversations'; ask: string }
   | { view: 'updates'; meetingId: string }
-  | { view: 'studio'; brief: true }
+  | { view: 'studio'; brief: true; research?: SourcedB1Research }
   | { view: 'work'; taskId?: string | undefined }
   /** A goal's sheet in Goals, named in the address (report-origin.md). */
   | { view: 'goals'; goalId: string }
@@ -23,12 +24,16 @@ interface Go {
   go: (to: Arrival) => void
   arrival: Arrival | null
   arrived: () => void
+  research: SourcedB1Research | null
+  clearResearch: () => void
+  researchProjectId: string | undefined
 }
 
 const ProjectGo = createContext<Go | null>(null)
 
 /** Goes to a view with something open in it; null outside a project's shell. */
 export const useProjectGo = (): ((to: Arrival) => void) | null => useContext(ProjectGo)?.go ?? null
+export const useProjectResearchHandoff = () => useContext(ProjectGo)
 
 /**
  * Asks Sophia in a new conversation, its question the words given (docs/plans/ask-instead.md): only inside a project's
@@ -41,10 +46,23 @@ export function useAskSophia(): ((question: string) => void) | null {
   return (question) => go({ view: 'conversations', ask: question })
 }
 
-export function ProjectGoProvider({ onShow, children }: { onShow: (view: View) => void; children: ReactNode }) {
+export function ProjectGoProvider({
+  onShow,
+  researchProjectId,
+  children,
+}: {
+  onShow: (view: View) => void
+  researchProjectId?: string | undefined
+  children: ReactNode
+}) {
   const [arrival, setArrival] = useState<Arrival | null>(null)
+  const [research, setResearch] = useState<SourcedB1Research | null>(null)
   const go = useCallback(
     (to: Arrival) => {
+      if (to.view === 'studio' && to.research) {
+        if (to.research.projectId !== researchProjectId) return
+        setResearch(to.research)
+      }
       if (to.view !== 'work' && to.view !== 'goals') setArrival(to)
       onShow(to.view)
       // A task or a goal is named in the address after the view's own push (which carries no fragment): the board or
@@ -55,10 +73,14 @@ export function ProjectGoProvider({ onShow, children }: { onShow: (view: View) =
         window.dispatchEvent(new Event(ADDRESS_NAMED))
       }
     },
-    [onShow],
+    [onShow, researchProjectId],
   )
   const arrived = useCallback(() => setArrival(null), [])
-  const value = useMemo(() => ({ go, arrival, arrived }), [go, arrival, arrived])
+  const clearResearch = useCallback(() => setResearch(null), [])
+  const value = useMemo(
+    () => ({ go, arrival, arrived, research, clearResearch, researchProjectId }),
+    [go, arrival, arrived, research, clearResearch, researchProjectId],
+  )
   return <ProjectGo.Provider value={value}>{children}</ProjectGo.Provider>
 }
 

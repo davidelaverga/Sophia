@@ -11,6 +11,7 @@ import type {
   MissionNotePolicyRequest,
   MissionProposalRequest,
   MissionWithdrawalRequest,
+  RoomMissionEntryRequest,
 } from '@sophia/contracts'
 import { DomainError } from '@sophia/domain'
 import {
@@ -19,6 +20,7 @@ import {
   proposeMissionChange,
   readMissionContext,
   recordMissionEntry,
+  saveRoomMissionEntry,
   setMissionNoteConsent,
   setMissionNotePolicy,
   nameActor,
@@ -50,9 +52,9 @@ interface Deps {
   pool: pg.Pool
 }
 
-async function readContext(pool: pg.Pool, actorId: string, projectId: string, names = false) {
+async function readContext(pool: pg.Pool, actorId: string, projectId: string, names = false, roomOrigins = false) {
   const context = await withActor(pool, actorId, 'read', (c) =>
-    readMissionContext(c, projectId, { actorId, channel: 'studio', names }),
+    readMissionContext(c, projectId, { actorId, channel: 'studio', names, roomOrigins }),
   )
   if (!context) throw new DomainError('forbidden', 'Not permitted')
   return context
@@ -67,6 +69,24 @@ function asMember<T>(pool: pg.Pool, req: FastifyRequest, write: (c: pg.PoolClien
     await nameActor(c, namesOf(req))
     return write(c)
   })
+}
+
+function roomEntryRoute(app: FastifyInstance, { pool }: Deps): void {
+  app.post<{
+    Params: { projectId: string; contributionId: string }
+    Headers: { 'idempotency-key': string }
+    Body: RoomMissionEntryRequest
+  }>(
+    '/api/v1/projects/:projectId/mission/entries/from-room/:contributionId',
+    { schema: writeSchema(withId('contributionId'), 'RoomMissionEntryRequest') },
+    async (req, reply) => {
+      const { projectId, contributionId } = req.params
+      const receipt = await asMember(pool, req, (c) =>
+        saveRoomMissionEntry(c, projectId, contributionId, req.headers['idempotency-key'], req.body),
+      )
+      return reply.status(202).send(receipt)
+    },
+  )
 }
 
 function entryRoutes(app: FastifyInstance, { pool }: Deps): void {
@@ -192,19 +212,24 @@ function policyRoutes(app: FastifyInstance, { pool }: Deps): void {
  * `names=1`: the reader reads the authors' names (A18). A Studio still open from before asks without it and reads the
  * brief it always read, since its validator refuses a property it doesn't know (Codex P1 on #336).
  */
-const NAMES_QUERY = {
+const MISSION_QUERY = {
   type: 'object',
   additionalProperties: false,
-  properties: { names: { type: 'string', enum: ['1'] } },
+  properties: {
+    names: { type: 'string', enum: ['1'] },
+    roomOrigins: { type: 'string', enum: ['1'] },
+  },
 } as const
 
 /** getMission and the mission writes (A08). */
 export function missionRoutes(app: FastifyInstance, deps: Deps): void {
-  app.get<{ Params: { projectId: string }; Querystring: { names?: '1' } }>(
+  app.get<{ Params: { projectId: string }; Querystring: { names?: '1'; roomOrigins?: '1' } }>(
     '/api/v1/projects/:projectId/mission',
-    { schema: { params: projectParams, querystring: NAMES_QUERY, response: { 200: { $ref: 'MissionContext#' } } } },
-    async (req) => readContext(deps.pool, req.actorId, req.params.projectId, req.query.names === '1'),
+    { schema: { params: projectParams, querystring: MISSION_QUERY, response: { 200: { $ref: 'MissionContext#' } } } },
+    async (req) =>
+      readContext(deps.pool, req.actorId, req.params.projectId, req.query.names === '1', req.query.roomOrigins === '1'),
   )
+  roomEntryRoute(app, deps)
   entryRoutes(app, deps)
   proposalRoutes(app, deps)
   policyRoutes(app, deps)

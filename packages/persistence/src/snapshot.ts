@@ -5,6 +5,7 @@ import { readLobby, readUpcomingSessions } from './access.ts'
 import { safeInt } from './bigint.ts'
 import { readCurrentArtifacts } from './artifacts.ts'
 import { readSophia } from './exchange.ts'
+import { readNativeInteractiveSnapshot } from './native-interactive.ts'
 import { readDiscussion, readNativeTasks, readRevisedDiscussion } from './native-tasks.ts'
 import { onlyRow } from './rows.ts'
 
@@ -68,7 +69,8 @@ export async function readSnapshot(
   if (!project) return null
   await refuseUnprojectedRecords(c, projectId)
   // Sequential on purpose: one connection, one REPEATABLE READ snapshot.
-  const goals = await readGoals(c, projectId)
+  const interactive = await readNativeInteractiveSnapshot(c, projectId)
+  const goals = await readGoals(c, projectId, interactive.goalIds)
   const resources = await readResources(c, projectId)
   const room = await readRoom(c, projectId)
   const lobby = await readLobby(c, projectId)
@@ -102,6 +104,7 @@ export async function readSnapshot(
       ? { discussion }
       : { discussion: discussion.entries, discussionWithdrawn: discussion.withdrawn }),
     work,
+    ...(interactive.runs.length ? { nativeInteractiveRuns: interactive.runs } : {}),
   }
 }
 
@@ -114,14 +117,14 @@ async function readProject(c: pg.PoolClient, projectId: string): Promise<Project
   return rows[0]
 }
 
-async function readGoals(c: pg.PoolClient, projectId: string): Promise<Goal[]> {
+async function readGoals(c: pg.PoolClient, projectId: string, internalGoalIds: string[]): Promise<Goal[]> {
   const { rows } = await c.query<GoalRow>(
     // A source review's execution goal (0042) is the work item's own fence, shown on the work board, not a goal.
     `SELECT id, title, revision, authority_epoch, status, outcome, criteria, state_revision
-       FROM sophia.goals g WHERE project_id = $1
+       FROM sophia.goals g WHERE project_id = $1 AND g.id <> ALL ($2::uuid[])
         AND NOT EXISTS (SELECT 1 FROM sophia.work_items w WHERE w.project_id = g.project_id AND w.execution_goal_id = g.id)
       ORDER BY created_at, id`,
-    [projectId],
+    [projectId, internalGoalIds],
   )
   // A completed goal's latest session retirement, with each admitted target's own result (0075, A41): the function
   // answers only for a current project admin, deciding on this read; anyone else gets none.

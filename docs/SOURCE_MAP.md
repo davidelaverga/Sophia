@@ -255,6 +255,12 @@ Read in the installed runtime of dsh `0.2.0-rc.2` and pi-ai `0.87.1` (`.artifact
 | CON-B2-ADAPTER-PREPARE | `@deepseek-ai/dsh-llm-pi-ai` `lib/index.js` `prepareCall(provider, model, _signal)` (line 1831) | The adapter's preparation reads its current profile snapshot and the model's info from it, and returns the stream bound to that snapshot: no provider I/O happens before `stream` | `reply-service.ts` (preparation before the reservation; no provider request until the reserved call) |
 | CON-B2-NO-RETRY | `@deepseek-ai/dsh-llm-pi-ai` `lib/index.js` `profileOptions` (lines 1674–1685, `maxRetries: 0`); pi-ai `dist/api/openai-responses.js` (lines 117–124: SDK request `maxRetries: 0`, then `retryProviderRequest` with the adapter's 0) and `dist/utils/provider-retry.js` (lines 75–90: no retry while `maxRetries` is 0) | A prepared call with no session id and no Agent makes one HTTP request: neither the SDK, pi-ai nor the adapter retries a 429 or 5xx (`dsh-llm-retry` hooks only `agent/request-error`) | `reply-service.ts`; `tests/integration/conversation-service.test.mjs` (a controlled 429 and 503 each reach the provider double once) |
 
+### M04 installed Finch B1
+
+| Source id | Upstream file (installed package, dsh `0.2.0-rc.2`, `639ed015`) | Used for | Sophia files |
+|---|---|---|---|
+| DSH-M04-CONCLUDE | `@deepseek-ai/dsh-tools` `lib/types/index.d.ts` (`ToolRunContext.concludeTurn`) and `lib/index.js` (`concludeTurn`); `@deepseek-ai/dsh-agent-loop` `lib/index.js` (folding the tool result's `concludesTurn` marker) | End the native turn after the explicit submission tool returns, without another model step. Installed integration evidence covers tool result before `turn/end`. | `packages/dsh-bundle/src/native-interactive.ts`, `tests/integration/native-finch-result.test.mjs` |
+
 ## 2k. Donor sources named by the November programme (INC-00)
 
 The [November programme](execution/2026-11-08-incremental/README.md) records

@@ -33,6 +33,7 @@ import {
   parseConversationWithdrawal,
 } from '@sophia/contracts/validate'
 import { ApiError, callApi } from './client.ts'
+import type { LiveSelection } from './creative-flow-live.ts'
 
 export type {
   ConversationErasure,
@@ -52,7 +53,12 @@ interface WriteAddressing {
 
 export type ConversationAsk = ConversationStart & WriteAddressing
 export type MessageAsk = ConversationSend &
-  WriteAddressing & { replyToMessageId?: string | null; knowledgePassage?: KnowledgePassage }
+  WriteAddressing & {
+    replyToMessageId?: string | null
+    knowledgePassage?: KnowledgePassage
+    simulationSelection?: string
+    liveSelection?: LiveSelection
+  }
 export type ConversationStarted = LegacyConversationStarted | (ConversationInputStarted & { reply: null })
 export type MessageSent = ConversationMessageSent | (ConversationInputRecorded & { reply: ConversationReply | null })
 /** A page of a conversation's messages, oldest first; `before` reads the page before it. */
@@ -138,12 +144,19 @@ export async function sendConversationMessage(
     mentions = [],
     artifactVersionId,
     knowledgePassage,
+    simulationSelection,
+    liveSelection,
   }: MessageAsk,
 ): Promise<MessageSent> {
+  if (liveSelection)
+    throw new ApiError(409, 'invalid_state', 'Use the explicit live Ask control for this draft.', 'never')
   if (knowledgePassage && (addressingVersion !== 1 || artifactVersionId)) {
     throw new ApiError(422, 'validation', 'The selected passage requires addressed Work Send.', 'never')
   }
   const conversation = `/api/v1/conversations/${conversationId}` as const
+  const precondition = simulationSelection
+    ? { headers: { 'x-sophia-simulation-selection': `"${simulationSelection}"` } }
+    : {}
   if (addressingVersion === 1) {
     const body = {
       interactionContract: 'automatic_v1',
@@ -156,12 +169,16 @@ export async function sendConversationMessage(
     } satisfies AddressedConversationInputSend
     const saved = await callApi(
       `${conversation}/inputs/addressed`,
-      { token, key, body },
+      { token, key, body, ...precondition },
       parseConversationInputRecorded,
     )
     return { ...saved, reply: knowledgePassage ? saved.message.ask : null }
   }
-  return callApi(`${conversation}/messages`, { token, key, body: { text, askSophia } }, parseConversationMessageSent)
+  return callApi(
+    `${conversation}/messages`,
+    { token, key, body: { text, askSophia }, ...precondition },
+    parseConversationMessageSent,
+  )
 }
 
 /** Withdraw a message (its author, or an admin), once per key. */

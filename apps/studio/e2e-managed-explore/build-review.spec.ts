@@ -8,6 +8,10 @@ import { exportId, returnId, target, verificationDeploymentReference } from './b
 const address = { projectId: PROJECT, sessionId: fixtureSessionId, approvalId: approval.id, returnId }
 const path = buildReviewPath(address)
 const apiPath = `/api/v1/projects/${PROJECT}/explore/sessions/${fixtureSessionId}/handoff/${approval.id}/verifications`
+const sourcePath = `${apiPath}/source-evidence`
+const transferId = '00000000-0000-4000-8000-000000000086'
+const fullPath = buildReviewPath({ ...address, transferId })
+const fullApiPath = apiPath.replace(/\/verifications$/u, `/transfers/${transferId}/returns/${returnId}/verification`)
 const exactTarget = {
   returnId,
   exportId,
@@ -93,6 +97,226 @@ async function signInAs(page: Page, identity: string) {
   await page.addInitScript((name) => sessionStorage.setItem('sophia.dev.identity', name), identity)
 }
 
+const fullReviewEvidence = {
+  id: '00000000-0000-4000-8000-000000000087',
+  sha256: 'd'.repeat(64),
+  reference: 'fixture/source',
+  observedAt: '2026-12-10T11:00:00Z',
+}
+
+const fullReviewers = [
+  {
+    actor: 'Source reviewer',
+    kind: 'source_review',
+    authorization: 'Bearer synthetic-source-reviewer',
+    heading: 'Full-transfer source review',
+  },
+  {
+    actor: 'Deployment verifier',
+    kind: 'deployed_app',
+    authorization: 'Bearer synthetic-deployment-verifier',
+    heading: 'Full-transfer deployed app check',
+  },
+] as const
+
+const reviewRelease = {
+  id: '00000000-0000-4000-8000-000000000091',
+  sha256: 'e'.repeat(64),
+  reference: 'fixture/release',
+  observedAt: '2026-12-10T10:00:00Z',
+  identity: {
+    environment: 'fixture',
+    deploymentId: 'generation-1',
+    deploymentReference: verificationDeploymentReference,
+    deployedSha: exactTarget.deployedSha,
+    mappingSourceSha: exactTarget.mergeSha,
+    artifactSha256: 'b'.repeat(64),
+    configurationSha256: 'c'.repeat(64),
+  },
+}
+
+const nextReviewRelease = {
+  ...reviewRelease,
+  id: '00000000-0000-4000-8000-000000000093',
+  identity: { ...reviewRelease.identity, deploymentId: 'generation-2' },
+}
+
+async function routeFullReview(page: Page, { kind, authorization }: (typeof fullReviewers)[number]) {
+  let fullTarget = {
+    format: 'full_transfer_v1',
+    transferId,
+    transferSha256: 'a'.repeat(64),
+    approvalId: approval.id,
+    versionId: approval.versionId,
+    returnId,
+    exportId,
+    exportSha256: exactTarget.exportSha256,
+    repository: target.repository,
+    repositoryId: target.repositoryId,
+    baseRef: 'refs/heads/main',
+    seedCommit: target.seedCommit,
+    implementationRef: 'refs/heads/Finch/Local-Review',
+    candidateSha: exactTarget.candidateSha,
+    mergeSha: exactTarget.mergeSha,
+    pullRequestNumber: exactTarget.pullRequestNumber,
+    ...(kind === 'deployed_app' && { release: reviewRelease }),
+  }
+  const posts: { key: string; body: unknown }[] = []
+  let revision = 6
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      const request = route.request()
+      expect(new URL(request.url()).pathname).toBe(fullApiPath)
+      expect(request.headers()['authorization']).toBe(authorization)
+      if (request.method() === 'GET') return route.fulfill({ json: { revision, kind, target: fullTarget } })
+      const key = request.headers()['idempotency-key'] ?? ''
+      expect(key).toBeTruthy()
+      posts.push({ key, body: request.postDataJSON() })
+      if (posts.length === 1) {
+        revision++
+        return route.abort()
+      }
+      return route.fulfill({
+        json: {
+          id: '00000000-0000-4000-8000-000000000088',
+          kind,
+          target: fullTarget,
+          outcome: 'passed',
+          matchAtRecord: 'matched',
+          evidence: fullReviewEvidence,
+          observation: {},
+          reviewerId: '00000000-0000-4000-8000-000000000089',
+          sourceAuthorId: '00000000-0000-4000-8000-000000000090',
+          recordedAt: '2026-12-10T11:01:00Z',
+          revision,
+        },
+      })
+    },
+  )
+
+  const advanceRelease = () => {
+    fullTarget = { ...fullTarget, release: nextReviewRelease }
+    revision++
+  }
+  return { posts, advanceRelease }
+}
+
+for (const reviewer of fullReviewers) {
+  test(`${reviewer.actor} keeps a newer draft after replaying the original full-transfer review`, async ({ page }) => {
+    const { posts } = await routeFullReview(page, reviewer)
+    const evidence = fullReviewEvidence
+    const next = { id: '00000000-0000-4000-8000-000000000092', sha256: 'f'.repeat(64) }
+    await signInAs(page, reviewer.actor)
+    await page.goto(fullPath)
+    await expect(page.getByRole('heading', { name: reviewer.heading })).toBeVisible()
+    await expect(page.getByText('refs/heads/Finch/Local-Review', { exact: true })).toBeVisible()
+    const id = page.getByRole('textbox', { name: 'Retained evidence ID' })
+    const digest = page.getByRole('textbox', { name: 'Retained evidence SHA-256' })
+    const outcome = page.getByLabel('Outcome')
+    const save = page.getByRole('button', { name: 'Save verification' })
+    await expect(id).toHaveValue('')
+    await expect(digest).toHaveValue('')
+    await id.fill(evidence.id)
+    await digest.fill(evidence.sha256)
+    await outcome.selectOption('passed')
+    const retry = page.getByRole('button', { name: 'Retry earlier Passed save' })
+    await save.click()
+    await expect(retry).toBeEnabled()
+    await expect(save).toBeDisabled()
+    await id.fill(next.id)
+    await digest.fill(next.sha256)
+    await expect(page.getByRole('heading', { name: 'Unsent draft' })).toBeVisible()
+    await expect(page.getByText(evidence.id, { exact: true })).toBeVisible()
+    await outcome.selectOption('failed')
+    const expectDraft = async () => {
+      await expect(id).toHaveValue(next.id)
+      await expect(digest).toHaveValue(next.sha256)
+      await expect(outcome).toHaveValue('failed')
+    }
+    await page.reload()
+    await expectDraft()
+    await expect(page.getByText(evidence.id, { exact: true })).toBeVisible()
+    await retry.click()
+    const saved = page.getByRole('region', { name: 'Saved full-transfer observation' })
+    await expect(saved.getByText('Submitted disposition · Passed')).toBeVisible()
+    await expectDraft()
+    await expect(save).toBeEnabled()
+    await page.reload()
+    await expectDraft()
+    expect(posts).toHaveLength(2)
+    expect(posts[0]).toEqual(posts[1])
+    expect(posts[0]?.body).toEqual({
+      expectedRevision: 6,
+      outcome: 'passed',
+      evidenceId: evidence.id,
+      evidenceSha256: evidence.sha256,
+    })
+  })
+}
+
+test('a newly admitted deployment opens an empty review while the earlier retry is held', async ({ page }) => {
+  const reviewer = fullReviewers[1]
+  const { posts, advanceRelease } = await routeFullReview(page, reviewer)
+  await signInAs(page, reviewer.actor)
+  await page.goto(fullPath)
+  const review = page.getByRole('region', { name: reviewer.heading })
+  const id = review.getByRole('textbox', { name: 'Retained evidence ID' })
+  const digest = review.getByRole('textbox', { name: 'Retained evidence SHA-256' })
+  const outcome = review.getByLabel('Outcome')
+  await id.fill(fullReviewEvidence.id)
+  await digest.fill(fullReviewEvidence.sha256)
+  await outcome.selectOption('passed')
+  await review.getByRole('button', { name: 'Save verification' }).click()
+  await expect(review.getByRole('button', { name: 'Retry earlier Passed save' })).toBeVisible()
+
+  advanceRelease()
+  await page.reload()
+  await expect(review.getByText('Deployment generation · generation-2')).toBeVisible()
+  const clear = review.getByRole('button', { name: 'Clear this local retry' })
+  await expect(clear).toBeEnabled()
+  const expectEmpty = async () => {
+    await expect(review.getByRole('heading', { name: 'Record verification' })).toBeVisible()
+    await expect(id).toHaveValue('')
+    await expect(digest).toHaveValue('')
+    await expect(outcome).toHaveValue('')
+    await expect(review.getByText(fullReviewEvidence.id, { exact: true })).toHaveCount(0)
+    await expect(review.getByRole('button', { name: 'Retry earlier Passed save' })).toHaveCount(0)
+  }
+  await expectEmpty()
+  await clear.click()
+  await expect(clear).toHaveCount(0)
+  await expectEmpty()
+  expect(posts).toHaveLength(1)
+})
+
+test('full-transfer review distinguishes old routes from a scoped refusal without falling back', async ({ page }) => {
+  await signInAs(page, 'Deployment verifier')
+  let available = false
+  const calls: { path: string; method: string }[] = []
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      const request = route.request()
+      calls.push({ path: new URL(request.url()).pathname, method: request.method() })
+      return available
+        ? route.fulfill({
+            status: 404,
+            json: { code: 'not_found', message: 'Founder Build target not found', retry: 'never', requestId: returnId },
+          })
+        : route.fulfill({ status: 404 })
+    },
+  )
+  await page.goto(fullPath)
+  await expect(page.getByText('Full-transfer review is unavailable on this server.')).toBeVisible()
+  available = true
+  await page.getByRole('button', { name: 'Check again' }).click()
+  await expect(page.getByText('This full-transfer return is unavailable to this account.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save verification' })).toHaveCount(0)
+  expect(calls.length).toBeGreaterThanOrEqual(2)
+  expect(calls.every(({ path: requested, method }) => requested === fullApiPath && method === 'GET')).toBe(true)
+})
+
 async function fillObservation(page: Page, outcome: 'unknown' | 'passed' | 'failed') {
   await page.getByLabel('Outcome').selectOption(outcome)
   await page.getByLabel('Role and scenario').fill(sourceScenario.scenario)
@@ -145,7 +369,7 @@ test('requires sign-in, scopes source review to the exact return and retries an 
   expect(fixture.posts[2]?.key).not.toBe(fixture.posts[0]?.key)
   expect(fixture.posts[2]?.body).toMatchObject({ expectedRevision: 5, outcome: 'passed', observed: retestObservation })
   expect(fixture.receipts.size).toBe(2)
-  expect(new Set(fixture.traffic)).toEqual(new Set([apiPath]))
+  expect(new Set(fixture.traffic)).toEqual(new Set([sourcePath, apiPath]))
 })
 
 test('a founder and a different return get the restricted door without any founder data reads', async ({ page }) => {
@@ -161,7 +385,7 @@ test('a founder and a different return get the restricted door without any found
   await signInAs(page, 'Source reviewer')
   await page.goto(buildReviewPath({ ...address, returnId: approval.id }))
   await expect(page.getByText('This Build return is unavailable to this account.')).toBeVisible()
-  expect(new Set(fixture.traffic)).toEqual(new Set([apiPath]))
+  expect(new Set(fixture.traffic)).toEqual(new Set([sourcePath, apiPath]))
   expect(fixture.posts).toEqual([])
 })
 
@@ -200,7 +424,101 @@ test('a deployment verifier confirms the exact mapping without overflowing a pho
     observedDeploymentReference: exactTarget.deploymentReference,
     scenario,
   })
-  expect(new Set(fixture.traffic)).toEqual(new Set([apiPath]))
+  expect(new Set(fixture.traffic)).toEqual(new Set([sourcePath, apiPath]))
+})
+
+async function routeMixedSourceReview(page: Page) {
+  const { receipts, posts } = await routeReview(page)
+  let exactAvailable = true
+  await page.route(
+    (url) => url.pathname === sourcePath,
+    async (route) => {
+      const request = route.request()
+      if (!exactAvailable) return route.fulfill({ status: 404 })
+      if (request.method() === 'GET')
+        return route.fulfill({ json: { revision: 4, kind: 'source_review', target: exactTarget } })
+      const key = request.headers()['idempotency-key'] ?? ''
+      const body: unknown = request.postDataJSON()
+      if (!body || typeof body !== 'object' || !('verification' in body) || !('sourceObservation' in body)) {
+        throw new Error('Expected structured source evidence')
+      }
+      if (!body.verification || typeof body.verification !== 'object') throw new Error('Expected verification input')
+      posts.push({ key, body })
+      const saved = receipts.get(key)
+      if (saved) return route.fulfill({ json: saved })
+      const receipt = {
+        ...body.verification,
+        id: '00000000-0000-4000-8000-000000000959',
+        target: exactTarget,
+        recordedAt: '2026-11-22T20:00:00Z',
+      }
+      receipts.set(key, {
+        receipt,
+        sourceEvidence: { receiptId: receipt.id, observation: body.sourceObservation, matchAtRecord: 'unmatched' },
+      })
+      exactAvailable = false
+      return route.abort()
+    },
+  )
+  return {
+    receipts,
+    posts,
+    switchToExact: () => {
+      exactAvailable = true
+    },
+  }
+}
+
+test('records independent source measurements and recovers the exact request across mixed API versions', async ({
+  page,
+}) => {
+  const { receipts, posts, switchToExact } = await routeMixedSourceReview(page)
+  await signInAs(page, 'Source reviewer')
+  await page.goto(path)
+  const fields = page.getByRole('group', { name: 'Independent source observations' })
+  await expect(page.getByText('Expected export manifest SHA-256')).toBeVisible()
+  await expect(page.getByText(exactTarget.exportSha256)).toBeVisible()
+  await expect(fields.getByLabel('Observed export manifest SHA-256')).toHaveValue('')
+  await expect(fields.getByLabel('Reviewed candidate commit')).toHaveValue('')
+  await expect(fields.getByLabel('Reviewed merge relationship')).toHaveValue('')
+  await fillObservation(page, 'passed')
+  await fields.getByLabel('Reviewed candidate commit').fill('d'.repeat(40))
+  await page.getByRole('button', { name: 'Save verification' }).click()
+  const retry = page.getByRole('button', { name: 'Retry same request' })
+  await expect(retry).toBeEnabled()
+  await page.reload()
+  await expect(page.getByText(/Exact source evidence is unavailable/)).toBeVisible()
+  await retry.click()
+  await expect(retry).toBeEnabled()
+  expect(posts).toHaveLength(1)
+  switchToExact()
+  await retry.click()
+  await expect(page.getByText('Reviewer disposition · passed')).toBeVisible()
+  await expect(page.getByText('Source match at recording · Unmatched')).toBeVisible()
+  expect(receipts.size).toBe(1)
+  expect(posts).toHaveLength(2)
+  expect(posts[0]).toEqual(posts[1])
+  expect(posts[0]?.body).toEqual({
+    verification: { ...sourceScenario, kind: 'source_review', outcome: 'passed', returnId, expectedRevision: 4 },
+    sourceObservation: { reviewedCandidateSha: 'd'.repeat(40) },
+  })
+})
+
+test('a scoped opt-in refusal hides the target without trying another route', async ({ page }) => {
+  const fixture = await routeReview(page)
+  await page.route(
+    (url) => url.pathname === sourcePath,
+    (route) =>
+      route.fulfill({
+        status: 404,
+        json: { code: 'not_found', message: 'Founder Build target not found', retry: 'never', requestId: returnId },
+      }),
+  )
+  await signInAs(page, 'Source reviewer')
+  await page.goto(path)
+  await expect(page.getByText('This Build return is unavailable to this account.')).toBeVisible()
+  await expect(page.getByText(exactTarget.candidateSha)).toHaveCount(0)
+  expect(fixture.traffic).toEqual([])
 })
 
 test('a failed deployment check can record the different deployed commit without inventing a mapping', async ({

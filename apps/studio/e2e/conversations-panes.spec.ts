@@ -49,6 +49,39 @@ test('panes · over 1180 px: the list, the conversation and its context side by 
   await expect(messages(page).first()).toBeInViewport()
 })
 
+for (const width of [1440, 390]) {
+  const tag = width === 390 ? ' @phone' : ''
+  test(`panes${tag} · long Project context wraps within its pane at ${String(width)} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(PAGE)
+    if (width === 390) {
+      await rows(page).first().click()
+      await toggle(page).click()
+    }
+    const brief = context(page).locator('.conv-mission-statement')
+    await expect(brief).toBeVisible()
+    const digest = '1d61cb3670a866e1663d67f7dba58abc46190737c3d14250a27e39f20b9fc506'
+    const words = `The fictional comparison uses SHA-256 ${digest}. The shore analyst can assign a follow-up immediately.`
+    await brief.evaluate((statement, text) => (statement.textContent = text), words)
+    const widths = await brief.evaluate((statement) => {
+      const pane = statement.closest('.conv-context')
+      if (!pane) throw new Error('Project context pane unavailable')
+      const range = document.createRange()
+      range.selectNodeContents(statement)
+      const right = Math.max(...Array.from(range.getClientRects(), (rect) => rect.right))
+      return {
+        pane: pane.scrollWidth - pane.clientWidth,
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        text: right - pane.getBoundingClientRect().right,
+      }
+    })
+    expect(widths.pane).toBeLessThanOrEqual(1)
+    expect(widths.page).toBeLessThanOrEqual(1)
+    expect(widths.text).toBeLessThanOrEqual(1)
+    await expect(brief).toHaveText(words)
+  })
+}
+
 for (const width of [1440, 1000, 900]) {
   test(`panes · at ${String(width)} px the room’s dock never covers Send`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })

@@ -16,6 +16,8 @@ import { authorLabel } from '../conversation/conversation-view.ts'
 export const BRIEF_LEDE = 'What this project is for, and what the team has noted. Sophia reads it too.'
 
 /** The mission read's query key: every write and project event refreshes it. */
+export type RoomSupportState = 'checking' | 'checked' | 'unverified'
+
 export const missionKey = (projectId: string) => ['mission', projectId] as const
 
 /**
@@ -202,14 +204,20 @@ export function forgetControls(status: 'checking' | 'ready' | 'failed') {
 export function citesLine(ctx: MissionContext, d: Pick<MissionDecision, 'supportingEntryIds'>): string | null {
   const n = d.supportingEntryIds.length
   if (n === 0) return null
-  const known = new Map([...ctx.entries, ...ctx.history].map((e) => [e.id, e.text]))
-  const texts = d.supportingEntryIds.map((id) => known.get(id)).filter((t): t is string => typeof t === 'string')
+  const known = new Map([...ctx.entries, ...ctx.history].map((e) => [e.id, e]))
+  const sources = d.supportingEntryIds.map((id) => citation(known.get(id))).filter((t) => t !== null)
   const label = `Rests on ${n === 1 ? 'a note' : `${String(n)} notes`}`
-  if (texts.length === 0) return `${label}.`
-  const rest = n - texts.length
-  return stop(
-    `${label}: ${texts.map((t) => `“${clip(t, 80)}”`).join(', ')}${rest > 0 ? ` and ${String(rest)} not shown here` : ''}`,
-  )
+  if (sources.length === 0) return `${label}.`
+  const rest = n - sources.length
+  return stop(`${label}: ${sources.join(', ')}${rest > 0 ? ` and ${String(rest)} not shown here` : ''}`)
+}
+
+function citation(entry: MissionEntry | undefined): string | null {
+  if (!entry) return null
+  const room = entry.roomOrigin
+  if (room)
+    return room.state === 'current' ? `Room message by ${room.authorName ?? 'a member'}` : 'Room message unavailable'
+  return entry.text === null ? null : `“${clip(entry.text, 80)}”`
 }
 
 /** Past notes as the history shows them: corrected ones keep their text; forgotten ones say only that. */
@@ -227,11 +235,17 @@ export function writeControls(status: 'idle' | 'sending' | 'done' | 'unknown' | 
 }
 
 /** Who may do what with one note, for this person. */
-export function noteActions(ctx: MissionContext, entry: MissionEntry, me: string) {
+export function noteActions(
+  ctx: MissionContext,
+  entry: MissionEntry,
+  me: string,
+  support: RoomSupportState = 'checked',
+) {
+  if (entry.roomOrigin && support !== 'checked') return { correct: false, withdraw: false }
   const current = entry.state === 'current'
   const mine = entry.actorId === me
   return {
-    correct: current && ctx.capabilities.correct.available,
+    correct: !entry.roomOrigin && current && ctx.capabilities.correct.available,
     withdraw: entry.state !== 'withdrawn' && (mine || ctx.capabilities.setNotePolicy.available),
   }
 }

@@ -1808,6 +1808,16 @@
   gap: 6px;
   justify-items: start;
 }
+.sourced-b1-picker {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+  margin: 12px 0 0;
+}
+.sourced-b1-picker .field {
+  width: 100%;
+}
 .source-text-toggle {
   color: var(--halo-text);
   font-size: var(--type-small);

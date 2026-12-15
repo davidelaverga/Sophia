@@ -92,6 +92,8 @@ test('synthetic Knowledge · an explicitly selected v2 link reopens and reloads 
 
   // Open the v2 citation from v1, as when returning to the earlier version's link first.
   await page.goto(v1Address)
+  // Vite's signed-in Studio loads asynchronously after the document. Start checking the passage once Knowledge mounts.
+  await page.getByRole('navigation', { name: 'Project views' }).getByRole('link', { name: 'Knowledge' }).waitFor()
   await expect(paragraph(page, v1.passage)).toBeVisible()
   expect(versionIn(page)).toBe(v1.id)
   await reopenAndReload(page, link, v2)

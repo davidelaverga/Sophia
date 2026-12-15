@@ -28,6 +28,7 @@ import {
   forgetControls,
   forgetReach,
   forgetRefusal,
+  type RoomSupportState,
   writeControls,
 } from './mission-view.ts'
 
@@ -37,6 +38,7 @@ interface Props {
   identity: Identity
   me: string
   names: ReadonlyMap<string, string>
+  roomSupport?: RoomSupportState
   onEditing?: (id: string, on: boolean) => void
   exploreNote?: ((entry: MissionEntry) => ReactNode) | undefined
 }
@@ -83,7 +85,10 @@ export function MoreNotes({ decisions, children, ...props }: MoreProps) {
         <ol className="mission-notes history" aria-label="Corrected and forgotten notes">
           {ctx.history.map((entry) => (
             <li key={entry.id} className="mission-note muted">
-              <Tag tone="muted">{entry.state === 'withdrawn' ? 'Forgotten' : 'Corrected'}</Tag> {historyText(entry)}
+              <Tag tone="muted">
+                {entry.roomOrigin ? 'Room note unavailable' : entry.state === 'withdrawn' ? 'Forgotten' : 'Corrected'}
+              </Tag>{' '}
+              {entry.roomOrigin ? <RoomOrigin entry={entry} me={props.me} names={props.names} /> : historyText(entry)}
             </li>
           ))}
         </ol>
@@ -95,16 +100,25 @@ export function MoreNotes({ decisions, children, ...props }: MoreProps) {
   )
 }
 
-function Note({ entry, ctx, projectId, identity, me, names, onEditing, exploreNote }: Props & { entry: MissionEntry }) {
+function Note({
+  entry,
+  ctx,
+  projectId,
+  identity,
+  me,
+  names,
+  roomSupport = 'checked',
+  onEditing,
+  exploreNote,
+}: Props & { entry: MissionEntry }) {
   const [editing, setEditing] = useState(false)
-  const actions = noteActions(ctx, entry, me)
+  const actions = noteActions(ctx, entry, me, roomSupport)
   return (
     <li className="mission-note">
       {/* Its kind is its section's heading (NewestNotes), said once: no tag repeats it on each note. */}
       <span className="mission-note-meta">
         <span className="muted">
-          {EPISTEMIC[entry.epistemic]} · {wording(entry)} ·{' '}
-          {authorLabel(entry.actorId, me, names, entry.authorName ?? null)}
+          <NoteWording entry={entry} me={me} names={names} />
         </span>
       </span>
       {editing ? (
@@ -118,7 +132,7 @@ function Note({ entry, ctx, projectId, identity, me, names, onEditing, exploreNo
           }}
         />
       ) : (
-        <span className="mission-note-text">{entry.text}</span>
+        <span className="mission-note-text">{noteText(entry, roomSupport)}</span>
       )}
       <span className="control-row">
         {actions.correct && !editing && (
@@ -135,8 +149,34 @@ function Note({ entry, ctx, projectId, identity, me, names, onEditing, exploreNo
         )}
         {actions.withdraw && <Forget entry={entry} projectId={projectId} identity={identity} />}
       </span>
-      {!editing && entry.state === 'current' && entry.text && exploreNote?.(entry)}
+      {!editing && !entry.roomOrigin && entry.state === 'current' && entry.text && exploreNote?.(entry)}
     </li>
+  )
+}
+
+function noteText(entry: MissionEntry, support: RoomSupportState) {
+  if (entry.roomOrigin && support !== 'checked') return null
+  return entry.text ?? (entry.roomOrigin ? 'Room message unavailable' : null)
+}
+
+function NoteWording({ entry, me, names }: Pick<Props, 'me' | 'names'> & { entry: MissionEntry }) {
+  if (entry.roomOrigin) return <RoomOrigin entry={entry} me={me} names={names} />
+  return (
+    <>
+      {EPISTEMIC[entry.epistemic]} · {wording(entry)} ·{' '}
+      {authorLabel(entry.actorId, me, names, entry.authorName ?? null)}
+    </>
+  )
+}
+
+function RoomOrigin({ entry, me, names }: Pick<Props, 'me' | 'names'> & { entry: MissionEntry }) {
+  const origin = entry.roomOrigin
+  if (!origin) return null
+  return (
+    <>
+      Room message by {authorLabel(origin.authorId, me, names, origin.authorName)} · Revision {origin.revision} · Saved
+      by {authorLabel(entry.actorId, me, names, entry.authorName ?? null)}
+    </>
   )
 }
 
@@ -210,7 +250,7 @@ function CorrectNote({ entry, projectId, identity, onDone }: WriteProps & { onDo
 type Reach = { status: 'checking' } | { status: 'failed' } | ({ status: 'ready' } & ReturnType<typeof forgetReach>)
 
 /** The confirmation's words: every version and every decision that goes, each with its own words. */
-function ReachNote({ reach, onCheck }: { reach: Reach; onCheck: () => void }) {
+function ReachNote({ reach, onCheck, roomNote }: { reach: Reach; onCheck: () => void; roomNote: boolean }) {
   if (reach.status === 'checking') return <>Checking what goes with it…</>
   if (reach.status === 'failed') {
     return (
@@ -225,7 +265,11 @@ function ReachNote({ reach, onCheck }: { reach: Reach; onCheck: () => void }) {
   // Every word that goes, unclipped, read in order before the buttons; the conversation scrolls it.
   return (
     <span className="forget-reach">
-      <span className="forget-item">Forgetting erases, for everyone:</span>
+      <span className="forget-item">
+        {roomNote
+          ? 'This removes the saved note and any decisions listed here. The original Room message stays.'
+          : 'Forgetting erases, for everyone:'}
+      </span>
       <span className="forget-list">
         {reach.items.map((item) => (
           <span key={item.id} className="forget-item">
@@ -262,9 +306,9 @@ function Forget({ entry, projectId, identity }: WriteProps) {
   return (
     <>
       <ConfirmButton
-        label="Forget"
-        warning={<ReachNote reach={reach} onCheck={ask} />}
-        confirm="Forget it"
+        label={entry.roomOrigin ? 'Remove note' : 'Forget'}
+        warning={<ReachNote roomNote={!!entry.roomOrigin} reach={reach} onCheck={ask} />}
+        confirm={entry.roomOrigin ? 'Remove from Brief' : 'Forget it'}
         keep="Keep it"
         className="text-button"
         disabled={!controls.canSubmit}

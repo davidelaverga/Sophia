@@ -66,6 +66,7 @@ import type { NextAskSource } from './useNextAsk.ts'
 import { clock, dayOf, sameDay, when } from '../../app/time-words.ts'
 import { LinkedText } from '../../app/LinkedText.tsx'
 import { RichText } from '../../app/RichText.tsx'
+import { routePath } from '../../app/route.ts'
 import { CopyLink } from '../resources/CopyLink.tsx'
 import { addressOf, CONVERSATION } from '../resources/link.ts'
 import { memberName } from '../../app/person-name.ts'
@@ -866,7 +867,7 @@ function MessageList(props: {
 
 /**
  * A message's words (none once withdrawn: it keeps its place and nothing else, so nothing to propose from), its
- * «Propose as decision» press and form where one can propose (C7), and why a request it asked ended unanswered.
+ * «Propose as decision» press and form where one can propose (C7), and its withdrawal control.
  */
 function useMessageParts(m: ConversationMessage, propose: Propose, withdraw: Withdraw) {
   const words = m.withdrawn ? null : m.text
@@ -879,7 +880,7 @@ function useMessageParts(m: ConversationMessage, propose: Propose, withdraw: Wit
   const away = useWithdrawHere(
     words !== null && (own || withdraw.moderate) ? { ...withdraw, messageId: m.id, own } : null,
   )
-  return { words, here, away, ended: m.ask ? replyEndWords(m.ask) : null }
+  return { words, here, away }
 }
 
 /**
@@ -951,7 +952,7 @@ function MessageItem(props: {
 }) {
   const { message: m, before, me, now } = props
   const sophia = m.author === 'sophia'
-  const { words, here, away, ended } = useMessageParts(m, props.propose, props.withdraw)
+  const { words, here, away } = useMessageParts(m, props.propose, props.withdraw)
   // The clock under the pointer (or the focus): seen, not read; the byline says it to a screen reader.
   const at = (
     <span className="conv-msg-at" aria-hidden>
@@ -980,10 +981,10 @@ function MessageItem(props: {
           the name stays before it, so the acts never share its coordinates. */}
       <div className="conv-turn">
         <div className="conv-msg-body">
-          <MessageWords words={words} sophia={sophia} />
+          <MessageWords words={words} sophia={sophia} withdrawn={m.withdrawn !== null} />
           {sophia && at}
           <WorkMessageEvidence message={m} projectId={props.withdraw.projectId} onReadSource={props.onReadSource} />
-          {ended && <ReplyOutcome saved={m.ask?.state === 'blocked'} words={ended} />}
+          <ReplyOutcome ask={m.ask} projectId={props.withdraw.projectId} />
           {side && acts}
         </div>
         {!side && acts}
@@ -1039,14 +1040,15 @@ function MessageLead({
  * links, docs/plans/message-format.md), or that it was withdrawn (where the focus lands when it is withdrawn here:
  * WithdrawHere.tsx).
  */
-function MessageWords({ words, sophia }: { words: string | null; sophia: boolean }) {
-  if (words === null) {
+function MessageWords({ words, sophia, withdrawn }: { words: string | null; sophia: boolean; withdrawn: boolean }) {
+  if (withdrawn) {
     return (
       <p className="conv-withdrawn" tabIndex={-1}>
         This message was withdrawn.
       </p>
     )
   }
+  if (words === null) return <p className="conv-note">This message isn’t available.</p>
   return sophia ? (
     <SophiaText text={words} />
   ) : (
@@ -1108,11 +1110,25 @@ function ReadState(props: {
   )
 }
 
-function ReplyOutcome({ saved, words }: { saved: boolean; words: string }) {
+function ReplyOutcome({ ask, projectId }: { ask: ConversationReply | null; projectId: string }) {
+  if (!ask) return null
+  const words = replyEndWords(ask)
+  if (!words) return null
+  const blocked = ask.state === 'blocked'
   return (
     <div className="conv-ask-ended">
-      {saved && <p>Message saved to the project.</p>}
-      <p>{words}</p>
+      {blocked && <p>Message saved to the project.</p>}
+      <p>
+        {words}
+        {blocked && ask.reason === 'source_unavailable' && (
+          <>
+            {' '}
+            <a className="msg-link" href={routePath({ projectId, view: 'knowledge' })}>
+              Browse project Knowledge
+            </a>
+          </>
+        )}
+      </p>
     </div>
   )
 }

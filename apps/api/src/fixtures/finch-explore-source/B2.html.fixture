@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Finch B2 · Vessel response first</title>
+<style>body{font:1rem system-ui;max-width:62ch;margin:2rem auto;padding:0 1rem}label,textarea{display:block}button,textarea,select{margin:.5rem 0}section{border:1px solid;padding:1rem;margin:1rem 0}</style>
+<h1>MV Example Finch (fictional)</h1>
+<p>Weekly fuel consumption exceeds the planning estimate by an illustrative 8%.</p>
+<p>Role simulation · disposable page state</p>
+<label for="role">Simulated role</label>
+<select id="role"><option value="chief_engineer">Chief engineer</option><option value="vessel_member">Vessel team member</option><option value="shore_analyst">Shore analyst</option></select>
+<section id="vessel-response">
+<h2>Vessel response</h2>
+<label for="explanation">Vessel explanation</label>
+<textarea id="explanation"></textarea>
+<button id="submit-explanation">Submit explanation</button>
+<p id="retained-explanation"></p>
+</section>
+<section id="shore-handover">
+<h2>Shore handover</h2>
+<button id="assign">Assign follow-up</button>
+<p id="state" role="status">Awaiting chief engineer</p>
+</section>
+<script>
+const role = document.querySelector('#role');
+const explanation = document.querySelector('#explanation');
+const retained = document.querySelector('#retained-explanation');
+const assign = document.querySelector('#assign');
+const submit = document.querySelector('#submit-explanation');
+const state = document.querySelector('#state');
+let saved = '';
+let assigned = false;
+function update() {
+  submit.disabled = role.value !== 'chief_engineer';
+  assign.disabled = role.value !== 'shore_analyst' || !saved || assigned;
+  retained.textContent = saved;
+  state.textContent = assigned ? 'Assigned' : saved ? 'Ready for shore assignment' : 'Awaiting chief engineer';
+}
+role.addEventListener('change', update);
+submit.addEventListener('click', () => {
+  if (role.value === 'chief_engineer' && explanation.value.trim()) saved = explanation.value.trim();
+  update();
+});
+assign.addEventListener('click', () => {
+  if (role.value === 'shore_analyst' && saved) assigned = true;
+  update();
+});
+update();
+</script>
+</html>

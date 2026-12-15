@@ -56,6 +56,14 @@ export interface Route {
   /** Where the person is outside a project; a project lives in Work. */
   place: Place
   buildReview?: BuildReviewAddress | null
+  /** Null is an incomplete Explore address inside a known project. */
+  exploreResult?: ExploreResultAddress | null | undefined
+}
+
+export interface ExploreResultAddress {
+  projectId: string
+  sessionId: string
+  versionId: string
 }
 
 export interface BuildReviewAddress {
@@ -63,10 +71,16 @@ export interface BuildReviewAddress {
   sessionId: string
   approvalId: string
   returnId: string
+  transferId?: string
 }
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-const BUILD_REVIEW = new RegExp(`^/build-review/(${UUID})/(${UUID})/(${UUID})/(${UUID})/?$`, 'i')
+const BUILD_REVIEW = new RegExp(
+  `^/build-review/(${UUID})/(${UUID})/(${UUID})/(${UUID})(?:/transfers/(${UUID}))?/?$`,
+  'i',
+)
+const EXPLORE_RESULT_PREFIX = new RegExp(`^/p/(${UUID})/studio/explore(?:/|$)`, 'iu')
+const EXPLORE_RESULT = new RegExp(`^/p/(${UUID})/studio/explore/(${UUID})/versions/(${UUID})/?$`, 'iu')
 const PROJECT_VIEW = new RegExp(`^/p/(${UUID})(?:/([a-z]+))?/?$`, 'i')
 /** Links shared before S1-04 (/projects/<id>) keep working. */
 const LEGACY_PROJECT = new RegExp(`^/projects/(${UUID})/?$`, 'i')
@@ -94,13 +108,28 @@ const project = (projectId: string, view: View): Route => ({ projectId: projectI
 export const isBuildReviewPath = (pathname: string) => /^\/build-review(?:\/|$)/iu.test(pathname)
 
 function buildReviewAt(pathname: string): BuildReviewAddress | null {
-  const [, projectId, sessionId, approvalId, returnId] = BUILD_REVIEW.exec(pathname.toLowerCase()) ?? []
-  return projectId && sessionId && approvalId && returnId ? { projectId, sessionId, approvalId, returnId } : null
+  const [, projectId, sessionId, approvalId, returnId, transferId] = BUILD_REVIEW.exec(pathname.toLowerCase()) ?? []
+  return projectId && sessionId && approvalId && returnId
+    ? { projectId, sessionId, approvalId, returnId, ...(transferId && { transferId }) }
+    : null
+}
+
+function exploreResultAt(pathname: string): Route | null {
+  const normalized = pathname.toLowerCase()
+  const [, projectId] = EXPLORE_RESULT_PREFIX.exec(normalized) ?? []
+  if (!projectId) return null
+  const [, , sessionId, versionId] = EXPLORE_RESULT.exec(normalized) ?? []
+  return {
+    ...project(projectId, 'studio'),
+    exploreResult: sessionId && versionId ? { projectId, sessionId, versionId } : null,
+  }
 }
 
 /** Unknown paths and views fall back to the nearest valid route rather than a blank page. */
 export function parseRoute(pathname: string): Route {
   if (isBuildReviewPath(pathname)) return { ...HOME, buildReview: buildReviewAt(pathname) }
+  const explore = exploreResultAt(pathname)
+  if (explore) return explore
   const current = PROJECT_VIEW.exec(pathname)
   if (current?.[1]) return project(current[1], isView(current[2]) ? current[2] : 'studio')
   const legacy = LEGACY_PROJECT.exec(pathname)
@@ -119,22 +148,38 @@ export function pathIsFor(pathname: string, projectId: string): boolean {
   return route.buildReview === undefined && (route.projectId === null || route.projectId === projectId.toLowerCase())
 }
 
-export function buildReviewPath({ projectId, sessionId, approvalId, returnId }: BuildReviewAddress): string {
-  return `/build-review/${projectId}/${sessionId}/${approvalId}/${returnId}`
+export function buildReviewPath({
+  projectId,
+  sessionId,
+  approvalId,
+  returnId,
+  transferId,
+}: BuildReviewAddress): string {
+  const review = `/build-review/${projectId}/${sessionId}/${approvalId}/${returnId}`
+  return transferId ? `${review}/transfers/${transferId}` : review
 }
+
+const explorePath = (projectId: string) => `/p/${projectId}/studio/explore`
+
+export const exploreResultPath = ({ projectId, sessionId, versionId }: ExploreResultAddress): string =>
+  `${explorePath(projectId)}/${sessionId}/versions/${versionId}`
 
 export function routePath({
   projectId,
   view,
   place,
   buildReview,
+  exploreResult,
 }: {
   projectId: string | null
   view: View
   place?: Place
   buildReview?: BuildReviewAddress | null
+  exploreResult?: ExploreResultAddress | null | undefined
 }): string {
   if (buildReview !== undefined) return buildReview === null ? '/build-review' : buildReviewPath(buildReview)
+  if (projectId && view === 'studio' && exploreResult !== undefined)
+    return exploreResult?.projectId === projectId ? exploreResultPath(exploreResult) : explorePath(projectId)
   if (projectId) return `/p/${projectId}/${view}`
   return !place || place === 'home' ? '/' : `/${place}`
 }

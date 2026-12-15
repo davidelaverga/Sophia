@@ -347,9 +347,10 @@ interface CallInit {
    * once with that status and retry `never`, its body cancelled unread, never after an error body that may be slow,
    * endless or malformed (R-MEMBER-READ-01, docs/plans/native-resources-member-read.md). `apiFetch` has already
    * renewed a refused token once. It takes precedence over `protectedRead` and `doorRead`. It changes nothing on a write
-   * or an admission, and it clears no view: the caller fences on the refusal.
+   * or an admission, and it clears no view: the caller fences on the refusal. `typed-not-found` preserves
+   * the 404 body where an older API and an existing route’s scope refusal both return that status.
    */
-  memberRead?: true
+  memberRead?: true | 'typed-not-found'
 }
 
 /**
@@ -369,7 +370,8 @@ function refusedByStatus(
   call: Call,
   retry: ApiErrorBody['retry'],
 ): ApiError | undefined {
-  if (init.memberRead && call === 'read' && MEMBER_REFUSAL.has(status))
+  const readNotFoundBody = status === 404 && init.memberRead === 'typed-not-found'
+  if (init.memberRead && call === 'read' && MEMBER_REFUSAL.has(status) && !readNotFoundBody)
     return new ApiError(status, `http_${status}`, unreadRefusal(status), 'never')
   if (status === 403 && init.protectedRead) return new ApiError(403, 'forbidden', unreadRefusal(403), retry)
   if ((status === 401 || status === 403) && init.doorRead)

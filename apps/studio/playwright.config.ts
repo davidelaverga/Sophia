@@ -9,7 +9,8 @@ const fixtures = 'http://127.0.0.1:5199'
 export default defineConfig({
   testDir: 'e2e',
   // The @reliability suite measures; it runs only through playwright.reliability.config.ts (reliability-measure.md).
-  testIgnore: 'reliability/**',
+  // Signed live Work runs through node:test with disposable PostgreSQL.
+  testIgnore: ['reliability/**', '**/e2e/creative-flow/live-work.db.test.mjs'],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',

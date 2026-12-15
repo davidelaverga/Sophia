@@ -18,6 +18,16 @@ test('bundle role presets are exactly config/roles.json and the specialist regis
   }
 })
 
+test('the installed Finch policy adds exactly one tool when the exact policy is selected', () => {
+  const role = roles.find(({ id }) => id === 'sophia-native-interactive-v1')
+  const [qualified] = role.qualified_tool_profiles
+  assert.deepEqual([...roleOf(role.id).nativeTools], role.tool_allowlist)
+  assert.deepEqual([...roleOf(role.id, qualified.tool_digest).nativeTools], qualified.tool_allowlist)
+  assert.deepEqual([...roleOf(role.id, 'sha256:' + '0'.repeat(64)).nativeTools], role.tool_allowlist)
+  assert.equal(roleOf(role.id, qualified.tool_digest).goalContinuation, false)
+  assert.equal(roleOf(role.id, qualified.tool_digest).rawHostShell, false)
+})
+
 test('no role may run host execution, host file mutation, web, spawning or plugin tools', () => {
   const forbidden = ['bash', 'write', 'edit', 'job_output', 'job_list', 'job_kill', 'web_search', 'web_fetch', 'subagent', 'subagent_fork', 'send_message', 'interrupt_agent', 'list_agents', 'exit_plan_mode']
   for (const preset of Object.values(ROLE_PRESETS)) {

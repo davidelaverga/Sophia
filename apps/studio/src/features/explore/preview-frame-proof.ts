@@ -1,4 +1,5 @@
 import { READ_TIMEOUT_MS } from '../../api/timeouts.ts'
+import { fixedPreviewTarget } from './fixed-preview-frame.ts'
 
 export type CheckDisplayedPreview = () => Promise<boolean>
 
@@ -49,10 +50,11 @@ interface Observer {
   shellWindow: () => Window | null | undefined
   onFrame: (check: CheckDisplayedPreview | null) => void
   onUnavailable: () => void
+  submitFixed?: (target: string) => boolean
 }
 
 /** Own one bounded handshake and revoke it permanently on replacement of either document. */
-export function bindPreviewFrame(preview: Scope, { shellWindow, onFrame, onUnavailable }: Observer) {
+export function bindPreviewFrame(preview: Scope, { shellWindow, onFrame, onUnavailable, submitFixed }: Observer) {
   let stopped = false
   let bridgeReady = false
   let shellLoads = 0
@@ -69,26 +71,26 @@ export function bindPreviewFrame(preview: Scope, { shellWindow, onFrame, onUnava
     onUnavailable()
   }
   const challenge = makeChallenge(invalidate)
+  const send = (message: object) => shellWindow()?.postMessage(message, preview.url.origin)
+  const fixed = submitFixed && fixedPreviewTarget(send, submitFixed)
   const check: CheckDisplayedPreview = () => {
-    const shell = shellWindow()
-    if (!bridgeReady || shellLoads !== 1 || !stillCurrent() || !shell) return Promise.resolve(false)
-    return challenge.ask((id) => shell.postMessage({ kind: 'preview-check', id }, preview.url.origin))
+    if (!bridgeReady || shellLoads !== 1 || !stillCurrent() || !shellWindow()) return Promise.resolve(false)
+    return challenge.ask((id) => send({ kind: 'preview-check', id }))
   }
   const publishReady = () => {
     if (!bridgeReady || shellLoads !== 1 || !stillCurrent()) return
     clearTimeout(timer)
     onFrame(check)
   }
-  const load = () => {
-    if (++shellLoads > 1) invalidate()
-    else publishReady()
-  }
+  const load = () => (++shellLoads > 1 ? invalidate() : publishReady())
   const unlisten = listenToShell(preview.url.origin, shellWindow, (data) => {
     if (!stillCurrent()) return
+    if (fixed && !fixed.receive(data)) return invalidate()
     switch (messageKind(data)) {
       case 'preview-invalid':
         return invalidate()
       case 'preview-ready':
+        if (fixed && !fixed.submitted()) return invalidate()
         bridgeReady = true
         return publishReady()
       case 'preview-rechecking':

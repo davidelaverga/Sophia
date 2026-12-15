@@ -1,17 +1,32 @@
+import { createHash } from 'node:crypto'
 import type {
   ManagedExploreApprovalRequest,
   ManagedExploreDirectionSelection,
+  ManagedExploreFeedbackRequest,
+  ManagedExplorePrecisionPatch,
+  ManagedExplorePrecisionQuestionPreflight,
+  ManagedExplorePrecisionQuestionPreflightRequest,
+  ManagedExplorePrecisionSave,
   ManagedExplorePreviewRequest,
   ManagedExploreStartRequest,
   ManagedExploreTurnRequest,
 } from '@sophia/contracts'
 import { DomainError } from '@sophia/domain'
-import { hasOnlyLocalPrototypeResources } from '@sophia/design'
+import {
+  hasOnlyLocalPrototypeResources,
+  parsePrototypeSourceDeclaration,
+  validatePrototypeSource,
+} from '@sophia/design'
 import {
   admitManagedExploreTurn,
   approveManagedExploreVersion,
   issueManagedExplorePreview,
+  readManagedExploreFeedback,
+  recordManagedExploreFeedback,
   readManagedExploreEntry,
+  readManagedExplorePrecision,
+  saveManagedExplorePrecision,
+  readManagedExploreSourcePackage,
   readManagedExploreHandoff,
   type ManagedExploreRetainedEntry,
   resolveManagedExplorePreviewEntry,
@@ -23,10 +38,16 @@ import {
   withActor,
   withoutActor,
 } from '@sophia/persistence'
-import type { FastifyInstance, FastifyReply } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import type { ByteStore } from '../byte-store.ts'
 import { withManagedExploreAccount, type ManagedExploreAccountConfig } from '../managed-explore-account.ts'
+import {
+  FIXED_PREVIEW_ENTRY,
+  PREVIEW_CAPABILITY,
+  PREVIEW_CAPABILITY_PATTERN,
+  type PrototypePreviewTransport,
+} from '../prototype-preview-transport.ts'
 import { readRetainedPrototype } from '../retained-prototype.ts'
 import { idempotencyHeader, projectParams, UUID_PATTERN } from './schemas.ts'
 
@@ -62,11 +83,11 @@ const preflightQuery = {
   required: ['seedEntryId', 'expectedSeedRevision'],
 } as const
 const schemaRef = (name: string) => ({ $ref: `${name}#` })
-const write = (params: object, body: string, response: string, status = 202) => ({
+const write = (params: object, body: string, response: string | object, status = 202) => ({
   params,
   headers: idempotencyHeader,
   body: schemaRef(body),
-  response: { [status]: schemaRef(response) },
+  response: { [status]: typeof response === 'string' ? schemaRef(response) : response },
 })
 
 interface ProjectPath {
@@ -87,6 +108,7 @@ interface Deps {
   admissions: boolean
   accountSnapshot?: ManagedExploreAccountConfig | undefined
   previewOrigin?: string
+  previewTransport?: PrototypePreviewTransport | undefined
   studioOrigins?: readonly string[]
 }
 
@@ -150,6 +172,8 @@ function admissionRoutes(app: FastifyInstance, { pool, admissions, accountSnapsh
 
 export function managedExploreRoutes(app: FastifyInstance, deps: Deps): void {
   const preview = previewOrigin(deps.previewOrigin, deps.studioOrigins ?? [])
+  if (deps.previewTransport === 'fixed-v1' && !preview)
+    throw new Error('Fixed preview requires SOPHIA_MANAGED_EXPLORE_PREVIEW_ORIGIN')
   void app.register((scoped, _opts, done) => {
     scoped.setErrorHandler((err, req, reply) => {
       if (!(err instanceof DomainError) || err.code !== 'not_found') throw err
@@ -162,7 +186,12 @@ export function managedExploreRoutes(app: FastifyInstance, deps: Deps): void {
     })
     admissionRoutes(scoped, deps)
     sessionRoutes(scoped, deps)
-    retentionRoutes(scoped, deps, preview)
+    previewPermitRoutes(scoped, deps, preview)
+    retentionRoutes(scoped, deps)
+    feedbackRoutes(scoped, deps.pool)
+    sourcePackageRoutes(scoped, deps.pool)
+    precisionRoutes(scoped, deps.pool)
+    precisionQuestionPreflightRoute(scoped, deps.pool)
     done()
   })
 }
@@ -170,12 +199,12 @@ export function managedExploreRoutes(app: FastifyInstance, deps: Deps): void {
 function sessionRoutes(app: FastifyInstance, { pool, accountSnapshot }: Deps): void {
   app.get<{ Params: SessionPath }>(
     `${base}/sessions/:sessionId`,
-    { schema: { params: sessionParams, response: { 200: schemaRef('ManagedExploreSession') } } },
+    { schema: { params: sessionParams, response: { 200: schemaRef('ManagedExploreSessionView') } } },
     async (req, reply) => {
       noStore(reply)
       const { projectId, sessionId } = req.params
       const view = await withActor(pool, req.actorId, 'read', (c) => readManagedExploreSession(c, projectId, sessionId))
-      return withManagedExploreAccount(view, projectId, req.actorId, accountSnapshot)
+      return 'funding' in view ? withManagedExploreAccount(view, projectId, req.actorId, accountSnapshot) : view
     },
   )
 
@@ -228,31 +257,121 @@ const withTarget = (name: string) => ({
   required: [...sessionParams.required, name],
 })
 
-function retentionRoutes(app: FastifyInstance, { pool, store }: Deps, preview: URL | null): void {
-  app.post<{
-    Params: SessionPath & { versionId: string }
-    Headers: ExploreHeaders
-    Body: ManagedExplorePreviewRequest
-  }>(
-    `${base}/sessions/:sessionId/versions/:versionId/preview-permits`,
-    { schema: write(withTarget('versionId'), 'ManagedExplorePreviewRequest', 'ManagedExplorePreviewPermit', 200) },
+const versionRoute = `${base}/sessions/:sessionId/versions/:versionId`
+const versionParams = withTarget('versionId')
+type VersionPath = SessionPath & { versionId: string }
+
+function feedbackRoutes(app: FastifyInstance, pool: pg.Pool): void {
+  app.post<{ Params: VersionPath; Headers: ExploreHeaders; Body: ManagedExploreFeedbackRequest }>(
+    `${versionRoute}/feedback`,
+    { schema: write(versionParams, 'ManagedExploreFeedbackRequest', 'ManagedExploreFeedback') },
     async (req, reply) => {
       noStore(reply)
-      if (!preview || req.hostname.toLowerCase() === preview.hostname) {
-        throw new DomainError('unavailable', 'Managed Explore preview is unavailable')
-      }
-      const { projectId, sessionId, versionId } = req.params
-      const entry = await withActor(pool, req.actorId, 'read', (c) =>
-        readManagedExploreEntry(c, projectId, sessionId, versionId),
+      const result = await withActor(pool, req.actorId, 'write', (c) =>
+        recordManagedExploreFeedback(c, req.params, req.headers['idempotency-key'], req.body),
       )
-      await readRetainedEntry(entry, store)
-      const { token, ...lease } = await withActor(pool, req.actorId, 'write', (c) =>
-        issueManagedExplorePreview(c, { projectId, sessionId, versionId }, req.headers['idempotency-key'], req.body),
-      )
-      return { ...lease, url: new URL(`/v1/previews/${token}/index.html`, preview).href }
+      return reply.status(202).send(result)
     },
   )
+  app.get<{ Params: VersionPath; Querystring: { before?: string } }>(
+    `${versionRoute}/feedback`,
+    {
+      schema: {
+        params: versionParams,
+        querystring: { type: 'object', additionalProperties: false, properties: { before: uuid } },
+        response: { 200: schemaRef('ManagedExploreFeedbackList') },
+      },
+    },
+    async (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'read', (c) => readManagedExploreFeedback(c, req.params, req.query.before))
+    },
+  )
+}
 
+type PreviewPermitRoute = {
+  Params: VersionPath
+  Headers: ExploreHeaders
+  Body: ManagedExplorePreviewRequest
+}
+
+function previewPermitResponse(app: FastifyInstance, fixed: boolean, name: string) {
+  if (!fixed) return name
+  // Keep the legacy component closed. Only the opted-in serializer exposes the capability in the response body.
+  const schema = app.getSchema(name)
+  if (
+    !schema ||
+    typeof schema !== 'object' ||
+    !('properties' in schema) ||
+    typeof schema.properties !== 'object' ||
+    schema.properties === null ||
+    !('required' in schema) ||
+    !Array.isArray(schema.required) ||
+    !schema.required.every((field) => typeof field === 'string')
+  ) {
+    throw new Error('Missing preview permit response schema')
+  }
+  return {
+    type: 'object',
+    additionalProperties: false,
+    properties: { ...schema.properties, capability: { type: 'string', pattern: PREVIEW_CAPABILITY_PATTERN } },
+    required: [...schema.required, 'capability'],
+  }
+}
+
+function previewPermitRoutes(app: FastifyInstance, { pool, store, previewTransport }: Deps, preview: URL | null): void {
+  const fixed = previewTransport === 'fixed-v1'
+  const authorize = async (req: FastifyRequest<PreviewPermitRoute>, reply: FastifyReply) => {
+    noStore(reply)
+    if (!preview || req.hostname.toLowerCase() === preview.hostname) {
+      throw new DomainError('unavailable', 'Managed Explore preview is unavailable')
+    }
+    const { projectId, sessionId, versionId } = req.params
+    const entry = await withActor(pool, req.actorId, 'read', (c) =>
+      readManagedExploreEntry(c, projectId, sessionId, versionId),
+    )
+    await readRetainedEntry(entry, store)
+    const { token, ...lease } = await withActor(pool, req.actorId, 'write', (c) =>
+      issueManagedExplorePreview(c, req.params, req.headers['idempotency-key'], req.body),
+    )
+    if (fixed && !PREVIEW_CAPABILITY.test(token))
+      throw new DomainError('unavailable', 'Managed Explore preview is unavailable')
+    const path = fixed ? FIXED_PREVIEW_ENTRY : `/v1/previews/${token}/index.html`
+    return { token, permit: { ...lease, url: new URL(path, preview).href, ...(fixed ? { capability: token } : {}) } }
+  }
+
+  app.post<PreviewPermitRoute>(
+    `${versionRoute}/preview-permits`,
+    {
+      schema: write(
+        versionParams,
+        'ManagedExplorePreviewRequest',
+        previewPermitResponse(app, fixed, 'ManagedExplorePreviewPermit'),
+        200,
+      ),
+    },
+    async (req, reply) => (await authorize(req, reply)).permit,
+  )
+  app.post<PreviewPermitRoute>(
+    `${versionRoute}/feedback/preview-permits`,
+    {
+      schema: write(
+        versionParams,
+        'ManagedExplorePreviewRequest',
+        previewPermitResponse(app, fixed, 'ManagedExploreFeedbackPreviewPermit'),
+        200,
+      ),
+    },
+    async (req, reply) => {
+      const { token, permit } = await authorize(req, reply)
+      // The digest identifies this permit without granting access to the content listener.
+      const viewId = createHash('sha256').update(token, 'utf8').digest('hex')
+      return { ...permit, viewId }
+    },
+  )
+}
+
+function retentionRoutes(app: FastifyInstance, { pool, store }: Deps): void {
   app.post<{ Params: SessionPath; Headers: ExploreHeaders; Body: ManagedExploreApprovalRequest }>(
     `${base}/sessions/:sessionId/approvals`,
     { schema: write(sessionParams, 'ManagedExploreApprovalRequest', 'ManagedExploreApproval', 200) },
@@ -275,6 +394,161 @@ function retentionRoutes(app: FastifyInstance, { pool, store }: Deps, preview: U
       noStore(reply)
       const { projectId, sessionId, approvalId } = req.params
       return withActor(pool, req.actorId, 'read', (c) => readManagedExploreHandoff(c, projectId, sessionId, approvalId))
+    },
+  )
+}
+
+function sourcePackageRoutes(app: FastifyInstance, pool: pg.Pool): void {
+  const path = `${base}/sessions/:sessionId/versions/:versionId/source-package`
+  const params = withTarget('versionId')
+  app.get<{ Params: SessionPath & { versionId: string } }>(
+    path,
+    { schema: { params, response: { 200: schemaRef('ManagedExploreRetainedPackage') } } },
+    async (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'read', (c) => readManagedExploreSourcePackage(c, req.params))
+    },
+  )
+  app.get<{ Params: SessionPath & { versionId: string; fileId: string } }>(
+    `${path}/files/:fileId`,
+    {
+      schema: {
+        params: {
+          ...params,
+          properties: { ...params.properties, fileId: uuid },
+          required: [...params.required, 'fileId'],
+        },
+        response: { 200: schemaRef('ManagedExploreSourcePackageContent') },
+      },
+    },
+    async (req, reply) => {
+      noStore(reply)
+      void reply.header('x-content-type-options', 'nosniff')
+      return withActor(pool, req.actorId, 'read', (c) =>
+        readManagedExploreSourcePackage(c, req.params, req.params.fileId),
+      )
+    },
+  )
+}
+
+function validatePrecisionText({ after }: ManagedExplorePrecisionPatch): void {
+  if (!after.text.isWellFormed() || /\p{Cc}/u.test(after.text) || !after.text.trim()) {
+    throw new DomainError('invalid_request', 'Enter one line of label text')
+  }
+}
+
+function checkedPrecisionDraft({
+  html,
+  componentIds,
+  behaviorContract,
+  testVectors,
+  ...change
+}: Awaited<ReturnType<typeof readManagedExplorePrecision>>) {
+  const declaration = parsePrototypeSourceDeclaration({
+    profile: 'standalone-html-v1',
+    componentIds,
+    behaviorContract,
+    testVectors,
+  })
+  const bytes = Buffer.from(html, 'utf8')
+  if (
+    !declaration ||
+    createHash('sha256').update(bytes).digest('hex') !== change.entrySha256 ||
+    !validatePrototypeSource(bytes, bytes, declaration)
+  ) {
+    throw new DomainError('invalid_state', 'The edited prototype did not meet checked source policy')
+  }
+  return { ...change, html }
+}
+
+const precisionParams = {
+  ...versionParams,
+  properties: { ...versionParams.properties, componentId: { const: 'explanation_label' } },
+  required: [...versionParams.required, 'componentId'],
+}
+type PrecisionPath = VersionPath & { componentId: 'explanation_label' }
+const precisionRoute = `${versionRoute}/precision-edit/:componentId`
+
+type PrecisionQuestionProjection =
+  ManagedExplorePrecisionQuestionPreflight | { state: 'stale'; target: 'view' | 'selection' } | null
+
+const precisionQuestionReader = 'sophia.read_native_precision_question_preflight(uuid,uuid,uuid,text,uuid,jsonb,uuid)'
+
+function precisionQuestionPreflightRoute(app: FastifyInstance, pool: pg.Pool): void {
+  app.post<{ Params: PrecisionPath; Body: ManagedExplorePrecisionQuestionPreflightRequest }>(
+    `${precisionRoute}/question-preflight`,
+    {
+      schema: {
+        params: precisionParams,
+        body: schemaRef('ManagedExplorePrecisionQuestionPreflightRequest'),
+        response: { 200: schemaRef('ManagedExplorePrecisionQuestionPreflight') },
+      },
+    },
+    async (req, reply) => {
+      noStore(reply)
+      const { projectId, sessionId, versionId } = req.params
+      const { base: selectedBase, viewId, selectionRevision, resourceId } = req.body
+      return withActor(pool, req.actorId, 'read', async (client) => {
+        const { rows: schema } = await client.query<{ installed: boolean }>(
+          'SELECT to_regprocedure($1) IS NOT NULL AS installed',
+          [precisionQuestionReader],
+        )
+        if (!schema[0]?.installed)
+          throw new DomainError('projection_unavailable', 'Precision question eligibility is unavailable')
+        const { rows } = await client.query<{ result: PrecisionQuestionProjection }>(
+          'SELECT sophia.read_native_precision_question_preflight($1,$2,$3,$4,$5,$6,$7) AS result',
+          [projectId, sessionId, versionId, viewId, selectionRevision, selectedBase, resourceId ?? null],
+        )
+        const result = rows[0]?.result
+        if (!result) throw new DomainError('not_found', 'Editable Explore component not found')
+        if (result.state === 'stale') {
+          const message =
+            result.target === 'view' ? 'Open the exact B2 preview again' : 'Select the current B2 address again'
+          throw new DomainError('stale_revision', message)
+        }
+        return result
+      })
+    },
+  )
+}
+
+function precisionRoutes(app: FastifyInstance, pool: pg.Pool): void {
+  app.get<{ Params: PrecisionPath }>(
+    precisionRoute,
+    { schema: { params: precisionParams, response: { 200: schemaRef('ManagedExplorePrecisionSelection') } } },
+    async (req, reply) => {
+      noStore(reply)
+      return withActor(pool, req.actorId, 'read', (c) => readManagedExplorePrecision(c, req.params))
+    },
+  )
+  app.post<{ Params: PrecisionPath; Body: ManagedExplorePrecisionPatch }>(
+    `${precisionRoute}/preview`,
+    {
+      schema: {
+        params: precisionParams,
+        body: schemaRef('ManagedExplorePrecisionPatch'),
+        response: { 200: schemaRef('ManagedExplorePrecisionDraft') },
+      },
+    },
+    async (req, reply) => {
+      noStore(reply)
+      void reply.header('x-content-type-options', 'nosniff')
+      validatePrecisionText(req.body)
+      return withActor(pool, req.actorId, 'read', async (c) =>
+        checkedPrecisionDraft(await readManagedExplorePrecision(c, req.params, req.body)),
+      )
+    },
+  )
+  app.post<{ Params: PrecisionPath; Headers: ExploreHeaders; Body: ManagedExplorePrecisionSave }>(
+    `${precisionRoute}/save`,
+    { schema: write(precisionParams, 'ManagedExplorePrecisionSave', 'ManagedExplorePrecisionReceipt', 200) },
+    async (req, reply) => {
+      noStore(reply)
+      validatePrecisionText(req.body.patch)
+      return withActor(pool, req.actorId, 'write', async (c) => {
+        checkedPrecisionDraft(await readManagedExplorePrecision(c, req.params, req.body.patch, false))
+        return saveManagedExplorePrecision(c, req.params, req.headers['idempotency-key'], req.body)
+      })
     },
   )
 }

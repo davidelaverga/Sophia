@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { previewAddress, type PreviewPermit } from './preview-address.ts'
+import { fixedPreviewAddresses, previewAddress, type PreviewPermit } from './preview-address.ts'
 
 const version = { entrySha256: 'a'.repeat(64), manifestSha256: 'b'.repeat(64) }
 const content = 'https://preview.example.test'
@@ -33,4 +33,28 @@ test('rejects malformed or mismatched grants and unexpected origins or paths', (
     const origin = `https://${host}.example.test:9000`
     assert.equal(open({ ...permit, url: `${origin}/v1/previews/token_1/index.html` }, origin), null)
   }
+})
+
+test('fixed preview addresses never derive a navigation URL from the capability', () => {
+  const fixed = { ...permit, url: `${content}/preview/entry`, capability: 'd'.repeat(64), viewId: 'e'.repeat(64) }
+  const boundary = {
+    contentOrigin: content,
+    studioOrigin: 'https://studio.example.test',
+    apiOrigin: 'https://api.example.test',
+  }
+  const addresses = fixedPreviewAddresses(fixed, boundary)
+  assert.equal(addresses?.entry.href, fixed.url)
+  assert.equal(addresses.shell.href, `${content}/preview/shell`)
+  assert.equal(addresses.document.href, `${content}/preview/document`)
+  for (const url of [
+    permit.url,
+    `${fixed.url}?token=example`,
+    `${fixed.url}#position`,
+    fixed.url.replace('preview.', 'studio.'),
+  ]) {
+    assert.equal(fixedPreviewAddresses({ ...fixed, url }, boundary), null)
+  }
+  assert.equal(fixedPreviewAddresses({ ...fixed, capability: 'malformed' }, boundary), null)
+  assert.equal(fixedPreviewAddresses(fixed, { ...boundary, apiOrigin: content }), null)
+  assert.equal(fixedPreviewAddresses(fixed, { ...boundary, contentOrigin: `${content}/` }), null)
 })

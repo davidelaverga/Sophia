@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto'
 import { expect, type Page, type Route } from '@playwright/test'
+import { canonicalJson } from '@sophia/coordination'
+import { PROJECT, membership } from '../fixtures/data.ts'
 import type { BuildDestination, BuildExport, RepositoryBinding } from '../src/api/explore-build-handoff.ts'
-import { approval, mockApi, v2 } from './api-fixture.ts'
+import { approval, fixtureSessionId, mockApi, v2 } from './api-fixture.ts'
 import { prototype } from './preview.ts'
 
 export const target = {
@@ -37,7 +39,7 @@ function exportFor(binding: RepositoryBinding, revision: number): BuildExport {
       },
     ],
     prototypeManifestSha256: v2.manifestSha256,
-    recipient: 'Fixture founder',
+    recipient: membership.actorId,
     repository: binding.repository,
     repositoryId: binding.repositoryId,
     seedCommit: binding.seedCommit,
@@ -164,5 +166,135 @@ export async function mockBuild(page: Page, unavailable = false, deploymentRefer
       return request.method() === 'GET' ? read(route, path, fixture) : write(route, path, fixture)
     },
   )
+  return fixture
+}
+
+const transferId = '00000000-0000-4000-8000-000000000946'
+const fullReturnId = '00000000-0000-4000-8000-000000000947'
+const instructions = 'Use the authorized implementation branch Finch/Local-Review.\n'
+const hash = (bytes: string) => createHash('sha256').update(bytes).digest('hex')
+
+function sealFixture(exported: BuildExport, revision: number) {
+  const { manifest: prior } = exported
+  const entry = source.toString('utf8')
+  const manifest = {
+    format: 'sophia.founder-build-transfer.v1',
+    transferId,
+    projectId: PROJECT,
+    sessionId: fixtureSessionId,
+    approvalId: approval.id,
+    versionId: prior.versionId,
+    versionNumber: v2.number,
+    approvedPrototypeManifestSha256: prior.prototypeManifestSha256,
+    sourcePackageSha256: 'a'.repeat(64),
+    bindingId: prior.bindingId,
+    ...target,
+    recipient: prior.recipient,
+    transport: prior.transport,
+    exportId: exported.id,
+    exportSha256: exported.sha256,
+    authority: { writeScope: 'local_implementation_branch', implementationBranch: 'Finch/Local-Review' },
+    files: {
+      export: { path: 'index.html', mime: 'text/html', sha256: hash(entry), bytes: source.byteLength },
+      instructions: {
+        path: 'build-brief.txt',
+        mime: 'text/plain; charset=utf-8',
+        sha256: hash(instructions),
+        bytes: Buffer.byteLength(instructions),
+      },
+    },
+  }
+  const bundle = canonicalJson({ manifest, files: { export: entry, instructions } })
+  return {
+    bundle,
+    receipt: {
+      id: transferId,
+      revision,
+      sha256: hash(bundle),
+      manifestSha256: hash(canonicalJson(manifest)),
+      byteCount: Buffer.byteLength(bundle),
+      manifest,
+    },
+  }
+}
+
+function fullTransferReturn(legacy: Fixture, exported: BuildExport, body: unknown, transferSha256: string) {
+  const observed = {
+    exportId: exported.id,
+    exportSha256: exported.sha256,
+    repositoryId: target.repositoryId,
+    candidateSha: 'b'.repeat(40),
+  }
+  expect(body).toEqual({
+    transferSha256,
+    evidence: { ...observed, expectedRevision: legacy.state.revision },
+  })
+  const reported = { ...observed, id: fullReturnId, status: 'reported' as const }
+  legacy.state.returns.push({
+    pullRequestNumber: undefined,
+    mergeSha: undefined,
+    deployedSha: undefined,
+    deploymentReference: undefined,
+    ...reported,
+  })
+  legacy.state.revision++
+  return { transferId, transferSha256, return: reported }
+}
+
+export async function mockFullTransfer(page: Page, legacy: Fixture) {
+  const exported = legacy.state.export
+  if (!exported) throw new Error('A prepared export is required')
+  const sealed = sealFixture(exported, legacy.state.revision + 1)
+  const fixture = { ...sealed, instructions, dropSealReply: true, corruptBundle: false, writes: [] as Fixture['calls'] }
+  const replies = new Map<string, unknown>()
+  const root = `/handoff/${approval.id}/transfers`
+  const path = `${root}/${transferId}`
+  let sealedOnce = false
+  const writeTransfer = async (route: Route, pathname: string) => {
+    const key = route.request().headers()['idempotency-key'] ?? ''
+    const body: unknown = route.request().postDataJSON()
+    fixture.writes.push({ path: pathname, key, body })
+    if (replies.has(key)) return reply(route, replies.get(key))
+    if (pathname.endsWith(root)) {
+      expect(body).toEqual({
+        expectedRevision: legacy.state.revision,
+        exportId: exported.id,
+        exportSha256: exported.sha256,
+      })
+      sealedOnce = true
+      legacy.state.revision++
+      replies.set(key, fixture.receipt)
+      return fixture.dropSealReply ? route.abort() : reply(route, fixture.receipt)
+    }
+    expect(pathname.endsWith(path + '/returns')).toBe(true)
+    const result = fullTransferReturn(legacy, exported, body, fixture.receipt.sha256)
+    replies.set(key, result)
+    return reply(route, result)
+  }
+  await page.route(
+    (url) => url.pathname.includes(root),
+    (route) => {
+      const pathname = new URL(route.request().url()).pathname
+      expect(route.request().headers()['authorization']).toBe('Bearer synthetic-founder')
+      if (route.request().method() === 'POST') return writeTransfer(route, pathname)
+      if (!sealedOnce) return pathname.endsWith(root) ? reply(route, { transfer: null }) : absent(route)
+      if (pathname.endsWith(path + '/bundle')) {
+        const body = fixture.corruptBundle ? fixture.bundle.replace('Finch', 'Xinch') : fixture.bundle
+        return route.fulfill({ contentType: 'text/plain; charset=utf-8', body })
+      }
+      if (pathname.endsWith(path + '/files/instructions'))
+        return route.fulfill({ contentType: 'text/plain; charset=utf-8', body: instructions })
+      const currentReturn = legacy.state.returns.at(-1) ?? null
+      const full = currentReturn?.id === fullReturnId
+      return reply(route, {
+        transfer: fixture.receipt,
+        revision: legacy.state.revision,
+        currentReturn,
+        currentReturnScope: full ? 'full_transfer' : currentReturn ? 'render_only' : 'none',
+        sourceCheck: full ? 'awaiting_full_transfer_source_review' : 'awaiting_full_transfer_return',
+      })
+    },
+  )
+  await page.route((url) => url.pathname.endsWith(path + '/verification'), absent)
   return fixture
 }

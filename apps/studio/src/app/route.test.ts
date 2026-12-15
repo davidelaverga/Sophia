@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   buildReviewPath,
+  exploreResultPath,
   HOME,
   joinStands,
   opensJoinPage,
@@ -39,6 +40,49 @@ describe('route', () => {
     assert.equal(routePath(parseRoute(link)), link)
     assert.equal(pathIsFor(link, P), false)
     assert.deepEqual(parseRoute('/build-review/missing-return'), { ...HOME, buildReview: null })
+    const full = { ...address, transferId: '00000000-0000-4000-8000-000000000086' }
+    const fullLink = buildReviewPath(full)
+    assert.deepEqual(parseRoute(fullLink.toUpperCase() + '/'), { ...HOME, buildReview: full })
+    assert.equal(routePath(parseRoute(fullLink)), fullLink)
+    assert.deepEqual(parseRoute(link + '/transfers/missing'), { ...HOME, buildReview: null })
+  })
+
+  it('round-trips the exact Explore result and keeps the address project-scoped', () => {
+    const sessionId = '00000000-0000-4000-8000-000000000075'
+    const versionId = '00000000-0000-4000-8000-000000000076'
+    const address = { projectId: P, sessionId, versionId }
+    const link = exploreResultPath(address)
+    assert.equal(link, `/p/${P}/studio/explore/${sessionId}/versions/${versionId}`)
+    const parsed = parseRoute(link.toUpperCase() + '/')
+    assert.deepEqual(parsed, { ...project('studio'), exploreResult: address })
+    assert.equal(routePath(parsed), link)
+    assert.equal(pathIsFor(link, P), true)
+    assert.equal(pathIsFor(link, sessionId), false)
+    assert.equal(routePath({ ...parsed, view: 'work' }), `/p/${P}/work`)
+  })
+
+  it('keeps malformed nested Explore addresses withheld through normalization and reload', () => {
+    const prefix = `/p/${P}/studio/explore`
+    for (const found of [
+      prefix,
+      prefix + '/bad/versions/bad',
+      `${prefix}/${P}/versions`,
+      `${prefix}/${P}/versions/${P}/extra`,
+    ]) {
+      const parsed = parseRoute(found)
+      assert.deepEqual(parsed, { ...project('studio'), exploreResult: null })
+      assert.equal(routePath(parsed), prefix)
+      assert.deepEqual(parseRoute(routePath(parsed)), parsed)
+    }
+    assert.deepEqual(parseRoute('/p/not-a-project/studio/explore'), HOME)
+    assert.equal(
+      routePath({
+        projectId: P,
+        view: 'studio',
+        exploreResult: { projectId: 'another-project', sessionId: P, versionId: P },
+      }),
+      prefix,
+    )
   })
 
   it('falls back instead of showing a blank page', () => {

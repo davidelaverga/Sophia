@@ -208,7 +208,9 @@ it('prepares only the chosen design and exact retained parent under the outbound
   const createPrototype = await prepareEvent(prototype)
   assert.equal(createPrototype.kind, 'event')
   const payload = JSON.parse(createPrototype.instruction)
-  const { seed } = await getSession()
+  const session = await getSession()
+  assert.ok('seed' in session)
+  const { seed } = session
   assert.deepEqual(payload, {
     format: 'sophia.managed-explore.input.v1',
     operation: 'prototype',
@@ -400,6 +402,7 @@ it('fences create, event and root evidence through expiry, restart and the queue
   const event = await prepareManagedExploreDispatch(worker, send, { kind: 'event', predecessorRootId: null })
   assert.equal(event.kind, 'event')
   const seed = await withActor(api, founder, 'read', (c) => readManagedExploreSession(c, projectId, sessionId))
+  assert.ok('seed' in seed)
   assert.equal(event.instruction, seed.seed.text)
   assert.equal(event.payloadSha256, createHash('sha256').update(seed.seed.text).digest('hex'))
   assert.deepEqual(await prepareManagedExploreDispatch(worker, send, { kind: 'event', predecessorRootId: null }), {
@@ -463,6 +466,7 @@ it('fences create, event and root evidence through expiry, restart and the queue
     predecessorRootId: successor.previousRootId,
   })
   assert.equal(next.kind, 'event')
+  assert.ok('seed' in finished)
   const nextInput = JSON.parse(next.instruction)
   assert.deepEqual(nextInput, {
     format: 'sophia.managed-explore.input.v1',

@@ -679,10 +679,19 @@ describe('the request a message asked, never the clock (CON01-A09)', () => {
   it('says why a request ended without an answer, and nothing for one answered or open', () => {
     assert.match(replyEndWords(reply({ state: 'blocked', reason: 'replies_not_enabled' })) ?? '', /doesn’t answer/)
     assert.match(replyEndWords(reply({ state: 'blocked', reason: 'no_grant' })) ?? '', /aren’t on/)
+    assert.equal(
+      replyEndWords(reply({ state: 'blocked', reason: 'insufficient_evidence' })),
+      'The selected passage doesn’t contain enough evidence to answer.',
+    )
     assert.match(replyEndWords(reply({ state: 'failed' })) ?? '', /couldn’t answer/)
     assert.match(replyEndWords(reply({ state: 'cancelled', reason: 'source_withdrawn' })) ?? '', /withdrawn/)
     assert.equal(replyEndWords(reply({ state: 'answered', answerId: 'a1' })), null)
     assert.equal(replyEndWords(reply()), null)
+  })
+
+  it('describes current source availability whether the request answered before or was blocked on first send', () => {
+    const sourceUnavailable = reply({ state: 'blocked', reason: 'source_unavailable', answerId: null })
+    assert.equal(replyEndWords(sourceUnavailable), 'A source for this reply isn’t available in Work.')
   })
 
   it('an Ask whose outcome isn’t known: the wait is over, what it ran and used isn’t settled, and still counts', () => {

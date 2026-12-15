@@ -2,16 +2,15 @@
 // viewer's own lens. The lens and drafts are viewer-local (viewer-state.ts); the room, goals and events
 // are shared. The chat and the brief sit in a side panel beside the stage, as meeting apps have them, so the
 // stage keeps Sophia's light and the people at its centre; the panel is this viewer's own, like the lens.
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useState, type ComponentProps, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { MESSAGE, TODO } from '../resources/link.ts'
 import { ProjectTasks } from '../artifacts/ProjectTasks.tsx'
 import { TASKS } from '../../app/tasks.ts'
 import { useAddressed } from '../resources/useAddressed.ts'
 import { Button } from '@sophia/ui'
-import { getMission } from '../../api/mission.ts'
 import type { Snapshot } from '@sophia/contracts'
 import { accountOf } from '../../app/auth-callback.ts'
+import type { ExploreResultAddress } from '../../app/route.ts'
 import { VISION } from '../../app/vision.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useCommands } from '../../app/useCommands.ts'
@@ -22,10 +21,11 @@ import type { CaptionTurn } from '../conversation/captions.ts'
 import { EMPTY_ROOM_DRAFT, SOPHIA_WITHOUT_EXCHANGE, type RoomDraft } from '../conversation/room-draft.ts'
 import { Conversation } from '../conversation/Conversation.tsx'
 import { MissionPanel } from '../mission/MissionPanel.tsx'
-import { useStudioExplore } from '../explore/useStudioExplore.tsx'
+import { useStudioExplore, type useExploreAuthority } from '../explore/useStudioExplore.tsx'
 import { NativePreviewRoom, useNativePreviewRoom } from '../explore/native-preview-room.ts'
 import { NativeBriefDesign, NATIVE_STATIC_DESIGN } from '../explore/NativeBriefDesign.tsx'
-import { missionKey } from '../mission/mission-view.ts'
+import { NativeBriefInteractive, NATIVE_INTERACTIVE } from '../explore/NativeBriefInteractive.tsx'
+import { useStudioBrief } from '../mission/useStudioBrief.ts'
 import { FIRST_LINE, isNew } from './first-step.ts'
 import { CallPillSwitches, type InCall } from '../voice/CallPill.tsx'
 import { CallSwitches, sendingOf } from '../voice/CallSwitches.tsx'
@@ -169,13 +169,11 @@ interface FirstFor {
  * in the call, Sophia's line says to tell her what it's for, by voice or in writing. The ledger is the brief's own read.
  */
 function useFirstStep({ projectId, identity, snapshot, room, panel }: FirstFor) {
-  const ledger = useQuery({
-    queryKey: [...missionKey(projectId), identity.name, snapshot?.cursor],
-    queryFn: () => getMission(identity.token, projectId),
-    placeholderData: keepPreviousData,
-  }).data
+  const { mission, access } = useStudioBrief(projectId, identity, snapshot?.cursor)
+  const ledger = access.denied ? undefined : mission.data
   const fresh = isNew({ ledger: ledger?.readState, goals: snapshot?.goals.length ?? 0, inCall: room.status !== 'idle' })
-  if (!fresh) return {}
+  const roomNotesAvailable = ledger?.roomNotesAvailable === true
+  if (!fresh) return { roomNotesAvailable }
   // Both quiet: the dock's Join the room stays the one primary press on the stage.
   const presses = (
     <>
@@ -187,7 +185,7 @@ function useFirstStep({ projectId, identity, snapshot, room, panel }: FirstFor) 
       </Button>
     </>
   )
-  return { line: { ...FIRST_LINE, presses } }
+  return { line: { ...FIRST_LINE, presses }, roomNotesAvailable }
 }
 
 interface Props {
@@ -216,6 +214,9 @@ interface Props {
    * holds that call's switches and Leave instead, as a report's head does (Codex on #632).
    */
   elsewhere?: InCall | null
+  exploreResult?: ExploreResultAddress | null | undefined
+  onOpenExploreResult?: ((address: ExploreResultAddress) => void) | undefined
+  onCloseExploreResult?: (() => void) | undefined
 }
 
 /**
@@ -378,6 +379,19 @@ function panelCallOf(room: ProjectRoom, looking: string | null, open: Panel | nu
   }
 }
 
+function roomMessageAccess(
+  owns: boolean,
+  ready: boolean,
+  membership: { role: string } | undefined,
+  roomNotesAvailable: boolean,
+) {
+  const role = membership?.role
+  return {
+    member: ready && !!membership,
+    canSaveRoomNote: owns && ready && roomNotesAvailable && (role === 'admin' || role === 'editor'),
+  }
+}
+
 export function StudioShell(props: Props) {
   const { projectId, identity, room, snapshot, panel, looking, captions: held, made, catchUp = null } = props
   const background = props.background ?? false
@@ -390,13 +404,13 @@ export function StudioShell(props: Props) {
   const names = useKnownNames(room)
   useShellKeys(setLens, panel)
   const { call, note } = panelCallOf(room, looking, panel.panel, props.elsewhere)
-  const explore = useStudioExplore({ projectId, identity, owns, membership, panel, call })
-  const native = useRoomNativePreview({ projectId, identity, me }, owns, membership?.role, panel)
+  const explore = useStudioExplore({ ...props, owns, membership, call })
+  const native = useRoomNativePreview({ projectId, identity, me }, owns, membership?.role, panel, explore.authority)
   const common = { projectId, identity, me, names, exploreNote: explore.note, nativeDesign: native.design }
-  const who = { me, names, guests: useKnownGuests(room) }
-  const captions = useStageCaptions(held, room, panel.panel === 'chat', who)
+  const captions = useStageCaptions(held, room, panel.panel === 'chat', { me, names, guests: useKnownGuests(room) })
   const stageExtras = { snapshot, room, made, panel, common, spoken: latestSpoken(held), catchUp, background }
   const { present, under, showing } = useUnderTheLine(stageExtras, panel.panel === 'chat')
+  const { roomNotesAvailable, ...firstStep } = useFirstStep({ projectId, identity, snapshot, room, panel })
   // The page's main part, unless out of sight for its call: then another page has it. The element itself stays the
   // same, so going Home and back keeps everything under it (a brief being written, the chat's place): only its role
   // follows (Codex on #569).
@@ -412,7 +426,7 @@ export function StudioShell(props: Props) {
         captions={captions}
         presented={present.presented}
         showing={showing}
-        {...useFirstStep({ projectId, identity, snapshot, room, panel })}
+        {...firstStep}
         corner={<RoomPanelToggles panel={panel} briefReturn={native.label} />}
       />
       {explore.session}
@@ -428,7 +442,7 @@ export function StudioShell(props: Props) {
             key={`${accountOf(identity)}:${projectId}`}
             snapshot={snapshot}
             room={room}
-            member={memberReady && !!membership}
+            {...roomMessageAccess(owns, memberReady, membership, roomNotesAvailable)}
             inView={panel.chatInView}
             {...chatDraft}
             onShowRoom={() => panel.show(null)}
@@ -452,7 +466,13 @@ function nativeBriefScope({ identity, projectId, me }: BriefOwner, owns: boolean
   return JSON.stringify([accountOf(identity), projectId, me])
 }
 
-function useRoomNativePreview(who: BriefOwner, owns: boolean, role: string | undefined, panel: RoomPanel) {
+function useRoomNativePreview(
+  who: BriefOwner,
+  owns: boolean,
+  role: string | undefined,
+  panel: RoomPanel,
+  authority: ReturnType<typeof useExploreAuthority>,
+) {
   const { identity, projectId, me } = who
   const key = nativeBriefScope(who, owns, role)
   const previewRoom = useNativePreviewRoom(key, panel.panel === 'brief')
@@ -460,7 +480,7 @@ function useRoomNativePreview(who: BriefOwner, owns: boolean, role: string | und
     if (panel.panel === 'brief' && previewRoom.leave()) panel.toggle('brief')
     else panel.show(null)
   }
-  const design: BriefView['nativeDesign'] = key
+  const staticDesign: BriefView['nativeDesign'] = key
     ? (brief) => (
         <NativePreviewRoom.Provider value={previewRoom.navigation}>
           <NativeBriefDesign
@@ -474,7 +494,35 @@ function useRoomNativePreview(who: BriefOwner, owns: boolean, role: string | und
         </NativePreviewRoom.Provider>
       )
     : undefined
+  const interactive = interactiveBrief(who, owns && authority, panel.panel === 'brief')
+  const design: BriefView['nativeDesign'] = NATIVE_INTERACTIVE
+    ? (brief) => (
+        <>
+          {staticDesign?.(brief)}
+          {interactive?.(brief)}
+        </>
+      )
+    : staticDesign
   return { design, label: previewRoom.label, closePanel }
+}
+
+function interactiveBrief(
+  { identity, projectId, me }: BriefOwner,
+  authority: ReturnType<typeof useExploreAuthority> | false,
+  visible: boolean,
+): BriefView['nativeDesign'] {
+  if (!NATIVE_INTERACTIVE || !authority || !authority.allowed) return undefined
+  return (brief) => (
+    <NativeBriefInteractive
+      key={JSON.stringify([accountOf(identity), projectId, me])}
+      actorId={me}
+      projectId={projectId}
+      identity={identity}
+      brief={brief}
+      visible={visible}
+      mayAct={authority.current}
+    />
+  )
 }
 
 /** The brief, and under it the project's tasks (A39, the tasks flag's; nothing without it). */

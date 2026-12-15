@@ -13,7 +13,10 @@
 // call's switches in reach over the sheet, and a final 401's Sign in again, which only a press starts: this device's
 // sign-out, the sign-in at the same address, a failure said with the person still in, no row shown again and no call
 // joined again. Auth, API, room and devices are all synthetic, answered in the page or by this check.
-import { spawn, type ChildProcess } from 'node:child_process'
+import assert from 'node:assert/strict'
+import { fork, spawn, type ChildProcess } from 'node:child_process'
+import { once } from 'node:events'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import type { ConversationList, NativeStaticDesignPreflight } from '@sophia/contracts'
@@ -29,11 +32,12 @@ const T = '2026-11-12T14:00:00.000Z'
 const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
 /** A synthetic session, unsigned, for Davide: only this check's synthetic Auth ever sees it. */
-function session() {
+function session(accessToken?: string) {
   const exp = Math.floor(Date.now() / 1000) + 24 * 3600
   const claims = { sub: DAVIDE.id, email: DAVIDE.email, role: 'authenticated', aud: 'authenticated', exp }
   return {
-    access_token: `${part({ alg: 'none', typ: 'JWT' })}.${part({ ...claims, is_anonymous: false })}.synthetic`,
+    access_token:
+      accessToken ?? `${part({ alg: 'none', typ: 'JWT' })}.${part({ ...claims, is_anonymous: false })}.synthetic`,
     refresh_token: `synthetic-refresh-${DAVIDE.id}`,
     token_type: 'bearer',
     expires_in: 24 * 3600,
@@ -126,66 +130,78 @@ type Mode = 'page' | 'empty' | 'refuse' | 'unauthorized'
  * `window.fetch` to call the one under it: each read hands it the layer under it, never itself, so the project's own
  * reads are answered as the fixture answers them and the project settles; only the catalog's path is answered here.
  */
-async function answerCatalog(context: BrowserContext, mode: Mode, choices: ChoiceResponses = {}) {
-  await context.addInitScript(
-    ([body, how, declared]) => {
-      const asked: { path: string; subject: string | null }[] = []
-      window.catalogAsked = asked
-      window.catalogMode = how
-      const choiceRequests: NonNullable<Window['resourceChoiceRequests']> = []
-      window.resourceChoiceRequests = choiceRequests
-      const layers: (typeof fetch)[] = [window.fetch.bind(window)]
-      const pages = { page: body, empty: { ...body, resources: [] } }
-      const answer = (url: URL, init?: RequestInit) => {
-        const token = new Headers(init?.headers).get('authorization')?.split('.')[1] ?? ''
-        let subject: string | null = null
-        try {
-          const claims: unknown = JSON.parse(atob(token.replaceAll('-', '+').replaceAll('_', '/')))
-          const sub: unknown = typeof claims === 'object' && claims !== null ? Reflect.get(claims, 'sub') : null
-          subject = typeof sub === 'string' ? sub : null
-        } catch {
-          subject = null
-        }
-        asked.push({ path: url.pathname + url.search, subject })
-        const now = window.catalogMode ?? 'page'
-        if (now === 'refuse' || now === 'unauthorized') {
-          const status = now === 'refuse' ? 404 : 401
-          return Promise.resolve(new Response(new ReadableStream({ start() {} }), { status }))
-        }
-        return Promise.resolve(Response.json(pages[now]))
-      }
-      const observe = (input: RequestInfo | URL, init?: RequestInit) => {
-        const fromRequest = input instanceof Request
-        const url = new URL(fromRequest ? input.url : input, window.location.href)
-        const options = fromRequest ? { headers: input.headers, method: input.method, ...init } : init
-        const method = (options?.method ?? 'GET').toUpperCase()
-        const choice = declared[url.pathname]
-        if (choice || (url.pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(method))) {
-          const authenticated = new Headers(options?.headers).get('authorization')?.startsWith('Bearer ') === true
-          choiceRequests.push({ method, path: url.pathname, authenticated })
-        }
-        return { url, choice }
-      }
-      /** The fetch as read at `depth`: the catalog answered, anything else the layer under it. */
-      const at =
-        (depth: number): typeof fetch =>
-        (input, init) => {
-          const { url, choice } = observe(input, init)
-          if (url.pathname.endsWith('/native-resources')) return answer(url, init)
-          if (choice) return Promise.resolve(Response.json(choice.body, { status: choice.status }))
-          const under = layers[depth - 1] ?? layers[0]
-          return under ? under(input, init) : Promise.reject(new Error('no fetch'))
-        }
-      Object.defineProperty(window, 'fetch', {
-        configurable: true,
-        get: () => at(layers.length),
-        set: (next: typeof fetch) => {
-          layers.push(next)
-        },
-      })
+async function answerCatalog(
+  context: BrowserContext,
+  mode: Mode,
+  choices: ChoiceResponses = {},
+  loopback?: readonly string[],
+) {
+  await context.addInitScript(installCatalog, { body: PAGE, how: mode, declared: choices, loopback })
+}
+
+interface CatalogOptions {
+  body: typeof PAGE
+  how: Mode
+  declared: ChoiceResponses
+  loopback: readonly string[] | undefined
+}
+
+function installCatalog({ body, how, declared, loopback }: CatalogOptions) {
+  const asked: { path: string; subject: string | null }[] = []
+  window.catalogAsked = asked
+  window.catalogMode = how
+  const choiceRequests: NonNullable<Window['resourceChoiceRequests']> = []
+  window.resourceChoiceRequests = choiceRequests
+  const layers: (typeof fetch)[] = [window.fetch.bind(window)]
+  const pages = { page: body, empty: { ...body, resources: [] } }
+  const answer = (url: URL, init?: RequestInit) => {
+    const token = new Headers(init?.headers).get('authorization')?.split('.')[1] ?? ''
+    let subject: string | null = null
+    try {
+      const claims: unknown = JSON.parse(atob(token.replaceAll('-', '+').replaceAll('_', '/')))
+      const sub: unknown = typeof claims === 'object' && claims !== null ? Reflect.get(claims, 'sub') : null
+      subject = typeof sub === 'string' ? sub : null
+    } catch {
+      subject = null
+    }
+    asked.push({ path: url.pathname + url.search, subject })
+    const now = window.catalogMode ?? 'page'
+    if (now === 'refuse' || now === 'unauthorized') {
+      const status = now === 'refuse' ? 404 : 401
+      return Promise.resolve(new Response(new ReadableStream({ start() {} }), { status }))
+    }
+    return Promise.resolve(Response.json(pages[now]))
+  }
+  const observe = (input: RequestInfo | URL, init?: RequestInit) => {
+    const fromRequest = input instanceof Request
+    const url = new URL(fromRequest ? input.url : input, window.location.href)
+    const options = fromRequest ? { headers: input.headers, method: input.method, ...init } : init
+    const method = (options?.method ?? 'GET').toUpperCase()
+    const choice = declared[url.pathname]
+    if (choice || (url.pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(method))) {
+      const authenticated = new Headers(options?.headers).get('authorization')?.startsWith('Bearer ') === true
+      choiceRequests.push({ method, path: url.pathname, authenticated })
+    }
+    return { url, choice }
+  }
+  /** The fetch as read at `depth`: the catalog answered, anything else the layer under it. */
+  const at =
+    (depth: number): typeof fetch =>
+    (input, init) => {
+      const { url, choice } = observe(input, init)
+      if (url.pathname.endsWith('/native-resources')) return answer(url, init)
+      if (loopback?.includes(url.pathname) && layers[0]) return layers[0](input, init)
+      if (choice) return Promise.resolve(Response.json(choice.body, { status: choice.status }))
+      const under = layers[depth - 1] ?? layers[0]
+      return under ? under(input, init) : Promise.reject(new Error('no fetch'))
+    }
+  Object.defineProperty(window, 'fetch', {
+    configurable: true,
+    get: () => at(layers.length),
+    set: (next: typeof fetch) => {
+      layers.push(next)
     },
-    [PAGE, mode, choices] as const,
-  )
+  })
 }
 
 /**
@@ -208,12 +224,12 @@ async function auth(context: BrowserContext, logoutStatus = 204) {
 }
 
 /** A tab already signed in as Davide, on `origin`. */
-async function signedIn(context: BrowserContext, origin: string): Promise<Page> {
+async function signedIn(context: BrowserContext, origin: string, accessToken?: string): Promise<Page> {
   const page = await context.newPage()
   await page.goto(`${origin}/favicon.svg`)
   await page.evaluate(([key, value]) => localStorage.setItem(key, value), [
     SESSION_KEY,
-    JSON.stringify(session()),
+    JSON.stringify(session(accessToken)),
   ] as const)
   return page
 }
@@ -643,12 +659,20 @@ async function servesFlag(owned: Owned, signal: AbortSignal) {
  * ends it at once. Failing, it stops its own group before it says why, with the end of its own output, and adds any
  * cleanup failure beside the cause; it never falls back to another listener. Done, the deadline is cleared.
  */
-async function startFlagged(choiceReads = false): Promise<Owned> {
+async function startFlagged(
+  choiceReads = false,
+  resourceSimulation = false,
+  askSimulation = false,
+  combined = false,
+): Promise<Owned> {
   const child = spawn('pnpm', ['exec', 'vite', '--config', 'vite.app.config.ts', '--port', '0', '--strictPort'], {
     cwd: STUDIO,
     env: {
       ...process.env,
       VITE_SOPHIA_NATIVE_RESOURCES: '1',
+      ...(resourceSimulation ? { VITE_SOPHIA_CREATIVE_FLOW_RESOURCE_SIMULATION: '1' } : {}),
+      ...(askSimulation ? { VITE_SOPHIA_CREATIVE_FLOW_ASK_SIMULATION: '1' } : {}),
+      ...(combined ? { VITE_SOPHIA_CONVERSATION_INPUT_ADDRESSING: '1', VITE_SOPHIA_SOURCE_BOUND_WORK: '1' } : {}),
       ...(choiceReads ? { VITE_SOPHIA_NATIVE_STATIC_DESIGN: '1', VITE_SOPHIA_CONVERSATIONS: '1' } : {}),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -988,5 +1012,491 @@ test.describe('member-scoped resource choices', () => {
         await inspectChoices({ context, origin: owned.origin, ready })
       })
     }
+  }
+})
+
+test.describe('CF-04 signed Finch resource selection', () => {
+  test.skip(!process.env.SOPHIA_DISPOSABLE_DATABASE_URL, 'Requires the isolated PostgreSQL test server')
+  let owned: Owned | null = null
+  test.beforeAll(async () => {
+    test.setTimeout(120_000)
+    owned = await startFlagged(false, true)
+  })
+  test.afterAll(async () => {
+    if (owned) await stopOwned(owned.child)
+  })
+  for (const viewport of ['', '@phone ']) {
+    test(`${viewport}connect, switch and revoke an existing simulated OpenAI binding through the signed API`, async ({
+      context,
+    }) => {
+      test.setTimeout(120_000)
+      if (!owned) throw new Error('Expected the flagged Studio fixture')
+      const fixture = await startFinchResourceApi()
+      const { api, off, token, bindings } = fixture
+      const path = `${PROJECT_API}/creative-flow-resources`
+      try {
+        let origin = off
+        const seen: { method: string; status: number }[] = []
+        await context.route(`**${path}`, async (route) => {
+          expect(route.request().headers().authorization).toBe(`Bearer ${token}`)
+          const response = await route.fetch({
+            url: `${origin}${path}`,
+            maxRedirects: 0,
+            timeout: 10_000,
+          })
+          seen.push({ method: route.request().method(), status: response.status() })
+          await route.fulfill({ response })
+        })
+        await answerCatalog(context, 'empty', {}, [path])
+        await auth(context)
+        const page = await signedIn(context, owned.origin, token)
+        await page.goto(`${owned.origin}/p/${PROJECT}/resources?work=lost&vision=off`)
+        await settled(page)
+        await expect(
+          page.getByText('Eligible OpenAI and Claude grants and any purchased API balance are unverified here.'),
+        ).toBeVisible()
+        await expect(page.getByRole('combobox', { name: 'OpenAI binding' })).toHaveCount(0)
+        origin = api
+        await page.reload()
+        await exerciseFinchResourceSelection(page, bindings)
+        expect(seen.filter(({ method }) => method === 'PUT').map(({ status }) => status)).toEqual([200, 200, 200])
+        expect(seen).toContainEqual({ method: 'GET', status: 404 })
+      } finally {
+        await fixture.close()
+      }
+    })
+  }
+})
+
+async function exerciseFinchResourceSelection(
+  page: Page,
+  bindings: { first: string; second: string; unknown: string },
+) {
+  const select = page.getByRole('combobox', { name: 'OpenAI binding' })
+  const connect = page.getByRole('button', { name: 'Connect binding', exact: true })
+  const status = (text: string) => page.getByText(text, { exact: true })
+  await expect(connect).toBeDisabled()
+  await select.selectOption(bindings.unknown)
+  await expect(page.getByText('Unknown', { exact: true })).toHaveCount(3)
+  await expect(connect).toBeDisabled()
+  await select.selectOption(bindings.first)
+  await expect(status('Verified for simulation')).toBeVisible()
+  await expect(status('USD 7.00')).toBeVisible()
+  await connect.click()
+  await expect(status('Connected to proj_finch_a for simulation.')).toBeVisible()
+  await page.reload()
+  await expect(select).toHaveValue(bindings.first)
+  await select.selectOption(bindings.second)
+  await page.getByRole('button', { name: 'Switch binding' }).click()
+  await expect(status('Connected to proj_finch_b for simulation.')).toBeVisible()
+  await expect(status('Finch simulator B')).toBeVisible()
+  await expect(status('USD 4.00')).toBeVisible()
+  await expect(status('USD 7.00')).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    page.viewportSize()?.width ?? 0,
+  )
+  await page.getByRole('button', { name: 'Revoke connected binding' }).click()
+  await expect(page.getByRole('button', { name: 'Keep', exact: true })).toBeFocused()
+  await page.getByRole('button', { name: 'Revoke binding', exact: true }).click()
+  await expect(status('No binding connected.')).toBeVisible()
+  await page.reload()
+  await expect(status('No binding connected.')).toBeVisible()
+  await select.selectOption(bindings.second)
+  await expect(select.locator('option:checked')).toHaveText(/revoked/i)
+  await expect(connect).toBeDisabled()
+}
+
+interface FinchBrowserFixture {
+  api: string
+  off: string
+  token: string
+  bindings: { first: string; second: string; unknown: string }
+}
+
+function assertFinchFixture(value: unknown): asserts value is FinchBrowserFixture {
+  assert(value && typeof value === 'object')
+  for (const key of ['api', 'off', 'token']) assert(typeof Reflect.get(value, key) === 'string')
+  const ids: unknown = Reflect.get(value, 'bindings')
+  assert(ids && typeof ids === 'object')
+  for (const key of ['first', 'second', 'unknown']) assert(typeof Reflect.get(ids, key) === 'string')
+}
+
+async function startFinchResourceApi(kind: 'resources' | 'ask' | 'combined' = 'resources') {
+  const entry = kind === 'resources' ? 'creative-flow-resource-fixture.ts' : 'creative-flow-ask.fixture.ts'
+  const script = fileURLToPath(new URL(`../../api/src/${entry}`, import.meta.url))
+  const child = fork(script, [kind], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })
+  const exited = once(child, 'exit')
+  const close = async () => {
+    if (child.connected) child.disconnect()
+    const done = await Promise.race([exited.then(() => true), delay(10_000, false, { ref: false })])
+    if (!done) {
+      child.kill('SIGKILL')
+      await exited
+      throw new Error('Finch resource API did not close')
+    }
+  }
+  try {
+    const message = once(child, 'message', { signal: AbortSignal.timeout(45_000) })
+    const incoming: readonly unknown[] = await Promise.race([
+      message,
+      exited.then(() => {
+        throw new Error('Finch resource API did not start')
+      }),
+    ])
+    const value = incoming[0]
+    assertFinchFixture(value)
+    return { ...value, close }
+  } catch (error) {
+    await close()
+    throw error
+  }
+}
+
+const SIMULATION_HEADER = 'x-sophia-simulation-selection'
+
+interface WorkFixture extends FinchBrowserFixture {
+  conversationId: string
+  question: string
+  answer: string
+}
+
+function assertWorkFixture(value: FinchBrowserFixture): asserts value is WorkFixture {
+  for (const key of ['conversationId', 'question', 'answer']) assert(typeof Reflect.get(value, key) === 'string')
+}
+
+interface AskRequest {
+  key: string | undefined
+  selection: string | undefined
+  body: unknown
+  status: number
+}
+
+async function setupWorkBrowser(context: BrowserContext, origin: string, fixture: WorkFixture) {
+  const relative = `/api/v1/conversations/${fixture.conversationId}/messages`
+  const paths = [
+    `${PROJECT_API}/creative-flow-resources`,
+    `${PROJECT_API}/conversations`,
+    `${PROJECT_API}/conversations/${fixture.conversationId}/messages`,
+    relative,
+  ]
+  const asked: AskRequest[] = []
+  await context.route(
+    (url) => paths.includes(url.pathname),
+    async (route) => {
+      const { pathname, search } = new URL(route.request().url())
+      const headers = route.request().headers()
+      expect(headers.authorization).toBe(`Bearer ${fixture.token}`)
+      const response = await route.fetch({
+        url: `${fixture.api}${pathname}${search}`,
+        maxRedirects: 0,
+        timeout: 10_000,
+      })
+      if (pathname === relative && route.request().method() === 'POST') {
+        asked.push({
+          key: headers['idempotency-key'],
+          selection: headers[SIMULATION_HEADER],
+          body: route.request().postDataJSON(),
+          status: response.status(),
+        })
+        // Drop the reply after Fastify commits. The only replay offered by Studio must carry this exact key and binding.
+        if (asked.length === 1 && response.ok()) return route.abort('failed')
+      }
+      return route.fulfill({ response })
+    },
+  )
+  await answerCatalog(context, 'empty', {}, paths)
+  await auth(context)
+  const page = await signedIn(context, origin, fixture.token)
+  return { page, asked, relative }
+}
+
+async function enterFinchWork(page: Page) {
+  const field = page.getByLabel('Continue this conversation')
+  const row = page.locator('section[aria-label="All conversations"] .conv-row').first()
+  // A phone can restore the selected conversation directly and hide the list on reload.
+  await expect(field.or(row).filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 })
+  if (!(await field.isVisible())) await row.click({ timeout: 5_000 })
+  await expect(field).toBeVisible()
+  return field
+}
+
+async function verifySimulatedWorkBrowser(context: BrowserContext, origin: string, fixture: WorkFixture) {
+  const { page, asked, relative } = await setupWorkBrowser(context, origin, fixture)
+  await page.goto(`${origin}/p/${PROJECT}/resources?work=lost&vision=off`)
+  await page.getByRole('combobox', { name: 'OpenAI binding' }).selectOption(fixture.bindings.first)
+  await page.getByRole('button', { name: 'Connect binding', exact: true }).click()
+  await expect(page.getByText('Connected to proj_finch_a for simulation.')).toBeVisible()
+
+  await page.goto(`${origin}/p/${PROJECT}/conversations?work=lost&vision=off`)
+  const field = await enterFinchWork(page)
+  await page.getByRole('radio', { name: 'Message Sophia' }).check()
+  await field.fill(fixture.question)
+  await page.getByRole('button', { name: 'Send to Sophia', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Send original request again', exact: true })).toBeVisible()
+  await expect
+    .poll(
+      async () => {
+        const result = await context.request.get(`${fixture.api}${relative}`, {
+          headers: { authorization: `Bearer ${fixture.token}` },
+        })
+        return result.text()
+      },
+      { timeout: 20_000 },
+    )
+    .toContain(fixture.answer)
+  await page.reload()
+  await enterFinchWork(page)
+  await expect(page.getByText(fixture.answer, { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Send original request again', exact: true }).click()
+  await expect.poll(() => asked.length).toBe(2)
+  expect(asked[0]).toEqual(asked[1])
+  expect(asked[0]?.key).toBeTruthy()
+  expect(asked[0]?.selection).toContain(fixture.bindings.first)
+  await expect(page.getByRole('button', { name: 'Send original request again', exact: true })).toHaveCount(0)
+
+  const denied = 'Does an over-cap question stay in my draft?'
+  await field.fill(denied)
+  await page.getByRole('radio', { name: 'Message Sophia' }).check({ timeout: 5_000 })
+  await page.getByRole('button', { name: 'Send to Sophia', exact: true }).click()
+  await expect.poll(() => asked.map(({ status }) => status)).toEqual([202, 202, 409])
+  await expect(page.getByText('That didn’t go through. Try again.')).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Message Sophia' })).toBeChecked()
+  expect(asked.map(({ body }) => body)).toEqual([
+    { askSophia: true, text: fixture.question },
+    { askSophia: true, text: fixture.question },
+    { askSophia: true, text: denied },
+  ])
+  await page.reload()
+  await enterFinchWork(page)
+  await expect(field).toHaveValue(denied)
+  await expect(page.getByText(fixture.answer, { exact: true })).toHaveCount(1)
+  await expect(page.getByText(/CF04_CROSS_PROJECT_CANARY/)).toHaveCount(0)
+}
+
+test.describe('CF-04 explicit simulated Ask in saved Work', () => {
+  test.skip(!process.env.SOPHIA_DISPOSABLE_DATABASE_URL, 'Requires the isolated PostgreSQL test server')
+  let owned: Owned | null = null
+  test.beforeAll(async () => {
+    test.setTimeout(120_000)
+    owned = await startFlagged(true, true, true)
+  })
+  test.afterAll(async () => {
+    if (owned) await stopOwned(owned.child)
+  })
+  for (const viewport of ['', '@phone ']) {
+    test(`${viewport}a saved Work Ask retains its exact binding and key across reload and cap refusal`, async ({
+      context,
+    }) => {
+      test.setTimeout(120_000)
+      if (!owned) throw new Error('Expected the flagged Studio fixture')
+      const fixture = await startFinchResourceApi('ask')
+      try {
+        assertWorkFixture(fixture)
+        await verifySimulatedWorkBrowser(context, owned.origin, fixture)
+      } finally {
+        await fixture.close()
+      }
+    })
+  }
+})
+
+interface CombinedWorkFixture extends WorkFixture {
+  knowledge: { artifactId: string; versionId: string; sourceId: string; passage: string }
+}
+
+function assertCombinedWorkFixture(value: FinchBrowserFixture): asserts value is CombinedWorkFixture {
+  assertWorkFixture(value)
+  const knowledge: unknown = Reflect.get(value, 'knowledge')
+  assert(knowledge && typeof knowledge === 'object')
+  for (const key of ['artifactId', 'versionId', 'sourceId', 'passage'])
+    assert(typeof Reflect.get(knowledge, key) === 'string')
+}
+
+const passageDialog = (page: Page) => page.getByRole('dialog', { name: 'Ask about this passage' })
+const sourcePanel = (page: Page) => page.getByRole('tabpanel', { name: 'Document' })
+
+async function combinedBrowser(context: BrowserContext, origin: string, f: CombinedWorkFixture) {
+  const ordinaryPath = `/api/v1/conversations/${f.conversationId}/messages`
+  const addressedPath = `/api/v1/conversations/${f.conversationId}/inputs/addressed`
+  const resourcePath = `${PROJECT_API}/creative-flow-resources`
+  const { artifactId, versionId, sourceId } = f.knowledge
+  const paths = [
+    resourcePath,
+    ordinaryPath,
+    addressedPath,
+    `${PROJECT_API}/conversations`,
+    `${PROJECT_API}/conversations/${f.conversationId}/messages`,
+    '/api/v1/knowledge/reports',
+    `/api/v1/artifacts/${artifactId}/versions`,
+    `/api/v1/artifacts/${artifactId}/versions/${versionId}/sources`,
+    `/api/v1/sources/${sourceId}/content`,
+  ]
+  const ordinary: AskRequest[] = []
+  const addressed: AskRequest[] = []
+  await context.route(
+    (url) => ![origin, new URL(AUTH).origin].includes(url.origin),
+    (route) => route.abort(),
+  )
+  await context.route(
+    (url) => paths.includes(url.pathname),
+    async (route) => {
+      const { pathname, search } = new URL(route.request().url())
+      const headers = route.request().headers()
+      expect(headers.authorization).toBe(`Bearer ${f.token}`)
+      const response = await route.fetch({ url: `${f.api}${pathname}${search}`, maxRedirects: 0, timeout: 10_000 })
+      if (route.request().method() === 'POST' && [ordinaryPath, addressedPath].includes(pathname)) {
+        const meter = pathname === ordinaryPath ? ordinary : addressed
+        meter.push({
+          key: headers['idempotency-key'],
+          selection: headers[SIMULATION_HEADER],
+          body: route.request().postDataJSON(),
+          status: response.status(),
+        })
+        // Disconnect the first passage response after the real A105 commit and recover its original receipt.
+        if (pathname === addressedPath && addressed.length === 2 && response.ok()) return route.abort('failed')
+      }
+      return route.fulfill({ response })
+    },
+  )
+  await answerCatalog(context, 'empty', {}, paths)
+  await auth(context)
+  const page = await signedIn(context, origin, f.token)
+  const project = `${origin}/p/${PROJECT}`
+  const report = `${project}/knowledge?report=${artifactId}&version=${versionId}&work=lost&vision=off`
+  return { page, ordinary, addressed, report, project, ordinaryPath }
+}
+
+async function openCombinedPassage(page: Page, report: string, f: CombinedWorkFixture, words: string) {
+  await page.goto(report)
+  await sourcePanel(page).getByText(f.knowledge.passage, { exact: true }).selectText()
+  await page.getByRole('toolbar', { name: 'The selected passage' }).getByRole('button', { name: 'Ask in Work' }).click()
+  const dest = page.getByRole('dialog', { name: 'Ask in Work' })
+  await dest.getByLabel('Existing Work conversation').selectOption(f.conversationId)
+  await dest.getByRole('button', { name: 'Continue to Work' }).click()
+  await expect(page).toHaveURL(new RegExp(`#conversation-${f.conversationId}$`))
+  await passageDialog(page).getByLabel('Your question').fill(words)
+}
+
+async function verifyCombinedOrdinary(
+  context: BrowserContext,
+  b: Awaited<ReturnType<typeof combinedBrowser>>,
+  f: CombinedWorkFixture,
+) {
+  const { page, project, ordinary, addressed, ordinaryPath } = b
+  await page.goto(`${project}/resources?work=lost&vision=off`)
+  await page.getByRole('combobox', { name: 'OpenAI binding' }).selectOption(f.bindings.first)
+  await page.getByRole('button', { name: 'Connect binding', exact: true }).click()
+  await expect(page.getByText('Connected to proj_finch_a for simulation.')).toBeVisible()
+
+  await page.goto(`${project}/conversations?work=lost&vision=off`)
+  const field = await enterFinchWork(page)
+  await expect(page.getByRole('radio', { name: 'Message team' })).toBeChecked()
+  await field.fill('Team comparison in the same Work conversation')
+  await page.getByRole('button', { name: 'Send to team', exact: true }).click()
+  await expect.poll(() => addressed.length).toBe(1)
+  await expect(
+    page.locator('.conv-msg').getByText('Team comparison in the same Work conversation', { exact: true }),
+  ).toBeVisible()
+  expect(addressed[0]).toMatchObject({ status: 202, selection: undefined, body: { addressingVersion: 1 } })
+  expect(ordinary).toHaveLength(0)
+  await page.getByRole('radio', { name: 'Message Sophia' }).check()
+  await field.fill(f.question)
+  await page.getByRole('button', { name: 'Send to Sophia', exact: true }).click()
+  await expect
+    .poll(
+      async () => {
+        const result = await context.request.get(`${f.api}${ordinaryPath}`, {
+          headers: { authorization: `Bearer ${f.token}` },
+        })
+        return result.text()
+      },
+      { timeout: 20_000 },
+    )
+    .toContain(f.answer)
+  expect(ordinary[0]).toMatchObject({
+    status: 202,
+    selection: expect.stringContaining(f.bindings.first),
+    body: { askSophia: true, text: f.question },
+  })
+  await page.reload()
+  await enterFinchWork(page)
+  await expect(page.getByText(f.answer, { exact: true })).toHaveCount(1)
+  await page.getByRole('radio', { name: 'Message Sophia' }).check()
+}
+
+async function verifyCombinedPassage(b: Awaited<ReturnType<typeof combinedBrowser>>, f: CombinedWorkFixture) {
+  const { page, report, addressed } = b
+  await openCombinedPassage(page, report, f, f.question)
+  await passageDialog(page).getByRole('button', { name: 'Send question' }).click()
+  await passageDialog(page).getByRole('button', { name: 'Retry Send' }).click()
+  await expect(passageDialog(page)).toHaveCount(0)
+  expect(addressed[1]).toEqual(addressed[2])
+  expect(addressed[1]).toMatchObject({ selection: expect.stringContaining(f.bindings.first), status: 202 })
+  await expect(page.locator('.conv-msg.sophia').filter({ hasText: /shore analyst.*assign.*immediately/i })).toHaveCount(
+    1,
+  )
+  const link = page.getByRole('link', { name: 'Knowledge passage' })
+  await expect(link).toHaveAttribute('href', new RegExp(`version=${f.knowledge.versionId}&passage=1\\.0\\.\\d+`))
+  await link.click()
+  await expect(sourcePanel(page).locator('.md [data-linked]')).toBeFocused()
+  await expect(sourcePanel(page).locator('.md [data-linked]')).toHaveText(f.knowledge.passage)
+}
+
+async function verifyCombinedRefusals(b: Awaited<ReturnType<typeof combinedBrowser>>, f: CombinedWorkFixture) {
+  const { page, report, ordinary } = b
+  const abstention = page.getByText('The selected passage doesn’t contain enough evidence to answer.', { exact: true })
+  const questions = [
+    'What was the chief engineer’s actual explanation?',
+    'Which workflow lets shore assign first, Direction A and Direction B?',
+  ]
+  for (const [index, question] of questions.entries()) {
+    await openCombinedPassage(page, report, f, question)
+    await passageDialog(page).getByRole('button', { name: 'Send question' }).click()
+    await expect(passageDialog(page)).toHaveCount(0)
+    await expect(abstention).toHaveCount(index + 1)
+  }
+
+  const field = await enterFinchWork(page)
+  const draft = 'Keep this denied question in Work'
+  await page.getByRole('radio', { name: 'Message Sophia' }).check()
+  await field.fill(draft)
+  await page.getByRole('button', { name: 'Send to Sophia', exact: true }).click()
+  await expect(page.getByText('That didn’t go through. Try again.')).toBeVisible()
+  expect(ordinary.map(({ status }) => status)).toEqual([202, 409])
+  await page.reload()
+  await enterFinchWork(page)
+  await expect(field).toHaveValue(draft)
+  await expect(page.getByRole('radio', { name: 'Message Sophia' })).toBeChecked()
+  await expect(page.getByText(/CF04(?:B)?_\w*CANARY/)).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Knowledge passage' })).toHaveCount(1)
+}
+
+test.describe('CF-04B addressed Knowledge and explicit Ask in one Work conversation', () => {
+  test.skip(!process.env.SOPHIA_DISPOSABLE_DATABASE_URL, 'Requires the isolated PostgreSQL test server')
+  let owned: Owned | null = null
+  test.beforeAll(async () => {
+    test.setTimeout(120_000)
+    owned = await startFlagged(true, true, true, true)
+  })
+  test.afterAll(async () => {
+    if (owned) await stopOwned(owned.child)
+  })
+  for (const viewport of ['', '@phone ']) {
+    test(`${viewport}one signed Work thread keeps Team, ordinary Ask, and passage Ask distinct`, async ({
+      context,
+    }) => {
+      test.setTimeout(120_000)
+      if (!owned) throw new Error('Expected the flagged Studio fixture')
+      const fixture = await startFinchResourceApi('combined')
+      try {
+        assertCombinedWorkFixture(fixture)
+        const browser = await combinedBrowser(context, owned.origin, fixture)
+        await verifyCombinedOrdinary(context, browser, fixture)
+        await verifyCombinedPassage(browser, fixture)
+        await verifyCombinedRefusals(browser, fixture)
+      } finally {
+        await fixture.close()
+      }
+    })
   }
 })

@@ -1,0 +1,127 @@
+.precision-select {
+  padding: 0 16px 10px;
+}
+.precision-target {
+  gap: 12px;
+}
+.precision-target > span + span {
+  color: var(--text-2);
+}
+.precision-target[aria-pressed='true'] {
+  border-color: var(--halo-text);
+  box-shadow: 0 0 0 1px var(--halo-text);
+}
+.precision-panel {
+  margin: 0 16px 10px;
+  padding: 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-3);
+}
+.precision-panel h4 {
+  margin: 0 0 4px;
+}
+.precision-panel form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 10.5rem);
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+.precision-panel label {
+  display: grid;
+  gap: 4px;
+}
+.precision-panel input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-3);
+  background: var(--surface-page);
+  color: var(--text);
+  font: inherit;
+}
+.precision-panel input[aria-invalid='true'] {
+  border-color: var(--rose);
+}
+.precision-field-error,
+.precision-panel form .precision-actions {
+  grid-column: 1 / -1;
+}
+.precision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.precision-comparison .precision-actions,
+.precision-comparison > .muted,
+.precision-source {
+  margin-top: 8px;
+}
+.precision-comparison .pill[aria-pressed='true'] {
+  border-color: var(--halo-text);
+  color: var(--halo-text);
+}
+.precision-diff {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.precision-diff > div {
+  padding: 6px 10px;
+  border-inline-start: 2px solid var(--line-2);
+  overflow-wrap: anywhere;
+}
+.precision-diff > div + div {
+  border-color: var(--halo-text);
+}
+.precision-diff dt {
+  color: var(--text-2);
+}
+.precision-diff dd,
+.precision-source dd {
+  margin: 0;
+}
+.precision-source dd {
+  overflow-wrap: anywhere;
+}
+.precision-source dt:not(:first-child) {
+  margin-top: 4px;
+}
+.precision-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 16px 10px;
+}
+.precision-retained {
+  margin-inline: 0;
+  width: 100%;
+}
+@media (max-width: 520px) {
+  .precision-panel form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .precision-panel input {
+    min-height: 40px;
+  }
+}
+
+.precision-selection-rules h5 {
+  margin: 8px 0 0;
+}
+.precision-selection-rules .pill {
+  margin-top: 6px;
+}
+.precision-rules {
+  margin: 4px 0 0;
+  padding-inline-start: 1.25em;
+}
+.precision-rules li + li {
+  margin-top: 4px;
+}
+.precision-selection-rules p {
+  margin-top: 6px;
+}

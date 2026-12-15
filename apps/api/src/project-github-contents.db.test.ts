@@ -164,6 +164,7 @@ it('addresses one saved Work reply via exactly one GET and freshly reopens the v
   const { knowledge, github } = answer.sourceReceipts
   assert.equal(knowledge.projectId, fixture.project.projectId)
   assert.equal(knowledge.artifactVersionId, fixture.report.first.id)
+  assert.ok(github)
   const { fetchedAt, ...coordinates } = github
   assert.deepEqual(coordinates, {
     provider: loopbackContentsProvider,
@@ -285,7 +286,7 @@ it('keeps the connection table private and denies current actors outside the Wor
   const projectId = fixture.project.projectId
   const saved = answerId(recorded(await send()))
   const response = (await history()).json<ConversationMessagePage>()
-  const connectionId = response.messages.find((message) => message.id === saved)?.sourceReceipts?.github.connectionId
+  const connectionId = response.messages.find((message) => message.id === saved)?.sourceReceipts?.github?.connectionId
   assert.ok(connectionId)
   await assert.rejects(pool.query('SELECT * FROM sophia.project_work_github_connections'), /permission denied/u)
   const result = await withActor(pool, auth.actors.viewer, 'write', (client) =>
