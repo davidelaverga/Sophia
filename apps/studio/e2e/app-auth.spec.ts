@@ -210,8 +210,8 @@ const signedInTab = (context: BrowserContext, person: Person, held: Record<strin
 const account = (page: Page) => page.getByRole('button', { name: 'Account' }).first()
 
 /**
- * FND-C56: the app's FIRST load, to its signed-in Account, as an explicit bounded precondition of the checks that follow
- * (their own assertions unchanged). INITIAL_READY_MS is a chosen qualification bound, not a product SLO: no source
+ * FND-C56: the signed-in Account marks readiness on a fresh document, including a signed-in reload. Start the
+ * scenario's assertions after this bounded precondition. INITIAL_READY_MS is a chosen qualification bound: no source
  * documents a bootstrap budget; B78 failed here at the default 5 s expect budget and B79's passing cold loads read
  * 4.2–5.1 s, so twice that default, well inside the 30 s test budget. Not ready in it is a FAILURE carrying its
  * witnesses: goto time, the screens the page showed (appWatch), console errors and warnings, page errors and failed
@@ -219,7 +219,7 @@ const account = (page: Page) => page.getByRole('button', { name: 'Account' }).fi
  */
 const INITIAL_READY_MS = 10_000
 
-async function initiallyReady(page: Page, url: string) {
+async function initiallyReady(page: Page, url?: string) {
   const seen = { console: [] as string[], pageErrors: [] as string[], failed: [] as string[] }
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') seen.console.push(`${m.type()}: ${m.text().slice(0, 160)}`)
@@ -228,8 +228,10 @@ async function initiallyReady(page: Page, url: string) {
   page.on('requestfailed', (r) =>
     seen.failed.push(`${r.method()} ${new URL(r.url()).pathname} ${r.failure()?.errorText ?? ''}`),
   )
+  const path = new URL(url ?? page.url()).pathname
   const start = Date.now()
-  await page.goto(url)
+  if (url === undefined) await page.reload()
+  else await page.goto(url)
   const gotoMs = Date.now() - start
   try {
     await expect(account(page)).toBeVisible({ timeout: INITIAL_READY_MS })
@@ -243,7 +245,7 @@ async function initiallyReady(page: Page, url: string) {
   test.info().annotations.push({
     type: 'c56-initial-ready',
     description: JSON.stringify({
-      path: new URL(url).pathname,
+      path,
       gotoMs,
       readyMs: Date.now() - start,
       console: seen.console.length,
@@ -329,7 +331,7 @@ test('codex · 6e9e2a9b · a page load keeps the viewer’s proposals: finding o
   // The load went through the boundary the regression was at: the app found out who is in, then signed in.
   expect((await page.evaluate(() => window.appWatch?.screens)) ?? []).toEqual(['finding_out', 'signed_in'])
   await expect.poll(() => tabHolds(page)).toEqual(only(...DAVIDES, OTHER_PART))
-  await page.reload()
+  await initiallyReady(page)
   await expect(account(page)).toBeVisible()
   expect((await page.evaluate(() => window.appWatch?.screens)) ?? []).toEqual(['finding_out', 'signed_in'])
   // Kept as they were: the same keys and the same requests, so the form proposes the same one again.
@@ -381,7 +383,7 @@ test('codex · 06bf6229 · the viewer’s account under a new address keeps its 
   await expect.poll(() => signedInAs(page)).toBe(RENAMED.email)
   expect(await parsed()).toEqual(keptAsSent())
   expect(await unexpectedOf(page)).toEqual([])
-  await page.reload()
+  await initiallyReady(page)
   await expect(account(page)).toBeVisible()
   await expect.poll(() => signedInAs(page)).toBe(RENAMED.email)
   expect(await parsed()).toEqual(keptAsSent())
@@ -452,7 +454,7 @@ test('codex · a06db118 · the next account’s first render reads nothing the l
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE, { [OTHER_PART]: '{}' })
-  await page.goto(`${APP}/p/${WORK_PROJECT}/work?work=lost`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/work?work=lost`)
   // What Sophia offers Davide is read and cached, under the address both accounts share.
   await expect(page.getByRole('button', { name: 'Review sources' }).first()).toBeVisible()
   const offer = `/api/v1/projects/${WORK_PROJECT}/plans/source-review`
@@ -584,7 +586,7 @@ test('sign out everywhere · a logout that fails signs out here, and the sign-in
 }) => {
   const calls = await serve(context, undefined, 503)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await account(page).click()
   await page.getByRole('menuitem', { name: 'Settings…' }).click()
   const settings = page.getByRole('dialog', { name: 'Settings' })
@@ -664,7 +666,7 @@ test('browser-account · another subject at the same address enters Personal, no
     },
     [davideFlagKey, emailFlagKey] as const,
   )
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   // Another account at the same address comes in: a different subject.
   await anotherTab(context, session(SAME_ADDRESS))
@@ -685,7 +687,7 @@ test('browser-account · a legacy email-keyed flag is not read: Enter goes to Pe
   // A legacy entry keyed by the email says Work; no entry under the subject.
   const legacyFlagKey = personalFlagOf(DAVIDE.email, 'last')
   await page.evaluate((k) => localStorage.setItem(k, 'work'), legacyFlagKey)
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   // Enter from Home: the subject has no flag, so the app goes to Personal (default).
   // If the app read the legacy email key, it would go to Work — that is the old bug.
@@ -704,7 +706,7 @@ test('personal · on paper, her light rises from Home into its own breath: nothi
   await serve(context)
   const page = await signedInTab(context, DAVIDE, { [OTHER_PART]: '{}' })
   await page.addInitScript(() => localStorage.setItem('sophia.theme', 'light'))
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   // Her light's opacity at every frame it shows, from the first, for about two seconds: past the motion's end.
@@ -760,7 +762,7 @@ test('browser-account · pending Start survives USER_UPDATED: started conversati
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE, { [OTHER_PART]: '{}' })
-  await page.goto(`${APP}/p/${WORK_PROJECT}/conversations?work=lost`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/conversations?work=lost`)
   const list = page.locator('section[aria-label="All conversations"]')
   await expect(list).toBeVisible()
   // The seeded list has 3 conversations.
@@ -893,7 +895,7 @@ test('browser-account · another account at the same address sends its own Unarc
 test('browser-account · blocked storage does not break navigation or account transitions', async ({ context }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE, { [OTHER_PART]: '{}' })
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   // Block getItem/setItem for Sophia per-account prefixes only; the Supabase session stays readable.
   await page.evaluate(() => {
@@ -951,7 +953,7 @@ test('browser-account · at Home the palette’s veil covers the page, not the b
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/`)
+  await initiallyReady(page, `${APP}/`)
   await expect(account(page)).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
   await expect(page.getByRole('dialog', { name: 'Commands' })).toBeVisible()
@@ -1000,7 +1002,7 @@ test('browser-account · past five projects, Work finds one by its title and ord
   await serve(context)
   await sevenProjects(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   await page.keyboard.press('w')
   const work = page.locator('[data-place-view="work"]')
@@ -1047,7 +1049,7 @@ test('browser-account · ⌘K opens a project by its name (find-projects.md)', a
   await serve(context)
   await sevenProjects(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
   const palette = page.getByRole('dialog', { name: 'Commands' })
@@ -1079,7 +1081,7 @@ test('reliability · the project list answered twice by a proxy’s 502 page loa
     return route.fulfill({ json: { projects, personalEpoch: 1 } })
   })
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   await page.keyboard.press('w')
   const work = page.locator('[data-place-view="work"]')
@@ -1114,7 +1116,7 @@ test('reliability · a new project answered by a proxy’s 504 page is sent agai
     return route.fulfill({ status: first ? 201 : 200, json: { projectId: WORK_PROJECT, cursor: '1' } })
   })
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   await page.keyboard.press('w')
   const work = page.locator('[data-place-view="work"]')
@@ -1149,7 +1151,7 @@ async function renewableIn(context: BrowserContext, view: string) {
   renewing.set(context, DAVIDE)
   const calls = await serve(context)
   const page = await signedInTab(context, DAVIDE, { [OTHER_PART]: '{}' })
-  await page.goto(`${APP}/p/${WORK_PROJECT}/${view}?work=lost`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/${view}?work=lost`)
   return { page, calls }
 }
 
@@ -1313,7 +1315,7 @@ test('reliability · «Since you last looked» answered twice by a proxy’s 503
   await serve(context)
   const page = await signedInTab(context, DAVIDE, { [OTHER_PART]: '{}' })
   await withProbe(page, [{ pattern: '/since$', answer: 'html503', times: 2 }])
-  await page.goto(`${APP}/p/${WORK_PROJECT}/updates?work=lost`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/updates?work=lost`)
   const since = page.locator('section[aria-labelledby="since-title"]')
   await expect.poll(() => page.evaluate(() => window.reliability?.hits.length ?? 0)).toBe(2)
   // TanStack's own waits, 1 s then 2 s, and the window; no Try again pressed.
@@ -1360,14 +1362,14 @@ test('reliability · a message held with no reply is offered again as the page l
     [LUIS_ROOM]: LUIS_HELD,
     [OTHER_PART]: '{}',
   })
-  await page.goto(`${APP}/p/${WORK_PROJECT}/conversations?work=lost`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/conversations?work=lost`)
   const list = page.locator('section[aria-label="All conversations"]')
   await list.locator('.conv-row').first().click()
   const open = page.locator('.conv-open')
   // Finding out who is in forgot nothing of Davide's: his message is offered again, its words; Luis's went.
   await expect(open).toContainText('Not confirmed: “Check the March figures”')
   await expect.poll(() => heldInTab(page)).toEqual({ [DAVIDE_TALK]: DAVIDE_HELD, [OTHER_PART]: '{}' })
-  await page.reload()
+  await initiallyReady(page)
   await list.locator('.conv-row').first().click()
   await expect(open).toContainText('Not confirmed: “Check the March figures”')
   await account(page).click()
@@ -1388,7 +1390,7 @@ const composer = (page: Page) => page.getByLabel('Continue this conversation')
 async function davideWrote(context: BrowserContext, words: string) {
   await serve(context)
   const page = await signedInTab(context, DAVIDE, { [OTHER_PART]: '{}' })
-  await page.goto(`${APP}/p/${WORK_PROJECT}/conversations?work=lost`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/conversations?work=lost`)
   await rows(page).first().click()
   await composer(page).fill(words)
   await expect.poll(() => draftsInTab(page)).toHaveLength(1)
@@ -1397,7 +1399,7 @@ async function davideWrote(context: BrowserContext, words: string) {
 
 test('drafts · words written come back after a reload, and Sign out leaves none in the tab', async ({ context }) => {
   const page = await davideWrote(context, 'Check the March figures')
-  await page.reload()
+  await initiallyReady(page)
   await rows(page).first().click()
   await expect(composer(page)).toHaveValue('Check the March figures')
   await account(page).click()
@@ -1411,7 +1413,7 @@ test('drafts · another account coming into the tab finds none of the last one�
   const page = await davideWrote(context, 'Check the March figures')
   await anotherTab(context, session(LUIS))
   await expect.poll(() => draftsInTab(page)).toEqual([])
-  await page.reload()
+  await initiallyReady(page)
   await rows(page).first().click()
   await expect(composer(page)).toBeVisible()
   await expect(composer(page)).toHaveValue('')
@@ -1435,7 +1437,7 @@ test('drafts · a sign-out that fails leaves the person in with the room chat’
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE, { [OTHER_PART]: '{}' })
-  await page.goto(`${APP}/p/${WORK_PROJECT}/studio?work=lost`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/studio?work=lost`)
   await inTheRoomsChat(page)
   await page.locator('#converse-draft').fill('Half a thought for the room')
   await expect.poll(() => draftsInTab(page)).toHaveLength(1)
@@ -1453,7 +1455,7 @@ test('drafts · a sign-out that fails leaves the person in with the room chat’
   await expect(page.locator('.toast')).toContainText('Couldn’t sign out: this device is still signed in.')
   await expect(page.locator('#converse-draft')).toHaveValue('Half a thought for the room')
   expect(await draftsInTab(page)).toHaveLength(1)
-  await page.reload()
+  await initiallyReady(page)
   await inTheRoomsChat(page)
   await expect(page.locator('#converse-draft')).toHaveValue('Half a thought for the room')
 })
@@ -1575,7 +1577,7 @@ test('seam · every device signed out elsewhere: an open tab’s refused refresh
   // The Auth service no longer knows the refresh token: «Sign out of all devices» ran on another device.
   const calls = await serve(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   await tokenRunsOut(page, DAVIDE)
   await expect(emailField(page)).toBeVisible()
@@ -1590,7 +1592,7 @@ test('seam · this tab’s own Sign out says nothing of it: the sign-in is a fir
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await account(page).click()
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await expect(emailField(page)).toBeVisible()
@@ -1662,7 +1664,7 @@ test('feedback · opened from Home during a call, the call’s switches stay in 
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/p/${WORK_PROJECT}/studio?work=lost&sentry=1`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/studio?work=lost&sentry=1`)
   await page
     .getByRole('navigation', { name: 'Room controls' })
     .getByRole('button', { name: /^Join the room/ })
@@ -1683,7 +1685,7 @@ test('version · a deploy heard during a call waits until the call ends, then is
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/p/${WORK_PROJECT}/studio?work=lost`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/studio?work=lost`)
   const dock = page.getByRole('navigation', { name: 'Room controls' })
   await dock.getByRole('button', { name: /^Join the room/ }).click()
   await expect(dock.getByRole('button', { name: 'Leave the room' })).toBeVisible()
@@ -1707,7 +1709,7 @@ test('places · in the bar’s call, Leave is rose at rest and its plane answers
 }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/p/${WORK_PROJECT}/studio?work=lost`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/studio?work=lost`)
   await page
     .getByRole('navigation', { name: 'Room controls' })
     .getByRole('button', { name: /^Join the room/ })
@@ -1739,7 +1741,7 @@ const SECOND_PROJECT = '00000000-0000-4000-8000-00000000009a'
 async function inCallAtHome(context: BrowserContext) {
   await serve(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/p/${WORK_PROJECT}/studio?work=lost&projects=two`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/studio?work=lost&projects=two`)
   await page
     .getByRole('navigation', { name: 'Room controls' })
     .getByRole('button', { name: /^Join the room/ })
@@ -1753,7 +1755,7 @@ async function inCallAtHome(context: BrowserContext) {
 test('places · going Home during a call keeps the unsaved Brief direction on return', async ({ context }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}/p/${WORK_PROJECT}/studio?work=lost`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/studio?work=lost`)
   const dock = page.getByRole('navigation', { name: 'Room controls' })
   await dock.getByRole('button', { name: 'Join the room' }).click()
   await expect(dock.getByRole('button', { name: 'Leave the room' })).toBeVisible()
@@ -1779,7 +1781,7 @@ test('places · going Home during a call keeps the unsaved Brief direction on re
 test('places · Back during a call closes the room’s portaled attendance sheet', async ({ context }) => {
   await serve(context)
   const page = await signedInTab(context, DAVIDE)
-  await page.goto(`${APP}?work=lost&people=9&video=screen`)
+  await initiallyReady(page, `${APP}?work=lost&people=9&video=screen`)
   await page.getByRole('button', { name: /^Fixture project.*Open$/ }).click()
   const dock = page.getByRole('navigation', { name: 'Room controls' })
   await expect(dock).toBeVisible()
@@ -2202,7 +2204,7 @@ test('cited text · another account coming in finds a cited text closed: nothing
   await serve(context)
   const page = await signedInTab(context, DAVIDE, { [OTHER_PART]: '{}' })
   const report = '00000000-0000-4000-8000-0000000000b1'
-  await page.goto(`${APP}/p/${WORK_PROJECT}/work?work=lost&cites=input&report=${report}`)
+  await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/work?work=lost&cites=input&report=${report}`)
   const side = page.getByRole('complementary').filter({ has: page.getByRole('tab', { name: /Sources/ }) })
   await side.getByRole('tab', { name: /Sources/ }).click()
   await side.getByRole('button', { name: 'Show text' }).click()
@@ -2295,7 +2297,7 @@ async function yourData(context: BrowserContext, exported = (route: Route) => ro
 
 /** Your data opened from the account menu: the app loaded first unless it already is (`loaded`). */
 async function openYourData(page: Page, loaded = false) {
-  if (!loaded) await page.goto(`${APP}/app.html`)
+  if (!loaded) await initiallyReady(page, `${APP}/app.html`)
   await account(page).click()
   await page.getByRole('menuitem', { name: 'Your data' }).click()
   const sheet = page.getByRole('dialog', { name: 'Your data' })
@@ -2614,7 +2616,7 @@ test('your data · a reply’s copy the browser hasn’t answered holds back an 
   )
   const erasures = await erasuresAsked(context)
   await silentClipboard(page, true)
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await page.getByRole('button', { name: 'Personal', exact: true }).click()
   const hers = page.locator('.msg.sophia:not(.typing)').last()
   await expect(hers).toContainText('QA28.')
@@ -2700,7 +2702,7 @@ test('revision recovery · real App keeps only the signed-in account’s targets
     [revisionKey(LUIS, version)]: draft,
     [OTHER_PART]: '{}',
   })
-  await page.goto(`${APP}/app.html`)
+  await initiallyReady(page, `${APP}/app.html`)
   await expect(account(page)).toBeVisible()
   await expect
     .poll(() => draftsInTab(page))
