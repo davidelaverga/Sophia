@@ -33,13 +33,16 @@ ALTER TABLE sophia.managed_explore_preview_permits ADD COLUMN sourced_pair_sha25
  CHECK(sourced_pair_sha256 ~ '^[0-9a-f]{64}$');
 
 -- This private function receives the verified issuer, or the actor recorded on a validated content permit.
--- The function-local setting restores the caller's context on exit, including when a scope check raises.
+-- A restricted installer cannot put the custom actor setting in the function's SET clause.
+-- Restore it immediately after the actor-scoped read. On error PostgreSQL rolls back the local change.
 CREATE FUNCTION sophia.sourced_explore_preview_digest(p_project uuid,p_session uuid,p_version uuid,p_actor uuid)
-RETURNS text LANGUAGE plpgsql STABLE SET search_path=pg_catalog,sophia SET sophia.actor_id TO '' AS $$
-DECLARE pair jsonb; directions jsonb; sources uuid[]; revisions jsonb;
+RETURNS text LANGUAGE plpgsql STABLE SET search_path=pg_catalog,sophia AS $$
+DECLARE prior_actor text:=current_setting('sophia.actor_id',true);
+ pair jsonb; directions jsonb; sources uuid[]; revisions jsonb;
 BEGIN
  PERFORM set_config('sophia.actor_id',p_actor::text,true);
  pair:=sophia.read_sourced_explore_pair(p_project,p_session);
+ PERFORM set_config('sophia.actor_id',coalesce(prior_actor,''),true);
  IF pair IS NULL OR NOT EXISTS(
   SELECT 1 FROM sophia.managed_explore_versions v
   JOIN LATERAL jsonb_array_elements(pair->'directions') d ON d->>'id'=v.direction_id::text

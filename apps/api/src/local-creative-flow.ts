@@ -211,7 +211,7 @@ const FINCH_CATALOG_PROFILES = [
   {
     version: '0200',
     fingerprints: {
-      routines: '91a12225269524f01e0686e9a8e5a9e5e9274574153fa7d73271a15cb27095ab',
+      routines: '5609056956e83e123a3d772ef6d60f4506e05998b997eff553880d58aad852a7',
       relations: '2da3529ef02906e215abaa8f174b47bcc640f4b4b2931b770b92dfbf8b8c5baf',
       columns: '87a1804661d30734aa72027a2e7497e498b6d9477d19528c02a6642f4d24f4f0',
       constraints: '4175218755204e13911d561ebf0a91b7c7471675aef260addebf5bafbee1e8d5',
@@ -223,7 +223,7 @@ const FINCH_CATALOG_PROFILES = [
   {
     version: '0201',
     fingerprints: {
-      routines: '8435f5f41cfbd36a6fd2ba067e7a6933a5a578460cb537daa45d344e681ac2f5',
+      routines: '1eae5f98ef68b88b25a66b2045a8ca828b3c77aff0f371b67e996a942ff1a6bb',
       relations: 'acc39fabeabaf4b47a8d95e9c66d34c78056c6fbe71cf803ac5e713ef25e6757',
       columns: 'dcd63b7c0ebcf290f08f9b5345e739324ab1ff2b7b58b34e8d0e6bb64a65f747',
       constraints: '8eb690ae7cc19748c52d9fd0ecd48966d871492cf77238a3f86928f0dcfc60aa',
@@ -235,7 +235,7 @@ const FINCH_CATALOG_PROFILES = [
   {
     version: '0202',
     fingerprints: {
-      routines: '6f9edb41860372002abb4cbdb78c4bb867b8f740164b8a3c66f1741593d83284',
+      routines: 'e9e63f06cdf96b523efe1a03b2b9aec54b031d17e2571d619d2e92886b155522',
       relations: 'acc39fabeabaf4b47a8d95e9c66d34c78056c6fbe71cf803ac5e713ef25e6757',
       columns: '0b2099f2cffbce7a33dd9ca2dcb7a4be321bd32a881f45f9bcd03b107bf6cb2a',
       constraints: 'd9380a7854bcc9800e24d5c517dec03e51371bfdcfb9ea7c713746533856988c',
@@ -247,7 +247,7 @@ const FINCH_CATALOG_PROFILES = [
   {
     version: '0203',
     fingerprints: {
-      routines: 'ae4c74c4013c5abba6c89025844185b4e128d64432dc53805a72b4a287fd9dd9',
+      routines: '71cd700230e459754d58de1ba444b26b7e1cf3fc584533bacd437b5813075263',
       relations: 'ccf073580843857e35fbeaf622ec95e4189d4970f1aa79404d51c2dbeeedb989',
       columns: 'b5377f3e95cf8a3d05694bd2c83a210ebeabc4c1bd32ac6eeac14214fa846c87',
       constraints: '1f0a4d27f0b025b712f9402bf11623e68a28eb5a4600185a36c81c1d1f3424bc',
@@ -259,7 +259,7 @@ const FINCH_CATALOG_PROFILES = [
   {
     version: '0204',
     fingerprints: {
-      routines: '89dd027f3786fab11f65918e012e797066397631f98468c9ac921e8aa2fb5bca',
+      routines: '8b36154d3988128551bc1c33e769d10725036a6c16c5e7af5795b9df09f5fde5',
       relations: 'f4c47d31cd393dbb238ffabdc2a951858e39cbbfd68c8d8d6621fbc618b8e3fc',
       columns: 'd0ef8dcd0768b2a5cf5788805be21f64f9b37d2ce5b6fc270f5432021f4f817f',
       constraints: 'e064d8491599592814ebb40e1e1fd48b64a7cc47d51c956f54c13ffe224739d4',
@@ -271,7 +271,7 @@ const FINCH_CATALOG_PROFILES = [
   {
     version: '0205',
     fingerprints: {
-      routines: 'd3cc9cbf9113dfc8de0dd0b20143ec4627b78adb5b56184cf3a58a61e83dad94',
+      routines: '2edadb735e402e27caf26a912e14a6f951cb419a289ab63b48edddff3fd265a2',
       relations: 'bd04b5432a925c114075116cca0171eef9a4d1c97db8188e6fddab5385e7da8c',
       columns: '5c4df74b03eb07fd35845e63197800a9134e0b7ee09852f81aa502275ef54c5d',
       constraints: 'ec39b8352fa43bf0d2f3c732c8b2a4d03a1d27b389b478cf91be740ce7b66d2f',

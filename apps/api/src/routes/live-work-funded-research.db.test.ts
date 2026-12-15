@@ -8,6 +8,7 @@ import type { ResearchReservation, RuntimeCommand } from '@sophia/contracts'
 import { parseLocalWorkResearchReceipt, parseMissionReceipt } from '@sophia/contracts/validate'
 import {
   claimRuntimeOutbox,
+  contributionWrite,
   createPool,
   dispatchRuntimeOutbox,
   startAddressedConversationInput,
@@ -432,4 +433,33 @@ it('fences queued dispatch after the native grant changes and releases the uncla
   assert.deepEqual(rows, [{ state: 'denied', reason: 'research_before_model' }])
   assert.equal((await send()).statusCode, 503)
   assert.deepEqual(await counts(), { tasks: 1, held: 1000000, sends: 0 })
+})
+
+it('rejects a qualified Work Research executor whose resource is also a member contribution', async () => {
+  await approveReview()
+  const executorCurrent = `SELECT sophia.creative_flow_research_executor_current(e) AS current
+    FROM sophia.creative_flow_research_executors e WHERE e.resource_id=$1`
+  assert.deepEqual((await owner.query(executorCurrent, [resourceId])).rows, [{ current: true }])
+
+  const { connectionId } = await withActor(pool, auth.actors.editor, 'write', async (client) => {
+    const contributionAccount = await contributionWrite<{ accountId: string }>(client, 'account_create', randomUUID(), {
+      label: 'Fictional member account',
+      totalCapUsd: 5,
+    })
+    return contributionWrite<{ connectionId: string }>(client, 'connection_create', randomUUID(), {
+      accountId: contributionAccount.accountId,
+      label: 'Fictional member contribution',
+      custodianLabel: 'Fictional custodian',
+    })
+  })
+  // Model an inconsistent installation record with the exact ready runtime and role still advertised.
+  const marked = await owner.query(
+    `INSERT INTO sophia.api_contribution_runtimes(project_id,resource_id,runtime_id,connection_id,credential_revision)
+     SELECT project_id,native_resource_id,runtime_id,$2,1 FROM sophia.creative_flow_research_executors WHERE resource_id=$1`,
+    [resourceId, connectionId],
+  )
+  assert.equal(marked.rowCount, 1)
+  assert.deepEqual((await owner.query(executorCurrent, [resourceId])).rows, [{ current: false }])
+  assert.equal((await send()).statusCode, 503)
+  assert.deepEqual(await counts(), { tasks: 0, held: null, sends: 0 })
 })

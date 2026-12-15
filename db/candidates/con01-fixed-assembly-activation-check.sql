@@ -262,7 +262,7 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       ('sophia.runtime_native_sourced_explore_context(bytea,text,text,jsonb)','f0b42237c7385c4a2aa98ce5d04c1a17',true),
       ('sophia.runtime_native_sourced_explore_result(bytea,text,text,jsonb,bytea,bytea,jsonb,bytea,jsonb)','54c478ab3c556cda509bc3a31eadc655',true),
       ('sophia.source_closure(uuid,uuid[])','2f1ba62fec48a6d3bd994dacac8747d7',false),
-      ('sophia.sourced_explore_preview_digest(uuid,uuid,uuid,uuid)','a6b9b15430f9d1c0ce8d7c5e3c0e87ef',false)),
+      ('sophia.sourced_explore_preview_digest(uuid,uuid,uuid,uuid)','b8b6444863f92f6f203de335fd225269',false)),
      sourced_explore_relations(r,columns_sha,constraints_sha) AS (VALUES
       ('managed_explore_direction_evidence','db88331abdd7aab47687a9fb4b0d5cef48a456176db276fcffeaad007d86e0e9','f8c306e0776d8cbdb28ad83beaa50e61d7396d160b7ef3a8b017bb17f31278cb'),
       ('managed_explore_preview_permits','dd15e40c5b7b7d2ab1a3d19c96227c754a882579ae4531d8c41e2479caf13301','7f2ebdfaedf30f643ddbd8aa945293c255ed22816bed9e341348d44c3be0b1d9'),

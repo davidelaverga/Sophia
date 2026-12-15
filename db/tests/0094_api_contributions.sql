@@ -76,8 +76,27 @@ DO $$ DECLARE f record; pickers text[]:=ARRAY['admit_research_task','admit_nativ
    "(project_id,id)=(r.project_id,r.grant_id)", "(project_id,id)=(r.project_id,q.runtime_id)",
    "sophia.native_interactive_current(r,rt)"]
  }'::jsonb;
+ -- A108 funded Work Research validates one recorded model-only executor and excludes contribution resources.
+ -- The command trigger reads the globally unique runtime already named by the command. Ordinary and contributed
+ -- commands pass through unless their resource has a recorded executor or their attempt has a funded Research run.
+ research_scoped jsonb:=jsonb_build_object(
+  'sophia.creative_flow_research_executor_current(sophia.creative_flow_research_executors)'::regprocedure::oid::text, ARRAY[
+   '(i.project_id,i.id,i.resource_id,i.runtime_unit_id,i.lease_id)=',
+   '(e.project_id,e.runtime_id,e.native_resource_id,e.runtime_unit_id,e.lease_id)',
+   'jsonb_array_length(i.roles)=1',
+   '"id":"sophia-research-md-v1","route":"creative-flow-research-model-v1"',
+   'AND NOT sophia.contribution_resource(n.project_id,n.id)'],
+  'sophia.creative_flow_research_command()'::regprocedure::oid::text, ARRAY[
+   '(project_id,id)=(NEW.project_id,NEW.binding_id)',
+   '(e.project_id,e.native_resource_id)=(b.project_id,b.resource_id)',
+   '(r.project_id,r.attempt_id)=(NEW.project_id,NEW.attempt_id)',
+   'THEN RETURN NEW; END IF;',
+   '(project_id,id)=(NEW.project_id,NEW.outbox_id)',
+   'SELECT * INTO STRICT rt FROM sophia.runtime_instances WHERE id=NEW.runtime_id;',
+   'why:=sophia.creative_flow_research_delivery(o,b,rt);',
+   'IF why IS NOT NULL THEN RAISE EXCEPTION']);
 BEGIN
- FOR f IN SELECT p.proname, p.prosrc FROM pg_proc p WHERE p.pronamespace='sophia'::regnamespace
+ FOR f IN SELECT p.oid, p.proname, p.prosrc FROM pg_proc p WHERE p.pronamespace='sophia'::regnamespace
    AND p.prosrc ~* 'from\s+sophia\.runtime_instances' LOOP
   IF f.proname=ANY(pickers) THEN
    IF position('contribution_resource' IN f.prosrc)=0 THEN RAISE EXCEPTION 'Picker % does not exclude contribution resources', f.proname; END IF;
@@ -86,12 +105,26 @@ BEGIN
   ELSIF native_scoped ? f.proname THEN
    IF EXISTS(SELECT 1 FROM jsonb_array_elements_text(native_scoped->f.proname) fragment WHERE position(fragment IN f.prosrc)=0)
    THEN RAISE EXCEPTION 'Native runtime lookup % lost its original scope', f.proname; END IF;
+  ELSIF research_scoped ? f.oid::text THEN
+   IF EXISTS(SELECT 1 FROM jsonb_array_elements_text(research_scoped->(f.oid::text)) fragment WHERE position(fragment IN f.prosrc)=0)
+   THEN RAISE EXCEPTION 'Funded Research runtime lookup % lost its original scope', f.proname; END IF;
   ELSIF NOT f.proname=ANY(scoped) THEN
    RAISE EXCEPTION 'Unclassified runtime selector %: decide whether it must exclude contribution resources', f.proname;
   END IF;
  END LOOP;
  IF (SELECT count(DISTINCT p.proname) FROM pg_proc p WHERE p.pronamespace='sophia'::regnamespace AND p.proname=ANY(pickers))<>cardinality(pickers) THEN
   RAISE EXCEPTION 'A listed picker is missing'; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_object_keys(research_scoped) selector, unnest(ARRAY['sophia_api','sophia_worker']) role_name
+  WHERE has_function_privilege(role_name,selector::oid,'EXECUTE')) THEN
+  RAISE EXCEPTION 'An application role can directly call a funded Research runtime selector'; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements_text('[
+    "(project_id,attempt_id)=(b.project_id,b.attempt_id)",
+    "the isolated Research executor requires a promotional task",
+    "(e.runtime_id,e.native_resource_id,e.runtime_unit_id)",
+    "OR NOT sophia.creative_flow_research_current(run)"
+   ]'::jsonb) fragment WHERE position(fragment IN pg_get_functiondef(
+   'sophia.creative_flow_research_delivery(sophia.outbox,sophia.execution_bindings,sophia.runtime_instances)'::regprocedure))=0)
+ THEN RAISE EXCEPTION 'Funded Research delivery lost its admitted executor binding'; END IF;
  IF position('AND NOT sophia.contribution_resource(q.project_id,q.resource_id)' IN pg_get_functiondef(
      'sophia.native_interactive_qualified(sophia.native_interactive_grants,sophia.runtime_instances)'::regprocedure))=0
  OR position('(rt.project_id,rt.id,rt.resource_id,rt.runtime_unit_id)=(q.project_id,q.runtime_id,q.resource_id,q.runtime_unit_id)' IN pg_get_functiondef(
