@@ -42,8 +42,16 @@ export function readLiveResources({ projectId, token }: LiveResourceScope, signa
   )
 }
 
-export function changeLiveResource({ projectId, token }: LiveResourceScope, body: CreativeFlowResourceChange) {
-  return callApi(projectPath(projectId), { token, method: 'PUT', body }, scopedView(projectId))
+export function changeLiveResource(
+  { projectId, token }: LiveResourceScope,
+  body: CreativeFlowResourceChange,
+  mayRenew?: () => boolean,
+) {
+  return callApi(
+    projectPath(projectId),
+    { token, method: 'PUT', body, ...(mayRenew && { mayRenew }) },
+    scopedView(projectId),
+  )
 }
 
 export function canUseLiveResource(
@@ -89,18 +97,27 @@ interface LiveAskIntent {
   selection: LiveSelection
   held?: boolean
   signal?: AbortSignal
+  mayDispatch?: () => boolean
 }
 
-async function checkAskIntent(scope: LiveResourceScope, { selection, held, signal }: LiveAskIntent) {
-  const sameProject = selection.projectId === scope.projectId
-  if (held) {
-    // Only the signed endpoint can settle the held request. A local cancellation leaves its outcome unknown.
-    if (!sameProject || signal?.aborted)
-      throw new LiveAskRefusal(503, 'projection_unavailable', 'Live Work access couldn’t be confirmed.')
-    return
+const heldUnavailable = () =>
+  new LiveAskRefusal(503, 'projection_unavailable', 'Live Work access couldn’t be confirmed.')
+
+function checkDispatch({ held, signal, mayDispatch }: LiveAskIntent) {
+  if (!signal?.aborted && mayDispatch?.() !== false) return
+  // Only the signed endpoint can settle an earlier unanswered write.
+  if (held) throw heldUnavailable()
+  throw cancelled()
+}
+
+async function checkAskIntent(scope: LiveResourceScope, intent: LiveAskIntent) {
+  const { selection, held, signal } = intent
+  checkDispatch(intent)
+  if (selection.projectId !== scope.projectId) {
+    if (held) throw heldUnavailable()
+    throw changed()
   }
-  if (!sameProject) throw changed()
-  if (signal?.aborted) throw cancelled()
+  if (held) return
   const view = await readLiveResources(scope, signal).catch(() => {
     throw new LiveAskRefusal(
       503,
@@ -109,7 +126,7 @@ async function checkAskIntent(scope: LiveResourceScope, { selection, held, signa
     )
   })
   if (!sameLiveSelection(eligibleLiveSelection(view), selection)) throw changed()
-  if (signal?.aborted) throw cancelled()
+  checkDispatch(intent)
 }
 
 const cancelled = () =>
@@ -121,14 +138,31 @@ export async function sendLiveAsk(
   key: string,
   intent: LiveAskIntent,
 ) {
+  const dispatch = await prepareLiveAsk(scope, conversationId, intent)
+  return dispatch(key)
+}
+
+/** A fresh selection read must finish before the composer stores a write or creates its key. */
+export async function prepareLiveAsk(scope: LiveResourceScope, conversationId: string, intent: LiveAskIntent) {
   await checkAskIntent(scope, intent)
+  return (key: string) => dispatchLiveAsk(scope, conversationId, key, intent)
+}
+
+async function dispatchLiveAsk(scope: LiveResourceScope, conversationId: string, key: string, intent: LiveAskIntent) {
+  checkDispatch(intent)
   const { resourceId, selectionRevision } = intent.selection
   const body: CreativeFlowLiveAsk = { text: intent.text, resourceId, selectionRevision }
   const route = `/api/v1/conversations/${encodeURIComponent(conversationId)}/creative-flow-live-ask` as const
   try {
     return await callApi(
       route,
-      { token: scope.token, key, body, ...(intent.signal ? { signal: intent.signal } : {}) },
+      {
+        token: scope.token,
+        key,
+        body,
+        ...(intent.signal && { signal: intent.signal }),
+        ...(intent.mayDispatch && { mayRenew: intent.mayDispatch }),
+      },
       (value) => {
         const sent = parseConversationMessageSent(value)
         if (
@@ -142,6 +176,7 @@ export async function sendLiveAsk(
     )
   } catch (error: unknown) {
     if (!(error instanceof ApiError)) throw error
+    if (intent.held && (error.status === 401 || error.status === 403)) throw heldUnavailable()
     if (error.code === 'stale_revision') throw changed()
     throw new LiveAskRefusal(
       error.status,

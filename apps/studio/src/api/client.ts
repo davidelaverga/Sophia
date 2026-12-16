@@ -319,6 +319,8 @@ function postIdempotent<T>(
 }
 
 interface CallInit {
+  /** A gated command must still have its original authority before renewing or resending after a 401. */
+  mayRenew?: () => boolean
   /** Null for a public call (an invitation preview). */
   token: string | null
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH'
@@ -388,17 +390,21 @@ export function callApi<T>(path: `/api/${string}`, init: CallInit, parse: (value
   const send = async (signal: AbortSignal) => {
     let res: Response
     try {
-      res = await apiFetch(apiUrl(path), {
-        method,
-        headers: {
-          ...(init.token ? auth(init.token) : {}),
-          ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
-          ...(init.key ? { 'idempotency-key': init.key } : {}),
-          ...init.headers,
+      res = await apiFetch(
+        apiUrl(path),
+        {
+          method,
+          headers: {
+            ...(init.token ? auth(init.token) : {}),
+            ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+            ...(init.key ? { 'idempotency-key': init.key } : {}),
+            ...init.headers,
+          },
+          ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+          signal,
         },
-        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-        signal,
-      })
+        init.mayRenew,
+      )
     } catch {
       throw new ApiError(0, 'outcome_unknown', 'No reply from Sophia', retry)
     }

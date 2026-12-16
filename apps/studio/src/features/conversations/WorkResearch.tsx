@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client.ts'
 import type { MessageSent } from '../../api/conversations.ts'
 import { type Resumed, useAdmission } from '../../api/useAdmission.ts'
 import { startWorkResearch } from '../../api/work-research.ts'
+import { usePilot } from '../../app/creative-flow-pilot.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { type HeldAt, clearExactHeld, readHeld, retainExactHeld } from '../../app/held-in-tab.ts'
@@ -53,10 +54,15 @@ function useResearch({ projectId, identity, conversationId, me, funded }: Props)
   }
   const scope = { projectId, conversationId, me, funded, token: identity.token }
   const [unkept, setUnkept] = useState(false)
+  const pilot = usePilot()
   const admission = useAdmission(
     async (key, args: LocalWorkResearchStart) => {
       const intent = { key, args }
-      const result = await startWorkResearch(scope, key, args).catch((err: unknown) => clearWhenKnown(at, intent, err))
+      const lease = funded ? pilot?.capture() : null
+      const mayRenew = funded ? () => lease?.valid() === true : undefined
+      const result = await startWorkResearch(scope, key, args, mayRenew).catch((err: unknown) =>
+        clearWhenKnown(at, intent, err),
+      )
       clearExactHeld(at, intent)
       return result
     },

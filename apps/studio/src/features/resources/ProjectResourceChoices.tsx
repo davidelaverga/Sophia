@@ -135,7 +135,16 @@ function ApiFundingChoice(props: Props) {
   const matchesLive = (grant: NonNullable<typeof pilot>['grant'] | undefined) =>
     grant?.kind === 'signed' && grant.scope.actorId === props.subject && grant.scope.projectId === props.projectId
   if (LIVE_WORK_ASK && matchesLive(pilot?.grant))
-    return <LiveCreativeFlowResources {...props} mayChange={() => matchesLive(pilot?.current())} />
+    return (
+      <LiveCreativeFlowResources
+        {...props}
+        mayRead={() => matchesLive(pilot?.current())}
+        authorizeChange={() => {
+          const lease = pilot?.capture()
+          return lease && matchesLive(lease.grant) ? lease.valid : undefined
+        }}
+      />
+    )
   if (CREATIVE_FLOW_RESOURCE_SIMULATION && pilot?.grant?.kind === 'isolated')
     return <CreativeFlowResources {...props} />
   return <p>{UNVERIFIED_FUNDING}</p>

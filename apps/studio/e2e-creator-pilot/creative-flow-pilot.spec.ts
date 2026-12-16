@@ -18,6 +18,8 @@ const scopes = {
 }
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Project views' })
 const resources = (page: Page) => nav(page).getByRole('link', { name: 'Resources' })
+const binding = (page: Page) => page.getByRole('combobox', { name: 'OpenAI binding' })
+const catalogRow = (page: Page) => page.locator('.resource-tile').filter({ hasText: 'Fictional catalog owner' })
 const ask = (page: Page) => page.getByRole('button', { name: 'Ask Sophia with OpenAI', exact: true })
 const research = (page: Page) => page.getByRole('button', { name: 'Start funded research' })
 const draft = (page: Page) => page.getByRole('textbox', { name: 'Continue this conversation' })
@@ -64,7 +66,9 @@ async function installBrowserSession(context: BrowserContext, session: ReturnTyp
           const url = new URL(input instanceof Request ? input.url : input, location.href)
           const path = url.pathname
           const direct =
-            /\/(creative-flow-pilot|creative-flow-live-resources|creative-flow-live-ask|explore)(\/|$)/u.test(path)
+            /\/(creative-flow-pilot|creative-flow-live-resources|creative-flow-live-ask|creative-flow-resources|native-resources|explore)(\/|$)/u.test(
+              path,
+            )
           if (direct && depth === layers.length) return network(input, init)
           const under = layers[depth - 1] ?? network
           return under(input, init)
@@ -76,6 +80,31 @@ async function installBrowserSession(context: BrowserContext, session: ReturnTyp
     },
     { loopback: origin, fixtureSession: session },
   )
+}
+
+function nativeCatalog(route: Route) {
+  return route.fulfill({
+    json: {
+      observedAt: '2026-12-16T00:00:00.000Z',
+      resources: [
+        {
+          id: '00000000-0000-4000-8000-000000000314',
+          tool: 'codex',
+          state: 'active',
+          owner: {
+            id: '00000000-0000-4000-8000-000000000315',
+            label: 'Fictional catalog owner',
+            isYou: false,
+            isMember: true,
+          },
+          mine: null,
+        },
+      ],
+      nextCursor: null,
+      complete: true,
+      notReported: ['sessions', 'assignments', 'models', 'efforts', 'capacity', 'readiness', 'signIn', 'accounts'],
+    },
+  })
 }
 
 function liveBinding(route: Route) {
@@ -151,12 +180,29 @@ function liveAskReplay(route: Route, attempts: { key: string | undefined; body: 
   return route.fulfill({ status: 202, json: { message, sophia: 'asked', reply } })
 }
 
+function pausableRead() {
+  let hold: Promise<void> | undefined
+  return {
+    wait: () => hold,
+    pause: () => {
+      const pending = Promise.withResolvers<void>()
+      hold = pending.promise
+      return () => {
+        hold = undefined
+        pending.resolve()
+      }
+    },
+  }
+}
+
 async function fixture(context: BrowserContext, initial: Mode = 'exact', subject = actor) {
   const { user, accessToken, session } = sessionFor(subject)
   let mode = initial
-  let hold: Promise<void> | undefined
+  const pilotRead = pausableRead()
+  const bindingRead = pausableRead()
   const reads: string[] = []
   const creative: string[] = []
+  const catalogReads: string[] = []
   const attempts: Parameters<typeof liveAskReplay>[1] = []
   const outside: string[] = []
   await context.routeWebSocket(/^(?!ws:\/\/127\.0\.0\.1:5186(?:\/|$)).+/, (socket) => socket.close())
@@ -170,11 +216,16 @@ async function fixture(context: BrowserContext, initial: Mode = 'exact', subject
     if (pathname === '/synthetic-auth/auth/v1/token') return route.fulfill({ json: session })
     if (pathname.endsWith('/creative-flow-pilot')) {
       reads.push(pathname)
-      await hold
+      await pilotRead.wait()
       return pilotResponse(route, mode, subject, accessToken)
+    }
+    if (pathname.endsWith('/native-resources')) {
+      catalogReads.push(pathname)
+      return nativeCatalog(route)
     }
     if (pathname.endsWith('/creative-flow-live-resources')) {
       creative.push(pathname)
+      await bindingRead.wait()
       return liveBinding(route)
     }
     if (pathname.endsWith('/creative-flow-live-ask')) return liveAskReplay(route, attempts)
@@ -188,26 +239,29 @@ async function fixture(context: BrowserContext, initial: Mode = 'exact', subject
   return {
     reads,
     creative,
+    catalogReads,
     attempts,
     outside,
     respond: (next: Mode) => {
       mode = next
     },
-    pause: () => {
-      const pending = Promise.withResolvers<void>()
-      hold = pending.promise
-      return () => {
-        hold = undefined
-        pending.resolve()
-      }
-    },
+    pause: pilotRead.pause,
+    pauseBinding: bindingRead.pause,
   }
 }
 
 async function denied(page: Page) {
-  await expect(resources(page)).toHaveCount(0)
-  await expect(ask(page)).toHaveCount(0)
-  await expect(research(page)).toHaveCount(0)
+  await expect(resources(page)).toBeVisible()
+  await deniedWork(page)
+}
+
+async function ordinaryResources(page: Page) {
+  await expect(resources(page)).toHaveAttribute('aria-current', 'page')
+  await expect(catalogRow(page)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Owner API funding' })).toBeVisible()
+  await expect(page.getByText(/purchased API balance are unverified/)).toBeVisible()
+  await expect(binding(page)).toHaveCount(0)
+  await expect(page.getByText('Fixture credits', { exact: true })).toHaveCount(0)
 }
 
 test('pending and revoked scope hide controls while the same Work draft survives', async ({ context, page }) => {
@@ -232,7 +286,42 @@ test('pending and revoked scope hide controls while the same Work draft survives
   await page.getByRole('radio', { name: 'Message team' }).check()
   await expect(page.getByRole('button', { name: 'Send to team' })).toBeEnabled()
   await page.getByRole('button', { name: 'Send to team' }).click()
+  await expect(draft(page)).toHaveValue('')
   await expect(page.getByText('Fictional Finch draft', { exact: true })).toBeVisible()
+  expect(api.outside).toEqual([])
+})
+
+test('Resources catalog stays mounted while Creator funding is pending, allowed and revoked', async ({
+  context,
+  page,
+}) => {
+  const api = await fixture(context)
+  const admit = api.pause()
+  const path = `/api/v1/projects/${primary}`
+  await page.goto(`/p/${primary}/resources?work=lost&vision=off`)
+  await ordinaryResources(page)
+  expect(api.reads).toEqual([`${path}/creative-flow-pilot`])
+  expect(api.catalogReads).toEqual([`${path}/native-resources`])
+  expect(api.creative).toEqual([])
+
+  admit()
+  await expect(binding(page)).toBeVisible()
+  await expect(page.getByText('Fixture credits', { exact: true })).toBeVisible()
+  expect(api.creative).toEqual([`${path}/creative-flow-live-resources`])
+
+  const revoke = api.pause()
+  api.respond('denied')
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await expect.poll(() => api.reads.length).toBe(2)
+  await ordinaryResources(page)
+  const refusal = page.waitForResponse(
+    (response) => response.url().endsWith('/creative-flow-pilot') && response.status() === 403,
+  )
+  revoke()
+  await refusal
+  await ordinaryResources(page)
+  expect(api.catalogReads).toEqual([`${path}/native-resources`])
+  expect(api.creative).toEqual([`${path}/creative-flow-live-resources`])
   expect(api.outside).toEqual([])
 })
 
@@ -274,6 +363,85 @@ test('holds the original Ask through expiry, refused recheck and reload', async 
   expect(api.outside).toEqual([])
 })
 
+async function holdAskPreflight(page: Page, api: Awaited<ReturnType<typeof fixture>>, words: string) {
+  await page.goto(work(primary, conversation))
+  await draft(page).fill(words)
+  await expect(ask(page)).toBeEnabled()
+  const release = api.pauseBinding()
+  const expected = api.creative.length + 1
+  await ask(page).click()
+  await expect.poll(() => api.creative.length).toBe(expected)
+  return release
+}
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+]) {
+  test(`late preflight after scope denial sends zero Ask POSTs at ${viewport.width}px`, async ({ context, page }) => {
+    const api = await fixture(context)
+    await page.setViewportSize(viewport)
+    const words = 'Fictional draft awaiting a binding check'
+    const release = await holdAskPreflight(page, api, words)
+
+    api.respond('denied')
+    const refusal = page.waitForResponse(
+      (response) => response.url().endsWith('/creative-flow-pilot') && response.status() === 403,
+    )
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+    await refusal
+    await deniedWork(page)
+    release()
+    await expect(page.getByText('Live Work access couldn’t be confirmed. Your draft is still here.')).toBeVisible()
+    await expect(draft(page)).toHaveValue(words)
+    expect(api.attempts).toEqual([])
+
+    api.respond('exact')
+    await page.reload()
+    await expect(draft(page)).toHaveValue(words)
+    await expect(ask(page)).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Retry live OpenAI Ask' })).toHaveCount(0)
+    expect(api.attempts).toEqual([])
+    expect(
+      await page.evaluate(() =>
+        (window.appFixture?.asked ?? []).filter((request) => request.startsWith('POST /api/v1/conversations/')),
+      ),
+    ).toEqual([])
+    expect(api.outside).toEqual([])
+  })
+}
+
+test('reloading during an undispatched Ask preflight keeps only the draft', async ({ context, page }) => {
+  const api = await fixture(context)
+  const words = 'Fictional draft before a reload'
+  const release = await holdAskPreflight(page, api, words)
+  await page.reload()
+  release()
+  await expect(draft(page)).toHaveValue(words)
+  await expect(ask(page)).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Retry live OpenAI Ask' })).toHaveCount(0)
+  expect(api.attempts).toEqual([])
+  expect(api.outside).toEqual([])
+})
+
+test('switching Work conversations cancels an Ask preflight under the same signed grant', async ({ context, page }) => {
+  const api = await fixture(context)
+  const words = 'Fictional draft before switching threads'
+  const release = await holdAskPreflight(page, api, words)
+  const list = page.getByRole('region', { name: 'All conversations' })
+  await list.getByRole('button', { name: /What makes a report worth reading/ }).click()
+  await expect(page.getByRole('heading', { name: 'What makes a report worth reading?' })).toBeVisible()
+  release()
+  await deniedWork(page)
+  await list.getByRole('button', { name: /Short or long briefs/ }).click()
+  await expect(draft(page)).toHaveValue(words)
+  await expect(ask(page)).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Retry live OpenAI Ask' })).toHaveCount(0)
+  expect(api.reads).toHaveLength(1)
+  expect(api.attempts).toEqual([])
+})
+
 test('same subject cannot use Work Ask or Research in another conversation or project', async ({ context, page }) => {
   const api = await fixture(context)
   await page.goto(work(primary, otherConversation))
@@ -286,6 +454,9 @@ test('same subject cannot use Work Ask or Research in another conversation or pr
   await expect(page.locator('h1.project-name:visible')).toContainText('Research notes')
   await expect.poll(() => api.reads.length).toBe(2)
   await denied(page)
+  await resources(page).click()
+  await ordinaryResources(page)
+  expect(api.catalogReads).toEqual([`/api/v1/projects/${secondary}/native-resources`])
   expect(api.creative).toEqual([])
   expect(api.outside).toEqual([])
 })
@@ -312,9 +483,11 @@ test('same account name with a different signed subject cannot open direct Creat
   page,
 }) => {
   const api = await fixture(context, 'exact', outsider)
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`/p/${primary}/resources?work=lost&vision=off`)
   await expect(page.locator('h1.project-name:visible')).toContainText('Fixture project')
-  await denied(page)
+  await ordinaryResources(page)
+  expect(api.catalogReads).toEqual([`/api/v1/projects/${primary}/native-resources`])
   await page.goto(`/p/${primary}/studio/explore/${resource}/versions/${conversation}?work=lost&vision=off`)
   await expect(page.getByText('This Explore version is unavailable.')).toBeVisible()
   await page.goto(`/build-review/${primary}/${resource}/${otherConversation}/${conversation}`)
