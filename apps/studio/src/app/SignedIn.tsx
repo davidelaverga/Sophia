@@ -18,6 +18,7 @@ import { OpeningPrepares } from './opening-prepares.ts'
 import type { Identity } from './dev-identity.ts'
 import { joinStands, shownView, type Place } from './route.ts'
 import { ATTENTION } from './attention.ts'
+import { CREATOR_PILOT_SURFACES } from './creative-flow-pilot.ts'
 import { NATIVE_RESOURCES } from './native-resources.ts'
 import { ProjectResources } from '../features/resources/ProjectResources.tsx'
 import { CONVERSATIONS, VISION } from './vision.ts'
@@ -234,6 +235,7 @@ function ProjectShells(props: ShellsProps) {
               onInviteHandled={asks.inviteHandled}
               // A51's catalog of native resources, read only, where the build reads it (NATIVE_RESOURCES, off by
               // default): keyed by account and project, so another's rows never show here (INC01-DES-002).
+              requireResourcesPilot={CREATOR_PILOT_SURFACES}
               resources={
                 NATIVE_RESOURCES ? (
                   <ProjectResources

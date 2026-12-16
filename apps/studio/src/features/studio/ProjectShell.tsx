@@ -13,6 +13,7 @@ import { exploreResultPath, routePath, type ExploreResultAddress, type View, vie
 import { CommandsHost } from '../../app/CommandsHost.tsx'
 import { useCommands, useOffered } from '../../app/useCommands.ts'
 import { ATTENTION } from '../../app/attention.ts'
+import { CreativeFlowPilot, pilotExplore, useCreativeFlowPilot, usePilot } from '../../app/creative-flow-pilot.ts'
 import { CONVERSATIONS, KNOWLEDGE_WORK, VISION } from '../../app/vision.ts'
 import { SEARCHABLE } from '../../api/search.ts'
 import { hintBefore } from '../conversation/message-before.ts'
@@ -269,6 +270,7 @@ interface Props {
    * it is coming. The resource fixture fills it (fixtures/resources.tsx).
    */
   resources?: React.ReactNode
+  requireResourcesPilot?: boolean
   /**
    * Each goal's plan from the lead, by the goal's id, shown in Tasks inside that goal's row, once something serves
    * plans (SCM-04, LFE-07.1); until then Tasks shows the goals alone. The work fixture fills it (fixtures/work.tsx).
@@ -392,9 +394,9 @@ const VIEW_ALSO: Readonly<Record<View, readonly string[]>> = {
 }
 
 /** The views a person can go to from here, each a command without a key (docs/plans/commands.md). */
-const viewCommands = (view: View, onShow: (view: View) => void) =>
+const viewCommands = (view: View, onShow: (view: View) => void, showResources: boolean) =>
   viewsShown(VISION, CONVERSATIONS, ATTENTION)
-    .filter((v) => v !== view)
+    .filter((v) => v !== view && (v !== 'resources' || showResources))
     .map((v) => ({
       id: `view-${v}`,
       words: `Go to ${VIEW_LABEL[v]}`,
@@ -410,7 +412,7 @@ const viewCommands = (view: View, onShow: (view: View) => void) =>
  */
 function useProjectKeys(
   go: { onLeave: () => void; onWork: () => void; invite: () => void; search: () => void; show: (view: View) => void },
-  at: { view: View; inviting: boolean; mayInvite: boolean; shown: boolean; blocked: boolean },
+  at: { view: View; inviting: boolean; mayInvite: boolean; shown: boolean; blocked: boolean; showResources: boolean },
 ) {
   // `/` taken by a view's own search, where one is mounted: Tasks with plans (TaskSearch), Resources (ResourcePanel).
   const slashTaken = useOffered().some((c) => c.key === '/' && c.id !== 'search')
@@ -419,7 +421,7 @@ function useProjectKeys(
       { id: 'home', words: 'Home', group: 'go', key: 'h', run: go.onLeave },
       { id: 'work', words: 'Your projects', group: 'go', key: 'w', run: go.onWork },
       // Behind a shut door there are no views to go to: Home and Your projects stay (Codex on #238).
-      ...(at.blocked ? [] : viewCommands(at.view, go.show)),
+      ...(at.blocked ? [] : viewCommands(at.view, go.show, at.showResources)),
       {
         id: 'invite',
         words: 'Invite someone',
@@ -659,29 +661,47 @@ function shellAt(s: {
 }
 
 export function ProjectShell(props: Props) {
-  const { projectId, view, identity, account, onShow, onLeave, onWork, onSignOut } = props
-  const { snapshot, feed, connection, checkedAt, room, membership } = useProject(props)
+  const project = useProject(props)
+  const door = doorOf(project.snapshot)
+  const active = !props.background && props.routed !== false
+  const pilot = useCreativeFlowPilot(props.identity, props.projectId, active && !door.blocked)
+  const showResources = !props.requireResourcesPilot || pilot.grant !== null
+  const view = props.view === 'resources' && !showResources ? 'studio' : props.view
+  return (
+    <CreativeFlowPilot.Provider value={pilot}>
+      <ProjectShellBody {...props} {...{ view, project, door, showResources }} />
+    </CreativeFlowPilot.Provider>
+  )
+}
+
+interface ProjectShellBodyProps extends Props {
+  project: ReturnType<typeof useProject>
+  door: ReturnType<typeof doorOf>
+  showResources: boolean
+}
+
+function ProjectShellBody(props: ProjectShellBodyProps) {
+  const { projectId, view, identity, account, onShow, onLeave, onWork, onSignOut, showResources } = props
+  const { snapshot, feed, connection, checkedAt, room, membership } = props.project
+  const { loaded, blocked, shown } = props.door
   const { inviting, setInviting, searching, setSearching, invite, search } = useShellSheets(props)
-  const { loaded, blocked, shown } = doorOf(snapshot)
   const dockAt = useDockPlace(room, snapshot.data, onShow, dockShown(view, blocked), props.elsewhere)
   const work = useTasksWork(props, feed, membership, blocked, searching)
   const viewer = { me: membership?.actorId ?? null, plans: work.plans, reads: snapshot }
   const { whileAway, callEnded, waiting } = useBeyondTheView(props, snapshot.data, room, blocked, viewer)
   const at = shellAt({ view, inviting, shown: !!shown, blocked: !!blocked, membership })
   const inviteFrom = shown && { projectId, identity, membership, shown, room, showRoleNotice: props.showRoleNotice }
-  useProjectKeys({ onLeave, onWork, invite, search, show: onShow }, at)
+  useProjectKeys({ onLeave, onWork, invite, search, show: onShow }, { ...at, showResources })
   return (
     <CallKeptInReach room={room} background={!!props.background} elsewhere={props.elsewhere}>
       <div className="shell" data-view={view}>
         <ProjectHeader
           title={<ShellTitle {...{ snapshot, membership, projectId, identity, room, onWork }} />}
           connection={{ state: shownConnection(connection, blocked, isStale(snapshot.error, loaded)), checkedAt }}
-          nav={blocked ? null : <ViewNav projectId={projectId} view={view} onShow={onShow} waiting={waiting} />}
+          nav={blocked ? null : <ViewNav {...{ projectId, view, onShow, waiting, showResources }} />}
           dock={dockAt.inHeader}
           share={shown && <HeadActions may={canInvite(membership)} projectId={projectId} go={{ invite, search }} />}
-          account={account}
-          onLeave={onLeave}
-          onWork={onWork}
+          {...{ account, onLeave, onWork }}
         />
         <UnderTheBar shell={props} {...{ loaded, blocked, room, snapshot: snapshot.data }} />
         <CommandsHost onSearch={SEARCHABLE && shown ? search : undefined} />
@@ -874,6 +894,11 @@ function pageDock(floating: React.ReactNode, resources: React.ReactNode) {
 const useBodyPanel = (p: BodyProps) =>
   useRoomPanel(p.snapshot, p.room, p.view === 'studio' && !p.background && p.routed, p.membership?.actorId ?? null)
 
+function useResearchProject(projectId: string, membership: Membership | undefined) {
+  const pilot = usePilot()
+  return pilotExplore(pilot?.grant) && canInvite(membership) ? projectId : undefined
+}
+
 /**
  * Studio is the room itself; every other view is a page, with the room one click away in the mini dock.
  * The lobby shows on every view: someone waiting at the door should never depend on which page you read.
@@ -883,6 +908,7 @@ function ProjectBody(props: BodyProps) {
   const { view, projectId, identity, room, membership, snapshot, pulse, onShow, background } = props
   // The side panel's state lives here, past a visit to another view (useRoomPanel). Out of sight for its call, its open
   // tab isn't in view: what arrives there meanwhile is new when the person comes back.
+  const researchProjectId = useResearchProject(projectId, membership)
   const panel = useBodyPanel(props)
   // So is the stage captions' hold: back from another view, what was said meanwhile has gone, as in the room.
   const captions = useHeldCaptions(room.captions)
@@ -893,7 +919,7 @@ function ProjectBody(props: BodyProps) {
   const catchUp = useCatchUp(room, { projectId, identity, me: membership?.actorId ?? '', names: useKnownNames(room) })
   // Around the viewer too: a report's source goes to the conversation or meeting it came from (project-go.tsx).
   const withViewer = (body: React.ReactNode) => (
-    <ProjectGoProvider onShow={onShow} researchProjectId={canInvite(membership) ? projectId : undefined}>
+    <ProjectGoProvider onShow={onShow} researchProjectId={researchProjectId}>
       <WithViewer {...props} panel={panel} looking={looking}>
         {body}
         <ProjectSheets {...props} panel={panel} catchUp={catchUp.sheet} />

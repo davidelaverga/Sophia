@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react'
 import { draftsOnlyOf, forgetDrafts } from '../features/personal/draft.ts'
 import { cacheFor, cacheOf } from './account-cache.ts'
 import { accountOf } from './auth-callback.ts'
+import { pilotExplore, useCreativeFlowPilot } from './creative-flow-pilot.ts'
 import { watchRevisionAccess } from './revision-retention.ts'
 import { forgetKept } from '../features/conversations/talk-store.ts'
 import { forgetHeld, heldOnlyOf, putTabDraftsBack, tabDraftsOnlyOf, takeTabDrafts } from './held-in-tab.ts'
@@ -226,34 +227,40 @@ function JoinPage(props: {
   )
 }
 
-function BuildReviewPage({
-  queryClient,
-  address,
-  identity,
-  onSignOut,
-}: {
-  queryClient: ReturnType<typeof useAccountCache>
+interface BuildReviewEntry {
   address: BuildReviewAddress | null
   identity: Identity
   onSignOut: () => Promise<boolean>
-}) {
+}
+
+function ScopedBuildReview({ address, identity, onSignOut }: BuildReviewEntry) {
+  const pilot = useCreativeFlowPilot(identity, address?.projectId ?? null, BuildReview !== null)
   const account = accountOf(identity)
+  if (!BuildReview || !address || !pilotExplore(pilot.grant))
+    return (
+      <Centered title="Build review is unavailable">
+        <HomeLink />
+      </Centered>
+    )
+  return (
+    <BuildReview
+      key={JSON.stringify([account, address])}
+      scope={{ ...address, token: identity.token }}
+      account={account}
+      onSignOut={onSignOut}
+    />
+  )
+}
+
+function BuildReviewPage({
+  queryClient,
+  ...entry
+}: BuildReviewEntry & { queryClient: ReturnType<typeof useAccountCache> }) {
   return (
     <QueryClientProvider client={queryClient}>
       <LoadFailed>
         <Suspense fallback={<Centered title="Opening Build review…" busy />}>
-          {BuildReview && address ? (
-            <BuildReview
-              key={JSON.stringify([account, address])}
-              scope={{ ...address, token: identity.token }}
-              account={account}
-              onSignOut={onSignOut}
-            />
-          ) : (
-            <Centered title="Build review is unavailable">
-              <HomeLink />
-            </Centered>
-          )}
+          <ScopedBuildReview {...entry} />
         </Suspense>
       </LoadFailed>
     </QueryClientProvider>

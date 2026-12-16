@@ -134,7 +134,7 @@ export { READ_TIMEOUT_MS, WRITE_TIMEOUT_MS } from './timeouts.ts'
  * its body), or when the caller's own signal does. Without it, a server that takes the connection and never answers
  * leaves "Creating…" or "Joining…" on screen for good.
  */
-async function inTime<T>(ms: number, run: (signal: AbortSignal) => Promise<T>, outer?: AbortSignal): Promise<T> {
+export async function inTime<T>(ms: number, run: (signal: AbortSignal) => Promise<T>, outer?: AbortSignal): Promise<T> {
   const limit = new AbortController()
   const abort = () => limit.abort()
   if (outer?.aborted) abort()

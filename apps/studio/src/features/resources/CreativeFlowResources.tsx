@@ -218,7 +218,7 @@ export function CreativeFlowResources(scope: Scope) {
   )
 }
 
-export function LiveCreativeFlowResources(scope: Scope) {
+export function LiveCreativeFlowResources({ mayChange, ...scope }: Scope & { mayChange: () => boolean }) {
   const client = useQueryClient()
   const read = useLiveWorkSelection(scope)
   const queryKey = liveSelectionKey(scope)
@@ -249,7 +249,9 @@ export function LiveCreativeFlowResources(scope: Scope) {
       <BindingChoices
         view={read.data}
         busy={false}
-        change={(action, resourceId) => change.mutate({ action, resourceId, selectionRevision })}
+        change={(action, resourceId) => {
+          if (mayChange()) change.mutate({ action, resourceId, selectionRevision })
+        }}
       />
       {change.isError && (
         <p role="status">The change couldn’t be confirmed. Review the current selection before trying again.</p>

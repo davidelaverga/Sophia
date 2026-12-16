@@ -23,6 +23,7 @@ interface Props {
   draft: string
   available: boolean
   funded: boolean
+  mayStart: () => boolean
   gone: () => boolean
   onClearIf: (text: string) => void
   onSent: (sent: MessageSent) => void
@@ -90,7 +91,7 @@ export function WorkResearch(props: Props) {
   const canSend = props.available && (unknown || intent !== null)
   const start = async () => {
     const account = accountOf(props.identity)
-    if (!canSend || sending.current || !stillSignedIn(account)) return
+    if (!canSend || !props.mayStart() || sending.current || !stillSignedIn(account)) return
     sending.current = true
     try {
       const result = unknown ? await admission.retry() : intent && (await admission.submit(intent))
