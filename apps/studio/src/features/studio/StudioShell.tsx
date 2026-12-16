@@ -376,10 +376,12 @@ function RoomPanelToggles({ panel, briefReturn }: { panel: RoomPanel; briefRetur
 
 /** The panel's call row and its note: this room's, or another project's call going on while this one is open. */
 function panelCallOf(room: ProjectRoom, looking: string | null, open: Panel | null, elsewhere?: InCall | null) {
-  if (elsewhere) return { call: <CallPillSwitches call={elsewhere} />, note: elsewhere.note }
+  const roomNote = room.mediaError ?? room.error
+  if (elsewhere) return { call: <CallPillSwitches call={elsewhere} />, note: elsewhere.note, roomNote }
   return {
     call: <PanelCallSwitches room={room} looking={looking} />,
     note: panelNote(open, room.mediaError, room.error),
+    roomNote,
   }
 }
 
@@ -407,7 +409,7 @@ export function StudioShell(props: Props) {
   const me = membership?.actorId ?? ''
   const names = useKnownNames(room)
   useShellKeys(setLens, panel)
-  const { call, note } = panelCallOf(room, looking, panel.panel, props.elsewhere)
+  const { call, note, roomNote } = panelCallOf(room, looking, panel.panel, props.elsewhere)
   const explore = useStudioExplore({ ...props, owns, membership, call })
   const native = useRoomNativePreview({ projectId, identity, me }, owns, membership?.role, panel, explore.authority)
   const common = { projectId, identity, me, names, exploreNote: explore.note, nativeDesign: native.design }
@@ -453,6 +455,7 @@ export function StudioShell(props: Props) {
         brief={<BriefWithTasks common={common} cursor={snapshot?.cursor} onRevision={panel.brief.onRevision} />}
         call={call}
         note={note}
+        roomNote={roomNote}
       />
     </div>
   )

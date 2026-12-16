@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type CDPSession, type Page } from '@playwright/test'
 
 const stage = (page: Page) => page.locator('.room-stage')
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Chat', exact: true })
@@ -27,10 +27,12 @@ test.beforeEach(async ({ context, page, baseURL }) => {
   await page.goto('/room.html?fresh=1')
 })
 
-for (const viewport of [
+const phoneViewports = [
   { width: 390, height: 844 },
   { width: 320, height: 568 },
-]) {
+]
+
+for (const viewport of phoneViewports) {
   for (const key of ['Tab', 'Shift+Tab']) {
     test(`@phone ${viewport.width}px · ${key} can reach the header and Chat, and skips the covered Room`, async ({
       page,
@@ -128,3 +130,87 @@ test('Room and Chat stay interactive side by side, and focus follows when the vi
   await expect(chatToggle(page)).toBeFocused()
   expect(await roomEffects(page)).toEqual([])
 })
+
+const lostCall = 'You were disconnected from the room.'
+const offlineRejoin = 'You’re offline, so the call ended here. Back online, you rejoin it automatically.'
+
+async function callNoteRoles(cdp: CDPSession, text: string) {
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree')
+  const byId = new Map(nodes.map((node) => [node.nodeId, node]))
+  return nodes
+    .filter((node) => !node.ignored && node.role?.value === 'StaticText' && node.name?.value === text)
+    .map((node) => {
+      const role: unknown = node.parentId ? byId.get(node.parentId)?.role?.value : undefined
+      return typeof role === 'string' ? role : undefined
+    })
+}
+
+async function liveRoom(page: Page) {
+  await page.goto('/room.html?call=on&exchange=open')
+  await expect(stage(page).getByRole('button', { name: 'Leave the room' })).toBeVisible()
+}
+
+const briefToggle = (page: Page) => stage(page).getByRole('button', { name: 'Brief', exact: true })
+const briefTab = (page: Page) => page.getByRole('tab', { name: 'Brief', exact: true })
+
+for (const viewport of phoneViewports) {
+  test(`@phone ${viewport.width}px · the lost call has one native alert during Chat, Brief, resize and dismissal`, async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize(viewport)
+    await liveRoom(page)
+    const cdp = await context.newCDPSession(page)
+    expect(await callNoteRoles(cdp, lostCall)).toEqual([])
+    await briefToggle(page).tap()
+    await expect(briefTab(page)).toBeFocused()
+    await expect(stage(page)).toHaveJSProperty('inert', true)
+
+    await page.evaluate(() => {
+      window.fixture?.failToken()
+      window.fixture?.drop()
+    })
+    await expect(page.locator('.side-panel-note')).toHaveText(lostCall)
+    await expect.poll(() => callNoteRoles(cdp, lostCall)).toEqual(['alert'])
+    await expect(briefTab(page)).toBeFocused()
+
+    await page.getByRole('tab', { name: 'Chat', exact: true }).tap()
+    await expect(panel(page).locator('.composer .outcome')).toHaveText(lostCall)
+    await expect.poll(() => callNoteRoles(cdp, lostCall)).toEqual(['alert'])
+
+    await page.setViewportSize({ width: 761, height: viewport.height })
+    await expect(stage(page)).toHaveJSProperty('inert', false)
+    await expect.poll(() => callNoteRoles(cdp, lostCall)).toEqual(['alert'])
+    await expect(chatTab(page)).toBeFocused()
+
+    await page.setViewportSize(viewport)
+    await expect(stage(page)).toHaveJSProperty('inert', true)
+    await expect.poll(() => callNoteRoles(cdp, lostCall)).toEqual(['alert'])
+    await expect(chatTab(page)).toBeFocused()
+
+    await page.keyboard.press('Escape')
+    await expect(briefToggle(page)).toBeFocused()
+    await expect.poll(() => callNoteRoles(cdp, lostCall)).toEqual(['alert'])
+  })
+
+  test(`@phone ${viewport.width}px · the offline call has one native polite status throughout recovery`, async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize(viewport)
+    await liveRoom(page)
+    const cdp = await context.newCDPSession(page)
+    await briefToggle(page).tap()
+
+    await context.setOffline(true)
+    await page.evaluate(() => window.fixture?.drop())
+    await expect(page.locator('.side-panel-note')).toHaveText(offlineRejoin)
+    await expect.poll(() => callNoteRoles(cdp, offlineRejoin)).toEqual(['status'])
+    await expect(briefTab(page)).toBeFocused()
+
+    await context.setOffline(false)
+    await expect(page.locator('.side-panel-note')).toHaveText('Reconnected.')
+    await expect.poll(() => callNoteRoles(cdp, 'Reconnected.')).toEqual(['status'])
+    expect(await callNoteRoles(cdp, offlineRejoin)).toEqual([])
+  })
+}

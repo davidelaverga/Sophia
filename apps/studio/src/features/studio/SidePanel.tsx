@@ -6,6 +6,7 @@ import { Icon, Tabs, Tip, type IconName } from '@sophia/ui'
 import { ShortcutScope } from '../../app/shortcuts.ts'
 import type { Snapshot } from '@sophia/contracts'
 import { authorLabel } from '../conversation/conversation-view.ts'
+import { noteRole } from '../voice/call-end.ts'
 import type { ProjectRoom } from '../voice/useProjectRoom.ts'
 import {
   changedUnseen,
@@ -47,6 +48,8 @@ interface PanelProps {
    * failed (panelNote).
    */
   note: string | null
+  /** The RoomDock's call note, announced here while the stage is inert. */
+  roomNote: string | null
 }
 
 /** The control a panel's focus goes to as it opens (focusOnOpen): the message bar, or the panel's tab. */
@@ -167,6 +170,7 @@ export function SidePanel({
   brief,
   call,
   note,
+  roomNote,
 }: PanelProps) {
   const body: Record<Panel, ReactNode> = { chat, people, brief }
   const panel = useRef<HTMLElement>(null)
@@ -193,12 +197,7 @@ export function SidePanel({
         <PanelHead open={open} onOpen={onOpen} onClose={onClose ?? (() => onOpen(null))} />
         {/* Its own row, which wraps: the head keeps its tabs and Close whatever is on (a phone's 390 px). */}
         <div className="side-panel-call">{call}</div>
-        {/* For the eye only: the dock's own note, still in the accessibility tree under the panel, is announced. */}
-        {note && (
-          <p className="side-panel-note" aria-hidden>
-            {note}
-          </p>
-        )}
+        <PanelCallNote note={note} announcement={coversStage ? roomNote : null} />
       </div>
       {PANELS.map((p) => (
         <div
@@ -213,6 +212,29 @@ export function SidePanel({
         </div>
       ))}
     </aside>
+  )
+}
+
+/** When the stage is inert, the panel owns the room announcement. Chat keeps the visible call error in its footer. */
+function PanelCallNote({ note, announcement }: { note: string | null; announcement: string | null }) {
+  const polite = announcement !== null && noteRole(announcement) === 'status'
+  const className = note === announcement ? 'side-panel-note' : 'sr-only'
+  return (
+    <>
+      {note && note !== announcement && (
+        <p className="side-panel-note" aria-hidden>
+          {note}
+        </p>
+      )}
+      {announcement && !polite && (
+        <p className={className} role="alert">
+          {announcement}
+        </p>
+      )}
+      <p className={polite ? className : 'sr-only'} role="status">
+        {polite ? announcement : null}
+      </p>
+    </>
   )
 }
 
