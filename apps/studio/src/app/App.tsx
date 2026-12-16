@@ -5,7 +5,6 @@ import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react'
 import { draftsOnlyOf, forgetDrafts } from '../features/personal/draft.ts'
 import { cacheFor, cacheOf } from './account-cache.ts'
 import { accountOf } from './auth-callback.ts'
-import { pilotExplore, useCreativeFlowPilot } from './creative-flow-pilot.ts'
 import { watchRevisionAccess } from './revision-retention.ts'
 import { forgetKept } from '../features/conversations/talk-store.ts'
 import { forgetHeld, heldOnlyOf, putTabDraftsBack, tabDraftsOnlyOf, takeTabDrafts } from './held-in-tab.ts'
@@ -30,9 +29,10 @@ import { loadSignedIn, warmSignedIn } from './signed-in-load.ts'
 
 // Invitation links are a separate door: their page loads only when someone opens one.
 const JoinFlow = lazy(() => import('../features/access/JoinFlow.tsx').then((m) => ({ default: m.JoinFlow })))
-const BuildReview =
+// Build review checks its pilot scope on its own signed-in route.
+const ScopedBuildReview =
   import.meta.env.VITE_SOPHIA_MANAGED_EXPLORE === '1'
-    ? lazy(() => import('../features/explore/BuildReview.tsx').then((m) => ({ default: m.BuildReview })))
+    ? lazy(() => import('../features/explore/ScopedBuildReview.tsx').then((m) => ({ default: m.ScopedBuildReview })))
     : null
 // The signed-in Studio is its own chunk (docs/plans/signed-in-later.md): a sign-in page never downloads it.
 const Studio = lazy(() => loadSignedIn().then((m) => ({ default: m.Studio })))
@@ -227,40 +227,27 @@ function JoinPage(props: {
   )
 }
 
-interface BuildReviewEntry {
+function BuildReviewPage({
+  queryClient,
+  address,
+  ...entry
+}: {
+  queryClient: ReturnType<typeof useAccountCache>
   address: BuildReviewAddress | null
   identity: Identity
   onSignOut: () => Promise<boolean>
-}
-
-function ScopedBuildReview({ address, identity, onSignOut }: BuildReviewEntry) {
-  const pilot = useCreativeFlowPilot(identity, address?.projectId ?? null, BuildReview !== null)
-  const account = accountOf(identity)
-  if (!BuildReview || !address || !pilotExplore(pilot.grant))
-    return (
-      <Centered title="Build review is unavailable">
-        <HomeLink />
-      </Centered>
-    )
-  return (
-    <BuildReview
-      key={JSON.stringify([account, address])}
-      scope={{ ...address, token: identity.token }}
-      account={account}
-      onSignOut={onSignOut}
-    />
+}) {
+  const unavailable = (
+    <Centered title="Build review is unavailable">
+      <HomeLink />
+    </Centered>
   )
-}
-
-function BuildReviewPage({
-  queryClient,
-  ...entry
-}: BuildReviewEntry & { queryClient: ReturnType<typeof useAccountCache> }) {
+  if (!ScopedBuildReview || !address) return unavailable
   return (
     <QueryClientProvider client={queryClient}>
       <LoadFailed>
         <Suspense fallback={<Centered title="Opening Build review…" busy />}>
-          <ScopedBuildReview {...entry} />
+          <ScopedBuildReview address={address} unavailable={unavailable} {...entry} />
         </Suspense>
       </LoadFailed>
     </QueryClientProvider>
