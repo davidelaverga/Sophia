@@ -1,0 +1,66 @@
+# Violet pilot
+
+Opened 16 December 2026 on main `03708a63a1dca3f40f7e2cc939e17f074c90debe`, tree `a3ab9edbe4c8a11428e443b1c2757536e9f986be`. Status: week 0, VP-00 in review. Nothing is built.
+
+Mission pack: [docs/missions/2026-12-16-violet-pilot/](../missions/2026-12-16-violet-pilot/00_START_HERE.md). Binding map: [coordination/VIOLET-PILOT/BINDING_MAP.md](../coordination/VIOLET-PILOT/BINDING_MAP.md).
+
+Roster for this mission only: one coordinator on Fable 5.2 in the project thread; `vp-scout` (Haiku 5.5), `vp-builder`, `vp-tester`, `vp-reviewer` (Sonnet 5.5) from `.claude/agents/`. Davide reviews and merges every pilot pull request and approves every significant UI candidate by name. No agent merges, deploys or spends.
+
+## Goals
+
+| Goal | Status | Attempt | Evidence reached | PR | Handoff |
+|---|---|---|---|---|---|
+| VP-00 Baseline and bindings | in review | 1 | n/a (documentation) | see handoff | [attempt 1](../handoffs/VP-00-attempt-1.md) |
+| VP-01 Violet tokens and atmosphere | not_started | | | | |
+| VP-02 Component base spike | not_started | | | | |
+| VP-03 Storybook workshop | not_started | | | | |
+| VP-04 Surface catalog and host | not_started | | | | |
+| VP-05 Decide port and rules baseline | not_started | | | | |
+| VP-06 Home on live needs | not_started | | | | |
+| VP-07 Room entry | not_started | | | | |
+| VP-08 Studio loop | not_started | | | | |
+| VP-09 Approval and Build report | not_started | | | | |
+| VP-10 Decision benchmark | not_started | | | | |
+| VP-11 Task sessions, verdict and cleanup | not_started | | | | |
+
+## Decisions
+
+| Date | Decision | Who | Where recorded |
+|---|---|---|---|
+| 2026-12-16 | The pilot lives in `apps/studio` behind `VITE_SOPHIA_NEXT`, not on a long-lived branch | Davide | pack 00, answer 1 |
+| 2026-12-16 | Davide, not Luis, reviews and merges this pilot's pull requests | Davide | pack 00, answer 2 |
+| 2026-12-16 | Light violet is the pilot's default appearance; the dark room stays available | Davide | pack 00, answer 3 |
+| 2026-12-16 | OpenAI Decisions is the hosted model in the benchmark. Key source and spend ceiling not yet given | Davide | pack 00, answer 4 |
+| 2026-12-16 | Davide sits the task sessions himself | Davide | pack 00, answer 5 |
+
+## Open, needing Davide
+
+- Primary pill candidate A (ink) or B (violet), and the look, at VP-01.
+- The component base, at VP-02.
+- The OpenAI key source and a spend ceiling, before any paid call in VP-10.
+- Which `VITE_SOPHIA_*` flags the deployed Studio serves, so "live" can be claimed honestly for Home (binding map, "Served").
+- The six baseline tasks timed once on today's Studio (pack 07 §2), any time before the week-two checkpoint.
+
+## Size
+
+| Date | `src/next/` lines (no tests, no stories) | Pilot CSS bytes | Old code a Home promotion would delete |
+|---|---|---|---|
+| 2026-12-16 | 0 | 0 | `features/personal/Welcome.tsx` 709, `NeedsYou.tsx` 95, the Home parts of `places-view.ts` (621) and `Places.tsx` (754), and their share of `personal.css` (69,672 bytes) |
+
+Baseline for the whole Studio at the opening commit: 108,901 lines of TypeScript and TSX outside tests under `apps/studio/src`, and 554,864 bytes of CSS.
+
+## Backend requests handed to Design to Build
+
+None yet. VP-08 writes them.
+
+## Checkpoint · week two
+
+Not reached.
+
+## Final sessions
+
+Not reached.
+
+## Findings on today's Studio
+
+None recorded.
