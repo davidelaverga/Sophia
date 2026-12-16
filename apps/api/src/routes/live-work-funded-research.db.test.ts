@@ -264,6 +264,13 @@ it('serves funded admission and reauthorizes replay through the opted-in stock s
     SUPABASE_JWT_SECRET: secret,
   }
   const live = { ...env, SOPHIA_CREATIVE_FLOW_LIVE_RESEARCH: 'on' }
+  await stockRefuses(live, /require a configured signed pilot scope/)
+  const pilot = {
+    ...live,
+    SOPHIA_CREATIVE_FLOW_PILOT_ACTOR_ID: auth.actors.admin,
+    SOPHIA_CREATIVE_FLOW_PILOT_PROJECT_ID: projectId,
+    SOPHIA_CREATIVE_FLOW_PILOT_CONVERSATION_ID: conversationId,
+  }
   async function stockSend(base: string, actor?: string) {
     const bearer = actor
       ? await new SignJWT({ role: 'authenticated' })
@@ -287,12 +294,12 @@ it('serves funded admission and reauthorizes replay through the opted-in stock s
   }
   const { admin, editor, viewer } = auth.actors
   await withStockServer(env, async (base) => assert.equal((await stockSend(base, admin)).status, 404))
-  await withStockServer(live, async (base) => {
+  await withStockServer(pilot, async (base) => {
     assert.equal((await fetch(base + '/ready', { signal: AbortSignal.timeout(5000) })).status, 200)
     assert.equal((await stockSend(base)).status, 401)
     assert.equal((await stockSend(base, admin)).status, 503)
     await approveReview()
-    assert.equal((await stockSend(base, editor)).status, 503)
+    assert.equal((await stockSend(base, editor)).status, 403)
     assert.equal((await stockSend(base, viewer)).status, 403)
     const first = await stockSend(base, admin)
     assert.equal(first.status, 202)
@@ -318,6 +325,9 @@ it('refuses stock startup after the Research API grant is removed or the login g
     SUPABASE_JWT_ISSUER: 'http://127.0.0.1:9999/auth/v1',
     SUPABASE_JWT_SECRET: randomBytes(32).toString('base64url'),
     SOPHIA_CREATIVE_FLOW_LIVE_RESEARCH: 'on',
+    SOPHIA_CREATIVE_FLOW_PILOT_ACTOR_ID: auth.actors.admin,
+    SOPHIA_CREATIVE_FLOW_PILOT_PROJECT_ID: projectId,
+    SOPHIA_CREATIVE_FLOW_PILOT_CONVERSATION_ID: conversationId,
   }
   const start = 'sophia.start_qualified_work_research(uuid,uuid,text,text)'
   await owner.query(`REVOKE EXECUTE ON FUNCTION ${start} FROM sophia_api`)
