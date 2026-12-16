@@ -12,7 +12,9 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { test } from 'node:test'
 import { chromium, expect } from '@playwright/test'
 import { createTestDatabase, seedProject } from '../../../../packages/test-support/src/index.ts'
+import { buildSignedApp } from '../../../api/src/app.ts'
 import { createActorVerifier } from '../../../api/src/auth.ts'
+import { parseConversationStarted } from '../../../../packages/contracts/src/validate.ts'
 import { createPool } from '../../../../packages/persistence/src/index.ts'
 import { CREATIVE_FLOW_OPENAI_ROUTE } from '../../../../packages/persistence/src/creative-flow-ask.ts'
 
@@ -146,12 +148,44 @@ function identity(auth, secret, id, label) {
   }
 }
 
+/** @param {Awaited<ReturnType<typeof createTestDatabase>>} db
+ * @param {Awaited<ReturnType<typeof startAuth>>} auth
+ * @param {string} secret
+ * @param {string} projectId
+ * @param {ReturnType<typeof identity>} session
+ */
+async function openPilotWork(db, auth, secret, projectId, session) {
+  const pool = createPool(db.apiUrl)
+  const stock = buildSignedApp(
+    {
+      pool,
+      conversations: true,
+      verifyActor: createActorVerifier({ issuer: auth.issuer, audience: 'authenticated', secret }),
+    },
+    null,
+  )
+  try {
+    const opened = await stock.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/conversations`,
+      headers: { authorization: `Bearer ${session.access_token}`, 'idempotency-key': randomUUID() },
+      payload: { title: 'Fictional live Work', text: 'Original fictional Team note.', askSophia: false },
+    })
+    assert.equal(opened.statusCode, 202)
+    return parseConversationStarted(opened.json()).conversation
+  } finally {
+    await stock.close()
+    await pool.end()
+  }
+}
+
 /** @param {import('node:test').TestContext} t
  * @param {Awaited<ReturnType<typeof createTestDatabase>>} db
  * @param {Awaited<ReturnType<typeof startAuth>>} auth
  * @param {string} secret
+ * @param {import('../../../../packages/contracts/src/index.ts').CreativeFlowPilotScope} pilot
  */
-async function launchStudio(t, db, auth, secret) {
+async function launchStudio(t, db, auth, secret, pilot) {
   const reservation = createServer()
   const studio = await listen(reservation)
   t.after(() => {
@@ -167,6 +201,9 @@ async function launchStudio(t, db, auth, secret) {
       SOPHIA_API_DATABASE_URL: db.apiUrl,
       SOPHIA_CONVERSATIONS: 'on',
       SOPHIA_CREATIVE_FLOW_LIVE_WORK: 'on',
+      SOPHIA_CREATIVE_FLOW_PILOT_ACTOR_ID: pilot.actorId,
+      SOPHIA_CREATIVE_FLOW_PILOT_PROJECT_ID: pilot.projectId,
+      SOPHIA_CREATIVE_FLOW_PILOT_CONVERSATION_ID: pilot.conversationId,
       STUDIO_ORIGINS: studio,
       SUPABASE_JWT_ISSUER: auth.issuer,
       SUPABASE_JWT_SECRET: secret,
@@ -438,22 +475,17 @@ test(
     const binding = await enrollFixture(store, projectId, owner)
     const secret = randomBytes(32).toString('base64url')
     const auth = await startAuth(t, secret)
-    const { studio, apiOrigin } = await launchStudio(t, db, auth, secret)
     const session = identity(auth, secret, owner, fixtureActor)
+    const conversation = await openPilotWork(db, auth, secret, projectId, session)
+    const pilot = { actorId: owner, projectId, conversationId: conversation.id }
+    const { studio, apiOrigin } = await launchStudio(t, db, auth, secret, pilot)
     const request = signedRequest(apiOrigin, session)
     const root = `${studio}/p/${projectId}`
-    const opened = await request(
-      `/api/v1/projects/${projectId}/conversations`,
-      'POST',
-      {
-        title: 'Fictional live Work',
-        text: 'Original fictional Team note.',
-        askSophia: false,
-      },
-      randomUUID(),
-    )
-    assert.equal(opened.status, 202)
-    const { conversation } = await opened.json()
+    const discovery = await request(`/api/v1/projects/${projectId}/creative-flow-pilot`, 'GET')
+    assert.equal(discovery.status, 200)
+    assert.equal(discovery.headers.get('cache-control'), 'private, no-store')
+    assert.deepEqual(await discovery.json(), pilot)
+    assert.equal((await request(`/api/v1/projects/${other}/creative-flow-pilot`, 'GET')).status, 403)
     const workPath = `/api/v1/conversations/${conversation.id}`
     const work = root + '/conversations#conversation-' + conversation.id
     const browser = await chromium.launch({ args: ['--disable-background-networking'] })
@@ -512,6 +544,7 @@ test(
     const editorRequest = signedRequest(apiOrigin, editorSession)
     const otherActor = await editorRequest(workPath + '/creative-flow-live-ask', 'POST', first.ask, first.key)
     assert.equal(otherActor.status, 403)
+    assert.equal((await editorRequest(`/api/v1/projects/${projectId}/creative-flow-pilot`, 'GET')).status, 403)
     const outside = await pageFor(browser, studio, editorSession, 390)
     await outside.goto(root + '/resources')
     await expect(outside.getByRole('heading', { name: 'Owner API funding' })).toBeVisible()
