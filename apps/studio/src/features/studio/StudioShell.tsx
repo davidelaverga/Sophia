@@ -14,6 +14,7 @@ import type { ExploreResultAddress } from '../../app/route.ts'
 import { VISION } from '../../app/vision.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useCommands } from '../../app/useCommands.ts'
+import { useMedia } from '../../app/useMedia.ts'
 import { useMembership } from '../access/useAccess.ts'
 import { askDraft } from '../artifacts/passage.ts'
 import type { Passage } from '../artifacts/PassageBar.tsx'
@@ -96,6 +97,8 @@ export function useRoomPanel(
     studio ? paramIn(window.location.search, 'panel', PANELS) : null,
   )
   const [opener, setOpener] = useState<Panel | null>(panel)
+  // Match the fixed overlay in theme.css. The top bar stays visible above it.
+  const narrow = useMedia('(max-width: 760px)')
   // The room back on screen (Back to an earlier Studio entry from another view): the panel its address names, read in
   // the render, before this one is written over it (Codex P2 on #545).
   const [wasStudio, setWasStudio] = useState(studio)
@@ -123,6 +126,7 @@ export function useRoomPanel(
     panel,
     opener,
     aim,
+    coversStage: studio && narrow && panel !== null,
     unread,
     /** A new message from someone else, beside the closed chat for a moment (chat-pace.md). */
     peek,
@@ -411,16 +415,12 @@ export function StudioShell(props: Props) {
   const stageExtras = { snapshot, room, made, panel, common, spoken: latestSpoken(held), catchUp, background }
   const { present, under, showing } = useUnderTheLine(stageExtras, panel.panel === 'chat')
   const { roomNotesAvailable, ...firstStep } = useFirstStep({ projectId, identity, snapshot, room, panel })
-  // The page's main part, unless out of sight for its call: then another page has it. The element itself stays the
-  // same, so going Home and back keeps everything under it (a brief being written, the chat's place): only its role
-  // follows (Codex on #569).
+  // Only the foreground room is a landmark. Keeping the same element preserves the open draft and chat position.
   return (
     <div className="studio" data-content role={background ? undefined : 'main'}>
       <RoomStage
-        room={room}
-        snapshot={snapshot}
-        projectId={projectId}
-        identity={identity}
+        {...{ room, snapshot, projectId, identity }}
+        inert={panel.coversStage}
         lensBar={CHOOSES ? <LensSwitcher lens={state.lens} onChange={setLens} /> : null}
         lensBody={<LensBody lens={state.lens} made={under} tabs={CHOOSES} />}
         captions={captions}
@@ -432,6 +432,7 @@ export function StudioShell(props: Props) {
       {explore.session}
       <SidePanel
         open={panel.panel}
+        coversStage={panel.coversStage}
         opener={panel.opener}
         aim={panel.aim}
         onOpen={panel.show}

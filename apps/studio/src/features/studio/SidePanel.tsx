@@ -25,6 +25,7 @@ import { useKnownNames } from './useKnownNames.ts'
 
 interface PanelProps {
   open: Panel | null
+  coversStage: boolean
   /** The corner toggle that opened the panel, or last swapped it: closing hands the focus back to it. */
   opener: Panel | null
   /** «Write to Sophia» presses, counted: each sends the focus to her way in (useAimFocus). */
@@ -56,26 +57,45 @@ function openingTarget(open: Panel, root: HTMLElement | null): HTMLElement | nul
   return lands === 'bar' ? entry : (root?.querySelector<HTMLElement>(`#side-tab-${open}`) ?? null)
 }
 
+/** A linked panel or a viewport change can cover the stage without opening a new tab. */
+function focusWhenStageCovered(open: Panel, root: HTMLElement, studio: Element | null) {
+  // The browser may already have cleared focus from the newly inert stage.
+  const active = document.activeElement
+  if (active === document.body || studio?.querySelector('.room-stage')?.contains(active)) {
+    root.querySelector<HTMLElement>(`#side-tab-${open}`)?.focus({ preventScroll: true })
+  }
+}
+
 /**
  * Opening moves focus in: to the message bar where a keyboard is at hand, else to the tab (no keyboard jumps up on a
  * phone, and Chat with Sophia is never focused by an opening, for a stray Space to press: only «Write to Sophia», a
  * press toward her, puts the focus there, useAimFocus). Closing hands it back to the corner toggle that opened the
  * panel, or last swapped it, also after another tab was chosen inside (focusStep).
  */
-function usePanelFocus(open: Panel | null, opener: Panel | null, panel: RefObject<HTMLElement | null>) {
-  const previous = useRef(open)
-  const lastOpener = useRef(opener)
-  lastOpener.current = opener
+function usePanelFocus(
+  open: Panel | null,
+  opener: Panel | null,
+  coversStage: boolean,
+  panel: RefObject<HTMLElement | null>,
+) {
+  const previous = useRef({ open, coversStage: false })
   useEffect(() => {
-    const move = focusStep(previous.current, open, lastOpener.current)
-    previous.current = open
-    if (!move) return
-    const target =
-      'in' in move
-        ? openingTarget(move.in, panel.current)
-        : document.querySelector<HTMLElement>(`.panel-toggles [data-panel="${move.back}"]`)
-    target?.focus({ preventScroll: true })
-  }, [open, panel])
+    const move = focusStep(previous.current.open, open, opener)
+    const justCovered = coversStage && !previous.current.coversStage
+    previous.current = { open, coversStage }
+    const root = panel.current
+    if (!root) return
+    const studio = root.closest('.studio')
+    if (move) {
+      const target =
+        'in' in move
+          ? openingTarget(move.in, root)
+          : studio?.querySelector<HTMLElement>(`.panel-toggles [data-panel="${move.back}"]`)
+      target?.focus({ preventScroll: true })
+    } else if (justCovered && open) {
+      focusWhenStageCovered(open, root, studio)
+    }
+  }, [open, opener, coversStage, panel])
 }
 
 /**
@@ -135,11 +155,23 @@ function usePanelTop(open: Panel | null, top: RefObject<HTMLElement | null>) {
   }, [open, top])
 }
 
-export function SidePanel({ open, opener, aim = 0, onOpen, onClose, chat, people, brief, call, note }: PanelProps) {
+export function SidePanel({
+  open,
+  coversStage,
+  opener,
+  aim = 0,
+  onOpen,
+  onClose,
+  chat,
+  people,
+  brief,
+  call,
+  note,
+}: PanelProps) {
   const body: Record<Panel, ReactNode> = { chat, people, brief }
   const panel = useRef<HTMLElement>(null)
   const top = useRef<HTMLDivElement>(null)
-  usePanelFocus(open, opener, panel)
+  usePanelFocus(open, opener, coversStage, panel)
   useAimFocus(aim, panel)
   useEscFromNowhere(open, onOpen)
   usePanelTop(open, top)
