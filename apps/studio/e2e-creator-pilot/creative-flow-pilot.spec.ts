@@ -565,19 +565,19 @@ async function researchFixture(context: BrowserContext) {
   const api = await fixture(context)
   const posts: { key: string | undefined; body: string | null }[] = []
   const accepted = new Map<string, string | null>()
+  const response = pausableRead()
   const selection = { denied: false, brief: researchBrief, executor: 'original' }
   await context.route(`**/api/v1/projects/${primary}/mission*`, (route) => {
     const current = mission(1)
     if (!current.mission) throw new Error('Expected the fictional accepted Brief')
-    return route.fulfill({
-      json: { ...current, mission: { ...current.mission, decisionId: selection.brief } },
-    })
+    return route.fulfill({ json: { ...current, mission: { ...current.mission, decisionId: selection.brief } } })
   })
-  await context.route(`**${researchPath}`, (route) => {
+  await context.route(`**${researchPath}`, async (route) => {
     const req = route.request()
     expect(req.method()).toBe('POST')
     const attempt = { key: req.headers()['idempotency-key'], body: req.postData() }
     posts.push(attempt)
+    await response.wait()
     if (selection.denied)
       return route.fulfill({
         status: 403,
@@ -610,6 +610,7 @@ async function researchFixture(context: BrowserContext) {
     api,
     posts,
     accepted,
+    pauseResponse: response.pause,
     select: (brief: string, executor: 'original' | 'replacement') => {
       selection.brief = brief
       selection.executor = executor
@@ -749,6 +750,132 @@ test('a fresh funded Research refusal leaves ordinary team Send available', asyn
   expect(accepted.size).toBe(0)
   await sendTeam(page, 'Fictional ordinary message after fresh Research refusal')
   expect(posts).toHaveLength(1)
+  expect(api.outside).toEqual([])
+})
+
+async function refreshDuringResearch(page: Page, api: Awaited<ReturnType<typeof fixture>>) {
+  const expected = api.reads.length + 1
+  const resume = api.pause()
+  const restored = page.waitForResponse((response) => response.url().endsWith('/creative-flow-pilot') && response.ok())
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await expect.poll(() => api.reads.length).toBe(expected)
+  await deniedWork(page)
+  await expect(researchRetry(page)).toHaveCount(0)
+  resume()
+  expect(await (await restored).json()).toEqual(scopes.exact)
+}
+
+const researchSending = (page: Page) => page.getByRole('button', { name: 'Starting research…' })
+const researchTask = (page: Page) => page.getByRole('link', { name: 'Open research task' })
+const hasHeldResearch = (page: Page) =>
+  page.evaluate(() =>
+    Object.keys(sessionStorage).some(
+      (key) => key.startsWith('sophia.held.v1:') && key.includes('qualified-work-research-v1'),
+    ),
+  )
+
+test('a pending Research recovery settles visibly after a scope refresh and preserves later edits', async ({
+  context,
+  page,
+}) => {
+  const { api, posts, accepted, pauseResponse } = await researchFixture(context)
+  await page.goto(work(primary, conversation))
+  await draft(page).fill(researchWords)
+  await research(page).click()
+  await expect(researchRetry(page)).toBeEnabled()
+  const original = posts[0]
+  expect(original?.key).toBeTruthy()
+
+  const release = pauseResponse()
+  await researchRetry(page).click()
+  await expect.poll(() => posts.length).toBe(2)
+  const later = 'Fictional later edit while the receipt is pending'
+  await draft(page).fill(later)
+  await refreshDuringResearch(page, api)
+  await expect.soft(researchSending(page)).toBeDisabled({ timeout: 1_500 })
+  await expect.soft(researchRetry(page)).toHaveCount(0, { timeout: 1_500 })
+  expect(posts).toEqual([original, original])
+
+  release()
+  await expect(researchTask(page)).toBeVisible()
+  await expect(researchRetry(page)).toHaveCount(0)
+  await expect(draft(page)).toHaveValue(later)
+  await expect.poll(() => hasHeldResearch(page)).toBe(false)
+  expect(posts).toEqual([original, original])
+  expect(accepted.size).toBe(1)
+  expect(api.outside).toEqual([])
+})
+
+test('a fresh definitive Research refusal settles after refresh before a new unanswered request', async ({
+  context,
+  page,
+}) => {
+  const { api, posts, accepted, deny, pauseResponse } = await researchFixture(context)
+  await page.goto(work(primary, conversation))
+  await draft(page).fill(researchWords)
+  await expect(research(page)).toBeEnabled()
+  deny(true)
+  const release = pauseResponse()
+  await research(page).click()
+  await expect.poll(() => posts.length).toBe(1)
+  const refused = posts[0]
+  await refreshDuringResearch(page, api)
+  await expect.soft(researchSending(page)).toBeDisabled({ timeout: 1_500 })
+  await expect.soft(researchRetry(page)).toHaveCount(0, { timeout: 1_500 })
+  release()
+
+  await expect(page.getByRole('alert')).toHaveText('Creative Flow pilot unavailable')
+  await expect(researchRetry(page)).toHaveCount(0)
+  await expect(draft(page)).toHaveValue(researchWords)
+  await expect.poll(() => hasHeldResearch(page)).toBe(false)
+  expect(accepted.size).toBe(0)
+
+  deny(false)
+  await research(page).click()
+  await expect(researchRetry(page)).toBeEnabled()
+  const original = posts[1]
+  expect(original?.key).toBeTruthy()
+  expect(original?.key).not.toBe(refused?.key)
+  await expect.poll(() => hasHeldResearch(page)).toBe(true)
+  await page.reload()
+  await expect(researchRetry(page)).toBeEnabled()
+  expect(posts).toEqual([refused, original])
+  await researchRetry(page).click()
+  await expect(researchTask(page)).toBeVisible()
+  await expect(draft(page)).toHaveValue('')
+  expect(posts).toEqual([refused, original, original])
+  expect(accepted.size).toBe(1)
+  expect(api.outside).toEqual([])
+})
+
+test('switching Work conversations leaves a pending Research request on its original key', async ({
+  context,
+  page,
+}) => {
+  const { api, posts, accepted, pauseResponse } = await researchFixture(context)
+  await page.goto(work(primary, conversation))
+  await draft(page).fill(researchWords)
+  const release = pauseResponse()
+  await research(page).click()
+  await expect.poll(() => posts.length).toBe(1)
+  const original = posts[0]
+
+  const list = page.getByRole('region', { name: 'All conversations' })
+  await list.getByRole('button', { name: /What makes a report worth reading/ }).click()
+  await deniedWork(page)
+  await expect(researchRetry(page)).toHaveCount(0)
+  await list.getByRole('button', { name: /Short or long briefs/ }).click()
+  await expect(researchSending(page)).toBeDisabled()
+  await expect(researchRetry(page)).toHaveCount(0)
+  expect(posts).toEqual([original])
+
+  release()
+  await expect(researchRetry(page)).toBeEnabled()
+  await expect.poll(() => hasHeldResearch(page)).toBe(true)
+  await researchRetry(page).click()
+  await expect(researchTask(page)).toBeVisible()
+  expect(posts).toEqual([original, original])
+  expect(accepted.size).toBe(1)
   expect(api.outside).toEqual([])
 })
 
