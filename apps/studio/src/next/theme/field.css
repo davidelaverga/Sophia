@@ -39,6 +39,12 @@
   height: 340px;
   z-index: 0;
 }
+/* Sophia's light follows the page's appearance, not the pilot's: in the dark appearance it draws its own dark ground,
+   which would lay a black band over this field. Until the light can be asked for its paper form from here (a change to
+   Studio's component, so Davide's to approve), the field goes without it in the dark appearance. */
+:root:not([data-theme='light']) [data-next] .vn-light {
+  display: none;
+}
 [data-next] .vn-page {
   position: relative;
   z-index: 1;
@@ -214,6 +220,7 @@
   border-color: var(--vn-color-violet-halo);
   background: var(--vn-color-card-surface);
   color: var(--vn-color-violet-text);
+  /* The design direction (§4) names this glow without a value, so there is no token yet: it gets one when the look is approved. */
   box-shadow: 0 0 28px color-mix(in srgb, var(--vn-color-violet-halo) 40%, transparent);
 }
 [data-next] .vn-composer {

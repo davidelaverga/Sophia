@@ -71,6 +71,12 @@ function oneShadow(layer) {
   return [layer['offsetX'], layer['offsetY'], layer['blur'], layer['spread'], layer['color']].map(String).join(' ')
 }
 
+/** A `{…}` left inside a value (an alias within a shadow layer or a list) would reach the CSS as text: refuse it. */
+const whole = (/** @type {[string, string]} */ pair) => {
+  if (/\{[^}]*\}/.test(pair[1])) throw new Error(`${pair[0]}: unresolved alias in "${pair[1]}"`)
+  return pair
+}
+
 /**
  * The tokens as flat `[dotted path, CSS value]` pairs: aliases resolved, a typography token split into its parts.
  * @param {Token[]} tokens
@@ -95,12 +101,10 @@ function flatten(tokens) {
   ]
   return tokens.flatMap((t) => {
     const dotted = t.path.join('.')
-    if (t.type !== 'typography') return /** @type {[string, string][]} */ ([[dotted, resolve(t.value, t.type, [])]])
+    if (t.type !== 'typography') return [whole([dotted, resolve(t.value, t.type, [])])]
     if (!isRecord(t.value)) throw new Error(`${dotted}: a typography token must be an object`)
     const own = t.value
-    return PARTS.map(
-      ([key, suffix, type]) => /** @type {[string, string]} */ ([`${dotted}.${suffix}`, resolve(own[key], type, [])]),
-    )
+    return PARTS.map(([key, suffix, type]) => whole([`${dotted}.${suffix}`, resolve(own[key], type, [])]))
   })
 }
 
