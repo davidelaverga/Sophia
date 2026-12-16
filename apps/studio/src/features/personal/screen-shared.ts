@@ -7,7 +7,9 @@
 // busy to answer still captures its screen). Where the browser keeps no locks, a tab that opens counts as shared until
 // its first question had ANSWER_MS to be answered, since the answers come later than its first read (Codex P1 on #631).
 // A share heard of is let go only when its tab says it stopped or its lock is gone (Codex P1s on #631); where the
-// browser can't tell, it is kept. Without a BroadcastChannel only this tab's share is known.
+// browser can't tell, it is kept. A read of the locks shows them as they were when it was asked, so it never overrules
+// what a tab said since its question: a share said meanwhile is kept, a stop said meanwhile stands (Codex P1 and P2 on
+// #631). Without a BroadcastChannel only this tab's share is known.
 
 const CHANNEL = 'sophia.screen.v1'
 
@@ -55,12 +57,16 @@ const isAsked = (data: unknown): boolean =>
 // oxlint-disable-next-line unicorn/require-post-message-target-origin -- BroadcastChannel.postMessage has no origin
 const post = (ch: ScreenChannel, message: Said | { ask: true }) => ch.postMessage(message)
 
-/** What one tab knows: its own share, the other tabs that share, and the answers to its latest «who shares?». */
+/** What one tab knows: its own share, the other tabs that share, and when each of them last spoke. */
 interface Known {
   others: Set<string>
   mine: boolean
-  /** The tabs that answered the latest «who shares?», while it waits for answers. */
-  answered: Set<string> | null
+  /** How many words from other tabs were heard so far. */
+  heard: number
+  /** When each tab last said whether it shares, by the count of words heard then. */
+  spoke: Map<string, number>
+  /** How many times this tab asked «who shares?»: a round that is no longer the latest leaves the locks to the later. */
+  asks: number
   /** The first «who shares?» is still waiting for answers: a share may run that this tab hasn't heard of yet. */
   asking: boolean
   told: () => void
@@ -73,7 +79,8 @@ function hear(known: Known, me: string, ch: ScreenChannel, data: unknown) {
     return
   }
   if (!isSaid(data)) return
-  known.answered?.add(data.tab)
+  known.heard += 1
+  known.spoke.set(data.tab, known.heard)
   const had = known.others.has(data.tab)
   if (data.sharing) known.others.add(data.tab)
   else known.others.delete(data.tab)
@@ -81,19 +88,21 @@ function hear(known: Known, me: string, ch: ScreenChannel, data: unknown) {
 }
 
 /**
- * After a round's time: the locks held say who shares, heard of or not; a silent tab is gone only once its lock is.
- * Until the locks are read, a first question still counts as asking, so nothing shows in between.
+ * The locks held say who shares, heard of or not; a silent tab is gone only once its lock is. A tab that spoke since
+ * the question (`since`, the words heard as it was asked) is taken at its word: the read may be older than it. Until
+ * the locks are read, a first question still counts as asking, so nothing shows in between.
  */
-function settle(known: Known, round: Set<string>, holding: ReadonlySet<string> | null) {
+function settle(known: Known, since: number, holding: ReadonlySet<string> | null) {
+  const spokeSince = (tab: string) => (known.spoke.get(tab) ?? 0) > since
   let changed = known.asking
   known.asking = false
   for (const tab of known.others) {
-    if (round.has(tab) || !holding || holding.has(tab)) continue
+    if (spokeSince(tab) || !holding || holding.has(tab)) continue
     known.others.delete(tab)
     changed = true
   }
   for (const tab of holding ?? []) {
-    if (known.others.has(tab)) continue
+    if (known.others.has(tab) || spokeSince(tab)) continue
     known.others.add(tab)
     changed = true
   }
@@ -106,19 +115,19 @@ function settle(known: Known, round: Set<string>, holding: ReadonlySet<string> |
  * locks held are read again.
  */
 function ask(known: Known, env: ScreenEnv, ch: ScreenChannel) {
-  const round = new Set<string>()
-  known.answered = round
+  known.asks += 1
+  const round = known.asks
+  const since = known.heard
   if (known.mine) post(ch, { tab: env.id, sharing: true })
   post(ch, { ask: true })
   if (known.asking) {
     env.holders((holding) => {
-      if (holding && known.asking) settle(known, round, holding)
+      if (holding && known.asking) settle(known, since, holding)
     })
   }
   env.later(() => {
-    if (known.answered !== round) return // a later ask waits for its own answers
-    known.answered = null
-    env.holders((holding) => settle(known, round, holding))
+    if (known.asks !== round) return // a later ask waits for its own answers
+    env.holders((holding) => settle(known, since, holding))
   }, ANSWER_MS)
 }
 
@@ -128,7 +137,9 @@ export function screenTabs(env: ScreenEnv) {
   const known: Known = {
     others: new Set(),
     mine: false,
-    answered: null,
+    heard: 0,
+    spoke: new Map(),
+    asks: 0,
     asking: false,
     told: () => listeners.forEach((fn) => fn()),
   }

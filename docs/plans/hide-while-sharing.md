@@ -36,6 +36,8 @@ Most calls share no screen, so the lock cost every call something to guard again
 - The page asks as it starts (`main.tsx`, `browserScreens.start()`), before Home shows. A tab that shares holds a Web
   Lock, so the first answer is the locks held, read at once. Where Web Locks are missing, a tab that opens waits the
   400 ms for words.
+- A read of the locks answers later, with the locks as they were when it was asked. It never overrules what a tab said
+  after the question: a share said meanwhile is kept, and a stop said meanwhile stands.
 - No BroadcastChannel: only this tab's own share is known.
 - The share is the browser's, not the account's: another account sharing in another tab hides this one too, since its
   screen would show it.

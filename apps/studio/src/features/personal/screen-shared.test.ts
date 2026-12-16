@@ -13,14 +13,17 @@ interface Tab {
 /**
  * One browser's tabs, in the check's hands: what a tab posts reaches every other tab; time moves when told. `queued`:
  * a post arrives only when the check delivers it, later than the read after it, as a real BroadcastChannel's does.
- * `locks: false`: a browser without Web Locks, which can't tell whether a silent tab is gone.
+ * `locks: false`: a browser without Web Locks, which can't tell whether a silent tab is gone. `lateReads`: a read of the
+ * locks answers only when the check gives it (`read`), with the locks as they were when it was asked, as
+ * `locks.query()` does.
  */
-function browser({ queued = false, locks = true } = {}) {
+function browser({ queued = false, locks = true, lateReads = false } = {}) {
   const tabs: Tab[] = []
   /** The share locks held, by tab: the browser lets a tab's go when the tab dies. */
   const held = new Set<string>()
   let timers: { at: number; fn: () => void }[] = []
   let posts: (() => void)[] = []
+  let reads: (() => void)[] = []
   let now = 0
   const tab = (id: string, withChannel = true) => {
     const me: Tab = { heard: [], gone: false, busy: false, backlog: [] }
@@ -55,7 +58,11 @@ function browser({ queued = false, locks = true } = {}) {
         if (on) held.add(id)
         else held.delete(id)
       },
-      holders: (answer) => answer(locks ? new Set([...held].filter((other) => other !== id)) : null),
+      holders: (answer) => {
+        const asked = locks ? new Set([...held].filter((other) => other !== id)) : null
+        if (lateReads) reads.push(() => answer(asked))
+        else answer(asked)
+      },
     })
     return {
       screens,
@@ -91,12 +98,18 @@ function browser({ queued = false, locks = true } = {}) {
     posts = []
     for (const fn of due) fn()
   }
+  /** Every read of the locks asked so far answers, with the locks as they were when it was asked. */
+  const read = () => {
+    const due = reads
+    reads = []
+    for (const fn of due) fn()
+  }
   /** Tabs opened and their first question answered (or not) in time. */
   const settled = (...opened: { screens: { shared: () => boolean } }[]) => {
     for (const t of opened) t.screens.shared()
     wait(ANSWER_MS)
   }
-  return { tab, wait, deliver, settled }
+  return { tab, wait, deliver, read, settled }
 }
 
 describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
@@ -170,6 +183,36 @@ describe('which tabs of this browser share a screen (screen-shared.ts)', () => {
     b.deliver() // the answer arrives
     b.wait(ANSWER_MS)
     assert.equal(late.screens.shared(), true, 'the sharing tab answered: it stays')
+  })
+
+  it('a share said while the locks are read is kept: the read is older than the word (Codex P1 on #631)', () => {
+    const b = browser({ lateReads: true })
+    const call = b.tab('call')
+    b.settled(call)
+    b.read()
+    const late = b.tab('late')
+    b.settled(late) // its time to answer is up: the locks are read again, no share lock held yet
+    call.screens.share(true)
+    assert.equal(late.screens.shared(), true, 'heard at once')
+    b.read() // both reads of the locks answer, from before the share
+    assert.equal(late.screens.shared(), true, 'the reads are older than the word: the share stays')
+    call.screens.share(false)
+    assert.equal(late.screens.shared(), false, 'said stopped: the space may show')
+  })
+
+  it('a stop said while the locks are read stands: the read is older than the word (Codex P2 on #631)', () => {
+    const b = browser({ lateReads: true })
+    const home = b.tab('home')
+    const call = b.tab('call')
+    b.settled(home, call)
+    b.read()
+    call.screens.share(true)
+    home.comesBack()
+    b.wait(ANSWER_MS) // the locks are read while the call still holds its share lock
+    call.screens.share(false)
+    assert.equal(home.screens.shared(), false, 'heard at once')
+    b.read()
+    assert.equal(home.screens.shared(), false, 'the read is older than the stop: the space stays shown')
   })
 
   it('a tab that goes away while it shares says it stopped', () => {

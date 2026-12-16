@@ -168,3 +168,15 @@ Changed files: Studio only.
   space stays hidden until the next round or a reload) goes to the follow-up list, by Luis's rule for P2s after the
   P1s are answered. It fails closed: the space is hidden longer, never shown during a share.
 
+## Codex's P1 on a lock read older than a share (2026-12-16)
+
+- Codex's P1 4905236388 (2026-12-13) had no answer. A read of the locks is answered later than it is asked. A share
+  said in between was deleted by that older read, and the space showed while the screen was captured. It fails open,
+  so it was fixed before the merge.
+- `screen-shared.ts`: each tab's latest word is kept by the count of words heard then. A read compares with the count
+  when its question was asked, and a tab that spoke since is taken at its word. The same rule covers the P2 above (a
+  stop said while the locks are read), so that P2 leaves the follow-up list.
+- Two unit tests, with reads that answer only when the check says so (`lateReads`). Both fail on the previous code and
+  on a mutant that never takes a tab at its word. A mutant that keeps the rule only when deleting fails the stop's
+  test. All 17 pass.
+
