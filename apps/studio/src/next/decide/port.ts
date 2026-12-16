@@ -228,19 +228,31 @@ function keepAsked(questions: readonly Question[], decision: Decision): Decision
   return { ...decision, answers, confidence }
 }
 
-/** Asks the fallback one question at a time, so one it cannot answer (or answers badly) does not cost the others. */
-async function fallbackAnswers(fallback: DecidePort, input: DecideInput): Promise<Record<string, Answer>> {
-  const answers: Record<string, Answer> = {}
-  for (const q of input.questions) {
-    try {
-      const one = await fallback.decide({ ...input, questions: [q], signal: new AbortController().signal })
-      const answer = one.answers[q.id]
-      if (answer && checkAnswer(q, answer) === null) answers[q.id] = answer
-    } catch {
-      // No fallback answer for this question: it stays out of `answers`.
-    }
-  }
-  return answers
+/**
+ * Asks the fallback each question on its own, so one it cannot answer (or answers badly) does not cost the others. The
+ * questions are asked together and each is held to the deadline, so a fallback that stalls cannot hold the call: its
+ * question stays out of `answers`. The caller's abort does not reach the fallback, which is what answers an abort.
+ */
+async function fallbackAnswers(
+  fallback: DecidePort,
+  input: DecideInput,
+  ms: number,
+  timers: Timers,
+): Promise<Record<string, Answer>> {
+  const asked = await Promise.all(
+    input.questions.map(async (q) => {
+      const one = { ...input, questions: [q], signal: new AbortController().signal }
+      const outcome = await race(fallback, one, ms, timers, new AbortController())
+      if (!outcome.ok) return null
+      try {
+        const answer = outcome.decision.answers[q.id]
+        return answer && checkAnswer(q, answer) === null ? ([q.id, answer] as const) : null
+      } catch {
+        return null // a fallback result too malformed to read
+      }
+    }),
+  )
+  return Object.fromEntries(asked.filter((entry) => entry !== null))
 }
 
 /** Wraps any port so that the contract's guarantees hold. The late answer of a cut adapter is discarded. */
@@ -275,7 +287,7 @@ export function guarded(adapter: DecidePort, options: GuardOptions = {}): Guarde
         })
         return decision
       }
-      const answers = await fallbackAnswers(fallback, input)
+      const answers = await fallbackAnswers(fallback, input, deadline, timers)
       const confidence: Record<string, number | null> = {}
       for (const q of input.questions) confidence[q.id] = null
       const name = options.name ?? 'adapter'

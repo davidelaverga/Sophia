@@ -270,6 +270,22 @@ describe('guarded: fallback to the rules order, logged', () => {
     assert.deepEqual((await run(empty.port, [none])).answers, {})
     assert.equal(empty.port.log()[0]?.reason, 'error')
   })
+  it('does not wait for a fallback that stalls: its question goes unanswered at the deadline, and the call is logged', async () => {
+    const stalled: DecidePort = { decide: () => new Promise(() => undefined) }
+    const { clock, port } = setup({ decide: () => Promise.reject(new Error('boom')) }, { fallback: stalled })
+    const pending = run(port)
+    await tick()
+    clock.advance(399)
+    await tick()
+    assert.equal(port.log().length, 0)
+    clock.advance(1)
+    assert.deepEqual((await pending).answers, {})
+    assert.equal(clock.pending(), 0)
+    assert.deepEqual(
+      port.log().map((e) => [e.fellBack, e.reason, e.answers]),
+      [[true, 'error', {}]],
+    )
+  })
   it('settles at once as aborted when the caller aborts mid-flight, even if the adapter answers later', async () => {
     const late: { send: (d: Decision) => void } = { send: () => undefined }
     let innerAborted = false
