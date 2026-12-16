@@ -4,6 +4,7 @@ import { replayed } from './adapters/replayed.ts'
 import {
   ContextError,
   DEADLINE_MS,
+  FALLBACK_ADAPTER,
   guarded,
   type DecidePort,
   type Decision,
@@ -53,6 +54,8 @@ const decision = (answer: unknown, confidence: number | null = null): Decision =
   elapsedMs: 1,
   inputTokens: null,
 })
+/** Lets every queued promise callback run (the guard calls its adapter on a later turn). */
+const tick = () => new Promise<void>((resolve) => setImmediate(resolve))
 const answering = (d: Decision): DecidePort => ({ decide: () => Promise.resolve(d) })
 const run = (port: DecidePort, questions: readonly Question[] = [q], context = {}) =>
   port.decide({ questions, context, signal: new AbortController().signal })
@@ -78,9 +81,11 @@ describe('guarded: the deadline', () => {
     }
     const { clock, port } = setup(never)
     const pending = run(port)
+    await tick()
     clock.advance(399)
-    const early = await Promise.race([pending.then(() => 'answered'), Promise.resolve('waiting')])
-    assert.equal(early, 'waiting')
+    await tick()
+    assert.equal(port.log().length, 0) // not cut one millisecond early
+    assert.equal(aborted, false)
     clock.advance(1)
     const d = await pending
     assert.deepEqual(d.answers['q'], RULES_PICK)
@@ -93,18 +98,32 @@ describe('guarded: the deadline', () => {
   })
   it('discards an answer that comes after the cut', async () => {
     const late: { send: (d: Decision) => void } = { send: () => undefined }
+    let called = false
     const slow: DecidePort = {
       decide: () =>
         new Promise((resolve) => {
+          called = true
           late.send = resolve
         }),
     }
     const { clock, port } = setup(slow)
+    let sent = false
     const pending = run(port)
+    await tick() // the adapter is called on a later turn; without this there is nobody to send to
     clock.advance(400)
+    late.send = ((send) => (d: Decision) => {
+      sent = true
+      send(d)
+    })(late.send)
     late.send(decision({ type: 'choice', choice: 'reply:1' }))
+    await tick()
+    assert.equal(called, true)
+    assert.equal(sent, true)
     assert.deepEqual((await pending).answers['q'], RULES_PICK)
-    assert.equal(port.log().length, 1)
+    assert.deepEqual(
+      port.log().map((e) => [e.fellBack, e.reason]),
+      [[true, 'timeout']],
+    )
   })
   it('honours a deadline set for tests and clears its timer after an answer in time', async () => {
     const { clock, port } = setup(answering(decision({ type: 'choice', choice: 'reply:1' })), { deadlineMs: 50 })
@@ -155,9 +174,15 @@ describe('guarded: fallback to the rules order, logged', () => {
   it('falls back on a predicate probability outside 0..1, and on NaN', async () => {
     const pq: Question = { type: 'predicate', id: 'q', statement: 'Is it so?' }
     for (const probability of [1.01, -0.1, Number.NaN]) {
+      // The rules have no opinion on a predicate, so the question goes unanswered; the call still resolves and is logged.
       const { port } = setup(answering(decision({ type: 'predicate', probability })))
-      await assert.rejects(run(port, [pq]), { code: 'unsupported-question' }) // the rules adapter has no opinion on it
-      assert.equal(port.log().length, 0)
+      const d = await run(port, [pq])
+      assert.deepEqual(d.answers, {})
+      assert.equal(d.adapter, FALLBACK_ADAPTER)
+      assert.deepEqual(
+        port.log().map((e) => [e.fellBack, e.reason, e.answers]),
+        [[true, 'out-of-range', {}]],
+      )
     }
     const fallback = replayed({ q: { type: 'predicate', probability: 0.5 } })
     const edge = setup(answering(decision({ type: 'predicate', probability: 1 })), { fallback })
@@ -205,6 +230,73 @@ describe('guarded: fallback to the rules order, logged', () => {
     await port.decide({ questions: [q], context: {}, signal: controller.signal })
     assert.equal(called, false)
     assert.equal(port.log()[0]?.reason, 'aborted')
+  })
+  it('falls back when the adapter resolves something that is not a decision', async () => {
+    for (const junk of [null, {}, { answers: null }, { answers: {} }, 'text']) {
+      const { port } = setup({ decide: () => Promise.resolve(junk as unknown as Decision) })
+      assert.deepEqual((await run(port)).answers['q'], RULES_PICK)
+      assert.deepEqual(
+        port.log().map((e) => [e.fellBack, e.reason]),
+        [[true, 'invalid-answer']],
+      )
+    }
+  })
+  it('logs a timeout on a predicate the rules cannot answer, and resolves with no answer', async () => {
+    const pq: Question = { type: 'predicate', id: 'follow-up', statement: 'Offer a follow-up?' }
+    const { clock, port } = setup({ decide: () => new Promise(() => undefined) })
+    const pending = run(port, [pq])
+    await tick()
+    clock.advance(400)
+    assert.deepEqual((await pending).answers, {})
+    assert.deepEqual(
+      port.log().map((e) => [e.fellBack, e.reason]),
+      [[true, 'timeout']],
+    )
+  })
+  it('keeps the fallback answers it can get when one question has none', async () => {
+    const pq: Question = { type: 'predicate', id: 'p', statement: 'Is it so?' }
+    const { port } = setup({ decide: () => Promise.reject(new Error('boom')) })
+    const d = await run(port, [q, pq])
+    assert.deepEqual(d.answers, { q: RULES_PICK })
+    assert.deepEqual(d.confidence, { q: null, p: null })
+  })
+  it('does not pass on a fallback answer that was not offered, or a fallback that throws', async () => {
+    const invented = setup(answering(decision({ type: 'choice', choice: 'invented:9' })), {
+      fallback: answering(decision({ type: 'choice', choice: 'also-invented:1' })),
+    })
+    assert.deepEqual((await run(invented.port)).answers, {})
+    const none: Question = { type: 'choice', id: 'q', prompt: 'Which first?', choices: [] }
+    const empty = setup({ decide: () => Promise.reject(new Error('boom')) })
+    assert.deepEqual((await run(empty.port, [none])).answers, {})
+    assert.equal(empty.port.log()[0]?.reason, 'error')
+  })
+  it('settles at once as aborted when the caller aborts mid-flight, even if the adapter answers later', async () => {
+    const late: { send: (d: Decision) => void } = { send: () => undefined }
+    let innerAborted = false
+    const slow: DecidePort = {
+      decide: (input) =>
+        new Promise((resolve) => {
+          input.signal.addEventListener('abort', () => {
+            innerAborted = true
+          })
+          late.send = resolve
+        }),
+    }
+    const { clock, port } = setup(slow)
+    const controller = new AbortController()
+    const pending = port.decide({ questions: [q], context: {}, signal: controller.signal })
+    await tick()
+    clock.advance(100)
+    controller.abort()
+    late.send(decision({ type: 'choice', choice: 'reply:1' }))
+    const d = await pending // no further clock advance: it did not wait for the deadline
+    assert.deepEqual(d.answers['q'], RULES_PICK)
+    assert.equal(innerAborted, true)
+    assert.equal(clock.pending(), 0)
+    assert.deepEqual(
+      port.log().map((e) => [e.fellBack, e.reason, e.elapsedMs]),
+      [[true, 'aborted', 100]],
+    )
   })
   it('works with a replayed adapter and falls back where its recording has a gap', async () => {
     const tape = replayed({ other: { type: 'choice', choice: 'x' } })
@@ -258,6 +350,13 @@ describe('guarded: the context', () => {
       return true
     })
     assert.equal(called, false)
+    assert.equal(port.log().length, 0)
+  })
+  it('rejects a value that is not a primitive, and a key over 40 characters', async () => {
+    const { port } = setup(answering(decision({ type: 'choice', choice: 'reply:1' })))
+    const nested = { note: ['a long message could hide in here'] } as unknown as Record<string, string>
+    await assert.rejects(run(port, [q], nested), { code: 'context-value-not-primitive', key: 'note' })
+    await assert.rejects(run(port, [q], { ['k'.repeat(41)]: 1 }), { code: 'context-key-too-long' })
     assert.equal(port.log().length, 0)
   })
   it('accepts 40 characters, numbers, booleans and null', async () => {

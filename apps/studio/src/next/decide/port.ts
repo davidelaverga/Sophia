@@ -2,6 +2,9 @@
 // `guarded`, which enforces what the contract promises whatever sits behind it: a hard deadline, a fallback to the
 // rules order, a session log without personal content, and a context that cannot carry message text.
 // It does not choose the fallback's answers itself (the fallback is a port too) and never grants an action.
+// `decide` rejects only for a context it refuses to pass on. Whatever else goes wrong, it resolves and logs: a question
+// that neither the adapter nor the fallback can answer validly is simply absent from `answers`, and the caller keeps
+// its own rules default for it.
 import { rulesAdapter } from './adapters/rules-adapter.ts'
 
 export type Question =
@@ -33,16 +36,22 @@ export interface DecidePort {
 export type DecideInput = Parameters<DecidePort['decide']>[0]
 
 export const DEADLINE_MS = 400
+/** The `adapter` of a decision whose answers came from the fallback. */
+export const FALLBACK_ADAPTER = 'fallback'
 /** The longest context string: a label or an id, never a sentence. */
 export const MAX_CONTEXT_STRING = 40
 
 /** A context value that could be message text. Thrown before any adapter is called. */
+export type ContextErrorCode = 'context-value-too-long' | 'context-key-too-long' | 'context-value-not-primitive'
+
+/** A context entry that could carry message text. Thrown before any adapter is called; never holds the value. */
 export class ContextError extends Error {
-  readonly code = 'context-value-too-long'
+  readonly code: ContextErrorCode
   readonly key: string
-  constructor(key: string, length: number) {
-    super(`context value "${key}" has ${String(length)} characters; the limit is ${String(MAX_CONTEXT_STRING)}`)
+  constructor(code: ContextErrorCode, key: string, detail: string) {
+    super(`context entry "${key}" ${detail}`)
     this.name = 'ContextError'
+    this.code = code
     this.key = key
   }
 }
@@ -89,8 +98,15 @@ function systemTimers(): Timers {
   return {
     set(fn, ms) {
       next += 1
-      open.set(next, setTimeout(fn, ms))
-      return next
+      const handle = next
+      open.set(
+        handle,
+        setTimeout(() => {
+          open.delete(handle)
+          fn()
+        }, ms),
+      )
+      return handle
     },
     clear(handle) {
       clearTimeout(open.get(handle))
@@ -100,8 +116,27 @@ function systemTimers(): Timers {
 }
 
 export function checkContext(context: DecideInput['context']): void {
-  for (const [key, value] of Object.entries(context)) {
-    if (typeof value === 'string' && value.length > MAX_CONTEXT_STRING) throw new ContextError(key, value.length)
+  const limit = String(MAX_CONTEXT_STRING)
+  // The types allow only primitives; the check is for values that arrive from JSON and bypass them.
+  for (const [key, value] of Object.entries(context) as [string, unknown][]) {
+    if (key.length > MAX_CONTEXT_STRING) {
+      const shown = `${key.slice(0, MAX_CONTEXT_STRING)}…`
+      throw new ContextError(
+        'context-key-too-long',
+        shown,
+        `has a key of ${String(key.length)} characters; the limit is ${limit}`,
+      )
+    }
+    if (typeof value === 'string') {
+      if (value.length > MAX_CONTEXT_STRING)
+        throw new ContextError(
+          'context-value-too-long',
+          key,
+          `has ${String(value.length)} characters; the limit is ${limit}`,
+        )
+    } else if (value !== null && typeof value !== 'number' && typeof value !== 'boolean') {
+      throw new ContextError('context-value-not-primitive', key, 'is not a string, number, boolean or null')
+    }
   }
 }
 
@@ -144,15 +179,22 @@ type Outcome = { ok: true; decision: Decision } | { ok: false; reason: FallbackR
 
 function race(adapter: DecidePort, input: DecideInput, ms: number, timers: Timers, controller: AbortController) {
   return new Promise<Outcome>((resolve) => {
-    const handle = timers.set(() => {
-      controller.abort()
-      resolve({ ok: false, reason: 'timeout' })
-    }, ms)
     const settle = (outcome: Outcome) => {
       timers.clear(handle)
+      input.signal.removeEventListener('abort', onAbort)
       resolve(outcome)
     }
-    // A late answer reaches `resolve` after the timeout won and is ignored: a promise settles once.
+    // The caller gave up: stop the adapter and settle now, whatever the adapter does with its signal.
+    const onAbort = () => {
+      controller.abort()
+      settle({ ok: false, reason: 'aborted' })
+    }
+    const handle = timers.set(() => {
+      controller.abort()
+      settle({ ok: false, reason: 'timeout' })
+    }, ms)
+    input.signal.addEventListener('abort', onAbort, { once: true })
+    // An answer that comes after the timeout or the abort won is ignored: a promise settles once.
     Promise.resolve()
       .then(() => adapter.decide({ ...input, signal: controller.signal }))
       .then(
@@ -166,6 +208,15 @@ function race(adapter: DecidePort, input: DecideInput, ms: number, timers: Timer
   })
 }
 
+/** The reason a decision cannot stand. A decision too malformed to read (null, no `answers`) is an invalid answer. */
+function verdict(questions: readonly Question[], decision: Decision, minConfidence: number): FallbackReason | null {
+  try {
+    return rejection(questions, decision, minConfidence)
+  } catch {
+    return 'invalid-answer'
+  }
+}
+
 function keepAsked(questions: readonly Question[], decision: Decision): Decision {
   const answers: Record<string, Answer> = {}
   const confidence: Record<string, number | null> = {}
@@ -175,6 +226,21 @@ function keepAsked(questions: readonly Question[], decision: Decision): Decision
     confidence[q.id] = decision.confidence[q.id] ?? null
   }
   return { ...decision, answers, confidence }
+}
+
+/** Asks the fallback one question at a time, so one it cannot answer (or answers badly) does not cost the others. */
+async function fallbackAnswers(fallback: DecidePort, input: DecideInput): Promise<Record<string, Answer>> {
+  const answers: Record<string, Answer> = {}
+  for (const q of input.questions) {
+    try {
+      const one = await fallback.decide({ ...input, questions: [q], signal: new AbortController().signal })
+      const answer = one.answers[q.id]
+      if (answer && checkAnswer(q, answer) === null) answers[q.id] = answer
+    } catch {
+      // No fallback answer for this question: it stays out of `answers`.
+    }
+  }
+  return answers
 }
 
 /** Wraps any port so that the contract's guarantees hold. The late answer of a cut adapter is discarded. */
@@ -191,17 +257,11 @@ export function guarded(adapter: DecidePort, options: GuardOptions = {}): Guarde
     async decide(input) {
       checkContext(input.context)
       const started = now()
-      const controller = new AbortController()
-      const relay = () => {
-        controller.abort()
-      }
-      input.signal.addEventListener('abort', relay, { once: true })
       const outcome = input.signal.aborted
         ? ({ ok: false, reason: 'aborted' } satisfies Outcome)
-        : await race(adapter, input, deadline, timers, controller)
-      input.signal.removeEventListener('abort', relay)
+        : await race(adapter, input, deadline, timers, new AbortController())
       const elapsedMs = now() - started
-      const reason = outcome.ok ? rejection(input.questions, outcome.decision, minConfidence) : outcome.reason
+      const reason = outcome.ok ? verdict(input.questions, outcome.decision, minConfidence) : outcome.reason
       const questions = input.questions.map((q) => ({ id: q.id, type: q.type }))
       if (outcome.ok && reason === null) {
         const decision = { ...keepAsked(input.questions, outcome.decision), elapsedMs }
@@ -215,11 +275,12 @@ export function guarded(adapter: DecidePort, options: GuardOptions = {}): Guarde
         })
         return decision
       }
-      const rules = await fallback.decide({ ...input, signal: new AbortController().signal })
-      const decision = { ...keepAsked(input.questions, rules), elapsedMs }
+      const answers = await fallbackAnswers(fallback, input)
+      const confidence: Record<string, number | null> = {}
+      for (const q of input.questions) confidence[q.id] = null
       const name = options.name ?? 'adapter'
-      entries.push({ adapter: name, questions, answers: decision.answers, elapsedMs, fellBack: true, reason })
-      return decision
+      entries.push({ adapter: name, questions, answers, elapsedMs, fellBack: true, reason })
+      return { answers, confidence, adapter: FALLBACK_ADAPTER, elapsedMs, inputTokens: null }
     },
   }
 }

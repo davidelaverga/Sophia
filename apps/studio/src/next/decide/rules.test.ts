@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { Candidate, CandidateKind } from '../home/candidate.ts'
+import type { Candidate, CandidateKind } from '../home/candidates.ts'
 import { KIND_ORDER, applyRanking, hardOrder, isHard, leadOf, orderCandidates, place, split } from './rules.ts'
 
 const NOW = Date.parse('2026-12-16T10:00:00Z')
@@ -191,6 +191,11 @@ describe('applyRanking: a proposal reorders the tail only', () => {
   it('ignores unknown and repeated ids and keeps unnamed ones in their order', () => {
     const out = applyRanking(ordered, ['ghost', 'mention:t3', 'mention:t3'], NOW)
     assert.deepEqual(ids(out).slice(2), ['mention:t3', 'approval-wanted:t1', 'guest:t2', 'reply:t4'])
+  })
+  it('counts a candidate given twice once, so no slot is filled twice', () => {
+    const [a, b, c] = [tail[0] as Candidate, tail[1] as Candidate, tail[2] as Candidate]
+    assert.deepEqual(ids(applyRanking([a, b, b, c], [], NOW)), ids([a, b, c]))
+    assert.deepEqual(ids(applyRanking([a, b, b, c], [c.id], NOW)), ids([a, c, b]))
   })
   it('returns an empty set for an empty set and one for one', () => {
     assert.deepEqual(applyRanking([], ['x'], NOW), [])

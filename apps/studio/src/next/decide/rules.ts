@@ -1,7 +1,7 @@
 // The ordering rules of pilot contract 04 §4, as pure functions: the baseline that is always in force. They take
 // `now` as an argument and never read a clock. A model's proposal (`applyRanking`) can only reorder the tail; it
 // cannot drop a candidate or move a hard-rule item or the lead.
-import type { Candidate, CandidateKind } from '../home/candidate.ts'
+import type { Candidate, CandidateKind } from '../home/candidates.ts'
 
 const HOUR = 3_600_000
 /** The lead and the four beside it. */
@@ -127,9 +127,11 @@ export function place(previousOrder: readonly string[], candidates: readonly Can
 /**
  * Applies a model's proposed order to the tail only. Hard-rule items and the lead (the first item when none is hard)
  * keep their places; unknown and repeated ids are ignored; every candidate not named keeps its relative place after the
- * named ones. The result always holds exactly the candidates given.
+ * named ones. The result always holds exactly the candidates given, each once.
  */
-export function applyRanking(ordered: readonly Candidate[], rankedIds: readonly string[], now: number): Candidate[] {
+export function applyRanking(given: readonly Candidate[], rankedIds: readonly string[], now: number): Candidate[] {
+  // One id given twice counts once, as in `orderCandidates`; otherwise a slot would be filled twice.
+  const ordered = given.filter((c, i) => given.findIndex((o) => o.id === c.id) === i)
   const frozen = (c: Candidate, i: number) => i === 0 || isHard(c, now)
   const movable = ordered.filter((c, i) => !frozen(c, i))
   const byId = new Map(movable.map((c) => [c.id, c]))
