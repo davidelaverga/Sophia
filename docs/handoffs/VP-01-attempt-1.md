@@ -1,7 +1,7 @@
 # VP-01, attempt 1: the violet look
 
-Mission `VIOLET-PILOT-2026-12`. Branch `violet-pilot/vp-01-violet-look`. Status: waiting on Davide's choice between
-two candidates for the primary pill, and his approval of the look by name.
+Mission `VIOLET-PILOT-2026-12`. Branch `violet-pilot/vp-01-violet-look`. Status: Davide chose the ink primary pill on
+16 December 2026; ready for his review.
 
 ## What exists
 
@@ -16,14 +16,24 @@ two candidates for the primary pill, and his approval of the look by name.
 
 One existing file changed: `apps/studio/package.json` gains the `violet:tokens` script. No dependency or lockfile change.
 
-## The two candidates
+## The choice made
 
-The cards are the same. Only the primary pill differs: A is ink (`#1d1b22`), B is violet (`#5546b8`).
+Two candidates were shown, differing only in the primary pill: A ink (`#1d1b22`), B violet (`#5546b8`). Davide chose
+A. Candidate B is deleted; the token is `pill.primary`. Violet stays for Sophia and for what is live.
+
+## Studio's style guards
+
+`src/app/elevation.test.ts`, `glow.test.ts` and `motion.test.ts` scan every sheet under `src/` and accept only
+`theme.css` tokens, so they failed on the pilot's sheets in CI. With Davide's agreement each now leaves `src/next/`
+out (one filter and a comment each), and `src/next/theme/guards.test.ts` holds the pilot's hand-written sheets to the
+same rule with `--vn-` tokens: no shadow, glow, duration, easing or colour written by hand. The Room entrance's glow
+became the token `shadow.roomGlow`. The tokens file therefore differs from the mission pack's copy in two places
+(`pill.primary` replaces `candidate`, and `shadow.roomGlow` is new).
 
 ## Checks run in the cloud session
 
 - Playwright `next-look` spec with this machine's Chrome: 14 of 14 pass (12 desktop, 2 phone).
-- `node --test "apps/studio/src/next/**/*.test.ts"`: 3 of 3 pass. `violet-tokens.mjs --check` passes.
+- `node --test "apps/studio/src/**/*.test.ts"` (all of Studio's unit tests): 2857 of 2857 pass. `violet-tokens.mjs --check` passes.
 - `pnpm lint`, `pnpm format:check`, `pnpm --filter @sophia/studio run typecheck`: pass.
 - `pnpm check` was not run: the session has no Docker. CI on the pull request is the evidence.
 
@@ -35,7 +45,5 @@ from the pilot without changing Studio's component. For now the field goes witho
 
 ## Open
 
-- Davide: candidate A or B, and approval of the look.
 - Davide: whether the pilot may add a small option to `SophiaLight` so the light can show on the violet field in the
   dark appearance too. That is a change to an existing Studio file.
-- The Room entrance's glow has no token yet (the design direction names it without a value).

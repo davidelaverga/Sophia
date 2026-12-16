@@ -1,5 +1,5 @@
-// The Violet pilot's look (VP-01, fixtures/next-look.html): the field, Sophia's light and three cards in each of two
-// candidate treatments. Measured, not judged: contrast with e2e/contrast.ts, pill sizes, equal widths, reduced motion.
+// The Violet pilot's look (VP-01, fixtures/next-look.html): the field, Sophia's light and three cards, the primary
+// pill in ink (Davide's choice over violet, 16 December 2026). Measured, not judged: contrast with e2e/contrast.ts, pill sizes, equal widths, reduced motion.
 // e2e/contrast.ts composites background colours only, so it sees the field's flat base and not its gradients or the
 // light. The words that sit straight on the field are therefore also measured against the pixels really drawn.
 // That the generated CSS is current is checked by src/next/theme/tokens.test.ts (node:test), not here.
@@ -11,23 +11,23 @@ const CARDS = ['pill', 'tiles', 'action'] as const
 
 async function open(page: Page, query = '') {
   await page.goto(`${PAGE}${query}`)
-  await expect(page.locator('[data-next] [data-card]')).toHaveCount(6, { timeout: 15_000 })
+  await expect(page.locator('[data-next] [data-card]')).toHaveCount(3, { timeout: 15_000 })
 }
 
-/** The widths of an action card's two pills in one candidate: secondary, then primary. Fails unless both are there. */
-async function pillWidths(page: Page, candidate: 'a' | 'b'): Promise<[number, number]> {
+/** The widths of the action card's two pills: secondary, then primary. Fails unless both are there. */
+async function pillWidths(page: Page): Promise<[number, number]> {
   const widths = await page
-    .locator(`[data-candidate="${candidate}"] [data-card="action"] .vn-pill`)
+    .locator('[data-card="action"] .vn-pill')
     .evaluateAll((pills) => pills.map((p) => p.getBoundingClientRect().width))
-  expect(widths, `candidate ${candidate}`).toHaveLength(2)
+  expect(widths).toHaveLength(2)
   const [second = Number.NaN, primary = Number.NaN] = widths
-  expect(second, `candidate ${candidate}`).toBeGreaterThan(40)
-  expect(primary, `candidate ${candidate}`).toBeGreaterThan(40)
+  expect(second).toBeGreaterThan(40)
+  expect(primary).toBeGreaterThan(40)
   return [second, primary]
 }
 
 /** The words set straight on the field or on a translucent control: their ground is the gradient, not a card. */
-const ON_FIELD = '.vn-note, .vn-candidate-title, .vn-room, .vn-composer span:last-child'
+const ON_FIELD = '.vn-note, .vn-room, .vn-composer span:last-child'
 
 /**
  * Each `ON_FIELD` text against the darkest and the lightest pixel really drawn behind it. The text is made transparent
@@ -127,8 +127,6 @@ test('next look · words straight on the field reach 4.5:1 over the pixels reall
     const seen = await onFieldContrast(page)
     expect(seen.map((s) => s.words)).toEqual([
       'Simulated · fictional Finch content, no account',
-      'Candidate A · ink',
-      'Candidate B · violet',
       'Join the room · Finch',
       'Ask Sophia · private to you',
     ])
@@ -170,7 +168,7 @@ test('next look · every pill and the composer have a boundary or fill of at lea
       return { name: el.textContent.trim(), ink: filled ? own.backgroundColor : own.borderTopColor, grounds }
     }),
   )
-  expect(seen.length).toBe(6)
+  expect(seen.length).toBe(4)
   for (const { name, ink, grounds } of seen) {
     const ratio = contrastOf({ words: name, ink, opacity: 1, grounds, size: 13 })
     expect(ratio, name).toBeGreaterThanOrEqual(3)
@@ -179,42 +177,34 @@ test('next look · every pill and the composer have a boundary or fill of at lea
 
 test('next look · each card says whose it is, with a state word and that it is simulated', async ({ page }) => {
   await open(page)
-  for (const candidate of ['a', 'b']) {
-    for (const card of CARDS) {
-      const scope = page.locator(`[data-candidate="${candidate}"] [data-card="${card}"] [data-scope]`)
-      await expect(scope).toHaveCount(1)
-      await expect(scope).toContainText(/only you|shared with \d+/)
-      await expect(scope.locator('.vn-state')).not.toBeEmpty()
-      await expect(scope).toContainText('simulated')
-    }
+  for (const card of CARDS) {
+    const scope = page.locator(`[data-card="${card}"] [data-scope]`)
+    await expect(scope).toHaveCount(1)
+    await expect(scope).toContainText(/only you|shared with \d+/)
+    await expect(scope.locator('.vn-state')).not.toBeEmpty()
+    await expect(scope).toContainText('simulated')
   }
 })
 
-test('next look · a candidate’s secondary and primary pill are as wide as each other, and the two candidates agree', async ({
+test('next look · the secondary and the primary pill are as wide as each other', async ({ page }) => {
+  await open(page)
+  const [second, primary] = await pillWidths(page)
+  expect(Math.abs(second - primary)).toBeLessThanOrEqual(1)
+})
+
+test('next look · the primary pill is ink with warm words, and the only violet control is the Room entrance', async ({
   page,
 }) => {
   await open(page)
-  const [aSecond, aPrimary] = await pillWidths(page, 'a')
-  const [bSecond, bPrimary] = await pillWidths(page, 'b')
-  expect(Math.abs(aSecond - aPrimary)).toBeLessThanOrEqual(1)
-  expect(Math.abs(bSecond - bPrimary)).toBeLessThanOrEqual(1)
-  expect(Math.abs(aPrimary - bPrimary)).toBeLessThanOrEqual(1)
-})
-
-test('next look · the candidates differ only in the primary pill’s ground and words', async ({ page }) => {
-  await open(page)
-  const looks = await page
-    .locator('[data-kind="primary"]')
-    .evaluateAll((pills) =>
-      pills.map((p) => ({ bg: getComputedStyle(p).backgroundColor, ink: getComputedStyle(p).color })),
-    )
-  expect(looks).toEqual([
-    { bg: 'rgb(29, 27, 34)', ink: 'rgb(251, 248, 243)' },
-    { bg: 'rgb(85, 70, 184)', ink: 'rgb(255, 255, 255)' },
-  ])
-  const markup = (c: string) =>
-    page.locator(`[data-candidate="${c}"] .vn-card`).evaluateAll((cards) => cards.map((card) => card.innerHTML))
-  expect(await markup('a')).toEqual(await markup('b'))
+  const look = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluateAll((els) =>
+        els.map((el) => ({ bg: getComputedStyle(el).backgroundColor, ink: getComputedStyle(el).color })),
+      )
+  expect(await look('[data-kind="primary"]')).toEqual([{ bg: 'rgb(29, 27, 34)', ink: 'rgb(251, 248, 243)' }])
+  expect((await look('.vn-room')).map((l) => l.ink)).toEqual(['rgb(85, 70, 184)'])
+  expect(await page.locator('.vn-room').evaluate((el) => getComputedStyle(el).boxShadow)).toContain('28px')
 })
 
 test('next look · the field has its own light ground under either Studio appearance', async ({ page }) => {
@@ -256,7 +246,7 @@ test('next look · under reduced motion nothing under the field runs on transfor
   const enters = await page
     .locator('.vn-card')
     .evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName))
-  expect(enters).toEqual(Array.from({ length: 6 }, () => 'vn-card-fade'))
+  expect(enters).toEqual(Array.from({ length: 3 }, () => 'vn-card-fade'))
   // Sophia's light draws on a canvas, which this cannot see; its own reduced-motion behaviour is Studio's and is
   // covered by Studio's specs. The control below shows the detector does catch a transform when there is one.
   await page
@@ -273,20 +263,19 @@ test('next look · @phone pills, the Room entrance and the composer are at least
   const heights = await page
     .locator('.vn-pill, .vn-composer')
     .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height * 10) / 10))
-  expect(heights.length).toBe(6)
+  expect(heights.length).toBe(4)
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(40)
 })
 
-test('next look · @phone the candidates stack, nothing runs past the edge, and the text still reads', async ({
-  page,
-}) => {
+test('next look · @phone the cards stack, nothing runs past the edge, and the text still reads', async ({ page }) => {
   await open(page)
-  const [a, b] = await Promise.all(['a', 'b'].map((c) => page.locator(`[data-candidate="${c}"]`).boundingBox()))
-  if (!a || !b) throw new Error('a candidate column is not drawn')
-  expect(a.height).toBeGreaterThan(100)
-  expect(b.y).toBeGreaterThan(a.y + a.height - 1)
+  const boxes = await Promise.all(CARDS.map((c) => page.locator(`[data-card="${c}"]`).boundingBox()))
+  const [first, second, third] = boxes
+  if (!first || !second || !third) throw new Error('a card is not drawn')
+  expect(second.y).toBeGreaterThan(first.y + first.height - 1)
+  expect(third.y).toBeGreaterThan(second.y + second.height - 1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   expect(await lowContrast(page, '[data-next]')).toEqual([])
-  const [aSecond, aPrimary] = await pillWidths(page, 'a')
+  const [aSecond, aPrimary] = await pillWidths(page)
   expect(Math.abs(aSecond - aPrimary)).toBeLessThanOrEqual(1)
 })

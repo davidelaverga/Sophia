@@ -63,6 +63,10 @@
     },
     "focus": {
       "$value": [{ "color": "#3c286e2e", "offsetX": "0px", "offsetY": "24px", "blur": "72px", "spread": "0px" }]
+    },
+    "roomGlow": {
+      "$description": "The Room entrance at rest: the halo (#6d5bd0) at 40%. The only glow in the pilot.",
+      "$value": [{ "color": "#6d5bd066", "offsetX": "0px", "offsetY": "0px", "blur": "28px", "spread": "0px" }]
     }
   },
   "blur": {
@@ -112,12 +116,8 @@
     "cardMin": { "$value": "240px" },
     "cardLead": { "$value": "420px" }
   },
-  "candidate": {
-    "$description": "VP-01 builds both; Davide picks one. The loser is deleted from this file.",
-    "primaryPill": {
-      "$type": "color",
-      "A-ink": { "$value": "{color.ink.primary}" },
-      "B-violet": { "$value": "{color.violet.text}" }
-    }
+  "pill": {
+    "$description": "Davide chose ink over violet on 2026-12-16: violet is kept for Sophia and what is live.",
+    "primary": { "$type": "color", "$value": "{color.ink.primary}" }
   }
 }

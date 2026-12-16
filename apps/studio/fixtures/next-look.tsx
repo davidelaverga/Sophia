@@ -1,5 +1,5 @@
-// The Violet pilot's look (VP-01, e2e/next-look.spec.ts): the field, Sophia's light at rest in it, and the same three
-// cards twice, differing only in the primary pill (A ink, B violet). Static markup over fictional Finch content, no
+// The Violet pilot's look (VP-01, e2e/next-look.spec.ts): the field, Sophia's light at rest in it, and three
+// cards, the primary pill in ink (Davide's choice over violet). Static markup over fictional Finch content, no
 // account and no API. `?theme=dark|light` sets the Studio's appearance (the pilot root keeps its own light ground).
 import '@fontsource-variable/geist/wght.css'
 import { StrictMode, type ReactNode } from 'react'
@@ -91,19 +91,6 @@ function ActionCard() {
   )
 }
 
-function Candidate({ id, title }: { id: 'a' | 'b'; title: string }) {
-  return (
-    <section className="vn-candidate" data-candidate={id} aria-labelledby={`vn-title-${id}`}>
-      <h2 className="vn-candidate-title" id={`vn-title-${id}`}>
-        {title}
-      </h2>
-      <PillCard />
-      <TilesCard />
-      <ActionCard />
-    </section>
-  )
-}
-
 createRoot(root).render(
   <StrictMode>
     <main data-next>
@@ -114,10 +101,11 @@ createRoot(root).render(
         <p className="vn-note" role="note">
           Simulated · fictional Finch content, no account
         </p>
-        <div className="vn-candidates">
-          <Candidate id="a" title="Candidate A · ink" />
-          <Candidate id="b" title="Candidate B · violet" />
-        </div>
+        <section className="vn-cards" aria-label="Cards">
+          <PillCard />
+          <TilesCard />
+          <ActionCard />
+        </section>
         <div className="vn-dock">
           <button type="button" className="vn-pill vn-room" data-room>
             Join the room · Finch

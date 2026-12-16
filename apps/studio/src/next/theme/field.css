@@ -61,22 +61,12 @@
   line-height: var(--vn-type-label-line);
   color: var(--vn-color-ink-secondary);
 }
-[data-next] .vn-candidates {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px;
-  width: 100%;
-}
-[data-next] .vn-candidate {
+[data-next] .vn-cards {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  min-width: 0;
-}
-[data-next] .vn-candidate-title {
-  font-size: var(--vn-type-focus-title-size);
-  line-height: var(--vn-type-focus-title-line);
-  font-weight: var(--vn-type-focus-title-weight);
+  width: 100%;
+  max-width: 560px;
 }
 
 /* A card: one finished sentence, its scope line, up to two tiles, up to two pills. */
@@ -197,14 +187,10 @@
 [data-next] .vn-pill[data-kind='primary'] {
   border-color: transparent;
 }
-/* The one difference between the candidates: the primary pill's ground and its words. */
-[data-next] [data-candidate='a'] .vn-pill[data-kind='primary'] {
-  background: var(--vn-candidate-primary-pill-a-ink);
+/* The primary pill is ink (Davide, 16 December 2026): violet stays for Sophia and for what is live. */
+[data-next] .vn-pill[data-kind='primary'] {
+  background: var(--vn-pill-primary);
   color: var(--vn-color-ink-on-ink);
-}
-[data-next] [data-candidate='b'] .vn-pill[data-kind='primary'] {
-  background: var(--vn-candidate-primary-pill-b-violet);
-  color: var(--vn-color-violet-on-violet);
 }
 
 /* The Room entrance (the only control with the halo's glow at rest) and the composer (not a control yet). */
@@ -220,8 +206,7 @@
   border-color: var(--vn-color-violet-halo);
   background: var(--vn-color-card-surface);
   color: var(--vn-color-violet-text);
-  /* The design direction (§4) names this glow without a value, so there is no token yet: it gets one when the look is approved. */
-  box-shadow: 0 0 28px color-mix(in srgb, var(--vn-color-violet-halo) 40%, transparent);
+  box-shadow: var(--vn-shadow-room-glow);
 }
 [data-next] .vn-composer {
   display: flex;
@@ -271,9 +256,6 @@
   }
 }
 @media (max-width: 760px) {
-  [data-next] .vn-candidates {
-    grid-template-columns: minmax(0, 1fr);
-  }
   [data-next] .vn-page {
     padding-inline: 16px;
   }

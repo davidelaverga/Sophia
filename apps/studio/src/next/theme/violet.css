@@ -22,6 +22,7 @@
   --vn-radius-pill: 999px;
   --vn-shadow-card: 0px 12px 36px 0px #3c286e1a, 0px 2px 6px 0px #3c286e0d;
   --vn-shadow-focus: 0px 24px 72px 0px #3c286e2e;
+  --vn-shadow-room-glow: 0px 0px 28px 0px #6d5bd066;
   --vn-blur-card: 20px;
   --vn-blur-behind-focus: 12px;
   --vn-font-family: 'Geist Variable', system-ui, sans-serif;
@@ -51,6 +52,5 @@
   --vn-size-touch-min: 40px;
   --vn-size-card-min: 240px;
   --vn-size-card-lead: 420px;
-  --vn-candidate-primary-pill-a-ink: #1d1b22;
-  --vn-candidate-primary-pill-b-violet: #5546b8;
+  --vn-pill-primary: #1d1b22;
 }

@@ -24,6 +24,7 @@ export const tokens = {
   'radius.pill': '999px',
   'shadow.card': '0px 12px 36px 0px #3c286e1a, 0px 2px 6px 0px #3c286e0d',
   'shadow.focus': '0px 24px 72px 0px #3c286e2e',
+  'shadow.roomGlow': '0px 0px 28px 0px #6d5bd066',
   'blur.card': '20px',
   'blur.behindFocus': '12px',
   'font.family': "'Geist Variable', system-ui, sans-serif",
@@ -53,8 +54,7 @@ export const tokens = {
   'size.touchMin': '40px',
   'size.cardMin': '240px',
   'size.cardLead': '420px',
-  'candidate.primaryPill.A-ink': '#1d1b22',
-  'candidate.primaryPill.B-violet': '#5546b8',
+  'pill.primary': '#1d1b22',
 } as const
 
 /** The custom property each token is written to under `[data-next]`. */
@@ -81,6 +81,7 @@ export const tokenVariables = {
   'radius.pill': '--vn-radius-pill',
   'shadow.card': '--vn-shadow-card',
   'shadow.focus': '--vn-shadow-focus',
+  'shadow.roomGlow': '--vn-shadow-room-glow',
   'blur.card': '--vn-blur-card',
   'blur.behindFocus': '--vn-blur-behind-focus',
   'font.family': '--vn-font-family',
@@ -110,8 +111,7 @@ export const tokenVariables = {
   'size.touchMin': '--vn-size-touch-min',
   'size.cardMin': '--vn-size-card-min',
   'size.cardLead': '--vn-size-card-lead',
-  'candidate.primaryPill.A-ink': '--vn-candidate-primary-pill-a-ink',
-  'candidate.primaryPill.B-violet': '--vn-candidate-primary-pill-b-violet',
+  'pill.primary': '--vn-pill-primary',
 } as const
 
 export type TokenPath = keyof typeof tokens
