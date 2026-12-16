@@ -4,8 +4,8 @@ import type { LocalWorkResearchStart } from '@sophia/contracts'
 import { ApiError } from '../../api/client.ts'
 import type { MessageSent } from '../../api/conversations.ts'
 import { type Resumed, useAdmission } from '../../api/useAdmission.ts'
-import { startWorkResearch } from '../../api/work-research.ts'
-import { usePilot } from '../../app/creative-flow-pilot.ts'
+import { FundedResearchRecoveryUnavailable, startWorkResearch } from '../../api/work-research.ts'
+import { pilotConversation, usePilot } from '../../app/creative-flow-pilot.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { type HeldAt, clearExactHeld, readHeld, retainExactHeld } from '../../app/held-in-tab.ts'
@@ -54,21 +54,43 @@ function useResearch({ projectId, identity, conversationId, me, funded }: Props)
   }
   const scope = { projectId, conversationId, me, funded, token: identity.token }
   const [unkept, setUnkept] = useState(false)
+  // Submit stores a new key before sending. Recovery already has its key, including after reload.
+  const freshKey = useRef<string | null>(null)
   const pilot = usePilot()
   const admission = useAdmission(
     async (key, args: LocalWorkResearchStart) => {
       const intent = { key, args }
+      const recovery = freshKey.current !== key
+      freshKey.current = null
       const lease = funded ? pilot?.capture() : null
-      const mayRenew = funded ? () => lease?.valid() === true : undefined
-      const result = await startWorkResearch(scope, key, args, mayRenew).catch((err: unknown) =>
-        clearWhenKnown(at, intent, err),
-      )
+      const mayUse = () =>
+        pilotConversation(lease?.grant, projectId, me, conversationId) &&
+        lease?.valid() === true &&
+        stillSignedIn(at.account)
+      if (funded && !mayUse()) {
+        pilot?.recheck()
+        const error = new ApiError(
+          403,
+          'forbidden',
+          'Research is unavailable here.',
+          recovery ? 'same_admission_key' : 'never',
+        )
+        clearWhenKnown(at, intent, error)
+      }
+      const result = await startWorkResearch(scope, key, args, {
+        recovery,
+        ...(funded && { mayRenew: mayUse }),
+      }).catch((err: unknown) => {
+        if (err instanceof FundedResearchRecoveryUnavailable) pilot?.recheck()
+        clearWhenKnown(at, intent, err)
+      })
       clearExactHeld(at, intent)
       return result
     },
     retained(at),
     (intent) => {
       const kept = retainExactHeld(at, intent) === 'retained'
+      if (kept) freshKey.current = intent.key
       setUnkept(!kept)
       return kept
     },

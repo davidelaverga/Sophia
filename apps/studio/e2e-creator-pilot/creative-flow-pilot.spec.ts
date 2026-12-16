@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
+import { mission } from '../fixtures/data.ts'
 
 const origin = 'http://127.0.0.1:5186'
 const primary = '00000000-0000-4000-8000-0000000000aa'
@@ -69,7 +70,10 @@ async function installBrowserSession(context: BrowserContext, session: ReturnTyp
             /\/(creative-flow-pilot|creative-flow-live-resources|creative-flow-live-ask|creative-flow-resources|native-resources|explore)(\/|$)/u.test(
               path,
             )
-          if (direct && depth === layers.length) return network(input, init)
+          const mockResearchRequest =
+            path.endsWith('/research/qualified') ||
+            (path.endsWith('/mission') && sessionStorage.getItem('pilot-research-mission') === '1')
+          if ((direct || mockResearchRequest) && depth === layers.length) return network(input, init)
           const under = layers[depth - 1] ?? network
           return under(input, init)
         }
@@ -508,6 +512,243 @@ test('a same-page focus refresh restores held Ask Retry without dispatching', as
   await expect(draft(page)).toHaveValue('')
   expect(api.attempts).toEqual([original, original, original])
   expect(api.accepted.size).toBe(1)
+  expect(api.outside).toEqual([])
+})
+
+const researchWords = 'Where should fictional Finch hand its work back?'
+const researchBrief = '00000000-0000-4000-8000-0000000000ad'
+const researchPath = `/api/v1/conversations/${conversation}/research/qualified`
+const researchRetry = (page: Page) => page.getByRole('button', { name: 'Retry original research request' })
+
+function researchResponse(route: Route) {
+  return route.fulfill({
+    status: 202,
+    json: {
+      scope: { conversationId: conversation, briefDecisionId: researchBrief },
+      message: {
+        id: '00000000-0000-4000-8000-000000000321',
+        seq: 95,
+        author: 'member',
+        actorId: actor,
+        name: 'Fictional member',
+        text: researchWords,
+        at: '2026-12-16T00:00:00.000Z',
+        withdrawn: null,
+        ask: null,
+        replyTo: null,
+      },
+      input: {
+        id: '00000000-0000-4000-8000-000000000322',
+        interactionContract: 'automatic_v1',
+        contractVersion: 1,
+        state: 'recorded',
+        effect: 'none',
+      },
+      task: {
+        projectId: primary,
+        taskId: '00000000-0000-4000-8000-000000000323',
+        commandId: '00000000-0000-4000-8000-000000000324',
+        goalId: '00000000-0000-4000-8000-000000000325',
+        attemptId: '00000000-0000-4000-8000-000000000326',
+        kind: 'research',
+        stage: 'admitted',
+        cursor: '1',
+        goalRevision: 1,
+        authorityEpoch: 1,
+        contextSourceId: '00000000-0000-4000-8000-000000000327',
+      },
+    },
+  })
+}
+
+async function researchFixture(context: BrowserContext) {
+  const api = await fixture(context)
+  const posts: { key: string | undefined; body: string | null }[] = []
+  const accepted = new Map<string, string | null>()
+  const selection = { denied: false, brief: researchBrief, executor: 'original' }
+  await context.route(`**/api/v1/projects/${primary}/mission*`, (route) => {
+    const current = mission(1)
+    if (!current.mission) throw new Error('Expected the fictional accepted Brief')
+    return route.fulfill({
+      json: { ...current, mission: { ...current.mission, decisionId: selection.brief } },
+    })
+  })
+  await context.route(`**${researchPath}`, (route) => {
+    const req = route.request()
+    expect(req.method()).toBe('POST')
+    const attempt = { key: req.headers()['idempotency-key'], body: req.postData() }
+    posts.push(attempt)
+    if (selection.denied)
+      return route.fulfill({
+        status: 403,
+        json: {
+          code: 'forbidden',
+          message: 'Creative Flow pilot unavailable',
+          retry: 'never',
+          requestId: '00000000-0000-4000-8000-000000000317',
+        },
+      })
+    if (selection.brief !== researchBrief || selection.executor !== 'original')
+      return route.fulfill({
+        status: 503,
+        json: {
+          code: 'native_capability_unavailable',
+          message: 'No research runtime can use the current Work Research approval',
+          retry: 'never',
+          requestId: '00000000-0000-4000-8000-000000000317',
+        },
+      })
+    if (!attempt.key) return route.fulfill({ status: 400 })
+    if (!accepted.has(attempt.key)) {
+      accepted.set(attempt.key, attempt.body)
+      return route.abort()
+    }
+    expect(attempt.body).toBe(accepted.get(attempt.key))
+    return researchResponse(route)
+  })
+  return {
+    api,
+    posts,
+    accepted,
+    select: (brief: string, executor: 'original' | 'replacement') => {
+      selection.brief = brief
+      selection.executor = executor
+    },
+    deny: (next: boolean) => {
+      selection.denied = next
+    },
+  }
+}
+
+test('a pre-lookup pilot refusal keeps an accepted funded Research request for recovery', async ({ context, page }) => {
+  const { api, posts, accepted, deny } = await researchFixture(context)
+  await page.goto(work(primary, conversation))
+  await draft(page).fill(researchWords)
+  await research(page).click()
+  await expect(researchRetry(page)).toBeEnabled()
+  const original = posts[0]
+  expect(original?.key).toBeTruthy()
+  expect(original?.body).toBe(JSON.stringify({ question: researchWords, briefDecisionId: researchBrief }))
+  expect(accepted.size).toBe(1)
+
+  deny(true)
+  api.respond('subject')
+  const refusal = page.waitForResponse((response) => response.url().endsWith(researchPath) && response.status() === 403)
+  await researchRetry(page).click()
+  await refusal
+  await expect(research(page)).toHaveCount(0)
+  await expect(researchRetry(page)).toHaveCount(0)
+  await expect(draft(page)).toHaveValue(researchWords)
+  expect(posts).toEqual([original, original])
+
+  await page.reload()
+  await deniedWork(page)
+  await expect(draft(page)).toHaveValue(researchWords)
+  expect(posts).toHaveLength(2)
+  deny(false)
+  api.respond('exact')
+  const restored = page.waitForResponse((response) => response.url().endsWith('/creative-flow-pilot') && response.ok())
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await restored
+  await expect(researchRetry(page)).toBeEnabled()
+  expect(posts).toHaveLength(2)
+  await researchRetry(page).click()
+  await expect(draft(page)).toHaveValue('')
+  await expect(page.getByRole('link', { name: 'Open research task' })).toBeVisible()
+  expect(posts).toEqual([original, original, original])
+  expect(accepted.size).toBe(1)
+  await sendTeam(page, 'Fictional ordinary team message after Research recovery')
+  expect(posts).toHaveLength(3)
+  expect(api.outside).toEqual([])
+})
+
+test('a new Brief and executor cannot replace the held Research key or payload', async ({ context, page }) => {
+  const { api, posts, accepted, select } = await researchFixture(context)
+  await page.goto(work(primary, conversation))
+  await draft(page).fill(researchWords)
+  await research(page).click()
+  await expect(researchRetry(page)).toBeEnabled()
+  const original = posts[0]
+
+  const newer = '00000000-0000-4000-8000-000000000328'
+  select(newer, 'replacement')
+  await page.evaluate(() => sessionStorage.setItem('pilot-research-mission', '1'))
+  const brief = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === `/api/v1/projects/${primary}/mission` && response.ok(),
+  )
+  await page.reload()
+  expect(await (await brief).json()).toMatchObject({ mission: { decisionId: newer } })
+  await expect(researchRetry(page)).toBeEnabled()
+  expect(posts).toHaveLength(1)
+
+  const unavailable = page.waitForResponse(
+    (response) => response.url().endsWith(researchPath) && response.status() === 503,
+  )
+  const refreshed = page.waitForResponse((response) => response.url().endsWith('/creative-flow-pilot') && response.ok())
+  await researchRetry(page).click()
+  await unavailable
+  await refreshed
+  await expect(researchRetry(page)).toBeEnabled()
+  await expect(draft(page)).toHaveValue(researchWords)
+  expect(posts).toEqual([original, original])
+  expect(accepted.size).toBe(1)
+
+  select(researchBrief, 'original')
+  await page.reload()
+  await expect(researchRetry(page)).toBeEnabled()
+  expect(posts).toHaveLength(2)
+  await researchRetry(page).click()
+  await expect(page.getByRole('link', { name: 'Open research task' })).toBeVisible()
+  expect(posts).toEqual([original, original, original])
+  expect(accepted.size).toBe(1)
+  expect(api.outside).toEqual([])
+})
+
+test('a different signed Research subject cannot resume the previous subject’s request', async ({ context, page }) => {
+  const { api, posts } = await researchFixture(context)
+  await page.goto(work(primary, conversation))
+  await draft(page).fill(researchWords)
+  await research(page).click()
+  await expect(researchRetry(page)).toBeEnabled()
+  const hasResearchHold = () =>
+    page.evaluate(() =>
+      Object.keys(sessionStorage).some(
+        (key) => key.startsWith('sophia.held.v1:') && key.includes('qualified-work-research-v1'),
+      ),
+    )
+  await expect.poll(hasResearchHold).toBe(true)
+
+  const other = sessionFor(outsider)
+  await context.route('**/synthetic-auth/auth/v1/user', (route) => route.fulfill({ json: other.user }))
+  await context.route('**/synthetic-auth/auth/v1/token', (route) => route.fulfill({ json: other.session }))
+  await context.route('**/creative-flow-pilot', (route) => {
+    expect(route.request().headers().authorization === `Bearer ${other.accessToken}`).toBe(true)
+    return route.fulfill({ status: 403 })
+  })
+  await page.evaluate((session) => localStorage.setItem('sb-127-auth-token', JSON.stringify(session)), other.session)
+  await page.reload()
+  await expect(draft(page)).toHaveValue('')
+  await deniedWork(page)
+  await expect(researchRetry(page)).toHaveCount(0)
+  await expect.poll(hasResearchHold).toBe(false)
+  expect(posts).toHaveLength(1)
+  expect(api.outside).toEqual([])
+})
+
+test('a fresh funded Research refusal leaves ordinary team Send available', async ({ context, page }) => {
+  const { api, posts, accepted, deny } = await researchFixture(context)
+  await page.goto(work(primary, conversation))
+  await draft(page).fill(researchWords)
+  await expect(research(page)).toBeEnabled()
+  deny(true)
+  await research(page).click()
+  await expect(page.getByRole('alert')).toHaveText('Creative Flow pilot unavailable')
+  await expect(researchRetry(page)).toHaveCount(0)
+  await expect(draft(page)).toHaveValue(researchWords)
+  expect(posts).toHaveLength(1)
+  expect(accepted.size).toBe(0)
+  await sendTeam(page, 'Fictional ordinary message after fresh Research refusal')
+  expect(posts).toHaveLength(1)
   expect(api.outside).toEqual([])
 })
 
