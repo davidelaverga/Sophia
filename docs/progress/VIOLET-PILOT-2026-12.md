@@ -10,7 +10,7 @@ Roster for this mission only: one coordinator on Fable 5.2 in the project thread
 
 | Goal | Status | Attempt | Evidence reached | PR | Handoff |
 |---|---|---|---|---|---|
-| VP-00 Baseline and bindings | in review | 1 | n/a (documentation) | see handoff | [attempt 1](../handoffs/VP-00-attempt-1.md) |
+| VP-00 Baseline and bindings | in review | 1 | n/a (documentation) | [#651](https://github.com/davidelaverga/Sophia/pull/651) | [attempt 1](../handoffs/VP-00-attempt-1.md) |
 | VP-01 Violet tokens and atmosphere | not_started | | | | |
 | VP-02 Component base spike | not_started | | | | |
 | VP-03 Storybook workshop | not_started | | | | |
