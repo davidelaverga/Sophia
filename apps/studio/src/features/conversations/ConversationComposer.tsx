@@ -2,8 +2,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { type KeyboardEvent, type ReactNode, type RefObject, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { WorkspaceActionReadinessV1 } from '@sophia/contracts'
 import { Icon, isQuestion, NextAskHint, nextAskKey, questionKey } from '@sophia/ui'
-import type { ApiError } from '../../api/client.ts'
-import { LiveAskRefusal, sendLiveAsk } from '../../api/creative-flow-live.ts'
+import { ApiError } from '../../api/client.ts'
+import { LiveAskRefusal } from '../../api/creative-flow-live.ts'
 import { sendConversationMessage, type MessageAsk, type MessageSent } from '../../api/conversations.ts'
 import { pilotConversation, simulatedWork, usePilot } from '../../app/creative-flow-pilot.ts'
 import { accountOf } from '../../app/auth-callback.ts'
@@ -28,9 +28,10 @@ import {
 import { isAddressedWrite, useHeldWrite, type Held } from './held-write.ts'
 import { passageWriteFailure } from './WorkPassageQuestion.tsx'
 import { useSimulatedAskBinding } from './useSimulatedAskBinding.ts'
-import { LiveWorkAskControl, useLiveAskAbort, useLiveAskAction } from './LiveWorkAsk.tsx'
+import { LiveWorkAskControl, useLiveAskAction, usePrepareLiveAsk } from './LiveWorkAsk.tsx'
 import { WorkRecipient, workDestination } from './WorkRecipient.tsx'
 import { LOCAL_WORK_RESEARCH, WorkResearch } from './WorkResearch.tsx'
+import { currentGeneration } from './talk-store.ts'
 import { setListsData } from './list-data.ts'
 import type { Suggestion } from './next-ask.ts'
 import { useNextAsk, type NextAskSource } from './useNextAsk.ts'
@@ -121,9 +122,6 @@ function liveScope({ identity, projectId, me }: Pick<Props, 'identity' | 'projec
 function useMessageReceipt(props: Props, refreshBinding: (() => unknown) | null) {
   const { identity, conversationId, held, onHeld } = props
   const { artifact } = props.context
-  const scope = liveScope(props)
-  const liveSignal = useLiveAskAbort(scope, conversationId)
-  const queryClient = useQueryClient()
   const refusal = {
     words: props.refused,
     onWords: props.onRefused,
@@ -133,19 +131,6 @@ function useMessageReceipt(props: Props, refreshBinding: (() => unknown) | null)
     held,
     onHeld,
     (key, ask) => {
-      if (ask.liveSelection) {
-        if (!LIVE_WORK_ASK) throw new LiveAskRefusal(503, 'projection_unavailable', 'Live Work is unavailable here.')
-        return sendLiveAsk(scope, conversationId, key, {
-          text: ask.text,
-          selection: ask.liveSelection,
-          held: held !== null,
-          signal: liveSignal(),
-        }).catch((error: unknown) => {
-          void queryClient.invalidateQueries({ queryKey: liveSelectionKey(scope), exact: true })
-          props.onCheck()
-          throw error
-        })
-      }
       return sendConversationMessage(identity.token, conversationId, key, ask).catch((error: unknown) => {
         if (ask.artifactVersionId) artifact.refresh()
         if (ask.askSophia || ask.knowledgePassage) props.onCheck()
@@ -206,6 +191,33 @@ function useMaySendWork({ projectId, me, conversationId, identity }: Props) {
   }
 }
 
+function useLiveMessage(props: Props, write: ReturnType<typeof useMessageReceipt>) {
+  const scope = liveScope(props)
+  const { checking, prepare } = usePrepareLiveAsk(scope, props.conversationId, props.canSend)
+  const client = useQueryClient()
+  const refresh = (error: unknown): never => {
+    void client.invalidateQueries({ queryKey: liveSelectionKey(scope), exact: true })
+    props.onCheck()
+    throw error
+  }
+  const send = async (intent: MessageAsk) => {
+    const { text, liveSelection } = intent
+    if (!liveSelection || !LIVE_WORK_ASK) return undefined
+    const generation = currentGeneration()
+    const prepared = await prepare(text, liveSelection, props.held !== null).catch((error: unknown) => {
+      if (generation === currentGeneration() && !props.gone()) {
+        props.onRefused(error instanceof ApiError ? writeFailure(error) : 'The live Ask could not be checked.')
+        void client.invalidateQueries({ queryKey: liveSelectionKey(scope), exact: true })
+        props.onCheck()
+      }
+      return undefined
+    })
+    if (!prepared?.valid() || props.gone() || generation !== currentGeneration()) return undefined
+    return write.run(intent, (key) => prepared.dispatch(key).catch(refresh))
+  }
+  return { checking, send }
+}
+
 function useSaveMessage(
   props: Props,
   addressed: boolean,
@@ -217,13 +229,16 @@ function useSaveMessage(
   const queryClient = useQueryClient()
   const write = useMessageReceipt(props, refreshBinding)
   const maySend = useMaySendWork(props)
+  const live = useLiveMessage(props, write)
+  const run = (intent: MessageAsk) => (intent.liveSelection ? live.send(intent) : write.run(intent))
   const sending = useRef(false)
   /** The draft, or a quick ask's words (Sophia asked, the draft left as it is). */
   const send = async (ask: MessageAsk, fromDraft: boolean) => {
     // Undefined too for an account forgotten meanwhile: its receipt never comes back into the cache.
-    if (sending.current || !maySend(props.held?.ask ?? ask)) return false
+    const intent = props.held?.ask ?? ask
+    if (sending.current || !maySend(intent)) return false
     sending.current = true
-    const sent = await write.run(ask).finally(() => {
+    const sent = await run(intent).finally(() => {
       sending.current = false
     })
     if (!sent) return false
@@ -253,7 +268,7 @@ function useSaveMessage(
     if (fromDraft) clearAcceptedDraft(sent.message.text ?? ask.text, clear, addressed ? mentions : null)
     return true
   }
-  return { write, send }
+  return { write: { ...write, busy: write.busy || live.checking }, send }
 }
 
 function ordinarySendAllowed(
@@ -293,7 +308,8 @@ function useWorkAdmission(props: Props, addressed: boolean, asks: boolean) {
     {
       draft: props.draft,
       admitted: liveAllowed,
-      available: canAskWithoutContext(message.admitted, slot, mentions.ids),
+      mayRead: () => pilotConversation(pilot?.current(), projectId, me, conversationId),
+      available: canAskWithoutContext(message.admitted && !write.busy, slot, mentions.ids),
       canRecover: online && props.canSend,
       held: props.held,
     },

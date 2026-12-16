@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryState } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient, type QueryKey, type QueryState } from '@tanstack/react-query'
 import { createContext, useContext, useId, useState } from 'react'
 import { pilotUuid, readCreativeFlowPilot, type CreativeFlowPilotScope } from '../api/creative-flow-pilot.ts'
 import { useOnline } from '../features/personal/online.ts'
@@ -13,7 +13,7 @@ import {
 
 const MANAGED_EXPLORE = import.meta.env.VITE_SOPHIA_MANAGED_EXPLORE === '1'
 const LOCAL_FINCH = import.meta.env.VITE_SOPHIA_LOCAL_CREATIVE_FLOW === 'finch-v1'
-export const CREATOR_PILOT_SURFACES = LIVE_WORK_ASK || MANAGED_EXPLORE || CREATIVE_FLOW_RESEARCH_EXPLORE
+const CREATOR_PILOT_SURFACES = LIVE_WORK_ASK || MANAGED_EXPLORE || CREATIVE_FLOW_RESEARCH_EXPLORE
 const FRESH_FOR = 60_000
 type PilotGrant =
   { kind: 'signed'; scope: CreativeFlowPilotScope } | { kind: 'isolated'; profile: 'finch' | 'simulation' | 'dev' }
@@ -66,6 +66,37 @@ function pilotRead(identity: Identity, projectId: string | null, active: boolean
   return { local, scope: allowed ? { subject, projectId } : null }
 }
 
+function leaseFor(client: QueryClient, key: QueryKey, current: () => PilotGrant | null) {
+  const grant = current()
+  if (grant?.kind !== 'signed') return null
+  const query = client.getQueryCache().find<CreativeFlowPilotScope | null>({ queryKey: key, exact: true })
+  if (!query) return null
+  const { dataUpdateCount, dataUpdatedAt } = query.state
+  const valid = () =>
+    client.getQueryCache().get(query.queryHash) === query &&
+    current()?.kind === 'signed' &&
+    query.state.dataUpdateCount === dataUpdateCount
+  return {
+    grant,
+    valid,
+    watch(onLost: () => void) {
+      const check = () => {
+        if (!valid()) onLost()
+      }
+      const unsubscribe = client.getQueryCache().subscribe(({ query: changed }) => {
+        if (changed === query) check()
+      })
+      const expiry = setTimeout(onLost, Math.max(0, dataUpdatedAt + FRESH_FOR - Date.now()))
+      window.addEventListener('offline', check)
+      return () => {
+        unsubscribe()
+        clearTimeout(expiry)
+        window.removeEventListener('offline', check)
+      }
+    },
+  }
+}
+
 /** One memory-only receipt per active shell, subject, project and credential generation. */
 export function useCreativeFlowPilot(identity: Identity, projectId: string | null, active: boolean) {
   const client = useQueryClient()
@@ -98,7 +129,7 @@ export function useCreativeFlowPilot(identity: Identity, projectId: string | nul
   }
   // Subscribe to stale time as well as the result so an expired receipt disappears even if polling was delayed.
   const grant = read.isStale && !local ? null : current()
-  return { grant, current }
+  return { grant, current, capture: () => leaseFor(client, key, current) }
 }
 
 export const CreativeFlowPilot = createContext<ReturnType<typeof useCreativeFlowPilot> | null>(null)
