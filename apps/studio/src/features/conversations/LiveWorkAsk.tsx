@@ -1,7 +1,6 @@
 import { useId, useLayoutEffect, useRef } from 'react'
 import { type LiveResourceScope, eligibleLiveSelection } from '../../api/creative-flow-live.ts'
 import type { MessageAsk } from '../../api/conversations.ts'
-import { LIVE_WORK_ASK } from '../../app/native-resources.ts'
 import { useLiveWorkSelection } from '../resources/useLiveWorkSelection.ts'
 import type { Held } from './held-write.ts'
 
@@ -24,6 +23,7 @@ export function useLiveAskAbort(scope: LiveResourceScope, conversationId: string
 
 interface AskContext {
   draft: string
+  admitted: boolean
   available: boolean
   canRecover: boolean
   held: Held<MessageAsk> | null
@@ -36,11 +36,12 @@ export function useLiveAskAction(
   context: AskContext,
   send: (ask: MessageAsk, fromDraft: boolean) => Promise<boolean>,
 ): LiveButton | null {
-  const read = useLiveWorkSelection(scope)
+  const read = useLiveWorkSelection(scope, context.admitted)
+  if (!context.admitted) return null
   const { held, available, canRecover, draft } = context
   if (held?.ask.liveSelection) return heldLiveAsk(held, canRecover, send)
 
-  if (!LIVE_WORK_ASK || !available || held || !read.isSuccess || read.isFetching) return null
+  if (!available || held || !read.isSuccess || read.isFetching) return null
   const selection = eligibleLiveSelection(read.data)
   const text = draft.trim()
   const ready = selection !== null && text !== ''
@@ -61,11 +62,11 @@ function heldLiveAsk(
   send: (ask: MessageAsk, fromDraft: boolean) => Promise<boolean>,
 ): LiveButton {
   // The signed endpoint checks the saved receipt before admitting against today's binding.
-  const ready = LIVE_WORK_ASK && canRecover && !held.sending
+  const ready = canRecover && !held.sending
   return {
     ready,
     label: held.sending ? 'Sending live Ask…' : 'Retry live OpenAI Ask',
-    note: LIVE_WORK_ASK ? null : 'Live Work is unavailable here. Your draft is still here.',
+    note: null,
     sendsDraft: false,
     go: () => {
       if (ready) void send(held.ask, true)

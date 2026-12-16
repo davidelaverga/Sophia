@@ -29,6 +29,7 @@ interface Props {
   projectId: string
   view: View
   onShow: (view: View) => void
+  showResources: boolean
   /** What waits on this person, by the view where it is answered: the numbers the tab's title sums. */
   waiting?: Partial<Record<View, number>>
 }
@@ -97,9 +98,10 @@ function useScrollRow(ref: RefObject<HTMLElement | null>, current: string, count
 /** A view's name, and what waits there on this person: «Tasks, 1 waiting on you». */
 const nameOf = (v: View, n: number) => (n > 0 ? `${VIEW_LABEL[v]}, ${waitingOnYou(n)}` : undefined)
 
-export function ViewNav({ projectId, view, onShow, waiting = {} }: Props) {
+export function ViewNav({ projectId, view, onShow, waiting = {}, showResources }: Props) {
+  const views = showResources ? SHOWN : SHOWN.filter((item) => item !== 'resources')
   const thumb = useSlidingThumb<HTMLElement>(view)
-  useScrollRow(thumb, view, SHOWN.filter((v) => (waiting[v] ?? 0) > 0).join(' '))
+  useScrollRow(thumb, view, views.filter((v) => (waiting[v] ?? 0) > 0).join(' '))
   const follow = (event: React.MouseEvent, next: View) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
@@ -107,7 +109,7 @@ export function ViewNav({ projectId, view, onShow, waiting = {} }: Props) {
   }
   return (
     <nav ref={thumb} className="view-nav" aria-label="Project views">
-      {SHOWN.map((v) => {
+      {views.map((v) => {
         const n = waiting[v] ?? 0
         return (
           <a

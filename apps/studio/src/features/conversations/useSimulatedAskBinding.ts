@@ -1,10 +1,8 @@
 // A saved Work Ask uses the exact observed selection. Retries keep that selection with the original idempotency key.
 import { useQuery } from '@tanstack/react-query'
 import { readCreativeFlowResources } from '../../api/creative-flow-resources.ts'
-import { SIMULATED_WORK_ASK } from '../../app/native-resources.ts'
 
-export function useSimulatedAskBinding(scope: { projectId: string; token: string; me: string }) {
-  const enabled = SIMULATED_WORK_ASK
+export function useSimulatedAskBinding(scope: { projectId: string; token: string; me: string }, enabled: boolean) {
   const read = useQuery({
     queryKey: ['creative-flow-resources', scope.me, scope.projectId],
     queryFn: ({ signal }) => readCreativeFlowResources(scope, signal),

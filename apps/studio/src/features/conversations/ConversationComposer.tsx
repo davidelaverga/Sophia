@@ -5,11 +5,12 @@ import { Icon, isQuestion, NextAskHint, nextAskKey, questionKey } from '@sophia/
 import type { ApiError } from '../../api/client.ts'
 import { LiveAskRefusal, sendLiveAsk } from '../../api/creative-flow-live.ts'
 import { sendConversationMessage, type MessageAsk, type MessageSent } from '../../api/conversations.ts'
+import { pilotConversation, simulatedWork, usePilot } from '../../app/creative-flow-pilot.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
 import { usesAddressedInput } from '../../app/vision.ts'
-import { CREATIVE_FLOW_RESEARCH_EXPLORE, LIVE_WORK_ASK, SIMULATED_WORK_ASK } from '../../app/native-resources.ts'
+import { CREATIVE_FLOW_RESEARCH_EXPLORE, LIVE_WORK_ASK } from '../../app/native-resources.ts'
 import { offlineWords, useOnline } from '../personal/online.ts'
 import { liveSelectionKey } from '../resources/useLiveWorkSelection.ts'
 import { ReplyArtifact } from './ReplyArtifact.tsx'
@@ -162,7 +163,7 @@ function messageAdmission(props: Props, addressed: boolean, online: boolean, men
   const unavailable = reply?.label === null || !visibleArtifact(artifact)
   return {
     unavailable,
-    canAsk: (!addressed || SIMULATED_WORK_ASK) && props.readiness.state === 'available',
+    canAsk: (!addressed || simulatedWork(props.identity)) && props.readiness.state === 'available',
     admitted: online && props.canSend && !unavailable && artifact.ready && mentionsReady,
   }
 }
@@ -196,6 +197,15 @@ function draftAsk(
   }
 }
 
+function useMaySendWork({ projectId, me, conversationId, identity }: Props) {
+  const pilot = usePilot()
+  return (intent: MessageAsk) => {
+    if (intent.liveSelection) return pilotConversation(pilot?.current(), projectId, me, conversationId)
+    if (intent.simulationSelection) return simulatedWork(identity)
+    return true
+  }
+}
+
 function useSaveMessage(
   props: Props,
   addressed: boolean,
@@ -206,11 +216,12 @@ function useSaveMessage(
   const clear = props.held?.ask.knowledgePassage ? undefined : props.onClearIf
   const queryClient = useQueryClient()
   const write = useMessageReceipt(props, refreshBinding)
+  const maySend = useMaySendWork(props)
   const sending = useRef(false)
   /** The draft, or a quick ask's words (Sophia asked, the draft left as it is). */
   const send = async (ask: MessageAsk, fromDraft: boolean) => {
     // Undefined too for an account forgotten meanwhile: its receipt never comes back into the cache.
-    if (sending.current) return false
+    if (sending.current || !maySend(props.held?.ask ?? ask)) return false
     sending.current = true
     const sent = await write.run(ask).finally(() => {
       sending.current = false
@@ -251,7 +262,8 @@ function ordinarySendAllowed(
   state: { asks: boolean; canAsk: boolean; admitted: boolean; passage: PassageRetryReadiness | null },
 ) {
   if (state.passage) return state.passage === 'available'
-  if (props.held?.ask.liveSelection) return false
+  if (props.held?.ask.liveSelection || (props.held?.ask.simulationSelection && !simulatedWork(props.identity)))
+    return false
   return state.admitted && (!state.asks || state.canAsk || Boolean(write.unknown?.simulationSelection))
 }
 
@@ -260,21 +272,54 @@ function canAskWithoutContext(admitted: boolean, slot: string | null, mentions: 
 }
 
 /** The message's write: the held intent again, or the draft as a new one; the draft cleared only if unchanged. */
-function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
-  const { projectId, me, conversationId, identity, draft } = props
+function useWorkAdmission(props: Props, addressed: boolean, asks: boolean) {
+  const { projectId, me, conversationId, identity } = props
   const { artifact, slot } = props.context
   const mentions = useComposerMentions(
     { projectId, me, conversationId, identity, slot },
     addressed && visibleArtifact(artifact),
     props.held,
   )
-  const simulation = useSimulatedAskBinding({ projectId, token: identity.token, me })
+  const pilot = usePilot()
+  const simulated = simulatedWork(identity)
+  const simulation = useSimulatedAskBinding({ projectId, token: identity.token, me }, simulated)
   const { write, send } = useSaveMessage(props, addressed, mentions, simulation.refresh)
-  // Offline (navigator.onLine false; a true proves nothing), nothing goes, not even a message held with no reply: the
-  // line says so before any press. Back online, Send goes as before (costuras seam #8).
   const online = useOnline()
-  const { unavailable, canAsk: replyAvailable, admitted } = messageAdmission(props, addressed, online, mentions.ready)
-  const { addressedDraft, contextConflict } = ordinaryAskContext(addressed, asks, slot, mentions.ids.length)
+  const message = messageAdmission(props, addressed, online, mentions.ready)
+  const ordinary = ordinaryAskContext(addressed, simulated && asks, slot, mentions.ids.length)
+  const liveAllowed = LIVE_WORK_ASK && pilotConversation(pilot?.grant, projectId, me, conversationId)
+  const live = useLiveAskAction(
+    liveScope(props),
+    {
+      draft: props.draft,
+      admitted: liveAllowed,
+      available: canAskWithoutContext(message.admitted, slot, mentions.ids),
+      canRecover: online && props.canSend,
+      held: props.held,
+    },
+    send,
+  )
+  return { mentions, simulation, online, write, send, liveAllowed, live, ...message, ...ordinary }
+}
+
+/** Keep the original held intent and key, and clear the draft only when its words were recorded. */
+function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
+  const { draft } = props
+  const admission = useWorkAdmission(props, addressed, asks)
+  const {
+    write,
+    send,
+    online,
+    liveAllowed,
+    live,
+    mentions,
+    simulation,
+    addressedDraft,
+    contextConflict,
+    unavailable,
+    admitted,
+  } = admission
+  const replyAvailable = admission.canAsk
   const canAsk = replyAvailable && simulation.available && !contextConflict
   const passage = passageRetryReadiness(props, online, admitted)
   const allowed = ordinarySendAllowed(props, write, { asks, canAsk, admitted, passage })
@@ -291,19 +336,15 @@ function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
     admitted && canAsk && !write.busy && !write.unknown
       ? await send(withSimulationSelection({ text: words, askSophia: true }, simulation.observed), false)
       : null
-  const live = useLiveAskAction(
-    liveScope(props),
-    {
-      draft,
-      available: canAskWithoutContext(admitted, slot, mentions.ids),
-      canRecover: online && props.canSend,
-      held: props.held,
-    },
-    send,
-  )
   const offline = !online
   const liveReady = live?.ready === true
-  const line = lineOf(write, offline, draft, unavailable && !liveReady, allowed || liveReady)
+  const line = lineOf(
+    write,
+    offline,
+    draft,
+    hideHeldTarget(unavailable, write.unknown, liveAllowed) && !liveReady,
+    allowed || liveReady,
+  )
   return {
     busy: write.busy,
     ready,
@@ -321,8 +362,12 @@ function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
   }
 }
 
-function ordinaryAskContext(addressed: boolean, asks: boolean, slot: string | null, mentions: number) {
-  const ordinaryAsk = addressed && SIMULATED_WORK_ASK && asks
+function hideHeldTarget(unavailable: boolean, held: MessageAsk | null, liveAllowed: boolean) {
+  return unavailable || (!!held?.liveSelection && !liveAllowed)
+}
+
+function ordinaryAskContext(addressed: boolean, simulatedAsk: boolean, slot: string | null, mentions: number) {
+  const ordinaryAsk = addressed && simulatedAsk
   return {
     addressedDraft: addressed && !ordinaryAsk,
     contextConflict: ordinaryAsk && (slot !== null || mentions > 0),
@@ -516,7 +561,8 @@ function ComposeContext({ props, mentions, addressed }: { props: Props; mentions
 export function ConversationComposer(props: Props) {
   const addressed = usesAddressedInput(props.held)
   const asks =
-    props.held?.ask.askSophia ?? (props.askSophia && (!addressed || SIMULATED_WORK_ASK || props.draft.trim() !== ''))
+    props.held?.ask.askSophia ??
+    (props.askSophia && (!addressed || simulatedWork(props.identity) || props.draft.trim() !== ''))
   const write = useMessageWrite(props, addressed, asks)
   const slow = useSlow(write.busy)
   return (
@@ -554,7 +600,8 @@ function ResearchControl({
   write: ReturnType<typeof useMessageWrite>
   addressed: boolean
 }) {
-  if (!CREATIVE_FLOW_RESEARCH_EXPLORE && !(LOCAL_WORK_RESEARCH && addressed)) return null
+  const research = useResearchAccess(props, addressed)
+  if (!research) return null
   const available =
     props.canSend &&
     props.context.slot === null &&
@@ -562,9 +609,18 @@ function ResearchControl({
     !write.busy &&
     !write.offline &&
     !write.held
-  return (
-    <WorkResearch key={props.conversationId} {...props} available={available} funded={CREATIVE_FLOW_RESEARCH_EXPLORE} />
-  )
+  return <WorkResearch key={props.conversationId} {...props} available={available} {...research} />
+}
+
+function useResearchAccess({ projectId, me, conversationId }: Props, addressed: boolean) {
+  const pilot = usePilot()
+  const local = LOCAL_WORK_RESEARCH && addressed && pilot?.grant?.kind === 'isolated'
+  if (local) return { funded: false, mayStart: () => pilot.current()?.kind === 'isolated' }
+  if (!CREATIVE_FLOW_RESEARCH_EXPLORE || !pilotConversation(pilot?.grant, projectId, me, conversationId)) return null
+  return {
+    funded: true,
+    mayStart: () => pilotConversation(pilot?.current(), projectId, me, conversationId),
+  }
 }
 
 const PASSAGE_RETRY_WORDS: Record<PassageRetryReadiness, string> = {
@@ -621,7 +677,7 @@ function ComposerRecipient({
     <WorkRecipient
       destination={workDestination(asks)}
       readiness={props.readiness}
-      teamOnly={addressed && (!SIMULATED_WORK_ASK || props.context.slot !== null)}
+      teamOnly={addressed && (!simulatedWork(props.identity) || props.context.slot !== null)}
       fixed={props.held !== null}
       online={!offline}
       checking={props.checking}
@@ -666,7 +722,8 @@ function MessageSurface({
         separateDraft={passage ? `${passageId}-draft` : undefined}
         next={next}
         onDraft={(text) => {
-          if (addressed && !SIMULATED_WORK_ASK && draft.trim() === '' && !props.held) props.onAskSophia(false)
+          if (addressed && !simulatedWork(props.identity) && draft.trim() === '' && !props.held)
+            props.onAskSophia(false)
           onDraft(text)
         }}
       >

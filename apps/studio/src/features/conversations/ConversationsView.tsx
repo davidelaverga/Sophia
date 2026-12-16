@@ -33,7 +33,7 @@ import { isAddressedWrite, type Held } from './held-write.ts'
 import { HeldRetryRefusal } from './HeldConversationRetry.tsx'
 import { HeldStartRetry, NewConversation } from './NewConversation.tsx'
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
-import { SIMULATED_WORK_ASK } from '../../app/native-resources.ts'
+import { simulatedWork } from '../../app/creative-flow-pilot.ts'
 import { ADDRESSED_CONVERSATION_INPUTS } from '../../app/vision.ts'
 import { WorkPassageQuestion } from './WorkPassageQuestion.tsx'
 import { ContextToggle, OpenConversation } from './OpenConversation.tsx'
@@ -129,7 +129,7 @@ const refusedRead = (read: { isError: boolean; error: unknown }) => read.isError
 
 /** The project's conversations, newest activity first, read again as the feed moves. */
 function useList(projectId: string, identity: Identity, cursor: string | undefined) {
-  const { change } = useTalk(projectId, accountOf(identity))
+  const { change } = useTalk(projectId, identity)
   const list = useQuery({
     queryKey: listKey(projectId, accountOf(identity)),
     // Where in this view's order the read set out: a withdrawal seen after it may be one it didn't know.
@@ -203,7 +203,7 @@ function useShown(
   identity: Identity,
   reader: { all: readonly ConversationSummary[]; more: boolean; readFrom: number; refused: boolean },
 ) {
-  const talk = useTalk(projectId, accountOf(identity))
+  const talk = useTalk(projectId, identity)
   // The list read itself refused: fenced from the render its answer comes in, and kept so before the browser paints,
   // until a list read set out since answers (PR #199 r4239350130).
   const { change } = talk
@@ -911,13 +911,13 @@ function useInAddress(
  * What is under way in each conversation, kept per project and account (talk-store.ts): its draft, its message on its
  * way or sent with no reply, the refusal that answered it, and since when Sophia was asked there.
  */
-function useTalk(projectId: string, name: string) {
-  const { kept, change, latest } = useKept(projectId, name)
+function useTalk(projectId: string, identity: Identity) {
+  const { kept, change, latest } = useKept(projectId, accountOf(identity))
   const of = (id: string) => ({
     /** Erased since (its reply, or a whole list without it): an answer that comes late keeps nothing of it. */
     gone: () => latest().erased[id] === true,
     draft: kept.drafts[id] ?? '',
-    askSophia: kept.asks[id] ?? !(SIMULATED_WORK_ASK && ADDRESSED_CONVERSATION_INPUTS),
+    askSophia: kept.asks[id] ?? !(simulatedWork(identity) && ADDRESSED_CONVERSATION_INPUTS),
     onAskSophia: (on: boolean) => change((k) => ({ ...k, asks: withEntry(k.asks, id, on) })),
     onDraft: (text: string) => change((k) => ({ ...k, drafts: withEntry(k.drafts, id, text) })),
     /** Clears a draft only if it still holds what was sent: words written since stay. */
