@@ -113,6 +113,8 @@ export function useCreativeFlowPilot(identity: Identity, projectId: string | nul
     queryFn: ({ signal }) =>
       scope ? readCreativeFlowPilot(identity.token, scope.projectId, scope.subject, signal) : null,
     enabled: checking && sameCredential,
+    // The dispatch guard reads the cache directly. Observe its inputs even when the stale flag stays false.
+    notifyOnChangeProps: ['data', 'dataUpdatedAt', 'fetchStatus', 'status', 'isStale'],
     staleTime: FRESH_FOR,
     gcTime: 0,
     retry: false,

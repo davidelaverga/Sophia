@@ -462,6 +462,55 @@ test('a structured pilot-disabled 404 keeps the original unanswered Ask for reco
   expect(api.outside).toEqual([])
 })
 
+test('a same-page focus refresh restores held Ask Retry without dispatching', async ({ context, page }) => {
+  const api = await fixture(context)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const words = 'Fictional held Finch draft'
+  const retry = page.getByRole('button', { name: 'Retry live OpenAI Ask' })
+  await page.goto(work(primary, conversation))
+  await draft(page).fill(words)
+  await ask(page).click()
+  await expect(retry).toBeEnabled()
+  const original = api.attempts[0]
+  expect(original?.key).toBeTruthy()
+
+  api.respond('missing')
+  const deniedScope = page.waitForResponse(
+    (response) => response.url().endsWith('/creative-flow-pilot') && response.status() === 404,
+  )
+  await retry.click()
+  await deniedScope
+  await expect(page.getByText(/^Not confirmed/)).toBeVisible()
+  await expect(retry).toHaveCount(0)
+  expect(api.attempts).toEqual([original, original])
+
+  api.respond('exact')
+  const release = api.pause()
+  const restoredScope = page.waitForResponse(
+    (response) => response.url().endsWith('/creative-flow-pilot') && response.status() === 200,
+  )
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin)
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await expect.poll(() => api.reads.length).toBe(3)
+  await expect(retry).toHaveCount(0)
+  expect(api.attempts).toEqual([original, original])
+  release()
+  const restored = await restoredScope
+  expect(restored.headers()['cache-control']).toBe('private, no-store')
+  expect(await restored.json()).toEqual(scopes.exact)
+  await expect(retry).toBeEnabled()
+  await expect(draft(page)).toHaveValue(words)
+  await draft(page).press('Enter')
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin)
+  expect(api.attempts).toEqual([original, original])
+
+  await retry.click()
+  await expect(draft(page)).toHaveValue('')
+  expect(api.attempts).toEqual([original, original, original])
+  expect(api.accepted.size).toBe(1)
+  expect(api.outside).toEqual([])
+})
+
 async function holdAskPreflight(page: Page, api: Awaited<ReturnType<typeof fixture>>, words: string) {
   await page.goto(work(primary, conversation))
   await draft(page).fill(words)
