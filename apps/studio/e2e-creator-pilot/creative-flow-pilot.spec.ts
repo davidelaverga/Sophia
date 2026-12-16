@@ -107,16 +107,17 @@ function nativeCatalog(route: Route) {
   })
 }
 
-function liveBinding(route: Route) {
+function liveBinding(route: Route, changed: boolean) {
+  const connected = changed ? '00000000-0000-4000-8000-000000000316' : resource
   return route.fulfill({
     json: {
       mode: 'live',
       projectId: primary,
-      selectionRevision: '1:0',
-      connectedResourceId: resource,
+      selectionRevision: changed ? '2:0' : '1:0',
+      connectedResourceId: connected,
       resources: [
         {
-          resourceId: resource,
+          resourceId: connected,
           provider: 'openai',
           organization: 'org_fictional',
           providerProject: 'proj_fictional',
@@ -147,12 +148,32 @@ function pilotResponse(route: Route, mode: Mode, subject: string, accessToken: s
   })
 }
 
-function liveAskReplay(route: Route, attempts: { key: string | undefined; body: string | null }[]) {
+function liveAskReplay(
+  route: Route,
+  attempts: { key: string | undefined; body: string | null }[],
+  accepted: Map<string, string | null>,
+  disabled: boolean,
+) {
   const request = route.request()
   expect(request.method()).toBe('POST')
   const attempt = { key: request.headers()['idempotency-key'], body: request.postData() }
   attempts.push(attempt)
-  if (attempts.length === 1) return route.abort()
+  if (disabled)
+    return route.fulfill({
+      status: 404,
+      json: {
+        code: 'not_found',
+        message: 'Creative Flow pilot unavailable',
+        retry: 'never',
+        requestId: '00000000-0000-4000-8000-000000000317',
+      },
+    })
+  if (!attempt.key) return route.fulfill({ status: 400 })
+  if (!accepted.has(attempt.key)) {
+    accepted.set(attempt.key, attempt.body)
+    return route.abort()
+  }
+  expect(attempt.body).toBe(accepted.get(attempt.key))
   const at = '2026-12-16T00:00:00.000Z'
   const id = '00000000-0000-4000-8000-000000000312'
   const replyId = '00000000-0000-4000-8000-000000000313'
@@ -197,7 +218,8 @@ function pausableRead() {
 
 async function fixture(context: BrowserContext, initial: Mode = 'exact', subject = actor) {
   const { user, accessToken, session } = sessionFor(subject)
-  let mode = initial
+  const state = { mode: initial, bindingChanged: false }
+  const accepted = new Map<string, string | null>()
   const pilotRead = pausableRead()
   const bindingRead = pausableRead()
   const reads: string[] = []
@@ -217,7 +239,7 @@ async function fixture(context: BrowserContext, initial: Mode = 'exact', subject
     if (pathname.endsWith('/creative-flow-pilot')) {
       reads.push(pathname)
       await pilotRead.wait()
-      return pilotResponse(route, mode, subject, accessToken)
+      return pilotResponse(route, state.mode, subject, accessToken)
     }
     if (pathname.endsWith('/native-resources')) {
       catalogReads.push(pathname)
@@ -226,9 +248,10 @@ async function fixture(context: BrowserContext, initial: Mode = 'exact', subject
     if (pathname.endsWith('/creative-flow-live-resources')) {
       creative.push(pathname)
       await bindingRead.wait()
-      return liveBinding(route)
+      return liveBinding(route, state.bindingChanged)
     }
-    if (pathname.endsWith('/creative-flow-live-ask')) return liveAskReplay(route, attempts)
+    if (pathname.endsWith('/creative-flow-live-ask'))
+      return liveAskReplay(route, attempts, accepted, state.mode === 'missing')
     if (pathname.startsWith('/api/')) {
       creative.push(pathname)
       return route.fulfill({ status: 404 })
@@ -241,9 +264,13 @@ async function fixture(context: BrowserContext, initial: Mode = 'exact', subject
     creative,
     catalogReads,
     attempts,
+    accepted,
     outside,
+    switchBinding: () => {
+      state.bindingChanged = true
+    },
     respond: (next: Mode) => {
-      mode = next
+      state.mode = next
     },
     pause: pilotRead.pause,
     pauseBinding: bindingRead.pause,
@@ -360,6 +387,78 @@ test('holds the original Ask through expiry, refused recheck and reload', async 
   await retry.click()
   await expect(draft(page)).toHaveValue('')
   expect(api.attempts).toEqual([api.attempts[0], api.attempts[0]])
+  expect(api.outside).toEqual([])
+})
+
+async function sendTeam(page: Page, words: string) {
+  await page.getByRole('radio', { name: 'Message team' }).check()
+  await draft(page).fill(words)
+  await page.getByRole('button', { name: 'Send to team' }).click()
+  await expect(draft(page)).toHaveValue('')
+  await expect(page.getByText(words, { exact: true })).toBeVisible()
+}
+
+test('a structured pilot-disabled 404 keeps the original unanswered Ask for recovery', async ({ context, page }) => {
+  const api = await fixture(context)
+  const words = 'Fictional held Finch draft'
+  const retry = page.getByRole('button', { name: 'Retry live OpenAI Ask' })
+  await page.goto(work(primary, conversation))
+  await draft(page).fill(words)
+  await ask(page).click()
+  await expect(retry).toBeEnabled()
+  const original = api.attempts[0]
+  expect(original?.key).toBeTruthy()
+  expect(api.accepted.size).toBe(1)
+
+  // Studio still holds a successful scope read when the server closes the pilot before receipt lookup.
+  api.respond('missing')
+  const refusal = page.waitForResponse(
+    (response) => response.url().endsWith('/creative-flow-live-ask') && response.status() === 404,
+  )
+  const scopeRefusal = page.waitForResponse(
+    (response) => response.url().endsWith('/creative-flow-pilot') && response.status() === 404,
+  )
+  await retry.click()
+  await refusal
+  await scopeRefusal
+  await expect(page.getByText(/^Not confirmed/)).toBeVisible()
+  await expect(retry).toHaveCount(0)
+  await deniedWork(page)
+  await expect(draft(page)).toHaveValue(words)
+  expect(api.attempts).toEqual([original, original])
+
+  await page.reload()
+  await expect(draft(page)).toHaveValue(words)
+  await expect(retry).toHaveCount(0)
+  await deniedWork(page)
+  expect(api.attempts).toHaveLength(2)
+  await page.goto(work(primary, otherConversation))
+  await sendTeam(page, 'Fictional team message while the pilot is disabled')
+  expect(api.attempts).toHaveLength(2)
+
+  api.respond('exact')
+  api.switchBinding()
+  await page.goto(work(primary, conversation))
+  const currentBinding = page.waitForResponse(
+    (response) => response.url().endsWith('/creative-flow-live-resources') && response.ok(),
+  )
+  await page.reload()
+  expect(await (await currentBinding).json()).toMatchObject({ selectionRevision: '2:0' })
+  await expect(retry).toBeEnabled()
+  const receipt = page.waitForResponse(
+    (response) => response.url().endsWith('/creative-flow-live-ask') && response.status() === 202,
+  )
+  await retry.click()
+  expect(await (await receipt).json()).toMatchObject({
+    message: { id: '00000000-0000-4000-8000-000000000312', text: words },
+    reply: { id: '00000000-0000-4000-8000-000000000313' },
+  })
+  await expect(draft(page)).toHaveValue('')
+  expect(api.attempts).toEqual([original, original, original])
+  expect(api.accepted.size).toBe(1)
+
+  await sendTeam(page, 'Fictional ordinary team message after recovery')
+  expect(api.attempts).toHaveLength(3)
   expect(api.outside).toEqual([])
 })
 

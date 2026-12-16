@@ -129,7 +129,12 @@ export function useCreativeFlowPilot(identity: Identity, projectId: string | nul
   }
   // Subscribe to stale time as well as the result so an expired receipt disappears even if polling was delayed.
   const grant = read.isStale && !local ? null : current()
-  return { grant, current, capture: () => leaseFor(client, key, current) }
+  return {
+    grant,
+    current,
+    capture: () => leaseFor(client, key, current),
+    recheck: () => void client.invalidateQueries({ queryKey: key, exact: true }),
+  }
 }
 
 export const CreativeFlowPilot = createContext<ReturnType<typeof useCreativeFlowPilot> | null>(null)

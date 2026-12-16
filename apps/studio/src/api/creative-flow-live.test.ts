@@ -198,3 +198,30 @@ test('a refused recovery cannot settle an earlier unanswered Ask', async (t) => 
   })
   assert.equal(fetcher.mock.callCount(), 1)
 })
+
+test('a structured pilot-disabled 404 cannot settle an earlier Ask, but is definitive for a fresh Ask', async (t) => {
+  const fetcher = t.mock.method(globalThis, 'fetch', (_url: RequestInfo | URL, init?: RequestInit) =>
+    Promise.resolve(
+      init?.method === 'GET'
+        ? Response.json(view)
+        : Response.json(
+            {
+              code: 'not_found',
+              message: 'Creative Flow pilot unavailable',
+              retry: 'never',
+              requestId: '00000000-0000-4000-8000-000000000317',
+            },
+            { status: 404 },
+          ),
+    ),
+  )
+  await assert.rejects(sendLiveAsk(scope, thread, 'original-key', { text: question, selection, held: true }), {
+    code: 'projection_unavailable',
+  })
+  await assert.rejects(sendLiveAsk(scope, thread, 'fresh-key', { text: question, selection }), {
+    status: 404,
+    code: 'not_found',
+    retry: 'never',
+  })
+  assert.equal(fetcher.mock.callCount(), 3)
+})

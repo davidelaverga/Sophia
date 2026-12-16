@@ -3,7 +3,7 @@ import { type KeyboardEvent, type ReactNode, type RefObject, useId, useLayoutEff
 import type { WorkspaceActionReadinessV1 } from '@sophia/contracts'
 import { Icon, isQuestion, NextAskHint, nextAskKey, questionKey } from '@sophia/ui'
 import { ApiError } from '../../api/client.ts'
-import { LiveAskRefusal } from '../../api/creative-flow-live.ts'
+import { LiveAskRecoveryScopeUnavailable, LiveAskRefusal } from '../../api/creative-flow-live.ts'
 import { sendConversationMessage, type MessageAsk, type MessageSent } from '../../api/conversations.ts'
 import { pilotConversation, simulatedWork, usePilot } from '../../app/creative-flow-pilot.ts'
 import { accountOf } from '../../app/auth-callback.ts'
@@ -195,7 +195,9 @@ function useLiveMessage(props: Props, write: ReturnType<typeof useMessageReceipt
   const scope = liveScope(props)
   const { checking, prepare } = usePrepareLiveAsk(scope, props.conversationId, props.canSend)
   const client = useQueryClient()
+  const pilot = usePilot()
   const refresh = (error: unknown): never => {
+    if (error instanceof LiveAskRecoveryScopeUnavailable) pilot?.recheck()
     void client.invalidateQueries({ queryKey: liveSelectionKey(scope), exact: true })
     props.onCheck()
     throw error

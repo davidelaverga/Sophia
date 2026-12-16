@@ -103,6 +103,20 @@ interface LiveAskIntent {
 const heldUnavailable = () =>
   new LiveAskRefusal(503, 'projection_unavailable', 'Live Work access couldn’t be confirmed.')
 
+export class LiveAskRecoveryScopeUnavailable extends LiveAskRefusal {
+  constructor() {
+    super(503, 'projection_unavailable', 'Live Work access couldn’t be confirmed.')
+  }
+}
+
+function recoveryRefusal(error: ApiError) {
+  if (error.status === 401 || error.status === 403) return heldUnavailable()
+  // The disabled pilot returns this structured refusal before looking up the original receipt.
+  if (error.status === 404 && error.code === 'not_found' && error.retry === 'never' && !error.unstructuredHttp)
+    return new LiveAskRecoveryScopeUnavailable()
+  return null
+}
+
 function checkDispatch({ held, signal, mayDispatch }: LiveAskIntent) {
   if (!signal?.aborted && mayDispatch?.() !== false) return
   // Only the signed endpoint can settle an earlier unanswered write.
@@ -176,7 +190,8 @@ async function dispatchLiveAsk(scope: LiveResourceScope, conversationId: string,
     )
   } catch (error: unknown) {
     if (!(error instanceof ApiError)) throw error
-    if (intent.held && (error.status === 401 || error.status === 403)) throw heldUnavailable()
+    const unavailable = intent.held ? recoveryRefusal(error) : null
+    if (unavailable) throw unavailable
     if (error.code === 'stale_revision') throw changed()
     throw new LiveAskRefusal(
       error.status,
