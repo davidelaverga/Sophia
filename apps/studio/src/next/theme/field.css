@@ -1,0 +1,276 @@
+/* The Violet pilot's field and cards (docs: 02_DESIGN_DIRECTION §4, §6). Hand-written; every colour, radius, shadow,
+   blur, type size, duration and easing is a generated `--vn-` property (violet.css). Only layout numbers live here.
+
+   Recorded decision (VP-01 adverse check): the pilot root keeps its own light ground whatever appearance the Studio
+   has chosen (`data-theme` on the page root). Its text pairs are measured on this ground, so a dark Studio does not
+   change them. Sophia's light is the Studio's own and follows the page root, not this one (SophiaLight reads it), so
+   under a dark Studio the light is drawn as in the room, on the light field. */
+[data-next] {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  overflow-x: clip;
+  color-scheme: light;
+  color: var(--vn-color-ink-primary);
+  font-family: var(--vn-font-family);
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+  /* The atmosphere: the base colour is the opaque ground the contrast checks measure; over it a warm bloom top left,
+     a violet bloom rising from the bottom edge, and the far edge deepening towards the bottom right. */
+  background-color: var(--vn-color-atmosphere-base);
+  background-image:
+    radial-gradient(60% 45% at 0% 0%, var(--vn-color-atmosphere-bloom-warm), transparent),
+    radial-gradient(70% 40% at 50% 100%, var(--vn-color-atmosphere-bloom-violet), transparent),
+    linear-gradient(160deg, transparent 45%, var(--vn-color-atmosphere-deep));
+}
+[data-next] *,
+[data-next] *::before,
+[data-next] *::after {
+  box-sizing: border-box;
+}
+[data-next] :is(h1, h2, p) {
+  margin: 0;
+  color: inherit;
+  font-weight: var(--vn-font-weight-regular);
+}
+[data-next] .vn-light {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 340px;
+  z-index: 0;
+}
+[data-next] .vn-page {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 288px 24px 48px;
+}
+[data-next] .vn-note {
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vn-candidates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  width: 100%;
+}
+[data-next] .vn-candidate {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+[data-next] .vn-candidate-title {
+  font-size: var(--vn-type-focus-title-size);
+  line-height: var(--vn-type-focus-title-line);
+  font-weight: var(--vn-type-focus-title-weight);
+}
+
+/* A card: one finished sentence, its scope line, up to two tiles, up to two pills. */
+[data-next] .vn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--vn-color-card-hairline);
+  border-radius: var(--vn-radius-card);
+  background: var(--vn-color-card-surface);
+  -webkit-backdrop-filter: blur(var(--vn-blur-card));
+  backdrop-filter: blur(var(--vn-blur-card));
+  box-shadow: var(--vn-shadow-card);
+  animation: vn-card-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) both;
+}
+[data-next] .vn-sentence {
+  display: flex;
+  gap: 10px;
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+}
+[data-next] .vn-sentence strong {
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vn-icon {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-violet-halo);
+}
+[data-next] .vn-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding-left: 18px;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  color: var(--vn-color-ink-secondary);
+}
+/* A state is a word first and a colour second. */
+[data-next] .vn-state {
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vn-state[data-state='ok'] {
+  color: var(--vn-color-state-ok);
+}
+[data-next] .vn-state[data-state='wait'] {
+  color: var(--vn-color-state-wait);
+}
+[data-next] .vn-state[data-state='stop'] {
+  color: var(--vn-color-state-stop);
+}
+[data-next] .vn-sim {
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+}
+[data-next] .vn-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+[data-next] .vn-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-card-tile);
+}
+[data-next] .vn-tile-label {
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vn-tile-value {
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vn-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* Pills: full radius, at least the touch size on every pointer, a visible boundary on the secondary kinds. */
+[data-next] .vn-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--vn-size-touch-min);
+  padding: 0 18px;
+  border: 1px solid var(--vn-color-ink-secondary);
+  border-radius: var(--vn-radius-pill);
+  background: transparent;
+  color: var(--vn-color-ink-primary);
+  font: inherit;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  font-weight: var(--vn-font-weight-emphasis);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    box-shadow var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+[data-next] .vn-pill:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+[data-next] .vn-pill[data-kind='primary'] {
+  border-color: transparent;
+}
+/* The one difference between the candidates: the primary pill's ground and its words. */
+[data-next] [data-candidate='a'] .vn-pill[data-kind='primary'] {
+  background: var(--vn-candidate-primary-pill-a-ink);
+  color: var(--vn-color-ink-on-ink);
+}
+[data-next] [data-candidate='b'] .vn-pill[data-kind='primary'] {
+  background: var(--vn-candidate-primary-pill-b-violet);
+  color: var(--vn-color-violet-on-violet);
+}
+
+/* The Room entrance (the only control with the halo's glow at rest) and the composer (not a control yet). */
+[data-next] .vn-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+[data-next] .vn-room {
+  min-width: 260px;
+  border-color: var(--vn-color-violet-halo);
+  background: var(--vn-color-card-surface);
+  color: var(--vn-color-violet-text);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--vn-color-violet-halo) 40%, transparent);
+}
+[data-next] .vn-composer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 520px;
+  min-height: var(--vn-size-touch-min);
+  padding: 0 18px;
+  border: 1px solid var(--vn-color-ink-secondary);
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-card-surface);
+  -webkit-backdrop-filter: blur(var(--vn-blur-card));
+  backdrop-filter: blur(var(--vn-blur-card));
+  box-shadow: var(--vn-shadow-card);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  color: var(--vn-color-ink-secondary);
+}
+
+@keyframes vn-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes vn-card-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (hover: hover) {
+  [data-next] .vn-pill[data-kind='primary']:hover {
+    box-shadow: var(--vn-shadow-card);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next] .vn-card {
+    animation: vn-card-fade var(--vn-motion-duration-reduced) var(--vn-motion-easing-settle) both;
+  }
+}
+@media (max-width: 760px) {
+  [data-next] .vn-candidates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-next] .vn-page {
+    padding-inline: 16px;
+  }
+  [data-next] .vn-room {
+    width: 100%;
+  }
+}
