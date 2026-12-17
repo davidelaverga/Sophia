@@ -11,7 +11,10 @@
     "typecheck": "tsc --noEmit -p .",
     "test:browser": "playwright test",
     "brand:assets": "node scripts/brand-assets.mjs",
-    "violet:tokens": "node scripts/violet-tokens.mjs"
+    "violet:tokens": "node scripts/violet-tokens.mjs",
+    "storybook": "storybook dev -p 6006 --host 127.0.0.1",
+    "build-storybook": "storybook build -o node_modules/.cache/storybook-static",
+    "test:stories": "vitest run --config .storybook/vitest.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.0",
@@ -34,9 +37,16 @@
     "@playwright/test": "1.63.0",
     "@sophia/contracts": "workspace:*",
     "@sophia/coordination": "workspace:*",
+    "@storybook/addon-a11y": "11.0.6",
+    "@storybook/addon-vitest": "11.0.6",
+    "@storybook/react-vite": "11.0.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.1",
-    "vite": "8.3.1"
+    "@vitest/browser": "5.1.2",
+    "@vitest/browser-playwright": "5.1.2",
+    "storybook": "11.0.6",
+    "vite": "8.3.1",
+    "vitest": "5.1.2"
   }
 }
