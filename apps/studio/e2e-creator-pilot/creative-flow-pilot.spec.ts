@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
+import { wireList } from '../fixtures/conversation-wire.ts'
 import { mission } from '../fixtures/data.ts'
 
 const origin = 'http://127.0.0.1:5186'
@@ -1208,5 +1209,213 @@ test('a signed full-transfer review keeps its own draft and defers evidence duri
   await expect(page.getByLabel('Retained evidence ID')).toHaveValue(resource)
   expect(traffic.every((method) => method === 'GET')).toBe(true)
   expect(api.creative).toEqual([])
+  expect(api.outside).toEqual([])
+})
+
+const questionPage = '/interactive-work-question.html'
+const questionText = 'Fictional held Finch draft'
+const openQuestion = (page: Page) => page.getByRole('button', { name: 'Ask Sophia about B1 in Work' })
+const question = (page: Page) => page.getByRole('textbox', { name: 'Your question' })
+const retryQuestion = (page: Page) => page.getByRole('button', { name: 'Retry Send' })
+const freshQuestion = (page: Page) => page.getByRole('button', { name: 'Send question' })
+const questionHold = (page: Page) =>
+  page.evaluate(() =>
+    Object.keys(sessionStorage).filter(
+      (key) => key.startsWith('sophia.held.v1:') && key.includes('interactive-work-question'),
+    ),
+  )
+
+async function workQuestionFixture(context: BrowserContext) {
+  const api = await fixture(context)
+  const posts: { key: string | undefined; body: string | null; path: string }[] = []
+  const accepted = new Map<string, string | null>()
+  let status: 403 | 404 | undefined
+  await context.route(
+    (url) => url.pathname === `/api/v1/projects/${primary}/conversations`,
+    (route) =>
+      route.fulfill({
+        json: wireList(
+          [
+            {
+              id: conversation,
+              title: 'Fictional Work',
+              summary: null,
+              lastAt: '2026-12-16T00:00:00.000Z',
+              contributors: [],
+              sophia: true,
+              openQuestions: 0,
+              output: null,
+            },
+          ],
+          {},
+          { lastShown: false, viewer: false, admin: false },
+        ),
+      }),
+  )
+  await context.route(
+    (url) => url.pathname.endsWith('/work-question'),
+    (route) => {
+      const req = route.request()
+      if (req.method() === 'GET') return route.fulfill({ json: { available: true } })
+      posts.push({ key: req.headers()['idempotency-key'], body: req.postData(), path: new URL(req.url()).pathname })
+      if (!status) return liveAskReplay(route, [], accepted, false)
+      api.respond(status === 403 ? 'denied' : 'missing')
+      return route.fulfill({
+        status,
+        json: {
+          code: status === 403 ? 'forbidden' : 'not_found',
+          message: 'Creative Flow pilot unavailable',
+          retry: 'never',
+          requestId: '00000000-0000-4000-8000-000000000431',
+        },
+      })
+    },
+  )
+  return {
+    api,
+    posts,
+    accepted,
+    refuse: (next?: 403 | 404) => {
+      status = next
+    },
+  }
+}
+
+async function startWorkQuestion(page: Page) {
+  await page.goto(questionPage)
+  await openQuestion(page).click()
+  await page.getByLabel('Existing Work conversation').selectOption(conversation)
+  await question(page).fill(questionText)
+  await freshQuestion(page).click()
+}
+
+for (const status of [403, 404] as const) {
+  test(`an unanswered interactive Work question keeps its key after pilot ${status}`, async ({ page, context }) => {
+    const { api, posts, accepted, refuse } = await workQuestionFixture(context)
+    await startWorkQuestion(page)
+    await expect(retryQuestion(page)).toBeEnabled()
+    const original = posts[0]
+    expect(original?.key).toBeTruthy()
+    expect(accepted.size).toBe(1)
+
+    refuse(status)
+    await retryQuestion(page).click()
+    await expect.poll(() => posts.length).toBe(2)
+    await expect.soft(openQuestion(page)).toHaveCount(0, { timeout: 1_500 })
+    await expect
+      .poll(async () => {
+        const [address] = await questionHold(page)
+        if (!address) return null
+        return page.evaluate((key) => {
+          const saved: unknown = JSON.parse(sessionStorage.getItem(key) ?? 'null')
+          return saved
+        }, address)
+      })
+      .toMatchObject({ key: original?.key, sending: false })
+    expect(posts).toEqual([original, original])
+
+    refuse()
+    api.respond('exact')
+    await page.reload()
+    await openQuestion(page).click()
+    await expect(question(page)).toHaveValue(questionText)
+    await expect(retryQuestion(page)).toBeEnabled()
+    expect(posts).toEqual([original, original])
+    await retryQuestion(page).click()
+    await expect.poll(() => questionHold(page)).toEqual([])
+    expect(posts).toEqual([original, original, original])
+    expect(accepted.size).toBe(1)
+    expect(api.outside).toEqual([])
+  })
+}
+
+async function refreshQuestionGrant(page: Page, api: Awaited<ReturnType<typeof fixture>>, mode: Mode) {
+  const response = page.waitForResponse((reply) => reply.url().endsWith('/creative-flow-pilot'))
+  api.respond(mode)
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await response
+}
+
+async function switchQuestionAccount(page: Page, session: string) {
+  await page.evaluate((value) => localStorage.setItem('sb-127-auth-token', value), session)
+  await page.goto(questionPage)
+  await openQuestion(page).click()
+}
+
+async function keepLaterQuestionEdit(page: Page, text: string) {
+  const [held] = await questionHold(page)
+  expect(held).toBeTruthy()
+  await page.evaluate(
+    ({ address, words }) => {
+      const draftKey = address?.replace('sophia.held.v1:', 'sophia.drafts.v1:')
+      const saved: unknown = draftKey ? JSON.parse(sessionStorage.getItem(draftKey) ?? 'null') : null
+      if (!draftKey || typeof saved !== 'object' || saved === null) throw new Error('Expected the original test draft')
+      sessionStorage.setItem(draftKey, JSON.stringify({ ...saved, text: words, editId: crypto.randomUUID() }))
+    },
+    { address: held, words: text },
+  )
+}
+
+test('interactive Work question recovery stays bound to its destination, revision and account', async ({
+  page,
+  context,
+}) => {
+  const { api, posts, accepted } = await workQuestionFixture(context)
+  await startWorkQuestion(page)
+  await expect(retryQuestion(page)).toBeEnabled()
+  const original = posts[0]
+  const originalSession = await page.evaluate(() => localStorage.getItem('sb-127-auth-token'))
+  if (!originalSession) throw new Error('Expected the original fictional session')
+  const later = 'Fictional later edit in the original viewed revision'
+  await keepLaterQuestionEdit(page, later)
+
+  await refreshQuestionGrant(page, api, 'alternateConversation')
+  await expect(retryQuestion(page)).toBeDisabled()
+  await refreshQuestionGrant(page, api, 'exact')
+  await expect(retryQuestion(page)).toBeEnabled()
+  expect(posts).toEqual([original])
+
+  await page.goto(`${questionPage}?revision=other`)
+  await openQuestion(page).click()
+  await expect(question(page)).toHaveValue('')
+  await expect(retryQuestion(page)).toHaveCount(0)
+
+  const otherSession = sessionFor(outsider)
+  await context.route('**/creative-flow-pilot', (route) =>
+    route.request().headers().authorization === `Bearer ${otherSession.accessToken}`
+      ? route.fulfill({
+          headers: { 'cache-control': 'private, no-store' },
+          json: { ...scopes.exact, actorId: outsider },
+        })
+      : route.fallback(),
+  )
+  await switchQuestionAccount(page, JSON.stringify(otherSession.session))
+  await expect(question(page)).toHaveValue('')
+  await expect(retryQuestion(page)).toHaveCount(0)
+  expect(posts).toEqual([original])
+
+  await switchQuestionAccount(page, originalSession)
+  await expect(question(page)).toHaveValue(questionText)
+  await retryQuestion(page).click()
+  await expect.poll(() => questionHold(page)).toEqual([])
+  await expect(question(page)).toHaveValue(later)
+  expect(posts).toEqual([original, original])
+  expect(accepted.size).toBe(1)
+  expect(api.outside).toEqual([])
+})
+
+test('a fresh interactive Work question refusal clears its key and keeps its unsent draft', async ({
+  context,
+  page,
+}) => {
+  const { api, posts, accepted, refuse } = await workQuestionFixture(context)
+  refuse(403)
+  await startWorkQuestion(page)
+  await expect(page.getByRole('alert')).toHaveText(/Work didn’t accept the question/)
+  await expect(retryQuestion(page)).toHaveCount(0)
+  await expect(question(page)).toHaveValue(questionText)
+  expect(await questionHold(page)).toEqual([])
+  expect(posts).toHaveLength(1)
+  expect(accepted.size).toBe(0)
   expect(api.outside).toEqual([])
 })

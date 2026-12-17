@@ -176,22 +176,42 @@ interface SheetProps extends Props {
   onSent: (conversationId: string) => void
 }
 
+function pilotReceiptUnavailable(error: unknown): error is ApiError {
+  if (!(error instanceof ApiError)) return false
+  if (error.status === 401 || error.status === 403) return true
+  return error.status === 404 && error.code === 'not_found' && error.retry === 'never' && !error.unstructuredHttp
+}
+
 async function postQuestion(
-  scope: Props['scope'],
-  at: HeldAt,
+  { scope, at, destinationCurrent, mayAct }: SheetProps,
   delivery: QuestionDelivery | null,
   key: string,
-  onRefusal: (ask: Question) => void,
+  {
+    recovering,
+    recheckPilot,
+    onRefusal,
+  }: {
+    recovering: boolean
+    recheckPilot: (() => void) | undefined
+    onRefusal: (ask: Question) => void
+  },
 ) {
   if (!delivery || delivery.key !== key || !ownsWorkQuestion(at, delivery))
     throw new ApiError(0, 'work_question_not_held', 'This tab couldn’t keep the Work question', 'never')
   const body = delivery.ask
+  const mayRenew = () => mayAct() && destinationCurrent(body.conversationId)
   const received = await callApi(
     questionPath(scope),
-    { token: scope.token, key, body },
+    { token: scope.token, key, body, ...(recheckPilot && { mayRenew }) },
     parseConversationMessageSent,
   ).catch((error: unknown) => {
-    if (isWorkAddressRefusal(error) && ownsWorkQuestion(at, delivery)) onRefusal(body)
+    if (!ownsWorkQuestion(at, delivery)) throw error
+    // A pilot refusal can arrive before receipt lookup and cannot settle an earlier unanswered question.
+    if (recovering && recheckPilot && pilotReceiptUnavailable(error)) {
+      recheckPilot()
+      throw new ApiError(error.status, error.code, error.message, 'same_admission_key', { cause: error })
+    }
+    if (isWorkAddressRefusal(error)) onRefusal(body)
     throw error
   })
   if (received.sophia !== 'asked' || !received.reply || received.message.text !== body.text)
@@ -218,11 +238,13 @@ async function checkBeforeSend(
 }
 
 function useQuestionWrite(
-  { at, scope }: SheetProps,
+  props: SheetProps,
   current: () => boolean,
   onPage: () => boolean,
   onRefusal: (ask: Question) => void,
 ) {
+  const { at, scope } = props
+  const pilot = usePilot()
   const delivery = useRef<QuestionDelivery | null>(null)
   const settled = useRef(false)
   const [held, setHeld] = useState<Held<Question> | null>(() => restoredWorkQuestion(at, scope.manifestSha256))
@@ -244,7 +266,12 @@ function useQuestionWrite(
       settled.current = next === null
       if (onPage()) setHeld(next)
     },
-    (key) => postQuestion(scope, at, delivery.current, key, onRefusal),
+    (key) =>
+      postQuestion(props, delivery.current, key, {
+        recovering: held !== null,
+        recheckPilot: pilot?.grant?.kind === 'signed' ? pilot.recheck : undefined,
+        onRefusal,
+      }),
     {
       words: refusal,
       onWords: say,
