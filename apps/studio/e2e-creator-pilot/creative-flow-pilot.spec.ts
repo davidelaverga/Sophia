@@ -1419,3 +1419,116 @@ test('a fresh interactive Work question refusal clears its key and keeps its uns
   expect(accepted.size).toBe(0)
   expect(api.outside).toEqual([])
 })
+
+async function pauseQuestionReply(page: Page) {
+  const arrived = Promise.withResolvers<void>()
+  const pending = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.pathname.endsWith('/work-question'),
+    async (route) => {
+      if (route.request().method() === 'POST') {
+        arrived.resolve()
+        await pending.promise
+      }
+      await route.fallback()
+    },
+  )
+  return { arrived: arrived.promise, release: pending.resolve }
+}
+
+async function reopenPendingQuestion(page: Page, api: Awaited<ReturnType<typeof fixture>>, by: 'close' | 'refresh') {
+  if (by === 'close') {
+    await question(page).press('Escape')
+    await expect(question(page)).toHaveCount(0)
+    await openQuestion(page).click()
+  } else {
+    const resume = api.pause()
+    const grant = page.waitForResponse((response) => response.url().endsWith('/creative-flow-pilot'))
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+    await expect(question(page)).toHaveCount(0)
+    resume()
+    await grant
+  }
+  await expect(question(page)).toHaveValue(questionText)
+}
+
+for (const by of ['close', 'refresh'] as const) {
+  for (const result of ['receipt', 'refusal'] as const) {
+    test(`an interactive Work question settles after sheet ${by} with a delayed ${result}`, async ({
+      page,
+      context,
+    }) => {
+      const { api, posts, accepted, refuse } = await workQuestionFixture(context)
+      if (result === 'receipt') {
+        await startWorkQuestion(page)
+        await expect(retryQuestion(page)).toBeEnabled()
+      } else {
+        refuse(403)
+      }
+      const pending = await pauseQuestionReply(page)
+      if (result === 'receipt') await retryQuestion(page).click()
+      else await startWorkQuestion(page)
+      await pending.arrived
+
+      await reopenPendingQuestion(page, api, by)
+      await expect.soft(retryQuestion(page)).toHaveCount(0, { timeout: 1_000 })
+      await expect.soft(page.getByRole('button', { name: 'Checking and sending…' })).toBeDisabled({ timeout: 1_000 })
+      const later = by === 'refresh' ? 'Fictional later edit while the Work question response is pending' : undefined
+      if (later) await keepLaterQuestionEdit(page, later)
+      const reply = page.waitForResponse(
+        (response) => response.url().endsWith('/work-question') && response.request().method() === 'POST',
+      )
+      pending.release()
+      expect((await reply).status()).toBe(result === 'receipt' ? 202 : 403)
+
+      await expect.poll(() => questionHold(page)).toEqual([])
+      await expect(retryQuestion(page)).toHaveCount(0)
+      await expect(question(page)).toHaveValue(later ?? (result === 'receipt' ? '' : questionText))
+      await expect(question(page)).toBeEditable()
+      if (result === 'refusal') await expect(page.getByRole('alert')).toHaveText(/Work didn’t accept the question/)
+      expect(posts).toEqual(result === 'receipt' ? [posts[0], posts[0]] : [posts[0]])
+      expect(accepted.size).toBe(result === 'receipt' ? 1 : 0)
+      expect(api.outside).toEqual([])
+    })
+  }
+}
+
+test('reloading during an interactive Work question POST permits explicit original-key recovery', async ({
+  page,
+  context,
+}) => {
+  const { api, posts, accepted } = await workQuestionFixture(context)
+  const recorded = Promise.withResolvers<(typeof posts)[number]>()
+  const dropReply = Promise.withResolvers<void>()
+  let intercepted = false
+  await page.route(
+    (url) => url.pathname.endsWith('/work-question'),
+    async (route) => {
+      const request = route.request()
+      if (request.method() !== 'POST' || intercepted) return route.fallback()
+      intercepted = true
+      const key = request.headers()['idempotency-key']
+      if (!key) throw new Error('Expected the original Work question key')
+      const body = request.postData()
+      accepted.set(key, body)
+      recorded.resolve({ key, body, path: new URL(request.url()).pathname })
+      await dropReply.promise
+      return route.abort()
+    },
+  )
+  await startWorkQuestion(page)
+  const original = await recorded.promise
+  await expect(page.getByRole('button', { name: 'Checking and sending…' })).toBeDisabled()
+  await page.reload()
+  dropReply.resolve()
+  await openQuestion(page).click()
+  await expect(question(page)).toHaveValue(questionText)
+  await expect(retryQuestion(page)).toBeEnabled()
+  expect(posts).toEqual([])
+
+  await retryQuestion(page).click()
+  await expect.poll(() => questionHold(page)).toEqual([])
+  expect(posts).toEqual([original])
+  expect(accepted.size).toBe(1)
+  expect(api.outside).toEqual([])
+})
