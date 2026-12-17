@@ -94,6 +94,26 @@ async function onFieldContrast(page: Page): Promise<{ words: string; ratio: numb
   }))
 }
 
+/** A fixed start for the page's clock, so Sophia's light is measured on the same frame every run. */
+const CLOCK_START = new Date('2026-12-16T09:00:00Z').getTime()
+
+/**
+ * Holds Sophia's light still before a pixel measurement: its engine runs on the page's clock, which is moved to a fixed
+ * time and paused there, and looping CSS animations are paused at their start. Without this the screenshot catches
+ * the light at whatever frame it is on, and the darkest or lightest pixel behind a word changes from run to run.
+ * Call `page.clock.install({ time: CLOCK_START })` before opening the page.
+ */
+async function holdStill(page: Page) {
+  await page.clock.pauseAt(CLOCK_START + 5_000)
+  await page.evaluate(() => {
+    for (const a of document.getAnimations()) {
+      if (a.effect?.getTiming().iterations !== Infinity) continue
+      a.pause()
+      a.currentTime = 0
+    }
+  })
+}
+
 /** What still moves under the field: running transform animations, and transitions that could carry a transform. */
 const movingUnderField = (page: Page) =>
   page.evaluate(() => {
@@ -118,12 +138,14 @@ test('next look · every text in the cards, the pills and the composer reaches 4
 test('next look · words straight on the field reach 4.5:1 over the pixels really drawn, in both appearances', async ({
   page,
 }) => {
+  await page.clock.install({ time: CLOCK_START })
   for (const theme of ['light', 'dark']) {
     await open(page, `?theme=${theme}`)
     await page.evaluate(() => {
       const arriving = document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity)
       return Promise.all(arriving.map((a) => a.finished.catch(() => null)))
     })
+    await holdStill(page)
     const seen = await onFieldContrast(page)
     expect(seen.map((s) => s.words)).toEqual([
       'Simulated · fictional Finch content, no account',
