@@ -12,7 +12,8 @@ import {
   type Timers,
 } from './port.ts'
 
-const choices = ['reply:1', 'decision:2', 'approval-wanted:3']
+// Offered in the rules order, as callers offer them: the rules adapter answers the first.
+const choices = ['approval-wanted:3', 'decision:2', 'reply:1']
 const q: Question = { type: 'choice', id: 'q', prompt: 'Which first?', choices }
 const RULES_PICK = { type: 'choice', choice: 'approval-wanted:3' }
 
@@ -217,6 +218,24 @@ describe('guarded: fallback to the rules order, logged', () => {
     const silent = setup(answering(decision(answer, null)), { minConfidence: 0.5 })
     assert.deepEqual((await run(silent.port)).answers['q'], answer)
   })
+  it('falls back on a stated confidence that is not a number from 0 to 1', async () => {
+    const answer = { type: 'choice', choice: 'reply:1' }
+    for (const bad of ['0.1', 1.5, -0.1, Number.NaN]) {
+      const { port } = setup(answering(decision(answer, bad as number)))
+      const d = await run(port)
+      assert.deepEqual(d.answers['q'], RULES_PICK)
+      assert.equal(d.confidence['q'], null)
+      assert.equal(port.log()[0]?.reason, 'invalid-answer')
+    }
+  })
+  it('names the adapter from the options when its decision does not, and drops a malformed token count', async () => {
+    const bare = { answers: { q: { type: 'choice', choice: 'reply:1' } }, confidence: { q: null }, inputTokens: 'many' }
+    const { port } = setup(answering(bare as unknown as Decision), { name: 'unnamed-model' })
+    const d = await run(port)
+    assert.equal(d.adapter, 'unnamed-model')
+    assert.equal(d.inputTokens, null)
+    assert.equal(port.log()[0]?.adapter, 'unnamed-model')
+  })
   it('falls back when the caller has already aborted, without calling the adapter', async () => {
     let called = false
     const { port } = setup({
@@ -387,6 +406,19 @@ describe('guarded: the log', () => {
     assert.notEqual(port.log(), port.log())
     assert.deepEqual(port.log(), port.log())
   })
+  it('cannot be rewritten through the answers it returned, or by the adapter changing its own decision later', async () => {
+    const given = decision({ type: 'choice', choice: 'reply:1' })
+    const { port } = setup(answering(given))
+    const d = await run(port)
+    assert.throws(() => {
+      ;(d.answers['q'] as { choice: string }).choice = 'x'
+    }, TypeError)
+    ;(given.answers['q'] as { choice: string }).choice = 'y'
+    assert.deepEqual(port.log()[0]?.answers['q'], { type: 'choice', choice: 'reply:1' })
+    assert.throws(() => {
+      ;(port.log()[0] as { fellBack: boolean }).fellBack = true
+    }, TypeError)
+  })
 })
 
 describe('guarded: the context', () => {
@@ -412,7 +444,14 @@ describe('guarded: the context', () => {
     const { port } = setup(answering(decision({ type: 'choice', choice: 'reply:1' })))
     const nested = { note: ['a long message could hide in here'] } as unknown as Record<string, string>
     await assert.rejects(run(port, [q], nested), { code: 'context-value-not-primitive', key: 'note' })
-    await assert.rejects(run(port, [q], { ['k'.repeat(41)]: 1 }), { code: 'context-key-too-long' })
+    const longKey = 'Hi Sam, the contract terms are attached for review'
+    await assert.rejects(run(port, [q], { [longKey]: 1 }), (err: unknown) => {
+      assert.ok(err instanceof ContextError)
+      assert.equal(err.code, 'context-key-too-long')
+      assert.equal(err.key, '*')
+      assert.equal(err.message.includes('Hi Sam'), false) // never the text of the key
+      return true
+    })
     assert.equal(port.log().length, 0)
   })
   it('rejects more than 16 entries, so a message cannot be split across many short ones', async () => {

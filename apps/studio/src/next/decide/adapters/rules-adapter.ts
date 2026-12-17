@@ -1,6 +1,8 @@
-// The rules as a decide port: deterministic, no clock, no network. It answers `choice` questions by the default kind
-// order of 04 §4 rule 3; a choice names a candidate id (`${kind}:${recordId}`) or a bare kind. Ties keep the order the
-// choices were offered in. It has no opinion on predicates or scores and says so by throwing.
+// The rules as a decide port: deterministic, no clock, no network. A choice names a candidate id (`${kind}:${recordId}`)
+// or a bare kind. Candidate ids are offered in the rules order (`orderCandidates`, which alone knows expiry and rule 1),
+// so the first offered is the rules' answer and "the rules order stands" on a fallback (04 §5). Bare kinds, or a mix,
+// are ranked by the default kind order of 04 §4 rule 3, ties in the order offered. It has no opinion on predicates or
+// scores and says so by throwing.
 import type { Answer, DecidePort, Question } from '../port.ts'
 import { KIND_ORDER } from '../rules.ts'
 
@@ -20,8 +22,14 @@ const rank = (choice: string): number => {
   return at === -1 ? KIND_ORDER.length : at
 }
 
-/** The offered choice that the default order puts first; the first offered on a tie. Null for no choices. */
+const isCandidateId = (choice: string): boolean => choice.includes(':')
+
+/**
+ * The rules' answer: the first offered when every choice is a candidate id (offered in the rules order); otherwise the
+ * choice the default kind order puts first, the first offered on a tie. Null for no choices.
+ */
 export function bestChoice(choices: readonly string[]): string | null {
+  if (choices.length > 0 && choices.every(isCandidateId)) return choices[0] ?? null
   let best: string | null = null
   for (const choice of choices) if (best === null || rank(choice) < rank(best)) best = choice
   return best

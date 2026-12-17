@@ -8,24 +8,26 @@ const signal = new AbortController().signal
 const choice = (id: string, choices: string[]): Question => ({ type: 'choice', id, prompt: 'Which first?', choices })
 
 describe('the rules adapter', () => {
-  it('answers a choice by the default kind order', async () => {
+  it('answers candidate ids with the first offered, since callers offer them in the rules order', async () => {
+    // A hard reply first and the sooner of two decisions before the other: only the caller's rules order knows that.
     const d = await rulesAdapter.decide({
-      questions: [choice('q', ['reply:1', 'decision:2', 'approval-wanted:3'])],
+      questions: [choice('q', ['reply:hard', 'decision:soon', 'decision:plain', 'approval-wanted:3'])],
       context: {},
       signal,
     })
-    assert.deepEqual(d.answers['q'], { type: 'choice', choice: 'approval-wanted:3' })
+    assert.deepEqual(d.answers['q'], { type: 'choice', choice: 'reply:hard' })
     assert.equal(d.adapter, 'rules')
     assert.equal(d.confidence['q'], null)
   })
-  it('takes the first offered on a tie, and the same answer every time', async () => {
-    assert.equal(bestChoice(['decision:b', 'decision:a']), 'decision:b')
-    const input = { questions: [choice('q', ['mention:x', 'guest:y', 'guest:z'])], context: {}, signal }
+  it('answers bare kinds by the default kind order, first offered on a tie, the same every time', async () => {
+    assert.equal(bestChoice(['reply', 'decision', 'approval-wanted']), 'approval-wanted')
+    assert.equal(bestChoice(['mention', 'guest:y', 'guest:z']), 'guest:y')
+    const input = { questions: [choice('q', ['mention', 'guest', 'reply'])], context: {}, signal }
     assert.deepEqual((await rulesAdapter.decide(input)).answers, (await rulesAdapter.decide(input)).answers)
-    assert.deepEqual((await rulesAdapter.decide(input)).answers['q'], { type: 'choice', choice: 'guest:y' })
+    assert.deepEqual((await rulesAdapter.decide(input)).answers['q'], { type: 'choice', choice: 'guest' })
   })
-  it('ranks an unknown kind last and has no best of nothing', () => {
-    assert.equal(bestChoice(['mystery:1', 'room-live:2']), 'room-live:2')
+  it('ranks an unknown bare kind last and has no best of nothing', () => {
+    assert.equal(bestChoice(['mystery', 'room-live']), 'room-live')
     assert.equal(bestChoice([]), null)
   })
   it('refuses a question that is not a choice', async () => {

@@ -130,10 +130,10 @@ export function checkContext(context: DecideInput['context']): void {
   // The types allow only primitives; the check is for values that arrive from JSON and bypass them.
   for (const [key, value] of Object.entries(context) as [string, unknown][]) {
     if (key.length > MAX_CONTEXT_STRING) {
-      const shown = `${key.slice(0, MAX_CONTEXT_STRING)}…`
+      // The key itself is not shown: an over-long key is where message text would hide.
       throw new ContextError(
         'context-key-too-long',
-        shown,
+        '*',
         `has a key of ${String(key.length)} characters; the limit is ${limit}`,
       )
     }
@@ -180,6 +180,8 @@ export function rejection(
     const why = checkAnswer(q, decision.answers[q.id])
     if (why) return why
     const confidence = decision.confidence[q.id]
+    if (confidence !== undefined && confidence !== null && !(typeof confidence === 'number' && inUnit(confidence)))
+      return 'invalid-answer' // the contract's confidence is 0 to 1 or null
     if (typeof confidence === 'number' && !(confidence >= minConfidence)) return 'low-confidence'
   }
   return null
@@ -227,7 +229,20 @@ function verdict(questions: readonly Question[], decision: Decision, minConfiden
   }
 }
 
-function keepAsked(questions: readonly Question[], decision: Decision): Decision {
+/** A fresh copy of a valid answer, holding only the fields its type defines: never an object the adapter kept. */
+function copyAnswer(a: Answer): Answer {
+  if (a.type === 'predicate') return { type: 'predicate', probability: a.probability }
+  if (a.type === 'choice') return { type: 'choice', choice: a.choice }
+  return { type: 'score', score: a.score }
+}
+
+/** A frozen copy of answers, so neither the caller nor the adapter can rewrite what was logged. */
+function frozenAnswers(answers: Readonly<Record<string, Answer>>): Readonly<Record<string, Answer>> {
+  return Object.freeze(Object.fromEntries(Object.entries(answers).map(([id, a]) => [id, Object.freeze(copyAnswer(a))])))
+}
+
+/** The decision rebuilt from validated fields only: the asked answers and confidences, a name and a token count. */
+function keepAsked(questions: readonly Question[], decision: Decision, name: string): Omit<Decision, 'elapsedMs'> {
   const answers: Record<string, Answer> = {}
   const confidence: Record<string, number | null> = {}
   for (const q of questions) {
@@ -235,7 +250,10 @@ function keepAsked(questions: readonly Question[], decision: Decision): Decision
     if (answer) answers[q.id] = answer
     confidence[q.id] = decision.confidence[q.id] ?? null
   }
-  return { ...decision, answers, confidence }
+  const adapter = typeof decision.adapter === 'string' && decision.adapter !== '' ? decision.adapter : name
+  const tokens = decision.inputTokens
+  const inputTokens = typeof tokens === 'number' && Number.isInteger(tokens) && tokens >= 0 ? tokens : null
+  return { answers: frozenAnswers(answers), confidence: Object.freeze(confidence), adapter, inputTokens }
 }
 
 /**
@@ -248,7 +266,7 @@ async function fallbackAnswers(
   input: DecideInput,
   ms: number,
   timers: Timers,
-): Promise<Record<string, Answer>> {
+): Promise<Readonly<Record<string, Answer>>> {
   const asked = await Promise.all(
     input.questions.map(async (q) => {
       const one = { ...input, questions: [q], signal: new AbortController().signal }
@@ -262,7 +280,7 @@ async function fallbackAnswers(
       }
     }),
   )
-  return Object.fromEntries(asked.filter((entry) => entry !== null))
+  return frozenAnswers(Object.fromEntries(asked.filter((entry) => entry !== null)))
 }
 
 /** Wraps any port so that the contract's guarantees hold. The late answer of a cut adapter is discarded. */
@@ -272,9 +290,11 @@ export function guarded(adapter: DecidePort, options: GuardOptions = {}): Guarde
   const fallback = options.fallback ?? rulesAdapter
   const now = options.now ?? (() => performance.now())
   const timers = options.timers ?? systemTimers()
+  const name = options.name ?? 'adapter'
   const entries: LogEntry[] = []
 
   return {
+    // Entries and their answers are frozen when logged, so handing out the array's copy is enough.
     log: () => [...entries],
     async decide(input) {
       checkContext(input.context)
@@ -283,18 +303,20 @@ export function guarded(adapter: DecidePort, options: GuardOptions = {}): Guarde
         ? ({ ok: false, reason: 'aborted' } satisfies Outcome)
         : await race(adapter, input, deadline, timers, new AbortController())
       const reason = outcome.ok ? verdict(input.questions, outcome.decision, minConfidence) : outcome.reason
-      const questions = input.questions.map((q) => ({ id: q.id, type: q.type }))
+      const questions = Object.freeze(input.questions.map((q) => Object.freeze({ id: q.id, type: q.type })))
       if (outcome.ok && reason === null) {
         const elapsedMs = now() - started
-        const decision = { ...keepAsked(input.questions, outcome.decision), elapsedMs }
-        entries.push({
-          adapter: decision.adapter,
-          questions,
-          answers: decision.answers,
-          elapsedMs,
-          fellBack: false,
-          reason,
-        })
+        const decision = { ...keepAsked(input.questions, outcome.decision, name), elapsedMs }
+        entries.push(
+          Object.freeze({
+            adapter: decision.adapter,
+            questions,
+            answers: decision.answers,
+            elapsedMs,
+            fellBack: false,
+            reason,
+          }),
+        )
         return decision
       }
       // One deadline for the whole call: the fallback gets only the time left, and none after the caller's abort. A
@@ -304,8 +326,7 @@ export function guarded(adapter: DecidePort, options: GuardOptions = {}): Guarde
       const elapsedMs = now() - started
       const confidence: Record<string, number | null> = {}
       for (const q of input.questions) confidence[q.id] = null
-      const name = options.name ?? 'adapter'
-      entries.push({ adapter: name, questions, answers, elapsedMs, fellBack: true, reason })
+      entries.push(Object.freeze({ adapter: name, questions, answers, elapsedMs, fellBack: true, reason }))
       return { answers, confidence, adapter: FALLBACK_ADAPTER, elapsedMs, inputTokens: null }
     },
   }

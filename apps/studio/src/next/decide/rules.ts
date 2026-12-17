@@ -20,7 +20,11 @@ export const KIND_ORDER: readonly CandidateKind[] = [
   'room-live',
 ]
 
-const kindRank = (kind: CandidateKind): number => KIND_ORDER.indexOf(kind)
+/** An unknown kind (from JSON, past the types) ranks after every known one, as in the rules adapter. */
+const kindRank = (kind: CandidateKind): number => {
+  const at = KIND_ORDER.indexOf(kind)
+  return at === -1 ? KIND_ORDER.length : at
+}
 
 /** When the candidate stops waiting, in ms; null when it has no expiry or the time is not one. */
 function expiry(c: Candidate): number | null {
@@ -100,9 +104,22 @@ export interface Placed {
   fresh: string[]
 }
 
+/** The lead and the four beside it: the slots a person sees without opening "Everything waiting". */
+const VISIBLE_SLOTS = 1 + VISIBLE_BESIDE_LEAD
+
 /**
- * Rule 5, between recomputes: candidates already placed keep their positions (resolved ones leave); one that arrived
- * goes to the end, marked new, unless rule 1 applies, then it takes its place among the leading hard-rule items.
+ * Where new arrivals go (04 §4 rule 5): at the end of the visible set, so their "new" mark is seen. When the visible set
+ * is full they take its last slots and what was there moves down into "Everything waiting". Never above the leading
+ * hard-rule items. To put arrivals at the end of the whole list instead, return `placed`.
+ */
+function arrivalIndex(placed: number, hardLead: number, arrivals: number): number {
+  return Math.max(hardLead, Math.min(placed, VISIBLE_SLOTS - arrivals))
+}
+
+/**
+ * Rule 5, between recomputes: candidates already placed keep their positions (resolved ones leave); those that arrived
+ * go to the end of the visible set, marked new, in the default kind order, unless rule 1 applies, then each takes its
+ * place among the leading hard-rule items.
  */
 export function place(previousOrder: readonly string[], candidates: readonly Candidate[], now: number): Placed {
   const byId = new Map(unique(candidates).map((c) => [c.id, c]))
@@ -117,7 +134,7 @@ export function place(previousOrder: readonly string[], candidates: readonly Can
   const head = kept.slice(0, firstSoft === -1 ? kept.length : firstSoft)
   const tail = kept.slice(head.length)
   const hardNew = arrived.filter((c) => isHard(c, now))
-  const fresh = arrived.filter((c) => !isHard(c, now))
+  const fresh = arrived.filter((c) => !isHard(c, now)).toSorted(byKindThenExpiry)
   // Placed items keep their order, even one that has turned hard since; each hard arrival goes in before the first
   // placed item that expires later.
   const lead = [...head]
@@ -125,8 +142,10 @@ export function place(previousOrder: readonly string[], candidates: readonly Can
     const at = lead.findIndex((p) => bySoonest(c, p) < 0)
     lead.splice(at === -1 ? lead.length : at, 0, c)
   }
+  const placed = [...lead, ...tail]
+  const at = arrivalIndex(placed.length, lead.length, fresh.length)
   return {
-    order: [...lead, ...tail, ...fresh],
+    order: [...placed.slice(0, at), ...fresh, ...placed.slice(at)],
     fresh: fresh.map((c) => c.id),
   }
 }

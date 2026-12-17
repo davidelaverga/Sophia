@@ -119,6 +119,13 @@ describe('rule 4: four beside the lead', () => {
   })
 })
 
+describe('an unknown kind', () => {
+  it('ranks after every known kind, so it never takes the lead from one', () => {
+    const odd = { ...cand('reply', 'x'), id: 'note:x', kind: 'note' as CandidateKind }
+    assert.deepEqual(ids(orderCandidates([odd, cand('room-live', 'r')], NOW)), ['room-live:r', 'note:x'])
+  })
+})
+
 describe('rule 5: stability', () => {
   const base = [cand('decision', 'd'), cand('reply', 'r'), cand('mention', 'm')]
   it('keeps every position when nothing changed', () => {
@@ -157,10 +164,25 @@ describe('rule 5: stability', () => {
     const p = place(['reply:r', 'gone:x', 'mention:m'], [base[2] as Candidate, base[1] as Candidate], NOW)
     assert.deepEqual(ids(p.order), ['reply:r', 'mention:m'])
   })
-  it('starts from an empty previous order with every candidate marked new', () => {
+  it('starts from an empty previous order with every candidate marked new, in the default order', () => {
     const p = place([], base, NOW)
-    assert.deepEqual(ids(p.order), ['decision:d', 'reply:r', 'mention:m'])
-    assert.deepEqual(p.fresh, ['decision:d', 'reply:r', 'mention:m'])
+    assert.deepEqual(ids(p.order), ['decision:d', 'mention:m', 'reply:r'])
+    assert.deepEqual(ids(p.order), ids(orderCandidates(base, NOW)))
+    assert.deepEqual(p.fresh, ['decision:d', 'mention:m', 'reply:r'])
+  })
+  it('puts arrivals at the end of the visible set, where their new mark is seen, in the default kind order', () => {
+    const placed = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'].map((r) => cand('reply', r))
+    const previous = ids(placed)
+    const p = place(previous, [...placed, cand('mention', 'm2'), cand('approval-wanted', 'new')], NOW)
+    assert.deepEqual(ids(p.order).slice(0, 5), ['reply:a', 'reply:b', 'reply:c', 'approval-wanted:new', 'mention:m2'])
+    assert.deepEqual(
+      split(p.order)
+        .visible.slice(-2)
+        .map((c) => c.id),
+      ['approval-wanted:new', 'mention:m2'],
+    )
+    assert.deepEqual(ids(p.order).slice(5), ['reply:d', 'reply:e', 'reply:f', 'reply:g', 'reply:h', 'reply:i'])
+    assert.deepEqual(p.fresh, ['approval-wanted:new', 'mention:m2'])
   })
   it('places nothing for an empty set', () => {
     assert.deepEqual(place(['a:b'], [], NOW), { order: [], fresh: [] })
