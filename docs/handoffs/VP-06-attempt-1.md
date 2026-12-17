@@ -1,7 +1,6 @@
 # VP-06, attempt 1: Home on live needs (first slice)
 
-Mission `VIOLET-PILOT-2026-12`. Branch `violet-pilot/all`. Status: in progress. This slice is the Home on the fixture
-API. The flag, the branch in `SignedIn.tsx`, the composer and the room entrance are the next slice.
+Mission `VIOLET-PILOT-2026-12`. Branch `violet-pilot/all`. Status: in progress. Both slices are built; the independent review and Davide's approval of Home are open.
 Built by a Sonnet builder, re-checked by the coordinator.
 
 ## What exists
@@ -47,3 +46,34 @@ All new, under `apps/studio/src/next/home/` and `apps/studio/fixtures/next-home.
 - `markNeedSeen` has no idempotency key: marking twice is harmless, so "the same key" is the same need id.
 - `openRecord` hands over the raw view; the `SignedIn` wiring must apply `withoutResources` as `Places` does.
 - No re-read after the first read, so no "new" mark yet. `blocksOthers` is always false: no typed field says it.
+
+## Second slice: the flag, the signed-in app, the composer and the room entrance
+
+- `app/next.ts`: `nextOn(flag, search, kept)`. The build flag `VITE_SOPHIA_NEXT=1` makes the pilot available, the
+  kept preference `sophia.next` turns it on for a person, `?next=off` hides it for that page. Until a settings
+  control exists, `?next=on` sets the preference, and only where the build flag is on.
+- `app/SignedIn.tsx`: one wrapper, `HomeOrPilot`, around `Places`. With the flag off it returns `Places` as before.
+  The lazy import sits behind the build's own constant, so a build without the flag has no pilot chunk.
+- `next/home/NextHomeMount.tsx` reads needs with today's clients and labels its cards `live`.
+- `Composer`: bound to `sendPersonalTurn` with today's draft record and same-key retry (`features/personal/draft.ts`,
+  `once.ts`). Words typed on Home are the same draft Personal shows. After a send it says where the answer is.
+- `RoomEntrance`: names the leading card's project, else the first with a live room, else the first listed. It
+  opens the project without the join request, so entering the call stays the Room's own press.
+- While the pilot Home shows, `Places` is not mounted, so a top row offers Projects, Personal and "Back to today's
+  Home", and a row back to a live call.
+- `vite.next.config.ts`, `playwright.next.config.ts` (Chrome through `SOPHIA_CHROME`), `e2e-next/home.spec.ts`.
+
+Checks: Studio unit tests 3166 of 3166; `e2e-next` 25 of 25 on the fixture API; today's Home specs under `e2e/`
+101 of 101 with the flag off; story tests 37 of 37; lint, format, typecheck pass. Build without the flag: no pilot
+code in `dist`. Build with the flag: one lazy chunk, 214 KB (65 KB gzip) and 27 KB of CSS.
+
+Evidence: simulated. The local dev stack was not run (no Docker in the session), so "live (local)" is still owed.
+
+Known gaps:
+
+- In the Studio's dark appearance Sophia's light is hidden on the pilot Home (it draws a dark ground). A
+  dark-appearance option for the light is approved and not built yet.
+- On the signed-in fixture page the cards say `live` under a banner that says simulated.
+- I-12 is not met on the pilot Home: during a call it offers only the way back to the room. I-6 contrast was not
+  measured. The first-run guide does not show while the pilot Home does.
+- The binding map should list `once.ts`, `write-words.ts`, `characters.ts` and `NextHomeMount`.

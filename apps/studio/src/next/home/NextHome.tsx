@@ -1,6 +1,6 @@
 // Home on live needs (VP-06, first slice): the needs the service returned, as Violet cards through the surface host, one
-// leading. It renders; the words are in home-view.ts and sentence-view.ts, the order in decide/rules.ts. A composer and
-// the Room entrance are not here: `footer` is their place.
+// leading. It renders; the words are in home-view.ts and sentence-view.ts, the order in decide/rules.ts. The places row, the Room entrance and the
+// composer are the mount's (NextHomeMount.tsx): `top` and `footer` are their places.
 import type { ProjectSummary } from '@sophia/contracts'
 import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -45,7 +45,9 @@ export interface NextHomeProps {
   onSignIn: () => void
   /** Where "let it go" is kept; the browser's localStorage by default. */
   letGoStore?: LetGoStore
-  /** The composer and the Room entrance go here (the next slice). */
+  /** The places beside Home and a call that is still going: above everything, where a person looks first. */
+  top?: ReactNode
+  /** The Room entrance and the composer, docked at the foot of the page. */
   footer?: ReactNode
 }
 
@@ -135,6 +137,11 @@ export function NextHome(props: NextHomeProps) {
         <SophiaLight mode="rest" target={null} attention={null} working={false} />
       </div>
       <div className="vh-page">
+        {props.top && (
+          <div className="vh-top" data-slot="top">
+            {props.top}
+          </div>
+        )}
         {SOURCE_NOTE[props.source] !== '' && (
           <p className="vn-note" role="note">
             {SOURCE_NOTE[props.source]}

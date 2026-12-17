@@ -2,7 +2,7 @@
 // them together. Its own chunk: a sign-in page never downloads it; App loads it once a session is there.
 import { withoutResources } from '../api/needs.ts'
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { callEnded, NOTICE } from '../features/personal/notice-view.ts'
 import { Places, type Opening } from '../features/personal/Places.tsx'
 import type { InCall } from '../features/personal/PlacesBar.tsx'
@@ -18,6 +18,7 @@ import { OpeningPrepares } from './opening-prepares.ts'
 import type { Identity } from './dev-identity.ts'
 import { joinStands, shownView, type Place } from './route.ts'
 import { ATTENTION } from './attention.ts'
+import { NEXT } from './next.ts'
 import { NATIVE_RESOURCES } from './native-resources.ts'
 import { ProjectResources } from '../features/resources/ProjectResources.tsx'
 import { CONVERSATIONS, VISION } from './vision.ts'
@@ -27,6 +28,48 @@ import { Toast, useToast, type ShowToast } from './Toast.tsx'
 import type { useProjectRoute } from './useProjectRoute.ts'
 import { useMyProfile } from './useMyProfile.ts'
 import { ownName } from './person-name.ts'
+
+// The Violet pilot's Home (docs/missions/2026-12-16-violet-pilot, VP-06): its own chunk, asked for only where the build
+// makes it available (the build's own constant, so without the flag the bundler drops the import and the chunk).
+const NextHomeMount =
+  import.meta.env.VITE_SOPHIA_NEXT === '1'
+    ? lazy(() => import('../next/home/NextHomeMount.tsx').then((m) => ({ default: m.NextHomeMount })))
+    : null
+
+/** Whether the pilot's Home is the home on screen: built in, chosen by this person (app/next.ts), and the place is home. */
+const onPilot = (place: Place) => NextHomeMount !== null && NEXT && place === 'home'
+
+/**
+ * What shows when no project is open: Places (the children), or the pilot's Home in its place where `onPilot`.
+ * Nothing while a project is open, as before.
+ */
+function HomeOrPilot(props: {
+  children: ReactNode
+  project: string | null
+  identity: Identity
+  routing: ReturnType<typeof useProjectRoute>
+  openProject: (projectId: string, join: boolean) => void
+  call: ProjectCall | null
+  lock: { locked: boolean }
+  out: { signOut: () => void }
+}) {
+  const { project, identity, routing, openProject, call, lock, out } = props
+  if (project) return null
+  if (!NextHomeMount || !onPilot(routing.route.place)) return props.children
+  return (
+    <Suspense fallback={null}>
+      <NextHomeMount
+        identity={identity}
+        openAt={routing.openAt}
+        onOpenProject={openProject}
+        onGo={routing.goTo}
+        onSignIn={out.signOut}
+        call={call ? { title: call.title, onReturn: () => routing.open(call.projectId) } : null}
+        locked={lock.locked}
+      />
+    </Suspense>
+  )
+}
 
 interface SignedInProps {
   identity: Identity
@@ -344,7 +387,7 @@ function SignedIn(props: SignedInProps) {
         onSignOut={out.signOut}
         showRoleNotice={toast.show}
       />
-      {!project && (
+      <HomeOrPilot {...{ project, identity, routing, openProject, call, lock, out }}>
         <Places
           place={route.place}
           identity={identity}
@@ -366,7 +409,7 @@ function SignedIn(props: SignedInProps) {
           onSignOut={out.signOut}
           onSignOutEverywhere={out.signOutEverywhere}
         />
-      )}
+      </HomeOrPilot>
       <Toast notice={toast.notice} onHide={toast.hide} />
     </>
   )
