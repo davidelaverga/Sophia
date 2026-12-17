@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { CancelledError, useQuery } from '@tanstack/react-query'
 import { useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode, type Ref } from 'react'
 import { ApiError } from '../../api/client.ts'
 import {
@@ -38,6 +38,11 @@ import {
   VerificationTarget,
   verificationKindLabel,
 } from './BuildVerificationEvidence.tsx'
+import {
+  useVerificationDraft,
+  verificationDraftTarget,
+  type VerificationDraftMemory,
+} from './build-verification-draft.ts'
 import { useExploreAdmission } from './useExploreAdmission.ts'
 import './build-review.css'
 
@@ -45,6 +50,8 @@ interface Props {
   scope: BuildReviewScope & { transferId?: string }
   account: string
   onSignOut: () => Promise<boolean>
+  mayReview?: (() => boolean) | undefined
+  draftMemory?: VerificationDraftMemory | undefined
 }
 
 const MAX_OBSERVATION_CHARACTERS = 2000
@@ -135,7 +142,7 @@ function sourceFields(data: FormData) {
   return parseSourceObservation({ observedExportManifestSha256, reviewedCandidateSha, mergeLink, retainedEvidence })
 }
 
-function useBuildReview({ scope, account }: Pick<Props, 'scope' | 'account'>) {
+function useBuildReview({ scope, account, mayReview, draftMemory }: Omit<Props, 'onSignOut'>) {
   // Keep the most recent receipt visible while the reviewer records a fresh observation.
   const [saved, setSaved] = useState<VerificationSave | null>(null)
   const read = useQuery({
@@ -147,7 +154,12 @@ function useBuildReview({ scope, account }: Pick<Props, 'scope' | 'account'>) {
       scope.approvalId,
       scope.returnId,
     ],
-    queryFn: ({ signal }) => getAvailableBuildReview(scope, signal),
+    queryFn: ({ signal }) => {
+      if (mayReview?.() === false) throw new CancelledError({ revert: true })
+      return getAvailableBuildReview(scope, signal)
+    },
+    refetchOnWindowFocus: !mayReview,
+    refetchOnReconnect: !mayReview,
     retry: false,
     gcTime: 0,
   })
@@ -163,28 +175,48 @@ function useBuildReview({ scope, account }: Pick<Props, 'scope' | 'account'>) {
     async (key, input) => {
       const pending = new AbortController()
       controller.current = pending
+      const submitted = draftMemory?.draft.current
       try {
         const result = await sendBuildVerification(scope, input, key, pending.signal)
+        if (draftMemory && submitted?.submission === JSON.stringify(input) && draftMemory.draft.current === submitted)
+          draftMemory.draft.current = null
         setSaved(result)
         return result
       } finally {
         if (controller.current === pending) controller.current = null
-        if (!pending.signal.aborted) void read.refetch()
+        if (!pending.signal.aborted && mayReview?.() !== false) void read.refetch()
       }
     },
   )
-  return { read, write, saved, cancel: () => controller.current?.abort() }
+  return {
+    read,
+    write: guardedReviewWrite(write, mayReview),
+    saved,
+    draftMemory,
+    cancel: () => controller.current?.abort(),
+  }
 }
+function guardedReviewWrite<A, R>(
+  write: Admission<A, R>,
+  mayReview: Props['mayReview'],
+): Pick<Admission<A, R>, 'state' | 'submit' | 'retry'> {
+  if (!mayReview) return write
+  return {
+    state: write.state,
+    submit: async (args) => (mayReview() ? write.submit(args) : undefined),
+    retry: async () => (mayReview() ? write.retry() : undefined),
+  }
+}
+
 type ReviewState = ReturnType<typeof useBuildReview>
 
-export function BuildReview({ scope, account, onSignOut }: Props) {
-  if (scope.transferId)
-    return <FullBuildReview scope={{ ...scope, transferId: scope.transferId }} {...{ account, onSignOut }} />
-  return <RenderBuildReview {...{ scope, account, onSignOut }} />
+export function BuildReview({ scope, ...props }: Props) {
+  if (scope.transferId) return <FullBuildReview scope={{ ...scope, transferId: scope.transferId }} {...props} />
+  return <RenderBuildReview scope={scope} {...props} />
 }
 
-function RenderBuildReview({ scope, account, onSignOut }: Props) {
-  const review = useBuildReview({ scope, account })
+function RenderBuildReview({ onSignOut, ...props }: Props) {
+  const review = useBuildReview(props)
   return (
     <ReviewPage onSignOut={onSignOut}>
       <ReviewContent {...review} />
@@ -230,13 +262,18 @@ const draftForTarget = (held: HeldAt, target: FullVerificationTarget): HeldAt =>
   path: [target.transferSha256, target.release?.id ?? 'source-review'],
 })
 
-function useFullBuildReview({ account, scope }: FullReviewProps) {
+function useFullBuildReview({ account, scope, mayReview }: FullReviewProps) {
   const [saved, setSaved] = useState<FullVerificationReceipt | null>(null)
   const identity = [scope.projectId, scope.sessionId, scope.approvalId, scope.transferId, scope.returnId]
   const held: HeldAt = { account, part: 'managed-explore', project: JSON.stringify(['full-build-review', ...identity]) }
   const read = useQuery({
     queryKey: ['explore-build-full-review', account, ...identity],
-    queryFn: ({ signal }) => getFullBuildReview(scope, signal),
+    queryFn: ({ signal }) => {
+      if (mayReview?.() === false) throw new CancelledError({ revert: true })
+      return getFullBuildReview(scope, signal)
+    },
+    refetchOnWindowFocus: !mayReview,
+    refetchOnReconnect: !mayReview,
     retry: false,
     gcTime: 0,
   })
@@ -254,14 +291,21 @@ function useFullBuildReview({ account, scope }: FullReviewProps) {
       return result
     } finally {
       if (controller.current === pending) controller.current = null
-      if (!pending.signal.aborted) void read.refetch()
+      if (!pending.signal.aborted && mayReview?.() !== false) void read.refetch()
     }
   })
   const clearLocalRetry = () => {
     keepHeld(held, null)
     write.reset()
   }
-  return { held, read, write, saved, clearLocalRetry, cancel: () => controller.current?.abort() }
+  return {
+    held,
+    read,
+    write: guardedReviewWrite(write, mayReview),
+    saved,
+    clearLocalRetry,
+    cancel: () => controller.current?.abort(),
+  }
 }
 
 function FullBuildReview(props: FullReviewProps) {
@@ -506,7 +550,7 @@ function FullReviewForm({
   )
 }
 
-function ReviewContent({ read, write, saved, cancel }: ReviewState) {
+function ReviewContent({ read, write, saved, cancel, draftMemory }: ReviewState) {
   if (accessRefused(read.error) || (write.state.status === 'rejected' && accessRefused(write.state.error))) {
     return <p role="status">This Build return is unavailable to this account.</p>
   }
@@ -515,6 +559,7 @@ function ReviewContent({ read, write, saved, cancel }: ReviewState) {
   if (!read.data) return readFailure
   const waitingForReview = read.isFetching || read.isError
   const { exactSourceEvidence, kind, target } = read.data
+  const draftTarget = verificationDraftTarget(draftMemory, read.data)
   return (
     <section className="build-review-content" aria-label={verificationKindLabel[kind]}>
       <h2>{verificationKindLabel[kind]}</h2>
@@ -523,7 +568,9 @@ function ReviewContent({ read, write, saved, cancel }: ReviewState) {
       {saved && <SavedVerification saved={saved} />}
       {readFailure}
       <VerificationForm
-        key={saved?.receipt.id}
+        key={JSON.stringify([saved?.receipt.id, draftTarget])}
+        draftTarget={draftTarget}
+        draftMemory={draftMemory}
         review={read.data}
         disabled={waitingForReview || write.state.status === 'sending' || write.state.status === 'unknown'}
         refocus={saved !== null}
@@ -610,19 +657,37 @@ function ReviewNotice({
   return null
 }
 
+function verificationAction(
+  data: FormData,
+  review: VerificationReview & { exactSourceEvidence: boolean },
+): VerificationAction | 'verification' | 'source' {
+  const verification = reviewFields(data, review)
+  if (!verification) return 'verification'
+  if (!review.exactSourceEvidence) return { kind: 'standard', body: verification }
+  try {
+    return { kind: 'source-evidence', body: { verification, sourceObservation: sourceFields(data) } }
+  } catch {
+    return 'source'
+  }
+}
+
 function VerificationForm({
+  draftTarget,
+  draftMemory,
   review,
   disabled,
   refocus,
   onSave,
 }: {
+  draftTarget: string | undefined
+  draftMemory: VerificationDraftMemory | undefined
   review: VerificationReview & { exactSourceEvidence: boolean }
   disabled: boolean
   refocus: boolean
   onSave: (input: VerificationAction) => void
 }) {
   const [invalid, setInvalid] = useState<'verification' | 'source' | null>(null)
-  const [ready, setReady] = useState(false)
+  const { form, ready, edit, submitting } = useVerificationDraft(draftMemory, draftTarget)
   const outcome = useRef<HTMLSelectElement>(null)
   useLayoutEffect(() => {
     if (refocus) focusIfDropped(outcome.current)
@@ -630,27 +695,20 @@ function VerificationForm({
   return (
     <form
       className="build-review-form"
-      onInput={(event) => setReady(event.currentTarget.checkValidity())}
+      ref={form}
+      onInput={(event) => edit(event.currentTarget)}
       onSubmit={(event) => {
         event.preventDefault()
         if (disabled) return
         const data = new FormData(event.currentTarget)
-        const verification = reviewFields(data, review)
-        if (!verification) {
-          setInvalid('verification')
+        const action = verificationAction(data, review)
+        if (typeof action === 'string') {
+          setInvalid(action)
           return
         }
         setInvalid(null)
-        if (!review.exactSourceEvidence) {
-          onSave({ kind: 'standard', body: verification })
-          return
-        }
-        try {
-          const sourceObservation = sourceFields(data)
-          onSave({ kind: 'source-evidence', body: { verification, sourceObservation } })
-        } catch {
-          setInvalid('source')
-        }
+        submitting(data, action)
+        onSave(action)
       }}
     >
       <h3>Record verification</h3>

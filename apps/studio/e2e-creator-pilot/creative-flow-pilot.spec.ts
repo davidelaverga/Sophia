@@ -12,6 +12,7 @@ const otherConversation = '00000000-0000-4000-8000-0000000000c1'
 const resource = '00000000-0000-4000-8000-000000000311'
 const scopes = {
   exact: { actorId: actor, projectId: primary, conversationId: conversation },
+  alternateConversation: { actorId: actor, projectId: primary, conversationId: otherConversation },
   subject: { actorId: outsider, projectId: primary, conversationId: conversation },
   project: { actorId: actor, projectId: secondary, conversationId: conversation },
   invalid: { actorId: actor, projectId: primary, conversationId: 'ambiguous' },
@@ -1026,5 +1027,186 @@ test('the exact scope lets direct Explore and Build links reach their own author
   await page.goto(`/build-review/${primary}/${resource}/${otherConversation}/${conversation}`)
   await expect.poll(() => api.creative).toContain(verificationPath)
   expect(api.reads).toHaveLength(2)
+  expect(api.outside).toEqual([])
+})
+
+const buildPath = `/build-review/${primary}/${resource}/${otherConversation}/${conversation}`
+const buildEvidence = `/api/v1/projects/${primary}/explore/sessions/${resource}/handoff/${otherConversation}/verifications/source-evidence`
+const buildTarget = {
+  returnId: conversation,
+  exportId: '00000000-0000-4000-8000-000000000404',
+  exportSha256: 'a'.repeat(64),
+  repository: 'fictional/creator-pilot',
+  repositoryId: '42',
+  candidateSha: 'b'.repeat(40),
+  pullRequestNumber: 7,
+  mergeSha: 'c'.repeat(40),
+  deploymentReference: 'https://fictional.example.test/releases/7',
+  deployedSha: 'c'.repeat(40),
+}
+const buildObservation = [
+  ['Role and scenario', 'Fictional creator reviewing a Build return'],
+  ['Expected behavior', 'Show the fictional release'],
+  ['Observed behavior', 'The fictional release matched'],
+] as const
+const buildSourceDraft = [
+  ['Observed export manifest SHA-256', 'd'.repeat(64)],
+  ['Reviewed candidate commit', buildTarget.candidateSha],
+  ['Reviewed merge commit', buildTarget.mergeSha],
+  ['Retained evidence ID', resource],
+  ['Retained evidence SHA-256', 'e'.repeat(64)],
+  ['Supplementary evidence URL (optional)', 'https://fictional.example.test/checks/7'],
+] as const
+const buildDeploymentDraft = [
+  ['Mapped source commit', buildTarget.mergeSha],
+  ['Observed deployed commit', buildTarget.deployedSha],
+  ['Observed deployment URL', buildTarget.deploymentReference],
+  ['Evidence URL (optional)', 'https://fictional.example.test/checks/7'],
+] as const
+
+const saveBuild = (page: Page) => page.getByRole('button', { name: 'Save verification' })
+const buildUnavailable = (page: Page) => page.getByRole('heading', { name: 'Build review is unavailable' })
+
+async function buildFixture(context: BrowserContext, kind: 'source_review' | 'deployed_app' = 'source_review') {
+  const api = await fixture(context)
+  const traffic: string[] = []
+  let revision = 4
+  await context.route(
+    (url) => url.pathname === buildEvidence,
+    (route) => {
+      const method = route.request().method()
+      traffic.push(method)
+      if (method !== 'GET') return route.fulfill({ status: 409 })
+      return route.fulfill({ json: { revision, kind, target: buildTarget } })
+    },
+  )
+  return {
+    api,
+    traffic,
+    advanceRevision: () => {
+      revision++
+    },
+  }
+}
+
+async function changeBuildGrant(page: Page, api: Awaited<ReturnType<typeof fixture>>, refresh: 'focus' | 'periodic') {
+  const next = api.reads.length + 1
+  const release = api.pause()
+  if (refresh === 'periodic') await page.clock.runFor(60_001)
+  else await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await expect.poll(() => api.reads.length).toBe(next)
+  await expect(buildUnavailable(page)).toBeVisible()
+  await expect(saveBuild(page)).toHaveCount(0)
+  await expect(page.getByLabel('Observed behavior')).toHaveCount(0)
+  return release
+}
+
+for (const refresh of ['focus', 'periodic'] as const) {
+  test(`an ordinary Build verification draft survives a signed ${refresh} refresh`, async ({ context, page }) => {
+    const source = refresh === 'focus'
+    const { api, traffic } = await buildFixture(context, source ? 'source_review' : 'deployed_app')
+    const fields = [...buildObservation, ...(source ? buildSourceDraft : buildDeploymentDraft)]
+    if (refresh === 'periodic') await page.clock.install()
+    await page.goto(buildPath)
+    await page.getByLabel('Outcome').selectOption('passed')
+    const merge = page.getByLabel('Reviewed merge relationship')
+    if (source) await merge.selectOption('candidate_ancestor')
+    for (const [label, value] of fields) await page.getByLabel(label, { exact: true }).fill(value)
+    await expect(saveBuild(page)).toBeEnabled()
+    const before = [...traffic]
+    const release = await changeBuildGrant(page, api, refresh)
+    expect(traffic).toEqual(before)
+    release()
+    await expect(page.getByLabel('Outcome')).toHaveValue('passed')
+    if (source) await expect(merge).toHaveValue('candidate_ancestor')
+    for (const [label, value] of fields) await expect(page.getByLabel(label, { exact: true })).toHaveValue(value)
+    await expect(saveBuild(page)).toBeEnabled()
+    expect(traffic.every((method) => method === 'GET')).toBe(true)
+    expect(api.outside).toEqual([])
+  })
+}
+
+async function respondToBuildRefresh(page: Page, api: Awaited<ReturnType<typeof fixture>>, mode: Mode) {
+  const release = await changeBuildGrant(page, api, 'focus')
+  const reply = page.waitForResponse((response) => response.url().endsWith('/creative-flow-pilot'))
+  api.respond(mode)
+  release()
+  return reply
+}
+
+test('a denied Build grant hides the draft and a new review revision cannot restore it', async ({ context, page }) => {
+  const { api, traffic, advanceRevision } = await buildFixture(context)
+  await page.goto(buildPath)
+  const observed = page.getByLabel('Observed behavior')
+  const value = 'Fictional observation on the first revision'
+  await observed.fill(value)
+  const before = [...traffic]
+  expect((await respondToBuildRefresh(page, api, 'denied')).status()).toBe(403)
+  await expect(buildUnavailable(page)).toBeVisible()
+  expect(traffic).toEqual(before)
+  await respondToBuildRefresh(page, api, 'exact')
+  await expect(observed).toHaveValue(value)
+
+  advanceRevision()
+  await respondToBuildRefresh(page, api, 'exact')
+  await expect(observed).toHaveValue('')
+  await expect(saveBuild(page)).toBeDisabled()
+  expect(traffic.every((method) => method === 'GET')).toBe(true)
+  expect(api.outside).toEqual([])
+})
+
+test('a changed approved Work conversation cannot inherit a Build verification draft', async ({ context, page }) => {
+  const { api, traffic } = await buildFixture(context)
+  await page.goto(buildPath)
+  const observed = page.getByLabel('Observed behavior')
+  await observed.fill('Fictional observation under the original tuple')
+  await respondToBuildRefresh(page, api, 'alternateConversation')
+  await expect(observed).toHaveValue('')
+  await respondToBuildRefresh(page, api, 'exact')
+  await expect(observed).toHaveValue('')
+  expect(traffic.every((method) => method === 'GET')).toBe(true)
+  expect(api.outside).toEqual([])
+})
+
+test('a signed full-transfer review keeps its own draft and defers evidence during focus refresh', async ({
+  context,
+  page,
+}) => {
+  const { api, traffic } = await buildFixture(context)
+  const transferId = '00000000-0000-4000-8000-000000000405'
+  const fullEvidence = buildEvidence.replace(
+    /\/verifications\/source-evidence$/u,
+    `/transfers/${transferId}/returns/${conversation}/verification`,
+  )
+  const target = {
+    ...buildTarget,
+    format: 'full_transfer_v1',
+    transferId,
+    transferSha256: 'a'.repeat(64),
+    approvalId: otherConversation,
+    versionId: resource,
+    baseRef: 'refs/heads/main',
+    seedCommit: 'f'.repeat(40),
+    implementationRef: 'refs/heads/fictional/review',
+  }
+  await context.route(
+    (url) => url.pathname === fullEvidence,
+    (route) => {
+      traffic.push(route.request().method())
+      return route.fulfill({ json: { kind: 'source_review', revision: 6, target } })
+    },
+  )
+  await page.goto(`${buildPath}/transfers/${transferId}`)
+  await expect(page.getByRole('heading', { name: 'Full-transfer source review' })).toBeVisible()
+  await page.getByLabel('Outcome').selectOption('blocked')
+  await page.getByLabel('Retained evidence ID').fill(resource)
+  const before = [...traffic]
+  const release = await changeBuildGrant(page, api, 'focus')
+  expect(traffic).toEqual(before)
+  release()
+  await expect(page.getByLabel('Outcome')).toHaveValue('blocked')
+  await expect(page.getByLabel('Retained evidence ID')).toHaveValue(resource)
+  expect(traffic.every((method) => method === 'GET')).toBe(true)
+  expect(api.creative).toEqual([])
   expect(api.outside).toEqual([])
 })

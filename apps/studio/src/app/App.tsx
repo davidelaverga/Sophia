@@ -247,7 +247,12 @@ function BuildReviewPage({
     <QueryClientProvider client={queryClient}>
       <LoadFailed>
         <Suspense fallback={<Centered title="Opening Build review…" busy />}>
-          <ScopedBuildReview address={address} unavailable={unavailable} {...entry} />
+          <ScopedBuildReview
+            key={JSON.stringify([accountOf(entry.identity), address])}
+            address={address}
+            unavailable={unavailable}
+            {...entry}
+          />
         </Suspense>
       </LoadFailed>
     </QueryClientProvider>
