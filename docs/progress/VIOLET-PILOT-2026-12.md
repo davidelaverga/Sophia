@@ -11,11 +11,11 @@ Roster for this mission only: one coordinator on Fable 5.2 in the project thread
 | Goal | Status | Attempt | Evidence reached | PR | Handoff |
 |---|---|---|---|---|---|
 | VP-00 Baseline and bindings | in review | 1 | n/a (documentation) | [#651](https://github.com/davidelaverga/Sophia/pull/651) | [attempt 1](../handoffs/VP-00-attempt-1.md) |
-| VP-01 Violet tokens and atmosphere | not_started | | | | |
-| VP-02 Component base spike | not_started | | | | |
-| VP-03 Storybook workshop | not_started | | | | |
-| VP-04 Surface catalog and host | not_started | | | | |
-| VP-05 Decide port and rules baseline | not_started | | | | |
+| VP-01 Violet tokens and atmosphere | in review | 1 | simulated | [#653](https://github.com/davidelaverga/Sophia/pull/653) | on its branch |
+| VP-02 Component base spike | decided: `@sophia/ui` | 1 | simulated | none (throwaway) | Decisions, below |
+| VP-03 Storybook workshop | in review | 1 | simulated | [#655](https://github.com/davidelaverga/Sophia/pull/655) | on its branch |
+| VP-04 Surface catalog and host | in progress (contract half in review) | 1 | simulated | [#656](https://github.com/davidelaverga/Sophia/pull/656) | on its branch |
+| VP-05 Decide port and rules baseline | in review | 1 | simulated | [#652](https://github.com/davidelaverga/Sophia/pull/652) | on its branch |
 | VP-06 Home on live needs | not_started | | | | |
 | VP-07 Room entry | not_started | | | | |
 | VP-08 Studio loop | not_started | | | | |
@@ -32,12 +32,12 @@ Roster for this mission only: one coordinator on Fable 5.2 in the project thread
 | 2026-12-16 | Light violet is the pilot's default appearance; the dark room stays available | Davide | pack 00, answer 3 |
 | 2026-12-16 | OpenAI Decisions is the hosted model in the benchmark. Key source and spend ceiling not yet given | Davide | pack 00, answer 4 |
 | 2026-12-16 | Davide sits the task sessions himself | Davide | pack 00, answer 5 |
+| 2026-12-16 | The primary pill is ink (candidate A); violet is kept for Sophia and live things. Studio's shadow, glow and motion guards leave `src/next/` to the pilot's own guard. The changed runtime identity is accepted so Storybook lives in the workspace | Davide | decision cards, 16 December |
 | 2026-12-17 | The agent definitions in `.claude/agents/` are the ones in force and now differ from the sealed copies in the pack's `claude/agents/`: a builder may add the dependencies its brief names from 03 section 6 and may embed the modules 03 section 4 allows; the tester runs `e2e/next-*.spec.ts` with the command in its brief until VP-06 adds `playwright.next.config.ts`; the scout has no shell; the reviewer's read-only rule is an instruction, not an enforced limit. This also supersedes 05 section 3's "needs a dependency" stop for dependencies a brief names | Coordinator, after the 17 December review | review comments on pull request 651 |
+| 2026-12-17 | The catalog is built on `@sophia/ui`, not Astryx (VP-02). The spike page weighed 239 KB of script and 155 KB of CSS on `@sophia/ui` against 1,048 KB and 481 KB on Astryx 0.7.27; lines written were 876 against 657. In the blind comparison two judges preferred the `@sophia/ui` result on all three prompts (67 and 64 of 75 against 43 and 48); the draw put it on the same side each time. Borrowed from Astryx: its motion and reduced-motion specs and agent-readable component docs. Nothing from the spike merges | Davide | decision card, 17 December |
 
 ## Open, needing Davide
 
-- Primary pill candidate A (ink) or B (violet), and the look, at VP-01.
-- The component base, at VP-02.
 - The OpenAI key source and a spend ceiling, before any paid call in VP-10.
 - Which `VITE_SOPHIA_*` flags the deployed Studio serves, so "live" can be claimed honestly for Home (binding map, "Served").
 - The six baseline tasks timed once on today's Studio (pack 07 §2), any time before the week-two checkpoint.
