@@ -1,11 +1,12 @@
-// One piece of evidence: a report, transcript, request or version, opening its record. A press when an action is bound
+// One piece of evidence: a report, transcript, request or version, a time that matters, or someone's own words,
+// opening its record. A press when an action is bound
 // to it; otherwise it is only told.
 import { Card } from '@sophia/ui'
 
 export interface TileProps {
   label: string
   sub: string
-  kind: 'report' | 'transcript' | 'request' | 'version'
+  kind: 'report' | 'transcript' | 'request' | 'version' | 'time' | 'asked' | 'quote'
   onOpen?: (() => void) | undefined
 }
 

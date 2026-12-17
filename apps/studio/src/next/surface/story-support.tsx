@@ -31,6 +31,7 @@ export const withRuntime =
         begin: () => undefined,
         fail: () => undefined,
         close: () => undefined,
+        origin: null,
         ...runtime,
       }}
     >

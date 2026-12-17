@@ -34,8 +34,10 @@ export interface Candidate {
   sentence: readonly { text: string; strong?: true }[]
   weight: CardWeight
   state: { tone: 'ok' | 'wait' | 'stop'; words: string } | null
-  /** 0 to 2. */
-  evidence: readonly { label: string; sub: string; opens: ActionName }[]
+  /** 0 to 2. `kind` says what the tile holds (a time left, when it was asked, someone's own words); a record otherwise. */
+  evidence: readonly { label: string; sub: string; opens: ActionName; kind?: 'time' | 'asked' | 'quote' }[]
+  /** Who is in the room, for a live room: names the project list gives, and how many more. */
+  people?: { names: readonly string[]; more: number }
   /** 0 to 2. */
   actions: readonly { name: ActionName; label: string; primary: boolean }[]
   /** Facts the rules and the decide port may use. No free text from other people's messages. */

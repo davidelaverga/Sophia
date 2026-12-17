@@ -1,5 +1,6 @@
 // One card on the surface: its spec rendered by json-render, its press state, its focus view. Everything a press does
-// goes through use-card-actions: the target is the card's own candidate, never a field of the spec.
+// goes through use-card-actions: the target is the card's own candidate, never a field of the spec. While the focus
+// view is open the card keeps its place in the field, unseen and inert, so nothing around it moves.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PlainCard } from './PlainList.tsx'
 import { NO_FOCUS, sourceOf } from './host-view.ts'
@@ -25,6 +26,7 @@ function useFocusState(hasFocus: boolean) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const restore = useRef(false)
+  const [origin, setOrigin] = useState<DOMRect | null>(null)
   useEffect(() => {
     if (!open && restore.current) {
       restore.current = false
@@ -39,31 +41,34 @@ function useFocusState(hasFocus: boolean) {
         return null
       }
       if (!hasFocus) return NO_FOCUS
+      setOrigin(root.current?.querySelector('.vs-card')?.getBoundingClientRect() ?? null)
       setOpen(true)
       return null
     },
     [hasFocus],
   )
-  return { open: open && hasFocus, root, local }
+  return { open: open && hasFocus, root, local, origin }
 }
 
 export function CardSlot<C extends SurfaceCandidate>({ entry, candidate, candidates, handlers, beforeCard }: Props<C>) {
   beforeCard?.(entry.candidateId)
   const [failed, setFailed] = useState(false)
-  const { open, root, local } = useFocusState(entry.focus !== null)
+  const { open, root, local, origin } = useFocusState(entry.focus !== null)
   const { state, begin, run } = useCardActions(entry.candidateId, candidates, handlers, local)
   const source = sourceOf(entry.card)
   const runtime = useMemo(
-    () => ({ state, source, begin, fail: () => setFailed(true), close: () => void run('closeFocus') }),
-    [state, source, begin, run],
+    () => ({ state, source, begin, fail: () => setFailed(true), close: () => void run('closeFocus'), origin }),
+    [state, source, begin, run, origin],
   )
   const forSpec = useMemo(() => byAction((action) => () => run(action)), [run])
   if (failed) return <PlainCard candidate={candidate} candidates={candidates} handlers={handlers} />
-  const spec = open && entry.focus ? entry.focus : entry.card
   return (
-    <div ref={root} className="vs-slot" data-slot={entry.candidateId}>
+    <div ref={root} className="vs-slot" data-slot={entry.candidateId} data-open={open || undefined}>
       <RuntimeContext value={runtime}>
-        <SpecView key={open ? 'focus' : 'card'} spec={spec} handlers={forSpec} />
+        <div className="vs-stays" inert={open}>
+          <SpecView spec={entry.card} handlers={forSpec} />
+        </div>
+        {open && entry.focus && <SpecView spec={entry.focus} handlers={forSpec} />}
       </RuntimeContext>
     </div>
   )

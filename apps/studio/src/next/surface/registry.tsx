@@ -1,4 +1,4 @@
-// The adapter boundary to json-render (with catalog.ts, the only file that touches its API). It maps the catalog's ten
+// The adapter boundary to json-render (with catalog.ts, the only file that touches its API). It maps the catalog's twelve
 // names to the components, answers json-render's own check of a spec, and renders one spec. Components know nothing of
 // json-render: they take plain props and callbacks, and this file turns events into them.
 import { defineRegistry, JSONUIProvider, Renderer } from '@json-render/react'
@@ -6,10 +6,12 @@ import type { Spec } from '@json-render/core'
 import { Component, useMemo } from 'react'
 import type { ComponentType, ErrorInfo, ReactNode } from 'react'
 import { catalog } from './catalog.ts'
+import { Aside } from './components/Aside.tsx'
 import { Card } from './components/Card.tsx'
 import { ChangeList } from './components/ChangeList.tsx'
 import { FocusView } from './components/FocusView.tsx'
 import { Media } from './components/Media.tsx'
+import { People } from './components/People.tsx'
 import { PillButton } from './components/PillButton.tsx'
 import { PinNote } from './components/PinNote.tsx'
 import { ScopeLine } from './components/ScopeLine.tsx'
@@ -81,6 +83,8 @@ const Guarded = {
   StageList: trapped(StageList),
   ChangeList: trapped(ChangeList),
   PinNote: trapped(PinNote),
+  Aside: trapped(Aside),
+  People: trapped(People),
 }
 
 /** An event handler for the component when the spec bound an action to it, otherwise undefined. */
@@ -125,6 +129,8 @@ export const { registry } = defineRegistry(catalog, {
     StageList: ({ props }) => <Guarded.StageList {...props} />,
     ChangeList: ({ props, on }) => <Guarded.ChangeList {...props} onOpenChange={whenBound(on, 'openChange')} />,
     PinNote: ({ props, on }) => <Guarded.PinNote {...props} onSelect={whenBound(on, 'select')} />,
+    Aside: ({ props }) => <Guarded.Aside {...props} />,
+    People: ({ props }) => <Guarded.People {...props} />,
   },
   actions: NO_ACTIONS,
 })

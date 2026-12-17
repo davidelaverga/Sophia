@@ -184,7 +184,9 @@ test.describe('Home reads again (G)', () => {
 test.describe('opening a reply is its seen mark (H)', () => {
   test('Read on the reply goes to Personal and marks it seen', async ({ context }) => {
     const page = await open(context)
-    await cards(page).filter({ hasText: 'launch date' }).getByRole('button', { name: 'Read', exact: true }).click()
+    // The reply card shows only Mark seen; Read is in its larger view.
+    await cards(page).filter({ hasText: 'launch date' }).getByRole('button', { name: 'Open' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Read', exact: true }).click()
     await expect(page).toHaveURL(/\/personal/)
     await expect.poll(async () => (await listed(page)).seen).toEqual(['reply:t9'])
   })

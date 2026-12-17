@@ -3,6 +3,40 @@
 [data-next].vh-home {
   min-height: 100vh;
 }
+/* The field has depth (design 02 section 1.1): Sophia's light spreads behind the cards as an aura, violet with the warm
+   of the pair beside it, and soft white mist lies in the corners. Both are still: nothing here moves to look busy. */
+[data-next].vh-home::before,
+[data-next].vh-home::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  filter: blur(var(--vn-blur-aura));
+}
+[data-next].vh-home::before {
+  top: -120px;
+  left: 50%;
+  width: min(1180px, 130vw);
+  height: 820px;
+  translate: -50% 0;
+  background-image:
+    radial-gradient(34% 36% at 50% 30%, var(--vn-color-atmosphere-aura), transparent),
+    radial-gradient(30% 30% at 30% 46%, var(--vn-color-atmosphere-aura-warm), transparent),
+    radial-gradient(34% 32% at 72% 52%, var(--vn-color-atmosphere-aura), transparent);
+}
+[data-next].vh-home::after {
+  inset: 0;
+  background-image:
+    radial-gradient(26% 22% at 8% 34%, var(--vn-color-atmosphere-mist), transparent),
+    radial-gradient(24% 20% at 94% 20%, var(--vn-color-atmosphere-mist), transparent),
+    radial-gradient(34% 24% at 78% 88%, var(--vn-color-atmosphere-mist), transparent),
+    radial-gradient(30% 22% at 16% 92%, var(--vn-color-atmosphere-mist), transparent);
+}
+/* Her light stands above the leading card, a little larger than the engine's own rest size on so tall a field. */
+[data-next].vh-home .vn-light .light {
+  --ls: 1.2 !important;
+  --lr: 104px !important;
+}
 [data-next] .vh-page {
   position: relative;
   z-index: 1;
@@ -10,23 +44,100 @@
   flex-direction: column;
   align-items: center;
   gap: 24px;
-  max-width: 1120px;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: 288px 24px 48px;
+  padding: 196px 32px 48px;
 }
 [data-next] .vh-field {
   width: 100%;
 }
+
+/* The cards are arranged, not tabulated (design 02 section 1.4): the lead in the middle and nearest, the others around
+   it at uneven tops and mixed widths, two of them a step further back. The order in the document is the order the
+   rules gave, so the keyboard and a screen reader meet them in that order whatever the arrangement. */
 [data-next] .vh-field .vs-cards {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 16px;
+  gap: 14px;
   max-width: none;
 }
-[data-next] .vh-field .vs-card[data-lead='true'] {
-  grid-column: 2;
-  grid-row: 1 / span 2;
+[data-next] .vh-field .vs-stays .vs-card[data-lead='true'] {
+  --vs-face: var(--vn-color-card-lead);
+  box-shadow: var(--vn-shadow-card-lead);
+}
+/* Between a phone and a desk: two columns, the lead across both. */
+@media (min-width: 761px) {
+  [data-next] .vh-field .vs-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  [data-next] .vh-field .vs-stays .vs-card[data-lead='true'],
+  [data-next] .vh-field .vs-cards > .vs-fallback {
+    grid-column: 1 / -1;
+  }
+}
+/* A desk: the arrangement. */
+@media (min-width: 1041px) {
+  [data-next] .vh-field .vs-cards {
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    gap: 22px 0;
+    min-height: var(--vn-size-canvas-min);
+  }
+  [data-next] .vh-field .vs-cards > .vs-fallback {
+    grid-column: span 8;
+  }
+  [data-next] .vh-field .vs-stays .vs-card {
+    grid-column: span 8;
+  }
+  [data-next] .vh-field .vs-stays .vs-card[data-lead='true'] {
+    grid-column: 9 / span 9;
+    grid-row: 1 / span 2;
+    margin: 40px 6px 0;
+    --vs-face: var(--vn-color-card-lead);
+    box-shadow: var(--vn-shadow-card-lead);
+  }
+  [data-next] .vh-field .vs-slot:nth-child(2) .vs-stays .vs-card {
+    grid-column: 1 / span 8;
+    grid-row: 1;
+    margin: 0 22px 0 10px;
+    animation-delay: var(--vn-motion-duration-reduced);
+  }
+  [data-next] .vh-field .vs-slot:nth-child(3) .vs-stays .vs-card {
+    grid-column: 18 / span 7;
+    grid-row: 1;
+    margin: 96px 0 0 26px;
+    animation-delay: var(--vn-motion-duration-press);
+  }
+  [data-next] .vh-field .vs-slot:nth-child(4) .vs-stays .vs-card {
+    grid-column: 2 / span 7;
+    grid-row: 2;
+    margin: 6px 30px 0 18px;
+    animation-delay: var(--vn-motion-duration-enter);
+  }
+  [data-next] .vh-field .vs-slot:nth-child(5) .vs-stays .vs-card {
+    grid-column: 18 / span 7;
+    grid-row: 2;
+    margin: 4px 26px 0 8px;
+    animation-delay: var(--vn-motion-duration-focus);
+  }
+  /* A pill is one line: it takes the width its side has, whatever the place. */
+  [data-next] .vh-field .vs-slot .vs-stays .vs-card[data-card='pill'] {
+    margin-inline: 4px;
+  }
+  /* A step further back: the field shows through, the shadow is closer, and the card is a little smaller. Under the
+     pointer or holding the focus it comes forward. */
+  [data-next] .vh-field .vs-slot:is(:nth-child(4), :nth-child(3)) .vs-stays .vs-card:not([data-card='media']) {
+    --vs-face: var(--vn-color-card-far);
+    scale: 0.96;
+    box-shadow: var(--vn-shadow-card-far);
+    -webkit-backdrop-filter: blur(var(--vn-blur-far));
+    backdrop-filter: blur(var(--vn-blur-far));
+  }
+  [data-next] .vh-field .vs-slot .vs-stays .vs-card:is(:hover, :focus-within):not([data-card='media']) {
+    --vs-face: var(--vn-color-card-lead);
+    scale: 1;
+  }
 }
 [data-next] .vh-quiet {
   color: var(--vn-color-ink-secondary);
@@ -87,9 +198,10 @@
   display: block;
   min-height: 44px;
   margin: 0 auto;
-  padding: 0 18px;
-  border: 0;
-  background: transparent;
+  padding: 0 20px;
+  border: 1px solid var(--vn-color-card-hairline);
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-card-far);
   color: var(--vn-color-ink-primary);
   font: inherit;
   font-weight: var(--vn-font-weight-emphasis);
@@ -175,16 +287,14 @@
   width: 100%;
 }
 
+@media (max-width: 1040px) {
+  [data-next] .vh-page {
+    padding: 196px 24px 40px;
+  }
+}
 @media (max-width: 760px) {
   [data-next] .vh-page {
-    padding: 248px 16px 32px;
-  }
-  [data-next] .vh-field .vs-cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  [data-next] .vh-field .vs-card[data-lead='true'] {
-    grid-column: auto;
-    grid-row: auto;
+    padding: 188px 16px 32px;
   }
   [data-next] .vs-pill {
     min-height: 44px;

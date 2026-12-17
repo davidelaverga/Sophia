@@ -20,6 +20,10 @@ export interface HomeFlags {
   arrive: boolean
   /** The decision's deadline is fixed ninety seconds after the page opened, so it passes while Home is open. */
   ticking: boolean
+  /** A second project whose room has people in it now. */
+  room: boolean
+  /** Ids of needs left out of the answer, so a page can show fewer. */
+  without: readonly string[]
 }
 
 export function flagsOf(query: URLSearchParams): HomeFlags {
@@ -34,12 +38,29 @@ export function flagsOf(query: URLSearchParams): HomeFlags {
     markers: query.get('markers') === '1',
     arrive: query.get('arrive') === '1',
     ticking: query.get('ticking') === '1',
+    room: query.get('room') === '1',
+    without: query.getAll('without'),
   }
 }
 
 export const FIXTURE_PROJECTS: ProjectSummary[] = [
   { projectId: PROJECT, title: PROJECT_NAME, role: 'editor', members: 3, room: null, nextSession: null, releases: [] },
 ]
+
+/** A second fictional project with a room that is live: three people by name, and two more. */
+export const LIVE_PROJECT: ProjectSummary = {
+  projectId: '00000000-0000-4000-8000-0000000000ab',
+  title: 'Atlas launch',
+  role: 'editor',
+  members: 6,
+  room: { people: ['Ana Ruiz', 'Marco Pereira', 'Li Wei', 'Noor Haddad', 'Sam Okafor'], sophia: true },
+  nextSession: null,
+  releases: [],
+}
+
+/** The projects the page gives Home. */
+export const projectsFor = (flags: HomeFlags): ProjectSummary[] =>
+  flags.room ? [...FIXTURE_PROJECTS, LIVE_PROJECT] : FIXTURE_PROJECTS
 
 const need = (id: string, title: string, expiresAt: string): Record<string, unknown> => ({
   id,
@@ -104,7 +125,10 @@ export function answerFor(flags: HomeFlags, now: number, seen: ReadonlySet<strin
   const base = needsAnswer(now, true)
   if (flags.empty) return { ...base, needs: [] }
   const needs = [...changed(flags, base.needs), ...added(flags, now)]
-  return { ...base, needs: needs.filter((n) => typeof n['id'] !== 'string' || !seen.has(n['id'])) }
+  return {
+    ...base,
+    needs: needs.filter((n) => typeof n['id'] !== 'string' || !(seen.has(n['id']) || flags.without.includes(n['id']))),
+  }
 }
 
 /**

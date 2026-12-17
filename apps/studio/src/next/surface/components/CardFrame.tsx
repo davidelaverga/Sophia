@@ -19,7 +19,12 @@ export function Result({ state }: { state: PressState }) {
   )
 }
 
+/**
+ * How real the card is, said on the card whenever it is not the current record (design 02 section 6). A live card says
+ * nothing: that is what a card is unless it says otherwise.
+ */
 export function EvidenceLabel({ source }: { source: Evidence }) {
+  if (source === 'live') return null
   return (
     <span className="vs-evidence-label" data-source={source} title={EVIDENCE_MEANING[source]}>
       {EVIDENCE_WORDS[source]}

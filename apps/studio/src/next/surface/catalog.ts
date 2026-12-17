@@ -1,4 +1,4 @@
-// The surface catalog: the ten components a spec may use (contract 04 section 2), as json-render's catalog so that
+// The surface catalog: the twelve components a spec may use (contract 04 section 2), as json-render's catalog so that
 // @json-render/react can build a registry from it later. This is the one file in the pilot that imports zod.
 import { defineCatalog } from '@json-render/core'
 import { schema } from '@json-render/react/schema'
@@ -10,7 +10,7 @@ export const CARD_WEIGHTS = ['pill', 'sentence', 'media', 'action'] as const
 export const CARD_SOURCES = ['live', 'replayed', 'simulated'] as const
 export const ICON_NAMES = ['decision', 'permission', 'guest', 'reply', 'mention', 'version', 'build', 'room'] as const
 export const TONES = ['ok', 'wait', 'stop'] as const
-export const TILE_KINDS = ['report', 'transcript', 'request', 'version'] as const
+export const TILE_KINDS = ['report', 'transcript', 'request', 'version', 'time', 'asked', 'quote'] as const
 export const STAGE_STATES = ['done', 'now', 'next', 'unknown'] as const
 export const CHANGE_LEVELS = ['component', 'section', 'page'] as const
 
@@ -26,7 +26,11 @@ export const LIMITS = {
   stateWords: 80,
   tileLabel: 80,
   tileSub: 120,
-  focusTitle: 120,
+  focusTitle: 160,
+  /** An Aside's words, a person's name in People, and how many People shows by name. */
+  asideText: 200,
+  personName: 40,
+  peopleShown: 4,
   candidateId: 120,
 } as const
 
@@ -74,6 +78,8 @@ export const COMPONENT_NAMES = [
   'StageList',
   'ChangeList',
   'PinNote',
+  'Aside',
+  'People',
 ] as const
 export type ComponentName = (typeof COMPONENT_NAMES)[number]
 
@@ -153,6 +159,22 @@ const DEFS = {
     slots: [],
     events: ['select'],
     description: 'A comment pinned to an element of a version; resolved may be bound to state.',
+  },
+  Aside: {
+    props: z.strictObject({ text: words(LIMITS.asideText) }),
+    slots: [],
+    events: [],
+    description:
+      'One private line under the sentence: something only this person is told, always marked as seen by them alone.',
+  },
+  People: {
+    props: z.strictObject({
+      names: z.array(words(LIMITS.personName)).min(1).max(LIMITS.peopleShown),
+      more: z.number().int().min(0).max(999),
+    }),
+    slots: [],
+    events: [],
+    description: 'The people in a room, by name, up to four, and how many more there are.',
   },
 } satisfies Record<ComponentName, ComponentDef>
 

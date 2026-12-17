@@ -17,3 +17,14 @@ export const Default: Story = {}
 
 /** No action bound: it is only told, not pressed. */
 export const Unbound: Story = { render: (args) => <Tile {...args} onOpen={undefined} /> }
+
+/** The time left, in large type over what it is for. */
+export const Time: Story = { args: { label: '20 min', sub: 'left to decide', kind: 'time' } }
+
+/** When it was asked. */
+export const Asked: Story = { args: { label: '1 h ago', sub: 'asked', kind: 'asked' } }
+
+/** Someone's own words, quoted, and when they wrote them. */
+export const Quote: Story = {
+  args: { label: '“Can you check the door plan before Friday?”', sub: '5 min ago', kind: 'quote' },
+}

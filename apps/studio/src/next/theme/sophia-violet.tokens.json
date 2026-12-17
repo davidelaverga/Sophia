@@ -3,7 +3,10 @@
   "color": {
     "$type": "color",
     "atmosphere": {
-      "base": { "$value": "#f3f0f9", "$description": "The field behind every card." },
+      "base": {
+        "$value": "#f3f0f9",
+        "$description": "The field behind every card."
+      },
       "deep": {
         "$value": "#e9e3f4",
         "$description": "The field's far edge and the blurred ground behind a focus view."
@@ -12,20 +15,65 @@
         "$value": "#6d5bd01a",
         "$description": "Radial bloom from the bottom edge while Sophia listens or speaks."
       },
-      "bloomWarm": { "$value": "#f1dcc740", "$description": "Second bloom, the Umbral warm, top left." }
+      "bloomWarm": {
+        "$value": "#f1dcc740",
+        "$description": "Second bloom, the Umbral warm, top left."
+      },
+      "mist": {
+        "$value": "#ffffffa6",
+        "$description": "Soft white mist in the field: large, blurred shapes that give it depth."
+      },
+      "aura": {
+        "$value": "#8b78ee52",
+        "$description": "Sophia's light spreading into the field behind the leading card."
+      },
+      "auraWarm": {
+        "$value": "#f6cfae66",
+        "$description": "The warm half of her aura (the Umbral pair)."
+      },
+      "veil": {
+        "$value": "#e9e3f4b8",
+        "$description": "The field drawn over everything behind a focus view, with the focus blur."
+      }
     },
     "card": {
       "surface": {
         "$value": "#ffffffe0",
         "$description": "Card face, 88% white over the field with a 20px backdrop blur."
       },
-      "hairline": { "$value": "#ffffffcc" },
-      "tile": { "$value": "#1d1b220a", "$description": "Inset evidence tile." }
+      "hairline": {
+        "$value": "#ffffffcc"
+      },
+      "tile": {
+        "$value": "#1d1b220a",
+        "$description": "Inset evidence tile."
+      },
+      "lead": {
+        "$value": "#fffffff5",
+        "$description": "The leading card's face: nearest, almost opaque."
+      },
+      "far": {
+        "$value": "#ffffff94",
+        "$description": "A card further back in the field: the field shows through it. Ink primary stays above 13:1 on it."
+      },
+      "wash": {
+        "$value": "#6d5bd014",
+        "$description": "A violet wash: the private aside, a quote tile."
+      }
     },
     "ink": {
-      "primary": { "$value": "#1d1b22", "$description": "17.0:1 on card, 15.1:1 on field." },
-      "secondary": { "$value": "#575168", "$description": "7.6:1 on card, 6.7:1 on field, 6.0:1 on deep." },
-      "onInk": { "$value": "#fbf8f3", "$description": "16.1:1 on ink.primary." }
+      "primary": {
+        "$value": "#1d1b22",
+        "$description": "17.0:1 on card, 15.1:1 on field."
+      },
+      "secondary": {
+        "$value": "#575168",
+        "$description": "7.6:1 on card, 6.7:1 on field, 6.0:1 on deep."
+      },
+      "onInk": {
+        "$value": "#fbf8f3",
+        "$description": "16.1:1 on ink.primary."
+      }
     },
     "violet": {
       "text": {
@@ -36,111 +84,378 @@
         "$value": "#6d5bd0",
         "$description": "Glow, focus ring, the light. Not for body text (4.6:1 on field)."
       },
-      "onViolet": { "$value": "#ffffff", "$description": "7.1:1 on violet.text." }
+      "onViolet": {
+        "$value": "#ffffff",
+        "$description": "7.1:1 on violet.text."
+      }
     },
     "warm": {
-      "you": { "$value": "#965328", "$description": "The person's half of the Umbral mark on a light ground." }
+      "you": {
+        "$value": "#965328",
+        "$description": "The person's half of the Umbral mark on a light ground."
+      }
     },
     "state": {
-      "ok": { "$value": "#0f6b5b", "$description": "Done, verified. 6.4:1 on card." },
-      "wait": { "$value": "#8f5717", "$description": "Waiting on someone, expiring. 5.9:1 on card." },
-      "stop": { "$value": "#a8375a", "$description": "Refused, failed. 6.3:1 on card." }
+      "ok": {
+        "$value": "#0f6b5b",
+        "$description": "Done, verified. 6.4:1 on card."
+      },
+      "wait": {
+        "$value": "#8f5717",
+        "$description": "Waiting on someone, expiring. 5.9:1 on card."
+      },
+      "stop": {
+        "$value": "#a8375a",
+        "$description": "Refused, failed. 6.3:1 on card."
+      }
     },
     "orb": {
       "$description": "Sophia's light drawn as on paper inside the pilot (src/next/theme/orb.css): the paper orb's own stops, as theme.css gives them under a light root. Light, ink and halo come from the colours above.",
-      "glint": { "$value": "#ffffff" },
-      "sheen": { "$value": "#fff8f0" },
-      "heartLight": { "$value": "#faf8ff" },
-      "heartSoft": { "$value": "#b0a0f6" },
-      "cloud": { "$value": "#cec3ff" },
-      "cloudDeep": { "$value": "#947af2" },
-      "cloudDarkest": { "$value": "#6a56d4" },
-      "rim": { "$value": "#ded6ff" }
+      "glint": {
+        "$value": "#ffffff"
+      },
+      "sheen": {
+        "$value": "#fff8f0"
+      },
+      "heartLight": {
+        "$value": "#faf8ff"
+      },
+      "heartSoft": {
+        "$value": "#b0a0f6"
+      },
+      "cloud": {
+        "$value": "#cec3ff"
+      },
+      "cloudDeep": {
+        "$value": "#947af2"
+      },
+      "cloudDarkest": {
+        "$value": "#6a56d4"
+      },
+      "rim": {
+        "$value": "#ded6ff"
+      }
+    },
+    "mark": {
+      "$description": "The round mark inside a sentence that says where it comes from: Sophia, a person, a tool, a decision.",
+      "person": {
+        "$value": "#9653282e",
+        "$description": "Behind a person's glyph, in the warm of 'you'."
+      },
+      "work": {
+        "$value": "#1d1b2214",
+        "$description": "Behind a tool's or a decision's glyph."
+      },
+      "violet": {
+        "$value": "#6d5bd02e",
+        "$description": "Behind a glyph of Sophia's own."
+      }
+    },
+    "media": {
+      "$description": "A media card: the picture fills the card and the words sit on it. The room's own picture is Sophia's light.",
+      "deep": {
+        "$value": "#3f3397",
+        "$description": "The darkest of the room's picture. White is 9.6:1 on it."
+      },
+      "mid": {
+        "$value": "#5546b8",
+        "$description": "violet.text as a ground. White is 7.1:1 on it."
+      },
+      "glow": {
+        "$value": "#b0a0f680",
+        "$description": "Her light inside the picture."
+      },
+      "ink": {
+        "$value": "#ffffff"
+      },
+      "inkSoft": {
+        "$value": "#ffffffe0",
+        "$description": "Meta on the picture: 5.9:1 on media.mid at worst."
+      },
+      "chip": {
+        "$value": "#ffffff33",
+        "$description": "A person's chip on the picture."
+      }
     }
   },
   "radius": {
     "$type": "dimension",
-    "card": { "$value": "24px" },
-    "tile": { "$value": "14px" },
-    "pill": { "$value": "999px" }
+    "card": {
+      "$value": "24px"
+    },
+    "tile": {
+      "$value": "14px"
+    },
+    "pill": {
+      "$value": "999px"
+    }
   },
   "shadow": {
     "$type": "shadow",
     "card": {
       "$value": [
-        { "color": "#3c286e1a", "offsetX": "0px", "offsetY": "12px", "blur": "36px", "spread": "0px" },
-        { "color": "#3c286e0d", "offsetX": "0px", "offsetY": "2px", "blur": "6px", "spread": "0px" }
+        {
+          "color": "#3c286e1a",
+          "offsetX": "0px",
+          "offsetY": "12px",
+          "blur": "36px",
+          "spread": "0px"
+        },
+        {
+          "color": "#3c286e0d",
+          "offsetX": "0px",
+          "offsetY": "2px",
+          "blur": "6px",
+          "spread": "0px"
+        }
       ]
     },
     "focus": {
-      "$value": [{ "color": "#3c286e2e", "offsetX": "0px", "offsetY": "24px", "blur": "72px", "spread": "0px" }]
+      "$value": [
+        {
+          "color": "#3c286e2e",
+          "offsetX": "0px",
+          "offsetY": "24px",
+          "blur": "72px",
+          "spread": "0px"
+        }
+      ]
     },
     "orbGlass": {
       "$description": "The paper orb's glass at rest: its grounding shadows and its glow (theme.css, the light root's `.light::after`), without the inset highlight, which a DTCG shadow here cannot hold.",
       "$value": [
-        { "color": "#5546b84d", "offsetX": "0px", "offsetY": "16px", "blur": "36px", "spread": "-12px" },
-        { "color": "#1d1b2214", "offsetX": "0px", "offsetY": "2px", "blur": "5px", "spread": "0px" },
-        { "color": "#6d5bd021", "offsetX": "0px", "offsetY": "0px", "blur": "70px", "spread": "3px" }
+        {
+          "color": "#5546b84d",
+          "offsetX": "0px",
+          "offsetY": "16px",
+          "blur": "36px",
+          "spread": "-12px"
+        },
+        {
+          "color": "#1d1b2214",
+          "offsetX": "0px",
+          "offsetY": "2px",
+          "blur": "5px",
+          "spread": "0px"
+        },
+        {
+          "color": "#6d5bd021",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "70px",
+          "spread": "3px"
+        }
       ]
     },
     "roomGlow": {
       "$description": "The Room entrance at rest: the halo (#6d5bd0) at 40%. The only glow in the pilot.",
-      "$value": [{ "color": "#6d5bd066", "offsetX": "0px", "offsetY": "0px", "blur": "28px", "spread": "0px" }]
+      "$value": [
+        {
+          "color": "#6d5bd066",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "28px",
+          "spread": "0px"
+        }
+      ]
+    },
+    "cardLead": {
+      "$description": "The leading card: nearest to the person.",
+      "$value": [
+        {
+          "color": "#3c286e26",
+          "offsetX": "0px",
+          "offsetY": "28px",
+          "blur": "64px",
+          "spread": "0px"
+        },
+        {
+          "color": "#3c286e12",
+          "offsetX": "0px",
+          "offsetY": "4px",
+          "blur": "12px",
+          "spread": "0px"
+        }
+      ]
+    },
+    "cardFar": {
+      "$description": "A card further back: a softer, closer shadow.",
+      "$value": [
+        {
+          "color": "#3c286e14",
+          "offsetX": "0px",
+          "offsetY": "8px",
+          "blur": "22px",
+          "spread": "0px"
+        }
+      ]
+    },
+    "cardLift": {
+      "$description": "A card under the pointer or holding the focus: it comes forward.",
+      "$value": [
+        {
+          "color": "#3c286e29",
+          "offsetX": "0px",
+          "offsetY": "20px",
+          "blur": "52px",
+          "spread": "0px"
+        },
+        {
+          "color": "#3c286e12",
+          "offsetX": "0px",
+          "offsetY": "3px",
+          "blur": "10px",
+          "spread": "0px"
+        }
+      ]
+    },
+    "media": {
+      "$description": "The room's picture: its own violet under it.",
+      "$value": [
+        {
+          "color": "#5546b84d",
+          "offsetX": "0px",
+          "offsetY": "18px",
+          "blur": "44px",
+          "spread": "0px"
+        },
+        {
+          "color": "#3c286e14",
+          "offsetX": "0px",
+          "offsetY": "2px",
+          "blur": "6px",
+          "spread": "0px"
+        }
+      ]
     }
   },
   "blur": {
     "$type": "dimension",
-    "card": { "$value": "20px" },
-    "behindFocus": { "$value": "12px" },
-    "orb": { "$value": "8px", "$description": "The paper orb's clouds, at the floor of their blur." }
+    "card": {
+      "$value": "20px"
+    },
+    "behindFocus": {
+      "$value": "12px"
+    },
+    "orb": {
+      "$value": "8px",
+      "$description": "The paper orb's clouds, at the floor of their blur."
+    },
+    "far": {
+      "$value": "28px",
+      "$description": "Behind a card further back."
+    },
+    "aura": {
+      "$value": "48px",
+      "$description": "Sophia's aura and the mist."
+    }
   },
   "font": {
-    "family": { "$type": "fontFamily", "$value": ["Geist Variable", "system-ui", "sans-serif"] },
+    "family": {
+      "$type": "fontFamily",
+      "$value": ["Geist Variable", "system-ui", "sans-serif"]
+    },
     "weight": {
       "$type": "fontWeight",
-      "regular": { "$value": 400 },
-      "emphasis": { "$value": 600 }
+      "regular": {
+        "$value": 400
+      },
+      "emphasis": {
+        "$value": 600
+      }
     }
   },
   "type": {
     "$type": "typography",
     "sentence": {
-      "$value": { "fontFamily": "{font.family}", "fontSize": "15px", "lineHeight": "22px", "fontWeight": 400 }
+      "$value": {
+        "fontFamily": "{font.family}",
+        "fontSize": "15px",
+        "lineHeight": "22px",
+        "fontWeight": 400
+      }
     },
     "focusTitle": {
-      "$value": { "fontFamily": "{font.family}", "fontSize": "20px", "lineHeight": "28px", "fontWeight": 600 }
+      "$value": {
+        "fontFamily": "{font.family}",
+        "fontSize": "20px",
+        "lineHeight": "28px",
+        "fontWeight": 600
+      }
     },
     "meta": {
-      "$value": { "fontFamily": "{font.family}", "fontSize": "13px", "lineHeight": "18px", "fontWeight": 400 }
+      "$value": {
+        "fontFamily": "{font.family}",
+        "fontSize": "13px",
+        "lineHeight": "18px",
+        "fontWeight": 400
+      }
     },
     "label": {
-      "$value": { "fontFamily": "{font.family}", "fontSize": "12px", "lineHeight": "16px", "fontWeight": 400 }
+      "$value": {
+        "fontFamily": "{font.family}",
+        "fontSize": "12px",
+        "lineHeight": "16px",
+        "fontWeight": 400
+      }
     }
   },
   "motion": {
     "duration": {
       "$type": "duration",
-      "press": { "$value": "160ms" },
-      "enter": { "$value": "240ms" },
-      "focus": { "$value": "320ms" },
-      "reduced": { "$value": "120ms" },
-      "orbDrift": { "$value": "48000ms", "$description": "One turn of the paper orb's clouds." },
-      "orbBreathe": { "$value": "6500ms", "$description": "One breath of the paper orb's heart." }
+      "press": {
+        "$value": "160ms"
+      },
+      "enter": {
+        "$value": "240ms"
+      },
+      "focus": {
+        "$value": "320ms"
+      },
+      "reduced": {
+        "$value": "120ms"
+      },
+      "orbDrift": {
+        "$value": "48000ms",
+        "$description": "One turn of the paper orb's clouds."
+      },
+      "orbBreathe": {
+        "$value": "6500ms",
+        "$description": "One breath of the paper orb's heart."
+      }
     },
     "easing": {
       "$type": "cubicBezier",
-      "settle": { "$value": [0.2, 0.8, 0.2, 1] },
-      "orbBreathe": { "$value": [0.42, 0, 0.58, 1], "$description": "ease-in-out, as the paper orb breathes." }
+      "settle": {
+        "$value": [0.2, 0.8, 0.2, 1]
+      },
+      "orbBreathe": {
+        "$value": [0.42, 0, 0.58, 1],
+        "$description": "ease-in-out, as the paper orb breathes."
+      }
     }
   },
   "size": {
     "$type": "dimension",
-    "touchMin": { "$value": "40px" },
-    "cardMin": { "$value": "240px" },
-    "cardLead": { "$value": "420px" }
+    "touchMin": {
+      "$value": "40px"
+    },
+    "cardMin": {
+      "$value": "240px"
+    },
+    "cardLead": {
+      "$value": "420px"
+    },
+    "canvasMin": {
+      "$value": "520px",
+      "$description": "The least height of Home's field of cards on a desktop."
+    }
   },
   "pill": {
     "$description": "Davide chose ink over violet on 2026-12-16: violet is kept for Sophia and what is live.",
-    "primary": { "$type": "color", "$value": "{color.ink.primary}" }
+    "primary": {
+      "$type": "color",
+      "$value": "{color.ink.primary}"
+    }
   }
 }

@@ -58,7 +58,10 @@ test.describe('cards from the needs', () => {
               : kind === 'mention'
                 ? 'Read'
                 : 'Decide'
-      await card.getByRole('button', { name: press, exact: true }).click()
+      // A reply is a pill card: it shows only its primary press (Mark seen), so Read is in its larger view.
+      const pressed =
+        kind === 'reply' ? (await card.getByRole('button', { name: 'Open' }).click(), page.getByRole('dialog')) : card
+      await pressed.getByRole('button', { name: press, exact: true }).click()
       await expect(page).toHaveURL(where)
       await expect(home(page)).toHaveCount(0)
     })

@@ -49,7 +49,11 @@ export function sentenceFor(need: NeedFacts): Parts {
     case 'permission':
       return quoting('Permission is asked: ', title)
     case 'mention':
-      return quoting(`${cutText(need.detail?.trim() || 'You were mentioned', 60)}: `, title)
+      // The words themselves are the card's evidence (evidence-view.ts): the sentence says only who.
+      return [
+        { text: cutText(need.detail?.trim() || 'You were mentioned', SENTENCE_MAX - 1), strong: true },
+        { text: '.' },
+      ]
     case 'guest':
     case 'reply':
       return [{ text: cutText(title, SENTENCE_MAX) }]

@@ -73,7 +73,7 @@ const BIND_PATH = /^\/[\w/-]{0,120}$/
 const CONTAINERS = new Set(['Card', 'FocusView'])
 /** What each slot of a Card or FocusView may hold (contract 04 section 2). */
 const SLOT_HOLDS: Readonly<Record<string, ReadonlySet<string>>> = {
-  body: new Set(['Sentence', 'ScopeLine', 'Media', 'StageList', 'ChangeList', 'PinNote']),
+  body: new Set(['Sentence', 'ScopeLine', 'Media', 'StageList', 'ChangeList', 'PinNote', 'Aside', 'People']),
   evidence: new Set(['Tile']),
   actions: new Set(['PillButton']),
 }

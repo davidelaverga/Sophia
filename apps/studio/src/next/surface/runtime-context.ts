@@ -14,6 +14,8 @@ export interface CardRuntime {
   readonly fail: (error: unknown) => void
   /** Closes an open focus view from inside it (Esc, the close button) when the spec bound no action to `close`. */
   readonly close: () => void
+  /** Where the card stood on the screen when its larger view was asked for, so the view can come forward from there. */
+  readonly origin: DOMRect | null
 }
 
 const NOTHING: CardRuntime = {
@@ -22,6 +24,7 @@ const NOTHING: CardRuntime = {
   begin: () => undefined,
   fail: () => undefined,
   close: () => undefined,
+  origin: null,
 }
 
 export const RuntimeContext = createContext<CardRuntime>(NOTHING)

@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import { ACTION_NAMES } from './actions.ts'
 import { BINDABLE, catalog, checkProps, COMPONENT_NAMES, componentInfo } from './catalog.ts'
 
-const TEN = [
+const TWELVE = [
   'Card',
   'Sentence',
   'ScopeLine',
@@ -14,12 +14,14 @@ const TEN = [
   'StageList',
   'ChangeList',
   'PinNote',
+  'Aside',
+  'People',
 ]
 
 describe('the catalog', () => {
-  it('has exactly the ten components of the contract', () => {
-    assert.deepEqual([...COMPONENT_NAMES].toSorted(), [...TEN].toSorted())
-    assert.deepEqual([...catalog.componentNames].toSorted(), [...TEN].toSorted())
+  it('has exactly the twelve components of the contract', () => {
+    assert.deepEqual([...COMPONENT_NAMES].toSorted(), [...TWELVE].toSorted())
+    assert.deepEqual([...catalog.componentNames].toSorted(), [...TWELVE].toSorted())
   })
 
   it('has exactly the eleven actions, the same as actions.ts', () => {

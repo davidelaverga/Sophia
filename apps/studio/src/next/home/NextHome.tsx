@@ -36,6 +36,7 @@ import type { HostProblem } from '../surface/host-view.ts'
 import { handlersFor } from './handlers.ts'
 import type { Destination } from './handlers.ts'
 import type { ReadState } from './needs-read.ts'
+import { useArrange } from './use-arrange.ts'
 import { WaitingList } from './WaitingList.tsx'
 import { toCandidates } from './to-candidates.ts'
 import type { Source } from './to-candidates.ts'
@@ -109,7 +110,7 @@ function useHome(props: NextHomeProps, needs: Needs, now: number) {
   )
   const onLetGo = useCallback((id: string) => setLetGo(keepLetGo(store, id)), [store])
   const front = useMemo(() => [...(view.lead ? [view.lead] : []), ...view.beside], [view])
-  const specs = useMemo(() => specsFor(front, view.lead?.id ?? null), [front, view.lead])
+  const specs = useMemo(() => specsFor(front, view.lead?.id ?? null, listOf(view)), [front, view])
   return { view, handlers, letGo, onLetGo, front, specs }
 }
 
@@ -155,6 +156,7 @@ function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now:
   const { view, handlers, letGo, onLetGo, front, specs } = useHome(props, needs, now)
   const { tally, onProblem } = useProblems()
   const [plain, setPlain] = useState(false)
+  const field = useArrange<HTMLDivElement>()
   const empty = front.length === 0 && view.waiting.length === 0
   const fresh = useMemo(() => new Set(view.fresh), [view.fresh])
   const rows = { handlers, letGo, now, onLetGo, fresh }
@@ -171,7 +173,7 @@ function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now:
       {!empty && plain && <WaitingList label={HOME_LABEL} candidates={listOf(view)} {...rows} open />}
       {!empty && !plain && (
         <>
-          <div className="vh-field" data-field>
+          <div ref={field} className="vh-field" data-field>
             <SurfaceHost specs={specs} candidates={front} handlers={handlers} onProblem={onProblem} />
           </div>
           <WaitingList label={WAITING_LABEL} candidates={view.waiting} {...rows} />

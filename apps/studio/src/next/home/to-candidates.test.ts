@@ -5,6 +5,8 @@ import { toCandidates } from './to-candidates.ts'
 
 const build = (needs = FIVE, projects = [project()]) => toCandidates(needs, projects, NOW, 'simulated')
 
+const text = (c: { sentence: readonly { text: string }[] }) => c.sentence.map((p) => p.text).join('')
+
 describe('toCandidates', () => {
   it('makes one candidate for each need, of each of the five kinds, with a stable id', () => {
     const { candidates, dropped } = build()
@@ -94,5 +96,40 @@ describe('toCandidates', () => {
     assert.equal(room.length, 1)
     assert.equal(room[0]?.id, `room-live:${FINCH}`)
     assert.equal(build([], [project()]).candidates.length, 0)
+  })
+
+  it('makes a live room a media card that carries its people, and says them in a sentence', () => {
+    const say = (people: string[]) => {
+      const c = build([], [project({ room: { people, sophia: true } })]).candidates[0]
+      assert.ok(c)
+      return c
+    }
+    const one = say(['Mara'])
+    assert.equal(one.weight, 'media')
+    assert.equal(text(one), 'Mara is in the Finch room.')
+    assert.deepEqual(one.people, { names: ['Mara'], more: 0 })
+    assert.equal(text(say(['Mara', 'Ines'])), 'Mara and Ines are in the Finch room.')
+    const six = say(['Mara', 'Ines', 'Sam', 'Noor', 'Quill', 'Rey'])
+    assert.equal(text(six), 'Mara, Ines and 4 more are in the Finch room.')
+    assert.deepEqual(six.people, { names: ['Mara', 'Ines', 'Sam', 'Noor'], more: 2 })
+    assert.equal(six.sentence.find((p) => p.strong)?.text, 'Finch')
+    assert.equal(say([]).people, undefined)
+    assert.equal(text(say([])), 'Someone is in the Finch room.')
+    assert.deepEqual(say(['', 'Mara']).people, { names: ['Mara'], more: 0 })
+  })
+
+  it('cuts a long name to the catalog’s limit', () => {
+    const c = build([], [project({ room: { people: ['N'.repeat(100)], sophia: true } })]).candidates[0]
+    assert.ok((c?.people?.names[0]?.length ?? 99) <= 40)
+  })
+
+  it('gives needs their evidence, and a live room and a guest none', () => {
+    const by = Object.fromEntries(build().candidates.map((c) => [c.kind, c.evidence.map((t) => t.kind)]))
+    assert.deepEqual(by['decision'], ['time', 'asked'])
+    assert.deepEqual(by['permission'], ['asked'])
+    assert.deepEqual(by['mention'], ['quote'])
+    assert.deepEqual(by['guest'], [])
+    assert.deepEqual(by['reply'], [])
+    assert.deepEqual(build([], [project({ room: { people: ['Mara'], sophia: true } })]).candidates[0]?.evidence, [])
   })
 })

@@ -36,7 +36,7 @@
 [data-next] .vn-light {
   position: absolute;
   inset: 0 0 auto;
-  height: 340px;
+  height: 300px;
   z-index: 0;
 }
 [data-next] .vn-page {

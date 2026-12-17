@@ -2,7 +2,8 @@
 // fixtures/home.tsx serves (fixture-api.ts), read through the Studio's own `listNeeds`. Simulated: fictional people, the
 // fixture project, no account. Query flags: `slow=1` (the read takes 8 s), `refuse=403|401` (the service refuses),
 // `empty=1` (nothing waits), `unknown=1` (adds a need of a kind the Studio does not know, after the validated read:
-// the validator would refuse it on the wire), `expired=1` (adds one need two hours and one five days past its deadline).
+// the validator would refuse it on the wire), `expired=1` (adds one need two hours and one five days past its deadline),
+// `room=1` (a second project whose room is live).
 // `window.nextHomeFixture.pressed` lists what was pressed.
 import '@fontsource-variable/geist/wght.css'
 import { StrictMode, useCallback, useMemo, useState } from 'react'
@@ -13,7 +14,7 @@ import '../src/app/theme.css'
 import { NextHome } from '../src/next/home/NextHome.tsx'
 import { useNeedsRead } from '../src/next/home/use-needs-read.ts'
 import type { Destination } from '../src/next/home/handlers.ts'
-import { answerFor, flagsOf, FIXTURE_PROJECTS, UNKNOWN_NEED } from './next-home-data.ts'
+import { answerFor, flagsOf, projectsFor, UNKNOWN_NEED } from './next-home-data.ts'
 
 declare global {
   interface Window {
@@ -26,6 +27,7 @@ if (!root) throw new Error('next-home.html must contain #root')
 const query = new URLSearchParams(location.search)
 bootTheme(query.get('theme') ?? 'light')
 const flags = flagsOf(query)
+const PROJECTS = projectsFor(flags)
 const TOKEN = 'fixture-token'
 const pressed: string[] = []
 window.nextHomeFixture = { pressed }
@@ -88,7 +90,7 @@ function Page() {
       state={reading.state}
       account="fixture"
       refreshFailed={reading.refreshFailed}
-      projects={FIXTURE_PROJECTS}
+      projects={PROJECTS}
       source="simulated"
       navigate={navigate}
       markSeen={markSeen}

@@ -5,6 +5,7 @@ import type { Need as WireNeed } from '@sophia/contracts'
 import type { ProjectSummary } from '@sophia/contracts'
 import { whereOf } from '../../api/needs.ts'
 import { LIMITS } from '../surface/catalog.ts'
+import { evidenceFor } from './evidence-view.ts'
 import { actionsFor, cutText, SENTENCE_MAX, sentenceFor, stateFor } from './sentence-view.ts'
 import type { Candidate, CandidateKind, CardWeight } from './candidates.ts'
 
@@ -51,7 +52,8 @@ const WEIGHT: Readonly<Record<KnownNeedKind | 'room-live' | 'other', CardWeight>
   guest: 'action',
   mention: 'sentence',
   reply: 'pill',
-  'room-live': 'pill',
+  // A live room is the one card with a picture: her light, and the people in it.
+  'room-live': 'media',
   other: 'sentence',
 }
 
@@ -111,7 +113,7 @@ function fromNeed(need: NeedFacts, projects: readonly ProjectSummary[], now: num
     sentence: sentenceFor(need),
     weight: WEIGHT[known ?? 'other'],
     state: stateFor(need, now),
-    evidence: [],
+    evidence: evidenceFor(need, now),
     actions: actionsFor(need),
     signals: {
       expiresAt: need.expiresAt,
@@ -129,13 +131,9 @@ const ROOM_TITLE_MAX = 60
 const ROOM_NAME_MAX = 24
 
 const LIVE_ROOM_SENTENCE = (title: string, names: readonly string[]): Candidate['sentence'] => {
-  const who =
-    names.length === 0
-      ? 'Someone'
-      : names
-          .slice(0, 2)
-          .map((n) => cutText(n, ROOM_NAME_MAX))
-          .join(' and ')
+  const named = names.slice(0, 2).map((n) => cutText(n, ROOM_NAME_MAX))
+  const rest = names.length - named.length
+  const who = names.length === 0 ? 'Someone' : rest > 0 ? `${named.join(', ')} and ${rest} more` : named.join(' and ')
   const parts = [
     { text: `${who} ${names.length > 1 ? 'are' : 'is'} in the ` },
     { text: cutText(title, ROOM_TITLE_MAX), strong: true as const },
@@ -158,6 +156,14 @@ function fromRoom(project: ProjectSummary, source: Source): Candidate | null {
     weight: WEIGHT['room-live'],
     state: { tone: 'ok', words: 'Live now' },
     evidence: [],
+    ...(names.length > 0
+      ? {
+          people: {
+            names: names.slice(0, LIMITS.peopleShown).map((n) => cutText(n, LIMITS.personName)),
+            more: Math.max(0, names.length - LIMITS.peopleShown),
+          },
+        }
+      : {}),
     actions: [{ name: 'openRecord', label: cutText(`Open ${project.title}`, LIMITS.pillLabel), primary: true }],
     signals: { expiresAt: null, waitingSince: null, blocksOthers: false, mine: false },
     source,

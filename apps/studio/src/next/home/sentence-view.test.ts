@@ -12,9 +12,33 @@ describe('the sentence of each kind', () => {
     const said = Object.fromEntries(built().map((c) => [c.kind, text(c.sentence)]))
     assert.equal(said['decision'], 'A decision is waiting: “Ship the retry with the hotfix?”')
     assert.equal(said['permission'], 'Permission is asked: “Claude Code asks to run the export tests”')
-    assert.equal(said['mention'], 'Ines mentioned you: “Can you check the door plan before Friday?”')
+    assert.equal(said['mention'], 'Ines mentioned you.')
     assert.equal(said['guest'], 'Mara Quinn is in the lobby')
     assert.equal(said['reply'], 'Sophia replied about the launch date')
+  })
+
+  it('says only who for a mention, with the name strong, and keeps the words for the quote tile', () => {
+    const c = built().find((x) => x.kind === 'mention')
+    assert.ok(c)
+    assert.deepEqual(c.sentence, [{ text: 'Ines mentioned you', strong: true }, { text: '.' }])
+    assert.deepEqual(
+      c.evidence.map((t) => t.label),
+      ['“Can you check the door plan before Friday?”'],
+    )
+    const anon = toCandidates(
+      [need({ id: 'm', kind: 'mention', title: 'Hello', detail: null })],
+      [project()],
+      NOW,
+      'simulated',
+    ).candidates[0]
+    assert.equal(anon && text(anon.sentence), 'You were mentioned.')
+    const long = toCandidates(
+      [need({ id: 'm2', kind: 'mention', title: 'Hello', detail: 'x'.repeat(400) })],
+      [project()],
+      NOW,
+      'simulated',
+    ).candidates[0]
+    assert.ok(long && text(long.sentence).length <= SENTENCE_MAX)
   })
 
   it('says the same action words as today’s Home', () => {
