@@ -37,7 +37,7 @@ import { NextHome } from './NextHome.tsx'
 import { RoomEntrance } from './RoomEntrance.tsx'
 import { entranceFor, leadProjectId } from './room-entrance-view.ts'
 import type { Entrance } from './room-entrance-view.ts'
-import { CARRY_NOTE, carryDraft, showChat } from '../room-entry/carry-draft.ts'
+import { CARRY_NOTE, carryDraft, showChat, wouldCarry } from '../room-entry/carry-draft.ts'
 import { useNeedsRead } from './use-needs-read.ts'
 import './dock.css'
 
@@ -205,6 +205,10 @@ interface DockProps {
 function Dock({ identity, entrance, epoch, failed, again, inCall, onEnter, onOpenPersonal }: DockProps) {
   const account = accountOf(identity)
   const [typed, setTyped] = useState(false)
+  // Said only when it is true of the room the pill names, as things stand now.
+  const main = entrance?.main.projectId
+  const promised =
+    typed && main !== undefined && wouldCarry({ account, epoch, projectId: main, inCall }).kind === 'carry'
   const enter = (projectId: string) => {
     const carried = carryDraft({ account, epoch, projectId, inCall }).kind === 'carry'
     onEnter(projectId)
@@ -213,13 +217,7 @@ function Dock({ identity, entrance, epoch, failed, again, inCall, onEnter, onOpe
   }
   return (
     <div className="vn-dock vc-dock">
-      {entrance && (
-        <RoomEntrance
-          entrance={entrance}
-          onEnter={enter}
-          note={typed && !inCall && epoch !== undefined ? CARRY_NOTE : null}
-        />
-      )}
+      {entrance && <RoomEntrance entrance={entrance} onEnter={enter} note={promised ? CARRY_NOTE : null} />}
       {epoch === undefined ? (
         <ComposerHeld failed={failed} onRetry={again} />
       ) : (

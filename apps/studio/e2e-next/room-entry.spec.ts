@@ -62,9 +62,12 @@ test('in the room the words wait for a recipient: Send does nothing until the pe
   await enter(page).click()
   await expect(roomField(page)).toHaveValue(WORDS)
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled()
+  await expect(page.getByText('Choose who receives this recovered draft.')).toBeVisible()
   await roomField(page).press('Enter')
-  await expect(roomField(page)).toHaveValue(WORDS)
+  // Nothing goes out, now or a moment later (a send would be asked of the service well within this), and the words stay.
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 800)))
   expect((await writes(page)).filter((r) => r.body.includes('brief'))).toEqual([])
+  await expect(roomField(page)).toHaveValue(WORDS)
 })
 
 test('entering joins no call and asks for no microphone', async ({ context }) => {

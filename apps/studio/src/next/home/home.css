@@ -303,7 +303,7 @@
   }
   [data-next] .vh-field {
     --vh-card: min(78vw, 340px);
-    width: 100vw;
+    width: calc(100% + 32px);
     margin: 0 -16px;
   }
   [data-next] .vh-field .vs-cards {
@@ -311,7 +311,7 @@
     flex-direction: row;
     align-items: flex-start;
     gap: 12px;
-    padding: 12px calc((100vw - var(--vh-card)) / 2) 40px;
+    padding: 12px calc((100% - var(--vh-card)) / 2) 40px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
@@ -357,5 +357,10 @@
   }
   [data-next] .vs-pill {
     min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next] .vh-dot {
+    transition: none;
   }
 }

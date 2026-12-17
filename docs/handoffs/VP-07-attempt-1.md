@@ -1,7 +1,7 @@
 # VP-07, attempt 1: Room entry
 
-Mission `VIOLET-PILOT-2026-12`. Branch `violet-pilot/all`. Status: built; the independent review, the live (local)
-evidence and Davide's approval are open.
+Mission `VIOLET-PILOT-2026-12`. Branch `violet-pilot/all`. Status: built and independently reviewed (eight findings, six fixed, two
+small ones left: the mark's size of 24 and a second Home tab); the live (local) evidence and Davide's approval are open.
 
 ## What exists
 
@@ -15,9 +15,12 @@ evidence and Davide's approval are open.
 - The room's chat opens on the carried words (`?panel=chat`, written in place into the address the Studio reads as it
   mounts). With nothing typed the room opens exactly as it does today.
 - Home lets go of the words only after the tab reads them back for the room. They stay on Home when the room already
-  holds unsent words, while a call is live (its project stays mounted and would not read the tab), when they are longer
-  than the tab keeps, or when storage refuses.
-- While the composer holds words the entrance says: "Your words come with you. Entering sends nothing."
+  holds unsent words, while a call is live (its project stays mounted and would not read the tab), while a private send
+  is still on its way (its words come back beside them if it fails), when they are longer than the tab keeps, or when
+  storage refuses.
+- While entering would carry the words, the entrance says: "Your words come with you. Entering sends nothing."
+- A trade-off to know: on Home the words are kept on the device; in the room they are kept in the tab, as every room
+  draft is today. Closing the tab while in the room lets them go.
 
 The Room is today's Room, unchanged. Nothing outside `src/next/` changed.
 

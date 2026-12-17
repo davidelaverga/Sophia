@@ -5,7 +5,8 @@ import { useLayoutEffect, useState } from 'react'
 import type { RefObject } from 'react'
 import { frontOf } from './carousel.ts'
 
-const CARDS = '.vs-stays > .vs-card'
+/** Every stop of the row: a card, or the plain card one fell back to. */
+const CARDS = '.vs-stays > .vs-card, .vs-cards > .vs-fallback'
 
 export interface Row {
   readonly count: number

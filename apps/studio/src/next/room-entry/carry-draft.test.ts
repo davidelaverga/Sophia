@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import { DRAFT_MOST } from '../../app/held-in-tab.ts'
 import { carryPlan, chatOpenIn, wordsOf } from './carry-draft.ts'
 
-const moment = { typed: 'can you send me the brief?', roomHolds: false, inCall: false }
+const moment = { typed: 'can you send me the brief?', roomHolds: false, inCall: false, sending: false }
 
 describe('the words typed on Home, on entering a room', () => {
   it('go with the person, whole, with no recipient: the Room asks where they go before anything is sent', () => {
@@ -17,6 +17,10 @@ describe('the words typed on Home, on entering a room', () => {
   it('stay when there are none', () => {
     assert.deepEqual(carryPlan({ ...moment, typed: '' }), { kind: 'stay', why: 'nothing' })
     assert.deepEqual(carryPlan({ ...moment, typed: ' \n ' }), { kind: 'stay', why: 'nothing' })
+  })
+
+  it('stay while a private send is on its way: if it fails, its words come back beside them', () => {
+    assert.deepEqual(carryPlan({ ...moment, sending: true }), { kind: 'stay', why: 'sending' })
   })
 
   it('never write over words the room already holds', () => {
