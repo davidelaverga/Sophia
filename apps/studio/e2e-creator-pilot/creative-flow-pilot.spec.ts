@@ -1532,3 +1532,64 @@ test('reloading during an interactive Work question POST permits explicit origin
   expect(accepted.size).toBe(1)
   expect(api.outside).toEqual([])
 })
+
+async function openQuestionDraft(page: Page) {
+  await page.goto(questionPage)
+  await openQuestion(page).click()
+  await page.getByLabel('Existing Work conversation').selectOption(conversation)
+  return question(page)
+}
+
+for (const reopen of ['close', 'refresh'] as const) {
+  test(`an interactive Work question keeps the caret and inserted text across sheet ${reopen}`, async ({
+    context,
+    page,
+  }) => {
+    const { api, posts } = await workQuestionFixture(context)
+    const field = await openQuestionDraft(page)
+    const expected = 'Can Finch check this?'
+    await field.fill('Can Finch check?')
+    await field.press('End')
+    await field.press('ArrowLeft')
+    await field.pressSequentially(' this', { delay: 85 })
+    await expect.soft(field).toHaveValue(expected, { timeout: 1_000 })
+    expect
+      .soft(await field.evaluate((input) => (input instanceof HTMLTextAreaElement ? input.selectionStart : null)))
+      .toBe(expected.length - 1)
+
+    if (reopen === 'close') {
+      await field.press('Escape')
+      await expect(field).toHaveCount(0)
+      await openQuestion(page).click()
+    } else {
+      const release = api.pause()
+      const refreshed = page.waitForResponse((response) => response.url().endsWith('/creative-flow-pilot'))
+      await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+      await expect(field).toHaveCount(0)
+      release()
+      await refreshed
+    }
+    await expect.soft(field).toHaveValue(expected, { timeout: 1_000 })
+    await page.reload()
+    await openQuestion(page).click()
+    await expect(field).toHaveValue(expected, { timeout: 1_000 })
+    expect(posts).toEqual([])
+    expect(api.outside).toEqual([])
+  })
+}
+
+test('an interactive Work question saves every rapid keystroke through page reload', async ({ context, page }) => {
+  const { api, posts } = await workQuestionFixture(context)
+  const field = await openQuestionDraft(page)
+  const expected = 'Fictional draft typed quickly'
+  await field.pressSequentially(expected)
+  await expect.soft(field).toHaveValue(expected, { timeout: 1_000 })
+  await field.press('Escape')
+  await openQuestion(page).click()
+  await expect.soft(field).toHaveValue(expected, { timeout: 1_000 })
+  await page.reload()
+  await openQuestion(page).click()
+  await expect(field).toHaveValue(expected, { timeout: 1_000 })
+  expect(posts).toEqual([])
+  expect(api.outside).toEqual([])
+})

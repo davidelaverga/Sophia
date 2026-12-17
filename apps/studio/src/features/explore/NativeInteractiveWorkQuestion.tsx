@@ -239,11 +239,11 @@ async function checkBeforeSend(
 
 interface QuestionState {
   held: Held<Question> | null
-  draft: Draft | null
   refusal: string | null
+  draftRevision: number
 }
 
-const EMPTY_QUESTION: QuestionState = { held: null, draft: null, refusal: null }
+const EMPTY_QUESTION: QuestionState = { held: null, refusal: null, draftRevision: 0 }
 
 // The signed-in account cache follows a live delivery when the sheet closes or the pilot gate hides it.
 function useQuestionState({ at, scope }: SheetProps) {
@@ -252,16 +252,12 @@ function useQuestionState({ at, scope }: SheetProps) {
   const { data = EMPTY_QUESTION } = useQuery<QuestionState>({
     queryKey: key,
     queryFn: skipToken,
-    initialData: () => ({
-      held: restoredWorkQuestion(at, scope.manifestSha256),
-      draft: readWorkDraft(at),
-      refusal: null,
-    }),
+    initialData: () => ({ ...EMPTY_QUESTION, held: restoredWorkQuestion(at, scope.manifestSha256) }),
     gcTime: Infinity,
   })
   const latest = () => client.getQueryData<QuestionState>(key)
-  const update = (patch: Partial<QuestionState>) =>
-    client.setQueryData<QuestionState>(key, (previous) => previous && { ...previous, ...patch })
+  const update = (change: (state: QuestionState) => QuestionState) =>
+    client.setQueryData<QuestionState>(key, (previous) => previous && change(previous))
   return { data, latest, update }
 }
 
@@ -278,7 +274,7 @@ function useQuestionWrite(
   const delivery = useRef<QuestionDelivery | null>(null)
   const settled = useRef(false)
   const say = (words: string | null) => {
-    if (current()) update({ refusal: words })
+    if (current()) update((state) => ({ ...state, refusal: words }))
   }
   const write = useHeldWrite(
     held,
@@ -287,12 +283,12 @@ function useQuestionWrite(
       if (next?.sending) {
         delivery.current = beginWorkQuestion(at, next, held)
         settled.current = false
-        if (delivery.current) update({ held: next })
+        if (delivery.current) update((state) => ({ ...state, held: next }))
         return
       }
       if (!delivery.current || !settleWorkQuestion(at, delivery.current, next !== null)) return
       settled.current = next === null
-      update({ held: next, draft: readWorkDraft(at) })
+      update((state) => ({ ...state, held: next, draftRevision: state.draftRevision + 1 }))
     },
     (key) =>
       postQuestion(props, delivery.current, key, {
@@ -337,7 +333,7 @@ function useSend(props: SheetProps, view: QuestionView) {
     const sent = delivery.current
     if (!current() || !settled.current || !sent) return
     const advance = clearSubmittedWorkDraft(at, sent)
-    update({ draft: readWorkDraft(at) })
+    update((state) => ({ ...state, draftRevision: state.draftRevision + 1 }))
     void query.invalidateQueries({ queryKey: listKey(scope.projectId, at.account) })
     void query.invalidateQueries({ queryKey: messagesKey(conversationId, at.account) })
     if (advance && onPage()) onSent(conversationId)
@@ -369,14 +365,24 @@ function displayedDraft(draft: Draft | null, held: Held<Question> | null) {
   return { destination: conversationId, text, relatedRunId, passage }
 }
 
-function useDraft({ at, related }: SheetProps, { data: { draft, held }, update }: QuestionView) {
+function useDraft({ at, related }: SheetProps, { held, draftRevision }: QuestionState) {
+  const [editing, setEditing] = useState<{ draft: Draft | null; revision: number }>(() => ({
+    draft: readWorkDraft(at),
+    revision: draftRevision,
+  }))
+  // The field applies keystrokes synchronously. A delivery settlement re-reads the exact tab draft.
+  let { draft } = editing
+  if (editing.revision !== draftRevision) {
+    draft = readWorkDraft(at)
+    setEditing({ draft, revision: draftRevision })
+  }
   const { destination, text, relatedRunId: savedRunId, passage } = displayedDraft(draft, held)
   const relatedRunId = savedRunId ?? related?.runId
   const currentRelated = related?.runId === relatedRunId ? related : undefined
   const remember = (data: Draft | null) => {
     const next = data?.destination || data?.text ? data : null
+    setEditing({ draft: next, revision: draftRevision })
     keepWorkDraft(at, next)
-    update({ draft: next })
   }
   return {
     draft,
@@ -482,7 +488,7 @@ function QuestionSheet(props: SheetProps) {
   const view = useQuestionState(props)
   const { held } = view.data
   const { write, checking, send } = useSend(props, view)
-  const draft = useDraft(props, view)
+  const draft = useDraft(props, view.data)
   const { currentRelated, relatedRunId, destination, text } = draft
   const locked = !!held
   const target = useDestination(props, draft, locked)
@@ -499,7 +505,7 @@ function QuestionSheet(props: SheetProps) {
       title="Ask about B1 in Work"
       className="native-interactive-work-question"
       close={() => {
-        view.update({ refusal: null })
+        view.update((state) => ({ ...state, refusal: null }))
         close()
       }}
       returnTo={returnTo}
