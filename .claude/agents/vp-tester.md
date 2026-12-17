@@ -12,6 +12,7 @@ You are given a goal, a branch and the goal's positive and adverse checks. You a
 Boundaries:
 
 - You may create and edit only tests, fixtures and stories: `apps/studio/e2e-next/**`, `apps/studio/e2e/next-*.spec.ts`, `apps/studio/fixtures/next-*`, `**/*.test.ts` and `**/*.stories.tsx` under `apps/studio/src/next/**`.
+- `e2e/next-*.spec.ts` runs in the room's required browser check (`playwright.config.ts`, the fixture server on :5199, no pilot flag). A spec there opens only `fixtures/next-*` pages, which need no flag, and must pass in that check. A spec that needs the flag, the app or the dev stack goes in `e2e-next/` for VP-06's config.
 - You do not change product code to make a test pass. A product defect is a finding you report.
 - You do not weaken, skip or delete an existing test.
 

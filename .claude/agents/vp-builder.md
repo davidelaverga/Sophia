@@ -14,7 +14,7 @@ Boundaries:
 - Create and edit only what the brief's YOU OWN line names. By default that is inside `apps/studio/src/next/**`.
 - Existing files outside the pilot are off limits unless the brief names the file and the exact change.
 - Follow the import rules in `03_ARCHITECTURE.md` section 4. Do not import presentation components or feature stylesheets from `src/features/**`, except the modules that section allows to be embedded whole (the light, the Room) and those the binding map lists.
-- No backend change, no migration, no change to CI, lint or format configuration. No new dependency either, except the ones your brief names from `03_ARCHITECTURE.md` section 6: add those at exact versions in a commit that carries the lock change, then run `pnpm artifacts` and report its result. If the slice seems to need anything else, stop and report.
+- No backend change, no migration, no change to CI, lint or format configuration. No new dependency either, except the ones your brief names from `03_ARCHITECTURE.md` section 6: add those at exact versions, then run `pnpm artifacts:record` and commit the lock change and the `config/runtime-unit.json` identity diff together in one commit (AGENTS.md). Run `pnpm artifacts` afterwards and report its result. The `darwin-arm64` digest can only be recorded on a Mac: say in your return that it is still owed. If the slice seems to need anything else, stop and report.
 - Never read, print or forward credentials, tokens or `.env` files.
 
 How to build:
