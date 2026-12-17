@@ -217,7 +217,19 @@
   z-index: 4;
   margin-top: auto;
   padding: 28px 0 calc(12px + env(safe-area-inset-bottom));
-  background: linear-gradient(to bottom, transparent, var(--vn-color-atmosphere-deep) 28px);
+}
+/* Its ground runs the whole width of the field and fades in, so it has no edge: cards pass under a mist, not a band. */
+[data-next] .vh-footer::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  z-index: -1;
+  width: 100vw;
+  translate: -50% 0;
+  background: var(--vn-color-atmosphere-veil);
+  backdrop-filter: blur(var(--vn-blur-behind-focus));
+  mask-image: linear-gradient(to bottom, transparent, var(--vn-color-ink-primary) 44px);
+  pointer-events: none;
 }
 [data-next] .vc-dock {
   gap: 10px;
