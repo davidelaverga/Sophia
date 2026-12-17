@@ -1,8 +1,9 @@
 import type { StorybookConfig } from '@storybook/react-vite'
 
-// The pilot's workshop (VP-03): stories live beside the pilot's components, under src/next/ only.
+// The pilot's workshop (VP-03): stories live beside the pilot's components, under src/next/. A story that shows
+// sample specs lives with the fixture pages instead, because nothing under src/ may import a fixture.
 const config: StorybookConfig = {
-  stories: ['../src/next/**/*.stories.tsx'],
+  stories: ['../src/next/**/*.stories.tsx', '../fixtures/next-*.stories.tsx'],
   core: { disableTelemetry: true },
   addons: ['@storybook/addon-a11y', '@storybook/addon-vitest'],
   framework: {
