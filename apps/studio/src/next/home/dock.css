@@ -8,6 +8,25 @@
   gap: 4px 16px;
   width: 100%;
 }
+/* Sophia's own mark and name, at the start of the row. The pilot's ground is light whatever appearance the Studio has,
+   so the mark wears its paper pair here and carries no glow, as the brand's paper mark does. */
+[data-next] .vp-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  padding: 0 4px;
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-meta-size);
+  font-weight: var(--vn-type-focus-title-weight);
+}
+[data-next] .vp-brand .umbral-you {
+  fill: var(--vn-color-logo-you);
+}
+[data-next] .vp-brand .umbral-sophia {
+  fill: var(--vn-color-logo-sophia);
+  filter: none;
+}
 [data-next] .vp-account {
   display: flex;
   align-items: center;
@@ -236,6 +255,15 @@
 }
 
 @media (max-width: 760px) {
+  /* On a phone the bar is two rows: her mark and the account, then the places under them. */
+  [data-next] .vp-top {
+    justify-content: space-between;
+  }
+  [data-next] .vp-places {
+    order: 2;
+    flex: 0 0 100%;
+    justify-content: center;
+  }
   [data-next] .vr-menu-wrap {
     left: 50%;
     transform: translateX(-50%);

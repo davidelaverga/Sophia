@@ -151,6 +151,17 @@
         "$description": "Behind a glyph of Sophia's own."
       }
     },
+    "logo": {
+      "$description": "Sophia's own mark (Umbral) as production draws it on paper. The pilot's ground is light in both appearances, so it always wears the paper pair, never the room's warm and core.",
+      "you": {
+        "$value": "#16151b",
+        "$description": "The mark's larger half, you: the brand's ink (theme.css --mark-you on a light root)."
+      },
+      "sophia": {
+        "$value": "#8468ee",
+        "$description": "The mark's smaller half, Sophia: halo-deep (theme.css --mark-sophia on a light root)."
+      }
+    },
     "media": {
       "$description": "A media card: the picture fills the card and the words sit on it. The room's own picture is Sophia's light.",
       "deep": {

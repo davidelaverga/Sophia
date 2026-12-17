@@ -292,9 +292,68 @@
     padding: 196px 24px 40px;
   }
 }
+[data-next] .vh-dots {
+  display: none;
+}
+/* A phone: the cards stand in one row that scrolls sideways and settles on a card. Each is a little narrower than the
+   screen, so the cards beside the one in front stay slightly in view and say there is more; those stand a step back. */
 @media (max-width: 760px) {
   [data-next] .vh-page {
     padding: 188px 16px 32px;
+  }
+  [data-next] .vh-field {
+    --vh-card: min(78vw, 340px);
+    width: 100vw;
+    margin: 0 -16px;
+  }
+  [data-next] .vh-field .vs-cards {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px calc((100vw - var(--vh-card)) / 2) 40px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  [data-next] .vh-field .vs-cards::-webkit-scrollbar {
+    display: none;
+  }
+  [data-next] .vh-field .vs-stays .vs-card,
+  [data-next] .vh-field .vs-cards > .vs-fallback {
+    flex: 0 0 var(--vh-card);
+    scroll-snap-align: center;
+  }
+  [data-next] .vh-field .vs-stays .vs-card[data-lead='true'] {
+    gap: 12px;
+    padding: 18px 18px 16px;
+  }
+  [data-next] .vh-field .vs-cards[data-row] .vs-stays .vs-card:not([data-front]) {
+    --vs-face: var(--vn-color-card-far);
+    box-shadow: var(--vn-shadow-card-far);
+    scale: 0.95;
+  }
+  [data-next] .vh-dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin: -28px 0 0;
+  }
+  [data-next] .vh-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--vn-radius-pill);
+    background: var(--vn-color-ink-secondary);
+    opacity: 0.35;
+    transition:
+      width var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+      opacity var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+  }
+  [data-next] .vh-dot[data-on] {
+    width: 18px;
+    background: var(--vn-color-violet-text);
+    opacity: 1;
   }
   [data-next] .vs-pill {
     min-height: 44px;

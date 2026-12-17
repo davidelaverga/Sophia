@@ -37,6 +37,7 @@ import { handlersFor } from './handlers.ts'
 import type { Destination } from './handlers.ts'
 import type { ReadState } from './needs-read.ts'
 import { useArrange } from './use-arrange.ts'
+import { useCarousel } from './use-carousel.ts'
 import { WaitingList } from './WaitingList.tsx'
 import { toCandidates } from './to-candidates.ts'
 import type { Source } from './to-candidates.ts'
@@ -120,9 +121,17 @@ function useHome(props: NextHomeProps, needs: Needs, now: number) {
 /** The field of cards. It owns the arranged element, so the arrangement starts and stops with it (a list view, an empty Home). */
 function Field({ children }: { children: ReactNode }) {
   const field = useArrange<HTMLDivElement>()
+  const row = useCarousel(field)
   return (
     <div ref={field} className="vh-field" data-field>
       {children}
+      {row.count > 1 && (
+        <p className="vh-dots" aria-hidden data-dots>
+          {Array.from({ length: row.count }, (_, place) => (
+            <span key={place} className="vh-dot" data-on={place === row.front || undefined} />
+          ))}
+        </p>
+      )}
     </div>
   )
 }

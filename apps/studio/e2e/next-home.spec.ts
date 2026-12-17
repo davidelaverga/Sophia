@@ -160,20 +160,37 @@ test.describe('next home · the arrangement', () => {
 test.describe('next home · on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-  test('cards are one column, none narrower than 300 px, and nothing scrolls sideways', async ({ page }) => {
+  test('cards stand in one row that scrolls sideways: the one in front is whole, its neighbour peeks, the page itself never scrolls sideways', async ({
+    page,
+  }) => {
     await open(page, '?room=1')
     await expect(cards(page)).toHaveCount(5)
+    await expect(cards(page).first()).toHaveAttribute('data-front', '')
     const boxes = await cards(page).evaluateAll((els) =>
       els.map((el) => {
         const r = el.getBoundingClientRect()
-        return { left: Math.round(r.left), width: Math.round(r.width), top: r.top }
+        return { left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) }
       }),
     )
-    for (const box of boxes) expect(box.width, JSON.stringify(box)).toBeGreaterThanOrEqual(300)
-    expect(new Set(boxes.map((b) => b.left)).size).toBe(1)
-    const tops = boxes.map((b) => b.top)
-    expect(tops).toEqual([...tops].toSorted((a, b) => a - b))
-    expect(new Set(tops).size).toBe(tops.length)
+    const [front, next] = boxes
+    expect(front && front.left >= 0 && front.right <= 390, JSON.stringify(front)).toBe(true)
+    expect(front?.width).toBeGreaterThanOrEqual(280)
+    expect(next && next.left < 390 && next.left > 340, JSON.stringify(next)).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  })
+
+  test('scrolling the row brings the next card to the front, and the dots follow', async ({ page }) => {
+    await open(page, '?room=1')
+    await expect(page.locator('[data-dots] [data-on]')).toHaveCount(1)
+    await cards(page).nth(1).scrollIntoViewIfNeeded()
+    await page.locator('.vs-cards').evaluate((row, card) => {
+      const el = row.querySelectorAll<HTMLElement>(card)[1]
+      el?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' })
+    }, '.vs-stays > .vs-card')
+    await expect(cards(page).nth(1)).toHaveAttribute('data-front', '')
+    await expect(cards(page).first()).not.toHaveAttribute('data-front', '')
+    await expect(page.locator('[data-dots] > :nth-child(2)')).toHaveAttribute('data-on', 'true')
+    const second = await cards(page).nth(1).boundingBox()
+    expect(second && second.x >= 0 && second.x + second.width <= 390, JSON.stringify(second)).toBe(true)
   })
 })

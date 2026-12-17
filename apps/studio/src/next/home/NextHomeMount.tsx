@@ -11,6 +11,7 @@ import { listProjects } from '../../api/personal.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
+import { Mark } from '../../app/Mark.tsx'
 import { leaveNext } from '../../app/next.ts'
 import type { Place, View } from '../../app/route.ts'
 import { Composer, ComposerHeld } from './Composer.tsx'
@@ -72,10 +73,17 @@ interface Top {
 }
 
 /** The top row: where to go, the way back to today's Home, and the account menu (sign out, your data, privacy, lock). */
+/** Her name beside her mark, as the bar of today's Studio says it. */
+const BRAND_WORD = 'Sophia'
+
 function Places({ onGo, account, inCall, onLock }: Top) {
   const home = todaysHomeChoice(inCall)
   return (
     <div className="vp-top">
+      <span className="vp-brand" data-brand>
+        <Mark size={24} />
+        <span className="vp-brand-word">{BRAND_WORD}</span>
+      </span>
       <nav className="vp-places" aria-label={PLACES_NAME}>
         <button type="button" className="vp-link" onClick={() => onGo('work')}>
           {PROJECTS_LABEL}
