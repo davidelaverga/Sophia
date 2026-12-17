@@ -2,6 +2,7 @@
 // holds the types only; it guarantees nothing about how candidates are built, ordered or drawn.
 import type { NeedAt } from '../../api/needs.ts'
 import type { View } from '../../app/route.ts'
+import type { ActionName } from '../surface/actions.ts'
 
 export type CandidateKind =
   | 'decision'
@@ -17,19 +18,8 @@ export type CandidateKind =
 /** 'pill' | 'sentence' | 'media' | 'action' (02 §1.3). Set by rules from the kind and its data. */
 export type CardWeight = 'pill' | 'sentence' | 'media' | 'action'
 
-/** The whole action vocabulary of the pilot (04 §3). Adding one needs a goal. */
-export type ActionName =
-  | 'openFocus'
-  | 'closeFocus'
-  | 'openRecord'
-  | 'markSeen'
-  | 'joinRoom'
-  | 'openApproval'
-  | 'approveVersion'
-  | 'sendToBuild'
-  | 'pinComment'
-  | 'regenerate'
-  | 'tryAgain'
+/** The whole action vocabulary of the pilot (04 §3) has one home: the surface's action list. */
+export type { ActionName } from '../surface/actions.ts'
 
 export interface Candidate {
   /** Stable for the life of the record: `${kind}:${recordId}`. Never reused. */
