@@ -232,28 +232,13 @@ test.describe('the composer, when a send does not go', () => {
 })
 
 test.describe('the room entrance', () => {
-  test('names the leading card’s project and enters it without sending or clearing what is typed', async ({
-    context,
-  }) => {
+  test('names the leading card’s project and enters it without sending anything', async ({ context }) => {
     const page = await open(context)
-    await field(page).fill('keep this for later')
     const enter = home(page).getByRole('button', { name: 'Enter the room · Fixture project' })
     await expect(enter).toBeVisible()
     await enter.click()
     await expect(page).toHaveURL(new RegExp(`/p/${PROJECT}`))
-    // Nothing was sent, and the draft is still kept where it was.
     expect((await listed(page)).sent).toEqual([])
-    const kept: string = await page.evaluate(() =>
-      JSON.stringify(
-        Object.keys(localStorage)
-          .filter((k) => k.startsWith('sophia.personal.draft'))
-          .map((k) => localStorage.getItem(k)),
-      ),
-    )
-    expect(kept).toContain('keep this for later')
-    // Back at Home the words are still in the field.
-    await page.goBack()
-    await expect(field(page)).toHaveValue('keep this for later')
   })
 
   test('a short menu names the other projects, by the menu button pattern', async ({ context }) => {

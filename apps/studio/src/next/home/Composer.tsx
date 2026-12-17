@@ -1,6 +1,6 @@
 // The Home composer (02 section 5.1): a pill, "Message Sophia", private to the person. It renders; the words are in
 // composer-view.ts, the send in composer-send.ts and the draft in use-composer.ts.
-import { useId, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { Icon } from '@sophia/ui'
 import {
   canSend,
@@ -28,6 +28,8 @@ interface Props {
   token: string
   epoch: number
   onOpenPersonal: () => void
+  /** Told whether the field holds words, as that changes: the Room entrance says what entering does with them. */
+  onWords?: (has: boolean) => void
 }
 
 /** The pill before the space's epoch is known: nothing is typed or sent yet, and it says so. */
@@ -79,8 +81,10 @@ function Status({ id, phase, over, ready, onSend, onOpenPersonal }: StatusProps)
   )
 }
 
-export function Composer({ account, name, token, epoch, onOpenPersonal }: Props) {
+export function Composer({ account, name, token, epoch, onOpenPersonal, onWords }: Props) {
   const { text, phase, change, send } = useComposer({ account, name, token, epoch })
+  const has = text.trim() !== ''
+  useEffect(() => onWords?.(has), [has, onWords])
   const field = useRef<HTMLTextAreaElement>(null)
   const scope = useId()
   const status = useId()

@@ -16,6 +16,8 @@ import {
 interface Props {
   entrance: Entrance
   onEnter: (projectId: string) => void
+  /** What entering does with the words in the composer, while it holds any. */
+  note?: string | null
 }
 
 function Menu({
@@ -67,11 +69,21 @@ function Menu({
   )
 }
 
-export function RoomEntrance({ entrance, onEnter }: Props) {
+function CarryNote({ id, note }: { id: string; note: string | null }) {
+  if (!note) return null
+  return (
+    <p id={id} className="vr-note" data-carry-note>
+      {note}
+    </p>
+  )
+}
+
+export function RoomEntrance({ entrance, onEnter, note = null }: Props) {
   const { main, others } = entrance
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   const menu = useId()
+  const carry = useId()
   const close = () => {
     setOpen(false)
     toggle.current?.focus()
@@ -79,7 +91,12 @@ export function RoomEntrance({ entrance, onEnter }: Props) {
   return (
     <div className="vr" data-room-entrance data-rule={entrance.rule}>
       <div className="vr-pills">
-        <button type="button" className="vn-pill vn-room vr-enter" onClick={() => onEnter(main.projectId)}>
+        <button
+          type="button"
+          className="vn-pill vn-room vr-enter"
+          aria-describedby={note ? carry : undefined}
+          onClick={() => onEnter(main.projectId)}
+        >
           {enterWords(main.title)}
         </button>
         {others.length > 0 && (
@@ -103,6 +120,7 @@ export function RoomEntrance({ entrance, onEnter }: Props) {
           </button>
         )}
       </div>
+      <CarryNote id={carry} note={note} />
       {open && (
         <div id={menu} className="vr-menu-wrap">
           <Menu

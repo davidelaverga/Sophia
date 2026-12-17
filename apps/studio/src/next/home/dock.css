@@ -81,6 +81,13 @@
   align-items: center;
   gap: 8px;
 }
+[data-next] .vr-note {
+  margin: 0;
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  text-align: center;
+}
 [data-next] .vr-pills {
   display: flex;
   align-items: center;

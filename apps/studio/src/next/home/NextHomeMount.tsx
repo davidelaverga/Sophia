@@ -3,7 +3,7 @@
 // this, lazily, in place of Places' home when the flag and the person's preference are on (app/next.ts). It adapts
 // SignedIn's own functions to NextHome; it decides nothing about a press itself.
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { NeedAt } from '../../api/needs.ts'
 import { listNeeds, markNeedSeen } from '../../api/needs.ts'
@@ -36,6 +36,8 @@ import { moveFor } from './navigation.ts'
 import { NextHome } from './NextHome.tsx'
 import { RoomEntrance } from './RoomEntrance.tsx'
 import { entranceFor, leadProjectId } from './room-entrance-view.ts'
+import type { Entrance } from './room-entrance-view.ts'
+import { CARRY_NOTE, carryDraft, showChat } from '../room-entry/carry-draft.ts'
 import { useNeedsRead } from './use-needs-read.ts'
 import './dock.css'
 
@@ -185,6 +187,56 @@ function CallRow({ call }: { call: Call }) {
   )
 }
 
+interface DockProps {
+  identity: Identity
+  entrance: Entrance | null
+  epoch: number | undefined
+  failed: boolean
+  again: () => void
+  inCall: boolean
+  onEnter: (projectId: string) => void
+  onOpenPersonal: () => void
+}
+
+/**
+ * The Room entrance over the composer. Entering takes the composer's unsent words into the room (carry-draft.ts) and
+ * sends nothing; while there are words that would go, the entrance says so.
+ */
+function Dock({ identity, entrance, epoch, failed, again, inCall, onEnter, onOpenPersonal }: DockProps) {
+  const account = accountOf(identity)
+  const [typed, setTyped] = useState(false)
+  const enter = (projectId: string) => {
+    const carried = carryDraft({ account, epoch, projectId, inCall }).kind === 'carry'
+    onEnter(projectId)
+    // The words are in the room's chat: it opens on them (the Studio reads the address as it mounts).
+    if (carried) showChat()
+  }
+  return (
+    <div className="vn-dock vc-dock">
+      {entrance && (
+        <RoomEntrance
+          entrance={entrance}
+          onEnter={enter}
+          note={typed && !inCall && epoch !== undefined ? CARRY_NOTE : null}
+        />
+      )}
+      {epoch === undefined ? (
+        <ComposerHeld failed={failed} onRetry={again} />
+      ) : (
+        <Composer
+          key={account}
+          account={account}
+          name={identity.name}
+          token={identity.token}
+          epoch={epoch}
+          onOpenPersonal={onOpenPersonal}
+          onWords={setTyped}
+        />
+      )}
+    </div>
+  )
+}
+
 function Open(props: NextHomeMountProps) {
   const { identity, openAt, onOpenProject, onGo, onSignIn, call, account, onLock } = props
   const { reading, state, list, entrance, epoch, failed, again } = useReads(identity, props.locked)
@@ -205,21 +257,12 @@ function Open(props: NextHomeMountProps) {
     </>
   )
   const footer = (
-    <div className="vn-dock vc-dock">
-      {entrance && <RoomEntrance entrance={entrance} onEnter={(id) => onOpenProject(id, false)} />}
-      {epoch === undefined ? (
-        <ComposerHeld failed={failed} onRetry={again} />
-      ) : (
-        <Composer
-          key={accountOf(identity)}
-          account={accountOf(identity)}
-          name={identity.name}
-          token={token}
-          epoch={epoch}
-          onOpenPersonal={() => onGo('personal')}
-        />
-      )}
-    </div>
+    <Dock
+      {...{ identity, entrance, epoch, failed, again }}
+      inCall={call !== null}
+      onEnter={(id) => onOpenProject(id, false)}
+      onOpenPersonal={() => onGo('personal')}
+    />
   )
   return (
     <NextHome
