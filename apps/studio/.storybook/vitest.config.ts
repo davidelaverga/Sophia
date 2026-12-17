@@ -3,8 +3,9 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
 
-// Story tests, headless in this machine's Chrome (CHROME_PATH, default /usr/bin/google-chrome). Stories tagged
-// `adverse` hold deliberate failures: left out of the run, unless STORYBOOK_ADVERSE=1 asks for only those.
+// Story tests, headless in Playwright's own Chromium (`pnpm exec playwright install chromium`), or in the Chrome at
+// CHROME_PATH when it is set. Stories tagged `adverse` hold deliberate failures: left out of the run, unless
+// STORYBOOK_ADVERSE=1 asks for only those.
 const adverse = process.env.STORYBOOK_ADVERSE === '1'
 export default defineConfig({
   root: fileURLToPath(new URL('..', import.meta.url)),
@@ -24,7 +25,7 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright({
-              launchOptions: { executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome' },
+              launchOptions: process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
             }),
             instances: [{ browser: 'chromium' }],
           },
