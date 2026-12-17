@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { FINCH, FIVE, NOW, need, project, PRIVATE_TEXT } from './test-support.ts'
+import { toCandidates } from './to-candidates.ts'
+
+const build = (needs = FIVE, projects = [project()]) => toCandidates(needs, projects, NOW, 'simulated')
+
+describe('toCandidates', () => {
+  it('makes one candidate for each need, of each of the five kinds, with a stable id', () => {
+    const { candidates, dropped } = build()
+    assert.equal(dropped, 0)
+    assert.deepEqual(
+      candidates.map((c) => c.id),
+      FIVE.map((n) => `${n.kind}:${n.id}`),
+    )
+    assert.deepEqual(
+      candidates.map((c) => c.kind),
+      ['permission', 'guest', 'decision', 'reply', 'mention'],
+    )
+  })
+
+  it('keeps the id when the record changes', () => {
+    const changed = FIVE.map((n) => ({
+      ...n,
+      title: `${n.title} (edited)`,
+      expiresAt: n.expiresAt ? '2026-12-18T00:00:00Z' : null,
+    }))
+    assert.deepEqual(
+      build(changed).candidates.map((c) => c.id),
+      build().candidates.map((c) => c.id),
+    )
+  })
+
+  it('reads scope from the record: a reply is private, a project need names its project and its members', () => {
+    const scopes = Object.fromEntries(build().candidates.map((c) => [c.kind, c.scope]))
+    assert.deepEqual(scopes['reply'], { kind: 'private' })
+    assert.deepEqual(scopes['decision'], { kind: 'project', title: 'Finch', sharedWith: 3 })
+  })
+
+  it('lists a need of an unknown kind plainly, with only Open', () => {
+    const odd = need({
+      id: 'poll:p1',
+      kind: 'poll',
+      title: 'Pick a date',
+      ref: { kind: 'poll', id: 'p1', within: null, resourceId: null },
+    })
+    const { candidates } = build([...FIVE, odd])
+    const plain = candidates.find((c) => c.id === 'poll:poll:p1')
+    assert.ok(plain)
+    assert.deepEqual(
+      plain.actions.map((a) => a.name),
+      ['openRecord'],
+    )
+    assert.equal(candidates.length, 6)
+  })
+
+  it('drops a need whose scope the record does not give, and counts it', () => {
+    const elsewhere = need({
+      id: 'decision:z',
+      kind: 'decision',
+      projectId: 'not-in-my-projects',
+      projectTitle: 'Other',
+    })
+    const confused = need({ id: 'reply:z', kind: 'reply', projectId: null, projectTitle: 'Finch' })
+    const { candidates, dropped } = build([...FIVE, elsewhere, confused])
+    assert.equal(dropped, 2)
+    assert.equal(candidates.length, 5)
+  })
+
+  it('puts no message text in signals, and takes them from typed fields', () => {
+    const mention = need({
+      id: 'mention:m2',
+      kind: 'mention',
+      title: PRIVATE_TEXT,
+      detail: PRIVATE_TEXT,
+      ref: { kind: 'contribution', id: 'm', within: null, resourceId: null },
+    })
+    const c = build([mention]).candidates[0]
+    assert.ok(c)
+    assert.ok(!JSON.stringify(c.signals).includes(PRIVATE_TEXT))
+    const decision = build().candidates.find((x) => x.kind === 'decision')
+    assert.equal(decision?.signals.expiresAt, FIVE[2]?.expiresAt)
+    assert.equal(decision?.signals.mine, true)
+  })
+
+  it('carries the source it is given and never guesses', () => {
+    assert.ok(toCandidates(FIVE, [project()], NOW, 'live').candidates.every((c) => c.source === 'live'))
+  })
+
+  it('makes a room-live candidate for a project whose room has people in it', () => {
+    const live = project({ room: { people: ['Mara'], sophia: true } })
+    const room = build([], [live]).candidates
+    assert.equal(room.length, 1)
+    assert.equal(room[0]?.id, `room-live:${FINCH}`)
+    assert.equal(build([], [project()]).candidates.length, 0)
+  })
+})

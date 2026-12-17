@@ -1,0 +1,192 @@
+/* Home's layout (02 section 5.1): the lead larger in the middle, four beside it, "Everything waiting" below. Colours,
+   radii, shadows, type, durations and easings are --vn- tokens; only layout numbers live here. */
+[data-next].vh-home {
+  min-height: 100vh;
+}
+[data-next] .vh-page {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 288px 24px 48px;
+}
+[data-next] .vh-field {
+  width: 100%;
+}
+[data-next] .vh-field .vs-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  max-width: none;
+}
+[data-next] .vh-field .vs-card[data-lead='true'] {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+[data-next] .vh-quiet {
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+}
+[data-next] .vh-note {
+  max-width: 560px;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vh-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The List view toggle: out of sight until it has the focus, always reachable by keyboard. */
+[data-next] .vh-toggle {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  padding: 0;
+}
+[data-next] .vh-toggle:focus-visible {
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  padding: 0 18px;
+  overflow: visible;
+  clip-path: none;
+  border: 1px solid var(--vn-color-ink-secondary);
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-card-surface);
+  color: var(--vn-color-ink-primary);
+  font: inherit;
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+
+/* Everything waiting. */
+[data-next] .vh-waiting {
+  width: 100%;
+  max-width: 560px;
+}
+[data-next] .vh-waiting-head {
+  display: block;
+  min-height: 44px;
+  margin: 0 auto;
+  padding: 0 18px;
+  border: 0;
+  background: transparent;
+  color: var(--vn-color-ink-primary);
+  font: inherit;
+  font-weight: var(--vn-font-weight-emphasis);
+  cursor: pointer;
+}
+[data-next] .vh-waiting-head:focus-visible,
+[data-next] .vh-let-go:focus-visible,
+[data-next] .vh-button:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+[data-next] .vh-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+[data-next] .vh-entry {
+  position: relative;
+  padding: 12px 16px;
+  border: 1px solid var(--vn-color-card-hairline);
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-card-surface);
+}
+[data-next] .vh-entry .vs-plain {
+  margin: 0;
+  padding: 0;
+}
+[data-next] .vh-new {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  font-size: var(--vn-type-label-size);
+  color: var(--vn-color-violet-text);
+}
+[data-next] .vh-expired {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  color: var(--vn-color-state-wait);
+}
+[data-next] .vh-let-go {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--vn-color-violet-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Waiting, slow, closed door, failed. */
+[data-next] .vh-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 480px;
+  padding: 20px 24px;
+  border: 1px solid var(--vn-color-card-hairline);
+  border-radius: var(--vn-radius-card);
+  background: var(--vn-color-card-surface);
+  box-shadow: var(--vn-shadow-card);
+  text-align: center;
+}
+[data-next] .vh-notice-title {
+  font-size: var(--vn-type-focus-title-size);
+  line-height: var(--vn-type-focus-title-line);
+  font-weight: var(--vn-type-focus-title-weight);
+}
+[data-next] .vh-button {
+  min-height: 44px;
+}
+[data-next] .vh-footer {
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  [data-next] .vh-page {
+    padding: 248px 16px 32px;
+  }
+  [data-next] .vh-field .vs-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-next] .vh-field .vs-card[data-lead='true'] {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  [data-next] .vs-pill {
+    min-height: 44px;
+  }
+}
