@@ -8,7 +8,7 @@ import { useSlow } from '../../app/useSlow.ts'
 import { SophiaLight } from '../../features/light/SophiaLight.tsx'
 import { SurfaceHost } from '../surface/SurfaceHost.tsx'
 import { specsFor } from './build-spec.ts'
-import { keepLetGo, letGoKey, readLetGo, storeIn } from './expired.ts'
+import { keepLetGo, letGoKey, phase, readLetGo, storeIn } from './expired.ts'
 import type { LetGoStore } from './expired.ts'
 import { HomeNotice } from './HomeNotice.tsx'
 import {
@@ -110,8 +110,21 @@ function useHome(props: NextHomeProps, needs: Needs, now: number) {
   )
   const onLetGo = useCallback((id: string) => setLetGo(keepLetGo(store, id)), [store])
   const front = useMemo(() => [...(view.lead ? [view.lead] : []), ...view.beside], [view])
-  const specs = useMemo(() => specsFor(front, view.lead?.id ?? null, listOf(view)), [front, view])
+  const specs = useMemo(
+    () => specsFor(front, view.lead?.id ?? null, phase(listOf(view), now, letGo).active),
+    [front, view, now, letGo],
+  )
   return { view, handlers, letGo, onLetGo, front, specs }
+}
+
+/** The field of cards. It owns the arranged element, so the arrangement starts and stops with it (a list view, an empty Home). */
+function Field({ children }: { children: ReactNode }) {
+  const field = useArrange<HTMLDivElement>()
+  return (
+    <div ref={field} className="vh-field" data-field>
+      {children}
+    </div>
+  )
 }
 
 /** A quiet counter of the times the surface fell back to its plain list: codes only, never a spec's words. */
@@ -156,7 +169,6 @@ function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now:
   const { view, handlers, letGo, onLetGo, front, specs } = useHome(props, needs, now)
   const { tally, onProblem } = useProblems()
   const [plain, setPlain] = useState(false)
-  const field = useArrange<HTMLDivElement>()
   const empty = front.length === 0 && view.waiting.length === 0
   const fresh = useMemo(() => new Set(view.fresh), [view.fresh])
   const rows = { handlers, letGo, now, onLetGo, fresh }
@@ -173,9 +185,9 @@ function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now:
       {!empty && plain && <WaitingList label={HOME_LABEL} candidates={listOf(view)} {...rows} open />}
       {!empty && !plain && (
         <>
-          <div ref={field} className="vh-field" data-field>
+          <Field>
             <SurfaceHost specs={specs} candidates={front} handlers={handlers} onProblem={onProblem} />
-          </div>
+          </Field>
           <WaitingList label={WAITING_LABEL} candidates={view.waiting} {...rows} />
         </>
       )}

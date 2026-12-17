@@ -10,6 +10,8 @@ describe('neutral', () => {
     assert.equal(neutral('http://user:pw@Evil.Example:8080/p'), 'a link to evil.example')
     assert.equal(neutral('(www.example.com/x)'), '(a link to example.com)')
     assert.equal(neutral('//cdn.example/x.js'), 'a link to cdn.example')
+    assert.equal(neutral('“www.example.com/x”'), '“a link to example.com”')
+    assert.equal(neutral('‘//cdn.example/x.js’ and «mailto:a@b.c»'), '‘a link to cdn.example’ and «an email address»')
     assert.equal(neutral('mail mailto:a@b.c please'), 'mail an email address please')
   })
 

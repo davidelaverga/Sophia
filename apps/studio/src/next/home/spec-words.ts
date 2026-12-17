@@ -8,12 +8,12 @@ import { looksUnsafe } from '../surface/validate.ts'
 import { cutText } from './sentence-view.ts'
 import type { Candidate } from './candidates.ts'
 
-/** The start of a word, as the validator reads it: the start, a space, or an opening bracket or quote. */
-const AT_START = String.raw`(?<=^|[\s(<"'])`
-const SCHEME_LINK = /[a-z][a-z0-9+.-]*:\/\/[^\s"'<>)\]]*/gi
-const SLASH_LINK = new RegExp(`${AT_START}//[^\\s/][^\\s"'<>)\\]]*`, 'gi')
-const WWW_LINK = new RegExp(`${AT_START}www\\.[^\\s"'<>)\\]]*`, 'gi')
-const MAILTO = new RegExp(`${AT_START}mailto:[^\\s"'<>)\\]]*`, 'gi')
+/** The start of a word, as the validator reads it: the start, a space, or an opening bracket or quote (straight or curly). */
+const AT_START = String.raw`(?<=^|[\s(<"'“‘«])`
+const SCHEME_LINK = /[a-z][a-z0-9+.-]*:\/\/[^\s"'<>)\]”’»]*/gi
+const SLASH_LINK = new RegExp(`${AT_START}//[^\\s/][^\\s"'<>)\\]”’»]*`, 'gi')
+const WWW_LINK = new RegExp(`${AT_START}www\\.[^\\s"'<>)\\]”’»]*`, 'gi')
+const MAILTO = new RegExp(`${AT_START}mailto:[^\\s"'<>)\\]”’»]*`, 'gi')
 const SCHEME_WORD = new RegExp(`${AT_START}(javascript|data|vbscript|file|blob|tel):`, 'gi')
 const HOST = /^(?:[a-z][a-z0-9+.-]*:)?\/\/(?:[^/?#@\s]*@)?([^/?#:\s]+)/i
 const WWW_HOST = /^(?:[^/?#\s]*@)?([^/?#:\s]+)/

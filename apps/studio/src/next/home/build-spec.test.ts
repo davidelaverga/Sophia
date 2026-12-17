@@ -187,6 +187,19 @@ describe('the aside and the people', () => {
     assert.ok(specsFor(FOUR(), null).every((s) => !Object.values(s.elements).some((e) => e.type === 'People')))
   })
 
+  it('counts a name that cannot be shown among the rest, never loses the person', () => {
+    const names = ['Mara', '', 'Ines', 'Sam', 'Noor', 'Quill']
+    const room = toCandidates([], [project({ room: { people: names, sophia: true } })], NOW, 'simulated').candidates[0]
+    assert.ok(room)
+    const given = room.people?.names.length ?? 0
+    for (const spec of specsFor([room], room.id)) {
+      const people = Object.values(spec.elements).find((e) => e.type === 'People')
+      const props = people?.props as { names: string[]; more: number }
+      assert.equal(props.names.length + props.more, given + (room.people?.more ?? 0))
+      assert.ok(!props.names.includes(''))
+    }
+  })
+
   it('keeps names and the aside safe and within their limits', () => {
     const room = toCandidates(
       [],

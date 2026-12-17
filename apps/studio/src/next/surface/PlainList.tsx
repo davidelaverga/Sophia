@@ -32,6 +32,7 @@ export function PlainRow<C extends SurfaceCandidate>({ candidate, candidates, ha
           )}
         </span>
       </p>
+      {row.quote !== null && <p className="vs-row-quote">{row.quote}</p>}
       <p className="vs-scope">
         <span>{row.scope}</span>
         {row.state !== null && <span className="vs-state">{row.state}</span>}

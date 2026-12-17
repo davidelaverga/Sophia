@@ -26,9 +26,11 @@
   background: var(--vs-face, var(--vn-color-card-surface));
   transition:
     transform var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    scale var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
     box-shadow var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
     background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
-  animation: vs-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) both;
+  /* `backwards`, not `both`: once it has arrived the card's own transform is free again, so it can lift under the pointer. */
+  animation: vs-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
 }
 [data-next] .vs-card[data-lead='true'] {
   gap: 14px;
@@ -359,7 +361,7 @@
   padding-top: 20px;
   border-color: transparent;
   background:
-    radial-gradient(70% 60% at 86% -6%, var(--vn-color-media-glow), transparent 68%),
+    radial-gradient(60% 46% at 96% -16%, var(--vn-color-media-glow), transparent 70%),
     radial-gradient(60% 50% at -10% 110%, var(--vn-color-orb-cloud-darkest), transparent 70%),
     linear-gradient(155deg, var(--vn-color-media-mid), var(--vn-color-media-deep) 72%);
   box-shadow: var(--vn-shadow-media);
@@ -469,6 +471,11 @@
   font-weight: var(--vn-type-focus-title-weight);
   overflow-wrap: anywhere;
 }
+[data-next] .vs-cards:focus,
+[data-next] .vs-focus:focus {
+  outline: none;
+}
+
 [data-next] .vs-focus-title:focus-visible {
   outline: 2px solid var(--vn-color-violet-halo);
   outline-offset: 4px;
@@ -706,6 +713,13 @@
   padding-left: 0;
 }
 
+[data-next] .vs-row-quote {
+  margin: 0;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  color: var(--vn-color-ink-secondary);
+  overflow-wrap: anywhere;
+}
 [data-next] .vs-row .vs-actions {
   margin-top: 2px;
 }

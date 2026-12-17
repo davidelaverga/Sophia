@@ -8,6 +8,7 @@ import { byAction } from './perform.ts'
 import { SpecView } from './registry.tsx'
 import { RuntimeContext } from './runtime-context.ts'
 import { useCardActions } from './use-card-actions.ts'
+import type { RefObject } from 'react'
 import type { ActionHandlers } from './perform.ts'
 import type { CardEntry, SurfaceCandidate } from './host-view.ts'
 import type { ActionName } from './actions.ts'
@@ -19,6 +20,25 @@ interface Props<C extends SurfaceCandidate> {
   handlers: ActionHandlers<C>
   /** A test seam: called while the card renders, so a test can make one card throw. */
   beforeCard?: ((candidateId: string) => void) | undefined
+}
+
+/**
+ * A card can leave while its focus view is open (someone else answered it). The focus would fall to the page's body, so
+ * it goes to the surface the card stood on instead.
+ */
+function useLeftOpen(open: boolean, root: RefObject<HTMLDivElement | null>) {
+  const surface = useRef<HTMLElement | null>(null)
+  const isOpen = useRef(open)
+  useEffect(() => {
+    isOpen.current = open
+    if (open) surface.current = root.current?.closest<HTMLElement>('[data-surface]') ?? null
+  }, [open, root])
+  useEffect(
+    () => () => {
+      if (isOpen.current && surface.current?.isConnected) surface.current.focus()
+    },
+    [],
+  )
 }
 
 /** Whether a focus view is open, and the focus going back to the card's opener when it closes. */
@@ -33,6 +53,8 @@ function useFocusState(hasFocus: boolean) {
       root.current?.querySelector<HTMLElement>('[data-opener]')?.focus()
     }
   }, [open])
+  if (open && !hasFocus) setOpen(false)
+  useLeftOpen(open && hasFocus, root)
   const local = useCallback(
     (action: ActionName): string | null => {
       if (action === 'closeFocus') {

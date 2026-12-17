@@ -38,7 +38,7 @@ export function SurfaceHost<C extends SurfaceCandidate>({
   }, [decision, onProblem])
   if (decision.kind === 'list') return <PlainList candidates={candidates} handlers={handlers} />
   return (
-    <section className="vs-cards" data-surface="cards" aria-label="Cards">
+    <section className="vs-cards" data-surface="cards" aria-label="Cards" tabIndex={-1}>
       {decision.cards.map((entry) => {
         const candidate = candidates.find((c) => c.id === entry.candidateId)
         if (!candidate) return null

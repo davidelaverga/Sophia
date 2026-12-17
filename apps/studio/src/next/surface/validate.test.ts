@@ -387,6 +387,9 @@ describe('props', () => {
       'javascript:alert(1)',
       'data:text/html,x',
       'www.evil.example',
+      '“www.evil.example”',
+      '‘//evil.example',
+      '«javascript:alert(1)»',
     ]) {
       has(
         changed((s) => {

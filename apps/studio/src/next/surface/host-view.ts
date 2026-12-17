@@ -16,6 +16,8 @@ export interface SurfaceCandidate {
   readonly scope?: Scope
   readonly state?: StateFacts | null
   readonly source?: Evidence
+  /** The candidate's evidence; the plain list says someone's own words (a `quote`), which no sentence holds. */
+  readonly evidence?: readonly { readonly label: string; readonly kind?: string | undefined }[]
   /** The candidate's own actions: what the plain list offers as buttons, with the behaviour of the pills. */
   readonly actions?: readonly { readonly name: ActionName; readonly label: string; readonly primary?: boolean }[]
 }
@@ -47,6 +49,8 @@ export interface PlainRowFacts {
   readonly scope: string
   readonly state: string | null
   readonly evidence: string
+  /** Someone's own words on this candidate, already in quotes, or null. */
+  readonly quote: string | null
   readonly actions: readonly { readonly name: ActionName; readonly label: string; readonly primary: boolean }[]
 }
 
@@ -60,6 +64,7 @@ export function plainRow(candidate: SurfaceCandidate): PlainRowFacts {
     scope: candidate.scope ? scopeWords(candidate.scope) : NO_SCOPE,
     state: stateWords(candidate.state ?? null),
     evidence: evidenceWords(candidate.source),
+    quote: candidate.evidence?.find((t) => t.kind === 'quote')?.label ?? null,
     actions: (candidate.actions ?? []).map((a) => ({ name: a.name, label: a.label, primary: a.primary === true })),
   }
 }

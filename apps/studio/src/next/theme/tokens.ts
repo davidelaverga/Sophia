@@ -39,7 +39,7 @@ export const tokens = {
   'color.mark.violet': '#6d5bd02e',
   'color.media.deep': '#3f3397',
   'color.media.mid': '#5546b8',
-  'color.media.glow': '#b0a0f680',
+  'color.media.glow': '#b0a0f659',
   'color.media.ink': '#ffffff',
   'color.media.inkSoft': '#ffffffe0',
   'color.media.chip': '#ffffff33',

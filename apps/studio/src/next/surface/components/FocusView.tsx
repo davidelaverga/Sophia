@@ -3,7 +3,7 @@
 // press on the veil close it, Tab stays inside it, and the host returns focus to the card's opener.
 import { Button, Card as UiCard } from '@sophia/ui'
 import { useEffect, useId, useLayoutEffect, useRef } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react'
 import { useRuntime } from '../runtime-context.ts'
 import { Result } from './CardFrame.tsx'
 import { CLOSE_WORDS } from './card-view.ts'
@@ -46,6 +46,18 @@ function keepTab(event: ReactKeyboardEvent<HTMLElement>) {
   next.focus()
 }
 
+/** Focus that lands outside the view while it is open (a press on the veil's edge, a browser's own shortcut) comes back to it. */
+function useHoldFocus(view: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const onFocus = (event: FocusEvent) => {
+      const el = view.current
+      if (el && event.target instanceof Node && !el.contains(event.target)) el.focus()
+    }
+    document.addEventListener('focusin', onFocus)
+    return () => document.removeEventListener('focusin', onFocus)
+  }, [view])
+}
+
 /** The view starts over the card it came from and settles into its own place, in the focus time; never under reduced motion. */
 function useComeForward(origin: DOMRect | null) {
   const view = useRef<HTMLElement>(null)
@@ -70,6 +82,7 @@ export function FocusView({ title, body, evidence, actions, onClose }: FocusView
   const view = useComeForward(origin)
   useEffect(() => heading.current?.focus(), [])
   useEscape(onClose)
+  useHoldFocus(view)
   return (
     <>
       <div className="vs-veil" data-veil onClick={onClose} />
@@ -77,6 +90,7 @@ export function FocusView({ title, body, evidence, actions, onClose }: FocusView
         as="section"
         ref={view}
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         className="vs-card vs-focus"
         data-focus

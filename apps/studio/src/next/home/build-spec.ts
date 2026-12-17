@@ -62,9 +62,13 @@ const safeState = (state: Candidate['state']): Candidate['state'] =>
 /** The people in the room and the private aside, when the candidate has them: what a body holds after its lines. */
 function extras(c: Candidate, prefix: string, aside: string | null): Built {
   const elements: Record<string, SurfaceElement> = {}
-  const names = (c.people?.names ?? []).map((n) => fitted(n, LIMITS.personName, '')).filter((n) => n !== '')
-  if (names.length > 0) {
-    elements[`${prefix}p`] = el('People', { names: names.slice(0, LIMITS.peopleShown), more: c.people?.more ?? 0 })
+  const given = c.people?.names ?? []
+  const names = given.map((n) => fitted(n, LIMITS.personName, '')).filter((n) => n !== '')
+  const shown = names.slice(0, LIMITS.peopleShown)
+  if (shown.length > 0) {
+    // A name that cannot be said is still a person: counted with the rest.
+    const more = Math.min(999, (c.people?.more ?? 0) + given.length - shown.length)
+    elements[`${prefix}p`] = el('People', { names: shown, more })
   }
   const said = aside === null ? '' : fitted(aside, LIMITS.asideText, '')
   if (said !== '') elements[`${prefix}a`] = el('Aside', { text: said })

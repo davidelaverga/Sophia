@@ -162,7 +162,7 @@
         "$description": "violet.text as a ground. White is 7.1:1 on it."
       },
       "glow": {
-        "$value": "#b0a0f680",
+        "$value": "#b0a0f659",
         "$description": "Her light inside the picture."
       },
       "ink": {

@@ -24,7 +24,8 @@ export function useCardActions<C extends SurfaceCandidate>(
   }, [])
   const run = useCallback(
     async (action: ActionName) => {
-      if (sending.current) return
+      // Closing a larger view is always answered, even while a press is still out: nobody is kept inside a dialog.
+      if (sending.current && action !== 'closeFocus') return
       if (isLocalAction(action)) {
         const refusal = local(action)
         if (refusal === null) return

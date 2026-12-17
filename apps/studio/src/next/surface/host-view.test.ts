@@ -149,6 +149,19 @@ describe('the plain row', () => {
     )
   })
 
+  it('keeps someone’s own words: the quote among the evidence is said in the plain row, and nothing else is', () => {
+    const row = plainRow({
+      id: 'mention:1',
+      evidence: [
+        { label: '“Can you look at the hero?”', kind: 'quote' },
+        { label: '2 h ago', kind: 'time' },
+      ],
+    })
+    assert.equal(row.quote, '“Can you look at the hero?”')
+    assert.equal(plainRow({ id: 'x:1', evidence: [{ label: '2 h ago', kind: 'time' }] }).quote, null)
+    assert.equal(plainRow({ id: 'x:1' }).quote, null)
+  })
+
   it('says what it does not know instead of inventing it: no scope is not private, no source is not live', () => {
     const row = plainRow({ id: 'x:1' })
     assert.equal(row.scope, 'Who can see this is not known.')

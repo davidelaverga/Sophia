@@ -8,6 +8,13 @@ import { arrange } from './arrange.ts'
 const DESK = '(min-width: 1041px)'
 const CARDS = '.vs-stays > .vs-card'
 
+/** Where the layout put an element's top, down the page: a scale, a rise or a running entrance does not move it. */
+function laidTop(el: HTMLElement): number {
+  let top = 0
+  for (let at: Element | null = el; at instanceof HTMLElement; at = at.offsetParent) top += at.offsetTop
+  return top
+}
+
 function apply(field: HTMLElement) {
   const grid = field.querySelector<HTMLElement>('.vs-cards')
   const cards = [...field.querySelectorAll<HTMLElement>(CARDS)]
@@ -16,10 +23,10 @@ function apply(field: HTMLElement) {
   if (!grid || !window.matchMedia(DESK).matches) return
   const gap = Number.parseFloat(getComputedStyle(grid).rowGap) || 0
   const stood = cards.map((card) => {
-    const box = card.getBoundingClientRect()
-    return { top: box.top, bottom: box.bottom }
+    const top = laidTop(card)
+    return { top, bottom: top + card.offsetHeight }
   })
-  const { rises, slack } = arrange(stood, gap, grid.getBoundingClientRect().bottom)
+  const { rises, slack } = arrange(stood, gap, laidTop(grid) + grid.offsetHeight)
   cards.forEach((card, place) => {
     const rise = rises[place] ?? 0
     if (rise < 0) card.style.setProperty('translate', `0 ${rise}px`)
