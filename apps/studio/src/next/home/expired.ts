@@ -2,18 +2,19 @@
 // "Everything waiting" for a few days unless the person lets it go, then is not shown. Pure; "let it go" is a quiet
 // per-browser choice kept through a small store a test can replace.
 import type { Candidate } from './candidates.ts'
-import { isPlain } from './to-candidates.ts'
 
 /** How long an expired item stays in "Everything waiting": 3 days after its deadline. */
 export const EXPIRED_KEEP_MS = 3 * 24 * 3_600_000
 export const LET_GO_KEY = 'sophia.next.home.letgo'
+/** The key of one account's choices: another account on this browser never reads them. */
+export const letGoKey = (account: string): string => `${LET_GO_KEY}.${account}`
 const LET_GO_MAX = 200
 
 export type Phase = 'active' | 'expired' | 'gone'
 
-/** The deadline in ms; null for none, an unreadable one, or a plain (unknown-kind) candidate: those never expire. */
+/** The deadline in ms; null for none, an unreadable one, or an `other` (unknown-kind) candidate: those never expire. */
 function deadline(c: Candidate): number | null {
-  if (isPlain(c) || c.signals.expiresAt === null) return null
+  if (c.kind === 'other' || c.signals.expiresAt === null) return null
   const at = Date.parse(c.signals.expiresAt)
   return Number.isNaN(at) ? null : at
 }

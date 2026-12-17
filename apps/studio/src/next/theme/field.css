@@ -3,8 +3,8 @@
 
    Recorded decision (VP-01 adverse check): the pilot root keeps its own light ground whatever appearance the Studio
    has chosen (`data-theme` on the page root). Its text pairs are measured on this ground, so a dark Studio does not
-   change them. Sophia's light is the Studio's own and follows the page root, not this one (SophiaLight reads it), so
-   under a dark Studio the light is drawn as in the room, on the light field. */
+   change them. Sophia's light is the Studio's own and follows the page root, so the pilot asks it to draw as on paper
+   (`onPaper`): its paper orb is styled in light.css under `[data-next]`, because theme.css styles it only under a light root. */
 [data-next] {
   position: relative;
   isolation: isolate;
@@ -38,12 +38,6 @@
   inset: 0 0 auto;
   height: 340px;
   z-index: 0;
-}
-/* Sophia's light follows the page's appearance, not the pilot's: in the dark appearance it draws its own dark ground,
-   which would lay a black band over this field. Until the light can be asked for its paper form from here (a change to
-   Studio's component, so Davide's to approve), the field goes without it in the dark appearance. */
-:root:not([data-theme='light']) [data-next] .vn-light {
-  display: none;
 }
 [data-next] .vn-page {
   position: relative;

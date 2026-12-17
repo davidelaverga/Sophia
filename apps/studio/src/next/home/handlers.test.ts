@@ -6,7 +6,8 @@ import { routePath } from '../../app/route.ts'
 import { perform } from '../surface/perform.ts'
 import { destinationOf, handlersFor, NOT_ON_HOME } from './handlers.ts'
 import type { Destination, HomeDeps } from './handlers.ts'
-import { FIVE, NOW, project } from './test-support.ts'
+import { FINCH, FIVE, need as makeNeed, NOW, project } from './test-support.ts'
+import type { NeedFacts } from './to-candidates.ts'
 import { toCandidates } from './to-candidates.ts'
 import type { Candidate } from './candidates.ts'
 import { UNKNOWN_OUTCOME } from '../surface/host-view.ts'
@@ -139,4 +140,91 @@ describe('what Home does not serve yet', () => {
       assert.deepEqual([seen.length, marks.length], [0, 0])
     })
   }
+})
+
+const odd = (over: Partial<NeedFacts> = {}): NeedFacts =>
+  makeNeed({
+    id: 'poll:p1',
+    kind: 'poll',
+    title: 'Pick a date',
+    ref: { kind: 'poll', id: 'p1', within: null, resourceId: null },
+    ...over,
+  })
+const build = (n: NeedFacts) => toCandidates([n], [project()], NOW, 'simulated').candidates
+
+describe('a need of a kind this Studio does not know (other)', () => {
+  it('opens its project’s front, not "This is no longer waiting"', async () => {
+    const n = odd()
+    const [c] = build(n)
+    assert.equal(c?.kind, 'other')
+    const { made, seen } = deps({ needs: () => [n] })
+    const result = await perform({ action: 'openRecord' }, c?.id ?? '', build(n), handlersFor(made))
+    assert.deepEqual(result, { ok: true, words: 'Opened.' })
+    assert.deepEqual(seen, [
+      {
+        kind: 'project',
+        projectId: FINCH,
+        view: 'studio',
+        at: {},
+        path: routePath({ projectId: FINCH, view: 'studio' }),
+      },
+    ])
+  })
+
+  it('opens Personal when it is private', async () => {
+    const n = odd({ projectId: null, projectTitle: null })
+    const { made, seen } = deps({ needs: () => [n] })
+    const result = await perform({ action: 'openRecord' }, build(n)[0]?.id ?? '', build(n), handlersFor(made))
+    assert.equal(result.ok, true)
+    assert.deepEqual(seen, [
+      { kind: 'personal', turnId: null, path: routePath({ projectId: null, view: 'studio', place: 'personal' }) },
+    ])
+  })
+
+  it('still says so when the need is no longer read', async () => {
+    const n = odd()
+    const { made, seen } = deps({ needs: () => [] })
+    const result = await perform({ action: 'openRecord' }, build(n)[0]?.id ?? '', build(n), handlersFor(made))
+    assert.equal(result.ok, false)
+    assert.deepEqual(seen, [])
+  })
+
+  it('also opens a need of a known kind whose reference this Studio does not know, by its scope', () => {
+    const n = makeNeed({
+      id: 'decision:odd',
+      kind: 'decision',
+      ref: { kind: 'poll', id: 'x', within: null, resourceId: null },
+    })
+    const [c] = build(n)
+    assert.ok(c && destinationOf(c, [n])?.kind === 'project')
+  })
+})
+
+describe('opening a reply is its seen mark, as on today’s Home', () => {
+  it('marks it once the move is made, and the reply leaves Home', async () => {
+    const { made, marks, left, seen } = deps()
+    const c = byKind('reply')
+    await press(made, c, 'openRecord')
+    await Promise.resolve()
+    assert.equal(seen.length, 1)
+    assert.deepEqual(marks, ['reply:t9'])
+    assert.deepEqual(left, [c.id])
+  })
+
+  it('marks nothing for any other kind', async () => {
+    const { made, marks } = deps()
+    for (const kind of ['decision', 'permission', 'guest', 'mention']) await press(made, byKind(kind), 'openRecord')
+    assert.deepEqual(marks, [])
+  })
+
+  it('a failure is silent: the move stands, nothing is said and nothing leaves', async () => {
+    const { made, seen, left } = deps({
+      markSeen: () => Promise.reject(new ApiError(503, 'dependency_unavailable', 'x', 'safe_read')),
+    })
+    const result = await press(made, byKind('reply'), 'openRecord')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.deepEqual(result, { ok: true, words: 'Opened.' })
+    assert.equal(seen.length, 1)
+    assert.deepEqual(left, [])
+  })
 })

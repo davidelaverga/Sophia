@@ -4,7 +4,8 @@
 import type { Need as WireNeed } from '@sophia/contracts'
 import type { ProjectSummary } from '@sophia/contracts'
 import { whereOf } from '../../api/needs.ts'
-import { actionsFor, sentenceFor, stateFor } from './sentence-view.ts'
+import { LIMITS } from '../surface/catalog.ts'
+import { actionsFor, cutText, SENTENCE_MAX, sentenceFor, stateFor } from './sentence-view.ts'
 import type { Candidate, CandidateKind, CardWeight } from './candidates.ts'
 
 /**
@@ -44,24 +45,14 @@ export function isWireNeed(need: NeedFacts): need is NeedFacts & WireNeed {
   return isKnownKind(need.kind) && (REF_KINDS as readonly string[]).includes(need.ref.kind)
 }
 
-/**
- * The kind a plain candidate carries. CandidateKind is closed (04 section 1) and a need of a kind the Studio does not
- * know has none of its own, so it takes the kind that ranks near the end and offers only Open. Its id keeps the wire's
- * own kind, so it never collides with a known one and the rules adapter ranks it last.
- */
-const PLAIN_KIND: CandidateKind = 'reply'
-
-/** Whether a candidate is a plain one (a need of a kind this Studio does not know): its id does not start with its kind. */
-export const isPlain = (c: Pick<Candidate, 'id' | 'kind'>): boolean => !c.id.startsWith(`${c.kind}:`)
-
-const WEIGHT: Readonly<Record<KnownNeedKind | 'room-live' | 'plain', CardWeight>> = {
+const WEIGHT: Readonly<Record<KnownNeedKind | 'room-live' | 'other', CardWeight>> = {
   decision: 'action',
   permission: 'action',
   guest: 'action',
   mention: 'sentence',
   reply: 'pill',
   'room-live': 'pill',
-  plain: 'sentence',
+  other: 'sentence',
 }
 
 type Scope = Candidate['scope']
@@ -84,22 +75,41 @@ function refOf(need: NeedFacts): Candidate['ref'] {
   return { ...base, projectId: where.projectId, view: where.view, at: where.at }
 }
 
-const stable = (kind: string, id: string): string => `${kind}:${id}`
+/** What a candidate id may hold: it travels as a spec prop, so no space, quote, bracket or slash, and at most the catalog's limit. */
+const SAFE_ID = /^[\w.:~-]+$/
+
+/** FNV-1a, 32 bits, in hex: tells two ids apart that cut or cleaned to the same words. */
+function hashOf(text: string): string {
+  let hash = 0x811c9dc5
+  for (const ch of text) hash = Math.imul(hash ^ (ch.codePointAt(0) ?? 0), 0x01000193) >>> 0
+  return hash.toString(16).padStart(8, '0')
+}
+
+/**
+ * `${kind}:${recordId}`, as the contract has it. A record id the service sends that would not travel as a spec prop (too
+ * long, or with characters a prop may not hold) is cleaned and cut, with a hash of the whole id so two never meet.
+ */
+export function stable(kind: CandidateKind, id: string): string {
+  const raw = `${kind}:${id}`
+  if (raw.length <= LIMITS.candidateId && SAFE_ID.test(raw)) return raw
+  const room = LIMITS.candidateId - kind.length - 10
+  return `${kind}:${id.replace(/[^\w.-]+/g, '_').slice(0, room)}~${hashOf(id)}`
+}
 
 /** One need as a candidate; null when its scope cannot be read from the record. */
 function fromNeed(need: NeedFacts, projects: readonly ProjectSummary[], now: number, source: Source): Candidate | null {
   const scope = scopeOf(need, projects)
   if (scope === null) return null
   const known = isKnownKind(need.kind) ? need.kind : null
-  const kind = known ?? PLAIN_KIND
+  const kind: CandidateKind = known ?? 'other'
   const waits = need.kind === 'guest' || need.kind === 'permission'
   return {
-    id: stable(known ?? (need.kind || 'plain'), need.id),
+    id: stable(kind, need.id),
     kind,
     ref: refOf(need),
     scope,
     sentence: sentenceFor(need),
-    weight: WEIGHT[known ?? 'plain'],
+    weight: WEIGHT[known ?? 'other'],
     state: stateFor(need, now),
     evidence: [],
     actions: actionsFor(need),
@@ -114,13 +124,24 @@ function fromNeed(need: NeedFacts, projects: readonly ProjectSummary[], now: num
   }
 }
 
+/** The most of a title and of a name the room sentence holds: three parts that always fit the sentence's limit. */
+const ROOM_TITLE_MAX = 60
+const ROOM_NAME_MAX = 24
+
 const LIVE_ROOM_SENTENCE = (title: string, names: readonly string[]): Candidate['sentence'] => {
-  const who = names.length === 0 ? 'Someone' : names.slice(0, 2).join(' and ')
-  return [
+  const who =
+    names.length === 0
+      ? 'Someone'
+      : names
+          .slice(0, 2)
+          .map((n) => cutText(n, ROOM_NAME_MAX))
+          .join(' and ')
+  const parts = [
     { text: `${who} ${names.length > 1 ? 'are' : 'is'} in the ` },
-    { text: title, strong: true },
+    { text: cutText(title, ROOM_TITLE_MAX), strong: true as const },
     { text: ' room.' },
   ]
+  return parts.map((p) => ({ ...p, text: cutText(p.text, SENTENCE_MAX) }))
 }
 
 /** A project whose room has people in it (`room` on today's project list), as a candidate. */
@@ -137,14 +158,14 @@ function fromRoom(project: ProjectSummary, source: Source): Candidate | null {
     weight: WEIGHT['room-live'],
     state: { tone: 'ok', words: 'Live now' },
     evidence: [],
-    actions: [{ name: 'openRecord', label: `Open ${project.title}`, primary: true }],
+    actions: [{ name: 'openRecord', label: cutText(`Open ${project.title}`, LIMITS.pillLabel), primary: true }],
     signals: { expiresAt: null, waitingSince: null, blocksOthers: false, mine: false },
     source,
   }
 }
 
 /**
- * The needs and the projects as candidates. One need, one candidate; a need of a kind not known becomes a plain one,
+ * The needs and the projects as candidates. One need, one candidate; a need of a kind not known becomes an `other` one,
  * never dropped; one whose scope cannot be read is dropped and counted. `source` is the caller's word on how real the
  * data is. `now` is the service's clock in ms.
  */

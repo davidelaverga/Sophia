@@ -14,6 +14,7 @@ export const SENT = 'Sent. Sophia’s answer is in Personal.'
 export const OPEN_PERSONAL = 'Open Personal'
 export const TRY_AGAIN = 'Try again'
 export const NOT_READY = 'Getting ready to send…'
+export const NOT_READY_FAILED = 'Couldn’t get ready to send. Nothing was sent.'
 export const WAITS = 'Another tab is sending a message. Yours is still here.'
 export const SIGNED_OUT_NOTE = 'Sign in again to send.'
 /** The most one message holds (the same limit the Personal composer counts to). */

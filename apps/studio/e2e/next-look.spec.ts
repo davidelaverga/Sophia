@@ -136,10 +136,13 @@ test('next look · every text in the cards, the pills and the composer reaches 4
 })
 
 test('next look · words straight on the field reach 4.5:1 over the pixels really drawn, in both appearances', async ({
-  page,
+  context,
 }) => {
-  await page.clock.install({ time: CLOCK_START })
   for (const theme of ['light', 'dark']) {
+    // One page for each appearance, its clock held at the same start: the light is drawn in both, and its engine must run
+    // on a page whose clock is not already held.
+    const page = await context.newPage()
+    await page.clock.install({ time: CLOCK_START })
     await open(page, `?theme=${theme}`)
     await page.evaluate(() => {
       const arriving = document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity)
@@ -149,10 +152,11 @@ test('next look · words straight on the field reach 4.5:1 over the pixels reall
     const seen = await onFieldContrast(page)
     expect(seen.map((s) => s.words)).toEqual([
       'Simulated · fictional Finch content, no account',
-      'Join the room · Finch',
+      'Enter the room · Finch',
       'Ask Sophia · private to you',
     ])
     for (const { words, ratio } of seen) expect(ratio, `${words} (${theme})`).toBeGreaterThanOrEqual(4.5)
+    await page.close()
   }
 })
 
@@ -239,13 +243,23 @@ test('next look · the field has its own light ground under either Studio appear
   expect(grounds).toEqual(['rgb(243, 240, 249)', 'rgb(243, 240, 249)'])
 })
 
-test('next look · in the dark appearance the light, which would bring its own dark ground, is left out', async ({
+test('next look · in either appearance the light is drawn as on paper, on the field, with no dark band', async ({
   page,
 }) => {
-  await open(page, '?theme=dark')
-  await expect(page.locator('[data-next] .vn-light')).toBeHidden()
-  await open(page, '?theme=light')
-  await expect(page.locator('[data-next] .vn-light')).toBeVisible()
+  for (const theme of ['dark', 'light']) {
+    await open(page, `?theme=${theme}`)
+    await expect(page.locator('[data-next] .vn-light')).toBeVisible()
+    // On paper: no WebGL canvas, and the orb's own layers are drawn (a size and a clip), whatever the page root is.
+    await expect(page.locator('[data-next] .light-gl')).toHaveCount(0)
+    const orb = await page.locator('[data-next] .light').evaluate((el) => {
+      const before = getComputedStyle(el, '::before')
+      const after = getComputedStyle(el, '::after')
+      return { clouds: before.clipPath, glass: after.width, ground: getComputedStyle(el).backgroundColor }
+    })
+    expect(orb.clouds, theme).toContain('circle')
+    expect(orb.glass, theme).toBe('200px')
+    expect(orb.ground, theme).toBe('rgba(0, 0, 0, 0)')
+  }
 })
 
 test('next look · cards settle with opacity and a small move; Sophia’s light is embedded at rest', async ({ page }) => {

@@ -50,3 +50,13 @@ describe('the sentence of each kind', () => {
     assert.equal(c && text(c.sentence), 'Something is waiting for you.')
   })
 })
+
+describe('a need of a kind not known', () => {
+  it('has its own kind, `other`, a plain sentence and only Open', () => {
+    const c = toCandidates([need({ id: 'poll:z', kind: 'poll', title: 'Pick a date' })], [project()], NOW, 'simulated')
+      .candidates[0]
+    assert.equal(c?.kind, 'other')
+    assert.equal(c && text(c.sentence), 'Something is waiting: “Pick a date”')
+    assert.deepEqual(c?.actions, [{ name: 'openRecord', label: 'Open', primary: true }])
+  })
+})

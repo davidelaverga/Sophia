@@ -67,6 +67,8 @@ const URL_KEYS = new Set(['href', 'src', 'srcset', 'url', 'uri', 'link'])
 const HTML = /<\/?[a-z!?]/i
 const URL_LIKE =
   /(?:^|[\s(<"'])(?:[a-z][a-z0-9+.-]*:\/\/|\/\/[^\s/]|www\.|(?:javascript|data|vbscript|file|blob|mailto|tel):)/i
+/** Whether text would be refused as HTML or as a web address inside a prop (builders neutralise such text first). */
+export const looksUnsafe = (text: string): boolean => HTML.test(text) || URL_LIKE.test(text)
 const BIND_PATH = /^\/[\w/-]{0,120}$/
 const CONTAINERS = new Set(['Card', 'FocusView'])
 /** What each slot of a Card or FocusView may hold (contract 04 section 2). */

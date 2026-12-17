@@ -12,14 +12,19 @@ const QUOTE_MIN = 12
 
 type Parts = Candidate['sentence'][number][]
 
-/** `text` cut to at most `max` UTF-16 units, at a character boundary, ending in an ellipsis when it was cut. */
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
+/**
+ * `text` cut to at most `max` UTF-16 units, at a character boundary (a whole emoji, a letter with its combining marks),
+ * ending in an ellipsis when it was cut.
+ */
 export function cutText(text: string, max: number): string {
   if (text.length <= max) return text
   if (max <= 1) return max === 1 ? '…' : ''
   let out = ''
-  for (const ch of text) {
-    if (out.length + ch.length > max - 1) break
-    out += ch
+  for (const { segment } of graphemes.segment(text)) {
+    if (out.length + segment.length > max - 1) break
+    out += segment
   }
   return `${out.trimEnd()}…`
 }
@@ -32,7 +37,7 @@ function quoting(lead: string, quote: string, tail = ''): Parts {
   return tail === '' ? parts : [...parts, { text: tail }]
 }
 
-const NOTHING = 'Something is waiting for you.'
+export const NOTHING = 'Something is waiting for you.'
 
 /** The sentence for a need: a fixed template per kind over its typed fields. */
 export function sentenceFor(need: NeedFacts): Parts {

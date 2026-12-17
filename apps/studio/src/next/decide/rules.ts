@@ -17,6 +17,7 @@ export const KIND_ORDER: readonly CandidateKind[] = [
   'build-stage',
   'mention',
   'reply',
+  'other',
   'room-live',
 ]
 

@@ -1,6 +1,26 @@
 /* The places row, the call row, the Room entrance and the composer on Home (02 sections 5.1 and 5.2). Colours, radii,
    shadows, type and motion are --vn- tokens; only layout numbers live here. */
+[data-next] .vp-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 16px;
+  width: 100%;
+}
+[data-next] .vp-account {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+}
+[data-next] .vp-words {
+  padding: 0 12px;
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
 [data-next] .vp-places {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;

@@ -67,6 +67,37 @@ export const SOURCE_NOTE = {
   simulated: 'Simulated · made-up content, no account',
 } as const
 export const HOME_LABEL = 'What needs you'
+export const HOME_NAME = 'Home'
+export const WAITING_LABEL = 'Everything waiting'
+/** The last re-read failed: the cards are the ones read before it. */
+export const REFRESH_FAILED = 'Couldn’t refresh what needs you. This is what was read last.'
+
+/** "1 new thing arrived" for the live region: what came in since the last read, placed at the end of the visible set. */
+export const newWords = (count: number): string =>
+  count === 1 ? '1 new thing arrived.' : `${count} new things arrived.`
+
+/**
+ * The note for cards that could not be drawn as cards (the surface fell back to its plain list): how many times, and the
+ * validator's and host's stable codes. Codes only: never a spec's words, so nothing a person wrote reaches it.
+ */
+export const problemsNote = (tally: ProblemTally): string =>
+  `Shown as a plain list ${tally.times === 1 ? 'once' : `${tally.times} times`} (${tally.codes.join(', ')}).`
+
+export interface ProblemTally {
+  times: number
+  codes: readonly string[]
+}
+
+export const NO_PROBLEMS: ProblemTally = { times: 0, codes: [] }
+
+const CODE = /^[a-z_]{1,40}$/
+
+/** The tally after one report from the surface: its host codes, and the validator's own for an invalid spec. */
+export function tallyProblems(was: ProblemTally, problems: readonly { code: string; detail: string }[]): ProblemTally {
+  const found = problems.flatMap((p) => [p.code, ...(p.code === 'spec_invalid' ? p.detail.split(', ') : [])])
+  const codes = [...new Set([...was.codes, ...found.filter((c) => CODE.test(c))])].toSorted()
+  return problems.length === 0 ? was : { times: was.times + 1, codes }
+}
 
 /** "3 things need you", for the live region. */
 export const countWords = (view: HomeView): string => needsLabel(listOf(view).length)

@@ -5,6 +5,9 @@
 //   empty       nothing waits                       expired                 two needs past their deadline
 //   send=slow   a private message takes 2.5 s       send=lost    no reply ever comes (the write may have landed)
 //   send=refuse the service refuses the message     (default)    the message is received once
+//   url         a mention titled with a web address  markers     a private word in the reply, a project word in a decision
+//   arrive      a mention arrives 15 s after opening  ticking     the decision's deadline passes 90 s after the page opened
+//   projects-late   the projects read answers after 3 s    projects-fail   the projects read is refused (503)
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
 import { flagsOf, answerFor } from './next-home-data.ts'
@@ -28,6 +31,8 @@ interface Log {
   /** Every needs read, and every seen mark. */
   reads: string[]
   seen: string[]
+  /** Every request the app made through `fetch` (the fixture API is answered in the page, so the network never sees them). */
+  requests: { method: string; url: string; body: string }[]
 }
 
 declare global {
@@ -47,6 +52,10 @@ const flags: HomeFlags = flagsOf(
     refuse: fx.has('refuse401') ? '401' : fx.has('refuse403') ? '403' : '',
     empty: fx.has('empty') ? '1' : '0',
     expired: fx.has('expired') ? '1' : '0',
+    url: fx.has('url') ? '1' : '0',
+    markers: fx.has('markers') ? '1' : '0',
+    arrive: fx.has('arrive') ? '1' : '0',
+    ticking: fx.has('ticking') ? '1' : '0',
   }),
 )
 const MODES: readonly SendMode[] = ['slow', 'lost', 'refuse']
@@ -56,6 +65,7 @@ const log: Log = {
   delivered: [],
   reads: [],
   seen: [],
+  requests: [],
 }
 window.nextFixture = log
 
@@ -122,9 +132,23 @@ await import('./app.tsx')
 const inner = window.fetch.bind(window)
 const SEEN = /^\/api\/v1\/me\/needs\/([^/]+)\/seen$/
 
+/** The projects list the page makes slow or refuses (`projects-late`, `projects-fail`); null when it leaves it be. */
+function projectsRead(init: RequestInit | undefined, passOn: () => Promise<Response>): Promise<Response> | null {
+  if (fx.has('projects-fail')) {
+    return Promise.resolve(json({ code: 'dependency_unavailable', message: 'Not now', retry: 'safe_read' }, 503))
+  }
+  return fx.has('projects-late') ? after(3000, init?.signal).then(passOn) : null
+}
+
 /** What this page answers itself, or null for the app's own fixture API. */
-function serve(pathname: string, method: string, init: RequestInit | undefined): Promise<Response> | null {
+function serve(
+  pathname: string,
+  method: string,
+  init: RequestInit | undefined,
+  passOn: () => Promise<Response>,
+): Promise<Response> | null {
   if (method === 'GET' && pathname === '/api/v1/me/needs') return readNeeds(init?.signal)
+  if (method === 'GET' && pathname === '/api/v1/projects') return projectsRead(init, passOn)
   if (method !== 'POST') return null
   if (pathname === '/api/v1/personal/turns') return takeMessage(init, new Headers(init?.headers))
   const marked = SEEN.exec(pathname)
@@ -134,5 +158,8 @@ function serve(pathname: string, method: string, init: RequestInit | undefined):
 window.fetch = (input, init) => {
   const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   const method = (init?.method ?? 'GET').toUpperCase()
-  return serve(new URL(href, window.location.href).pathname, method, init) ?? inner(input, init)
+  const at = new URL(href, window.location.href)
+  log.requests.push({ method, url: at.pathname + at.search, body: typeof init?.body === 'string' ? init.body : '' })
+  const passOn = () => inner(input, init)
+  return serve(new URL(href, window.location.href).pathname, method, init, passOn) ?? passOn()
 }

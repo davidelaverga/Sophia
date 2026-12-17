@@ -12,6 +12,14 @@ export interface HomeFlags {
   empty: boolean
   unknown: boolean
   expired: boolean
+  /** The mention's title is a web address. */
+  url: boolean
+  /** A private marker in a reply and a project marker in a decision (the I-5 check). */
+  markers: boolean
+  /** Fifteen seconds after the page opened, one more need (a mention) has arrived. */
+  arrive: boolean
+  /** The decision's deadline is fixed ninety seconds after the page opened, so it passes while Home is open. */
+  ticking: boolean
 }
 
 export function flagsOf(query: URLSearchParams): HomeFlags {
@@ -22,6 +30,10 @@ export function flagsOf(query: URLSearchParams): HomeFlags {
     empty: query.get('empty') === '1',
     unknown: query.get('unknown') === '1',
     expired: query.get('expired') === '1',
+    url: query.get('url') === '1',
+    markers: query.get('markers') === '1',
+    arrive: query.get('arrive') === '1',
+    ticking: query.get('ticking') === '1',
   }
 }
 
@@ -41,18 +53,58 @@ const need = (id: string, title: string, expiresAt: string): Record<string, unkn
   ref: { kind: 'work_decision', id: id.replace('decision:', ''), within: null, resourceId: null },
 })
 
+/** What the I-5 check seeds: a private word in Sophia's reply, and a project word in a decision of the project. */
+export const PRIVATE_MARKER = 'PRIVATE-MARKER-7f3a'
+export const PROJECT_MARKER = 'PROJECT-MARKER-91c2'
+
+const START = Date.now()
+
+const mention = (id: string, title: string, at: string): Record<string, unknown> => ({
+  id,
+  kind: 'mention',
+  title,
+  projectId: PROJECT,
+  projectTitle: PROJECT_NAME,
+  expiresAt: null,
+  detail: 'Marco mentioned you',
+  at,
+  ref: { kind: 'contribution', id: id.replace('mention:', ''), within: '2.1', resourceId: null },
+})
+
+/** The needs the flags add to the repository's own answer. */
+function added(flags: HomeFlags, now: number): Record<string, unknown>[] {
+  const at = (ms: number) => new Date(now + ms).toISOString()
+  return [
+    ...(flags.expired
+      ? [
+          need('decision:two-hours', 'Is the launch copy final?', at(-2 * 3_600_000)),
+          need('decision:five-days', 'Book the venue for Friday?', at(-5 * 86_400_000)),
+        ]
+      : []),
+    ...(flags.arrive && now - START >= 15_000
+      ? [mention('mention:late', 'A late arrival for the review', at(-1_000))]
+      : []),
+  ]
+}
+
+/** The repository's needs, with the flags' changes to them: a fixed deadline, the I-5 markers. */
+function changed(flags: HomeFlags, needs: Record<string, unknown>[]): Record<string, unknown>[] {
+  return needs.map((n) => {
+    if (flags.url && typeof n['id'] === 'string' && n['id'].startsWith('mention:'))
+      return { ...n, title: 'Read https://www.figma.com/file/abc?x=1 before Friday' }
+    if (flags.ticking && n['id'] === 'decision:d1') return { ...n, expiresAt: new Date(START + 90_000).toISOString() }
+    if (flags.markers && n['id'] === 'reply:t9') return { ...n, title: `Sophia replied: ${PRIVATE_MARKER}` }
+    if (flags.markers && n['id'] === 'decision:d1') return { ...n, title: `Ship the retry ${PROJECT_MARKER}` }
+    return n
+  })
+}
+
 /** The needs answer for the wire, as the service would give it, with the flags that change it applied. */
 export function answerFor(flags: HomeFlags, now: number, seen: ReadonlySet<string>) {
   const base = needsAnswer(now, true)
   if (flags.empty) return { ...base, needs: [] }
-  const at = (ms: number) => new Date(now + ms).toISOString()
-  const extra = flags.expired
-    ? [
-        need('decision:two-hours', 'Is the launch copy final?', at(-2 * 3_600_000)),
-        need('decision:five-days', 'Book the venue for Friday?', at(-5 * 86_400_000)),
-      ]
-    : []
-  return { ...base, needs: [...base.needs, ...extra].filter((n) => typeof n.id !== 'string' || !seen.has(n.id)) }
+  const needs = [...changed(flags, base.needs), ...added(flags, now)]
+  return { ...base, needs: needs.filter((n) => typeof n['id'] !== 'string' || !seen.has(n['id'])) }
 }
 
 /**

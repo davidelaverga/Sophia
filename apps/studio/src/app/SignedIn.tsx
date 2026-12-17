@@ -40,8 +40,9 @@ const NextHomeMount =
 const onPilot = (place: Place) => NextHomeMount !== null && NEXT && place === 'home'
 
 /**
- * What shows when no project is open: Places (the children), or the pilot's Home in its place where `onPilot`.
- * Nothing while a project is open, as before.
+ * What shows when no project is open: Places (the children), or the pilot's Home in its place where `onPilot`. Nothing
+ * while a project is open, as before. The pilot's top row carries today's account menu, as it is over a project (a sheet
+ * it asks for opens at home), and Places stays up while a sheet asked for from here may still be open: it is Places' own.
  */
 function HomeOrPilot(props: {
   children: ReactNode
@@ -51,11 +52,17 @@ function HomeOrPilot(props: {
   openProject: (projectId: string, join: boolean) => void
   call: ProjectCall | null
   lock: { locked: boolean }
+  setLock: ReturnType<typeof useLock>[1]
   out: { signOut: () => void }
+  actions: Parameters<typeof AccountMenu>[0]['actions']
+  sheets: { opening: Opening | null }
 }) {
-  const { project, identity, routing, openProject, call, lock, out } = props
+  const { project, identity, routing, openProject, call, lock, setLock, out, actions, sheets } = props
+  const [held, setHeld] = useState(false)
+  const keep = project === null && routing.route.place === 'home' && (sheets.opening !== null || held)
+  if (keep !== held) setHeld(keep)
   if (project) return null
-  if (!NextHomeMount || !onPilot(routing.route.place)) return props.children
+  if (!NextHomeMount || !onPilot(routing.route.place) || keep) return props.children
   return (
     <Suspense fallback={null}>
       <NextHomeMount
@@ -66,6 +73,8 @@ function HomeOrPilot(props: {
         onSignIn={out.signOut}
         call={call ? { title: call.title, onReturn: () => routing.open(call.projectId) } : null}
         locked={lock.locked}
+        account={<AccountMenu identity={identity} where="project" actions={actions} />}
+        onLock={() => setLock({ locked: true, by: 'you' })}
       />
     </Suspense>
   )
@@ -387,7 +396,7 @@ function SignedIn(props: SignedInProps) {
         onSignOut={out.signOut}
         showRoleNotice={toast.show}
       />
-      <HomeOrPilot {...{ project, identity, routing, openProject, call, lock, out }}>
+      <HomeOrPilot {...{ project, identity, routing, openProject, call, lock, setLock, out, actions, sheets }}>
         <Places
           place={route.place}
           identity={identity}

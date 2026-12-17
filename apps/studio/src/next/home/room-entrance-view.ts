@@ -6,7 +6,8 @@ import { homeView } from './home-view.ts'
 import { toCandidates } from './to-candidates.ts'
 import type { NeedFacts } from './to-candidates.ts'
 
-export const ENTER_PREFIX = 'Join the room'
+/** The entrance opens the project; entering the call stays the Room's own press, so it does not say "Join". */
+export const ENTER_PREFIX = 'Enter the room'
 export const MENU_NAME = 'Other rooms'
 export const ENTRANCE_NAME = 'Room'
 /** The most other projects the menu lists; a person with more has Projects. */
@@ -56,7 +57,7 @@ export function leadProjectId(
   return view.lead?.ref.projectId ?? null
 }
 
-/** "Join the room · Finch". */
+/** "Enter the room · Finch". */
 export const enterWords = (title: string): string => `${ENTER_PREFIX} · ${title}`
 
 /** The name of the menu button: it says which rooms it lists. */

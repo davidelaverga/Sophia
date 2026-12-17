@@ -78,9 +78,11 @@ export interface Listed {
   delivered: string[]
   reads: string[]
   seen: string[]
+  /** Every request the app made (the fixture API answers in the page, so the browser's network does not show them). */
+  requests: { method: string; url: string; body: string }[]
 }
 
-const emptyList = (): Listed => ({ mode: 'ok', sent: [], delivered: [], reads: [], seen: [] })
+const emptyList = (): Listed => ({ mode: 'ok', sent: [], delivered: [], reads: [], seen: [], requests: [] })
 
 export async function listed(page: Page): Promise<Listed> {
   const raw: string = await page.evaluate(() => JSON.stringify(Reflect.get(window, 'nextFixture') ?? null))

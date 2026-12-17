@@ -13,6 +13,7 @@ export type CandidateKind =
   | 'version-ready'
   | 'approval-wanted'
   | 'build-stage' // from the Finch journey
+  | 'other' // a need of a kind this Studio does not know: shown plainly, opens its project front or Personal
   | 'room-live' // someone is in a project's room
 
 /** 'pill' | 'sentence' | 'media' | 'action' (02 §1.3). Set by rules from the kind and its data. */

@@ -51,7 +51,7 @@ describe('which room the entrance names', () => {
   })
 
   it('says it in the pill’s words', () => {
-    assert.equal(enterWords('Finch'), 'Join the room · Finch')
+    assert.equal(enterWords('Finch'), 'Enter the room · Finch')
     assert.match(menuLabel('Finch'), /Finch/)
   })
 })

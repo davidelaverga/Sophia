@@ -77,3 +77,30 @@ Known gaps:
 - I-12 is not met on the pilot Home: during a call it offers only the way back to the room. I-6 contrast was not
   measured. The first-run guide does not show while the pilot Home does.
 - The binding map should list `once.ts`, `write-words.ts`, `characters.ts` and `NextHomeMount`.
+
+## Independent review and its fixes (17 December)
+
+A Sonnet reviewer read both slices without the builders' reasoning and found six important and eight minor points.
+All are fixed except where noted:
+
+- The spec builder is total: long titles and labels are cut to the catalog's limits, and tags and web addresses in a
+  need's words are put into words, so one odd need no longer turns the whole Home into the plain list.
+- Home is ready only when the needs read and the projects read have both answered; a failed projects read says so.
+- The pilot Home carries today's account menu and a Lock now control. A "Your data" or "Privacy" sheet asked for from
+  a project opens at once: `HomeOrPilot` shows `Places` while a sheet is open.
+- "Back to today's Home" is replaced by words while a call is live, because it reloads the page.
+- A need of an unknown kind is an `other` candidate whose Open goes to its project or to Personal.
+- Home re-reads every 20 seconds, keeps placed cards where they are, and recomputes deadlines every minute.
+- Opening a reply marks it seen, as today's Home does. The let-go list is kept per account.
+- Where needs are not served (`NEEDS_SHOWN`), the pilot Home is quiet and asks for nothing.
+- The entrance says "Enter the room", since it opens the project and joins nothing.
+- `SophiaLight` has one new optional prop, `onPaper`, approved by Davide: the pilot draws the light as on paper
+  whatever the root's theme, with its own rules in `src/next/theme/orb.css`. Today's light is unchanged.
+
+Not fixed: the let-go list is not removed at sign-out (the wipe lives in `App.tsx`, outside the pilot). The
+`NEEDS_SHOWN` gate has a unit test only. `Places` stays in place of the pilot Home after a sheet until the next
+move. `Places` loses its local state when the person goes to the pilot Home and back.
+
+Checks after the fixes: Studio unit tests 3258 of 3258; `e2e-next` 39 of 39; today's Home and look specs 115 of 115
+with the flag off, and the light's own specs 151 of 151; story tests 37 of 37; lint, format, typecheck pass; no
+pilot code in a build without the flag. Evidence: simulated. "Live (local)" is still owed.

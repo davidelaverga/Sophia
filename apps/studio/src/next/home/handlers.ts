@@ -36,32 +36,51 @@ export const SEEN_REFUSED = 'That was refused, so nothing changed.'
 export const NO_RECORD = 'This is no longer waiting, so nothing was done.'
 export const NOT_A_REPLY = 'Only a reply can be marked as seen.'
 
-/** Where a candidate's record lives: `whereOf` for a need it knows (as `useNeeds`' openNeed does), else the candidate's own ref. */
+const personalAt = (turnId: string | null): Destination => ({
+  kind: 'personal',
+  turnId,
+  path: routePath({ projectId: null, view: 'studio', place: 'personal' }),
+})
+
+/**
+ * Where a candidate's record lives: `whereOf` for a need it knows (as `useNeeds`' openNeed does). A need `whereOf` cannot
+ * place (a kind or a reference this Studio does not know) opens its project's front, or Personal when it is private:
+ * where its scope says it is, never a guess. A live room opens its project. Anything no longer read has nowhere to go.
+ */
 export function destinationOf(candidate: Candidate, needs: readonly NeedFacts[]): Destination | null {
   const need = needs.find((n) => n.id === candidate.ref.recordId)
   if (need && isWireNeed(need)) {
     const where = whereOf(need)
-    if ('place' in where)
-      return {
-        kind: 'personal',
-        turnId: need.ref.kind === 'personal_turn' ? need.ref.id : null,
-        path: routePath({ projectId: null, view: 'studio', place: 'personal' }),
-      }
+    if ('place' in where) return personalAt(need.ref.kind === 'personal_turn' ? need.ref.id : null)
     return { kind: 'project', ...where, path: routePath({ projectId: where.projectId, view: where.view }) }
   }
   const { projectId, view } = candidate.ref
-  // Only a live room is not a need: it opens its project. A need that is no longer read has nowhere to go.
-  if (projectId === null || candidate.kind !== 'room-live') return null
+  if (candidate.kind !== 'room-live' && !need) return null
+  if (projectId === null) return candidate.kind === 'room-live' ? null : personalAt(null)
   return { kind: 'project', projectId, view, at: candidate.ref.at ?? {}, path: routePath({ projectId, view }) }
 }
 
 const refuse = (words: string): ActionResult => ({ ok: false, words })
+
+/**
+ * Opening a reply is its seen mark, as on today's Home (useNeeds: a reply is marked once its turn is shown). It is asked
+ * after the move and its failure is silent: the reply stays where it was and the next read shows the truth.
+ */
+function seenOnOpening(deps: HomeDeps, candidate: Candidate): void {
+  const need = deps.needs().find((n) => n.id === candidate.ref.recordId)
+  if (need?.kind !== 'reply') return
+  deps.markSeen(need.id).then(
+    () => deps.onSeen(candidate.id),
+    () => undefined,
+  )
+}
 
 export function handlersFor(deps: HomeDeps): ActionHandlers<Candidate> {
   const openRecord = (_input: unknown, candidate: Candidate): Promise<ActionResult> => {
     const destination = destinationOf(candidate, deps.needs())
     if (!destination) return Promise.resolve(refuse(NO_RECORD))
     deps.navigate(destination)
+    seenOnOpening(deps, candidate)
     return Promise.resolve({ ok: true, words: OPENED_WORDS })
   }
   const markSeen = async (_input: unknown, candidate: Candidate): Promise<ActionResult> => {

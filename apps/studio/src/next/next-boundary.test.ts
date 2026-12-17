@@ -34,6 +34,8 @@ const FEATURES = new Set([
   'features/personal/write-words.ts',
   'features/personal/characters.ts',
   'features/personal/needs-you.ts',
+  // The one gate today's Home uses to serve needs (NEEDS_SHOWN), so the pilot reads needs exactly where Home does.
+  'features/personal/useNeeds.ts',
   'features/personal/dictation.ts',
   'features/studio/project-door.ts',
   'features/studio/useProjectFeed.ts',

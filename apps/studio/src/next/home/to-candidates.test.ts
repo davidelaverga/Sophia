@@ -37,7 +37,7 @@ describe('toCandidates', () => {
     assert.deepEqual(scopes['decision'], { kind: 'project', title: 'Finch', sharedWith: 3 })
   })
 
-  it('lists a need of an unknown kind plainly, with only Open', () => {
+  it('lists a need of an unknown kind as `other`, with only Open, and an id that cannot meet a known kind', () => {
     const odd = need({
       id: 'poll:p1',
       kind: 'poll',
@@ -45,8 +45,9 @@ describe('toCandidates', () => {
       ref: { kind: 'poll', id: 'p1', within: null, resourceId: null },
     })
     const { candidates } = build([...FIVE, odd])
-    const plain = candidates.find((c) => c.id === 'poll:poll:p1')
+    const plain = candidates.find((c) => c.id === 'other:poll:p1')
     assert.ok(plain)
+    assert.equal(plain.kind, 'other')
     assert.deepEqual(
       plain.actions.map((a) => a.name),
       ['openRecord'],

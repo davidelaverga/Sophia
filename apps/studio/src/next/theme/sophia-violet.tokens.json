@@ -45,6 +45,17 @@
       "ok": { "$value": "#0f6b5b", "$description": "Done, verified. 6.4:1 on card." },
       "wait": { "$value": "#8f5717", "$description": "Waiting on someone, expiring. 5.9:1 on card." },
       "stop": { "$value": "#a8375a", "$description": "Refused, failed. 6.3:1 on card." }
+    },
+    "orb": {
+      "$description": "Sophia's light drawn as on paper inside the pilot (src/next/theme/orb.css): the paper orb's own stops, as theme.css gives them under a light root. Light, ink and halo come from the colours above.",
+      "glint": { "$value": "#ffffff" },
+      "sheen": { "$value": "#fff8f0" },
+      "heartLight": { "$value": "#faf8ff" },
+      "heartSoft": { "$value": "#b0a0f6" },
+      "cloud": { "$value": "#cec3ff" },
+      "cloudDeep": { "$value": "#947af2" },
+      "cloudDarkest": { "$value": "#6a56d4" },
+      "rim": { "$value": "#ded6ff" }
     }
   },
   "radius": {
@@ -64,6 +75,14 @@
     "focus": {
       "$value": [{ "color": "#3c286e2e", "offsetX": "0px", "offsetY": "24px", "blur": "72px", "spread": "0px" }]
     },
+    "orbGlass": {
+      "$description": "The paper orb's glass at rest: its grounding shadows and its glow (theme.css, the light root's `.light::after`), without the inset highlight, which a DTCG shadow here cannot hold.",
+      "$value": [
+        { "color": "#5546b84d", "offsetX": "0px", "offsetY": "16px", "blur": "36px", "spread": "-12px" },
+        { "color": "#1d1b2214", "offsetX": "0px", "offsetY": "2px", "blur": "5px", "spread": "0px" },
+        { "color": "#6d5bd021", "offsetX": "0px", "offsetY": "0px", "blur": "70px", "spread": "3px" }
+      ]
+    },
     "roomGlow": {
       "$description": "The Room entrance at rest: the halo (#6d5bd0) at 40%. The only glow in the pilot.",
       "$value": [{ "color": "#6d5bd066", "offsetX": "0px", "offsetY": "0px", "blur": "28px", "spread": "0px" }]
@@ -72,7 +91,8 @@
   "blur": {
     "$type": "dimension",
     "card": { "$value": "20px" },
-    "behindFocus": { "$value": "12px" }
+    "behindFocus": { "$value": "12px" },
+    "orb": { "$value": "8px", "$description": "The paper orb's clouds, at the floor of their blur." }
   },
   "font": {
     "family": { "$type": "fontFamily", "$value": ["Geist Variable", "system-ui", "sans-serif"] },
@@ -103,11 +123,14 @@
       "press": { "$value": "160ms" },
       "enter": { "$value": "240ms" },
       "focus": { "$value": "320ms" },
-      "reduced": { "$value": "120ms" }
+      "reduced": { "$value": "120ms" },
+      "orbDrift": { "$value": "48000ms", "$description": "One turn of the paper orb's clouds." },
+      "orbBreathe": { "$value": "6500ms", "$description": "One breath of the paper orb's heart." }
     },
     "easing": {
       "$type": "cubicBezier",
-      "settle": { "$value": [0.2, 0.8, 0.2, 1] }
+      "settle": { "$value": [0.2, 0.8, 0.2, 1] },
+      "orbBreathe": { "$value": [0.42, 0, 0.58, 1], "$description": "ease-in-out, as the paper orb breathes." }
     }
   },
   "size": {

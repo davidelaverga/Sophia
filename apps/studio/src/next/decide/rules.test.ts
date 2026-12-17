@@ -244,3 +244,12 @@ describe('applyRanking: a proposal reorders the tail only', () => {
     assert.equal(out[0]?.id, 'approval-wanted:t1')
   })
 })
+
+describe('the kind `other`', () => {
+  it('ranks after the known kinds and before a live room', () => {
+    assert.equal(KIND_ORDER.at(-2), 'other')
+    assert.equal(KIND_ORDER.at(-1), 'room-live')
+    const list = [cand('room-live', 'r'), cand('other', 'o'), cand('reply', 'p'), cand('decision', 'd')]
+    assert.deepEqual(ids(orderCandidates(list, NOW)), ['decision:d', 'reply:p', 'other:o', 'room-live:r'])
+  })
+})

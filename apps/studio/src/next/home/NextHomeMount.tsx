@@ -4,14 +4,17 @@
 // SignedIn's own functions to NextHome; it decides nothing about a press itself.
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
+import type { ReactNode } from 'react'
 import type { NeedAt } from '../../api/needs.ts'
 import { listNeeds, markNeedSeen } from '../../api/needs.ts'
 import { listProjects } from '../../api/personal.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf } from '../../app/auth-callback.ts'
+import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
 import { leaveNext } from '../../app/next.ts'
 import type { Place, View } from '../../app/route.ts'
 import { Composer, ComposerHeld } from './Composer.tsx'
+import { HOME_NAME } from './home-view.ts'
 import type { Destination } from './handlers.ts'
 import {
   LOCKED_BODY,
@@ -19,17 +22,27 @@ import {
   OPEN_PERSONAL_TO_UNLOCK,
   BACK_TO_ROOM,
   inCallWords,
+  LOCK_NOW,
   PERSONAL_LABEL,
   PLACES_NAME,
   PROJECTS_LABEL,
-  TODAYS_HOME,
+  readsNeeds,
+  todaysHomeChoice,
 } from './mount-view.ts'
+import { combineReads } from './needs-read.ts'
+import type { ProjectsRead } from './needs-read.ts'
 import { moveFor } from './navigation.ts'
 import { NextHome } from './NextHome.tsx'
 import { RoomEntrance } from './RoomEntrance.tsx'
 import { entranceFor, leadProjectId } from './room-entrance-view.ts'
 import { useNeedsRead } from './use-needs-read.ts'
 import './dock.css'
+
+/** The call that is still going, wherever the person is: where, and the way back to it. */
+interface Call {
+  title: string
+  onReturn: () => void
+}
 
 export interface NextHomeMountProps {
   identity: Identity
@@ -41,30 +54,58 @@ export interface NextHomeMountProps {
   /** The same sign-out the project's expired notice offers: signing in again starts from the sign-in. */
   onSignIn: () => void
   /** The call that is still going, wherever the person is. */
-  call: { title: string; onReturn: () => void } | null
+  call: Call | null
   /** The personal padlock is shut: nothing personal is read while it is. */
   locked: boolean
+  /** Today's account menu, as SignedIn draws it over a project: sign out, your data, privacy and the rest. */
+  account: ReactNode
+  /** Shuts the personal padlock (the places' "Lock now"). */
+  onLock: () => void
 }
 
-function Places({ onGo }: { onGo: (place: Place) => void }) {
+interface Top {
+  onGo: (place: Place) => void
+  account: ReactNode
+  /** A call is live: going back to today's Home would end it, so it is not offered. */
+  inCall: boolean
+  onLock: (() => void) | null
+}
+
+/** The top row: where to go, the way back to today's Home, and the account menu (sign out, your data, privacy, lock). */
+function Places({ onGo, account, inCall, onLock }: Top) {
+  const home = todaysHomeChoice(inCall)
   return (
-    <nav className="vp-places" aria-label={PLACES_NAME}>
-      <button type="button" className="vp-link" onClick={() => onGo('work')}>
-        {PROJECTS_LABEL}
-      </button>
-      <button type="button" className="vp-link" onClick={() => onGo('personal')}>
-        {PERSONAL_LABEL}
-      </button>
-      <button type="button" className="vp-link" onClick={leaveNext}>
-        {TODAYS_HOME}
-      </button>
-    </nav>
+    <div className="vp-top">
+      <nav className="vp-places" aria-label={PLACES_NAME}>
+        <button type="button" className="vp-link" onClick={() => onGo('work')}>
+          {PROJECTS_LABEL}
+        </button>
+        <button type="button" className="vp-link" onClick={() => onGo('personal')}>
+          {PERSONAL_LABEL}
+        </button>
+        {home.kind === 'button' ? (
+          <button type="button" className="vp-link" onClick={leaveNext}>
+            {home.label}
+          </button>
+        ) : (
+          <span className="vp-words">{home.text}</span>
+        )}
+      </nav>
+      <div className="vp-account">
+        {onLock && (
+          <button type="button" className="vp-link" onClick={onLock}>
+            {LOCK_NOW}
+          </button>
+        )}
+        {account}
+      </div>
+    </div>
   )
 }
 
-function Locked({ onGo }: { onGo: (place: Place) => void }) {
+function Locked({ onGo, account, call }: { onGo: (place: Place) => void; account: ReactNode; call: Call | null }) {
   return (
-    <main data-next className="vh-home" aria-label="Home">
+    <main data-next className="vh-home" aria-label={HOME_NAME}>
       <div className="vh-page">
         <section className="vh-notice" data-notice="locked" role="status">
           <h1 className="vh-notice-title">{LOCKED_TITLE}</h1>
@@ -74,7 +115,8 @@ function Locked({ onGo }: { onGo: (place: Place) => void }) {
           </button>
         </section>
         <div className="vh-footer">
-          <Places onGo={onGo} />
+          <Places onGo={onGo} account={account} inCall={call !== null} onLock={null} />
+          {call && <CallRow call={call} />}
         </div>
       </div>
     </main>
@@ -82,31 +124,49 @@ function Locked({ onGo }: { onGo: (place: Place) => void }) {
 }
 
 export function NextHomeMount(props: NextHomeMountProps) {
-  return props.locked ? <Locked onGo={props.onGo} /> : <Open {...props} />
+  const { locked, onGo, account, call } = props
+  return locked ? <Locked onGo={onGo} account={account} call={call} /> : <Open {...props} />
 }
 
-/** What Home reads: the needs through today's own client, and the person's projects (whose list carries the space's epoch). */
-function useReads(identity: Identity) {
+/** How the projects read stands, for Home's one state: a list (even an empty one) is an answer; no list and an error is not. */
+const projectsRead = (q: { data: unknown; isError: boolean }): ProjectsRead =>
+  q.data !== undefined ? 'answered' : q.isError ? 'failed' : 'pending'
+
+/**
+ * What Home reads: the needs through today's own client (where today's Home reads them: `NEEDS_SHOWN`), and the person's
+ * projects (whose list carries the space's epoch). Home is ready only once both have answered: a need's project is found in
+ * the projects list, so a need read first waits for it instead of being dropped as "who can see it is not known".
+ */
+function useReads(identity: Identity, locked: boolean) {
   const { token } = identity
   const read = useCallback((signal: AbortSignal) => listNeeds(token, signal), [token])
-  const reading = useNeedsRead(read)
+  const reading = useNeedsRead(read, readsNeeds(NEEDS_SHOWN, locked))
   // The projects list is Work's and Places' own read (one key, one pace): its epoch is the personal space's too.
   const projects = useQuery({
     queryKey: ['projects', identity.name],
     queryFn: ({ signal }) => listProjects(token, signal),
     refetchInterval: 20_000,
+    retry: 1,
   })
+  const answered = projectsRead(projects)
+  const state = combineReads(reading.state, answered)
   const list = useMemo(() => projects.data?.projects ?? [], [projects.data])
   // The leading card's project, by the view Home draws (leadProjectId): the entrance names its room.
   const lead = useMemo(
-    () => (reading.state.kind === 'ready' ? leadProjectId(reading.state.needs, list, reading.state.now) : null),
-    [reading.state, list],
+    () => (state.kind === 'ready' ? leadProjectId(state.needs, list, state.now) : null),
+    [state, list],
   )
   const entrance = useMemo(() => entranceFor(list, lead), [list, lead])
-  return { reading, list, entrance, epoch: projects.data?.personalEpoch }
+  const { retry } = reading
+  const { refetch } = projects
+  const again = useCallback(() => {
+    if (answered === 'failed') void refetch()
+    retry()
+  }, [answered, refetch, retry])
+  return { reading, state, list, entrance, epoch: projects.data?.personalEpoch, failed: answered === 'failed', again }
 }
 
-function CallRow({ call }: { call: { title: string; onReturn: () => void } }) {
+function CallRow({ call }: { call: Call }) {
   return (
     <p className="vp-call" role="status">
       <span>{inCallWords(call.title)}</span>
@@ -117,8 +177,9 @@ function CallRow({ call }: { call: { title: string; onReturn: () => void } }) {
   )
 }
 
-function Open({ identity, openAt, onOpenProject, onGo, onSignIn, call }: NextHomeMountProps) {
-  const { reading, list, entrance, epoch } = useReads(identity)
+function Open(props: NextHomeMountProps) {
+  const { identity, openAt, onOpenProject, onGo, onSignIn, call, account, onLock } = props
+  const { reading, state, list, entrance, epoch, failed, again } = useReads(identity, props.locked)
   const { token } = identity
   const navigate = useCallback(
     (destination: Destination) => {
@@ -131,7 +192,7 @@ function Open({ identity, openAt, onOpenProject, onGo, onSignIn, call }: NextHom
   const markSeen = useCallback((id: string) => markNeedSeen(token, id), [token])
   const top = (
     <>
-      <Places onGo={onGo} />
+      <Places onGo={onGo} account={account} inCall={call !== null} onLock={onLock} />
       {call && <CallRow call={call} />}
     </>
   )
@@ -139,7 +200,7 @@ function Open({ identity, openAt, onOpenProject, onGo, onSignIn, call }: NextHom
     <div className="vn-dock vc-dock">
       {entrance && <RoomEntrance entrance={entrance} onEnter={(id) => onOpenProject(id, false)} />}
       {epoch === undefined ? (
-        <ComposerHeld />
+        <ComposerHeld failed={failed} onRetry={again} />
       ) : (
         <Composer
           key={accountOf(identity)}
@@ -154,12 +215,14 @@ function Open({ identity, openAt, onOpenProject, onGo, onSignIn, call }: NextHom
   )
   return (
     <NextHome
-      state={reading.state}
+      state={state}
+      account={accountOf(identity)}
+      refreshFailed={reading.refreshFailed}
       projects={list}
       source="live"
       navigate={navigate}
       markSeen={markSeen}
-      onRetry={reading.retry}
+      onRetry={again}
       onStopWaiting={reading.stop}
       onSignIn={onSignIn}
       top={top}

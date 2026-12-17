@@ -86,6 +86,8 @@ function Page() {
   return (
     <NextHome
       state={reading.state}
+      account="fixture"
+      refreshFailed={reading.refreshFailed}
       projects={FIXTURE_PROJECTS}
       source="simulated"
       navigate={navigate}

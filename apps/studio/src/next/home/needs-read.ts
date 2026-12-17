@@ -32,3 +32,17 @@ export function failedOf(error: unknown): ReadState {
     return { kind: 'refused', status: error.status }
   return { kind: 'failed' }
 }
+
+/** How the projects read stands: not answered yet, failed with nothing read before, or answered (a list, possibly empty). */
+export type ProjectsRead = 'pending' | 'failed' | 'answered'
+
+/**
+ * What Home shows from both reads. Home is not `ready` until the needs AND the projects have answered: a need's project
+ * is found in the projects list, so a need read first must wait, not be dropped as "who can see it is not known". A
+ * projects read that failed is a failed read with Try again, never a dropped note. Any other state of the needs read
+ * (loading, slow, stopped, refused, failed) is what it was: the person is told that one first.
+ */
+export function combineReads(needs: ReadState, projects: ProjectsRead): ReadState {
+  if (needs.kind !== 'ready' || projects === 'answered') return needs
+  return projects === 'failed' ? { kind: 'failed' } : { kind: 'loading' }
+}

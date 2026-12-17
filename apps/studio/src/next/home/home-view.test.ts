@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { countWords, EMPTY_LINE, homeView, listOf, waitingHeading } from './home-view.ts'
+import {
+  countWords,
+  EMPTY_LINE,
+  homeView,
+  listOf,
+  newWords,
+  NO_PROBLEMS,
+  problemsNote,
+  REFRESH_FAILED,
+  tallyProblems,
+  waitingHeading,
+} from './home-view.ts'
 import { FIVE, NOW, at, need, project } from './test-support.ts'
 import { toCandidates } from './to-candidates.ts'
 
@@ -55,5 +66,32 @@ describe('homeView', () => {
     assert.equal(EMPTY_LINE, 'Nothing needs you right now')
     assert.equal(countWords(v), 'Nothing needs you right now')
     assert.equal(waitingHeading(7), 'Everything waiting (7)')
+  })
+})
+
+describe('the surface’s fallback, counted quietly', () => {
+  it('counts each fall back and keeps codes only, sorted, from the host and the validator', () => {
+    let tally = NO_PROBLEMS
+    tally = tallyProblems(tally, [{ code: 'spec_invalid', detail: 'prop_url, sentence_too_long' }])
+    tally = tallyProblems(tally, [{ code: 'candidate_unknown', detail: 'decision:some words <b>' }])
+    assert.equal(tally.times, 2)
+    assert.deepEqual(tally.codes, ['candidate_unknown', 'prop_url', 'sentence_too_long', 'spec_invalid'])
+    assert.equal(
+      problemsNote(tally),
+      'Shown as a plain list 2 times (candidate_unknown, prop_url, sentence_too_long, spec_invalid).',
+    )
+    assert.ok(!problemsNote(tally).includes('<b>'))
+  })
+
+  it('says once for one, and an empty report changes nothing', () => {
+    const one = tallyProblems(NO_PROBLEMS, [{ code: 'renderer_refused', detail: 'json-render' }])
+    assert.equal(problemsNote(one), 'Shown as a plain list once (renderer_refused).')
+    assert.equal(tallyProblems(one, []), one)
+  })
+
+  it('says what arrived and that a refresh failed', () => {
+    assert.equal(newWords(1), '1 new thing arrived.')
+    assert.equal(newWords(3), '3 new things arrived.')
+    assert.match(REFRESH_FAILED, /read last/)
   })
 })

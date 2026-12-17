@@ -234,7 +234,7 @@ test.describe('the room entrance', () => {
   }) => {
     const page = await open(context)
     await field(page).fill('keep this for later')
-    const enter = home(page).getByRole('button', { name: 'Join the room · Fixture project' })
+    const enter = home(page).getByRole('button', { name: 'Enter the room · Fixture project' })
     await expect(enter).toBeVisible()
     await enter.click()
     await expect(page).toHaveURL(new RegExp(`/p/${PROJECT}`))
@@ -300,7 +300,7 @@ test.describe('reach', () => {
       'Mark seen',
       'Projects',
       'Personal',
-      'Join the room · Fixture project',
+      'Enter the room · Fixture project',
       'Message Sophia',
       'Send',
     ])
@@ -310,9 +310,9 @@ test.describe('reach', () => {
       ).toBe(true)
     // The composer follows the entrance, which follows the cards.
     expect(names.findIndex((n) => n.includes('Message Sophia'))).toBeGreaterThan(
-      names.findIndex((n) => n.includes('Join the room')),
+      names.findIndex((n) => n.includes('Enter the room')),
     )
-    expect(names.findIndex((n) => n.includes('Join the room'))).toBeGreaterThan(
+    expect(names.findIndex((n) => n.includes('Enter the room'))).toBeGreaterThan(
       names.findIndex((n) => n.includes('Decide')),
     )
   })

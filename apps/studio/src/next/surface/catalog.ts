@@ -15,17 +15,34 @@ export const STAGE_STATES = ['done', 'now', 'next', 'unknown'] as const
 export const CHANGE_LEVELS = ['component', 'section', 'page'] as const
 
 /** The limits the validator reports on, in one place. */
-export const LIMITS = { sentenceCharacters: 160, pills: 2, tiles: 2, elements: 200 } as const
+export const LIMITS = {
+  sentenceCharacters: 160,
+  pills: 2,
+  tiles: 2,
+  elements: 200,
+  /** A PillButton's label, a ScopeLine's project title and state words, a Tile's label and sub, a FocusView's title. */
+  pillLabel: 40,
+  scopeTitle: 80,
+  stateWords: 80,
+  tileLabel: 80,
+  tileSub: 120,
+  focusTitle: 120,
+  candidateId: 120,
+} as const
 
 const words = (max: number) => z.string().min(1).max(max)
-const id = z.string().min(1).max(120)
+const id = z.string().min(1).max(LIMITS.candidateId)
 
 const partSchema = z.strictObject({ text: z.string().min(1), strong: z.literal(true).optional() })
 const scopeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('private') }),
-  z.strictObject({ kind: z.literal('project'), title: words(80), sharedWith: z.number().int().min(0).max(10_000) }),
+  z.strictObject({
+    kind: z.literal('project'),
+    title: words(LIMITS.scopeTitle),
+    sharedWith: z.number().int().min(0).max(10_000),
+  }),
 ])
-const stateSchema = z.strictObject({ tone: z.enum(TONES), words: words(80) })
+const stateSchema = z.strictObject({ tone: z.enum(TONES), words: words(LIMITS.stateWords) })
 const stageSchema = z.strictObject({
   name: words(80),
   state: z.enum(STAGE_STATES),
@@ -88,7 +105,7 @@ const DEFS = {
     description: 'Who can see this card, its state in words and when it is due; required in every Card and FocusView.',
   },
   Tile: {
-    props: z.strictObject({ label: words(80), sub: words(120), kind: z.enum(TILE_KINDS) }),
+    props: z.strictObject({ label: words(LIMITS.tileLabel), sub: words(LIMITS.tileSub), kind: z.enum(TILE_KINDS) }),
     slots: [],
     events: ['open'],
     description:
@@ -101,13 +118,13 @@ const DEFS = {
     description: 'A verified artifact image of one version, shown with its alternative text and an optional caption.',
   },
   PillButton: {
-    props: z.strictObject({ label: words(40), primary: z.boolean(), busy: z.boolean() }),
+    props: z.strictObject({ label: words(LIMITS.pillLabel), primary: z.boolean(), busy: z.boolean() }),
     slots: [],
     events: ['press'],
     description: 'A button that asks for one named action; busy may be bound to state; at most two per card.',
   },
   FocusView: {
-    props: z.strictObject({ candidateId: id, title: words(120) }),
+    props: z.strictObject({ candidateId: id, title: words(LIMITS.focusTitle) }),
     slots: SLOTS,
     events: ['close'],
     description:

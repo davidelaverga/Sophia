@@ -3,11 +3,13 @@
 import type { ActionName } from '../surface/actions.ts'
 import type { SurfaceElement, SurfaceSpec } from '../surface/validate.ts'
 import type { Candidate, CandidateKind } from './candidates.ts'
-import { isPlain } from './to-candidates.ts'
+import { LIMITS } from '../surface/catalog.ts'
+import { fitted, NO_LABEL, NO_TILE, safeParts, safeScope } from './spec-words.ts'
+import { NOTHING } from './sentence-view.ts'
 
 type Icon = 'decision' | 'permission' | 'guest' | 'reply' | 'mention' | 'version' | 'build' | 'room'
 
-const ICON: Readonly<Record<CandidateKind, Icon>> = {
+const ICON: Readonly<Record<CandidateKind, Icon | null>> = {
   decision: 'decision',
   permission: 'permission',
   guest: 'guest',
@@ -16,6 +18,7 @@ const ICON: Readonly<Record<CandidateKind, Icon>> = {
   'version-ready': 'version',
   'approval-wanted': 'version',
   'build-stage': 'build',
+  other: null,
   'room-live': 'room',
 }
 
@@ -36,7 +39,7 @@ const bind = (action: ActionName, event: string): Pick<SurfaceElement, 'on'> => 
 const busy = (id: string) => ({ $bindState: `/busy/${id}` })
 
 /** The kinds that have a larger view (04 section 3): an approval opens as a focus view, the needs open at their record. */
-export const hasFocus = (c: Candidate): boolean => c.kind === 'approval-wanted' && !isPlain(c)
+export const hasFocus = (c: Candidate): boolean => c.kind === 'approval-wanted'
 
 function body(c: Candidate, prefix: string): { ids: string[]; elements: Record<string, SurfaceElement> } {
   const s = `${prefix}s`
@@ -44,14 +47,15 @@ function body(c: Candidate, prefix: string): { ids: string[]; elements: Record<s
   return {
     ids: [s, l],
     elements: {
-      [s]: el('Sentence', {
-        parts: c.sentence.map((p) => (p.strong ? { text: p.text, strong: true } : { text: p.text })),
-        icon: isPlain(c) ? null : ICON[c.kind],
-      }),
-      [l]: el('ScopeLine', { scope: c.scope, state: c.state, due: null }),
+      [s]: el('Sentence', { parts: safeParts(c.sentence, NOTHING), icon: ICON[c.kind] }),
+      [l]: el('ScopeLine', { scope: safeScope(c.scope), state: safeState(c.state), due: null }),
     },
   }
 }
+
+/** The state's words made safe and within their limit; the tone is the candidate's. */
+const safeState = (state: Candidate['state']): Candidate['state'] =>
+  state && { tone: state.tone, words: fitted(state.words, LIMITS.stateWords, 'Waiting') }
 
 /** Up to two tiles and two pills, in the order the candidate gives them (pills: the primary last, as the design draws). */
 function parts(c: Candidate, prefix: string) {
@@ -60,7 +64,11 @@ function parts(c: Candidate, prefix: string) {
     const id = `${prefix}t${i + 1}`
     elements[id] = el(
       'Tile',
-      { label: t.label, sub: t.sub, kind: TILE_KIND[c.kind] ?? 'report' },
+      {
+        label: fitted(t.label, LIMITS.tileLabel, NO_TILE),
+        sub: fitted(t.sub, LIMITS.tileSub, NO_TILE),
+        kind: TILE_KIND[c.kind] ?? 'report',
+      },
       bind(t.opens, 'open'),
     )
     return id
@@ -70,7 +78,11 @@ function parts(c: Candidate, prefix: string) {
     .toSorted((a, b) => Number(a.primary) - Number(b.primary))
     .map((a, i) => {
       const id = `${prefix}b${i + 1}`
-      elements[id] = el('PillButton', { label: a.label, primary: a.primary, busy: busy(prefix) }, bind(a.name, 'press'))
+      elements[id] = el(
+        'PillButton',
+        { label: fitted(a.label, LIMITS.pillLabel, NO_LABEL), primary: a.primary, busy: busy(prefix) },
+        bind(a.name, 'press'),
+      )
       return id
     })
   return { elements, tiles, pills }
@@ -113,10 +125,13 @@ export function focusFor(c: Candidate): SurfaceSpec | null {
         'FocusView',
         {
           candidateId: c.id,
-          title: c.sentence
-            .map((x) => x.text)
-            .join('')
-            .slice(0, 120),
+          title: fitted(
+            safeParts(c.sentence, NOTHING)
+              .map((x) => x.text)
+              .join(''),
+            LIMITS.focusTitle,
+            NOTHING,
+          ),
         },
         { slots: { body: b.ids, evidence: p.tiles, actions: p.pills }, ...bind('closeFocus', 'close') },
       ),

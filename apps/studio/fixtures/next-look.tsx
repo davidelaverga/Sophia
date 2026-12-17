@@ -12,6 +12,7 @@ import { PillCard } from '../src/next/cards/PillCard.tsx'
 import { TilesCard } from '../src/next/cards/TilesCard.tsx'
 import '../src/next/theme/violet.css'
 import '../src/next/theme/field.css'
+import '../src/next/theme/orb.css'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('next-look.html must contain #root')
@@ -22,7 +23,7 @@ createRoot(root).render(
   <StrictMode>
     <main data-next>
       <div className="vn-light">
-        <SophiaLight mode="rest" target={null} attention={null} working={false} />
+        <SophiaLight mode="rest" target={null} attention={null} working={false} onPaper />
       </div>
       <div className="vn-page">
         <p className="vn-note" role="note">
@@ -35,7 +36,7 @@ createRoot(root).render(
         </section>
         <div className="vn-dock">
           <button type="button" className="vn-pill vn-room" data-room>
-            Join the room · Finch
+            Enter the room · Finch
           </button>
           <p className="vn-composer" data-composer>
             <span aria-hidden>+</span>

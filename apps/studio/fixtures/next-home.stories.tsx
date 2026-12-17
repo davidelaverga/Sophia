@@ -9,6 +9,7 @@ import { noop } from '../src/next/surface/story-support.tsx'
 const kept = new Map<string, string>()
 const props: NextHomeProps = {
   state: { kind: 'ready', needs: FIVE, now: NOW },
+  account: 'story',
   projects: [project()],
   source: 'simulated',
   navigate: noop,

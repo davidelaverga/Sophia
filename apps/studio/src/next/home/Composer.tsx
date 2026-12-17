@@ -7,6 +7,7 @@ import {
   FIELD_NAME,
   keyAction,
   NOT_READY,
+  NOT_READY_FAILED,
   OPEN_PERSONAL,
   offersPersonal,
   offersTryAgain,
@@ -30,13 +31,20 @@ interface Props {
 }
 
 /** The pill before the space's epoch is known: nothing is typed or sent yet, and it says so. */
-export function ComposerHeld() {
+export function ComposerHeld({ failed = false, onRetry }: { failed?: boolean; onRetry?: () => void }) {
   return (
-    <div className="vc" data-composer="held">
+    <div className="vc" data-composer={failed ? 'held-failed' : 'held'}>
       <p className="vc-scope">{SCOPE_LINE}</p>
       <div className="vn-composer vc-pill">
-        <span className="vc-held">{NOT_READY}</span>
+        <span className="vc-held">{failed ? NOT_READY_FAILED : NOT_READY}</span>
       </div>
+      {failed && onRetry && (
+        <div className="vc-status" role="status">
+          <button type="button" className="vn-pill vc-action" onClick={onRetry}>
+            {TRY_AGAIN}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

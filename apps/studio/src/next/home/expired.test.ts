@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { EXPIRED_KEEP_MS, keepLetGo, LET_GO_KEY, phase, phaseOf, readLetGo, storeIn } from './expired.ts'
+import { EXPIRED_KEEP_MS, keepLetGo, LET_GO_KEY, letGoKey, phase, phaseOf, readLetGo, storeIn } from './expired.ts'
 import { NOW, need, project, at } from './test-support.ts'
 import { toCandidates } from './to-candidates.ts'
 import type { Candidate } from './candidates.ts'
@@ -79,5 +79,19 @@ describe('letting one go', () => {
       },
     }
     assert.deepEqual([...keepLetGo(full, 'z')], ['z'])
+  })
+})
+
+describe('what is let go is kept for one account', () => {
+  it('under its own key: another account on the same browser never reads it', () => {
+    const shelf = new Map<string, string>()
+    const storage = {
+      getItem: (k: string) => shelf.get(k) ?? null,
+      setItem: (k: string, v: string) => void shelf.set(k, v),
+    }
+    keepLetGo(storeIn(storage, letGoKey('mara')), 'decision:a')
+    assert.deepEqual([...readLetGo(storeIn(storage, letGoKey('mara')))], ['decision:a'])
+    assert.deepEqual([...readLetGo(storeIn(storage, letGoKey('ines')))], [])
+    assert.deepEqual([...shelf.keys()], [`${LET_GO_KEY}.mara`])
   })
 })
