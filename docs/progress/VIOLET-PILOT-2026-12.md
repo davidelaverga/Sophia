@@ -32,6 +32,7 @@ Roster for this mission only: one coordinator on Fable 5.2 in the project thread
 | 2026-12-16 | Light violet is the pilot's default appearance; the dark room stays available | Davide | pack 00, answer 3 |
 | 2026-12-16 | OpenAI Decisions is the hosted model in the benchmark. Key source and spend ceiling not yet given | Davide | pack 00, answer 4 |
 | 2026-12-16 | Davide sits the task sessions himself | Davide | pack 00, answer 5 |
+| 2026-12-17 | The agent definitions in `.claude/agents/` are the ones in force and now differ from the sealed copies in the pack's `claude/agents/`: a builder may add the dependencies its brief names from 03 section 6 and may embed the modules 03 section 4 allows; the tester runs `e2e/next-*.spec.ts` with the command in its brief until VP-06 adds `playwright.next.config.ts`; the scout has no shell; the reviewer's read-only rule is an instruction, not an enforced limit. This also supersedes 05 section 3's "needs a dependency" stop for dependencies a brief names | Coordinator, after the 17 December review | review comments on pull request 651 |
 
 ## Open, needing Davide
 

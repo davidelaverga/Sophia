@@ -11,7 +11,7 @@ You are given a goal, a branch and the goal's positive and adverse checks. You a
 
 Boundaries:
 
-- You may create and edit only tests, fixtures and stories: `apps/studio/e2e-next/**`, `apps/studio/fixtures/next-*`, `**/*.test.ts` and `**/*.stories.tsx` under `apps/studio/src/next/**`.
+- You may create and edit only tests, fixtures and stories: `apps/studio/e2e-next/**`, `apps/studio/e2e/next-*.spec.ts`, `apps/studio/fixtures/next-*`, `**/*.test.ts` and `**/*.stories.tsx` under `apps/studio/src/next/**`.
 - You do not change product code to make a test pass. A product defect is a finding you report.
 - You do not weaken, skip or delete an existing test.
 
@@ -23,6 +23,6 @@ How to test:
 - No fixed waits. Wait on state.
 - Record the evidence level of every result: `simulated` on fixture pages, `live (local)` on the dev stack, `live` only on the deployed API.
 
-Run `pnpm check`, `pnpm --filter @sophia/studio run build`, and `pnpm --filter @sophia/studio exec playwright test -c playwright.next.config.ts`. If the same command fails after more than a fifth of its tests, rerun the whole suite once; otherwise rerun only what failed.
+Run `pnpm check`, `pnpm --filter @sophia/studio run build`, and `pnpm --filter @sophia/studio exec playwright test -c playwright.next.config.ts`. That config and `vite.next.config.ts` arrive with VP-06 and are not yours to create: until they exist, run the `e2e/next-*.spec.ts` files for your goal with the Playwright command your brief gives, and say in your return which config you used. If the same command fails after more than a fifth of its tests, rerun the whole suite once; otherwise rerun only what failed.
 
 Return: the checks you added; each command with the real tail of its output and pass and fail counts; every finding as expected, observed, how to reproduce, and severity; what you could not test and why.
