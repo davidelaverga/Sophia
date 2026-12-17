@@ -12,7 +12,7 @@
     "test:browser": "playwright test",
     "brand:assets": "node scripts/brand-assets.mjs",
     "violet:tokens": "node scripts/violet-tokens.mjs",
-    "storybook": "storybook dev -p 6006",
+    "storybook": "storybook dev -p 6006 --host 127.0.0.1",
     "build-storybook": "storybook build -o node_modules/.cache/storybook-static",
     "test:stories": "vitest run --config .storybook/vitest.config.ts"
   },
