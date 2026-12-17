@@ -139,6 +139,20 @@ describe('rule 5: stability', () => {
     assert.deepEqual(ids(p.order), ['guest:early', 'guest:mid', 'decision:d'])
     assert.deepEqual(p.fresh, [])
   })
+  it('does not move placed items when one turns hard and nothing arrived', () => {
+    const blocker = cand('reply', 'blocker', { blocksOthers: true })
+    const later = cand('decision', 'later', { expiresAt: at(30) }) // was placed when it was 90 minutes away
+    const p = place(['reply:blocker', 'decision:later'], [blocker, later], NOW)
+    assert.deepEqual(ids(p.order), ['reply:blocker', 'decision:later'])
+  })
+  it('puts a hard arrival before the first placed item that expires later, without reordering the others', () => {
+    const blocker = cand('reply', 'blocker', { blocksOthers: true })
+    const soon = cand('guest', 'soon', { expiresAt: at(30) })
+    const sooner = cand('guest', 'sooner', { expiresAt: at(10) })
+    const p = place(['reply:blocker', 'guest:soon'], [blocker, soon, sooner], NOW)
+    assert.deepEqual(ids(p.order), ['guest:sooner', 'reply:blocker', 'guest:soon'])
+    assert.deepEqual(p.fresh, [])
+  })
   it('drops what resolved without moving the rest', () => {
     const p = place(['reply:r', 'gone:x', 'mention:m'], [base[2] as Candidate, base[1] as Candidate], NOW)
     assert.deepEqual(ids(p.order), ['reply:r', 'mention:m'])

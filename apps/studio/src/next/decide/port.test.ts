@@ -286,6 +286,46 @@ describe('guarded: fallback to the rules order, logged', () => {
       [[true, 'error', {}]],
     )
   })
+  it('gives the fallback only the time left, so the whole call keeps one deadline', async () => {
+    let calls = 0
+    const stallsLate: DecidePort = {
+      decide: () => {
+        calls += 1
+        return new Promise(() => undefined)
+      },
+    }
+    const { clock, port } = setup(
+      { decide: () => new Promise((_, reject) => clock.timers.set(() => reject(new Error('late boom')), 300)) },
+      { fallback: stallsLate },
+    )
+    const pending = run(port)
+    await tick()
+    clock.advance(300) // the adapter fails at 300 ms
+    await tick()
+    assert.equal(calls, 1)
+    clock.advance(99)
+    await tick()
+    assert.equal(port.log().length, 0)
+    clock.advance(1) // 400 ms in all: the fallback is cut here, not at 700
+    assert.deepEqual((await pending).answers, {})
+    assert.deepEqual(
+      port.log().map((e) => [e.fellBack, e.reason, e.elapsedMs]),
+      [[true, 'error', 400]],
+    )
+  })
+  it('does not wait for a stalled fallback after the caller aborts', async () => {
+    const stalled: DecidePort = { decide: () => new Promise(() => undefined) }
+    const { clock, port } = setup({ decide: () => new Promise(() => undefined) }, { fallback: stalled })
+    const controller = new AbortController()
+    const pending = port.decide({ questions: [q], context: {}, signal: controller.signal })
+    await tick()
+    clock.advance(100)
+    controller.abort()
+    await tick()
+    clock.advance(0) // a zero-time cut fires on the next clock step, as a real 0 ms timer would
+    assert.deepEqual((await pending).answers, {})
+    assert.equal(clock.pending(), 0)
+  })
   it('settles at once as aborted when the caller aborts mid-flight, even if the adapter answers later', async () => {
     const late: { send: (d: Decision) => void } = { send: () => undefined }
     let innerAborted = false
@@ -374,6 +414,14 @@ describe('guarded: the context', () => {
     await assert.rejects(run(port, [q], nested), { code: 'context-value-not-primitive', key: 'note' })
     await assert.rejects(run(port, [q], { ['k'.repeat(41)]: 1 }), { code: 'context-key-too-long' })
     assert.equal(port.log().length, 0)
+  })
+  it('rejects more than 16 entries, so a message cannot be split across many short ones', async () => {
+    const { port } = setup(answering(decision({ type: 'choice', choice: 'reply:1' })))
+    const split = Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`m${String(i)}`, 'part of a sentence']))
+    await assert.rejects(run(port, [q], split), { code: 'context-too-many-entries' })
+    const sixteen = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`s${String(i)}`, i]))
+    await run(port, [q], sixteen)
+    assert.equal(port.log().length, 1)
   })
   it('accepts 40 characters, numbers, booleans and null', async () => {
     const { port } = setup(answering(decision({ type: 'choice', choice: 'reply:1' })))

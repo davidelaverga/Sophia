@@ -118,8 +118,15 @@ export function place(previousOrder: readonly string[], candidates: readonly Can
   const tail = kept.slice(head.length)
   const hardNew = arrived.filter((c) => isHard(c, now))
   const fresh = arrived.filter((c) => !isHard(c, now))
+  // Placed items keep their order, even one that has turned hard since; each hard arrival goes in before the first
+  // placed item that expires later.
+  const lead = [...head]
+  for (const c of hardNew.toSorted(bySoonest)) {
+    const at = lead.findIndex((p) => bySoonest(c, p) < 0)
+    lead.splice(at === -1 ? lead.length : at, 0, c)
+  }
   return {
-    order: [...[...head, ...hardNew].toSorted(bySoonest), ...tail, ...fresh],
+    order: [...lead, ...tail, ...fresh],
     fresh: fresh.map((c) => c.id),
   }
 }

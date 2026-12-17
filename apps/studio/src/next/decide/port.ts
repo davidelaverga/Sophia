@@ -40,9 +40,12 @@ export const DEADLINE_MS = 400
 export const FALLBACK_ADAPTER = 'fallback'
 /** The longest context string: a label or an id, never a sentence. */
 export const MAX_CONTEXT_STRING = 40
+/** The most context entries: enough for structured signals, too few to carry a message split across keys. */
+export const MAX_CONTEXT_ENTRIES = 16
 
 /** A context value that could be message text. Thrown before any adapter is called. */
-export type ContextErrorCode = 'context-value-too-long' | 'context-key-too-long' | 'context-value-not-primitive'
+export type ContextErrorCode =
+  'context-value-too-long' | 'context-key-too-long' | 'context-value-not-primitive' | 'context-too-many-entries'
 
 /** A context entry that could carry message text. Thrown before any adapter is called; never holds the value. */
 export class ContextError extends Error {
@@ -117,6 +120,13 @@ function systemTimers(): Timers {
 
 export function checkContext(context: DecideInput['context']): void {
   const limit = String(MAX_CONTEXT_STRING)
+  const count = Object.keys(context).length
+  if (count > MAX_CONTEXT_ENTRIES)
+    throw new ContextError(
+      'context-too-many-entries',
+      '*',
+      `has ${String(count)} entries; the limit is ${String(MAX_CONTEXT_ENTRIES)}`,
+    )
   // The types allow only primitives; the check is for values that arrive from JSON and bypass them.
   for (const [key, value] of Object.entries(context) as [string, unknown][]) {
     if (key.length > MAX_CONTEXT_STRING) {
@@ -230,8 +240,8 @@ function keepAsked(questions: readonly Question[], decision: Decision): Decision
 
 /**
  * Asks the fallback each question on its own, so one it cannot answer (or answers badly) does not cost the others. The
- * questions are asked together and each is held to the deadline, so a fallback that stalls cannot hold the call: its
- * question stays out of `answers`. The caller's abort does not reach the fallback, which is what answers an abort.
+ * questions are asked together and each is held to what is left of the call's deadline, so a fallback that stalls
+ * cannot hold the call past it: its question stays out of `answers`. The caller's abort does not reach the fallback, which is what answers an abort.
  */
 async function fallbackAnswers(
   fallback: DecidePort,
@@ -272,10 +282,10 @@ export function guarded(adapter: DecidePort, options: GuardOptions = {}): Guarde
       const outcome = input.signal.aborted
         ? ({ ok: false, reason: 'aborted' } satisfies Outcome)
         : await race(adapter, input, deadline, timers, new AbortController())
-      const elapsedMs = now() - started
       const reason = outcome.ok ? verdict(input.questions, outcome.decision, minConfidence) : outcome.reason
       const questions = input.questions.map((q) => ({ id: q.id, type: q.type }))
       if (outcome.ok && reason === null) {
+        const elapsedMs = now() - started
         const decision = { ...keepAsked(input.questions, outcome.decision), elapsedMs }
         entries.push({
           adapter: decision.adapter,
@@ -287,7 +297,11 @@ export function guarded(adapter: DecidePort, options: GuardOptions = {}): Guarde
         })
         return decision
       }
-      const answers = await fallbackAnswers(fallback, input, deadline, timers)
+      // One deadline for the whole call: the fallback gets only the time left, and none after the caller's abort. A
+      // fallback that answers at once (the rules adapter) still answers, since its answer comes before any timer.
+      const left = input.signal.aborted ? 0 : Math.max(0, deadline - (now() - started))
+      const answers = await fallbackAnswers(fallback, input, left, timers)
+      const elapsedMs = now() - started
       const confidence: Record<string, number | null> = {}
       for (const q of input.questions) confidence[q.id] = null
       const name = options.name ?? 'adapter'
