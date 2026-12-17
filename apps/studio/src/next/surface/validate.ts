@@ -39,6 +39,8 @@ export type ProblemCode =
   | 'slot_not_declared'
   | 'child_missing'
   | 'child_shared'
+  | 'child_wrong_slot'
+  | 'container_nested'
   | 'cycle'
   | 'scope_line_missing'
   | 'too_many_pills'
@@ -67,6 +69,12 @@ const URL_LIKE =
   /(?:^|[\s(<"'])(?:[a-z][a-z0-9+.-]*:\/\/|\/\/[^\s/]|www\.|(?:javascript|data|vbscript|file|blob|mailto|tel):)/i
 const BIND_PATH = /^\/[\w/-]{0,120}$/
 const CONTAINERS = new Set(['Card', 'FocusView'])
+/** What each slot of a Card or FocusView may hold (contract 04 section 2). */
+const SLOT_HOLDS: Readonly<Record<string, ReadonlySet<string>>> = {
+  body: new Set(['Sentence', 'ScopeLine', 'Media', 'StageList', 'ChangeList', 'PinNote']),
+  evidence: new Set(['Tile']),
+  actions: new Set(['PillButton']),
+}
 
 type Add = (code: ProblemCode, elementId: string | null, words: string) => void
 type Entries = ReadonlyMap<string, Record<string, unknown>>
@@ -277,6 +285,31 @@ function checkContainer(id: string, entries: Entries, add: Add) {
   if (count('Tile') > LIMITS.tiles) add('too_many_tiles', id, `A card holds at most ${LIMITS.tiles} Tiles.`)
 }
 
+/** A child sits in the slot meant for its kind: Tiles as evidence, PillButtons as actions, the rest in the body. */
+function checkPlacement(entries: Entries, add: Add) {
+  for (const [id, el] of entries) {
+    if (!CONTAINERS.has(String(el['type']))) continue
+    for (const [slot, child] of references(el) ?? []) {
+      const type = typeOf(entries, child)
+      const holds = Object.hasOwn(SLOT_HOLDS, slot) ? SLOT_HOLDS[slot] : undefined
+      if (type && holds && componentInfo(type) && !CONTAINERS.has(type) && !holds.has(type)) {
+        add('child_wrong_slot', child, `A ${type} does not belong in the ${slot} slot of ${id.slice(0, 40)}.`)
+      }
+    }
+  }
+}
+
+/** A Card or FocusView is a root, never a child: one card is never inside another. */
+function checkNesting(entries: Entries, add: Add) {
+  for (const [id, el] of entries) {
+    for (const [, child] of references(el) ?? []) {
+      const type = typeOf(entries, child)
+      if (type && CONTAINERS.has(type))
+        add('container_nested', child, `A ${type} cannot sit inside ${id.slice(0, 40)}.`)
+    }
+  }
+}
+
 function checkGraph(entries: Entries, add: Add) {
   const parents = new Map<string, number>()
   for (const [id, el] of entries) {
@@ -356,6 +389,8 @@ function run(spec: unknown): Validation {
   if (entries && isPlain(spec)) {
     checkRoot(spec['root'], entries, add)
     checkEach(entries, add)
+    checkPlacement(entries, add)
+    checkNesting(entries, add)
     checkGraph(entries, add)
   }
   return problems.length === 0 && accepted(spec) ? { ok: true, spec } : { ok: false, problems }

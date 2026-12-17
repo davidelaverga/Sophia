@@ -9,7 +9,7 @@ export function actionCardSpec(): SurfaceSpec {
     elements: {
       c1: element(
         'Card',
-        { candidateId: 'approval-wanted:7f3a0c1e', weight: 'action', lead: true, source: 'live' },
+        { candidateId: 'approval-wanted:7f3a0c1e', weight: 'action', lead: true, source: 'simulated' },
         {
           slots: { body: ['c1s', 'c1l'], evidence: ['c1t'], actions: ['c1b2', 'c1b1'] },
           on: on('open', 'openFocus'),

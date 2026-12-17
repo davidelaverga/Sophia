@@ -1,7 +1,7 @@
 # VP-04, attempt 1: the surface contract (first slice)
 
 Mission `VIOLET-PILOT-2026-12`. Branch `violet-pilot/vp-04-surface-catalog`, stacked on `violet-pilot/vp-03-storybook`.
-Status: the contract half is ready for review. Components, registry and host wait on the component base (VP-02).
+Status: ready for review.
 Built by a Sonnet builder from contract 04, read and re-checked by the coordinator.
 
 ## What exists
@@ -59,10 +59,36 @@ Choices made where the contract left room:
 - `pnpm artifacts`: all identities reproduced.
 - Not run: `pnpm check` (needs Docker), Storybook, any browser test. Evidence level: simulated.
 
+## Second slice: components, registry and host
+
+Built by a Sonnet builder on `@sophia/ui` (the base chosen on 17 December), re-checked by the coordinator.
+
+- `surface/components/`: the ten components, each with a story; words in `*-view.ts` modules with tests.
+- `surface/registry.tsx`: the json-render registry. With `catalog.ts` it is the only code that touches json-render.
+- `surface/SurfaceHost.tsx`: validates every spec before rendering; on any problem the whole surface is the plain
+  ordered list built from the candidates. One spec per card, each with its own state. A press shows sending, then the
+  result or the refusal in words on the card it was pressed on. An unserved action is refused in words without
+  calling a handler. The target always comes from the host's own candidates.
+- json-render swallows an element's exception and draws nothing. Every registered component therefore sits in the
+  pilot's own trap, which turns that card into its plain row and leaves the others standing.
+- `surface/ui-bridge.css` re-points `@sophia/ui`'s roles at the Violet tokens under `[data-next]` and gives targets
+  44 px on a phone.
+- `validate.ts` gained `child_wrong_slot` and `container_nested` (28 codes in all).
+- `fixtures/next-surface.html` shows the three sample specs and one invalid spec. Its story,
+  `fixtures/next-surface.stories.tsx`, lives with the fixture pages because nothing under `src/` may import a
+  fixture (`fixture-boundary.test.ts`); `.storybook/main.ts` gained that one glob.
+
+Checks: Studio unit tests 2997 of 2997; story tests 32 of 32 with a11y; lint, format, typecheck, build pass; no
+json-render in the production build. In Chrome at 1280 and 390 wide: no console errors, no sideways scroll, 44 px
+targets on the phone, sending then result, refusal then retry, Esc returns focus, the invalid spec shows the list.
+
+Not done or simulated: `Media` draws a placeholder and loads nothing; sentence icons are a dot; every handler is
+simulated. The card's evidence label is read from the spec's `source`; when Home builds specs (VP-06) it should come
+from the candidate. The render-exception path is checked in the browser, not by a unit test.
+
 ## Known gaps, for the next slice
 
-- The validator does not check which slot a child sits in (a `Tile` in `actions` passes) and does not refuse a
-  `Card` nested in a `Card`. A binding's path is checked for shape, not against the spec's `state`.
+- A binding's path is checked for shape, not against the spec's `state`.
 - `ActionName` also exists in `src/next/home/candidates.ts` on the VP-05 branch. Once both are merged, one of the
   two should import the other.
 - The `darwin-arm64` identity owed from VP-03 is still owed.

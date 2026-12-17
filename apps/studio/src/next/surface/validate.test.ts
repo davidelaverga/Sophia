@@ -221,6 +221,79 @@ describe('structure', () => {
   })
 })
 
+describe('placement', () => {
+  it('rejects a Tile in the actions slot, and nothing else', () => {
+    only(
+      changed((s) => {
+        el(s, 'c1').slots = { body: ['c1s', 'c1l'], evidence: [], actions: ['c1b2', 'c1b1', 'c1t'] }
+      }),
+      'child_wrong_slot',
+      'c1t',
+    )
+  })
+
+  it('rejects a PillButton in the body slot, and nothing else', () => {
+    only(
+      changed((s) => {
+        el(s, 'c1').slots = { body: ['c1s', 'c1l', 'c1b2'], evidence: ['c1t'], actions: ['c1b1'] }
+      }),
+      'child_wrong_slot',
+      'c1b2',
+    )
+  })
+
+  it('rejects a Sentence as evidence and a ScopeLine as an action, in a FocusView too', () => {
+    only(
+      changed((s) => {
+        el(s, 'f1').slots = { body: ['f1l', 'f1g', 'f1c', 'f1n'], evidence: ['f1t', 'f1s'], actions: ['f1b'] }
+      }, focusViewSpec),
+      'child_wrong_slot',
+      'f1s',
+    )
+    only(
+      changed((s) => {
+        el(s, 'f1').slots = { body: ['f1s', 'f1g', 'f1c', 'f1n'], evidence: ['f1t'], actions: ['f1b', 'f1l'] }
+      }, focusViewSpec),
+      'child_wrong_slot',
+      'f1l',
+    )
+  })
+
+  it('allows every kind in its own slot (the three fixtures say so)', () => {
+    for (const build of [pillCardSpec, actionCardSpec, focusViewSpec]) assert.equal(validateSpec(build()).ok, true)
+  })
+
+  it('rejects a Card nested in a Card, and a FocusView nested in a Card', () => {
+    const nested = (inner: 'Card' | 'FocusView') =>
+      changed((s) => {
+        s.elements['c2'] = element(
+          inner,
+          inner === 'Card'
+            ? { candidateId: 'reply:5d21c8a0', weight: 'pill', lead: false, source: 'live' }
+            : { candidateId: 'reply:5d21c8a0', title: 'Inside' },
+          { slots: { body: ['c1l2'], evidence: [], actions: [] } },
+        )
+        s.elements['c1l2'] = element('ScopeLine', { scope: { kind: 'private' }, state: null, due: null })
+        el(s, 'c1').children = []
+        el(s, 'c1').slots = { body: ['c1s', 'c1l', 'c2'], evidence: ['c1t'], actions: ['c1b2', 'c1b1'] }
+      })
+    only(nested('Card'), 'container_nested', 'c2')
+    only(nested('FocusView'), 'container_nested', 'c2')
+  })
+
+  it('rejects a Card nested in a FocusView', () => {
+    const spec = changed((s) => {
+      s.elements['c9'] = element(
+        'Card',
+        { candidateId: 'x:1', weight: 'pill', lead: false, source: 'live' },
+        { slots: { body: ['f1l'], evidence: [], actions: [] } },
+      )
+      el(s, 'f1').slots = { body: ['f1l', 'f1s', 'f1g', 'f1c', 'f1n', 'c9'], evidence: ['f1t'], actions: ['f1b'] }
+    }, focusViewSpec)
+    has(spec, 'container_nested', 'c9')
+  })
+})
+
 describe('props', () => {
   it('rejects a prop that fails its schema, naming the element', () => {
     only(
