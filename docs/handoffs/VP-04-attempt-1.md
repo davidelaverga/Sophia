@@ -21,9 +21,12 @@ All under `apps/studio/src/next/surface/`. Nothing in the app imports it yet, so
 ## Existing files changed
 
 - `apps/studio/package.json` and `pnpm-lock.yaml`: `@json-render/core` 0.24.0, `@json-render/react` 0.24.0 and
-  `zod` 4.6.7, exact, as 03 section 6 lists.
+  `zod` 4.6.5, exact. 03 section 6 lists zod 4.6.7, but the runtime's own packages already resolve zod 4.6.5 and
+  a second zod version moved them to it, which changed the runtime tree. With 4.6.5 the lock only gains lines.
 - `config/runtime-unit.json`: `workspace_lock_sha256` re-recorded with `pnpm artifacts:record` in its own commit,
-  as `AGENTS.md` requires for a lock change. `pnpm artifacts` then reproduces every identity on Linux.
+  as `AGENTS.md` requires for a lock change. No runtime artifact digest moves: the tree is the one VP-03 recorded.
+  `pnpm artifacts` reproduces every identity on Linux. The lock was first written by `pnpm add`, which also moved
+  the runtime's `ws` from 8.21.3 to 8.23.2; those lines were put back, and a frozen install accepts the result.
 
 ## What a spec is refused for
 
