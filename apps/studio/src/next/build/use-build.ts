@@ -3,7 +3,8 @@
 // taken; until it answers the report stays where it was.
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { lastSeq, NO_STREAM, rebased, reportOf, settled, taken, type RunSource, type Stream } from './report-view.ts'
+import { follow, QUIET, type Run } from './follow.ts'
+import { NO_STREAM, reportOf, settled } from './report-view.ts'
 import { readRecord, readRun, recordKey, type BuildAt } from './source.ts'
 
 /** How often the run is asked for what is new, and the record read again where no events are served. */
@@ -20,59 +21,14 @@ export function useRecord(at: BuildAt | null) {
   })
 }
 
-interface Run {
-  stream: Stream
-  /** Where the events came from: `live` where none are served and the record stands alone; null until that is known. */
-  source: RunSource | null
-}
-
-const pause = (ms: number, signal: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    const timer = window.setTimeout(resolve, ms)
-    signal.addEventListener('abort', () => {
-      window.clearTimeout(timer)
-      resolve()
-    })
-  })
-
-interface Watch {
-  at: BuildAt
-  signal: AbortSignal
-  onRun: (run: Run) => void
-  onNews: () => void
-  /** Nothing more can change: the reader stops after the look that found it so. */
-  rest: () => boolean
-}
-
-/** One reader of the run: it takes what is next in line, asks for the whole run after a gap, and stops when unserved. */
-async function follow({ at, signal, onRun, onNews, rest }: Watch): Promise<void> {
-  let stream = NO_STREAM
-  let known = false
-  while (!signal.aborted) {
-    try {
-      const read = await readRun(at, lastSeq(stream), stream.gap, signal)
-      // No events are served: the record stands alone, and it is the project's own.
-      if (read === null) return onRun({ stream, source: 'live' })
-      const next = stream.gap ? rebased(read.events) : taken(stream, read.events)
-      if (next.events.length !== stream.events.length) onNews()
-      stream = next
-      known = true
-      onRun({ stream, source: read.source })
-    } catch {
-      // Unread this time: what is shown stays, and the next look asks again. Unread from the first, the record alone.
-      if (!known) onRun({ stream, source: 'live' })
-    }
-    if (rest()) return
-    await pause(RUN_PACE_MS, signal)
-  }
-}
-
-const QUIET: Run = { stream: NO_STREAM, source: null }
-
-/** The run's events from the handoff on, and a fresh read of the record at each one; it rests once all is settled. */
+/**
+ * The run's events from the handoff on, and a fresh read of the record at each one. It rests once all is settled and
+ * starts again if the record stops being so (a new return). What it holds belongs to one approval: another approval
+ * starts from nothing, never from the run before it.
+ */
 export function useRun(at: BuildAt | null, watching: boolean, settledNow: boolean): Run {
   const client = useQueryClient()
-  const [run, setRun] = useState<Run>(QUIET)
+  const [held, setHeld] = useState<{ id: string; run: Run }>({ id: '', run: QUIET })
   const rest = useRef(settledNow)
   useEffect(() => {
     rest.current = settledNow
@@ -83,15 +39,17 @@ export function useRun(at: BuildAt | null, watching: boolean, settledNow: boolea
     const stop = new AbortController()
     const where = { projectId, sessionId, approvalId, token }
     void follow({
-      at: where,
+      read: (after, whole, signal) => readRun(where, after, whole, signal),
       signal: stop.signal,
-      onRun: setRun,
+      paceMs: RUN_PACE_MS,
+      onRun: (run) => setHeld({ id: approvalId, run }),
       onNews: () => void client.invalidateQueries({ queryKey: recordKey(where), exact: true }),
       rest: () => rest.current,
     })
     return () => stop.abort()
-  }, [client, watching, projectId, sessionId, approvalId, token])
-  return run
+    // `settledNow` is here so a reader that rested starts again when the record is no longer settled.
+  }, [client, watching, settledNow, projectId, sessionId, approvalId, token])
+  return held.id === approvalId ? held.run : QUIET
 }
 
 /**

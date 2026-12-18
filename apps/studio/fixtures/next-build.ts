@@ -7,17 +7,21 @@
 // and never answered); `approve-stale`
 // refuses an approval; `handed` starts with the handoff made; `no-binding` has no repository; `build-off` serves no
 // Build; `build-stop-N` ends the run after N events (3: the builder says done and nothing comes back); `build-gap`
-// drops the second event from what arrives; `snapshot-off` refuses the whole-run read; `check-fails` fails the review.
+// drops the second event from what arrives; `snapshot-off` refuses the whole-run read; `check-fails` fails the review;
+// `app-waiting` leaves the app check waiting and `app-fails` fails it; `events-fail(-first)` fail the looks at the run;
+// `approve-denied`, `handoff-denied` refuse without a conflict; `approve-slow`, `handoff-slow` answer late.
 import { SESSION, VERSION_ID } from './next-studio-data.ts'
 import { APPROVAL_ID, APPROVED_KEY, json, missing, version, type Slot } from './next-studio.ts'
 
 interface BuildLog {
   /** Every approval request, with its key; the same key twice is one approval. */
-  approvalPosts: { key: string; versionId: string; manifest: string }[]
+  approvalPosts: { key: string; versionId: string; manifest: string; revision: number }[]
   /** Every handoff request's key; the same key twice is one handoff. */
   handoffPosts: string[]
   /** How many times the whole run was asked for after a gap. */
   snapshots: number
+  /** How many times the run's events were asked for. */
+  runLooks: number
 }
 
 declare global {
@@ -26,7 +30,7 @@ declare global {
   }
 }
 
-const log: BuildLog = { approvalPosts: [], handoffPosts: [], snapshots: 0 }
+const log: BuildLog = { approvalPosts: [], handoffPosts: [], snapshots: 0, runLooks: 0 }
 window.nextBuildFixture = log
 
 const HANDED_KEY = 'fixture.next.build.handed'
@@ -57,15 +61,35 @@ const stopAt = (fx: ReadonlySet<string>): number => {
 const handed = (fx: ReadonlySet<string>) => fx.has('handed') || sessionStorage.getItem(HANDED_KEY) !== null
 const step = () => Number(sessionStorage.getItem(STEP_KEY) ?? '0')
 
+const revisionOf = (body: unknown): number => {
+  const revision: unknown = typeof body === 'object' && body !== null ? Reflect.get(body, 'expectedSessionRevision') : 0
+  return typeof revision === 'number' ? revision : 0
+}
+
+/** `approve-stale` refuses with a conflict, `approve-denied` without one. */
+function refused(fx: ReadonlySet<string>): Response | null {
+  if (fx.has('approve-stale')) return json({ code: 'conflict', message: 'The session changed', retry: 'never' }, 409)
+  return fx.has('approve-denied') ? json({ code: 'forbidden', message: 'Not allowed', retry: 'never' }, 403) : null
+}
+
 async function approved(init: RequestInit | undefined, fx: ReadonlySet<string>): Promise<Response> {
   const body = bodyOf(init)
   const versionId = text(body, 'prototypeVersionId')
   const slot = SLOTS.find((s) => VERSION_ID[s] === versionId)
   const key = keyOf(init)
   const first = !log.approvalPosts.some((p) => p.key === key)
-  log.approvalPosts.push({ key, versionId, manifest: text(body, 'expectedManifestDigest') })
+  const revision = revisionOf(body)
+  log.approvalPosts.push({
+    key,
+    versionId,
+    manifest: text(body, 'expectedManifestDigest'),
+    revision,
+  })
   if (!slot) return missing()
-  if (fx.has('approve-stale')) return json({ code: 'conflict', message: 'The session changed', retry: 'never' }, 409)
+  const no = refused(fx)
+  if (no) return no
+  // `approve-slow`: the reply takes a moment, long enough for a second press to be tried.
+  if (fx.has('approve-slow')) await new Promise((resolve) => setTimeout(resolve, 1_200))
   const v = await version(slot, fx)
   // `approve-lost`: the first request never arrives; `approve-unanswered`: it is recorded and its reply never comes.
   // The same key again is answered, and is the one approval.
@@ -107,12 +131,22 @@ async function exported(slot: Slot, fx: ReadonlySet<string>) {
   }
 }
 
+/** The checks at one step of the run: both come in at the fifth, unless a switch holds or fails one. */
+function checksAt(at: number, fx: ReadonlySet<string>) {
+  const done = at >= 5
+  const review = done ? (fx.has('check-fails') ? 'failed' : 'passed') : 'pending'
+  const held = !done || fx.has('check-fails') || fx.has('app-waiting')
+  const app = held ? 'pending' : fx.has('app-fails') ? 'failed' : 'passed'
+  const verified = review === 'passed' && app === 'passed'
+  return { review, app, status: verified ? 'verified_in_app' : at >= 4 ? 'awaiting_verification' : 'reported' }
+}
+
 /** The Build record as the made-up run has left it: a return from the fourth event on, its review from the fifth. */
 async function record(slot: Slot, fx: ReadonlySet<string>) {
   const out = handed(fx)
   const at = out ? step() : 0
   const back = at >= 4
-  const review = at >= 5 ? (fx.has('check-fails') ? 'failed' : 'passed') : 'pending'
+  const { review, app, status } = checksAt(at, fx)
   return {
     revision: 1 + (out ? 1 : 0) + at,
     binding: fx.has('no-binding')
@@ -133,10 +167,10 @@ async function record(slot: Slot, fx: ReadonlySet<string>) {
         ]
       : [],
     verification: {
-      status: back ? 'awaiting_verification' : 'reported',
+      status,
       currentReturnId: back ? RETURN : null,
       receipts: [],
-      checks: { sourceReview: review, deployedApp: 'pending' },
+      checks: { sourceReview: review, deployedApp: app },
     },
   }
 }
@@ -148,6 +182,8 @@ async function handOver(slot: Slot, init: RequestInit | undefined, fx: ReadonlyS
   if (fx.has('no-binding')) return json({ code: 'conflict', message: 'No repository', retry: 'never' }, 409)
   // `handoff-lost`: the first request never arrives; `handoff-unanswered`: it is taken and its reply never comes.
   if (first && fx.has('handoff-lost')) throw new TypeError('Failed to fetch')
+  if (fx.has('handoff-denied')) return json({ code: 'forbidden', message: 'Not allowed', retry: 'never' }, 403)
+  if (fx.has('handoff-slow')) await new Promise((resolve) => setTimeout(resolve, 1_200))
   if (sessionStorage.getItem(HANDED_KEY) === null) sessionStorage.setItem(HANDED_KEY, key)
   if (first && fx.has('handoff-unanswered')) throw new TypeError('Failed to fetch')
   return json(await exported(slot, fx))
@@ -155,6 +191,9 @@ async function handOver(slot: Slot, init: RequestInit | undefined, fx: ReadonlyS
 
 /** The run's events. Each look that is not a whole-run read lets the run go one step further, up to its stop. */
 function events(query: URLSearchParams, fx: ReadonlySet<string>): Response {
+  // `events-fail-first`: the first look at the run fails; `events-fail`: every look does. Neither says where it is from.
+  log.runLooks += 1
+  if (fx.has('events-fail') || (fx.has('events-fail-first') && log.runLooks === 1)) return unavailable()
   if (!handed(fx)) return json({ events: [], source: 'simulated' })
   const whole = query.get('snapshot') === '1'
   if (whole) {
@@ -164,9 +203,10 @@ function events(query: URLSearchParams, fx: ReadonlySet<string>): Response {
     sessionStorage.setItem(STEP_KEY, String(Math.min(step() + 1, stopAt(fx))))
   }
   const after = Number(query.get('after') ?? '0')
+  // Sequences go out as the API writes them: decimal strings.
   const all = KINDS.slice(0, step()).map((kind, i) => ({ seq: i + 1, kind }))
   const sent = all.filter((e) => e.seq > after && (whole || !fx.has('build-gap') || e.seq !== 2))
-  return json({ events: sent, source: 'simulated' })
+  return json({ events: sent.map((e) => ({ ...e, seq: String(e.seq) })), source: 'simulated' })
 }
 
 const APPROVALS = new RegExp(`^/api/v1/projects/[^/]+/explore/sessions/${SESSION}/approvals$`, 'u')

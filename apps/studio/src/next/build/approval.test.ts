@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { approvalBody, heldFrom, nameOf, recordsNamed } from './approval.ts'
+import { approvalBody, approveRefused, heldFrom, nameOf, recordsNamed } from './approval.ts'
 
 const version = (number: number, sum: string) => ({
   id: `v${String(number)}`,
@@ -40,4 +40,10 @@ test('a receipt records the named version and nothing else', () => {
   assert.ok(recordsNamed({ versionId: 'v2', manifestSha256: b2.manifestSha256 }, b2))
   assert.ok(!recordsNamed({ versionId: 'v3', manifestSha256: b2.manifestSha256 }, b2))
   assert.ok(!recordsNamed({ versionId: 'v2', manifestSha256: 'f'.repeat(64) }, b2))
+})
+
+test('a refusal names a cause only where the reply gave it', () => {
+  assert.match(approveRefused(true), /the design changed meanwhile/u)
+  assert.doesNotMatch(approveRefused(false), /changed meanwhile/u)
+  assert.match(approveRefused(false), /was not recorded/u)
 })

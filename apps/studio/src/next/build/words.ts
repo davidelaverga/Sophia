@@ -18,7 +18,11 @@ export const NO_REPOSITORY = (label: string): string =>
   `Build has no repository yet. An owner connects one from the design's result page; then ${label} can be handed over.`
 export const HANDOFF_UNKNOWN = (label: string): string =>
   `No reply yet, so ${label} may already be with Build. Try again: the same handoff is sent, never a second one.`
-export const HANDOFF_REFUSED = 'The handoff was not taken: the Build record changed meanwhile. It has been read again.'
+/** `changed`: the reply said the Build record moved on (a conflict). Any other refusal is said without a cause. */
+export const handoffRefused = (changed: boolean): string =>
+  changed
+    ? 'The handoff was not taken: the Build record changed meanwhile. It has been read again.'
+    : 'The handoff was not taken. Nothing was changed.'
 export const GAP_NOTE =
   'Some updates did not arrive, so the whole record is being read again. Nothing is guessed meanwhile.'
 export const MAP_NOTE =

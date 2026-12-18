@@ -22,6 +22,21 @@
   line-height: var(--vn-type-label-line);
   color: var(--vn-color-ink-secondary);
 }
+/* What a press came to, said in one standing place so it is announced when it changes. */
+[data-next] .vb-says {
+  display: grid;
+  gap: 10px;
+}
+[data-next] .vb-says:empty {
+  display: none;
+}
+[data-next] .vb-card:focus {
+  outline: none;
+}
+[data-next] .vb-card:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
 [data-next] .vb-held {
   padding: 10px 12px;
   border: 1px dashed var(--vn-color-state-wait);

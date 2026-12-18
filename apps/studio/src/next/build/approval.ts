@@ -71,6 +71,10 @@ export const APPROVE_SCOPE =
   'Approving records this exact version by its checksum. A later version is not approved by it.'
 export const APPROVE_UNKNOWN = (label: string): string =>
   `No reply yet, so ${label} may already be approved. Try again: the same approval is sent, never a second one.`
-export const APPROVE_REFUSED = 'The approval was not recorded: the design changed meanwhile. Read it again and look.'
+/** `changed`: the reply said the design moved on (a conflict). Any other refusal is said without a cause. */
+export const approveRefused = (changed: boolean): string =>
+  changed
+    ? 'The approval was not recorded: the design changed meanwhile. Read it again and look.'
+    : 'The approval was not recorded. Nothing was changed.'
 export const APPROVE_MISMATCH =
   'The reply names another version than the one approved here, so nothing is shown as approved.'

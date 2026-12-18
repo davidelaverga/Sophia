@@ -15,8 +15,16 @@ export function Focus(props: {
 }) {
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
-    panel.current?.focus()
-    panel.current?.scrollIntoView({ block: 'nearest' })
+    const view = panel.current
+    view?.focus()
+    view?.scrollIntoView({ block: 'nearest' })
+    return () => {
+      // Closed: the focus goes back to the card that opened it, unless the person has already put it elsewhere.
+      const active = document.activeElement
+      if (active === null || active === document.body || view?.contains(active)) {
+        document.querySelector<HTMLElement>('[data-build-part]')?.focus()
+      }
+    }
   }, [])
   return (
     <section ref={panel} className="vt-card vb-focus" aria-label={props.name} tabIndex={-1} data-build-focus>
@@ -31,6 +39,8 @@ export function Focus(props: {
     </section>
   )
 }
+
+const APPROVE_SAYS = 'vb-approve-says'
 
 interface Props {
   named: Named
@@ -65,21 +75,24 @@ export function Approve({ named, screen, sending, result, again, onApprove, onCl
         </div>
       </dl>
       <p className="vb-note">{APPROVE_SCOPE}</p>
-      {held && (
-        <p className="vb-held" role="status" data-approve-held>
-          {held}
-        </p>
-      )}
-      {result && (
-        <p className="vb-held" role="status" data-approve-result>
-          {result}
-        </p>
-      )}
+      <div role="status" id={APPROVE_SAYS} className="vb-says">
+        {held && (
+          <p className="vb-held" data-approve-held>
+            {held}
+          </p>
+        )}
+        {result && (
+          <p className="vb-held" data-approve-result>
+            {result}
+          </p>
+        )}
+      </div>
       <button
         type="button"
         className="vn-pill"
         data-kind="primary"
         disabled={held !== null || sending}
+        aria-describedby={APPROVE_SAYS}
         onClick={onApprove}
       >
         {sending ? 'Approving…' : again ? 'Try again' : `Approve ${named.label}`}

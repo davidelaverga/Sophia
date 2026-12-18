@@ -91,4 +91,32 @@ Screenshots: `/mnt/project-files/violet-pilot/vp-09/` (`desktop-` and `phone-`, 
 - Opening the report from Home is a page load.
 - The default run passes through "not confirmed" for about a second and a half between the builder's "done" and
   the return: true to the rule, but a real stream may want a short grace before saying it.
-- Not independently reviewed yet.
+- The handoff's key is still kept in memory only (see the review below, point 15).
+
+## Review (18 December)
+
+An independent, read-only review of `6a2af96` gave fifteen points. Each was checked against the code; all were real.
+
+| # | Point | Outcome |
+| --- | --- | --- |
+| 1 | A failed or abandoned first look at the run made the source `live`, so a simulated record could read "built" | Fixed. The reader (`build/follow.ts`, now pure and unit-tested) names a source only from an answer: "not served" at the first look is `live`; a failure or an abandoned look says nothing and is asked again, settled or not; a known source is never changed |
+| 2 | The column's own line carried no "Simulated" | Fixed: the same tag as the report, at every stage |
+| 3 | Approval stayed possible after the frame's pass ran out | Fixed: the column shares the frame's run-out clock, and the press checks again at the moment it is made |
+| 4 | An unanswered handoff leaked to the next approval, key included | Fixed: what a press came to belongs to its approval; another approval starts clean under its own key |
+| 5 | The press was pressable again between the reply and the re-read | Fixed: one press at a time until the re-read is done; a handoff the reply took is never sent again |
+| 6 | "Try again" on an approval could send the same key with another body | Fixed: the session revision travels with the intent, so a retry is the same request word for word |
+| 7 | "Checked" meant only that the source review passed | Fixed: checked is the record's `verified_in_app` with both checks passed. One check passed reads "Its source review passed; the app check is waiting" and stays a return being checked; either check failed is said by name. The fixture's run now ends verified, with `app-waiting` and `app-fails` switches |
+| 8 | A new approval's report started from the last run's events | Fixed: what the reader holds is kept per approval |
+| 9 | Focus fell to the page when a view closed | Fixed: it goes back to the card |
+| 10 | The "follows the run" spec passed without events | Fixed: it asserts building, not confirmed, returned, checked in that order, inside the record's own twenty-second read |
+| 11 | The gap note could stay beside a settled report; a gap did not read the record again; a failed check stopped the reader for good | Fixed: no gap note once the record is settled; a gap asks for the record too; the reader starts again if the record stops being settled |
+| 12 | Every refusal said "changed meanwhile" | Fixed for the words: only a conflict says so. **Not changed:** a failed check still shows its stage as "not confirmed", because the catalog's stage has four states and none for "did not pass"; the line above the stages says what the record holds |
+| 13 | Approval-view leftovers (a stale mismatch note, a hidden view coming back, a late reply closing another view) | Fixed |
+| 14 | Live regions mounted with their text; the disabled press not tied to its reason | Fixed: one standing status node per place, and the press is described by it. The column's line is no longer a second live region |
+| 15 | Smaller items | Sequences written as decimal strings are read (the fixture now sends them so). Home's note is kept only for a handoff made on this device. **Not changed:** the handoff's key is in memory only. Keeping it across a reload means keeping the request it goes with, which holds the record and the session's token; a key alone cannot be sent again. After a reload an unanswered handoff is known from the record, and a second press is a new key |
+
+Counts after the fixes: 3407 unit tests, e2e-next 135 (26 in `build.spec.ts`), flag-off 33, `tsc`, `oxlint
+--type-aware` and `prettier --check` clean. `src/next` is 15,080 lines excluding tests and stories (limit 16,000).
+Still not run: `pnpm check`, story tests, a screen reader. All twelve screenshots were retaken; what differs to the
+eye is the "Simulated" tag on the column's line, the wording of a return ("Its source review is waiting"), and the
+end of the run ("both its checks passed", Deployed app: passed).

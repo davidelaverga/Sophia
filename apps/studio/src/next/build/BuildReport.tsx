@@ -121,15 +121,17 @@ export function BuildReport({ scope, record, report, source, version, before, on
   const label = labelOf(version)
   return (
     <Focus name="Build report" title={`Build report · ${label}`} tag={SOURCE_TAG[source]} onClose={onClose}>
-      <p className="vb-line" role="status" data-build-line data-stage={report.stage}>
-        <StageSign stage={report.stage} />
-        <span>{report.line}</span>
-      </p>
-      {report.needsSnapshot && (
-        <p className="vb-held" role="status" data-build-gap>
-          {GAP_NOTE}
+      <div role="status" className="vb-says">
+        <p className="vb-line" data-build-line data-stage={report.stage}>
+          <StageSign stage={report.stage} />
+          <span>{report.line}</span>
         </p>
-      )}
+        {report.needsSnapshot && (
+          <p className="vb-held" data-build-gap>
+            {GAP_NOTE}
+          </p>
+        )}
+      </div>
       <StageList stages={report.stages} />
       {report.returned && <Back back={report.returned} />}
       <Changes scope={scope} version={version} before={before} />

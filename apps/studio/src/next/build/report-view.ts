@@ -33,9 +33,15 @@ const isKind = (value: unknown): value is RunKind => RUN_KINDS.some((kind) => ki
 
 function readEvent(item: unknown): RunEvent[] {
   if (typeof item !== 'object' || item === null) return []
-  const seq: unknown = Reflect.get(item, 'seq')
   const kind: unknown = Reflect.get(item, 'kind')
-  return typeof seq === 'number' && Number.isSafeInteger(seq) && seq >= 1 && isKind(kind) ? [{ seq, kind }] : []
+  const seq = seqOf(Reflect.get(item, 'seq'))
+  return seq !== null && isKind(kind) ? [{ seq, kind }] : []
+}
+
+/** A place in the run as the API writes it (a decimal string, api/README) or as a number: a whole one, from 1. */
+function seqOf(value: unknown): number | null {
+  const seq = typeof value === 'string' && /^[1-9]\d{0,15}$/u.test(value) ? Number(value) : value
+  return typeof seq === 'number' && Number.isSafeInteger(seq) && seq >= 1 ? seq : null
 }
 
 /** Events as read: anything that is not an event is left out, and the rest are put in their order. */
@@ -73,6 +79,8 @@ export interface Returned {
   /** The checks as the record holds them. */
   readonly sourceReview: CheckWord
   readonly deployedApp: CheckWord
+  /** The record itself says the return is verified in the app. */
+  readonly verified: boolean
 }
 
 export type ReportStage = 'none' | 'building' | 'unconfirmed' | 'returned' | 'check-failed' | 'checked'
@@ -106,6 +114,7 @@ function returnedOf(record: BuildRecord): Returned | null {
     merged: back.mergeSha ?? null,
     sourceReview: checks?.sourceReview ?? 'pending',
     deployedApp: checks?.deployedApp ?? 'pending',
+    verified: record.verification?.status === 'verified_in_app',
   }
 }
 
@@ -116,16 +125,26 @@ const claimed = (stream: Stream): boolean =>
 function stageOf(record: BuildRecord, stream: Stream, back: Returned | null): ReportStage {
   if (!record.export) return 'none'
   if (!back) return claimed(stream) ? 'unconfirmed' : 'building'
-  if (back.sourceReview === 'passed') return 'checked'
-  return back.sourceReview === 'pending' ? 'returned' : 'check-failed'
+  if (failedCheck(back) !== null) return 'check-failed'
+  // Checked is the record's word, with both checks behind it: one check passed is a return still being checked.
+  return back.verified && back.sourceReview === 'passed' && back.deployedApp === 'passed' ? 'checked' : 'returned'
 }
+
+const CHECK_NAMES = { sourceReview: 'source review', deployedApp: 'app check' } as const
+type CheckName = keyof typeof CHECK_NAMES
+const settledBadly = (word: CheckWord): boolean => word !== 'passed' && word !== 'pending'
+
+/** The first check the record holds as anything but passed or waiting, or null. */
+const failedCheck = (back: Returned): CheckName | null =>
+  settledBadly(back.sourceReview) ? 'sourceReview' : settledBadly(back.deployedApp) ? 'deployedApp' : null
 
 const STATES: Readonly<Record<ReportStage, readonly [StageState, StageState, StageState, StageState]>> = {
   none: ['next', 'next', 'next', 'next'],
   building: ['done', 'now', 'next', 'next'],
   unconfirmed: ['done', 'unknown', 'next', 'next'],
   returned: ['done', 'done', 'done', 'now'],
-  // A check that did not pass is not a stage done, and not one still to come: it stands, unconfirmed, with its words.
+  // A check that did not pass is not a stage done, and not one still to come. The catalog's stage has four states and
+  // none for «did not pass», so it stands as its fourth; the line above the stages says what the record holds.
   'check-failed': ['done', 'done', 'done', 'unknown'],
   checked: ['done', 'done', 'done', 'done'],
 }
@@ -155,8 +174,23 @@ const RUN_WORDS: Readonly<Record<Exclude<RunSource, 'live'>, string>> = {
  */
 const passedLine = (label: string, back: Returned | null, source: RunSource): string =>
   source === 'live'
-    ? `${label} is built and checked: the source review passed${at(back)}.`
-    : `${RUN_WORDS[source]}, ${label} came back${at(back)} and its source review passed.`
+    ? `${label} is built and checked: the source review and the app check passed${at(back)}.`
+    : `${RUN_WORDS[source]}, ${label} came back${at(back)} and both its checks passed.`
+
+/** A return whose checks are not all in: which passed, which is waiting, and never more than the record holds. */
+function waitingLine(label: string, back: Returned | null): string {
+  const head = `${label} came back from Build${at(back)}.`
+  if (back?.sourceReview !== 'passed') return `${head} Its source review is waiting.`
+  if (back.deployedApp !== 'passed') return `${head} Its source review passed; the app check is waiting.`
+  return `${head} Both checks passed; the record does not show it verified in the app yet.`
+}
+
+function failedLine(label: string, back: Returned | null): string {
+  const check = back ? failedCheck(back) : null
+  const word = CHECK_WORDS[check && back ? back[check] : 'unknown']
+  const before = check === 'deployedApp' && back?.sourceReview === 'passed' ? 'its source review passed, but ' : ''
+  return `${label} came back from Build${at(back)}, and ${before}${before ? 'the' : 'its'} ${CHECK_NAMES[check ?? 'sourceReview']} ${word}.`
+}
 
 interface Told {
   label: string
@@ -173,9 +207,8 @@ const LINES: Readonly<Record<ReportStage, (told: Told) => string>> = {
       : `${label} is with Build.`,
   unconfirmed: ({ label }) =>
     `The builder says it finished ${label}. No return is recorded here yet, so that is not confirmed.`,
-  returned: ({ label, back }) => `${label} came back from Build${at(back)}. Its check is waiting.`,
-  'check-failed': ({ label, back }) =>
-    `${label} came back from Build${at(back)}, and its source review ${CHECK_WORDS[back?.sourceReview ?? 'unknown']}.`,
+  returned: ({ label, back }) => waitingLine(label, back),
+  'check-failed': ({ label, back }) => failedLine(label, back),
   checked: ({ label, back, source }) => passedLine(label, back, source),
 }
 
@@ -188,7 +221,8 @@ export function reportOf(record: BuildRecord, stream: Stream, label: string, sou
     stages: STAGE_NAMES.map((name, i) => ({ name, state: states[i] ?? 'next', at: null })),
     line: LINES[stage]({ label, back, stream, source }),
     returned: back,
-    needsSnapshot: stream.gap,
+    // Once the record itself is settled nothing is being read again, and the note would say what is not so.
+    needsSnapshot: stream.gap && stage !== 'checked' && stage !== 'check-failed',
   }
 }
 

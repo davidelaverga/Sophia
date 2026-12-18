@@ -30,7 +30,7 @@ export function useShowing(scope: LoopScope, version: ExploreVersion) {
 }
 
 /** Whether the permit has run out, said the moment it does: the frame's address answers nothing from then on. */
-function useRunOut(expiresAt: number | undefined): boolean {
+export function useRunOut(expiresAt: number | undefined): boolean {
   const [out, setOut] = useState<number | null>(null)
   useEffect(() => {
     const timer =

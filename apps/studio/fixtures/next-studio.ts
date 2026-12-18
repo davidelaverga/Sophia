@@ -86,6 +86,8 @@ function approvedHere(): { slot: Slot; at: string } | null {
   return (slot === 'b1' || slot === 'b2' || slot === 'b3') && at ? { slot, at } : null
 }
 
+let reads = 0
+
 async function session(fx: ReadonlySet<string>) {
   const versions = await Promise.all(slots().map((slot) => version(slot, fx)))
   // Approved before this page (`approved-b1`, `approved-b2`), then whatever was approved on it.
@@ -111,7 +113,8 @@ async function session(fx: ReadonlySet<string>) {
   })
   return {
     id: SESSION,
-    revision: versions.length,
+    // `revision-moves`: the design's state moves on at every read.
+    revision: versions.length + (fx.has('revision-moves') ? (reads += 1) : 0),
     seed: { entryId: '00000000-0000-4000-8000-0000000008f0', revision: 1, text: BRIEF, sha256: await sha(BRIEF) },
     funding: { routeId: 'fixture', label: 'OpenAI API credits' },
     turns: [],
@@ -138,7 +141,8 @@ async function permit(slot: Slot, fx: ReadonlySet<string>): Promise<Response> {
   const v = await version(slot, fx)
   return json({
     url: `${content}/v1/previews/${pageOf(slot, fx)}/index.html`,
-    expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+    // `pass-short`: the pass runs out a few seconds after it is given.
+    expiresAt: new Date(Date.now() + (fx.has('pass-short') ? 8_000 : 10 * 60_000)).toISOString(),
     versionId: v.id,
     manifestSha256: v.manifestSha256,
     entrySha256: v.entrySha256,

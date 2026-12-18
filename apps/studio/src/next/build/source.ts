@@ -10,7 +10,8 @@ import {
 } from '../../api/explore-build-handoff.ts'
 import { sendExploreApproval } from '../../api/managed-explore.ts'
 import { approvalBody, type Named } from './approval.ts'
-import { readEvents, type RunEvent, type RunSource } from './report-view.ts'
+import type { RunRead } from './follow.ts'
+import { readEvents, type RunSource } from './report-view.ts'
 
 export interface BuildAt {
   projectId: string
@@ -48,11 +49,6 @@ export const sendToBuild = (at: BuildAt, record: BuildDestination, bindingId: st
   )
 
 const HANDOFF_TIMEOUT_MS = 20_000
-
-export interface RunRead {
-  events: RunEvent[]
-  source: Exclude<RunSource, 'live'>
-}
 
 const readRunBody = (value: unknown): RunRead => ({
   events: readEvents(value),

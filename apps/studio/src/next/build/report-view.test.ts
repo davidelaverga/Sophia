@@ -21,14 +21,22 @@ const sent = { id: 'export' } as unknown as NonNullable<BuildRecord['export']>
 const back = { id: 'r1', candidateSha: COMMIT, pullRequestNumber: 41 } as unknown as BuildRecord['returns'][number]
 type Check = NonNullable<NonNullable<BuildRecord['verification']>['checks']>['sourceReview']
 
-const record = (handed: boolean, returned = false, review: Check = 'pending'): BuildRecord => ({
+type Status = NonNullable<BuildRecord['verification']>['status']
+/** A record: by default a review that passed has its app check passed and is verified, as a finished Build is. */
+const record = (
+  handed: boolean,
+  returned = false,
+  review: Check = 'pending',
+  app: Check = review === 'passed' ? 'passed' : 'pending',
+  status: Status = review === 'passed' && app === 'passed' ? 'verified_in_app' : 'reported',
+): BuildRecord => ({
   export: handed ? sent : null,
   returns: returned ? [back] : [],
   verification: {
-    status: 'reported',
+    status,
     currentReturnId: returned ? 'r1' : null,
     receipts: [],
-    checks: { sourceReview: review, deployedApp: 'pending' },
+    checks: { sourceReview: review, deployedApp: app },
   },
 })
 const run = (...kinds: RunKind[]): RunEvent[] => kinds.map((kind, i) => ({ seq: i + 1, kind }))
@@ -78,7 +86,42 @@ test('a returned build shows its commit and its checks as the record holds them'
   assert.equal(report.returned?.deployedApp, 'pending')
   assert.equal(report.stage, 'check-failed')
   assert.deepEqual(states(report), ['done', 'done', 'done', 'unknown'])
-  assert.match(report.line, /c4d1da7.*did not pass/u)
+  assert.match(report.line, /c4d1da7.*its source review did not pass/u)
+})
+
+test('checked is the record verified with both checks passed; one check passed is a return still being checked', () => {
+  const waiting = reportOf(record(true, true, 'passed', 'pending', 'awaiting_verification'), NO_STREAM, 'B2', 'live')
+  assert.equal(waiting.stage, 'returned')
+  assert.deepEqual(states(waiting), ['done', 'done', 'done', 'now'])
+  assert.match(waiting.line, /source review passed; the app check is waiting/u)
+  assert.doesNotMatch(waiting.line, /built/u)
+  assert.ok(!settled(waiting))
+  // Both passed, and the record has not said verified: still not checked.
+  const unsaid = reportOf(record(true, true, 'passed', 'passed', 'awaiting_verification'), NO_STREAM, 'B2', 'live')
+  assert.equal(unsaid.stage, 'returned')
+  assert.match(unsaid.line, /does not show it verified/u)
+  // The record says verified, and a check disagrees: the checks are believed.
+  assert.equal(
+    reportOf(record(true, true, 'passed', 'pending', 'verified_in_app'), NO_STREAM, 'B2', 'live').stage,
+    'returned',
+  )
+  for (const app of ['failed', 'blocked', 'unknown', 'authority_withdrawn'] as const) {
+    const failed = reportOf(record(true, true, 'passed', app, 'awaiting_verification'), NO_STREAM, 'B2', 'live')
+    assert.equal(failed.stage, 'check-failed')
+    assert.match(failed.line, /its source review passed, but the app check /u)
+    assert.ok(settled(failed))
+  }
+  assert.match(
+    reportOf(record(true, true, 'pending', 'failed'), NO_STREAM, 'B2', 'live').line,
+    /and its app check did not pass/u,
+  )
+})
+
+test('once the record is settled, a gap in the events is no longer said to be read again', () => {
+  const gapped = taken(rebased(run('accepted')), [{ seq: 3, kind: 'provider_done' }])
+  assert.ok(reportOf(record(true, true), gapped, 'B2', 'live').needsSnapshot)
+  assert.ok(!reportOf(record(true, true, 'passed'), gapped, 'B2', 'live').needsSnapshot)
+  assert.ok(!reportOf(record(true, true, 'failed'), gapped, 'B2', 'live').needsSnapshot)
 })
 
 test('events are taken in order; one past a missing one is a gap and nothing after it is used', () => {
@@ -109,6 +152,17 @@ test('events already taken are not taken twice, and what is not an event is left
   })
   assert.deepEqual(read, run('accepted', 'started'))
   assert.deepEqual(readEvents(null), [])
+  // The API writes sequences as decimal strings (api/README): they are read as the numbers they are.
+  const written = readEvents({
+    events: [
+      { seq: '2', kind: 'started' },
+      { seq: '1', kind: 'accepted' },
+      { seq: '03', kind: 'returned' },
+      { seq: '0', kind: 'checked' },
+      { seq: '1.5', kind: 'checked' },
+    ],
+  })
+  assert.deepEqual(written, run('accepted', 'started'))
 })
 
 test('a run that is not the project own is never called built, whatever its record says', () => {
@@ -119,6 +173,8 @@ test('a run that is not the project own is never called built, whatever its reco
     record(true, true),
     record(true, true, 'passed'),
     record(true, true, 'failed'),
+    record(true, true, 'passed', 'pending', 'awaiting_verification'),
+    record(true, true, 'passed', 'failed', 'awaiting_verification'),
   ]
   const streams = [NO_STREAM, rebased(run('accepted', 'started', 'provider_done', 'returned', 'checked'))]
   for (const source of sources) {
