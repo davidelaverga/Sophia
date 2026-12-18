@@ -1,0 +1,283 @@
+/* The places row, the call row, the Room entrance and the composer on Home (02 sections 5.1 and 5.2). Colours, radii,
+   shadows, type and motion are --vn- tokens; only layout numbers live here. */
+[data-next] .vp-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 16px;
+  width: 100%;
+}
+/* Sophia's own mark and name, at the start of the row. The pilot's ground is light whatever appearance the Studio has,
+   so the mark wears its paper pair here and carries no glow, as the brand's paper mark does. */
+[data-next] .vp-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  padding: 0 4px;
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-meta-size);
+  font-weight: var(--vn-type-focus-title-weight);
+}
+[data-next] .vp-brand .umbral-you {
+  fill: var(--vn-color-logo-you);
+}
+[data-next] .vp-brand .umbral-sophia {
+  fill: var(--vn-color-logo-sophia);
+  filter: none;
+}
+[data-next] .vp-account {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+}
+[data-next] .vp-words {
+  padding: 0 12px;
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vp-places {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 8px;
+}
+[data-next] .vp-link {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--vn-color-violet-text);
+  font: inherit;
+  font-size: var(--vn-type-meta-size);
+  text-decoration: underline;
+  cursor: pointer;
+}
+[data-next] .vp-link:focus-visible,
+[data-next] .vc-send:focus-visible,
+[data-next] .vr-row:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+[data-next] .vp-call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+
+/* The Room entrance: the pill and, beside it, the menu button; the menu opens under them. */
+[data-next] .vr {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+[data-next] .vr-note {
+  margin: 0;
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  text-align: center;
+}
+[data-next] .vr-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-next] .vr-toggle {
+  min-width: var(--vn-size-touch-min);
+  padding: 0 10px;
+  background: var(--vn-color-card-surface);
+}
+[data-next] .vr-menu-wrap {
+  position: absolute;
+  bottom: 100%;
+  z-index: 3;
+  min-width: 260px;
+  margin-bottom: 8px;
+  padding: 6px;
+  border: 1px solid var(--vn-color-card-hairline);
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-card-surface);
+  -webkit-backdrop-filter: blur(var(--vn-blur-card));
+  backdrop-filter: blur(var(--vn-blur-card));
+  box-shadow: var(--vn-shadow-card);
+}
+[data-next] .vr-menu {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-next] .vr-row {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--vn-radius-tile);
+  background: transparent;
+  color: var(--vn-color-ink-primary);
+  font: inherit;
+  font-size: var(--vn-type-meta-size);
+  text-align: left;
+  cursor: pointer;
+}
+[data-next] .vr-row:hover {
+  background: var(--vn-color-card-tile);
+}
+
+/* The composer: a pill with its scope line above it and its answer under it. */
+[data-next] .vc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 520px;
+}
+[data-next] .vc-scope {
+  margin: 0 0 0 18px;
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vc,
+[data-next] .vc-pill {
+  box-sizing: border-box;
+}
+[data-next] .vc-pill {
+  padding: 4px 4px 4px 18px;
+}
+[data-next] .vc-field {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  max-height: 120px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--vn-color-ink-primary);
+  font: inherit;
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+  resize: none;
+  field-sizing: content;
+}
+[data-next] .vc-field::placeholder {
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vc-field:focus-visible {
+  outline: none;
+}
+[data-next] .vc-pill:focus-within {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+[data-next] .vc-send {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--vn-size-touch-min);
+  height: var(--vn-size-touch-min);
+  border: 0;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+  cursor: pointer;
+}
+[data-next] .vc-send:disabled {
+  background: transparent;
+  color: var(--vn-color-ink-secondary);
+  border: 1px solid var(--vn-color-ink-secondary);
+  cursor: default;
+}
+[data-next] .vc-held {
+  padding: 8px 0;
+}
+[data-next] .vc-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 0 18px;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vc-status p {
+  margin: 0;
+}
+[data-next] .vc-status [data-phase='failed'] {
+  color: var(--vn-color-state-stop);
+}
+[data-next] .vc-action {
+  min-height: 44px;
+}
+
+/* The page fills the screen and the dock stays at its foot, above the safe area, whatever the content. */
+[data-next] .vh-page {
+  box-sizing: border-box;
+  min-height: 100vh;
+}
+[data-next].vh-home {
+  position: relative;
+}
+[data-next] .vh-top {
+  position: absolute;
+  inset: 8px 0 auto;
+  z-index: 5;
+  padding: 0 16px;
+}
+[data-next] .vh-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  margin-top: auto;
+  padding: 28px 0 calc(12px + env(safe-area-inset-bottom));
+}
+/* Its ground runs the whole width of the field and fades in, so it has no edge: cards pass under a mist, not a band. */
+[data-next] .vh-footer::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  z-index: -1;
+  width: 100vw;
+  translate: -50% 0;
+  background: var(--vn-color-atmosphere-veil);
+  backdrop-filter: blur(var(--vn-blur-behind-focus));
+  mask-image: linear-gradient(to bottom, transparent, var(--vn-color-ink-primary) 44px);
+  pointer-events: none;
+}
+[data-next] .vc-dock {
+  gap: 10px;
+}
+
+@media (max-width: 760px) {
+  /* On a phone the bar is two rows: her mark and the account, then the places under them. */
+  [data-next] .vp-top {
+    justify-content: space-between;
+  }
+  [data-next] .vp-places {
+    order: 2;
+    flex: 0 0 100%;
+    justify-content: center;
+  }
+  [data-next] .vr-menu-wrap {
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: min(260px, 88vw);
+  }
+  [data-next] .vc-send {
+    width: 44px;
+    height: 44px;
+  }
+}

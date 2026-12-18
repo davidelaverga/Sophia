@@ -32,6 +32,8 @@ interface Props extends LightInput {
   presence?: 'away' | 'joining' | 'paused' | null
   /** She speaks but this browser blocked her sound: `data-sound` on the box, a call on the paper orb's rim. */
   sound?: 'blocked' | null
+  /** Draw as on paper whatever the root's theme: a light ground inside a dark Studio. Unset: follows the root. */
+  onPaper?: boolean
 }
 
 /**
@@ -125,6 +127,20 @@ function boxData(
   }
 }
 
+const handleOf = (engine: RefObject<LightEngine | null>): SophiaLightHandle => ({
+  handoff: (from, to) => engine.current?.handoff(from, to),
+  arrive: () => engine.current?.arrive(),
+})
+
+/**
+ * On paper the trace writes in the paper's inks (trace.ts) and no WebGL canvas is kept. The root's theme is followed as it
+ * changes, unless the caller draws on paper whatever the root is (`onPaper`: a light ground inside a dark Studio).
+ */
+function usePaperAs(onPaper: boolean | undefined): boolean {
+  const root = usePaper()
+  return root || onPaper === true
+}
+
 export function SophiaLight({
   mode,
   target,
@@ -138,6 +154,7 @@ export function SophiaLight({
   waiting,
   presence,
   sound,
+  onPaper,
   ref,
 }: Props) {
   const box = useRef<HTMLDivElement>(null)
@@ -149,9 +166,7 @@ export function SophiaLight({
   const size = useShapingSize(box, shaping)
   // Where the light rests once through, for the mark to form there: the same numbers the engine is given.
   const [restsAt, setRestsAt] = useState<LightTarget | null>(null)
-  // On paper the trace writes in the paper's inks (trace.ts) and no WebGL canvas is kept; the root's theme is followed
-  // as it changes.
-  const paper = usePaper()
+  const paper = usePaperAs(onPaper)
   const markAt = formed && restsAt ? { x: restsAt.x, y: restsAt.y, size: markSize(restsAt.radius) } : null
 
   useEffect(() => {
@@ -179,11 +194,7 @@ export function SophiaLight({
     setRestsAt((was) => (sameRest(was, through) ? was : through))
   }, [mode, target, rest, attention, working, voice, hearing, pull, formed, shaping, size, waiting])
 
-  useImperativeHandle(
-    ref,
-    () => ({ handoff: (from, to) => engine.current?.handoff(from, to), arrive: () => engine.current?.arrive() }),
-    [],
-  )
+  useImperativeHandle(ref, () => handleOf(engine), [])
 
   return (
     <div ref={box} className="light" aria-hidden {...boxData(mode, attention, markAt, { presence, sound, waiting })}>

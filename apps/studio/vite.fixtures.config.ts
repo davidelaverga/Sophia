@@ -93,4 +93,9 @@ export default defineConfig({
     strictPort: true,
     fs: { allow: [fileURLToPath(new URL('../..', import.meta.url))] },
   },
+  // The start-up scan does not see this one (livekit-room.ts imports it inside a function), so the server would
+  // bundle it when a page first asks for that module. With the pilot's own dependencies in the bundle, that late
+  // addition changes it and Vite reloads the page in the middle of a check (e2e/opening.spec.ts counted every warm
+  // read twice). Named here, it is bundled at the start with the rest.
+  optimizeDeps: { include: ['@livekit/track-processors'] },
 })

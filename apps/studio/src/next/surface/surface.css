@@ -1,0 +1,779 @@
+/* The surface's layout: where the ten components go and how big they are. Colours, radii, shadows, type, durations and
+   easings are --vn- tokens (theme/violet.css) or come from the kit through ui-bridge.css. Only layout numbers live here. */
+
+[data-next] .vs-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 560px;
+}
+[data-next] .vs-slot {
+  display: contents;
+}
+
+/* A card: one finished sentence with its mark, its scope line, up to two tiles, up to two pills. Four weights dress it
+   differently (design 02 section 1.3); none changes what it says. `--vs-face` is its surface: nearer cards are more
+   opaque, and Home sets it by depth (home.css). */
+[data-next] .vs-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px 18px;
+  border-radius: var(--vn-radius-card);
+  background: var(--vs-face, var(--vn-color-card-surface));
+  transition:
+    transform var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    scale var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    box-shadow var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+  /* `backwards`, not `both`: once it has arrived the card's own transform is free again, so it can lift under the pointer. */
+  animation: vs-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
+}
+[data-next] .vs-card[data-lead='true'] {
+  gap: 14px;
+  padding: 24px 26px 22px;
+}
+[data-next] .vs-card[data-lead='true'] .vs-sentence {
+  font-size: var(--vn-type-focus-title-size);
+  line-height: var(--vn-type-focus-title-line);
+}
+[data-next] .vs-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+[data-next] .vs-sentence {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+  overflow-wrap: anywhere;
+}
+[data-next] .vs-words {
+  min-width: 0;
+  padding-top: 3px;
+}
+[data-next] .vs-sentence strong {
+  font-weight: var(--vn-font-weight-emphasis);
+}
+
+/* The mark inside the sentence: whose words these are. Sophia's is her light; a person's is warm; the work's is ink. */
+[data-next] .vs-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-mark-work);
+  color: var(--vn-color-ink-primary);
+}
+[data-next] .vs-mark[data-family='person'] {
+  background: var(--vn-color-mark-person);
+  color: var(--vn-color-warm-you);
+}
+[data-next] .vs-mark[data-family='sophia'] {
+  background:
+    radial-gradient(34% 26% at 34% 26%, var(--vn-color-orb-glint), transparent),
+    radial-gradient(
+      circle at 50% 58%,
+      var(--vn-color-orb-heart-light),
+      var(--vn-color-orb-cloud) 34%,
+      var(--vn-color-orb-cloud-deep) 62%,
+      var(--vn-color-violet-text)
+    );
+  box-shadow: var(--vn-shadow-room-glow);
+}
+[data-next] .vs-card[data-lead='true'] .vs-mark {
+  width: 34px;
+  height: 34px;
+}
+[data-next] .vs-card[data-lead='true'] .vs-words {
+  padding-top: 3px;
+}
+[data-next] .vs-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  padding-left: 38px;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vs-card[data-lead='true'] .vs-scope,
+[data-next] .vs-card[data-lead='true'] .vs-aside {
+  margin-left: 6px;
+}
+/* A state is a word first and a colour second. */
+[data-next] .vs-state {
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vs-state[data-state='ok'] {
+  color: var(--vn-color-state-ok);
+}
+[data-next] .vs-state[data-state='wait'] {
+  color: var(--vn-color-state-wait);
+}
+[data-next] .vs-state[data-state='stop'] {
+  color: var(--vn-color-state-stop);
+}
+
+/* The private aside: marked in words as hers to this person alone, on her violet wash. */
+[data-next] .vs-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0 0 38px;
+  padding: 10px 12px;
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-card-wash);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vs-aside-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  font-weight: var(--vn-font-weight-emphasis);
+  color: var(--vn-color-violet-text);
+}
+[data-next] .vs-aside-who::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--vn-color-violet-text);
+  border-radius: var(--vn-radius-pill);
+}
+
+/* The people in a room: chips that overlap a little, as people standing together. */
+[data-next] .vs-people {
+  display: flex;
+  align-items: center;
+  margin: 4px 0 0;
+  padding-left: 38px;
+}
+[data-next] .vs-person {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  margin-right: -8px;
+  padding: 0 8px;
+  border: 2px solid var(--vn-color-card-hairline);
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-mark-violet);
+  color: var(--vn-color-violet-text);
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+
+/* Evidence tiles and pills: up to two of each, equal width. One pill stands in the primary's place, at the end. */
+[data-next] .vs-evidence {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+[data-next] .vs-evidence:empty,
+[data-next] .vs-actions:empty {
+  display: none;
+}
+[data-next] .vs-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 2px;
+}
+[data-next] .vs-actions > :only-child {
+  grid-column: 2;
+}
+[data-next] .vs-pill {
+  width: 100%;
+  padding-inline: 14px;
+  text-align: center;
+  white-space: normal;
+}
+[data-next] .vs-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  min-height: var(--vs-touch);
+  padding: 10px 12px;
+  border: 0;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+  transition: background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+[data-next] button.vs-tile {
+  cursor: pointer;
+}
+[data-next] button.vs-tile:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+[data-next] .vs-tile-label {
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  font-weight: var(--vn-font-weight-emphasis);
+  overflow-wrap: anywhere;
+}
+[data-next] .vs-tile-sub {
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  color: var(--vn-color-ink-secondary);
+  overflow-wrap: anywhere;
+}
+/* A time that matters is read first: the figure large, what it counts beneath. */
+[data-next] .vs-tile:is([data-kind='time'], [data-kind='asked']) .vs-tile-label {
+  font-size: var(--vn-type-focus-title-size);
+  line-height: var(--vn-type-focus-title-line);
+}
+[data-next] .vs-tile:is([data-kind='time'], [data-kind='asked']) .vs-tile-sub {
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+}
+/* Someone's own words: the whole width, on the wash, at the size they would be read in a conversation. */
+[data-next] .vs-tile[data-kind='quote'] {
+  grid-column: 1 / -1;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--vn-color-card-wash);
+}
+[data-next] .vs-tile[data-kind='quote'] .vs-tile-label {
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+  font-weight: var(--vn-font-weight-regular);
+}
+[data-next] .vs-tile[data-kind='quote'] .vs-tile-sub {
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+}
+
+/* The result of a press, said where it was pressed. At rest it takes no room. */
+[data-next] .vs-result {
+  margin: 0;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vs-result[data-phase='idle'] {
+  height: 0;
+  margin-block: -5px;
+  overflow: hidden;
+}
+[data-next] .vs-result[data-phase='done'] {
+  color: var(--vn-color-state-ok);
+}
+[data-next] .vs-result[data-phase='refused'] {
+  color: var(--vn-color-state-stop);
+}
+
+/* How real a card is, when it is not the current record: the first word of its scope line. */
+[data-next] .vs-scope .vs-evidence-label:first-child {
+  margin-right: -6px;
+}
+[data-next] .vs-scope .vs-evidence-label:first-child::after {
+  content: ' ·';
+}
+
+/* The opener: a real button under the whole card. The card's own tiles and pills sit above it; its words do not take
+   the pointer, so a press anywhere else on the card opens it. */
+[data-next] .vs-open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+[data-next] .vs-open:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 3px;
+}
+[data-next] .vs-open-words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+[data-next] .vs-card[data-opens] > :is(.vs-body, .vs-evidence, .vs-actions, .vs-result) {
+  position: relative;
+  pointer-events: none;
+}
+[data-next] .vs-card[data-opens] :is(.vs-tile, .vs-pill) {
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  [data-next] .vs-card[data-opens]:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--vn-shadow-card-lift);
+  }
+  [data-next] button.vs-tile:hover {
+    background: var(--vn-color-mark-work);
+  }
+  [data-next] button.vs-tile[data-kind='quote']:hover {
+    background: var(--vn-color-mark-violet);
+  }
+}
+
+/* Weight: the pill. One line that says it, and its one press at the end. */
+[data-next] .vs-card[data-card='pill'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 12px 12px 14px;
+}
+[data-next] .vs-card[data-card='pill'] .vs-actions {
+  display: flex;
+  margin: 0;
+}
+[data-next] .vs-card[data-card='pill'] .vs-pill {
+  width: auto;
+  padding-inline: 14px;
+}
+[data-next] .vs-card[data-card='pill'] .vs-result {
+  grid-column: 1 / -1;
+}
+[data-next] .vs-card[data-card='pill'] .vs-result[data-phase='idle'] {
+  margin-block: -2px;
+}
+
+/* Weight: media. The picture fills the card and the words sit on it. The room's picture is her light. */
+[data-next] .vs-card[data-card='media'] {
+  gap: 12px;
+  padding-top: 20px;
+  border-color: transparent;
+  background:
+    radial-gradient(60% 46% at 96% -16%, var(--vn-color-media-glow), transparent 70%),
+    radial-gradient(60% 50% at -10% 110%, var(--vn-color-orb-cloud-darkest), transparent 70%),
+    linear-gradient(155deg, var(--vn-color-media-mid), var(--vn-color-media-deep) 72%);
+  box-shadow: var(--vn-shadow-media);
+  color: var(--vn-color-media-ink);
+}
+[data-next] .vs-card[data-card='media'] .vs-body {
+  gap: 8px;
+}
+[data-next] .vs-card[data-card='media'] .vs-people {
+  order: -1;
+  margin: 0 0 8px;
+  padding-left: 0;
+}
+[data-next] .vs-card[data-card='media'] .vs-person {
+  min-width: 40px;
+  height: 40px;
+  border-color: var(--vn-color-media-ink-soft);
+  background: var(--vn-color-media-chip);
+  color: var(--vn-color-media-ink);
+  font-size: var(--vn-type-meta-size);
+}
+[data-next] .vs-card[data-card='media'] .vs-sentence {
+  font-size: var(--vn-type-focus-title-size);
+  line-height: var(--vn-type-focus-title-line);
+}
+[data-next] .vs-card[data-card='media'] .vs-mark {
+  display: none;
+}
+[data-next] .vs-card[data-card='media'] .vs-scope {
+  padding-left: 0;
+  color: var(--vn-color-media-ink-soft);
+}
+[data-next] .vs-card[data-card='media'] .vs-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--vn-color-media-ink);
+}
+[data-next] .vs-card[data-card='media'] .vs-state::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-media-ink);
+}
+[data-next] .vs-card[data-card='media'] .vs-pill.primary,
+[data-next] .vs-card[data-card='media'] .vs-pill.primary:hover:not(:disabled, [aria-disabled='true']),
+[data-next] .vs-card[data-card='media'] .vs-pill.primary:is(:disabled, [aria-disabled='true']) {
+  background: var(--vn-color-media-ink);
+  color: var(--vn-color-media-deep);
+}
+[data-next] .vs-card[data-card='media'] .vs-actions > :only-child {
+  grid-column: 1 / -1;
+}
+[data-next] .vs-card[data-card='media'] .vs-result,
+[data-next] .vs-card[data-card='media'] .vs-result[data-phase] {
+  color: var(--vn-color-media-ink);
+}
+[data-next] .vs-card[data-card='media'] .vs-open:focus-visible {
+  outline-color: var(--vn-color-violet-text);
+}
+
+/* Focus (design 02 section 1.5): the card comes to the centre, larger, and the field is blurred back behind a veil.
+   The card it came from keeps its place, unseen, so nothing around it moves. */
+[data-next] .vs-stays {
+  display: contents;
+}
+[data-next] .vs-slot[data-open] .vs-stays .vs-card {
+  visibility: hidden;
+}
+[data-next] .vs-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--vn-color-atmosphere-veil);
+  -webkit-backdrop-filter: blur(var(--vn-blur-behind-focus));
+  backdrop-filter: blur(var(--vn-blur-behind-focus));
+  animation: vs-fade var(--vn-motion-duration-focus) var(--vn-motion-easing-settle) both;
+}
+[data-next] .vs-card.vs-focus {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 21;
+  translate: -50% -50%;
+  width: min(540px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  gap: 16px;
+  margin: 0;
+  padding: 28px 28px 24px;
+  background: var(--vn-color-card-lead);
+  box-shadow: var(--vn-shadow-focus);
+  transform: none;
+  animation: vs-fade var(--vn-motion-duration-focus) var(--vn-motion-easing-settle) both;
+}
+[data-next] .vs-focus-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+[data-next] .vs-focus-title {
+  margin: 0;
+  font-size: var(--vn-type-focus-title-size);
+  line-height: var(--vn-type-focus-title-line);
+  font-weight: var(--vn-type-focus-title-weight);
+  overflow-wrap: anywhere;
+}
+[data-next] .vs-cards:focus,
+[data-next] .vs-focus:focus {
+  outline: none;
+}
+
+[data-next] .vs-focus-title:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 4px;
+  border-radius: var(--vn-radius-tile);
+}
+[data-next] .vs-focus .vs-body {
+  gap: 12px;
+}
+[data-next] .vs-focus :is(.vs-scope, .vs-people) {
+  padding-left: 0;
+}
+[data-next] .vs-focus .vs-aside {
+  margin-left: 0;
+}
+[data-next] .vs-focus .vs-tile {
+  padding: 14px 16px;
+}
+[data-next] .vs-focus .vs-actions > :only-child {
+  grid-column: 1 / -1;
+}
+
+/* Media: a frame, not a picture (this slice loads no image). */
+[data-next] .vs-media {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+[data-next] .vs-media-frame {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 140px;
+  padding: 12px 14px;
+  border: 1px dashed var(--vn-color-ink-secondary);
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-card-tile);
+}
+[data-next] .vs-media-alt {
+  margin: 0;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vs-media-note,
+[data-next] .vs-media figcaption {
+  margin: 0;
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  color: var(--vn-color-ink-secondary);
+}
+
+/* Stages: done is a filled mark, now a ringed one, next an empty one, and not confirmed a dashed, open one. */
+[data-next] .vs-stages {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-next] .vs-stage {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  grid-template-areas: 'mark name word' '. at at';
+  align-items: center;
+  column-gap: 10px;
+  min-height: 28px;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vs-stage-mark {
+  grid-area: mark;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--vn-color-ink-secondary);
+  border-radius: var(--vn-radius-pill);
+}
+[data-next] .vs-stage-name {
+  grid-area: name;
+}
+[data-next] .vs-stage-word {
+  grid-area: word;
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vs-stage-at {
+  grid-area: at;
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vs-stage[data-state='done'] .vs-stage-mark {
+  border-color: var(--vn-color-state-ok);
+  background: var(--vn-color-state-ok);
+}
+[data-next] .vs-stage[data-state='done'] .vs-stage-word {
+  color: var(--vn-color-state-ok);
+}
+[data-next] .vs-stage[data-state='now'] .vs-stage-mark {
+  border-color: var(--vn-color-violet-text);
+  background: var(--vn-color-card-surface);
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 1px;
+}
+[data-next] .vs-stage[data-state='now'] .vs-stage-name,
+[data-next] .vs-stage[data-state='now'] .vs-stage-word {
+  font-weight: var(--vn-font-weight-emphasis);
+  color: var(--vn-color-ink-primary);
+}
+[data-next] .vs-stage[data-state='next'] .vs-stage-mark {
+  border-color: var(--vn-color-ink-secondary);
+  background: transparent;
+}
+[data-next] .vs-stage[data-state='unknown'] .vs-stage-mark {
+  border-style: dashed;
+  border-color: var(--vn-color-state-wait);
+  background: transparent;
+  border-radius: var(--vn-radius-tile);
+}
+[data-next] .vs-stage[data-state='unknown'] .vs-stage-word {
+  color: var(--vn-color-state-wait);
+  font-style: italic;
+  font-weight: var(--vn-font-weight-emphasis);
+}
+
+/* Changes: groups from component up to page. */
+[data-next] .vs-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+[data-next] .vs-change-group ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vs-change-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 0;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vs-change-level {
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  font-weight: var(--vn-font-weight-regular);
+  color: var(--vn-color-ink-secondary);
+}
+
+/* A pinned note. */
+[data-next] .vs-pin {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+[data-next] .vs-marker {
+  font-size: var(--vn-type-meta-size);
+}
+[data-next] .vs-bubble {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 14px;
+}
+[data-next] .vs-pin[data-selected='true'] .vs-bubble {
+  box-shadow: var(--vn-shadow-card);
+  outline: 1px solid var(--vn-color-violet-halo);
+}
+[data-next] .vs-bubble-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vs-bubble-head strong {
+  color: var(--vn-color-ink-primary);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vs-pin[data-resolved='true'] .vs-pin-state {
+  color: var(--vn-color-state-ok);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vs-pin[data-resolved='false'] .vs-pin-state {
+  color: var(--vn-color-state-wait);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vs-bubble-text {
+  margin: 0;
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+  overflow-wrap: anywhere;
+}
+
+/* The plain list: a calm ordered list, no card chrome, the same sentences, scope words and actions. */
+[data-next] .vs-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 560px;
+}
+[data-next] .vs-fallback-note {
+  margin: 0;
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vs-plain {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding-left: 22px;
+  list-style: decimal;
+}
+[data-next] .vs-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--vn-color-card-hairline);
+}
+[data-next] .vs-row .vs-scope {
+  padding-left: 0;
+}
+
+[data-next] .vs-row-quote {
+  margin: 0;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  color: var(--vn-color-ink-secondary);
+  overflow-wrap: anywhere;
+}
+[data-next] .vs-row .vs-actions {
+  margin-top: 2px;
+}
+
+@keyframes vs-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes vs-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next] .vs-card,
+  [data-next] .vs-card.vs-focus,
+  [data-next] .vs-veil {
+    animation: vs-fade var(--vn-motion-duration-reduced) var(--vn-motion-easing-settle) both;
+  }
+  [data-next] .vs-card[data-opens]:hover {
+    transform: none;
+  }
+}
+@media (max-width: 760px) {
+  [data-next] .vs-card,
+  [data-next] .vs-card[data-lead='true'] {
+    padding-inline: 16px;
+  }
+  [data-next] .vs-card.vs-focus {
+    padding: 22px 18px 18px;
+  }
+}
+
+/* The fixture page and the stories group a host under a heading. */
+[data-next] .vs-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 560px;
+}
+[data-next] .vs-section-head {
+  margin: 0;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  font-weight: var(--vn-font-weight-emphasis);
+  color: var(--vn-color-ink-secondary);
+}

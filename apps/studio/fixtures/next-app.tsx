@@ -1,0 +1,165 @@
+// The signed-in Studio app on its fixture page (app.tsx), with the Violet pilot's Home reads and writes answered in
+// front of the app's own fixture API (e2e-next/home.spec.ts). Simulated: fictional people, the fixture project, a
+// synthetic sign-in, no account. What it answers, by the page's `fx` query (kept for the tab, so a reload keeps it):
+//   slow        the needs read takes 8 s            refuse401 / refuse403   the service refuses the read
+//   empty       nothing waits                       expired                 two needs past their deadline
+//   send=slow   a private message takes 2.5 s       send=lost    no reply ever comes (the write may have landed)
+//   send=refuse the service refuses the message     (default)    the message is received once
+//   url         a mention titled with a web address  markers     a private word in the reply, a project word in a decision
+//   arrive      a mention arrives 15 s after opening  ticking     the decision's deadline passes 90 s after the page opened
+//   projects-late   the projects read answers after 3 s    projects-fail   the projects read is refused (503)
+// `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
+// its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
+import { flagsOf, answerFor } from './next-home-data.ts'
+import type { HomeFlags } from './next-home-data.ts'
+
+type SendMode = 'ok' | 'slow' | 'lost' | 'refuse'
+
+interface Sent {
+  key: string | null
+  epoch: string | null
+  body: string
+  path: string
+}
+
+interface Log {
+  /** How the private send is answered now. */
+  mode: SendMode
+  sent: Sent[]
+  /** Keys of the messages the service took: each is delivered once, however often it is sent. */
+  delivered: string[]
+  /** Every needs read, and every seen mark. */
+  reads: string[]
+  seen: string[]
+  /** Every request the app made through `fetch` (the fixture API is answered in the page, so the network never sees them). */
+  requests: { method: string; url: string; body: string }[]
+}
+
+declare global {
+  interface Window {
+    nextFixture?: Log
+  }
+}
+
+const KEY = 'fixture.next.fx'
+const SEEN_KEY = 'fixture.next.seen'
+const given = new URLSearchParams(window.location.search).get('fx')
+if (given !== null) sessionStorage.setItem(KEY, given)
+const fx = new Set((sessionStorage.getItem(KEY) ?? '').split(',').filter(Boolean))
+const flags: HomeFlags = flagsOf(
+  new URLSearchParams({
+    slow: fx.has('slow') ? '1' : '0',
+    refuse: fx.has('refuse401') ? '401' : fx.has('refuse403') ? '403' : '',
+    empty: fx.has('empty') ? '1' : '0',
+    expired: fx.has('expired') ? '1' : '0',
+    url: fx.has('url') ? '1' : '0',
+    markers: fx.has('markers') ? '1' : '0',
+    arrive: fx.has('arrive') ? '1' : '0',
+    ticking: fx.has('ticking') ? '1' : '0',
+  }),
+)
+const MODES: readonly SendMode[] = ['slow', 'lost', 'refuse']
+const log: Log = {
+  mode: MODES.find((m) => fx.has(`send=${m}`)) ?? 'ok',
+  sent: [],
+  delivered: [],
+  reads: [],
+  seen: [],
+  requests: [],
+}
+window.nextFixture = log
+
+const stored = (): string[] => {
+  const value: unknown = JSON.parse(sessionStorage.getItem(SEEN_KEY) ?? '[]')
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
+}
+const seen = new Set<string>(stored())
+
+const json = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } })
+const after = (ms: number, signal?: AbortSignal | null) =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms)
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer)
+      reject(new DOMException('aborted', 'AbortError'))
+    })
+  })
+const receipt = {
+  operation: 'send_turn',
+  revision: 1,
+  turnId: null,
+  seq: null,
+  suggestionId: null,
+  noteId: null,
+  releaseId: null,
+  projectId: null,
+  erased: null,
+}
+
+const textOf = (body: unknown): string => {
+  const parsed: unknown = JSON.parse(typeof body === 'string' ? body : '{}')
+  const text: unknown = typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'text') : null
+  return typeof text === 'string' ? text : ''
+}
+
+async function readNeeds(signal?: AbortSignal | null): Promise<Response> {
+  log.reads.push('needs')
+  if (flags.slow) await after(8000, signal)
+  if (flags.refuse) return json({ code: 'forbidden', message: 'Not permitted', retry: 'never' }, flags.refuse)
+  return json(answerFor(flags, Date.now(), seen))
+}
+
+function markSeen(id: string): Response {
+  seen.add(id)
+  sessionStorage.setItem(SEEN_KEY, JSON.stringify([...seen]))
+  log.seen.push(id)
+  return new Response(null, { status: 204 })
+}
+
+async function takeMessage(init: RequestInit | undefined, headers: Headers): Promise<Response> {
+  const key = headers.get('idempotency-key')
+  const epoch = headers.get('x-sophia-personal-epoch')
+  log.sent.push({ key, epoch, body: JSON.stringify({ text: textOf(init?.body) }), path: '/api/v1/personal/turns' })
+  if (log.mode === 'slow') await after(2500, init?.signal)
+  if (log.mode === 'lost') throw new TypeError('Failed to fetch')
+  if (log.mode === 'refuse') return json({ code: 'invalid_request', message: 'Not accepted', retry: 'never' }, 400)
+  if (key && !log.delivered.includes(key)) log.delivered.push(key)
+  return json(receipt)
+}
+
+await import('./app.tsx')
+const inner = window.fetch.bind(window)
+const SEEN = /^\/api\/v1\/me\/needs\/([^/]+)\/seen$/
+
+/** The projects list the page makes slow or refuses (`projects-late`, `projects-fail`); null when it leaves it be. */
+function projectsRead(init: RequestInit | undefined, passOn: () => Promise<Response>): Promise<Response> | null {
+  if (fx.has('projects-fail')) {
+    return Promise.resolve(json({ code: 'dependency_unavailable', message: 'Not now', retry: 'safe_read' }, 503))
+  }
+  return fx.has('projects-late') ? after(3000, init?.signal).then(passOn) : null
+}
+
+/** What this page answers itself, or null for the app's own fixture API. */
+function serve(
+  pathname: string,
+  method: string,
+  init: RequestInit | undefined,
+  passOn: () => Promise<Response>,
+): Promise<Response> | null {
+  if (method === 'GET' && pathname === '/api/v1/me/needs') return readNeeds(init?.signal)
+  if (method === 'GET' && pathname === '/api/v1/projects') return projectsRead(init, passOn)
+  if (method !== 'POST') return null
+  if (pathname === '/api/v1/personal/turns') return takeMessage(init, new Headers(init?.headers))
+  const marked = SEEN.exec(pathname)
+  return marked ? Promise.resolve(markSeen(decodeURIComponent(marked[1] ?? ''))) : null
+}
+
+window.fetch = (input, init) => {
+  const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  const method = (init?.method ?? 'GET').toUpperCase()
+  const at = new URL(href, window.location.href)
+  log.requests.push({ method, url: at.pathname + at.search, body: typeof init?.body === 'string' ? init.body : '' })
+  const passOn = () => inner(input, init)
+  return serve(new URL(href, window.location.href).pathname, method, init, passOn) ?? passOn()
+}

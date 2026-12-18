@@ -1,0 +1,241 @@
+// Home on live needs (VP-06, first slice): the needs the service returned, as Violet cards through the surface host, one
+// leading. It renders; the words are in home-view.ts and sentence-view.ts, the order in decide/rules.ts. The places row, the Room entrance and the
+// composer are the mount's (NextHomeMount.tsx): `top` and `footer` are their places.
+import type { ProjectSummary } from '@sophia/contracts'
+import { useCallback, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
+import { useSlow } from '../../app/useSlow.ts'
+import { SophiaLight } from '../../features/light/SophiaLight.tsx'
+import { SurfaceHost } from '../surface/SurfaceHost.tsx'
+import { specsFor } from './build-spec.ts'
+import { keepLetGo, letGoKey, phase, readLetGo, storeIn } from './expired.ts'
+import type { LetGoStore } from './expired.ts'
+import { HomeNotice } from './HomeNotice.tsx'
+import {
+  listOf,
+  countWords,
+  EMPTY_LINE,
+  droppedWords,
+  goneWords,
+  SOURCE_NOTE,
+  HOME_LABEL,
+  HOME_NAME,
+  LIST_VIEW,
+  CARD_VIEW,
+  NO_PROBLEMS,
+  newWords,
+  problemsNote,
+  REFRESH_FAILED,
+  tallyProblems,
+  WAITING_LABEL,
+} from './home-view.ts'
+import type { HomeView, ProblemTally } from './home-view.ts'
+import { advance } from './home-track.ts'
+import type { Track } from './home-track.ts'
+import type { HostProblem } from '../surface/host-view.ts'
+import { handlersFor } from './handlers.ts'
+import type { Destination } from './handlers.ts'
+import type { ReadState } from './needs-read.ts'
+import { useArrange } from './use-arrange.ts'
+import { useCarousel } from './use-carousel.ts'
+import { WaitingList } from './WaitingList.tsx'
+import { toCandidates } from './to-candidates.ts'
+import type { Source } from './to-candidates.ts'
+import '../theme/violet.css'
+import '../theme/field.css'
+import '../theme/orb.css'
+import './home.css'
+
+export interface NextHomeProps {
+  state: ReadState
+  /** Whose Home this is (`accountOf`): what "let it go" keeps is kept for this account only. */
+  account: string
+  /** The last re-read failed: the cards are those read before it. */
+  refreshFailed?: boolean
+  projects: readonly ProjectSummary[]
+  source: Source
+  navigate: (destination: Destination) => void
+  /** `markNeedSeen` with the person's token applied. */
+  markSeen: (needId: string) => Promise<void>
+  onRetry: () => void
+  onStopWaiting: () => void
+  onSignIn: () => void
+  /** Where "let it go" is kept; the browser's localStorage by default. */
+  letGoStore?: LetGoStore
+  /** The places beside Home and a call that is still going: above everything, where a person looks first. */
+  top?: ReactNode
+  /** The Room entrance and the composer, docked at the foot of the page. */
+  footer?: ReactNode
+}
+
+const browserStore = (account: string): LetGoStore =>
+  storeIn(
+    {
+      getItem: (key) => localStorage.getItem(key),
+      setItem: (key, value) => localStorage.setItem(key, value),
+    },
+    letGoKey(account),
+  )
+
+type Needs = Extract<ReadState, { kind: 'ready' }>['needs']
+
+/** Everything Ready shows, worked out from the read: the view, the handlers, and what "let it go" has kept. */
+function useHome(props: NextHomeProps, needs: Needs, now: number) {
+  const store = useMemo(() => props.letGoStore ?? browserStore(props.account), [props.letGoStore, props.account])
+  const [left, setLeft] = useState<readonly string[]>([])
+  const [letGo, setLetGo] = useState<ReadonlySet<string>>(() => readLetGo(store))
+  const built = useMemo(
+    () => toCandidates(needs, props.projects, now, props.source),
+    [needs, props.projects, now, props.source],
+  )
+  const shown = useMemo(() => built.candidates.filter((c) => !left.includes(c.id)), [built, left])
+  // What the last read left (the order, the arrivals): a new read places by it, anything else keeps it as it is.
+  const [track, setTrack] = useState<Track | null>(null)
+  const { projects } = props
+  const advanced = useMemo(
+    () => advance(track, [needs, projects], { candidates: shown, dropped: built.dropped, now, letGo }),
+    [track, needs, projects, shown, built.dropped, now, letGo],
+  )
+  if (advanced.track !== track) setTrack(advanced.track)
+  const view = advanced.view
+  const { navigate, markSeen } = props
+  const handlers = useMemo(
+    () =>
+      handlersFor({
+        needs: () => needs,
+        navigate,
+        markSeen,
+        onSeen: (id) => setLeft((before) => [...before, id]),
+      }),
+    [needs, navigate, markSeen],
+  )
+  const onLetGo = useCallback((id: string) => setLetGo(keepLetGo(store, id)), [store])
+  const front = useMemo(() => [...(view.lead ? [view.lead] : []), ...view.beside], [view])
+  const specs = useMemo(
+    () => specsFor(front, view.lead?.id ?? null, phase(listOf(view), now, letGo).active),
+    [front, view, now, letGo],
+  )
+  return { view, handlers, letGo, onLetGo, front, specs }
+}
+
+/** The field of cards. It owns the arranged element, so the arrangement starts and stops with it (a list view, an empty Home). */
+function Field({ children }: { children: ReactNode }) {
+  const field = useArrange<HTMLDivElement>()
+  const row = useCarousel(field)
+  return (
+    <div ref={field} className="vh-field" data-field>
+      {children}
+      {row.count > 1 && (
+        <p className="vh-dots" aria-hidden data-dots>
+          {Array.from({ length: row.count }, (_, place) => (
+            <span key={place} className="vh-dot" data-on={place === row.front || undefined} />
+          ))}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** A quiet counter of the times the surface fell back to its plain list: codes only, never a spec's words. */
+function useProblems() {
+  const [tally, setTally] = useState<ProblemTally>(NO_PROBLEMS)
+  const onProblem = useCallback(
+    (problems: readonly HostProblem[]) => setTally((was) => tallyProblems(was, problems)),
+    [],
+  )
+  return { tally, onProblem }
+}
+
+/** The quiet notes under Home: a refresh that failed, what is not shown and why, the surface's fallback counted. */
+function Notes({ view, tally, refreshFailed }: { view: HomeView; tally: ProblemTally; refreshFailed: boolean }) {
+  return (
+    <>
+      {refreshFailed && (
+        <p className="vh-note" role="note" data-refresh-failed>
+          {REFRESH_FAILED}
+        </p>
+      )}
+      {view.dropped > 0 && (
+        <p className="vh-note" role="note">
+          {droppedWords(view.dropped)}
+        </p>
+      )}
+      {tally.times > 0 && (
+        <p className="vh-note" role="note" data-problems>
+          {problemsNote(tally)}
+        </p>
+      )}
+      {view.gone > 0 && (
+        <p className="vh-note" role="note">
+          {goneWords(view.gone)}
+        </p>
+      )}
+    </>
+  )
+}
+
+function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now: number }) {
+  const { view, handlers, letGo, onLetGo, front, specs } = useHome(props, needs, now)
+  const { tally, onProblem } = useProblems()
+  const [plain, setPlain] = useState(false)
+  const empty = front.length === 0 && view.waiting.length === 0
+  const fresh = useMemo(() => new Set(view.fresh), [view.fresh])
+  const rows = { handlers, letGo, now, onLetGo, fresh }
+  return (
+    <>
+      <button type="button" className="vh-toggle" aria-pressed={plain} onClick={() => setPlain((on) => !on)}>
+        {plain ? CARD_VIEW : LIST_VIEW}
+      </button>
+      <p className="vh-live" role="status" aria-live="polite">
+        {countWords(view)}
+        {view.fresh.length > 0 && ` ${newWords(view.fresh.length)}`}
+      </p>
+      {empty && <p className="vh-quiet">{EMPTY_LINE}</p>}
+      {!empty && plain && <WaitingList label={HOME_LABEL} candidates={listOf(view)} {...rows} open />}
+      {!empty && !plain && (
+        <>
+          <Field>
+            <SurfaceHost specs={specs} candidates={front} handlers={handlers} onProblem={onProblem} />
+          </Field>
+          <WaitingList label={WAITING_LABEL} candidates={view.waiting} {...rows} />
+        </>
+      )}
+      <Notes view={view} tally={tally} refreshFailed={props.refreshFailed === true} />
+    </>
+  )
+}
+
+export function NextHome(props: NextHomeProps) {
+  const { state } = props
+  const slow = useSlow(state.kind === 'loading')
+  const shown: ReadState = state.kind === 'loading' && slow ? { kind: 'slow' } : state
+  return (
+    <main data-next className="vh-home" aria-label={HOME_NAME}>
+      <div className="vn-light">
+        <SophiaLight mode="rest" target={null} attention={null} working={false} onPaper />
+      </div>
+      <div className="vh-page">
+        {props.top && (
+          <div className="vh-top" data-slot="top">
+            {props.top}
+          </div>
+        )}
+        {SOURCE_NOTE[props.source] !== '' && (
+          <p className="vn-note" role="note">
+            {SOURCE_NOTE[props.source]}
+          </p>
+        )}
+        {shown.kind === 'ready' ? (
+          <Ready props={props} needs={shown.needs} now={shown.now} />
+        ) : (
+          <HomeNotice state={shown} onRetry={props.onRetry} onStop={props.onStopWaiting} onSignIn={props.onSignIn} />
+        )}
+        {props.footer && (
+          <div className="vh-footer" data-slot="footer">
+            {props.footer}
+          </div>
+        )}
+      </div>
+    </main>
+  )
+}

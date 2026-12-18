@@ -1,0 +1,135 @@
+/* Sophia's light on the pilot's light ground, whatever the Studio's appearance. SophiaLight is asked to draw as on paper
+   (`onPaper`): no WebGL canvas, and the orb is CSS. theme.css styles that orb only under `:root[data-theme='light']`, which
+   a dark Studio never matches, so the same orb is written here under `[data-next]`, at rest (the pilot's light is always at
+   rest, no voice, no one attended to), with the pilot's tokens for every colour, shadow, blur and duration. Under a light
+   root theme.css's own rules, which are more specific, still decide: this sheet changes nothing there. Where it differs
+   from theme.css: the glass has no inset highlight, and its glow and the clouds' blur are fixed (a token has no variable). */
+[data-next] .light {
+  isolation: isolate;
+  background: none;
+  --gc-k: max(0.01, 3 * tan(atan2(var(--lr, min(32vmin, 300px)), 1000px)));
+  --gc-px: calc(1px / var(--gc-k));
+  --gc-voice: 0;
+  --gc-ear: 0;
+  --gc-breath: calc(var(--gc-depth) * (2 * var(--gc-b) - 1));
+  animation:
+    gc-drift var(--vn-motion-duration-orb-drift) linear infinite,
+    gc-breathe var(--vn-motion-duration-orb-breathe) var(--vn-motion-easing-orb-breathe) infinite alternate;
+}
+[data-next] .light[data-mark] {
+  --gc-op: 0;
+  animation-play-state: paused;
+}
+[data-next] .light::before,
+[data-next] .light::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  translate: var(--lx, 50vw) var(--ly, 42vh);
+  scale: calc(var(--gc-k) * min(var(--ls, 1), 1.2));
+  transform-origin: 50% 50%;
+  opacity: var(--gc-op);
+}
+/* The clouds: a square past the glass by the blur's reach, blurred, then cut to the circle. */
+[data-next] .light::before {
+  --gc-s: var(--gc-stir);
+  --gc-sx: calc(var(--gc-s) * 4.5% * cos(var(--gc-turn) * 8));
+  --gc-sy: calc(var(--gc-s) * 4.5% * sin(var(--gc-turn) * 8));
+  --gc-l: calc(var(--gc-lit) * (1 - var(--gc-forming) * 0.1));
+  --gc-lum: min(
+    1,
+    calc(
+      var(--gc-l) * (0.3 + 0.55 * var(--gc-reach)) * (0.55 + 0.45 * var(--le, 1)) * (1 + 8 * var(--gc-breath)) *
+        (1 - var(--gc-dim) * 0.5)
+    )
+  );
+  --gc-h: calc(var(--gc-heart) + 250% * var(--gc-breath));
+  width: 260px;
+  height: 260px;
+  margin: -130px;
+  clip-path: circle(98.5px);
+  filter: blur(var(--vn-blur-orb));
+  background-image:
+    radial-gradient(
+      26% 18% at calc(50% + 12% * var(--gc-reach) * cos(var(--gc-turn)) + var(--gc-sx))
+        calc(42% + 7% * var(--gc-reach) * sin(var(--gc-turn)) + var(--gc-sy)),
+      color-mix(in srgb, var(--vn-color-orb-glint) calc(var(--gc-lum) * 100%), transparent),
+      40%,
+      transparent
+    ),
+    radial-gradient(
+      16% 11% at calc(52% + 15% * var(--gc-reach) * cos(140deg - var(--gc-turn) * 2) + var(--gc-sy))
+        calc(55% + 11% * var(--gc-reach) * sin(140deg - var(--gc-turn) * 2) + var(--gc-sx)),
+      color-mix(in srgb, var(--vn-color-orb-glint) calc(var(--gc-lum) * 80%), transparent),
+      transparent
+    ),
+    radial-gradient(
+      20% 14% at calc(48% + 14% * var(--gc-reach) * cos(var(--gc-turn) * 3 + 230deg) - var(--gc-sx))
+        calc(47% + 12% * var(--gc-reach) * sin(var(--gc-turn) * 3 + 230deg) - var(--gc-sy)),
+      var(--gc-tint),
+      transparent
+    ),
+    radial-gradient(
+      24% 15% at calc(50% + 15% * var(--gc-reach) * cos(300deg - var(--gc-turn)) - var(--gc-sy))
+        calc(64% + 6% * var(--gc-reach) * sin(300deg - var(--gc-turn)) - var(--gc-sx)),
+      color-mix(in srgb, var(--vn-color-violet-text) 50%, transparent),
+      transparent
+    ),
+    conic-gradient(
+      from calc(var(--gc-turn) * -1) at 48% 52%,
+      color-mix(in srgb, var(--vn-color-orb-glint) 16%, transparent),
+      color-mix(in srgb, var(--vn-color-violet-text) 14%, transparent),
+      color-mix(in srgb, var(--vn-color-orb-glint) 10%, transparent),
+      color-mix(in srgb, var(--vn-color-violet-halo) 16%, transparent),
+      color-mix(in srgb, var(--vn-color-orb-glint) 16%, transparent)
+    ),
+    radial-gradient(
+      circle 100px at 50% 54%,
+      color-mix(in oklab, var(--vn-color-orb-heart-light) calc(var(--gc-l) * 100%), var(--vn-color-orb-heart-soft)),
+      var(--vn-color-orb-cloud) var(--gc-h),
+      var(--vn-color-orb-cloud-deep) calc(var(--gc-h) + 32%),
+      var(--vn-color-orb-cloud-darkest) 84%,
+      var(--vn-color-violet-text)
+    );
+}
+/* The glass: its glint, a soft sheen above and below, a translucent rim; a grounding shadow and her glow. */
+[data-next] .light::after {
+  width: 200px;
+  height: 200px;
+  margin: -100px;
+  border-radius: 50%;
+  background-image:
+    radial-gradient(
+      ellipse 13% 8% at 34% 24%,
+      color-mix(in srgb, var(--vn-color-orb-glint) 92%, transparent),
+      color-mix(in srgb, var(--vn-color-orb-glint) 85%, transparent) 62%,
+      transparent 86%
+    ),
+    radial-gradient(
+      ellipse 66% 38% at 46% 7%,
+      color-mix(in srgb, var(--vn-color-orb-glint) 18%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 44% 17% at 55% 88%,
+      color-mix(in srgb, var(--vn-color-orb-sheen) 50%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      closest-side,
+      transparent 44%,
+      color-mix(in srgb, var(--vn-color-violet-text) 22%, transparent) 72%,
+      color-mix(in srgb, var(--vn-color-violet-text) 66%, transparent) min(93%, 100% - 2.5 * var(--gc-px)),
+      color-mix(in srgb, var(--vn-color-orb-rim) 85%, transparent) min(98.4%, 100% - var(--gc-px)),
+      color-mix(in srgb, var(--vn-color-violet-text) 40%, transparent)
+    );
+  box-shadow: var(--vn-shadow-orb-glass);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next] .light {
+    --gc-b: 0.5;
+    animation: none;
+  }
+}
