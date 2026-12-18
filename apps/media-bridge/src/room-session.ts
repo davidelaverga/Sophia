@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { ChatCaption, ChatInput, ChatNotice, ChatReply } from '@sophia/contracts/room-chat'
+import type { ChatCaption, ChatInput, ChatNotice, ChatReply, ChatSources } from '@sophia/contracts/room-chat'
 // One room exchange on the bridge (architecture 06 §2–§12, S1-05A §6): the LiveKit room, one Gemini Live
 // connection and the API's assignment, joined by the pure ExchangeState. This module acts; ExchangeState decides.
 //
@@ -61,6 +61,7 @@ import { RESERVE_RETRY_MS, RESERVE_TIMEOUT_MS } from './qualification-ledger.ts'
 import { type Assignment, type Attribution, ExchangeState, type InputState } from './exchange-state.ts'
 import { PRESENCE_SEQUENCE_MAX, type PresenceSequence, processPresenceSequence } from './presence-sequence.ts'
 import { GuideContext } from './guide-context.ts'
+import { TurnGrounding } from './grounding.ts'
 import type { GuideVersion, MissionGuide } from './guide.ts'
 import type { ConnectLive, LiveEvents, LiveLink, LiveOptions } from './live-session.ts'
 import { type GuardStop, SessionQualification } from './qualification.ts'
@@ -79,6 +80,11 @@ export interface SessionDeps {
   model: string
   /** Sophia's pinned prebuilt voice (SOPHIA_LIVE_VOICE); absent, the model's default speaks. */
   voiceName?: string
+  /**
+   * Grounding with Google Search (SOPHIA_LIVE_SEARCH, grounding.ts): Sophia may search the web, and the pages an answer
+   * was grounded on reach its listeners as a sources card. Off by default; never under a voice qualification grant.
+   */
+  liveSearch?: boolean
   /** The checked M01 guide: its instruction is sent unchanged on every connection. */
   guide: MissionGuide
   bridgeInstanceId: string
@@ -536,6 +542,8 @@ export class RoomSession {
   private wordsAt: number | null = null
   /** The model has produced something for the current turn: audio, words or a tool call (HELD_BACK_MS). */
   private modelActed = false
+  /** The pages and queries the current model turn's answer was grounded on (grounding.ts); forgotten at its end. */
+  private grounding = new TurnGrounding()
   /**
    * Stop Speaking or a pause mid-turn: the rest of that model turn is dropped, never played later. Once the stopped
    * reply has begun (it was already speaking, or its first audio arrived in time), the fence holds until that turn
@@ -1686,6 +1694,7 @@ export class RoomSession {
       resumptionHandle: this.handle,
       ...(this.qualification ? { maxOutputTokens: this.qualification.maxOutputTokens } : {}),
       ...(deps.voiceName === undefined ? {} : { voiceName: deps.voiceName }),
+      ...(deps.liveSearch === true && !this.qualification ? { search: true } : {}),
     }
   }
 
@@ -1763,6 +1772,9 @@ export class RoomSession {
       },
       resumption: (handle) => {
         if (current() && handle) this.handle = handle
+      },
+      grounding: (metadata) => {
+        if (current()) this.grounding.add(metadata)
       },
       usage: (usage) => {
         this.deps.log('provider.usage', { totalTokens: usage.totalTokenCount })
@@ -1903,6 +1915,28 @@ export class RoomSession {
     }
   }
 
+  /**
+   * The turn Google finished was grounded on web pages: its sources card goes to whoever got the answer, a typed turn's
+   * sender alone or the members present, never with a guest in the room, never for a stopped reply. Sent once and
+   * forgotten; a card the room link cannot take is dropped, and nothing of it is logged but that it was sent.
+   */
+  private sendSources(): void {
+    const found = this.grounding.take()
+    this.grounding = new TurnGrounding()
+    const room = this.room
+    if (!found || !room?.sendChat || this.roomDown || this.people.some(isGuestLike)) return
+    const typed = this.typedTurn
+    if (!typed && (this.typedOutputUntilTurnEnd || this.fenced(this.deps.now()))) return
+    const packet: ChatSources = { kind: 'sources', id: randomUUID(), exchangeId: this.exchangeId, ...found }
+    const recipients = typed ? [typed.identity] : this.members()
+    for (const identity of recipients) {
+      room.sendChat(identity, packet).catch(() => {
+        this.deps.log('sources.delivery_unknown', { exchangeId: this.exchangeId })
+      })
+    }
+    this.deps.log('sources.sent', { exchangeId: this.exchangeId, pages: found.sources.length, to: recipients.length })
+  }
+
   /** The room link is back: the captions that ended while it was down are told so. */
   private sendCaptionEnds(): void {
     if (!this.roomDown) for (const end of this.captionEnds.splice(0)) this.sendCaption(end)
@@ -1918,6 +1952,7 @@ export class RoomSession {
       this.flushTypedTools(turn)
       return
     }
+    this.sendSources()
     this.finishTyped()
     this.typedOutputUntilTurnEnd = false
     this.typedInputEpoch = null
@@ -1959,6 +1994,7 @@ export class RoomSession {
     this.heardAt = null
     this.wordsAt = null
     this.modelActed = false
+    this.grounding = new TurnGrounding()
     this.fence = null
     this.noticeUnheard()
   }

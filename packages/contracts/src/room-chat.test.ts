@@ -111,3 +111,40 @@ describe('typed transport boundaries', () => {
     assert.ok(CAPTION_PACKET_BYTES < 12000)
   })
 })
+
+const read = (v: object) => parseChatPacket(new TextEncoder().encode(JSON.stringify(v)))
+describe('grounding sources', () => {
+  const card = {
+    kind: 'sources' as const,
+    id: '55555555-5555-4555-8555-555555555555',
+    exchangeId: input.exchangeId,
+    queries: ['weather in Milan tomorrow'],
+    sources: [
+      {
+        url: 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc',
+        title: 'Milan forecast',
+        site: 'meteo.it',
+      },
+    ],
+  }
+  it('reads bounded pages and queries, and nothing else', () => {
+    assert.deepEqual(read({ ...card, actorId: 'x', html: '<b>' }), card)
+    assert.deepEqual(read({ ...card, sources: [{ ...card.sources[0], snippet: 'more page text' }] }), card)
+  })
+  it('refuses links that are not https, empty or oversized lists and long text', () => {
+    for (const url of [
+      'javascript:alert(1)',
+      'http://example.com',
+      'data:text/html,x',
+      'not a url',
+      `https://e.com/${'x'.repeat(1000)}`,
+    ])
+      assert.equal(read({ ...card, sources: [{ ...card.sources[0], url }] }), null, url)
+    assert.equal(read({ ...card, sources: [] }), null)
+    assert.equal(read({ ...card, sources: Array(7).fill(card.sources[0]) }), null)
+    assert.equal(read({ ...card, queries: ['a', 'b', 'c', 'd', 'e'] }), null)
+    assert.equal(read({ ...card, queries: ['x'.repeat(201)] }), null)
+    assert.equal(read({ ...card, sources: [{ ...card.sources[0], title: 'x'.repeat(201) }] }), null)
+    assert.equal(read({ ...card, id: 'nope' }), null)
+  })
+})

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ChatInput, ChatNotice, ChatReply } from '@sophia/contracts/room-chat'
+import type { ChatInput, ChatNotice, ChatReply, ChatSources } from '@sophia/contracts/room-chat'
 import {
   DELIVERY_NOT_CONFIRMED,
   receiveChat,
   receiveNotice,
+  receiveSources,
   type Arrivals,
   type ChatNoticeItem,
+  type ChatSourcesItem,
   type ChatTurn,
 } from '../conversation/chat-view.ts'
 import type { RoomConnection } from './livekit-room.ts'
@@ -99,6 +101,16 @@ export async function enterCall(p: EnterPorts): Promise<void> {
   p.applyTextMode(typed)
   p.shown()
   if (!typed && p.micOnArrival() && !(await p.arrive())) await p.leaveTextMode()
+}
+
+/** What Sophia's answers were grounded on (Google Search): kept for this page only, like the captions, never stored. */
+export function useSources(arrival: Arrivals) {
+  const [sources, setSources] = useState<ChatSourcesItem[]>([])
+  const onSources = (packet: ChatSources) => {
+    const at = arrival.next()
+    setSources((list) => receiveSources(list, packet, at))
+  }
+  return { sources, onSources }
 }
 
 /**

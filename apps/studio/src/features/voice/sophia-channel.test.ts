@@ -41,6 +41,7 @@ function listening() {
     onChat: (p: ChatReply) => got.push(`chat:${p.kind}`),
     onNotice: (p: ChatNotice) => got.push(`notice:${p.taskId}`),
     onCaption: (p: ChatCaption) => got.push(`caption:${p.text}`),
+    onSources: (p) => got.push(`sources:${String(p.sources.length)}`),
     onCaptionsLost: () => got.push('lost'),
     onChange: () => undefined,
     onStatus: () => undefined,
@@ -71,7 +72,14 @@ it('each of Sophia’s packets reaches its own callback; what Studio sends itsel
   data({ kind: 'notice', id: ID, exchangeId: EXCHANGE, taskId: TASK, taskKind: 'research', resultRevision: 1 })
   data({ kind: 'input', id: ID, exchangeId: EXCHANGE, inputEpoch: 1, text: 'Typed request' })
   data({ kind: 'mode', textMode: true })
-  assert.deepEqual(got, ['caption:Synthetic words', 'chat:delta', `notice:${TASK}`])
+  data({
+    kind: 'sources',
+    id: ID,
+    exchangeId: EXCHANGE,
+    queries: [],
+    sources: [{ url: 'https://a.example', title: 'A', site: '' }],
+  })
+  assert.deepEqual(got, ['caption:Synthetic words', 'chat:delta', `notice:${TASK}`, 'sources:1'])
 })
 
 it('takes nothing from anyone else, or on another topic', () => {
