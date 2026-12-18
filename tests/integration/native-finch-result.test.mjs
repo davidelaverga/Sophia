@@ -1010,6 +1010,7 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
             assert.equal(proof.authorTermination?.stopRequested, true)
             assert.equal(proof.authorTermination.termSent, true)
             assert.equal(proof.authorTermination.unexpectedListenerAccepts, 0)
+            assert.equal(proof.authorTermination.relayFailure, null)
             assert.equal(proof.authorTermination.pid, proof.confinement.pid)
             assert.equal(proof.authorTermination.startTicks, proof.confinement.startTicks)
             assert.equal(proof.authorTermination.generation, proof.confinement.generation)

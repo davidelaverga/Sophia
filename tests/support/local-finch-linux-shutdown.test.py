@@ -1,14 +1,121 @@
-"""Exercise the local relay's real pidfd wait and escalation."""
+"""Exercise the local relay streams, PID namespace constraint and reaping."""
 
 import os
 from pathlib import Path
+import platform
 import runpy
 import select
 import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
 import unittest
 
 
-finish_author = runpy.run_path(Path(__file__).with_name("local-finch-linux.py"))["finish_author"]
+launcher = runpy.run_path(Path(__file__).with_name("local-finch-linux.py"))
+finish_author = launcher["finish_author"]
+
+
+class RelayTest(unittest.TestCase):
+    def receive(self, connection, peer, length):
+        data = bytearray()
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            ready, writable, _ = select.select([peer, *connection.readers()], connection.writers(), [], 0.1)
+            connection.transfer(ready, writable, time.monotonic())
+            if peer in ready:
+                fragment = peer.recv(65536)
+                data.extend(fragment)
+                if (length == 0 and not fragment) or (length and len(data) >= length):
+                    return bytes(data)
+        self.fail("relay did not finish transferring the designated fixture bytes")
+
+    def assert_exchange(self, connection, author, supervisor):
+        request = b"POST /v1/runtime/hello HTTP/1.1\r\nContent-Length: 3\r\n\r\nreq"
+        response = b"HTTP/1.1 403 Forbidden\r\nContent-Length: 3\r\n\r\nend"
+        try:
+            author.sendall(request)
+            self.assertEqual(self.receive(connection, supervisor, len(request)), request)
+            author.shutdown(socket.SHUT_WR)
+            self.assertEqual(self.receive(connection, supervisor, 0), b"")
+            supervisor.sendall(response)
+            self.assertEqual(self.receive(connection, author, len(response)), response)
+            supervisor.shutdown(socket.SHUT_WR)
+            self.assertEqual(self.receive(connection, author, 0), b"")
+            self.assertFalse(connection.transfer([], [], time.monotonic()))
+        finally:
+            connection.close()
+
+    def test_select_streams_forward_both_directions_and_eof(self):
+        author, front = socket.socketpair()
+        back, supervisor = socket.socketpair()
+        with author, supervisor:
+            self.assert_exchange(launcher["RelayConnection"](front, back, False), author, supervisor)
+
+    def test_write_deadline_limits_backpressure(self):
+        author, front = socket.socketpair()
+        back, supervisor = socket.socketpair()
+        with author, supervisor, front, back:
+            connection = launcher["RelayConnection"](front, back, False)
+            author.sendall(b"fixture")
+            ready, _, _ = select.select(connection.readers(), [], [], 2)
+            self.assertIn(front, ready)
+            now = time.monotonic()
+            self.assertTrue(connection.transfer(ready, [], now))
+            self.assertNotIn(front, connection.readers())
+            self.assertFalse(connection.transfer([], [], now + 2))
+
+    @unittest.skipUnless(platform.system() == "Linux", "requires the Linux fixture's Unix listener")
+    def test_private_unix_target(self):
+        with tempfile.TemporaryDirectory() as root, socket.socket(socket.AF_UNIX) as listener:
+            path = str(Path(root) / "relay.sock")
+            listener.bind(path)
+            listener.listen(1)
+            listener.settimeout(2)
+            author, front = socket.socketpair()
+            with author, front:
+                connection = launcher["connect_relay"](front, path)
+                self.assertIsNotNone(connection)
+                with listener.accept()[0] as supervisor:
+                    self.assert_exchange(connection, author, supervisor)
+
+
+def namespace_thread_control():
+    def thread():
+        worker = threading.Thread(target=lambda: None)
+        worker.start()
+        worker.join()
+
+    thread()
+    launcher["namespaces"]()
+    try:
+        thread()
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("a relay thread unexpectedly started across the PID namespace transition")
+    pid = os.fork()
+    if pid == 0:
+        try:
+            if os.getpid() != 1:
+                os._exit(1)
+            thread()
+        except RuntimeError:
+            os._exit(1)
+        os._exit(0)
+    if os.waitpid(pid, 0)[1] != 0:
+        raise RuntimeError("thread startup failed inside the author PID namespace")
+
+
+@unittest.skipUnless(platform.system() == "Linux", "Linux PID namespaces required")
+class NamespaceTest(unittest.TestCase):
+    def test_threads_before_namespace_transition_and_inside_the_author(self):
+        subprocess.run(
+            [sys.executable, "-I", "-B", __file__, "--namespace-thread-control"], check=True, timeout=15,
+        )
 
 
 @unittest.skipUnless(hasattr(os, "pidfd_open") and hasattr(signal, "pidfd_send_signal"), "Linux pidfd required")
@@ -54,4 +161,7 @@ class ShutdownTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    if sys.argv[1:] == ["--namespace-thread-control"]:
+        namespace_thread_control()
+    else:
+        unittest.main()

@@ -25,6 +25,7 @@ let boundary
 let runtime
 let preflight
 let shutdown
+let failureStage
 let directRequests = 0
 const direct = createServer((_req, reply) => {
   directRequests++
@@ -40,6 +41,36 @@ const close = (server) => {
   server.closeAllConnections()
   return closed
 }
+
+function reportedFailure(text) {
+  const launcher = text.match(/^author policy or exec refused \((\d{1,3}|None)\)$/m)
+  const relay = text.match(/^local Finch confinement refused \((\d{1,3}|None)\)$/m)
+  const loader = text.match(/error while loading shared libraries: ([\w.+-]+):/)
+  const knownLibraries = new Set([
+    'ld-linux-x86-64.so.2',
+    'libc.so.6',
+    'libdl.so.2',
+    'libgcc_s.so.1',
+    'libm.so.6',
+    'libpthread.so.0',
+    'librt.so.1',
+    'libstdc++.so.6',
+  ])
+  return {
+    launcherErrno: launcher && launcher[1] !== 'None' ? Number(launcher[1]) : null,
+    launcherRefused: !!launcher,
+    relayErrno: relay && relay[1] !== 'None' ? Number(relay[1]) : null,
+    relayRefused: !!relay,
+    dynamicLoaderError: !!loader,
+    library: knownLibraries.has(loader?.[1]) ? loader[1] : null,
+    nodeAssertion: /Assertion failed|Assertion .* failed/.test(text),
+    threadStartupError: /uv_thread_create|WorkerThreadsTaskRunner/.test(text),
+    moduleResolutionError: /ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND/.test(text),
+    accessError: /EACCES|EPERM|Permission denied|Operation not permitted/.test(text),
+    outputPresent: text.length > 0,
+  }
+}
+
 try {
   installProfile({ unit, runtimeDir: RUNTIME_DIR, layout })
   chmodSync(layout.root, 0o700)
@@ -63,7 +94,9 @@ try {
     modelCapability: randomBytes(32).toString('base64url'),
     closure,
   })
+  failureStage = 'author-attestation'
   const proof = await runtime.confinement.attestation
+  failureStage = 'relay-hello'
   await Promise.race([
     observed.promise,
     delay(60_000, undefined, { ref: false }).then(() => {
@@ -85,11 +118,23 @@ try {
         assert.equal(killed, true)
       }
       shutdown = await runtime.confinement.stopped()
+      if (!preflight)
+        console.error(
+          JSON.stringify({
+            kind: 'CF-I18 preflight startup failure',
+            stage: failureStage,
+            authorExited: shutdown.authorExited,
+            relayExit: shutdown.relayExit,
+            authorTermination: shutdown.authorTermination,
+            reported: reportedFailure(runtime.stderr()),
+          }),
+        )
       if (preflight) {
         assert.equal(shutdown.authorExited, true)
         assert.equal(shutdown.relayExit?.signal, null)
         assert.notEqual(shutdown.relayExit.code, 78)
         assert.equal(shutdown.authorTermination?.unexpectedListenerAccepts, 0)
+        assert.equal(shutdown.authorTermination.relayFailure, null)
         assert.equal(directRequests, 0)
       }
     }

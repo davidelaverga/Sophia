@@ -149,6 +149,7 @@ async function readReceipt(stream) {
 }
 
 function measuredTermination(value, identity) {
+  const failure = value?.relayFailure
   if (
     !identity ||
     value?.pid !== identity.pid ||
@@ -157,6 +158,9 @@ function measuredTermination(value, identity) {
     ![value.stopRequested, value.termSent, value.killSent].every((field) => typeof field === 'boolean') ||
     !Number.isSafeInteger(value.unexpectedListenerAccepts) ||
     value.unexpectedListenerAccepts < 0 ||
+    (failure !== null &&
+      (!['author-readiness', 'policy-receipt', 'forwarding'].includes(failure?.stage) ||
+        (failure.errno !== null && (!Number.isInteger(failure.errno) || failure.errno <= 0)))) ||
     !(
       (value.signal === null && Number.isInteger(value.exitCode) && value.exitCode >= 0 && value.exitCode <= 255) ||
       (value.exitCode === null && Number.isInteger(value.signal) && value.signal > 0 && value.signal <= 64)

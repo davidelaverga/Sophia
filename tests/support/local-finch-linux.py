@@ -12,7 +12,6 @@ import signal
 import socket
 import struct
 import sys
-import threading
 import time
 
 LIBC = ctypes.CDLL(None, use_errno=True)
@@ -255,25 +254,79 @@ def run_author(spec, abi, listener, excluded, parent_fd, read_fd, write_fd):
     os.execve(node, [spec["node"], *spec["args"]], os.environ)
 
 
-def forward(connection, unix_path, slots):
+class RelayConnection:
+    def __init__(self, client, target, connecting):
+        self.sockets = (client, target)
+        for endpoint in self.sockets:
+            endpoint.setblocking(False)
+        self.pending = [b"", b""]
+        self.write_deadline = [None, None]
+        self.read_eof = [False, False]
+        self.last_activity = time.monotonic()
+        self.connect_deadline = self.last_activity + 2 if connecting else None
+
+    def readers(self):
+        if self.connect_deadline is not None:
+            return []
+        return [s for i, s in enumerate(self.sockets) if not self.read_eof[i] and not self.pending[1 - i]]
+
+    def writers(self):
+        if self.connect_deadline is not None:
+            return [self.sockets[1]]
+        return [s for i, s in enumerate(self.sockets) if self.pending[i]]
+
+    def transfer(self, readable, writable, now):
+        if any(deadline is not None and now >= deadline
+               for deadline in [self.connect_deadline, *self.write_deadline]):
+            return False
+        if self.connect_deadline is not None:
+            if self.sockets[1] not in writable:
+                return True
+            if self.sockets[1].getsockopt(socket.SOL_SOCKET, socket.SO_ERROR):
+                return False
+            self.connect_deadline = None
+            self.last_activity = now
+        try:
+            for i, endpoint in enumerate(self.sockets):
+                if endpoint in writable and self.pending[i]:
+                    sent = endpoint.send(self.pending[i])
+                    self.pending[i] = self.pending[i][sent:]
+                    if not self.pending[i]:
+                        self.write_deadline[i] = None
+                    if sent:
+                        self.last_activity = now
+                if endpoint in readable:
+                    data = endpoint.recv(65536)
+                    self.last_activity = now
+                    if data:
+                        self.pending[1 - i] = data
+                        self.write_deadline[1 - i] = now + 2
+                    else:
+                        self.read_eof[i] = True
+                        self.sockets[1 - i].shutdown(socket.SHUT_WR)
+        except BlockingIOError:
+            pass
+        except OSError:
+            return False
+        return not all(self.read_eof) and now < self.last_activity + 30
+
+    def close(self):
+        for endpoint in self.sockets:
+            endpoint.close()
+
+
+def connect_relay(client, unix_path):
+    target = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
-        with connection, socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as target:
-            connection.settimeout(2)
-            target.settimeout(2)
-            target.connect(unix_path)
-            while True:
-                ready, _, _ = select.select([connection, target], [], [], 30)
-                if not ready:
-                    return
-                for source in ready:
-                    data = source.recv(65536)
-                    if not data:
-                        return
-                    (target if source is connection else connection).sendall(data)
+        target.setblocking(False)
+        result = target.connect_ex(unix_path)
+        if result in (0, errno.EINPROGRESS):
+            return RelayConnection(client, target, result != 0)
     except OSError:
         pass
-    finally:
-        slots.release()
+    target.close()
+    client.close()
+    return None
 
 
 def accept_control(listener):
@@ -334,6 +387,7 @@ def relay(spec, abi):
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.bind(("127.0.0.1", spec["port"]))
     listener.listen(32)
+    listener.setblocking(False)
     excluded = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     excluded.bind(("127.0.0.1", 0))
     excluded.listen(8)
@@ -364,7 +418,9 @@ def relay(spec, abi):
     status = None
     ticks = None
     unexpected = 0
-    slots = threading.BoundedSemaphore(32)
+    connections = []
+    stage = "author-readiness"
+    failure = None
     try:
         ticks = process_stat(pid)
         deadline = time.monotonic() + 15
@@ -375,6 +431,7 @@ def relay(spec, abi):
             require(time.monotonic() < deadline)
         if requested:
             return 0
+        stage = "policy-receipt"
         unexpected += extra_accepts(excluded)
         require(unexpected == 0)
         receipt = {"pid": pid, "startTicks": ticks, "landlockAbi": abi,
@@ -384,25 +441,49 @@ def relay(spec, abi):
                    "unexpectedListenerAccepts": unexpected}
         os.write(3, json.dumps(receipt).encode("ascii") + b"\n")
         os.close(3)
+        stage = "forwarding"
+        # CLONE_NEWPID affects children only. Linux refuses CLONE_THREAD from this
+        # relay because its own PID namespace differs from the one for its children.
         while not requested:
-            ready, _, _ = select.select([listener, excluded, child_fd], [], [], 0.1)
+            readers = [listener, excluded, child_fd]
+            writers = []
+            for connection in connections:
+                readers.extend(connection.readers())
+                writers.extend(connection.writers())
+            ready, writable, _ = select.select(readers, writers, [], 0.1)
             if excluded in ready:
                 unexpected += extra_accepts(excluded)
                 require(unexpected == 0)
             if child_fd in ready:
                 _, status = os.waitpid(pid, 0)
                 return os.waitstatus_to_exitcode(status)
-            if listener not in ready or requested:
-                continue
-            connection, _ = listener.accept()
-            if not slots.acquire(blocking=False):
-                connection.close()
-                continue
-            threading.Thread(target=forward, args=(connection, spec["unixPath"], slots), daemon=True).start()
+            if requested:
+                break
+            now = time.monotonic()
+            for connection in connections[:]:
+                if not connection.transfer(ready, writable, now):
+                    connections.remove(connection)
+                    connection.close()
+            if listener in ready:
+                try:
+                    client, _ = listener.accept()
+                except (BlockingIOError, ConnectionAbortedError):
+                    continue
+                if len(connections) == 32:
+                    client.close()
+                else:
+                    connection = connect_relay(client, spec["unixPath"])
+                    if connection is not None:
+                        connections.append(connection)
         return 0
+    except (OSError, RuntimeError, ValueError) as error:
+        failure = {"stage": stage, "errno": getattr(error, "errno", None)}
+        raise
     finally:
         os.close(read_fd)
         listener.close()
+        for connection in connections:
+            connection.close()
         try:
             termination = finish_author(pid, child_fd, status, requested)
             unexpected += extra_accepts(excluded)
@@ -410,6 +491,7 @@ def relay(spec, abi):
                 **termination, "pid": pid, "startTicks": ticks,
                 "generation": spec["generation"], "stopRequested": requested,
                 "unexpectedListenerAccepts": unexpected,
+                "relayFailure": failure,
             }).encode("ascii") + b"\n")
             require(unexpected == 0)
         finally:
