@@ -19,6 +19,7 @@ export function isSophia(p: Participant): boolean {
 /** Each packet to its kind's callback; what Studio itself sends (input, mode) is never taken from her. */
 export function fromSophia(packet: ChatPacket, cb: RoomCallbacks): void {
   if (packet.kind === 'notice') cb.onNotice?.(packet)
+  else if (packet.kind === 'sources') cb.onSources?.(packet)
   else if (packet.kind === 'caption') cb.onCaption?.(packet)
   else if (packet.kind !== 'input' && packet.kind !== 'mode') cb.onChat?.(packet)
 }

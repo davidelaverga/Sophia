@@ -30,6 +30,7 @@ import {
   type ChatCaption,
   type ChatInput,
   type ChatNotice,
+  type ChatSources,
   type ChatReply,
 } from '@sophia/contracts/room-chat'
 import type { RoomQualification } from '@sophia/contracts'
@@ -134,6 +135,8 @@ export interface RoomCallbacks {
   onChat?: (packet: ChatReply) => void
   /** A finished result's card, for every member present, whether they hear Sophia or read her (S6, CX-0022). */
   onNotice?: (packet: ChatNotice) => void
+  /** The pages one of Sophia's answers was grounded on (Google Search), for whoever got the answer. */
+  onSources?: (packet: ChatSources) => void
   /** A live caption of what is said aloud, for every member present (CX-0023). */
   onCaption?: (packet: ChatCaption) => void
   /** Captions under way may never get their end here: Sophia left or joined again, or this connection is reconnecting. */

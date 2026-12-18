@@ -76,6 +76,7 @@ import {
   asked,
   deliverCaption,
   deliverNotice,
+  deliverSources,
   dropCall,
   disabling,
   enabling,
@@ -258,6 +259,8 @@ interface Fixture {
   reviseLive: () => void
   /** A finished research result is told in the chat, as the bridge tells a member. */
   notice: () => void
+  /** Sophia answered from the web: the pages her answer was grounded on reach the chat (synthetic, Google Search). */
+  sources: () => void
   /**
    * The same task's result is revised: the report's second version is published, the task's record names it, and its
    * notice (revision 2) reaches the chat (CX-0022).
@@ -1368,6 +1371,17 @@ window.fixture = {
     deliverNotice(revisedNotice)
   },
   noticeBrief: () => deliverNotice(briefNotice),
+  sources: () =>
+    deliverSources({
+      kind: 'sources',
+      id: '00000000-0000-4000-8000-0000000000d1',
+      exchangeId: researchNotice.exchangeId,
+      queries: ['synthetic weather Milan tomorrow'],
+      sources: [
+        { url: 'https://example.com/forecast', title: 'Synthetic forecast page', site: 'example.com' },
+        { url: 'https://example.org/weather', title: 'example.org', site: 'example.org' },
+      ],
+    }),
   designPublished: () => {
     project.designing = false
     project.designed = true

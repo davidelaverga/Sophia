@@ -1,7 +1,7 @@
 // The typed chat's pure rules: how replies fold into turns, what the foot of the chat offers, and what its status
 // line says. React only renders them.
 import type { SophiaPresence } from '@sophia/contracts'
-import type { ChatNotice, ChatReply } from '@sophia/contracts/room-chat'
+import type { ChatNotice, ChatReply, ChatSource, ChatSources } from '@sophia/contracts/room-chat'
 import type { CaptionTurn } from './captions.ts'
 
 /**
@@ -128,10 +128,35 @@ export function noticeOpenRequest(
   return { artifactId, versionId: file.artifactVersionId, format: file.format }
 }
 
+/**
+ * The web pages one of Sophia's answers was grounded on (Google Search), and what she searched for: Google gives the
+ * titles, so they are shown as plain text, and only https links are opened (the contract's parser checks both).
+ */
+export interface ChatSourcesItem {
+  id: string
+  queries: string[]
+  sources: ChatSource[]
+  /** Its place in the chat (Arrivals). */
+  at: number
+}
+
+const KEPT_SOURCES = 20
+
+/** A card delivered twice (the same id) is kept once; the oldest go first past KEPT_SOURCES. */
+export function receiveSources(list: ChatSourcesItem[], packet: ChatSources, at: number): ChatSourcesItem[] {
+  if (list.some((s) => s.id === packet.id)) return list
+  const { id, queries, sources } = packet
+  return [...list.slice(-(KEPT_SOURCES - 1)), { id, queries, sources, at }]
+}
+
+/** Google's own results page for a query Sophia searched, as its grounding terms ask a search suggestion to open. */
+export const searchLink = (query: string): string => `https://www.google.com/search?q=${encodeURIComponent(query)}`
+
 export type ChatEntryItem =
   | { type: 'turn'; turn: ChatTurn }
   | { type: 'notice'; notice: ChatNoticeItem }
   | { type: 'caption'; caption: CaptionTurn }
+  | { type: 'sources'; sources: ChatSourcesItem }
 
 /**
  * When one of the call's lines came, by the clock, its place in time among the discussion (chat-one-timeline.md): a
@@ -139,6 +164,7 @@ export type ChatEntryItem =
  */
 export function entryAt(entry: ChatEntryItem, timeOf: (at: number) => number): number {
   if (entry.type === 'turn') return entry.turn.sentAt
+  if (entry.type === 'sources') return timeOf(entry.sources.at)
   return timeOf(entry.type === 'notice' ? entry.notice.at : entry.caption.at)
 }
 
@@ -147,11 +173,13 @@ export function chatTimeline(
   turns: readonly ChatTurn[],
   notices: readonly ChatNoticeItem[],
   captions: readonly CaptionTurn[] = [],
+  sources: readonly ChatSourcesItem[] = [],
 ): ChatEntryItem[] {
   const entries: Array<{ at: number; entry: ChatEntryItem }> = [
     ...turns.map((turn) => ({ at: turn.at, entry: { type: 'turn' as const, turn } })),
     ...notices.map((notice) => ({ at: notice.at, entry: { type: 'notice' as const, notice } })),
     ...captions.map((caption) => ({ at: caption.at, entry: { type: 'caption' as const, caption } })),
+    ...sources.map((s) => ({ at: s.at, entry: { type: 'sources' as const, sources: s } })),
   ]
   return entries.toSorted((a, b) => a.at - b.at).map((e) => e.entry)
 }

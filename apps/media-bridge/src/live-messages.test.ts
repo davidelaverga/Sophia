@@ -19,6 +19,7 @@ function recorder(): { calls: string[]; h: LiveHandlers } {
     goAway: (t) => calls.push(`goAway:${t ?? ''}`),
     resumption: (handle, ok) => calls.push(`resume:${handle ?? 'none'}:${String(ok)}`),
     usage: (u) => calls.push(`usage:${u.totalTokenCount ?? 0}`),
+    grounding: (g) => calls.push(`grounding:${(g.groundingChunks ?? []).length}`),
   }
   return { calls, h }
 }
@@ -75,5 +76,23 @@ describe('Gemini Live message dispatch', () => {
     dispatchServerMessage(msg, h)
     dispatchServerMessage(Object.assign(new LiveServerMessage(), { serverContent: { inputTranscription: {} } }), h)
     assert.deepEqual(calls, ['in::true', 'out::true'])
+  })
+})
+
+describe('grounding metadata (Google Search)', () => {
+  it('reaches its handler after the turn’s words and before its end', () => {
+    const { calls, h } = recorder()
+    const msg = Object.assign(new LiveServerMessage(), {
+      serverContent: {
+        outputTranscription: { text: 'tomorrow' },
+        groundingMetadata: {
+          webSearchQueries: ['milan weather'],
+          groundingChunks: [{ web: { uri: 'https://a.example' } }],
+        },
+        turnComplete: true,
+      },
+    })
+    dispatchServerMessage(msg, h)
+    assert.deepEqual(calls, ['out:tomorrow:false', 'grounding:1', 'turnComplete'])
   })
 })

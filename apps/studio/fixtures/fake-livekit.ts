@@ -231,6 +231,11 @@ export function deliverNotice(packet: Parameters<NonNullable<RoomCallbacks['onNo
   fromSophia(packet)
 }
 
+/** The pages one of Sophia's answers was grounded on reach this member, as the bridge sends them (Google Search). */
+export function deliverSources(packet: Parameters<NonNullable<RoomCallbacks['onSources']>>[0]): void {
+  fromSophia(packet)
+}
+
 /** A live caption of what is said aloud reaches this member, as the bridge sends one (CX-0023). */
 export function deliverCaption(packet: Parameters<NonNullable<RoomCallbacks['onCaption']>>[0]): void {
   fromSophia(packet)

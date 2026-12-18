@@ -16,6 +16,10 @@
 //                               is said aloud (CX-0023); unset, on, true, 1 or yes, they are on. Any other value is
 //                               read as off and logged (`bridge.setting_not_understood`). Off, words only cut a
 //                               reply, as before. `bridge.start` shows the effective `liveCaptions`
+//   SOPHIA_LIVE_SEARCH          `on` (or true, 1, yes) lets Sophia ground answers with Google Search, billed per
+//                               search past the free allowance; members get the pages as a sources card. Unset or off,
+//                               its default, the setup names no search tool. Never under a voice qualification grant.
+//                               Any other value is read as off and logged (`bridge.setting_not_understood`)
 //   SOPHIA_VOICE_EVIDENCE       `on` records voice qualification receipts (A45) for an exchange whose assignment names
 //                               a grant, while its principal holds the floor, and holds such an exchange to the grant's
 //                               bound, reserved on the API (qualification.ts). `off` or unset, its default: nothing of
@@ -33,6 +37,7 @@ import { hostname } from 'node:os'
 import { MediaBridge } from './bridge.ts'
 import { GUIDE_DIR, guideIdentity, guideVersionOf, loadMissionGuide } from './guide.ts'
 import { liveCaptionsSetting } from './captions.ts'
+import { liveSearchSetting } from './grounding.ts'
 import { connectGeminiLive } from './live-session.ts'
 import { commitOf, voiceEvidenceSetting } from './qualification.ts'
 import { connectRehearsal, REHEARSAL_BANNER } from './rehearsal.ts'
@@ -65,6 +70,18 @@ if (!captions.understood) {
   )
 }
 
+const search = liveSearchSetting(process.env.SOPHIA_LIVE_SEARCH)
+if (!search.understood) {
+  console.log(
+    JSON.stringify({
+      at: new Date().toISOString(),
+      event: 'bridge.setting_not_understood',
+      name: 'SOPHIA_LIVE_SEARCH',
+      readAs: 'off',
+    }),
+  )
+}
+
 // Voice qualification evidence: off unless on, and a value that is neither stops the start (it throws here).
 const voiceEvidence = voiceEvidenceSetting(process.env.SOPHIA_VOICE_EVIDENCE)
 
@@ -83,6 +100,7 @@ const bridge = new MediaBridge({
   guide,
   bridgeInstanceId: instance,
   liveCaptions: captions.on,
+  liveSearch: search.on,
   voiceEvidence,
   bridgeCommit: commitOf(process.env.RENDER_GIT_COMMIT),
   now: Date.now,
@@ -105,6 +123,7 @@ console.log(
     model,
     voice: voiceName ?? 'model default',
     liveCaptions: captions.on,
+    liveSearch: search.on,
     voiceEvidence,
     ...(rehearse ? { banner: REHEARSAL_BANNER } : {}),
   }),
