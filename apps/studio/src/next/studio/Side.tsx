@@ -1,13 +1,12 @@
 // The column beside the stage (VP-08): Sophia first, then the brief, the comments with what she proposes among them,
 // and the words for her. The stage is the version's; this column is where the person and Sophia work on it.
-import type { LightMode } from '../../features/light/engine.ts'
+import type { ReactNode } from 'react'
 import { CommentForm, CommentsHead, PinList, Regenerate, type Draft } from './Comments.tsx'
-import { Proposed } from './coop/Offer.tsx'
+import { Proposed, type ProposedProps } from './coop/Offer.tsx'
 import { Presence } from './coop/Presence.tsx'
-import type { Held } from './coop/proposal.ts'
 import type { CoopState } from './coop/use-coop.ts'
 import { sophiaLine } from './coop/words.ts'
-import { elementName, type ElementBox } from './elements.ts'
+import type { ElementBox } from './elements.ts'
 import type { Numbered } from './pins.ts'
 import type { Loop } from './source.ts'
 import { Tell } from './Tell.tsx'
@@ -28,8 +27,12 @@ interface Props {
   comment: ReturnType<typeof useComment>
   coop: CoopState
   names: { label: string; next: string; made: string | null }
-  /** Why what Sophia proposes cannot be pinned now, or null. */
-  held: Held | null
+  /** What Sophia proposes, while she proposes it, with why it cannot be pinned now. */
+  hers: ProposedProps | null
+  /** A session is live: the stage has the design alone, and this column stands back until it ends. */
+  live: boolean
+  /** What is open of her activity, where no session is live: it leads the column. */
+  top: ReactNode
   regen: ReturnType<typeof useRegenerate>
   result: string | null
   kept: boolean
@@ -37,25 +40,15 @@ interface Props {
   count: number
   onDraft: (draft: Draft | null) => void
   onPin: () => void
-  onConfirm: () => void
   onAsk: () => void
-}
-
-/** Her light's mode from what she is doing: at work while she edits, speaking just after a line, listening between. */
-function modeOf(coop: CoopState): LightMode {
-  if (coop.session.phase !== 'live') return 'rest'
-  if (coop.edit.kind === 'editing') return 'work'
-  return coop.session.quietMs < 4000 && coop.caption ? 'speak' : 'listen'
 }
 
 /** The room's own way back to its people: its Converse tab, pressed as the person would. */
 const toRoom = () => document.getElementById('lens-converse')?.click()
 
 export function Side(props: Props) {
-  const { coop, names, boxes, all, count, regen } = props
-  const live = coop.session.phase === 'live' || coop.session.phase === 'paused'
+  const { coop, names, boxes, all, count, regen, live } = props
   const line = sophiaLine({ ...names, edit: coop.edit, asking: regen.asking, count, live })
-  const { proposal } = coop
   // What opening the chat (a page load) would lose, said instead of lost.
   const busy = tellHeld({
     saving: props.comment.sending,
@@ -63,23 +56,13 @@ export function Side(props: Props) {
     asking: regen.asking,
     unpinned: (props.draft?.words.trim() ?? '') !== '',
     live: live || coop.edit.kind === 'editing',
-    proposed: proposal !== null,
+    proposed: coop.proposal !== null,
   })
   return (
-    <aside className="vt-side" aria-label="Sophia, brief and comments">
-      <Presence coop={coop} line={line} mode={modeOf(coop)} inCall={props.inCall} onRoom={toRoom}>
-        {proposal && (
-          <Proposed
-            proposal={proposal}
-            index={all.length + 1}
-            element={elementName(boxes, proposal.elementId)}
-            label={props.labelFor(proposal.versionId) ?? 'a version no longer here'}
-            held={props.held}
-            sending={props.comment.sending}
-            onConfirm={props.onConfirm}
-            onDismiss={coop.dismiss}
-          />
-        )}
+    <aside className="vt-side" aria-label="Sophia, brief and comments" hidden={live}>
+      {props.top}
+      <Presence coop={coop} line={line} away={live} inCall={props.inCall} onRoom={toRoom}>
+        {props.hers && !live && <Proposed {...props.hers} />}
       </Presence>
       <section className="vt-card">
         <h2 className="vt-head">Brief</h2>

@@ -1,7 +1,8 @@
 // Sophia on the pilot's Build stage and working live with her (VP-08, the cooperation candidate), in the signed-in app
 // on its fixture page. SIMULATED throughout: the session is a recording (fixtures/next-studio-data.ts) stepped by the
-// page's clock, no voice model runs, no microphone is asked for and no call is joined.
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+// page's clock, no voice model runs, no microphone is asked for and no call is joined. While a session is live the
+// stage is in focus: the design alone, Sophia at its foot with the last turn, her work as one small element.
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { OFF, ON, PROJECT, signedIn } from './support.ts'
 
 const SESSION = '00000000-0000-4000-8000-0000000008a0'
@@ -10,7 +11,23 @@ const loop = (page: Page) => page.getByRole('region', { name: 'Build: versions a
 const sophia = (page: Page) => loop(page).getByRole('region', { name: 'Sophia', exact: true })
 const viewing = (page: Page) => loop(page).locator('[data-viewing]')
 const pill = (page: Page) => sophia(page).getByRole('button', { name: 'Work live with Sophia' })
-const live = (page: Page) => sophia(page).locator('[data-coop-live]')
+/** Sophia while a session is live: the bar at the foot of the stage. */
+const live = (page: Page) => loop(page).locator('[data-coop-live]')
+/** The column beside the stage: it stands back while a session is live. */
+const side = (page: Page) => loop(page).locator('.vt-side')
+const frame = (page: Page) => loop(page).locator('figure[data-version]').last()
+const turn = (page: Page) => live(page).locator('[data-turn]')
+const voice = (page: Page) => live(page).locator('[data-voice]')
+const step = (page: Page) => strip(page).locator('[data-step]')
+const pending = (page: Page) => loop(page).locator('[data-pin-pending]')
+const talkCard = (page: Page) => loop(page).getByRole('region', { name: 'Conversation', exact: true })
+const activityCard = (page: Page) => loop(page).getByRole('region', { name: 'Sophia’s activity' })
+/** The column the cards open in: on a phone, the sheet they scroll in. */
+const sheetOf = (page: Page) => loop(page).locator('.vl-side')
+const showTalk = (page: Page) => live(page).getByRole('button', { name: 'Show the conversation' })
+const showActivity = (page: Page) => loop(page).getByRole('button', { name: 'Show Sophia’s activity' })
+/** No price is this page's to name: not a figure, not a currency, not who pays. */
+const PRICE = /[$€£]|a minute|per minute|pays|so far/
 const proposal = (page: Page) => loop(page).locator('[data-proposal]')
 const pins = (page: Page) => loop(page).locator('.vt-pin')
 const strip = (page: Page) => loop(page).locator('[data-edit]')
@@ -82,6 +99,12 @@ async function studioLog(page: Page): Promise<{ asked: number; edits: number }> 
 const line = (page: Page) => sophia(page).locator('[data-sophia-line]')
 const caption = (page: Page) => live(page).locator('[data-caption]')
 const light = (page: Page) => sophia(page).locator('.light')
+/** A box on the page, which must be there. */
+async function box(part: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  const found = await part.boundingBox()
+  if (!found) throw new Error('nothing is drawn there')
+  return found
+}
 const versions = (page: Page) => loop(page).getByRole('group', { name: 'Versions' })
 /** She proposes her pin and the person confirms it: the comment her edit is made from. */
 async function pinHers(page: Page): Promise<void> {
@@ -131,25 +154,140 @@ test('the press says only that live mode uses credit faster, with no price, befo
   expect(await studioLog(page)).toEqual({ asked: 0, edits: 0 })
 })
 
-test('a session says it is simulated, shows what she says and the clock, and no price; no microphone is asked for and no call is joined', async ({
+test('Start puts the design in focus: the column stands back, the frame is alone and centred, and Sophia is at the foot of the stage over the dock', async ({
+  context,
+}) => {
+  const page = await open(context)
+  await expect(side(page)).toBeVisible()
+  const before = await box(frame(page))
+  await start(page)
+  await expect(side(page)).toBeHidden()
+  await expect(loop(page).getByRole('heading', { name: 'Brief' })).toBeHidden()
+  await expect(loop(page).getByRole('region', { name: 'Tell Sophia' })).toBeHidden()
+  // The frame keeps its name and checksum, and the bar its line: what is on screen is still said.
+  await expect(frame(page)).toHaveAttribute('data-version', 'B2')
+  await expect(frame(page).locator('figcaption')).toContainText('Viewing')
+  await expect(frame(page).locator('figcaption')).toContainText('checksum')
+  await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
+  await expect(async () => {
+    const [whole, design, bar, dock] = await Promise.all([
+      box(loop(page)),
+      box(frame(page)),
+      box(live(page)),
+      box(page.locator('.dock').first()),
+    ])
+    // Alone and centred in the loop's width, and no smaller than it was beside the column.
+    expect(Math.abs(design.x + design.width / 2 - (whole.x + whole.width / 2))).toBeLessThan(2)
+    expect(design.width).toBeGreaterThanOrEqual(before.width)
+    // Sophia under the design, centred, and clear of the room's dock.
+    expect(bar.y).toBeGreaterThanOrEqual(design.y + design.height)
+    expect(Math.abs(bar.x + bar.width / 2 - (whole.x + whole.width / 2))).toBeLessThan(2)
+    expect(bar.y + bar.height).toBeLessThan(dock.y)
+  }).toPass()
+  // Her light is on the stage, with the session beside it: simulated, the time alone, Pause and End.
+  await expect(live(page).locator('.light')).toBeVisible()
+  await expect(live(page).locator('[data-clock]')).toHaveText(/^0:0\d$/)
+  await expect(live(page).getByRole('button', { name: 'Pause' })).toBeVisible()
+  await expect(live(page).getByRole('button', { name: 'End' })).toBeVisible()
+})
+
+test('of the talk the stage shows exactly one turn, hers or the person’s, and a new one takes its place', async ({
+  context,
+}) => {
+  const page = await open(context)
+  await start(page)
+  await expect(turn(page)).toHaveCount(1)
+  await expect(turn(page)).toHaveText('Sophia is listening.')
+  await expect(voice(page)).toHaveAttribute('data-voice', 'listen')
+  await page.clock.fastForward(1_500)
+  await expect(turn(page)).toHaveAttribute('data-who', 'sophia')
+  await expect(turn(page)).toContainText('I can see B2 and your comments. Tell me what you would change.')
+  await expect(voice(page)).toHaveAttribute('data-voice', 'speak')
+  // What the person says in the recording is a turn too, and says it is simulated.
+  await page.clock.fastForward(2_500)
+  await expect(turn(page)).toHaveCount(1)
+  await expect(turn(page)).toHaveAttribute('data-who', 'you')
+  await expect(turn(page)).toContainText('You · simulated')
+  await expect(turn(page)).toContainText('The note should be required before anyone can send.')
+  await expect(turn(page)).not.toContainText('I can see B2')
+  await expect(voice(page)).toHaveAttribute('data-voice', 'think')
+  await page.clock.fastForward(2_500)
+  await expect(turn(page)).toHaveCount(1)
+  await expect(turn(page)).toHaveAttribute('data-who', 'sophia')
+  await expect(turn(page)).toContainText('You said the note should be required. Pin it here?')
+  await expect(turn(page)).not.toContainText('before anyone can send')
+  // Read out once as it changes, and the clock beside it is not in what is read.
+  await expect(caption(page)).toHaveAttribute('aria-live', 'polite')
+  await expect(caption(page).locator('[data-clock]')).toHaveCount(0)
+})
+
+test('the expand control opens the whole conversation as a card beside the design; closing it, or Esc, returns to the last turn and never ends the session', async ({
+  context,
+}) => {
+  const page = await open(context)
+  await start(page)
+  await page.clock.fastForward(6_500)
+  const alone = await box(frame(page))
+  await expect(showTalk(page)).toHaveAttribute('aria-expanded', 'false')
+  await showTalk(page).click()
+  await expect(talkCard(page)).toBeVisible()
+  await expect(talkCard(page).getByRole('heading', { name: 'Conversation' })).toBeFocused()
+  await expect(talkCard(page)).toContainText('Simulated')
+  await expect(talkCard(page).locator('.vl-said-turn')).toHaveCount(3)
+  await expect(talkCard(page)).toContainText('I can see B2 and your comments. Tell me what you would change.')
+  await expect(talkCard(page)).toContainText('The note should be required before anyone can send.')
+  await expect(talkCard(page)).toContainText('You said the note should be required. Pin it here?')
+  await expect(talkCard(page)).toContainText('microphone is not asked for')
+  // The talk is in the card now: the stage does not show a turn of it twice, and her proposal stands with it.
+  await expect(turn(page)).toHaveCount(0)
+  await expect(proposal(page)).toHaveCount(1)
+  await expect(talkCard(page).locator('[data-proposal]')).toBeVisible()
+  await expect(async () => {
+    const [design, card] = await Promise.all([box(frame(page)), box(talkCard(page))])
+    // Beside the design, where the column was: the frame makes room and nothing lies over it.
+    expect(card.x).toBeGreaterThanOrEqual(design.x + design.width)
+    expect(design.x).toBeLessThan(alone.x)
+  }).toPass()
+  // A new turn joins the card.
+  await page.clock.fastForward(6_500)
+  await expect(talkCard(page).locator('.vl-said-turn')).toHaveCount(4)
+  // Esc closes the card and nothing else: the session is still live, and the keyboard is back on what opened it.
+  await page.keyboard.press('Escape')
+  await expect(talkCard(page)).toHaveCount(0)
+  await expect(live(page)).toBeVisible()
+  await expect(live(page)).toContainText('Live with Sophia')
+  await expect(showTalk(page)).toBeFocused()
+  await expect(turn(page)).toHaveCount(1)
+  await expect(turn(page)).toContainText('Pin a comment when you want a version made from it')
+  // And by its own control.
+  await showTalk(page).click()
+  await talkCard(page).getByRole('button', { name: 'Show only the last turn' }).click()
+  await expect(talkCard(page)).toHaveCount(0)
+  await expect(showTalk(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(live(page)).toBeVisible()
+})
+
+test('a session says it is simulated, shows what she says and the time, and no price; no microphone is asked for and no call is joined', async ({
   context,
 }) => {
   const page = await open(context)
   const before = await written(page)
   await start(page)
   await expect(live(page).locator('.vc-state')).toBeFocused()
+  await expect(live(page).locator('.vc-state')).toHaveText('Live with Sophia')
   await expect(live(page)).toContainText('Simulated')
-  await expect(live(page).locator('[data-mic]')).toContainText('microphone is not asked for')
+  await expect(live(page).locator('[data-mic]')).toHaveText('Microphone not used')
   await page.clock.fastForward(1_500)
-  await expect(caption(page)).toHaveText('I can see B2 and your comments. Tell me what you would change.')
+  await expect(caption(page)).toContainText('I can see B2 and your comments. Tell me what you would change.')
   await expect(caption(page)).toHaveAttribute('aria-live', 'polite')
-  await expect(live(page).locator('[data-clock]')).toHaveText(/^0:0\d of 20:00$/)
-  await expect(sophia(page)).not.toContainText(/[$€£]|so far/)
-  await expect(line(page)).toHaveText('Sophia is with you · B2 on screen')
+  // The time alone: no budget counted down, no price beside it.
+  await expect(live(page).locator('[data-clock]')).toHaveText(/^0:0\d$/)
+  await expect(loop(page)).not.toContainText(PRICE)
   // Past every beat of the recording, the moment of her edit and of its version included: with nothing confirmed the
   // session has written nothing anywhere, asked for no version and read none, and asked for no microphone.
   await page.clock.fastForward(28_500)
-  await expect(live(page).locator('[data-clock]')).toHaveText(/^0:3[0-5] of 20:00/)
+  await expect(live(page).locator('[data-clock]')).toHaveText(/^0:3[0-5]$/)
   expect(await written(page)).toEqual(before)
   expect(await studioLog(page)).toEqual({ asked: 0, edits: 0 })
   expect(await micAsked(page)).toBe('[]')
@@ -158,20 +296,39 @@ test('a session says it is simulated, shows what she says and the clock, and no 
   await expect(page.getByRole('button', { name: 'Microphone' })).toHaveCount(0)
 })
 
-test('a pin she proposes is not a pin until confirmed, and a dismissal leaves none', async ({ context }) => {
+test('a pin she proposes is drawn dashed where it would go and is not a pin until confirmed; a dismissal leaves none', async ({
+  context,
+}) => {
   const page = await open(context)
   const before = await written(page)
   await start(page)
   await page.clock.fastForward(6_500)
+  // Her last turn, with the yes and the no attached to it.
+  await expect(turn(page)).toContainText('You said the note should be required. Pin it here?')
+  await expect(live(page).locator('[data-proposal]')).toBeVisible()
   await expect(proposal(page)).toContainText('Make the note required')
-  await expect(proposal(page)).toContainText('It is not pinned until you confirm')
+  await expect(proposal(page)).toContainText('Note field')
+  await expect(proposal(page)).toContainText('Not pinned yet')
+  // On the frame: a pending marker at the element, with the number the pin would have. It is not a pin.
+  await expect(pending(page)).toHaveCount(1)
+  await expect(pending(page)).toBeVisible()
+  await expect(pending(page)).toHaveAttribute('data-pin-pending', '1')
+  await expect(async () => {
+    const [mark, design] = await Promise.all([box(pending(page)), box(frame(page))])
+    expect(mark.x).toBeGreaterThan(design.x)
+    expect(mark.y).toBeGreaterThan(design.y)
+    expect(mark.x + mark.width).toBeLessThan(design.x + design.width)
+    expect(mark.y + mark.height).toBeLessThan(design.y + design.height)
+  }).toPass()
   await expect(pins(page)).toHaveCount(0)
   await expect(loop(page).locator('.vt-mark')).toHaveCount(0)
   // Proposing saved nothing: no comment went to the service for it.
   expect(await written(page)).toEqual(before)
   await proposal(page).getByRole('button', { name: 'Dismiss' }).click()
   await expect(proposal(page)).toHaveCount(0)
+  await expect(pending(page)).toHaveCount(0)
   await expect(pins(page)).toHaveCount(0)
+  await expect(loop(page).locator('.vt-mark')).toHaveCount(0)
   expect(await written(page)).toEqual(before)
 })
 
@@ -183,15 +340,21 @@ test('confirmed, her proposal is the person’s pin on that render; on another v
   await page.clock.fastForward(6_500)
   await versions(page).getByRole('button', { name: 'B1' }).click()
   await expect(proposal(page)).toContainText('Go back to B2 to pin it')
+  // On a render it was not made about, no pending marker is drawn.
+  await expect(pending(page)).toHaveCount(0)
   await expect(proposal(page).getByRole('button', { name: 'Pin it' })).toHaveAttribute('aria-disabled', 'true')
   await proposal(page).getByRole('button', { name: 'Pin it' }).click({ force: true })
   await expect(pins(page)).toHaveCount(0)
   await versions(page).getByRole('button', { name: 'B2' }).click()
+  await expect(pending(page)).toHaveCount(1)
   await proposal(page).getByRole('button', { name: 'Pin it' }).click()
   await expect(pins(page)).toHaveCount(1)
   await expect(pins(page).first()).toContainText('Make the note required')
   await expect(pins(page).first()).toContainText('Pinned to Note field')
   await expect(proposal(page)).toHaveCount(0)
+  // The dashed marker gave way to the pin's own.
+  await expect(pending(page)).toHaveCount(0)
+  await expect(loop(page).locator('.vt-mark[data-pin="1"]')).toBeVisible()
 })
 
 test('where the render’s element map cannot be read, her proposal says that, not to go to another version', async ({
@@ -202,29 +365,57 @@ test('where the render’s element map cannot be read, her proposal says that, n
   await page.clock.fastForward(6_500)
   await expect(proposal(page)).toContainText('element map does not have that element now')
   await expect(proposal(page)).not.toContainText('Go back to')
+  await expect(pending(page)).toHaveCount(0)
   await expect(proposal(page).getByRole('button', { name: 'Pin it' })).toHaveAttribute('aria-disabled', 'true')
 })
 
-test('a version she makes in the background is offered, never shown by arriving; the approved one stays', async ({
-  context,
+test('while she edits, one small element on the frame shows only her latest step, each in the place of the last; her version is offered inside it and never shown by arriving', async ({
+  browser,
 }) => {
+  // On a desktop its place is the frame's top edge: a smaller window gives it a row of its own over the frame.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const page = await open(context, 'approved-b1', 'You are viewing B1 · approved: B1')
   await start(page)
   await pinHers(page)
   const before = await written(page)
-  await page.clock.fastForward(6_000)
+  await page.clock.fastForward(6_500)
   await expect(strip(page)).toHaveAttribute('data-edit', 'editing')
-  await expect(strip(page)).toContainText('Sophia is editing · B3 on the way. B1 stays on screen.')
-  await expect(line(page)).toHaveText('Sophia is making B3 from 1 comment')
-  await expect(light(page)).toHaveAttribute('data-mode', 'work')
+  await expect(strip(page)).toHaveAttribute('role', 'status')
+  await expect(strip(page)).toContainText('Simulated')
+  await expect(step(page)).toHaveCount(1)
+  await expect(step(page)).toHaveText('Reading your comment on the note')
+  await expect(voice(page)).toHaveAttribute('data-voice', 'work')
   await expect(caption(page)).toContainText('I am making a version with the note required')
-  await page.clock.fastForward(12_000)
+  // Small, and on the frame's top edge: not a strip across the stage, and never over the version's page.
+  await expect(async () => {
+    const [chip, design, view] = await Promise.all([
+      box(strip(page)),
+      box(frame(page)),
+      box(frame(page).locator('.vt-view')),
+    ])
+    expect(chip.width).toBeLessThan(design.width * 0.6)
+    expect(Math.abs(chip.y - design.y)).toBeLessThan(24)
+    expect(chip.y + chip.height).toBeLessThanOrEqual(view.y)
+    expect(Math.abs(chip.x + chip.width / 2 - (design.x + design.width / 2))).toBeLessThan(2)
+  }).toPass()
+  await page.clock.fastForward(3_500)
+  await expect(step(page)).toHaveCount(1)
+  await expect(step(page)).toHaveText('Making the note required')
+  await expect(strip(page)).not.toContainText('Reading your comment')
+  await page.clock.fastForward(4_000)
+  await expect(step(page)).toHaveText('Checking the form still sends')
+  await expect(strip(page)).not.toContainText('Making the note required')
+  await page.clock.fastForward(4_000)
   await expect(strip(page)).toHaveAttribute('data-edit', 'ready')
   await expect(strip(page)).toContainText('Simulated')
-  await expect(strip(page)).toContainText('B3 is ready. B1 is still the one on screen.')
+  await expect(step(page)).toHaveText('B3 is ready')
+  await expect(strip(page).getByRole('button', { name: 'Compare' })).toBeVisible()
+  await expect(strip(page).getByRole('button', { name: 'View B3' })).toBeVisible()
   await expect(caption(page)).toContainText('B3 is ready when you want it')
+  // Offered, not shown: what is on screen and what is approved are what they were.
   await expect(viewing(page)).toHaveText('You are viewing B1 · approved: B1')
   await expect(loop(page).locator('figure[data-version]')).toHaveCount(1)
+  await expect(frame(page)).toHaveAttribute('data-version', 'B1')
   // Her edit asked for no version under a key and wrote nothing: its version was read, once.
   expect(await written(page)).toEqual(before)
   expect(await studioLog(page)).toEqual({ asked: 0, edits: 1 })
@@ -232,24 +423,81 @@ test('a version she makes in the background is offered, never shown by arriving;
   await expect(loop(page).locator('figure[data-version="B3"]')).toContainText('Compared')
   await expect(viewing(page)).toHaveText('You are viewing B1 · approved: B1')
   await expect(strip(page)).toHaveCount(0)
+  await context.close()
+})
+
+test('her element expands to a card with everything she did and when; collapsed, it is the small element again', async ({
+  context,
+}) => {
+  const page = await open(context)
+  await start(page)
+  await pinHers(page)
+  await page.clock.fastForward(10_000)
+  await expect(step(page)).toHaveText('Making the note required')
+  await showActivity(page).click()
+  await expect(activityCard(page)).toBeVisible()
+  await expect(activityCard(page).getByRole('heading')).toBeFocused()
+  await expect(activityCard(page)).toContainText('Simulated')
+  // It became the card: there are not two of it.
+  await expect(strip(page)).toHaveCount(0)
+  const rows = activityCard(page).locator('.vl-row')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toHaveText('0:12Reading your comment on the note')
+  await expect(rows.nth(1)).toHaveText('0:16Making the note required')
+  await expect(activityCard(page)).toContainText('She is still working')
+  await expect(async () => {
+    const [design, card] = await Promise.all([box(frame(page)), box(activityCard(page))])
+    expect(card.x).toBeGreaterThanOrEqual(design.x + design.width)
+  }).toPass()
+  // The card keeps up, and offers her version as the element would: by a press, never by itself.
+  await page.clock.fastForward(8_500)
+  await expect(rows).toHaveCount(4)
+  await expect(rows.nth(2)).toHaveText('0:20Checking the form still sends')
+  await expect(rows.nth(3)).toContainText('B3 is ready. B2 is still the one on screen.')
+  await expect(activityCard(page).getByRole('button', { name: 'Compare' })).toBeVisible()
+  await expect(activityCard(page).getByRole('button', { name: 'View B3' })).toBeVisible()
+  await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
+  // Both cards share the column: the conversation above, her activity under it.
+  await showTalk(page).click()
+  await expect(async () => {
+    const [talk, did] = await Promise.all([box(talkCard(page)), box(activityCard(page))])
+    expect(Math.abs(talk.x - did.x)).toBeLessThan(2)
+    expect(did.y).toBeGreaterThanOrEqual(talk.y + talk.height)
+  }).toPass()
+  // Esc closes the one opened last, then the other; the session goes on.
+  await page.keyboard.press('Escape')
+  await expect(talkCard(page)).toHaveCount(0)
+  await expect(activityCard(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(activityCard(page)).toHaveCount(0)
+  await expect(strip(page)).toHaveAttribute('data-edit', 'ready')
+  await expect(showActivity(page)).toBeFocused()
+  await expect(live(page)).toContainText('Live with Sophia')
+  // Viewing it is the person's press, from the card too.
+  await showActivity(page).click()
+  await activityCard(page).getByRole('button', { name: 'View B3' }).click()
+  await expect(viewing(page)).toHaveText('You are viewing B3 · approved: none')
+  await expect(activityCard(page)).toHaveCount(0)
+  await expect(strip(page)).toHaveCount(0)
+  await expect(live(page).locator('.vc-state')).toBeFocused()
 })
 
 test('with no comment on the version on screen she starts no edit, and says so', async ({ context }) => {
   const page = await open(context)
   await start(page)
   await page.clock.fastForward(13_000)
-  await expect(caption(page)).toHaveText(
+  await expect(caption(page)).toContainText(
     'Pin a comment when you want a version made from it. I am not changing anything yet.',
   )
   await expect(strip(page)).toHaveCount(0)
-  await expect(line(page)).toHaveText('Sophia is with you · B2 on screen')
+  await expect(voice(page)).not.toHaveAttribute('data-voice', 'work')
   await page.clock.fastForward(13_000)
   await expect(strip(page)).toHaveCount(0)
   await expect(versions(page).getByRole('button')).toHaveCount(2)
   expect(await studioLog(page)).toEqual({ asked: 0, edits: 0 })
 })
 
-test('where a version cannot be made, or cannot be read, the strip says which in words and nothing changes', async ({
+test('where a version cannot be made, or cannot be read, her element says which in words and nothing changes', async ({
   context,
   browser,
 }) => {
@@ -258,9 +506,16 @@ test('where a version cannot be made, or cannot be read, the strip says which in
   await pinHers(page)
   await page.clock.fastForward(19_000)
   await expect(strip(page)).toHaveAttribute('data-edit', 'unavailable')
+  await expect(strip(page)).toContainText('Simulated')
   await expect(strip(page)).toContainText('Sophia could not make a version here: none is served')
   await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
   await expect(versions(page).getByRole('button')).toHaveCount(2)
+  // The whole of it says the same, after the steps she took.
+  await showActivity(page).click()
+  await expect(activityCard(page).locator('.vl-row').last()).toContainText(
+    'Sophia could not make a version here: none is served',
+  )
+  await page.keyboard.press('Escape')
   await strip(page).getByRole('button', { name: 'Dismiss' }).click()
   await expect(strip(page)).toHaveCount(0)
 
@@ -274,7 +529,7 @@ test('where a version cannot be made, or cannot be read, the strip says which in
   await other.context().close()
 })
 
-test('ended while she edits, the edit is said to have stopped and her light rests; started again, nothing is proposed or made twice', async ({
+test('ended while she edits, the layout is as it was with the pins kept, the edit is said to have stopped and her light rests; started again, nothing is proposed or made twice', async ({
   context,
 }) => {
   const page = await open(context)
@@ -282,22 +537,40 @@ test('ended while she edits, the edit is said to have stopped and her light rest
   await pinHers(page)
   await page.clock.fastForward(6_000)
   await expect(strip(page)).toHaveAttribute('data-edit', 'editing')
+  await expect(side(page)).toBeHidden()
   await live(page).getByRole('button', { name: 'End' }).click()
   await expect(sophia(page).locator('[data-coop-ended]')).toHaveText(/The session ended at 0:1[2-5]\./)
   await expect(pill(page)).toBeFocused()
+  // The stage is as it was before the session: the column is back, with the pin made in it and its marker.
+  await expect(live(page)).toHaveCount(0)
+  await expect(side(page)).toBeVisible()
+  await expect(loop(page).getByRole('heading', { name: 'Brief' })).toBeVisible()
+  await expect(loop(page).getByRole('region', { name: 'Tell Sophia' })).toBeVisible()
+  await expect(pins(page)).toHaveCount(1)
+  await expect(pins(page).first()).toBeVisible()
+  await expect(loop(page).locator('.vt-mark[data-pin="1"]')).toBeVisible()
+  await expect(versions(page).getByRole('button')).toHaveCount(2)
+  await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
   await expect(strip(page)).toHaveAttribute('data-edit', 'stopped')
   await expect(strip(page)).toContainText('Sophia stopped editing when the session ended. No version was made')
   await expect(line(page)).toHaveText('Sophia is here · B2 on screen')
   await expect(light(page)).toHaveAttribute('data-mode', 'rest')
+  // What she had done is still one press away, in the column now.
+  await showActivity(page).click()
+  await expect(activityCard(page)).toContainText('Sophia stopped editing when the session ended')
+  await expect(side(page).getByRole('region', { name: 'Sophia’s activity' })).toBeVisible()
+  await activityCard(page).getByRole('button', { name: 'Show only the latest step' }).click()
+  await expect(showActivity(page)).toBeFocused()
   await strip(page).getByRole('button', { name: 'Dismiss' }).click()
   await expect(strip(page)).toHaveCount(0)
   expect(await studioLog(page)).toEqual({ asked: 0, edits: 0 })
 
   // The recording goes on from where it stopped: her proposal is not made again, and no second edit starts.
   await start(page)
-  await expect(live(page).locator('[data-clock]')).toHaveText(/^0:0[0-3] of 20:00/)
+  await expect(live(page).locator('[data-clock]')).toHaveText(/^0:0[0-3]$/)
+  await expect(turn(page)).toHaveText('Sophia is listening.')
   await page.clock.fastForward(20_000)
-  await expect(live(page).locator('[data-clock]')).toHaveText(/^0:2[0-6] of 20:00/)
+  await expect(live(page).locator('[data-clock]')).toHaveText(/^0:2[0-6]$/)
   await expect(proposal(page)).toHaveCount(0)
   await expect(strip(page)).toHaveCount(0)
   await expect(pins(page)).toHaveCount(1)
@@ -311,15 +584,19 @@ test('after 45 s of quiet it pauses itself, the clock stops, and Resume goes on 
   await page.clock.fastForward(50_000)
   await expect(live(page)).toContainText('Live with Sophia')
   await page.clock.fastForward(20_000)
-  // The last thing she said was at 12 s: 45 s of quiet later the clock stops there.
+  // The last thing she said was at 12 s: 45 s of quiet later the clock stops there. What she does is not said.
   await expect(live(page)).toContainText('Paused after 45 s of quiet')
-  await expect(live(page).locator('[data-clock]')).toContainText('0:57 of 20:00')
+  await expect(live(page).locator('[data-clock]')).toHaveText('0:57')
+  await expect(voice(page)).toHaveAttribute('data-voice', 'rest')
   await page.clock.fastForward(300_000)
-  await expect(live(page).locator('[data-clock]')).toContainText('0:57 of 20:00')
+  await expect(live(page).locator('[data-clock]')).toHaveText('0:57')
+  // Paused, the stage stays in focus with the last turn: only time stands still.
+  await expect(side(page)).toBeHidden()
+  await expect(turn(page)).toHaveCount(1)
   await live(page).getByRole('button', { name: 'Resume' }).click()
   await page.clock.fastForward(18_000)
   await expect(live(page)).toContainText('Live with Sophia')
-  await expect(caption(page)).toHaveText('Still here. Anything else on this version?')
+  await expect(caption(page)).toContainText('Still here. Anything else on this version?')
 })
 
 test('the budget ends the session in words, and End keeps the pins and the versions', async ({ context }) => {
@@ -332,6 +609,7 @@ test('the budget ends the session in words, and End keeps the pins and the versi
     'The session reached its 30 seconds and ended. Your pins and versions are kept.',
   )
   await expect(live(page)).toHaveCount(0)
+  await expect(side(page)).toBeVisible()
   await expect(pill(page)).toBeFocused()
   await expect(pins(page)).toHaveCount(1)
   // Her version was already being read when the budget ran out: it lands, and is offered, not shown.
@@ -392,7 +670,7 @@ test('«Tell Sophia» sends nothing: the words open in the room’s chat as a dr
   expect(await written(page)).toEqual([])
 })
 
-test('«Tell Sophia» does not load the page again over a comment being written, a proposal waiting or a session under way', async ({
+test('«Tell Sophia» does not load the page again over a comment being written or a proposal waiting, and is not on the stage while a session is live', async ({
   context,
 }) => {
   const page = await open(context)
@@ -408,15 +686,17 @@ test('«Tell Sophia» does not load the page again over a comment being written,
   await expect(page).not.toHaveURL(/panel=chat/)
   await expect(loop(page).getByRole('textbox', { name: 'Your comment' })).toHaveValue('Not pinned yet')
   await loop(page).getByRole('button', { name: 'Cancel' }).click()
-  // A session under way would end with it.
+  // A session under way would end with it: while one is live the way to the chat is not on the stage at all.
   await start(page)
-  await send.click()
-  await expect(tell.locator('[data-tell-note]')).toContainText('End the session first')
+  await expect(tell).toBeHidden()
   await expect(live(page)).toBeVisible()
-  // Her proposal waits for a yes or a no, and would be gone.
+  // Her proposal waits for a yes or a no, and would be gone. Ended, it stands in her card, and the words typed
+  // before the session are still there.
   await page.clock.fastForward(6_500)
   await live(page).getByRole('button', { name: 'End' }).click()
-  await expect(proposal(page)).toBeVisible()
+  await expect(sophia(page).locator('[data-proposal]')).toBeVisible()
+  await expect(pending(page)).toHaveCount(1)
+  await expect(words).toHaveValue('A thought about the summary')
   await send.click()
   await expect(tell.locator('[data-tell-note]')).toContainText('proposed pin is waiting')
   await expect(page).not.toHaveURL(/panel=chat/)
@@ -449,21 +729,138 @@ test('in the room’s call, the card says so and gives the way back to its peopl
   await expect(page.getByRole('button', { name: 'Microphone' })).toBeVisible()
 })
 
-test('@phone the live panel is usable at 390 px: nothing runs past the edge and its controls can be pressed', async ({
+test('no price is on the page in any state of a session: at rest, on the terms, live, with the cards open, and ended', async ({
+  context,
+}) => {
+  const page = await open(context)
+  const clean = async () => {
+    await expect(loop(page)).not.toContainText(PRICE)
+    await expect(loop(page)).not.toContainText(/\d\s?(USD|EUR|GBP|credits?)\b/i)
+  }
+  await clean()
+  await pill(page).click()
+  await expect(sophia(page).locator('[data-coop-credit]')).toHaveText(
+    'Live mode uses credit faster. A page with the details is coming.',
+  )
+  await clean()
+  await sophia(page).getByRole('button', { name: 'Start' }).click()
+  await pinHers(page)
+  await clean()
+  await page.clock.fastForward(18_500)
+  await expect(strip(page)).toHaveAttribute('data-edit', 'ready')
+  await clean()
+  await showTalk(page).click()
+  await showActivity(page).click()
+  await expect(activityCard(page)).toBeVisible()
+  await clean()
+  await live(page).getByRole('button', { name: 'Pause' }).click()
+  await clean()
+  await live(page).getByRole('button', { name: 'End' }).click()
+  await expect(sophia(page).locator('[data-coop-ended]')).toBeVisible()
+  await clean()
+})
+
+/** The animation an element, or one of its pseudo-elements, runs. */
+const names = (part: Locator, pseudo: string | null = null) =>
+  part.evaluate((el, which) => getComputedStyle(el, which).animationName, pseudo)
+
+test('with reduced motion the stage changes by opacity alone, and no ring turns around her light', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' })
+  const page = await open(context)
+  await start(page)
+  expect(await names(live(page))).toBe('vs-fade')
+  expect(await names(loop(page).locator('.vt-stage'))).toBe('vs-fade')
+  expect(await names(voice(page), '::before')).toBe('none')
+  await pinHers(page)
+  await page.clock.fastForward(7_000)
+  expect(await names(strip(page))).toBe('vs-fade')
+  expect(await names(voice(page), '::before')).toBe('none')
+  await showActivity(page).click()
+  expect(await names(activityCard(page))).toBe('vs-fade')
+  await context.close()
+})
+
+/** The whole conversation on a phone: a sheet over the lower part of the stage, as wide as it, above her bar. */
+async function talkSheet(page: Page): Promise<void> {
+  await showTalk(page).click()
+  await expect(talkCard(page).getByRole('heading', { name: 'Conversation' })).toBeFocused()
+  await expect(async () => {
+    const [sheet, bar, whole, corner] = await Promise.all([
+      box(sheetOf(page)),
+      box(live(page)),
+      box(loop(page)),
+      box(page.locator('.stage-corner').first()),
+    ])
+    expect(sheet.x).toBeGreaterThanOrEqual(0)
+    expect(sheet.x + sheet.width).toBeLessThanOrEqual(390)
+    expect(sheet.width).toBeGreaterThan(330)
+    expect(sheet.y + sheet.height).toBeLessThanOrEqual(bar.y)
+    // Over the lower part: the version bar and its line stay in view above it.
+    expect(sheet.y).toBeGreaterThan(whole.y + whole.height * 0.2)
+    expect(sheet.y).toBeGreaterThanOrEqual((await box(viewing(page))).y + 20)
+    expect(bar.y + bar.height).toBeLessThanOrEqual(corner.y)
+  }).toPass()
+  await expect(talkCard(page).locator('[data-proposal]')).toBeVisible()
+  await talkCard(page).getByRole('button', { name: 'Pin it' }).click()
+  await expect(pins(page)).toHaveCount(1)
+  await talkCard(page).getByRole('button', { name: 'Show only the last turn' }).click()
+  await expect(talkCard(page)).toHaveCount(0)
+}
+
+/** Her work on a phone, and its sheet. */
+async function activitySheet(page: Page): Promise<void> {
+  await page.clock.fastForward(7_000)
+  await expect(strip(page)).toHaveAttribute('data-edit', 'editing')
+  const chip = await box(strip(page))
+  expect(chip.x >= 0 && chip.x + chip.width <= 390).toBe(true)
+  await showActivity(page).click()
+  await expect(activityCard(page)).toBeVisible()
+  await expect(async () => {
+    const [sheet, bar] = await Promise.all([box(sheetOf(page)), box(live(page))])
+    expect(sheet.x >= 0 && sheet.x + sheet.width <= 390).toBe(true)
+    expect(sheet.y + sheet.height).toBeLessThanOrEqual(bar.y)
+  }).toPass()
+  await page.keyboard.press('Escape')
+  await expect(activityCard(page)).toHaveCount(0)
+}
+
+test('@phone at 390 px the live stage fits: nothing runs past the edge or onto the dock and the room’s corner, her controls can be pressed, and a card opens as a sheet over the lower stage', async ({
   browser,
 }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
   const page = await open(context)
   await start(page)
+  await expect(side(page)).toBeHidden()
   await page.clock.fastForward(6_500)
-  for (const part of [live(page), proposal(page)]) {
-    const box = await part.boundingBox()
-    expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true)
-  }
+  await expect(async () => {
+    const [bar, design, dock, corner] = await Promise.all([
+      box(live(page)),
+      box(frame(page)),
+      box(page.locator('.dock').first()),
+      box(page.locator('.stage-corner').first()),
+    ])
+    for (const part of [bar, design, await box(proposal(page)), await box(live(page).locator('.vl-voice'))]) {
+      expect(part.x).toBeGreaterThanOrEqual(0)
+      expect(part.x + part.width).toBeLessThanOrEqual(390)
+    }
+    // Sophia ends above the room's corner and its dock: nothing of hers lies on either.
+    expect(bar.y + bar.height).toBeLessThanOrEqual(Math.min(dock.y, corner.y))
+  }).toPass()
+  await expect(pending(page)).toBeVisible()
+  await expect(live(page).locator('.light')).toBeVisible()
+  await talkSheet(page)
+  await activitySheet(page)
+  // Her controls are pressed as a finger would: by the element under the point.
   await live(page).getByRole('button', { name: 'Pause' }).click()
   await expect(live(page)).toContainText('Paused')
-  await proposal(page).getByRole('button', { name: 'Dismiss' }).click()
-  await expect(proposal(page)).toHaveCount(0)
+  await live(page).getByRole('button', { name: 'Resume' }).click()
+  await expect(live(page)).toContainText('Live with Sophia')
+  await live(page).getByRole('button', { name: 'End' }).click()
+  await expect(live(page)).toHaveCount(0)
+  await expect(side(page)).toBeVisible()
+  await expect(pins(page)).toHaveCount(1)
   await context.close()
 })
 

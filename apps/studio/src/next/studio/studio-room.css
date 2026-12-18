@@ -21,3 +21,10 @@
     bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 52px);
   }
 }
+/* While a session with Sophia is live the loop is in focus (live.css): her bar rests nearer the dock, still clear of it,
+   and the design has those lines. Not on a phone, where the room's corner stands between. */
+@media (min-width: 601px) {
+  :root[data-next-studio] .room-stage > .vt-root:has(> .vt-main[data-live='true']) {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dock-h, 48px) + 28px);
+  }
+}

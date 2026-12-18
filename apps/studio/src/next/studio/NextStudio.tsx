@@ -4,35 +4,19 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ExploreVersion } from '../../api/managed-explore.ts'
+import { Body } from './Body.tsx'
 import type { Draft } from './Comments.tsx'
-import { EditStrip } from './coop/Offer.tsx'
-import { heldBy } from './coop/proposal.ts'
-import { useCoop, type CoopState } from './coop/use-coop.ts'
-import { PinLayer } from './PinLayer.tsx'
-import { askedFrom, drawn, numbered, pinsFull } from './pins.ts'
-import { Side } from './Side.tsx'
-import { loopKey, readElementMap, readLoop, type Loop, type LoopScope } from './source.ts'
-import { useComment } from './use-comment.ts'
+import { loopKey, readLoop, type Loop, type LoopScope } from './source.ts'
 import { usePins } from './use-pins.ts'
 import { useRegenerate } from './use-regenerate.ts'
-import { useShowing, VersionFrame } from './VersionFrame.tsx'
-import {
-  approvedOf,
-  byNumber,
-  comparable,
-  comparedOf,
-  heldAfter,
-  labelOf,
-  nextLabel,
-  viewedLine,
-  viewedOf,
-} from './versions.ts'
-import { ELEMENTS_UNREAD, NO_ELEMENTS_NOTE, NO_VERSIONS, REGENERATE_UNAVAILABLE, REPLAYED } from './words.ts'
+import { approvedOf, byNumber, comparable, comparedOf, heldAfter, labelOf, viewedLine, viewedOf } from './versions.ts'
+import { NO_VERSIONS, REGENERATE_UNAVAILABLE, REPLAYED } from './words.ts'
 import '../theme/violet.css'
 import '../theme/field.css'
 import '../surface/ui-bridge.css'
 import '../surface/surface.css'
 import './studio.css'
+import './live.css'
 
 export interface NextStudioProps {
   scope: LoopScope
@@ -141,114 +125,6 @@ function Open({ scope, account, inCall, loop }: NextStudioProps & { loop: Loop }
         onCompare={setChosen}
       />
     </>
-  )
-}
-
-interface BodyProps extends NextStudioProps {
-  loop: Loop
-  viewed: ExploreVersion
-  compared: ExploreVersion | null
-  store: ReturnType<typeof usePins>
-  draft: Draft | null
-  setDraft: (draft: Draft | null) => void
-  regen: ReturnType<typeof useRegenerate>
-  result: string | null
-  onView: (id: string) => void
-  onCompare: (id: string | null) => void
-}
-
-/** The element map of the render on screen, and why nothing can be pinned where nothing can. */
-function useBoxes(scope: LoopScope, viewed: ExploreVersion) {
-  const elements = useQuery({
-    queryKey: ['next-studio-elements', scope.projectId, scope.sessionId, viewed.id, viewed.entrySha256],
-    queryFn: ({ signal }) => readElementMap(scope, viewed, signal),
-    retry: false,
-  })
-  // No map is served, or it could not be read. Nothing while it is read.
-  const noMap = elements.isError ? ELEMENTS_UNREAD : elements.data?.length === 0 ? NO_ELEMENTS_NOTE : null
-  return { boxes: elements.data ?? [], noMap }
-}
-
-/** «B2» for a version here, or null. */
-const labelIn = (loop: Loop, id: string): string | null => {
-  const version = loop.versions.find((v) => v.id === id)
-  return version ? labelOf(version) : null
-}
-
-/** The names her line and her strip use: the version on screen, the next one, and the one she made once it is there. */
-const namesOf = (loop: Loop, viewed: ExploreVersion, edit: CoopState['edit']) => ({
-  label: labelOf(viewed),
-  next: nextLabel(loop.versions),
-  made: edit.kind === 'ready' ? labelIn(loop, edit.versionId) : null,
-})
-
-interface OfferedProps {
-  coop: CoopState
-  names: ReturnType<typeof namesOf>
-  onView: (id: string) => void
-  onCompare: (id: string | null) => void
-}
-
-/** What she offers the stage. Taking it is the person's press: it shows or compares her version, and the offer goes. */
-function Offered({ coop, names, onView, onCompare }: OfferedProps) {
-  const { edit } = coop
-  const take = (go: (id: string) => void) => () => {
-    if (edit.kind === 'ready') go(edit.versionId)
-    coop.settleEdit()
-  }
-  return (
-    <EditStrip edit={edit} {...names} onView={take(onView)} onCompare={take(onCompare)} onSettle={coop.settleEdit} />
-  )
-}
-
-function Body(props: BodyProps) {
-  const { scope, loop, viewed, compared, store, draft, setDraft, regen } = props
-  const at = { versionId: viewed.id, outputChecksum: viewed.entrySha256 }
-  const showing = useShowing(scope, viewed)
-  const { boxes, noMap } = useBoxes(scope, viewed)
-  const all = numbered(store.pins, at)
-  const comment = useComment(scope, { add: store.add, full: pinsFull(store.pins) })
-  const mine = askedFrom(store.pins, at)
-  const coop = useCoop(scope, { viewed, pins: mine })
-  const said = (words: string, elementId: string) => ({
-    words,
-    elementId,
-    version: viewed,
-    viewId: showing.data?.viewId ?? null,
-  })
-  const pin = async () => {
-    if (draft?.elementId && (await comment.pin(said(draft.words, draft.elementId)))) setDraft(null)
-  }
-  // Her proposal becomes a pin only by this press, and only on the render she made it about.
-  const offered = coop.proposal
-  const ids = boxes.map((b) => b.id)
-  const held = offered && heldBy(offered, viewed, ids)
-  const confirm = async () => {
-    if (offered && !held && (await comment.pin(said(offered.words, offered.elementId)))) coop.dismiss()
-  }
-  const picking = draft && { chosen: draft.elementId, onPick: (id: string) => setDraft({ ...draft, elementId: id }) }
-  const labelFor = (id: string) => labelIn(loop, id)
-  const names = namesOf(loop, viewed, coop.edit)
-  return (
-    <div className="vt-main" data-compare={compared !== null}>
-      <div className="vt-stage">
-        <Offered coop={coop} names={names} onView={props.onView} onCompare={props.onCompare} />
-        {compared && <VersionFrame scope={scope} version={compared} role="Compared" />}
-        <VersionFrame scope={scope} version={viewed} role="Viewing">
-          <PinLayer boxes={boxes} pins={drawn(all)} picking={picking} />
-        </VersionFrame>
-      </div>
-      <Side
-        {...{ loop, boxes, all, labelFor, draft, noMap, comment, coop, names, held, regen }}
-        {...{ account: props.account, projectId: scope.projectId, inCall: props.inCall, result: props.result }}
-        kept={store.kept}
-        count={mine.length}
-        onDraft={setDraft}
-        onPin={() => void pin()}
-        onConfirm={() => void confirm()}
-        onAsk={() => void regen.ask({ version: viewed, pins: mine })}
-      />
-    </div>
   )
 }
 

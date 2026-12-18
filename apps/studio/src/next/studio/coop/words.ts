@@ -17,6 +17,14 @@ export const COOP_MORE_COMING = 'A page with the details is coming.'
 export const COOP_NOT_SERVED = 'Working live with Sophia is not served here yet.'
 export const COOP_UNREAD = 'Whether Sophia can work live here could not be read. Nothing was started.'
 export const MIC_NOTE = 'Microphone: simulated. This browser’s microphone is not asked for.'
+/** The live element's own words: its state, the microphone in three words, and her turn before she has one. */
+export const LIVE_STATE = 'Live with Sophia'
+export const MIC_SHORT = 'Microphone not used'
+export const LISTENING = 'Sophia is listening.'
+export const TALK_SHOW = 'Show the conversation'
+export const TALK_HIDE = 'Hide the conversation'
+export const TALK_OPEN = 'The conversation is open beside the design.'
+export const ACTIVITY_SHOW = 'Show Sophia’s activity'
 export const PROPOSAL_NOTE = 'Sophia proposes this pin. It is not pinned until you confirm.'
 export const COOP_GONE =
   'The session ended: working live with Sophia stopped being served here. Your pins and versions are kept.'
@@ -38,9 +46,6 @@ const minutes = (ms: number): string => {
   return Number.isInteger(m) ? `${String(m)} minutes` : `${String(Math.round(ms / 1000))} seconds`
 }
 const seconds = (ms: number): string => `${String(Math.round(ms / 1000))} s`
-
-/** «1:05 of 20:00» */
-export const clockLine = (s: Session, t: Terms): string => `${clock(s.liveMs)} of ${clock(t.budgetMs)}`
 
 export function pausedLine(s: Session, t: Terms): string {
   return s.why === 'silence' ? `Paused after ${seconds(t.silenceMs)} of quiet` : 'Paused'

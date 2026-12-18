@@ -5,6 +5,10 @@ import { heard, resume, tick, type Session, type Terms } from './session.ts'
 
 export type Beat =
   | { readonly at: number; readonly kind: 'say'; readonly words: string }
+  /** What the person says, in the recording: a turn of the talk like hers. */
+  | { readonly at: number; readonly kind: 'you'; readonly words: string }
+  /** One thing she does while she edits in the background, in a few words. Without an edit under way it is nothing. */
+  | { readonly at: number; readonly kind: 'step'; readonly words: string }
   /** She proposes a pin on an element: nothing is pinned until the person confirms. */
   | { readonly at: number; readonly kind: 'propose'; readonly elementId: string; readonly words: string }
   /**
@@ -38,7 +42,7 @@ function readBeat(value: unknown): Beat | null {
   const words: unknown = Reflect.get(value, 'words')
   const elementId: unknown = Reflect.get(value, 'elementId')
   if (!text(words)) return null
-  if (kind === 'say') return { at, kind, words }
+  if (kind === 'say' || kind === 'you' || kind === 'step') return { at, kind, words }
   return kind === 'propose' && text(elementId) ? { at, kind, elementId, words } : null
 }
 
@@ -55,9 +59,18 @@ export function readScript(value: unknown): Beat[] {
 export const due = (script: readonly Beat[], from: number, to: number): Beat[] =>
   script.filter((beat) => beat.at > from && beat.at <= to)
 
-/** Whether anything is said among these beats: a proposal is spoken too, and so is the start of an edit. */
+/**
+ * Whether anything is said among these beats, by her or by the person: a proposal is spoken too, and so is the start of
+ * an edit. A step of her work is done, not said, and breaks no quiet.
+ */
 export const spoken = (beats: readonly Beat[]): boolean =>
-  beats.some((b) => b.kind === 'say' || b.kind === 'propose' || (b.kind === 'editing' && (b.words ?? b.otherwise)))
+  beats.some(
+    (b) =>
+      b.kind === 'say' ||
+      b.kind === 'you' ||
+      b.kind === 'propose' ||
+      (b.kind === 'editing' && (b.words ?? b.otherwise)),
+  )
 
 /**
  * The script as a session that starts after `playedMs` of it finds it: a recording is played once, so a session started

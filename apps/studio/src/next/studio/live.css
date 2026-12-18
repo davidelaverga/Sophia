@@ -1,0 +1,529 @@
+/* Working live with Sophia on the Build stage (VP-08 candidate). While a session is live the stage has the design
+   alone: the column stands back, the frame takes what room there is, and Sophia is a light bar at the foot of the
+   stage, over the room's dock and never on it (the loop's root ends above the dock: studio-room.css). What she does in
+   the background is one small element on the frame's top edge. Colours, radii, shadows, type and motion are --vn-
+   tokens; only layout numbers live here. */
+[data-next] .vt-main[data-live='true'] {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(240px, 1fr) auto;
+  align-items: stretch;
+  gap: 8px 20px;
+}
+/* In focus the loop gives the design every line it can: less air under the bar and around the frame. */
+[data-next].vt-root:has(> .vt-main[data-live='true']) {
+  gap: 8px;
+  padding-bottom: 6px;
+}
+[data-next] .vt-main[data-live='true'] .vt-frame {
+  padding: 6px;
+}
+[data-next] .vt-main[data-live='true'][data-cards='true'] {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+}
+/* The stage is measured, and the frame is as large as shows whole in it: whatever the bar under it needs. */
+[data-next] .vt-main[data-live='true'] .vt-stage {
+  position: relative;
+  grid-row: 1;
+  grid-column: 1;
+  container-type: size;
+  align-content: start;
+  justify-items: center;
+  animation: vs-fade var(--vn-motion-duration-focus) var(--vn-motion-easing-settle) both;
+}
+[data-next] .vt-main[data-live='true'][data-compare] .vt-frame {
+  width: 100%;
+  max-width: max(280px, calc((100cqh - 36px) * 1.6));
+  justify-self: center;
+}
+[data-next] .vl-foot {
+  display: contents;
+}
+
+/* Her small element: the latest step, and nothing else until it is asked for. */
+[data-next] .vl-chip {
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 5px 6px 5px 14px;
+  border: 1px solid var(--vn-color-card-hairline);
+  border-radius: 24px;
+  background: var(--vn-color-card-lead);
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  font-weight: var(--vn-font-weight-emphasis);
+  box-shadow: var(--vn-shadow-card);
+  animation: vs-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) both;
+}
+[data-next] .vl-step {
+  flex: 0 1 auto;
+  min-width: 0;
+  animation: vs-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) both;
+}
+[data-next] .vl-chip:not([data-edit='editing'], [data-edit='ready']) .vl-step {
+  flex: 1 1 240px;
+  font-weight: var(--vn-font-weight-regular);
+}
+[data-next] .vl-busy {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--vn-color-violet-halo);
+  border-radius: var(--vn-radius-pill);
+}
+[data-next] .vl-busy[data-on='true'] {
+  border-top-color: transparent;
+  animation: vl-turn var(--vn-motion-duration-orb-speak) linear infinite;
+}
+[data-next] .vl-busy[data-on='false'] {
+  display: none;
+}
+/* Where her element is a row of its own over the frames, the frames give it that height. */
+[data-next] .vt-main[data-live='true'][data-compare] .vt-stage:has(> .vl-chip) .vt-frame {
+  max-width: max(240px, calc((100cqh - 96px) * 1.6));
+}
+/* On the frame's top edge, where its caption is empty: only where the frame is wide enough to have that room, which a
+   version offered with its two presses needs more of than a step does. */
+@container (min-width: 720px) and (min-height: 480px) {
+  [data-next] .vt-main[data-live='true'] .vl-chip[data-float='true'][data-edit='editing'] {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    z-index: 2;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    translate: -50% 0;
+  }
+  [data-next] .vt-main[data-live='true'] .vt-stage:has(> .vl-chip[data-float='true'][data-edit='editing']) .vt-frame {
+    max-width: max(280px, calc((100cqh - 36px) * 1.6));
+  }
+}
+@container (min-width: 800px) and (min-height: 530px) {
+  [data-next] .vt-main[data-live='true'] .vl-chip[data-float='true'][data-edit='ready'] {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    z-index: 2;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    translate: -50% 0;
+  }
+  [data-next] .vt-main[data-live='true'] .vt-stage:has(> .vl-chip[data-float='true'][data-edit='ready']) .vt-frame {
+    max-width: max(280px, calc((100cqh - 36px) * 1.6));
+  }
+}
+[data-next] .vn-pill.vl-small {
+  min-height: 32px;
+  padding: 0 14px;
+}
+[data-next] .vl-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-card-wash);
+  color: var(--vn-color-ink-primary);
+  cursor: pointer;
+  transition: background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+[data-next] .vl-icon:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  [data-next] .vl-icon:hover {
+    background: var(--vn-color-mark-violet);
+  }
+}
+
+/* Sophia at the foot of the stage: her light in the middle, the last thing said on one side, the session on the other. */
+[data-next] .vl-bar {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  justify-self: center;
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  width: min(100%, 1120px);
+  padding: 5px 10px 5px 22px;
+  border: 1px solid var(--vn-color-card-hairline);
+  border-radius: 32px;
+  background: var(--vn-color-card-lead);
+  box-shadow: var(--vn-shadow-card);
+  animation: vs-in var(--vn-motion-duration-focus) var(--vn-motion-easing-settle) both;
+}
+[data-next] .vl-wing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+[data-next] .vl-said {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+}
+[data-next] .vl-turn {
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+  text-wrap: pretty;
+}
+[data-next] .vl-turn[data-who='sophia'] .vl-words {
+  color: var(--vn-color-violet-text);
+}
+[data-next] .vl-turn-open {
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vl-words {
+  display: inline;
+  animation: vs-fade var(--vn-motion-duration-focus) var(--vn-motion-easing-settle) both;
+}
+[data-next] .vl-who {
+  margin-right: 4px;
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vl-propose {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 6px 6px 6px 10px;
+  border: 1px dashed var(--vn-color-violet-halo);
+  border-radius: 22px;
+  background: var(--vn-color-card-wash);
+  animation: vs-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) both;
+}
+[data-next] .vl-propose-what {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vl-propose .vt-row {
+  flex-wrap: nowrap;
+}
+/* A pin that is only proposed: dashed and hollow where a pin is solid, on the frame and beside its words. */
+[data-next] .vl-pend {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border: 2px dashed var(--vn-color-violet-text);
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-card-surface);
+  color: var(--vn-color-violet-text);
+  font-size: var(--vn-type-label-size);
+  line-height: 1;
+  font-weight: var(--vn-font-weight-emphasis);
+  box-shadow: var(--vn-shadow-card-far);
+}
+[data-next] .vl-pend[data-still] {
+  position: static;
+  flex: none;
+  margin: 0;
+  box-shadow: none;
+}
+[data-next] .vl-pend-box {
+  position: absolute;
+  border: 2px dashed var(--vn-color-violet-halo);
+  border-radius: 8px;
+  background: var(--vn-color-card-wash);
+  animation: vs-fade var(--vn-motion-duration-focus) var(--vn-motion-easing-settle) both;
+}
+/* Her light, and what her voice is doing drawn around it: a slow ring while she listens, quick ones while she speaks,
+   a turning arc while she thinks or works, nothing while the session is paused. */
+[data-next] .vl-voice {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+[data-next] .vl-voice .vc-orb {
+  width: 48px;
+  height: 48px;
+}
+[data-next] .vl-voice .vc-orb .light {
+  --lx: 24px !important;
+  --ly: 24px !important;
+  --lr: 76px !important;
+}
+[data-next] .vl-voice::before,
+[data-next] .vl-voice::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--vn-color-violet-halo);
+  border-radius: var(--vn-radius-pill);
+  opacity: 0;
+  pointer-events: none;
+}
+[data-next] .vl-voice[data-voice='listen']::before {
+  animation: vl-ring var(--vn-motion-duration-orb-listen) var(--vn-motion-easing-orb-breathe) infinite;
+}
+[data-next] .vl-voice[data-voice='speak']::before,
+[data-next] .vl-voice[data-voice='speak']::after {
+  animation: vl-ring var(--vn-motion-duration-orb-speak) var(--vn-motion-easing-settle) infinite;
+}
+[data-next] .vl-voice[data-voice='speak']::after {
+  animation-delay: calc(var(--vn-motion-duration-orb-speak) / 2);
+}
+[data-next] .vl-voice:is([data-voice='work'], [data-voice='think'])::before {
+  inset: -5px;
+  border-color: var(--vn-color-mark-violet);
+  border-top-color: var(--vn-color-violet-halo);
+  opacity: 1;
+  animation: vl-turn var(--vn-motion-duration-orb-work) linear infinite;
+}
+[data-next] .vl-voice[data-voice='think']::before {
+  border-style: dashed;
+}
+@keyframes vl-ring {
+  from {
+    opacity: 0.75;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+}
+@keyframes vl-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+[data-next] .vl-ctl {
+  justify-content: flex-start;
+}
+[data-next] .vl-now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin-right: auto;
+}
+[data-next] .vl-now .vc-state:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+[data-next] .vl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+}
+[data-next] .vl-clock {
+  color: var(--vn-color-ink-primary);
+  font-weight: var(--vn-font-weight-emphasis);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The whole conversation, and the whole of her activity: cards where the column was. */
+[data-next] .vl-side {
+  grid-row: 1;
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+}
+[data-next] .vl-card {
+  min-height: 0;
+  animation: vs-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) both;
+}
+[data-next] .vl-side .vl-card {
+  flex: 0 1 auto;
+  background: var(--vn-color-card-lead);
+}
+[data-next] .vl-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+[data-next] .vl-card .vt-head:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+[data-next] .vl-scroll {
+  flex: 0 1 auto;
+  min-height: 48px;
+  overflow: auto;
+}
+[data-next] :is(.vl-turns, .vl-rows) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-next] .vl-said-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 92%;
+  padding: 8px 12px;
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-card-wash);
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vl-said-turn[data-who='you'] {
+  align-self: flex-end;
+  background: var(--vn-color-card-tile);
+}
+[data-next] .vl-said-turn[data-who='sophia'] > span:last-child {
+  color: var(--vn-color-violet-text);
+}
+[data-next] .vl-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 10px;
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vl-row[data-end='true'] {
+  padding-top: 10px;
+  border-top: 1px solid var(--vn-color-card-hairline);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vl-at {
+  color: var(--vn-color-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+[data-next] .vl-card .vl-propose {
+  border-radius: var(--vn-radius-tile);
+}
+
+/* A phone, and anything too narrow for the wings: the design keeps its width, the bar is two rows, and a card opens
+   as a sheet over the lower part of the stage. */
+@media (max-width: 900px) {
+  [data-next] .vt-main[data-live='true'],
+  [data-next] .vt-main[data-live='true'][data-cards='true'] {
+    /* The loop's root lays these out itself, so the foot rests on the root's own lower edge however tall it is. */
+    display: contents;
+  }
+  [data-next] .vt-main[data-live='true'] :is(.vl-bar, .vl-card) {
+    backdrop-filter: blur(var(--vn-blur-behind-focus));
+  }
+  [data-next] .vt-main[data-live='true'] .vt-stage {
+    container-type: normal;
+  }
+  [data-next] .vt-main[data-live='true'][data-compare] .vt-frame {
+    max-width: max(280px, calc((100dvh - 500px) * 1.6));
+  }
+  [data-next] .vl-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: auto;
+  }
+  [data-next] .vl-side {
+    max-height: min(32dvh, 250px);
+    overflow: auto;
+    border-radius: var(--vn-radius-card);
+    box-shadow: var(--vn-shadow-card);
+  }
+  /* The sheet scrolls as one, so nothing in a card is cut where the card ends. */
+  [data-next] .vl-side .vl-card {
+    flex: none;
+  }
+  [data-next] .vl-side .vl-scroll {
+    max-height: 132px;
+  }
+  [data-next] .vl-bar {
+    position: static;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 12px;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: var(--vn-radius-card);
+  }
+  [data-next] .vl-said {
+    grid-column: 1 / -1;
+  }
+  [data-next] .vl-icon {
+    width: var(--vn-size-touch-min);
+    height: var(--vn-size-touch-min);
+  }
+  [data-next] .vn-pill.vl-small {
+    min-height: var(--vn-size-touch-min);
+  }
+  [data-next] .vl-ctl .vn-pill {
+    padding: 0 14px;
+  }
+  /* Her element in two tidy rows where one will not hold it: the line and its expand, then what can be done. */
+  [data-next] .vl-chip .vl-icon {
+    order: 1;
+    margin-left: auto;
+  }
+  [data-next] .vl-chip .vn-pill {
+    order: 2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next] :is(.vl-bar, .vl-chip, .vl-step, .vl-card, .vl-propose) {
+    animation: vs-fade var(--vn-motion-duration-reduced) var(--vn-motion-easing-settle) both;
+  }
+  [data-next] .vt-main[data-live='true'] .vt-stage,
+  [data-next] :is(.vl-words, .vl-pend-box) {
+    animation: vs-fade var(--vn-motion-duration-reduced) var(--vn-motion-easing-settle) both;
+  }
+  /* No ring moves: what her voice is doing is a still ring, by its weight and its line. */
+  [data-next] .vl-voice::before,
+  [data-next] .vl-voice::after,
+  [data-next] .vl-busy[data-on='true'] {
+    animation: none !important;
+  }
+  [data-next] .vl-voice:is([data-voice='listen'], [data-voice='speak'])::before {
+    opacity: 0.6;
+  }
+  [data-next] .vl-voice[data-voice='speak']::before {
+    inset: -5px;
+    opacity: 1;
+  }
+  [data-next] .vl-icon {
+    transition: none;
+  }
+}

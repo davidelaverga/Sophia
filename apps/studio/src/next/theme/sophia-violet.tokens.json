@@ -433,6 +433,18 @@
       "orbBreathe": {
         "$value": "6500ms",
         "$description": "One breath of the paper orb's heart."
+      },
+      "orbListen": {
+        "$value": "3200ms",
+        "$description": "One slow ring around the orb while Sophia listens in a live session."
+      },
+      "orbSpeak": {
+        "$value": "1300ms",
+        "$description": "One ring around the orb while Sophia speaks."
+      },
+      "orbWork": {
+        "$value": "2600ms",
+        "$description": "One turn of the arc around the orb while Sophia works or thinks."
       }
     },
     "easing": {

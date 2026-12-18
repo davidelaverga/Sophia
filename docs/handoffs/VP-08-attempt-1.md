@@ -204,3 +204,66 @@ page of prices (`COOP_MORE_HREF` in `coop/words.ts`, null until that page exists
 price, payer or cap is on screen anywhere, the clock shows time only, and the fixture carries no price. The figures
 earlier sections of this handoff mention are gone from the product and stay here only as history. The 20 minute budget
 and the 45 s pause on quiet still act, and are said when they happen.
+
+## Live mode in focus (18 December 2026)
+
+After two more comments on the candidate: live mode should put the design in full focus with Sophia's animated orb at
+the bottom and only the last conversation turn in view, and her progress should be a small element that shows the main
+update, each next one over the last, both expandable into a card beside the design.
+
+### What changed
+
+- **Focus layout** (`Body.tsx`, `live.css`). From Start until the session ends, the column (Sophia's card, Brief,
+  Comments, Tell Sophia) stands back and the viewed version's frame is alone and centred in the loop's area, sized by
+  a container query to the height that is left, with its caption and the version bar unchanged. Pin markers stay. End,
+  the budget and a session that stops being served restore the layout with pins and versions as they were. The column
+  is hidden, not unmounted, so words typed in it before the session are still there after it.
+- **Sophia at the foot of the stage** (`coop/Focus.tsx`): one light bar, her orb in its centre with a ring that shows
+  what her voice is doing (slow while she listens, quick while she speaks, a turning arc while she thinks or works,
+  still when paused), the session on one side (state, Simulated, the time alone, "Microphone not used", Pause or
+  Resume, End) and the talk on the other. The loop's root ends above the room's dock, and on a phone above its corner,
+  so the bar is never on either.
+- **Last turn only** (`coop/talk.ts`). Exactly one turn is on the stage, hers or the person's, in a polite live
+  region; the same words by the same voice are not said twice. "Show the conversation" opens the whole talk as a card
+  beside the design, where the column was; the frame makes room. On a phone the card is a sheet over the lower stage.
+- **Her progress as one small element** (`coop/Progress.tsx`): on the frame's top edge, with Simulated, showing only
+  her latest step, then what the edit came to; a version she made is offered inside it (Compare, View) and never
+  shown by arriving. Its expand control turns it into a card with every step and its time. The two cards stack in one
+  column, conversation above activity. The words for stopped, unavailable, unknown outcome and a missing version are
+  the ones from the review, inside this element and its card.
+- **A spoken proposal** stands with her last turn (Pin it, Dismiss) and is drawn on the frame as a dashed, hollow
+  marker with a dashed outline of the element, only where it could be pinned. It is not a pin until confirmed.
+- **Keyboard**: Start puts focus on the bar's state line, the end of a session on the way in again; opening a card
+  moves focus to its heading, closing it returns focus to what opened it (or to the state line if that is gone); Esc
+  closes the card opened last and never ends the session.
+- **Reduced motion**: every entrance is a fade and no ring moves.
+- Three motion tokens were added for the rings (`motion.duration.orbListen`, `orbSpeak`, `orbWork`).
+
+### Simulated
+
+Everything a session says or does is still the recording in `fixtures/next-studio-data.ts`. It gained two turns of
+"the person" (labelled simulated on the stage and inside the card) and three steps of her work. No voice model runs,
+no microphone is asked for, no call is joined, nothing is written by the recording, and no price is on screen.
+
+### Deviations
+
+1. The frame in focus is as large as it was beside the column, not larger, on a laptop screen (880 px wide at 1440
+   by 900 in both): the frame is bounded by height, and Sophia's bar needs some of it. Focus comes from the design
+   being alone and centred. To give that height back the loop's root reaches 12 px nearer the dock while live
+   (`studio-room.css`), and the frame and the loop have less padding. On a taller or wider window it grows.
+2. While she proposes a pin, the bar grows by one row and the frame gives it that height.
+3. "Tell Sophia" is not on the stage during a session, so its refusal "End the session first" can no longer be
+   reached from the page; the rule stays in `tell.ts` under its unit test.
+4. The time is shown alone, without the budget beside it, as asked. The budget still ends the session in words.
+
+### Gaps
+
+- The engine's own orb is at rest in the pilot (`theme/orb.css`), so what her voice is doing is drawn by the ring
+  around it, not by the orb itself.
+- On a phone, a tall bar (a proposal, or her element in two rows) lies over the bottom of the frame until the stage
+  is scrolled, and an open sheet covers most of the frame: the stage there is about 530 px tall.
+- Her element rides on the frame's top edge only where the frame is wide enough for it beside the caption (a stage
+  480 px tall for a step, 530 px for a version offered); below that it is a row of its own over the frame, and the
+  frame gives it that height.
+- Not held by a test: the turn of the ring itself (only its mode and that it is still under reduced motion); the
+  conversation card's scroll to the newest turn; the cap of 200 kept turns in the page (unit test only).

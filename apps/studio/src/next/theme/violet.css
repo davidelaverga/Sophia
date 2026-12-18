@@ -85,6 +85,9 @@
   --vn-motion-duration-reduced: 120ms;
   --vn-motion-duration-orb-drift: 48000ms;
   --vn-motion-duration-orb-breathe: 6500ms;
+  --vn-motion-duration-orb-listen: 3200ms;
+  --vn-motion-duration-orb-speak: 1300ms;
+  --vn-motion-duration-orb-work: 2600ms;
   --vn-motion-easing-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --vn-motion-easing-orb-breathe: cubic-bezier(0.42, 0, 0.58, 1);
   --vn-size-touch-min: 40px;

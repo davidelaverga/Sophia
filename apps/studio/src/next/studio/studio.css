@@ -184,6 +184,9 @@
   font-weight: var(--vn-font-weight-emphasis);
   box-shadow: var(--vn-shadow-card-far);
 }
+[data-next] .vt-side[hidden] {
+  display: none;
+}
 [data-next] .vt-side {
   display: flex;
   flex-direction: column;
@@ -338,7 +341,7 @@
   align-self: flex-start;
   min-width: 0;
 }
-[data-next] :is(.vc-terms, .vc-live) {
+[data-next] .vc-terms {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -365,46 +368,6 @@
   font-size: var(--vn-type-meta-size);
   line-height: var(--vn-type-meta-line);
   font-weight: var(--vn-font-weight-emphasis);
-}
-[data-next] .vc-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--vn-radius-pill);
-  background: var(--vn-color-ink-secondary);
-}
-[data-next] .vc-dot[data-on='true'] {
-  background: var(--vn-color-violet-halo);
-}
-[data-next] .vc-caption {
-  min-height: calc(2 * var(--vn-type-sentence-line));
-  color: var(--vn-color-violet-text);
-  font-size: var(--vn-type-sentence-size);
-  line-height: var(--vn-type-sentence-line);
-}
-[data-next] .vc-clock {
-  color: var(--vn-color-ink-primary);
-  font-size: var(--vn-type-meta-size);
-  line-height: var(--vn-type-meta-line);
-  font-variant-numeric: tabular-nums;
-}
-/* What she offers the stage: over the frames, the whole width, never over the version itself. */
-[data-next] .vc-strip {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 16px;
-  border: 1px solid var(--vn-color-card-hairline);
-  border-radius: var(--vn-radius-card);
-  background: var(--vn-color-card-lead);
-  color: var(--vn-color-ink-primary);
-  font-size: var(--vn-type-meta-size);
-  line-height: var(--vn-type-meta-line);
-  box-shadow: var(--vn-shadow-card-far);
-}
-[data-next] .vc-strip > span:not(.vt-tag) {
-  flex: 1 1 220px;
 }
 [data-next] .vc-proposal {
   display: flex;

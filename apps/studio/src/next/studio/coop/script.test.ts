@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { heldBy, proposed } from './proposal.ts'
 import { advance, due, editingWords, leftOf, readScript, spoken } from './script.ts'
 import { ask, OFF, start } from './session.ts'
-import { clockLine, COOP_CREDIT, COOP_SIMULATED, COOP_WHAT, endedLine, sophiaLine } from './words.ts'
+import { COOP_CREDIT, COOP_SIMULATED, COOP_WHAT, endedLine, sophiaLine } from './words.ts'
 
 const RAW = [
   { at: 6000, kind: 'propose', elementId: 'note', words: 'Pin it here?' },
@@ -80,7 +80,6 @@ test('her line says what she is doing, and the words name the terms', () => {
   )
   assert.equal(sophiaLine({ ...now, edit: { kind: 'none' }, live: true }), 'Sophia is with you · B2 on screen')
   const terms = { budgetMs: 1_200_000, silenceMs: 45_000 }
-  assert.equal(clockLine({ phase: 'live', liveMs: 65_000, quietMs: 0, why: null }, terms), '1:05 of 20:00')
   assert.doesNotMatch(`${COOP_CREDIT} ${COOP_WHAT} ${COOP_SIMULATED}`, /[$€£]|\d+ ?(cents|a minute)/)
   assert.match(
     endedLine({ phase: 'ended', liveMs: 1_200_000, quietMs: 0, why: 'budget' }, terms),
@@ -123,4 +122,19 @@ test('the budget ends it mid-stretch, and nothing after the end runs', () => {
     step.beats.map((b) => b.at),
     [1000, 6000],
   )
+})
+
+test('what the person says is a beat that breaks the quiet; a step of her work is a beat that does not', () => {
+  const read = readScript([
+    { at: 3500, kind: 'you', words: 'The note should be required.' },
+    { at: 12_500, kind: 'step', words: 'Reading your comment on the note' },
+    { at: 13_000, kind: 'step' },
+    { at: 14_000, kind: 'you', words: '' },
+  ])
+  assert.deepEqual(
+    read.map((b) => b.kind),
+    ['you', 'step'],
+  )
+  assert.equal(spoken(read.slice(0, 1)), true)
+  assert.equal(spoken(read.slice(1)), false)
 })

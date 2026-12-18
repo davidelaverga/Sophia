@@ -1,10 +1,9 @@
 // Sophia on the Build stage (VP-08 candidate): her light, one line saying what she is doing for this design, and the
-// one press that asks to work live with her. That press shows its terms before anything starts.
+// one press that asks to work live with her. That press shows its terms before anything starts. While a session is
+// live she is on the stage itself (Focus.tsx), and this card stands back with its column.
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { SophiaLight } from '../../../features/light/SophiaLight.tsx'
-import type { LightMode } from '../../../features/light/engine.ts'
 import { SIMULATED } from '../words.ts'
-import { Live } from './Live.tsx'
 import type { Phase } from './session.ts'
 import type { CoopState } from './use-coop.ts'
 import {
@@ -23,24 +22,22 @@ import {
 } from './words.ts'
 
 /**
- * Where the keyboard is as the panel changes under it: on the terms as they open, on the session as it starts, and back
- * on the way in when the terms close or the session ends. Each press here takes its own button away, and a focus left
- * on nothing would put a keyboard or a screen reader back at the top of the page.
+ * Where the keyboard is as the panel changes under it: on the terms as they open, and back on the way in when the terms
+ * close or the session ends (as it starts, the live element takes it: Focus.tsx). Each press here takes its own button
+ * away, and a focus left on nothing would put a keyboard or a screen reader back at the top of the page.
  */
 function useFocusFollows(phase: Phase) {
   const pill = useRef<HTMLButtonElement>(null)
   const terms = useRef<HTMLHeadingElement>(null)
-  const live = useRef<HTMLParagraphElement>(null)
   const was = useRef(phase)
   useEffect(() => {
     const before = was.current
     was.current = phase
     if (before === phase) return
     if (phase === 'asking') terms.current?.focus()
-    else if (phase === 'live' && before === 'asking') live.current?.focus()
     else if (phase === 'off' || phase === 'ended') pill.current?.focus()
   }, [phase])
-  return { pill, terms, live }
+  return { pill, terms }
 }
 
 interface TermsProps {
@@ -111,7 +108,8 @@ function Entrance({ coop, pill }: { coop: CoopState; pill: RefObject<HTMLButtonE
 interface Props {
   coop: CoopState
   line: string
-  mode: LightMode
+  /** A session is live: she is on the stage, and this card is not shown. */
+  away: boolean
   /** The person is in the room's call now. */
   inCall: boolean
   onRoom: () => void
@@ -119,7 +117,7 @@ interface Props {
   children?: ReactNode
 }
 
-export function Presence({ coop, line, mode, inCall, onRoom, children }: Props) {
+export function Presence({ coop, line, away, inCall, onRoom, children }: Props) {
   const { session } = coop
   const terms = coop.coop?.terms
   const focus = useFocusFollows(session.phase)
@@ -127,7 +125,7 @@ export function Presence({ coop, line, mode, inCall, onRoom, children }: Props) 
     <section className="vt-card vc-card" aria-label="Sophia" data-coop={session.phase}>
       <div className="vc-top">
         <div className="vc-orb">
-          <SophiaLight mode={mode} target={null} attention={null} working={mode === 'work'} onPaper />
+          {!away && <SophiaLight mode="rest" target={null} attention={null} working={false} onPaper />}
         </div>
         <div className="vc-who">
           <h2 className="vt-head">Sophia</h2>
@@ -146,9 +144,7 @@ export function Presence({ coop, line, mode, inCall, onRoom, children }: Props) 
       )}
       {session.phase === 'asking' && terms ? (
         <TermsCard head={focus.terms} onStart={coop.start} onNotNow={coop.notNow} />
-      ) : (session.phase === 'live' || session.phase === 'paused') && terms ? (
-        <Live coop={coop} terms={terms} head={focus.live} />
-      ) : (
+      ) : away ? null : (
         <Entrance coop={coop} pill={focus.pill} />
       )}
       {children}

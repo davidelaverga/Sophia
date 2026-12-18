@@ -9,6 +9,7 @@ import { loopKey, type Loop, type LoopScope } from '../source.ts'
 import { proposed, type Proposal } from './proposal.ts'
 import { advance, editingWords, leftOf, type Beat } from './script.ts'
 import * as S from './session.ts'
+import { lastTurn, withStep, withTurn, type Step, type Turn } from './talk.ts'
 import { readCoopEdit, readCoopSession, type Coop } from './source.ts'
 import type { Edit } from './words.ts'
 
@@ -62,6 +63,8 @@ function useEdit(scope: LoopScope) {
     /** Whether she may start one: only from comments, and only once. */
     may: (pins: readonly Pin[]) => pins.length > 0 && !made.current && at.current.kind === 'none',
     begin: () => put({ kind: 'editing' }),
+    /** Whether she is at it now: a step of her work is one only then. */
+    busy: () => at.current.kind === 'editing',
     arrive,
     /** The session ended: an edit not yet due stops there. One already being read is let land, and is then offered. */
     stop: () => {
@@ -73,8 +76,10 @@ function useEdit(scope: LoopScope) {
 
 /** What the recording does to the page at each beat: her words, a proposal, the start and the arrival of an edit. */
 function useBeats(scope: LoopScope, around: Around) {
-  const [caption, setCaption] = useState<string | null>(null)
+  const [turns, setTurns] = useState<readonly Turn[]>([])
+  const [steps, setSteps] = useState<readonly Step[]>([])
   const [proposal, setProposal] = useState<Proposal | null>(null)
+  const say = (who: Turn['who'], words: string, atMs: number) => setTurns((t) => withTurn(t, { who, words, atMs }))
   const editing = useEdit(scope)
   const now = useRef({ around, editing })
   now.current = { around, editing }
@@ -87,21 +92,26 @@ function useBeats(scope: LoopScope, around: Around) {
   }, [])
   const run = (beat: Beat) => {
     const { around: about, editing: edits } = now.current
-    if (beat.kind === 'say') setCaption(beat.words)
+    if (beat.kind === 'say') say('sophia', beat.words, beat.at)
+    if (beat.kind === 'you') say('you', beat.words, beat.at)
     if (beat.kind === 'propose') setProposal(proposed(beat, about.viewed))
+    if (beat.kind === 'step' && edits.busy()) setSteps((s) => withStep(s, { words: beat.words, atMs: beat.at }))
     if (beat.kind === 'editing') {
       const starts = edits.may(about.pins)
-      if (starts) edits.begin()
+      if (starts) {
+        edits.begin()
+        setSteps([])
+      }
       const words = editingWords(beat, starts)
-      if (words) setCaption(words)
+      if (words) say('sophia', words, beat.at)
     }
     if (beat.kind === 'ready') {
       void edits.arrive().then((there) => {
-        if (there && beat.words && here.current) setCaption(beat.words)
+        if (there && beat.words && here.current) say('sophia', beat.words, beat.at)
       })
     }
   }
-  return { caption, setCaption, proposal, setProposal, editing, run }
+  return { turns, setTurns, steps, proposal, setProposal, editing, run }
 }
 
 /**
@@ -176,7 +186,11 @@ export function useCoop(scope: LoopScope, around: Around) {
     coop: read.isPending ? undefined : coop,
     unread: read.isError,
     session,
-    caption: S.under(session) ? beats.caption : null,
+    /** The talk of the session under way, and the one turn of it the stage shows. */
+    turns: beats.turns,
+    turn: S.under(session) ? lastTurn(beats.turns) : null,
+    /** What she has done for the edit under way or just ended, oldest first. */
+    steps: beats.steps,
     proposal: beats.proposal,
     edit: beats.editing.edit,
     settleEdit: beats.editing.settle,
@@ -184,7 +198,7 @@ export function useCoop(scope: LoopScope, around: Around) {
     ask: () => move(S.ask),
     notNow: () => move(S.notNow),
     start: () => {
-      beats.setCaption(null)
+      beats.setTurns([])
       move(S.start)
     },
     pause: () => move(S.pause, true),

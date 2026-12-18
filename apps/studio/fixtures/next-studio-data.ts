@@ -143,6 +143,7 @@ export const COOP = {
   },
   script: [
     { at: 1_000, kind: 'say', words: 'I can see B2 and your comments. Tell me what you would change.' },
+    { at: 3_500, kind: 'you', words: 'The note should be required before anyone can send.' },
     { at: 6_000, kind: 'say', words: 'You said the note should be required. Pin it here?' },
     { at: 6_000, kind: 'propose', elementId: 'note', words: 'Make the note required' },
     {
@@ -151,6 +152,9 @@ export const COOP = {
       words: 'I am making a version with the note required. Keep looking at B2 while I work.',
       otherwise: 'Pin a comment when you want a version made from it. I am not changing anything yet.',
     },
+    { at: 12_500, kind: 'step', words: 'Reading your comment on the note' },
+    { at: 16_000, kind: 'step', words: 'Making the note required' },
+    { at: 20_000, kind: 'step', words: 'Checking the form still sends' },
     { at: 24_000, kind: 'ready', words: 'B3 is ready when you want it. Nothing changed on your screen.' },
     { at: 74_000, kind: 'say', words: 'Still here. Anything else on this version?' },
   ],
