@@ -9,12 +9,12 @@ import {
   getExploreSession,
   mintExplorePreview,
   saveExploreFeedback,
+  type ExploreApproval,
   type ExploreVersion,
 } from '../../api/managed-explore.ts'
 import { parsePreviewUrl, previewAddress, type PreviewPermit } from '../../features/explore/preview-address.ts'
 import { readElements, type ElementBox } from './elements.ts'
 import type { Pin } from './pins.ts'
-import type { Approval } from './versions.ts'
 
 export interface LoopScope {
   projectId: string
@@ -28,7 +28,9 @@ export interface Loop {
   /** The brief the design answers, in its own words. */
   brief: string
   versions: readonly ExploreVersion[]
-  approvals: readonly Approval[]
+  approvals: readonly ExploreApproval[]
+  /** The design session's revision: an approval is asked for against it (VP-09). */
+  revision: number
 }
 
 /** The key the loop's read is kept under: whoever asks for a version reads again under it. */
@@ -42,7 +44,7 @@ const versionPath = ({ projectId, sessionId }: LoopScope, versionId: string) =>
 export async function readLoop(scope: LoopScope, signal: AbortSignal): Promise<Loop> {
   const session = await getExploreSession(scope, scope.sessionId, signal)
   const brief = 'seed' in session ? session.seed.text : ''
-  return { brief, versions: session.versions, approvals: session.approvals }
+  return { brief, versions: session.versions, approvals: session.approvals, revision: session.revision }
 }
 
 const contentOrigin = (import.meta as { env?: Partial<ImportMetaEnv> }).env?.VITE_SOPHIA_PREVIEW_ORIGIN ?? ''

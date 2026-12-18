@@ -141,6 +141,7 @@ async function takeMessage(init: RequestInit | undefined, headers: Headers): Pro
 
 await import('./app.tsx')
 const { serveStudio } = await import('./next-studio.ts')
+const { serveBuild } = await import('./next-build.ts')
 const inner = window.fetch.bind(window)
 const SEEN = /^\/api\/v1\/me\/needs\/([^/]+)\/seen$/
 
@@ -152,14 +153,19 @@ function projectsRead(init: RequestInit | undefined, passOn: () => Promise<Respo
   return fx.has('projects-late') ? after(3000, init?.signal).then(passOn) : null
 }
 
+/** Approval and Build first (it reads the query), then the Studio loop; null for anything else. */
+const servePilot = (pathname: string, search: string, method: string, init: RequestInit | undefined) =>
+  serveBuild(pathname + search, method, init, fx) ?? serveStudio(pathname, method, init, fx)
+
 /** What this page answers itself, or null for the app's own fixture API. */
 function serve(
   pathname: string,
   method: string,
   init: RequestInit | undefined,
   passOn: () => Promise<Response>,
+  search: string,
 ): Promise<Response> | null {
-  const studio = serveStudio(pathname, method, init, fx)
+  const studio = servePilot(pathname, search, method, init)
   if (studio) return studio
   if (method === 'GET' && pathname === '/api/v1/me/needs') return readNeeds(init?.signal)
   if (method === 'GET' && pathname === '/api/v1/projects') return projectsRead(init, passOn)
@@ -179,5 +185,5 @@ window.fetch = (input, init) => {
     sessionStorage.setItem(WRITTEN_KEY, JSON.stringify(log.written))
   }
   const passOn = () => inner(input, init)
-  return serve(new URL(href, window.location.href).pathname, method, init, passOn) ?? passOn()
+  return serve(at.pathname, method, init, passOn, at.search) ?? passOn()
 }

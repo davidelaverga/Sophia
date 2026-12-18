@@ -1,0 +1,94 @@
+# VP-09 · Approval and Build report · attempt 1
+
+Branch `violet-pilot/all`. Goal: docs/missions/2026-12-16-violet-pilot/06_GOALS.md, "VP-09 · Approval and Build report".
+
+## What is built
+
+In the Studio loop's column, under Sophia, a card **Approval and Build** (`apps/studio/src/next/build/`):
+
+- **Approval.** "Approve B2" brings a view forward in the column, beside the design (not a dialog over it): the
+  version, the first twelve characters of its checksum, and who sees the approval. The version and its checksums are
+  taken when the view opens. It can be given only while the frame draws exactly that render: another version on
+  screen, the same version with another checksum, or a frame whose pass has run out all hold it, in words
+  (`approval.ts`). The approval goes through `sendExploreApproval` under one key; no reply offers Try again under
+  the same key; a reply about another version shows nothing as approved; a recorded approval read back from the design
+  closes the view.
+- **Handoff.** With a version approved the card reads the Build record of that approval
+  (`getAvailableBuildDestination`) and offers "Hand B2 to Build": the `exports` action of `sendBuildAction`, under
+  one key. After any press the record is read again: a handoff that was taken is shown from the record with nothing
+  to send again; one with no reply and no record offers Try again under the same key. With no repository connected,
+  or no Build served, the card says so and offers nothing.
+- **Report.** One line with its sign says where the Build is and opens the report in the column: the four stages
+  (the catalog's `StageList`), what came back (source commit, pull request, source review and deployed-app check, as
+  the record holds them), what the approved version changes from its parent (the catalog's `ChangeList`, components
+  then page), and the record's identifiers behind "Details".
+- **`report-view.ts`** (pure). Only the Build record makes a stage done. The run's events say where the run is and
+  prompt a fresh read of the record; a builder's "done" (or any later event) with no return in the record reads "not
+  confirmed". Events are taken strictly in order: one past a missing one is a gap, nothing after it is used, the
+  report says the record is being read again, and the whole run is asked for. A run that is not the project's own
+  (simulated or replayed) is never called "built", in the report, the card or on Home.
+- **Home.** A slim Build-stage card over the Room entrance for the handoff this browser last made: the stage sign,
+  four stage dots, the line, and "Open the Build report" (a link to the room's Build lens with the report open; not
+  offered during a call).
+
+## Touches outside `src/next`
+
+None in production code. Fixtures: `fixtures/next-build.ts` (new), `fixtures/next-studio.ts` (approvals given on the
+page), `fixtures/next-app.tsx` (passes the query on). Inside `src/next`: `studio/source.ts` (the loop carries the
+session revision and whole approvals), `studio/Side.tsx` and `Body.tsx` (the card's place), `home/NextHomeMount.tsx`
+(the Home card's place).
+
+## Checks and the evidence each reached
+
+All SIMULATED: fixtures answer the approval, the Build record, the handoff and the run. No Build ran. No live (local)
+evidence was possible here (no Docker), so the goal's "Approval live (local)" is owed.
+
+| Check | Where | Evidence |
+|---|---|---|
+| Approving B2 records B2 and nothing else | `build.spec.ts:47`, `approval.test.ts` | simulated |
+| The stage follows the event stream without a reload | `build.spec.ts` "handed to Build…" | simulated |
+| A returned build shows its commit and verification state from the record | same test, `report-view.test.ts` | simulated |
+| Approval impossible while the frame shows another version | `build.spec.ts:73`, `approval.test.ts` | simulated |
+| "Done" without a return record shows "not confirmed" | `build.spec.ts` "a builder that says done…", unit | simulated |
+| A gap asks for a snapshot and no stage is invented | two specs ("a gap…", "after a gap…"), unit | simulated |
+| Uncertain handoff: Try again, same key, never a second | two specs (lost, unanswered) | simulated |
+| The report card never says "built" for a simulated run | spec, Home spec, unit over every state | simulated |
+
+Counts on this commit: 3398 unit tests, e2e-next 127 (18 new in `build.spec.ts`), flag-off 33, `tsc`, `oxlint
+--type-aware` and `prettier --check` clean. Not run: `pnpm check` (no Docker), story tests, a screen reader, contrast
+measurement of the new card. Size: `src/next` is 14,893 lines excluding tests and stories (limit 16,000; this goal
+added 1,465).
+
+Screenshots: `/mnt/project-files/violet-pilot/vp-09/` (`desktop-` and `phone-`, 01 to 12).
+
+## Deviations from the goal
+
+1. **Stage order.** The design direction names "handed over, building, checked, returned". The record checks a
+   *return* (a verification targets a return id), so the report's order is Handed over, Building, Returned, Checked.
+2. **No Build event stream exists.** The binding map lists none and today's Build is a manual transfer. The events
+   are simulated behind a route no API serves (backend request 9). Where it is not served the report is the record
+   alone, read again every twenty seconds.
+3. **Simulated, not replayed.** The goal asks for the handoff and return "replayed from a recorded run". The
+   repository holds no recorded run, so the fixture's run is made up and labelled "Simulated".
+4. **`sendToBuild` is the `exports` action** (the approved version prepared for Build). The later steps of today's
+   flow (transfer bundle, reporting a return, verification) stay in today's Studio; the pilot only reads their result.
+5. **"What changed" is about the approved version**, not about what the Build changed in the repository: no record
+   of that exists (backend requests, "Also for «What changed»").
+6. **Home's card is not a candidate in the surface host.** Home's cards come from needs and no need speaks of a
+   Build (request 10). The card is its own slim card over the Room entrance, fed by a note this browser keeps.
+7. **The charter file was not edited** for the raised size limit: the pack is installed sealed (`SHA256SUMS.txt`).
+   The rule in force is the ledger's decision row of 18 December.
+8. **The approval view is the pilot's own panel**, not the catalog's `FocusView` (which is a dialog over the page;
+   the direction asks for a focus view that is not a dialog).
+
+## Known gaps
+
+- The Home card shows only a handoff made from the same browser, and is not ranked with the other cards.
+- "Who sees it" is a fixed sentence (everyone in the project); it does not count or name people.
+- A handoff key is kept in memory: after a reload an unanswered handoff is known only from the record.
+- Stages carry no times (the record has none).
+- While a live session with Sophia is on, the column and this card are hidden, as the rest of the column is.
+- Opening the report from Home is a page load.
+- The default run passes through "not confirmed" for about a second and a half between the builder's "done" and
+  the return: true to the rule, but a real stream may want a short grace before saying it.
+- Not independently reviewed yet.

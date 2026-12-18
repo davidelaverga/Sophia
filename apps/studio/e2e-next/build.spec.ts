@@ -1,0 +1,281 @@
+// Approval and the Build report (VP-09) in the signed-in app on its fixture page. SIMULATED throughout: the approval,
+// the Build record, the handoff and the run's events are answered by the fixture (fixtures/next-build.ts); no Build
+// ran, no account or API is real, and the page says so wherever a run shows.
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { ON, PROJECT, signedIn } from './support.ts'
+
+const SESSION = '00000000-0000-4000-8000-0000000008a0'
+const B2 = '00000000-0000-4000-8000-0000000008b2'
+const loopAt = (fx: string) => `${ON}/p/${PROJECT}/studio?lens=build&loop=${SESSION}&work=lost&fx=${fx}`
+const loop = (page: Page) => page.getByRole('region', { name: 'Build: versions and comments' })
+const viewing = (page: Page) => loop(page).locator('[data-viewing]')
+const part = (page: Page) => loop(page).getByRole('region', { name: 'Approval and Build' })
+const approval = (page: Page) => loop(page).getByRole('region', { name: 'Approve B2' })
+const report = (page: Page) => loop(page).getByRole('region', { name: 'Build report' })
+const line = (page: Page) => report(page).locator('[data-build-line]')
+const stage = (page: Page, name: string) => report(page).getByRole('listitem').filter({ hasText: name })
+const version = (page: Page, label: string) =>
+  loop(page).getByRole('group', { name: 'Versions' }).getByRole('button', { name: label })
+/** The run goes one step each second and a half: long enough for all five, and for a slow machine. */
+const RUN = { timeout: 30_000 }
+
+interface BuildLog {
+  approvalPosts: { key: string; versionId: string; manifest: string }[]
+  handoffPosts: string[]
+  snapshots: number
+}
+async function logged(page: Page): Promise<BuildLog> {
+  const raw: string = await page.evaluate(() => JSON.stringify(Reflect.get(window, 'nextBuildFixture') ?? null))
+  const value: unknown = JSON.parse(raw)
+  const none: BuildLog = { approvalPosts: [], handoffPosts: [], snapshots: 0 }
+  return typeof value === 'object' && value !== null ? { ...none, ...value } : none
+}
+
+async function open(context: BrowserContext, fx = ''): Promise<Page> {
+  const page = await signedIn(context, ON)
+  await page.goto(loopAt(fx))
+  await expect(viewing(page)).toBeVisible({ timeout: 30_000 })
+  await expect(loop(page).locator('figure[data-version="B2"] iframe')).toBeVisible()
+  return page
+}
+
+async function openReport(page: Page): Promise<void> {
+  await part(page).getByRole('button', { name: 'Open the Build report' }).click()
+  await expect(report(page)).toBeVisible()
+}
+
+test('approving B2 names it with its checksum and who sees it, and records B2 and nothing else', async ({
+  context,
+}) => {
+  const page = await open(context)
+  await expect(part(page)).toContainText('No version is approved yet.')
+  await part(page).getByRole('button', { name: 'Approve B2' }).click()
+  const named = await loop(page).locator('figure[data-version="B2"]').getAttribute('data-checksum')
+  await expect(approval(page)).toBeFocused()
+  await expect(approval(page).locator('[data-named-sum]')).toHaveText((named ?? '').slice(0, 12))
+  await expect(approval(page)).toContainText('Everyone in this project can see that you approved it')
+  // The design stays in its frame beside the approval: it is a view in the page, not a dialog over it.
+  await expect(loop(page).locator('figure[data-version="B2"] iframe')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await approval(page).getByRole('button', { name: 'Approve B2' }).click()
+  await expect(viewing(page)).toHaveText('You are viewing B2 · approved: B2')
+  await expect(part(page)).toContainText('B2 is approved.')
+  await expect(version(page, 'B1')).not.toContainText('approved')
+  const { approvalPosts, handoffPosts } = await logged(page)
+  expect(approvalPosts).toHaveLength(1)
+  expect(approvalPosts[0]?.versionId).toBe(B2)
+  expect(approvalPosts[0]?.manifest).toMatch(/^[\da-f]{64}$/u)
+  // Approving hands nothing to Build: that is its own press.
+  expect(handoffPosts).toHaveLength(0)
+  await expect(part(page).getByRole('button', { name: 'Hand B2 to Build' })).toBeVisible()
+})
+
+test('approval is impossible while the frame shows another version than the one named', async ({ context }) => {
+  const page = await open(context)
+  await part(page).getByRole('button', { name: 'Approve B2' }).click()
+  const press = approval(page).getByRole('button', { name: 'Approve B2' })
+  await expect(press).toBeEnabled()
+  await version(page, 'B1').click()
+  await expect(approval(page).locator('[data-approve-held]')).toHaveText(
+    'The frame is showing B1, not B2. Show B2 again to approve it.',
+  )
+  await expect(press).toBeDisabled()
+  await press.click({ force: true })
+  expect((await logged(page)).approvalPosts).toHaveLength(0)
+  await version(page, 'B2').click()
+  await expect(approval(page).locator('[data-approve-held]')).toHaveCount(0)
+  await expect(press).toBeEnabled()
+})
+
+test('an approval with no reply is sent again under the same key, and is one approval', async ({ context }) => {
+  const page = await open(context, 'approve-lost')
+  await part(page).getByRole('button', { name: 'Approve B2' }).click()
+  await approval(page).getByRole('button', { name: 'Approve B2' }).click()
+  await expect(approval(page).locator('[data-approve-result]')).toContainText(
+    'the same approval is sent, never a second',
+  )
+  await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
+  await approval(page).getByRole('button', { name: 'Try again' }).click()
+  await expect(viewing(page)).toHaveText('You are viewing B2 · approved: B2')
+  const { approvalPosts } = await logged(page)
+  expect(approvalPosts).toHaveLength(2)
+  expect(approvalPosts[1]?.key).toBe(approvalPosts[0]?.key)
+})
+
+test('an approval that was recorded with no reply shows as given once the design is read again', async ({
+  context,
+}) => {
+  const page = await open(context, 'approve-unanswered')
+  await part(page).getByRole('button', { name: 'Approve B2' }).click()
+  await approval(page).getByRole('button', { name: 'Approve B2' }).click()
+  await expect(viewing(page)).toHaveText('You are viewing B2 · approved: B2')
+  await expect(approval(page)).toHaveCount(0)
+  expect((await logged(page)).approvalPosts).toHaveLength(1)
+})
+
+test('a refused approval says so and approves nothing', async ({ context }) => {
+  const page = await open(context, 'approve-stale')
+  await part(page).getByRole('button', { name: 'Approve B2' }).click()
+  await approval(page).getByRole('button', { name: 'Approve B2' }).click()
+  await expect(approval(page).locator('[data-approve-result]')).toContainText('The approval was not recorded')
+  await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
+})
+
+test('handed to Build, the report follows the run to its end without a reload', async ({ context }) => {
+  const page = await open(context, 'approved-b2')
+  await page.evaluate(() => Reflect.set(window, 'samePage', true))
+  await part(page).getByRole('button', { name: 'Hand B2 to Build' }).click()
+  await expect(part(page).locator('[data-build-line]')).toContainText('B2 is with Build')
+  expect((await logged(page)).handoffPosts).toHaveLength(1)
+  await openReport(page)
+  await expect(report(page)).toBeFocused()
+  await expect(stage(page, 'Handed over')).toHaveAttribute('data-state', 'done')
+  await expect(line(page)).toHaveAttribute('data-stage', 'checked', RUN)
+  for (const name of ['Handed over', 'Building', 'Returned', 'Checked']) {
+    await expect(stage(page, name)).toHaveAttribute('data-state', 'done')
+  }
+  // What came back, from the record: its commit, its pull request and its checks.
+  const back = report(page).locator('[data-returned]')
+  await expect(back).toContainText('c4d1da7')
+  await expect(back).toContainText('#41')
+  await expect(back.locator('[data-check]').first()).toHaveText('passed')
+  await expect(back.locator('[data-check]').last()).toHaveText('waiting')
+  expect(await page.evaluate(() => Reflect.get(window, 'samePage') === true)).toBe(true)
+})
+
+test('the report never calls a simulated run built, and says what it is', async ({ context }) => {
+  const page = await open(context, 'approved-b2,handed')
+  await openReport(page)
+  await expect(line(page)).toHaveAttribute('data-stage', 'checked', RUN)
+  await expect(report(page).getByText('Simulated', { exact: true })).toBeVisible()
+  await expect(line(page)).toHaveText(
+    'In this simulated run, B2 came back at commit c4d1da7 and its source review passed.',
+  )
+  expect(await report(page).innerText()).not.toMatch(/\bbuilt\b/iu)
+  await report(page).getByRole('button', { name: 'Back to the comments' }).click()
+  expect(await part(page).innerText()).not.toMatch(/\bbuilt\b/iu)
+  // Read again from the start, the settled record alone is still not called built.
+  await page.reload()
+  await expect(part(page).locator('[data-build-line]')).toHaveAttribute('data-stage', 'checked')
+  expect(await part(page).innerText()).not.toMatch(/\bbuilt\b/iu)
+})
+
+test('a builder that says done with no return recorded reads «not confirmed»', async ({ context }) => {
+  const page = await open(context, 'approved-b2,handed,build-stop-3')
+  await openReport(page)
+  await expect(line(page)).toHaveAttribute('data-stage', 'unconfirmed', RUN)
+  await expect(line(page)).toContainText('No return is recorded here yet, so that is not confirmed.')
+  await expect(stage(page, 'Building')).toHaveAttribute('data-state', 'unknown')
+  await expect(stage(page, 'Building')).toContainText('not confirmed')
+  await expect(stage(page, 'Returned')).toHaveAttribute('data-state', 'next')
+  await expect(report(page).locator('[data-returned]')).toHaveCount(0)
+})
+
+test('a check that did not pass is said as the record holds it', async ({ context }) => {
+  const page = await open(context, 'approved-b2,handed,check-fails')
+  await openReport(page)
+  await expect(line(page)).toHaveAttribute('data-stage', 'check-failed', RUN)
+  await expect(line(page)).toContainText('its source review did not pass')
+  await expect(stage(page, 'Checked')).toHaveAttribute('data-state', 'unknown')
+})
+
+test('a gap in the events asks for the whole run, and nothing is invented meanwhile', async ({ context }) => {
+  const page = await open(context, 'approved-b2,handed,build-gap,snapshot-off,build-stop-3')
+  await openReport(page)
+  await expect(report(page).locator('[data-build-gap]')).toBeVisible(RUN)
+  await expect.poll(async () => (await logged(page)).snapshots, RUN).toBeGreaterThan(1)
+  // The run has reached the builder's «done» by now; none of it past the gap is shown.
+  await expect(line(page)).toHaveAttribute('data-stage', 'building')
+  await expect(line(page)).toHaveText('B2 is with Build.')
+  await expect(stage(page, 'Building')).toHaveAttribute('data-state', 'now')
+})
+
+test('after a gap, the whole run read again brings the report up to date', async ({ context }) => {
+  const page = await open(context, 'approved-b2,handed,build-gap')
+  await openReport(page)
+  await expect(line(page)).toHaveAttribute('data-stage', 'checked', RUN)
+  await expect(report(page).locator('[data-build-gap]')).toHaveCount(0)
+  expect((await logged(page)).snapshots).toBeGreaterThan(0)
+})
+
+test('a handoff with no reply offers Try again under the same key, never a second handoff', async ({ context }) => {
+  const page = await open(context, 'approved-b2,handoff-lost,build-stop-1')
+  await part(page).getByRole('button', { name: 'Hand B2 to Build' }).click()
+  await expect(part(page).locator('[data-handoff-unknown]')).toContainText('the same handoff is sent, never a second')
+  await expect(part(page).getByRole('button', { name: 'Hand B2 to Build' })).toHaveCount(0)
+  await part(page).getByRole('button', { name: 'Try again' }).click()
+  await expect(part(page).locator('[data-build-line]')).toContainText('B2 is with Build')
+  const { handoffPosts } = await logged(page)
+  expect(handoffPosts).toHaveLength(2)
+  expect(handoffPosts[1]).toBe(handoffPosts[0])
+})
+
+test('a handoff that was taken with no reply is read from the record, with nothing to send again', async ({
+  context,
+}) => {
+  const page = await open(context, 'approved-b2,handoff-unanswered,build-stop-1')
+  await part(page).getByRole('button', { name: 'Hand B2 to Build' }).click()
+  await expect(part(page).locator('[data-build-line]')).toContainText('B2 is with Build')
+  await expect(part(page).getByRole('button', { name: 'Try again' })).toHaveCount(0)
+  expect((await logged(page)).handoffPosts).toHaveLength(1)
+})
+
+test('with no repository, or no Build served, nothing can be handed over and the page says why', async ({
+  context,
+}) => {
+  const page = await open(context, 'approved-b2,no-binding')
+  await expect(part(page)).toContainText('Build has no repository yet.')
+  await expect(part(page).getByRole('button', { name: 'Hand B2 to Build' })).toHaveCount(0)
+  const other = await open(context, 'approved-b2,build-off')
+  await expect(part(other)).toContainText('Build is not served here')
+  await expect(part(other).getByRole('button', { name: 'Hand B2 to Build' })).toHaveCount(0)
+})
+
+test('what the approved version changes is shown from component up to page', async ({ context }) => {
+  const page = await open(context, 'approved-b2,handed,build-stop-1')
+  await openReport(page)
+  const changes = report(page).getByRole('group', { name: 'What changed' })
+  await expect(changes.locator('[data-level="component"]').first()).toContainText('Summary card')
+  await expect(changes.locator('[data-level="page"]')).toContainText('B2')
+  await expect(report(page)).toContainText('Simulated: which elements moved comes from recorded element maps')
+})
+
+test('Home shows the Build stage of what this device handed over, and opens its report', async ({ context }) => {
+  const page = await open(context, 'approved-b2')
+  await part(page).getByRole('button', { name: 'Hand B2 to Build' }).click()
+  await openReport(page)
+  await expect(line(page)).toHaveAttribute('data-stage', 'checked', RUN)
+  await page.goto(`${ON}/`)
+  const card = page.getByRole('region', { name: 'Build: B2' })
+  await expect(card).toBeVisible()
+  await expect(card).toHaveAttribute('data-stage', 'checked')
+  await expect(card).toContainText('Simulated')
+  expect(await card.innerText()).not.toMatch(/\bbuilt\b/iu)
+  await expect(card.getByRole('listitem')).toHaveCount(4)
+  await card.getByRole('link', { name: 'Open the Build report' }).click()
+  await expect(report(page)).toBeVisible({ timeout: 30_000 })
+  await expect(line(page)).toHaveAttribute('data-stage', 'checked')
+})
+
+test('Home has no Build card where this device handed nothing over', async ({ context }) => {
+  const page = await signedIn(context, ON)
+  await page.goto(`${ON}/`)
+  await expect(page.getByRole('main', { name: 'Home' })).toBeVisible()
+  await expect(page.locator('[data-build-card]')).toHaveCount(0)
+})
+
+test('on a phone the approval and the report come forward under the design and fit the screen', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const page = await open(context)
+  await part(page).getByRole('button', { name: 'Approve B2' }).click()
+  await expect(approval(page)).toBeInViewport()
+  await approval(page).getByRole('button', { name: 'Approve B2' }).click()
+  await part(page).getByRole('button', { name: 'Hand B2 to Build' }).click()
+  await openReport(page)
+  await expect(report(page)).toBeInViewport()
+  await expect(line(page)).toHaveAttribute('data-stage', 'checked', RUN)
+  const box = await report(page).boundingBox()
+  expect(box?.x ?? -1).toBeGreaterThanOrEqual(0)
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390)
+  await context.close()
+})

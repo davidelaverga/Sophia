@@ -16,10 +16,10 @@ Roster for this mission only: one coordinator on Fable 5.2 in the project thread
 | VP-03 Storybook workshop | in review | 1 | simulated | [#655](https://github.com/davidelaverga/Sophia/pull/655) | on its branch |
 | VP-04 Surface catalog and host | in progress (contract half in review) | 1 | simulated | [#656](https://github.com/davidelaverga/Sophia/pull/656) | on its branch |
 | VP-05 Decide port and rules baseline | in review | 1 | simulated | [#652](https://github.com/davidelaverga/Sophia/pull/652) | on its branch |
-| VP-06 Home on live needs | not_started | | | | |
-| VP-07 Room entry | not_started | | | | |
-| VP-08 Studio loop | not_started | | | | |
-| VP-09 Approval and Build report | not_started | | | | |
+| VP-06 Home on live needs | approved 2026-12-17 | 2 | simulated | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-06-attempt-1.md), [attempt 2](../handoffs/VP-06-attempt-2.md) |
+| VP-07 Room entry | approved 2026-12-18 | 1 | simulated | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-07-attempt-1.md) |
+| VP-08 Studio loop | approved 2026-12-18 | 1 | simulated | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-08-attempt-1.md) |
+| VP-09 Approval and Build report | in review | 1 | simulated | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-09-attempt-1.md) |
 | VP-10 Decision benchmark | not_started | | | | |
 | VP-11 Task sessions, verdict and cleanup | not_started | | | | |
 
@@ -35,6 +35,7 @@ Roster for this mission only: one coordinator on Fable 5.2 in the project thread
 | 2026-12-16 | The primary pill is ink (candidate A); violet is kept for Sophia and live things. Studio's shadow, glow and motion guards leave `src/next/` to the pilot's own guard. The changed runtime identity is accepted so Storybook lives in the workspace | Davide | decision cards, 16 December |
 | 2026-12-17 | The agent definitions in `.claude/agents/` are the ones in force and now differ from the sealed copies in the pack's `claude/agents/`: a builder may add the dependencies its brief names from 03 section 6 and may embed the modules 03 section 4 allows; the tester runs `e2e/next-*.spec.ts` with the command in its brief until VP-06 adds `playwright.next.config.ts`; the scout has no shell; the reviewer's read-only rule is an instruction, not an enforced limit. This also supersedes 05 section 3's "needs a dependency" stop for dependencies a brief names | Coordinator, after the 17 December review | review comments on pull request 651 |
 | 2026-12-17 | The catalog is built on `@sophia/ui`, not Astryx (VP-02). The spike page weighed 239 KB of script and 155 KB of CSS on `@sophia/ui` against 1,048 KB and 481 KB on Astryx 0.7.27; lines written were 876 against 657. In the blind comparison two judges preferred the `@sophia/ui` result on all three prompts (67 and 64 of 75 against 43 and 48); the draw put it on the same side each time. Borrowed from Astryx: its motion and reduced-motion specs and agent-readable component docs. Nothing from the spike merges | Davide | decision card, 17 December |
+| 2026-12-18 | The size stop rule of the charter (01, «Stop rules») is raised from 12,000 to 16,000 lines of `apps/studio/src/next/` excluding tests and stories. The folder stood at 13,428 when VP-09 was due to start; the excess is work asked for after the charter (live mode, the richer Home). The sealed charter file is left as installed; this row is the rule in force | Davide | decision card, 18 December |
 
 ## Open, needing Davide
 

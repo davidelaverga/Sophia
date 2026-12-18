@@ -14,6 +14,7 @@ import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
 import { Mark } from '../../app/Mark.tsx'
 import { leaveNext } from '../../app/next.ts'
 import type { Place, View } from '../../app/route.ts'
+import { HomeBuild } from '../build/HomeBuild.tsx'
 import { Composer, ComposerHeld } from './Composer.tsx'
 import { HOME_NAME } from './home-view.ts'
 import type { Destination } from './handlers.ts'
@@ -255,12 +256,15 @@ function Open(props: NextHomeMountProps) {
     </>
   )
   const footer = (
-    <Dock
-      {...{ identity, entrance, epoch, failed, again }}
-      inCall={call !== null}
-      onEnter={(id) => onOpenProject(id, false)}
-      onOpenPersonal={() => onGo('personal')}
-    />
+    <>
+      <HomeBuild identity={identity} inCall={call !== null} />
+      <Dock
+        {...{ identity, entrance, epoch, failed, again }}
+        inCall={call !== null}
+        onEnter={(id) => onOpenProject(id, false)}
+        onOpenPersonal={() => onGo('personal')}
+      />
+    </>
   )
   return (
     <NextHome

@@ -241,7 +241,8 @@ function Column({ props, w, live, top }: ColumnProps) {
     <Side
       {...{ loop, boxes: w.boxes, all: w.all, labelFor: w.labelFor, draft: props.draft, noMap: w.noMap }}
       {...{ comment: w.comment, coop: w.coop, names: w.names, hers: w.hers, regen, live, top }}
-      {...{ account: props.account, projectId: scope.projectId, inCall: props.inCall, result: props.result }}
+      {...{ account: props.account, scope, viewed, projectId: scope.projectId, inCall: props.inCall }}
+      result={props.result}
       kept={props.store.kept}
       count={w.mine.length}
       onDraft={props.setDraft}

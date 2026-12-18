@@ -39,22 +39,22 @@ const B3_KEY = 'fixture.next.studio.b3'
 const DIRECTION = '00000000-0000-4000-8000-0000000008d0'
 const content = `http://localhost:${window.location.port}`
 
-const json = (value: unknown, status = 200) =>
+export const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } })
-const missing = () => new Response('Not found', { status: 404 })
+export const missing = () => new Response('Not found', { status: 404 })
 
 async function sha(text: string): Promise<string> {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-type Slot = keyof typeof VERSION_ID
+export type Slot = keyof typeof VERSION_ID
 
 /** Which page a version shows now: B2 can be rendered again (`b2-rerendered`), with another checksum. */
 const pageOf = (slot: Slot, fx: ReadonlySet<string>): PageKey =>
   slot === 'b2' && fx.has('b2-rerendered') ? 'b2r' : slot
 
-async function version(slot: Slot, fx: ReadonlySet<string>) {
+export async function version(slot: Slot, fx: ReadonlySet<string>) {
   const html = pageHtml(pageOf(slot, fx), window.location.origin)
   const number = Number(slot.slice(1))
   return {
@@ -72,21 +72,43 @@ async function version(slot: Slot, fx: ReadonlySet<string>) {
 
 const slots = (): Slot[] => (sessionStorage.getItem(B3_KEY) ? ['b1', 'b2', 'b3'] : ['b1', 'b2'])
 
+/** The approval of each version, were it approved: one id per version, so a Build is always one approval's. */
+export const APPROVAL_ID: Record<Slot, string> = {
+  b1: '00000000-0000-4000-8000-0000000008e1',
+  b2: '00000000-0000-4000-8000-0000000008e2',
+  b3: '00000000-0000-4000-8000-0000000008e3',
+}
+/** Where an approval given on this page is kept (fixtures/next-build.ts writes it): the slot and when. */
+export const APPROVED_KEY = 'fixture.next.build.approved'
+
+function approvedHere(): { slot: Slot; at: string } | null {
+  const [slot, at] = (sessionStorage.getItem(APPROVED_KEY) ?? '').split('|')
+  return (slot === 'b1' || slot === 'b2' || slot === 'b3') && at ? { slot, at } : null
+}
+
 async function session(fx: ReadonlySet<string>) {
   const versions = await Promise.all(slots().map((slot) => version(slot, fx)))
-  const b1 = versions[0]
-  const approvals =
-    fx.has('approved-b1') && b1
+  // Approved before this page (`approved-b1`, `approved-b2`), then whatever was approved on it.
+  const given: { slot: Slot; at: string }[] = [
+    ...(fx.has('approved-b1') ? [{ slot: 'b1' as const, at: '2026-12-17T10:00:00Z' }] : []),
+    ...(fx.has('approved-b2') ? [{ slot: 'b2' as const, at: '2026-12-17T11:00:00Z' }] : []),
+  ]
+  const here = approvedHere()
+  if (here) given.push(here)
+  const approvals = given.flatMap(({ slot, at }) => {
+    const v = versions.find((each) => each.id === VERSION_ID[slot])
+    return v
       ? [
           {
-            id: '00000000-0000-4000-8000-0000000008e1',
-            versionId: b1.id,
-            manifestSha256: b1.manifestSha256,
-            approvedAt: '2026-12-17T10:00:00Z',
+            id: APPROVAL_ID[slot],
+            versionId: v.id,
+            manifestSha256: v.manifestSha256,
+            approvedAt: at,
             acceptanceCriteria: [],
           },
         ]
       : []
+  })
   return {
     id: SESSION,
     revision: versions.length,

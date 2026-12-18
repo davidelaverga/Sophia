@@ -140,3 +140,39 @@ A live session has two modes in the pilot, voice and text, and both are simulate
   what was heard.
 
 Switching mode is a client matter and needs nothing from the service, provided one session carries both kinds of turn.
+
+## Approval and the Build report (VP-09, 18 December 2026)
+
+Approval and the handoff use routes that exist: `sendExploreApproval` records one exact version, the Build record of an
+approval is read with `getAvailableBuildDestination`, and the handoff is the `exports` action of `sendBuildAction`.
+Two things the report needs are served nowhere; the pilot simulates the first on its fixture page and does without the
+second.
+
+### 9. The run of a Build as ordered events
+
+- **What the person gets.** The report moves from «Handed over» to «Building» to «Returned» to «Checked» while they
+  look at it, and says when a builder claims to have finished before anything came back.
+- **Today.** The Build record changes only when someone reports a return or a check; nothing says that a builder
+  accepted the handoff, started, or says it is done. The page reads the record again every twenty seconds once a
+  handoff exists.
+- **Needed.** Per approval, a stream (or a read `?after=<seq>`) of events with a sequence number from 1 with none
+  missing: `accepted`, `started`, `provider_done`, `returned`, `checked`. A whole-run read for after a gap. The events
+  are prompts only: the page marks a stage done from the Build record alone, so an event never has to be trusted as a
+  result. The pilot's fixture answers `GET …/handoff/{approvalId}/events?after=N` and `&snapshot=1`; any shape with
+  the same guarantees will do.
+- **Also wanted on the record:** when the handoff, each return and each check were recorded, so a stage can say when.
+
+### 10. A Build's stage as something Home can show
+
+- **What the person gets.** On Home, a card for each Build of theirs that is out or just came back, on any device.
+- **Today.** Home is built from needs (`/api/v1/me/needs`), and no need speaks of a Build. The pilot's card knows only
+  the handoff made from the same browser, kept in that browser.
+- **Needed.** Either a need kind for «a Build you handed over changed stage» carrying the project, the design session
+  and the approval, or a per-person read of open Builds with the same three identifiers.
+
+### Also for «What changed»
+
+The report's «What B2 changes» is drawn from the version's own summary and, where element maps exist (request 1), from
+which elements are new, moved, resized or gone between a version and its parent. What the *Build* changed in the
+repository, said from component up to page instead of as commits, has no record: it would need the return to carry a
+short structured list (level, name, changes) written by the builder and kept with the return.

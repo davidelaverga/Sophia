@@ -1,6 +1,8 @@
 // The column beside the stage (VP-08): Sophia first, then the brief, the comments with what she proposes among them,
 // and the words for her. The stage is the version's; this column is where the person and Sophia work on it.
 import type { ReactNode } from 'react'
+import type { ExploreVersion } from '../../api/managed-explore.ts'
+import { BuildPart } from '../build/BuildPart.tsx'
 import { CommentForm, CommentsHead, PinList, Regenerate, type Draft } from './Comments.tsx'
 import { Proposed, type ProposedProps } from './coop/Offer.tsx'
 import { Presence } from './coop/Presence.tsx'
@@ -8,7 +10,7 @@ import type { CoopState } from './coop/use-coop.ts'
 import { sophiaLine } from './coop/words.ts'
 import type { ElementBox } from './elements.ts'
 import type { Numbered } from './pins.ts'
-import type { Loop } from './source.ts'
+import type { Loop, LoopScope } from './source.ts'
 import { Tell } from './Tell.tsx'
 import { tellHeld } from './tell.ts'
 import type { useComment } from './use-comment.ts'
@@ -16,6 +18,8 @@ import type { useRegenerate } from './use-regenerate.ts'
 
 interface Props {
   account: string
+  scope: LoopScope
+  viewed: ExploreVersion
   projectId: string
   inCall: boolean
   loop: Loop
@@ -64,6 +68,7 @@ export function Side(props: Props) {
       <Presence coop={coop} line={line} away={live} inCall={props.inCall} onRoom={toRoom}>
         {props.hers && !live && <Proposed {...props.hers} />}
       </Presence>
+      <BuildPart scope={props.scope} account={props.account} loop={props.loop} viewed={props.viewed} />
       <section className="vt-card">
         <h2 className="vt-head">Brief</h2>
         <p className="vt-brief">{props.loop.brief}</p>
