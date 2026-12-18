@@ -1,6 +1,6 @@
 // Entry point: `node src/server.ts` (Node 24 strips types; no build step).
 import { checkRoleSafety, createPool } from '@sophia/persistence'
-import { buildApp, buildSignedApp, type AppDeps } from './app.ts'
+import { buildApp, buildSignedApp, writeOnceStore, type AppDeps } from './app.ts'
 import { createActorVerifier } from './auth.ts'
 import { personalCompanionFrom } from './companion-config.ts'
 import { creativeFlowLiveWorkFromEnv } from './creative-flow-live.ts'
@@ -9,6 +9,7 @@ import { parseOrigins } from './cors.ts'
 import type { InviteConfig } from './invite-token.ts'
 import { managedExploreAccountFromEnv } from './managed-explore-account.ts'
 import { byteStoreFromEnv } from './byte-store.ts'
+import { ImageRunner } from './images/image-runner.ts'
 import { RENDER_BODY_MS } from './renderer-upload-admission.ts'
 import { folderMailer, resendMailer, type Mailer } from './mail.ts'
 import { prototypePreviewTransport } from './prototype-preview-transport.ts'
@@ -138,8 +139,22 @@ const addressedInputs =
     ? 'replay'
     : conversationInputSwitch('SOPHIA_CONVERSATION_INPUT_ADDRESSING')
 const creativeFlowLiveWork = creativeFlowLiveWorkFromEnv(optional('SOPHIA_CREATIVE_FLOW_LIVE_WORK'))
+// Image generation (S1-06, 0206): on the deployment's Google key, the same GEMINI_API_KEY the media bridge reads. The
+// API runs the jobs because it holds the byte store; without the key or the store, startImageJob answers 503.
+const byteStore = byteStoreFromEnv(process.env)
+const imageKey = optional('GEMINI_API_KEY')
+const imageStore = imageKey ? writeOnceStore(pool, byteStore) : null
+const imageRunner =
+  imageKey && imageStore
+    ? new ImageRunner(pool, imageStore, { apiKey: imageKey, log: (line) => console.log(`[sophia-images] ${line}`) })
+    : null
+imageRunner?.start()
+console.log(
+  `[sophia-images] ${imageRunner ? 'on: Nano Banana 3 on the deployment key' : imageKey ? 'off: no byte store' : 'off: no GEMINI_API_KEY'}`,
+)
 const appDeps: AppDeps = {
   pool,
+  imageRunner,
   ...localCreativeFlow,
   ...signedCreativeFlow,
   ...(creativeFlowLiveWork ? { creativeFlowLiveWork } : {}),
@@ -149,7 +164,7 @@ const appDeps: AppDeps = {
   mailer: inviteMailer(),
   // The report byte store (SMC-M03, D5): without it the API still starts; stored report bytes answer 503 and inline
   // texts are still read. The retired REST settings stop the start (byteStoreFromEnv).
-  byteStore: byteStoreFromEnv(process.env),
+  byteStore,
   companion: personal.companion,
   conversations: conversationsOn(),
   conversationInputs: Boolean(addressedInputs),
@@ -185,6 +200,7 @@ if (localCreativeFlow) registerLocalCreativeFlowGuards(app, pool, localCreativeF
 let stopping: Promise<void> | null = null
 const shutdown = () =>
   (stopping ??= (async () => {
+    imageRunner?.stop()
     await app.close()
     await personal.dispose()
     await pool.end()

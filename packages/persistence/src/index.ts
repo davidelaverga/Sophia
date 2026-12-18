@@ -209,6 +209,25 @@ export {
   type QualificationReserve,
 } from './voice-qualification.ts'
 export {
+  admitImageJob,
+  cancelUnsentImageJob,
+  claimImageJob,
+  markImageJobSent,
+  readImageJob,
+  recordImageCandidate,
+  settleImageJob,
+  type ImageCandidateRecord,
+  type ImageCandidateRow,
+  type ImageInputRole,
+  type ImageJobRow,
+  type ImageJobClaim,
+  type ImageJobInput,
+  type ImageSettled,
+  type ImageSettleOutcome,
+  type StoredBrief,
+  type StoredRef,
+} from './image-jobs.ts'
+export {
   claimRoomRemovals,
   pendingDeparture,
   pendingRemoval,

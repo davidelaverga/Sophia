@@ -79,6 +79,7 @@ import { OWNER_RUNNER_SCHEMA, runnerOperationRoutes, type OwnerRunnerAdmissions 
 import { apiContributionRoutes } from './routes/api-contributions.ts'
 import { projectResourceRoutes } from './routes/project-resources.ts'
 import { creativeFlowResourceRoutes } from './routes/creative-flow-resources.ts'
+import { imageJobRoutes } from './routes/image-jobs.ts'
 import { creativeFlowLiveRoutes } from './routes/creative-flow-live.ts'
 import { LIVE_WORK_SCHEMA } from './creative-flow-live.ts'
 import { liveWorkResearchRoutes } from './routes/live-work-research.ts'
@@ -131,6 +132,8 @@ export interface AppDeps {
   mediaBridgeTokenSha256?: Buffer
   /** The report byte store (SMC-M03, D5); without it, stored bytes answer 503 and inline texts are still read. */
   byteStore?: ByteStore | null
+  /** Runs admitted image jobs (S1-06, 0206) on the deployment's Google key; without it, startImageJob answers 503. */
+  imageRunner?: { nudge(): void } | null
   /**
    * Who answers in the personal space (amendment A10): the keyless rehearsal in development, the runtime's Companion
    * agent later. Without one, a personal message is refused (503) before anything is kept.
@@ -516,6 +519,7 @@ export function buildSignedApp(deps: AppDeps, pilot: CreativeFlowPilotScope | nu
 
 function registerMissionRoutes(app: FastifyInstance, deps: AppDeps, store: ByteStore | null): void {
   missionRoutes(app, { pool: deps.pool })
+  imageJobRoutes(app, { pool: deps.pool, runner: deps.imageRunner ?? null, store })
   nativeStaticDesignRoutes(app, deps.pool, deps.nativeStaticDesign === true, deps.conversations === true)
   nativeStaticDesignRevisionRoutes(app, deps.pool, deps.nativeStaticDesign === true)
   nativeInteractiveRoutes(

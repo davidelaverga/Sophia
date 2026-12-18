@@ -15,8 +15,8 @@ import {
   type AspectRatio,
   type GeneratedImage,
   type InputImage,
-} from '../apps/worker/src/jobs/images/google-image.ts'
-import { sendGoogleImage } from '../apps/worker/src/jobs/images/google-image-send.ts'
+} from '../apps/api/src/images/google-image.ts'
+import { sendGoogleImage } from '../apps/api/src/images/google-image-send.ts'
 
 const MODELS = ['gemini-nano-banana-3', 'gemini-3.1-flash-image'] as const
 const TIMEOUT_MS = 180_000
