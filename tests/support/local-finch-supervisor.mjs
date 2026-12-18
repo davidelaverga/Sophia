@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { createFinchPeerBindings } from '../../apps/worker/src/creative-flow-finch-peer.ts'
 import { finchHash, finchPhase, finchUuid, finchWireLimit } from '../../apps/worker/src/creative-flow-finch-wire.ts'
-import { isFinchLinuxBoundary } from './local-finch-linux.mjs'
+import { finchLinuxRelayGraceMs, isFinchLinuxBoundary } from './local-finch-linux.mjs'
 import { localFinchAuthority } from './local-finch-authority.mjs'
 import { privateMockDispatch } from './mock-llm.mjs'
 
@@ -370,12 +370,12 @@ export async function startLocalFinchSupervisor({
     })
     if (runtime) {
       void runtime.stop()
-      const finished = () => Promise.race([childDone.then(() => true), delay(2000, false)])
-      if (!(await finished())) {
+      const finished = (ms) => Promise.race([childDone.then(() => true), delay(ms, false)])
+      if (!(await finished(confined ? finchLinuxRelayGraceMs : 2000))) {
         void runtime.stop('SIGKILL')
-        evidence.childExited = await finished()
+        evidence.childExited = await finished(2000)
       } else evidence.childExited = true
-      if (confined) evidence.authorExited = await runtime.confinement.stopped()
+      if (confined) Object.assign(evidence, await runtime.confinement.stopped())
     }
     if (bridge) {
       evidence.leaseNotReady = await forward(runtimePath + 'ready', 'POST',

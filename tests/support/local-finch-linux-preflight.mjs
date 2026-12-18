@@ -13,7 +13,7 @@ import {
   homeLayout,
   installProfile,
 } from '../../scripts/lib/profile.mjs'
-import { finchLinuxAbi, makeFinchLinuxBoundary } from './local-finch-linux.mjs'
+import { finchLinuxAbi, finchLinuxRelayGraceMs, makeFinchLinuxBoundary } from './local-finch-linux.mjs'
 
 const abi = finchLinuxAbi()
 const unit = loadRuntimeUnit()
@@ -23,7 +23,8 @@ const layout = homeLayout(join(scratch, 'author'))
 const observed = Promise.withResolvers()
 let boundary
 let runtime
-let verified = false
+let preflight
+let shutdown
 let directRequests = 0
 const direct = createServer((_req, reply) => {
   directRequests++
@@ -63,7 +64,6 @@ try {
     closure,
   })
   const proof = await runtime.confinement.attestation
-  verified = true
   await Promise.race([
     observed.promise,
     delay(60_000, undefined, { ref: false }).then(() => {
@@ -73,18 +73,25 @@ try {
   assert.equal(directRequests, 0)
   assert.equal(proof.landlockAbi, abi)
   assert.equal(proof.checksPassed && proof.descendantChecksPassed && proof.onlyLoopbackRoutes, true)
-  console.log(
-    JSON.stringify({ kind: 'CF-I18 preflight, no signed admission', proof, closure, sandboxDigest, egressDigest }),
-  )
+  assert.equal(proof.sameNamespaceControlAccepted, true)
+  assert.equal(proof.unexpectedListenerAccepts, 0)
+  preflight = { kind: 'CF-I18 preflight, no signed admission', proof, closure, sandboxDigest, egressDigest }
 } finally {
   try {
     if (runtime) {
-      const stopped = await Promise.race([runtime.stop().then(() => true), delay(2000, false)])
+      const stopped = await Promise.race([runtime.stop().then(() => true), delay(finchLinuxRelayGraceMs, false)])
       if (!stopped) {
         const killed = await Promise.race([runtime.stop('SIGKILL').then(() => true), delay(2000, false)])
         assert.equal(killed, true)
       }
-      if (verified) assert.equal(await runtime.confinement.stopped(), true)
+      shutdown = await runtime.confinement.stopped()
+      if (preflight) {
+        assert.equal(shutdown.authorExited, true)
+        assert.equal(shutdown.relayExit?.signal, null)
+        assert.notEqual(shutdown.relayExit.code, 78)
+        assert.equal(shutdown.authorTermination?.unexpectedListenerAccepts, 0)
+        assert.equal(directRequests, 0)
+      }
     }
   } finally {
     await Promise.all([close(unix), close(direct)])
@@ -92,3 +99,4 @@ try {
     rmSync(scratch, { recursive: true })
   }
 }
+console.log(JSON.stringify({ ...preflight, shutdown }))

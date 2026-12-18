@@ -1006,12 +1006,21 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
           assert.deepEqual([proof.helloStatus, proof.readyStatus, proof.closed, proof.childExited, proof.leaseNotReady], [200, 204, true, true, true])
           if (confined) {
             assert.equal(proof.authorExited, true)
+            assert.deepEqual(proof.relayExit, { code: 0, signal: null })
+            assert.equal(proof.authorTermination?.stopRequested, true)
+            assert.equal(proof.authorTermination.termSent, true)
+            assert.equal(proof.authorTermination.unexpectedListenerAccepts, 0)
+            assert.equal(proof.authorTermination.pid, proof.confinement.pid)
+            assert.equal(proof.authorTermination.startTicks, proof.confinement.startTicks)
+            assert.equal(proof.authorTermination.generation, proof.confinement.generation)
             assert.notEqual(w.sandboxDigest, sandboxDigest)
             assert.notEqual(w.egressDigest, egressDigest)
             assert.deepEqual(
               [proof.confinement.checksPassed, proof.confinement.descendantChecksPassed, proof.confinement.onlyLoopbackRoutes],
               [true, true, true],
             )
+            assert.equal(proof.confinement.sameNamespaceControlAccepted, true)
+            assert.equal(proof.confinement.unexpectedListenerAccepts, 0)
             for (const event of events) {
               assert.equal(event.processGeneration, proof.confinement.generation)
               assert.equal(event.confinementSha256, proof.confinement.scopeDigest)

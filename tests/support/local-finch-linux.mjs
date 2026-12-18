@@ -1,6 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { once } from 'node:events'
 import {
   createReadStream,
   lstatSync,
@@ -13,7 +12,6 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { createServer } from 'node:net'
 import { release, tmpdir } from 'node:os'
 import { join, relative, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -27,6 +25,7 @@ const digest = (value) => createHash('sha256').update(value).digest('hex')
 const fingerprint = (value) => 'sha256:' + digest(JSON.stringify(value))
 
 const boundaries = new WeakSet()
+export const finchLinuxRelayGraceMs = 4000
 
 export function isFinchLinuxBoundary(value) {
   return boundaries.has(value)
@@ -140,6 +139,33 @@ function sameGeneration(pid, ticks) {
   }
 }
 
+async function readReceipt(stream) {
+  let wire = ''
+  for await (const bytes of stream) {
+    wire += bytes
+    if (wire.length > 4096) throw refused()
+  }
+  return JSON.parse(wire)
+}
+
+function measuredTermination(value, identity) {
+  if (
+    !identity ||
+    value?.pid !== identity.pid ||
+    value.startTicks !== identity.startTicks ||
+    value.generation !== identity.generation ||
+    ![value.stopRequested, value.termSent, value.killSent].every((field) => typeof field === 'boolean') ||
+    !Number.isSafeInteger(value.unexpectedListenerAccepts) ||
+    value.unexpectedListenerAccepts < 0 ||
+    !(
+      (value.signal === null && Number.isInteger(value.exitCode) && value.exitCode >= 0 && value.exitCode <= 255) ||
+      (value.exitCode === null && Number.isInteger(value.signal) && value.signal > 0 && value.signal <= 64)
+    )
+  )
+    return null
+  return value
+}
+
 /** Build only this local fixture's launcher. The independent observer can read the resulting OS IDs. */
 export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
   const abi = finchLinuxAbi()
@@ -157,19 +183,13 @@ export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
   const siblingProbe = join(scratch, 'sibling-sentinel')
   writeFileSync(siblingProbe, 'CF-I18 read/write excluded fixture', { mode: 0o600, flag: 'wx' })
   const siblingValue = readFileSync(siblingProbe, 'utf8')
-  let deniedAccepts = 0
   let closing
   let prepared
   let launched = false
   let receipt
-  const deniedServer = createServer((socket) => {
-    deniedAccepts++
-    socket.destroy()
-  })
   const close = () =>
     (closing ??= (async () => {
-      if (deniedServer.listening) await new Promise((resolve) => deniedServer.close(resolve))
-      const integrity = readFileSync(siblingProbe, 'utf8') === siblingValue && deniedAccepts === 0
+      const integrity = readFileSync(siblingProbe, 'utf8') === siblingValue
       rmSync(scratch, { recursive: true })
       if (prepared) {
         rmSync(prepared.spec.inputProbe, { force: true })
@@ -185,9 +205,6 @@ export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
     async prepare(bridgeUrl, patch) {
       if (prepared || closing) throw refused()
       const port = Number(new URL(bridgeUrl).port)
-      deniedServer.listen(0, '127.0.0.1')
-      await once(deniedServer, 'listening')
-      const deniedPort = deniedServer.address().port
       const overlay = join(root, 'overlay-' + generation + '.yml')
       const workspace = join(root, 'workspace')
       const writeDirs = [
@@ -232,7 +249,6 @@ export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
           node: node.path,
           unixPath,
           port,
-          deniedPort,
           cwd: layout.cwd,
           args: [join(runtimeDir, DSH_ENTRY), '--profile', unit.dsh.profile, '--patch', overlay],
           inputDirs,
@@ -268,27 +284,26 @@ export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
       const child = spawn(python, ['-I', '-B', helper, '--launch'], {
         cwd: layout.cwd,
         env,
-        stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
+        stdio: ['pipe', 'pipe', 'pipe', 'pipe', 'pipe'],
       })
       let log = ''
       for (const stream of [child.stderr, child.stdout])
         stream.on('data', (data) => {
           if (log.length < 65536) log += data
         })
+      let relayExit = null
       const exited = new Promise((resolve) => {
-        child.once('error', () => resolve({ code: null, signal: null }))
-        child.once('close', (code, signal) => resolve({ code, signal }))
+        child.once('close', (code, signal) => {
+          relayExit = { code, signal }
+          resolve(relayExit)
+        })
+        child.once('error', () => resolve(null))
       })
       child.stdin.on('error', () => undefined)
       child.stdin.end(JSON.stringify(prepared.spec) + '\n')
+      const termination = readReceipt(child.stdio[4]).catch(() => null)
       const measure = (async () => {
-        let wire = ''
-        for await (const bytes of child.stdio[3]) {
-          wire += bytes
-          if (wire.length > 4096) throw refused()
-        }
-        if (!wire) throw refused()
-        receipt = JSON.parse(wire)
+        receipt = await readReceipt(child.stdio[3])
         if (
           !Number.isSafeInteger(receipt.pid) ||
           receipt.pid <= 1 ||
@@ -297,7 +312,13 @@ export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
           receipt.landlockAbi !== abi ||
           receipt.checksPassed !== true ||
           receipt.descendantChecksPassed !== true ||
-          receipt.onlyLoopbackRoutes !== true
+          receipt.onlyLoopbackRoutes !== true ||
+          receipt.sameNamespaceControlAccepted !== true ||
+          receipt.unexpectedListenerAccepts !== 0 ||
+          !Number.isInteger(receipt.deniedLocalPort) ||
+          receipt.deniedLocalPort <= 0 ||
+          receipt.deniedLocalPort > 65535 ||
+          receipt.deniedLocalPort === prepared.spec.port
         )
           throw refused()
         const deadline = Date.now() + 10_000
@@ -312,7 +333,6 @@ export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
         }
         const observed = inspectAuthor(receipt, node)
         if (
-          deniedAccepts ||
           readFileSync(siblingProbe, 'utf8') !== siblingValue ||
           readFileSync(prepared.spec.writeProbe, 'utf8') !== 'CF-I18' ||
           readFileSync(prepared.spec.writeProbe + '-descendant', 'utf8') !== 'CF-I18'
@@ -326,7 +346,6 @@ export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
           runtimeTree: unit.dsh.artifacts_by_platform['linux-x64'].digest,
           overlaySha256: prepared.overlaySha256,
           supervisorPort: prepared.spec.port,
-          deniedLocalPort: prepared.spec.deniedPort,
           scopeDigest: fingerprint([observed, closure, unit.id, prepared.sandboxDigest, prepared.egressDigest]),
         })
       })()
@@ -351,13 +370,20 @@ export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
             return inspectAuthor(receipt, node)
           },
           async stopped() {
-            if (!receipt) return false
             const deadline = Date.now() + 2000
-            while (sameGeneration(receipt.pid, receipt.startTicks)) {
-              if (Date.now() >= deadline) return false
-              await delay(25)
+            let authorExited = false
+            if (receipt) {
+              for (;;) {
+                authorExited = !sameGeneration(receipt.pid, receipt.startTicks)
+                if (authorExited || Date.now() >= deadline) break
+                await delay(25)
+              }
             }
-            return true
+            return {
+              authorExited,
+              relayExit,
+              authorTermination: relayExit ? measuredTermination(await termination, receipt) : null,
+            }
           },
         },
       }

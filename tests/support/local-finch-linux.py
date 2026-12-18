@@ -13,6 +13,7 @@ import socket
 import struct
 import sys
 import threading
+import time
 
 LIBC = ctypes.CDLL(None, use_errno=True)
 CLONE_NEWUSER = 0x10000000
@@ -48,6 +49,7 @@ def prctl(option, arg):
 def landlock_abi():
     require(platform.system() == "Linux" and platform.machine() == "x86_64")
     require(os.getuid() != 0 and os.getuid() == os.geteuid() and os.getgid() == os.getegid())
+    require(hasattr(os, "pidfd_open") and hasattr(signal, "pidfd_send_signal") and os.execve in os.supports_fd)
     abi = syscall(444, ctypes.c_void_p(), ctypes.c_size_t(0), ctypes.c_uint(1))
     require(abi >= 4)
     return abi
@@ -212,10 +214,14 @@ def process_stat(pid):
         return file.read().rsplit(")", 1)[1].split()[19]
 
 
-def run_author(spec, abi, listener, parent_fd, read_fd, write_fd):
+def run_author(spec, abi, listener, excluded, parent_fd, read_fd, write_fd):
     listener.close()
+    excluded.close()
     os.close(read_fd)
-    os.close(3)  # Only the trusted relay parent can produce the supervisor receipt.
+    os.close(3)
+    os.close(4)  # Both receipt channels belong to the trusted relay.
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
     prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG
     poll = select.poll()
     poll.register(parent_fd, select.POLLIN)
@@ -270,6 +276,55 @@ def forward(connection, unix_path, slots):
         slots.release()
 
 
+def accept_control(listener):
+    with socket.create_connection(listener.getsockname(), timeout=1) as client:
+        listener.settimeout(1)
+        with listener.accept()[0] as peer:
+            peer.settimeout(1)
+            client.sendall(b"I")
+            require(peer.recv(1) == b"I")
+    listener.setblocking(False)
+
+
+def extra_accepts(listener):
+    count = 0
+    while True:
+        try:
+            connection, _ = listener.accept()
+        except BlockingIOError:
+            return count
+        connection.close()
+        count += 1
+
+
+def send_to_author(child_fd, signum):
+    try:
+        signal.pidfd_send_signal(child_fd, signum)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def finish_author(pid, child_fd, status, requested):
+    term_sent = False
+    kill_sent = False
+    if status is None:
+        dead, status = os.waitpid(pid, os.WNOHANG)
+        if not dead:
+            ready = select.poll()
+            ready.register(child_fd, select.POLLIN)
+            if requested:
+                term_sent = send_to_author(child_fd, signal.SIGTERM)
+            if not term_sent or not ready.poll(1500):
+                kill_sent = send_to_author(child_fd, signal.SIGKILL)
+            _, status = os.waitpid(pid, 0)
+    return {
+        "termSent": term_sent, "killSent": kill_sent,
+        "exitCode": os.WEXITSTATUS(status) if os.WIFEXITED(status) else None,
+        "signal": os.WTERMSIG(status) if os.WIFSIGNALED(status) else None,
+    }
+
+
 def relay(spec, abi):
     require(os.getppid() == spec["parentPid"])
     prctl(1, signal.SIGKILL)
@@ -279,12 +334,26 @@ def relay(spec, abi):
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.bind(("127.0.0.1", spec["port"]))
     listener.listen(32)
+    excluded = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    excluded.bind(("127.0.0.1", 0))
+    excluded.listen(8)
+    spec["deniedPort"] = excluded.getsockname()[1]
+    accept_control(excluded)
+    requested = False
+
+    def stop(_signum, _frame):
+        nonlocal requested
+        requested = True
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
     parent_fd = os.pidfd_open(os.getpid())
     read_fd, write_fd = os.pipe()
+    require(not requested)
     pid = os.fork()
     if pid == 0:
         try:
-            run_author(spec, abi, listener, parent_fd, read_fd, write_fd)
+            run_author(spec, abi, listener, excluded, parent_fd, read_fd, write_fd)
         except (OSError, RuntimeError) as error:
             message = f"author policy or exec refused ({getattr(error, 'errno', None)})"
             os.write(2, message.encode("ascii") + b"\n")
@@ -292,47 +361,61 @@ def relay(spec, abi):
     os.close(parent_fd)
     os.close(write_fd)
     child_fd = os.pidfd_open(pid)
-    reaped = False
+    status = None
+    ticks = None
+    unexpected = 0
     slots = threading.BoundedSemaphore(32)
-    def stop(_signum, _frame):
-        raise SystemExit(0)
-
-    signal.signal(signal.SIGTERM, stop)
-    signal.signal(signal.SIGINT, stop)
     try:
-        ready, _, _ = select.select([read_fd], [], [], 15)
-        require(ready and os.read(read_fd, 5) == b"ready")
-        receipt = {"pid": pid, "startTicks": process_stat(pid), "landlockAbi": abi,
+        ticks = process_stat(pid)
+        deadline = time.monotonic() + 15
+        while not requested:
+            if select.select([read_fd], [], [], 0.1)[0]:
+                require(os.read(read_fd, 5) == b"ready")
+                break
+            require(time.monotonic() < deadline)
+        if requested:
+            return 0
+        unexpected += extra_accepts(excluded)
+        require(unexpected == 0)
+        receipt = {"pid": pid, "startTicks": ticks, "landlockAbi": abi,
                    "generation": spec["generation"], "checksPassed": True,
-                   "descendantChecksPassed": True, "onlyLoopbackRoutes": True}
+                   "descendantChecksPassed": True, "onlyLoopbackRoutes": True,
+                   "deniedLocalPort": spec["deniedPort"], "sameNamespaceControlAccepted": True,
+                   "unexpectedListenerAccepts": unexpected}
         os.write(3, json.dumps(receipt).encode("ascii") + b"\n")
         os.close(3)
-        listener.settimeout(0.2)
-        while True:
-            dead, status = os.waitpid(pid, os.WNOHANG)
-            if dead:
-                reaped = True
+        while not requested:
+            ready, _, _ = select.select([listener, excluded, child_fd], [], [], 0.1)
+            if excluded in ready:
+                unexpected += extra_accepts(excluded)
+                require(unexpected == 0)
+            if child_fd in ready:
+                _, status = os.waitpid(pid, 0)
                 return os.waitstatus_to_exitcode(status)
-            try:
-                connection, _ = listener.accept()
-            except TimeoutError:
+            if listener not in ready or requested:
                 continue
+            connection, _ = listener.accept()
             if not slots.acquire(blocking=False):
                 connection.close()
                 continue
             threading.Thread(target=forward, args=(connection, spec["unixPath"], slots), daemon=True).start()
+        return 0
     finally:
         os.close(read_fd)
         listener.close()
         try:
-            if not reaped:
-                try:
-                    signal.pidfd_send_signal(child_fd, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                os.waitpid(pid, 0)
+            termination = finish_author(pid, child_fd, status, requested)
+            unexpected += extra_accepts(excluded)
+            os.write(4, json.dumps({
+                **termination, "pid": pid, "startTicks": ticks,
+                "generation": spec["generation"], "stopRequested": requested,
+                "unexpectedListenerAccepts": unexpected,
+            }).encode("ascii") + b"\n")
+            require(unexpected == 0)
         finally:
+            excluded.close()
             os.close(child_fd)
+            os.close(4)
 
 
 if __name__ == "__main__":
