@@ -19,12 +19,13 @@ test('the committed violet.css and tokens.ts match a fresh generation', () => {
   assert.equal(status, 0, stderr)
 })
 
-test('every generated property is scoped under [data-next] with the --vn- prefix', () => {
+test('every generated property is scoped under [data-next], or the root wearing the room look, with the --vn- prefix', () => {
   const css = readFileSync(join(here, 'violet.css'), 'utf8')
   const lines = css.split('\n').filter((line) => line.trim().startsWith('--'))
   assert.ok(lines.length > 40)
   assert.ok(lines.every((line) => line.trim().startsWith('--vn-')))
-  assert.equal(css.split('[data-next] {').length, 2)
+  assert.equal(css.split(':root[data-next-room],\n[data-next] {').length, 2)
+  assert.equal(css.split('{').length, 2)
   assert.doesNotMatch(css, /\{[a-zA-Z.]+\}/, 'an alias was left unresolved')
 })
 

@@ -148,5 +148,11 @@ describe('what reaches the pilot', () => {
   it('has the pilot’s chunk guarded by the build’s own constant, so a build without the flag drops it', () => {
     const text = readFileSync(join(SRC, 'app/SignedIn.tsx'), 'utf8')
     assert.match(text, /import\.meta\.env\.VITE_SOPHIA_NEXT === '1'\s*\?\s*lazy\(/)
+    // Every chunk of the pilot it asks for, not only the first: as many guards as imports, each import inside one.
+    const guarded =
+      text.match(/import\.meta\.env\.VITE_SOPHIA_NEXT === '1'\s*\?\s*lazy\(\(\) => import\('\.\.\/next\//g) ?? []
+    const asked = text.match(/import\('\.\.\/next\//g) ?? []
+    assert.ok(asked.length >= 2)
+    assert.equal(guarded.length, asked.length)
   })
 })

@@ -35,14 +35,26 @@ const NextHomeMount =
   import.meta.env.VITE_SOPHIA_NEXT === '1'
     ? lazy(() => import('../next/home/NextHomeMount.tsx').then((m) => ({ default: m.NextHomeMount })))
     : null
+// The pilot's look for today's room (VP-07, the Violet field): worn while a project is on screen, by the same rule. A
+// look that cannot be fetched is no look: the room stays as it is rather than the Studio failing to open.
+const RoomLook =
+  import.meta.env.VITE_SOPHIA_NEXT === '1'
+    ? lazy(() => import('../next/room-look/RoomLook.tsx').catch(() => ({ default: () => null })))
+    : null
+const roomLook = RoomLook && NEXT && (
+  <Suspense fallback={null}>
+    <RoomLook />
+  </Suspense>
+)
 
 /** Whether the pilot's Home is the home on screen: built in, chosen by this person (app/next.ts), and the place is home. */
 const onPilot = (place: Place) => NextHomeMount !== null && NEXT && place === 'home'
 
 /**
  * What shows when no project is open: Places (the children), or the pilot's Home in its place where `onPilot`. Nothing
- * while a project is open, as before. The pilot's top row carries today's account menu, as it is over a project (a sheet
- * it asks for opens at home), and Places stays up while a sheet asked for from here may still be open: it is Places' own.
+ * while a project is open, as before, but the pilot's look for the room where the pilot is on (it draws nothing itself).
+ * The pilot's top row carries today's account menu, as it is over a project (a sheet it asks for opens at home), and
+ * Places stays up while a sheet asked for from here may still be open: it is Places' own.
  */
 function HomeOrPilot(props: {
   children: ReactNode
@@ -61,7 +73,7 @@ function HomeOrPilot(props: {
   const [held, setHeld] = useState(false)
   const keep = project === null && routing.route.place === 'home' && (sheets.opening !== null || held)
   if (keep !== held) setHeld(keep)
-  if (project) return null
+  if (project) return roomLook || null
   if (!NextHomeMount || !onPilot(routing.route.place) || keep) return props.children
   return (
     <Suspense fallback={null}>

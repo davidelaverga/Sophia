@@ -38,3 +38,20 @@ written over, and an empty entry unchanged.
   `e2e/`; the pilot adds no second path for them, and none was re-proved here from the pilot's entry.
 - The entrance on the pilot's Studio waits for VP-08, where that Studio is built.
 - The Room's words for the carried draft are its own ("recovered draft"); changing them is a change to today's Room.
+
+## Addendum, 2026-12-18: the room in the pilot's light («Violet field»)
+
+Chosen among three mockups. Today's room is not edited: while a project is on screen and the pilot is on,
+`src/next/room-look/` marks the page's root (`data-next-room`), holds it on the Studio's paper, and its sheet restyles
+the room from the pilot's tokens (the field behind the stage, an ink primary press, pill dock and corner, a glass chat
+panel). `violet.css` now gives its tokens to that mark as well as to `[data-next]`.
+
+Known and kept:
+
+- A person who keeps the dark Studio sees every view of a project in light while the pilot is on. Their choice is never
+  written over and is back on Home's leaving, but the Appearance control in the account menu does nothing visible while
+  a project is open.
+- On the first project of a page load that person sees the dark room for a moment, until the look's chunk arrives.
+- `--void-rgb` stays paper's, so the few tints made from it are a shade warmer than the field.
+- Only the room wears the field and the clear bar; Goals, Tasks and the other views get the lilac ground alone.
+- Evidence is simulated (fixture page, fake people in the call). Contrast was not measured.
