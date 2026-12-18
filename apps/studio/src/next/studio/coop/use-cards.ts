@@ -10,6 +10,12 @@ const FALLBACK = '[data-coop-live] .vc-state, .vc-enter'
 
 export function useCards(live: boolean, working: boolean) {
   const [open, setOpen] = useState<readonly Which[]>([])
+  // A session that starts finds her activity as the small element: nothing opens it but a press.
+  const [was, setWas] = useState(live)
+  if (was !== live) {
+    setWas(live)
+    if (live) setOpen((now) => now.filter((w) => w !== 'activity'))
+  }
   const root = useRef<HTMLDivElement>(null)
   const may = (which: Which): boolean => (which === 'talk' ? live : working)
   const shown = open.filter(may)

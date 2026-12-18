@@ -3,7 +3,7 @@
 // keyboard back to what opened it.
 import { useEffect, useRef, type ReactNode } from 'react'
 import { SIMULATED } from '../words.ts'
-import { CollapseSign } from './icons.tsx'
+import { CollapseSign, DoneSign, StepSign } from './icons.tsx'
 import { stamp, WHO, type Row, type Turn } from './talk.ts'
 import { MIC_NOTE } from './words.ts'
 
@@ -85,26 +85,56 @@ interface ActivityProps {
   busy: boolean
   onClose: () => void
   back: () => void
-  /** What the person can do with what she made. */
+  /** What the person can do with what she made: it stands in the last row, with what the edit came to. */
   children?: ReactNode
 }
 
+/** What a row's place in the edit is called, for who cannot see its mark. */
+const STATE = { done: 'Done', now: 'Now', end: 'Then' } as const
+
+function ActivityRow({ row, children }: { row: Row; children?: ReactNode }) {
+  return (
+    <li
+      className="vl-row"
+      data-state={row.state}
+      data-kind={row.kind}
+      aria-current={row.state === 'now' ? 'step' : undefined}
+    >
+      <span className="vl-mark" data-kind={row.kind} data-state={row.state}>
+        {row.state === 'done' ? <DoneSign /> : <StepSign kind={row.kind} />}
+      </span>
+      <div className="vl-row-body">
+        <p className="vl-row-words">
+          <span className="vl-sr">{STATE[row.state]}: </span>
+          {row.words}
+        </p>
+        {children && <div className="vt-row">{children}</div>}
+      </div>
+    </li>
+  )
+}
+
+/** The whole of an edit as a line of marks, oldest first: what she finished, what she is on, what it came to. */
 export function ActivityCard({ rows, busy, onClose, back, children }: ActivityProps) {
+  const list = useRef<HTMLDivElement>(null)
+  const last = rows.at(-1)?.state
+  // Where the card is too short for all of it, what she is on now, or what it came to, is the part in view.
+  useEffect(() => {
+    const box = list.current
+    if (box) box.scrollTop = box.scrollHeight
+  }, [rows.length, last])
   return (
     <Shell title="Sophia’s activity" which="activity" close="Show only the latest step" onClose={onClose} back={back}>
-      <div className="vl-scroll" role="log" aria-label="What Sophia did for this edit">
-        {rows.length === 0 && <p className="vt-note">She is starting.</p>}
+      <div className="vl-scroll" role="log" aria-label="What Sophia did for this edit" ref={list}>
         <ol className="vl-rows">
           {rows.map((row, at) => (
-            <li key={`${String(at)} ${row.words}`} className="vl-row" data-end={row.at === null}>
-              <span className="vl-at">{row.at ?? 'Then'}</span>
-              <span>{row.words}</span>
-            </li>
+            <ActivityRow key={`${String(at)} ${row.words}`} row={row}>
+              {row.state === 'end' ? children : null}
+            </ActivityRow>
           ))}
         </ol>
       </div>
       {busy && <p className="vt-note">She is still working. The version on screen does not change.</p>}
-      {children && <div className="vt-row">{children}</div>}
     </Shell>
   )
 }

@@ -8,7 +8,7 @@ export type Beat =
   /** What the person says, in the recording: a turn of the talk like hers. */
   | { readonly at: number; readonly kind: 'you'; readonly words: string }
   /** One thing she does while she edits in the background, in a few words. Without an edit under way it is nothing. */
-  | { readonly at: number; readonly kind: 'step'; readonly words: string }
+  | { readonly at: number; readonly kind: 'step'; readonly words: string; readonly does: Does }
   /** She proposes a pin on an element: nothing is pinned until the person confirms. */
   | { readonly at: number; readonly kind: 'propose'; readonly elementId: string; readonly words: string }
   /**
@@ -18,6 +18,12 @@ export type Beat =
   | { readonly at: number; readonly kind: 'editing'; readonly words?: string; readonly otherwise?: string }
   /** The version she was making is due: `words` is what she says once it is there. */
   | { readonly at: number; readonly kind: 'ready'; readonly words?: string }
+
+/** What kind of thing a step of her work is: it picks the sign drawn beside its words. */
+export type Does = 'reading' | 'editing' | 'checking'
+const DOES = ['reading', 'editing', 'checking'] as const satisfies readonly Does[]
+/** The kind a step names, or editing where it names none: a step with no kind is still a step. */
+const doesOf = (value: unknown): Does => DOES.find((does) => does === value) ?? 'editing'
 
 export const BEATS_MOST = 60
 const WORDS_MOST = 300
@@ -42,7 +48,8 @@ function readBeat(value: unknown): Beat | null {
   const words: unknown = Reflect.get(value, 'words')
   const elementId: unknown = Reflect.get(value, 'elementId')
   if (!text(words)) return null
-  if (kind === 'say' || kind === 'you' || kind === 'step') return { at, kind, words }
+  if (kind === 'step') return { at, kind, words, does: doesOf(Reflect.get(value, 'does')) }
+  if (kind === 'say' || kind === 'you') return { at, kind, words }
   return kind === 'propose' && text(elementId) ? { at, kind, elementId, words } : null
 }
 

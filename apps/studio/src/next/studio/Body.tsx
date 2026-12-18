@@ -12,7 +12,7 @@ import { EditActions, ProposedLive, type ProposedProps } from './coop/Offer.tsx'
 import { Progress } from './coop/Progress.tsx'
 import { heldBy } from './coop/proposal.ts'
 import { under } from './coop/session.ts'
-import { activity, progressLine, voiceOf } from './coop/talk.ts'
+import { activity, progressNow, voiceOf } from './coop/talk.ts'
 import { useCards } from './coop/use-cards.ts'
 import { useCoop, type CoopState } from './coop/use-coop.ts'
 import { elementName } from './elements.ts'
@@ -254,18 +254,18 @@ export function Body(props: BodyProps) {
   const { coop, names } = w
   const live = under(coop.session)
   const compared = props.compared !== null
-  const line = progressLine(coop.edit, coop.steps, names)
-  const cards = useCards(live, line !== null)
+  const now = progressNow(coop.edit, coop.steps, names)
+  const cards = useCards(live, now !== null)
   const taking = <Taking w={w} props={props} />
   const proposing = w.hers && <ProposedLive {...w.hers} />
   const open = cards.any ? <Open {...{ w, cards, taking, proposing }} /> : null
   return (
     <div className="vt-main" ref={cards.root} data-compare={compared} data-live={live} data-cards={cards.any}>
       <Stage props={props} w={w}>
-        {line !== null && !cards.activity && (
+        {now !== null && !cards.activity && (
           <Progress
             edit={coop.edit}
-            line={line}
+            now={now}
             float={floats(w, live, compared)}
             onExpand={() => cards.toggle('activity')}
           >

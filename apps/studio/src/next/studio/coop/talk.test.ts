@@ -6,6 +6,7 @@ import {
   lastTurn,
   outcome,
   progressLine,
+  progressNow,
   stamp,
   voiceOf,
   withStep,
@@ -37,15 +38,16 @@ test('a talk and an activity keep only so much, the newest', () => {
   for (let i = 0; i < KEPT_MOST + 5; i += 1) turns = withTurn(turns, hers(`line ${String(i)}`, i))
   assert.equal(turns.length, KEPT_MOST)
   assert.equal(turns[0]?.words, 'line 5')
-  assert.equal(withStep([], { words: 'Reading', atMs: 1 }).length, 1)
+  assert.equal(withStep([], { words: 'Reading', kind: 'reading', atMs: 1 }).length, 1)
 })
 
 test('the small element shows only her latest step, and each next one takes its place', () => {
   const editing = { kind: 'editing' } as const
   assert.equal(progressLine({ kind: 'none' }, [], NAMES), null)
   assert.equal(progressLine(editing, [], NAMES), 'Starting B3')
-  const steps = withStep(withStep([], { words: 'Reading your comment', atMs: 12_500 }), {
+  const steps = withStep(withStep([], { words: 'Reading your comment', kind: 'reading', atMs: 12_500 }), {
     words: 'Making the note required',
+    kind: 'editing',
     atMs: 16_000,
   })
   assert.equal(progressLine(editing, steps, NAMES), 'Making the note required')
@@ -64,17 +66,48 @@ test('what an edit came to is said in its own words, in the element and at the e
   )
 })
 
-test('the full activity is every step with its moment, oldest first, then what it came to', () => {
+test('the element carries the sign of what she is doing, and of how the edit ended', () => {
+  const editing = { kind: 'editing' } as const
+  const reading = [{ words: 'Reading your comment', kind: 'reading', atMs: 12_500 }] as const
+  assert.deepEqual(progressNow(editing, [], NAMES), { words: 'Starting B3', kind: 'editing' })
+  assert.deepEqual(progressNow(editing, reading, NAMES), { words: 'Reading your comment', kind: 'reading' })
+  assert.equal(progressNow({ kind: 'ready', versionId: 'v3' }, reading, { ...NAMES, made: 'B3' })?.kind, 'ready')
+  assert.equal(progressNow({ kind: 'ready', versionId: 'v3' }, reading, NAMES)?.kind, 'unavailable')
+  assert.equal(progressNow({ kind: 'stopped' }, reading, NAMES)?.kind, 'stopped')
+  assert.equal(progressNow({ kind: 'unavailable' }, [], NAMES)?.kind, 'unavailable')
+  assert.equal(progressNow({ kind: 'failed' }, [], NAMES)?.kind, 'unavailable')
+  assert.equal(progressNow({ kind: 'none' }, reading, NAMES), null)
+})
+
+test('the full activity is every step in order with no time, the one she is on marked, then what it came to', () => {
   const steps = [
-    { words: 'Reading your comment', atMs: 12_500 },
-    { words: 'Making the note required', atMs: 16_000 },
-  ]
+    { words: 'Reading your comment', kind: 'reading', atMs: 12_500 },
+    { words: 'Making the note required', kind: 'editing', atMs: 16_000 },
+  ] as const
   assert.deepEqual(activity({ kind: 'editing' }, steps, NAMES), [
-    { words: 'Reading your comment', at: '0:12' },
-    { words: 'Making the note required', at: '0:16' },
+    { words: 'Reading your comment', kind: 'reading', state: 'done' },
+    { words: 'Making the note required', kind: 'editing', state: 'now' },
   ])
-  assert.deepEqual(activity({ kind: 'stopped' }, steps, NAMES).at(-1), { words: EDIT_STOPPED, at: null })
+  // Before her first step, starting is the row she is on.
+  assert.deepEqual(activity({ kind: 'editing' }, [], NAMES), [{ words: 'Starting B3', kind: 'editing', state: 'now' }])
+  const stopped = activity({ kind: 'stopped' }, steps, NAMES)
+  assert.deepEqual(
+    stopped.map((row) => row.state),
+    ['done', 'done', 'end'],
+  )
+  assert.deepEqual(stopped.at(-1), { words: EDIT_STOPPED, kind: 'stopped', state: 'end' })
+  assert.deepEqual(activity({ kind: 'ready', versionId: 'v3' }, steps, { ...NAMES, made: 'B3' }).at(-1), {
+    words: 'B3 is ready. B2 is still the one on screen.',
+    kind: 'ready',
+    state: 'end',
+  })
+  assert.deepEqual(activity({ kind: 'ready', versionId: 'v3' }, steps, NAMES).at(-1), {
+    words: EDIT_MISSING,
+    kind: 'unavailable',
+    state: 'end',
+  })
   assert.deepEqual(activity({ kind: 'none' }, [], NAMES), [])
+  assert.equal(JSON.stringify(stopped).includes('atMs'), false)
   assert.equal(stamp(65_400), '1:05')
 })
 

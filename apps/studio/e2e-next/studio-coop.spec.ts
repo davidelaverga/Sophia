@@ -25,7 +25,10 @@ const activityCard = (page: Page) => loop(page).getByRole('region', { name: 'Sop
 /** The column the cards open in: on a phone, the sheet they scroll in. */
 const sheetOf = (page: Page) => loop(page).locator('.vl-side')
 const showTalk = (page: Page) => live(page).getByRole('button', { name: 'Show the conversation' })
-const showActivity = (page: Page) => loop(page).getByRole('button', { name: 'Show Sophia’s activity' })
+/** Her small element is the button that opens the whole of her activity: its name says her state now. */
+const showActivity = (page: Page) => loop(page).getByRole('button', { name: /^Sophia’s activity: .+\. Show all$/ })
+/** A time of the session, «0:12»: her activity shows none. */
+const A_TIME = /\d+:\d\d/
 /** No price is this page's to name: not a figure, not a currency, not who pays. */
 const PRICE = /[$€£]|a minute|per minute|pays|so far/
 const proposal = (page: Page) => loop(page).locator('[data-proposal]')
@@ -177,10 +180,11 @@ test('Start puts the design in focus: the column stands back, the frame is alone
       box(page.locator('.dock').first()),
     ])
     // Alone and centred in the loop's width. By voice her light is the bar's focus with her words under it, so the
-    // bar is taller than a single line was: at this height the design keeps at least nine tenths of the width it had
-    // beside the column (it had all of it while the bar was one line), and nothing of hers lies on it.
+    // bar is taller than a single line was: at this height the design keeps over nine tenths of the width it had
+    // beside the column (662 of 720 px here; it had all of it while the bar was one line), and nothing of hers lies
+    // on it.
     expect(Math.abs(design.x + design.width / 2 - (whole.x + whole.width / 2))).toBeLessThan(2)
-    expect(design.width).toBeGreaterThanOrEqual(before.width * 0.9)
+    expect(design.width).toBeGreaterThanOrEqual(before.width * 0.91)
     expect((await box(live(page).locator('.vl-voice'))).y).toBeGreaterThanOrEqual(design.y + design.height)
     // Sophia under the design, centred, and clear of the room's dock.
     expect(bar.y).toBeGreaterThanOrEqual(design.y + design.height)
@@ -372,7 +376,18 @@ test('where the render’s element map cannot be read, her proposal says that, n
   await expect(proposal(page).getByRole('button', { name: 'Pin it' })).toHaveAttribute('aria-disabled', 'true')
 })
 
-test('while she edits, one small element on the frame shows only her latest step, each in the place of the last; her version is offered inside it and never shown by arriving', async ({
+/** Her element, closed: one button named by her state, a sign in front of the words, no time, and no card open. */
+async function closedOn(page: Page, words: string, kind: string): Promise<void> {
+  await expect(step(page)).toHaveText(words)
+  await expect(showActivity(page)).toHaveAccessibleName(`Sophia’s activity: ${words}. Show all`)
+  await expect(showActivity(page)).toHaveAttribute('aria-expanded', 'false')
+  await expect(showActivity(page).locator('.vl-mark')).toHaveAttribute('data-kind', kind)
+  await expect(showActivity(page).locator('.vl-mark svg')).toBeVisible()
+  await expect(strip(page)).not.toContainText(A_TIME)
+  await expect(activityCard(page)).toHaveCount(0)
+}
+
+test('while she edits, one small element on the frame shows only her state now, in words with its sign and no time, each step in the place of the last; her version is offered beside it and never shown by arriving', async ({
   browser,
 }) => {
   // On a desktop its place is the frame's top edge: a smaller window gives it a row of its own over the frame.
@@ -386,7 +401,8 @@ test('while she edits, one small element on the frame shows only her latest step
   await expect(strip(page)).toHaveAttribute('role', 'status')
   await expect(strip(page)).toContainText('Simulated')
   await expect(step(page)).toHaveCount(1)
-  await expect(step(page)).toHaveText('Reading your comment on the note')
+  await closedOn(page, 'Reading your comment on the note', 'reading')
+  await expect(showActivity(page).locator('svg')).toHaveCount(2)
   await expect(voice(page)).toHaveAttribute('data-voice', 'work')
   await expect(caption(page)).toContainText('I am making a version with the note required')
   // Small, and on the frame's top edge: not a strip across the stage, and never over the version's page.
@@ -403,17 +419,20 @@ test('while she edits, one small element on the frame shows only her latest step
   }).toPass()
   await page.clock.fastForward(3_500)
   await expect(step(page)).toHaveCount(1)
-  await expect(step(page)).toHaveText('Making the note required')
+  await closedOn(page, 'Making the note required', 'editing')
   await expect(strip(page)).not.toContainText('Reading your comment')
   await page.clock.fastForward(4_000)
-  await expect(step(page)).toHaveText('Checking the form still sends')
+  await closedOn(page, 'Checking the form still sends', 'checking')
   await expect(strip(page)).not.toContainText('Making the note required')
   await page.clock.fastForward(4_000)
   await expect(strip(page)).toHaveAttribute('data-edit', 'ready')
   await expect(strip(page)).toContainText('Simulated')
-  await expect(step(page)).toHaveText('B3 is ready')
+  // Still closed: her version is offered right there, beside the button and never inside it.
+  await closedOn(page, 'B3 is ready', 'ready')
   await expect(strip(page).getByRole('button', { name: 'Compare' })).toBeVisible()
   await expect(strip(page).getByRole('button', { name: 'View B3' })).toBeVisible()
+  await expect(showActivity(page).getByRole('button')).toHaveCount(0)
+  await expect(strip(page).getByRole('button')).toHaveCount(3)
   await expect(caption(page)).toContainText('B3 is ready when you want it')
   // Offered, not shown: what is on screen and what is approved are what they were.
   await expect(viewing(page)).toHaveText('You are viewing B1 · approved: B1')
@@ -429,7 +448,25 @@ test('while she edits, one small element on the frame shows only her latest step
   await context.close()
 })
 
-test('her element expands to a card with everything she did and when; collapsed, it is the small element again', async ({
+/** Her activity as a line of marks, two steps in: what she finished is ticked, the step she is on is the marked one,
+ * and no row has a time. */
+async function marked(page: Page): Promise<void> {
+  const rows = activityCard(page).locator('.vl-row')
+  await expect(rows.nth(0)).toHaveAttribute('data-state', 'done')
+  await expect(rows.nth(1)).toHaveAttribute('data-state', 'now')
+  await expect(rows.nth(1)).toHaveAttribute('aria-current', 'step')
+  await expect(activityCard(page).locator('[aria-current]')).toHaveCount(1)
+  await expect(rows.nth(1).locator('.vl-mark')).toHaveAttribute('data-kind', 'editing')
+  await expect(rows.locator('.vl-mark svg')).toHaveCount(2)
+  await expect(activityCard(page)).not.toContainText(A_TIME)
+  await expect(async () => {
+    const [done, now] = await Promise.all([box(rows.nth(0).locator('.vl-mark')), box(rows.nth(1).locator('.vl-mark'))])
+    expect(Math.abs(done.x - now.x)).toBeLessThan(1)
+    expect(now.y).toBeGreaterThan(done.y + done.height)
+  }).toPass()
+}
+
+test('her element expands to a card with everything she did, in order and with no times, the step she is on marked; collapsed, it is the small element again', async ({
   context,
 }) => {
   const page = await open(context)
@@ -445,8 +482,9 @@ test('her element expands to a card with everything she did and when; collapsed,
   await expect(strip(page)).toHaveCount(0)
   const rows = activityCard(page).locator('.vl-row')
   await expect(rows).toHaveCount(2)
-  await expect(rows.nth(0)).toHaveText('0:12Reading your comment on the note')
-  await expect(rows.nth(1)).toHaveText('0:16Making the note required')
+  await expect(rows.nth(0)).toHaveText('Done: Reading your comment on the note')
+  await expect(rows.nth(1)).toHaveText('Now: Making the note required')
+  await marked(page)
   await expect(activityCard(page)).toContainText('She is still working')
   await expect(async () => {
     const [design, card] = await Promise.all([box(frame(page)), box(activityCard(page))])
@@ -455,10 +493,15 @@ test('her element expands to a card with everything she did and when; collapsed,
   // The card keeps up, and offers her version as the element would: by a press, never by itself.
   await page.clock.fastForward(8_500)
   await expect(rows).toHaveCount(4)
-  await expect(rows.nth(2)).toHaveText('0:20Checking the form still sends')
+  await expect(rows.nth(2)).toHaveText('Done: Checking the form still sends')
   await expect(rows.nth(3)).toContainText('B3 is ready. B2 is still the one on screen.')
-  await expect(activityCard(page).getByRole('button', { name: 'Compare' })).toBeVisible()
-  await expect(activityCard(page).getByRole('button', { name: 'View B3' })).toBeVisible()
+  await expect(rows.nth(3)).toHaveAttribute('data-state', 'end')
+  await expect(rows.nth(3).locator('.vl-mark')).toHaveAttribute('data-kind', 'ready')
+  await expect(activityCard(page).locator('[aria-current]')).toHaveCount(0)
+  await expect(activityCard(page)).not.toContainText(A_TIME)
+  // What can be done with it is in the last row, with what the edit came to.
+  await expect(rows.nth(3).getByRole('button', { name: 'Compare' })).toBeVisible()
+  await expect(rows.nth(3).getByRole('button', { name: 'View B3' })).toBeVisible()
   await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
   // Both cards share the column: the conversation above, her activity under it.
   await showTalk(page).click()
@@ -483,6 +526,32 @@ test('her element expands to a card with everything she did and when; collapsed,
   await expect(activityCard(page)).toHaveCount(0)
   await expect(strip(page)).toHaveCount(0)
   await expect(live(page).locator('.vc-state')).toBeFocused()
+})
+
+test('her activity is never open by itself: not as an edit starts, not as its version arrives, and a session that starts finds it closed', async ({
+  context,
+}) => {
+  const page = await open(context)
+  await start(page)
+  await pinHers(page)
+  await page.clock.fastForward(6_500)
+  await expect(strip(page)).toHaveAttribute('data-edit', 'editing')
+  await expect(activityCard(page)).toHaveCount(0)
+  await expect(showActivity(page)).toHaveAttribute('aria-expanded', 'false')
+  await page.clock.fastForward(3_500)
+  await showActivity(page).click()
+  await expect(activityCard(page)).toBeVisible()
+  // Left open as the session ends, it is the person's card still; the next session starts with the small element.
+  await live(page).getByRole('button', { name: 'End' }).click()
+  await expect(activityCard(page)).toBeVisible()
+  await expect(activityCard(page).locator('.vl-row').last()).toHaveAttribute('data-kind', 'stopped')
+  await pill(page).click()
+  await sophia(page).getByRole('button', { name: 'Start' }).click()
+  await expect(live(page)).toBeVisible()
+  await expect(activityCard(page)).toHaveCount(0)
+  await expect(strip(page)).toHaveAttribute('data-edit', 'stopped')
+  await expect(showActivity(page)).toHaveAttribute('aria-expanded', 'false')
+  await expect(showActivity(page).locator('.vl-mark')).toHaveAttribute('data-kind', 'stopped')
 })
 
 test('with no comment on the version on screen she starts no edit, and says so', async ({ context }) => {
@@ -511,6 +580,7 @@ test('where a version cannot be made, or cannot be read, her element says which 
   await expect(strip(page)).toHaveAttribute('data-edit', 'unavailable')
   await expect(strip(page)).toContainText('Simulated')
   await expect(strip(page)).toContainText('Sophia could not make a version here: none is served')
+  await expect(showActivity(page).locator('.vl-mark')).toHaveAttribute('data-kind', 'unavailable')
   await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
   await expect(versions(page).getByRole('button')).toHaveCount(2)
   // The whole of it says the same, after the steps she took.
@@ -883,7 +953,21 @@ async function hold(page: Page): Promise<void> {
 }
 const middle = (b: { x: number; width: number }): number => b.x + b.width / 2
 
-test('a session starts by voice: her light is the bar’s centre and larger than anything beside it, her words are under it, and there is no box to type in', async ({
+/** How far past her light its widest ring reaches: the ring's own inset, at the largest size its animation gives it. */
+const ringReach = (page: Page) =>
+  orb(page).evaluate((el) => {
+    const inset = -Number.parseFloat(getComputedStyle(el, '::before').top)
+    const scales = el
+      .getAnimations({ subtree: true })
+      .flatMap((a) => (a.effect instanceof KeyframeEffect ? a.effect.getKeyframes() : []))
+      .map((key) => /scale\(([\d.]+)\)/.exec(String(key.transform))?.[1])
+      .flatMap((scale) => (scale ? [Number(scale)] : []))
+    const most = Math.max(...scales)
+    const half = el.getBoundingClientRect().width / 2
+    return { rings: scales.length, reach: (half + inset) * most - half }
+  })
+
+test('a session starts by voice: her light is the bar’s centre and larger than anything beside it, whole inside the bar with its ring, her words are a centred block right under it, and there is no box to type in', async ({
   context,
 }) => {
   const page = await open(context)
@@ -892,7 +976,20 @@ test('a session starts by voice: her light is the bar’s centre and larger than
   await expect(live(page).getByRole('textbox')).toHaveCount(0)
   await expect(orb(page)).toHaveAttribute('data-size', 'large')
   await expect(orb(page).locator('.light')).toBeVisible()
-  await page.clock.fastForward(1_500)
+  // Her light with its ring at its widest is inside the bar, with air to spare above and at the sides.
+  await expect(orb(page)).toHaveAttribute('data-voice', 'listen')
+  await expect(async () => {
+    const [bar, glow, ring] = await Promise.all([box(live(page)), box(orb(page)), ringReach(page)])
+    expect(ring.rings).toBeGreaterThan(0)
+    expect(ring.reach).toBeGreaterThan(4)
+    expect(glow.y - ring.reach).toBeGreaterThanOrEqual(bar.y)
+    expect(glow.y + glow.height + ring.reach).toBeLessThanOrEqual(bar.y + bar.height)
+    expect(glow.x - ring.reach).toBeGreaterThan(bar.x)
+  }).toPass()
+  await page.clock.runFor(1_250)
+  // Mid-stream: the block is as wide as the whole turn already, centred under her light, and stays where it is.
+  await expect(turn(page)).toHaveAttribute('data-saying', 'true')
+  const early = await box(turn(page))
   await expect(async () => {
     const [bar, glow, words, type] = await Promise.all([
       box(live(page)),
@@ -900,12 +997,21 @@ test('a session starts by voice: her light is the bar’s centre and larger than
       box(turn(page)),
       box(typeInstead(page)),
     ])
-    expect(glow.width).toBeGreaterThanOrEqual(72)
-    expect(glow.width).toBeGreaterThan(type.width * 2)
+    // The light is 56 px so that it and its ring fit in the bar without the bar taking more of the design's height.
+    expect(glow.width).toBeGreaterThanOrEqual(56)
+    expect(glow.width).toBeGreaterThan(type.width * 1.7)
     expect(Math.abs(middle(glow) - middle(bar))).toBeLessThan(2)
     expect(words.y).toBeGreaterThanOrEqual(glow.y + glow.height - 1)
-    expect(Math.abs(middle(words) - middle(glow))).toBeLessThan(2)
+    expect(words.y - (glow.y + glow.height)).toBeLessThan(12)
+    expect(Math.abs(middle(words) - middle(glow))).toBeLessThan(3)
+    expect(words.y + words.height).toBeLessThanOrEqual(bar.y + bar.height)
   }).toPass()
+  await page.clock.runFor(2_000)
+  await expect(turn(page)).toHaveAttribute('data-saying', 'false')
+  await expect(turn(page)).toContainText(FIRST_LINE)
+  const whole = await box(turn(page))
+  expect(Math.abs(whole.x - early.x)).toBeLessThan(1)
+  expect(Math.abs(whole.width - early.width)).toBeLessThan(1)
   // Beside her, quieter: the way to the whole talk, the way to type, that it is simulated, the time, Pause and End.
   await expect(showTalk(page)).toBeVisible()
   await expect(typeInstead(page)).toBeVisible()
@@ -978,6 +1084,20 @@ async function voiceTip(page: Page): Promise<void> {
   await toVoice(page).hover()
   await expect(tip).toBeVisible()
   await expect(tip).toHaveText('Click to activate voice mode')
+  // It lies on nothing that matters: not her turn, not what she proposes, not the box or its note.
+  const over = await box(tip)
+  for (const part of [
+    turn(page),
+    proposal(page),
+    message(page),
+    live(page).locator('.vl-type-note'),
+    live(page).locator('.vl-now'),
+  ]) {
+    const b = await box(part)
+    const apart =
+      over.x + over.width <= b.x || b.x + b.width <= over.x || over.y + over.height <= b.y || b.y + b.height <= over.y
+    expect(apart).toBe(true)
+  }
   await page.mouse.move(2, 2)
   await expect(tip).toBeHidden()
   await page.keyboard.press('Shift+Tab')

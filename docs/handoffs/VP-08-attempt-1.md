@@ -340,3 +340,52 @@ answers to it are recorded lines that do not read what was typed (the first says
 - A recorded answer to a typed message that was due when a session ended is not said in the next session.
 - Not held by a test: the fade of the previous turn as an animation (only that it is gone at rest and absent under
   reduced motion); that the draft in the box survives a change of mode.
+
+## Activity as a state line, and the voice bar tidied (18 December 2026)
+
+After the comment on the activity card: by default only Sophia's current state in clear words with an icon and no
+time; a press opens it as a card, which should look better than the list of timestamps it was.
+
+### What changed
+
+- **Steps have a kind** (`coop/script.ts`, `coop/talk.ts`). A `step` beat of the recording says what it `does`:
+  `reading`, `editing` or `checking` (`editing` where it names none). `progressNow` gives the element its words and
+  the kind of sign in front of them; an edit that ended adds `ready`, `stopped` and `unavailable` (a version that
+  could not be made, could not be read, or is no longer here). `activity` returns rows with a kind and a state
+  (`done`, `now`, `end`) in order and with no time; before her first step the row she is on is "Starting B3".
+- **Collapsed, the default** (`coop/Progress.tsx`). One small element: a round mark with the state's sign, her state
+  in words, a chevron. The words with their sign are a single button named "Sophia's activity: (state). Show all".
+  "Simulated" stays beside it as a quiet word. With a version ready, Compare and View B3 stand next to the button,
+  never inside it. Nothing opens the card but a press, and a session that starts closes it (`coop/use-cards.ts`).
+- **Expanded** (`coop/Cards.tsx`). A line of marks joined by a thin line: finished steps are quiet with a tick, the
+  step she is on has a violet mark with a slow breath around it (still under reduced motion) and `aria-current`,
+  and the last row says what the edit came to and carries Compare / View B3 or Dismiss. No row has a time. Each row
+  says "Done", "Now" or "Then" to a screen reader. Where the card is too short the newest row is the one in view.
+  With both cards open the conversation gives way first, so the activity keeps its whole height.
+- **Signs** (`coop/icons.tsx`): six drawn for the pilot in its line style, `currentColor`, no dependency.
+- **Voice bar** (`live.css`). Her light is 56 px (72 px before) and whole inside the bar: its widest ring ends just
+  inside the bar’s top edge. Her words are one centred block right under it, as wide as the whole turn from its
+  first word, so no word moves as the rest come in; a long turn wraps at 520 px.
+- **Text mode.** The tip "Click to activate voice mode" opens under the small light, over the bar's empty corner on
+  a desktop and over the quiet note on a phone, and no longer over what she proposes.
+
+### Frame width in focus
+
+Measured, frame width at rest and live by voice with one line of words: 1440 by 900, 880 px and 822 px (93%);
+1280 by 800, 720 px and 662 px (92%). The bar is 100 px tall. The e2e bound is 91% (it was 90%).
+
+### Deviations
+
+1. **Her light by voice is 56 px, not 72 px.** At 72 px with its ring inside the bar, the bar would take about 18 px
+   more of the design's height. The e2e check that asked for 72 px, and for twice the size of the icon beside it,
+   now asks for 56 px and 1.7 times.
+2. **Finished steps show a tick, not the sign of their kind.** The kind's sign is on the step she is on and on how
+   the edit ended; a column of ticks reads faster than a column of different signs.
+3. **The frame did not get its full width back.** A light with words under it cannot be as low as a one-line bar.
+
+### Gaps
+
+- With a proposal waiting by voice the bar is 152 px and the frame 579 px wide at 1280 by 800.
+- A turn longer than one line makes the bar one line taller while it is on the stage.
+- Not held by a test: the breath around the current mark as an animation; the connecting line; the tip's place on a
+  phone.

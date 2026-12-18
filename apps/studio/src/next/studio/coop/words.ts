@@ -33,7 +33,8 @@ export const TYPED_NOTE = 'Simulated: your message stays on this page'
 export const SEND = 'Send'
 /** What the recording says to a typed message once it has no recorded answer left. */
 export const REPLY_NONE = 'This recording has no more answers. In a real session I would reply to what you type.'
-export const ACTIVITY_SHOW = 'Show Sophia’s activity'
+/** What the small element is called as a button: her state, and that a press shows all of it. */
+export const activityName = (line: string): string => `Sophia’s activity: ${line.replace(/\.$/, '')}. Show all`
 export const PROPOSAL_NOTE = 'Sophia proposes this pin. It is not pinned until you confirm.'
 export const COOP_GONE =
   'The session ended: working live with Sophia stopped being served here. Your pins and versions are kept.'

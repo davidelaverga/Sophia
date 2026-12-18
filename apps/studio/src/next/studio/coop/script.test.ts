@@ -137,4 +137,15 @@ test('what the person says is a beat that breaks the quiet; a step of her work i
   )
   assert.equal(spoken(read.slice(0, 1)), true)
   assert.equal(spoken(read.slice(1)), false)
+  // A step says what kind of thing it is; one that does not, or names no kind this page knows, is an edit.
+  const kinds = readScript([
+    { at: 1, kind: 'step', does: 'reading', words: 'Reading' },
+    { at: 2, kind: 'step', does: 'checking', words: 'Checking' },
+    { at: 3, kind: 'step', does: 'flying', words: 'Something else' },
+    { at: 4, kind: 'step', words: 'Changing' },
+  ])
+  assert.deepEqual(
+    kinds.map((b) => (b.kind === 'step' ? b.does : null)),
+    ['reading', 'checking', 'editing', 'editing'],
+  )
 })

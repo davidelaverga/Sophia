@@ -97,7 +97,8 @@ function useBeats(scope: LoopScope, around: Around) {
     if (beat.kind === 'say') say('sophia', beat.words, beat.at)
     if (beat.kind === 'you') say('you', beat.words, beat.at)
     if (beat.kind === 'propose') setProposal(proposed(beat, about.viewed))
-    if (beat.kind === 'step' && edits.busy()) setSteps((s) => withStep(s, { words: beat.words, atMs: beat.at }))
+    if (beat.kind === 'step' && edits.busy())
+      setSteps((s) => withStep(s, { words: beat.words, kind: beat.does, atMs: beat.at }))
     if (beat.kind === 'editing') {
       const starts = edits.may(about.pins)
       if (starts) {
