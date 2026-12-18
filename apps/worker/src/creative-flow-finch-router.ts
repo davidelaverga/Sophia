@@ -232,7 +232,11 @@ class PrivateFinchRouter {
     if (!validEnrollment(enrollment)) throw refused()
     const { attemptId, commandId, bridgeInstanceId } = session.approval
     const observed = await observe(this.supervisor, peer, enrollment, AbortSignal.any([signal, session.approval.stop]))
-    if (this.attempts.has(attemptId) || this.commands.has(commandId) || !this.bindPeer(peer, bridgeInstanceId)) {
+    if (
+      this.attempts.has(attemptId) ||
+      this.commands.has(commandId) ||
+      !this.bindPeer.canBind(peer, bridgeInstanceId)
+    ) {
       throw refused()
     }
 
@@ -240,6 +244,7 @@ class PrivateFinchRouter {
     const revoked = new AbortController()
     const stop = AbortSignal.any([session.approval.stop, observation.stop, observation.host.stop, revoked.signal])
     const sender = createPrivateFinchSender({ ...session, approval: { ...session.approval, stop } })
+    if (!this.bindPeer(peer, bridgeInstanceId)) throw refused()
     this.attempts.set(attemptId, { peer, enrollment, observation, sender, stop, revoked, calls: new Map() })
     this.commands.add(commandId)
   }
