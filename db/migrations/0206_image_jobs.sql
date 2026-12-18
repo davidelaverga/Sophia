@@ -394,6 +394,17 @@ BEGIN
  UPDATE sophia.image_jobs SET sent_at=now() WHERE (project_id,job_id)=(j.project_id,j.job_id);
 END $$;
 
+-- A job the worker cannot send as asked (a stored input no longer matches its hash, a mask of another size): it ends
+-- cancelled, nothing billed. Only before the send; afterwards the job settles.
+CREATE FUNCTION sophia.image_cancel_unsent(p_project uuid, p_job uuid, p_lease uuid, p_reason text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,sophia AS $$
+DECLARE j sophia.image_jobs:=sophia.image_leased(p_project,p_job,p_lease);
+BEGIN
+ IF j.sent_at IS NOT NULL THEN RAISE EXCEPTION 'A sent image job settles, it is not cancelled' USING ERRCODE='55000'; END IF;
+ IF p_reason IS NULL OR p_reason !~ '^[a-z_]{1,40}$' THEN RAISE EXCEPTION 'Unknown cancel reason' USING ERRCODE='22023'; END IF;
+ PERFORM sophia.image_settle_row(j,'cancelled',0,NULL,jsonb_build_object('cancelReason',p_reason));
+END $$;
+
 -- The outcome. images: settles to the price of each candidate the API recorded (at least one). refused and
 -- http_error: nothing billed. outcome_unknown: the whole reservation stays counted until reconciled.
 CREATE FUNCTION sophia.image_settle(p_project uuid, p_job uuid, p_lease uuid, p_outcome text, p_interaction text, p_usage jsonb)
@@ -414,9 +425,9 @@ BEGIN
  RETURN jsonb_build_object('jobId',j.job_id,'outcome',j.outcome,'settledMicros',j.settled_micros,'candidates',n);
 END $$;
 REVOKE ALL ON FUNCTION sophia.image_sweep(), sophia.image_job_view(sophia.jobs), sophia.image_claim(),
- sophia.image_leased(uuid,uuid,uuid), sophia.image_mark_sent(uuid,uuid,uuid),
+ sophia.image_leased(uuid,uuid,uuid), sophia.image_mark_sent(uuid,uuid,uuid), sophia.image_cancel_unsent(uuid,uuid,uuid,text),
  sophia.image_settle(uuid,uuid,uuid,text,text,jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION sophia.image_claim(), sophia.image_mark_sent(uuid,uuid,uuid),
+GRANT EXECUTE ON FUNCTION sophia.image_claim(), sophia.image_mark_sent(uuid,uuid,uuid), sophia.image_cancel_unsent(uuid,uuid,uuid,text),
  sophia.image_settle(uuid,uuid,uuid,text,text,jsonb) TO sophia_worker;
 
 -- --- API, under the worker's lease ----------------------------------------------------------------------------------

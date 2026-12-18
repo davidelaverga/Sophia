@@ -182,6 +182,26 @@ DO $$ DECLARE j sophia.image_jobs; x sophia.jobs; BEGIN
   RAISE EXCEPTION 'lost after send: % %', j.outcome, x.state; END IF;
 END $$;
 
+-- --- worker: a job that cannot be sent as asked ends cancelled; a sent one cannot ---------------------------------
+SET LOCAL ROLE sophia_api;
+SELECT set_config('sophia.actor_id','20600000-0000-0000-0000-0000000000a2',true);
+SELECT sophia.admit_image_job('20600000-0000-0000-0000-000000000001','k-unsent',(SELECT body FROM t_req WHERE name='region'));
+RESET ROLE;
+SET LOCAL ROLE sophia_worker;
+DO $$ DECLARE c jsonb:=sophia.image_claim(); BEGIN
+ BEGIN PERFORM sophia.image_cancel_unsent((c->>'projectId')::uuid,(c->>'jobId')::uuid,(c->>'leaseToken')::uuid,'Bad Reason');
+  RAISE EXCEPTION 'a free-text reason accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ PERFORM sophia.image_cancel_unsent((c->>'projectId')::uuid,(c->>'jobId')::uuid,(c->>'leaseToken')::uuid,'input_changed');
+ BEGIN PERFORM sophia.image_mark_sent((c->>'projectId')::uuid,(c->>'jobId')::uuid,(c->>'leaseToken')::uuid);
+  RAISE EXCEPTION 'a cancelled job was sent'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+END $$;
+RESET ROLE;
+DO $$ DECLARE j sophia.image_jobs; BEGIN
+ SELECT * INTO j FROM sophia.image_jobs WHERE idempotency_key='k-unsent';
+ IF j.outcome<>'cancelled' OR j.settled_micros<>0 OR j.usage->>'cancelReason'<>'input_changed' THEN
+  RAISE EXCEPTION 'cancel unsent: % % %', j.outcome, j.settled_micros, j.usage; END IF;
+END $$;
+
 -- --- member: cancel before sending, closing, and revoking -----------------------------------------------------------
 SET LOCAL ROLE sophia_api;
 SELECT set_config('sophia.actor_id','20600000-0000-0000-0000-0000000000a2',true);
