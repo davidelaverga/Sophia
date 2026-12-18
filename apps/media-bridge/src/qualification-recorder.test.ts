@@ -52,7 +52,7 @@ let uuids: string[]
 function recorder(): QualificationRecorder {
   return new QualificationRecorder({
     grant: GRANT,
-    model: 'gemini-3.8-live',
+    model: 'gemini-live-1',
     instructionSha256: INSTRUCTION,
     bridgeCommit: null,
     now: () => clock,
@@ -129,7 +129,7 @@ describe('receipts: exactly A45’s fields, while the principal holds the floor'
         providerSession: SESSION,
         connection: 1,
         resumed: false,
-        model: 'gemini-3.8-live',
+        model: 'gemini-live-1',
         instructionSha256: INSTRUCTION,
         bridgeCommit: null,
         connectionsOpened: 1,

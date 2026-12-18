@@ -26,6 +26,7 @@ import type { LiveEvents, LiveLink, LiveOptions } from './live-session.ts'
 import { PRESENCE_SEQUENCE_MAX, PresenceSequence } from './presence-sequence.ts'
 import { Sha256Chain } from './qualification-recorder.ts'
 import {
+  HELD_BACK_MS,
   HOLDER_ARRIVAL_MS,
   HOLDER_GRACE_MS,
   HOLDER_RETRY_MS,
@@ -2411,6 +2412,73 @@ describe('room session: typed words cannot pose as the bridge’s markers (notic
       text,
     })
     assert.deepEqual(live.notices, [`[Project member typed message]\n(${text.slice(1)}`])
+  })
+})
+
+describe('room session: a reply proactive audio holds back (Live 1)', () => {
+  const typed = (id: string) => ({ kind: 'input' as const, id, exchangeId: EXCHANGE, inputEpoch: 1, text: 'Synthetic' })
+  const heldBack = () => logs.filter(([event]) => event === 'reply.held_back').length
+
+  it('stops waiting once the holder is quiet and Sophia did nothing: a notice and typed words go through', async () => {
+    const results = [{ taskId: TASK, resultRevision: 1, kind: 'draft_brief' as const }]
+    const { session, room, live } = await ready({ results })
+    room.events.audio(LUIS, voice16k(), 16000, 1)
+    live.events.inputTranscript('so Davide, about the call tomorrow', true)
+    session.tick()
+    assert.equal(live.notices.length, 0, 'not while a reply may be on its way')
+    clock += HELD_BACK_MS - 1
+    session.tick()
+    assert.equal(live.notices.length, 0, 'not before the holder has been quiet long enough')
+    assert.equal(heldBack(), 0)
+    clock += 1
+    session.tick()
+    assert.equal(heldBack(), 1, 'logged once, without content')
+    assert.equal(JSON.stringify(logs).includes('Davide, about'), false)
+    assert.equal(live.notices.length, 1, 'the finished result is announced')
+    live.events.audio(speech(), OUT)
+    live.events.turnComplete()
+    await flush()
+    await flush()
+    clock += 1000
+    room.events.typed?.(LUIS, typed('9b1d3c5e-7f2a-4b6c-8d0e-1f2a3b4c5d6e'))
+    assert.equal(room.chat.at(-1)?.packet.kind, 'accepted', 'typed words are taken')
+  })
+
+  it('keeps waiting while the holder is still talking', async () => {
+    const { session, room, live } = await ready()
+    room.events.audio(LUIS, voice16k(), 16000, 1)
+    live.events.inputTranscript('one more thing', false)
+    for (let i = 0; i < 4; i++) {
+      clock += HELD_BACK_MS / 2
+      room.events.audio(LUIS, voice16k(), 16000, 1)
+      session.tick()
+    }
+    assert.equal(heldBack(), 0)
+    room.events.typed?.(LUIS, typed('9b1d3c5e-7f2a-4b6c-8d0e-1f2a3b4c5d6f'))
+    assert.equal(room.chat.at(-1)?.packet.kind, 'refused', 'a reply may still come')
+  })
+
+  it('a turn where Sophia called a tool is never taken as held back', async () => {
+    const { session, room, live } = await ready()
+    room.events.audio(LUIS, voice16k(), 16000, 1)
+    live.events.inputTranscript('what is the status', true)
+    live.events.toolCalls([{ id: 'status', name: 'project_status', args: {} }])
+    clock += HELD_BACK_MS * 2
+    session.tick()
+    assert.equal(heldBack(), 0)
+  })
+
+  it('a reply that comes after all still plays', async () => {
+    const { session, room, live } = await ready()
+    room.events.audio(LUIS, voice16k(), 16000, 1)
+    live.events.inputTranscript('Sophia?', true)
+    clock += HELD_BACK_MS
+    session.tick()
+    assert.equal(heldBack(), 1)
+    live.events.audio(speech(), OUT)
+    await flush()
+    assert.ok(room.played.length > 0)
+    assert.equal(session.observed().output, 'playing')
   })
 })
 
