@@ -8,6 +8,7 @@
 // The system instruction and the tool declarations are the caller's: the guide's exact bytes (guide.ts) and its
 // version's declarations (tools.ts), the same on every connection. Only under a voice qualification grant, the
 // session also caps one generation's output at the grant's (maxOutputTokens); otherwise the setup names no cap.
+// With SOPHIA_LIVE_VOICE set, the setup pins that prebuilt voice; unset, it names none (the model's default).
 // The API key stays in this process; it is never logged or sent to a browser.
 import {
   GoogleGenAI,
@@ -44,6 +45,11 @@ export interface LiveOptions {
   tools: readonly FunctionDeclaration[]
   /** A handle from an earlier connection of the SAME exchange; null opens a fresh session. */
   resumptionHandle: string | null
+  /**
+   * Sophia's prebuilt voice (SOPHIA_LIVE_VOICE), pinned so a model change cannot change how she sounds unnoticed. Absent:
+   * the setup names none and the model's own default speaks, as before.
+   */
+  voiceName?: string
   /**
    * One generation's output cap, only under a voice qualification grant (the grant's maxOutputTokensPerTurn). Absent
    * otherwise, and then the setup carries none, as before.
@@ -84,6 +90,9 @@ export function geminiLive(opts: { baseUrl?: string } = {}): ConnectLive {
         systemInstruction: options.systemInstruction,
         tools: [{ functionDeclarations: [...options.tools] }],
         ...(options.maxOutputTokens === undefined ? {} : { maxOutputTokens: options.maxOutputTokens }),
+        ...(options.voiceName === undefined
+          ? {}
+          : { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: options.voiceName } } } }),
       },
       callbacks: {
         onmessage: (msg: LiveServerMessage) => dispatchServerMessage(msg, events),

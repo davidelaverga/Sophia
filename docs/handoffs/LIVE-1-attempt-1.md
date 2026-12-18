@@ -20,6 +20,10 @@ Merging this does not change production by itself: the hosted bridge sets `SOPHI
 - Public sources read 18 Dec 2026: Google's launch post and model card (`gemini-live-1`, GA, 70+ languages, narration during multi-step tool calls, implicit caching at 95% off); a developer brief stating Live 1 is served on both the Live Interactions API and the classic BidiGenerateContent WebSocket, that proactive audio is always on (setting it false errors) and that history seeding was removed on BidiGenerateContent. The bridge never seeds history and never sets proactivity, so neither affects it. None of these sources says whether compression, resumption or NON_BLOCKING scheduling behave as on 3.8: the qualification session below checks them.
 - A third-party report (hermes-whatsapp-voice issue 43, 17 Dec 2026) says that on BidiGenerateContent Live 1 can ignore caller audio after a **text** turn (`realtimeInput.text` or `clientContent`), while 3.8 Live does not. The bridge sends exactly such text for typed chat in the room (`room-session.ts`, typed turn) and for spoken background results (`sayNotice`). This is the main risk to check.
 
+## Review findings applied (attempt 1, second push)
+
+From the independent check on PR 658: the voice can now be pinned (`SOPHIA_LIVE_VOICE`, unset keeps today's setup byte for byte), the script has a voice step and a two-direct-questions step, and `qualification-reserve.ts` notes that Live 1's video costs about 7x 3.8 Live's per minute (the reserve's 258 tokens per frame already match) and that thinking tokens are not counted (none at the default `minimal` level). So "no extra cost" holds for voice; screen sharing costs about $0.90 more per hour.
+
 ## Decisions and changes
 
 Davide, 18 Dec 2026: replace the live model with Live 1 now, at no extra per-minute cost; Duplex only later, in an explicit opt-in cooperation mode. Moving the bridge to the Live Interactions API is a later, separate change. The historical packs under `docs/pack/` and `docs/execution/` keep naming 3.8 Live as history.
@@ -32,13 +36,15 @@ Davide, 18 Dec 2026: replace the live model with Live 1 now, at no extra per-min
 
 One session on the test deploy, about 15 minutes, in a project with some state and one background task possible. Watch the bridge log.
 
-1. **Guide loads.** Logs show `guide.loaded` with the expected identities, then `bridge.start` naming `gemini-live-1`, then `provider.setup` with no setup error. Pass: no close right after setup.
+0. **She sounds like Sophia.** Neither model's default voice is documented, and Google may change it. First, on 3.8 Live, note her voice; then switch and listen. Pass: the voice is the same. If not, set `SOPHIA_LIVE_VOICE` to the prebuilt voice closest to the Sophia people know (you choose it by ear), and use that value on both models from then on.
+1. **Guide loads.** Logs show `guide.loaded` with the expected identities, then `bridge.start` naming `gemini-live-1` and the voice, then `provider.setup` with no setup error. Pass: no close right after setup.
 2. **First voice turn.** Ask "what's the state of this project?". Pass: an audio reply that comes from a `project_status` call answered `ok`, and both captions (yours and Sophia's) appear.
 3. **Narration while a tool runs.** Ask for something that starts background work (a short research). Pass: Sophia says it started, keeps talking naturally, does not invent a result, and the tool result arrives later.
 4. **Voice after text (the known risk).** Type a message in the room chat, let Sophia answer, then speak. Pass: your spoken turn is transcribed and answered. Repeat once after Sophia announces a finished background result.
 5. **Italian.** Switch to Italian mid-session. Pass: Sophia follows in Italian with tools still working.
-6. **Barge-in.** Interrupt Sophia mid-sentence. Pass: she stops promptly and answers the interruption, with no stale tail of the old reply.
-7. **Long session.** Keep the session going past about 10 minutes, or drop and rejoin. Pass: `provider.setup` on the reconnect carries a resumption handle and Sophia keeps the thread of conversation.
+6. **Two direct questions.** Live 1 always runs proactive audio, so it may decide not to answer. As floor holder, ask Sophia two direct questions in a row, then type one in the room chat. Pass: she answers all three. If not, the guide needs a line that she always answers the floor holder.
+7. **Barge-in.** Interrupt Sophia mid-sentence. Pass: she stops promptly and answers the interruption, with no stale tail of the old reply.
+8. **Long session.** Keep the session going past about 10 minutes, or drop and rejoin. Pass: `provider.setup` on the reconnect carries a resumption handle and Sophia keeps the thread of conversation.
 
 If step 4 fails, keep 3.8 Live in production and record the failure here; a Live Interactions migration or a workaround (no realtime text for notices) is the next change.
 

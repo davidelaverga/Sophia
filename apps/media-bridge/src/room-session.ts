@@ -62,7 +62,7 @@ import { type Assignment, type Attribution, ExchangeState, type InputState } fro
 import { PRESENCE_SEQUENCE_MAX, type PresenceSequence, processPresenceSequence } from './presence-sequence.ts'
 import { GuideContext } from './guide-context.ts'
 import type { GuideVersion, MissionGuide } from './guide.ts'
-import type { ConnectLive, LiveEvents, LiveLink } from './live-session.ts'
+import type { ConnectLive, LiveEvents, LiveLink, LiveOptions } from './live-session.ts'
 import { type GuardStop, SessionQualification } from './qualification.ts'
 import type { JoinRoom, RoomLink, RoomPerson, VisualSource } from './rtc.ts'
 import { type MediaService, ServiceError } from './service.ts'
@@ -77,6 +77,8 @@ export interface SessionDeps {
   connectLive: ConnectLive
   apiKey: string
   model: string
+  /** Sophia's pinned prebuilt voice (SOPHIA_LIVE_VOICE); absent, the model's default speaks. */
+  voiceName?: string
   /** The checked M01 guide: its instruction is sent unchanged on every connection. */
   guide: MissionGuide
   bridgeInstanceId: string
@@ -1661,6 +1663,20 @@ export class RoomSession {
     return false
   }
 
+  /** One provider connection's options: the same guide, tools and voice every time, and the current resumption handle. */
+  private liveOptions(): LiveOptions {
+    const { deps } = this
+    return {
+      apiKey: deps.apiKey,
+      model: deps.model,
+      systemInstruction: deps.guide.instruction,
+      tools: this.tools.declarations,
+      resumptionHandle: this.handle,
+      ...(this.qualification ? { maxOutputTokens: this.qualification.maxOutputTokens } : {}),
+      ...(deps.voiceName === undefined ? {} : { voiceName: deps.voiceName }),
+    }
+  }
+
   private async openProvider(): Promise<void> {
     if (this.closed) return
     this.connection += 1
@@ -1685,17 +1701,7 @@ export class RoomSession {
       declarations: this.tools.sha256,
     })
     try {
-      const link = await this.deps.connectLive(
-        {
-          apiKey: this.deps.apiKey,
-          model: this.deps.model,
-          systemInstruction: guide.instruction,
-          tools: this.tools.declarations,
-          resumptionHandle: this.handle,
-          ...(this.qualification ? { maxOutputTokens: this.qualification.maxOutputTokens } : {}),
-        },
-        this.events(connection),
-      )
+      const link = await this.deps.connectLive(this.liveOptions(), this.events(connection))
       // close() and recover() move the connection on, so a stale or closed session never keeps the link.
       if (connection !== this.connection) link.close()
       else this.live = link
