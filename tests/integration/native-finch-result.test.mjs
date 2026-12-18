@@ -13,7 +13,7 @@ import { createActorVerifier } from '../../apps/api/src/auth.ts'
 import { managedExplorePreviewReader } from '../../apps/api/src/routes/managed-explore.ts'
 import { createPrototypePreviewContentHandler } from '../../apps/api/src/routes/prototype-preview-content.ts'
 import { dispatchOnce } from '../../apps/worker/src/index.ts'
-import { createPool, markManagedExplorePreviewServed } from '../../packages/persistence/src/index.ts'
+import { createPool, markManagedExplorePreviewServed, runtimeTokenHash } from '../../packages/persistence/src/index.ts'
 import { createTestDatabase, registerRuntime, seedProject } from '../../packages/test-support/src/index.ts'
 import { RUNTIME_DIR, loadRuntimeUnit } from '../../scripts/lib/common.mjs'
 import { assertRecordedArtifacts, homeLayout, installProfile } from '../../scripts/lib/profile.mjs'
@@ -22,6 +22,7 @@ import {
   revisionRouteDigest, revisionRouteId, revisionSubmit, revisionToolDigest, role, route, routeDigest, sandboxDigest,
   sha, submit, testVectors, toolDigest,
 } from '../support/local-finch-authoring.mjs'
+import { provisionLocalFinchVerifier } from '../support/local-finch-verifier.mjs'
 import { startMockLlm, startPrivateMockLlm } from '../support/mock-llm.mjs'
 import { sessionEvents } from '../support/native-log.mjs'
 
@@ -132,6 +133,35 @@ async function runtimeProxy(base, control) {
       server.closeAllConnections()
       await new Promise((resolve) => server.close(resolve))
     },
+  }
+}
+
+async function verifyRestrictedLogin(verifierUrl) {
+  const pool = createPool(verifierUrl, { max: 1 })
+  try {
+    const { rows } = await pool.query(`
+      SELECT has_database_privilege(current_database(),'CONNECT') AS "canConnect",
+             has_database_privilege(current_database(),'TEMP,CREATE') AS "canCreate",
+             has_schema_privilege('sophia','USAGE,CREATE') AS "appSchema",
+             has_schema_privilege('sophia_secrets','USAGE,CREATE') AS "secretSchema",
+             (SELECT array_agg(p.proname::text ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+              WHERE n.nspname=current_user AND has_function_privilege(p.oid,'EXECUTE')) AS "verifierRoutines",
+             EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname='sophia' AND c.relname='native_interactive_runs'
+                AND has_table_privilege(c.oid,'SELECT,INSERT,UPDATE,DELETE')) AS "runStorage",
+             EXISTS (SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='sophia'
+              AND p.proname IN ('native_interactive_runtime_scope','runtime_native_interactive_reserve',
+                'runtime_native_interactive_result','runtime_native_interactive_revision_result')
+              AND has_function_privilege(p.oid,'EXECUTE')) AS "runtimeOperations",
+             EXISTS (SELECT FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.member
+              WHERE r.rolname=current_user) AS "roleMember"
+    `)
+    assert.deepEqual(rows, [{
+      canConnect: true, canCreate: false, appSchema: false, secretSchema: false, verifierRoutines: ['fresh', 'observe'],
+      runStorage: false, runtimeOperations: false, roleMember: false,
+    }])
+  } finally {
+    await pool.end()
   }
 }
 
@@ -262,6 +292,58 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     return id
   }
 
+  async function fixturePublicTemporary() {
+    const [acl] = await sql(`
+      SELECT EXISTS (
+        SELECT FROM pg_database target
+        CROSS JOIN LATERAL aclexplode(coalesce(target.datacl,acldefault('d',target.datdba))) acl
+        WHERE target.datname=current_database() AND acl.grantee=0 AND acl.privilege_type='TEMPORARY'
+      ) AS "publicTemporary"
+    `)
+    return acl.publicTemporary
+  }
+
+  async function verifySetupAndExpiry(scope, token) {
+    const installed = () => sql("SELECT nspname FROM pg_namespace WHERE nspname LIKE 'finch_verifier_%' ORDER BY nspname")
+    const schemasBefore = await installed()
+    const publicTemporary = await fixturePublicTemporary()
+    await assert.rejects(provisionLocalFinchVerifier(db.apiUrl, scope), /fixture setup failed/)
+    assert.deepEqual(await installed(), schemasBefore)
+    const expiring = await provisionLocalFinchVerifier(db.ownerUrl, { ...scope, expiresAt: Date.now() + 2000 })
+    const login = new URL(expiring.verifierUrl).username
+    const pool = createPool(expiring.verifierUrl, { max: 1 })
+    try {
+      const client = await pool.connect()
+      try {
+        const inspect = async () => (await client.query(
+          `SELECT pg_backend_pid() AS pid, ${login}.fresh($1) IS NOT NULL AS "available"`, [runtimeTokenHash(token)],
+        )).rows[0]
+        const first = await inspect()
+        assert.equal(first.available, true)
+        const expired = await until(async () => {
+          const next = await inspect()
+          return !next.available && next
+        }, 'verifier function expires on its existing connection')
+        assert.equal(expired.pid, first.pid)
+      } finally {
+        client.release()
+      }
+    } finally {
+      await pool.end()
+      await expiring.close()
+    }
+    await verifyVerifierRetired(login)
+    assert.equal(await fixturePublicTemporary(), publicTemporary)
+    assert.deepEqual(await installed(), schemasBefore)
+  }
+
+  async function verifyVerifierRetired(login) {
+    assert.deepEqual(await sql(`
+      SELECT EXISTS (SELECT FROM pg_roles WHERE rolname=$1) AS login,
+             EXISTS (SELECT FROM pg_namespace WHERE nspname=$1) AS schema
+    `, [login]), [{ login: false, schema: false }])
+  }
+
   async function world(t, options = {}) {
     if (!signedPilot && !options.throughA89) await applyA90()
     const layout = homeLayout(join(scratch, 'case-' + counter++))
@@ -283,23 +365,64 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     const proxy = await runtimeProxy(base, (...args) => options.control?.(w, ...args))
     t.after(() => proxy.close())
     const preparation = { layout, bridgeUrl: proxy.url, modelUrl: llm.baseURL }
-    const supervision = {
-      mode: 'local-deterministic-v1', layout, apiUrl: base, bridgeUrl: proxy.url, databaseUrl: db.ownerUrl, sender: llm,
-      runtimeId, projectId, actorId: author, conversationId: options.conversationId, authorization: authorized(author),
-      expiresAt: Date.now() + 300_000,
-    }
     let authoring
+    let closeVerifier
     if (supervised) {
+      const scope = {
+        runtimeId, runtimeUnitId: unit.id, projectId, actorId: author,
+        conversationId: options.conversationId, expiresAt: Date.now() + 300_000,
+      }
+      await verifySetupAndExpiry(scope, token)
+      const publicTemporary = await fixturePublicTemporary()
+      const setups = await Promise.allSettled([
+        provisionLocalFinchVerifier(db.ownerUrl, scope),
+        provisionLocalFinchVerifier(db.ownerUrl, scope),
+      ])
+      const active = setups.filter(({ status }) => status === 'fulfilled').map(({ value }) => value)
+      if (active.length !== 1) {
+        for (const fixture of active) await fixture.close()
+        assert.equal(active.length, 1, 'overlapping setup must provision one verifier')
+      }
+      const [verifier] = active
+      const login = new URL(verifier.verifierUrl).username
+      closeVerifier = async () => {
+        await verifier.close()
+        await verifyVerifierRetired(login)
+        assert.equal(await fixturePublicTemporary(), publicTemporary)
+      }
+      t.after(async () => {
+        try {
+          await authoring?.stop()
+        } finally {
+          await closeVerifier()
+        }
+      })
+      assert.match(setups.find(({ status }) => status === 'rejected').reason.message, /fixture setup failed/)
+      assert.equal(await fixturePublicTemporary(), false)
+      await verifyRestrictedLogin(verifier.verifierUrl)
+      const supervision = {
+        ...scope, mode: 'local-deterministic-v1', layout, apiUrl: base, bridgeUrl: proxy.url,
+        verifierUrl: verifier.verifierUrl, sender: llm, authorization: authorized(author),
+      }
       await assert.rejects(prepareSupervisedLocalFinchAuthoring({
         ...supervision, authorization: authorized(admin),
       }), /authority unavailable/)
       const unqualified = await prepareSupervisedLocalFinchAuthoring({ ...supervision, runtimeId: randomUUID() })
-      t.after(() => unqualified.stop())
-      await assert.rejects(unqualified.launch(token), /fresh scoped runtime registration/)
+      await assert.rejects(unqualified.launch(token), /verifier login or binding is not qualified/)
       assert.equal(unqualified.evidence().closed, true)
       assert.equal(unqualified.evidence().pid, undefined)
+
+      const fixtureName = new URL(db.ownerUrl).pathname.slice(1)
+      await owner.query(`GRANT TEMPORARY ON DATABASE ${fixtureName} TO ${login}`)
+      try {
+        const privileged = await prepareSupervisedLocalFinchAuthoring(supervision)
+        await assert.rejects(privileged.launch(token), /verifier login or binding is not qualified/)
+        assert.equal(privileged.evidence().closed, true)
+        assert.equal(privileged.evidence().pid, undefined)
+      } finally {
+        await owner.query(`REVOKE TEMPORARY ON DATABASE ${fixtureName} FROM ${login}`)
+      }
       authoring = await prepareSupervisedLocalFinchAuthoring(supervision)
-      t.after(() => authoring.stop())
     } else {
       authoring = await prepareLocalFinchAuthoring({ ...preparation, finch: enabled, revision: Boolean(options.revision) })
     }
@@ -338,7 +461,7 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     } catch (error) {
       throw new Error(runtime.stderr(), { cause: error })
     }
-    return Object.assign(w, { proxy, runtime, authoring })
+    return Object.assign(w, { proxy, runtime, authoring, closeVerifier })
   }
 
   const quote = (w) => send(w.path + '/preflight')
@@ -872,6 +995,7 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
             }
           }
           await w.runtime.stop()
+          await w.closeVerifier()
           assert.equal((await quote(w)).state, 'unavailable')
           const proof = w.authoring.evidence()
           assert.deepEqual([proof.helloStatus, proof.readyStatus, proof.closed, proof.childExited, proof.leaseNotReady], [200, 204, true, true, true])

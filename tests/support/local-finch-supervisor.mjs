@@ -75,7 +75,7 @@ function checkModel(body, phase, expected) {
 
 /** Test-only supervisor. Each instance owns a fresh process, socket and pair of child capabilities. */
 export async function startLocalFinchSupervisor({
-  mode, apiUrl, bridgeUrl = apiUrl, databaseUrl, sender, projectId, actorId, conversationId, authorization, runtimeId,
+  mode, apiUrl, bridgeUrl = apiUrl, verifierUrl, sender, projectId, actorId, conversationId, authorization, runtimeId,
   expected, expiresAt,
 }) {
   if (mode === undefined || mode === 'off') return null
@@ -93,7 +93,7 @@ export async function startLocalFinchSupervisor({
     throw refused()
   }
   const dispatch = privateMockDispatch(sender)
-  const authority = localFinchAuthority(databaseUrl)
+  const authority = localFinchAuthority(verifierUrl)
   const runtimeCapability = capability()
   const modelCapability = capability()
   const peer = Object.freeze({})
@@ -158,7 +158,7 @@ export async function startLocalFinchSupervisor({
     let observed
     for (let n = 0; n < 8 && !observed; n++) {
       if (n > 0) await delay(50, undefined, { signal: callSignal })
-      observed = await authority.verify({ ...active, runtimeUnitId: scope.runtimeUnitId, bridge }, callSignal)
+      observed = await authority.verify({ ...active, bridge }, callSignal)
     }
     if (!observed || stoppedAttempts.has(active.ids.attemptId) ||
       observed.commandId !== active.delivery.commandId || observed.authorityEpoch !== String(active.epoch)) throw refused()
@@ -166,7 +166,7 @@ export async function startLocalFinchSupervisor({
     if (phase !== active.delivery.phase || observed.revisionBinding !== active.delivery.binding) throw refused()
     checkModel(body, phase, scope)
     const signedExpiresAt = await checkSignedWork(callSignal, timeoutMs)
-    const current = (use) => authority.verify({ ...active, runtimeUnitId: scope.runtimeUnitId, bridge }, callSignal, use)
+    const current = (use) => authority.verify({ ...active, bridge }, callSignal, use)
     const dispatched = await current((verified) => {
       if (!isDeepStrictEqual(verified, observed)) throw refused()
       const ordinal = (ordinals.get(observed.attemptId) ?? 0) + 1
@@ -375,7 +375,7 @@ export async function startLocalFinchSupervisor({
           launchRequested = true
           if (!finchHash.test(proof.closure) || proof.roles.length !== 2) throw refused()
           const resourceId = await authority.freshRegistration({
-            token, projectId, runtimeId, runtimeUnitId: proof.runtimeUnitId,
+            token, projectId, actorId, conversationId, runtimeId, runtimeUnitId: proof.runtimeUnitId, expiresAt,
           }, stop.signal)
           scope = Object.freeze({ ...expected, ...proof, projectId, actorId, runtimeId, resourceId })
           Object.assign(evidence, proof, { resourceId })
