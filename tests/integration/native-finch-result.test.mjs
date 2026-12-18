@@ -877,8 +877,10 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     assert.equal(ready.state, 'ready')
     await send(upgraded.path, { payload: { ...confirm(ready), grantId: oldGrant }, expected: 409 })
     const unpinned = await world(t, { wrongPin: true })
-    const advertised = unpinned.proxy.trace.find(({ path }) => path === '/v1/runtime/hello').payload.roles
-    assert.ok(!advertised.some(({ id }) => id === role))
+    const hello = unpinned.proxy.trace.find(({ path }) => path === '/v1/runtime/hello')
+    assert.equal(hello?.status, 200, 'the runtime must connect even when the Finch pin is wrong')
+    // RuntimeHello omits roles when the local overlay has no other qualified routes.
+    assert.ok(!(hello.payload.roles ?? []).some(({ id }) => id === role), 'the wrong pin must suppress the Finch role')
     await qualify(unpinned)
     assert.deepEqual(await quote(unpinned), { state: 'unavailable' })
   })
