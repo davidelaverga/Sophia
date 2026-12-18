@@ -21,6 +21,7 @@ import {
   HOME_ACTION,
   homeLine,
   homeRows,
+  offeredWays,
   otherWaysNote,
   otherWaysShown,
   leadsWithPasskey,
@@ -39,6 +40,8 @@ import {
 } from './places-view.ts'
 
 const NOW = new Date(2026, 8, 30, 21, 0)
+/** Google's own button: the one way that checks on the page. */
+const onPage = (p: string) => p === 'google'
 const inMin = (m: number) => new Date(NOW.getTime() + m * 60_000).toISOString()
 
 const project = (over: Partial<ProjectSummary> = {}): ProjectSummary => ({
@@ -385,17 +388,28 @@ describe('unlocking', () => {
     assert.equal(codeButton({ codes: 1, sending: false, canResend: false }), null, 'a dev identity has nothing to send')
   })
 
-  it('says how to use a provider during a call, and when there is no other way, in a call too', () => {
-    const google = { providers: ['Google'], code: true }
-    assert.equal(otherWaysNote(google, true), 'Leave the call, then continue with Google.')
+  it('offers in a call only a check that stays on the page, and leaves the rest for after it', () => {
+    assert.deepEqual(offeredWays(['google', 'github'], true, onPage), { offered: ['google'], leftOut: ['github'] })
+    assert.deepEqual(offeredWays(['google', 'github'], false, onPage), { offered: ['google', 'github'], leftOut: [] })
+    assert.deepEqual(offeredWays(['github'], true, onPage), { offered: [], leftOut: ['github'] })
+    assert.deepEqual(
+      offeredWays(['google'], true, () => false),
+      { offered: [], leftOut: ['google'] },
+    )
+  })
+
+  it('names only the providers left for after the call, and says when there is no other way at all', () => {
     assert.equal(
-      otherWaysNote({ providers: ['Google', 'GitHub'], code: false }, true),
+      otherWaysNote({ offered: 1, leftOut: ['GitHub'], code: true }),
+      'Leave the call, then continue with GitHub.',
+    )
+    assert.equal(
+      otherWaysNote({ offered: 0, leftOut: ['Google', 'GitHub'], code: false }),
       'Leave the call, then continue with Google or GitHub.',
     )
-    assert.equal(otherWaysNote(google, false), null)
-    assert.equal(otherWaysNote({ providers: [], code: false }, true), UNLOCK.noOther)
-    assert.equal(otherWaysNote({ providers: [], code: false }, false), UNLOCK.noOther)
-    assert.equal(otherWaysNote({ providers: [], code: true }, true), null)
+    assert.equal(otherWaysNote({ offered: 1, leftOut: [], code: false }), null)
+    assert.equal(otherWaysNote({ offered: 0, leftOut: [], code: true }), null)
+    assert.equal(otherWaysNote({ offered: 0, leftOut: [], code: false }), UNLOCK.noOther)
   })
 })
 
