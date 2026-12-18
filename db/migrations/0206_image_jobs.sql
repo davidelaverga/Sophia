@@ -8,6 +8,9 @@
 --   outcome_unknown, never pending again.
 -- * A brief given as text becomes an inline project source; candidates are write-once source objects; an edit records
 --   its original.
+-- * Nothing here changes sophia.jobs or sophia.source_objects themselves (no index, no foreign key pointing at them):
+--   their catalog is fingerprinted by the Creative Flow startup qualification (apps/api/src/local-creative-flow.ts),
+--   so the job and source each image row names are checked by the functions that write it instead.
 BEGIN;
 
 CREATE TABLE sophia.image_prices (
@@ -43,18 +46,15 @@ CREATE TABLE sophia.image_jobs (
  admitted_order bigint GENERATED ALWAYS AS IDENTITY UNIQUE,
  PRIMARY KEY(project_id,job_id),
  UNIQUE(project_id,actor_id,idempotency_key),
- FOREIGN KEY(project_id,job_id) REFERENCES sophia.jobs(project_id,id),
- FOREIGN KEY(project_id,brief_source_id) REFERENCES sophia.source_objects(project_id,id),
  CHECK((settled_at IS NULL)=(outcome IS NULL)), CHECK((settled_at IS NULL)=(settled_micros IS NULL))
 );
-CREATE INDEX jobs_pending_images ON sophia.jobs(available_at,id) WHERE kind='image' AND state='pending';
+CREATE INDEX image_jobs_unsettled ON sophia.image_jobs(admitted_order) WHERE settled_at IS NULL;
 
 CREATE TABLE sophia.image_job_inputs (
  project_id uuid NOT NULL, job_id uuid NOT NULL, ordinal integer NOT NULL CHECK(ordinal BETWEEN 0 AND 13),
  role text NOT NULL CHECK(role IN ('reference','base_image','mask')), source_id uuid NOT NULL,
  PRIMARY KEY(project_id,job_id,ordinal),
- FOREIGN KEY(project_id,job_id) REFERENCES sophia.image_jobs(project_id,job_id),
- FOREIGN KEY(project_id,source_id) REFERENCES sophia.source_objects(project_id,id)
+ FOREIGN KEY(project_id,job_id) REFERENCES sophia.image_jobs(project_id,job_id)
 );
 CREATE UNIQUE INDEX image_job_one_base ON sophia.image_job_inputs(project_id,job_id) WHERE role='base_image';
 CREATE UNIQUE INDEX image_job_one_mask ON sophia.image_job_inputs(project_id,job_id) WHERE role='mask';
@@ -66,9 +66,7 @@ CREATE TABLE sophia.image_candidates (
  width integer NOT NULL CHECK(width BETWEEN 1 AND 16384), height integer NOT NULL CHECK(height BETWEEN 1 AND 16384),
  edited_from uuid, created_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(project_id,id), UNIQUE(project_id,job_id,ordinal), UNIQUE(project_id,source_id),
- FOREIGN KEY(project_id,job_id) REFERENCES sophia.image_jobs(project_id,job_id),
- FOREIGN KEY(project_id,source_id) REFERENCES sophia.source_objects(project_id,id),
- FOREIGN KEY(project_id,edited_from) REFERENCES sophia.source_objects(project_id,id)
+ FOREIGN KEY(project_id,job_id) REFERENCES sophia.image_jobs(project_id,job_id)
 );
 
 ALTER TABLE sophia.image_prices ENABLE ROW LEVEL SECURITY;
