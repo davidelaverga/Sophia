@@ -15,20 +15,60 @@ const WHY: Readonly<Record<Stays, string>> = {
   'room-has-words':
     'The room’s chat already holds a draft of yours, so these words stay here. Send or clear that one first.',
   'in-call':
-    'You are in the room’s call, and opening the chat from here would end it. Type in the room’s chat instead.',
+    'You are in a call, or joining one, and opening the chat from here would end it. Type in the room’s chat instead.',
   'too-long': 'That is longer than the room’s chat takes. Shorten it first.',
   'not-kept': 'This browser could not keep the words for the chat, so they stay here.',
 }
+
+/** What on the Build stage would be lost with the page, were it loaded again now. */
+export interface Busy {
+  /** A comment is being saved. */
+  saving: boolean
+  /** A comment got no reply: it can only be sent again, under its key, from this page. */
+  unanswered: boolean
+  /** A new version is being asked for. */
+  asking: boolean
+  /** The comment form holds words not pinned yet. */
+  unpinned: boolean
+  /** A session with Sophia is under way, or she is editing. */
+  live: boolean
+  /** She has proposed a pin that waits for a yes or a no. */
+  proposed: boolean
+}
+
+const BUSY: readonly (readonly [keyof Busy, string])[] = [
+  ['saving', 'A comment is being saved. Try again in a moment.'],
+  ['unanswered', 'A comment got no reply, and it can only be sent again from this page. Send it again first.'],
+  ['asking', 'A new version is being asked for. Try again when it has answered.'],
+  [
+    'unpinned',
+    'The comment you are writing is not pinned yet, and opening the chat loads this page again. Pin or cancel it first.',
+  ],
+  [
+    'live',
+    'Working live with Sophia is on, and opening the chat loads this page again, which would end it. End the session first.',
+  ],
+  [
+    'proposed',
+    'Sophia’s proposed pin is waiting, and opening the chat loads this page again. Pin or dismiss it first.',
+  ],
+]
+
+/** Why the words stay on Build for now, or null: the chat opens by loading the page again, and nothing may be lost by it. */
+export const tellHeld = (busy: Busy): string | null => BUSY.find(([what]) => busy[what])?.[1] ?? null
 
 interface Telling {
   account: string
   projectId: string
   words: string
   inCall: boolean
+  /** `tellHeld`'s words, or null. */
+  held: string | null
 }
 
 /** Puts the words in the room's chat as a draft and returns null, or says why they stay, changing nothing. */
-export function tell({ account, projectId, words, inCall }: Telling): string | null {
+export function tell({ account, projectId, words, inCall, held }: Telling): string | null {
+  if (words.trim() !== '' && held) return held
   const room: HeldAt = { account, part: 'room', project: projectId }
   const plan = carryPlan({
     typed: words,

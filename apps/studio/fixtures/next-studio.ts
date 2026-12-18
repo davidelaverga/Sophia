@@ -17,6 +17,8 @@ interface StudioLog {
   }[]
   /** Every new version asked for from pinned comments. */
   asked: { versionId: string; comments: unknown }[]
+  /** How many times the recorded session's version was read. */
+  edits: number
   /** Anything a frame managed to say to the page. It must stay empty. */
   escaped: string[]
 }
@@ -27,7 +29,7 @@ declare global {
   }
 }
 
-const log: StudioLog = { feedback: [], asked: [], escaped: [] }
+const log: StudioLog = { feedback: [], asked: [], edits: 0, escaped: [] }
 window.nextStudioFixture = log
 window.addEventListener('message', (event) => {
   if (event.source !== window) log.escaped.push(String(event.data))
@@ -162,14 +164,32 @@ function asked(slot: Slot, init: RequestInit | undefined, fx: ReadonlySet<string
   return json({ versionId: VERSION_ID.b3 })
 }
 
-/** The recorded cooperation session: not served with `coop-off`, unreadable with `coop-fail`, a 30 s budget with `coop-short`. */
+/**
+ * The recorded cooperation session: not served with `coop-off`, unreadable with `coop-fail`, never answered with
+ * `coop-lost` (the network), a 30 s budget with `coop-short`.
+ */
 function cooperation(fx: ReadonlySet<string>): Response {
+  if (fx.has('coop-lost')) throw new TypeError('Failed to fetch')
   if (fx.has('coop-off')) return missing()
   if (fx.has('coop-fail')) return json({ code: 'dependency_unavailable', message: 'Not now', retry: 'never' }, 503)
   const terms = fx.has('coop-short') ? { ...COOP.terms, budgetMs: 30_000 } : COOP.terms
   return json({ terms, script: COOP.script })
 }
 
+/**
+ * The version the recorded session makes, read once the recording has reached it: the recording's B3 is among the
+ * design's versions from that read on. A read, never a request under a key: `log.asked` stays as the person left it.
+ * Not served with `regen-off`, unreadable with `edit-fail`.
+ */
+function cooperationEdit(fx: ReadonlySet<string>): Response {
+  log.edits += 1
+  if (fx.has('regen-off')) return missing()
+  if (fx.has('edit-fail')) return json({ code: 'dependency_unavailable', message: 'Not now', retry: 'never' }, 503)
+  sessionStorage.setItem(B3_KEY, '1')
+  return json({ versionId: VERSION_ID.b3 })
+}
+
+const COOPERATION_EDIT = new RegExp(`^/api/v1/projects/[^/]+/explore/sessions/${SESSION}/cooperation/edit$`, 'u')
 const COOPERATION = new RegExp(`^/api/v1/projects/[^/]+/explore/sessions/${SESSION}/cooperation$`, 'u')
 const ROUTE = new RegExp(`^/api/v1/projects/([^/]+)/explore/sessions/${SESSION}(?:/versions/([^/]+)/(.+))?$`, 'u')
 
@@ -180,7 +200,10 @@ export function serveStudio(
   init: RequestInit | undefined,
   fx: ReadonlySet<string>,
 ): Promise<Response> | null {
-  if (COOPERATION.test(pathname)) return method === 'GET' ? Promise.resolve(cooperation(fx)) : null
+  if (COOPERATION_EDIT.test(pathname)) return method === 'GET' ? Promise.resolve(cooperationEdit(fx)) : null
+  if (COOPERATION.test(pathname)) {
+    return method === 'GET' ? new Promise((resolve) => resolve(cooperation(fx))) : null
+  }
   const [, projectId, versionId, rest] = ROUTE.exec(pathname) ?? []
   if (projectId === undefined) return null
   if (versionId === undefined) return method === 'GET' ? session(fx).then((s) => json(s)) : null

@@ -55,3 +55,11 @@ Known and kept:
 - `--void-rgb` stays paper's, so the few tints made from it are a shade warmer than the field.
 - Only the room wears the field and the clear bar; Goals, Tasks and the other views get the lilac ground alone.
 - Evidence is simulated (fixture page, fake people in the call). Contrast was not measured.
+
+### Back before the room's look has loaded (18 December 2026)
+
+`e2e-next/room-entry.spec.ts` "typed words go into the room’s composer…" failed now and then. It was the product, not the test: the boundary
+around the room's look sat where Home's boundary sits, so while the look's chunk was loading React kept the old Home
+hidden and alive, and going back showed it again with the words that had already been carried to the room. The
+boundary in `SignedIn.tsx` now has its own key; a test holds the chunk back and goes back before it arrives.
+

@@ -6,7 +6,7 @@ import { useState } from 'react'
 import type { ExploreVersion } from '../../api/managed-explore.ts'
 import type { Draft } from './Comments.tsx'
 import { EditStrip } from './coop/Offer.tsx'
-import { confirmable } from './coop/proposal.ts'
+import { heldBy } from './coop/proposal.ts'
 import { useCoop, type CoopState } from './coop/use-coop.ts'
 import { PinLayer } from './PinLayer.tsx'
 import { askedFrom, drawn, numbered, pinsFull } from './pins.ts'
@@ -221,15 +221,10 @@ function Body(props: BodyProps) {
   }
   // Her proposal becomes a pin only by this press, and only on the render she made it about.
   const offered = coop.proposal
-  const can =
-    offered !== null &&
-    confirmable(
-      offered,
-      viewed,
-      boxes.map((b) => b.id),
-    )
+  const ids = boxes.map((b) => b.id)
+  const held = offered && heldBy(offered, viewed, ids)
   const confirm = async () => {
-    if (offered && can && (await comment.pin(said(offered.words, offered.elementId)))) coop.dismiss()
+    if (offered && !held && (await comment.pin(said(offered.words, offered.elementId)))) coop.dismiss()
   }
   const picking = draft && { chosen: draft.elementId, onPick: (id: string) => setDraft({ ...draft, elementId: id }) }
   const labelFor = (id: string) => labelIn(loop, id)
@@ -244,7 +239,7 @@ function Body(props: BodyProps) {
         </VersionFrame>
       </div>
       <Side
-        {...{ loop, boxes, all, labelFor, draft, noMap, comment, coop, names, can, regen }}
+        {...{ loop, boxes, all, labelFor, draft, noMap, comment, coop, names, held, regen }}
         {...{ account: props.account, projectId: scope.projectId, inCall: props.inCall, result: props.result }}
         kept={store.kept}
         count={mine.length}

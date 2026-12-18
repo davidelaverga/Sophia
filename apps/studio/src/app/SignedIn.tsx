@@ -41,8 +41,10 @@ const RoomLook =
   import.meta.env.VITE_SOPHIA_NEXT === '1'
     ? lazy(() => import('../next/room-look/RoomLook.tsx').catch(() => ({ default: () => null })))
     : null
+// Its own key: without one this boundary would take the place of the pilot Home's, and while the look's chunk loads
+// React would keep that Home hidden, alive, and show it again on Back with the words it held before they were carried.
 const roomLook = RoomLook && NEXT && (
-  <Suspense fallback={null}>
+  <Suspense key="room-look" fallback={null}>
     <RoomLook />
   </Suspense>
 )

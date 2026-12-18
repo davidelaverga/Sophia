@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { confirmable, proposed } from './proposal.ts'
-import { advance, captionAt, due, readScript, spoken } from './script.ts'
+import { heldBy, proposed } from './proposal.ts'
+import { advance, due, editingWords, leftOf, readScript, spoken } from './script.ts'
 import { ask, OFF, start } from './session.ts'
 import { endedLine, sophiaLine, termRows } from './words.ts'
 
@@ -38,19 +38,36 @@ test('each beat falls due exactly once as live time passes', () => {
   assert.equal(spoken(due(script, 11000, 24000)), false)
 })
 
-test('the caption is what she last said by now', () => {
+test('a recording is played once: a session started again finds what is left of it, from its own zero', () => {
   const script = readScript(RAW)
-  assert.equal(captionAt(script, 500), null)
-  assert.equal(captionAt(script, 30_000), 'I can see B2.')
+  assert.deepEqual(
+    leftOf(script, 6000).map((b) => `${String(b.at)} ${b.kind}`),
+    ['6000 editing', '18000 ready'],
+  )
+  assert.deepEqual(leftOf(script, 0), script)
+  assert.deepEqual(leftOf(script, 24_000), [])
 })
 
-test('a proposal is confirmable only on the render it was made about, to an element that render has', () => {
+test('at the moment of an edit she says she starts one, or that there is nothing to start from', () => {
+  const [beat] = readScript([{ at: 1, kind: 'editing', words: 'Making it.', otherwise: 'Pin a comment first.' }])
+  assert.ok(beat?.kind === 'editing')
+  assert.equal(editingWords(beat, true), 'Making it.')
+  assert.equal(editingWords(beat, false), 'Pin a comment first.')
+  assert.equal(spoken([beat]), true)
+  const [bare] = readScript([{ at: 1, kind: 'editing' }])
+  assert.ok(bare?.kind === 'editing')
+  assert.equal(editingWords(bare, false), null)
+  assert.equal(spoken([bare]), false)
+})
+
+test('a proposal can be confirmed only on the render it was made about, to an element that render has, and says which fails', () => {
   const b2 = { id: 'v2', entrySha256: 'aa' }
   const p = proposed({ elementId: 'note', words: 'Make it required' }, b2)
-  assert.equal(confirmable(p, b2, ['note', 'title']), true)
-  assert.equal(confirmable(p, { id: 'v3', entrySha256: 'bb' }, ['note']), false)
-  assert.equal(confirmable(p, { id: 'v2', entrySha256: 'cc' }, ['note']), false)
-  assert.equal(confirmable(p, b2, ['title']), false)
+  assert.equal(heldBy(p, b2, ['note', 'title']), null)
+  assert.equal(heldBy(p, { id: 'v3', entrySha256: 'bb' }, ['note']), 'elsewhere')
+  assert.equal(heldBy(p, { id: 'v2', entrySha256: 'cc' }, ['note']), 'elsewhere')
+  assert.equal(heldBy(p, b2, ['title']), 'no-element')
+  assert.equal(heldBy(p, b2, []), 'no-element')
 })
 
 test('her line says what she is doing, and the words name the terms', () => {

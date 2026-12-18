@@ -883,7 +883,7 @@ const useBodyPanel = (p: BodyProps) =>
   useRoomPanel(p.snapshot, p.room, p.view === 'studio' && !p.background && p.routed, p.membership?.actorId ?? null)
 
 /** The pilot's Studio loop beside the room on screen: only where this person has the pilot on, and never out of sight. */
-function PilotLoop({ projectId, identity, membership, background, routed, exploreResult, room }: BodyProps) {
+function PilotLoop({ projectId, identity, membership, background, routed, exploreResult, room, elsewhere }: BodyProps) {
   if (!NextStudio || !NEXT || background || !routed) return null
   return (
     <Suspense fallback={null}>
@@ -891,7 +891,7 @@ function PilotLoop({ projectId, identity, membership, background, routed, explor
         {...{ projectId, identity }}
         actorId={membership?.actorId}
         sessionId={exploreResult?.sessionId}
-        inCall={room.status === 'live'}
+        inCall={callOn(room, false) || room.rejoining || !!elsewhere}
       />
     </Suspense>
   )

@@ -146,12 +146,18 @@ Sophia" uses only the browser.
 1. **"Tell Sophia" does not send.** `useRoomChatSend` needs the room's live exchange, its snapshot and its draft
    state, none of which the mount has, and a typed turn reaches Sophia only inside a call. So the words go to the
    room's chat as a draft without a recipient (the tab's draft store, as Room entry does) and the page loads again
-   with the chat open on them, the loop still beside it. It refuses in words while in a call (the load would end it)
-   and when the chat already holds a draft. The note says the version and pins do not travel with the words.
+   with the chat open on them, the loop still beside it. It refuses in words, and keeps the words typed, while in a
+   call or joining one (the load would end it), when the chat already holds a draft, and while anything on the page
+   would be lost by the load: a comment being saved, a comment written and not pinned, a question of the page not
+   answered, a live session or its terms, a proposal of hers not answered. The note says the version and pins do not
+   travel with the words.
 2. **A page load** is how the chat picks the draft up: the room reads its draft only as it opens.
 3. **The proposal stands in Sophia's card**, not in the comment list: there it was below the fold at the moment she
    says it.
-4. **One more prop through `ProjectShell.tsx`** (`inCall`, from the room's status), for the in-call line.
+4. **One more prop through `ProjectShell.tsx`** (`inCall`), for the in-call line. It is the shell's own meaning of
+   being in a call (`callOn`: live, reconnecting, joining), plus rejoining, plus a call kept in another project. The
+   instant between "join on open" being asked and the room starting to join is not in it: the shell's body does not
+   carry that.
 5. **No token added.** The card, the pill and the strip use the tokens Home already has.
 
 ### Gaps
@@ -160,9 +166,33 @@ Sophia" uses only the browser.
   a call is on.
 - The proposed pin is not drawn on the frame before it is confirmed.
 - Paused time is not costed in the recording; whether a real session bills standby is for the duplex experiment.
-- A session does not survive a reload, and "Tell Sophia" reloads the page, so it ends a session under way (it says
-  nothing about that yet).
+- A session does not survive a reload. "Tell Sophia" still reloads the page, and so refuses while a session is on.
 - On a phone Sophia's card comes after the frame, so the way in is one scroll down.
 - The light's modes look alike on paper in the pilot (`orb.css` draws the orb at rest); the mode is set and tested,
   not yet distinct to the eye.
 - No stories.
+
+### After the review of `8d30149`
+
+Nine findings, all taken.
+
+- **The edit never writes.** The scripted edit used to ask for a version under a fresh key. It now only reads `GET
+  …/explore/sessions/{id}/cooperation/edit` (fixture alone; 404 says none is served, any other failure says the
+  outcome could not be read and that nothing on screen changed). With no comment pinned she says she is changing
+  nothing and no edit starts. The read is aborted on unmount; End while she edits says the edit stopped with the
+  session.
+- **The recording plays once.** A session started again continues where the last one stopped: a confirmed proposal is
+  not proposed again and a second version is not asked for.
+- **Ending settles everything**: the strip, her line and her light return to rest on End and on the budget.
+- **The clock** is monotonic and takes a last step on Pause and End.
+- **Focus**: the terms' heading on opening, the session's state line on Start, the pill again on Not now, End and the
+  budget. Her caption is a polite live region.
+- **A ready strip without its version** says the version is not in the list and can be dismissed.
+- **A proposal that cannot be pinned says why**: shown about another version, or this version has no element map.
+- **A cooperation read that stops answering mid-session** ends the session in words.
+- **"Tell Sophia"**: see deviations 1 and 4.
+
+Not held by a test: the last clock step on Pause and End and the monotonic clock; the ready strip without its version;
+"Tell Sophia" while reconnecting or joining (the expression in `ProjectShell.tsx` is asserted, the live call is driven).
+
+Found on the way, in Room entry: see `VP-07-attempt-1.md`, "Back before the room's look has loaded".

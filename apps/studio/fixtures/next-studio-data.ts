@@ -150,12 +150,11 @@ export const COOP = {
     { at: 6_000, kind: 'propose', elementId: 'note', words: 'Make the note required' },
     {
       at: 12_000,
-      kind: 'say',
+      kind: 'editing',
       words: 'I am making a version with the note required. Keep looking at B2 while I work.',
+      otherwise: 'Pin a comment when you want a version made from it. I am not changing anything yet.',
     },
-    { at: 12_000, kind: 'editing' },
-    { at: 24_000, kind: 'say', words: 'B3 is ready when you want it. Nothing changed on your screen.' },
-    { at: 24_000, kind: 'ready' },
+    { at: 24_000, kind: 'ready', words: 'B3 is ready when you want it. Nothing changed on your screen.' },
     { at: 74_000, kind: 'say', words: 'Still here. Anything else on this version?' },
   ],
 } as const

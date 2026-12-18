@@ -173,5 +173,8 @@ describe('what reaches the pilot', () => {
     assert.match(text, /import\('\.\.\/\.\.\/next\/studio\/NextStudioMount\.tsx'\)/)
     // Drawn only where this person has the pilot on, and only by the shell the address names.
     assert.match(text, /if \(!NextStudio \|\| !NEXT \|\| background \|\| !routed\) return null/)
+    // Told of a call as the shell itself means one: on its way in, live, reconnecting or rejoining, here or in
+    // another project's room. The loop holds back what would end a call (its page load) on this word alone.
+    assert.match(text, /inCall=\{callOn\(room, false\) \|\| room\.rejoining \|\| !!elsewhere\}/)
   })
 })

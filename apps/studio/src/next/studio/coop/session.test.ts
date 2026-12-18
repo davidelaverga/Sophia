@@ -6,6 +6,7 @@ import {
   costCents,
   dollars,
   end,
+  gone,
   heard,
   notNow,
   OFF,
@@ -75,4 +76,12 @@ test('terms that are not whole terms are no terms', () => {
   assert.equal(readTerms({ ...TERMS, payer: '' }), null)
   assert.equal(readTerms({ ...TERMS, budgetMs: 'long' }), null)
   assert.equal(readTerms(null), null)
+})
+
+test('a session whose service went ends there, in its own words, and one not under way is left alone', () => {
+  const running = tick(live(), 30_000, TERMS)
+  assert.deepEqual(gone(running), { phase: 'ended', liveMs: 30_000, quietMs: 0, why: 'gone' })
+  assert.equal(gone(pause(running)).why, 'gone')
+  assert.equal(gone(OFF), OFF)
+  assert.equal(gone(ask(OFF)).phase, 'asking')
 })

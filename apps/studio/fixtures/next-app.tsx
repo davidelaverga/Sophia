@@ -33,6 +33,11 @@ interface Log {
   seen: string[]
   /** Every request the app made through `fetch` (the fixture API is answered in the page, so the network never sees them). */
   requests: { method: string; url: string; body: string }[]
+  /**
+   * Every request that was not a read, as `METHOD path`, since this tab opened: kept across page loads, so a check can
+   * see what a page wrote just before it loaded again.
+   */
+  written: string[]
 }
 
 declare global {
@@ -59,8 +64,14 @@ const flags: HomeFlags = flagsOf(
   }),
 )
 const MODES: readonly SendMode[] = ['slow', 'lost', 'refuse']
+const WRITTEN_KEY = 'fixture.next.written'
+const writtenBefore = (): string[] => {
+  const value: unknown = JSON.parse(sessionStorage.getItem(WRITTEN_KEY) ?? '[]')
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
+}
 const log: Log = {
   mode: MODES.find((m) => fx.has(`send=${m}`)) ?? 'ok',
+  written: writtenBefore(),
   sent: [],
   delivered: [],
   reads: [],
@@ -163,6 +174,10 @@ window.fetch = (input, init) => {
   const method = (init?.method ?? 'GET').toUpperCase()
   const at = new URL(href, window.location.href)
   log.requests.push({ method, url: at.pathname + at.search, body: typeof init?.body === 'string' ? init.body : '' })
+  if (method !== 'GET') {
+    log.written.push(`${method} ${at.pathname}`)
+    sessionStorage.setItem(WRITTEN_KEY, JSON.stringify(log.written))
+  }
   const passOn = () => inner(input, init)
   return serve(new URL(href, window.location.href).pathname, method, init, passOn) ?? passOn()
 }

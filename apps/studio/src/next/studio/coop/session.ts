@@ -17,7 +17,8 @@ export interface Terms {
 
 export type Phase = 'off' | 'asking' | 'live' | 'paused' | 'ended'
 /** Why it is paused or ended. */
-export type Why = 'silence' | 'you' | 'budget' | null
+/** `gone`: what served the session stopped serving it while it ran. */
+export type Why = 'silence' | 'you' | 'budget' | 'gone' | null
 
 export interface Session {
   readonly phase: Phase
@@ -60,6 +61,9 @@ export const resume = (s: Session): Session =>
   s.phase === 'paused' ? { ...s, phase: 'live', quietMs: 0, why: null } : s
 export const end = (s: Session): Session =>
   s.phase === 'live' || s.phase === 'paused' ? { ...s, phase: 'ended', quietMs: 0, why: 'you' } : s
+/** What served the session no longer does: it ends there, and says so. */
+export const gone = (s: Session): Session =>
+  s.phase === 'live' || s.phase === 'paused' ? { ...s, phase: 'ended', quietMs: 0, why: 'gone' } : s
 
 /** Whether a session is under way, live or paused. */
 export const under = (s: Session): boolean => s.phase === 'live' || s.phase === 'paused'

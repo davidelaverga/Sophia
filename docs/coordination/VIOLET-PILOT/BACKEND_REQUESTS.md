@@ -104,6 +104,9 @@ and an event when it is there, with its id. The Studio offers it and never switc
 **Unlocks.** "Sophia is editing · B3 on the way" while the talk goes on, and "B3 is ready · Compare" the moment it is,
 without the person waiting on a spinner or losing the version they were looking at.
 
+In the pilot this is one read, `GET …/explore/sessions/{sessionId}/cooperation/edit`, answered by the fixture alone.
+The pilot never asks for a version on the person's behalf during a session.
+
 ### Also for «Tell Sophia»
 
 A typed message to Sophia from Build reaches her today only inside the room's live exchange. The pilot therefore puts

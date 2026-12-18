@@ -8,15 +8,17 @@ interface Props {
   /** The version on screen, «B2». */
   label: string
   inCall: boolean
+  /** Why the page must not be loaded again now, in words, or null: something here would be lost with it. */
+  held: string | null
 }
 
-export function Tell({ account, projectId, label, inCall }: Props) {
+export function Tell({ account, projectId, label, inCall, held }: Props) {
   const field = useId()
   const note = useId()
   const [words, setWords] = useState('')
   const [why, setWhy] = useState<string | null>(null)
   const send = () => {
-    const stays = tell({ account, projectId, words, inCall })
+    const stays = tell({ account, projectId, words, inCall, held })
     setWhy(stays)
     if (stays === null) openChat()
   }

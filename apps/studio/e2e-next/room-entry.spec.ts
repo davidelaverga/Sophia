@@ -54,6 +54,26 @@ test('typed words go into the room’s composer; nothing is sent by the move, an
   await expect(field(page)).toHaveValue('')
 })
 
+test('going back before the room’s look has loaded, Home is a new Home: it does not show the words that were carried', async ({
+  context,
+}) => {
+  const page = await open(context)
+  // The look's chunk is held back, as a slow network would hold it, until Home has been looked at again.
+  const { promise: held, resolve: release } = Promise.withResolvers<void>()
+  await page.route(/room-look\/RoomLook/, async (route) => {
+    await held
+    await route.continue()
+  })
+  await field(page).fill(WORDS)
+  await enter(page).click()
+  await expect(page).toHaveURL(new RegExp(`/p/${PROJECT}`))
+  await expect(roomField(page)).toHaveValue(WORDS)
+  await page.goBack()
+  await expect(home(page)).toBeVisible()
+  await expect(field(page)).toHaveValue('')
+  release()
+})
+
 test('in the room the words wait for a recipient: Send does nothing until the person says where they go', async ({
   context,
 }) => {

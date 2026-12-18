@@ -1,43 +1,164 @@
 // The cooperation candidate, held for the Studio loop (VP-08). SIMULATED: the session is a recording stepped by this
-// page's clock. What it may do to the loop is narrow: propose a pin the person must confirm, and ask for a version in
-// the background that is then offered, never shown by itself.
+// page's clock. What it may do to the loop is narrow: propose a pin the person must confirm, and offer a version made
+// in the background, never shown by itself. No beat of the recording writes anything: the version it makes is read.
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import type { ExploreVersion } from '../../../api/managed-explore.ts'
 import type { Pin } from '../pins.ts'
-import { askNewVersion, loopKey, type Asked, type Loop, type LoopScope } from '../source.ts'
+import { loopKey, type Loop, type LoopScope } from '../source.ts'
 import { proposed, type Proposal } from './proposal.ts'
-import { advance, captionAt, type Beat } from './script.ts'
+import { advance, editingWords, leftOf, type Beat } from './script.ts'
 import * as S from './session.ts'
-import { readCoopSession } from './source.ts'
+import { readCoopEdit, readCoopSession, type Coop } from './source.ts'
 import type { Edit } from './words.ts'
 
 const STEP_MS = 250
+/** A clock that only goes forward: the wall's can be set, and a jump would be counted as live time. */
+const monotonic = (): number => performance.now()
 
 interface Around {
   viewed: ExploreVersion
-  /** The pins on exactly what is on screen: a version made in the background is asked from these. */
+  /** The pins on exactly what is on screen: she edits from these, and starts nothing where there are none. */
   pins: readonly Pin[]
 }
 
-/** The background edit: asked for at its beat, offered once the read that follows has it. */
+/** The background edit: begun at its beat, read once it is due, offered once the loop's next read has it. */
 function useEdit(scope: LoopScope) {
   const client = useQueryClient()
   const [edit, setEdit] = useState<Edit>({ kind: 'none' })
-  const asked = useRef<Promise<Asked | null> | null>(null)
-  const begin = ({ viewed, pins }: Around) => {
-    setEdit({ kind: 'editing' })
-    asked.current = askNewVersion(scope, viewed, pins, crypto.randomUUID()).catch(() => null)
+  // What it is now, for beats that fall due in one step before the page has drawn again.
+  const at = useRef<Edit>(edit)
+  const made = useRef(false)
+  const flight = useRef<AbortController | null>(null)
+  useEffect(() => () => flight.current?.abort(), [])
+  const put = (next: Edit) => {
+    at.current = next
+    setEdit(next)
   }
-  const arrive = async () => {
-    const answer = await asked.current
-    if (!answer) return setEdit({ kind: 'failed' })
-    if (answer.kind === 'unavailable') return setEdit({ kind: 'unavailable' })
-    await client.invalidateQueries({ queryKey: loopKey(scope), exact: true })
-    const there = client.getQueryData<Loop>(loopKey(scope))?.versions.some((v) => v.id === answer.versionId)
-    setEdit(there ? { kind: 'ready', versionId: answer.versionId } : { kind: 'failed' })
+  /** True once her version is among the loop's versions. Nothing is drawn after the page has gone. */
+  const arrive = async (): Promise<boolean> => {
+    if (at.current.kind !== 'editing' || flight.current) return false
+    const control = new AbortController()
+    flight.current = control
+    const landed = (next: Edit): boolean => {
+      if (control.signal.aborted) return false
+      flight.current = null
+      put(next)
+      return next.kind === 'ready'
+    }
+    try {
+      const versionId = await readCoopEdit(scope, control.signal)
+      if (versionId === null) return landed({ kind: 'unavailable' })
+      await client.invalidateQueries({ queryKey: loopKey(scope), exact: true })
+      const there = client.getQueryData<Loop>(loopKey(scope))?.versions.some((v) => v.id === versionId)
+      made.current ||= there === true
+      return landed(there ? { kind: 'ready', versionId } : { kind: 'failed' })
+    } catch {
+      return landed({ kind: 'failed' })
+    }
   }
-  return { edit, begin, arrive: () => void arrive(), settle: () => setEdit({ kind: 'none' }) }
+  return {
+    edit,
+    /** Whether she may start one: only from comments, and only once. */
+    may: (pins: readonly Pin[]) => pins.length > 0 && !made.current && at.current.kind === 'none',
+    begin: () => put({ kind: 'editing' }),
+    arrive,
+    /** The session ended: an edit not yet due stops there. One already being read is let land, and is then offered. */
+    stop: () => {
+      if (at.current.kind === 'editing' && !flight.current) put({ kind: 'stopped' })
+    },
+    settle: () => put({ kind: 'none' }),
+  }
+}
+
+/** What the recording does to the page at each beat: her words, a proposal, the start and the arrival of an edit. */
+function useBeats(scope: LoopScope, around: Around) {
+  const [caption, setCaption] = useState<string | null>(null)
+  const [proposal, setProposal] = useState<Proposal | null>(null)
+  const editing = useEdit(scope)
+  const now = useRef({ around, editing })
+  now.current = { around, editing }
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
+  const run = (beat: Beat) => {
+    const { around: about, editing: edits } = now.current
+    if (beat.kind === 'say') setCaption(beat.words)
+    if (beat.kind === 'propose') setProposal(proposed(beat, about.viewed))
+    if (beat.kind === 'editing') {
+      const starts = edits.may(about.pins)
+      if (starts) edits.begin()
+      const words = editingWords(beat, starts)
+      if (words) setCaption(words)
+    }
+    if (beat.kind === 'ready') {
+      void edits.arrive().then((there) => {
+        if (there && beat.words && here.current) setCaption(beat.words)
+      })
+    }
+  }
+  return { caption, setCaption, proposal, setProposal, editing, run }
+}
+
+/**
+ * The session's clock: counted in steps while live and up to the press on Pause and End, so the time and the cost shown
+ * are the ones reached, and closed where it ends. `served` is false once what served the session no longer does.
+ */
+function useClock(coop: Coop | null, served: boolean, beats: ReturnType<typeof useBeats>) {
+  const [session, setSession] = useState<S.Session>(S.OFF)
+  const now = useRef({ session, coop, beats })
+  now.current = { ...now.current, coop, beats }
+  // The moment time was last counted to, and how much of the recording earlier sessions played.
+  const last = useRef(0)
+  const played = useRef(0)
+  const put = (next: S.Session) => {
+    now.current.session = next
+    setSession(next)
+  }
+  /** A session that has just ended: what it played stays played, and an edit not yet due stops. */
+  const close = (ended: S.Session) => {
+    played.current += ended.liveMs
+    now.current.beats.editing.stop()
+  }
+  /** Counts the time since the last count, however long, and runs what fell due in it. */
+  const step = (): S.Session => {
+    const at = now.current
+    const t = monotonic()
+    const dt = t - last.current
+    last.current = t
+    if (at.session.phase !== 'live' || !at.coop) return at.session
+    const moved = advance(at.session, dt, at.coop.terms, leftOf(at.coop.script, played.current))
+    put(moved.session)
+    moved.beats.forEach(at.beats.run)
+    if (moved.session.phase === 'ended') close(moved.session)
+    return moved.session
+  }
+  const live = session.phase === 'live'
+  useEffect(() => {
+    if (!live) return undefined
+    last.current = monotonic()
+    const timer = setInterval(step, STEP_MS)
+    return () => clearInterval(timer)
+    // `step` reads everything through refs: one interval for each stretch of live time.
+  }, [live])
+  /** A change the person asks for. One that stops the clock counts the time up to the press first. */
+  const move = (change: (s: S.Session) => S.Session, stops = false) => {
+    const reached = stops ? step() : now.current.session
+    const next = change(reached)
+    if (next === reached) return
+    put(next)
+    if (next.phase === 'ended') close(next)
+  }
+  // What served the session stopped serving it while it ran: it ends there, in words.
+  const lost = !served && S.under(session)
+  useEffect(() => {
+    if (lost) move(S.gone)
+  }, [lost])
+  return { session, move }
 }
 
 export function useCoop(scope: LoopScope, around: Around) {
@@ -48,50 +169,27 @@ export function useCoop(scope: LoopScope, around: Around) {
     refetchOnWindowFocus: false,
   })
   const coop = read.data ?? null
-  const [session, setSession] = useState<S.Session>(S.OFF)
-  const [proposal, setProposal] = useState<Proposal | null>(null)
-  const editing = useEdit(scope)
-  const now = useRef({ session, around, coop, editing })
-  now.current = { session, around, coop, editing }
-  const live = session.phase === 'live'
-  useEffect(() => {
-    if (!live) return undefined
-    let last = Date.now()
-    const run = (beat: Beat) => {
-      const at = now.current
-      if (beat.kind === 'propose') setProposal(proposed(beat, at.around.viewed))
-      if (beat.kind === 'editing') at.editing.begin(at.around)
-      if (beat.kind === 'ready') at.editing.arrive()
-    }
-    const timer = setInterval(() => {
-      const at = now.current
-      if (!at.coop) return
-      const t = Date.now()
-      const { session: next, beats } = advance(at.session, t - last, at.coop.terms, at.coop.script)
-      last = t
-      now.current = { ...at, session: next }
-      setSession(next)
-      beats.forEach(run)
-    }, STEP_MS)
-    return () => clearInterval(timer)
-  }, [live])
-  const move = (change: (s: S.Session) => S.Session) => setSession(change(now.current.session))
+  const beats = useBeats(scope, around)
+  const { session, move } = useClock(coop, read.isPending || coop !== null, beats)
   return {
     /** Terms and script where a recording serves them; null where it is not served; undefined while it is read. */
     coop: read.isPending ? undefined : coop,
     unread: read.isError,
     session,
-    caption: coop && S.under(session) ? captionAt(coop.script, session.liveMs) : null,
-    proposal,
-    edit: editing.edit,
-    settleEdit: editing.settle,
-    dismiss: () => setProposal(null),
+    caption: S.under(session) ? beats.caption : null,
+    proposal: beats.proposal,
+    edit: beats.editing.edit,
+    settleEdit: beats.editing.settle,
+    dismiss: () => beats.setProposal(null),
     ask: () => move(S.ask),
     notNow: () => move(S.notNow),
-    start: () => move(S.start),
-    pause: () => move(S.pause),
+    start: () => {
+      beats.setCaption(null)
+      move(S.start)
+    },
+    pause: () => move(S.pause, true),
     resume: () => move(S.resume),
-    end: () => move(S.end),
+    end: () => move(S.end, true),
   }
 }
 

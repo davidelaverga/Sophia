@@ -4,12 +4,14 @@ import type { LightMode } from '../../features/light/engine.ts'
 import { CommentForm, CommentsHead, PinList, Regenerate, type Draft } from './Comments.tsx'
 import { Proposed } from './coop/Offer.tsx'
 import { Presence } from './coop/Presence.tsx'
+import type { Held } from './coop/proposal.ts'
 import type { CoopState } from './coop/use-coop.ts'
 import { sophiaLine } from './coop/words.ts'
 import { elementName, type ElementBox } from './elements.ts'
 import type { Numbered } from './pins.ts'
 import type { Loop } from './source.ts'
 import { Tell } from './Tell.tsx'
+import { tellHeld } from './tell.ts'
 import type { useComment } from './use-comment.ts'
 import type { useRegenerate } from './use-regenerate.ts'
 
@@ -26,8 +28,8 @@ interface Props {
   comment: ReturnType<typeof useComment>
   coop: CoopState
   names: { label: string; next: string; made: string | null }
-  /** Whether what Sophia proposes can be pinned now. */
-  can: boolean
+  /** Why what Sophia proposes cannot be pinned now, or null. */
+  held: Held | null
   regen: ReturnType<typeof useRegenerate>
   result: string | null
   kept: boolean
@@ -41,8 +43,8 @@ interface Props {
 
 /** Her light's mode from what she is doing: at work while she edits, speaking just after a line, listening between. */
 function modeOf(coop: CoopState): LightMode {
-  if (coop.edit.kind === 'editing') return 'work'
   if (coop.session.phase !== 'live') return 'rest'
+  if (coop.edit.kind === 'editing') return 'work'
   return coop.session.quietMs < 4000 && coop.caption ? 'speak' : 'listen'
 }
 
@@ -54,6 +56,15 @@ export function Side(props: Props) {
   const live = coop.session.phase === 'live' || coop.session.phase === 'paused'
   const line = sophiaLine({ ...names, edit: coop.edit, asking: regen.asking, count, live })
   const { proposal } = coop
+  // What opening the chat (a page load) would lose, said instead of lost.
+  const busy = tellHeld({
+    saving: props.comment.sending,
+    unanswered: props.comment.pending,
+    asking: regen.asking,
+    unpinned: (props.draft?.words.trim() ?? '') !== '',
+    live: live || coop.edit.kind === 'editing',
+    proposed: proposal !== null,
+  })
   return (
     <aside className="vt-side" aria-label="Sophia, brief and comments">
       <Presence coop={coop} line={line} mode={modeOf(coop)} inCall={props.inCall} onRoom={toRoom}>
@@ -63,7 +74,7 @@ export function Side(props: Props) {
             index={all.length + 1}
             element={elementName(boxes, proposal.elementId)}
             label={props.labelFor(proposal.versionId) ?? 'a version no longer here'}
-            can={props.can}
+            held={props.held}
             sending={props.comment.sending}
             onConfirm={props.onConfirm}
             onDismiss={coop.dismiss}
@@ -85,7 +96,11 @@ export function Side(props: Props) {
         />
         <Regenerate label={names.label} result={props.result} count={count} asking={regen.asking} onAsk={props.onAsk} />
       </section>
-      <Tell account={props.account} projectId={props.projectId} label={names.label} inCall={props.inCall} />
+      <Tell
+        {...{ account: props.account, projectId: props.projectId, inCall: props.inCall }}
+        label={names.label}
+        held={busy}
+      />
     </aside>
   )
 }

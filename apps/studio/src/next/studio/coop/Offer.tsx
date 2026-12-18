@@ -3,8 +3,19 @@
 // never shown by arriving, and nothing is pinned without a confirm.
 import { PinNote } from '../../surface/components/PinNote.tsx'
 import { SIMULATED } from '../words.ts'
-import type { Proposal } from './proposal.ts'
-import { EDIT_FAILED, EDIT_UNAVAILABLE, PROPOSAL_NOTE, type Edit } from './words.ts'
+import type { Held, Proposal } from './proposal.ts'
+import {
+  EDIT_FAILED,
+  EDIT_MISSING,
+  EDIT_STOPPED,
+  EDIT_UNAVAILABLE,
+  HELD_WORDS,
+  PROPOSAL_NOTE,
+  type Edit,
+} from './words.ts'
+
+/** What an edit that came to nothing says, by how it ended. */
+const ENDED_WORDS = { unavailable: EDIT_UNAVAILABLE, failed: EDIT_FAILED, stopped: EDIT_STOPPED } as const
 
 interface StripProps {
   edit: Edit
@@ -21,6 +32,9 @@ interface StripProps {
 export function EditStrip({ edit, label, next, made, onView, onCompare, onSettle }: StripProps) {
   if (edit.kind === 'none') return null
   const ready = edit.kind === 'ready' && made !== null
+  // Her version was there and has gone since (a later read no longer has it): said, and the strip can be put away.
+  const missing = edit.kind === 'ready' && made === null
+  const ended = edit.kind === 'unavailable' || edit.kind === 'failed' || edit.kind === 'stopped'
   return (
     <div className="vc-strip" role="status" data-edit={edit.kind}>
       <span className="vt-tag">{SIMULATED}</span>
@@ -42,9 +56,9 @@ export function EditStrip({ edit, label, next, made, onView, onCompare, onSettle
           </button>
         </>
       )}
-      {(edit.kind === 'unavailable' || edit.kind === 'failed') && (
+      {(ended || missing) && (
         <>
-          <span>{edit.kind === 'failed' ? EDIT_FAILED : EDIT_UNAVAILABLE}</span>
+          <span>{ended ? ENDED_WORDS[edit.kind] : EDIT_MISSING}</span>
           <button type="button" className="vn-pill" onClick={onSettle}>
             Dismiss
           </button>
@@ -61,14 +75,16 @@ interface ProposedProps {
   /** «Note field», and «B2»: what she proposes it on. */
   element: string
   label: string
-  /** Whether it can be confirmed now: only on the render it was made about. */
-  can: boolean
+  /** Why it cannot be confirmed now, or null: only on the render it was made about, to an element that render has. */
+  held: Held | null
   sending: boolean
   onConfirm: () => void
   onDismiss: () => void
 }
 
-export function Proposed({ proposal, index, element, label, can, sending, onConfirm, onDismiss }: ProposedProps) {
+export function Proposed(props: ProposedProps) {
+  const { proposal, index, element, label, held, sending, onConfirm, onDismiss } = props
+  const can = held === null
   return (
     <div className="vc-proposal" data-proposal>
       <PinNote
@@ -80,7 +96,7 @@ export function Proposed({ proposal, index, element, label, can, sending, onConf
       />
       <p className="vt-where">
         <span className="vt-tag">{SIMULATED}</span> {PROPOSAL_NOTE} It would be pinned to {element}.
-        {!can && ` Go back to ${label} to pin it.`}
+        {held && ` ${HELD_WORDS[held](label)}`}
       </p>
       <div className="vt-row">
         <button

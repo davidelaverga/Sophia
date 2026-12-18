@@ -21,6 +21,11 @@ export const proposed = (beat: { elementId: string; words: string }, viewed: Vie
   outputChecksum: viewed.entrySha256,
 })
 
-/** Whether it can be confirmed now: only on the render it was made about, and only to an element that render has. */
-export const confirmable = (p: Proposal, viewed: Viewed, elementIds: readonly string[]): boolean =>
-  p.versionId === viewed.id && p.outputChecksum === viewed.entrySha256 && elementIds.includes(p.elementId)
+/** Why it cannot be confirmed now: another render is on screen, or this render's map does not have its element. */
+export type Held = 'elsewhere' | 'no-element'
+
+/** Whether it can be confirmed now (null), or why not: only on the render it was made about, to an element it has. */
+export function heldBy(p: Proposal, viewed: Viewed, elementIds: readonly string[]): Held | null {
+  if (p.versionId !== viewed.id || p.outputChecksum !== viewed.entrySha256) return 'elsewhere'
+  return elementIds.includes(p.elementId) ? null : 'no-element'
+}
