@@ -7,7 +7,7 @@ import { SignJWT } from 'jose'
 import pg from 'pg'
 import { createTestDatabase, seedProject } from '@sophia/test-support'
 import { parseConversationStarted } from '@sophia/contracts/validate'
-import { buildApp } from './app.ts'
+import { buildSignedApp } from './app.ts'
 import { createActorVerifier } from './auth.ts'
 
 test('signed live Work fails closed on missing or overprivileged installation and redacts private SQL fields', async (t) => {
@@ -17,16 +17,17 @@ test('signed live Work fails closed on missing or overprivileged installation an
   const issuer = 'http://127.0.0.1/auth/v1'
   const secret = randomBytes(32).toString('base64url')
   const verifyActor = createActorVerifier({ issuer, audience: 'authenticated', secret })
-  const stock = buildApp({ pool, verifyActor, conversations: true })
-  const live = buildApp({ pool, verifyActor, conversations: true, creativeFlowLiveWork: true })
+  const stock = buildSignedApp({ pool, verifyActor, conversations: true }, null)
+  const apps = [stock]
   t.after(async () => {
-    await Promise.all([stock.close(), live.close()])
+    await Promise.all(apps.map((app) => app.close()))
     await Promise.all([owner.end(), pool.end()])
     await db.drop()
   })
 
   const admin = randomUUID()
-  const { projectId } = await seedProject(db.ownerUrl, { title: 'Fictional Finch', admin })
+  const editor = randomUUID()
+  const { projectId } = await seedProject(db.ownerUrl, { title: 'Fictional Finch', admin, editors: [editor] })
   await owner.query("SELECT sophia.set_conversation_settings($1, 'enabled', 'Fictional Finch')", [projectId])
   const bearer = async (actor: string) =>
     'Bearer ' +
@@ -46,6 +47,22 @@ test('signed live Work fails closed on missing or overprivileged installation an
   })
   assert.equal(opened.statusCode, 202)
   const { conversation } = parseConversationStarted(opened.json<unknown>())
+  const scope = { actorId: admin, projectId, conversationId: conversation.id }
+  const live = buildSignedApp({ pool, verifyActor, conversations: true, creativeFlowLiveWork: true }, scope)
+  apps.push(live)
+  const pilotPath = `/api/v1/projects/${projectId}/creative-flow-pilot`
+  const pilot = await live.inject({ url: pilotPath, headers: { authorization } })
+  assert.equal(pilot.statusCode, 200)
+  assert.equal(pilot.headers['cache-control'], 'private, no-store')
+  assert.deepEqual(pilot.json(), scope)
+  const editorHeaders = { authorization: await bearer(editor) }
+  assert.equal((await live.inject({ url: pilotPath, headers: editorHeaders })).statusCode, 403)
+  assert.equal(
+    (await live.inject({ url: `/api/v1/conversations/${conversation.id}/messages`, headers: editorHeaders }))
+      .statusCode,
+    200,
+  )
+
   const resourcePath = '/api/v1/projects/' + projectId + '/creative-flow-live-resources'
   const askPath = '/api/v1/conversations/' + conversation.id + '/creative-flow-live-ask'
   const resourceId = randomUUID()
@@ -94,6 +111,30 @@ test('signed live Work fails closed on missing or overprivileged installation an
   assert.equal((await live.inject('/ready')).statusCode, 503)
   assert.equal((await live.inject({ url: resourcePath, headers })).statusCode, 503)
 
+  await owner.query("SELECT sophia.set_conversation_settings($1, 'read_only', 'Fictional Finch hold')", [projectId])
+  assert.equal((await live.inject({ url: pilotPath, headers })).statusCode, 403)
+  assert.equal((await live.inject({ url: resourcePath, headers })).statusCode, 403)
+  assert.equal((await live.inject({ method: 'POST', url: askPath, headers, payload: ask })).statusCode, 403)
+  assert.equal(
+    (await stock.inject({ url: `/api/v1/conversations/${conversation.id}/messages`, headers })).statusCode,
+    200,
+  )
+  await owner.query("SELECT sophia.set_conversation_settings($1, 'enabled', 'Fictional Finch reopen')", [projectId])
+  assert.equal((await live.inject({ url: pilotPath, headers })).statusCode, 200)
+
+  const archive = async (archived: boolean) =>
+    stock.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/archive`,
+      headers: { authorization, 'idempotency-key': randomUUID() },
+      payload: { archived },
+    })
+  assert.equal((await archive(true)).statusCode, 200)
+  assert.equal((await live.inject({ url: pilotPath, headers })).statusCode, 403)
+  assert.equal((await live.inject({ method: 'POST', url: askPath, headers, payload: ask })).statusCode, 403)
+  assert.equal((await archive(false)).statusCode, 200)
+  assert.equal((await live.inject({ url: pilotPath, headers })).statusCode, 200)
+
   const counts = await owner.query<{ messages: number; replies: number; operations: number }>(
     `SELECT (SELECT count(*)::int FROM sophia.conversation_messages WHERE conversation_id=$1) AS messages,
      (SELECT count(*)::int FROM sophia.conversation_replies WHERE conversation_id=$1) AS replies,
@@ -101,4 +142,55 @@ test('signed live Work fails closed on missing or overprivileged installation an
     [conversation.id, projectId],
   )
   assert.deepEqual(counts.rows, [{ messages: 1, replies: 0, operations: 0 }])
+
+  const another = await stock.inject({
+    method: 'POST',
+    url: `/api/v1/projects/${projectId}/conversations`,
+    headers: { authorization, 'idempotency-key': randomUUID() },
+    payload: { title: 'Separate saved Work', text: 'Independent team note.', askSophia: false },
+  })
+  assert.equal(another.statusCode, 202)
+  const { conversation: otherWork } = parseConversationStarted(another.json<unknown>())
+  const otherAsk = await live.inject({
+    method: 'POST',
+    url: `/api/v1/conversations/${otherWork.id}/creative-flow-live-ask`,
+    headers,
+    payload: ask,
+  })
+  assert.equal(otherAsk.statusCode, 403)
+
+  const editorPilot = buildSignedApp(
+    { pool, verifyActor, conversations: true, creativeFlowLiveWork: true },
+    { ...scope, actorId: editor },
+  )
+  apps.push(editorPilot)
+  assert.equal((await editorPilot.inject({ url: pilotPath, headers: editorHeaders })).statusCode, 200)
+  const leave = await stock.inject({
+    method: 'POST',
+    url: `/api/v1/projects/${projectId}/leave`,
+    headers: { ...editorHeaders, 'idempotency-key': randomUUID() },
+    payload: {},
+  })
+  assert.equal(leave.statusCode, 200)
+  assert.equal((await editorPilot.inject({ url: pilotPath, headers: editorHeaders })).statusCode, 403)
+  assert.equal(
+    (
+      await editorPilot.inject({
+        method: 'POST',
+        url: askPath,
+        headers: { ...headers, ...editorHeaders },
+        payload: ask,
+      })
+    ).statusCode,
+    403,
+  )
+
+  const erased = await stock.inject({
+    method: 'POST',
+    url: `/api/v1/conversations/${conversation.id}/erasure`,
+    headers,
+  })
+  assert.equal(erased.statusCode, 202)
+  assert.equal((await live.inject({ url: pilotPath, headers })).statusCode, 403)
+  assert.equal((await live.inject({ method: 'POST', url: askPath, headers, payload: ask })).statusCode, 403)
 })

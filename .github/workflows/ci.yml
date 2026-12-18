@@ -79,8 +79,8 @@ jobs:
   database:
     name: SQL, persistence and API on PostgreSQL 16
     runs-on: ubuntu-24.04
-    # PR #650 reached the old 40-minute cap in test:db before artifacts, the serial crossings, and Q13 ran.
-    timeout-minutes: 60
+    # PR #654 hit the 60-minute cap during the serial crossings after 52m 27s in test:db, leaving Q13 unrun.
+    timeout-minutes: 75
     env:
       SOPHIA_DISPOSABLE_DATABASE_URL: postgres://postgres:ci@127.0.0.1:5432/postgres
     steps:

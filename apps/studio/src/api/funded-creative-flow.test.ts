@@ -79,6 +79,50 @@ test('funded Research sends the exact Brief and key, binds the receipt, and keep
   assert.equal(fetcher.mock.callCount(), 3)
 })
 
+test('only funded Research recovery retains the key when access or receipt lookup is unavailable', async (t) => {
+  const refusals = [
+    { status: 401, code: 'actor_context_required', retry: 'reauthorize' },
+    { status: 403, code: 'forbidden', retry: 'never' },
+    { status: 404, code: 'not_found', retry: 'never' },
+    { status: 404, code: 'http_404', retry: 'never' },
+    { status: 422, code: 'not_found', retry: 'never' },
+    { status: 503, code: 'native_capability_unavailable', retry: 'never' },
+    { status: 503, code: 'unavailable', retry: 'safe_read' },
+  ] as const
+  let response = new Response(null, { status: 403 })
+  const fetcher = t.mock.method(globalThis, 'fetch', () => Promise.resolve(response.clone()))
+  for (const { status, code, retry } of refusals) {
+    response =
+      code === 'http_404'
+        ? new Response('No route', { status })
+        : Response.json({ code, message: 'Fixture refusal', retry, requestId: id(25) }, { status })
+    await assert.rejects(startWorkResearch(scope, key, request, { recovery: true }), {
+      status,
+      code,
+      retry: 'same_admission_key',
+    })
+    await assert.rejects(startWorkResearch(scope, key, request), { status, code, retry })
+    await assert.rejects(startWorkResearch({ ...scope, funded: false }, key, request, { recovery: true }), {
+      status,
+      code,
+      retry,
+    })
+  }
+  assert.equal(fetcher.mock.callCount(), refusals.length * 3)
+})
+
+test('definitive funded Research replay refusals keep their original handling', async (t) => {
+  let response = new Response(null, { status: 409 })
+  t.mock.method(globalThis, 'fetch', () => Promise.resolve(response.clone()))
+  for (const [status, code] of [
+    [409, 'idempotency_conflict'],
+    [422, 'invalid_request'],
+  ] as const) {
+    response = Response.json({ code, message: 'Fixture refusal', retry: 'never', requestId: id(25) }, { status })
+    await assert.rejects(startWorkResearch(scope, key, request, { recovery: true }), { status, code, retry: 'never' })
+  }
+})
+
 const hash = 'a'.repeat(64)
 const research = { taskId: receipt.task.taskId, artifactId: id(14), versionId: id(15), sourceId: id(16), sha256: hash }
 const preview = { versionId: id(17), number: 2, parentVersionId: id(18), entrySha256: hash, manifestSha256: hash }

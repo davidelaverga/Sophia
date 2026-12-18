@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import type { CreativeFlowLiveResourceView } from '@sophia/contracts'
 import { liveWorkEnabled } from '../app/native-resources.ts'
 import { sendConversationMessage } from './conversations.ts'
+import { renewTokensWith } from './renew.ts'
 import { eligibleLiveSelection, LiveAskRefusal, sendLiveAsk } from './creative-flow-live.ts'
 
 const scope = {
@@ -148,4 +149,79 @@ test('recovery sends nothing outside the saved project or after the conversation
     })
   }
   assert.equal(fetcher.mock.callCount(), 0)
+})
+
+test('a late eligible binding cannot dispatch when the initiating grant is lost', async (t) => {
+  const delayed = Promise.withResolvers<Response>()
+  const fetcher = t.mock.method(globalThis, 'fetch', () => delayed.promise)
+  let current = true
+  const pending = sendLiveAsk(scope, thread, 'unused-key', {
+    text: question,
+    selection,
+    mayDispatch: () => current,
+  })
+  assert.equal(fetcher.mock.callCount(), 1)
+  current = false
+  delayed.resolve(Response.json(view))
+  await assert.rejects(pending, { code: 'invalid_state', retry: 'never' })
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
+test('an authorization renewal cannot resend an Ask under a lost grant', async (t) => {
+  const renewal = Promise.withResolvers<string>()
+  const started = Promise.withResolvers<void>()
+  renewTokensWith(() => {
+    started.resolve()
+    return renewal.promise
+  })
+  t.after(() => renewTokensWith(null))
+  const fetcher = t.mock.method(globalThis, 'fetch', (_url: RequestInfo | URL, init?: RequestInit) =>
+    Promise.resolve(init?.method === 'GET' ? Response.json(view) : new Response(null, { status: 401 })),
+  )
+  let current = true
+  const pending = sendLiveAsk(scope, thread, 'original-key', {
+    text: question,
+    selection,
+    mayDispatch: () => current,
+  })
+  await started.promise
+  current = false
+  renewal.resolve('fictional renewed token')
+  await assert.rejects(pending, { status: 401 })
+  assert.equal(fetcher.mock.callCount(), 2)
+})
+
+test('a refused recovery cannot settle an earlier unanswered Ask', async (t) => {
+  const fetcher = t.mock.method(globalThis, 'fetch', () => Promise.resolve(new Response(null, { status: 403 })))
+  await assert.rejects(sendLiveAsk(scope, thread, 'original-key', { text: question, selection, held: true }), {
+    code: 'projection_unavailable',
+  })
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
+test('a structured pilot-disabled 404 cannot settle an earlier Ask, but is definitive for a fresh Ask', async (t) => {
+  const fetcher = t.mock.method(globalThis, 'fetch', (_url: RequestInfo | URL, init?: RequestInit) =>
+    Promise.resolve(
+      init?.method === 'GET'
+        ? Response.json(view)
+        : Response.json(
+            {
+              code: 'not_found',
+              message: 'Creative Flow pilot unavailable',
+              retry: 'never',
+              requestId: '00000000-0000-4000-8000-000000000317',
+            },
+            { status: 404 },
+          ),
+    ),
+  )
+  await assert.rejects(sendLiveAsk(scope, thread, 'original-key', { text: question, selection, held: true }), {
+    code: 'projection_unavailable',
+  })
+  await assert.rejects(sendLiveAsk(scope, thread, 'fresh-key', { text: question, selection }), {
+    status: 404,
+    code: 'not_found',
+    retry: 'never',
+  })
+  assert.equal(fetcher.mock.callCount(), 3)
 })

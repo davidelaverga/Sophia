@@ -1,9 +1,10 @@
 // Entry point: `node src/server.ts` (Node 24 strips types; no build step).
 import { checkRoleSafety, createPool } from '@sophia/persistence'
-import { buildApp } from './app.ts'
+import { buildApp, buildSignedApp, type AppDeps } from './app.ts'
 import { createActorVerifier } from './auth.ts'
 import { personalCompanionFrom } from './companion-config.ts'
 import { creativeFlowLiveWorkFromEnv } from './creative-flow-live.ts'
+import { creativeFlowPilotFromEnv } from './creative-flow-pilot.ts'
 import { parseOrigins } from './cors.ts'
 import type { InviteConfig } from './invite-token.ts'
 import { managedExploreAccountFromEnv } from './managed-explore-account.ts'
@@ -29,6 +30,8 @@ function required(name: string): string {
 const listen = { host: optional('HOST') ?? '127.0.0.1', port: Number(optional('PORT') ?? 8787) }
 const localCreativeFlow = localCreativeFlowFromEnv(process.env, listen)
 const signedCreativeFlow = signedCreativeFlowFromEnv(process.env)
+const pilot = creativeFlowPilotFromEnv(process.env)
+if (localCreativeFlow && pilot) throw new Error('Choose the signed Creative Flow pilot or the isolated local profile')
 const pool = createPool(required('SOPHIA_API_DATABASE_URL'), { connectionTimeoutMillis: RENDER_BODY_MS })
 await checkRoleSafety(pool) // refuse to start as an owner, superuser or BYPASSRLS login
 const signedCreativeFlowError = await signedCreativeFlowFailure(pool, signedCreativeFlow)
@@ -135,7 +138,7 @@ const addressedInputs =
     ? 'replay'
     : conversationInputSwitch('SOPHIA_CONVERSATION_INPUT_ADDRESSING')
 const creativeFlowLiveWork = creativeFlowLiveWorkFromEnv(optional('SOPHIA_CREATIVE_FLOW_LIVE_WORK'))
-const app = buildApp({
+const appDeps: AppDeps = {
   pool,
   ...localCreativeFlow,
   ...signedCreativeFlow,
@@ -173,7 +176,8 @@ const app = buildApp({
     jwksUrl: optional('SUPABASE_JWKS_URL'),
     secret: optional('SUPABASE_JWT_SECRET'),
   }),
-})
+}
+const app = localCreativeFlow ? buildApp(appDeps) : buildSignedApp(appDeps, pilot)
 if (localCreativeFlow) registerLocalCreativeFlowGuards(app, pool, localCreativeFlow, signedCreativeFlow)
 
 // One shutdown however many signals: app.close waits for the companion's accepted answers (its onClose), then the

@@ -185,8 +185,7 @@ export const DELIVERY_NOT_CONFIRMED = 'Not confirmed: your message may have arri
 /**
  * The one error the chat's foot says. Why the call ended or failed comes first: it is the room's state now, and a
  * send or a start that failed before it is old news. The chat's own errors belong to a call this person is in, so
- * they go with it. `live`: the foot announces it to screen readers; the room's note is announced by the dock, which
- * stays in the accessibility tree even where the panel covers it, so here it is said for the eye only.
+ * they go with it. `live`: the foot announces a chat error. The dock or phone overlay announces the room's note.
  */
 export function footError(
   room: string | null,
