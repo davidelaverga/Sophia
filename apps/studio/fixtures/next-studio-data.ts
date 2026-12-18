@@ -129,3 +129,33 @@ export const SUMMARY = {
   b2: 'Adds a summary card and says the note is optional.',
   b3: 'Makes the note required, as the pinned comment asked.',
 } as const
+
+/**
+ * SIMULATED. A recorded cooperation session for this design: the terms shown before it starts (the figures of the
+ * duplex assessment: 9 cents a minute, 20 minutes, a pause after 45 s of quiet; the cap and the payer are made up) and
+ * what Sophia says and does, at moments of the session's live time. After the last line before the quiet she says
+ * nothing for longer than the pause takes, so the session pauses itself.
+ */
+export const COOP = {
+  terms: {
+    centsPerMinute: 9,
+    budgetMs: 20 * 60_000,
+    silenceMs: 45_000,
+    capMinutesLeft: 180,
+    payer: 'The project’s owner, from the project’s live minutes',
+  },
+  script: [
+    { at: 1_000, kind: 'say', words: 'I can see B2 and your comments. Tell me what you would change.' },
+    { at: 6_000, kind: 'say', words: 'You said the note should be required. Pin it here?' },
+    { at: 6_000, kind: 'propose', elementId: 'note', words: 'Make the note required' },
+    {
+      at: 12_000,
+      kind: 'say',
+      words: 'I am making a version with the note required. Keep looking at B2 while I work.',
+    },
+    { at: 12_000, kind: 'editing' },
+    { at: 24_000, kind: 'say', words: 'B3 is ready when you want it. Nothing changed on your screen.' },
+    { at: 24_000, kind: 'ready' },
+    { at: 74_000, kind: 'say', words: 'Still here. Anything else on this version?' },
+  ],
+} as const

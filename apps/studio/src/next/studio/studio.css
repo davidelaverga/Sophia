@@ -294,6 +294,150 @@
   color: var(--vn-color-ink-secondary);
   cursor: default;
 }
+/* Sophia on the Build stage and working live with her (VP-08 candidate). Her card leads the column as Home's lead card
+   does; the one glowing control is the way into a live session (.vn-room, as Home's Room entrance). */
+[data-next] .vc-card {
+  border-color: var(--vn-color-card-hairline);
+  background: var(--vn-color-card-lead);
+  box-shadow: var(--vn-shadow-card);
+}
+[data-next] .vc-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+/* Her light, small: the orb's centre and radius are given here, where on Home the engine finds them on a tall field. */
+[data-next] .vc-orb {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: var(--vn-radius-pill);
+}
+[data-next] .vc-orb .light {
+  position: absolute;
+  inset: 0;
+  --lx: 28px !important;
+  --ly: 28px !important;
+  --lr: 88px !important;
+  --ls: 1 !important;
+}
+[data-next] .vc-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+[data-next] .vc-line {
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vc-enter {
+  align-self: flex-start;
+  min-width: 0;
+}
+[data-next] :is(.vc-terms, .vc-live) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-card-wash);
+}
+[data-next] .vc-terms-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vc-rows {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+[data-next] .vc-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 10px;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vc-row dt {
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vc-row dd {
+  margin: 0;
+  color: var(--vn-color-ink-primary);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vc-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vc-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-ink-secondary);
+}
+[data-next] .vc-dot[data-on='true'] {
+  background: var(--vn-color-violet-halo);
+}
+[data-next] .vc-caption {
+  min-height: calc(2 * var(--vn-type-sentence-line));
+  color: var(--vn-color-violet-text);
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+}
+[data-next] .vc-clock {
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  font-variant-numeric: tabular-nums;
+}
+/* What she offers the stage: over the frames, the whole width, never over the version itself. */
+[data-next] .vc-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border: 1px solid var(--vn-color-card-hairline);
+  border-radius: var(--vn-radius-card);
+  background: var(--vn-color-card-lead);
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  box-shadow: var(--vn-shadow-card-far);
+}
+[data-next] .vc-strip > span:not(.vt-tag) {
+  flex: 1 1 220px;
+}
+[data-next] .vc-proposal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--vn-color-violet-halo);
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-card-wash);
+}
+[data-next] .vc-tell .vt-head {
+  color: var(--vn-color-ink-primary);
+}
 @media (max-width: 900px) {
   [data-next].vt-root {
     padding: 0 12px 12px;

@@ -18,6 +18,8 @@ interface Props {
   actorId: string | undefined
   /** The design session the address names, if it names one. */
   sessionId: string | undefined
+  /** The person is in this room's call now. */
+  inCall: boolean
 }
 
 /** The design session to show: the address's own, else the one a link names (`?loop=`), else none. */
@@ -27,7 +29,7 @@ const sessionOf = (named: string | undefined): string | null =>
 /** The root's mark while the loop is offered: the room's sheet for it (studio-room.css) answers to it. */
 const OFFERED = 'data-next-studio'
 
-export default function NextStudioMount({ projectId, identity, actorId, sessionId }: Props) {
+export default function NextStudioMount({ projectId, identity, actorId, sessionId, inCall }: Props) {
   const stage = useBuildStage()
   useLayoutEffect(() => {
     document.documentElement.setAttribute(OFFERED, '')
@@ -39,7 +41,7 @@ export default function NextStudioMount({ projectId, identity, actorId, sessionI
   return createPortal(
     <div data-next className="vt-root" role="region" aria-label="Build: versions and comments">
       {session ? (
-        <NextStudio key={session} scope={scope} account={accountOf(identity)} />
+        <NextStudio key={session} scope={scope} account={accountOf(identity)} inCall={inCall} />
       ) : (
         <p className="vt-empty">{NO_SESSION}</p>
       )}

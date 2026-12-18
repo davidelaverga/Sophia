@@ -1,0 +1,91 @@
+// The column beside the stage (VP-08): Sophia first, then the brief, the comments with what she proposes among them,
+// and the words for her. The stage is the version's; this column is where the person and Sophia work on it.
+import type { LightMode } from '../../features/light/engine.ts'
+import { CommentForm, CommentsHead, PinList, Regenerate, type Draft } from './Comments.tsx'
+import { Proposed } from './coop/Offer.tsx'
+import { Presence } from './coop/Presence.tsx'
+import type { CoopState } from './coop/use-coop.ts'
+import { sophiaLine } from './coop/words.ts'
+import { elementName, type ElementBox } from './elements.ts'
+import type { Numbered } from './pins.ts'
+import type { Loop } from './source.ts'
+import { Tell } from './Tell.tsx'
+import type { useComment } from './use-comment.ts'
+import type { useRegenerate } from './use-regenerate.ts'
+
+interface Props {
+  account: string
+  projectId: string
+  inCall: boolean
+  loop: Loop
+  boxes: readonly ElementBox[]
+  all: readonly Numbered[]
+  labelFor: (versionId: string) => string | null
+  draft: Draft | null
+  noMap: string | null
+  comment: ReturnType<typeof useComment>
+  coop: CoopState
+  names: { label: string; next: string; made: string | null }
+  /** Whether what Sophia proposes can be pinned now. */
+  can: boolean
+  regen: ReturnType<typeof useRegenerate>
+  result: string | null
+  kept: boolean
+  /** How many comments a new version would be made from. */
+  count: number
+  onDraft: (draft: Draft | null) => void
+  onPin: () => void
+  onConfirm: () => void
+  onAsk: () => void
+}
+
+/** Her light's mode from what she is doing: at work while she edits, speaking just after a line, listening between. */
+function modeOf(coop: CoopState): LightMode {
+  if (coop.edit.kind === 'editing') return 'work'
+  if (coop.session.phase !== 'live') return 'rest'
+  return coop.session.quietMs < 4000 && coop.caption ? 'speak' : 'listen'
+}
+
+/** The room's own way back to its people: its Converse tab, pressed as the person would. */
+const toRoom = () => document.getElementById('lens-converse')?.click()
+
+export function Side(props: Props) {
+  const { coop, names, boxes, all, count, regen } = props
+  const live = coop.session.phase === 'live' || coop.session.phase === 'paused'
+  const line = sophiaLine({ ...names, edit: coop.edit, asking: regen.asking, count, live })
+  const { proposal } = coop
+  return (
+    <aside className="vt-side" aria-label="Sophia, brief and comments">
+      <Presence coop={coop} line={line} mode={modeOf(coop)} inCall={props.inCall} onRoom={toRoom}>
+        {proposal && (
+          <Proposed
+            proposal={proposal}
+            index={all.length + 1}
+            element={elementName(boxes, proposal.elementId)}
+            label={props.labelFor(proposal.versionId) ?? 'a version no longer here'}
+            can={props.can}
+            sending={props.comment.sending}
+            onConfirm={props.onConfirm}
+            onDismiss={coop.dismiss}
+          />
+        )}
+      </Presence>
+      <section className="vt-card">
+        <h2 className="vt-head">Brief</h2>
+        <p className="vt-brief">{props.loop.brief}</p>
+      </section>
+      <section className="vt-card">
+        <CommentsHead kept={props.kept} />
+        <PinList pins={all} boxes={boxes} labelFor={props.labelFor} />
+        <CommentForm
+          {...{ boxes, draft: props.draft, noMap: props.noMap, label: names.label }}
+          onDraft={props.onDraft}
+          onPin={props.onPin}
+          {...props.comment}
+        />
+        <Regenerate label={names.label} result={props.result} count={count} asking={regen.asking} onAsk={props.onAsk} />
+      </section>
+      <Tell account={props.account} projectId={props.projectId} label={names.label} inCall={props.inCall} />
+    </aside>
+  )
+}

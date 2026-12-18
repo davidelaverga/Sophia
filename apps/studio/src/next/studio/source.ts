@@ -31,6 +31,10 @@ export interface Loop {
   approvals: readonly Approval[]
 }
 
+/** The key the loop's read is kept under: whoever asks for a version reads again under it. */
+export const loopKey = (scope: Pick<LoopScope, 'projectId' | 'sessionId'>) =>
+  ['next-studio-loop', scope.projectId, scope.sessionId] as const
+
 const esc = encodeURIComponent
 const versionPath = ({ projectId, sessionId }: LoopScope, versionId: string) =>
   `/api/v1/projects/${esc(projectId)}/explore/sessions/${esc(sessionId)}/versions/${esc(versionId)}` as const

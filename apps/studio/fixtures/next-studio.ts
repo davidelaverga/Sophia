@@ -3,7 +3,7 @@
 // and the two routes no API serves yet (the element map and a new version from pinned comments) from a recording
 // (fixtures/next-studio-data.ts). What the page sent is kept on `window.nextStudioFixture` for the checks.
 import { membership } from './data.ts'
-import { BRIEF, elementsOf, pageHtml, SESSION, SUMMARY, VERSION_ID, type PageKey } from './next-studio-data.ts'
+import { BRIEF, COOP, elementsOf, pageHtml, SESSION, SUMMARY, VERSION_ID, type PageKey } from './next-studio-data.ts'
 
 interface StudioLog {
   /** Every comment saved: the version, its checksums, the view and the words. */
@@ -162,6 +162,15 @@ function asked(slot: Slot, init: RequestInit | undefined, fx: ReadonlySet<string
   return json({ versionId: VERSION_ID.b3 })
 }
 
+/** The recorded cooperation session: not served with `coop-off`, unreadable with `coop-fail`, a 30 s budget with `coop-short`. */
+function cooperation(fx: ReadonlySet<string>): Response {
+  if (fx.has('coop-off')) return missing()
+  if (fx.has('coop-fail')) return json({ code: 'dependency_unavailable', message: 'Not now', retry: 'never' }, 503)
+  const terms = fx.has('coop-short') ? { ...COOP.terms, budgetMs: 30_000 } : COOP.terms
+  return json({ terms, script: COOP.script })
+}
+
+const COOPERATION = new RegExp(`^/api/v1/projects/[^/]+/explore/sessions/${SESSION}/cooperation$`, 'u')
 const ROUTE = new RegExp(`^/api/v1/projects/([^/]+)/explore/sessions/${SESSION}(?:/versions/([^/]+)/(.+))?$`, 'u')
 
 /** What the Studio loop's fixture answers; null for anything else. */
@@ -171,6 +180,7 @@ export function serveStudio(
   init: RequestInit | undefined,
   fx: ReadonlySet<string>,
 ): Promise<Response> | null {
+  if (COOPERATION.test(pathname)) return method === 'GET' ? Promise.resolve(cooperation(fx)) : null
   const [, projectId, versionId, rest] = ROUTE.exec(pathname) ?? []
   if (projectId === undefined) return null
   if (versionId === undefined) return method === 'GET' ? session(fx).then((s) => json(s)) : null

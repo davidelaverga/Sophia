@@ -62,3 +62,51 @@ nothing was sent. Only the fixture answers, with a recorded version, and the pag
   reach the loop from the lens bar alone until a project names its current design.
 - **Comments by everyone.** A read of the feedback saved on a version, by every member, with authors' names, so the
   column can show the team's comments and not only the person's own pins.
+
+## Working live with Sophia (cooperation mode)
+
+The pilot shows what working side by side with Sophia on a design would be: she is on the Build stage, one press shows
+what a live session costs and how it is bounded, and during the session she proposes a pin aloud and makes a version in
+the background that is offered, never shown by itself. All of it is a recording in the pilot (`GET
+…/explore/sessions/{sessionId}/cooperation` is answered by the fixture alone, and everywhere else the page says the
+mode is not served). The pilot builds none of the four requests below. **Their owner is the duplex voice experiment,
+outside this pilot**; the pilot hands over the surface and the words.
+
+### 4. Sophia receives what is on screen as live context
+
+The viewed version, its checksum, the pins on it and where the person points, sent to the live session as they change.
+
+**Unlocks.** "This button" and "the note here" mean something to her; she talks about the version the person is
+looking at and not about the newest one; a pin made by hand is something she can answer at once.
+
+### 5. A declared tool for a spoken pin, with a confirm
+
+A tool the live model may call with `{ versionId, entrySha256, elementId, text }` that creates a **proposal**, not
+feedback. The person's confirm writes the feedback (requests 1 and 2); a dismissal writes nothing.
+
+**Unlocks.** "Pin that" while talking. Nothing is pinned in a person's name without their press, and a proposal about a
+render that is no longer on screen cannot be confirmed.
+
+### 6. Session start and stop with a budget, a pause on quiet, and caps; the cost shown before start
+
+A read of the terms before anything starts (cost a minute, who pays, the session's budget, the quiet after which it
+pauses, what is left under the month's caps per person and per project), a start that only an explicit press makes, a
+pause after the quiet, a stop at the budget, and the running cost while live.
+
+**Unlocks.** The opt-in the cooperation mode was decided with: a person sees the spend before choosing it, a forgotten
+session stops costing after 45 s of quiet, and no session outruns its 20 minutes or the month's cap.
+
+### 7. Progress of a background revision as events
+
+When Sophia starts a version during a session: an event that it started, from which version and comments; progress;
+and an event when it is there, with its id. The Studio offers it and never switches to it.
+
+**Unlocks.** "Sophia is editing · B3 on the way" while the talk goes on, and "B3 is ready · Compare" the moment it is,
+without the person waiting on a spinner or losing the version they were looking at.
+
+### Also for «Tell Sophia»
+
+A typed message to Sophia from Build reaches her today only inside the room's live exchange. The pilot therefore puts
+the words in the room's chat as a draft without a recipient and opens the chat on it. A route that takes a typed turn
+about `{ versionId, entrySha256, pins }` outside a call would let the composer send from where the person is, with the
+version and the pins travelling with the words.

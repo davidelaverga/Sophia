@@ -64,3 +64,7 @@ export const comparedOf = <V extends StudioVersion>(
  */
 export const heldAfter = (versions: readonly StudioVersion[], held: string | null, viewed: StudioVersion): string =>
   held !== null && versions.some((v) => v.id === held) ? held : viewed.id
+
+/** The name the next version would have: one past the newest here. */
+export const nextLabel = (versions: readonly Pick<StudioVersion, 'number'>[]): string =>
+  `B${String(Math.max(0, ...versions.map((v) => v.number)) + 1)}`

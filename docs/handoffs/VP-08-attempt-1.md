@@ -106,3 +106,63 @@ loop's chunk is fetched or its mark set for a person who has not turned the pilo
 
 Seen while running: `e2e-next/room-entry.spec.ts:41` failed at its last line in two of four full runs of the suite on
 this machine and passed alone and in the other two. Not looked into here.
+
+## Candidate: Sophia on the Build stage and working live with her, 18 December 2026
+
+Asked for after the first look at the loop: it did not show where Sophia is invoked, nor how a "cooperation mode" to
+iterate live with her is entered.
+
+### What is built (`src/next/studio/coop/`, `Side.tsx`, `Tell.tsx`, `tell.ts`)
+
+- **Sophia's card** leads the column beside the stage: her light (the paper orb, small), and one line saying what she
+  is doing for this design ("Sophia is here · B2 on screen", "Sophia is making B3 from 1 comment", "B3 is ready · B2 on
+  screen").
+- **"Work live with Sophia"**, the one glowing control. The press opens the terms in place, before anything starts:
+  what it is, cost a minute, who pays, the session's budget, the pause on quiet, what is left under the month's cap,
+  with **Start** and **Not now**.
+- **The session**: her light in `speak`, `listen` or `work`; what she says as a caption; the clock toward the budget
+  with the cost so far; a microphone line that says it is simulated; Pause and End; the pause after 45 s of quiet with
+  Resume; the end at the budget, in words.
+- **A spoken pin**: she proposes a pin on an element. It stands in her card as a pending note with "Pin it" and
+  "Dismiss". Nothing is pinned without the confirm, and it can be confirmed only on the render she proposed it about.
+- **A background edit**: a strip over the stage says she is editing and that the version on screen stays; when her
+  version is there it is offered ("Compare", "View B3") and never shown by arriving. The viewed and approved versions
+  keep the guarantees of the first build.
+- **"Tell Sophia"** under the comments.
+- **In the room's call** the card says so and has "Back to the room" (it presses the room's own Converse tab).
+
+### Simulated, and live
+
+Everything of the session is **simulated** and says so on screen: the terms, what she says, the proposal, the clock and
+cost, and the edit (the same replayed B3 as Regenerate). No voice model runs, `getUserMedia` is never called, no call
+is joined. The session is read from `GET …/explore/sessions/{id}/cooperation`, which only the fixture answers; on any
+real deployment the card says "Working live with Sophia is not served here yet" and offers no way in.
+
+Live locally, as before: a confirmed proposal is saved as the person's comment through the feedback client. "Tell
+Sophia" uses only the browser.
+
+### Deviations
+
+1. **"Tell Sophia" does not send.** `useRoomChatSend` needs the room's live exchange, its snapshot and its draft
+   state, none of which the mount has, and a typed turn reaches Sophia only inside a call. So the words go to the
+   room's chat as a draft without a recipient (the tab's draft store, as Room entry does) and the page loads again
+   with the chat open on them, the loop still beside it. It refuses in words while in a call (the load would end it)
+   and when the chat already holds a draft. The note says the version and pins do not travel with the words.
+2. **A page load** is how the chat picks the draft up: the room reads its draft only as it opens.
+3. **The proposal stands in Sophia's card**, not in the comment list: there it was below the fold at the moment she
+   says it.
+4. **One more prop through `ProjectShell.tsx`** (`inCall`, from the room's status), for the in-call line.
+5. **No token added.** The card, the pill and the strip use the tokens Home already has.
+
+### Gaps
+
+- In the room's call on Build, the people's tiles and captions are still hidden; only the dock and the card's line say
+  a call is on.
+- The proposed pin is not drawn on the frame before it is confirmed.
+- Paused time is not costed in the recording; whether a real session bills standby is for the duplex experiment.
+- A session does not survive a reload, and "Tell Sophia" reloads the page, so it ends a session under way (it says
+  nothing about that yet).
+- On a phone Sophia's card comes after the frame, so the way in is one scroll down.
+- The light's modes look alike on paper in the pilot (`orb.css` draws the orb at rest); the mode is set and tested,
+  not yet distinct to the eye.
+- No stories.
