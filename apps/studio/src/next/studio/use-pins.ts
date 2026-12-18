@@ -1,4 +1,4 @@
-// The pins of one account in one project, kept on the device (pins.ts) and read again on every load.
+// The pins of one account on one design of one project, kept on the device (pins.ts) and read again on every load.
 import { useCallback, useState } from 'react'
 import { keepPins, loadPins, pinsKey, withPin, type Keeping, type Pin } from './pins.ts'
 
@@ -10,10 +10,10 @@ const storage = (): Keeping | null => {
   }
 }
 
-export function usePins(account: string, projectId: string) {
-  const key = pinsKey(account, projectId)
+export function usePins(account: string, projectId: string, sessionId: string) {
+  const key = pinsKey(account, projectId, sessionId)
   const [held, setHeld] = useState(() => ({ key, pins: loadPins(storage(), key), kept: true }))
-  // Another account or project at the same place: theirs, read fresh, never the last one's.
+  // Another account, project or design at the same place: theirs, read fresh, never the last one's.
   const now = held.key === key ? held : { key, pins: loadPins(storage(), key), kept: true }
   if (now !== held) setHeld(now)
   const add = useCallback(

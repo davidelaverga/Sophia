@@ -3,6 +3,7 @@
 // a recording answers with a version, and that is called a replay. The version on screen stays for comparison.
 import type { ExploreVersion } from '../../api/managed-explore.ts'
 import { useAdmission } from '../../api/useAdmission.ts'
+import { pressed } from './intent.ts'
 import type { Pin } from './pins.ts'
 import { askNewVersion, type Asked, type LoopScope } from './source.ts'
 
@@ -14,8 +15,10 @@ interface Ask {
 export function useRegenerate(scope: LoopScope, onReplayed: (versionId: string, from: ExploreVersion) => void) {
   const admission = useAdmission<Ask, Asked>((key, { version, pins }) => askNewVersion(scope, version, pins, key))
   const ask = async (asked: Ask) => {
-    const answer = await admission.send(asked)
-    if (answer?.kind === 'replayed') onReplayed(answer.versionId, asked.version)
+    // After no reply it is the first request that goes again, so the version it names is the one it was asked from.
+    const first = pressed(admission.state, asked)
+    const answer = await admission.send(first)
+    if (answer?.kind === 'replayed') onReplayed(answer.versionId, first.version)
   }
   const { state } = admission
   return {

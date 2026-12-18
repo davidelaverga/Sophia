@@ -6,14 +6,14 @@ import { useState } from 'react'
 import type { ExploreVersion } from '../../api/managed-explore.ts'
 import { CommentForm, CommentsHead, PinList, Regenerate, type Draft } from './Comments.tsx'
 import { PinLayer } from './PinLayer.tsx'
-import { askedFrom, drawn, numbered } from './pins.ts'
+import { askedFrom, drawn, numbered, pinsFull } from './pins.ts'
 import { readElementMap, readLoop, type Loop, type LoopScope } from './source.ts'
 import { useComment } from './use-comment.ts'
 import { usePins } from './use-pins.ts'
 import { useRegenerate } from './use-regenerate.ts'
 import { useShowing, VersionFrame } from './VersionFrame.tsx'
-import { approvedOf, byNumber, comparable, comparedOf, labelOf, viewedLine, viewedOf } from './versions.ts'
-import { NO_VERSIONS, REGENERATE_UNAVAILABLE, REPLAYED } from './words.ts'
+import { approvedOf, byNumber, comparable, comparedOf, heldAfter, labelOf, viewedLine, viewedOf } from './versions.ts'
+import { ELEMENTS_UNREAD, NO_ELEMENTS_NOTE, NO_VERSIONS, REGENERATE_UNAVAILABLE, REPLAYED } from './words.ts'
 import '../theme/violet.css'
 import '../theme/field.css'
 import '../surface/ui-bridge.css'
@@ -87,18 +87,29 @@ function Open({ scope, account, loop }: NextStudioProps & { loop: Loop }) {
   const [chosen, setChosen] = useState<string | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [replay, setReplay] = useState<{ from: string; id: string } | null>(null)
+  const [answer, setAnswer] = useState<{ id: string; from: string } | null>(null)
   const approved = approvedOf(loop.versions, loop.approvals)
   const viewed = viewedOf(loop.versions, held, approved)
-  const store = usePins(account, scope.projectId)
+  const store = usePins(account, scope.projectId, scope.sessionId)
   const regen = useRegenerate(scope, (versionId, from) => {
     setReplay({ id: versionId, from: labelOf(from) })
-    setChosen(from.id)
-    setHeld(versionId)
-    void client.invalidateQueries({ queryKey: loopKey(scope), exact: true })
+    // The version asked for is shown once it is there, by this read alone: held never names a version that is not.
+    void client.invalidateQueries({ queryKey: loopKey(scope), exact: true }).then(() => {
+      const now = client.getQueryData<Loop>(loopKey(scope))
+      if (now?.versions.some((v) => v.id === versionId)) setAnswer({ id: versionId, from: from.id })
+    })
   })
+  // The answer to this press is on screen from the first look that has it, with what it was asked from beside it.
+  if (answer && loop.versions.some((v) => v.id === answer.id)) {
+    setAnswer(null)
+    setChosen(answer.from)
+    setHeld(answer.id)
+  }
   if (!viewed) return <p className="vt-empty">{NO_VERSIONS}</p>
-  // Held from the first look on: a version that arrives later never becomes the one on screen by arriving.
-  if (held === null) setHeld(viewed.id)
+  // Held from the first look on, and always a version that is there: one that arrives later never becomes the one on
+  // screen by arriving, and one that went leaves the one shown in its place held, not a name waiting to come back.
+  const hold = heldAfter(loop.versions, held, viewed)
+  if (hold !== held) setHeld(hold)
   const compared = comparedOf(loop.versions, viewed, chosen)
   const view = (id: string) => {
     setHeld(id)
@@ -135,11 +146,14 @@ function Body({ scope, loop, viewed, compared, store, draft, setDraft, regen, re
     retry: false,
   })
   const boxes = elements.data ?? []
+  // Why nothing can be pinned, where nothing can: no map is served, or it could not be read. Nothing while it is read.
+  const noMap = elements.isError ? ELEMENTS_UNREAD : elements.data?.length === 0 ? NO_ELEMENTS_NOTE : null
   const all = numbered(store.pins, at)
-  const comment = useComment(scope, showing.data?.viewId ?? null, store.add)
+  const comment = useComment(scope, { add: store.add, full: pinsFull(store.pins) })
   const pin = async () => {
     if (!draft?.elementId) return
-    if (await comment.pin({ words: draft.words, elementId: draft.elementId, version: viewed })) setDraft(null)
+    const said = { words: draft.words, elementId: draft.elementId, version: viewed }
+    if (await comment.pin({ ...said, viewId: showing.data?.viewId ?? null })) setDraft(null)
   }
   const picking = draft && { chosen: draft.elementId, onPick: (id: string) => setDraft({ ...draft, elementId: id }) }
   const label = labelOf(viewed)
@@ -164,7 +178,7 @@ function Body({ scope, loop, viewed, compared, store, draft, setDraft, regen, re
         <section className="vt-card">
           <CommentsHead kept={store.kept} />
           <PinList pins={all} boxes={boxes} labelFor={labelFor} />
-          <CommentForm {...{ boxes, draft, label }} onDraft={setDraft} onPin={() => void pin()} {...comment} />
+          <CommentForm {...{ boxes, draft, label, noMap }} onDraft={setDraft} onPin={() => void pin()} {...comment} />
           <Regenerate
             {...{ label, result }}
             count={mine.length}

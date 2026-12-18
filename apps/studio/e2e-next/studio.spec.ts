@@ -18,7 +18,7 @@ const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 
 /** What the fixture kept of what the page sent (fixtures/next-studio.ts). */
 interface StudioLog {
-  feedback: { versionId: string; entrySha256: string; text: string }[]
+  feedback: { versionId: string; entrySha256: string; viewId: string; text: string }[]
   asked: unknown[]
   escaped: string[]
 }
@@ -27,6 +27,16 @@ async function logged(page: Page): Promise<StudioLog> {
   const value: unknown = JSON.parse(raw)
   const none: StudioLog = { feedback: [], asked: [], escaped: [] }
   return typeof value === 'object' && value !== null ? { ...none, ...value } : none
+}
+
+/** Every request the app made through `fetch`, as the app fixture lists them (the fixture API answers in the page). */
+async function requests(page: Page): Promise<string[]> {
+  const raw: string = await page.evaluate(() => {
+    const kept: unknown = Reflect.get(window, 'nextFixture')
+    return JSON.stringify(Reflect.get(Object(kept), 'requests') ?? [])
+  })
+  const list: unknown = JSON.parse(raw)
+  return Array.isArray(list) ? list.map((r: unknown) => String(Reflect.get(Object(r), 'url'))) : []
 }
 
 async function open(context: BrowserContext, fx = ''): Promise<Page> {
@@ -146,7 +156,35 @@ test('nothing inside the frame runs, reads the Studio or calls it', async ({ con
   expect(await page.evaluate(() => Reflect.has(window, 'nextStudioFixture'))).toBe(true)
   expect((await logged(page)).escaped).toEqual([])
   expect(answered.filter((url) => url.includes('escape-probe'))).toEqual([])
-  expect(refused.filter((line) => line.includes('escape-probe') && !line.includes('csp'))).toEqual([])
+  // Only the page's own policy may have stopped the image: anything else that failed is said.
+  expect(refused.filter((line) => line.includes('escape-probe') && !/csp/i.test(line))).toEqual([])
+  // The host's own part: a frame with nothing allowed, no name to be reached by, and no feature handed to it.
+  for (const handed of ['allow', 'name', 'allowfullscreen', 'srcdoc']) {
+    expect(await frame.getAttribute(handed)).toBeNull()
+  }
+})
+
+test('with the page’s own policy taken away, the host’s frame alone still lets nothing in it run', async ({
+  context,
+}) => {
+  // The recorded page is served without its policy: what stops its script now is only the frame the Studio drew.
+  await context.route('**/v1/previews/**', async (route) => {
+    const response = await route.fetch()
+    const headers = { ...response.headers() }
+    delete headers['content-security-policy']
+    await route.fulfill({ response, headers })
+  })
+  const page = await open(context)
+  await version(page, 'B1').click()
+  const src = (await frameOf(page, 'B1').locator('iframe').getAttribute('src')) ?? ''
+  await expect.poll(() => page.frames().some((f) => f.url() === src)).toBe(true)
+  const inner = page.frames().find((f) => f.url() === src)
+  await inner?.waitForLoadState('load')
+  const served = await inner?.evaluate(() => document.documentElement.outerHTML).catch(() => 'not readable')
+  // Playwright reads the frame from outside; the page's script is there and did not run.
+  expect(served).toContain("parent.postMessage('escaped'")
+  await expect(page).not.toHaveTitle('escaped')
+  expect((await logged(page)).escaped).toEqual([])
 })
 
 test('an unavailable regenerate route is said in words on the button’s result, labelled simulated', async ({
@@ -158,7 +196,10 @@ test('an unavailable regenerate route is said in words on the button’s result,
   const result = loop(page).locator('[data-regenerate]')
   await expect(result).toContainText('Simulated')
   await expect(result).toContainText('cannot be asked for from pinned comments yet')
-  await expect(result).toContainText('Nothing was sent')
+  // The request was made (the fixture lists it below), so the page does not say that nothing was sent.
+  await expect(result).toContainText('the request was made and turned away')
+  await expect(result).toContainText('No version was made')
+  await expect(result).not.toContainText('Nothing was sent')
   await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
   await expect(version(page, 'B3')).toHaveCount(0)
   await expect(pins(page)).toContainText('Make the note field required')
@@ -208,7 +249,89 @@ test('where feedback is not served, the comment is pinned on the device and the 
 test('where no element map is served, nothing can be pinned and the page says why', async ({ context }) => {
   const page = await open(context, 'elements-off')
   await expect(loop(page).getByRole('button', { name: 'Pin a comment' })).toHaveAttribute('aria-disabled', 'true')
-  await expect(loop(page)).toContainText('no element map is served for it yet')
+  await expect(loop(page).locator('[data-no-map]')).toContainText('no element map is served for it yet')
+})
+
+test('a map that could not be read is said to be unread, not unserved', async ({ context }) => {
+  const page = await open(context, 'elements-fail')
+  await expect(loop(page).getByRole('button', { name: 'Pin a comment' })).toHaveAttribute('aria-disabled', 'true')
+  await expect(loop(page).locator('[data-no-map]')).toContainText('could not be read')
+  await expect(loop(page)).not.toContainText('no element map is served')
+})
+
+test('after no reply, the next press sends and pins that same comment, not what the form holds by then', async ({
+  context,
+}) => {
+  const page = await open(context, 'feedback-lost')
+  const note = loop(page).locator('[data-comment-note]')
+  await loop(page).getByRole('button', { name: 'Pin a comment' }).click()
+  await loop(page).getByRole('button', { name: 'Pin to Note field' }).click()
+  await loop(page).getByLabel('Your comment').fill('Make the note field required')
+  await loop(page).getByRole('button', { name: 'Pin comment' }).click()
+  await expect(note).toContainText('«Make the note field required» on B2 may have been saved')
+  await expect(pins(page)).toHaveCount(0)
+  // Another version, another element, other words: the press that follows must not dress the first comment in them.
+  await version(page, 'B1').click()
+  await loop(page).getByRole('button', { name: 'Pin a comment' }).click()
+  await loop(page).getByRole('button', { name: 'Pin to Title' }).click()
+  await loop(page).getByLabel('Your comment').fill('Shorter title')
+  await loop(page).getByRole('button', { name: 'Pin comment' }).click()
+  await expect(pins(page)).toHaveCount(1)
+  await expect(pins(page)).toContainText('Make the note field required')
+  await expect(pins(page)).toContainText('on B2')
+  await expect(note).toContainText('The comment that had no reply is pinned now')
+  await expect(loop(page).getByLabel('Your comment')).toHaveValue('Shorter title')
+  const first = (await logged(page)).feedback
+  expect(first).toHaveLength(1)
+  expect(first[0]).toMatchObject({
+    versionId: '00000000-0000-4000-8000-0000000008b2',
+    text: 'Make the note field required',
+  })
+  // The second comment is its own: pinned on B1, sent once, against B1.
+  await loop(page).getByRole('button', { name: 'Pin comment' }).click()
+  await expect(pins(page)).toHaveCount(2)
+  const sent = (await logged(page)).feedback
+  expect(sent.map((f) => [f.versionId.slice(-2), f.text])).toEqual([
+    ['b2', 'Make the note field required'],
+    ['b1', 'Shorter title'],
+  ])
+  // Each was saved against the view of its own version, not the one on screen at the press.
+  expect(sent[0]?.viewId).not.toBe(sent[1]?.viewId)
+  expect(sent[0]?.entrySha256).not.toBe(sent[1]?.entrySha256)
+})
+
+test('a version that arrives on its own changes neither the one on screen nor the approved one', async ({
+  context,
+}) => {
+  const page = await open(context, 'approved-b1')
+  await version(page, 'B2').click()
+  await expect(viewing(page)).toHaveText('You are viewing B2 · approved: B1')
+  // B3 is made elsewhere; the page reads the design again when the window is looked at.
+  await page.evaluate(() => {
+    sessionStorage.setItem('fixture.next.studio.b3', '1')
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+  })
+  await expect(version(page, 'B3')).toBeVisible()
+  await expect(viewing(page)).toHaveText('You are viewing B2 · approved: B1')
+  await expect(frameOf(page, 'B2')).toBeVisible()
+  await expect(frameOf(page, 'B3')).toHaveCount(0)
+})
+
+test('looking back at the window asks for no new permit, so the frame is not loaded again', async ({ context }) => {
+  const page = await open(context)
+  const src = await frameOf(page, 'B2').locator('iframe').getAttribute('src')
+  const permits = async () => (await requests(page)).filter((url) => url.includes('preview-permits')).length
+  const reads = async () => (await requests(page)).filter((url) => url.endsWith(`/sessions/${SESSION}`)).length
+  const [permitsBefore, readsBefore] = [await permits(), await reads()]
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+  })
+  // The design is read again on that look; the permit is not.
+  await expect.poll(reads).toBeGreaterThan(readsBefore)
+  expect(await permits()).toBe(permitsBefore)
+  expect(await frameOf(page, 'B2').locator('iframe').getAttribute('src')).toBe(src)
 })
 
 test('the simulated parts say so on screen, and the room keeps its way in', async ({ context }) => {
@@ -218,7 +341,14 @@ test('the simulated parts say so on screen, and the room keeps its way in', asyn
   await expect(page.getByRole('button', { name: 'Join the room' }).first()).toBeVisible()
   await page.getByRole('tab', { name: 'Converse' }).click()
   await expect(loop(page)).toHaveCount(0)
-  await expect(page.getByRole('tab', { name: 'Explore' })).toHaveCount(0)
+  // Two lenses are offered and two are drawn: Explore is not in the bar at all, hidden or otherwise.
+  await expect(page.getByRole('tab')).toHaveCount(2)
+  await expect(page.getByRole('tab', { name: 'Build' })).toBeVisible()
+  await expect(page.locator('#lens-explore')).toHaveCount(0)
+  // The key the Build tab names is the key that opens it.
+  await page.getByRole('tab', { name: 'Converse' }).blur()
+  await page.keyboard.press('2')
+  await expect(loop(page)).toBeVisible()
 })
 
 test('@phone the loop stacks and nothing runs past the edge', async ({ browser }) => {
@@ -248,7 +378,9 @@ test.describe('with the pilot off', () => {
       await expect(page.locator('.vt-root')).toHaveCount(0)
       await expect(page.locator('#lens-stage')).not.toHaveAttribute('aria-labelledby', 'lens-build')
       expect(asked.filter((url) => url.includes('/explore/sessions/'))).toEqual([])
-      if (app === OFF) expect(asked.filter((url) => url.includes('next/studio'))).toEqual([])
+      // Nothing of the loop is fetched or marked, for the person who has not turned it on as for the build without it.
+      expect(asked.filter((url) => url.includes('next/studio'))).toEqual([])
+      await expect(page.locator('html')).not.toHaveAttribute('data-next-studio')
     })
   }
 })

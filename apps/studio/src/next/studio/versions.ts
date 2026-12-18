@@ -57,3 +57,10 @@ export const comparedOf = <V extends StudioVersion>(
   viewed: StudioVersion,
   chosen: string | null,
 ): V | null => comparable(versions, viewed).find((v) => v.id === chosen) ?? null
+
+/**
+ * The id to hold after a look: always one that is there. The first look, or a held version gone, holds what is on
+ * screen; a held version that is there stays held, whatever has arrived since.
+ */
+export const heldAfter = (versions: readonly StudioVersion[], held: string | null, viewed: StudioVersion): string =>
+  held !== null && versions.some((v) => v.id === held) ? held : viewed.id

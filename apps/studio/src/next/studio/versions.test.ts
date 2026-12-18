@@ -4,6 +4,7 @@ import {
   approvedOf,
   comparable,
   comparedOf,
+  heldAfter,
   labelOf,
   shortSum,
   viewedLine,
@@ -62,4 +63,18 @@ test('a version is compared with another one, never with itself', () => {
   assert.equal(comparedOf([b1, b2], b2, 'v1')?.id, 'v1')
   assert.equal(comparedOf([b1, b2], b2, 'v2'), null)
   assert.equal(comparedOf([b1, b2], b2, null), null)
+})
+
+test('what is held is always a version that is there: an arrival never takes its place, a name never waits', () => {
+  // The first look holds what is on screen.
+  assert.equal(heldAfter([b1, b2], null, b2), 'v2')
+  // B3 arrives on its own: B2 stays held, so B2 stays on screen.
+  assert.equal(heldAfter([b1, b2, b3], 'v2', b2), 'v2')
+  // A held id that is not there (asked for and not yet read, or gone) gives way to what is shown, so its later arrival
+  // cannot move the view.
+  const shown = viewedOf([b1, b2], 'v3', null)
+  assert.equal(shown?.id, 'v2')
+  const held = heldAfter([b1, b2], 'v3', b2)
+  assert.equal(held, 'v2')
+  assert.equal(viewedOf([b1, b2, b3], held, null)?.id, 'v2')
 })

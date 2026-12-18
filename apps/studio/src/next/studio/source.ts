@@ -48,14 +48,17 @@ export interface Showing {
   url: URL
   /** The view a comment is saved against, where the API gave one: without it feedback is not served for this version. */
   viewId: string | null
+  /** When the permit runs out, in epoch milliseconds. */
+  expiresAt: number
 }
 
 /** The permit's address, or null: a permit for other checksums, another origin or an expired one is never framed. */
 export function shownAt(permit: PreviewPermit, version: ExploreVersion, studioOrigin: string): Showing | null {
   const apiOrigin = parsePreviewUrl(API_BASE || '/', studioOrigin)?.origin ?? ''
   const url = previewAddress(permit, version, { contentOrigin, studioOrigin, apiOrigin })
-  if (!url || Date.parse(permit.expiresAt) <= Date.now()) return null
-  return { url, viewId: permit.viewId ?? null }
+  const expiresAt = Date.parse(permit.expiresAt)
+  if (!url || expiresAt <= Date.now()) return null
+  return { url, viewId: permit.viewId ?? null, expiresAt }
 }
 
 export async function readShowing(scope: LoopScope, version: ExploreVersion, signal: AbortSignal) {

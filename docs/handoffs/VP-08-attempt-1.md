@@ -28,6 +28,9 @@ In a project with the pilot on, the room's lens bar offers **Converse** and **Bu
 
 - `features/studio/viewer-state.ts`: `lensesShown` offers `build` where the pilot is on (the binding map's proposal).
 - `features/studio/ProjectShell.tsx`: one lazy, build-guarded mount beside the room.
+- `features/studio/LensSwitcher.tsx` (added in the review round): the bar draws the lenses offered (`lensesShown`)
+  instead of all three. Under the vision flag that is all three as before; without it and without the pilot the bar is
+  not drawn at all, so nothing changes with the pilot off.
 - `vite.next.config.ts`, `fixtures/next-app.tsx`, `fixtures/next-studio.ts`, `fixtures/next-studio-data.ts`.
 
 ## Evidence, per step
@@ -62,8 +65,8 @@ approved; flag off and preference off show today's Studio with no Build lens.
   screen" challenge is not asked before a comment is saved.
 - **Where the loop is drawn.** The lens lives inside today's room, so the mount in `ProjectShell` watches the room
   for the Build lens and draws on the room's stage through a portal; a small sheet hides the stage's own centre
-  meanwhile and hides the Explore tab outside the vision flag. Arrow keys in the lens bar can still land on the
-  hidden Explore tab, which shows Converse.
+  meanwhile. (The first attempt also hid the Explore tab with that sheet; since the review the bar itself draws
+  only the lenses offered.)
 - **Two routes that do not exist are called.** The element map and the pinned revision (requests 1 and 3) are asked
   of the API by the paths proposed in the requests. On any deployment they answer 404 and the page says so.
 - **Which design.** The session comes from an Explore result's address or from `?loop=<sessionId>`. Without either,
@@ -72,8 +75,34 @@ approved; flag off and preference off show today's Studio with no Build lens.
 ## Known gaps
 
 - No composer and no luminous Room pill on Build: today's dock and chat serve as both.
-- Pins are the person's own, on one device; other people's comments are not shown; a pin cannot be resolved or deleted.
+- Pins are the person's own, on one device, per design; other people's comments are not shown; a pin cannot be resolved or deleted.
 - On a phone the frame is small (the fixed page scaled down), so elements are chosen by name more easily than by touch.
 - While Build is the lens, the people's tiles and captions of a live call are hidden on that person's stage.
 - Contrast not measured. `pnpm check` not run (no Docker). Story tests not added for the loop's own components.
 - Approval and the Build handoff are VP-09.
+
+## Independent review, 18 December 2026
+
+Eleven findings on the first commit. What was done with each:
+
+| # | Finding | Now |
+|---|---|---|
+| 1 | After no reply, the next press resent the first comment but pinned what the form held by then (another version, element, words); Regenerate named the wrong source the same way | Fixed. A press after no reply carries the open intent itself (`intent.ts`): that comment is sent under its key, against its own version and view, and that comment is pinned; what the form holds stays in the form. With the form closed, "Send that comment again" does it. Browser check with a lost reply (`feedback-lost`) |
+| 2 | "Nothing was sent" on an unavailable Regenerate, though the request was made | Fixed: the page says the request was made and turned away, and that no version was made |
+| 3 | The version on screen could jump to one that arrived later (a held id that was not there yet) | Fixed. What is held is always a version that is there (`heldAfter`); the answer to a Regenerate is shown only once the read that follows it has it. Unit and browser checks for a version arriving on its own |
+| 4 | A new permit, and a reloaded frame, each time the window was looked at | Fixed: the permit is not asked again on focus or reconnect. When it runs out the frame gives way to words and "Show B2 again" |
+| 5 | The Build tab's tip named key 3; the key was 2 | Fixed with 6 |
+| 6 | Explore was only hidden by a sheet set by the lazy chunk, so it showed while the chunk loaded or if it failed | Fixed for the bar: it draws the lenses offered. **Stays:** while the loop's chunk loads, or if it fails to load, the Build lens shows today's "coming" words for Build |
+| 7 | Pins of another design listed as "on a version no longer here" | Fixed: pins are kept per account, project and design. Pins kept under the first attempt's key are not read |
+| 8 | Wrong causes in words | Fixed: a map that could not be read says so (not "not served"); a comment pressed before the membership is known is not sent and says why |
+| 9 | A full store dropped the pin silently | Fixed: asked before sending; nothing is sent, the words stay, the page says why |
+| 10 | Comment words stay in `localStorage` after sign-out or lock | **Stays.** Sign-out and the lock forget through `app/` modules the pilot may not edit, and the pilot is given no sign-out moment on Build. Another account never reads them (the key carries the account) |
+| 11 | In fixed preview mode no version can be shown | **Confirmed by reading, stays.** `previewAddress` accepts only `/v1/previews/<id>/index.html` on the content origin; a fixed-mode permit names `/preview/entry` (`fixedPreviewAddresses`), which needs the trusted shell and scripts in the frame. On a deployment in fixed mode every version reads "This version cannot be shown here" |
+
+Checks changed with it: the frame test also asserts what the host itself guarantees (no `allow`, `name`,
+`allowfullscreen` or `srcdoc`), a second one serves the recorded page without its own policy and shows that the host's
+frame alone still lets nothing run; the policy filter no longer depends on letter case; the pilot-off check fails if the
+loop's chunk is fetched or its mark set for a person who has not turned the pilot on.
+
+Seen while running: `e2e-next/room-entry.spec.ts:41` failed at its last line in two of four full runs of the suite on
+this machine and passed alone and in the other two. Not looked into here.

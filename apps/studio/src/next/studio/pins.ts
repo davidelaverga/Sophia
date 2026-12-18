@@ -65,8 +65,12 @@ export function placeWords(place: Place, label: string): string {
 export const STALE_NOTE = 'Made on an earlier render of this version. It has not been moved: check it still applies.'
 
 export const PINS_KEY = 'sophia.next.studio.pins.v1'
-/** One account's pins in one project: another account on this browser, or another project, never reads them. */
-export const pinsKey = (account: string, projectId: string): string => `${PINS_KEY}.${account}.${projectId}`
+/** One account's pins on one design of one project: another account on this browser, project or design never reads them. */
+export const pinsKey = (account: string, projectId: string, sessionId: string): string =>
+  `${PINS_KEY}.${account}.${projectId}.${sessionId}`
+
+/** Whether there is room for one more: asked before a comment is sent, so none is sent that could not be pinned. */
+export const pinsFull = (pins: readonly Pin[]): boolean => pins.length >= PINS_MOST
 
 const short = (value: unknown): value is string => typeof value === 'string' && value !== '' && value.length <= ID_MOST
 

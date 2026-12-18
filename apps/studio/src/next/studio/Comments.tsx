@@ -4,7 +4,7 @@ import { useId } from 'react'
 import { PinNote } from '../surface/components/PinNote.tsx'
 import { elementName, type ElementBox } from './elements.ts'
 import { PIN_WORDS_MOST, pinWordsAllowed, placeWords, STALE_NOTE, type Numbered } from './pins.ts'
-import { ELEMENTS_NOTE, NO_ELEMENTS_NOTE, NO_PINS_TO_ASK, NOT_KEPT, SIMULATED } from './words.ts'
+import { ELEMENTS_NOTE, NO_PINS_TO_ASK, NOT_KEPT, SIMULATED } from './words.ts'
 
 export interface Draft {
   elementId: string | null
@@ -45,7 +45,12 @@ interface FormProps {
   onDraft: (draft: Draft | null) => void
   onPin: () => void
   sending: boolean
+  /** A comment was sent and no reply came: it can go again, as itself. */
+  pending: boolean
+  again: () => Promise<void>
   note: string | null
+  /** Why nothing can be pinned to this version, in words; null where something can, or while the map is read. */
+  noMap: string | null
   label: string
 }
 
@@ -96,7 +101,7 @@ function Placing({ boxes, draft, onDraft, onPin, sending, label }: FormProps & {
 }
 
 export function CommentForm(props: FormProps) {
-  const { boxes, draft, onDraft, note } = props
+  const { boxes, draft, onDraft, note, noMap, pending, again, sending } = props
   return (
     <div className="vt-new">
       {draft ? (
@@ -112,11 +117,20 @@ export function CommentForm(props: FormProps) {
           Pin a comment
         </button>
       )}
-      {boxes.length === 0 && <p className="vt-note">{NO_ELEMENTS_NOTE}</p>}
+      {noMap && (
+        <p className="vt-note" role="status" data-no-map>
+          {noMap}
+        </p>
+      )}
       {note && (
         <p className="vt-note" role="status" data-comment-note>
           {note}
         </p>
+      )}
+      {pending && !draft && (
+        <button type="button" className="vn-pill" aria-disabled={sending} onClick={() => !sending && void again()}>
+          Send that comment again
+        </button>
       )}
     </div>
   )

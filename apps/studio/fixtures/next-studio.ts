@@ -122,7 +122,7 @@ async function permit(slot: Slot, fx: ReadonlySet<string>): Promise<Response> {
   })
 }
 
-function saved(projectId: string, slot: Slot, init: RequestInit | undefined): Response {
+function saved(projectId: string, slot: Slot, init: RequestInit | undefined, lost: boolean): Response {
   const body = bodyOf(init)
   const from: unknown = Reflect.get(body, 'target')
   const target = {
@@ -134,7 +134,10 @@ function saved(projectId: string, slot: Slot, init: RequestInit | undefined): Re
   const key = new Headers(init?.headers).get('idempotency-key') ?? ''
   const text = word(body, 'text')
   const versionId = VERSION_ID[slot]
-  if (!log.feedback.some((f) => f.key === key)) log.feedback.push({ versionId, ...target, text, key })
+  const first = !log.feedback.some((f) => f.key === key)
+  if (first) log.feedback.push({ versionId, ...target, text, key })
+  // `feedback-lost`: the first comment is taken and its reply never comes; the same key again is answered.
+  if (first && lost && log.feedback.length === 1) throw new TypeError('Failed to fetch')
   const now = new Date().toISOString()
   return json({
     id: crypto.randomUUID(),
@@ -186,8 +189,12 @@ interface Asking {
 async function answer(route: string, { projectId, slot, init, fx }: Asking): Promise<Response> {
   if (route === 'POST feedback/preview-permits') return permit(slot, fx)
   if (route === 'GET elements') {
+    if (fx.has('elements-fail'))
+      return json({ code: 'dependency_unavailable', message: 'Not now', retry: 'never' }, 503)
     return fx.has('elements-off') ? missing() : json({ elements: elementsOf(pageOf(slot, fx)) })
   }
-  if (route === 'POST feedback') return fx.has('feedback-off') ? missing() : saved(projectId, slot, init)
+  if (route === 'POST feedback') {
+    return fx.has('feedback-off') ? missing() : saved(projectId, slot, init, fx.has('feedback-lost'))
+  }
   return route === 'POST pinned-revisions' ? asked(slot, init, fx) : missing()
 }

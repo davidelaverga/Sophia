@@ -100,10 +100,12 @@ test('a pin is added once, and never past the most kept', () => {
 test('pins are kept per account and project, and a storage that refuses says so', () => {
   const held = new Map<string, string>()
   const store = { getItem: (k: string) => held.get(k) ?? null, setItem: (k: string, v: string) => void held.set(k, v) }
-  assert.equal(keepPins(store, pinsKey('mara', 'p'), [pin()]), true)
-  assert.deepEqual(loadPins(store, pinsKey('mara', 'p')), [pin()])
-  assert.deepEqual(loadPins(store, pinsKey('noor', 'p')), [])
-  assert.deepEqual(loadPins(store, pinsKey('mara', 'q')), [])
+  assert.equal(keepPins(store, pinsKey('mara', 'p', 's'), [pin()]), true)
+  assert.deepEqual(loadPins(store, pinsKey('mara', 'p', 's')), [pin()])
+  assert.deepEqual(loadPins(store, pinsKey('noor', 'p', 's')), [])
+  assert.deepEqual(loadPins(store, pinsKey('mara', 'q', 's')), [])
+  // Another design of the same project: its pins are its own, never listed here as lost.
+  assert.deepEqual(loadPins(store, pinsKey('mara', 'p', 't')), [])
   const refusing = {
     getItem: () => {
       throw new Error('refused')

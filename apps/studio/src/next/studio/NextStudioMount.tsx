@@ -5,7 +5,6 @@ import { useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
-import { VISION } from '../../app/vision.ts'
 import { NextStudio } from './NextStudio.tsx'
 import { useBuildStage } from './use-build-stage.ts'
 import { NO_SESSION } from './words.ts'
@@ -30,9 +29,8 @@ const OFFERED = 'data-next-studio'
 
 export default function NextStudioMount({ projectId, identity, actorId, sessionId }: Props) {
   const stage = useBuildStage()
-  // Without the vision's lenses the room offers two, Converse and Build: said on the root, so the sheet can say it.
   useLayoutEffect(() => {
-    document.documentElement.setAttribute(OFFERED, VISION ? 'all' : 'two')
+    document.documentElement.setAttribute(OFFERED, '')
     return () => document.documentElement.removeAttribute(OFFERED)
   }, [])
   if (!stage) return null
