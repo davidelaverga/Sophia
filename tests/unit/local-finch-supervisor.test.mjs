@@ -46,3 +46,19 @@ test('the supervisor authority accepts only dedicated disposable verifier creden
     /disposable TCP loopback database/,
   )
 })
+
+const localLinux = process.platform === 'linux' && process.arch === 'x64' && process.getuid() !== 0
+test(
+  'the confined authoring mode refuses unsupported systems before any bridge startup',
+  {
+    skip: localLinux && 'Linux x64 uses the actual confinement preflight',
+  },
+  async () => {
+    await assert.rejects(
+      prepareSupervisedLocalFinchAuthoring({
+        mode: 'local-confined-linux-v1',
+      }),
+      /CF-I18 Linux x64 confinement is unavailable/,
+    )
+  },
+)

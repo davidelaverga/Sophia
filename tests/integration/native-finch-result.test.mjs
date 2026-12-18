@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHmac, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { chmodSync, cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { createServer, request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -31,6 +31,9 @@ const skip = !databaseUrl && 'needs SOPHIA_DISPOSABLE_DATABASE_URL'
 const unit = loadRuntimeUnit()
 const signedPilot = process.env.SOPHIA_TEST_SIGNED_FINCH_PILOT === '1'
 const supervised = process.env.SOPHIA_TEST_LOCAL_FINCH_SUPERVISOR === '1'
+const confined = process.env.SOPHIA_TEST_LOCAL_FINCH_CONFINEMENT === '1'
+if (confined && (!supervised || !databaseUrl || process.platform !== 'linux' || process.arch !== 'x64'))
+  throw new Error('CF-I18 requires the signed supervisor on Linux x64 with disposable PG16.16')
 if (supervised && !signedPilot) throw new Error('CF-S18 requires the stock signed pilot')
 const issuer = signedPilot ? 'http://127.0.0.1:9982/auth/v1' : 'https://synthetic-installed-finch.invalid/auth/v1'
 const fixtureSecret = 'synthetic-installed-finch-actor-signing-key'
@@ -278,7 +281,7 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
       [
         w.runtimeId, id, w.budget, author, route.provider, route.model,
         unit.sophia_bundle.name + '@' + unit.sophia_bundle.version, unit.dsh.package_version,
-        grantClosure, grantPreset, pricedRoute, sandboxDigest, egressDigest, expiresAfter, ...(legacy ? [] : [grantTool]),
+        grantClosure, grantPreset, pricedRoute, w.sandboxDigest, w.egressDigest, expiresAfter, ...(legacy ? [] : [grantTool]),
       ],
     )
     for (const sourceId of sourceIds) {
@@ -348,6 +351,7 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     if (!signedPilot && !options.throughA89) await applyA90()
     const layout = homeLayout(join(scratch, 'case-' + counter++))
     cpSync(pristine.root, layout.root, { recursive: true, verbatimSymlinks: true })
+    if (confined) chmodSync(layout.root, 0o700)
     const llm = await (supervised ? startPrivateMockLlm() : startMockLlm())
     t.after(() => llm.close())
     const projectId = options.projectId ?? (await seedProject(db.ownerUrl, { admin, editors: [author] })).projectId
@@ -401,7 +405,7 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
       assert.equal(await fixturePublicTemporary(), false)
       await verifyRestrictedLogin(verifier.verifierUrl)
       const supervision = {
-        ...scope, mode: 'local-deterministic-v1', layout, apiUrl: base, bridgeUrl: proxy.url,
+        ...scope, mode: confined ? 'local-confined-linux-v1' : 'local-deterministic-v1', layout, apiUrl: base, bridgeUrl: proxy.url,
         verifierUrl: verifier.verifierUrl, sender: llm, authorization: authorized(author),
       }
       await assert.rejects(prepareSupervisedLocalFinchAuthoring({
@@ -440,6 +444,7 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     const w = {
       ...sources, project, projectId, path: project + '/native-interactive-runs', runtimeId, budget,
       layout, llm, closure, legacyClosure, preset,
+      sandboxDigest: authoring.sandboxDigest ?? sandboxDigest, egressDigest: authoring.egressDigest ?? egressDigest,
       revisionPreset: digest(JSON.stringify({
         preset: revisionRole, definition: '[]\n',
         policy: { nativeTools: [readInput, revisionSubmit], goalContinuation: false, rawHostShell: false },
@@ -560,14 +565,14 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     const advertised = w.proxy.trace.find(({ path }) => path === '/v1/runtime/hello').payload.roles
     const expected = digest([
       'sophia.native-interactive-revision-profile.v1', w.revisionPreset, w.closure, revisionRouteDigest,
-      revisionToolDigest, egressDigest, sandboxDigest, route.provider, route.model,
+      revisionToolDigest, w.egressDigest, w.sandboxDigest, route.provider, route.model,
     ].join('\n'))
     const revision = advertised.find(({ id }) => id === revisionRole)
     assert.deepEqual(revision, { id: revisionRole, route: revisionRouteId, presetDigest: expected })
     return {
       role: revisionRole, route: revisionRouteId, archive: unit.sophia_bundle.archive_sha256,
       closure: w.closure, preset: w.revisionPreset, fingerprint: expected, routeDigest: revisionRouteDigest,
-      toolDigest: revisionToolDigest, sandboxDigest, egressDigest, loopbackModelUrl: w.llm.baseURL,
+      toolDigest: revisionToolDigest, sandboxDigest: w.sandboxDigest, egressDigest: w.egressDigest, loopbackModelUrl: w.llm.baseURL,
     }
   }
 
@@ -999,6 +1004,19 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
           assert.equal((await quote(w)).state, 'unavailable')
           const proof = w.authoring.evidence()
           assert.deepEqual([proof.helloStatus, proof.readyStatus, proof.closed, proof.childExited, proof.leaseNotReady], [200, 204, true, true, true])
+          if (confined) {
+            assert.equal(proof.authorExited, true)
+            assert.notEqual(w.sandboxDigest, sandboxDigest)
+            assert.notEqual(w.egressDigest, egressDigest)
+            assert.deepEqual(
+              [proof.confinement.checksPassed, proof.confinement.descendantChecksPassed, proof.confinement.onlyLoopbackRoutes],
+              [true, true, true],
+            )
+            for (const event of events) {
+              assert.equal(event.processGeneration, proof.confinement.generation)
+              assert.equal(event.confinementSha256, proof.confinement.scopeDigest)
+            }
+          }
           t.diagnostic(JSON.stringify({ kind: 'local Finch supervisor', proof, events }))
         }
       })

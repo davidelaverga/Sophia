@@ -5,6 +5,7 @@ import { RUNTIME_DIR, loadRuntimeUnit } from '../../scripts/lib/common.mjs'
 import { parseCordisYaml } from '../../scripts/lib/patch-lint.mjs'
 import { assertRecordedArtifacts, executorClosureDigest } from '../../scripts/lib/profile.mjs'
 import { launchRuntime } from '../../scripts/lib/runtime.mjs'
+import { makeFinchLinuxBoundary } from './local-finch-linux.mjs'
 import { startLocalFinchSupervisor } from './local-finch-supervisor.mjs'
 
 const role = 'sophia-native-interactive-v1'
@@ -39,7 +40,8 @@ const evidence = (name) => readFileSync(new URL(
 const behaviorContract = evidence('behavior-contract.json')
 const testVectors = evidence('test-vectors.json')
 
-function overlay(baseURL, finch, revision) {
+function overlay(baseURL, finch, revision, policy = { sandboxDigest, egressDigest }) {
+  const { sandboxDigest: sandbox, egressDigest: egress } = policy
   const rows = parseCordisYaml(readFileSync(new URL('../../packages/dsh-bundle/cordis.patch.yml', import.meta.url), 'utf8'))
   const bridge = rows.flatMap((row) => row.insert ?? []).find((row) => row.id === 'sophia-control-bridge').config
   return JSON.stringify([
@@ -54,10 +56,10 @@ function overlay(baseURL, finch, revision) {
       protocolVersion: bridge.protocolVersion,
       routes: { [routeId]: route, ...(revision ? { [revisionRouteId]: route } : {}) },
       ...(revision ? { interactiveRevision: {
-        executorDigestEnv: 'FIXTURE_FINCH_REVISION_CLOSURE', egressDigest, sandboxDigest,
+        executorDigestEnv: 'FIXTURE_FINCH_REVISION_CLOSURE', egressDigest: egress, sandboxDigest: sandbox,
       } } : {}),
       interactive: {
-        executorDigestEnv: 'FIXTURE_FINCH_CLOSURE', egressDigest, sandboxDigest,
+        executorDigestEnv: 'FIXTURE_FINCH_CLOSURE', egressDigest: egress, sandboxDigest: sandbox,
         ...(finch ? { finchB1: { toolDigest, behaviorContract, testVectors } } : {}),
       },
     } },
@@ -106,29 +108,38 @@ const phases = {
 
 /** Supported local-only composition. The caller owns the installed home and the signed disposable fixture. */
 export async function prepareSupervisedLocalFinchAuthoring({ layout, ...settings }) {
-  const supervisor = await startLocalFinchSupervisor({
-    ...settings, expected: { sandboxDigest, egressDigest, provider: route.provider, model: route.model, phases },
-  })
-  if (!supervisor) return null
+  const unit = loadRuntimeUnit()
+  const boundary = settings.mode === 'local-confined-linux-v1'
+    ? await makeFinchLinuxBoundary({ layout, unit, runtimeDir: RUNTIME_DIR }) : null
+  let supervisor
   try {
-    const unit = loadRuntimeUnit()
+    supervisor = await startLocalFinchSupervisor({
+      ...settings, boundary, expected: { provider: route.provider, model: route.model, phases },
+    })
+    if (!supervisor) return null
     assertRecordedArtifacts(unit, RUNTIME_DIR)
-    const selected = overlay(supervisor.modelUrl, true, true)
+    const policy = boundary
+      ? await boundary.prepare(new URL(supervisor.modelUrl).origin, (pins) => overlay(supervisor.modelUrl, true, true, pins))
+      : { sandboxDigest, egressDigest, selected: overlay(supervisor.modelUrl, true, true) }
+    const { sandboxDigest: sandbox, egressDigest: egress, selected } = policy
     const { digest: closure } = await executorClosureDigest({ unit, runtimeDir: RUNTIME_DIR, layout, overlays: [selected] })
     const proof = {
       closure, bundle: unit.sophia_bundle.name + '@' + unit.sophia_bundle.version,
+      sandboxDigest: sandbox, egressDigest: egress,
       bundleSha256: unit.sophia_bundle.archive_sha256, runtimeUnitId: unit.id, dshVersion: unit.dsh.package_version,
       roles: Object.entries(phases).map(([phase, pin]) => ({
         id: pin.roleId, route: pin.routeId,
         presetDigest: digest([
           phase === 'b1' ? 'sophia.native-interactive-profile.v1' : 'sophia.native-interactive-revision-profile.v1',
-          pin.presetDigest, closure, pin.routeDigest, pin.toolDigest, egressDigest, sandboxDigest, route.provider, route.model,
+          pin.presetDigest, closure, pin.routeDigest, pin.toolDigest, egress, sandbox, route.provider, route.model,
         ].join('\n')),
       })).sort((a, b) => a.id.localeCompare(b.id)),
     }
     return {
       closure,
       phases,
+      sandboxDigest: sandbox,
+      egressDigest: egress,
       stop: supervisor.close,
       calls: supervisor.calls,
       snapshot: supervisor.snapshot,
@@ -146,7 +157,8 @@ export async function prepareSupervisedLocalFinchAuthoring({ layout, ...settings
       },
     }
   } catch (error) {
-    await supervisor.close()
+    if (supervisor) await supervisor.close()
+    else await boundary?.close()
     throw error
   }
 }

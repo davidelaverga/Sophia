@@ -1,10 +1,12 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
+import { chmodSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { setTimeout as delay } from 'node:timers/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { createFinchPeerBindings } from '../../apps/worker/src/creative-flow-finch-peer.ts'
 import { finchHash, finchPhase, finchUuid, finchWireLimit } from '../../apps/worker/src/creative-flow-finch-wire.ts'
+import { isFinchLinuxBoundary } from './local-finch-linux.mjs'
 import { localFinchAuthority } from './local-finch-authority.mjs'
 import { privateMockDispatch } from './mock-llm.mjs'
 
@@ -76,10 +78,12 @@ function checkModel(body, phase, expected) {
 /** Test-only supervisor. Each instance owns a fresh process, socket and pair of child capabilities. */
 export async function startLocalFinchSupervisor({
   mode, apiUrl, bridgeUrl = apiUrl, verifierUrl, sender, projectId, actorId, conversationId, authorization, runtimeId,
-  expected, expiresAt,
+  expected, expiresAt, boundary,
 }) {
   if (mode === undefined || mode === 'off') return null
-  if (mode !== 'local-deterministic-v1' ||
+  const confined = mode === 'local-confined-linux-v1'
+  if ((confined ? !isFinchLinuxBoundary(boundary) || process.platform !== 'linux' || process.arch !== 'x64'
+      : mode !== 'local-deterministic-v1' || boundary) ||
     ![undefined, 'development', 'test'].includes(process.env.NODE_ENV) ||
     ['RENDER', 'RENDER_SERVICE_ID', 'RENDER_GIT_COMMIT', 'VERCEL', 'VERCEL_ENV', 'FLY_APP_NAME', 'K_SERVICE']
       .some((key) => process.env[key]) ||
@@ -107,9 +111,24 @@ export async function startLocalFinchSupervisor({
   // Callers can also use the captured protocol handshake. Avoid an unhandled rejection in that case.
   void startup.promise.catch(() => undefined)
   const evidence = { mode, projectId, runtimeId, expiresAt: new Date(expiresAt).toISOString() }
-  const record = (kind, { attemptId, phase, reservationId, callId, ordinal }) => events.push(Object.freeze({
-    sequence: events.length + 1, kind, phase, projectId, runtimeId, attemptId, reservationId, callId, ordinal,
-  }))
+  let confinement
+  let authorIdentity
+  const verifyProcess = () => {
+    if (!confined) return
+    try {
+      if (!isDeepStrictEqual(runtime.confinement.observe(), authorIdentity)) throw refused()
+    } catch {
+      stop.abort()
+      throw refused()
+    }
+  }
+  const record = (kind, { attemptId, phase, reservationId, callId, ordinal }) => {
+    verifyProcess()
+    events.push(Object.freeze({
+      sequence: events.length + 1, kind, phase, projectId, runtimeId, attemptId, reservationId, callId, ordinal,
+      ...(confined ? { processGeneration: authorIdentity.generation, confinementSha256: confinement.scopeDigest } : {}),
+    }))
+  }
   const reservations = new Map()
   const deliveries = new Map()
   const callIds = new Set()
@@ -313,13 +332,20 @@ export async function startLocalFinchSupervisor({
     }
   }
 
-  const server = createServer({ headersTimeout: 5000, requestTimeout: 30_000 }, (req, reply) => {
+  const httpOptions = { headersTimeout: 5000, requestTimeout: 30_000 }
+  const handle = (req, reply) => {
     const disconnected = new AbortController()
     reply.on('close', () => disconnected.abort())
     const signal = AbortSignal.any([stop.signal, disconnected.signal, AbortSignal.timeout(30_000)])
     void (async () => {
       if (!runtime || runtime.child.exitCode !== null || runtime.child.signalCode !== null || signal.aborted ||
           req.headers.host !== new URL(origin).host || !req.url?.startsWith('/') || req.url.startsWith('//')) throw refused()
+      if (confined) {
+        if (req.socket.remoteAddress !== undefined) throw refused()
+        await confinementPending
+        if (signal.aborted) throw refused()
+        verifyProcess()
+      }
       const path = new URL(req.url, origin)
       if (req.url === '/v1/chat/completions') await model(req, reply, signal)
       else if (path.pathname.startsWith(runtimePath)) await control(req, reply, path, signal)
@@ -328,14 +354,20 @@ export async function startLocalFinchSupervisor({
       if (!reply.headersSent) write(reply, req.url === '/v1/chat/completions' ? 422 : 403)
       else reply.destroy()
     })
-  })
+  }
+  const server = createServer(httpOptions, handle)
+  const relay = confined ? createServer(httpOptions, handle) : null
+  let confinementPending
 
   async function close() {
     stop.abort()
     startup.reject(refused())
     clearTimeout(expiry)
-    const ended = new Promise((resolve) => server.close(resolve))
-    server.closeAllConnections()
+    const ended = [server, ...(relay ? [relay] : [])].map((listener) => {
+      const closed = new Promise((resolve) => listener.close(resolve))
+      listener.closeAllConnections()
+      return closed
+    })
     if (runtime) {
       void runtime.stop()
       const finished = () => Promise.race([childDone.then(() => true), delay(2000, false)])
@@ -343,6 +375,7 @@ export async function startLocalFinchSupervisor({
         void runtime.stop('SIGKILL')
         evidence.childExited = await finished()
       } else evidence.childExited = true
+      if (confined) evidence.authorExited = await runtime.confinement.stopped()
     }
     if (bridge) {
       evidence.leaseNotReady = await forward(runtimePath + 'ready', 'POST',
@@ -353,7 +386,8 @@ export async function startLocalFinchSupervisor({
       }, () => false)
     }
     realToken = undefined
-    await Promise.all([ended, authority.close()])
+    await Promise.all([...ended, authority.close()])
+    if (confined) await boundary.close()
     evidence.closed = true
   }
   const shutdown = () => closing ??= close()
@@ -363,6 +397,11 @@ export async function startLocalFinchSupervisor({
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
     origin = 'http://127.0.0.1:' + server.address().port
+    if (relay) {
+      relay.listen(boundary.unixPath)
+      await once(relay, 'listening')
+      chmodSync(boundary.unixPath, 0o600)
+    }
     return {
       modelUrl: origin + '/v1',
       calls: () => calls.slice(),
@@ -382,10 +421,24 @@ export async function startLocalFinchSupervisor({
           await checkSignedWork(stop.signal)
           stop.signal.throwIfAborted()
           realToken = token
-          runtime = spawn({ bridgeUrl: origin, runtimeCapability, modelCapability })
+          const transport = { bridgeUrl: origin, runtimeCapability, modelCapability }
+          runtime = confined ? boundary.launch({ ...transport, closure: proof.closure }) : spawn(transport)
           childDone = Promise.race([runtime.exited, once(runtime.child, 'error')])
           void childDone.then(shutdown).catch(() => undefined)
           evidence.pid = runtime.child.pid
+          if (confined) {
+            if (!runtime.confinement) throw refused()
+            confinementPending = runtime.confinement.attestation.then((measured) => {
+              authorIdentity = runtime.confinement.observe()
+              if (authorIdentity.generation !== measured.generation || authorIdentity.pid !== measured.pid ||
+                authorIdentity.startTicks !== measured.startTicks) throw refused()
+              const scopeDigest = 'sha256:' + createHash('sha256')
+                .update(JSON.stringify([measured.scopeDigest, projectId, runtimeId])).digest('hex')
+              confinement = Object.freeze({ ...measured, scopeDigest })
+              evidence.confinement = confinement
+            })
+            await confinementPending
+          }
           return {
             ...runtime, stop: shutdown,
             async waitReady() {
