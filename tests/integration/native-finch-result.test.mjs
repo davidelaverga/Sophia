@@ -18,17 +18,19 @@ import { createTestDatabase, registerRuntime, seedProject } from '../../packages
 import { RUNTIME_DIR, loadRuntimeUnit } from '../../scripts/lib/common.mjs'
 import { assertRecordedArtifacts, homeLayout, installProfile } from '../../scripts/lib/profile.mjs'
 import {
-  behaviorContract, digest, egressDigest, evidence, prepareLocalFinchAuthoring, readInput, revisionRole,
+  behaviorContract, digest, egressDigest, evidence, prepareLocalFinchAuthoring, prepareSupervisedLocalFinchAuthoring, readInput, revisionRole,
   revisionRouteDigest, revisionRouteId, revisionSubmit, revisionToolDigest, role, route, routeDigest, sandboxDigest,
   sha, submit, testVectors, toolDigest,
 } from '../support/local-finch-authoring.mjs'
-import { startMockLlm } from '../support/mock-llm.mjs'
+import { startMockLlm, startPrivateMockLlm } from '../support/mock-llm.mjs'
 import { sessionEvents } from '../support/native-log.mjs'
 
 const databaseUrl = process.env.SOPHIA_DISPOSABLE_DATABASE_URL
 const skip = !databaseUrl && 'needs SOPHIA_DISPOSABLE_DATABASE_URL'
 const unit = loadRuntimeUnit()
 const signedPilot = process.env.SOPHIA_TEST_SIGNED_FINCH_PILOT === '1'
+const supervised = process.env.SOPHIA_TEST_LOCAL_FINCH_SUPERVISOR === '1'
+if (supervised && !signedPilot) throw new Error('CF-S18 requires the stock signed pilot')
 const issuer = signedPilot ? 'http://127.0.0.1:9982/auth/v1' : 'https://synthetic-installed-finch.invalid/auth/v1'
 const fixtureSecret = 'synthetic-installed-finch-actor-signing-key'
 const studioOrigin = signedPilot ? 'http://127.0.0.1:4173' : 'https://finch-studio.invalid'
@@ -180,12 +182,17 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     for (const migration of revisionMigrations) await owner.query(readFileSync('db/migrations/' + migration, 'utf8'))
   })()
   const sql = async (query, values) => (await owner.query(query, values)).rows
-  const send = async (path, { actor = author, payload, expected = 200, key = randomUUID(), authorization = authorized(actor) } = {}) => {
+  const send = async (path, { actor = author, payload, expected = 200, key = randomUUID(), authorization = authorized(actor), dropAck = false } = {}) => {
     const response = await fetch(new URL(path, base), {
       method: payload === undefined ? 'GET' : 'POST',
       headers: { authorization, 'idempotency-key': key, 'content-type': 'application/json' },
       ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
     })
+    if (dropAck) {
+      assert.equal(response.status, expected)
+      await response.body?.cancel()
+      return null
+    }
     const body = await response.text()
     assert.equal(response.status, expected, body)
     if (signedPilot && /\/(?:native-interactive-runs|explore|creative-flow-pilot)(?:\/|$)/.test(path) && expected < 400) {
@@ -259,7 +266,7 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     if (!signedPilot && !options.throughA89) await applyA90()
     const layout = homeLayout(join(scratch, 'case-' + counter++))
     cpSync(pristine.root, layout.root, { recursive: true, verbatimSymlinks: true })
-    const llm = await startMockLlm()
+    const llm = await (supervised ? startPrivateMockLlm() : startMockLlm())
     t.after(() => llm.close())
     const projectId = options.projectId ?? (await seedProject(db.ownerUrl, { admin, editors: [author] })).projectId
     const { runtimeId, token } = await registerRuntime(db.ownerUrl, { projectId, admin, runtimeUnitId: unit.id })
@@ -276,7 +283,26 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     const proxy = await runtimeProxy(base, (...args) => options.control?.(w, ...args))
     t.after(() => proxy.close())
     const preparation = { layout, bridgeUrl: proxy.url, modelUrl: llm.baseURL }
-    const authoring = await prepareLocalFinchAuthoring({ ...preparation, finch: enabled, revision: Boolean(options.revision) })
+    const supervision = {
+      mode: 'local-deterministic-v1', layout, apiUrl: base, bridgeUrl: proxy.url, databaseUrl: db.ownerUrl, sender: llm,
+      runtimeId, projectId, actorId: author, conversationId: options.conversationId, authorization: authorized(author),
+      expiresAt: Date.now() + 300_000,
+    }
+    let authoring
+    if (supervised) {
+      await assert.rejects(prepareSupervisedLocalFinchAuthoring({
+        ...supervision, authorization: authorized(admin),
+      }), /authority unavailable/)
+      const unqualified = await prepareSupervisedLocalFinchAuthoring({ ...supervision, runtimeId: randomUUID() })
+      t.after(() => unqualified.stop())
+      await assert.rejects(unqualified.launch(token), /fresh scoped runtime registration/)
+      assert.equal(unqualified.evidence().closed, true)
+      assert.equal(unqualified.evidence().pid, undefined)
+      authoring = await prepareSupervisedLocalFinchAuthoring(supervision)
+      t.after(() => authoring.stop())
+    } else {
+      authoring = await prepareLocalFinchAuthoring({ ...preparation, finch: enabled, revision: Boolean(options.revision) })
+    }
     const { closure } = authoring
     const legacyClosure = options.compareClosure || options.wrongPin
       ? (await prepareLocalFinchAuthoring({ ...preparation, finch: false, revision: false })).closure
@@ -297,7 +323,7 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
       })),
     }
     await options.beforeLaunch?.(w)
-    const runtime = authoring.launch(token, {
+    const runtime = await authoring.launch(token, {
       rootPin: options.wrongPin ? legacyClosure : closure,
       revisionPin: options.revisionClosure ?? closure,
     })
@@ -308,10 +334,11 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
         return proxy.trace.find((item) => item.path === '/v1/runtime/ready' && item.status === 204)
       }, 'installed runtime ready', 60_000)
       await until(() => /readiness=ready/.test(runtime.stderr()), 'the bridge completed startup')
+      if (supervised) await runtime.waitReady()
     } catch (error) {
       throw new Error(runtime.stderr(), { cause: error })
     }
-    return Object.assign(w, { proxy, runtime })
+    return Object.assign(w, { proxy, runtime, authoring })
   }
 
   const quote = (w) => send(w.path + '/preflight')
@@ -330,6 +357,7 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     assert.equal(view.resource.toolDigest, options.grantTool ?? toolDigest)
     const key = randomUUID()
     const payload = confirm(view)
+    if (supervised) await send(w.path, { payload, key, expected: 202, dropAck: true })
     const receipt = await send(w.path, { payload, key, expected: 202 })
     assert.deepEqual(receipt.resource, view.resource)
     assert.equal(receipt.resource.grantId, grantId)
@@ -448,11 +476,13 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     assert.equal(quote.resource.toolDigest, revisionToolDigest)
     const key = randomUUID()
     const body = { ...payload, grantId, termsId: quote.termsId }
-    return { body, binding, start: (expected = 202) => send(version + '/revisions', { payload: body, key, expected }) }
+    return { body, binding, start: (expected = 202, dropAck = false) =>
+      send(version + '/revisions', { payload: body, key, expected, dropAck }) }
   }
 
   async function admitRevision(w, root, b1, feedback, version, options) {
     const { body, binding, start } = await prepareRevision(w, root, b1, feedback, version, options)
+    if (supervised) await start(202, true)
     const receipt = await start()
     assert.equal(receipt.bindingSha256, body.bindingSha256)
     assert.notEqual(receipt.attemptId, root.attemptId)
@@ -686,6 +716,7 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
         }
         const w = await world(t, {
           projectId,
+          conversationId,
           revision: true,
           briefHint: fixture.briefHint,
           beforeLaunch: async (target) => {
@@ -725,6 +756,30 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
           ))[0].stopped, 'stopped task settled')
         }
 
+        async function stopDuringCall(receipt) {
+          const paused = Promise.withResolvers()
+          w.llm.script({ text: 'Stopped before disclosure', waitFor: paused.promise })
+          try {
+            const dispatched = await dispatchOnce(worker, { workerId: 'native-finch-stop-in-flight', batchSize: 50 })
+            assert.equal(dispatched.outcomes.filter(({ result }) => result === 'enqueued').length, 1)
+            await until(() => w.llm.active === 1, 'private fixture model is waiting')
+            await send(w.project + '/commands', { expected: 202, payload: {
+              kind: 'stop', goalId: receipt.goalId, expectedGoalRevision: 1, expectedAuthorityEpoch: 1, bodySourceId: null,
+            } })
+            await dispatchOnce(worker, { workerId: 'native-finch-stop-in-flight', batchSize: 50 })
+            await until(async () => (await progress(w, receipt.id)).stage === 'stopped', 'native Stop settled during the model call')
+            await until(() => w.llm.active === 0, 'the private sender observed cancellation')
+            await until(() => w.authoring.snapshot().find((event) =>
+              event.attemptId === receipt.attemptId && event.kind === 'settled_uncertain'), 'the original reservation settled uncertain')
+            assert.deepEqual(w.authoring.snapshot().filter(({ attemptId }) => attemptId === receipt.attemptId)
+              .map(({ kind }) => kind), ['dispatch', 'settled_uncertain'])
+            assert.equal(w.proxy.trace.filter(({ path, payload }) =>
+              [resultPath, revisionResultPath].includes(path) && payload.attemptId === receipt.attemptId).length, 0)
+          } finally {
+            paused.resolve()
+          }
+        }
+
         const noGrant = await quote(w)
         assert.notEqual(noGrant.state, 'ready')
         const expired = await qualify(w, { expiresAfter: -1 })
@@ -759,11 +814,18 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
         assert.equal(w.llm.requests.length, modelStart)
         await sql('UPDATE sophia.native_interactive_grants SET revoked_at=clock_timestamp() WHERE id=$1', [short.body.grantId])
 
-        const prepared = await prepareRevision(w, root.receipt, created.result, feedback, version)
+        let revisionGrantId
+        if (supervised) {
+          const paused = await prepareRevision(w, root.receipt, created.result, feedback, version)
+          revisionGrantId = paused.body.grantId
+          await stopDuringCall(await paused.start())
+        }
+        const beforeRevision = w.llm.requests.length
+        const prepared = await prepareRevision(w, root.receipt, created.result, feedback, version, { grantId: revisionGrantId })
         await send(version + '/revisions', { actor: admin, payload: prepared.body, expected: 403 })
         await send(version.replace(projectId, other.projectId) + '/revisions', { payload: prepared.body, expected: 403 })
         await send(version + '/revisions', { payload: { ...prepared.body, grantId: randomUUID() }, expected: 409 })
-        assert.equal(w.llm.requests.length, modelStart)
+        assert.equal(w.llm.requests.length, beforeRevision)
         const revisionStep = revisionSubmission(revisionHtml, 'Require the chief engineer to explain before enabling shore assignment.')
         stopReceipt = await prepared.start()
         scriptRevision(w, prepared.binding, revisionStep)
@@ -780,6 +842,11 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
           .outcomes.filter(({ result }) => result === 'enqueued').length, 0)
         assert.equal(w.llm.requests.length, childModelStart + 4)
 
+        if (supervised) {
+          const ready = await quote(w)
+          assert.equal(ready.state, 'ready')
+          await stopDuringCall(await send(w.path, { payload: confirm(ready), expected: 202 }))
+        }
         const next = await quote(w)
         assert.equal(next.state, 'ready')
         stopReceipt = await send(w.path, { payload: confirm(next), expected: 202 })
@@ -787,6 +854,29 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
         await stopAndCheck(resultPath)
         const versions = await sql('SELECT count(*)::int AS count FROM sophia.managed_explore_versions WHERE project_id=$1', [projectId])
         assert.deepEqual(versions, [{ count: 2 }])
+        if (supervised) {
+          const events = w.authoring.snapshot()
+          const calls = w.authoring.calls()
+          assert.equal(calls.length, w.llm.requests.length)
+          assert.equal(new Set(calls.map(({ reservationId }) => reservationId)).size, calls.length)
+          const ids = [
+            [root.receipt.attemptId, 'b1', 2], [child.receipt.attemptId, 'b2', 4],
+          ]
+          for (const [attemptId, phase, count] of ids) {
+            const observed = calls.filter((entry) => entry.attemptId === attemptId)
+            assert.deepEqual(observed.map((entry) => entry.ordinal), Array.from({ length: count }, (_, n) => n + 1))
+            for (const entry of observed) {
+              assert.equal(entry.phase, phase)
+              assert.deepEqual(events.filter(({ callId }) => callId === entry.callId).map(({ kind }) => kind),
+                ['dispatch', 'response', 'settled_uncertain'])
+            }
+          }
+          await w.runtime.stop()
+          assert.equal((await quote(w)).state, 'unavailable')
+          const proof = w.authoring.evidence()
+          assert.deepEqual([proof.helloStatus, proof.readyStatus, proof.closed, proof.childExited, proof.leaseNotReady], [200, 204, true, true, true])
+          t.diagnostic(JSON.stringify({ kind: 'local Finch supervisor', proof, events }))
+        }
       })
     })
     return

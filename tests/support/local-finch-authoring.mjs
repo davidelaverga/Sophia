@@ -3,8 +3,9 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { RUNTIME_DIR, loadRuntimeUnit } from '../../scripts/lib/common.mjs'
 import { parseCordisYaml } from '../../scripts/lib/patch-lint.mjs'
-import { executorClosureDigest } from '../../scripts/lib/profile.mjs'
+import { assertRecordedArtifacts, executorClosureDigest } from '../../scripts/lib/profile.mjs'
 import { launchRuntime } from '../../scripts/lib/runtime.mjs'
+import { startLocalFinchSupervisor } from './local-finch-supervisor.mjs'
 
 const role = 'sophia-native-interactive-v1'
 const routeId = 'native-interactive-v1'
@@ -90,6 +91,63 @@ export async function prepareLocalFinchAuthoring({ layout, bridgeUrl, modelUrl, 
         },
       })
     },
+  }
+}
+
+const fixturePreset = (role, submitTool) => digest(JSON.stringify({
+  preset: role, definition: '[]\n',
+  policy: { nativeTools: [readInput, submitTool], goalContinuation: false, rawHostShell: false },
+}))
+const phases = {
+  b1: { roleId: role, routeId, toolDigest, routeDigest, presetDigest: fixturePreset(role, submit) },
+  b2: { roleId: revisionRole, routeId: revisionRouteId, toolDigest: revisionToolDigest,
+    routeDigest: revisionRouteDigest, presetDigest: fixturePreset(revisionRole, revisionSubmit) },
+}
+
+/** Supported local-only composition. The caller owns the installed home and the signed disposable fixture. */
+export async function prepareSupervisedLocalFinchAuthoring({ layout, ...settings }) {
+  const supervisor = await startLocalFinchSupervisor({
+    ...settings, expected: { sandboxDigest, egressDigest, provider: route.provider, model: route.model, phases },
+  })
+  if (!supervisor) return null
+  try {
+    const unit = loadRuntimeUnit()
+    assertRecordedArtifacts(unit, RUNTIME_DIR)
+    const selected = overlay(supervisor.modelUrl, true, true)
+    const { digest: closure } = await executorClosureDigest({ unit, runtimeDir: RUNTIME_DIR, layout, overlays: [selected] })
+    const proof = {
+      closure, bundle: unit.sophia_bundle.name + '@' + unit.sophia_bundle.version,
+      bundleSha256: unit.sophia_bundle.archive_sha256, runtimeUnitId: unit.id, dshVersion: unit.dsh.package_version,
+      roles: Object.entries(phases).map(([phase, pin]) => ({
+        id: pin.roleId, route: pin.routeId,
+        presetDigest: digest([
+          phase === 'b1' ? 'sophia.native-interactive-profile.v1' : 'sophia.native-interactive-revision-profile.v1',
+          pin.presetDigest, closure, pin.routeDigest, pin.toolDigest, egressDigest, sandboxDigest, route.provider, route.model,
+        ].join('\n')),
+      })).sort((a, b) => a.id.localeCompare(b.id)),
+    }
+    return {
+      closure,
+      phases,
+      stop: supervisor.close,
+      calls: supervisor.calls,
+      snapshot: supervisor.snapshot,
+      evidence: supervisor.evidence,
+      async launch(token) {
+        return supervisor.launch({ token, proof, spawn: ({ bridgeUrl, runtimeCapability, modelCapability }) =>
+          launchRuntime({
+            unit, runtimeDir: RUNTIME_DIR, layout, bridge: { url: bridgeUrl, token: runtimeCapability },
+            overlays: [selected],
+            extraEnv: {
+              FIXTURE_FINCH_CLOSURE: closure, FIXTURE_FINCH_REVISION_CLOSURE: closure, FIXTURE_FINCH_MODEL: modelCapability,
+            },
+          }),
+        })
+      },
+    }
+  } catch (error) {
+    await supervisor.close()
+    throw error
   }
 }
 
