@@ -239,10 +239,13 @@
   bottom: 0;
   z-index: 3;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 600px) minmax(0, 1fr);
+  /* The two sides are equal, so her light is the bar's middle, and each keeps the 245px its controls need at their
+     widest (the way to type, the conversation, Resume, End): on a narrower bar it is the focus between them that
+     gives way, never the controls that run over it. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(600px, 100% - 526px)) minmax(0, 1fr);
   align-items: center;
   gap: 18px;
-  width: min(100%, 1120px);
+  width: min(100%, 1156px);
   padding: 6px 14px;
   border: 1px solid var(--vn-color-card-hairline);
   border-radius: 32px;
@@ -322,6 +325,32 @@
   font-size: var(--vn-type-sentence-size);
   line-height: var(--vn-type-sentence-line);
   text-wrap: pretty;
+  /* A turn is three lines at most on the stage, whatever is in it: a word with no break in it breaks anywhere, and
+     the rest of a long turn is in the conversation, which the line under it says and opens. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  max-height: calc(var(--vn-type-sentence-line) * 3);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+[data-next] .vl-rest {
+  display: block;
+  margin: 2px auto 0;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--vn-color-ink-secondary);
+  font: inherit;
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  text-decoration: underline;
+  cursor: pointer;
+}
+[data-next] .vl-rest:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
 }
 [data-next] .vl-turn[data-who='sophia'] .vl-words {
   color: var(--vn-color-violet-text);
@@ -521,6 +550,7 @@
   font-size: var(--vn-type-sentence-size);
   line-height: var(--vn-type-sentence-line);
   resize: none;
+  overflow-wrap: anywhere;
 }
 [data-next] .vl-box::placeholder {
   color: var(--vn-color-ink-secondary);
@@ -602,6 +632,10 @@
   font-size: var(--vn-type-label-size);
   line-height: var(--vn-type-label-line);
 }
+/* The microphone has a line of its own, however wide the side is. */
+[data-next] .vl-meta [data-mic] {
+  flex-basis: 100%;
+}
 [data-next] .vl-clock {
   color: var(--vn-color-ink-primary);
   font-weight: var(--vn-font-weight-emphasis);
@@ -665,6 +699,8 @@
   color: var(--vn-color-ink-primary);
   font-size: var(--vn-type-meta-size);
   line-height: var(--vn-type-meta-line);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 [data-next] .vl-said-turn[data-who='you'] {
   align-self: flex-end;

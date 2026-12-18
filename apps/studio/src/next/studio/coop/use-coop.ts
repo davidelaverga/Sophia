@@ -10,7 +10,7 @@ import { FIRST, REPLY_MS, replyTo, typedWords, type Mode } from './mode.ts'
 import { proposed, type Proposal } from './proposal.ts'
 import { advance, editingWords, leftOf, type Beat } from './script.ts'
 import * as S from './session.ts'
-import { lastTurn, withStep, withTurn, type Step, type Turn } from './talk.ts'
+import { freeAt, lastTurn, withStep, withTurn, type Step, type Turn } from './talk.ts'
 import { readCoopEdit, readCoopSession, type Coop } from './source.ts'
 import { REPLY_NONE, type Edit } from './words.ts'
 
@@ -80,8 +80,28 @@ function useBeats(scope: LoopScope, around: Around) {
   const [turns, setTurns] = useState<readonly Turn[]>([])
   const [steps, setSteps] = useState<readonly Step[]>([])
   const [proposal, setProposal] = useState<Proposal | null>(null)
-  const say = (who: Turn['who'], words: string, atMs: number, typed = false) =>
-    setTurns((t) => withTurn(t, typed ? { who, words, atMs, typed } : { who, words, atMs }))
+  // The talk as it is now, for what falls due in one step before the page has drawn again.
+  const talk = useRef<readonly Turn[]>(turns)
+  // The session's live time as last counted: a line that lands late is placed there, not where it was due.
+  const liveAt = useRef(0)
+  // Lines of hers still to be said: answers to what was typed, and any put off until the line before is said.
+  const waiting = useRef<Beat[]>([])
+  const say = (who: Turn['who'], words: string, atMs: number, typed = false) => {
+    talk.current = withTurn(talk.current, typed ? { who, words, atMs, typed } : { who, words, atMs })
+    setTurns(talk.current)
+  }
+  /** A line of hers never cuts the one she is still saying: it waits for that one's last word. */
+  const line = (words: string, due: number) => {
+    const at = Math.max(due, freeAt(talk.current))
+    if (at > liveAt.current) waiting.current.push({ at, kind: 'say', words })
+    else say('sophia', words, at)
+  }
+  /** A session that starts has no talk yet and nothing waiting to be said. */
+  const fresh = () => {
+    talk.current = []
+    waiting.current = []
+    setTurns([])
+  }
   const editing = useEdit(scope)
   const now = useRef({ around, editing })
   now.current = { around, editing }
@@ -94,7 +114,7 @@ function useBeats(scope: LoopScope, around: Around) {
   }, [])
   const run = (beat: Beat) => {
     const { around: about, editing: edits } = now.current
-    if (beat.kind === 'say') say('sophia', beat.words, beat.at)
+    if (beat.kind === 'say') line(beat.words, beat.at)
     if (beat.kind === 'you') say('you', beat.words, beat.at)
     if (beat.kind === 'propose') setProposal(proposed(beat, about.viewed))
     if (beat.kind === 'step' && edits.busy())
@@ -106,15 +126,16 @@ function useBeats(scope: LoopScope, around: Around) {
         setSteps([])
       }
       const words = editingWords(beat, starts)
-      if (words) say('sophia', words, beat.at)
+      if (words) line(words, beat.at)
     }
     if (beat.kind === 'ready') {
       void edits.arrive().then((there) => {
-        if (there && beat.words && here.current) say('sophia', beat.words, beat.at)
+        // Her version is read after its beat: her line about it is said when it lands, after what was said meanwhile.
+        if (there && beat.words && here.current) line(beat.words, Math.max(beat.at, liveAt.current))
       })
     }
   }
-  return { turns, setTurns, steps, proposal, setProposal, editing, run, say }
+  return { turns, steps, proposal, setProposal, editing, run, say, fresh, liveAt, waiting }
 }
 
 /**
@@ -128,10 +149,9 @@ function useClock(coop: Coop | null, served: boolean, beats: ReturnType<typeof u
   // The moment time was last counted to, and how much of the recording earlier sessions played.
   const last = useRef(0)
   const played = useRef(0)
-  // What the recording answers to typed messages, as beats of the session under way.
-  const answers = useRef<Beat[]>([])
   const put = (next: S.Session) => {
     now.current.session = next
+    now.current.beats.liveAt.current = next.liveMs
     setSession(next)
   }
   /** A session that has just ended: what it played stays played, and an edit not yet due stops. */
@@ -146,9 +166,12 @@ function useClock(coop: Coop | null, served: boolean, beats: ReturnType<typeof u
     const dt = t - last.current
     last.current = t
     if (at.session.phase !== 'live' || !at.coop) return at.session
-    const script = [...leftOf(at.coop.script, played.current), ...answers.current].toSorted((a, b) => a.at - b.at)
+    const { waiting } = at.beats
+    const script = [...leftOf(at.coop.script, played.current), ...waiting.current].toSorted((a, b) => a.at - b.at)
     const moved = advance(at.session, dt, at.coop.terms, script)
     put(moved.session)
+    // What has fallen due waits no longer; a line put off as these run joins the ones still to come.
+    waiting.current = waiting.current.filter((beat) => beat.at > moved.session.liveMs)
     moved.beats.forEach(at.beats.run)
     if (moved.session.phase === 'ended') close(moved.session)
     return moved.session
@@ -176,12 +199,9 @@ function useClock(coop: Coop | null, served: boolean, beats: ReturnType<typeof u
   }, [lost])
   /** A line the recording says `afterMs` from now, in answer to what was typed. A new session has none waiting. */
   const answer = (words: string, afterMs: number) => {
-    answers.current.push({ at: now.current.session.liveMs + afterMs, kind: 'say', words })
+    now.current.beats.waiting.current.push({ at: now.current.session.liveMs + afterMs, kind: 'say', words })
   }
-  const fresh = () => {
-    answers.current = []
-  }
-  return { session, move, answer, fresh, at: () => now.current.session }
+  return { session, move, answer, at: () => now.current.session }
 }
 
 /**
@@ -239,8 +259,7 @@ export function useCoop(scope: LoopScope, around: Around) {
     ask: () => move(S.ask),
     notNow: () => move(S.notNow),
     start: () => {
-      beats.setTurns([])
-      clock.fresh()
+      beats.fresh()
       setMode(FIRST)
       move(S.start)
     },

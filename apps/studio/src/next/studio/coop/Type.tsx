@@ -66,6 +66,7 @@ export function TypeBox({ draft, onDraft, onSend, onVoice, orb }: Props) {
       <textarea
         className="vl-box"
         rows={1}
+        dir="auto"
         aria-label={MESSAGE}
         aria-describedby="vl-type-note"
         placeholder={MESSAGE}

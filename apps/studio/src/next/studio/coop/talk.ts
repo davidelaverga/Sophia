@@ -1,11 +1,15 @@
 // What a live session shows of itself on the stage (VP-08 candidate; SIMULATED, from the recording): of the talk, only
 // the last turn; of what Sophia does in the background, only her latest step. Each new one takes the place of the one
 // before, and the whole of either is one press away, as a card beside the design. Pure.
+import { SIMULATED } from '../words.ts'
+import { saidIn } from './mode.ts'
 import type { Does } from './script.ts'
 import { clock, type Session } from './session.ts'
 import { EDIT_FAILED, EDIT_MISSING, EDIT_STOPPED, EDIT_UNAVAILABLE, type Edit } from './words.ts'
 
 export interface Turn {
+  /** Its number in the session's talk, from 1: it stays the turn's own once older turns are no longer kept. */
+  readonly id: number
   readonly who: 'sophia' | 'you'
   readonly words: string
   /** The session's live time when it was said. */
@@ -31,13 +35,23 @@ const kept = <T>(list: readonly T[], item: T): T[] => [...list, item].slice(-KEP
  * The talk with one more turn. The same words said twice in a row by the same voice are one turn, in the recording:
  * what the person types twice they said twice.
  */
-export function withTurn(turns: readonly Turn[], turn: Turn): readonly Turn[] {
+export function withTurn(turns: readonly Turn[], turn: Omit<Turn, 'id'>): readonly Turn[] {
   const last = turns.at(-1)
   const again = last && !turn.typed && last.who === turn.who && last.words === turn.words
-  return again ? turns : kept(turns, turn)
+  return again ? turns : kept(turns, { ...turn, id: (last?.id ?? 0) + 1 })
 }
 
+/** Whose a turn is, in words: what the person says in the recording is the recording's, and says so. */
+export const whoOf = (turn: Turn): string =>
+  turn.who === 'you' && !turn.typed ? `${WHO.you} · ${SIMULATED.toLowerCase()}` : WHO[turn.who]
+
 export const withStep = (steps: readonly Step[], step: Step): readonly Step[] => kept(steps, step)
+
+/** When she has said the last word of the line she is on: 0 where the last turn is not hers. */
+export function freeAt(turns: readonly Turn[]): number {
+  const last = turns.at(-1)
+  return last?.who === 'sophia' ? last.atMs + saidIn(last.words) : 0
+}
 
 /** The one turn the stage shows. */
 export const lastTurn = (turns: readonly Turn[]): Turn | null => turns.at(-1) ?? null

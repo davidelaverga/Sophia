@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FIRST, LEAD_MS, replyTo, shown, TYPED_MOST, typedWords, WORD_MS, wordsOf } from './mode.ts'
+import { FIRST, LEAD_MS, replyTo, saidIn, shown, TYPED_MOST, typedWords, WORD_MS, wordsOf } from './mode.ts'
 
 test('a session starts by voice', () => {
   assert.equal(FIRST, 'voice')
@@ -39,4 +39,13 @@ test('the recording answers with its answers in order, each once, then says it h
   assert.equal(replyTo(replies, 1, 'No more.'), 'Second.')
   assert.equal(replyTo(replies, 2, 'No more.'), 'No more.')
   assert.equal(replyTo([], 0, 'No more.'), 'No more.')
+})
+
+test('a line is said by the moment its last word is shown, and not before', () => {
+  const line = 'I can see B2 and your comments.'
+  const count = wordsOf(line).length
+  assert.equal(shown(count, saidIn(line)), count)
+  assert.equal(shown(count, saidIn(line) - 1), count - 1)
+  assert.equal(saidIn('One'), LEAD_MS)
+  assert.equal(saidIn(''), LEAD_MS)
 })

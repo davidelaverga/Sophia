@@ -20,6 +20,9 @@ export function shown(count: number, sinceMs: number): number {
   return Math.min(count, 1 + Math.floor((sinceMs - LEAD_MS) / WORD_MS))
 }
 
+/** How long a line takes to be said, from its beginning to its last word. */
+export const saidIn = (words: string): number => LEAD_MS + Math.max(0, wordsOf(words).length - 1) * WORD_MS
+
 /** The most one typed message holds: what the Home composer holds. */
 export const TYPED_MOST = 4000
 

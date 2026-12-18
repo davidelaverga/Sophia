@@ -8,7 +8,7 @@ import { SophiaLight } from '../../../features/light/SophiaLight.tsx'
 import { SIMULATED } from '../words.ts'
 import { CollapseSign, ExpandSign, KeysSign } from './icons.tsx'
 import type { Mode } from './mode.ts'
-import { Said } from './Said.tsx'
+import { Heard, Said } from './Said.tsx'
 import { clock, type Terms } from './session.ts'
 import type { Voice } from './talk.ts'
 import { Tipped, TypeBox } from './Type.tsx'
@@ -100,16 +100,19 @@ function Controls({ coop, talkOpen, onTalk }: Props) {
 }
 
 /** The one turn on the stage, and what she proposes under it. */
-function Talk({ coop, talkOpen, children }: Props) {
+function Talk({ coop, talkOpen, onTalk, children }: Props) {
   const { turn, session, mode } = coop
+  const sinceMs = turn ? session.liveMs - turn.atMs : 0
   return (
     <div className="vl-said">
       {talkOpen ? (
         <p className="vl-turn vl-turn-open">{TALK_OPEN}</p>
       ) : (
-        <Said turn={turn} sinceMs={turn ? session.liveMs - turn.atMs : 0} stream={mode === 'voice'} />
+        <Said turn={turn} sinceMs={sinceMs} stream={mode === 'voice'} onTalk={onTalk} />
       )}
       {!talkOpen && children}
+      {/* With the card open the card is the log that is read: the talk is never read out twice. */}
+      {!talkOpen && <Heard turns={coop.turns} />}
     </div>
   )
 }

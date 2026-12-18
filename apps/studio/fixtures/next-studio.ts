@@ -179,7 +179,7 @@ function cooperation(fx: ReadonlySet<string>): Response {
 /**
  * The version the recorded session makes, read once the recording has reached it: the recording's B3 is among the
  * design's versions from that read on. A read, never a request under a key: `log.asked` stays as the person left it.
- * Not served with `regen-off`, unreadable with `edit-fail`.
+ * Not served with `regen-off`, unreadable with `edit-fail`; with `edit-slow` it is read two seconds after it is asked.
  */
 function cooperationEdit(fx: ReadonlySet<string>): Response {
   log.edits += 1
@@ -189,6 +189,11 @@ function cooperationEdit(fx: ReadonlySet<string>): Response {
   return json({ versionId: VERSION_ID.b3 })
 }
 
+const EDIT_SLOW_MS = 2_000
+const editRead = (fx: ReadonlySet<string>): Promise<Response> =>
+  fx.has('edit-slow')
+    ? new Promise((resolve) => setTimeout(() => resolve(cooperationEdit(fx)), EDIT_SLOW_MS))
+    : Promise.resolve(cooperationEdit(fx))
 const COOPERATION_EDIT = new RegExp(`^/api/v1/projects/[^/]+/explore/sessions/${SESSION}/cooperation/edit$`, 'u')
 const COOPERATION = new RegExp(`^/api/v1/projects/[^/]+/explore/sessions/${SESSION}/cooperation$`, 'u')
 const ROUTE = new RegExp(`^/api/v1/projects/([^/]+)/explore/sessions/${SESSION}(?:/versions/([^/]+)/(.+))?$`, 'u')
@@ -200,7 +205,7 @@ export function serveStudio(
   init: RequestInit | undefined,
   fx: ReadonlySet<string>,
 ): Promise<Response> | null {
-  if (COOPERATION_EDIT.test(pathname)) return method === 'GET' ? Promise.resolve(cooperationEdit(fx)) : null
+  if (COOPERATION_EDIT.test(pathname)) return method === 'GET' ? editRead(fx) : null
   if (COOPERATION.test(pathname)) {
     return method === 'GET' ? new Promise((resolve) => resolve(cooperation(fx))) : null
   }

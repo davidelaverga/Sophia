@@ -1,11 +1,11 @@
 // The whole of what the live stage shows one line of (VP-08 candidate; SIMULATED): the conversation, and what Sophia
 // did in the background, each as a card beside the design. Opening one puts the keyboard on it; closing it gives the
 // keyboard back to what opened it.
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { SIMULATED } from '../words.ts'
 import { CollapseSign, DoneSign, StepSign } from './icons.tsx'
-import { stamp, WHO, type Row, type Turn } from './talk.ts'
-import { MIC_NOTE } from './words.ts'
+import { stamp, whoOf, type Row, type Turn } from './talk.ts'
+import { MIC_NOTE, TALK_NOTE } from './words.ts'
 
 interface ShellProps {
   title: string
@@ -19,15 +19,27 @@ interface ShellProps {
 }
 
 function Shell({ title, which, close, onClose, back, children }: ShellProps) {
+  const card = useRef<HTMLElement>(null)
   const head = useRef<HTMLHeadingElement>(null)
   const leave = useRef(back)
   leave.current = back
+  // Whether the keyboard was in the card as it went: read while the card is still in the page.
+  const held = useRef(false)
+  useLayoutEffect(
+    () => () => {
+      held.current = card.current?.contains(document.activeElement) === true
+    },
+    [],
+  )
+  // The keyboard goes back to what opened the card only from the card: someone typing elsewhere is left to it.
   useEffect(() => {
     head.current?.focus({ preventScroll: true })
-    return () => leave.current()
+    return () => {
+      if (held.current) leave.current()
+    }
   }, [])
   return (
-    <section className="vt-card vl-card" aria-label={title} data-card={which}>
+    <section className="vt-card vl-card" aria-label={title} data-card={which} ref={card}>
       <div className="vl-card-top">
         <h2 className="vt-head" tabIndex={-1} ref={head}>
           {title} <span className="vt-tag">{SIMULATED}</span>
@@ -51,29 +63,30 @@ interface TalkProps {
 
 export function TalkCard({ turns, onClose, back, children }: TalkProps) {
   const list = useRef<HTMLDivElement>(null)
-  // The newest turn is the one in view, as it is on the stage.
+  // The newest turn is the one in view, as it is on the stage: by which turn it is, since a full list keeps its length.
+  const newest = turns.at(-1)?.id
   useEffect(() => {
     const box = list.current
     if (box) box.scrollTop = box.scrollHeight
-  }, [turns.length])
+  }, [newest])
   return (
     <Shell title="Conversation" which="talk" close="Show only the last turn" onClose={onClose} back={back}>
       <div className="vl-scroll" role="log" aria-label="The conversation so far" ref={list}>
         {turns.length === 0 && <p className="vt-note">Nothing has been said yet.</p>}
         <ol className="vl-turns">
-          {turns.map((turn, at) => (
-            <li key={`${String(at)} ${String(turn.atMs)} ${turn.who}`} className="vl-said-turn" data-who={turn.who}>
+          {turns.map((turn) => (
+            <li key={turn.id} className="vl-said-turn" data-who={turn.who} data-typed={turn.typed === true}>
               <span className="vl-who">
-                {WHO[turn.who]} · {stamp(turn.atMs)}
+                {whoOf(turn)} · {stamp(turn.atMs)}
               </span>
-              <span>{turn.words}</span>
+              <span dir="auto">{turn.words}</span>
             </li>
           ))}
         </ol>
       </div>
       {children}
       <p className="vt-note" data-mic-note>
-        {MIC_NOTE} What you say here is part of the recording.
+        {MIC_NOTE} {TALK_NOTE}
       </p>
     </Shell>
   )

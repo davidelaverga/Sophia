@@ -24,6 +24,11 @@ export const LISTENING = 'Sophia is listening.'
 export const TALK_SHOW = 'Show the conversation'
 export const TALK_HIDE = 'Hide the conversation'
 export const TALK_OPEN = 'The conversation is open.'
+/** Under a turn too long for the stage: where the rest of it is, and the press that opens it. */
+export const TURN_REST = 'The rest is in the conversation'
+/** Under the whole conversation: which lines are the recording's and which are the person's own. */
+export const TALK_NOTE =
+  'Lines marked simulated are the recording’s. What you type is yours: it stays on this page and is sent nowhere.'
 /** The two modes of a live session: how to leave each, and what the text box says of itself. */
 export const TYPE_INSTEAD = 'Type instead'
 export const TO_VOICE = 'Activate voice mode'

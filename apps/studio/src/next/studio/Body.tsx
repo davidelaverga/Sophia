@@ -141,7 +141,13 @@ interface StageProps {
 
 function Stage({ props, w, children }: StageProps) {
   const { scope, viewed, compared, draft, setDraft } = props
-  const picking = draft && { chosen: draft.elementId, onPick: (id: string) => setDraft({ ...draft, elementId: id }) }
+  // While a session is live the stage is hers and the design's: a comment being placed waits, kept as it was, and
+  // is there again with its element and its words once the session ends.
+  const placing = under(w.coop.session) ? null : draft
+  const picking = placing && {
+    chosen: placing.elementId,
+    onPick: (id: string) => setDraft({ ...placing, elementId: id }),
+  }
   // Drawn only where it could be pinned: on the render she proposed it about, at an element that render has.
   const pending = w.hers && !w.hers.held ? { elementId: w.hers.proposal.elementId, index: w.hers.index } : null
   return (

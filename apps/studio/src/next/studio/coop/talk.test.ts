@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   activity,
+  freeAt,
   KEPT_MOST,
   lastTurn,
   outcome,
@@ -9,14 +10,16 @@ import {
   progressNow,
   stamp,
   voiceOf,
+  whoOf,
   withStep,
   withTurn,
   type Turn,
 } from './talk.ts'
+import { LEAD_MS, WORD_MS } from './mode.ts'
 import { EDIT_FAILED, EDIT_MISSING, EDIT_STOPPED, EDIT_UNAVAILABLE } from './words.ts'
 
 const NAMES = { label: 'B2', next: 'B3', made: null }
-const hers = (words: string, atMs: number): Turn => ({ who: 'sophia', words, atMs })
+const hers = (words: string, atMs: number, id = 1): Turn => ({ id, who: 'sophia', words, atMs })
 
 test('the stage shows one turn, the last: a new one takes the place of the one before', () => {
   assert.equal(lastTurn([]), null)
@@ -38,6 +41,13 @@ test('a talk and an activity keep only so much, the newest', () => {
   for (let i = 0; i < KEPT_MOST + 5; i += 1) turns = withTurn(turns, hers(`line ${String(i)}`, i))
   assert.equal(turns.length, KEPT_MOST)
   assert.equal(turns[0]?.words, 'line 5')
+  // Each turn keeps its own number once older ones are no longer kept: no two share one, and a new one has a new one.
+  assert.equal(new Set(turns.map((t) => t.id)).size, KEPT_MOST)
+  assert.equal(turns[0]?.id, 6)
+  const more = withTurn(turns, hers('one more', 999))
+  assert.equal(more.length, KEPT_MOST)
+  assert.equal(more.at(-1)?.id, KEPT_MOST + 6)
+  assert.equal(more[0]?.id, 7)
   assert.equal(withStep([], { words: 'Reading', kind: 'reading', atMs: 1 }).length, 1)
 })
 
@@ -115,7 +125,7 @@ const live = (quietMs: number) => ({ phase: 'live', liveMs: 10_000, quietMs, why
 
 test('her light speaks just after her line, thinks just after the person’s, works while she edits, and rests when not live', () => {
   const hersNow = hers('Pin it here?', 6000)
-  const yours: Turn = { who: 'you', words: 'Make it required.', atMs: 3500 }
+  const yours: Turn = { id: 2, who: 'you', words: 'Make it required.', atMs: 3500 }
   assert.equal(voiceOf(live(0), false, null), 'listen')
   assert.equal(voiceOf(live(500), false, hersNow), 'speak')
   assert.equal(voiceOf(live(4000), false, hersNow), 'listen')
@@ -124,4 +134,17 @@ test('her light speaks just after her line, thinks just after the person’s, wo
   assert.equal(voiceOf(live(500), true, hersNow), 'work')
   assert.equal(voiceOf({ phase: 'paused', liveMs: 10_000, quietMs: 0, why: 'you' }, true, hersNow), 'rest')
   assert.equal(voiceOf({ phase: 'ended', liveMs: 10_000, quietMs: 0, why: 'you' }, false, hersNow), 'rest')
+})
+
+test('what the person says in the recording is marked as the recording’s; what they type is theirs', () => {
+  assert.equal(whoOf(hers('Pin it here?', 6000)), 'Sophia')
+  assert.equal(whoOf({ id: 2, who: 'you', words: 'Make it required.', atMs: 3500 }), 'You · simulated')
+  assert.equal(whoOf({ id: 3, who: 'you', words: 'Make it required.', atMs: 3500, typed: true }), 'You')
+})
+
+test('she is free to say a next line once the last word of her line is said, and at once after the person’s turn', () => {
+  assert.equal(freeAt([]), 0)
+  const one = withTurn([], hers('One two three four.', 6000))
+  assert.equal(freeAt(one), 6000 + LEAD_MS + 3 * WORD_MS)
+  assert.equal(freeAt(withTurn(one, { who: 'you', words: 'Wait.', atMs: 6100, typed: true })), 0)
 })

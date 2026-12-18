@@ -21,7 +21,11 @@ interface Props {
 
 export function Progress({ edit, now, float, onExpand, children }: Props) {
   return (
-    <div className="vl-chip" role="status" data-edit={edit.kind} data-float={float}>
+    <div className="vl-chip" data-edit={edit.kind} data-float={float}>
+      {/* What is read out as her state changes: its words alone, not the button's name, the tag or the presses. */}
+      <span className="vl-sr" role="status" data-state-read>
+        {now.words}
+      </span>
       <button
         type="button"
         className="vl-state"

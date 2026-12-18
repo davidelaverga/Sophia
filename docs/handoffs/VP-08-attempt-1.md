@@ -389,3 +389,64 @@ Measured, frame width at rest and live by voice with one line of words: 1440 by 
 - A turn longer than one line makes the bar one line taller while it is on the stage.
 - Not held by a test: the breath around the current mark as an animation; the connecting line; the tip's place on a
   phone.
+
+## Review of the modes: ten findings fixed (18 December 2026)
+
+An independent review of `94cb0c3..cb4006b` found ten things. All ten are fixed in one commit. Everything stays
+simulated: the session is a recording, nothing is sent, no microphone is used.
+
+### What changed
+
+1. **Long text.** The turn on the stage is three lines at most, in either mode. A word with no break in it breaks
+   anywhere. A turn that is cut shows "The rest is in the conversation" under it, which opens the Conversation
+   card where the turn is whole. The box and the turns take the direction of their text (`dir="auto"`).
+2. **Turns that land close together.** What is read out is no longer the turn drawn but a list beside it
+   (`Heard` in `coop/Said.tsx`): each turn is added once, whole. So a line of hers that falls due in the same step
+   as a typed message is read out, then the message, and both are in the conversation in that order. A line of
+   hers (a recorded line, an answer to what was typed, her line about a version) never cuts the line she is still
+   saying: it waits for that line's last word (`freeAt` in `coop/talk.ts`). This is the same by voice and by text.
+3. **Closing a card.** The keyboard goes back to what opened the card only if it was inside the card. Esc while
+   typing leaves the keyboard in the box with what is in it.
+4. **Conversation card.** The recording's "You" lines say "You · simulated", as on the stage; typed ones say "You".
+   The note reads: "Lines marked simulated are the recording's. What you type is yours: it stays on this page and
+   is sent nowhere."
+5. **"B3 is ready".** Her line about a version is placed at the session time it lands, after anything said while
+   the version was being read.
+6. **Back to voice.** A word once shown stays shown: a line seen whole by text is whole by voice.
+7. **Controls on a narrower window.** The bar's two sides are equal and each keeps 245 px, which its controls need
+   at their widest; the focus between them gives way instead. Checked at 1024, 1100, 1180, 1280 and 1440 wide, by
+   voice, paused and by text, and at 390. The bar's most is 1156 px (1120 px before) so that the focus keeps its
+   600 px on a wide window. "Microphone not used" has a line of its own at every width.
+8. **Her activity element.** Its status region holds her state's words alone. The button, the Simulated word and
+   Compare / View are outside it.
+9. **A comment being placed.** While a session is live nothing on the design can be picked. The comment waits with
+   its element and its words, and is there again after End.
+10. **Conversation list.** Each turn has its own number, used as its key, and the card scrolls to the newest turn
+    by which turn it is, so it still does once the list is full (200 turns).
+
+### Tests
+
+Assertions the review called unable to fail are now real: what is read out is counted through a
+`MutationObserver` on the live bar (one entry for each turn added, and for any change inside what was read); a
+turn fading is recorded by the same observer instead of being looked for after it has gone; focus after Esc and
+the draft surviving a change of mode are asserted; "nothing is sent" also listens for every `fetch`, XHR, beacon,
+event source and web socket the page makes and compares both browser stores before and after; "no microphone"
+also counts permission queries, device listing, and any recorder, recogniser or audio context made.
+
+The fixture has one new switch, `edit-slow`: her version is read two seconds after it is asked for.
+
+### Deviations
+
+1. **The bar is 36 px wider on a wide window** (1156 px, was 1120 px), so that the controls fit beside a 600 px
+   focus without spilling.
+2. **Her line about a version, and her line as an edit starts, wait for her last word** like her other lines. The
+   review asked this of answers only.
+
+### Gaps
+
+- A turn already partly said that is hidden behind the Conversation card and shown again by voice goes on from the
+  clock, not from "whole".
+- Not checked with a screen reader: that one added list item is one announcement is the browser's contract, and
+  the test counts the items, not speech.
+- A long turn with a proposal waiting makes the bar tall on a phone (about half the screen).
+- Right-to-left text is marked `dir="auto"` and not otherwise tested.
