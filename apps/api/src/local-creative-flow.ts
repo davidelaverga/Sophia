@@ -14,6 +14,11 @@ const FINCH_NATIVE_PROFILE = {
   nativeInteractiveRevision: true,
 } as const satisfies Partial<AppDeps>
 
+const FINCH_PILOT_PROFILE = {
+  ...FINCH_NATIVE_PROFILE,
+  signedPrototypePilot: true,
+} as const
+
 const FINCH_PROFILE = {
   ...FINCH_NATIVE_PROFILE,
   syntheticSourceBoundWork: true,
@@ -21,7 +26,13 @@ const FINCH_PROFILE = {
   creativeFlowAskSimulation: true,
 } as const satisfies Partial<AppDeps>
 
-type LocalCreativeFlowProfile = typeof FINCH_PROFILE | typeof FINCH_NATIVE_PROFILE
+type LocalCreativeFlowProfile = typeof FINCH_PROFILE | typeof FINCH_NATIVE_PROFILE | typeof FINCH_PILOT_PROFILE
+
+const FINCH_MODES = new Map<string, LocalCreativeFlowProfile>([
+  ['finch-v1', FINCH_PROFILE],
+  ['finch-native-v1', FINCH_NATIVE_PROFILE],
+  ['finch-pilot-v1', FINCH_PILOT_PROFILE],
+])
 
 const HOSTING_MARKERS = [
   'RENDER',
@@ -177,7 +188,8 @@ export function localCreativeFlowFromEnv(env: Env, listen: Listen): LocalCreativ
   const read = (name: string) => env[name]?.trim() || undefined
   const mode = read('SOPHIA_LOCAL_CREATIVE_FLOW')
   if (!mode || mode === 'off') return undefined
-  if (mode !== 'finch-v1' && mode !== 'finch-native-v1') invalid('must be finch-v1, finch-native-v1, off or unset')
+  const profile = FINCH_MODES.get(mode)
+  if (!profile) invalid('must be finch-v1, finch-native-v1, finch-pilot-v1, off or unset')
 
   assertIsolatedEnvironment(env, read)
   if (!loopbackIp(listen.host) || !Number.isInteger(listen.port) || listen.port < 0 || listen.port > 65535)
@@ -189,7 +201,7 @@ export function localCreativeFlowFromEnv(env: Env, listen: Listen): LocalCreativ
   assertAuth(read)
   assertOrigins(read, listen)
   assertLocalLiveKit(read)
-  return mode === 'finch-native-v1' ? FINCH_NATIVE_PROFILE : FINCH_PROFILE
+  return profile
 }
 
 // The historical routine/trigger pins come from the 0193 fixed-assembly activation check.

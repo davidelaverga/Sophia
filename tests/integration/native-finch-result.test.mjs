@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createHash, createHmac, randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { createServer, request } from 'node:http'
@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { after, before, describe, test } from 'node:test'
 import { buildApp } from '../../apps/api/src/app.ts'
+import { stockRefuses, withStockServer } from '../../apps/api/src/stock-server.testing.ts'
 import { createActorVerifier } from '../../apps/api/src/auth.ts'
 import { managedExplorePreviewReader } from '../../apps/api/src/routes/managed-explore.ts'
 import { createPrototypePreviewContentHandler } from '../../apps/api/src/routes/prototype-preview-content.ts'
@@ -15,56 +16,30 @@ import { dispatchOnce } from '../../apps/worker/src/index.ts'
 import { createPool, markManagedExplorePreviewServed } from '../../packages/persistence/src/index.ts'
 import { createTestDatabase, registerRuntime, seedProject } from '../../packages/test-support/src/index.ts'
 import { RUNTIME_DIR, loadRuntimeUnit } from '../../scripts/lib/common.mjs'
-import { parseCordisYaml } from '../../scripts/lib/patch-lint.mjs'
-import { assertRecordedArtifacts, executorClosureDigest, homeLayout, installProfile } from '../../scripts/lib/profile.mjs'
-import { launchRuntime } from '../../scripts/lib/runtime.mjs'
+import { assertRecordedArtifacts, homeLayout, installProfile } from '../../scripts/lib/profile.mjs'
+import {
+  behaviorContract, digest, egressDigest, evidence, prepareLocalFinchAuthoring, readInput, revisionRole,
+  revisionRouteDigest, revisionRouteId, revisionSubmit, revisionToolDigest, role, route, routeDigest, sandboxDigest,
+  sha, submit, testVectors, toolDigest,
+} from '../support/local-finch-authoring.mjs'
 import { startMockLlm } from '../support/mock-llm.mjs'
 import { sessionEvents } from '../support/native-log.mjs'
 
-const skip = !process.env.SOPHIA_DISPOSABLE_DATABASE_URL && 'needs SOPHIA_DISPOSABLE_DATABASE_URL'
+const databaseUrl = process.env.SOPHIA_DISPOSABLE_DATABASE_URL
+const skip = !databaseUrl && 'needs SOPHIA_DISPOSABLE_DATABASE_URL'
 const unit = loadRuntimeUnit()
-const issuer = 'https://synthetic-installed-finch.invalid/auth/v1'
+const signedPilot = process.env.SOPHIA_TEST_SIGNED_FINCH_PILOT === '1'
+const issuer = signedPilot ? 'http://127.0.0.1:9982/auth/v1' : 'https://synthetic-installed-finch.invalid/auth/v1'
 const fixtureSecret = 'synthetic-installed-finch-actor-signing-key'
-const studioOrigin = 'https://finch-studio.invalid'
-const previewOrigin = 'https://finch-preview.invalid'
+const studioOrigin = signedPilot ? 'http://127.0.0.1:4173' : 'https://finch-studio.invalid'
+const previewOrigin = signedPilot ? 'https://localhost:4174' : 'https://finch-preview.invalid'
 const admin = randomUUID()
 const author = randomUUID()
-const role = 'sophia-native-interactive-v1'
-const routeId = 'native-interactive-v1'
-const readInput = 'interactive_read_input'
-const submit = 'interactive_submit_finch_b1'
-const route = {
-  provider: 'fixture-finch',
-  model: 'mock-model',
-  reasoningEffort: null,
-  maxTokens: 4096,
-  prices: { input: 1, cacheRead: 0, cacheWrite: 0, output: 2 },
-}
 const resultPath = '/v1/runtime/native-interactive/result'
 const revisionResultPath = '/v1/runtime/native-interactive/revision-result'
-const revisionRole = 'sophia-native-interactive-revision-v1'
-const revisionRouteId = 'native-interactive-revision-v1'
-const revisionSubmit = 'interactive_submit_finch_b2'
 const originalRevisionClosure = 'ea231db6c9821f0a704f2f3a4a48f4d3358d1fab3cd81a1a00b222c4ab68836d'
 const revisionMigrations = readdirSync('db/migrations').filter((name) => /^(0171|0172|0173|0174)_/.test(name)).sort()
-const sha = (text) => createHash('sha256').update(text, 'utf8').digest('hex')
-const digest = (text) => 'sha256:' + sha(text)
-const toolDigest = digest(['sophia.native-interactive-inputs.v1', readInput, submit].join('\n'))
-const revisionToolDigest = digest(['sophia.native-interactive-revision-inputs.v1', readInput, revisionSubmit].join('\n'))
 const legacyDigest = digest(['sophia.native-interactive-inputs.v1', readInput].join('\n'))
-const sandboxDigest = digest('fixture isolated cwd')
-const egressDigest = digest('fixture loopback model')
-const routeDigest = digest(JSON.stringify([
-  'sophia.native-interactive-route.v1', routeId, route.provider, route.model, null, route.maxTokens, 1, 0, 0, 2,
-]))
-const revisionRouteDigest = digest(JSON.stringify([
-  'sophia.native-interactive-route.v1', revisionRouteId, route.provider, route.model, null, route.maxTokens, 1, 0, 0, 2,
-]))
-const evidence = (name) => readFileSync(new URL(
-  '../../apps/api/src/fixtures/finch-explore-source/' + name + '.fixture', import.meta.url,
-), 'utf8')
-const behaviorContract = evidence('behavior-contract.json')
-const testVectors = evidence('test-vectors.json')
 const html = evidence('B1.html').replace('id="ack"', 'id="ack" data-component-id="vessel_response"')
 const revisionHtml = evidence('B2.html').replace('id="vessel-response"', 'id="vessel-response" data-component-id="vessel_response"')
 const lanternFeedback = 'Keep the approved role progression. Rename the shore queue to LANTERN-47.'
@@ -86,31 +61,6 @@ const authorized = (sub) => {
     sub, iss: issuer, aud: 'authenticated', role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 600,
   })
   return 'Bearer ' + body + '.' + createHmac('sha256', fixtureSecret).update(body).digest('base64url')
-}
-
-function overlay(baseURL, finch, revision) {
-  const rows = parseCordisYaml(readFileSync('packages/dsh-bundle/cordis.patch.yml', 'utf8'))
-  const bridge = rows.flatMap((row) => row.insert ?? []).find((row) => row.id === 'sophia-control-bridge').config
-  return JSON.stringify([
-    { id: 'llm-pi-ai', config: { providers: {
-      [route.provider]: {
-        api: 'openai-completions', apiKeyEnv: 'FIXTURE_FINCH_MODEL',
-        baseURL, models: [{ id: route.model, contextWindow: 32768, maxTokens: route.maxTokens, reasoningEfforts: false }],
-      },
-    } } },
-    { id: 'agent-default-model', config: { provider: route.provider, model: route.model } },
-    { id: 'sophia-control-bridge', config: {
-      ...bridge,
-      routes: { ...bridge.routes, [routeId]: route, ...(revision ? { [revisionRouteId]: route } : {}) },
-      ...(revision ? { interactiveRevision: {
-        executorDigestEnv: 'FIXTURE_FINCH_REVISION_CLOSURE', egressDigest, sandboxDigest,
-      } } : {}),
-      interactive: {
-        executorDigestEnv: 'FIXTURE_FINCH_CLOSURE', egressDigest, sandboxDigest,
-        ...(finch ? { finchB1: { toolDigest, behaviorContract, testVectors } } : {}),
-      },
-    } },
-  ])
 }
 
 async function until(read, label, timeout = 20_000) {
@@ -189,16 +139,26 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
   let upgraded
 
   before(async () => {
-    db = await createTestDatabase(undefined, { assembler: false, throughMigration: '0169' })
+    if (signedPilot) {
+      const database = new URL(databaseUrl)
+      assert.equal(database.hostname, '127.0.0.1', 'signed pilot test requires a disposable TCP loopback Postgres')
+      assert.ok(database.port && (!database.search || database.search === '?sslmode=disable'))
+    }
+    db = await createTestDatabase(undefined, {
+      assembler: false,
+      ...(signedPilot ? {} : { throughMigration: '0169' }),
+    })
     owner = createPool(db.ownerUrl)
     worker = createPool(db.workerUrl)
     apiPool = createPool(db.apiUrl)
-    app = buildApp({
-      pool: apiPool, verifyActor: createActorVerifier({ issuer, audience: 'authenticated', secret: fixtureSecret }),
-      nativeInteractive: true, nativeInteractiveRevision: revisionMigrations.some((name) => name.startsWith('0173_')),
-      managedExplorePreviewOrigin: previewOrigin, corsOrigins: [studioOrigin],
-    })
-    base = await app.listen({ host: '127.0.0.1', port: 0 })
+    if (!signedPilot) {
+      app = buildApp({
+        pool: apiPool, verifyActor: createActorVerifier({ issuer, audience: 'authenticated', secret: fixtureSecret }),
+        nativeInteractive: true, nativeInteractiveRevision: revisionMigrations.some((name) => name.startsWith('0173_')),
+        managedExplorePreviewOrigin: previewOrigin, corsOrigins: [studioOrigin],
+      })
+      base = await app.listen({ host: '127.0.0.1', port: 0 })
+    }
     scratch = mkdtempSync(join(tmpdir(), 'sophia-installed-finch-'))
     pristine = homeLayout(join(scratch, 'pristine'))
     assertRecordedArtifacts(unit, RUNTIME_DIR)
@@ -228,6 +188,9 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     })
     const body = await response.text()
     assert.equal(response.status, expected, body)
+    if (signedPilot && /\/(?:native-interactive-runs|explore|creative-flow-pilot)(?:\/|$)/.test(path) && expected < 400) {
+      assert.equal(response.headers.get('cache-control'), 'private, no-store')
+    }
     return body ? JSON.parse(body) : null
   }
 
@@ -293,12 +256,12 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
   }
 
   async function world(t, options = {}) {
-    if (!options.throughA89) await applyA90()
+    if (!signedPilot && !options.throughA89) await applyA90()
     const layout = homeLayout(join(scratch, 'case-' + counter++))
     cpSync(pristine.root, layout.root, { recursive: true, verbatimSymlinks: true })
     const llm = await startMockLlm()
     t.after(() => llm.close())
-    const { projectId } = await seedProject(db.ownerUrl, { admin, editors: [author] })
+    const projectId = options.projectId ?? (await seedProject(db.ownerUrl, { admin, editors: [author] })).projectId
     const { runtimeId, token } = await registerRuntime(db.ownerUrl, { projectId, admin, runtimeUnitId: unit.id })
     const project = '/api/v1/projects/' + projectId
     const sources = await briefFor(project, options)
@@ -310,12 +273,13 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
       [budget, projectId],
     )
     const enabled = options.finch !== false
-    const selected = overlay(llm.baseURL, enabled, options.revision)
-    const closure = (await executorClosureDigest({ unit, runtimeDir: RUNTIME_DIR, layout, overlays: [selected] })).digest
+    const proxy = await runtimeProxy(base, (...args) => options.control?.(w, ...args))
+    t.after(() => proxy.close())
+    const preparation = { layout, bridgeUrl: proxy.url, modelUrl: llm.baseURL }
+    const authoring = await prepareLocalFinchAuthoring({ ...preparation, finch: enabled, revision: Boolean(options.revision) })
+    const { closure } = authoring
     const legacyClosure = options.compareClosure || options.wrongPin
-      ? (await executorClosureDigest({
-          unit, runtimeDir: RUNTIME_DIR, layout, overlays: [overlay(llm.baseURL, false)],
-        })).digest
+      ? (await prepareLocalFinchAuthoring({ ...preparation, finch: false, revision: false })).closure
       : undefined
     // The identity-only DSH preset uses its resolved registry document as issued by the installed bundle.
     // Read the measured base from the deterministic policy and the document shape already pinned in the installer.
@@ -332,16 +296,10 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
         policy: { nativeTools: [readInput, revisionSubmit], goalContinuation: false, rawHostShell: false },
       })),
     }
-    const proxy = await runtimeProxy(base, (...args) => options.control?.(w, ...args))
-    t.after(() => proxy.close())
-    const runtime = launchRuntime({
-      unit, runtimeDir: RUNTIME_DIR, layout, bridge: { url: proxy.url, token },
-      overlays: [selected],
-      extraEnv: {
-        FIXTURE_FINCH_CLOSURE: options.wrongPin ? legacyClosure : closure,
-        FIXTURE_FINCH_MODEL: 'synthetic',
-        ...(options.revision ? { FIXTURE_FINCH_REVISION_CLOSURE: options.revisionClosure ?? closure } : {}),
-      },
+    await options.beforeLaunch?.(w)
+    const runtime = authoring.launch(token, {
+      rootPin: options.wrongPin ? legacyClosure : closure,
+      revisionPin: options.revisionClosure ?? closure,
     })
     t.after(() => runtime.stop())
     try {
@@ -416,10 +374,24 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     const entry = await handle(new Request(permit.url, { method: 'HEAD', headers: { origin: studioOrigin } }))
     assert.equal(entry.status, 200)
     assert.equal(entry.headers.get('x-sophia-preview-entry-sha256'), entrySha256)
+    const served = () => sql(
+      `SELECT actor_id, version_id, manifest_sha256, entry_sha256, served_at IS NOT NULL AS served
+       FROM sophia.managed_explore_preview_permits WHERE token_sha256=$1`,
+      [sha(new URL(permit.url).pathname.split('/')[3])],
+    )
+    if (signedPilot) assert.deepEqual(await served(), [{
+      actor_id: author, version_id: permit.versionId, manifest_sha256: permit.manifestSha256,
+      entry_sha256: entrySha256, served: false,
+    }])
     const frame = await handle(frameRequest(permit.url))
     assert.equal(frame.status, 200)
+    assert.deepEqual(frame.headers.get('cache-control')?.split(',').map((token) => token.trim()).sort(), ['no-store', 'private'])
     assert.match(frame.headers.get('content-security-policy'), /connect-src 'none'.*sandbox allow-scripts$/u)
     assert.match(await frame.text(), /data-component-id="vessel_response"/u)
+    if (signedPilot) assert.deepEqual(await served(), [{
+      actor_id: author, version_id: permit.versionId, manifest_sha256: permit.manifestSha256,
+      entry_sha256: entrySha256, served: true,
+    }])
   }
 
   async function saveRevisionFeedback(w, result, text) {
@@ -448,7 +420,7 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     }
   }
 
-  async function admitRevision(w, root, b1, feedback, version) {
+  async function prepareRevision(w, root, b1, feedback, version, { expiresAfter, grantId } = {}) {
     const { missionRevision, decisionId, decisionRevision } = root.brief
     const target = {
       feedbackId: feedback.id, expectedLineageRevision: 1, missionRevision, decisionId, decisionRevision,
@@ -460,23 +432,29 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     const payload = { ...target, bindingSha256 }
     const parentFiles = Object.values(binding.parent.files)
     const sourceIds = [...binding.brief.sources, ...parentFiles].map(({ sourceId }) => sourceId)
-    const grantId = await qualify(w, {
-      grantTool: revisionToolDigest, grantPreset: w.revisionPreset, pricedRoute: revisionRouteDigest, sourceIds,
-    })
-    await owner.query(
-      `INSERT INTO sophia.native_interactive_revision_releases(project_id,grant_id,binding_sha256,feedback_id,release_evidence_ref)
-       VALUES($1,$2,$3,$4,'fixture:b2-feedback:'||($4::uuid)::text)`,
-      [w.projectId, grantId, bindingSha256, feedback.id],
-    )
+    if (!grantId) {
+      grantId = await qualify(w, {
+        grantTool: revisionToolDigest, grantPreset: w.revisionPreset, pricedRoute: revisionRouteDigest, sourceIds, expiresAfter,
+      })
+      await owner.query(
+        `INSERT INTO sophia.native_interactive_revision_releases(project_id,grant_id,binding_sha256,feedback_id,release_evidence_ref)
+         VALUES($1,$2,$3,$4,'fixture:b2-feedback:'||($2::uuid)::text)`,
+        [w.projectId, grantId, bindingSha256, feedback.id],
+      )
+    }
     const quote = await send(version + '/revision-quote', { payload })
     assert.equal(quote.state, 'ready', JSON.stringify(quote))
     assert.equal(quote.resource.grantId, grantId)
     assert.equal(quote.resource.toolDigest, revisionToolDigest)
     const key = randomUUID()
     const body = { ...payload, grantId, termsId: quote.termsId }
-    const start = () => send(version + '/revisions', { payload: body, key, expected: 202 })
+    return { body, binding, start: (expected = 202) => send(version + '/revisions', { payload: body, key, expected }) }
+  }
+
+  async function admitRevision(w, root, b1, feedback, version, options) {
+    const { body, binding, start } = await prepareRevision(w, root, b1, feedback, version, options)
     const receipt = await start()
-    assert.equal(receipt.bindingSha256, bindingSha256)
+    assert.equal(receipt.bindingSha256, body.bindingSha256)
     assert.notEqual(receipt.attemptId, root.attemptId)
     return { receipt, binding, start }
   }
@@ -519,7 +497,7 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
     assert.equal(result.accounting.state, 'unverified')
     assert.ok(Number(result.accounting.heldUsd) > 0)
 
-    const requests = w.proxy.trace.filter(({ path }) => path === revisionResultPath)
+    const requests = w.proxy.trace.filter(({ path, payload }) => path === revisionResultPath && payload.attemptId === attemptId)
     assert.equal(requests.length, 2)
     assert.deepEqual(requests[0].bytes, requests[1].bytes)
     assert.deepEqual(requests.map(({ status }) => status), [200, 200])
@@ -632,14 +610,11 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
       assert.deepEqual(await send(packPath + '/files/' + file.sourceId), { file, text })
     }
     const authoredPath = packPath + '/files/' + source.sourceId
-    await send(authoredPath, { actor: admin, expected: 404 })
+    await send(authoredPath, { actor: admin, expected: signedPilot ? 403 : 404 })
     const permit = await send(version + '/preview-permits', { payload: { manifestSha256, entrySha256 } })
     const token = new URL(permit.url).pathname.split('/')[3]
     await send(authoredPath, { authorization: 'Bearer ' + token, expected: 401 })
-    const rendered = await previewContent()(frameRequest(permit.url))
-    assert.equal(rendered.status, 200)
-    assert.match(rendered.headers.get('content-security-policy'), /connect-src 'none'.*sandbox allow-scripts$/u)
-    assert.match(await rendered.text(), /data-component-id="vessel_response"/u)
+    await checkPreview(permit, entrySha256)
     const executable = process.env.SOPHIA_TEST_FINCH_BROWSER
     if (executable) {
       const { exerciseNativeFinchPreview } = await import('../../apps/studio/e2e-managed-explore/native-finch-preview.ts')
@@ -661,6 +636,160 @@ describe('installed native Finch B1 crossing (signed API, restricted PostgreSQL,
       producer: manifest.producer, versionId, source: source.sha256, rendition: rendition.sha256,
       manifestSha256, packageSha256: pack.sha256, toolSeq: toolResults[0].seq, terminalSeq: ends[0].seq,
     }))
+  }
+
+  if (signedPilot) {
+    test('stock signed local pilot authors and retains an exact root and child with scoped retries and Stop', async (t) => {
+      const { projectId } = await seedProject(db.ownerUrl, { title: 'Fictional Finch', admin, editors: [author] })
+      await sql("SELECT sophia.set_conversation_settings($1,'enabled','Fictional Finch Work')", [projectId])
+      const env = {
+        NODE_ENV: 'test',
+        SOPHIA_API_DATABASE_URL: db.apiUrl,
+        SUPABASE_JWT_ISSUER: issuer,
+        SUPABASE_JWT_SECRET: fixtureSecret,
+        STUDIO_ORIGINS: studioOrigin,
+        SOPHIA_CONVERSATIONS: 'on',
+        SOPHIA_CONVERSATION_INPUT_ADDRESSING: 'on',
+        SOPHIA_MANAGED_EXPLORE_PREVIEW_ORIGIN: previewOrigin,
+      }
+      let conversationId
+      await withStockServer(env, async (origin) => {
+        base = origin
+        const work = await send('/api/v1/projects/' + projectId + '/conversations', { expected: 202, payload: {
+          title: 'Fictional Finch Work', text: 'Design the weekly energy exception simulation.', askSophia: false,
+        } })
+        conversationId = work.conversation.id
+      })
+      const local = { ...env, SOPHIA_LOCAL_CREATIVE_FLOW: 'finch-pilot-v1' }
+      const scoped = {
+        ...local,
+        SOPHIA_CREATIVE_FLOW_PILOT_ACTOR_ID: author,
+        SOPHIA_CREATIVE_FLOW_PILOT_PROJECT_ID: projectId,
+        SOPHIA_CREATIVE_FLOW_PILOT_CONVERSATION_ID: conversationId,
+      }
+      await stockRefuses(local, /requires the signed Creative Flow pilot scope/)
+      await stockRefuses({ ...scoped, NODE_ENV: 'production' }, /requires a local development or test process/)
+      await stockRefuses({ ...scoped, SOPHIA_CREATIVE_FLOW_LIVE_PROTOTYPE: 'on' }, /prototype_host_unqualified/)
+      await withStockServer(scoped, async (origin) => {
+        base = origin
+        assert.equal((await fetch(base + '/ready')).status, 200)
+        const workScope = '/api/v1/projects/' + projectId + '/creative-flow-pilot'
+        assert.deepEqual(await send(workScope), { actorId: author, projectId, conversationId })
+        const other = await seedProject(db.ownerUrl, { title: 'Fictional sibling', admin: author })
+        let stopReceipt
+        const dropped = new Set()
+        const fixture = {
+          revisionHtml,
+          parentHtml: html,
+          briefHint: 'Synthetic Brief input: priority is readable onboard workflow.',
+          otherFeedback: lanternFeedback,
+        }
+        const w = await world(t, {
+          projectId,
+          revision: true,
+          briefHint: fixture.briefHint,
+          beforeLaunch: async (target) => {
+            const grantId = await qualify(target)
+            assert.equal((await quote(target)).state, 'unavailable')
+            await sql('UPDATE sophia.native_interactive_grants SET revoked_at=clock_timestamp() WHERE id=$1', [grantId])
+            assert.equal(target.llm.requests.length, 0)
+          },
+          control: async (target, entry, _send, trace) => {
+            if ([resultPath, revisionResultPath].includes(entry.path) && entry.payload.attemptId === stopReceipt?.attemptId) {
+              if (trace.filter(({ path, payload }) => path === entry.path && payload.attemptId === stopReceipt.attemptId).length === 1) {
+                await send(target.project + '/commands', { expected: 202, payload: {
+                  kind: 'stop', goalId: stopReceipt.goalId, expectedGoalRevision: 1, expectedAuthorityEpoch: 1,
+                  bodySourceId: null,
+                } })
+              }
+              return
+            }
+            if ([resultPath, revisionResultPath].includes(entry.path) && !dropped.has(entry.path)) {
+              dropped.add(entry.path)
+              return 'drop-ack'
+            }
+          },
+        })
+        async function stopAndCheck(path) {
+          const stopped = await run(w, { receipt: stopReceipt })
+          assert.notEqual(stopped.stage, 'draft_ready')
+          const late = w.proxy.trace.filter((entry) => entry.path === path && entry.payload.attemptId === stopReceipt.attemptId)
+          assert.ok(late.length > 0)
+          for (const entry of late) {
+            await until(() => entry.status, 'late stopped result refused')
+            assert.equal(entry.status, 409)
+          }
+          await dispatchOnce(worker, { workerId: 'native-finch-stop', batchSize: 50 })
+          await until(async () => (await sql(
+            "SELECT state='cancelled' AS stopped FROM sophia.jobs WHERE id=$1", [stopReceipt.taskId],
+          ))[0].stopped, 'stopped task settled')
+        }
+
+        const noGrant = await quote(w)
+        assert.notEqual(noGrant.state, 'ready')
+        const expired = await qualify(w, { expiresAfter: -1 })
+        assert.equal((await quote(w)).state, 'unavailable')
+        await send(w.path, { expected: 409, payload: {
+          missionRevision: w.brief.revision, decisionRevision: w.decision.decisionRevision,
+          decisionId: w.decision.decisionId, grantId: expired, termsId: sha('unavailable terms'),
+        } })
+        await sql('UPDATE sophia.native_interactive_grants SET revoked_at=clock_timestamp() WHERE id=$1', [expired])
+        const root = await admit(w)
+        await send(w.path, { payload: { ...root.payload, grantId: randomUUID() }, expected: 409 })
+        await send(w.path, { actor: admin, payload: root.payload, expected: 403 })
+        await send(w.path.replace(projectId, other.projectId), { payload: root.payload, expected: 403 })
+        assert.equal(w.llm.requests.length, 0)
+        script(w)
+        const created = await run(w, root)
+        assert.equal(created.stage, 'draft_ready')
+        await verifyResult(t, w, root, created)
+        assert.deepEqual(await send(w.path, { payload: root.payload, key: root.key, expected: 202 }), root.receipt)
+        const rootResults = w.proxy.trace.filter(({ path }) => path === resultPath)
+        assert.deepEqual(rootResults.map(({ status }) => status), [200, 200])
+        assert.deepEqual(rootResults[0].bytes, rootResults[1].bytes)
+        assert.deepEqual(rootResults[0].reply, rootResults[1].reply)
+
+        const { feedback, version } = await saveRevisionFeedback(w, created.result, JSON.parse(behaviorContract).revisionRequest)
+        const modelStart = w.llm.requests.length
+        const short = await prepareRevision(w, root.receipt, created.result, feedback, version, { expiresAfter: 5 })
+        await until(async () => (await sql(
+          'SELECT expires_at<=clock_timestamp() AS expired FROM sophia.native_interactive_grants WHERE id=$1', [short.body.grantId],
+        ))[0].expired, 'revision permission expired')
+        await short.start(409)
+        assert.equal(w.llm.requests.length, modelStart)
+        await sql('UPDATE sophia.native_interactive_grants SET revoked_at=clock_timestamp() WHERE id=$1', [short.body.grantId])
+
+        const prepared = await prepareRevision(w, root.receipt, created.result, feedback, version)
+        await send(version + '/revisions', { actor: admin, payload: prepared.body, expected: 403 })
+        await send(version.replace(projectId, other.projectId) + '/revisions', { payload: prepared.body, expected: 403 })
+        await send(version + '/revisions', { payload: { ...prepared.body, grantId: randomUUID() }, expected: 409 })
+        assert.equal(w.llm.requests.length, modelStart)
+        const revisionStep = revisionSubmission(revisionHtml, 'Require the chief engineer to explain before enabling shore assignment.')
+        stopReceipt = await prepared.start()
+        scriptRevision(w, prepared.binding, revisionStep)
+        await stopAndCheck(revisionResultPath)
+        assert.equal((await send(w.project + '/explore/sessions/' + created.result.sessionId)).versions.length, 1)
+        const child = await admitRevision(w, root.receipt, created.result, feedback, version, { grantId: prepared.body.grantId })
+        const childModelStart = w.llm.requests.length
+        scriptRevision(w, child.binding, revisionStep)
+        const revised = await run(w, child)
+        assert.equal(revised.stage, 'draft_ready')
+        await verifyRevision(t, w, created.result, feedback, child.receipt, revised, childModelStart, fixture)
+        assert.deepEqual(await child.start(), child.receipt)
+        assert.equal((await dispatchOnce(worker, { workerId: 'native-finch-exact-replay', batchSize: 50 }))
+          .outcomes.filter(({ result }) => result === 'enqueued').length, 0)
+        assert.equal(w.llm.requests.length, childModelStart + 4)
+
+        const next = await quote(w)
+        assert.equal(next.state, 'ready')
+        stopReceipt = await send(w.path, { payload: confirm(next), expected: 202 })
+        script(w)
+        await stopAndCheck(resultPath)
+        const versions = await sql('SELECT count(*)::int AS count FROM sophia.managed_explore_versions WHERE project_id=$1', [projectId])
+        assert.deepEqual(versions, [{ count: 2 }])
+      })
+    })
+    return
   }
 
   test('preserves the original A89 quote, admission key and installed read-only behavior through 0170', async (t) => {
