@@ -1,0 +1,53 @@
+{
+  "id": "A113",
+  "goal": "S1-06",
+  "title": "Image request: exact region, size, aspect ratio and background",
+  "why": [
+    "Davide decided on 18 Dec 2026 that any design, coded or generated, is edited by selecting an exact area and asking Sophia. For an image that area is a mask over the selected original.",
+    "Nano Banana 3, the default Google image model, takes an explicit size, aspect ratio and background (transparent for cut-outs); a job records what was asked so differences stay explainable.",
+    "All four fields are optional, so a request valid before stays valid and means the same: the provider's defaults."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/ImageRequest/properties/aspectRatio",
+      "value": {
+        "type": "string",
+        "enum": ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"],
+        "description": "The output's aspect ratio. Absent: the model chooses (for an edit, usually the original's)."
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ImageRequest/properties/imageSize",
+      "value": {
+        "type": "string",
+        "enum": ["1K", "2K", "4K"],
+        "description": "The output's resolution class. Absent: 1K. Larger sizes cost more per image."
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ImageRequest/properties/background",
+      "value": {
+        "type": "string",
+        "enum": ["auto", "opaque", "transparent"],
+        "description": "Whether the output may have a transparent background. Absent: auto."
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ImageRequest/properties/region",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "An edit of one exact area: only with operation edit. baseAssetId is the image being edited and maskAssetId a PNG of the same pixel size marking the area. The result is a new candidate; the original is kept, and pixels outside the area are not guaranteed unchanged.",
+        "properties": {
+          "baseAssetId": { "type": "string", "format": "uuid" },
+          "maskAssetId": { "type": "string", "format": "uuid" }
+        },
+        "required": ["baseAssetId", "maskAssetId"]
+      }
+    }
+  ]
+}
