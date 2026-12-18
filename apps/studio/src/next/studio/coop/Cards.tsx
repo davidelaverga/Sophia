@@ -61,8 +61,8 @@ export function TalkCard({ turns, onClose, back, children }: TalkProps) {
       <div className="vl-scroll" role="log" aria-label="The conversation so far" ref={list}>
         {turns.length === 0 && <p className="vt-note">Nothing has been said yet.</p>}
         <ol className="vl-turns">
-          {turns.map((turn) => (
-            <li key={`${String(turn.atMs)} ${turn.who}`} className="vl-said-turn" data-who={turn.who}>
+          {turns.map((turn, at) => (
+            <li key={`${String(at)} ${String(turn.atMs)} ${turn.who}`} className="vl-said-turn" data-who={turn.who}>
               <span className="vl-who">
                 {WHO[turn.who]} · {stamp(turn.atMs)}
               </span>

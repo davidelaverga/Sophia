@@ -158,4 +158,9 @@ export const COOP = {
     { at: 24_000, kind: 'ready', words: 'B3 is ready when you want it. Nothing changed on your screen.' },
     { at: 74_000, kind: 'say', words: 'Still here. Anything else on this version?' },
   ],
+  /** What the recording answers to typed messages, in order. It does not read them, and says so. */
+  replies: [
+    'I have that. This session is a recording, so I am not acting on what you type yet.',
+    'Noted. Pin it on the design if you want it kept as a comment.',
+  ],
 } as const

@@ -23,7 +23,16 @@ export const MIC_SHORT = 'Microphone not used'
 export const LISTENING = 'Sophia is listening.'
 export const TALK_SHOW = 'Show the conversation'
 export const TALK_HIDE = 'Hide the conversation'
-export const TALK_OPEN = 'The conversation is open beside the design.'
+export const TALK_OPEN = 'The conversation is open.'
+/** The two modes of a live session: how to leave each, and what the text box says of itself. */
+export const TYPE_INSTEAD = 'Type instead'
+export const TO_VOICE = 'Activate voice mode'
+export const VOICE_TIP = 'Click to activate voice mode'
+export const MESSAGE = 'Message Sophia'
+export const TYPED_NOTE = 'Simulated: your message stays on this page'
+export const SEND = 'Send'
+/** What the recording says to a typed message once it has no recorded answer left. */
+export const REPLY_NONE = 'This recording has no more answers. In a real session I would reply to what you type.'
 export const ACTIVITY_SHOW = 'Show Sophia’s activity'
 export const PROPOSAL_NOTE = 'Sophia proposes this pin. It is not pinned until you confirm.'
 export const COOP_GONE =

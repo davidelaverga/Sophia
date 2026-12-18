@@ -9,6 +9,8 @@ export interface Turn {
   readonly words: string
   /** The session's live time when it was said. */
   readonly atMs: number
+  /** The person typed it on this page: it is theirs, not the recording's. */
+  readonly typed?: true
 }
 
 export interface Step {
@@ -22,10 +24,14 @@ export const KEPT_MOST = 200
 
 const kept = <T>(list: readonly T[], item: T): T[] => [...list, item].slice(-KEPT_MOST)
 
-/** The talk with one more turn. The same words said twice in a row by the same voice are one turn. */
+/**
+ * The talk with one more turn. The same words said twice in a row by the same voice are one turn, in the recording:
+ * what the person types twice they said twice.
+ */
 export function withTurn(turns: readonly Turn[], turn: Turn): readonly Turn[] {
   const last = turns.at(-1)
-  return last && last.who === turn.who && last.words === turn.words ? turns : kept(turns, turn)
+  const again = last && !turn.typed && last.who === turn.who && last.words === turn.words
+  return again ? turns : kept(turns, turn)
 }
 
 export const withStep = (steps: readonly Step[], step: Step): readonly Step[] => kept(steps, step)

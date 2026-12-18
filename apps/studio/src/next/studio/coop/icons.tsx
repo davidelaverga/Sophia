@@ -30,3 +30,22 @@ export function CollapseSign() {
     </svg>
   )
 }
+
+/** A keyboard: type instead of speaking. */
+export function KeysSign() {
+  return (
+    <svg {...SIGN}>
+      <rect x="2.5" y="6" width="19" height="12" rx="2.5" />
+      <path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8" />
+    </svg>
+  )
+}
+
+/** An arrow up: send what is in the box. */
+export function SendSign() {
+  return (
+    <svg {...SIGN}>
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </svg>
+  )
+}

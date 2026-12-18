@@ -267,3 +267,76 @@ no microphone is asked for, no call is joined, nothing is written by the recordi
   frame gives it that height.
 - Not held by a test: the turn of the ring itself (only its mode and that it is still under reduced motion); the
   conversation card's scroll to the newest turn; the cap of 200 kept turns in the page (unit test only).
+
+## Voice mode and text mode (18 December 2026)
+
+After the comment on the live stage: by voice the orb takes the focus and the text box is gone, her words stream in
+under the orb and fade when the next stream comes, with an icon to the whole conversation; by text the box takes the
+focus and the orb stays small at its side, saying "Click to activate voice mode" on hover.
+
+### What changed
+
+- **Two modes of one session** (`coop/mode.ts`, `use-coop.ts`). `mode` is `voice` or `text`, starts as `voice` at
+  every Start, and is only how the bar is drawn: changing it does not touch the session, its clock, the talk, the
+  pins, her proposal or her work. `data-mode` on the bar says which is on.
+- **Voice** (`coop/Focus.tsx`, `coop/Said.tsx`). The bar's centre is her light at 72 px (48 px before; 48 px on a
+  phone), standing 12 px out of the bar over the gap under the design and never on the design, with the rings of
+  listening, speaking, thinking and working around it as before. There is no text box. Under the light is the one
+  turn: her line comes in word by word on the session's clock (250 ms of quiet, then a word every 120 ms), so a pause
+  stops it mid-line. The whole line is in the page from its first word and only its unseen words are transparent, so
+  the polite live region reads the turn once, when it changes, never word by word. When the next turn begins the one
+  before fades out over the same lines and is removed; at rest exactly one is there. What the person says in the
+  recording shows in the same place, whole, labelled "You · simulated".
+- **Text** (`coop/Type.tsx`). The box "Message Sophia" stands where the light was and takes the keyboard on entering.
+  Her light is 40 px at its start, a button named "Activate voice mode" whose tip "Click to activate voice mode"
+  shows on hover and on keyboard focus (`aria-describedby`); click, Enter or Space goes back to voice. Above the box
+  is only the last turn, whole. Enter sends, Shift+Enter is a new line, nothing typed sends nothing, and a message
+  holds 4,000 characters as on Home. What is in the box is kept across a change of mode.
+- **A typed message** becomes the person's turn on this page ("You", not "simulated": it is theirs) and the recording
+  answers 900 ms of live time later with its next recorded answer (`replies` in the fixture), then with one line
+  saying it has no more. No request is made and nothing is written; the note under the box says "Simulated: your
+  message stays on this page". Typing is speaking: it breaks the quiet, and a paused session goes on.
+- **The controls** are one quiet group at the bar's end in both modes: "Type instead" (voice only, an icon with its
+  name as a tip), the icon that opens the whole conversation beside the design, Pause or Resume, End. What the session
+  is stays at the bar's start: its state line, Simulated, the time, "Microphone not used".
+- **Focus.** Start puts the keyboard on the state line, as before. To text: the box. To voice: "Type instead". Esc
+  closes an open card and does nothing else in either mode.
+- **Reduced motion.** Her line is there whole as the turn begins, no turn fades out over another, no ring moves and
+  no word has a transition.
+- **Phone.** By voice: the light centred, her words under it, then one row with the session's state and the four
+  controls. By text: the box across the bar with the small light at its start and Send at its end.
+
+### Simulated
+
+All of it. No voice model runs, no microphone is asked for, no call is joined. A typed message goes nowhere, and the
+answers to it are recorded lines that do not read what was typed (the first says so). No price is on screen.
+
+### Deviations
+
+1. **The recording's answer to a typed message is not "its next scripted line".** The script's lines are tied to
+   moments of the session (the proposal at 6 s, the edit at 12 s); pulling the next one forward on a typed message
+   would say "Pin it here?" with no proposal, or skip the edit. The recording has a separate short list of answers
+   for typed messages instead.
+2. **The conversation icon is with the controls, not beside the words.** Beside the words it made the words' row
+   taller and pushed them off the light's centre; with the controls it is in the same place in both modes.
+   "Type instead" comes before it so that nothing moves under the pointer when the mode changes.
+3. **In focus the design is a little smaller than it was beside the column on a short screen** (about 93% of its
+   width at 1280 by 800), because a light that is the focus with words under it needs about 30 px more than a
+   one-line bar, and the light is not allowed to lie on the design. The e2e check that asked for "no smaller" now asks
+   for nine tenths and that her light is under the frame. With a proposal waiting, and in text mode, the bar is
+   taller still (deviation 2 of the section above).
+4. **The length cap is the box's own `maxlength`** (4,000): a longer paste is cut by the browser, without the "over
+   by" line Home's composer shows.
+5. `TALK_OPEN` now reads "The conversation is open." (it is over the bar, not beside the design, on a phone), and on
+   a phone the bar does not say it at all: the sheet is right above.
+
+### Gaps
+
+- The streaming is word by word on a 250 ms clock step, so two or three words arrive per step; a real transcript
+  would come at the pace of her voice (BACKEND_REQUESTS.md, request 8).
+- On a phone, text mode with a proposal waiting is the tallest the bar gets (about 330 px) and lies over the lower
+  half of the frame until the proposal is answered.
+- The tips do not close on Esc while the pointer stays over the control.
+- A recorded answer to a typed message that was due when a session ended is not said in the next session.
+- Not held by a test: the fade of the previous turn as an animation (only that it is gone at rest and absent under
+  reduced motion); that the draft in the box survives a change of mode.

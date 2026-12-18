@@ -9,7 +9,17 @@ import { readTerms, type Terms } from './session.ts'
 export interface Coop {
   terms: Terms
   script: readonly Beat[]
+  /** SIMULATED. What the recording answers to typed messages, in order: it does not read them. */
+  replies: readonly string[]
 }
+
+const REPLIES_MOST = 20
+const readReplies = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value
+        .filter((r): r is string => typeof r === 'string' && r.trim() !== '' && r.length <= 300)
+        .slice(0, REPLIES_MOST)
+    : []
 
 const esc = encodeURIComponent
 const notServed = (error: unknown) => error instanceof ApiError && (error.status === 404 || error.status === 405)
@@ -17,7 +27,8 @@ const notServed = (error: unknown) => error instanceof ApiError && (error.status
 function readCoop(value: unknown): Coop {
   const terms = readTerms(typeof value === 'object' && value !== null ? Reflect.get(value, 'terms') : null)
   if (!terms) throw new ApiError(0, 'invalid_response', 'Not a cooperation session', 'never')
-  return { terms, script: readScript(Reflect.get(Object(value), 'script')) }
+  const get = (key: string): unknown => Reflect.get(Object(value), key)
+  return { terms, script: readScript(get('script')), replies: readReplies(get('replies')) }
 }
 
 /** The recorded session for this design, or null where none is served (every deployment today). */

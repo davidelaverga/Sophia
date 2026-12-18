@@ -173,7 +173,7 @@ function cooperation(fx: ReadonlySet<string>): Response {
   if (fx.has('coop-off')) return missing()
   if (fx.has('coop-fail')) return json({ code: 'dependency_unavailable', message: 'Not now', retry: 'never' }, 503)
   const terms = fx.has('coop-short') ? { ...COOP.terms, budgetMs: 30_000 } : COOP.terms
-  return json({ terms, script: COOP.script })
+  return json({ terms, script: COOP.script, replies: COOP.replies })
 }
 
 /**

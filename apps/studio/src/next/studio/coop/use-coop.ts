@@ -6,12 +6,13 @@ import { useEffect, useRef, useState } from 'react'
 import type { ExploreVersion } from '../../../api/managed-explore.ts'
 import type { Pin } from '../pins.ts'
 import { loopKey, type Loop, type LoopScope } from '../source.ts'
+import { FIRST, REPLY_MS, replyTo, typedWords, type Mode } from './mode.ts'
 import { proposed, type Proposal } from './proposal.ts'
 import { advance, editingWords, leftOf, type Beat } from './script.ts'
 import * as S from './session.ts'
 import { lastTurn, withStep, withTurn, type Step, type Turn } from './talk.ts'
 import { readCoopEdit, readCoopSession, type Coop } from './source.ts'
-import type { Edit } from './words.ts'
+import { REPLY_NONE, type Edit } from './words.ts'
 
 const STEP_MS = 250
 /** A clock that only goes forward: the wall's can be set, and a jump would be counted as live time. */
@@ -79,7 +80,8 @@ function useBeats(scope: LoopScope, around: Around) {
   const [turns, setTurns] = useState<readonly Turn[]>([])
   const [steps, setSteps] = useState<readonly Step[]>([])
   const [proposal, setProposal] = useState<Proposal | null>(null)
-  const say = (who: Turn['who'], words: string, atMs: number) => setTurns((t) => withTurn(t, { who, words, atMs }))
+  const say = (who: Turn['who'], words: string, atMs: number, typed = false) =>
+    setTurns((t) => withTurn(t, typed ? { who, words, atMs, typed } : { who, words, atMs }))
   const editing = useEdit(scope)
   const now = useRef({ around, editing })
   now.current = { around, editing }
@@ -111,7 +113,7 @@ function useBeats(scope: LoopScope, around: Around) {
       })
     }
   }
-  return { turns, setTurns, steps, proposal, setProposal, editing, run }
+  return { turns, setTurns, steps, proposal, setProposal, editing, run, say }
 }
 
 /**
@@ -125,6 +127,8 @@ function useClock(coop: Coop | null, served: boolean, beats: ReturnType<typeof u
   // The moment time was last counted to, and how much of the recording earlier sessions played.
   const last = useRef(0)
   const played = useRef(0)
+  // What the recording answers to typed messages, as beats of the session under way.
+  const answers = useRef<Beat[]>([])
   const put = (next: S.Session) => {
     now.current.session = next
     setSession(next)
@@ -141,7 +145,8 @@ function useClock(coop: Coop | null, served: boolean, beats: ReturnType<typeof u
     const dt = t - last.current
     last.current = t
     if (at.session.phase !== 'live' || !at.coop) return at.session
-    const moved = advance(at.session, dt, at.coop.terms, leftOf(at.coop.script, played.current))
+    const script = [...leftOf(at.coop.script, played.current), ...answers.current].toSorted((a, b) => a.at - b.at)
+    const moved = advance(at.session, dt, at.coop.terms, script)
     put(moved.session)
     moved.beats.forEach(at.beats.run)
     if (moved.session.phase === 'ended') close(moved.session)
@@ -168,7 +173,33 @@ function useClock(coop: Coop | null, served: boolean, beats: ReturnType<typeof u
   useEffect(() => {
     if (lost) move(S.gone)
   }, [lost])
-  return { session, move }
+  /** A line the recording says `afterMs` from now, in answer to what was typed. A new session has none waiting. */
+  const answer = (words: string, afterMs: number) => {
+    answers.current.push({ at: now.current.session.liveMs + afterMs, kind: 'say', words })
+  }
+  const fresh = () => {
+    answers.current = []
+  }
+  return { session, move, answer, fresh, at: () => now.current.session }
+}
+
+/**
+ * Typing to her (SIMULATED): the words become the person's turn on this page and nowhere else, and the recording
+ * answers with its next recorded answer. Typing is speaking, so it breaks the quiet and a paused session goes on.
+ */
+function useTyping(coop: Coop | null, beats: ReturnType<typeof useBeats>, clock: ReturnType<typeof useClock>) {
+  const sent = useRef(0)
+  return (raw: string): boolean => {
+    const words = typedWords(raw)
+    if (words === null || !coop || !S.under(clock.at())) return false
+    clock.move((s) => S.heard(S.resume(s)), true)
+    const at = clock.at()
+    if (at.phase !== 'live') return false
+    beats.say('you', words, at.liveMs, true)
+    clock.answer(replyTo(coop.replies, sent.current, REPLY_NONE), REPLY_MS)
+    sent.current += 1
+    return true
+  }
 }
 
 export function useCoop(scope: LoopScope, around: Around) {
@@ -180,8 +211,17 @@ export function useCoop(scope: LoopScope, around: Around) {
   })
   const coop = read.data ?? null
   const beats = useBeats(scope, around)
-  const { session, move } = useClock(coop, read.isPending || coop !== null, beats)
+  const clock = useClock(coop, read.isPending || coop !== null, beats)
+  const { session, move } = clock
+  const [mode, setMode] = useState<Mode>(FIRST)
+  const type = useTyping(coop, beats, clock)
   return {
+    /** How the live session is drawn, by voice or by text: changing it changes nothing of the session. */
+    mode,
+    toVoice: () => setMode('voice'),
+    toText: () => setMode('text'),
+    /** Sends what was typed to this page's talk: true where it was taken. */
+    type,
     /** Terms and script where a recording serves them; null where it is not served; undefined while it is read. */
     coop: read.isPending ? undefined : coop,
     unread: read.isError,
@@ -199,6 +239,8 @@ export function useCoop(scope: LoopScope, around: Around) {
     notNow: () => move(S.notNow),
     start: () => {
       beats.setTurns([])
+      clock.fresh()
+      setMode(FIRST)
       move(S.start)
     },
     pause: () => move(S.pause, true),

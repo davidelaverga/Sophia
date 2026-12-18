@@ -176,9 +176,12 @@ test('Start puts the design in focus: the column stands back, the frame is alone
       box(live(page)),
       box(page.locator('.dock').first()),
     ])
-    // Alone and centred in the loop's width, and no smaller than it was beside the column.
+    // Alone and centred in the loop's width. By voice her light is the bar's focus with her words under it, so the
+    // bar is taller than a single line was: at this height the design keeps at least nine tenths of the width it had
+    // beside the column (it had all of it while the bar was one line), and nothing of hers lies on it.
     expect(Math.abs(design.x + design.width / 2 - (whole.x + whole.width / 2))).toBeLessThan(2)
-    expect(design.width).toBeGreaterThanOrEqual(before.width)
+    expect(design.width).toBeGreaterThanOrEqual(before.width * 0.9)
+    expect((await box(live(page).locator('.vl-voice'))).y).toBeGreaterThanOrEqual(design.y + design.height)
     // Sophia under the design, centred, and clear of the room's dock.
     expect(bar.y).toBeGreaterThanOrEqual(design.y + design.height)
     expect(Math.abs(bar.x + bar.width / 2 - (whole.x + whole.width / 2))).toBeLessThan(2)
@@ -861,6 +864,382 @@ test('@phone at 390 px the live stage fits: nothing runs past the edge or onto t
   await expect(live(page)).toHaveCount(0)
   await expect(side(page)).toBeVisible()
   await expect(pins(page)).toHaveCount(1)
+  await context.close()
+})
+
+// The two modes of a live session: by voice (her light the focus, her words coming in under it, no box) and by text
+// (a box where her light was, her light small beside it as the way back). The session is the same in both.
+const typeInstead = (page: Page) => live(page).getByRole('button', { name: 'Type instead' })
+const toVoice = (page: Page) => live(page).getByRole('button', { name: 'Activate voice mode' })
+const message = (page: Page) => live(page).getByRole('textbox', { name: 'Message Sophia' })
+const orb = (page: Page) => live(page).locator('.vl-voice')
+const saidWords = (page: Page) => turn(page).locator('[data-word][data-on="true"]')
+const allWords = (page: Page) => turn(page).locator('[data-word]')
+const gone = (page: Page) => live(page).locator('[data-gone]')
+const FIRST_LINE = 'I can see B2 and your comments. Tell me what you would change.'
+/** The page's clock stopped where it is: from here time passes only as the test runs it. */
+async function hold(page: Page): Promise<void> {
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100)
+}
+const middle = (b: { x: number; width: number }): number => b.x + b.width / 2
+
+test('a session starts by voice: her light is the bar’s centre and larger than anything beside it, her words are under it, and there is no box to type in', async ({
+  context,
+}) => {
+  const page = await open(context)
+  await start(page)
+  await expect(live(page)).toHaveAttribute('data-mode', 'voice')
+  await expect(live(page).getByRole('textbox')).toHaveCount(0)
+  await expect(orb(page)).toHaveAttribute('data-size', 'large')
+  await expect(orb(page).locator('.light')).toBeVisible()
+  await page.clock.fastForward(1_500)
+  await expect(async () => {
+    const [bar, glow, words, type] = await Promise.all([
+      box(live(page)),
+      box(orb(page)),
+      box(turn(page)),
+      box(typeInstead(page)),
+    ])
+    expect(glow.width).toBeGreaterThanOrEqual(72)
+    expect(glow.width).toBeGreaterThan(type.width * 2)
+    expect(Math.abs(middle(glow) - middle(bar))).toBeLessThan(2)
+    expect(words.y).toBeGreaterThanOrEqual(glow.y + glow.height - 1)
+    expect(Math.abs(middle(words) - middle(glow))).toBeLessThan(2)
+  }).toPass()
+  // Beside her, quieter: the way to the whole talk, the way to type, that it is simulated, the time, Pause and End.
+  await expect(showTalk(page)).toBeVisible()
+  await expect(typeInstead(page)).toBeVisible()
+  await expect(live(page).locator('.vt-tag')).toHaveText('Simulated')
+  await expect(live(page).locator('[data-clock]')).toHaveText(/^0:0\d$/)
+  await expect(live(page).getByRole('button', { name: 'Pause' })).toBeVisible()
+  await expect(live(page).getByRole('button', { name: 'End' })).toBeVisible()
+  // The way to type says what it is to the pointer and to the keyboard.
+  await expect(live(page).locator('#vl-tip-type')).toBeHidden()
+  await typeInstead(page).hover()
+  await expect(live(page).locator('#vl-tip-type')).toBeVisible()
+  await expect(live(page).locator('#vl-tip-type')).toHaveText('Type instead')
+})
+
+test('by voice her words come in on the session clock, the finished turn is what is read out, and the next stream takes the place of the last', async ({
+  context,
+}) => {
+  const page = await open(context)
+  await start(page)
+  await hold(page)
+  await page.clock.runFor(1_400)
+  // Mid-line: some of her words are seen and some are not yet, while the whole line is already the turn that is read.
+  await expect(turn(page)).toHaveAttribute('data-who', 'sophia')
+  await expect(turn(page)).toHaveAttribute('data-saying', 'true')
+  await expect(allWords(page)).toHaveCount(13)
+  const early = await saidWords(page).count()
+  expect(early).toBeLessThan(13)
+  await expect(caption(page)).toHaveAttribute('aria-live', 'polite')
+  await expect(caption(page)).toHaveAttribute('aria-atomic', 'true')
+  await expect(caption(page)).toContainText(FIRST_LINE)
+  await page.clock.runFor(500)
+  const later = await saidWords(page).count()
+  expect(later).toBeGreaterThan(early)
+  expect(later).toBeLessThan(13)
+  // Paused mid-line, the words stop where the clock stops.
+  await live(page).getByRole('button', { name: 'Pause' }).click()
+  await page.clock.runFor(2_000)
+  expect(await saidWords(page).count()).toBeLessThan(13)
+  await live(page).getByRole('button', { name: 'Resume' }).click()
+  await page.clock.runFor(1_000)
+  await expect(saidWords(page)).toHaveCount(13)
+  await expect(turn(page)).toHaveAttribute('data-saying', 'false')
+  await expect(turn(page)).toContainText(FIRST_LINE)
+  // What the person says in the recording takes its place, whole; the turn before is gone once it has faded.
+  await page.clock.runFor(1_250)
+  await expect(turn(page)).toHaveAttribute('data-who', 'you')
+  await expect(turn(page)).toHaveAttribute('data-saying', 'false')
+  await expect(turn(page)).not.toContainText('I can see B2')
+  await expect(gone(page)).toHaveCount(0)
+  await expect(live(page).locator('.vl-turn')).toHaveCount(1)
+  // Her next line streams in its turn, and at rest it is the only one there.
+  await page.clock.runFor(2_500)
+  await expect(turn(page)).toHaveAttribute('data-who', 'sophia')
+  await expect(turn(page)).toHaveAttribute('data-saying', 'true')
+  await expect(caption(page)).toContainText('You said the note should be required. Pin it here?')
+  await page.clock.runFor(1_500)
+  await expect(turn(page)).toHaveAttribute('data-saying', 'false')
+  await expect(turn(page)).not.toContainText('before anyone can send')
+  await expect(gone(page)).toHaveCount(0)
+  await expect(live(page).locator('.vl-turn')).toHaveCount(1)
+  // The whole conversation is one press away, as a card beside the design.
+  await showTalk(page).click()
+  await expect(talkCard(page).locator('.vl-said-turn')).toHaveCount(3)
+})
+
+/** Her small light's tip in text mode: not there until the pointer is over it, or the keyboard is on it. */
+async function voiceTip(page: Page): Promise<void> {
+  const tip = live(page).locator('#vl-tip-voice')
+  await expect(tip).toBeHidden()
+  await toVoice(page).hover()
+  await expect(tip).toBeVisible()
+  await expect(tip).toHaveText('Click to activate voice mode')
+  await page.mouse.move(2, 2)
+  await expect(tip).toBeHidden()
+  await page.keyboard.press('Shift+Tab')
+  await expect(toVoice(page)).toBeFocused()
+  await expect(tip).toBeVisible()
+  await expect(toVoice(page)).toHaveAttribute('aria-describedby', 'vl-tip-voice')
+}
+
+test('«Type instead» puts a focused box where her light was and her light small beside it, with its tip on hover and on keyboard focus; the light is the way back to voice, and the session never breaks', async ({
+  context,
+}) => {
+  const page = await open(context)
+  await start(page)
+  await hold(page)
+  await page.clock.runFor(7_000)
+  const before = await live(page).locator('[data-clock]').innerText()
+  await typeInstead(page).click()
+  await expect(live(page)).toHaveAttribute('data-mode', 'text')
+  await expect(message(page)).toBeFocused()
+  await expect(typeInstead(page)).toHaveCount(0)
+  await expect(orb(page)).toHaveAttribute('data-size', 'small')
+  // Above the box, only the last turn, with the same way to the whole talk; her proposal is still hers to confirm.
+  await expect(turn(page)).toHaveCount(1)
+  await expect(turn(page)).toContainText('You said the note should be required. Pin it here?')
+  await expect(showTalk(page)).toBeVisible()
+  await expect(proposal(page)).toHaveCount(1)
+  await expect(live(page).locator('.vl-type-note')).toHaveText('Simulated: your message stays on this page')
+  await expect(async () => {
+    const [bar, field, small, said] = await Promise.all([
+      box(live(page)),
+      box(message(page)),
+      box(toVoice(page)),
+      box(turn(page)),
+    ])
+    expect(small.width).toBeLessThanOrEqual(44)
+    expect(small.x + small.width).toBeLessThanOrEqual(field.x)
+    expect(Math.abs(middle(field) - middle(bar))).toBeLessThan(40)
+    expect(field.width).toBeGreaterThan(small.width * 6)
+    expect(said.y + said.height).toBeLessThanOrEqual(field.y)
+  }).toPass()
+  await voiceTip(page)
+  // Enter on her light goes back to voice: the keyboard lands on the way to type, and nothing of the session moved.
+  await page.keyboard.press('Enter')
+  await expect(live(page)).toHaveAttribute('data-mode', 'voice')
+  await expect(typeInstead(page)).toBeFocused()
+  await expect(live(page).getByRole('textbox')).toHaveCount(0)
+  await expect(live(page)).toHaveAttribute('data-phase', 'live')
+  await expect(live(page).locator('[data-clock]')).toHaveText(before)
+  await expect(turn(page)).toContainText('You said the note should be required. Pin it here?')
+  await expect(proposal(page)).toHaveCount(1)
+  // The clock goes on from where it was, and Space and a click do what Enter did.
+  await page.clock.runFor(2_000)
+  await expect(live(page).locator('[data-clock]')).not.toHaveText(before)
+  await expect(live(page).locator('[data-clock]')).toHaveText(/^0:(0[89]|1[01])$/)
+  await page.keyboard.press('Enter')
+  await expect(message(page)).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Space')
+  await expect(live(page)).toHaveAttribute('data-mode', 'voice')
+  await typeInstead(page).click()
+  await toVoice(page).click()
+  await expect(live(page)).toHaveAttribute('data-mode', 'voice')
+  await showTalk(page).click()
+  await expect(talkCard(page).locator('.vl-said-turn')).toHaveCount(3)
+})
+
+test('a typed message is the person’s turn on this page and the recording answers with its next recorded answer; nothing is sent or written anywhere', async ({
+  context,
+}) => {
+  const page = await open(context)
+  const before = await written(page)
+  await start(page)
+  await hold(page)
+  await page.clock.runFor(7_000)
+  await typeInstead(page).click()
+  const asked = (await requests(page)).length
+  await expect(message(page)).toHaveAttribute('maxlength', '4000')
+  // Nothing typed sends nothing; Shift+Enter is a new line.
+  await page.keyboard.press('Enter')
+  await expect(turn(page)).toHaveAttribute('data-who', 'sophia')
+  await expect(live(page).getByRole('button', { name: 'Send' })).toHaveAttribute('aria-disabled', 'true')
+  await page.keyboard.type('Could the button')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('be a little larger?')
+  await expect(message(page)).toHaveValue('Could the button\nbe a little larger?')
+  await expect(turn(page)).toHaveAttribute('data-who', 'sophia')
+  await page.keyboard.press('Enter')
+  await expect(message(page)).toHaveValue('')
+  await expect(message(page)).toBeFocused()
+  await expect(turn(page)).toHaveAttribute('data-who', 'you')
+  await expect(turn(page).locator('.vl-who')).toHaveText('You')
+  await expect(turn(page)).toContainText('Could the button be a little larger?')
+  // The recording answers as text, a moment later.
+  await page.clock.runFor(1_500)
+  await expect(turn(page)).toHaveAttribute('data-who', 'sophia')
+  await expect(turn(page)).toHaveText(
+    'Sophia I have that. This session is a recording, so I am not acting on what you type yet.',
+  )
+  // By the Send control too; then the recording has one answer left, and then says it has none.
+  await message(page).fill('And the same again.')
+  await live(page).getByRole('button', { name: 'Send' }).click()
+  await page.clock.runFor(1_500)
+  await expect(turn(page)).toContainText('Noted. Pin it on the design if you want it kept as a comment.')
+  await page.clock.runFor(3_000)
+  await message(page).fill('And the same again.')
+  await page.keyboard.press('Enter')
+  await message(page).fill('And the same again.')
+  await page.keyboard.press('Enter')
+  await page.clock.runFor(1_500)
+  await expect(turn(page)).toContainText('This recording has no more answers.')
+  // The whole of it is in the conversation, what was typed twice there twice; her proposal still waits.
+  await showTalk(page).click()
+  await expect(talkCard(page).locator('.vl-said-turn[data-who="you"]')).toHaveCount(5)
+  await expect(talkCard(page)).toContainText('Could the button be a little larger?')
+  await expect(proposal(page)).toHaveCount(1)
+  // No request was made for any of it, nothing was written, no version asked for, no microphone, no call.
+  expect((await requests(page)).length).toBe(asked)
+  expect(await written(page)).toEqual(before)
+  expect(await studioLog(page)).toEqual({ asked: 0, edits: 0 })
+  expect(await micAsked(page)).toBe('[]')
+  await expect(pins(page)).toHaveCount(0)
+  await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
+  await expect(page.getByRole('button', { name: 'Join the room' }).first()).toBeVisible()
+  await expect(loop(page)).not.toContainText(PRICE)
+})
+
+test('changing mode changes nothing of the session: the version on screen, her proposal and her work are the same in both, Esc closes a card and nothing else, and a pause stays a pause', async ({
+  context,
+}) => {
+  const page = await open(context)
+  await start(page)
+  await page.clock.fastForward(6_500)
+  await typeInstead(page).click()
+  await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
+  await expect(pending(page)).toBeVisible()
+  // Her proposal is confirmed from text mode as from voice.
+  await proposal(page).getByRole('button', { name: 'Pin it' }).click()
+  await expect(pins(page)).toHaveCount(1)
+  // Her work shows as the same small element, and opens as the same card.
+  await page.clock.fastForward(7_000)
+  await expect(strip(page)).toHaveAttribute('data-edit', 'editing')
+  await showActivity(page).click()
+  await expect(activityCard(page)).toBeVisible()
+  await message(page).focus()
+  await page.keyboard.press('Escape')
+  await expect(activityCard(page)).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(live(page)).toHaveAttribute('data-mode', 'text')
+  await expect(live(page)).toHaveAttribute('data-phase', 'live')
+  await toVoice(page).click()
+  await expect(strip(page)).toHaveAttribute('data-edit', 'editing')
+  await page.keyboard.press('Escape')
+  await expect(live(page)).toHaveAttribute('data-mode', 'voice')
+  await expect(live(page)).toHaveAttribute('data-phase', 'live')
+  // Paused, it stays paused through a change of mode and back, at the same time.
+  await live(page).getByRole('button', { name: 'Pause' }).click()
+  const at = await live(page).locator('[data-clock]').innerText()
+  await typeInstead(page).click()
+  await expect(live(page)).toHaveAttribute('data-phase', 'paused')
+  await page.clock.fastForward(3_000)
+  await toVoice(page).click()
+  await expect(live(page)).toHaveAttribute('data-phase', 'paused')
+  await expect(live(page).locator('[data-clock]')).toHaveText(at)
+  await expect(viewing(page)).toHaveText('You are viewing B2 · approved: none')
+  await expect(pins(page)).toHaveCount(1)
+  expect(await micAsked(page)).toBe('[]')
+  await expect(page.getByRole('button', { name: 'Join the room' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Microphone' })).toHaveCount(0)
+})
+
+test('with reduced motion her words are there whole as her turn begins, no turn fades out over another, and no word moves', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' })
+  const page = await open(context)
+  await start(page)
+  await hold(page)
+  await page.clock.runFor(1_200)
+  await expect(turn(page)).toContainText(FIRST_LINE)
+  await expect(saidWords(page)).toHaveCount(13)
+  await expect(turn(page)).toHaveAttribute('data-saying', 'false')
+  expect(
+    await saidWords(page)
+      .first()
+      .evaluate((el) => getComputedStyle(el).transitionDuration),
+  ).toBe('0s')
+  expect(await names(orb(page), '::before')).toBe('none')
+  await page.clock.runFor(2_500)
+  await expect(turn(page)).toHaveAttribute('data-who', 'you')
+  await expect(gone(page)).toHaveCount(0)
+  await typeInstead(page).click()
+  await expect(message(page)).toBeFocused()
+  expect(await names(orb(page), '::before')).toBe('none')
+  await context.close()
+})
+
+/** Text mode on a phone: the box across the bar, her small light at its start and Send at its end. */
+async function phoneText(page: Page, clear: () => Promise<{ x: number; width: number }>): Promise<void> {
+  await typeInstead(page).click()
+  await expect(message(page)).toBeFocused()
+  await expect(async () => {
+    const bar = await clear()
+    const [field, small, send] = await Promise.all([
+      box(message(page)),
+      box(toVoice(page)),
+      box(live(page).getByRole('button', { name: 'Send' })),
+    ])
+    expect(field.width).toBeGreaterThan(230)
+    expect(small.x).toBeGreaterThanOrEqual(bar.x)
+    expect(small.x + small.width).toBeLessThanOrEqual(field.x)
+    expect(field.x + field.width).toBeLessThanOrEqual(send.x)
+    expect(send.x + send.width).toBeLessThanOrEqual(bar.x + bar.width)
+    expect(small.width).toBeLessThanOrEqual(44)
+  }).toPass()
+}
+
+test('@phone at 390 px both modes fit: by voice her light is centred with her words under it and the controls in one row, by text the box runs the width with her light small at its start, and nothing lies on the dock or the room’s corner', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const page = await open(context)
+  await start(page)
+  await page.clock.fastForward(1_500)
+  const clear = async () => {
+    const [bar, dock, corner] = await Promise.all([
+      box(live(page)),
+      box(page.locator('.dock').first()),
+      box(page.locator('.stage-corner').first()),
+    ])
+    expect(bar.x).toBeGreaterThanOrEqual(0)
+    expect(bar.x + bar.width).toBeLessThanOrEqual(390)
+    expect(bar.y + bar.height).toBeLessThanOrEqual(Math.min(dock.y, corner.y))
+    return bar
+  }
+  await expect(async () => {
+    const bar = await clear()
+    const [glow, words, type, pause, end] = await Promise.all([
+      box(orb(page)),
+      box(turn(page)),
+      box(typeInstead(page)),
+      box(live(page).getByRole('button', { name: 'Pause' })),
+      box(live(page).getByRole('button', { name: 'End' })),
+    ])
+    expect(Math.abs(middle(glow) - middle(bar))).toBeLessThan(2)
+    expect(words.y).toBeGreaterThanOrEqual(glow.y + glow.height - 1)
+    // One row of controls, under the words, each inside the bar.
+    for (const part of [type, pause, end]) {
+      expect(Math.abs(part.y + part.height / 2 - (pause.y + pause.height / 2))).toBeLessThan(2)
+      expect(part.y).toBeGreaterThanOrEqual(words.y + words.height)
+      expect(part.x + part.width).toBeLessThanOrEqual(bar.x + bar.width)
+    }
+    expect(type.x + type.width).toBeLessThanOrEqual(pause.x)
+    expect(pause.x + pause.width).toBeLessThanOrEqual(end.x)
+  }).toPass()
+  await phoneText(page, clear)
+  await message(page).fill('Larger, please.')
+  await live(page).getByRole('button', { name: 'Send' }).click()
+  await expect(turn(page)).toContainText('Larger, please.')
+  await clear()
+  await toVoice(page).click()
+  await expect(live(page)).toHaveAttribute('data-mode', 'voice')
+  await clear()
   await context.close()
 })
 

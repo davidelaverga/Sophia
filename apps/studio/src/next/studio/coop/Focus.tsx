@@ -1,40 +1,28 @@
-// Sophia while a session is live (VP-08 candidate; SIMULATED, and it says so): a light bar at the foot of the stage, her
-// light at its centre, the last thing said on one side and the session on the other. Of the talk it shows one turn: the
-// whole is a press away. Her voice is a recording, the microphone is not this browser's, and the clock counts live time.
-import { useEffect, useRef, type ReactNode } from 'react'
+// Sophia while a session is live (VP-08 candidate; SIMULATED, and it says so): a light bar at the foot of the stage,
+// in one of two modes. By voice her light is its centre and its focus, with what is being said under it and no box to
+// type in. By text a box takes that place, her light waits small beside it as the way back, and the last turn stands
+// above. Either way the stage shows one turn of the talk, and the whole is a press away. Her voice is a recording, the
+// microphone is not this browser's, and the clock counts live time.
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SophiaLight } from '../../../features/light/SophiaLight.tsx'
 import { SIMULATED } from '../words.ts'
-import { CollapseSign, ExpandSign } from './icons.tsx'
+import { CollapseSign, ExpandSign, KeysSign } from './icons.tsx'
+import type { Mode } from './mode.ts'
+import { Said } from './Said.tsx'
 import { clock, type Terms } from './session.ts'
-import { WHO, type Turn, type Voice } from './talk.ts'
+import type { Voice } from './talk.ts'
+import { Tipped, TypeBox } from './Type.tsx'
 import type { CoopState } from './use-coop.ts'
-import { LISTENING, LIVE_STATE, MIC_SHORT, pausedLine, TALK_HIDE, TALK_OPEN, TALK_SHOW } from './words.ts'
+import { LIVE_STATE, MIC_SHORT, pausedLine, TALK_HIDE, TALK_OPEN, TALK_SHOW, TYPE_INSTEAD } from './words.ts'
 
-/** Her light with what her voice is doing drawn around it. */
-function Orb({ voice }: { voice: Voice }) {
+/** Her light with what her voice is doing drawn around it: large where it is the focus, small where it waits. */
+function Orb({ voice, size }: { voice: Voice; size: 'large' | 'small' }) {
   return (
-    <div className="vl-voice" data-voice={voice}>
-      <div className="vc-orb">
+    <span className="vl-voice" data-voice={voice} data-size={size}>
+      <span className="vc-orb">
         <SophiaLight mode={voice} target={null} attention={null} working={voice === 'work'} onPaper />
-      </div>
-    </div>
-  )
-}
-
-/** The one turn the stage shows. Read out once each time it changes: the clock beside it changes every second and is not. */
-function LastTurn({ turn }: { turn: Turn | null }) {
-  return (
-    <p className="vl-turn" aria-live="polite" aria-atomic data-turn data-who={turn?.who ?? 'sophia'} data-caption>
-      {turn && (
-        <span className="vl-who">
-          {WHO[turn.who]}
-          {turn.who === 'you' && ` · ${SIMULATED.toLowerCase()}`}
-        </span>
-      )}{' '}
-      <span className="vl-words" key={turn ? `${String(turn.atMs)} ${turn.who}` : 'none'}>
-        {turn ? turn.words : LISTENING}
       </span>
-    </p>
+    </span>
   )
 }
 
@@ -49,26 +37,53 @@ interface Props {
   children?: ReactNode
 }
 
-function Session({ coop, terms }: { coop: CoopState; terms: Terms }) {
+/** What the session is, said quietly: its state, that it is simulated, its time, the microphone. */
+function Now({ coop, terms }: { coop: CoopState; terms: Terms }) {
   const { session } = coop
-  const paused = session.phase === 'paused'
   const head = useRef<HTMLParagraphElement>(null)
   // The keyboard lands here as the session starts: the press that started it took its own button away.
   useEffect(() => head.current?.focus(), [])
   return (
+    <div className="vl-now">
+      <p className="vc-state" tabIndex={-1} ref={head}>
+        {session.phase === 'paused' ? pausedLine(session, terms) : LIVE_STATE}
+      </p>
+      <p className="vl-meta">
+        <span className="vt-tag">{SIMULATED}</span>
+        <span className="vl-clock" data-clock>
+          {clock(session.liveMs)}
+        </span>
+        <span data-mic>{MIC_SHORT}</span>
+      </p>
+    </div>
+  )
+}
+
+/** The session's controls, quieter than her: the way to type, the whole talk, Pause and End. The way to type is first,
+ * so that when it goes (by text) nothing else moves under the pointer that pressed it. */
+function Controls({ coop, talkOpen, onTalk }: Props) {
+  const paused = coop.session.phase === 'paused'
+  return (
     <div className="vl-wing vl-ctl">
-      <div className="vl-now">
-        <p className="vc-state" tabIndex={-1} ref={head}>
-          {paused ? pausedLine(session, terms) : LIVE_STATE}
-        </p>
-        <p className="vl-meta">
-          <span className="vt-tag">{SIMULATED}</span>
-          <span className="vl-clock" data-clock>
-            {clock(session.liveMs)}
-          </span>
-          <span data-mic>{MIC_SHORT}</span>
-        </p>
-      </div>
+      {coop.mode === 'voice' && (
+        <Tipped words={TYPE_INSTEAD} id="vl-tip-type" named>
+          <button type="button" className="vl-icon" aria-label={TYPE_INSTEAD} data-to="text" onClick={coop.toText}>
+            <KeysSign />
+          </button>
+        </Tipped>
+      )}
+      <Tipped words={talkOpen ? TALK_HIDE : TALK_SHOW} id="vl-tip-talk" named>
+        <button
+          type="button"
+          className="vl-icon"
+          aria-label={talkOpen ? TALK_HIDE : TALK_SHOW}
+          aria-expanded={talkOpen}
+          data-opens="talk"
+          onClick={onTalk}
+        >
+          {talkOpen ? <CollapseSign /> : <ExpandSign />}
+        </button>
+      </Tipped>
       <button
         type="button"
         className="vn-pill"
@@ -84,25 +99,63 @@ function Session({ coop, terms }: { coop: CoopState; terms: Terms }) {
   )
 }
 
-export function LiveBar({ coop, terms, voice, talkOpen, onTalk, children }: Props) {
+/** The one turn on the stage, and what she proposes under it. */
+function Talk({ coop, talkOpen, children }: Props) {
+  const { turn, session, mode } = coop
   return (
-    <section className="vl-bar" aria-label="Live with Sophia" data-coop-live data-phase={coop.session.phase}>
-      <div className="vl-wing vl-said">
-        {talkOpen ? <p className="vl-turn vl-turn-open">{TALK_OPEN}</p> : <LastTurn turn={coop.turn} />}
-        <button
-          type="button"
-          className="vl-icon"
-          aria-label={talkOpen ? TALK_HIDE : TALK_SHOW}
-          aria-expanded={talkOpen}
-          data-opens="talk"
-          onClick={onTalk}
-        >
-          {talkOpen ? <CollapseSign /> : <ExpandSign />}
-        </button>
-        {!talkOpen && children}
+    <div className="vl-said">
+      {talkOpen ? (
+        <p className="vl-turn vl-turn-open">{TALK_OPEN}</p>
+      ) : (
+        <Said turn={turn} sinceMs={turn ? session.liveMs - turn.atMs : 0} stream={mode === 'voice'} />
+      )}
+      {!talkOpen && children}
+    </div>
+  )
+}
+
+/** The keyboard follows a change of mode: into the box by text, onto the way back to it by voice. */
+function useModeFocus(mode: Mode) {
+  const bar = useRef<HTMLElement>(null)
+  const was = useRef(mode)
+  useEffect(() => {
+    if (was.current === mode) return
+    was.current = mode
+    bar.current?.querySelector<HTMLElement>(mode === 'text' ? '.vl-box' : '[data-to="text"]')?.focus()
+  }, [mode])
+  return bar
+}
+
+export function LiveBar(props: Props) {
+  const { coop, terms, voice } = props
+  const { mode } = coop
+  const bar = useModeFocus(mode)
+  // What is in the box is kept while the person is by voice: coming back, it is as they left it.
+  const [draft, setDraft] = useState('')
+  return (
+    <section
+      className="vl-bar"
+      aria-label="Live with Sophia"
+      data-coop-live
+      data-phase={coop.session.phase}
+      data-mode={mode}
+      ref={bar}
+    >
+      <Now coop={coop} terms={terms} />
+      <div className="vl-centre">
+        {mode === 'voice' && <Orb voice={voice} size="large" />}
+        <Talk {...props} />
+        {mode === 'text' && (
+          <TypeBox
+            draft={draft}
+            onDraft={setDraft}
+            onSend={coop.type}
+            onVoice={coop.toVoice}
+            orb={<Orb voice={voice} size="small" />}
+          />
+        )}
       </div>
-      <Orb voice={voice} />
-      <Session coop={coop} terms={terms} />
+      <Controls {...props} />
     </section>
   )
 }

@@ -121,3 +121,22 @@ to a page of prices that is still to be written. What a session costs the provid
 per-minute figure, payer or cap belongs on this screen; where requests 4 to 7 above speak of showing a cost, read
 "showing that live mode uses credit faster, and where to read more". The budget and the pause on quiet stay as
 behaviour.
+
+### 8. A typed turn inside a live session, and her spoken reply as text while she says it (18 December 2026)
+
+A live session has two modes in the pilot, voice and text, and both are simulated. For either to be real:
+
+- **A typed turn reaches her in the session under way.** In text mode the person types to Sophia without leaving the
+  session. Today the page keeps the words on the page and a recording answers with its next recorded answer; nothing is
+  sent. Needed: the session accepts a typed turn (the words, with the same `{ versionId, entrySha256, pins }` context as
+  request 4) and treats it as a turn of the same conversation as the spoken ones, in order, with the same reply path.
+  A typed turn counts as activity for the pause on quiet (request 6).
+- **Her reply as text, as it is spoken.** In voice mode her words appear under her light while she says them. The pilot
+  draws a recorded line word by word on the session's clock. Needed: the transcript of her reply as incremental events
+  aligned with the audio (partial text, then a final event carrying the whole turn), so the page shows the words as
+  they are said and reads the finished turn out once. In text mode the same reply is wanted as text without audio:
+  switching mode must not start a second session or lose the conversation.
+- **The person's spoken turns as text**, final only, so the one turn on the stage and the conversation card can show
+  what was heard.
+
+Switching mode is a client matter and needs nothing from the service, provided one session carries both kinds of turn.
