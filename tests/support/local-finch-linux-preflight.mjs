@@ -67,6 +67,9 @@ function reportedFailure(text) {
     threadStartupError: /uv_thread_create|WorkerThreadsTaskRunner/.test(text),
     moduleResolutionError: /ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND/.test(text),
     accessError: /EACCES|EPERM|Permission denied|Operation not permitted/.test(text),
+    opensslConfigError: /OpenSSL configuration error/i.test(text),
+    opensslBioFileError: /BIO_(?:new_file|routines)|BIO routines/i.test(text),
+    bridgeLoaded: /^\[sophia-control-bridge\] loaded /m.test(text),
     outputPresent: text.length > 0,
   }
 }
@@ -99,6 +102,9 @@ try {
   failureStage = 'relay-hello'
   await Promise.race([
     observed.promise,
+    runtime.exited.then(() => {
+      throw new Error('CF-I18 author exited before the private relay observed hello')
+    }),
     delay(60_000, undefined, { ref: false }).then(() => {
       throw new Error('CF-I18 preflight did not observe the installed runtime on the private relay')
     }),

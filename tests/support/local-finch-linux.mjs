@@ -1,12 +1,17 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import {
+  closeSync,
+  constants,
   createReadStream,
+  fstatSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   readlinkSync,
+  readSync,
   realpathSync,
   rmSync,
   statSync,
@@ -20,6 +25,7 @@ import { DSH_ENTRY, sanitizedEnv } from '../../scripts/lib/common.mjs'
 
 const python = '/usr/bin/python3'
 const helper = fileURLToPath(new URL('./local-finch-linux.py', import.meta.url))
+const opensslConfigPath = '/etc/ssl/openssl.cnf'
 const refused = () => new Error('CF-I18 Linux x64 confinement is unavailable')
 const digest = (value) => createHash('sha256').update(value).digest('hex')
 const fingerprint = (value) => 'sha256:' + digest(JSON.stringify(value))
@@ -70,6 +76,27 @@ function privateInputs(layout, unit) {
   const profile = join(layout.dshHome, 'profiles', unit.dsh.profile)
   if (realpathSync(profile) !== profile) throw refused()
   return { root, profile }
+}
+
+function inodePin(path, metadata, owner, forbiddenMode) {
+  if (!metadata.isFile() || metadata.uid !== owner || metadata.nlink !== 1n || (metadata.mode & forbiddenMode) !== 0n)
+    throw refused()
+  return { path, dev: String(metadata.dev), ino: String(metadata.ino) }
+}
+
+function systemOpensslConfig() {
+  if (realpathSync(opensslConfigPath) !== opensslConfigPath) throw refused()
+  const fd = openSync(opensslConfigPath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  try {
+    const metadata = fstatSync(fd, { bigint: true })
+    const pin = inodePin(opensslConfigPath, metadata, 0n, 0o022n)
+    if (metadata.size <= 0n || metadata.size > 256_000n) throw refused()
+    const bytes = Buffer.alloc(Number(metadata.size) + 1)
+    if (readSync(fd, bytes) !== Number(metadata.size)) throw refused()
+    return { ...pin, sha256: digest(bytes.subarray(0, Number(metadata.size))) }
+  } finally {
+    closeSync(fd)
+  }
 }
 
 function namespaceOf(pid, type) {
@@ -174,6 +201,7 @@ function measuredTermination(value, identity) {
 export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
   const abi = finchLinuxAbi()
   const { root, profile } = privateInputs(layout, unit)
+  const opensslConfig = systemOpensslConfig()
   const nodePath = realpathSync(process.execPath)
   const { dev, ino } = statSync(nodePath)
   const nodeHasher = createHash('sha256')
@@ -191,10 +219,12 @@ export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
   let prepared
   let launched = false
   let receipt
+  let generatedProfileRoot
   const close = () =>
     (closing ??= (async () => {
       const integrity = readFileSync(siblingProbe, 'utf8') === siblingValue
       rmSync(scratch, { recursive: true })
+      if (generatedProfileRoot) rmSync(generatedProfileRoot)
       if (prepared) {
         rmSync(prepared.spec.inputProbe, { force: true })
         rmSync(prepared.spec.writeProbe, { force: true })
@@ -218,6 +248,15 @@ export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
         ...['logs', 'sessions', 'storages', 'sophia-bridge'].map((name) => join(layout.dshHome, name)),
       ]
       for (const dir of writeDirs) directoryInside(root, dir)
+      const profileRootPath = join(profile, 'cordis.yml')
+      writeFileSync(profileRootPath, '[]\n', { mode: 0o600, flag: 'wx' })
+      generatedProfileRoot = profileRootPath
+      const profileRoot = inodePin(
+        profileRootPath,
+        lstatSync(profileRootPath, { bigint: true }),
+        BigInt(process.getuid()),
+        0o077n,
+      )
       const inputDirs = [runtime, layout.dshHome]
       const policyIdentity = digest(readFileSync(helper))
       const sandboxDigest = fingerprint({
@@ -229,6 +268,8 @@ export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
         inputDirs,
         overlay,
         profile,
+        profileRoot,
+        opensslConfig,
         writeDirs,
       })
       const egressDigest = fingerprint({
@@ -258,6 +299,8 @@ export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
           inputDirs,
           inputFiles: [overlay],
           writeDirs,
+          profileRoot,
+          opensslConfig,
           inputProbe: overlay,
           siblingProbe,
           writeProbe: join(layout.cwd, '.cf-i18-write-' + generation),
@@ -317,6 +360,7 @@ export async function makeFinchLinuxBoundary({ layout, unit, runtimeDir }) {
           receipt.checksPassed !== true ||
           receipt.descendantChecksPassed !== true ||
           receipt.onlyLoopbackRoutes !== true ||
+          receipt.opensslConfigSha256 !== opensslConfig.sha256 ||
           receipt.sameNamespaceControlAccepted !== true ||
           receipt.unexpectedListenerAccepts !== 0 ||
           !Number.isInteger(receipt.deniedLocalPort) ||

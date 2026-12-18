@@ -3,6 +3,7 @@
 import ctypes
 import errno
 import fcntl
+import hashlib
 import json
 import os
 import platform
@@ -10,6 +11,7 @@ import resource
 import select
 import signal
 import socket
+import stat
 import struct
 import sys
 import time
@@ -23,6 +25,9 @@ READ_FILE = 1 << 2
 READ_DIR = 1 << 3
 EXECUTE = 1
 WRITE_FILE = 1 << 1
+TRUNCATE = 1 << 14
+OPENSSL_CONFIG_PATH = "/etc/ssl/openssl.cnf"
+OPENSSL_CONFIG_MAX_BYTES = 256_000
 
 
 def require(condition):
@@ -93,7 +98,44 @@ def verify_routes():
         pass  # IPv6 may be absent. The process has no IPv6 socket access either way.
 
 
-def filesystem_and_port(spec, abi):
+def require_inode(fd, pin, owner, forbidden_mode):
+    metadata = os.fstat(fd)
+    require(stat.S_ISREG(metadata.st_mode) and metadata.st_uid == owner and metadata.st_nlink == 1
+            and not metadata.st_mode & forbidden_mode
+            and str(metadata.st_dev) == pin["dev"] and str(metadata.st_ino) == pin["ino"])
+    return metadata
+
+
+def openssl_config_digest(file):
+    content = file.read(OPENSSL_CONFIG_MAX_BYTES + 1)
+    require(0 < len(content) <= OPENSSL_CONFIG_MAX_BYTES)
+    return hashlib.sha256(content).hexdigest()
+
+
+def verified_openssl_config(pin):
+    require(pin["path"] == OPENSSL_CONFIG_PATH)
+    for path in ("/etc", "/etc/ssl"):
+        metadata = os.lstat(path)
+        require(stat.S_ISDIR(metadata.st_mode) and metadata.st_uid == 0 and not metadata.st_mode & 0o022)
+    fd = os.open(OPENSSL_CONFIG_PATH, os.O_PATH | os.O_CLOEXEC | os.O_NOFOLLOW)
+    try:
+        require_inode(fd, pin, 0, 0o022)
+        reading = os.open(OPENSSL_CONFIG_PATH, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(reading, "rb") as file:
+            require_inode(file.fileno(), pin, 0, 0o022)
+            require(openssl_config_digest(file) == pin["sha256"])
+        return fd
+    except (OSError, RuntimeError, KeyError):
+        os.close(fd)
+        raise
+
+
+def allow_path(rules, fd, access):
+    syscall(445, ctypes.c_int(rules), ctypes.c_int(1),
+            ctypes.byref(Beneath(access, fd)), ctypes.c_uint(0))
+
+
+def filesystem_and_port(spec, abi, openssl_fd):
     # ABI 4 includes TRUNCATE. On ABI 5 and later, also handle device IOCTL.
     fs = (1 << (16 if abi >= 5 else 15)) - 1
     read = READ_FILE | READ_DIR
@@ -115,10 +157,17 @@ def filesystem_and_port(spec, abi):
         for path, access in paths:
             fd = os.open(os.path.realpath(path), os.O_PATH | os.O_CLOEXEC | os.O_NOFOLLOW)
             try:
-                syscall(445, ctypes.c_int(rules), ctypes.c_int(1),
-                        ctypes.byref(Beneath(access, fd)), ctypes.c_uint(0))
+                allow_path(rules, fd, access)
             finally:
                 os.close(fd)
+        allow_path(rules, openssl_fd, READ_FILE)
+        profile_root = spec["profileRoot"]
+        fd = os.open(profile_root["path"], os.O_PATH | os.O_CLOEXEC | os.O_NOFOLLOW)
+        try:
+            require_inode(fd, profile_root, os.getuid(), 0o077)
+            allow_path(rules, fd, WRITE_FILE | TRUNCATE)
+        finally:
+            os.close(fd)
         syscall(445, ctypes.c_int(rules), ctypes.c_int(2),
                 ctypes.byref(NetPort(2, spec["port"])), ctypes.c_uint(0))
         syscall(446, ctypes.c_int(rules), ctypes.c_uint(0))
@@ -201,6 +250,13 @@ def verify_policy(spec, work_path):
     denied(lambda: os.close(os.open(spec["siblingProbe"], os.O_RDONLY)))
     denied(lambda: os.close(os.open(spec["siblingProbe"], os.O_WRONLY)))
     denied(lambda: os.close(os.open(spec["inputProbe"], os.O_WRONLY)))
+    with open(OPENSSL_CONFIG_PATH, "rb") as file:
+        require(openssl_config_digest(file) == spec["opensslConfig"]["sha256"])
+    denied(lambda: os.close(os.open(OPENSSL_CONFIG_PATH, os.O_WRONLY)))
+    with open(spec["profileRoot"]["path"], "wb") as file:
+        file.write(b"[]\n")
+    denied(lambda: os.close(os.open(os.path.join(os.path.dirname(spec["profileRoot"]["path"]), "package.json"),
+                                  os.O_WRONLY)))
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as allowed:
         allowed.settimeout(1)
         allowed.connect(("127.0.0.1", spec["port"]))
@@ -213,7 +269,7 @@ def process_stat(pid):
         return file.read().rsplit(")", 1)[1].split()[19]
 
 
-def run_author(spec, abi, listener, excluded, parent_fd, read_fd, write_fd):
+def run_author(spec, abi, listener, excluded, parent_fd, read_fd, write_fd, openssl_fd):
     listener.close()
     excluded.close()
     os.close(read_fd)
@@ -234,7 +290,10 @@ def run_author(spec, abi, listener, excluded, parent_fd, read_fd, write_fd):
     os.chdir(spec["cwd"])
     without_capabilities()
     prctl(38, 1)  # PR_SET_NO_NEW_PRIVS
-    filesystem_and_port(spec, abi)
+    try:
+        filesystem_and_port(spec, abi, openssl_fd)
+    finally:
+        os.close(openssl_fd)
     install_seccomp()
     verify_policy(spec, spec["writeProbe"])
     descendant = os.fork()
@@ -382,6 +441,7 @@ def relay(spec, abi):
     require(os.getppid() == spec["parentPid"])
     prctl(1, signal.SIGKILL)
     require(os.getppid() == spec["parentPid"])
+    openssl_fd = verified_openssl_config(spec["opensslConfig"])
     namespaces()
     verify_routes()
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -407,11 +467,12 @@ def relay(spec, abi):
     pid = os.fork()
     if pid == 0:
         try:
-            run_author(spec, abi, listener, excluded, parent_fd, read_fd, write_fd)
+            run_author(spec, abi, listener, excluded, parent_fd, read_fd, write_fd, openssl_fd)
         except (OSError, RuntimeError) as error:
             message = f"author policy or exec refused ({getattr(error, 'errno', None)})"
             os.write(2, message.encode("ascii") + b"\n")
         os._exit(78)
+    os.close(openssl_fd)
     os.close(parent_fd)
     os.close(write_fd)
     child_fd = os.pidfd_open(pid)
@@ -437,6 +498,7 @@ def relay(spec, abi):
         receipt = {"pid": pid, "startTicks": ticks, "landlockAbi": abi,
                    "generation": spec["generation"], "checksPassed": True,
                    "descendantChecksPassed": True, "onlyLoopbackRoutes": True,
+                   "opensslConfigSha256": spec["opensslConfig"]["sha256"],
                    "deniedLocalPort": spec["deniedPort"], "sameNamespaceControlAccepted": True,
                    "unexpectedListenerAccepts": unexpected}
         os.write(3, json.dumps(receipt).encode("ascii") + b"\n")
