@@ -32,7 +32,7 @@ export type ActionResponse = { "expectedFingerprint": string; "action": "accept"
 export type ReviewIntent = { "goalId": string; "artifactVersionId": string; "previewId": string; "expectedGoalRevision": number; "expectedAuthorityEpoch": number; "changeSourceId": string; "preserveSourceIds": ReadonlyArray<string>; "target": { "kind": "element" | "region" | "page" | "slide" | "file"; "locator": string; "viewportWidth": number; "viewportHeight": number; }; };
 export type SourcePatch = { "artifactId": string; "expectedSourceVersionId": string; "files": ReadonlyArray<{ "path": string; "expectedSha256": string | null; "replacementSourceId": string | null; }>; };
 export type BuildRequest = { "sourceVersionId": string; "expectedSourceHash": string; "recipe": "ui-react-vite-v1" | "report-html-v1" | "deck-html-v1"; };
-export type ImageRequest = { "projectId": string; "promptSourceId": string; "referenceAssetIds": ReadonlyArray<string>; "modelRoute": "image-google" | "image-openai" | "image-google-pro" | "image-openai-flare"; "operation": "generate" | "edit"; "outputCount": number; "aspectRatio"?: "1:1" | "2:3" | "3:2" | "3:4" | "4:3" | "4:5" | "5:4" | "9:16" | "16:9" | "21:9" | "1:4" | "4:1" | "1:8" | "8:1"; "imageSize"?: "1K" | "2K" | "4K"; "background"?: "auto" | "opaque" | "transparent"; "region"?: { "baseAssetId": string; "maskAssetId": string; }; };
+export type ImageRequest = { "projectId": string; "promptSourceId"?: string; "referenceAssetIds": ReadonlyArray<string>; "modelRoute": "image-google" | "image-openai" | "image-google-pro" | "image-openai-flare"; "operation": "generate" | "edit"; "outputCount": number; "aspectRatio"?: "1:1" | "2:3" | "3:2" | "3:4" | "4:3" | "4:5" | "5:4" | "9:16" | "16:9" | "21:9" | "1:4" | "4:1" | "1:8" | "8:1"; "imageSize"?: "1K" | "2K" | "4K"; "background"?: "auto" | "opaque" | "transparent"; "region"?: { "baseAssetId": string; "maskAssetId": string; }; "prompt"?: string; };
 export type CommandStatus = { "commandId": string; "projectId": string; "stage": "admitted" | "dispatching" | "upstream_accepted" | "native_input_observed" | "checked" | "denied" | "outcome_unknown" | "superseded"; "evidenceRefs": ReadonlyArray<string>; "updatedAt": string; };
 export type SourceUploadRequest = { "projectId": string; "filename": string; "mime": string; "byteLength": number; "sha256": string; "scope": "private" | "project"; };
 export type SourceUploadReceipt = { "sourceId": string; "uploadUrl": string; "expiresAt": string; };
@@ -567,6 +567,8 @@ export type SourcedExploreEligibility = { "eligible": boolean; };
 export type ManagedExploreFixedPreviewPermit = { "url": string; "expiresAt": string; "versionId": string; "manifestSha256": string; "entrySha256": string; "capability": string; };
 export type ManagedExploreFixedFeedbackPreviewPermit = { "url": string; "expiresAt": string; "versionId": string; "manifestSha256": string; "entrySha256": string; "viewId": string; "capability": string; };
 export type CreativeFlowPilotScope = { "actorId": string; "projectId": string; "conversationId": string; };
+export type ImageCandidate = { "candidateId": string; "sourceId": string; "ordinal": number; "mime": "image/png" | "image/jpeg" | "image/webp"; "width": number; "height": number; "editedFrom": string | null; "sha256": string; "byteLength": number; "url": string; };
+export type ImageJob = { "jobId": string; "projectId": string; "state": "pending" | "running" | "succeeded" | "failed" | "cancelled" | "outcome_unknown"; "outcome": "images" | "refused" | "http_error" | "outcome_unknown" | "cancelled" | null; "model": string; "request": ImageRequest; "createdAt": string; "settledAt": string | null; "candidates": ReadonlyArray<ImageCandidate>; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -876,4 +878,5 @@ export interface Operations {
   "runtimeNativeSourcedExploreResult": { method: "POST"; path: "/v1/runtime/native-interactive/sourced-result"; request: NativeSourcedExploreResultRequest; response: NativeInteractiveResultReceipt; };
   "readSourcedExploreEligibility": { method: "POST"; path: "/api/v1/projects/{projectId}/native-interactive-runs/sourced-eligibility"; request: SourcedExploreEligibilityRequest; response: SourcedExploreEligibility; };
   "readCreativeFlowPilot": { method: "GET"; path: "/api/v1/projects/{projectId}/creative-flow-pilot"; request: undefined; response: CreativeFlowPilotScope; };
+  "getImageJob": { method: "GET"; path: "/api/v1/assets/image-jobs/{jobId}"; request: undefined; response: ImageJob; };
 }

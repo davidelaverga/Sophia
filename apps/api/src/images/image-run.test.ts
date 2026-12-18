@@ -40,7 +40,7 @@ interface Stored {
   bytes: Uint8Array
 }
 const stored = (sourceId: string, bytes: Uint8Array): Stored => ({
-  ref: { sourceId, sha256: sha(bytes), byteLength: bytes.byteLength },
+  ref: { sourceId, sha256: sha(bytes), byteLength: bytes.byteLength, storageKey: `objects/project-1/${sourceId}` },
   bytes,
 })
 
@@ -54,8 +54,7 @@ function claimOf(outputCount: number, inputs: ImageJobClaim['inputs'] = []): Ima
     imageSize: '1K',
     outputCount,
     request: { aspectRatio: '16:9', background: 'opaque' },
-    credentialRef: 'SOPHIA_IMAGE_KEY_TEST',
-    brief: stored('brief', BRIEF).ref,
+    brief: { ...stored('brief', BRIEF).ref, text: null },
     inputs,
   }
 }
@@ -75,8 +74,6 @@ const answered = (image: Uint8Array): SendResult => ({
     usage: { total_output_tokens: 1120 },
   },
 })
-
-const keyFor = (ref: string) => (ref === 'SOPHIA_IMAGE_KEY_TEST' ? 'test-key' : undefined)
 
 interface Trace {
   events: string[]
@@ -122,7 +119,7 @@ function fake(options: FakeOptions): { deps: ImageRunDeps; trace: Trace } {
     trace.bodies.push(o.body)
     return options.send ? options.send(o) : Promise.resolve(answered(png(1024, 576)))
   }
-  return { deps: { ledger, bytes, keyFor, timeoutMs: 1000, send }, trace }
+  return { deps: { ledger, bytes, apiKey: 'test-key', timeoutMs: 1000, send }, trace }
 }
 
 test('nothing waiting: idle, nothing sent', async () => {
@@ -152,10 +149,13 @@ test('a job asking for two candidates sends two requests after marking sent, kee
   })
 })
 
-test('without the project key the job waits and nothing leaves', async () => {
-  const { deps, trace } = fake({ claim: { ...claimOf(1), credentialRef: 'SOPHIA_IMAGE_KEY_OTHER' } })
-  assert.deepEqual(await runImageJobOnce(deps), { kind: 'waiting', jobId: 'job-1', reason: 'no_key' })
-  assert.deepEqual(trace.events, [])
+test('an inline text brief is read from the claim, not the store', async () => {
+  const text = 'A quiet harbour at dawn'
+  const bytes = new TextEncoder().encode(text)
+  const claim = { ...claimOf(1), brief: { ...stored('inline', bytes).ref, storageKey: 'inline/project-1/x', text } }
+  const { deps, trace } = fake({ claim, bytes: { brief: null } })
+  assert.equal((await runImageJobOnce(deps)).kind, 'settled')
+  assert.deepEqual(trace.events, ['markSent', 'send', 'keep:0:1024'])
 })
 
 test('the store away: the job waits; bytes that changed since admission: cancelled before sending', async () => {

@@ -1,6 +1,7 @@
-// Image jobs on the worker's side (S1-06 slice 1b, db/migrations/0206). The worker claims one admitted job under a
-// 5-minute lease, marks it sent immediately before the request leaves, and settles it once. A lost lease is an
-// answer, not an error: the job is someone else's now, or was settled by the sweep.
+// Image jobs (S1-06 slice 1b, db/migrations/0206). Members admit, cancel and read; the API's runner claims one admitted
+// job under a 5-minute lease (withService), marks it sent immediately before the request leaves, records each image
+// and settles it once. A lost lease is an answer, not an error: the job is someone else's now, or was settled by the
+// sweep.
 import type pg from 'pg'
 import { classifyDbError, pgError } from './errors.ts'
 import { onlyRow } from './rows.ts'
@@ -13,6 +14,13 @@ export interface StoredRef {
   readonly sourceId: string
   readonly sha256: string
   readonly byteLength: number
+  /** `objects/<project>/<source>` in the byte store, or `inline/...` for a text kept in the database. */
+  readonly storageKey: string
+}
+
+export interface StoredBrief extends StoredRef {
+  /** The brief itself when it is an inline text; null when its bytes are in the byte store. */
+  readonly text: string | null
 }
 
 export interface ImageJobInput extends StoredRef {
@@ -31,9 +39,7 @@ export interface ImageJobClaim {
   readonly outputCount: number
   /** The request as the member asked it (A113 ImageRequest). */
   readonly request: Readonly<Record<string, unknown>>
-  /** The name of the environment variable that holds the project's Google key; never the key. */
-  readonly credentialRef: string
-  readonly brief: StoredRef
+  readonly brief: StoredBrief
   readonly inputs: readonly ImageJobInput[]
 }
 
@@ -102,4 +108,87 @@ export async function settleImageJob(
     ]),
   )
   return result === 'lease_lost' ? result : onlyRow(result.rows, 'image_settle').settled
+}
+
+/** startImageJob, inside withActor(..., 'write'): one job for the request; the same key answers the same job. */
+export async function admitImageJob(
+  c: pg.PoolClient,
+  projectId: string,
+  idempotencyKey: string,
+  request: Readonly<Record<string, unknown>>,
+): Promise<{ jobId: string; projectId: string; commandId: string; state: string }> {
+  try {
+    const { rows } = await c.query<{
+      accepted: { jobId: string; projectId: string; commandId: string; state: string }
+    }>(`SELECT sophia.admit_image_job($1, $2, $3) AS accepted`, [projectId, idempotencyKey, JSON.stringify(request)])
+    return onlyRow(rows, 'admit_image_job').accepted
+  } catch (err) {
+    throw classifyDbError(err)
+  }
+}
+
+export interface ImageCandidateRow {
+  readonly candidateId: string
+  readonly sourceId: string
+  readonly ordinal: number
+  readonly mime: string
+  readonly width: number
+  readonly height: number
+  readonly editedFrom: string | null
+  readonly storageKey: string
+  readonly sha256: string
+  readonly byteLength: number
+}
+
+export interface ImageJobRow {
+  readonly jobId: string
+  readonly projectId: string
+  readonly state: string
+  readonly outcome: string | null
+  readonly model: string
+  readonly request: Readonly<Record<string, unknown>>
+  readonly createdAt: string
+  readonly settledAt: string | null
+  readonly candidates: readonly ImageCandidateRow[]
+}
+
+/** getImageJob, inside withActor(..., 'read'): the job and its candidates, or null when it is not the member's to read. */
+export async function readImageJob(c: pg.PoolClient, jobId: string): Promise<ImageJobRow | null> {
+  try {
+    const { rows } = await c.query<{ job: ImageJobRow | null }>(`SELECT sophia.read_image_job($1) AS job`, [jobId])
+    return onlyRow(rows, 'read_image_job').job
+  } catch (err) {
+    throw classifyDbError(err)
+  }
+}
+
+export interface ImageCandidateRecord {
+  readonly ordinal: number
+  readonly sourceId: string
+  readonly sha256: string
+  readonly byteLength: number
+  readonly mime: string
+  readonly width: number
+  readonly height: number
+}
+
+/** Bind one image, already written once at objects/<project>/<source>, to its sent job as a ready project source. */
+export async function recordImageCandidate(
+  db: Queryable,
+  claim: ImageJobClaim,
+  record: ImageCandidateRecord,
+): Promise<'recorded' | 'lease_lost'> {
+  const result = await call(
+    db.query(`SELECT sophia.record_image_candidate($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, [
+      ...args(claim),
+      record.ordinal,
+      record.sourceId,
+      record.sha256,
+      record.byteLength,
+      record.mime,
+      record.width,
+      record.height,
+    ]),
+  )
+  return result === 'lease_lost' ? result : 'recorded'
 }

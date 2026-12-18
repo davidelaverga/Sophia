@@ -2414,7 +2414,7 @@
             }
           }
         },
-        "x-sophia-implementation": "contract_only",
+        "x-sophia-implementation": "implemented",
         "x-sophia-release-goal": "S1-06"
       }
     },
@@ -28305,6 +28305,54 @@
           }
         }
       }
+    },
+    "/api/v1/assets/image-jobs/{jobId}": {
+      "get": {
+        "operationId": "getImageJob",
+        "summary": "Read one image job of a project the member belongs to, with its images",
+        "tags": [
+          "images"
+        ],
+        "security": [
+          {
+            "supabaseBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "404": {
+            "description": "No such job for this member"
+          },
+          "503": {
+            "description": "Image storage is not configured"
+          }
+        },
+        "x-sophia-implementation": "implemented",
+        "x-sophia-release-goal": "S1-06"
+      }
     }
   },
   "components": {
@@ -30374,11 +30422,16 @@
               "baseAssetId",
               "maskAssetId"
             ]
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000,
+            "description": "The brief as text, instead of promptSourceId (exactly one of the two). Kept as an inline project source."
           }
         },
         "required": [
           "projectId",
-          "promptSourceId",
           "referenceAssetIds",
           "modelRoute",
           "operation",
@@ -63109,6 +63162,158 @@
           "actorId",
           "projectId",
           "conversationId"
+        ]
+      },
+      "ImageCandidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "candidateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ordinal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "mime": {
+            "type": "string",
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/webp"
+            ]
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "editedFrom": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "byteLength": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "url": {
+            "type": "string",
+            "description": "A signed URL that reads the image for a few minutes."
+          }
+        },
+        "required": [
+          "candidateId",
+          "sourceId",
+          "ordinal",
+          "mime",
+          "width",
+          "height",
+          "editedFrom",
+          "sha256",
+          "byteLength",
+          "url"
+        ]
+      },
+      "ImageJob": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "outcome_unknown"
+            ]
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "images",
+                  "refused",
+                  "http_error",
+                  "outcome_unknown",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the job ended: images kept, refused by the model, an HTTP error, not known after sending, or cancelled before sending. Null while it runs."
+          },
+          "model": {
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/ImageRequest"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "settledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/ImageCandidate"
+            }
+          }
+        },
+        "required": [
+          "jobId",
+          "projectId",
+          "state",
+          "outcome",
+          "model",
+          "request",
+          "createdAt",
+          "settledAt",
+          "candidates"
         ]
       }
     }

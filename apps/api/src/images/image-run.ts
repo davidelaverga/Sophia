@@ -3,8 +3,8 @@
 // send it, hand each returned image to the store, and settle once. Nothing here retries a sent request: what is not
 // known after a send is recorded as `outcome_unknown` (architecture 07 §5).
 //
-// The worker holds no storage credential and no key in the database: bytes move through `ImageByteCarrier` (the API,
-// under the job's lease) and the key is read from the environment variable the project registered.
+// The API runs it (it alone holds the byte store credential, D5): bytes move through `ImageByteCarrier`, and the key is
+// the deployment's own Google key, never stored in the database.
 import { createHash } from 'node:crypto'
 import type { ImageJobClaim, ImageSettled, ImageSettleOutcome, StoredRef } from '@sophia/persistence'
 import { sendGoogleImage, type SendOptions, type SendResult } from './google-image-send.ts'
@@ -20,7 +20,7 @@ import {
 } from './google-image.ts'
 import { imageFacts } from './image-bytes.ts'
 
-/** The job's records, under its lease (persistence's image-jobs calls on the worker login). */
+/** The job's records, under its lease (persistence's image-jobs calls, as the service). */
 export interface ImageJobLedger {
   claim(): Promise<ImageJobClaim | null>
   markSent(claim: ImageJobClaim): Promise<'sent' | 'lease_lost'>
@@ -43,8 +43,8 @@ export interface ImageByteCarrier {
 export interface ImageRunDeps {
   readonly ledger: ImageJobLedger
   readonly bytes: ImageByteCarrier
-  /** The key held by the named environment variable, if this worker has it. */
-  readonly keyFor: (credentialRef: string) => string | undefined
+  /** The deployment's Google key. */
+  readonly apiKey: string
   readonly timeoutMs: number
   readonly stop?: AbortSignal
   readonly send?: (options: SendOptions) => Promise<SendResult>
@@ -52,7 +52,7 @@ export interface ImageRunDeps {
 
 export type ImageRunResult =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'waiting'; readonly jobId: string; readonly reason: 'no_key' | 'input_unavailable' }
+  | { readonly kind: 'waiting'; readonly jobId: string; readonly reason: 'input_unavailable' }
   | { readonly kind: 'cancelled'; readonly jobId: string; readonly reason: string }
   | { readonly kind: 'lease_lost'; readonly jobId: string }
   | { readonly kind: 'settled'; readonly jobId: string; readonly settled: ImageSettled }
@@ -67,7 +67,8 @@ const pick = <T extends string>(allowed: readonly T[], value: unknown): T | unde
   allowed.find((a) => a === value)
 
 async function readBrief(deps: ImageRunDeps, claim: ImageJobClaim): Promise<string | Prepared> {
-  const bytes = await deps.bytes.read(claim, claim.brief)
+  const bytes =
+    claim.brief.text === null ? await deps.bytes.read(claim, claim.brief) : new TextEncoder().encode(claim.brief.text)
   if (bytes === null) return { kind: 'unavailable' }
   if (!matches(bytes, claim.brief)) return { kind: 'cancel', reason: 'input_changed' }
   try {
@@ -177,10 +178,8 @@ export async function runImageJobOnce(deps: ImageRunDeps): Promise<ImageRunResul
   const claim = await deps.ledger.claim()
   if (!claim) return { kind: 'idle' }
   const jobId = claim.jobId
-  const apiKey = deps.keyFor(claim.credentialRef)
-  // Without the key, or with the store away, the job waits: its lease runs out and it is claimed again (at most three
-  // claims, then the database cancels it). Nothing was sent.
-  if (!apiKey) return { kind: 'waiting', jobId, reason: 'no_key' }
+  // With the store away the job waits: its lease runs out and it is claimed again (at most three claims, then the
+  // database cancels it). Nothing was sent.
   const prepared = await prepare(deps, claim)
   if (prepared.kind === 'unavailable') return { kind: 'waiting', jobId, reason: 'input_unavailable' }
   const body = prepared.kind === 'spec' ? bodyOrCancel(prepared.spec) : prepared.reason
@@ -189,7 +188,7 @@ export async function runImageJobOnce(deps: ImageRunDeps): Promise<ImageRunResul
     return cancelled === 'lease_lost' ? { kind: 'lease_lost', jobId } : { kind: 'cancelled', jobId, reason: body }
   }
   if ((await deps.ledger.markSent(claim)) === 'lease_lost') return { kind: 'lease_lost', jobId }
-  const gathered = await sendAll(deps, claim, body, apiKey)
+  const gathered = await sendAll(deps, claim, body, deps.apiKey)
   const kept = await keepAll(deps, claim, gathered.images)
   const settled = await deps.ledger.settle(claim, outcomeOf(gathered, kept), gathered.interactionId, {
     calls: gathered.calls,

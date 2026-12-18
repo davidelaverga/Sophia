@@ -1,6 +1,6 @@
 # S1-06 slice 1b: image jobs, allowance and candidates
 
-Status: in progress, 18 Dec 2026. Built: records, admission, claim and settle (db/migrations/0206, tested in db/tests/0206), the worker's run (apps/worker/src/jobs/images/image-run.ts, fakes for the byte carrier). Not yet: the API's byte routes for the worker, the worker loop in server.ts, the member routes (1c). Builds on slice 1a (#661: contract A113, the Google request and answer reader). Owner: Davide.
+Status: in progress, 18 Dec 2026. **Changed the same day (Davide): no key registration and no allowance for now; images run on the deployment's own Google key.** Built: records, admission, claim and settle (db/migrations/0206), the runner inside the API (apps/api/src/images/), startImageJob and getImageJob (A114), tested end to end with a stand-in for Google (apps/api/src/routes/image-jobs.db.test.ts). The allowance, monthly cap and per-project key below are kept as the later design, not built. Builds on slice 1a (#661). Owner: Davide.
 
 ## Decisions this rests on
 
