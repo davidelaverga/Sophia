@@ -2,17 +2,12 @@
 // shown its terms, runs toward a budget, pauses itself after a stretch of quiet, and ends in words. Time is given to it,
 // never read by it, so a test steps it. Pure. In this pilot nothing behind it is real: no voice model runs.
 
-/** What a session costs and how it is bounded: shown before it starts. */
+/** How a session is bounded. What it costs is not this page's to say: it is on the page the note links to. */
 export interface Terms {
-  readonly centsPerMinute: number
   /** The most one session runs, in milliseconds of live time. */
   readonly budgetMs: number
   /** The quiet after which it pauses itself. */
   readonly silenceMs: number
-  /** Minutes left this month under the project's cap. */
-  readonly capMinutesLeft: number
-  /** Who pays, in words. */
-  readonly payer: string
 }
 
 export type Phase = 'off' | 'asking' | 'live' | 'paused' | 'ended'
@@ -22,7 +17,7 @@ export type Why = 'silence' | 'you' | 'budget' | 'gone' | null
 
 export interface Session {
   readonly phase: Phase
-  /** Live time so far: paused time is not in it, and is not costed. */
+  /** Live time so far: paused time is not in it. */
   readonly liveMs: number
   /** Time since anything was last said, while live. */
   readonly quietMs: number
@@ -68,17 +63,12 @@ export const gone = (s: Session): Session =>
 /** Whether a session is under way, live or paused. */
 export const under = (s: Session): boolean => s.phase === 'live' || s.phase === 'paused'
 
-/** The cost so far, in cents, rounded up: a started cent is a cent. */
-export const costCents = (liveMs: number, terms: Terms): number => Math.ceil((liveMs / 60_000) * terms.centsPerMinute)
-
 const two = (n: number): string => String(n).padStart(2, '0')
 /** «1:05»: minutes and seconds, whole seconds only. */
 export const clock = (ms: number): string => {
   const seconds = Math.floor(ms / 1000)
   return `${String(Math.floor(seconds / 60))}:${two(seconds % 60)}`
 }
-/** «$0.09» */
-export const dollars = (cents: number): string => `$${String(Math.floor(cents / 100))}.${two(cents % 100)}`
 
 const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
 
@@ -86,15 +76,7 @@ const positive = (value: unknown): value is number => typeof value === 'number' 
 export function readTerms(value: unknown): Terms | null {
   if (typeof value !== 'object' || value === null) return null
   const get = (key: string): unknown => Reflect.get(value, key)
-  const [centsPerMinute, budgetMs, silenceMs, cap, payer] = [
-    get('centsPerMinute'),
-    get('budgetMs'),
-    get('silenceMs'),
-    get('capMinutesLeft'),
-    get('payer'),
-  ]
-  if (!positive(centsPerMinute) || !positive(budgetMs) || !positive(silenceMs)) return null
-  if (typeof cap !== 'number' || !Number.isFinite(cap) || cap < 0) return null
-  if (typeof payer !== 'string' || payer.trim() === '' || payer.length > 80) return null
-  return { centsPerMinute, budgetMs, silenceMs, capMinutesLeft: cap, payer }
+  const [budgetMs, silenceMs] = [get('budgetMs'), get('silenceMs')]
+  if (!positive(budgetMs) || !positive(silenceMs)) return null
+  return { budgetMs, silenceMs }
 }

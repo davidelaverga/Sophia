@@ -1,23 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  ask,
-  clock,
-  costCents,
-  dollars,
-  end,
-  gone,
-  heard,
-  notNow,
-  OFF,
-  pause,
-  readTerms,
-  resume,
-  start,
-  tick,
-} from './session.ts'
+import { ask, clock, end, gone, heard, notNow, OFF, pause, readTerms, resume, start, tick } from './session.ts'
 
-const TERMS = { centsPerMinute: 9, budgetMs: 20 * 60_000, silenceMs: 45_000, capMinutesLeft: 180, payer: 'The project' }
+const TERMS = { budgetMs: 20 * 60_000, silenceMs: 45_000 }
 const live = () => start(ask(OFF))
 
 test('nothing starts without the terms having been shown, and «Not now» leaves nothing', () => {
@@ -28,10 +13,9 @@ test('nothing starts without the terms having been shown, and «Not now» leaves
   assert.equal(tick(ask(OFF), 60_000, TERMS).liveMs, 0)
 })
 
-test('live time is counted and costed, a started cent a cent; paused time is neither', () => {
+test('live time is counted; paused time is not', () => {
   const after = tick(live(), 30_000, TERMS)
   assert.equal(after.liveMs, 30_000)
-  assert.equal(costCents(after.liveMs, TERMS), 5)
   const waited = tick(pause(after), 600_000, TERMS)
   assert.equal(waited.liveMs, 30_000)
   assert.equal(waited.phase, 'paused')
@@ -63,17 +47,16 @@ test('the budget ends it, never past the budget, and an ended session does not r
   assert.equal(ask(done).phase, 'asking')
 })
 
-test('the clock and the money read as written', () => {
+test('the clock reads as written', () => {
   assert.equal(clock(65_400), '1:05')
   assert.equal(clock(20 * 60_000), '20:00')
-  assert.equal(dollars(9), '$0.09')
-  assert.equal(dollars(180), '$1.80')
 })
 
 test('terms that are not whole terms are no terms', () => {
   assert.deepEqual(readTerms(TERMS), TERMS)
-  assert.equal(readTerms({ ...TERMS, centsPerMinute: 0 }), null)
-  assert.equal(readTerms({ ...TERMS, payer: '' }), null)
+  assert.equal(readTerms({ ...TERMS, silenceMs: 0 }), null)
+  // A price a service might send is not kept: this page names none.
+  assert.deepEqual(readTerms({ ...TERMS, centsPerMinute: 9, payer: 'The project' }), TERMS)
   assert.equal(readTerms({ ...TERMS, budgetMs: 'long' }), null)
   assert.equal(readTerms(null), null)
 })

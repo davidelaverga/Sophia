@@ -5,10 +5,14 @@ import { SophiaLight } from '../../../features/light/SophiaLight.tsx'
 import type { LightMode } from '../../../features/light/engine.ts'
 import { SIMULATED } from '../words.ts'
 import { Live } from './Live.tsx'
-import type { Phase, Terms } from './session.ts'
+import type { Phase } from './session.ts'
 import type { CoopState } from './use-coop.ts'
 import {
+  COOP_CREDIT,
   COOP_GONE,
+  COOP_MORE,
+  COOP_MORE_COMING,
+  COOP_MORE_HREF,
   COOP_NOT_SERVED,
   COOP_PILL,
   COOP_SIMULATED,
@@ -16,7 +20,6 @@ import {
   COOP_WHAT,
   endedLine,
   IN_CALL,
-  termRows,
 } from './words.ts'
 
 /**
@@ -41,13 +44,21 @@ function useFocusFollows(phase: Phase) {
 }
 
 interface TermsProps {
-  terms: Terms
   head: RefObject<HTMLHeadingElement | null>
   onStart: () => void
   onNotNow: () => void
 }
 
-function TermsCard({ terms, head, onStart, onNotNow }: TermsProps) {
+/** What is said about cost before a session starts: one line, and where to read more. */
+function CreditNote() {
+  return (
+    <p className="vt-note" data-coop-credit>
+      {COOP_CREDIT} {COOP_MORE_HREF ? <a href={COOP_MORE_HREF}>{COOP_MORE}</a> : COOP_MORE_COMING}
+    </p>
+  )
+}
+
+function TermsCard({ head, onStart, onNotNow }: TermsProps) {
   const title = useId()
   return (
     <div className="vc-terms" role="group" aria-labelledby={title} data-coop-terms>
@@ -55,14 +66,7 @@ function TermsCard({ terms, head, onStart, onNotNow }: TermsProps) {
         {COOP_PILL} <span className="vt-tag">{SIMULATED}</span>
       </h3>
       <p className="vt-note">{COOP_WHAT}</p>
-      <dl className="vc-rows">
-        {termRows(terms).map(([name, value]) => (
-          <div key={name} className="vc-row">
-            <dt>{name}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <CreditNote />
       <p className="vt-note">{COOP_SIMULATED}</p>
       <div className="vt-row">
         <button type="button" className="vn-pill" data-kind="primary" onClick={onStart}>
@@ -98,7 +102,7 @@ function Entrance({ coop, pill }: { coop: CoopState; pill: RefObject<HTMLButtonE
         {COOP_PILL}
       </button>
       <p id={note} className="vt-note">
-        She sees this version and talks with you while she edits. You see the cost before anything starts.
+        She sees this version and talks with you while she edits. {COOP_CREDIT}
       </p>
     </>
   )
@@ -141,7 +145,7 @@ export function Presence({ coop, line, mode, inCall, onRoom, children }: Props) 
         </p>
       )}
       {session.phase === 'asking' && terms ? (
-        <TermsCard terms={terms} head={focus.terms} onStart={coop.start} onNotNow={coop.notNow} />
+        <TermsCard head={focus.terms} onStart={coop.start} onNotNow={coop.notNow} />
       ) : (session.phase === 'live' || session.phase === 'paused') && terms ? (
         <Live coop={coop} terms={terms} head={focus.live} />
       ) : (

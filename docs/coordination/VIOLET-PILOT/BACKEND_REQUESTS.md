@@ -113,3 +113,11 @@ A typed message to Sophia from Build reaches her today only inside the room's li
 the words in the room's chat as a draft without a recipient and opens the chat on it. A route that takes a typed turn
 about `{ versionId, entrySha256, pins }` outside a call would let the composer send from where the person is, with the
 version and the pins travelling with the words.
+
+### A note on prices (18 December 2026)
+
+The pilot's page names no price. Before a session starts it says only that live mode uses credit faster, with a link
+to a page of prices that is still to be written. What a session costs the provider is not what a customer pays, so no
+per-minute figure, payer or cap belongs on this screen; where requests 4 to 7 above speak of showing a cost, read
+"showing that live mode uses credit faster, and where to read more". The budget and the pause on quiet stay as
+behaviour.

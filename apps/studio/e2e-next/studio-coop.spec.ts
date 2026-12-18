@@ -101,7 +101,7 @@ test('Sophia is on the Build stage at rest, saying what she is doing for the ver
   await expect(line(page)).toHaveText('Sophia is here · B1 on screen')
 })
 
-test('the press shows cost, payer, budget, the pause on quiet and the cap before anything starts; «Not now» starts nothing', async ({
+test('the press says only that live mode uses credit faster, with no price, before anything starts; «Not now» starts nothing', async ({
   context,
 }) => {
   const page = await open(context)
@@ -109,11 +109,11 @@ test('the press shows cost, payer, budget, the pause on quiet and the cap before
   await pill(page).click()
   const terms = sophia(page).locator('[data-coop-terms]')
   await expect(terms).toContainText('Simulated')
-  await expect(terms).toContainText('$0.09 a minute while live')
-  await expect(terms).toContainText('The project’s owner, from the project’s live minutes')
-  await expect(terms).toContainText('Up to 20 minutes, then it ends')
-  await expect(terms).toContainText('Pauses after 45 s of quiet')
-  await expect(terms).toContainText('180 minutes left under the project’s cap')
+  await expect(terms.locator('[data-coop-credit]')).toHaveText(
+    'Live mode uses credit faster. A page with the details is coming.',
+  )
+  // No price is this page's to name: not a figure, not a currency, not who pays.
+  await expect(sophia(page)).not.toContainText(/[$€£]|a minute|pays/)
   // The keyboard is on the terms, not left on a button that is gone.
   await expect(terms.getByRole('heading')).toBeFocused()
   await expect(sophia(page)).toHaveAttribute('data-coop', 'asking')
@@ -131,7 +131,7 @@ test('the press shows cost, payer, budget, the pause on quiet and the cap before
   expect(await studioLog(page)).toEqual({ asked: 0, edits: 0 })
 })
 
-test('a session says it is simulated, shows what she says, the clock and the cost; no microphone is asked for and no call is joined', async ({
+test('a session says it is simulated, shows what she says and the clock, and no price; no microphone is asked for and no call is joined', async ({
   context,
 }) => {
   const page = await open(context)
@@ -143,7 +143,8 @@ test('a session says it is simulated, shows what she says, the clock and the cos
   await page.clock.fastForward(1_500)
   await expect(caption(page)).toHaveText('I can see B2 and your comments. Tell me what you would change.')
   await expect(caption(page)).toHaveAttribute('aria-live', 'polite')
-  await expect(live(page).locator('[data-clock]')).toContainText('of 20:00 · $0.01 so far')
+  await expect(live(page).locator('[data-clock]')).toHaveText(/^0:0\d of 20:00$/)
+  await expect(sophia(page)).not.toContainText(/[$€£]|so far/)
   await expect(line(page)).toHaveText('Sophia is with you · B2 on screen')
   // Past every beat of the recording, the moment of her edit and of its version included: with nothing confirmed the
   // session has written nothing anywhere, asked for no version and read none, and asked for no microphone.
@@ -312,9 +313,9 @@ test('after 45 s of quiet it pauses itself, the clock stops, and Resume goes on 
   await page.clock.fastForward(20_000)
   // The last thing she said was at 12 s: 45 s of quiet later the clock stops there.
   await expect(live(page)).toContainText('Paused after 45 s of quiet')
-  await expect(live(page).locator('[data-clock]')).toContainText('0:57 of 20:00 · $0.09 so far')
+  await expect(live(page).locator('[data-clock]')).toContainText('0:57 of 20:00')
   await page.clock.fastForward(300_000)
-  await expect(live(page).locator('[data-clock]')).toContainText('0:57 of 20:00 · $0.09 so far')
+  await expect(live(page).locator('[data-clock]')).toContainText('0:57 of 20:00')
   await live(page).getByRole('button', { name: 'Resume' }).click()
   await page.clock.fastForward(18_000)
   await expect(live(page)).toContainText('Live with Sophia')
@@ -324,7 +325,6 @@ test('after 45 s of quiet it pauses itself, the clock stops, and Resume goes on 
 test('the budget ends the session in words, and End keeps the pins and the versions', async ({ context }) => {
   const page = await open(context, 'coop-short')
   await pill(page).click()
-  await expect(sophia(page).locator('[data-coop-terms]')).toContainText('Up to 30 seconds, then it ends')
   await sophia(page).getByRole('button', { name: 'Start' }).click()
   await pinHers(page)
   await page.clock.fastForward(40_000)

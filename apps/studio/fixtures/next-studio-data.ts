@@ -131,18 +131,15 @@ export const SUMMARY = {
 } as const
 
 /**
- * SIMULATED. A recorded cooperation session for this design: the terms shown before it starts (the figures of the
- * duplex assessment: 9 cents a minute, 20 minutes, a pause after 45 s of quiet; the cap and the payer are made up) and
+ * SIMULATED. A recorded cooperation session for this design: how it is bounded (20 minutes, a pause after 45 s of
+ * quiet; no price is part of it) and
  * what Sophia says and does, at moments of the session's live time. After the last line before the quiet she says
  * nothing for longer than the pause takes, so the session pauses itself.
  */
 export const COOP = {
   terms: {
-    centsPerMinute: 9,
     budgetMs: 20 * 60_000,
     silenceMs: 45_000,
-    capMinutesLeft: 180,
-    payer: 'The project’s owner, from the project’s live minutes',
   },
   script: [
     { at: 1_000, kind: 'say', words: 'I can see B2 and your comments. Tell me what you would change.' },

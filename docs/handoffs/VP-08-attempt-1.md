@@ -196,3 +196,11 @@ Not held by a test: the last clock step on Pause and End and the monotonic clock
 "Tell Sophia" while reconnecting or joining (the expression in `ProjectShell.tsx` is asserted, the live call is driven).
 
 Found on the way, in Room entry: see `VP-07-attempt-1.md`, "Back before the room's look has loaded".
+
+## After the comment on the terms (18 December 2026)
+
+The terms shown before a live session are now one note: "Live mode uses credit faster", with the place for a link to a
+page of prices (`COOP_MORE_HREF` in `coop/words.ts`, null until that page exists; the note says a page is coming). No
+price, payer or cap is on screen anywhere, the clock shows time only, and the fixture carries no price. The figures
+earlier sections of this handoff mention are gone from the product and stay here only as history. The 20 minute budget
+and the 45 s pause on quiet still act, and are said when they happen.

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { heldBy, proposed } from './proposal.ts'
 import { advance, due, editingWords, leftOf, readScript, spoken } from './script.ts'
 import { ask, OFF, start } from './session.ts'
-import { endedLine, sophiaLine, termRows } from './words.ts'
+import { clockLine, COOP_CREDIT, COOP_SIMULATED, COOP_WHAT, endedLine, sophiaLine } from './words.ts'
 
 const RAW = [
   { at: 6000, kind: 'propose', elementId: 'note', words: 'Pin it here?' },
@@ -79,8 +79,9 @@ test('her line says what she is doing, and the words name the terms', () => {
     'B3 is ready · B2 on screen',
   )
   assert.equal(sophiaLine({ ...now, edit: { kind: 'none' }, live: true }), 'Sophia is with you · B2 on screen')
-  const terms = { centsPerMinute: 9, budgetMs: 1_200_000, silenceMs: 45_000, capMinutesLeft: 180, payer: 'The project' }
-  assert.deepEqual(termRows(terms)[0], ['Cost', '$0.09 a minute while live'])
+  const terms = { budgetMs: 1_200_000, silenceMs: 45_000 }
+  assert.equal(clockLine({ phase: 'live', liveMs: 65_000, quietMs: 0, why: null }, terms), '1:05 of 20:00')
+  assert.doesNotMatch(`${COOP_CREDIT} ${COOP_WHAT} ${COOP_SIMULATED}`, /[$€£]|\d+ ?(cents|a minute)/)
   assert.match(
     endedLine({ phase: 'ended', liveMs: 1_200_000, quietMs: 0, why: 'budget' }, terms),
     /reached its 20 minutes/,
@@ -88,7 +89,7 @@ test('her line says what she is doing, and the words name the terms', () => {
 })
 
 test('one long stretch does what many short ones do: beats in order, the pause at its moment, what follows waiting', () => {
-  const terms = { centsPerMinute: 9, budgetMs: 1_200_000, silenceMs: 45_000, capMinutesLeft: 180, payer: 'The project' }
+  const terms = { budgetMs: 1_200_000, silenceMs: 45_000 }
   const script = readScript([...RAW, { at: 74_000, kind: 'say', words: 'Still here.' }])
   const long = advance(start(ask(OFF)), 200_000, terms, script)
   assert.deepEqual(
@@ -114,7 +115,7 @@ test('one long stretch does what many short ones do: beats in order, the pause a
 })
 
 test('the budget ends it mid-stretch, and nothing after the end runs', () => {
-  const terms = { centsPerMinute: 9, budgetMs: 10_000, silenceMs: 45_000, capMinutesLeft: 180, payer: 'The project' }
+  const terms = { budgetMs: 10_000, silenceMs: 45_000 }
   const step = advance(start(ask(OFF)), 60_000, terms, readScript(RAW))
   assert.equal(step.session.phase, 'ended')
   assert.equal(step.session.liveMs, 10_000)

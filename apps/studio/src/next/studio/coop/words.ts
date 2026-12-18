@@ -1,12 +1,19 @@
-// What the cooperation candidate says (VP-08). Every figure and every word of Sophia's here comes from a recording, and
+// What the cooperation candidate says (VP-08). It names no price: what live mode costs a customer is for the page the
+// note links to, once there is one. Every word of Sophia's here comes from a recording, and
 // the page says «Simulated» wherever that is so. Pure.
-import { clock, costCents, dollars, type Session, type Terms } from './session.ts'
+import { clock, type Session, type Terms } from './session.ts'
 
 export const COOP_PILL = 'Work live with Sophia'
 export const COOP_WHAT =
   'Sophia sees the version on screen and your pins, and talks with you while she edits in the background. Nothing on your screen changes unless you choose it.'
 export const COOP_SIMULATED =
-  'Simulated: these figures and the session are a recording. No voice model runs, your microphone is not used, and nothing is charged.'
+  'Simulated: this session is a recording. No voice model runs, your microphone is not used, and no credit is used.'
+/** The one thing said about cost before a session starts. */
+export const COOP_CREDIT = 'Live mode uses credit faster.'
+export const COOP_MORE = 'More about live mode'
+/** Where the note's link goes: the page with the prices, which does not exist yet. Until it does, the note says so. */
+export const COOP_MORE_HREF: string | null = null
+export const COOP_MORE_COMING = 'A page with the details is coming.'
 export const COOP_NOT_SERVED = 'Working live with Sophia is not served here yet.'
 export const COOP_UNREAD = 'Whether Sophia can work live here could not be read. Nothing was started.'
 export const MIC_NOTE = 'Microphone: simulated. This browser’s microphone is not asked for.'
@@ -32,18 +39,8 @@ const minutes = (ms: number): string => {
 }
 const seconds = (ms: number): string => `${String(Math.round(ms / 1000))} s`
 
-/** The terms as the rows shown before anything starts. */
-export const termRows = (t: Terms): readonly (readonly [string, string])[] => [
-  ['Cost', `${dollars(t.centsPerMinute)} a minute while live`],
-  ['Who pays', t.payer],
-  ['Session', `Up to ${minutes(t.budgetMs)}, then it ends`],
-  ['Quiet', `Pauses after ${seconds(t.silenceMs)} of quiet`],
-  ['This month', `${String(t.capMinutesLeft)} minutes left under the project’s cap`],
-]
-
-/** «1:05 of 20:00 · $0.10 so far» */
-export const clockLine = (s: Session, t: Terms): string =>
-  `${clock(s.liveMs)} of ${clock(t.budgetMs)} · ${dollars(costCents(s.liveMs, t))} so far`
+/** «1:05 of 20:00» */
+export const clockLine = (s: Session, t: Terms): string => `${clock(s.liveMs)} of ${clock(t.budgetMs)}`
 
 export function pausedLine(s: Session, t: Terms): string {
   return s.why === 'silence' ? `Paused after ${seconds(t.silenceMs)} of quiet` : 'Paused'

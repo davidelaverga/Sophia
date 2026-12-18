@@ -105,7 +105,7 @@ function useBeats(scope: LoopScope, around: Around) {
 }
 
 /**
- * The session's clock: counted in steps while live and up to the press on Pause and End, so the time and the cost shown
+ * The session's clock: counted in steps while live and up to the press on Pause and End, so the time shown
  * are the ones reached, and closed where it ends. `served` is false once what served the session no longer does.
  */
 function useClock(coop: Coop | null, served: boolean, beats: ReturnType<typeof useBeats>) {
