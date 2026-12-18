@@ -156,6 +156,14 @@ const RECONNECT_DELAYS_MS = [250, 1000, 2000, 4000, 8000]
 const JOIN_RETRY_MS = [1000, 2000, 5000, 10_000]
 /** A stopped reply that has not started within this long is not coming: the fence lapses. */
 const STOPPED_REPLY_WAIT_MS = 8000
+/**
+ * Proactive audio (always on for Live 1, the default model since 18 Dec 2026): Google may choose not to answer what the
+ * holder said, because it was not meant for Sophia, and then sends no audio and possibly no turn end. When the holder
+ * has been quiet this long since their last sound or words and the model has done nothing for that turn (no audio, no
+ * words, no tool call), the reply is held back: the bridge stops waiting for it, so typed messages, result notices and
+ * the room's light are not held by a reply that will never come. A reply that starts later still plays.
+ */
+export const HELD_BACK_MS = 8000
 const UNAVAILABLE_RETRY_MS = 30_000
 /** A result notice whose turn ends unheard this many times is not sent again by this session. */
 const NOTICE_ATTEMPTS = 3
@@ -524,6 +532,10 @@ export class RoomSession {
    * answer it before it sends any transcript, so a stop fences that reply too.
    */
   private heardAt: number | null = null
+  /** When Google last transcribed the holder's words since the model's turn ended (null: not since). */
+  private wordsAt: number | null = null
+  /** The model has produced something for the current turn: audio, words or a tool call (HELD_BACK_MS). */
+  private modelActed = false
   /**
    * Stop Speaking or a pause mid-turn: the rest of that model turn is dropped, never played later. Once the stopped
    * reply has begun (it was already speaking, or its first audio arrived in time), the fence holds until that turn
@@ -1717,7 +1729,9 @@ export class RoomSession {
         if (current()) this.ready(connection)
       },
       toolCalls: (calls) => {
-        if (current()) this.callTools(calls, connection)
+        if (!current()) return
+        this.modelActed = true
+        this.callTools(calls, connection)
       },
       toolCancellations: (ids) => {
         for (const id of ids) this.cancelled.add(`${connection}:${id}`)
@@ -1727,14 +1741,18 @@ export class RoomSession {
         if (current()) this.bargeIn()
       },
       audio: (data, mimeType) => {
-        if (current()) this.audioOut(data, mimeType)
+        if (!current()) return
+        this.modelActed = true
+        this.audioOut(data, mimeType)
       },
       // Captioned as they come, never retained (CX-0023; S1-05A A05).
       inputTranscript: (text, finished) => {
         if (current()) this.inputWords(text, finished)
       },
       outputTranscript: (text) => {
-        if (current()) this.outputWords(text)
+        if (!current()) return
+        if (text) this.modelActed = true
+        this.outputWords(text)
       },
       generationComplete: () => undefined,
       turnComplete: () => {
@@ -1821,6 +1839,22 @@ export class RoomSession {
     }
     if (!this.awaitingReply) this.guideContext.utteranceHeard()
     this.awaitingReply = true
+    this.wordsAt = now
+  }
+
+  /**
+   * The holder's words were not answered: proactive audio held the reply back (HELD_BACK_MS). The bridge stops waiting
+   * for it; nothing else changes, and a reply that comes after all is played as any other. Content-free in the log.
+   */
+  private heldBack(now: number): void {
+    if (!this.awaitingReply || this.modelActed || this.responding || this.typedOutputUntilTurnEnd) return
+    const last = Math.max(this.heardAt ?? 0, this.wordsAt ?? 0)
+    if (now - last < HELD_BACK_MS) return
+    this.awaitingReply = false
+    this.heardAt = null
+    this.wordsAt = null
+    this.reportDirty = true
+    this.deps.log('reply.held_back', { exchangeId: this.exchangeId })
   }
 
   /**
@@ -1923,6 +1957,8 @@ export class RoomSession {
     this.responding = false
     this.awaitingReply = false
     this.heardAt = null
+    this.wordsAt = null
+    this.modelActed = false
     this.fence = null
     this.noticeUnheard()
   }
@@ -2172,6 +2208,7 @@ export class RoomSession {
     const now = this.deps.now()
     if (this.qualification) this.within(this.qualification.due())
     this.expireTyped(now)
+    this.heldBack(now)
     this.settled(now)
     this.applyPause()
     this.sendFrame(now)
