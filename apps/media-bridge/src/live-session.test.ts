@@ -123,7 +123,7 @@ describe('the provider setup frame (T19, T21)', () => {
     const connect = geminiLive({ baseUrl })
     const options = {
       apiKey: 'test-key',
-      model: 'gemini-3.8-live',
+      model: 'gemini-live-1',
       systemInstruction: loadMissionGuide(TOOL_SETS[version].names, GUIDE_DIR, version).instruction,
       tools: TOOL_SETS[version].declarations,
       resumptionHandle,
@@ -153,7 +153,7 @@ describe('the provider setup frame (T19, T21)', () => {
         guide.operationNames,
       )
       assert.ok(declarations.every((d) => d.behavior === 'NON_BLOCKING'))
-      assert.match(setup.model, /gemini-3\.8-live$/)
+      assert.match(setup.model, /gemini-live-1$/)
       assert.deepEqual(setup.generationConfig.responseModalities, ['AUDIO'], 'the media configuration is unchanged')
       assert.deepEqual(setup.sessionResumption, {})
     })

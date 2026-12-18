@@ -3,7 +3,8 @@
 // audio responses; input and output transcription for attribution; context-window compression triggered at
 // 25,000 tokens with an 8,000-token sliding window (the SDK takes these as strings); session resumption on
 // every connection, with the latest handle kept by the caller; tools NON_BLOCKING (tools.ts). No Extended
-// Thinking configuration and no `proactivity: false` (3.8 proactivity is not our privacy mechanism).
+// Thinking configuration and no `proactivity: false` (proactivity is not our privacy mechanism; on Live 1, the
+// default model since 18 Dec 2026, proactive audio is always on and setting it false is an error).
 // The system instruction and the tool declarations are the caller's: the guide's exact bytes (guide.ts) and its
 // version's declarations (tools.ts), the same on every connection. Only under a voice qualification grant, the
 // session also caps one generation's output at the grant's (maxOutputTokens); otherwise the setup names no cap.
