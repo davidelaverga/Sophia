@@ -1,6 +1,6 @@
 # S1-06 slice 1b: image jobs, allowance and candidates
 
-Status: proposed, 18 Dec 2026. Builds on slice 1a (#661: contract A113, the Google request and answer reader). Owner: Davide.
+Status: in progress, 18 Dec 2026. Built: records, admission, claim and settle (db/migrations/0206, tested in db/tests/0206), the worker's run (apps/worker/src/jobs/images/image-run.ts, fakes for the byte carrier). Not yet: the API's byte routes for the worker, the worker loop in server.ts, the member routes (1c). Builds on slice 1a (#661: contract A113, the Google request and answer reader). Owner: Davide.
 
 ## Decisions this rests on
 
@@ -38,6 +38,9 @@ admitted ──claim──▶ sending ──answer──▶ succeeded (≥1 cand
 - **Stop or Hold** (project controls) cancels admitted jobs; a job already sending is allowed to settle, and its candidates are kept but not announced.
 
 ## Bytes
+
+As built: `image_resources.credential_ref` names an environment variable on the worker that holds the key (no vault yet). One request returns one image, so a job asking for N candidates sends N requests at once after one `image_mark_sent`. A job the worker cannot send as asked (bytes changed since admission, a mask of another size) is cancelled before sending (`image_cancel_unsent`). Without the key or with the store away the job waits; after three claims the database cancels it.
+
 
 The worker holds no storage credential. It posts each returned image to the API's internal candidate upload under the job's lease token (the renderer upload pattern: bounded body, write-once key, SHA-256 checked). The API creates the source object and the candidate row together. Upload limit: 32 MB per image, 4 per job.
 
