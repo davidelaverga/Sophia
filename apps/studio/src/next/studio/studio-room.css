@@ -1,0 +1,27 @@
+/* Today's room while the pilot's Studio loop is offered (VP-08). The loop is the room's Build lens and is drawn on its
+   stage (NextStudioMount), so two things of the room give way, from here and without editing the room: outside the
+   vision's lenses the bar offers Converse and Build alone, and while Build is the lens shown the stage's own centre
+   (Sophia's light, her line, the people, what she made) stands back for the loop. The bar, the dock and the chat stay. */
+:root[data-next-studio='two'] .lens-bar [id='lens-explore'] {
+  display: none;
+}
+:root[data-next-studio]
+  .room-stage:has(> .vt-root)
+  > :is(.light, .sophia-line, .stage-body, .gallery, .present, .stage-captions) {
+  visibility: hidden;
+}
+/* The loop's own root on the stage: under the lens bar, over the floor the dock stands on. */
+:root[data-next-studio] .room-stage > .vt-root {
+  position: absolute;
+  inset: 68px 0 calc(env(safe-area-inset-bottom, 0px) + var(--dock-h, 48px) + 40px);
+  z-index: 3;
+  min-height: 0;
+  overflow: auto;
+  background: none;
+}
+/* On a phone the room's corner (chat, people, brief) rests above the dock: the loop ends above it too. */
+@media (max-width: 600px) {
+  :root[data-next-studio] .room-stage > .vt-root {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 52px);
+  }
+}

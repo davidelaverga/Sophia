@@ -129,6 +129,7 @@ async function takeMessage(init: RequestInit | undefined, headers: Headers): Pro
 }
 
 await import('./app.tsx')
+const { serveStudio } = await import('./next-studio.ts')
 const inner = window.fetch.bind(window)
 const SEEN = /^\/api\/v1\/me\/needs\/([^/]+)\/seen$/
 
@@ -147,6 +148,8 @@ function serve(
   init: RequestInit | undefined,
   passOn: () => Promise<Response>,
 ): Promise<Response> | null {
+  const studio = serveStudio(pathname, method, init, fx)
+  if (studio) return studio
   if (method === 'GET' && pathname === '/api/v1/me/needs') return readNeeds(init?.signal)
   if (method === 'GET' && pathname === '/api/v1/projects') return projectsRead(init, passOn)
   if (method !== 'POST') return null

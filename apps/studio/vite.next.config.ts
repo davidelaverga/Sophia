@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { mergeConfig, type Plugin } from 'vite'
 import app from './vite.app.config.ts'
 import { studioPageAs } from './vite.fixtures.config.ts'
+import { isPageKey, PAGE_POLICY, pageHtml } from './fixtures/next-studio-data.ts'
 
 // The Violet pilot's Home inside the signed-in Studio (VP-06, e2e-next/): the app's fixture page (fixtures/app.tsx) behind
 // fixtures/next-app.tsx, which answers what the pilot reads and writes (the needs, the seen mark, the private send), built
@@ -14,6 +15,26 @@ process.env.VITE_SUPABASE_URL = `http://127.0.0.1:${String(port)}/synthetic-auth
 process.env.VITE_SOPHIA_VISION = '0'
 process.env.VITE_SOPHIA_ATTENTION = '1'
 process.env.VITE_SOPHIA_NEXT = off ? '0' : '1'
+// The Studio loop's versions (VP-08) are framed from another origin than the Studio's, as a deployment's are: the same
+// server under its other loopback name. Simulated pages (fixtures/next-studio-data.ts), served with a policy under
+// which nothing in them runs or loads from elsewhere.
+const studioOrigin = `http://127.0.0.1:${String(port)}`
+process.env.VITE_SOPHIA_PREVIEW_ORIGIN = `http://localhost:${String(port)}`
+const PREVIEW = /^\/v1\/previews\/([a-z0-9]+)\/index\.html$/u
+const previews: Plugin = {
+  name: 'sophia-fixture-next-previews',
+  enforce: 'pre',
+  configureServer: (server) => {
+    server.middlewares.use((req, res, next) => {
+      const key = PREVIEW.exec(new URL(req.url ?? '/', 'http://fixture').pathname)?.[1] ?? ''
+      if (req.method !== 'GET' || !isPageKey(key)) return next()
+      res.setHeader('content-type', 'text/html; charset=utf-8')
+      res.setHeader('content-security-policy', PAGE_POLICY)
+      res.setHeader('cache-control', 'no-store')
+      res.end(pageHtml(key, studioOrigin))
+    })
+  },
+}
 
 /** An address of the app's own (no file's), opened or reloaded, is its page, as the deployment's rewrite makes it. */
 const addresses: Plugin = {
@@ -34,7 +55,7 @@ const addresses: Plugin = {
 const page: Plugin = { ...studioPageAs('/app.html', '/next-app.tsx', true), enforce: 'pre' }
 
 export default mergeConfig(app, {
-  plugins: [addresses, page],
+  plugins: [previews, addresses, page],
   server: { port, warmup: { clientFiles: [fileURLToPath(new URL('./src/app/SignedIn.tsx', import.meta.url))] } },
   cacheDir: fileURLToPath(new URL(`./node_modules/.vite-next${off ? '-off' : ''}`, import.meta.url)),
   optimizeDeps: { entries: ['**/*.html', 'next-app.tsx'] },

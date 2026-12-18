@@ -11,6 +11,7 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { projectTitle, useDocumentTitle } from '../../app/document-title.ts'
 import { exploreResultPath, routePath, type ExploreResultAddress, type View, viewsShown } from '../../app/route.ts'
 import { CommandsHost } from '../../app/CommandsHost.tsx'
+import { NEXT } from '../../app/next.ts'
 import { useCommands, useOffered } from '../../app/useCommands.ts'
 import { ATTENTION } from '../../app/attention.ts'
 import { CONVERSATIONS, KNOWLEDGE_WORK, VISION } from '../../app/vision.ts'
@@ -86,6 +87,13 @@ import { ProjectName } from './ProjectName.tsx'
 import { ConnectionPill } from './ConnectionPill.tsx'
 import { HandSaidLine } from '../voice/HandSaidLine.tsx'
 import { ViewFailed } from './ViewFailed.tsx'
+
+// The Violet pilot's Studio loop (docs/missions/2026-12-16-violet-pilot, VP-08): its own chunk, asked for only where the
+// build makes the pilot available, and drawn only where this person has it on. It draws on the room's Build lens.
+const NextStudio =
+  import.meta.env.VITE_SOPHIA_NEXT === '1'
+    ? lazy(() => import('../../next/studio/NextStudioMount.tsx').catch(() => ({ default: () => null })))
+    : null
 
 // The Invite sheet (and its QR encoder) loads the first time someone opens it.
 const InviteSheet = lazy(() => import('../access/InviteSheet.tsx').then((m) => ({ default: m.InviteSheet })))
@@ -874,6 +882,16 @@ function pageDock(floating: React.ReactNode, resources: React.ReactNode) {
 const useBodyPanel = (p: BodyProps) =>
   useRoomPanel(p.snapshot, p.room, p.view === 'studio' && !p.background && p.routed, p.membership?.actorId ?? null)
 
+/** The pilot's Studio loop beside the room on screen: only where this person has the pilot on, and never out of sight. */
+function PilotLoop({ projectId, identity, membership, background, routed, exploreResult }: BodyProps) {
+  if (!NextStudio || !NEXT || background || !routed) return null
+  return (
+    <Suspense fallback={null}>
+      <NextStudio {...{ projectId, identity }} actorId={membership?.actorId} sessionId={exploreResult?.sessionId} />
+    </Suspense>
+  )
+}
+
 /**
  * Studio is the room itself; every other view is a page, with the room one click away in the mini dock.
  * The lobby shows on every view: someone waiting at the door should never depend on which page you read.
@@ -922,6 +940,7 @@ function ProjectBody(props: BodyProps) {
           onOpenExploreResult={props.onOpenExploreResult}
           onCloseExploreResult={() => onShow('studio')}
         />
+        <PilotLoop {...props} />
       </>,
     )
   }

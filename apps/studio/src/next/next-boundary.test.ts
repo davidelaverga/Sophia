@@ -155,4 +155,23 @@ describe('what reaches the pilot', () => {
     assert.ok(asked.length >= 2)
     assert.equal(guarded.length, asked.length)
   })
+
+  it('is reached from ProjectShell the same way: no static import, and its one chunk behind the build’s constant', () => {
+    const text = readFileSync(join(SRC, 'features/studio/ProjectShell.tsx'), 'utf8')
+    const staticOnes = [...text.matchAll(/^\s*(?:import|export)\b[^;]*?\bfrom\s*['"]([^'"]+)['"]/gm)].map(
+      (m) => m[1] ?? '',
+    )
+    assert.deepEqual(
+      staticOnes.filter((spec) => spec.includes('/next/')),
+      [],
+    )
+    const guarded =
+      text.match(/import\.meta\.env\.VITE_SOPHIA_NEXT === '1'\s*\?\s*lazy\(\(\) => import\('\.\.\/\.\.\/next\//g) ?? []
+    const asked = text.match(/import\('\.\.\/\.\.\/next\//g) ?? []
+    assert.equal(asked.length, 1)
+    assert.equal(guarded.length, 1)
+    assert.match(text, /import\('\.\.\/\.\.\/next\/studio\/NextStudioMount\.tsx'\)/)
+    // Drawn only where this person has the pilot on, and only by the shell the address names.
+    assert.match(text, /if \(!NextStudio \|\| !NEXT \|\| background \|\| !routed\) return null/)
+  })
 })

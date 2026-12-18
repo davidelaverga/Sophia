@@ -4,6 +4,7 @@
 // (useViewerState, held-in-tab.ts): a reload finds it, another tab or account never does (drafts-survive-reload.md).
 
 import { DRAFT_MOST } from '../../app/held-in-tab.ts'
+import { NEXT } from '../../app/next.ts'
 import { EMPTY_ROOM_DRAFT, type RoomDraft, type RoomDraftTarget } from '../conversation/room-draft.ts'
 
 export const LENSES = ['converse', 'explore', 'build'] as const
@@ -27,9 +28,11 @@ export const INITIAL_VIEWER_STATE: ViewerState = { lens: 'converse', drafts: {} 
 
 /**
  * The lenses a project's Studio offers: Converse alone outside the vision flag, where Explore and Build would only say
- * they are coming; every lens under it (docs/plans/prod-honesty.md, as route.ts `viewsShown`).
+ * they are coming; every lens under it (docs/plans/prod-honesty.md, as route.ts `viewsShown`). Where the Violet pilot
+ * is on, Build is offered too: it is the pilot's Studio loop (VP-08).
  */
-export const lensesShown = (vision: boolean): readonly Lens[] => (vision ? LENSES : ['converse'])
+export const lensesShown = (vision: boolean, next = NEXT): readonly Lens[] =>
+  vision ? LENSES : next ? ['converse', 'build'] : ['converse']
 
 /** The lens shown for a stored or linked one: itself when offered, else Converse. The stored choice is kept. */
 export const shownLens = (lens: Lens, vision: boolean): Lens => (lensesShown(vision).includes(lens) ? lens : 'converse')
