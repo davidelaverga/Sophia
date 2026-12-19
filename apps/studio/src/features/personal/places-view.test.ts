@@ -92,10 +92,10 @@ describe('home words', () => {
       notes: 3,
     })
     assert.equal(youDoor({ ...base, turns: [...yesterday, turn('Just talk', 2)] })?.meta, 'Just now · a chat')
-    // A call shut it, and only the person opens it again: true during the call and after it.
-    assert.deepEqual(youDoor({ ...base, locked: 'room', turns: yesterday }), {
-      verb: 'Unlock',
-      meta: 'Locked when you joined a room',
+    // A shared screen hides it while the share lasts: nothing to unlock.
+    assert.deepEqual(youDoor({ ...base, locked: 'screen', turns: yesterday }), {
+      verb: 'Open',
+      meta: 'Hidden while you share your screen',
       notes: null,
     })
     assert.equal(youDoor({ ...base, locked: 'you', turns: undefined })?.meta, 'Locked on this device')
@@ -353,7 +353,6 @@ describe('unlocking', () => {
   })
 
   it('says why the space is shut, above the way to confirm (lock-says-why.md)', () => {
-    assert.equal(UNLOCK.why.room, 'It locked when you joined a room, so nothing private shows on a shared screen.')
     assert.equal(UNLOCK.why.you, 'You locked it.')
   })
 
@@ -403,9 +402,8 @@ describe('the padlock’s words', () => {
   it('promise only that opening it asks who you are, never a passkey that may not be offered', () => {
     const words = [
       LOCK_TIP.you.label,
-      LOCK_TIP.room.label,
       EDGE_TIP.you,
-      EDGE_TIP.room,
+      EDGE_TIP.screen,
       NOTICE.locked,
       ...PRIVACY_RULES.map((rule) => rule.rest),
     ]
