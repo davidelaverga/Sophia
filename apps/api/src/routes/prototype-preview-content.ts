@@ -7,7 +7,7 @@ import {
 import { previewContentPolicy, previewDocument, previewShell } from './prototype-preview-presentation.ts'
 
 export const PREVIEW_PERMIT_MAX_AGE_MS = 10 * 60 * 1000
-const PREVIEW_ENTRY_DIGEST = 'X-Sophia-Preview-Entry-SHA256'
+export const PREVIEW_ENTRY_DIGEST = 'X-Sophia-Preview-Entry-SHA256'
 const PREVIEW_PATH = /^\/v1\/previews\/([a-zA-Z0-9_-]{32,128})\/(index|shell|document)\.html$/u
 
 /** Check the raw request target before a WHATWG URL can normalize path segments. */
@@ -40,12 +40,12 @@ export interface RetainedPreviewEntry {
   readonly bytes: Uint8Array
 }
 
-interface PreviewHost {
+export interface PreviewHost {
   previewOrigin: string
   studioOrigin: string
   /** The resolver rechecks the permit's exact version, manifest, actor, project, membership and source eligibility. */
   readPermit: (permit: string) => Promise<RetainedPreviewEntry | null>
-  /** Records a guarded document GET under current exact scope after verifying bytes and policy. */
+  /** Records a guarded document request under current exact scope after verifying bytes and policy. */
   recordServed: (permit: string) => Promise<boolean>
   now?: () => number
 }
@@ -87,7 +87,7 @@ function contentPermit(request: Request, preview: URL, studio: URL) {
   return null
 }
 
-async function checkedContent(config: PreviewHost, permit: string, now: () => number) {
+export async function checkedPreviewContent(config: PreviewHost, permit: string, now: () => number) {
   const entry = await config.readPermit(permit)
   if (!entry || !hasValidPermitEntry(entry, now())) return null
   // Copy before hashing and sending, so a shared buffer cannot change after it was checked.
@@ -96,34 +96,40 @@ async function checkedContent(config: PreviewHost, permit: string, now: () => nu
   return { bytes, digest: entry.entrySha256 }
 }
 
-async function render(
+export function renderPreviewShell(
+  headers: Record<string, string>,
+  documentUrl: string,
+  studio: string,
+  fixed = false,
+) {
+  return new Response(previewShell(documentUrl, studio, fixed), {
+    headers: {
+      ...headers,
+      'content-type': 'text/html; charset=utf-8',
+      'content-security-policy': previewContentPolicy(studio, documentUrl, false),
+    },
+  })
+}
+
+export async function renderPreviewDocument(
   config: PreviewHost,
   headers: Record<string, string>,
-  { permit, presentation }: { permit: string; presentation: string },
+  permit: string,
   bytes: Uint8Array<ArrayBuffer>,
 ): Promise<Response | null> {
   const { previewOrigin: preview, studioOrigin: studio } = config
-  const documentUrl = `${preview}/v1/previews/${permit}/document.html`
-  if (presentation === 'shell') {
-    return new Response(previewShell(documentUrl, studio), {
-      headers: {
-        ...headers,
-        'content-type': 'text/html; charset=utf-8',
-        'content-security-policy': previewContentPolicy(studio, documentUrl, false),
-      },
-    })
-  }
-  if (presentation === 'document') {
-    const document = previewDocument(new TextDecoder().decode(bytes), preview)
-    if (!(await config.recordServed(permit))) return null
-    return new Response(document, {
-      headers: {
-        ...headers,
-        'content-type': 'text/html; charset=utf-8',
-        'content-security-policy': previewContentPolicy(`${studio} ${preview}`),
-      },
-    })
-  }
+  const document = previewDocument(new TextDecoder().decode(bytes), preview)
+  if (!(await config.recordServed(permit))) return null
+  return new Response(document, {
+    headers: {
+      ...headers,
+      'content-type': 'text/html; charset=utf-8',
+      'content-security-policy': previewContentPolicy(`${studio} ${preview}`),
+    },
+  })
+}
+
+export function renderPreviewAttachment(headers: Record<string, string>, bytes: Uint8Array<ArrayBuffer>): Response {
   return new Response(bytes, {
     headers: {
       ...headers,
@@ -135,8 +141,7 @@ async function render(
   })
 }
 
-/** Run only behind the distinct preview virtual host. No permit is logged or returned by this handler. */
-export function createPrototypePreviewContentHandler(config: PreviewHost): (request: Request) => Promise<Response> {
+export function previewHostBoundary(config: PreviewHost) {
   const preview = origin(config.previewOrigin)
   const studio = origin(config.studioOrigin)
   if (preview.origin === studio.origin || (preview.protocol === 'https:' && preview.hostname === studio.hostname)) {
@@ -149,14 +154,19 @@ export function createPrototypePreviewContentHandler(config: PreviewHost): (requ
     'permissions-policy': 'camera=(), microphone=(), display-capture=(), geolocation=(), fullscreen=()',
     'content-security-policy': previewContentPolicy(studio.origin),
   }
-  const unavailable = () => new Response('Preview unavailable', { status: 404, headers })
-  const now = config.now ?? Date.now
+  return { preview, studio, headers, now: config.now ?? Date.now }
+}
 
+/** Run only behind the distinct preview virtual host. No permit is logged or returned by this handler. */
+export function createPrototypePreviewContentHandler(config: PreviewHost): (request: Request) => Promise<Response> {
+  const { preview, studio, headers, now } = previewHostBoundary(config)
+  const unavailable = () => new Response('Preview unavailable', { status: 404, headers })
   return async (request) => {
     const binding = contentPermit(request, preview, studio)
     if (!binding) return unavailable()
     try {
-      const content = await checkedContent(config, binding.permit, now)
+      const { permit, presentation } = binding
+      const content = await checkedPreviewContent(config, permit, now)
       if (!content) return unavailable()
       if (binding.checkOnly) {
         return new Response(null, {
@@ -169,7 +179,11 @@ export function createPrototypePreviewContentHandler(config: PreviewHost): (requ
           },
         })
       }
-      return (await render(config, headers, binding, content.bytes)) ?? unavailable()
+      if (presentation === 'shell')
+        return renderPreviewShell(headers, `${preview.origin}/v1/previews/${permit}/document.html`, studio.origin)
+      if (presentation === 'document')
+        return (await renderPreviewDocument(config, headers, permit, content.bytes)) ?? unavailable()
+      return renderPreviewAttachment(headers, content.bytes)
     } catch {
       return unavailable()
     }

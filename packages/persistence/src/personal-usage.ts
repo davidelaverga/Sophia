@@ -91,6 +91,11 @@ async function personalTurnAdmissionSchema(c: pg.PoolClient): Promise<'guarded' 
   return schema.hold_installed ? 'unverified' : 'legacy'
 }
 
+/** Whether this database supports the current payer-scoped readiness and admission check. */
+export async function personalTurnAdmissionGuardInstalled(c: pg.PoolClient): Promise<boolean> {
+  return (await personalTurnAdmissionSchema(c)) === 'guarded'
+}
+
 /** A read of the owner's current funded readiness plus the capability to enforce it at admission. */
 export async function personalTurnAdmissionAvailable(c: pg.PoolClient, payer: string): Promise<boolean> {
   const schema = await personalTurnAdmissionSchema(c)

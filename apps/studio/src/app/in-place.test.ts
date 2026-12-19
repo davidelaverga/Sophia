@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { followHere, inStudio, isThisProject, type Here, type InProject } from './in-place.ts'
-import type { View } from './route.ts'
+import { exploreResultPath, type View } from './route.ts'
 
 const ORIGIN = 'https://studio.example'
 const PROJECT = '00000000-0000-4000-8000-0000000000aa'
@@ -48,6 +48,14 @@ test('anything else is not followed here: another origin, a place, an invitation
   assert.equal(inStudio(`${ORIGIN}/p/${OTHER}/knowledge?report=${REPORT}&passage=p1`, ORIGIN), null)
   assert.equal(inStudio(`${ORIGIN}/p/${OTHER}/goals?utm=x`, ORIGIN), null)
   assert.equal(inStudio('not an address', ORIGIN), null)
+})
+
+test('a shared exact Explore link is left to its own route without dropping its version', () => {
+  for (const projectId of [PROJECT, OTHER]) {
+    const exact = exploreResultPath({ projectId, sessionId: PROJECT, versionId: REPORT })
+    assert.equal(inStudio(`${ORIGIN}${exact}`, ORIGIN), null)
+    assert.equal(inStudio(`${ORIGIN}/p/${projectId}/studio/explore/missing`, ORIGIN), null)
+  }
 })
 
 /** A shell at Conversations with a report open: what following does, in order. `pushes`: the router's view push. */

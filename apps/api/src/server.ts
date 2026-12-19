@@ -1,14 +1,23 @@
 // Entry point: `node src/server.ts` (Node 24 strips types; no build step).
 import { checkRoleSafety, createPool } from '@sophia/persistence'
-import { buildApp } from './app.ts'
+import { buildApp, buildSignedApp, type AppDeps } from './app.ts'
 import { createActorVerifier } from './auth.ts'
 import { personalCompanionFrom } from './companion-config.ts'
+import { creativeFlowLiveWorkFromEnv } from './creative-flow-live.ts'
+import { creativeFlowPilotFromEnv } from './creative-flow-pilot.ts'
 import { parseOrigins } from './cors.ts'
 import type { InviteConfig } from './invite-token.ts'
 import { managedExploreAccountFromEnv } from './managed-explore-account.ts'
 import { byteStoreFromEnv } from './byte-store.ts'
 import { RENDER_BODY_MS } from './renderer-upload-admission.ts'
 import { folderMailer, resendMailer, type Mailer } from './mail.ts'
+import { prototypePreviewTransport } from './prototype-preview-transport.ts'
+import { signedCreativeFlowFailure, signedCreativeFlowFromEnv } from './signed-creative-flow.ts'
+import {
+  assertLocalCreativeFlowDatabase,
+  localCreativeFlowFromEnv,
+  registerLocalCreativeFlowGuards,
+} from './local-creative-flow.ts'
 
 // Trimmed: a trailing CR from a CRLF env file would silently break the exact issuer check.
 const optional = (name: string): string | undefined => process.env[name]?.trim() || undefined
@@ -18,8 +27,16 @@ function required(name: string): string {
   return v
 }
 
+const listen = { host: optional('HOST') ?? '127.0.0.1', port: Number(optional('PORT') ?? 8787) }
+const localCreativeFlow = localCreativeFlowFromEnv(process.env, listen)
+const signedCreativeFlow = signedCreativeFlowFromEnv(process.env)
+const pilot = creativeFlowPilotFromEnv(process.env)
+if (localCreativeFlow && pilot) throw new Error('Choose the signed Creative Flow pilot or the isolated local profile')
 const pool = createPool(required('SOPHIA_API_DATABASE_URL'), { connectionTimeoutMillis: RENDER_BODY_MS })
 await checkRoleSafety(pool) // refuse to start as an owner, superuser or BYPASSRLS login
+const signedCreativeFlowError = await signedCreativeFlowFailure(pool, signedCreativeFlow)
+if (signedCreativeFlowError) throw new Error(signedCreativeFlowError)
+if (localCreativeFlow) await assertLocalCreativeFlowDatabase(pool, localCreativeFlow, signedCreativeFlow)
 
 /** Invitation links need a secret (≥ 32 characters) and the Studio address people open. */
 function inviteConfig(origins: readonly string[]): InviteConfig | undefined {
@@ -120,8 +137,12 @@ const addressedInputs =
   optional('SOPHIA_CONVERSATION_INPUT_ADDRESSING') === 'replay'
     ? 'replay'
     : conversationInputSwitch('SOPHIA_CONVERSATION_INPUT_ADDRESSING')
-const app = buildApp({
+const creativeFlowLiveWork = creativeFlowLiveWorkFromEnv(optional('SOPHIA_CREATIVE_FLOW_LIVE_WORK'))
+const appDeps: AppDeps = {
   pool,
+  ...localCreativeFlow,
+  ...signedCreativeFlow,
+  ...(creativeFlowLiveWork ? { creativeFlowLiveWork } : {}),
   logger: true,
   corsOrigins,
   ...(invites ? { invites } : {}),
@@ -144,6 +165,7 @@ const app = buildApp({
   founderBuildHandoff: founderBuildHandoffFromEnv(),
   nativeStaticDesign: nativeStaticDesignFromEnv(),
   managedExplorePreviewOrigin: optional('SOPHIA_MANAGED_EXPLORE_PREVIEW_ORIGIN'),
+  managedExplorePreviewTransport: prototypePreviewTransport(optional('SOPHIA_MANAGED_EXPLORE_PREVIEW_TRANSPORT')),
   ...(mediaBridgeTokenSha256 ? { mediaBridgeTokenSha256 } : {}),
   ...(livekitUrl
     ? { livekit: { url: livekitUrl, apiKey: required('LIVEKIT_API_KEY'), apiSecret: required('LIVEKIT_API_SECRET') } }
@@ -154,7 +176,9 @@ const app = buildApp({
     jwksUrl: optional('SUPABASE_JWKS_URL'),
     secret: optional('SUPABASE_JWT_SECRET'),
   }),
-})
+}
+const app = localCreativeFlow ? buildApp(appDeps) : buildSignedApp(appDeps, pilot)
+if (localCreativeFlow) registerLocalCreativeFlowGuards(app, pool, localCreativeFlow, signedCreativeFlow)
 
 // One shutdown however many signals: app.close waits for the companion's accepted answers (its onClose), then the
 // model service and the pool close, then the process ends.
@@ -168,4 +192,4 @@ const shutdown = () =>
   })())
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => void shutdown())
 
-await app.listen({ host: optional('HOST') ?? '127.0.0.1', port: Number(optional('PORT') ?? 8787) })
+await app.listen(listen)

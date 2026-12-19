@@ -69,6 +69,7 @@ import {
   validateConversationMessageSent,
   validateConversationInputStarted,
   validateConversationInputRecorded,
+  validateLocalWorkResearchReceipt,
   validateConversationArtifactVersion,
   validateConversationWithdrawal,
   validateConversationErasure,
@@ -76,6 +77,19 @@ import {
   validateDesignRetryReceipt,
   validateNativeStaticDesignPreflight,
   validateNativeStaticDesignReceipt,
+  validateNativeInteractiveExploreSession,
+  validateSourcedExplorePair,
+  validateSourcedExploreInput,
+  validateSourcedExploreInputReceipt,
+  validateSourcedExploreEligibility,
+  validateNativeSourcedExploreContext,
+  validateNativeSourcedExploreResultRequest,
+  validateInteractiveWorkAvailability,
+  validateManagedExploreFeedbackPreviewPermit,
+  validateManagedExploreFixedPreviewPermit,
+  validateManagedExploreFixedFeedbackPreviewPermit,
+  validateManagedExploreFeedback,
+  validateManagedExploreFeedbackList,
   validateNativeStaticDesignFeedback,
   validateNativeStaticDesignFeedbackList,
   validateNativeStaticDesignRevisionPreflight,
@@ -89,6 +103,8 @@ import {
   validateProjectTask,
   validateProjectTaskList,
   validateProjectNativeResourcePage,
+  validateCreativeFlowResourceView,
+  validateCreativeFlowLiveResourceView,
   validatePersonalAnswerReceipt,
   validatePersonalAnswerDecisionList,
   validatePersonalAnswerControlReceipt,
@@ -124,6 +140,26 @@ function parser<T>(schema: string, validate: ValidateFunction<T>): (value: unkno
 }
 
 export const parseSnapshot = parser('Snapshot', validateSnapshot)
+export const parseInteractiveWorkAvailability = parser(
+  'InteractiveWorkAvailability',
+  validateInteractiveWorkAvailability,
+)
+export const parseNativeInteractiveExploreSession = parser(
+  'NativeInteractiveExploreSession',
+  validateNativeInteractiveExploreSession,
+)
+export const parseSourcedExplorePair = parser('SourcedExplorePair', validateSourcedExplorePair)
+export const parseSourcedExploreInput = parser('SourcedExploreInput', validateSourcedExploreInput)
+export const parseSourcedExploreInputReceipt = parser('SourcedExploreInputReceipt', validateSourcedExploreInputReceipt)
+export const parseSourcedExploreEligibility = parser('SourcedExploreEligibility', validateSourcedExploreEligibility)
+export const parseNativeSourcedExploreContext = parser(
+  'NativeSourcedExploreContext',
+  validateNativeSourcedExploreContext,
+)
+export const parseNativeSourcedExploreResultRequest = parser(
+  'NativeSourcedExploreResultRequest',
+  validateNativeSourcedExploreResultRequest,
+)
 export const parseReceipt = parser('Receipt', validateReceipt)
 export const parseProjectCreated = parser('ProjectCreated', validateProjectCreated)
 export const parseProjectRenamed = parser('ProjectRenamed', validateProjectRenamed)
@@ -197,6 +233,7 @@ export const parseConversationStarted = parser('ConversationStarted', validateCo
 export const parseConversationMessageSent = parser('ConversationMessageSent', validateConversationMessageSent)
 export const parseConversationInputStarted = parser('ConversationInputStarted', validateConversationInputStarted)
 export const parseConversationInputRecorded = parser('ConversationInputRecorded', validateConversationInputRecorded)
+export const parseLocalWorkResearchReceipt = parser('LocalWorkResearchReceipt', validateLocalWorkResearchReceipt)
 export const parseConversationArtifactVersion = parser(
   'ConversationArtifactVersion',
   validateConversationArtifactVersion,
@@ -216,6 +253,11 @@ export const parseNativeStaticDesignReceipt = parser('NativeStaticDesignReceipt'
  * and order, nextCursor against complete) is left to the consumer that reads it.
  */
 export const parseProjectNativeResourcePage = parser('ProjectNativeResourcePage', validateProjectNativeResourcePage)
+export const parseCreativeFlowResourceView = parser('CreativeFlowResourceView', validateCreativeFlowResourceView)
+export const parseCreativeFlowLiveResourceView = parser(
+  'CreativeFlowLiveResourceView',
+  validateCreativeFlowLiveResourceView,
+)
 /**
  * A Personal Answer receipt (A53): the decision its own send, retry or cancel made. Tolerant like the rest; the pairing
  * of the operation with its decision's operation is left to the consumer.
@@ -260,6 +302,21 @@ export function parseFrame(value: unknown): Event | CursorAdvance {
 export function isCursorAdvance(frame: Event | CursorAdvance): frame is CursorAdvance {
   return frame.type === 'cursor.advanced'
 }
+
+export const parseManagedExploreFeedbackPreviewPermit = parser(
+  'ManagedExploreFeedbackPreviewPermit',
+  validateManagedExploreFeedbackPreviewPermit,
+)
+export const parseManagedExploreFixedPreviewPermit = parser(
+  'ManagedExploreFixedPreviewPermit',
+  validateManagedExploreFixedPreviewPermit,
+)
+export const parseManagedExploreFixedFeedbackPreviewPermit = parser(
+  'ManagedExploreFixedFeedbackPreviewPermit',
+  validateManagedExploreFixedFeedbackPreviewPermit,
+)
+export const parseManagedExploreFeedback = parser('ManagedExploreFeedback', validateManagedExploreFeedback)
+export const parseManagedExploreFeedbackList = parser('ManagedExploreFeedbackList', validateManagedExploreFeedbackList)
 
 export const parseNativeStaticDesignFeedback = parser('NativeStaticDesignFeedback', validateNativeStaticDesignFeedback)
 export const parseNativeStaticDesignFeedbackList = parser(

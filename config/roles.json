@@ -90,7 +90,29 @@
       "raw_host_shell": false,
       "model_configuration_write": false,
       "consumer_oauth": false,
-      "scope": "exact accepted Brief sources released to the qualified installation"
+      "scope": "exact accepted Brief sources released to the qualified installation",
+      "qualified_tool_profiles": [
+        {
+          "tool_digest": "sha256:2f4268fde7a76fc0ddbff767d5487982f42a56760ac569b74a079bd750b412ce",
+          "tool_allowlist": [
+            "interactive_read_input",
+            "interactive_submit_finch_b1"
+          ],
+          "scope": "one standalone Finch B1 result for the exact admitted installation and released Brief"
+        }
+      ]
+    },
+    {
+      "id": "sophia-native-interactive-revision-v1",
+      "model_route": "native-interactive-revision-v1",
+      "effort": null,
+      "tool_allowlist": ["interactive_read_input", "interactive_submit_finch_b2"],
+      "goal_continuation": false,
+      "raw_host_shell": false,
+      "model_configuration_write": false,
+      "consumer_oauth": false,
+      "scope": "one standalone Finch B2 revision of the exact admitted B1 and saved feedback",
+      "tool_digest": "sha256:fd19ee45d75dffee692c71a41f1e2313dd1b8312e92cea2b8e41009a5ae89371"
     },
     {
       "id": "sophia-review-v1",

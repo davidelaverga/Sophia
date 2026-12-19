@@ -69,7 +69,7 @@
     "live_verified": false,
     "compat_note": "SMC-M02 R1: pins the request shape of sophia-runtime-s1-03-dev. pi-ai 0.87.1 ships gpt-6-luna with supportsStrictMode true, which adds `strict: false` to every tool; the gate requires this compat value (checkModelRoute) and tests/integration/request-shape.test.mjs holds the whole shape"
   },
-  "workspace_lock_sha256": "cf743f059c92cc070e13d74b9bb22f1f695bdada3e781c1f56fe11c086ae96df",
+  "workspace_lock_sha256": "7b2fa60f6234e474fd86b5968979b8ef8ccb5cc8fec66e86f93c8377df3ed227",
   "google_sdk": {
     "package": "@google/genai",
     "version": "2.24.0",
@@ -97,9 +97,9 @@
     "source_commit": null,
     "source_commit_note": "a commit cannot contain its own id; the release tag records it, and `pnpm artifacts` proves a checkout reproduces the recorded archive bytes",
     "archive": "sophia-dsh-bundle-0.1.0.tgz",
-    "archive_sha256": "fc74fbb5151ede302a49dc1e98d60a13a8461845f8d4308ecf273646fefb4ed0",
-    "archive_integrity": "sha512-EJuudOSsIFnVbk3K4kUJN090KV7qjuoiMKdRGg4ZWk5Yfb8cj4+ZcMfrq1CVsUXwA16XYkT63xFrgjIftrre5g==",
-    "artifact_digest": "sha256:fc74fbb5151ede302a49dc1e98d60a13a8461845f8d4308ecf273646fefb4ed0",
+    "archive_sha256": "3445b68a70424a47ec79009017c5e24869a36d30fae832752a01a89ded35fa0c",
+    "archive_integrity": "sha512-ZeSxjhmN5CmdwMVjTRJ4pvKfTjf26Ntr11NlRqguagnf7MjKRnhPccR0gH4zHBOtF8FU5NUg7gb8/r4uuCjN5g==",
+    "artifact_digest": "sha256:3445b68a70424a47ec79009017c5e24869a36d30fae832752a01a89ded35fa0c",
     "bridge_protocol_version": 1,
     "bridge_readiness": "ready only after hello, binding reconciliation and the service's ready acknowledgement; not_ready without a service binding (S1-03)"
   },
@@ -128,6 +128,7 @@
       "sophia-research-v1",
       "sophia-prototype-v1",
       "sophia-native-interactive-v1",
+      "sophia-native-interactive-revision-v1",
       "sophia-review-v1",
       "sophia-brief-v1",
       "sophia-research-md-v1",

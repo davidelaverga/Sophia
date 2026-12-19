@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { assignment, goal, item, plan, view } from './board-samples.ts'
 import type { BoardView, GoalView } from './board-view.ts'
-import { boardRows, proposedGoalFor, taskCollection } from './workspace-rows.ts'
+import {
+  boardRows,
+  interactiveRow,
+  interactiveVisibleToViewer,
+  proposedGoalFor,
+  taskCollection,
+} from './workspace-rows.ts'
 
 const now = new Date('2026-12-08T10:00:00Z')
 const viewerId = 'luis'
@@ -95,4 +101,51 @@ test('a pending dependency uses its authorized task title, respondent, detail, o
     'Waiting for the chief engineer’s explanation.',
   )
   assert.equal(shown('not-in-this-project', '   '), 'Waiting on other work')
+})
+
+test('an interactive result stays with its task and exact published version', () => {
+  const base = { runId: 'run', goalId: 'private-goal', taskId: 'task', attemptId: 'attempt', revision: 1 }
+  const pointer = {
+    sessionId: 'explore-session',
+    versionId: 'exact-version',
+    directionId: 'direction',
+    entrySha256: 'entry',
+    manifestSha256: 'manifest',
+    packageSha256: 'package',
+  }
+  const queued = interactiveRow({ ...base, stage: 'queued' })
+  const unknown = interactiveRow({ ...base, stage: 'outcome_unknown' })
+  const ready = interactiveRow({ ...base, stage: 'draft_ready', result: pointer })
+  assert.equal(queued.status, 'Queued')
+  assert.equal(queued.waiting, true)
+  assert.equal(unknown.complete, false)
+  assert.equal(ready.id, queued.id)
+  assert.equal(interactiveVisibleToViewer({ ...base, stage: 'draft_ready', result: pointer }), false)
+  assert.equal(ready.goal, null)
+  assert.equal(ready.status, 'Draft ready')
+  assert.equal(ready.kind === 'interactive' && ready.run.stage === 'draft_ready' && ready.run.result, pointer)
+  const filtered = taskCollection([ready], 'interactive prototype', new Map())
+  assert.deepEqual(filtered.complete, [ready])
+  assert.deepEqual(filtered.for_you, [])
+})
+
+test('a retained result with unavailable evidence is distinct from a run that ended without a draft', () => {
+  const base = { runId: 'run', goalId: 'goal', taskId: 'task', attemptId: 'attempt', revision: 1 }
+  const expected = {
+    completed_without_result: 'No draft',
+    runtime_ended: 'Run ended',
+    authority_lost: 'Access lost',
+    result_unavailable: 'Result unavailable',
+  } as const
+  for (const reason of Object.keys(expected) as (keyof typeof expected)[]) {
+    const row = interactiveRow({ ...base, stage: 'ended_without_result', reason })
+    assert.equal(row.status, expected[reason])
+    assert.equal(row.complete, false)
+    assert.equal(
+      interactiveVisibleToViewer({ ...base, stage: 'ended_without_result', reason }),
+      reason !== 'result_unavailable',
+    )
+  }
+  assert.equal(interactiveVisibleToViewer({ ...base, stage: 'queued' }), true)
+  assert.equal(interactiveVisibleToViewer({ ...base, stage: 'running' }), true)
 })

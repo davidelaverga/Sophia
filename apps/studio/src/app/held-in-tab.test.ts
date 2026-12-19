@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  clearExactHeld,
   draftsKey,
   heldKey,
   heldOnlyOf,
@@ -8,11 +9,13 @@ import {
   keepTabDrafts,
   putTabDraftsBack,
   readHeld,
+  retainExactHeld,
   readTabDrafts,
   tabDraftsOnlyOf,
   takeTabDrafts,
   type HeldAt,
 } from './held-in-tab.ts'
+import { nativeApprovalAt } from '../features/explore/native-approval-intent.ts'
 
 /** A tab's session storage: what a reload of the page keeps. */
 function tab() {
@@ -108,6 +111,77 @@ describe('held writes kept in the tab', () => {
   it('keeps nothing where there is no storage at all', () => {
     assert.doesNotThrow(() => keepHeld(DAVIDE_TALK, { c1: {} }, null))
     assert.equal(readHeld(DAVIDE_TALK, null), null)
+  })
+})
+
+describe('recoverable native approval intents', () => {
+  const who = { account: 'davide', actorId: 'actor-a', projectId: 'project', sessionId: 'session' }
+  const version = { id: 'b2', manifestSha256: 'a'.repeat(64), entrySha256: 'b'.repeat(64) }
+  const at = nativeApprovalAt(who, version)
+  const intent = {
+    key: 'first-approval',
+    args: {
+      prototypeVersionId: version.id,
+      expectedManifestDigest: version.manifestSha256,
+      expectedSessionRevision: 1,
+      acceptanceCriteria: ['Only the chief engineer may sign.'],
+      viewId: 'c'.repeat(64),
+    },
+  }
+
+  it('retains the request only for the same actor and exact version and protects it against replacement', () => {
+    const { storage } = tab()
+    assert.equal(retainExactHeld(at, intent, storage), 'retained')
+    assert.equal(retainExactHeld(at, { ...intent, key: 'second-approval' }, storage), 'occupied')
+    assert.deepEqual(readHeld(at, storage), intent)
+    for (const foreign of [
+      nativeApprovalAt({ ...who, account: 'another-account' }, version),
+      nativeApprovalAt({ ...who, actorId: 'another-actor' }, version),
+      nativeApprovalAt({ ...who, sessionId: 'another-session' }, version),
+      nativeApprovalAt({ ...who, projectId: 'another-project' }, version),
+      nativeApprovalAt(who, { ...version, id: 'b1' }),
+      nativeApprovalAt(who, { ...version, manifestSha256: 'd'.repeat(64) }),
+      nativeApprovalAt(who, { ...version, entrySha256: 'e'.repeat(64) }),
+    ]) {
+      assert.equal(readHeld(foreign, storage), null)
+    }
+  })
+
+  it('settles only the exact scoped key and body and preserves a newer held intent', () => {
+    const { storage } = tab()
+    const newer = {
+      key: 'second-approval',
+      args: { ...intent.args, acceptanceCriteria: ['Use the revised criteria.'] },
+    }
+    const foreign = nativeApprovalAt({ ...who, actorId: 'another-actor' }, version)
+    assert.equal(retainExactHeld(at, intent, storage), 'retained')
+    assert.equal(clearExactHeld(foreign, intent, storage), false)
+    assert.equal(clearExactHeld(at, { ...intent, args: newer.args }, storage), false)
+    assert.deepEqual(readHeld(at, storage), intent)
+    assert.equal(clearExactHeld(at, intent, storage), true)
+    assert.equal(retainExactHeld(at, newer, storage), 'retained')
+    assert.equal(clearExactHeld(at, intent, storage), false)
+    assert.deepEqual(readHeld(at, storage), newer)
+    assert.equal(clearExactHeld(at, newer, storage), true)
+    assert.equal(readHeld(at, storage), null)
+  })
+
+  it('requires both the write and the exact readback', () => {
+    const { storage } = tab()
+    assert.equal(retainExactHeld(at, intent, null), 'unavailable')
+    assert.equal(retainExactHeld(at, intent, refusing), 'unavailable')
+    assert.equal(
+      retainExactHeld(at, intent, {
+        ...storage,
+        setItem: () => {
+          throw new Error('QuotaExceededError')
+        },
+      }),
+      'unavailable',
+    )
+    assert.equal(retainExactHeld(at, intent, { ...storage, getItem: () => null }), 'unavailable')
+    assert.equal(readHeld(at, storage), null)
+    assert.equal(retainExactHeld(at, intent, storage), 'retained')
   })
 })
 

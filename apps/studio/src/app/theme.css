@@ -6372,6 +6372,37 @@ button.contribution-quote:hover {
   resize: vertical;
 }
 
+.mission-room-support {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.mission-room-support legend {
+  padding: 0 0 4px;
+  color: var(--text-2);
+}
+.mission-room-support label {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.mission-room-support input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  min-height: 0;
+  margin: 3px 0 0;
+}
+@media (pointer: coarse) {
+  .mission-room-support label {
+    min-height: 36px;
+  }
+}
+
 /* The room beside its side panel: the stage keeps Sophia's light and the people; the chat and the brief sit to
    the right, as meeting apps have them. On a phone the panel covers the room. */
 .studio {

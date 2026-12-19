@@ -45,6 +45,7 @@ interface Props {
   draft: RoomDraft
   onDraft: (draft: RoomDraft, expected?: RoomDraft) => void
   member: boolean
+  canSaveRoomNote?: boolean | undefined
   onDismissPassage?: () => void
   /** Closes the panel, so the room's dock shows (Composer). */
   onShowRoom: () => void
@@ -131,7 +132,7 @@ export function Conversation(props: Props) {
     withdrawn: withdrawnNow,
     cursor: snapshot?.cursor,
   })
-  const acts = useMessageActs(projectId, identity, earlier.revise)
+  const acts = useMessageActs(projectId, identity, earlier.revise, props.canSaveRoomNote === true)
   const members = useMentionShown(props, history, earlier)
   const activeReply = useVisibleReply(replying, earlier.withdrawn, setReplying)
   const restoredReply = restoredRoomReply(props, earlier.withdrawn)
@@ -291,12 +292,14 @@ function useMessageActs(
   projectId: string,
   identity: Identity,
   revise: (acted: Acted) => void,
+  canSaveRoomNote: boolean,
 ): MessageActsOf | undefined {
   const queryClient = useQueryClient()
   if (!MESSAGE_ACTS) return undefined
   return {
     projectId,
     identity,
+    canSaveRoomNote,
     onActed: (acted) => {
       revise(acted)
       if (acted.type === 'reread')
@@ -423,6 +426,7 @@ function Turn({ turn }: { turn: ChatTurn }) {
 interface MessageActsOf {
   projectId: string
   identity: Identity
+  canSaveRoomNote: boolean
   onActed: (acted: Acted) => void
 }
 

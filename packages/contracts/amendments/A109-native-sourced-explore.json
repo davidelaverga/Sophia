@@ -1,0 +1,437 @@
+{
+  "id": "A109",
+  "goal": "CF-04H",
+  "title": "Signed native sourced Explore input, context and result",
+  "why": [
+    "Record the existing signed binding and capability-authenticated runtime routes for migration 0201.",
+    "Keep the retained direction citation in the signed sourced-pair response.",
+    "Reserve the optional sourced input for atomic B1 admission so a revision carries its existing lineage."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/SourcedExploreInput",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "sourceId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "citationA": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "citationB": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        },
+        "required": ["versionId", "sourceId", "sha256", "citationA", "citationB"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/SourcedExploreInputReceipt",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "versionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "sourceId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": ["runId", "versionId", "sourceId", "sha256"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeSourcedExploreContext",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "sourceId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "citationA": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "citationB": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "runId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "briefSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 262144,
+            "description": "The exact Research text. The runtime limit is 262144 UTF-8 bytes."
+          }
+        },
+        "required": [
+          "versionId",
+          "sourceId",
+          "sha256",
+          "citationA",
+          "citationB",
+          "runId",
+          "briefSha256",
+          "sourceDigest",
+          "text"
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeSourcedExploreResultRequest",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "a": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "direction": {
+                "$ref": "#/components/schemas/NativeInteractiveResultDirection"
+              },
+              "entry": {
+                "$ref": "#/components/schemas/NativeInteractiveResultFile"
+              },
+              "changeSummary": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": ["direction", "entry", "changeSummary"]
+          },
+          "b": {
+            "$ref": "#/components/schemas/NativeInteractiveResultRequest"
+          },
+          "research": {
+            "$ref": "#/components/schemas/SourcedExploreInput"
+          }
+        },
+        "required": ["a", "b", "research"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/SourcedExploreResearch/properties/citationSourceId",
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "description": "The exact citation associated with this retained native direction. Omitted on the managed pair."
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeSourcedExploreStart",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "missionRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "decisionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "decisionRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "grantId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "termsId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourcedInput": {
+            "$ref": "#/components/schemas/SourcedExploreInput"
+          }
+        },
+        "required": ["missionRevision", "decisionId", "decisionRevision", "grantId", "termsId"],
+        "description": "B1 admission with an optional exact Research binding. Use with the signed handler that binds Research before dispatch."
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1native-interactive-runs~1{runId}~1sourced-input",
+      "value": {
+        "post": {
+          "operationId": "bindNativeSourcedExploreInput",
+          "summary": "Bind an exact released Research report and its two citations to an admitted run.",
+          "description": "Requires the signed run owner, the current Brief and the report release for the run’s grant. The existing binding may be read back by replaying the identical input while its authority holds. A first binding must precede any reservation.",
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "tags": ["native-interactive"],
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "name": "runId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcedExploreInput"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The run and its exact bound Research version, source and digest.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SourcedExploreInputReceipt"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1v1~1runtime~1native-interactive~1sourced-context",
+      "value": {
+        "post": {
+          "security": [
+            {
+              "runtimeCapability": []
+            }
+          ],
+          "tags": ["runtime"],
+          "parameters": [
+            {
+              "name": "x-sophia-runtime-unit",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            },
+            {
+              "name": "x-sophia-bridge-instance",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            {
+              "name": "x-sophia-bridge-protocol",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "const": "1"
+              }
+            }
+          ],
+          "operationId": "runtimeNativeSourcedExploreContext",
+          "summary": "Read the exact bound Research input for the delivered native attempt.",
+          "description": "The runtime capability, delivered attempt, current Brief, Research release and citation authority are checked on each read. Read the bound Research before reserving work.",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchContextRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The scoped Research text, citation IDs and exact Brief and Research fingerprints.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NativeSourcedExploreContext"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1v1~1runtime~1native-interactive~1sourced-result",
+      "value": {
+        "post": {
+          "security": [
+            {
+              "runtimeCapability": []
+            }
+          ],
+          "tags": ["runtime"],
+          "parameters": [
+            {
+              "name": "x-sophia-runtime-unit",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            },
+            {
+              "name": "x-sophia-bridge-instance",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            {
+              "name": "x-sophia-bridge-protocol",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "const": "1"
+              }
+            }
+          ],
+          "operationId": "runtimeNativeSourcedExploreResult",
+          "summary": "Retain A and B against the exact Research input read by the native attempt.",
+          "description": "Both directions and the Research binding are required. The server verifies the exact read input and retains the pair. Identical replay returns the same committed B receipt.",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeSourcedExploreResultRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The committed native B receipt for the retained pair.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NativeInteractiveResultReceipt"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

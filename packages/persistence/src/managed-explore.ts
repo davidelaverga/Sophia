@@ -3,12 +3,22 @@ import type {
   ManagedExploreApproval,
   ManagedExploreApprovalRequest,
   ManagedExploreDirectionSelection,
+  ManagedExploreFeedback,
+  ManagedExploreFeedbackList,
+  ManagedExploreFeedbackRequest,
   ManagedExploreHandoff,
+  ManagedExplorePrecisionDraft,
+  ManagedExplorePrecisionPatch,
+  ManagedExplorePrecisionReceipt,
+  ManagedExplorePrecisionSave,
+  ManagedExplorePrecisionSelection,
   ManagedExplorePreviewPermit,
   ManagedExplorePreviewRequest,
   ManagedExplorePreflight,
   ManagedExploreRevision,
-  ManagedExploreSession,
+  ManagedExploreSessionView,
+  ManagedExploreRetainedPackage,
+  ManagedExploreSourcePackageContent,
   ManagedExploreStartReceipt,
   ManagedExploreStartRequest,
   ManagedExploreTurnReceipt,
@@ -55,7 +65,7 @@ export const startManagedExplore = (
   ])
 
 export const readManagedExploreSession = (c: pg.PoolClient, projectId: string, sessionId: string) =>
-  exploreQuery<ManagedExploreSession>(c, 'SELECT sophia.read_managed_explore_session($1,$2) AS result', [
+  exploreQuery<ManagedExploreSessionView>(c, 'SELECT sophia.read_managed_explore_session($1,$2) AS result', [
     projectId,
     sessionId,
   ])
@@ -94,6 +104,38 @@ export const selectManagedExploreDirection = (
     [projectId, sessionId, key, directionId, expectedDirectionRevision, expectedSessionRevision],
   )
 
+interface ManagedExploreVersionPath {
+  projectId: string
+  sessionId: string
+  versionId: string
+}
+
+export const recordManagedExploreFeedback = (
+  c: pg.PoolClient,
+  { projectId, sessionId, versionId }: ManagedExploreVersionPath,
+  key: string,
+  request: ManagedExploreFeedbackRequest,
+) =>
+  exploreQuery<ManagedExploreFeedback>(c, 'SELECT sophia.record_managed_explore_feedback($1,$2,$3,$4,$5) AS result', [
+    projectId,
+    sessionId,
+    versionId,
+    key,
+    JSON.stringify(request),
+  ])
+
+export const readManagedExploreFeedback = (
+  c: pg.PoolClient,
+  { projectId, sessionId, versionId }: ManagedExploreVersionPath,
+  before?: string,
+) =>
+  exploreQuery<ManagedExploreFeedbackList>(c, 'SELECT sophia.read_managed_explore_feedback($1,$2,$3,$4) AS result', [
+    projectId,
+    sessionId,
+    versionId,
+    before ?? null,
+  ])
+
 interface ManagedExplorePreviewLease extends Omit<ManagedExplorePreviewPermit, 'url'> {
   token: string
 }
@@ -118,9 +160,98 @@ export const readManagedExploreEntry = (c: pg.PoolClient, projectId: string, ses
     versionId,
   ])
 
+interface SourcePackageVersion {
+  projectId: string
+  sessionId: string
+  versionId: string
+}
+
+export function readManagedExploreSourcePackage(
+  c: pg.PoolClient,
+  version: SourcePackageVersion,
+): Promise<ManagedExploreRetainedPackage>
+export function readManagedExploreSourcePackage(
+  c: pg.PoolClient,
+  version: SourcePackageVersion,
+  fileId: string,
+): Promise<ManagedExploreSourcePackageContent>
+export async function readManagedExploreSourcePackage(
+  c: pg.PoolClient,
+  { projectId, sessionId, versionId }: SourcePackageVersion,
+  fileId?: string,
+): Promise<ManagedExploreRetainedPackage | ManagedExploreSourcePackageContent> {
+  const availability = await c.query<{ installed: boolean }>(
+    "SELECT to_regprocedure('sophia.read_managed_explore_source_package(uuid,uuid,uuid,uuid)') IS NOT NULL AS installed",
+  )
+  if (!onlyRow(availability.rows, 'Explore source-package schema').installed) {
+    throw new DomainError('not_found', 'Explore source package not found')
+  }
+  const { rows } = await c.query<{ result: ManagedExploreRetainedPackage | ManagedExploreSourcePackageContent | null }>(
+    'SELECT sophia.read_managed_explore_source_package($1,$2,$3,$4) AS result',
+    [projectId, sessionId, versionId, fileId ?? null],
+  )
+  const { result } = onlyRow(rows, 'Explore source package')
+  if (result === null) throw new DomainError('not_found', 'Explore source package not found')
+  return result
+}
+
+type CheckedSourceDraft = ManagedExplorePrecisionDraft & {
+  componentIds: string[]
+  behaviorContract: string
+  testVectors: string
+}
+
+export function readManagedExplorePrecision(
+  c: pg.PoolClient,
+  version: SourcePackageVersion,
+): Promise<ManagedExplorePrecisionSelection>
+export function readManagedExplorePrecision(
+  c: pg.PoolClient,
+  version: SourcePackageVersion,
+  patch: ManagedExplorePrecisionPatch,
+  requireHead?: boolean,
+): Promise<CheckedSourceDraft>
+export async function readManagedExplorePrecision(
+  c: pg.PoolClient,
+  { projectId, sessionId, versionId }: SourcePackageVersion,
+  patch?: ManagedExplorePrecisionPatch,
+  requireHead = true,
+): Promise<ManagedExplorePrecisionSelection | CheckedSourceDraft> {
+  const availability = await c.query<{ installed: boolean }>(
+    "SELECT to_regprocedure('sophia.read_managed_explore_precision(uuid,uuid,uuid,jsonb,boolean)') IS NOT NULL AS installed",
+  )
+  if (!onlyRow(availability.rows, 'Explore precision schema').installed) {
+    throw new DomainError('not_found', 'Editable Explore component not found')
+  }
+  return exploreQuery(c, 'SELECT sophia.read_managed_explore_precision($1,$2,$3,$4,$5) AS result', [
+    projectId,
+    sessionId,
+    versionId,
+    patch ?? null,
+    requireHead,
+  ])
+}
+
+export function saveManagedExplorePrecision(
+  c: pg.PoolClient,
+  { projectId, sessionId, versionId }: SourcePackageVersion,
+  key: string,
+  { patch, previewEntrySha256, confirmed }: ManagedExplorePrecisionSave,
+): Promise<ManagedExplorePrecisionReceipt> {
+  return exploreQuery(c, 'SELECT sophia.save_managed_explore_precision($1,$2,$3,$4,$5,$6,$7) AS result', [
+    projectId,
+    sessionId,
+    versionId,
+    key,
+    patch,
+    previewEntrySha256,
+    confirmed,
+  ])
+}
+
 export const issueManagedExplorePreview = (
   c: pg.PoolClient,
-  { projectId, sessionId, versionId }: { projectId: string; sessionId: string; versionId: string },
+  { projectId, sessionId, versionId }: ManagedExploreVersionPath,
   key: string,
   { manifestSha256, entrySha256 }: ManagedExplorePreviewRequest,
 ) =>
@@ -153,26 +284,35 @@ export async function markManagedExplorePreviewServed(pool: pg.Pool, token: stri
   })
 }
 
-export const approveManagedExploreVersion = (
+export function approveManagedExploreVersion(
   c: pg.PoolClient,
   projectId: string,
   sessionId: string,
   key: string,
   request: ManagedExploreApprovalRequest,
-) =>
-  exploreQuery<ManagedExploreApproval>(
+) {
+  const args = [
+    projectId,
+    sessionId,
+    key,
+    request.prototypeVersionId,
+    request.expectedManifestDigest,
+    request.expectedSessionRevision,
+    request.acceptanceCriteria,
+  ]
+  if (request.viewId !== undefined) {
+    return exploreQuery<ManagedExploreApproval>(
+      c,
+      'SELECT sophia.approve_managed_explore_version($1,$2,$3,$4,$5,$6,$7,$8) AS result',
+      [...args, request.viewId],
+    )
+  }
+  return exploreQuery<ManagedExploreApproval>(
     c,
     'SELECT sophia.approve_managed_explore_version($1,$2,$3,$4,$5,$6,$7) AS result',
-    [
-      projectId,
-      sessionId,
-      key,
-      request.prototypeVersionId,
-      request.expectedManifestDigest,
-      request.expectedSessionRevision,
-      request.acceptanceCriteria,
-    ],
+    args,
   )
+}
 
 export const readManagedExploreHandoff = (c: pg.PoolClient, projectId: string, sessionId: string, approvalId: string) =>
   exploreQuery<ManagedExploreHandoff>(c, 'SELECT sophia.read_managed_explore_handoff($1,$2,$3) AS result', [

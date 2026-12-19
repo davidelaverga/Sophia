@@ -13,6 +13,22 @@ Opened 8 December 2026 on main `65a8df1ce6ec67973367429f8e12be6c456b0c02`, tree 
 | M7 | Use the supported automated Codex route for an owned repository. | M6 and Codex-specific qualification. |
 | M8 | Verify Claude's separate route and later-session continuity across the intended owners. | M6 and Claude-specific qualification. |
 
+## M4 local publication candidate
+
+A89 adds a private, version-bound Finch B1 result path on the reviewed A88 projection. Its signed runner, publication evidence and Studio navigation handoff are recorded in the [M04 native B1 handoff](../handoffs/M04-A89-NATIVE-FINCH-B1.md). M4 remains open.
+
+A90 qualifies the explicit Finch B1 submission tool on the existing installed native slot. The signed local crossing used the normal launcher, worker and byte-checked preview with a scripted loopback model. The exact pins and remaining review boundaries are in the [M04 installed producer handoff](../handoffs/M04-A90-INSTALLED-FINCH-RESULT.md).
+
+A93 retains the signed Finch B2 child in the original Explore session and reopens both versions with their exact provenance. The proof uses disposable runtime and release authority. The installed B2 tool and live qualification remain open. [M04 native B2 result handoff](../handoffs/M04-A93-NATIVE-FINCH-B2-RESULT.md)
+
+A94 records explicit signed approval for the exact served native Finch child. The private candidate has disposable PostgreSQL evidence for receipt recovery, stale lineage and release withdrawal. The owner transfer still needs native approval-scoped admission and material assembly. [M04 native child approval handoff](../handoffs/M04-A94-NATIVE-FINCH-CHILD-APPROVAL.md)
+
+A96 adds the private server path for an exact retained B1, a separately authorized related child, and an eligible shared Work passage. Studio integration and live answer quality remain open. [M04 interactive Work handoff](../handoffs/M04-A96-INTERACTIVE-WORK-QUESTIONS.md)
+
+## M6 local owner transfer candidate
+
+A95 extends the existing approval-addressed manual owner transfer to the exact native Finch child. Its private fixture applies the separate repository and transfer grants, freezes the approved native sources, and exercises the incumbent independent return workflow. [M06 native owner transfer handoff](../handoffs/M06-A95-NATIVE-FINCH-OWNER-TRANSFER.md)
+
 ## Mission-specific roles
 
 One coordinator owns sequencing. Sol specialists author assigned changes. A separate Astra source reviewer accepts each proposed push. A separate Sol tester exercises the deployed app. Source, integration and app records must identify the actual executor and candidate. The December roster applies only to this mission. Luis retains integration authority and Davide retains significant-UI candidate decisions.

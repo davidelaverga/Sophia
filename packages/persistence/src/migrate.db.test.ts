@@ -68,6 +68,77 @@ describe('migration runner', () => {
     ])
   })
 
+  it('installs sourced preview as a restricted database owner and restores the caller actor', async () => {
+    const adminUrl = process.env.SOPHIA_DISPOSABLE_DATABASE_URL
+    assert.ok(adminUrl)
+    await withClusterMigrationLock(async () => {
+      const db = await createEmptyDatabase()
+      const installerUrl = new URL(db.ownerUrl)
+      const database = installerUrl.pathname.slice(1)
+      const installer = database + '_installer'
+      const digest = 'sophia.sourced_explore_preview_digest(uuid,uuid,uuid,uuid)'
+      try {
+        // 0070 accepts an existing bare assembler. A role created by a restricted installer would
+        // require the real Supabase postgres login under 0070's trusted-creator admission.
+        await query(
+          adminUrl,
+          `DO $$ BEGIN
+          IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='sophia_conversation_assembler') THEN
+            CREATE ROLE sophia_conversation_assembler NOLOGIN NOSUPERUSER NOBYPASSRLS;
+          END IF;
+        END $$`,
+        )
+        await query(adminUrl, `CREATE ROLE ${installer} NOLOGIN NOSUPERUSER CREATEROLE NOBYPASSRLS`)
+        await query(adminUrl, `ALTER DATABASE ${database} OWNER TO ${installer}`)
+        installerUrl.searchParams.set('options', `-c role=${installer}`)
+        const url = installerUrl.toString()
+        assert.deepEqual(await query(url, `SELECT current_user::text AS role, current_setting('is_superuser') AS su`), [
+          { role: installer, su: 'off' },
+        ])
+        const actorAcl = `SELECT paracl FROM pg_parameter_acl WHERE parname='sophia.actor_id'`
+        assert.deepEqual(await query(url, actorAcl), [])
+        const report = await migrate(url, DIR)
+        assert.equal(report.rows.find(({ version }) => version === '0199')?.status, 'applied')
+        assert.deepEqual(await query(url, actorAcl), [])
+        assert.deepEqual(
+          await query(
+            url,
+            `SELECT has_function_privilege('sophia_api',$1,'EXECUTE') AS api,
+            has_function_privilege('sophia_worker',$1,'EXECUTE') AS worker`,
+            [digest],
+          ),
+          [{ api: false, worker: false }],
+        )
+
+        const client = new pg.Client({ connectionString: url })
+        await client.connect()
+        try {
+          const caller = '00000000-0000-4000-8000-000000000001'
+          const permitActor = '00000000-0000-4000-8000-000000000002'
+          const missing = '00000000-0000-4000-8000-000000000003'
+          await client.query('BEGIN')
+          await client.query("SELECT set_config('sophia.actor_id',$1,true)", [caller])
+          assert.deepEqual(
+            (
+              await client.query('SELECT sophia.sourced_explore_preview_digest($1,$1,$1,$2) AS digest', [
+                missing,
+                permitActor,
+              ])
+            ).rows,
+            [{ digest: null }],
+          )
+          assert.deepEqual((await client.query('SELECT sophia.actor_id() AS actor')).rows, [{ actor: caller }])
+          await client.query('ROLLBACK')
+        } finally {
+          await client.end()
+        }
+      } finally {
+        await db.drop()
+        await query(adminUrl, `DROP ROLE IF EXISTS ${installer}`)
+      }
+    })
+  })
+
   it('reports pending migrations on a dry run without touching the database', async () => {
     const url = await fresh()
     const report = await run(url, DIR, { dryRun: true })

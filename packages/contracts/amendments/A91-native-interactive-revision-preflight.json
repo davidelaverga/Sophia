@@ -1,0 +1,337 @@
+{
+  "id": "A91",
+  "goal": "M04-DTB",
+  "title": "Read-only native Finch B2 revision preflight",
+  "why": [
+    "Bind one actor-owned A81 comment on the exact retained Finch B1 to the current accepted Brief, its verified source releases and the current Explore lineage.",
+    "Expose target readiness without issuing child execution terms or creating work."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveRevisionPreflightRequest",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "feedbackId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "expectedLineageRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "missionRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "decisionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "decisionRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "entrySha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "feedbackId",
+          "expectedLineageRevision",
+          "missionRevision",
+          "decisionId",
+          "decisionRevision",
+          "manifestSha256",
+          "entrySha256"
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/NativeInteractiveRevisionPreflight",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "const": "target_ready"
+          },
+          "binding": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "projectId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "actorId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "lineageRevision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "The retained Explore version sequence at the time of this read."
+              },
+              "brief": {
+                "$ref": "#/components/schemas/NativeInteractiveBrief"
+              },
+              "briefSourceReleases": {
+                "type": "array",
+                "description": "Exact current Brief releases under the parent grant, for provenance only.",
+                "minItems": 1,
+                "maxItems": 8,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "releaseId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                    },
+                    "sourceId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": ["releaseId", "sourceId", "sha256"]
+                }
+              },
+              "parent": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "artifactId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "sessionId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "runId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "directionId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "entrySha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "manifestSha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "packageSha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "files": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "source": {
+                        "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                      },
+                      "export": {
+                        "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                      },
+                      "behavior": {
+                        "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                      },
+                      "vectors": {
+                        "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                      }
+                    },
+                    "required": ["source", "export", "behavior", "vectors"]
+                  }
+                },
+                "required": [
+                  "artifactId",
+                  "sessionId",
+                  "runId",
+                  "versionId",
+                  "directionId",
+                  "entrySha256",
+                  "manifestSha256",
+                  "packageSha256",
+                  "files"
+                ]
+              },
+              "feedback": {
+                "$ref": "#/components/schemas/ManagedExploreFeedback"
+              },
+              "feedbackBodySha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "projectId",
+              "actorId",
+              "lineageRevision",
+              "brief",
+              "briefSourceReleases",
+              "parent",
+              "feedback",
+              "feedbackBodySha256"
+            ]
+          },
+          "bindingSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Fingerprint of the canonical confirmed target. It carries no execution or egress authority."
+          },
+          "admission": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "const": "unavailable"
+              },
+              "reason": {
+                "type": "string",
+                "const": "child_execution_authority_unavailable"
+              }
+            },
+            "required": ["state", "reason"]
+          }
+        },
+        "required": ["state", "binding", "bindingSha256", "admission"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1revision-preflight",
+      "value": {
+        "post": {
+          "operationId": "readNativeInteractiveRevisionPreflight",
+          "summary": "Check one saved comment against the current Brief and retained native Finch B1 lineage.",
+          "description": "The signed request reads a consistent target binding. Child execution authority is unavailable, including for a caller who has a valid B1 grant.",
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "tags": ["native-interactive"],
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "name": "sessionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "name": "versionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeInteractiveRevisionPreflightRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Verified private target binding with child admission unavailable.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NativeInteractiveRevisionPreflight"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Authentication required.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "The Brief, release, version digests or lineage changed.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "The request is invalid or the target is unavailable.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "The service cannot currently read the preflight.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

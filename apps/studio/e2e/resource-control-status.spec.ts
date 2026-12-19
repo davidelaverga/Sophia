@@ -1018,6 +1018,8 @@ test('r3-repair2 · F05 · Open work from a seeded state arrives as that state i
       const sheet = await open(page, 'Davide · Codex')
       await row(sheet).getByRole('button', { name: 'Open work: Review the report pane' }).click()
       await expect(page).toHaveURL(/work\.html\?.*#task-work-2$/)
+      // The click commits the fixture navigation before its Work entry module finishes loading.
+      await page.waitForLoadState('load')
       const task = page.getByRole('dialog', { name: /Review the report pane/ })
       await expect(task, `${seed} ${pass}`).toBeVisible()
       await expect(task.getByRole('button', { name: /^Hold/ }), `${seed} ${pass}: no second Hold`).toHaveCount(0)

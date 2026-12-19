@@ -134,7 +134,7 @@ export { READ_TIMEOUT_MS, WRITE_TIMEOUT_MS } from './timeouts.ts'
  * its body), or when the caller's own signal does. Without it, a server that takes the connection and never answers
  * leaves "Creating…" or "Joining…" on screen for good.
  */
-async function inTime<T>(ms: number, run: (signal: AbortSignal) => Promise<T>, outer?: AbortSignal): Promise<T> {
+export async function inTime<T>(ms: number, run: (signal: AbortSignal) => Promise<T>, outer?: AbortSignal): Promise<T> {
   const limit = new AbortController()
   const abort = () => limit.abort()
   if (outer?.aborted) abort()
@@ -319,6 +319,8 @@ function postIdempotent<T>(
 }
 
 interface CallInit {
+  /** A gated command must still have its original authority before renewing or resending after a 401. */
+  mayRenew?: () => boolean
   /** Null for a public call (an invitation preview). */
   token: string | null
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH'
@@ -347,9 +349,10 @@ interface CallInit {
    * once with that status and retry `never`, its body cancelled unread, never after an error body that may be slow,
    * endless or malformed (R-MEMBER-READ-01, docs/plans/native-resources-member-read.md). `apiFetch` has already
    * renewed a refused token once. It takes precedence over `protectedRead` and `doorRead`. It changes nothing on a write
-   * or an admission, and it clears no view: the caller fences on the refusal.
+   * or an admission, and it clears no view: the caller fences on the refusal. `typed-not-found` preserves
+   * the 404 body where an older API and an existing route’s scope refusal both return that status.
    */
-  memberRead?: true
+  memberRead?: true | 'typed-not-found'
 }
 
 /**
@@ -369,7 +372,8 @@ function refusedByStatus(
   call: Call,
   retry: ApiErrorBody['retry'],
 ): ApiError | undefined {
-  if (init.memberRead && call === 'read' && MEMBER_REFUSAL.has(status))
+  const readNotFoundBody = status === 404 && init.memberRead === 'typed-not-found'
+  if (init.memberRead && call === 'read' && MEMBER_REFUSAL.has(status) && !readNotFoundBody)
     return new ApiError(status, `http_${status}`, unreadRefusal(status), 'never')
   if (status === 403 && init.protectedRead) return new ApiError(403, 'forbidden', unreadRefusal(403), retry)
   if ((status === 401 || status === 403) && init.doorRead)
@@ -386,17 +390,21 @@ export function callApi<T>(path: `/api/${string}`, init: CallInit, parse: (value
   const send = async (signal: AbortSignal) => {
     let res: Response
     try {
-      res = await apiFetch(apiUrl(path), {
-        method,
-        headers: {
-          ...(init.token ? auth(init.token) : {}),
-          ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
-          ...(init.key ? { 'idempotency-key': init.key } : {}),
-          ...init.headers,
+      res = await apiFetch(
+        apiUrl(path),
+        {
+          method,
+          headers: {
+            ...(init.token ? auth(init.token) : {}),
+            ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+            ...(init.key ? { 'idempotency-key': init.key } : {}),
+            ...init.headers,
+          },
+          ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+          signal,
         },
-        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-        signal,
-      })
+        init.mayRenew,
+      )
     } catch {
       throw new ApiError(0, 'outcome_unknown', 'No reply from Sophia', retry)
     }

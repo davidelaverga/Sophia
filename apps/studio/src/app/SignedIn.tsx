@@ -236,6 +236,8 @@ function ProjectShells(props: ShellsProps) {
               showRoleNotice={props.showRoleNotice}
               background={id !== onScreen}
               routed={id === route.projectId}
+              exploreResult={id === route.projectId ? route.exploreResult : undefined}
+              onOpenExploreResult={routing.openExploreResult}
               onCall={(next, note) => onCall(id, next, note)}
               elsewhere={id === onScreen ? props.elsewhere : null}
               joinOnOpen={asks.joining === id}

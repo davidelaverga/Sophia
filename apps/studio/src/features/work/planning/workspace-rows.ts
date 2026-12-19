@@ -1,4 +1,4 @@
-import type { NativeTask, WorkspaceTaskFilterV1 } from '@sophia/contracts'
+import type { NativeInteractiveProgress, NativeTask, WorkspaceTaskFilterV1 } from '@sophia/contracts'
 import type { ProjectTask } from '../../../api/vision.ts'
 import { taskPhase, TASK_KIND } from '../../conversation/conversation-view.ts'
 import { answers } from '../task-search.ts'
@@ -55,6 +55,7 @@ export type WorkspaceRow = RowLabel &
     | { kind: 'decision'; decision: BoardDecision; answerable: boolean }
     | { kind: 'human'; task: ProjectTask }
     | { kind: 'native'; task: NativeTask }
+    | { kind: 'interactive'; run: NativeInteractiveProgress }
   )
 
 export const rowKey = ({ kind, id }: Pick<WorkspaceRow, 'kind' | 'id'>) => JSON.stringify([kind, id])
@@ -236,6 +237,46 @@ export function nativeRow(task: NativeTask): WorkspaceRow {
     result: complete ? phase.label : undefined,
     waiting: task.phase === 'queued' || task.phase === 'holding' || task.phase === 'stopping',
     complete,
+  }
+}
+
+const interactiveStatus = {
+  queued: 'Queued',
+  running: 'Running',
+  stopping: 'Stopping',
+  stopped: 'Stopped',
+  outcome_unknown: 'Not confirmed',
+  draft_ready: 'Draft ready',
+} satisfies Record<Exclude<NativeInteractiveProgress['stage'], 'ended_without_result'>, string>
+
+const interactiveEnd = {
+  completed_without_result: { status: 'No draft', visibleToViewer: true },
+  runtime_ended: { status: 'Run ended', visibleToViewer: true },
+  authority_lost: { status: 'Access lost', visibleToViewer: true },
+  result_unavailable: { status: 'Result unavailable', visibleToViewer: false },
+}
+
+function interactiveEndOf(reason: keyof typeof interactiveEnd | undefined) {
+  return reason ? interactiveEnd[reason] : { status: 'Run ended', visibleToViewer: false }
+}
+
+// A89 checks retained-result display authority before verifying the version and package.
+export function interactiveVisibleToViewer(run: NativeInteractiveProgress): boolean {
+  if (run.stage === 'draft_ready') return false
+  return run.stage !== 'ended_without_result' || interactiveEndOf(run.reason).visibleToViewer
+}
+
+export function interactiveRow(run: NativeInteractiveProgress): WorkspaceRow {
+  return {
+    kind: 'interactive',
+    id: run.taskId,
+    goal: null,
+    title: 'Interactive prototype',
+    owner: 'Sophia',
+    status: run.stage === 'ended_without_result' ? interactiveEndOf(run.reason).status : interactiveStatus[run.stage],
+    waiting: run.stage === 'queued' || run.stage === 'stopping',
+    complete: run.stage === 'draft_ready',
+    run,
   }
 }
 

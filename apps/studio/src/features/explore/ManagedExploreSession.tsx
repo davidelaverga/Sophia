@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
 import { ApiError } from '../../api/client.ts'
 import {
   getExploreSession,
@@ -11,13 +11,18 @@ import {
   type ExploreFunding,
   type ExploreScope,
   type ExploreSession,
+  type ExploreSessionView,
   type ExploreTurn,
+  type ExploreVersion,
 } from '../../api/managed-explore.ts'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
+import { CREATIVE_FLOW_RESEARCH_EXPLORE } from '../../app/native-resources.ts'
 import { keepHeld, keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
-import { DirectionOptions } from './DirectionOptions.tsx'
+import { DirectionOptions, type DirectionPreviewNavigation } from './DirectionOptions.tsx'
+import { SourcedDirectionActions } from './SourcedDirectionActions.tsx'
 import { ExploreFundingDetails, OpenBilling } from './ExploreFundingDetails.tsx'
 import { PrototypeReview } from './PrototypeReview.tsx'
+import { isCurrentChild, type NativeApprovalAccess } from './NativePrototypeApproval.tsx'
 import { forgetSessionPreviewFeedback } from '../../app/preview-feedback-draft.ts'
 import { restoreExploreIntent, useExploreAdmission } from './useExploreAdmission.ts'
 import './managed-explore.css'
@@ -95,6 +100,8 @@ interface Props {
   actorId: string
   mayKeepFeedback: () => boolean
   sessionId: string
+  addressedVersionId?: string | undefined
+  onAddressedVersion?: ((versionId: string) => void) | undefined
   visible: boolean
   contentOrigin: string
   call: ReactNode
@@ -102,17 +109,58 @@ interface Props {
   onRoom: () => void
 }
 
+type SessionRead = { kind: 'authorized'; session: ExploreSessionView } | { kind: 'unavailable'; refused: boolean }
+
+async function readSession(scope: ExploreScope, sessionId: string, signal: AbortSignal): Promise<SessionRead> {
+  const result = await getExploreSession(scope, sessionId, signal).then(
+    (session): SessionRead => ({ kind: 'authorized', session }),
+    (error: unknown): SessionRead => {
+      if (!denied(error)) throw error
+      return { kind: 'unavailable', refused: refused(error) }
+    },
+  )
+  // A canceled read may have received bytes just before a newer read revoked access.
+  signal.throwIfAborted()
+  return result
+}
+
+function canApproveNativeVersion(read: SessionRead | undefined, version: ExploreVersion, revision?: number) {
+  if (read?.kind !== 'authorized' || !('origin' in read.session)) return false
+  const { session } = read
+  const exact = session.versions.find(({ id }) => id === version.id)
+  if (
+    !exact ||
+    exact.parentVersionId === null ||
+    exact.manifestSha256 !== version.manifestSha256 ||
+    exact.entrySha256 !== version.entrySha256
+  )
+    return false
+  // An identical retry is still eligible after the head or preview changes.
+  return (
+    revision === undefined ||
+    (session.revision === revision &&
+      isCurrentChild(session, exact) &&
+      !session.approvals.some(({ versionId }) => versionId === exact.id))
+  )
+}
+
 function useSession({ scope, account, actorId, sessionId, visible }: Props) {
   const { projectId } = scope
+  const client = useQueryClient()
+  const queryKey = ['explore-session', account, projectId, actorId, sessionId]
   const read = useQuery({
-    queryKey: ['explore-session', account, projectId, actorId, sessionId],
-    queryFn: ({ signal }) => getExploreSession(scope, sessionId, signal),
+    queryKey,
+    queryFn: ({ signal }) => readSession(scope, sessionId, signal),
     enabled: visible,
     retry: false,
     gcTime: 0,
-    refetchInterval: ({ state }) => (denied(state.error) ? false : state.data?.turns.some(active) ? 1800 : 15_000),
+    refetchInterval: ({ state }) => {
+      if (state.data?.kind === 'unavailable') return false
+      return state.data?.session.turns.some(active) ? 1800 : 15_000
+    },
   })
-  const authorizationRefused = refused(read.error)
+  const authorizationLost = read.data?.kind === 'unavailable'
+  const authorizationRefused = read.data?.kind === 'unavailable' && read.data.refused
   useEffect(() => {
     if (authorizationRefused) forgetSessionPreviewFeedback({ account, projectId, actorId, sessionId })
   }, [account, projectId, actorId, sessionId, authorizationRefused])
@@ -135,7 +183,25 @@ function useSession({ scope, account, actorId, sessionId, visible }: Props) {
     at,
   )
   const receipt = useHistoricalTurnReceipt(at, scope, sessionId, read.refetch)
-  return { read, admission, at, receipt, authorizationLost: denied(read.error) }
+  const canSaveFeedback = (version: ExploreVersion) => {
+    const current = client.getQueryState<SessionRead>(queryKey)
+    return (
+      current?.status === 'success' &&
+      current.data?.kind === 'authorized' &&
+      current.data.session.versions.some(
+        (item) =>
+          item.id === version.id &&
+          item.entrySha256 === version.entrySha256 &&
+          item.manifestSha256 === version.manifestSha256,
+      )
+    )
+  }
+  const canApproveNative: NativeApprovalAccess['authorized'] = (version, revision) => {
+    const current = client.getQueryState<SessionRead>(queryKey)
+    return visible && current?.status === 'success' && canApproveNativeVersion(current.data, version, revision)
+  }
+  const session = read.data?.kind === 'authorized' ? read.data.session : undefined
+  return { read, session, admission, at, receipt, canSaveFeedback, canApproveNative, authorizationLost }
 }
 
 function useHistoricalTurnReceipt(at: HeldAt, scope: ExploreScope, sessionId: string, refresh: () => Promise<unknown>) {
@@ -181,10 +247,14 @@ function HistoricalTurnNotice({ held, status, check }: ReturnType<typeof useHist
 function ExploreHeader({
   visible,
   funding,
+  neutralHeading,
   onRoom,
   onBack,
   call,
-}: Pick<Props, 'visible' | 'onRoom' | 'onBack' | 'call'> & { funding: ExploreFunding | undefined }) {
+}: Pick<Props, 'visible' | 'onRoom' | 'onBack' | 'call'> & {
+  funding: ExploreFunding | undefined
+  neutralHeading: boolean
+}) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     if (!visible) return undefined
@@ -195,7 +265,7 @@ function ExploreHeader({
     <header className="managed-explore-head">
       <div>
         <h2 ref={heading} tabIndex={-1}>
-          Explore with Codex
+          {neutralHeading ? 'Explore' : 'Explore with Codex'}
         </h2>
         {funding && <p className="explore-funding-label">{funding.label}</p>}
       </div>
@@ -218,15 +288,21 @@ function ExploreHeader({
   )
 }
 
-function SessionReadError({ authorizationLost, onCheck }: { authorizationLost: boolean; onCheck: () => void }) {
+function SessionReadError({
+  authorizationLost,
+  checking,
+  onCheck,
+}: {
+  authorizationLost: boolean
+  checking: boolean
+  onCheck: () => void
+}) {
   return (
     <p className="explore-read-note" role="status">
-      {authorizationLost ? 'This Explore session is unavailable.' : 'Checking Explore status.'}{' '}
-      {!authorizationLost && (
-        <button type="button" className="text-button" onClick={onCheck}>
-          Check again
-        </button>
-      )}
+      <span>{authorizationLost ? 'This Explore session is unavailable.' : 'Checking Explore status.'}</span>{' '}
+      <button type="button" className="text-button" onClick={onCheck} disabled={checking}>
+        Check again
+      </button>
     </p>
   )
 }
@@ -239,8 +315,14 @@ function SessionNotice({ read, admission, authorizationLost }: ReturnType<typeof
         {slow ? SLOW_NOTE : 'Opening Explore…'}
       </p>
     )
-  if (read.isError)
-    return <SessionReadError authorizationLost={authorizationLost} onCheck={() => void read.refetch()} />
+  if (authorizationLost || read.isError)
+    return (
+      <SessionReadError
+        authorizationLost={authorizationLost}
+        checking={read.isFetching}
+        onCheck={() => void read.refetch()}
+      />
+    )
   switch (admission.state.status) {
     case 'sending':
       return (
@@ -270,35 +352,66 @@ function SessionNotice({ read, admission, authorizationLost }: ReturnType<typeof
   return null
 }
 
+function RetainedWorkspace({
+  props,
+  state,
+  session,
+}: {
+  props: Props
+  state: ReturnType<typeof useSession>
+  session: ExploreSessionView
+}) {
+  const { read, admission, at, receipt } = state
+  const native = 'origin' in session
+  const { refetch } = read
+  const refreshSession = useCallback(() => void refetch(), [refetch])
+  const canSend =
+    !native && read.isSuccess && admission.state.status !== 'unknown' && admission.state.status !== 'sending'
+  return (
+    <>
+      {!native && <HistoricalTurnNotice {...receipt} />}
+      <ExploreWorkspace
+        key={JSON.stringify([session.id, props.addressedVersionId])}
+        {...props}
+        session={session}
+        at={at}
+        canSend={canSend}
+        canSaveFeedback={state.canSaveFeedback}
+        refreshSession={refreshSession}
+        nativeApproval={
+          native
+            ? { ready: read.isSuccess && props.visible, authorized: state.canApproveNative, refresh: read.refetch }
+            : undefined
+        }
+        feedbackReadReady={read.isSuccess && read.fetchStatus === 'idle'}
+        completed={receipt.status === 'saved' ? (receipt.held?.args ?? null) : null}
+        onAction={(action) => {
+          if (canSend && props.mayKeepFeedback() && action.type !== 'turn') void admission.submit(action)
+        }}
+      />
+    </>
+  )
+}
+
 export function ManagedExploreSession(props: Props) {
   const state = useSession(props)
-  const { read, admission, at, receipt, authorizationLost } = state
-  const session = authorizationLost ? undefined : read.data
-  const canSend = read.isSuccess && admission.state.status !== 'unknown' && admission.state.status !== 'sending'
+  const { session } = state
+  const native = session !== undefined && 'origin' in session
+  const neutralHeading = native || (session === undefined && props.addressedVersionId !== undefined)
+  const funding = session && 'funding' in session ? session.funding : undefined
   return (
     <aside className="managed-explore" aria-label="Explore workspace" hidden={!props.visible} data-typing-scope>
-      <ExploreHeader {...props} funding={session?.funding} />
-      <SessionNotice {...state} />
-      {session && <HistoricalTurnNotice {...receipt} />}
-      {session && (
-        <ExploreWorkspace
-          {...props}
-          session={session}
-          at={at}
-          canSend={canSend}
-          feedbackReadReady={read.isSuccess && read.fetchStatus === 'idle'}
-          completed={receipt.status === 'saved' ? (receipt.held?.args ?? null) : null}
-          onAction={(action) => {
-            if (action.type !== 'turn') void admission.submit(action)
-          }}
-        />
-      )}
+      <ExploreHeader {...props} funding={funding} neutralHeading={neutralHeading} />
+      {(!native || state.read.isError) && <SessionNotice {...state} />}
+      {session && <RetainedWorkspace props={props} state={state} session={session} />}
     </aside>
   )
 }
 
 interface WorkspaceProps {
-  session: ExploreSession
+  session: ExploreSessionView
+  addressedVersionId?: string | undefined
+  onAddressedVersion?: ((versionId: string) => void) | undefined
   scope: ExploreScope
   account: string
   actorId: string
@@ -308,12 +421,15 @@ interface WorkspaceProps {
   contentOrigin: string
   canSend: boolean
   feedbackReadReady: boolean
+  canSaveFeedback: (version: ExploreVersion) => boolean
+  refreshSession: () => void
+  nativeApproval?: NativeApprovalAccess | undefined
   completed: ExploreAction | null
   onBack: () => void
   onAction: (action: ExploreAction) => void
 }
 
-type DiscussionProps = Pick<WorkspaceProps, 'session' | 'canSend' | 'onAction'>
+type DiscussionProps = Pick<WorkspaceProps, 'canSend' | 'onAction'> & { session: ExploreSession }
 
 function ExploreComposer({ at, completed }: Pick<WorkspaceProps, 'at' | 'completed'>) {
   const composerId = useId()
@@ -353,7 +469,7 @@ function ExploreComposer({ at, completed }: Pick<WorkspaceProps, 'at' | 'complet
   )
 }
 
-function DirectionActions({ session, canSend, onAction }: DiscussionProps) {
+function DirectionActions({ session, canSend, onAction, ...preview }: DiscussionProps & DirectionPreviewNavigation) {
   const chosen = session.directions.find(({ id }) => id === session.selectedDirectionId)
   const build = chosen && !session.versions.some(({ directionId }) => directionId === chosen.id)
   const expectedSessionRevision = session.revision
@@ -362,18 +478,21 @@ function DirectionActions({ session, canSend, onAction }: DiscussionProps) {
       {session.directions.length === 2 ? (
         <DirectionOptions
           directions={session.directions}
+          versions={session.versions}
           selected={session.selectedDirectionId}
-          disabled={!canSend}
-          onSelect={(direction) =>
-            onAction({
-              type: 'select',
-              body: {
-                directionId: direction.id,
-                expectedDirectionRevision: direction.revision,
-                expectedSessionRevision,
-              },
-            })
-          }
+          {...preview}
+          selection={{
+            disabled: !canSend,
+            onSelect: (direction) =>
+              onAction({
+                type: 'select',
+                body: {
+                  directionId: direction.id,
+                  expectedDirectionRevision: direction.revision,
+                  expectedSessionRevision,
+                },
+              }),
+          }}
         />
       ) : (
         <button type="button" className="pill" disabled>
@@ -394,7 +513,7 @@ function VersionHistory({
   viewed,
   onOpen,
 }: {
-  session: ExploreSession
+  session: Pick<ExploreSessionView, 'versions' | 'approvals'>
   viewed: string | undefined
   onOpen: (id: string) => void
 }) {
@@ -433,17 +552,90 @@ function PaidWorkNotice() {
   )
 }
 
+function NoteDiscussion({
+  session,
+  onBack,
+  ...props
+}: DiscussionProps &
+  DirectionPreviewNavigation &
+  Pick<Props, 'onBack' | 'scope' | 'account' | 'actorId' | 'visible'> &
+  Pick<WorkspaceProps, 'refreshSession'>) {
+  return (
+    <>
+      <details className="explore-seed">
+        <summary>Saved brief · revision {session.seed.revision}</summary>
+        <blockquote>{session.seed.text}</blockquote>
+      </details>
+      <ol className="explore-turns" aria-label="Discussion with Codex">
+        {session.turns.map((turn) => (
+          <Turn key={turn.id} turn={turn} onBack={onBack} />
+        ))}
+      </ol>
+      <PaidWorkNotice />
+      {CREATIVE_FLOW_RESEARCH_EXPLORE ? (
+        <SourcedDirectionActions {...props} session={session} />
+      ) : (
+        <DirectionActions {...props} session={session} />
+      )}
+    </>
+  )
+}
+
+function WorkspaceDiscussion({
+  atDiscussion,
+  version,
+  openVersion,
+  ...props
+}: WorkspaceProps & {
+  atDiscussion: Ref<HTMLDivElement>
+  version: ExploreVersion | undefined
+  openVersion: (id: string) => void
+}) {
+  const { session, visible, addressedVersionId } = props
+  const native = 'origin' in session
+  const directionPreview: DirectionPreviewNavigation = {
+    viewed: version?.id,
+    onOpenVersion: (retained) => {
+      if (visible && props.mayKeepFeedback() && props.canSaveFeedback(retained)) openVersion(retained.id)
+    },
+  }
+  return (
+    <section className="explore-discussion" aria-label={native ? 'Prototype versions' : 'Codex discussion'}>
+      <div className="explore-discussion-scroll" ref={atDiscussion} tabIndex={-1}>
+        {native ? (
+          <p className="explore-seed">Accepted Brief · revision {session.brief.missionRevision}</p>
+        ) : (
+          <NoteDiscussion {...props} {...directionPreview} session={session} />
+        )}
+        {addressedVersionId !== undefined && !version && <p role="status">This prototype version is unavailable.</p>}
+        <VersionHistory session={session} viewed={version?.id} onOpen={openVersion} />
+        {native && session.directions.length > 0 && (
+          <DirectionOptions
+            directions={session.directions}
+            versions={session.versions}
+            selected={session.selectedDirectionId}
+            {...directionPreview}
+          />
+        )}
+      </div>
+      {!native && <ExploreComposer {...props} />}
+    </section>
+  )
+}
+
 function ExploreWorkspace(props: WorkspaceProps) {
-  const { session, visible, canSend } = props
-  const [viewed, setViewed] = useState<string | null>(null)
-  const [previewOnPhone, setPreviewOnPhone] = useState(false)
+  const { session, visible, canSend, addressedVersionId, onAddressedVersion } = props
+  const native = 'origin' in session
+  const [viewed, setViewed] = useState<string | undefined>()
+  const [previewOnPhone, setPreviewOnPhone] = useState(addressedVersionId !== undefined)
   const review = useRef<HTMLDivElement>(null)
   const discussion = useRef<HTMLDivElement>(null)
-  const version = session.versions.find(({ id }) => id === viewed)
+  const version = session.versions.find(({ id }) => id === (addressedVersionId ?? viewed))
   const openVersion = (id: string) => {
-    setViewed(id)
+    if (addressedVersionId === undefined) setViewed(id)
+    onAddressedVersion?.(id)
     setPreviewOnPhone(true)
-    requestAnimationFrame(() => review.current?.focus({ preventScroll: true }))
+    if (!onAddressedVersion) requestAnimationFrame(() => review.current?.focus({ preventScroll: true }))
   }
   const backToDiscussion = () => {
     setPreviewOnPhone(false)
@@ -455,33 +647,21 @@ function ExploreWorkspace(props: WorkspaceProps) {
       data-has-preview={!!version || undefined}
       data-phone-preview={(!!version && previewOnPhone) || undefined}
     >
-      <section className="explore-discussion" aria-label="Codex discussion">
-        <div className="explore-discussion-scroll" ref={discussion} tabIndex={-1}>
-          <details className="explore-seed">
-            <summary>Saved brief · revision {session.seed.revision}</summary>
-            <blockquote>{session.seed.text}</blockquote>
-          </details>
-          <ol className="explore-turns" aria-label="Discussion with Codex">
-            {session.turns.map((turn) => (
-              <Turn key={turn.id} turn={turn} onBack={props.onBack} />
-            ))}
-          </ol>
-          <PaidWorkNotice />
-          <DirectionActions {...props} />
-          <VersionHistory session={session} viewed={version?.id} onOpen={openVersion} />
-        </div>
-        <ExploreComposer {...props} />
-      </section>
+      <WorkspaceDiscussion {...props} atDiscussion={discussion} version={version} openVersion={openVersion} />
       {version && (
         <div className="explore-review-scroll" ref={review} tabIndex={-1}>
           {visible && (
             <PrototypeReview
               {...props}
               key={version.id}
+              session={session}
               version={version}
+              focusHeading={addressedVersionId !== undefined}
+              previewOnly={native}
               disabled={!canSend}
               revisionBusy
               onDiscussion={backToDiscussion}
+              onOpenVersion={openVersion}
             />
           )}
         </div>

@@ -38,10 +38,20 @@ describe('@sophia/contracts', () => {
   })
 
   it('declares the Build attachment as bytes', () => {
-    assert.match(
-      readFileSync('packages/contracts/src/generated-types.ts', 'utf8'),
-      /"downloadFounderBuildExportFile": \{ method: "GET"; path: "[^"]+"; request: undefined; response: Uint8Array; \};/,
-    )
+    const types = readFileSync('packages/contracts/src/generated-types.ts', 'utf8')
+    for (const operation of [
+      'downloadFounderBuildExportFile',
+      'downloadFounderBuildTransfer',
+      'downloadFounderBuildTransferFile',
+    ]) {
+      assert.match(
+        types,
+        new RegExp(
+          `"${operation}": \\{ method: "GET"; path: "[^"]+"; request: undefined; response: Uint8Array; \\};`,
+          'u',
+        ),
+      )
+    }
   })
 
   it('exposes every component schema with resolvable $refs', () => {

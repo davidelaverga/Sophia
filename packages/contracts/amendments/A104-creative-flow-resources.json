@@ -1,0 +1,340 @@
+{
+  "id": "A104",
+  "goal": "CF-04",
+  "title": "Owner-scoped simulated OpenAI resource selection",
+  "why": [
+    "Project Resources reads and changes only existing owner bindings registered for the local simulation.",
+    "The change is fenced by the membership and selection revisions. No provider or Personal grant is issued."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/CreativeFlowResourceBinding",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "provider": {
+            "type": "string",
+            "enum": ["openai"]
+          },
+          "organization": {
+            "type": "string",
+            "pattern": "^org[-_][a-zA-Z0-9_-]{1,100}$"
+          },
+          "providerProject": {
+            "type": "string",
+            "pattern": "^proj[-_][a-zA-Z0-9_-]{1,100}$"
+          },
+          "payer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "model": {
+            "type": "string",
+            "enum": ["gpt-6-luna"]
+          },
+          "allowedTools": {
+            "type": "array",
+            "maxItems": 0,
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": ["eligible", "unknown", "expired", "revoked"]
+          },
+          "fundingEvidence": {
+            "type": "string",
+            "enum": ["verified_simulated", "unknown"]
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "capMicros": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 150000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "resourceId",
+          "provider",
+          "organization",
+          "providerProject",
+          "payer",
+          "model",
+          "allowedTools",
+          "status",
+          "fundingEvidence",
+          "expiresAt",
+          "capMicros"
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/CreativeFlowResourceView",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": ["simulation"]
+          },
+          "projectId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "selectionRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}:(0|[1-9][0-9]{0,18})$"
+          },
+          "connectedResourceId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreativeFlowResourceBinding"
+            }
+          }
+        },
+        "required": ["mode", "projectId", "selectionRevision", "connectedResourceId", "resources"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/CreativeFlowResourceChange",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["connect", "revoke"]
+          },
+          "resourceId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "selectionRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}:(0|[1-9][0-9]{0,18})$"
+          }
+        },
+        "required": ["action", "resourceId", "selectionRevision"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1creative-flow-resources",
+      "value": {
+        "get": {
+          "operationId": "readCreativeFlowResources",
+          "summary": "Inspect simulated owner OpenAI bindings",
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Current project-scoped simulated resource view",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CreativeFlowResourceView"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Authentication required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Actor refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Project or owned simulated resource unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Invalid request",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Simulation route unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "put": {
+          "operationId": "changeCreativeFlowResource",
+          "summary": "Select, switch or revoke an existing simulated owner binding",
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreativeFlowResourceChange"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Current project-scoped simulated resource view",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CreativeFlowResourceView"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Authentication required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Actor refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Project or owned simulated resource unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Invalid request",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Simulation route unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Selection changed or binding is ineligible",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

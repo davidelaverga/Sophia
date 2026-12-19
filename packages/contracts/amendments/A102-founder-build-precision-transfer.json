@@ -1,0 +1,180 @@
+{
+  "id": "A102",
+  "goal": "FOUNDER-EXPLORE-TO-BUILD-001",
+  "title": "Transfer an independently approved precision child through the existing owner exchange",
+  "why": [
+    "Seal the exact approved precision source and its operation, with the frozen native parent as inherited provenance.",
+    "Require a separate approval-specific repository and transfer grant while preserving earlier bundle bytes and verification.",
+    "Opt in to precision transfer routes with the precision-build Accept profile. Default callers retain the earlier Build transfer wire behavior before writes and on reads."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/FounderBuildPrecisionApprovalOrigin",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "parent", "parentRunId", "parentBindingSha256", "approvedAt", "directionEvidence"],
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "parent": {
+            "$ref": "#/components/schemas/ManagedExplorePrecisionAddress"
+          },
+          "parentRunId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "parentBindingSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "directionEvidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["selected", "notSelected"],
+            "properties": {
+              "selected": {
+                "const": "B"
+              },
+              "notSelected": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "const": "A"
+                }
+              }
+            }
+          }
+        },
+        "description": "The precision origin requires Accept: application/json; profile=precision-build for transfer JSON or Accept: text/plain; profile=precision-build for downloads."
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/FounderBuildTransferManifest/properties/precisionApproval",
+      "value": {
+        "$ref": "#/components/schemas/FounderBuildPrecisionApprovalOrigin"
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/components/schemas/FounderBuildTransferManifest/properties/assetProfile/enum",
+      "value": ["a83_self_contained", "native_self_contained", "precision_self_contained"]
+    },
+    {
+      "op": "replace",
+      "path": "/components/schemas/FounderBuildTransferManifest/allOf",
+      "value": [
+        {
+          "if": {
+            "properties": {
+              "assetProfile": {
+                "enum": ["native_self_contained", "precision_self_contained"]
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "brief": {
+                "$ref": "#/components/schemas/FounderBuildNativeBrief"
+              },
+              "directions": {
+                "maxItems": 1,
+                "type": "array"
+              }
+            },
+            "type": "object",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "assetProfile": {
+                    "const": "native_self_contained"
+                  }
+                },
+                "required": ["nativeApproval"],
+                "not": {
+                  "type": "object",
+                  "required": ["precisionApproval"]
+                }
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "assetProfile": {
+                    "const": "precision_self_contained"
+                  }
+                },
+                "required": ["precisionApproval"],
+                "not": {
+                  "type": "object",
+                  "required": ["nativeApproval"]
+                }
+              }
+            ]
+          },
+          "else": {
+            "not": {
+              "type": "object",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "required": ["nativeApproval"]
+                },
+                {
+                  "type": "object",
+                  "required": ["precisionApproval"]
+                }
+              ]
+            },
+            "properties": {
+              "brief": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["entryId", "revision", "sourceId", "sha256"],
+                "properties": {
+                  "entryId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "sourceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "directions": {
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "type": "object"
+        }
+      ]
+    }
+  ]
+}

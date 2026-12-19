@@ -19,10 +19,14 @@ import {
 } from '@sophia/persistence'
 import { DomainError } from '@sophia/domain'
 import { conversationInputRef, conversationInputsInstallation } from './conversation-inputs.ts'
+import { knowledgeSimulationSelection } from '../creative-flow-ask.ts'
 import { contentsSchema, settleSourceBoundWork, SOURCE_BOUND_WORK_SCHEMA } from '../source-bound-work-reply.ts'
 import type { ProjectGitHubContents } from '../project-github-contents.ts'
 import { namesOf } from './profile.ts'
 import { idempotencyHeader, projectParams, UUID_PATTERN } from './schemas.ts'
+import { localWorkResearchRoutes } from './work-research.ts'
+
+const localResearchRequested = () => process.env['SOPHIA_LOCAL_CREATIVE_FLOW']?.trim() === 'finch-v1'
 
 export const CONVERSATION_INPUT_ADDRESSING_SCHEMA = `SELECT
   to_regprocedure('sophia.start_conversation_addressed_input(uuid,text,text,text,text,text,jsonb)') IS NOT NULL
@@ -68,12 +72,14 @@ export function conversationInputAddressingRoutes(
     observeInputs,
     replayOnly = false,
     sourceBoundWork = false,
+    simulateKnowledge = false,
     projectGitHubContents,
   }: {
     pool: pg.Pool
     observeInputs: boolean
     replayOnly?: boolean
     sourceBoundWork?: boolean
+    simulateKnowledge?: boolean
     projectGitHubContents?: ProjectGitHubContents | undefined
   },
 ): void {
@@ -97,9 +103,39 @@ export function conversationInputAddressingRoutes(
     await addressingInstalled()
     if (versionId !== undefined) await artifactVersionInstalled()
   }
+  if (!replayOnly && sourceBoundWork && simulateKnowledge && localResearchRequested())
+    localWorkResearchRoutes(app, pool, installed)
   registerArtifactVersionRead(app, pool, artifactVersionInstalled)
   const observe = observeInputs && !replayOnly ? savedInputObserver(pool) : undefined
   registerAddressedStart(app, pool, installed, { observe, replayOnly })
+  registerAddressedSend(app, pool, installed, {
+    observe,
+    simulateKnowledge,
+    replayOnly,
+    sourceInstalled: sourceBoundInstallation(pool, {
+      sourceBoundWork,
+      replayOnly,
+      simulateKnowledge,
+      projectGitHubContents,
+    }),
+    projectGitHubContents,
+  })
+}
+
+function sourceBoundInstallation(
+  pool: pg.Pool,
+  {
+    sourceBoundWork,
+    replayOnly,
+    simulateKnowledge,
+    projectGitHubContents,
+  }: {
+    sourceBoundWork: boolean
+    replayOnly: boolean
+    simulateKnowledge: boolean
+    projectGitHubContents: ProjectGitHubContents | undefined
+  },
+) {
   const workInstalled = conversationInputsInstallation(
     pool,
     SOURCE_BOUND_WORK_SCHEMA,
@@ -108,17 +144,18 @@ export function conversationInputAddressingRoutes(
   const contentsInstalled = projectGitHubContents
     ? conversationInputsInstallation(pool, contentsSchema(projectGitHubContents), 'GitHub Contents is unavailable')
     : undefined
-  registerAddressedSend(app, pool, installed, {
-    observe,
-    replayOnly,
-    sourceInstalled: async () => {
-      if (!sourceBoundWork || replayOnly)
-        throw new DomainError('projection_unavailable', 'Source-bound replies are unavailable')
-      await workInstalled()
-      await contentsInstalled?.()
-    },
-    projectGitHubContents,
-  })
+  const simulatedKnowledgeInstalled = conversationInputsInstallation(
+    pool,
+    "SELECT to_regprocedure('sophia.prepare_knowledge_only_work(uuid,text)') IS NOT NULL AS ok",
+    'Simulated Knowledge replies are unavailable',
+  )
+  return async () => {
+    if (!sourceBoundWork || replayOnly)
+      throw new DomainError('projection_unavailable', 'Source-bound replies are unavailable')
+    await workInstalled()
+    if (simulateKnowledge) await simulatedKnowledgeInstalled()
+    await contentsInstalled?.()
+  }
 }
 
 function registerArtifactVersionRead(app: FastifyInstance, pool: pg.Pool, installed: () => Promise<void>): void {
@@ -212,23 +249,26 @@ function registerAddressedStart(
 }
 
 interface AddressedSendOptions {
+  simulateKnowledge: boolean
   observe: ObserveSavedInput | undefined
   replayOnly: boolean
   sourceInstalled: () => Promise<void>
   projectGitHubContents: ProjectGitHubContents | undefined
 }
 
+interface AddressedSend {
+  Params: { conversationId: string }
+  Headers: { 'idempotency-key': string }
+  Body: AddressedConversationInputSend
+}
+
 function registerAddressedSend(
   app: FastifyInstance,
   pool: pg.Pool,
   installed: (versionId?: string) => Promise<void>,
-  { observe, replayOnly, sourceInstalled, projectGitHubContents }: AddressedSendOptions,
+  { observe, replayOnly, sourceInstalled, projectGitHubContents, simulateKnowledge }: AddressedSendOptions,
 ): void {
-  app.post<{
-    Params: { conversationId: string }
-    Headers: { 'idempotency-key': string }
-    Body: AddressedConversationInputSend
-  }>(
+  app.post<AddressedSend>(
     '/api/v1/conversations/:conversationId/inputs/addressed',
     {
       schema: {
@@ -240,33 +280,57 @@ function registerAddressedSend(
     },
     async (request, reply) => {
       const { artifactVersionId, knowledgePassage } = request.body
+      const simulationSelection = knowledgeSimulationSelection(
+        request.headers['x-sophia-simulation-selection'],
+        simulateKnowledge,
+        knowledgePassage !== undefined,
+      )
       if (knowledgePassage) await sourceInstalled()
       await installed(knowledgePassage?.artifactVersionId ?? artifactVersionId)
-      const recorded = await withActor(
-        pool,
-        request.actorId,
-        'write',
-        async (client): Promise<ConversationInputRecorded> => {
-          const result = await sendAddressedConversationInput(
-            client,
-            request.params.conversationId,
-            request.headers['idempotency-key'],
-            request.body,
-            await inputName(client, request, replayOnly),
-          )
-          if (knowledgePassage)
-            await settleSourceBoundWork(
-              client,
-              { actorId: request.actorId, inputId: result.inputId, conversationId: result.conversationId },
-              projectGitHubContents,
-            )
-          const message = await readConversationMessage(client, result.messageId, Boolean(knowledgePassage))
-          return { message, input: conversationInputRef(result) }
-        },
+      const recorded = await withActor(pool, request.actorId, 'write', (client) =>
+        recordAddressedSend(client, request, { replayOnly, projectGitHubContents, simulationSelection }),
       )
       if (artifactVersionId === undefined && knowledgePassage === undefined)
         await observe?.(request, { inputId: recorded.input.id, conversationId: request.params.conversationId })
       return reply.status(202).send(recorded)
     },
   )
+}
+
+async function recordAddressedSend(
+  client: pg.PoolClient,
+  request: FastifyRequest<AddressedSend>,
+  {
+    replayOnly,
+    projectGitHubContents,
+    simulationSelection,
+  }: {
+    replayOnly: boolean
+    projectGitHubContents: ProjectGitHubContents | undefined
+    simulationSelection: string | undefined
+  },
+): Promise<ConversationInputRecorded> {
+  const result = await sendAddressedConversationInput(
+    client,
+    request.params.conversationId,
+    request.headers['idempotency-key'],
+    request.body,
+    await inputName(client, request, replayOnly),
+  )
+  const { knowledgePassage } = request.body
+  if (knowledgePassage) {
+    await settleSourceBoundWork(
+      client,
+      {
+        actorId: request.actorId,
+        inputId: result.inputId,
+        messageId: result.messageId,
+        conversationId: result.conversationId,
+      },
+      projectGitHubContents,
+      simulationSelection,
+    )
+  }
+  const message = await readConversationMessage(client, result.messageId, Boolean(knowledgePassage))
+  return { message, input: conversationInputRef(result) }
 }

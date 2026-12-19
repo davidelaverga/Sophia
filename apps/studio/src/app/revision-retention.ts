@@ -36,11 +36,23 @@ export function projectDraftReadRefused(kind: unknown, state: QueryState<unknown
 
 export const PROJECT_DRAFT_FENCE = 'project-draft-read-fence'
 type ProjectRead = 'membership' | 'snapshot'
+type DraftRefusal = 'denied' | 'viewer'
+type ProjectDraftRefusals = Partial<Record<ProjectRead, DraftRefusal>> & { refreshSnapshot?: 'needed' | 'reading' }
 
 const projectDraftFenceKey = (projectId: string, viewer: string) => [PROJECT_DRAFT_FENCE, projectId, viewer]
 
+export function projectDraftRefusal(client: QueryClient, projectId: string, viewer: string, kind: ProjectRead) {
+  return client.getQueryData<ProjectDraftRefusals>(projectDraftFenceKey(projectId, viewer))?.[kind]
+}
+
 export function projectDraftsFenced(client: QueryClient, projectId: string, viewer: string): boolean {
-  return (client.getQueryData<readonly ProjectRead[]>(projectDraftFenceKey(projectId, viewer))?.length ?? 0) > 0
+  const refusals = client.getQueryData<ProjectDraftRefusals>(projectDraftFenceKey(projectId, viewer))
+  return Boolean(refusals?.membership || refusals?.snapshot)
+}
+
+export function projectSnapshotNeedsFreshRead(client: QueryClient, projectId: string, viewer: string): boolean {
+  const state = client.getQueryData<ProjectDraftRefusals>(projectDraftFenceKey(projectId, viewer))
+  return state?.snapshot === 'denied' || state?.refreshSnapshot !== undefined
 }
 
 function verifiedEditor(data: unknown): boolean {
@@ -53,12 +65,22 @@ function projectReadOutcome(
   kind: ProjectRead,
   state: QueryState<unknown, unknown>,
   event: 'error' | 'success',
-): boolean | null {
-  if (event === 'error') return unauthorized(state.error) ? true : null
+): DraftRefusal | 'allowed' | null {
+  if (event === 'error') return unauthorized(state.error) ? 'denied' : null
   if (state.status !== 'success') return null
-  if (kind === 'snapshot') return false
-  if (lostEditor(state.data)) return true
-  return verifiedEditor(state.data) ? false : null
+  if (kind === 'snapshot') return 'allowed'
+  if (lostEditor(state.data)) return 'viewer'
+  return verifiedEditor(state.data) ? 'allowed' : null
+}
+
+function afterProjectRead(before: ProjectDraftRefusals, kind: ProjectRead, outcome: DraftRefusal | 'allowed') {
+  const after = { ...before }
+  if (outcome === 'allowed') delete after[kind]
+  else after[kind] = outcome
+  // A membership recovery restores the project door. The private projection needs a new signed snapshot too.
+  if (kind === 'membership' && outcome === 'denied') after.refreshSnapshot = 'needed'
+  if (kind === 'snapshot' && outcome === 'allowed' && after.refreshSnapshot === 'reading') delete after.refreshSnapshot
+  return after
 }
 
 // A new network error can replace a denial in QueryState while the older authorized data stays cached.
@@ -74,17 +96,30 @@ function rememberProjectDraftAccess(
   const viewer: unknown = queryKey[2]
   if ((kind !== 'membership' && kind !== 'snapshot') || typeof projectId !== 'string' || typeof viewer !== 'string')
     return
-  const refused = projectReadOutcome(kind, state, event)
-  if (refused === null) return
+  const outcome = projectReadOutcome(kind, state, event)
+  if (outcome === null) return
 
   const key = projectDraftFenceKey(projectId, viewer)
-  const before = client.getQueryData<readonly ProjectRead[]>(key) ?? []
-  if (before.includes(kind) === refused) return
-  const after = refused ? [...before, kind] : before.filter((item) => item !== kind)
-  if (after.length === 0) client.removeQueries({ queryKey: key, exact: true })
+  const before = client.getQueryData<ProjectDraftRefusals>(key) ?? {}
+  const after = afterProjectRead(before, kind, outcome)
+  if (before[kind] === after[kind] && before.refreshSnapshot === after.refreshSnapshot) return
+  if (Object.keys(after).length === 0) client.removeQueries({ queryKey: key, exact: true })
   else {
     client.setQueryDefaults(key, { gcTime: Infinity, staleTime: Infinity })
     client.setQueryData(key, after)
+  }
+}
+
+function noteSnapshotReadStart(client: QueryClient, queryKey: unknown) {
+  if (!Array.isArray(queryKey)) return
+  const kind: unknown = queryKey[0]
+  const projectId: unknown = queryKey[1]
+  const viewer: unknown = queryKey[2]
+  if (kind !== 'snapshot' || typeof projectId !== 'string' || typeof viewer !== 'string') return
+  const key = projectDraftFenceKey(projectId, viewer)
+  const before = client.getQueryData<ProjectDraftRefusals>(key)
+  if (before?.refreshSnapshot === 'needed') {
+    client.setQueryData<ProjectDraftRefusals>(key, { ...before, refreshSnapshot: 'reading' })
   }
 }
 
@@ -103,6 +138,7 @@ export function watchRevisionAccess(client: QueryClient, account: string | null)
   return client.getQueryCache().subscribe((event) => {
     if (event.type !== 'updated') return
     const action = event.action
+    if (action.type === 'fetch') noteSnapshotReadStart(client, event.query.queryKey)
     if (action.type === 'error' || (action.type === 'success' && !action.manual))
       rememberProjectDraftAccess(client, event.query.queryKey, event.query.state, action.type)
     const gone = refusedTarget(event.query.queryKey, event.query.state)

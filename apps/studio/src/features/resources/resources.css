@@ -2320,6 +2320,27 @@ main:has(+ .resource-room-row) .menu.resource-sort-menu {
   justify-self: start;
 }
 
+.creative-flow-resource {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.creative-flow-resource select {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  color: inherit;
+  background: var(--surface-well);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+.creative-flow-resource-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* The narrow Resources list scrolls above a reserved row for the existing room controls and notes. */
 #root:has(> :not([hidden]) > .shell > .resource-room-row) {
   display: flex;

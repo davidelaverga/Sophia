@@ -1,0 +1,147 @@
+{
+  "id": "A111",
+  "goal": "M4-DTB",
+  "title": "Type the opt-in fixed-path Managed Explore preview permits",
+  "why": [
+    "Document both signed preview mint responses according to the server transport.",
+    "Keep the legacy component shapes and separate feedback view identifier compatible.",
+    "Require the short-lived capability only in the fixed response body and keep the fixed entry address free of secrets."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExploreFixedPreviewPermit",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://(?:[a-z0-9.-]+|\\[[0-9a-f:]+\\])(?::[0-9]{1,5})?/preview/entry$",
+            "description": "Canonical HTTPS content origin followed by the literal /preview/entry path. The URL carries no capability, credentials, query, or fragment."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "entrySha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "capability": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Sensitive short-lived preview capability. Keep it in memory. Send it only in the dedicated preview entry header or the fixed document form body. Never put it in a URL, log, or persistent browser storage."
+          }
+        },
+        "required": ["url", "expiresAt", "versionId", "manifestSha256", "entrySha256", "capability"]
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1preview-permits/post/responses/200/description",
+      "value": "Authorized preview permit using the configured legacy or fixed-v1 transport."
+    },
+    {
+      "op": "replace",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1preview-permits/post/responses/200/content/application~1json/schema",
+      "value": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ManagedExplorePreviewPermit",
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "pattern": "^https://(?:[a-z0-9.-]+|\\[[0-9a-f:]+\\])(?::[0-9]{1,5})?/v1/previews/[A-Za-z0-9_-]+/index\\.html$"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/ManagedExploreFixedPreviewPermit"
+          }
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExploreFixedFeedbackPreviewPermit",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://(?:[a-z0-9.-]+|\\[[0-9a-f:]+\\])(?::[0-9]{1,5})?/preview/entry$",
+            "description": "Canonical HTTPS content origin followed by the literal /preview/entry path. The URL carries no capability, credentials, query, or fragment."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "entrySha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "viewId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Lowercase SHA-256 of the UTF-8 capability. This identifier grants no content access. The exact document must be served under this permit before submitting feedback."
+          },
+          "capability": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Sensitive short-lived preview capability. Keep it in memory. Send it only in the dedicated preview entry header or the fixed document form body. Never put it in a URL, log, or persistent browser storage."
+          }
+        },
+        "required": ["url", "expiresAt", "versionId", "manifestSha256", "entrySha256", "viewId", "capability"]
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1feedback~1preview-permits/post/responses/200/description",
+      "value": "Authorized preview permit using the configured legacy or fixed-v1 transport."
+    },
+    {
+      "op": "replace",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1feedback~1preview-permits/post/responses/200/content/application~1json/schema",
+      "value": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ManagedExploreFeedbackPreviewPermit",
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "pattern": "^https://(?:[a-z0-9.-]+|\\[[0-9a-f:]+\\])(?::[0-9]{1,5})?/v1/previews/[A-Za-z0-9_-]+/index\\.html$"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/ManagedExploreFixedFeedbackPreviewPermit"
+          }
+        ]
+      }
+    }
+  ]
+}

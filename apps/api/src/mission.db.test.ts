@@ -5,19 +5,25 @@ import { createHash, randomUUID } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
 import type { FastifyInstance } from 'fastify'
 import { SignJWT } from 'jose'
-import type pg from 'pg'
+import pg from 'pg'
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import type { MediaToolCall, NativeTaskRequest } from '@sophia/contracts'
 import {
+  parseContributionActPreview,
+  parseContributionReceipt,
   parseMissionContext,
   parseMissionNotePolicy,
   parseMissionReceipt,
   parseMissionWithdrawalPreview,
+  parseProjectUpdates,
+  parseSearchPage,
 } from '@sophia/contracts/validate'
 import {
   admitNativeTask,
   createPool,
+  readMissionContext,
+  readMissionSource,
   readSnapshot,
   shownReach,
   startExchange,
@@ -49,9 +55,10 @@ let base: string
  * names them by that name (their display name, 0062), never by the address.
  */
 const named = (sub: string) => `Member ${sub.slice(0, 8)}`
-const token = (sub: string) =>
+const token = (sub: string, anonymous = false) =>
   new SignJWT({
     role: 'authenticated',
+    is_anonymous: anonymous,
     email: `${sub.slice(0, 8)}@sophia.test`,
     user_metadata: { full_name: named(sub) },
   })
@@ -66,11 +73,16 @@ const token = (sub: string) =>
 // oxlint-disable-next-line typescript/no-explicit-any -- test helper over heterogeneous response bodies
 type ResponseBody = any
 
-async function call(path: string, init: { method?: string; as?: string; body?: unknown; key?: string } = {}) {
+async function call(
+  path: string,
+  init: { method?: string; as?: string; body?: unknown; key?: string; anonymous?: boolean } = {},
+) {
   const res = await fetch(`${base}${path}`, {
     method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
     headers: {
-      ...(init.as ? { authorization: `Bearer ${init.as === MEDIA_TOKEN ? MEDIA_TOKEN : await token(init.as)}` } : {}),
+      ...(init.as
+        ? { authorization: `Bearer ${init.as === MEDIA_TOKEN ? MEDIA_TOKEN : await token(init.as, init.anonymous)}` }
+        : {}),
       ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
       ...(init.key ? { 'idempotency-key': init.key } : {}),
     },
@@ -693,5 +705,356 @@ describe('the guide’s voice operations over /v1/media/tool-calls', () => {
       const body = { exchangeId, connectionGeneration: 1, callId: name, name, args: {}, inputEpoch: 1, actorId: E }
       assert.equal((await call('/v1/media/tool-calls', { as: MEDIA_TOKEN, body })).status, 422, name)
     }
+  })
+})
+
+const projectPath = (p: string) => `/api/v1/projects/${p}`
+
+describe('signed Room evidence for a Brief (A87)', () => {
+  const mission = (p: string) => `${projectPath(p)}/mission`
+  const room = (p: string) => `${projectPath(p)}/contributions`
+  const savePath = (p: string, id: string) => `${mission(p)}/entries/from-room/${id}`
+  const read = async (p: string) =>
+    parseMissionContext((await call(`${mission(p)}?names=1&roomOrigins=1`, { as: E })).json)
+  const save = (p: string, id: string, key = randomUUID(), expectedRevision = 1) =>
+    call(savePath(p, id), { as: E, key, body: { expectedRevision } })
+  const propose = (p: string, statement: string, supportingEntryIds: string[] = [], key = randomUUID()) =>
+    call(`${mission(p)}/proposals`, {
+      as: E,
+      key,
+      body: { kind: 'mission', statement, supportingEntryIds },
+    })
+  const decide = (p: string, id: string | null) =>
+    call(`${mission(p)}/proposals/${id}/decision`, {
+      as: A,
+      key: randomUUID(),
+      body: { decision: 'accept', expectedRevision: 1 },
+    })
+  async function say(p: string, words: string, as = V) {
+    const res = await call(room(p), {
+      as,
+      key: randomUUID(),
+      body: { intent: 'discuss', text: words, source: null, threadId: null, artifactVersionId: null },
+    })
+    assert.equal(res.status, 202, JSON.stringify(res.json))
+    return parseContributionReceipt(res.json)
+  }
+  async function act(p: string, id: string, action: 'withdraw' | 'correct', as = V) {
+    const message = `${room(p)}/${id}`
+    const { json } = await call(`${message}/preview?action=${action}`, { as })
+    const preview = parseContributionActPreview(json)
+    const result = await call(`${message}/${action === 'correct' ? 'correction' : 'withdrawal'}`, {
+      as,
+      key: randomUUID(),
+      body: {
+        expectedRevision: preview.revision,
+        reach: preview.reach,
+        previewToken: preview.previewToken,
+        ...(action === 'correct' ? { text: 'Replacement from the original author' } : {}),
+      },
+    })
+    assert.equal(result.status, 200, JSON.stringify(result.json))
+  }
+  async function sql<T extends pg.QueryResultRow>(statement: string, params: unknown[]) {
+    const client = new pg.Client(db.ownerUrl)
+    await client.connect()
+    try {
+      return (await client.query<T>(statement, params)).rows
+    } finally {
+      await client.end()
+    }
+  }
+
+  it('pins the chosen source, preserves the saver and author, and records the exact accepted dependency', async () => {
+    const { projectId: p } = await project()
+    const words = 'Two signed contributors report the same green lamp.'
+    const other = await say(p, words, A)
+    const chosen = await say(p, words)
+    assert.equal(chosen.sha256, other.sha256)
+    assert.notEqual(chosen.sourceId, other.sourceId)
+    assert.deepEqual((await read(p)).entries, [], 'receiving a Room post never creates a note')
+
+    const legacy = parseMissionReceipt(
+      (
+        await typed(p, E, {
+          kind: 'observation',
+          epistemic: 'reported',
+          text: 'An independently entered legacy note.',
+        })
+      ).json,
+    )
+    const key = randomUUID()
+    const results = await Promise.all([save(p, chosen.contributionId, key), save(p, chosen.contributionId, key)])
+    assert.deepEqual(
+      results.map((result) => result.status),
+      [202, 202],
+    )
+    const saved = parseMissionReceipt(results[0]?.json)
+    assert.ok(saved.entryId)
+    assert.deepEqual(results[0]?.json, results[1]?.json)
+    assert.deepEqual((await save(p, chosen.contributionId, key)).json, saved)
+    assert.deepEqual((await save(p, other.contributionId, key)).json.code, 'idempotency_conflict')
+
+    const ctx = await read(p)
+    const entry = ctx.entries.find((note) => note.id === saved.entryId)
+    assert.ok(entry)
+    assert.deepEqual(
+      [entry.actorId, entry.authorName, entry.sourceId, entry.sha256, entry.text],
+      [E, named(E), chosen.sourceId, chosen.sha256, words],
+    )
+    assert.deepEqual(entry.roomOrigin, {
+      projectId: p,
+      contributionId: chosen.contributionId,
+      revision: 1,
+      sourceId: chosen.sourceId,
+      sha256: chosen.sha256,
+      authorId: V,
+      authorName: named(V),
+      state: 'current',
+    })
+    const updates = parseProjectUpdates((await call(`${projectPath(p)}/since`, { as: E })).json)
+    assert.deepEqual(
+      updates.noted.map((note) => [note.entryId, note.actorId]),
+      [[legacy.entryId, E]],
+    )
+    assert.ok(!JSON.stringify(updates).includes(words), 'updates do not credit the original words to the saver')
+    const search = parseSearchPage((await call(`${projectPath(p)}/search?q=green%20lamp`, { as: E })).json)
+    assert.ok(!JSON.stringify(search).includes(entry.id), 'generic search retains the original message only')
+    assert.ok(JSON.stringify(search).includes(chosen.contributionId))
+    const old = await missionOf(p, E)
+    assert.deepEqual(
+      old.entries.map((note) => note.id),
+      [legacy.entryId],
+    )
+    await withActor(pool, E, 'read', async (c) => {
+      const voice = await readMissionContext(c, p, { channel: 'voice', actorId: E })
+      assert.deepEqual(
+        voice?.entries.map((note) => note.id),
+        [legacy.entryId],
+      )
+      assert.equal(await readMissionSource(c, p, 'entry', entry.id), null)
+    })
+
+    const repeated = parseMissionReceipt((await propose(p, words)).json)
+    const matched = (await read(p)).pending.find((decision) => decision.id === repeated.decisionId)
+    assert.deepEqual(matched?.supportingEntryIds, [], 'identical words alone establish no Room lineage')
+    assert.equal((await propose(p, words, [entry.id])).status, 422, 'keep revocable words in the selected source')
+    assert.equal((await propose(p, 'Use the checked test result.', [chosen.contributionId])).status, 422)
+    const proposed = parseMissionReceipt((await propose(p, 'Use the checked test result.', [entry.id])).json)
+    assert.equal((await decide(p, proposed.decisionId)).status, 202)
+
+    const accepted = await read(p)
+    assert.ok(accepted.mission)
+    assert.equal(accepted.mission.decisionId, proposed.decisionId)
+    assert.deepEqual(accepted.decided.find((decision) => decision.id === proposed.decisionId)?.supportingEntryIds, [
+      entry.id,
+    ])
+    const dependencies = await sql<{ source_id: string }>(
+      'SELECT source_id FROM sophia.source_dependencies WHERE project_id=$1 AND derived_source_id=$2',
+      [p, accepted.mission.sourceId],
+    )
+    assert.deepEqual(dependencies, [{ source_id: chosen.sourceId }])
+    assert.deepEqual(
+      await sql<{ count: string }>('SELECT count(*) FROM sophia.source_objects WHERE project_id=$1 AND sha256=$2', [
+        p,
+        chosen.sha256,
+      ]),
+      [{ count: '2' }],
+      'the two original Room sources are the only copies',
+    )
+    const nativeBrief = await sql<{ brief: { sources: { sourceId: string; sha256: string }[] } }>(
+      'SELECT sophia.native_static_design_current_brief($1,$2,$3) AS brief',
+      [p, accepted.mission.revision, proposed.decisionId],
+    )
+    const nativeSources = nativeBrief[0]?.brief.sources
+    assert.ok(nativeSources)
+    assert.deepEqual(
+      nativeSources.find((source) => source.sourceId === chosen.sourceId),
+      { sourceId: chosen.sourceId, sha256: chosen.sha256 },
+    )
+    assert.ok(!nativeSources.some((source) => source.sourceId === other.sourceId))
+    const frozen = [{ sourceId: chosen.sourceId, sha256: chosen.sha256 }]
+    const visible = () =>
+      sql<{ visible: boolean }>('SELECT sophia.native_static_design_sources_visible($1,$2) AS visible', [
+        p,
+        JSON.stringify(frozen),
+      ])
+    assert.deepEqual(await visible(), [{ visible: true }])
+    await act(p, chosen.contributionId, 'withdraw')
+    const afterWithdrawal = await read(p)
+    assert.ok(afterWithdrawal.mission)
+    assert.equal(afterWithdrawal.mission.statement, 'Use the checked test result.')
+    const retired = afterWithdrawal.history.find((note) => note.id === entry.id)
+    assert.equal(retired?.text, null)
+    assert.deepEqual(retired?.roomOrigin, { ...entry.roomOrigin, sha256: null, state: 'unavailable' })
+    assert.equal((await save(p, chosen.contributionId, key)).status, 409)
+    assert.deepEqual(await visible(), [{ visible: false }])
+    assert.deepEqual(
+      await sql<{ brief: unknown }>('SELECT sophia.native_static_design_current_brief($1,$2,$3) AS brief', [
+        p,
+        afterWithdrawal.mission.revision,
+        proposed.decisionId,
+      ]),
+      [{ brief: null }],
+    )
+    assert.deepEqual(
+      await sql<{ jobs: string; outbox: string; usage: string }>(
+        `SELECT (SELECT count(*) FROM sophia.jobs WHERE project_id=$1) AS jobs,
+              (SELECT count(*) FROM sophia.outbox WHERE project_id=$1) AS outbox,
+              (SELECT count(*) FROM sophia.usage_records WHERE project_id=$1) AS usage`,
+        [p],
+      ),
+      [{ jobs: '0', outbox: '0', usage: '0' }],
+    )
+  })
+
+  it('revalidates before save, proposal and acceptance, and drops the stale note from search and updates', async () => {
+    const { projectId: p } = await project()
+    for (const action of ['correct', 'withdraw'] as const) {
+      const beforeSave = await say(p, `Before-save-${action}`)
+      await act(p, beforeSave.contributionId, action)
+      assert.equal((await save(p, beforeSave.contributionId)).json.code, 'stale_revision')
+
+      const marker = `RoomEvidence${action}Unique`
+      const message = await say(p, marker)
+      const key = randomUUID()
+      const note = parseMissionReceipt((await save(p, message.contributionId, key)).json)
+      assert.ok(note.entryId)
+      const proposalKey = randomUUID()
+      const entryId = note.entryId
+      const proposeWithNote = () => propose(p, 'Keep the signed review trail.', [entryId], proposalKey)
+      const proposed = parseMissionReceipt((await proposeWithNote()).json)
+      await act(p, message.contributionId, action)
+      const ctx = await read(p)
+      assert.equal(ctx.pending.find((d) => d.id === proposed.decisionId)?.stale, true)
+      assert.equal(ctx.history.find((e) => e.id === note.entryId)?.text, null)
+      assert.equal((await decide(p, proposed.decisionId)).json.code, 'stale_revision')
+      assert.equal((await proposeWithNote()).json.code, 'stale_revision')
+      assert.equal((await propose(p, 'A stale note must never be cited.', [note.entryId])).json.code, 'stale_revision')
+      assert.equal((await save(p, message.contributionId, key)).json.code, 'stale_revision')
+      const search = await call(`${projectPath(p)}/search?q=${marker}`, { as: E })
+      const updates = await call(`${projectPath(p)}/since`, { as: E })
+      assert.deepEqual([search.status, updates.status], [200, 200])
+      assert.ok(!JSON.stringify(search.json).includes(marker))
+      assert.ok(!JSON.stringify(updates.json).includes(marker))
+      if (action === 'correct') {
+        const newSave = parseMissionReceipt((await save(p, message.contributionId, randomUUID(), 2)).json)
+        assert.notEqual(newSave.sourceId, note.sourceId)
+        const replacement = (await read(p)).entries.find((e) => e.id === newSave.entryId)
+        assert.equal(replacement?.roomOrigin?.revision, 2)
+        assert.equal(replacement?.text, 'Replacement from the original author')
+      }
+    }
+  })
+
+  it('checks project, editor, guest and membership on replay', async () => {
+    const { projectId: p } = await project()
+    const { projectId: other } = await project()
+    const posted = await say(p, 'The signed project chooses who can save this.')
+    assert.equal((await save(other, posted.contributionId)).status, 422)
+    const destination = savePath(p, posted.contributionId)
+    const body = { expectedRevision: 1 }
+    const key = randomUUID()
+    assert.equal((await call(destination, { as: V, body, key })).status, 403)
+    assert.equal((await call(destination, { as: O, body, key })).status, 403)
+    assert.equal((await call(destination, { as: E, body, key, anonymous: true })).status, 403)
+    assert.equal((await call(destination, { as: E, body: { ...body, actorId: A }, key })).status, 422)
+    assert.equal((await save(p, posted.contributionId, key)).status, 202)
+    await sql('UPDATE sophia.project_members SET active=false WHERE project_id=$1 AND actor_id=$2', [p, E])
+    assert.equal((await save(p, posted.contributionId, key)).status, 403)
+    assert.equal((await save(p, posted.contributionId)).status, 403)
+  })
+
+  it('keeps Room references out of a separate managed seed, including when the saver wrote the original', async () => {
+    const { projectId: p } = await project()
+    const own = await say(p, 'The same person wrote and saved this message.', E)
+    const distinct = await say(p, 'A different person wrote this message.')
+    const ownSaved = parseMissionReceipt((await save(p, own.contributionId)).json)
+    const distinctSaved = parseMissionReceipt((await save(p, distinct.contributionId)).json)
+    const legacy = parseMissionReceipt(
+      (
+        await typed(p, E, {
+          kind: 'observation',
+          epistemic: 'reported',
+          text: 'A stand-alone note remains a possible seed.',
+        })
+      ).json,
+    )
+    const seeds = (entryId: string | null) =>
+      sql<{ source_id: string }>('SELECT source_id FROM sophia.managed_explore_seed($1,$2,$3)', [p, E, entryId])
+    assert.deepEqual(await seeds(ownSaved.entryId), [])
+    assert.deepEqual(await seeds(distinctSaved.entryId), [])
+    assert.deepEqual(await seeds(legacy.entryId), [{ source_id: legacy.sourceId }])
+  })
+
+  it('refuses shared sources and retires a note when its original loses project eligibility', async () => {
+    const { projectId: p } = await project()
+    const original = await say(p, 'Only the actual written message can be saved.')
+    const key = randomUUID()
+    const shared = await call(room(p), {
+      as: A,
+      key: randomUUID(),
+      body: {
+        intent: 'discuss',
+        text: null,
+        threadId: null,
+        artifactVersionId: null,
+        source: {
+          sourceId: original.sourceId,
+          sha256: original.sha256,
+          eligibilityRevision: (await read(p)).eligibilityRevision,
+        },
+      },
+    })
+    assert.equal(shared.status, 202)
+    const reference = parseContributionReceipt(shared.json)
+    assert.equal((await save(p, reference.contributionId)).status, 422)
+    const note = parseMissionReceipt((await save(p, original.contributionId, key)).json)
+    await sql('UPDATE sophia.source_objects SET eligible=false WHERE project_id=$1 AND id=$2', [p, original.sourceId])
+    assert.equal((await save(p, original.contributionId)).status, 409)
+    assert.equal((await save(p, original.contributionId, key)).status, 409)
+    assert.equal((await read(p)).history.find((e) => e.id === note.entryId)?.text, null)
+  })
+
+  it('removes just the Brief reference and its decision reach when the saver forgets it', async () => {
+    const { projectId: p } = await project()
+    const message = await say(p, 'Room words live independently of the saved reference.')
+    const key = randomUUID()
+    const saved = parseMissionReceipt((await save(p, message.contributionId, key)).json)
+    assert.ok(saved.entryId)
+    const copy = parseMissionReceipt(
+      (
+        await call(savePath(p, message.contributionId), {
+          as: A,
+          key: randomUUID(),
+          body: { expectedRevision: 1 },
+        })
+      ).json,
+    )
+    const proposal = parseMissionReceipt((await propose(p, 'Confirm the result tomorrow.', [saved.entryId])).json)
+    assert.equal((await decide(p, proposal.decisionId)).status, 202)
+    const destination = `${mission(p)}/entries/${saved.entryId}/withdrawal`
+    const preview = parseMissionWithdrawalPreview((await call(destination, { as: E })).json)
+    assert.deepEqual(
+      preview.decisions.map((decision) => decision.id),
+      [proposal.decisionId],
+    )
+    const outcome = await call(destination, { as: E, key: randomUUID(), body: shownReach(preview) })
+    assert.equal(outcome.status, 202)
+    const ctx = await read(p)
+    assert.equal(ctx.mission, null)
+    assert.equal(ctx.history.find((n) => n.id === saved.entryId)?.text, null)
+    assert.equal(ctx.entries.find((n) => n.id === copy.entryId)?.sha256, message.sha256)
+    assert.equal((await save(p, message.contributionId, key)).status, 409)
+    const live = await sql<{ state: string; sha256: string; body: string }>(
+      `SELECT s.state, s.sha256, t.body FROM sophia.source_objects s JOIN sophia.source_texts t
+        ON (t.project_id,t.source_id)=(s.project_id,s.id) WHERE s.project_id=$1 AND s.id=$2`,
+      [p, message.sourceId],
+    )
+    assert.deepEqual(live, [
+      { state: 'ready', sha256: message.sha256, body: 'Room words live independently of the saved reference.' },
+    ])
+    await act(p, message.contributionId, 'correct')
+    assert.equal((await read(p)).history.find((n) => n.id === copy.entryId)?.text, null)
   })
 })

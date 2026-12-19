@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { ApiError } from '../../api/client.ts'
-import { movedOn, personalFailure, readsAgain, refusedAsErased, refusedAsUnavailable, unsent } from './write-words.ts'
+import {
+  movedOn,
+  personalFailure,
+  readsAgain,
+  refusedAsErased,
+  refusedAsUnavailable,
+  replyRetryNotice,
+  unsent,
+} from './write-words.ts'
 
 const refused = (code: string, status = 409) => new ApiError(status, code, 'database words', 'never')
 
@@ -65,4 +73,18 @@ it('distinguishes a definitive Personal eligibility refusal from other 503s and 
   assert.equal(refusedAsUnavailable(new ApiError(503, 'unavailable', 'Database unavailable', 'safe_read')), false)
   assert.equal(refusedAsUnavailable(new ApiError(503, 'http_503', message, 'same_admission_key')), false)
   assert.equal(refusedAsUnavailable(new ApiError(0, 'outcome_unknown', message, 'same_admission_key')), false)
+})
+
+it('changes a failed row only for an authoritative refusal, saved-answer absence, or an older recovery route', () => {
+  const held = new ApiError(503, 'unavailable', 'Sophia can’t answer here yet. Nothing was kept.', 'safe_read')
+  assert.equal(replyRetryNotice(held, false), 'refused')
+  assert.equal(replyRetryNotice(held, true), null)
+  assert.equal(
+    replyRetryNotice(new ApiError(422, 'not_found', 'No saved answer was found for this turn.', 'never'), true),
+    'missing',
+  )
+  assert.equal(replyRetryNotice(new ApiError(404, 'http_404', 'That didn’t go through.', 'never'), true), 'unsupported')
+  const proxy = new ApiError(503, 'http_503', 'That didn’t go through.', 'same_admission_key')
+  assert.equal(replyRetryNotice(proxy, false), null)
+  assert.equal(replyRetryNotice(proxy, true), null)
 })

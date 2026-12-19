@@ -1,0 +1,253 @@
+{
+  "id": "A96",
+  "goal": "M4-DTB",
+  "title": "Explicit native interactive questions in Work",
+  "why": [
+    "Keep the exact displayed prototype and separately addressed related run independent of the latest version.",
+    "Admit context only for an existing named Work conversation and its independently qualified reply resource.",
+    "Reuse one explicitly selected Work-visible passage only when the exact text matches a still-eligible released source."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/InteractiveWorkAvailability",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": ["available"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/InteractiveWorkPassage",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["messageId", "sourceId"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/InteractiveWorkQuestion",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "relatedRunId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InteractiveWorkPassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": ["conversationId", "manifestSha256", "relatedRunId", "passage", "text"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1work-question",
+      "value": {
+        "get": {
+          "tags": ["NativeInteractive"],
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "sessionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "versionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "conversationId",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "manifestSha256",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            {
+              "name": "relatedRunId",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "passageMessageId",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "passageSourceId",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "operationId": "readInteractiveWorkAsk",
+          "summary": "Check this exact prototype view in an existing Work conversation",
+          "responses": {
+            "200": {
+              "description": "Whether this exact address is eligible for a new Work question",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/InteractiveWorkAvailability"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "post": {
+          "tags": ["NativeInteractive"],
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "sessionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "versionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            }
+          ],
+          "operationId": "askInteractiveWork",
+          "summary": "Ask Sophia about the exact prototype and eligible related work in an existing conversation",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InteractiveWorkQuestion"
+                }
+              }
+            }
+          },
+          "responses": {
+            "202": {
+              "description": "Recorded under this actor and exact request",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ConversationMessageSent"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

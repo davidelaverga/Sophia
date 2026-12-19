@@ -1,0 +1,320 @@
+{
+  "id": "A101",
+  "goal": "M05-DTB",
+  "title": "Read the exact precision question context and resource eligibility",
+  "why": [
+    "Bind the current viewer and private recipient to an exact checked B2 selection and release only the applicable behavior summary to that viewer.",
+    "Inspect a real project resource for this purpose without admission, funding, dispatch or any conversation write."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExplorePrecisionQuestionPreflightRequest",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/ManagedExplorePrecisionAddress"
+          },
+          "viewId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "selectionRevision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "resourceId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        },
+        "required": ["base", "viewId", "selectionRevision"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExplorePrecisionQuestionPreflight",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "const": "held"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "resource_not_found",
+              "resource_revoked",
+              "resource_needs_connection",
+              "viewer_private_runtime_unqualified"
+            ]
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resource": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "revision": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]*)$"
+                  },
+                  "harness": {
+                    "type": "string",
+                    "enum": ["dsh", "codex-native", "claude-native"]
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["active", "revoked", "needs_connection"]
+                  },
+                  "selection": {
+                    "type": "string",
+                    "enum": ["prototype_producer", "explicit"]
+                  }
+                },
+                "required": ["id", "revision", "harness", "state", "selection"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "context": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "purpose": {
+                "const": "precision_question"
+              },
+              "audience": {
+                "const": "viewer_private"
+              },
+              "viewerId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "recipientId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "projectId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "sessionId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "memberRevision": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              "base": {
+                "$ref": "#/components/schemas/ManagedExplorePrecisionAddress"
+              },
+              "selectionRevision": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "stage": {
+                "const": "retained"
+              },
+              "lineageRevision": {
+                "const": 2
+              },
+              "view": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "servedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": ["id", "servedAt", "expiresAt"]
+              },
+              "behavior": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sourceId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "rules": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                },
+                "required": ["sourceId", "sha256", "rules"]
+              }
+            },
+            "required": [
+              "purpose",
+              "audience",
+              "viewerId",
+              "recipientId",
+              "projectId",
+              "sessionId",
+              "memberRevision",
+              "base",
+              "selectionRevision",
+              "stage",
+              "lineageRevision",
+              "view",
+              "behavior"
+            ]
+          }
+        },
+        "required": ["state", "reason", "observedAt", "resource", "context"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1precision-edit~1{componentId}~1question-preflight",
+      "value": {
+        "post": {
+          "operationId": "preflightManagedExplorePrecisionQuestion",
+          "summary": "Read viewer-private context and resource eligibility for a served Finch B2 selection",
+          "description": "This read accepts no question text. Omitting resourceId inspects the exact B2 producing resource. A held observation conveys no authority for a reply or source transfer.",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "projectId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "in": "path",
+              "name": "sessionId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "in": "path",
+              "name": "versionId",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            },
+            {
+              "in": "path",
+              "name": "componentId",
+              "required": true,
+              "schema": {
+                "const": "explanation_label"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedExplorePrecisionQuestionPreflightRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Viewer-private selection observation and current resource hold",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ManagedExplorePrecisionQuestionPreflight"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Viewer authentication required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "The authenticated viewer cannot currently read the exact B2 selection",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "The selected source address or exact served view is stale",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Invalid precision preflight address",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "The precision preflight projection is unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

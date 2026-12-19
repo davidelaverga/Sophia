@@ -5,7 +5,17 @@ import { reportSearch, withReportLink, type ReportLink } from '../features/artif
 import { DECISION, MESSAGE, REQUEST, requestAddress, TASK, showInAddress } from '../features/resources/link.ts'
 import { lensKept } from '../features/studio/viewer-state.ts'
 import { ADDRESS_NAMED } from '../features/resources/useAddressed.ts'
-import { ADDRESS_MOVED, HOME, isJoinPath, parseRoute, routePath, type Place, type Route, type View } from './route.ts'
+import {
+  ADDRESS_MOVED,
+  HOME,
+  isJoinPath,
+  parseRoute,
+  routePath,
+  type ExploreResultAddress,
+  type Place,
+  type Route,
+  type View,
+} from './route.ts'
 import { legalDoc } from './legal.ts'
 import type { InStudio } from './in-place.ts'
 
@@ -83,7 +93,9 @@ export function useProjectRoute() {
       )
       if (at.hash) window.dispatchEvent(new Event(ADDRESS_NAMED))
     },
-    show: (view: View) => go({ ...route, view }),
+    openExploreResult: (address: ExploreResultAddress) =>
+      go({ projectId: address.projectId, view: 'studio', place: 'work', exploreResult: address }, false, ''),
+    show: (view: View) => go({ ...route, view, exploreResult: undefined }),
     /** Out of the project, back to the two doors. */
     leave: () => go(HOME),
     /**

@@ -68,18 +68,27 @@ export function listReports(token: string, filter: ReportFilter): Promise<Report
 }
 
 /** Every published version of one report, newest first, with what changed and what was kept. */
-export const listArtifactVersions = (token: string, artifactId: string): Promise<readonly ArtifactVersion[]> =>
+export const listArtifactVersions = (
+  token: string,
+  artifactId: string,
+  signal?: AbortSignal,
+): Promise<readonly ArtifactVersion[]> =>
   callApi(
     `/api/v1/artifacts/${artifactId}/versions`,
-    { token, method: 'GET', doorRead: true },
+    { token, method: 'GET', doorRead: true, ...(signal ? { signal } : {}) },
     parseArtifactVersionList,
   )
 
 /** The sources one version cites, with how each was retrieved; only those the reader may read. */
-export const listReportSources = (token: string, artifactId: string, versionId: string): Promise<ReportSourceList> =>
+export const listReportSources = (
+  token: string,
+  artifactId: string,
+  versionId: string,
+  signal?: AbortSignal,
+): Promise<ReportSourceList> =>
   callApi(
     `/api/v1/artifacts/${artifactId}/versions/${versionId}/sources`,
-    { token, method: 'GET', doorRead: true },
+    { token, method: 'GET', doorRead: true, ...(signal ? { signal } : {}) },
     parseReportSourceList,
   )
 

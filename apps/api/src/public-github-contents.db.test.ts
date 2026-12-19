@@ -191,8 +191,10 @@ it('binds two public HTTPS attempts to one editor, project, conversation and per
   const answerId = first.message.ask.answerId
   assert.ok(answerId)
   const reply = (await history(pilot)).json<ConversationMessagePage>().messages.find(({ id }) => id === answerId)
-  assert.equal(reply?.sourceReceipts?.github.provider, publicContentsProvider)
-  assert.equal(reply.sourceReceipts.github.blobSha, pinnedGitHubContentsTarget.blobSha)
+  assert.ok(reply?.sourceReceipts?.github)
+  const { github } = reply.sourceReceipts
+  assert.equal(github.provider, publicContentsProvider)
+  assert.equal(github.blobSha, pinnedGitHubContentsTarget.blobSha)
   assert.match(reply.text ?? '', /requestRendition calls the rendition route/u)
   assert.match(reply.text ?? '', /two days/u)
   assert.equal(httpsMock.mock.callCount(), 1)
@@ -205,7 +207,7 @@ it('binds two public HTTPS attempts to one editor, project, conversation and per
     [200, 422],
   )
   const receipt = parseWorkSourceExcerpt(opened.json<unknown>())
-  assert.deepEqual(receipt.github, reply.sourceReceipts.github)
+  assert.deepEqual(receipt.github, github)
   assert.equal(receipt.excerpt, readPinnedGitBlob().toString('utf8').split('\n').slice(27, 34).join('\n'))
   assert.equal(saved(await send(pilot)).message.ask?.reason, 'denied')
   await setWorkGitHubConnection(owner, binding.projectId, false)

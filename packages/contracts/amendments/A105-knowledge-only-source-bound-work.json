@@ -1,0 +1,26 @@
+{
+  "id": "A105",
+  "goal": "CF-05",
+  "title": "Cite the selected Knowledge passage without requiring a code source",
+  "why": [
+    "The local Knowledge-only Work route answers from the admitted passage alone.",
+    "GitHub evidence remains a separate verified source for replies that used it."
+  ],
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/components/schemas/WorkSourceReceipts/required",
+      "value": ["version", "knowledge"]
+    },
+    {
+      "op": "replace",
+      "path": "/components/schemas/WorkSourceReceipts/description",
+      "value": "Authorized evidence for the saved Sophia answer linked through replyTo. The Knowledge passage is required. GitHub appears only when the reply used verified code."
+    },
+    {
+      "op": "replace",
+      "path": "/paths/~1api~1v1~1conversations~1{conversationId}~1inputs~1addressed/post/responses/202/description",
+      "value": "The recorded input receipt and the current reply projection. On an explicit source-bound Send, message.ask identifies a separate reply. Answered requires the committed answerId. Blocked may mean insufficient_evidence, source_unavailable, source_changed, or denied. Failed with reason retryable indicates a temporary failure. The original key recovers the same input and reply without rerunning retrieval."
+    }
+  ]
+}

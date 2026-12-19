@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // openapi/openapi.json = the frozen pack contract (docs/pack/api/openapi.json) + amendments/*.json, in
-// file-name order. Every difference from the pack is therefore a reviewed, explained JSON Patch.
+// amendment number order. Every difference from the pack is therefore a reviewed, explained JSON Patch.
 //   node scripts/apply-amendments.ts          write openapi/openapi.json
 //   node scripts/apply-amendments.ts --check  fail if it does not equal pack + amendments
 import { isDeepStrictEqual } from 'node:util'
@@ -27,7 +27,7 @@ const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'
 function amendments(): Amendment[] {
   return readdirSync(AMENDMENTS)
     .filter((f) => f.endsWith('.json'))
-    .toSorted()
+    .toSorted((left, right) => left.localeCompare(right, 'en', { numeric: true }))
     .map((f) => {
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- reviewed files in this package; applyPatch rejects paths that do not apply
       const a = readJson(join(AMENDMENTS, f)) as Amendment

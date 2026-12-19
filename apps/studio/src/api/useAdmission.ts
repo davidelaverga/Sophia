@@ -41,6 +41,7 @@ export interface Resumed<A> {
 export function useAdmission<A, R>(
   send: (key: string, args: A) => Promise<R>,
   resumed: Resumed<A> | null = null,
+  beforeSubmit?: (intent: Resumed<A>) => boolean,
 ): Admission<A, R> {
   const [state, setState] = useState<AdmissionState<A, R>>(() =>
     resumed ? { status: 'unknown', args: resumed.args } : { status: 'idle' },
@@ -67,7 +68,11 @@ export function useAdmission<A, R>(
     }
   }
 
-  const submit = (args: A) => run(args, crypto.randomUUID())
+  const submit = async (args: A) => {
+    const intent = { key: crypto.randomUUID(), args }
+    if (beforeSubmit && !beforeSubmit(intent)) return undefined
+    return run(args, intent.key)
+  }
   const retry = () =>
     state.status === 'unknown' && key.current ? run(state.args, key.current) : Promise.resolve(undefined)
   return {

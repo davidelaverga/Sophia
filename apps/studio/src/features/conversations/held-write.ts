@@ -16,14 +16,15 @@ export interface Held<A> {
 export const isAddressedWrite = (held: Held<{ addressingVersion?: 1 }> | null): boolean =>
   held?.ask.addressingVersion === 1
 
-const unavailableReplay = (held: boolean, enabled: boolean, failure: ApiError): boolean =>
-  held &&
-  enabled &&
-  ((failure.unstructuredHttp && failure.status === 404 && failure.code === 'http_404') ||
-    (!failure.unstructuredHttp &&
-      failure.status === 503 &&
-      failure.code === 'projection_unavailable' &&
-      failure.retry === 'never'))
+const shouldKeepHeld = (held: boolean, enabled: boolean, failure: ApiError): boolean =>
+  failure.retry === 'same_admission_key' ||
+  (held &&
+    enabled &&
+    ((failure.unstructuredHttp && failure.status === 404 && failure.code === 'http_404') ||
+      (!failure.unstructuredHttp &&
+        failure.status === 503 &&
+        failure.code === 'projection_unavailable' &&
+        failure.retry === 'never')))
 
 const noReply = () => new ApiError(0, 'outcome_unknown', 'No reply from Sophia', 'same_admission_key')
 
@@ -47,7 +48,7 @@ export function useHeldWrite<A, R>(
    * Sends the held intent again, or this new one under a new key; undefined unless it was recorded, and undefined too
    * when the account was forgotten meanwhile (signed out, another identity): nothing on the page follows from it.
    */
-  const run = async (fresh: A): Promise<R | undefined> => {
+  const run = async (fresh: A, dispatch = send): Promise<R | undefined> => {
     if (held?.sending) return undefined
     const ask = held?.ask ?? fresh
     const key = held?.key ?? crypto.randomUUID()
@@ -55,12 +56,12 @@ export function useHeldWrite<A, R>(
     onHeld({ key, ask, sending: true })
     refusal.onWords(null)
     try {
-      const result = await send(key, ask)
+      const result = await dispatch(key, ask)
       onHeld(null)
       return born === currentGeneration() ? result : undefined
     } catch (err: unknown) {
       const failure = err instanceof ApiError ? err : noReply()
-      if (failure.retry === 'same_admission_key' || unavailableReplay(held !== null, retainRouteUnavailable, failure)) {
+      if (shouldKeepHeld(held !== null, retainRouteUnavailable, failure)) {
         onHeld({ key, ask, sending: false })
       } else {
         // Kept with the intent, by the view: whatever part pressed may be gone by now.

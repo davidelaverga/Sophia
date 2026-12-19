@@ -82,7 +82,20 @@ export async function createEmptyDatabase(prefix = 'sophia_e'): Promise<EmptyDat
   await onAdmin((admin) => admin.query(`CREATE DATABASE ${name}`))
   return {
     ownerUrl: withDatabase(adminUrl(), name),
-    drop: () => onAdmin((admin) => admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)).then(() => undefined),
+    drop: () =>
+      onAdmin(async (admin) => {
+        const command = `DROP DATABASE IF EXISTS ${name}`
+        try {
+          // pg-pool can finish end() before PostgreSQL sees its idle sockets close.
+          await admin.query(command)
+        } catch (error) {
+          if (!(error instanceof pg.DatabaseError)) throw error
+          const stillOpen = error.code === '55006'
+          const timedOut = error.code === '57014' && error.message === 'canceling statement due to statement timeout'
+          if (!stillOpen && !timedOut) throw error
+          await admin.query(`${command} WITH (FORCE)`)
+        }
+      }),
   }
 }
 

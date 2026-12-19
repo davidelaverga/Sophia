@@ -65,16 +65,17 @@ const transport = () => new ServiceTransport({ baseUrl: `http://127.0.0.1:${serv
 function meter() {
   const bridge = Object.create(ControlBridge.prototype)
   const logs = []
-  Object.assign(bridge, { transport: transport(), settings: { log: (line) => logs.push(line) }, journal: { append: () => {} } })
+  Object.assign(bridge, { transport: transport(), stopping: new AbortController(), settings: { log: (line) => logs.push(line) }, journal: { append: () => {} } })
   let streams = 0
-  const run = async (signal, { during } = {}) => {
+  const run = async (signal, { during, finish = 'stop' } = {}) => {
     const next = () => (async function* () {
       streams += 1
       yield { type: 'text-delta', text: 'ok' }
       during?.()
-      yield { type: 'usage', usage: { inputTokens: 10, outputTokens: 5 } }
+      yield { type: 'usage', usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } }
+      yield { type: 'finish', reason: { kind: finish } }
     })()
-    const attempt = { attemptId: ATTEMPT, sessionId: `sophia-${ATTEMPT}` }
+    const attempt = { attemptId: ATTEMPT, sessionId: `sophia-${ATTEMPT}`, fence: 'active', epoch: 1 }
     const options = { sessionId: 'session-1', messages: [], signal }
     const route = { provider: 'openai', model: 'gpt-x', maxTokens: 100 }
     const prices = { input: 1, cacheRead: 1, cacheWrite: 1, output: 1 }
@@ -107,7 +108,7 @@ test('a model call is reserved, streamed once and settled from its usage, throug
   scripted(() => 'answer')
   const m = meter()
   const chunks = await m.run(new AbortController().signal)
-  assert.deepEqual(chunks.map((c) => c.type), ['text-delta', 'usage'])
+  assert.deepEqual(chunks.map((c) => c.type), ['text-delta', 'usage', 'finish'])
   assert.equal(m.streams(), 1)
   const [reserve] = sent('/design/reserve')
   const [settle] = sent('/design/settle')
@@ -173,4 +174,26 @@ test('a refused reservation refuses the call at once; a settlement is owed after
   const settles = sent('/design/settle')
   assert.equal(settles.length, 2, 'the settlement is sent, and again when its reply was lost, after the Hold')
   assert.deepEqual([settles[1].body.reservationId, settles[1].body.outcome], [RESERVATION, 'settled'])
+})
+
+
+test('design rejects an ended or insufficient reservation without a provider request', async () => {
+  for (const body of [{ ...RESERVED, state: 'settled' }, { ...RESERVED, amountUsd: 0.000001 }]) {
+    scripted(() => ({ status: 200, body }))
+    const m = meter()
+    await assert.rejects(m.run(new AbortController().signal), RouteRefused)
+    assert.equal(m.streams(), 0)
+    assert.equal(sent('/design/settle').length, 0)
+  }
+})
+
+test('design keeps unverified usage on a provider failure uncertain', async () => {
+  scripted(() => 'answer')
+  const m = meter()
+  await m.run(new AbortController().signal, { finish: 'error' })
+  assert.equal(m.streams(), 1)
+  const [settlement] = sent('/design/settle')
+  assert.equal(settlement.body.outcome, 'uncertain')
+  assert.equal('costUsd' in settlement.body, false)
+  assert.equal('usage' in settlement.body, false)
 })

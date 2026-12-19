@@ -1,0 +1,115 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { LocalWorkResearchStart } from '@sophia/contracts'
+import type { MessageSent } from '../../api/conversations.ts'
+import { accountOf } from '../../app/auth-callback.ts'
+import type { Identity } from '../../app/dev-identity.ts'
+import { stillSignedIn } from '../../app/signed-in.ts'
+import { LISTS, messagesKey } from './conversation-list.ts'
+import { contextQuery } from './decide.ts'
+import { useWorkResearchAdmission } from './useWorkResearchAdmission.ts'
+
+const env = (import.meta as { env?: Record<string, unknown> }).env
+export const LOCAL_WORK_RESEARCH = env?.['VITE_SOPHIA_LOCAL_CREATIVE_FLOW'] === 'finch-v1'
+
+interface Props {
+  projectId: string
+  conversationId: string
+  identity: Identity
+  me: string
+  draft: string
+  available: boolean
+  funded: boolean
+  mayStart: () => boolean
+  gone: () => boolean
+  onClearIf: (text: string) => void
+  onSent: (sent: MessageSent) => void
+}
+
+function useResearchIntent({ projectId, identity, draft }: Props) {
+  const brief = useQuery(contextQuery(projectId, identity))
+  const question = draft.trim()
+  const briefDecisionId = brief.data?.mission?.decisionId
+  const current = brief.isSuccess && !brief.isFetching && briefDecisionId
+  const intent: LocalWorkResearchStart | null =
+    current && question && Array.from(question).length <= 2000 ? { question, briefDecisionId: current } : null
+  return { brief, intent }
+}
+
+export function WorkResearch(props: Props) {
+  const client = useQueryClient()
+  const { intent, brief } = useResearchIntent(props)
+  const { state, send } = useWorkResearchAdmission(props)
+  const unknown = state.status === 'unknown'
+  const busy = state.status === 'sending'
+  const canSend = props.available && (unknown ? !state.unkept : intent !== null)
+  const start = async () => {
+    const account = accountOf(props.identity)
+    if (!canSend || busy || !props.mayStart()) return
+    const result = await send(intent)
+    if (!result || props.gone() || !stillSignedIn(account)) return
+    props.onClearIf(result.message.text ?? '')
+    props.onSent({ message: result.message, reply: null, sophia: 'not_asked' })
+    void client.invalidateQueries({ queryKey: messagesKey(props.conversationId, account) })
+    void client.invalidateQueries({ queryKey: LISTS })
+  }
+  return (
+    <div className="conv-compose-tools">
+      <button type="button" className="text-button" disabled={!canSend || busy} onClick={() => void start()}>
+        {researchButton(busy, unknown, props.funded)}
+      </button>
+      {props.funded && state.status === 'idle' && <FundedBriefStatus brief={brief} />}
+      <ResearchStatus state={state} projectId={props.projectId} funded={props.funded} />
+    </div>
+  )
+}
+
+function researchButton(busy: boolean, unknown: boolean, funded: boolean) {
+  if (busy) return 'Starting research…'
+  if (unknown) return 'Retry original research request'
+  return funded ? 'Start funded research' : 'Start research'
+}
+
+function FundedBriefStatus({ brief }: { brief: ReturnType<typeof useResearchIntent>['brief'] }) {
+  if (brief.isFetching) return <span role="status">Checking the accepted Brief…</span>
+  if (brief.isError)
+    return (
+      <>
+        <span role="status">The accepted Brief couldn’t be read.</span>
+        <button type="button" className="text-button" onClick={() => void brief.refetch()}>
+          Check Brief again
+        </button>
+      </>
+    )
+  if (!brief.data?.mission) return <span role="status">Funded research needs an accepted Brief.</span>
+  return null
+}
+
+function ResearchStatus({
+  state,
+  projectId,
+  funded,
+}: {
+  state: ReturnType<typeof useWorkResearchAdmission>['state']
+  projectId: string
+  funded: boolean
+}) {
+  const unkept = state.status === 'unkept' || (state.status === 'unknown' && state.unkept)
+  return (
+    <>
+      {state.status === 'done' && (
+        <span role="status">
+          <a href={`/p/${projectId}/work#task-${state.taskId}`}>Open research task</a>
+        </span>
+      )}
+      {state.status === 'unknown' && (
+        <span role="status">Research wasn’t confirmed. Retrying uses the original question and Brief.</span>
+      )}
+      {unkept && <span role="alert">This tab couldn’t hold the research request. Reopen this Work conversation.</span>}
+      {state.status === 'rejected' && (
+        <span role="alert">
+          {funded && state.error.status === 404 ? 'Funded research is unavailable here.' : state.error.message}
+        </span>
+      )}
+    </>
+  )
+}

@@ -1,28 +1,57 @@
-import { useQuery } from '@tanstack/react-query'
-import { useLayoutEffect, useRef, useState, type Ref } from 'react'
+import { CancelledError, useQuery } from '@tanstack/react-query'
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode, type Ref } from 'react'
 import { ApiError } from '../../api/client.ts'
 import {
-  getBuildReview,
+  fullVerificationUnavailable,
+  getAvailableBuildReview,
+  getFullBuildReview,
   gitShaPattern,
+  mergeLinkMethods,
+  parseSourceObservation,
+  parseFullVerificationAction,
+  parseVerificationAction,
   parseVerificationInput,
+  sameFullVerificationTarget,
   sendBuildVerification,
+  sendFullBuildVerification,
   verificationOutcomes,
   type BuildReviewScope,
+  type FullBuildReviewScope,
+  type FullVerificationAction,
+  type FullVerificationReceipt,
+  type FullVerificationTarget,
+  type VerificationAction,
   type VerificationInput,
-  type VerificationReceipt,
   type VerificationReview,
+  type VerificationSave,
 } from '../../api/explore-build-handoff.ts'
+import type { Admission } from '../../api/useAdmission.ts'
 import { Mark } from '../../app/Mark.tsx'
 import { HomeLink } from '../../app/SignIn.tsx'
+import { keepHeld, keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
 import { focusIfDropped } from '../personal/focus.ts'
-import { VerificationTarget, verificationKindLabel } from './BuildVerificationEvidence.tsx'
+import {
+  FullVerificationReceiptFacts,
+  FullVerificationTargetFacts,
+  mergeMethodLabel,
+  sourceMatchLabel,
+  VerificationTarget,
+  verificationKindLabel,
+} from './BuildVerificationEvidence.tsx'
+import {
+  useVerificationDraft,
+  verificationDraftTarget,
+  type VerificationDraftMemory,
+} from './build-verification-draft.ts'
 import { useExploreAdmission } from './useExploreAdmission.ts'
 import './build-review.css'
 
 interface Props {
-  scope: BuildReviewScope
+  scope: BuildReviewScope & { transferId?: string }
   account: string
   onSignOut: () => Promise<boolean>
+  mayReview?: (() => boolean) | undefined
+  draftMemory?: VerificationDraftMemory | undefined
 }
 
 const MAX_OBSERVATION_CHARACTERS = 2000
@@ -99,8 +128,23 @@ function reviewFields(data: FormData, review: VerificationReview): VerificationI
   })
 }
 
-function useBuildReview({ scope, account }: Pick<Props, 'scope' | 'account'>) {
-  const [saved, setSaved] = useState<VerificationReceipt | null>(null)
+function sourceFields(data: FormData) {
+  const measured = (name: string) => formText(data, name).trim().toLowerCase() || undefined
+  const observedExportManifestSha256 = measured('observedExportManifestSha256')
+  const reviewedCandidateSha = measured('reviewedCandidateSha')
+  const reviewedMergeSha = measured('reviewedMergeSha')
+  const method = measured('mergeMethod')
+  const id = measured('retainedEvidenceId')
+  const sha256 = measured('retainedEvidenceSha256')
+  const mergeLink = reviewedMergeSha || method ? { reviewedMergeSha, method } : undefined
+  const retainedEvidence = id || sha256 ? { id, sha256 } : undefined
+  if (!observedExportManifestSha256 && !reviewedCandidateSha && !mergeLink && !retainedEvidence) return undefined
+  return parseSourceObservation({ observedExportManifestSha256, reviewedCandidateSha, mergeLink, retainedEvidence })
+}
+
+function useBuildReview({ scope, account, mayReview, draftMemory }: Omit<Props, 'onSignOut'>) {
+  // Keep the most recent receipt visible while the reviewer records a fresh observation.
+  const [saved, setSaved] = useState<VerificationSave | null>(null)
   const read = useQuery({
     queryKey: [
       'explore-build-verification',
@@ -110,7 +154,12 @@ function useBuildReview({ scope, account }: Pick<Props, 'scope' | 'account'>) {
       scope.approvalId,
       scope.returnId,
     ],
-    queryFn: ({ signal }) => getBuildReview(scope, signal),
+    queryFn: ({ signal }) => {
+      if (mayReview?.() === false) throw new CancelledError({ revert: true })
+      return getAvailableBuildReview(scope, signal)
+    },
+    refetchOnWindowFocus: !mayReview,
+    refetchOnReconnect: !mayReview,
     retry: false,
     gcTime: 0,
   })
@@ -122,26 +171,60 @@ function useBuildReview({ scope, account }: Pick<Props, 'scope' | 'account'>) {
       part: 'managed-explore',
       project: JSON.stringify(['build-review', scope.projectId, scope.sessionId, scope.approvalId, scope.returnId]),
     },
-    parseVerificationInput,
+    parseVerificationAction,
     async (key, input) => {
       const pending = new AbortController()
       controller.current = pending
+      const submitted = draftMemory?.draft.current
       try {
-        const receipt = await sendBuildVerification(scope, input, key, pending.signal)
-        setSaved(receipt)
-        return receipt
+        const result = await sendBuildVerification(scope, input, key, pending.signal)
+        if (draftMemory && submitted?.submission === JSON.stringify(input) && draftMemory.draft.current === submitted)
+          draftMemory.draft.current = null
+        setSaved(result)
+        return result
       } finally {
         if (controller.current === pending) controller.current = null
-        if (!pending.signal.aborted) void read.refetch()
+        if (!pending.signal.aborted && mayReview?.() !== false) void read.refetch()
       }
     },
   )
-  return { read, write, saved, cancel: () => controller.current?.abort() }
+  return {
+    read,
+    write: guardedReviewWrite(write, mayReview),
+    saved,
+    draftMemory,
+    cancel: () => controller.current?.abort(),
+  }
 }
+function guardedReviewWrite<A, R>(
+  write: Admission<A, R>,
+  mayReview: Props['mayReview'],
+): Pick<Admission<A, R>, 'state' | 'submit' | 'retry'> {
+  if (!mayReview) return write
+  return {
+    state: write.state,
+    submit: async (args) => (mayReview() ? write.submit(args) : undefined),
+    retry: async () => (mayReview() ? write.retry() : undefined),
+  }
+}
+
 type ReviewState = ReturnType<typeof useBuildReview>
 
-export function BuildReview({ scope, account, onSignOut }: Props) {
-  const review = useBuildReview({ scope, account })
+export function BuildReview({ scope, ...props }: Props) {
+  if (scope.transferId) return <FullBuildReview scope={{ ...scope, transferId: scope.transferId }} {...props} />
+  return <RenderBuildReview scope={scope} {...props} />
+}
+
+function RenderBuildReview({ onSignOut, ...props }: Props) {
+  const review = useBuildReview(props)
+  return (
+    <ReviewPage onSignOut={onSignOut}>
+      <ReviewContent {...review} />
+    </ReviewPage>
+  )
+}
+
+function ReviewPage({ onSignOut, children }: Pick<Props, 'onSignOut'> & { children: ReactNode }) {
   const [signingOut, setSigningOut] = useState(false)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const signOut = async () => {
@@ -164,7 +247,7 @@ export function BuildReview({ scope, account, onSignOut }: Props) {
       </header>
       {signOutFailed && <p role="status">Sign-out did not finish. Try again.</p>}
       <h1>Build review</h1>
-      {!signingOut && <ReviewContent {...review} />}
+      {!signingOut && children}
       <nav aria-label="Leave Build review">
         <HomeLink />
       </nav>
@@ -172,29 +255,322 @@ export function BuildReview({ scope, account, onSignOut }: Props) {
   )
 }
 
-function ReviewContent({ read, write, saved, cancel }: ReviewState) {
+type FullReviewProps = Omit<Props, 'scope'> & { scope: FullBuildReviewScope }
+
+const draftForTarget = (held: HeldAt, target: FullVerificationTarget): HeldAt => ({
+  ...held,
+  path: [target.transferSha256, target.release?.id ?? 'source-review'],
+})
+
+function useFullBuildReview({ account, scope, mayReview }: FullReviewProps) {
+  const [saved, setSaved] = useState<FullVerificationReceipt | null>(null)
+  const identity = [scope.projectId, scope.sessionId, scope.approvalId, scope.transferId, scope.returnId]
+  const held: HeldAt = { account, part: 'managed-explore', project: JSON.stringify(['full-build-review', ...identity]) }
+  const read = useQuery({
+    queryKey: ['explore-build-full-review', account, ...identity],
+    queryFn: ({ signal }) => {
+      if (mayReview?.() === false) throw new CancelledError({ revert: true })
+      return getFullBuildReview(scope, signal)
+    },
+    refetchOnWindowFocus: !mayReview,
+    refetchOnReconnect: !mayReview,
+    retry: false,
+    gcTime: 0,
+  })
+  const controller = useRef<AbortController | null>(null)
+  useLayoutEffect(() => () => controller.current?.abort(), [scope.token])
+  const write = useExploreAdmission(held, parseFullVerificationAction, async (key, action) => {
+    const pending = new AbortController()
+    controller.current = pending
+    try {
+      const result = await sendFullBuildVerification(scope, action, key, pending.signal)
+      const draftAt = draftForTarget(held, action.target)
+      // Editing remains available while the held request awaits its acknowledgement.
+      if (matchesReviewDraft(readFullReviewDraft(draftAt), action.body)) keepTabDrafts(draftAt, null)
+      setSaved(result)
+      return result
+    } finally {
+      if (controller.current === pending) controller.current = null
+      if (!pending.signal.aborted && mayReview?.() !== false) void read.refetch()
+    }
+  })
+  const clearLocalRetry = () => {
+    keepHeld(held, null)
+    write.reset()
+  }
+  return {
+    held,
+    read,
+    write: guardedReviewWrite(write, mayReview),
+    saved,
+    clearLocalRetry,
+    cancel: () => controller.current?.abort(),
+  }
+}
+
+function FullBuildReview(props: FullReviewProps) {
+  const review = useFullBuildReview(props)
+  return (
+    <ReviewPage onSignOut={props.onSignOut}>
+      <FullReviewContent {...review} />
+    </ReviewPage>
+  )
+}
+
+type FullReviewState = ReturnType<typeof useFullBuildReview>
+
+function FullReviewContent(state: FullReviewState) {
+  const { read, write } = state
+  const failure = read.error
+  const recheck = () => void read.refetch()
+  const writeError = write.state.status === 'rejected' ? write.state.error : undefined
+  if (fullVerificationUnavailable(failure)) {
+    return (
+      <p role="status">
+        {failure.status === 404
+          ? 'Full-transfer review is unavailable on this server.'
+          : 'Full-transfer review is temporarily unavailable.'}{' '}
+        <button type="button" className="text-button" onClick={recheck}>
+          Check again
+        </button>
+      </p>
+    )
+  }
+  if (accessRefused(failure) || accessRefused(writeError))
+    return <p role="status">This full-transfer return is unavailable to this account.</p>
+  if (read.isPending) return <p role="status">Checking full-transfer review access…</p>
+  if (read.isError) return <ReviewReadFailure refetch={recheck} />
+  return <ActiveFullReview {...state} review={read.data} waiting={read.isFetching} />
+}
+
+function ActiveFullReview({
+  held,
+  write,
+  saved,
+  cancel,
+  clearLocalRetry,
+  review: { kind, target, revision },
+  waiting,
+}: Omit<FullReviewState, 'read'> & { review: Awaited<ReturnType<typeof getFullBuildReview>>; waiting: boolean }) {
+  const pending = heldFullReview(write)
+  const sameTarget = pending?.kind === kind && sameFullVerificationTarget(pending.target, target)
+  const currentReceipt = saved?.kind === kind && sameFullVerificationTarget(saved.target, target) ? saved : undefined
+  const title = kind === 'source_review' ? 'Full-transfer source review' : 'Full-transfer deployed app check'
+  return (
+    <section className="build-review-content" aria-label={title}>
+      <h2>{title}</h2>
+      <FullVerificationTargetFacts target={target} />
+      {currentReceipt && (
+        <section aria-label="Saved full-transfer observation">
+          <p role="status">Full-transfer verification saved</p>
+          <FullVerificationReceiptFacts receipt={currentReceipt} />
+        </section>
+      )}
+      <FullReviewForm
+        key={JSON.stringify([target.transferSha256, target.release?.id])}
+        draftAt={draftForTarget(held, target)}
+        receipt={currentReceipt}
+        pending={sameTarget ? pending.body : undefined}
+        notice={
+          <FullReviewNotice
+            write={write}
+            cancel={cancel}
+            clearLocalRetry={clearLocalRetry}
+            waiting={waiting}
+            pending={pending}
+            sameTarget={sameTarget}
+          />
+        }
+        disabled={waiting || ['sending', 'unknown'].includes(write.state.status)}
+        onSave={(body) => void write.submit({ kind, target, body: { ...body, expectedRevision: revision } })}
+      />
+    </section>
+  )
+}
+
+function heldFullReview({ state }: FullReviewState['write']) {
+  return state.status === 'unknown' ? state.args : undefined
+}
+
+function FullReviewNotice({
+  write,
+  cancel,
+  clearLocalRetry,
+  waiting,
+  pending,
+  sameTarget,
+}: Pick<FullReviewState, 'write' | 'cancel' | 'clearLocalRetry'> & {
+  waiting: boolean
+  pending: FullVerificationAction | undefined
+  sameTarget: boolean
+}) {
+  if (!pending) return <ReviewNotice write={write} cancel={cancel} disabled={waiting} />
+  if (!sameTarget)
+    return (
+      <p role="status">
+        Not confirmed. This save belongs to an earlier review target.{' '}
+        <button type="button" className="text-button" disabled={waiting} onClick={clearLocalRetry}>
+          Clear this local retry
+        </button>
+      </p>
+    )
+  const { outcome, evidenceId, evidenceSha256 } = pending.body
+  const disposition = outcome.charAt(0).toUpperCase() + outcome.slice(1)
+  return (
+    <div>
+      <p role="status">
+        Earlier {disposition} save not confirmed. Retained evidence ID <code>{evidenceId}</code> · SHA-256 starts with{' '}
+        <code>{evidenceSha256.slice(0, 12)}</code>
+      </p>
+      <button type="button" className="text-button" disabled={waiting} onClick={() => void write.retry()}>
+        Retry earlier {disposition} save
+      </button>
+    </div>
+  )
+}
+
+const blankReviewDraft = { outcome: '', evidenceId: '', evidenceSha256: '' }
+type FullReviewDraft = typeof blankReviewDraft
+
+function draftField(draft: unknown, name: keyof FullReviewDraft) {
+  if (typeof draft !== 'object' || draft === null) return ''
+  const value: unknown = Reflect.get(draft, name)
+  return typeof value === 'string' ? value : ''
+}
+
+function readFullReviewDraft(at: HeldAt): FullReviewDraft {
+  const draft = readTabDrafts(at)
+  return {
+    outcome: draftField(draft, 'outcome'),
+    evidenceId: draftField(draft, 'evidenceId'),
+    evidenceSha256: draftField(draft, 'evidenceSha256'),
+  }
+}
+
+function reviewDraftValues(draft: FullReviewDraft): FullReviewDraft {
+  return {
+    outcome: draft.outcome,
+    evidenceId: draft.evidenceId.trimEnd().toLowerCase(),
+    evidenceSha256: draft.evidenceSha256.trimEnd().toLowerCase(),
+  }
+}
+
+function matchesReviewDraft(draft: FullReviewDraft, submitted: FullReviewDraft) {
+  const values = reviewDraftValues(draft)
+  return (
+    values.outcome === submitted.outcome &&
+    values.evidenceId === submitted.evidenceId &&
+    values.evidenceSha256 === submitted.evidenceSha256
+  )
+}
+
+const evidenceIdPattern = '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
+const evidenceDigestPattern = '[0-9a-fA-F]{64}'
+const validEvidenceId = new RegExp(`^${evidenceIdPattern}$`, 'u')
+const validEvidenceDigest = new RegExp(`^${evidenceDigestPattern}$`, 'u')
+
+type ReviewFieldEdit = {
+  value: string
+  onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void
+}
+
+function useFullReviewDraft(draftAt: HeldAt, receipt: FullVerificationReceipt | undefined) {
+  const [draft, setDraft] = useState(() => readFullReviewDraft(draftAt))
+  const appliedReceipt = useRef<string>(null)
+  useLayoutEffect(() => {
+    if (!receipt || receipt.id === appliedReceipt.current) return
+    appliedReceipt.current = receipt.id
+    const submitted = {
+      outcome: receipt.outcome,
+      evidenceId: receipt.evidence.id,
+      evidenceSha256: receipt.evidence.sha256,
+    }
+    setDraft((latest) => (matchesReviewDraft(latest, submitted) ? blankReviewDraft : latest))
+  }, [receipt])
+  const edit = (name: keyof FullReviewDraft): ReviewFieldEdit => ({
+    value: draft[name],
+    onChange: (event) => {
+      const next = { ...draft, [name]: event.currentTarget.value }
+      setDraft(next)
+      keepTabDrafts(draftAt, next)
+    },
+  })
+  return { draft, edit }
+}
+
+function FullReviewForm({
+  draftAt,
+  receipt,
+  pending,
+  notice,
+  disabled,
+  onSave,
+}: {
+  draftAt: HeldAt
+  receipt: FullVerificationReceipt | undefined
+  pending: FullVerificationAction['body'] | undefined
+  notice: ReactNode
+  disabled: boolean
+  onSave: (body: Omit<FullVerificationAction['body'], 'expectedRevision'>) => void
+}) {
+  const { draft, edit } = useFullReviewDraft(draftAt, receipt)
+  const outcome = verificationOutcomes.find((choice) => choice === draft.outcome)
+  const ready = Boolean(
+    outcome && validEvidenceId.test(draft.evidenceId) && validEvidenceDigest.test(draft.evidenceSha256),
+  )
+  return (
+    <form
+      className="build-review-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!disabled && ready && outcome) onSave({ ...reviewDraftValues(draft), outcome })
+      }}
+    >
+      <h3>{pending && !matchesReviewDraft(draft, pending) ? 'Unsent draft' : 'Record verification'}</h3>
+      <p>Use the ID and SHA-256 from the evidence retained for this observation.</p>
+      <OutcomeField edit={edit('outcome')} />
+      <MeasuredField
+        name="evidenceId"
+        label="Retained evidence ID"
+        maxLength={36}
+        pattern={evidenceIdPattern}
+        edit={edit('evidenceId')}
+      />
+      <MeasuredField
+        name="evidenceSha256"
+        label="Retained evidence SHA-256"
+        pattern={evidenceDigestPattern}
+        edit={edit('evidenceSha256')}
+      />
+      <button type="submit" className="pill primary" disabled={disabled || !ready}>
+        Save verification
+      </button>
+      {notice}
+    </form>
+  )
+}
+
+function ReviewContent({ read, write, saved, cancel, draftMemory }: ReviewState) {
   if (accessRefused(read.error) || (write.state.status === 'rejected' && accessRefused(write.state.error))) {
     return <p role="status">This Build return is unavailable to this account.</p>
   }
   if (read.isPending) return <p role="status">Checking review access…</p>
-  const readFailure = read.isError && (
-    <p role="status">
-      The Build review could not be loaded.{' '}
-      <button type="button" className="text-button" onClick={() => void read.refetch()}>
-        Check again
-      </button>
-    </p>
-  )
+  const readFailure = read.isError && <ReviewReadFailure refetch={() => void read.refetch()} />
   if (!read.data) return readFailure
   const waitingForReview = read.isFetching || read.isError
+  const { exactSourceEvidence, kind, target } = read.data
+  const draftTarget = verificationDraftTarget(draftMemory, read.data)
   return (
-    <section className="build-review-content" aria-label={verificationKindLabel[read.data.kind]}>
-      <h2>{verificationKindLabel[read.data.kind]}</h2>
-      <VerificationTarget target={read.data.target} />
-      {saved && <p role="status">Verification saved · {saved.outcome}</p>}
+    <section className="build-review-content" aria-label={verificationKindLabel[kind]}>
+      <h2>{verificationKindLabel[kind]}</h2>
+      <VerificationTarget target={target} exactSourceEvidence={exactSourceEvidence} />
+      <ReviewCapability kind={kind} exactSourceEvidence={exactSourceEvidence} />
+      {saved && <SavedVerification saved={saved} />}
       {readFailure}
       <VerificationForm
-        key={saved?.id}
+        key={JSON.stringify([saved?.receipt.id, draftTarget])}
+        draftTarget={draftTarget}
+        draftMemory={draftMemory}
         review={read.data}
         disabled={waitingForReview || write.state.status === 'sending' || write.state.status === 'unknown'}
         refocus={saved !== null}
@@ -205,7 +581,50 @@ function ReviewContent({ read, write, saved, cancel }: ReviewState) {
   )
 }
 
-function ReviewNotice({ write, cancel, disabled }: Pick<ReviewState, 'write' | 'cancel'> & { disabled: boolean }) {
+function ReviewReadFailure({ refetch }: { refetch: () => void }) {
+  return (
+    <p role="status">
+      The Build review could not be loaded.{' '}
+      <button type="button" className="text-button" onClick={refetch}>
+        Check again
+      </button>
+    </p>
+  )
+}
+
+function ReviewCapability({
+  kind,
+  exactSourceEvidence,
+}: Pick<VerificationReview, 'kind'> & { exactSourceEvidence: boolean }) {
+  if (kind !== 'source_review' || exactSourceEvidence) return null
+  return <p>Exact source evidence is unavailable on this server. You can still record your review.</p>
+}
+
+function SavedVerification({ saved }: { saved: VerificationSave }) {
+  if (!saved.exactSourceEvidence) return <p role="status">Verification saved · {saved.receipt.outcome}</p>
+  return (
+    <div role="status">
+      <p>Source review saved</p>
+      <p>Reviewer disposition · {saved.receipt.outcome}</p>
+      <p>
+        Source match at recording ·{' '}
+        {saved.sourceEvidence
+          ? sourceMatchLabel[saved.sourceEvidence.matchAtRecord]
+          : 'No structured evidence recorded'}
+      </p>
+    </div>
+  )
+}
+
+function ReviewNotice({
+  write,
+  cancel,
+  disabled,
+}: {
+  write: Pick<Admission<unknown, unknown>, 'state' | 'retry'>
+  cancel: () => void
+  disabled: boolean
+}) {
   if (write.state.status === 'sending') {
     return (
       <p role="status">
@@ -238,19 +657,37 @@ function ReviewNotice({ write, cancel, disabled }: Pick<ReviewState, 'write' | '
   return null
 }
 
+function verificationAction(
+  data: FormData,
+  review: VerificationReview & { exactSourceEvidence: boolean },
+): VerificationAction | 'verification' | 'source' {
+  const verification = reviewFields(data, review)
+  if (!verification) return 'verification'
+  if (!review.exactSourceEvidence) return { kind: 'standard', body: verification }
+  try {
+    return { kind: 'source-evidence', body: { verification, sourceObservation: sourceFields(data) } }
+  } catch {
+    return 'source'
+  }
+}
+
 function VerificationForm({
+  draftTarget,
+  draftMemory,
   review,
   disabled,
   refocus,
   onSave,
 }: {
-  review: VerificationReview
+  draftTarget: string | undefined
+  draftMemory: VerificationDraftMemory | undefined
+  review: VerificationReview & { exactSourceEvidence: boolean }
   disabled: boolean
   refocus: boolean
-  onSave: (input: VerificationInput) => void
+  onSave: (input: VerificationAction) => void
 }) {
-  const [invalid, setInvalid] = useState(false)
-  const [ready, setReady] = useState(false)
+  const [invalid, setInvalid] = useState<'verification' | 'source' | null>(null)
+  const { form, ready, edit, submitting } = useVerificationDraft(draftMemory, draftTarget)
   const outcome = useRef<HTMLSelectElement>(null)
   useLayoutEffect(() => {
     if (refocus) focusIfDropped(outcome.current)
@@ -258,36 +695,126 @@ function VerificationForm({
   return (
     <form
       className="build-review-form"
-      onInput={(event) => setReady(event.currentTarget.checkValidity())}
+      ref={form}
+      onInput={(event) => edit(event.currentTarget)}
       onSubmit={(event) => {
         event.preventDefault()
         if (disabled) return
-        const input = reviewFields(new FormData(event.currentTarget), review)
-        setInvalid(input === null)
-        if (input) onSave(input)
+        const data = new FormData(event.currentTarget)
+        const action = verificationAction(data, review)
+        if (typeof action === 'string') {
+          setInvalid(action)
+          return
+        }
+        setInvalid(null)
+        submitting(data, action)
+        onSave(action)
       }}
     >
       <h3>Record verification</h3>
       <OutcomeField selectRef={outcome} />
       <ObservationFields />
-      {review.kind === 'deployed_app' && <DeploymentFields />}
-      <label>
-        Evidence URL (optional)
-        <span className="field">
-          <input name="evidenceReference" type="url" maxLength={500} />
-        </span>
-      </label>
-      {invalid && (
-        <p role="status">
-          {review.kind === 'deployed_app' && 'To pass, the measured deployment identities must match the return. '}
-          Keep each observation within 2,000 characters. If adding evidence, use an HTTPS URL without credentials, a
-          query or a fragment.
-        </p>
+      {review.exactSourceEvidence && (
+        <SourceFields compareMerge={review.target.candidateSha !== review.target.mergeSha} />
       )}
+      {review.kind === 'deployed_app' && <DeploymentFields />}
+      <EvidenceUrl supplementary={review.exactSourceEvidence} />
+      {invalid && <InvalidObservation issue={invalid} kind={review.kind} />}
       <button type="submit" className="pill primary" disabled={disabled || !ready}>
         Save verification
       </button>
     </form>
+  )
+}
+
+function EvidenceUrl({ supplementary }: { supplementary: boolean }) {
+  return (
+    <label>
+      {supplementary ? 'Supplementary evidence URL (optional)' : 'Evidence URL (optional)'}
+      <span className="field">
+        <input name="evidenceReference" type="url" maxLength={500} />
+      </span>
+    </label>
+  )
+}
+
+function InvalidObservation({ issue, kind }: { issue: 'source' | 'verification'; kind: VerificationReview['kind'] }) {
+  if (issue === 'source')
+    return (
+      <p role="status">
+        Use full Git commit hashes and 64-character SHA-256 digests. Enter both fields for a merge relationship or
+        retained evidence, or leave the pair blank. Use a UUID for the retained evidence ID.
+      </p>
+    )
+  return (
+    <p role="status">
+      {kind === 'deployed_app' && 'To pass, the measured deployment identities must match the return. '}
+      Keep each observation within 2,000 characters. If adding evidence, use an HTTPS URL without credentials, a query
+      or a fragment.
+    </p>
+  )
+}
+
+function MeasuredField({
+  name,
+  label,
+  maxLength = 64,
+  pattern,
+  edit,
+}: {
+  name: string
+  label: string
+  maxLength?: number
+  pattern?: string
+  edit?: ReviewFieldEdit
+}) {
+  return (
+    <label>
+      {label}
+      <span className="field">
+        <input
+          name={name}
+          maxLength={maxLength}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          pattern={pattern}
+          required={pattern !== undefined}
+          {...edit}
+        />
+      </span>
+    </label>
+  )
+}
+
+function SourceFields({ compareMerge }: { compareMerge: boolean }) {
+  return (
+    <fieldset className="build-review-measurements">
+      <legend>Independent source observations</legend>
+      <p>
+        Enter values from your checkout and use the evidence reference supplied by the operator. Leave unavailable
+        observations blank.
+      </p>
+      <MeasuredField name="observedExportManifestSha256" label="Observed export manifest SHA-256" />
+      <MeasuredField name="reviewedCandidateSha" label="Reviewed candidate commit" />
+      {compareMerge && <p>The reported candidate and merge differ. A match requires their reviewed relationship.</p>}
+      <MeasuredField name="reviewedMergeSha" label="Reviewed merge commit" />
+      <label>
+        Reviewed merge relationship
+        <span className="field">
+          <select name="mergeMethod" defaultValue="">
+            <option value="">Choose if observed</option>
+            {mergeLinkMethods.map((method) => (
+              <option key={method} value={method}>
+                {mergeMethodLabel[method]}
+              </option>
+            ))}
+          </select>
+        </span>
+      </label>
+      <MeasuredField name="retainedEvidenceId" label="Retained evidence ID" maxLength={36} />
+      <MeasuredField name="retainedEvidenceSha256" label="Retained evidence SHA-256" />
+    </fieldset>
   )
 }
 
@@ -318,12 +845,12 @@ function DeploymentFields() {
   )
 }
 
-function OutcomeField({ selectRef }: { selectRef: Ref<HTMLSelectElement> }) {
+function OutcomeField({ selectRef, edit }: { selectRef?: Ref<HTMLSelectElement>; edit?: ReviewFieldEdit }) {
   return (
     <label>
       Outcome
       <span className="field">
-        <select ref={selectRef} name="outcome" defaultValue="" required>
+        <select ref={selectRef} name="outcome" defaultValue={edit ? undefined : ''} required {...edit}>
           <option value="" disabled>
             Choose an outcome
           </option>

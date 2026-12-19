@@ -92,6 +92,7 @@ test('synthetic Knowledge · an explicitly selected v2 link reopens and reloads 
 
   // Open the v2 citation from v1, as when returning to the earlier version's link first.
   await page.goto(v1Address)
+  await waitForKnowledge(page)
   await expect(paragraph(page, v1.passage)).toBeVisible()
   expect(versionIn(page)).toBe(v1.id)
   await reopenAndReload(page, link, v2)
@@ -100,6 +101,7 @@ test('synthetic Knowledge · an explicitly selected v2 link reopens and reloads 
 test('synthetic Knowledge · a link to unpublished v2 cannot substitute v1', async ({ page, baseURL }) => {
   const app = appOrigin(baseURL)
   await page.goto(`${app}${knowledgePath}?${MODE}&report=${PILOT_REPORT}&version=${v2.id}`)
+  await waitForKnowledge(page)
   const unavailable = page.getByRole('complementary', { name: 'Report', exact: true })
   await expect(unavailable.getByRole('alert')).toContainText('This version isn’t available.')
   await expect(unavailable.getByText(v1.passage, { exact: true })).toHaveCount(0)
@@ -107,9 +109,15 @@ test('synthetic Knowledge · a link to unpublished v2 cannot substitute v1', asy
   expect(versionIn(page)).toBe(v2.id)
 })
 
+async function waitForKnowledge(page: Page) {
+  // The signed-in Studio can still be loading after the document is ready.
+  await page.getByRole('navigation', { name: 'Project views' }).getByRole('link', { name: 'Knowledge' }).waitFor()
+}
+
 async function publishWhileV1Selected(page: Page, app: string) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: app })
   await page.goto(`${app}${knowledgePath}?${MODE}`)
+  await waitForKnowledge(page)
   await expect(page.getByRole('note')).toContainText('Simulated')
   await page.getByRole('button', { name: PILOT_TITLE, exact: true }).click()
   await expect(paragraph(page, v1.passage)).toBeVisible()
@@ -138,10 +146,12 @@ async function showV2(page: Page) {
 
 async function reopenAndReload(page: Page, link: URL, version: (typeof PILOT_VERSIONS)[number]) {
   await page.goto(link.href)
+  await waitForKnowledge(page)
   await expect(linked(page)).toHaveText(version.passage)
   await expect(linked(page)).toBeFocused()
   await expect(page).not.toHaveURL(/passage=/)
   await page.reload()
+  await waitForKnowledge(page)
   await expect(paragraph(page, version.passage)).toBeVisible()
   expect(versionIn(page)).toBe(version.id)
 }

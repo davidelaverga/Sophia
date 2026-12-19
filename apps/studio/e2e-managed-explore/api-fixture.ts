@@ -65,7 +65,7 @@ export const vessel: ExploreDirection = {
     { from: 'queue', to: 'assign' },
   ],
 }
-const v1: ExploreVersion = {
+export const v1: ExploreVersion = {
   id: '00000000-0000-4000-8000-000000000921',
   number: 1,
   parentVersionId: null,

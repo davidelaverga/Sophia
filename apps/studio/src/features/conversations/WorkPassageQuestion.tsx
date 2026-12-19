@@ -4,12 +4,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { ConversationMessage } from '@sophia/contracts'
 import { sendConversationMessage, type MessageAsk } from '../../api/conversations.ts'
 import type { ApiError } from '../../api/client.ts'
-import { accountOf } from '../../app/auth-callback.ts'
+import { simulatedWork } from '../../app/creative-flow-pilot.ts'
+import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { Sheet } from '../../app/Sheet.tsx'
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
 import { useHeldWrite, type Held } from './held-write.ts'
 import { listKey, messagesKey, withMessage, type ReadPages } from './conversation-list.ts'
+import { useSimulatedAskBinding } from './useSimulatedAskBinding.ts'
 import { PassagePreview } from './WorkPassageDestination.tsx'
 
 interface Props {
@@ -38,6 +40,12 @@ export function passageWriteFailure(error: ApiError): string {
 
 function usePassageAnswer(props: Props, question: string) {
   const { identity, projectId, conversation, held, onHeld } = props
+  const simulated = simulatedWork(identity)
+  const simulation = useSimulatedAskBinding(
+    { projectId, token: identity.token, me: tokenSubject(identity.token) ?? '' },
+    simulated,
+  )
+  const canSend = props.canSend && (held?.ask.simulationSelection ? simulated : simulation.available)
   const query = useQueryClient()
   const [recordedOnly, setRecordedOnly] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
@@ -52,7 +60,7 @@ function usePassageAnswer(props: Props, question: string) {
   )
   const otherHeld = held !== null && !started.current
   const send = async () => {
-    if (locked.current || otherHeld || write.busy || recordedOnly || !props.canSend || !question.trim()) return
+    if (locked.current || otherHeld || write.busy || recordedOnly || !canSend || !question.trim()) return
     locked.current = true
     started.current = true
     try {
@@ -63,6 +71,7 @@ function usePassageAnswer(props: Props, question: string) {
         mentions: [],
         replyToMessageId: null,
         knowledgePassage: props.passage.reference,
+        ...(simulation.observed ? { simulationSelection: simulation.observed } : {}),
       })
       if (!result || props.gone()) return
       const account = accountOf(identity)
@@ -76,14 +85,14 @@ function usePassageAnswer(props: Props, question: string) {
       locked.current = false
     }
   }
-  return { write, otherHeld, recordedOnly, send }
+  return { write, otherHeld, recordedOnly, send, canSend }
 }
 
 export function WorkPassageQuestion(props: Props) {
   const [question, setQuestion] = useState('')
-  const { write, otherHeld, recordedOnly, send } = usePassageAnswer(props, question)
+  const { write, otherHeld, recordedOnly, send, canSend } = usePassageAnswer(props, question)
   const retrying = !!write.unknown && !otherHeld
-  const ready = props.canSend && !otherHeld && !write.busy && !recordedOnly && !!question.trim()
+  const ready = canSend && !otherHeld && !write.busy && !recordedOnly && !!question.trim()
   return createPortal(
     <Sheet
       id="work-passage-question"
@@ -105,7 +114,7 @@ export function WorkPassageQuestion(props: Props) {
           readOnly={write.busy || !!write.unknown}
         />
       </label>
-      <PassageSendStatus {...{ otherHeld, canSend: props.canSend, retrying, recordedOnly, refused: write.refused }} />
+      <PassageSendStatus {...{ otherHeld, canSend, retrying, recordedOnly, refused: write.refused }} />
       <button type="button" className="pill primary" disabled={!ready} onClick={() => void send()}>
         {write.busy ? 'Sending…' : retrying ? 'Retry Send' : 'Send question'}
       </button>

@@ -2207,6 +2207,7 @@ interface FunctionIdentity extends pg.QueryResultRow {
   definition: string
   owner: string
   secdef: boolean
+  volatility: string
   config: string[]
   acl: string[] | null
   body: string
@@ -2284,7 +2285,8 @@ async function functionIdentities(c: pg.Client, names: readonly string[]) {
   return (
     await c.query<FunctionIdentity>(
       `SELECT proname,pg_get_functiondef(oid) AS definition,prosrc AS body,
-    proowner::regrole::text AS owner,prosecdef AS secdef,proconfig AS config,proacl::text[] AS acl FROM pg_proc
+    proowner::regrole::text AS owner,prosecdef AS secdef,provolatile AS volatility,
+    proconfig AS config,proacl::text[] AS acl FROM pg_proc
     WHERE pronamespace='sophia'::regnamespace AND proname=ANY($1) ORDER BY proname`,
       [names],
     )
@@ -2347,6 +2349,25 @@ const retirementInsertions: Record<string, string> = {
 }
 function restoredShared(identity: FunctionIdentity) {
   let definition = identity.definition
+  let volatility = identity.volatility
+  if (identity.proname === 'native_delivery_ineligible') {
+    // 0200 rechecks the live Research binding under locks and against wall-clock expiry.
+    assert.equal(volatility, 'v', '0200 Research delivery must be VOLATILE')
+    assert.equal(identity.secdef, true, '0200 Research delivery must be SECURITY DEFINER')
+    const researchDelivery = 'sophia.creative_flow_research_delivery'
+    const researchGuard = `  WHEN ${researchDelivery}(o,b,rt) IS NOT NULL
+   THEN 'the qualified Work Research binding changed'
+`
+    const caseStart = 'AS $function$\n SELECT CASE\n'
+    const noGoal = "  -- CON-N1-BEGIN\n  WHEN g.id IS NULL THEN 'delivery has no goal'\n  -- CON-N1-END\n"
+    const guardedCase = caseStart + researchGuard + noGoal
+    assert.equal(definition.split(researchDelivery).length - 1, 1, 'exactly one 0200 Research delivery check')
+    assert.ok(definition.includes(guardedCase), 'exact 0200 Research delivery guard before CON-N1')
+    definition = definition
+      .replace(guardedCase, caseStart + noGoal)
+      .replace('\n SECURITY DEFINER\n', '\n STABLE SECURITY DEFINER\n')
+    volatility = 's'
+  }
   const retirement = retirementInsertions[identity.proname]
   if (retirement) {
     const pattern = new RegExp(
@@ -2362,7 +2383,7 @@ function restoredShared(identity: FunctionIdentity) {
       .replace(/\/\* CON-CURSOR-BEGIN \*\/[\s\S]*?\/\* CON-CURSOR-END \*\//, '')
       .replace(/\/\* CON-CURSOR-TAIL-BEGIN \*\/[\s\S]*?\/\* CON-CURSOR-TAIL-END \*\//, '')
   }
-  return { ...identity, definition, body: undefined }
+  return { ...identity, definition, volatility, body: undefined }
 }
 
 // Immutable 7d8f415f S1-S4 function bodies (S4 deliberately supersedes S3 context_kept).
@@ -2664,8 +2685,71 @@ const staticWorkRecordReplacements = [
   ],
 ] as const
 
-function restoredFrozenBody(identity: FunctionIdentity) {
+// Verify the A96 seams before applying the pre-existing frozen A80/CON checks.
+const interactiveWorkInsertions: Record<string, ReadonlyArray<readonly [text: string, count: number]>> = {
+  conversation_assembly_begin: [
+    [
+      ` AND NOT EXISTS(SELECT 1 FROM sophia.interactive_work_questions q
+  WHERE q.project_id=r.project_id AND q.reply_id=conversation_messages.reply_id)`,
+      2,
+    ],
+  ],
+  conversation_record_context: [
+    [" scoped_kind text:='static_design';", 1],
+    [
+      `
+ IF NOT FOUND THEN
+  SELECT * INTO scoped FROM sophia.interactive_work_packet(r.project_id,r.id);
+  scoped_kind:='interactive_design';
+ END IF;
+`,
+      1,
+    ],
+    [
+      `
+  IF scoped_kind='interactive_design' THEN
+   saved_renderer:='sophia.interactive-work-context.v1';
+   IF scoped.passage_id IS NOT NULL THEN
+    k.earlier_count:=1; km:=1; k.window_seqs:=ARRAY[scoped.passage_seq];
+    coverage:=jsonb_set(coverage,'{messages}',jsonb_build_object('read',1,'included',1,'omitted',0,
+     'fromSeq',scoped.passage_seq,'cutoffSeq',r.cutoff_seq,'askIncluded',1));
+    m_id:=m_id||scoped.passage_id; m_seq:=m_seq||scoped.passage_seq;
+    m_role:=m_role||'earlier'::text; m_sha:=m_sha||scoped.passage_sha;
+   END IF;
+   hash_extra:=jsonb_build_object('coverage',coverage,'fragments',frags);
+  END IF;
+`,
+      1,
+    ],
+  ],
+  conversation_reply_verdict: [
+    [
+      `
+ IF o_privacy IS NULL AND sophia.interactive_work_ineligible(r.project_id,r.id,false)
+ THEN o_privacy:='source_out_of_scope'; END IF;
+`,
+      1,
+    ],
+  ],
+}
+
+function restoreA80Body(identity: FunctionIdentity): string {
   let body = identity.body
+  for (const [text, count] of interactiveWorkInsertions[identity.proname] ?? []) {
+    const parts = body.split(text)
+    assert.equal(parts.length - 1, count, `0177 insertion in ${identity.proname}`)
+    body = parts.join('')
+  }
+  if (identity.proname === 'conversation_record_context') {
+    const parts = body.split('s_kind:=s_kind||scoped_kind;')
+    assert.equal(parts.length, 2, '0177 dependency label')
+    body = parts.join("s_kind:=s_kind||'static_design'::text;")
+  }
+  return body
+}
+
+function restoredFrozenBody(identity: FunctionIdentity) {
+  let body = restoreA80Body(identity)
   for (const [text, count] of staticWorkInsertions[identity.proname] ?? []) {
     const parts = body.split(text)
     assert.equal(parts.length - 1, count, `0155 insertion in ${identity.proname}`)
@@ -2800,6 +2884,40 @@ const LATER_0067 = {
 }
 const WORK_0145 = { relation: 'conversation_source_bound_replies', scrubTrigger: 'scrub_source_bound_work' } as const
 
+// 0190 adds accounting and admission hooks to two promoted relations. Extend the sealed expectation
+// with their exact definitions so the comparison verifies the hooks alongside the original triggers.
+const CREATIVE_FLOW_0190_TRIGGERS = [
+  [
+    'conversation_replies.creative_flow_simulation_end',
+    {
+      enabled: 'O',
+      definition:
+        'CREATE TRIGGER creative_flow_simulation_end AFTER UPDATE OF state ON sophia.conversation_replies ' +
+        "FOR EACH ROW WHEN ((new.state = ANY (ARRAY['blocked'::text, 'failed'::text, 'cancelled'::text])) " +
+        'AND new.state IS DISTINCT FROM old.state) EXECUTE FUNCTION sophia.creative_flow_end_simulation_without_call()',
+    },
+  ],
+  [
+    'conversation_reservations.creative_flow_simulation_reserve',
+    {
+      enabled: 'O',
+      definition:
+        'CREATE TRIGGER creative_flow_simulation_reserve BEFORE INSERT ON sophia.conversation_reservations ' +
+        'FOR EACH ROW EXECUTE FUNCTION sophia.creative_flow_fence_simulation_reservation()',
+    },
+  ],
+  [
+    'conversation_reservations.creative_flow_simulation_settle',
+    {
+      enabled: 'O',
+      definition:
+        'CREATE TRIGGER creative_flow_simulation_settle AFTER UPDATE OF state ON sophia.conversation_reservations ' +
+        "FOR EACH ROW WHEN (new.route_id = 'creative-flow-simulated-ask-v1'::text AND new.state IS DISTINCT FROM old.state) " +
+        'EXECUTE FUNCTION sophia.creative_flow_note_simulation_reservation()',
+    },
+  ],
+] as const
+
 const notLater = (kind: 'columns' | 'constraints' | 'triggers', name: string) => (row: Record<string, unknown>) => {
   const qualified = `${String(row.relname)}.${String(row[name])}`
   return (
@@ -2838,7 +2956,7 @@ async function assertWork0145Additions(c: pg.Client) {
   ])
 }
 
-async function promotedRelations(c: pg.Client, withStaticWork = false) {
+async function promotedRelations(c: pg.Client, withScopedWork = false) {
   const laterRelations = [...LATER_0067.relations, WORK_0145.relation].map((r) => `'${r}'`).join(',')
   const selected = `n.nspname='sophia' AND t.relname LIKE 'conversation_%'
     AND t.relname NOT IN ('conversation_executions','conversation_cancellations',${laterRelations})`
@@ -2853,16 +2971,16 @@ async function promotedRelations(c: pg.Client, withStaticWork = false) {
     JOIN pg_class t ON t.oid=k.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace
     WHERE ${selected} ORDER BY t.relname,k.conname`)
   ).rows.filter(notLater('constraints', 'conname'))
-  if (withStaticWork) {
+  if (withScopedWork) {
     const current = constraints.find(
       (row) => row.relname === 'conversation_reply_sources' && row.conname === 'conversation_reply_sources_kind_check',
     )
     assert.ok(current)
     assert.equal(
       current.definition,
-      "CHECK (kind = ANY (ARRAY['mission'::text, 'constraint'::text, 'pending'::text, 'static_design'::text]))",
+      "CHECK (kind = ANY (ARRAY['mission'::text, 'constraint'::text, 'pending'::text, 'static_design'::text, 'interactive_design'::text]))",
     )
-    current.definition = current.definition.replace(", 'static_design'::text", '')
+    current.definition = current.definition.replace(", 'static_design'::text, 'interactive_design'::text", '')
     const renderer = constraints.find(
       (row) =>
         row.relname === 'conversation_reply_contexts' && row.conname === 'conversation_reply_contexts_renderer_check',
@@ -2870,7 +2988,7 @@ async function promotedRelations(c: pg.Client, withStaticWork = false) {
     assert.ok(renderer)
     assert.equal(
       renderer.definition,
-      "CHECK (renderer = ANY (ARRAY['sophia.conversation-context.v1'::text, 'sophia.static-design-work-context.v1'::text]))",
+      "CHECK (renderer = ANY (ARRAY['sophia.conversation-context.v1'::text, 'sophia.static-design-work-context.v1'::text, 'sophia.interactive-work-context.v1'::text]))",
     )
     renderer.definition = "CHECK (renderer = 'sophia.conversation-context.v1'::text)"
   }
@@ -2882,11 +3000,16 @@ async function promotedRelations(c: pg.Client, withStaticWork = false) {
     LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
     WHERE ${selected} AND t.relkind='r' AND a.attnum>0 AND NOT a.attisdropped ORDER BY t.relname,a.attnum`)
   ).rows.filter(notLater('columns', 'attname'))
-  result.triggers = (
-    await c.query(`SELECT t.relname,g.tgname,pg_get_triggerdef(g.oid,true) AS definition
-    FROM pg_trigger g JOIN pg_class t ON t.oid=g.tgrelid JOIN pg_namespace n ON n.oid=t.relnamespace
-    WHERE ${selected} AND NOT g.tgisinternal ORDER BY t.relname,g.tgname`)
-  ).rows.filter(notLater('triggers', 'tgname'))
+  const { rows: triggerRows } = await c.query<{ relname: string; tgname: string; enabled: string; definition: string }>(
+    `SELECT t.relname,g.tgname,g.tgenabled AS enabled,pg_get_triggerdef(g.oid,true) AS definition
+     FROM pg_trigger g JOIN pg_class t ON t.oid=g.tgrelid JOIN pg_namespace n ON n.oid=t.relnamespace
+     WHERE ${selected} AND NOT g.tgisinternal ORDER BY t.relname,g.tgname`,
+  )
+  const triggers = new Map(
+    triggerRows
+      .filter(notLater('triggers', 'tgname'))
+      .map(({ relname, tgname, enabled, definition }) => [`${relname}.${tgname}`, { enabled, definition }]),
+  )
   result.indexes = (
     await c.query(`SELECT t.relname,i.relname AS name,pg_get_indexdef(k.indexrelid) AS definition
     FROM pg_index k JOIN pg_class t ON t.oid=k.indrelid JOIN pg_namespace n ON n.oid=t.relnamespace
@@ -2896,7 +3019,34 @@ async function promotedRelations(c: pg.Client, withStaticWork = false) {
     await c.query(`SELECT t.relname,t.relrowsecurity,t.relforcerowsecurity FROM pg_class t
     JOIN pg_namespace n ON n.oid=t.relnamespace WHERE ${selected} AND t.relkind='r' ORDER BY t.relname`)
   ).rows
-  return result
+  return { ...result, triggers }
+}
+
+async function assertPromotedTriggerDriftIsRejected(
+  c: pg.Client,
+  expected: Awaited<ReturnType<typeof promotedRelations>>,
+) {
+  const mutations = [
+    [
+      'creative_flow_simulation_reserve',
+      'ALTER TABLE sophia.conversation_reservations DISABLE TRIGGER creative_flow_simulation_reserve',
+    ],
+    [
+      'creative_flow_simulation_extra',
+      'CREATE TRIGGER creative_flow_simulation_extra BEFORE TRUNCATE ON sophia.conversation_messages ' +
+        'FOR EACH STATEMENT EXECUTE FUNCTION sophia.conversation_ledger_kept()',
+    ],
+  ] as const
+  for (const [name, mutation] of mutations) {
+    await c.query('BEGIN')
+    try {
+      await c.query(mutation)
+      const actual = await promotedRelations(c, true)
+      assert.throws(() => assert.deepEqual(actual, expected), { code: 'ERR_ASSERTION', message: new RegExp(name, 'u') })
+    } finally {
+      await c.query('ROLLBACK')
+    }
+  }
 }
 
 const candidateSeals = [
@@ -2965,7 +3115,10 @@ describe('CON migration preservation (real PostgreSQL)', () => {
         try {
           await c.query('ALTER ROLE sophia_conversation_assembler RENAME TO con01_runtime_installed')
           await applySealedCandidates(c)
-          assert.deepEqual(await promotedRelations(owner, true), await promotedRelations(c))
+          const sealed = await promotedRelations(c)
+          const expected = { ...sealed, triggers: new Map([...sealed.triggers, ...CREATIVE_FLOW_0190_TRIGGERS]) }
+          assert.deepEqual(await promotedRelations(owner, true), expected)
+          await assertPromotedTriggerDriftIsRejected(owner, expected)
         } finally {
           await c.query('ROLLBACK')
         }

@@ -1,0 +1,614 @@
+{
+  "id": "A98",
+  "goal": "M05-DTB",
+  "title": "Preview and retain deterministic native Explore property edits",
+  "why": [
+    "Bind the reviewed component and two writable properties to the exact retained base and its mapping revision.",
+    "Keep drafts transient and record one immutable, separately approvable version per confirmed operation."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExplorePrecisionValues",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff]+$"
+          },
+          "spacingPx": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          }
+        },
+        "required": ["text", "spacingPx"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExplorePrecisionAddress",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entrySha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "packageSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "componentId": {
+            "const": "explanation_label"
+          },
+          "mappingRevision": {
+            "const": "finch-explanation-label.v1"
+          }
+        },
+        "required": ["versionId", "entrySha256", "manifestSha256", "packageSha256", "componentId", "mappingRevision"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExplorePrecisionSelection",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/ManagedExplorePrecisionAddress"
+          },
+          "before": {
+            "$ref": "#/components/schemas/ManagedExplorePrecisionValues"
+          }
+        },
+        "required": ["base", "before"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExplorePrecisionPatch",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/ManagedExplorePrecisionAddress"
+          },
+          "after": {
+            "$ref": "#/components/schemas/ManagedExplorePrecisionValues"
+          }
+        },
+        "required": ["base", "after"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExplorePrecisionChange",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/ManagedExplorePrecisionAddress"
+          },
+          "before": {
+            "$ref": "#/components/schemas/ManagedExplorePrecisionValues"
+          },
+          "after": {
+            "$ref": "#/components/schemas/ManagedExplorePrecisionValues"
+          },
+          "entrySha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": ["base", "before", "after", "entrySha256"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExplorePrecisionDraft",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/ManagedExplorePrecisionAddress"
+          },
+          "before": {
+            "$ref": "#/components/schemas/ManagedExplorePrecisionValues"
+          },
+          "after": {
+            "$ref": "#/components/schemas/ManagedExplorePrecisionValues"
+          },
+          "entrySha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "html": {
+            "type": "string",
+            "description": "Inert preview source. Render only under isolated prototype sandbox policy. Discard by dropping this response."
+          }
+        },
+        "required": ["base", "before", "after", "entrySha256", "html"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExplorePrecisionSave",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "patch": {
+            "$ref": "#/components/schemas/ManagedExplorePrecisionPatch"
+          },
+          "previewEntrySha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "confirmed": {
+            "const": true
+          }
+        },
+        "required": ["patch", "previewEntrySha256", "confirmed"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExplorePrecisionReceipt",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "parentVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lineageRevision": {
+            "const": 3
+          },
+          "entrySha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "packageSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "versionId",
+          "parentVersionId",
+          "lineageRevision",
+          "entrySha256",
+          "manifestSha256",
+          "packageSha256",
+          "operationId"
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExplorePrecisionSourcePackage",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "manifest": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "format": {
+                "const": "sophia.prototype-source.precision.v1"
+              },
+              "profile": {
+                "const": "standalone-html-v1"
+              },
+              "projectId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "sessionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "versionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "parentVersionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "directionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "previewManifestSha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "files": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                  },
+                  "export": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                  },
+                  "behavior": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                  },
+                  "vectors": {
+                    "$ref": "#/components/schemas/ManagedExploreSourcePackageFile"
+                  }
+                },
+                "required": ["source", "export", "behavior", "vectors"]
+              },
+              "componentIds": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+                }
+              },
+              "viewport": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "width": {
+                    "type": "integer"
+                  },
+                  "height": {
+                    "type": "integer"
+                  }
+                },
+                "required": ["width", "height"]
+              },
+              "runtime": {
+                "const": "sophia.prototype-preview.sandbox.v1"
+              },
+              "assets": {
+                "const": "self-contained"
+              },
+              "producer": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "adapter": {
+                    "const": "sophia.native-precision-edit.v1"
+                  },
+                  "actorId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "operationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "savedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "memberRole": {
+                    "type": "string",
+                    "enum": ["admin", "editor"]
+                  },
+                  "memberRevision": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$"
+                  }
+                },
+                "required": ["adapter", "actorId", "operationId", "savedAt", "memberRole", "memberRevision"]
+              },
+              "edit": {
+                "$ref": "#/components/schemas/ManagedExplorePrecisionChange"
+              }
+            },
+            "required": [
+              "format",
+              "profile",
+              "projectId",
+              "sessionId",
+              "versionId",
+              "parentVersionId",
+              "directionId",
+              "previewManifestSha256",
+              "files",
+              "componentIds",
+              "viewport",
+              "runtime",
+              "assets",
+              "producer",
+              "edit"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": ["manifest", "sha256"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/ManagedExploreRetainedPackage/oneOf/-",
+      "value": {
+        "$ref": "#/components/schemas/ManagedExplorePrecisionSourcePackage"
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1precision-edit~1{componentId}",
+      "value": {
+        "get": {
+          "operationId": "getManagedExplorePrecisionSelection",
+          "summary": "Inspect the supported properties of the current reviewed native base",
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "sessionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "versionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "componentId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "const": "explanation_label"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Inspect the supported properties of the current reviewed native base",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ManagedExplorePrecisionSelection"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1precision-edit~1{componentId}~1preview",
+      "value": {
+        "post": {
+          "operationId": "previewManagedExplorePrecisionEdit",
+          "summary": "Preview a deterministic property edit without retaining a version",
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "sessionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "versionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "componentId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "const": "explanation_label"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Preview a deterministic property edit without retaining a version",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ManagedExplorePrecisionDraft"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedExplorePrecisionPatch"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1projects~1{projectId}~1explore~1sessions~1{sessionId}~1versions~1{versionId}~1precision-edit~1{componentId}~1save",
+      "value": {
+        "post": {
+          "operationId": "saveManagedExplorePrecisionEdit",
+          "summary": "Confirm one immutable edit using the preview digest and a retryable operation key",
+          "parameters": [
+            {
+              "name": "projectId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "sessionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "versionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "componentId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "const": "explanation_label"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Confirm one immutable edit using the preview digest and a retryable operation key",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ManagedExplorePrecisionReceipt"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "Request refused",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedExplorePrecisionSave"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

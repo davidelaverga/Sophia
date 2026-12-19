@@ -49,6 +49,8 @@ import { useCameraFlip } from './camera-flip.ts'
 import { useNow } from '../../app/use-now.ts'
 
 interface Props {
+  /** The phone side panel covers the stage, including its dock and corner controls. */
+  inert?: boolean
   room: ProjectRoom
   snapshot: Snapshot | undefined
   projectId: string
@@ -395,6 +397,7 @@ export function RoomStage(props: Props) {
     <section
       ref={stage}
       className="room-stage"
+      inert={props.inert}
       data-mode={mode}
       data-conversation-mode={conversationMode(room)}
       data-live={live || undefined}

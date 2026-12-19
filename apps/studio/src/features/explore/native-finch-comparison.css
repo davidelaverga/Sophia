@@ -1,0 +1,74 @@
+.finch-comparison,
+.finch-workflows,
+.finch-workflow-card,
+.finch-workflow-actions,
+.finch-workflow-actions > div {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.finch-comparison,
+.finch-workflows {
+  width: 100%;
+}
+
+.finch-comparison > .pill,
+.finch-workflow-card .pill {
+  justify-self: start;
+  min-height: 40px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+.finch-workflows {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+}
+
+.finch-workflow-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .finch-workflow-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .finch-comparison > .pill,
+  .finch-workflow-card .pill {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+.finch-workflow-card {
+  align-content: start;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--surface-well);
+}
+
+.finch-workflows h3,
+.finch-workflow-card h4,
+.finch-workflow-card p,
+.finch-workflows > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.finch-workflows h3,
+.finch-workflow-card h4 {
+  font-size: var(--type-body);
+}
+
+.finch-workflows > p,
+.finch-workflow-actions p {
+  color: var(--text-3);
+  font-size: var(--type-small);
+}

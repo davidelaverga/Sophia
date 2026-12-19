@@ -683,8 +683,9 @@ for (const act of ['correct', 'withdraw'] as const)
       if (refresh === 'lags') await page.evaluate(() => window.fixture?.holdSnapshot())
       else await page.evaluate(() => (window.failSnapshots = true))
       await mine.getByRole('button', { name: 'Edit' }).click()
-      await page.getByRole('textbox', { name: 'Edit your message' }).fill(EDITED)
-      await page.getByRole('button', { name: 'Save' }).click()
+      const editor = page.locator(`form[data-message-acts="${id}"]`)
+      await editor.getByRole('textbox', { name: 'Edit your message', exact: true }).fill(EDITED)
+      await editor.getByRole('button', { name: 'Save', exact: true }).click()
       // The fresh receipt shows, and stays past its own event's refresh, the snapshot still at r1.
       await expect(textOf(page, id)).toHaveText(EDITED)
       // Fixed wait kept: negative check: the fresh receipt stays past its own event’s refresh
@@ -738,8 +739,9 @@ for (const act of ['correct', 'withdraw'] as const)
       if (refresh === 'lags') await page.evaluate(() => window.fixture?.holdSnapshot())
       else await page.evaluate(() => (window.failSnapshots = true))
       await mine.getByRole('button', { name: 'Edit' }).click()
-      await page.getByRole('textbox', { name: 'Edit your message' }).fill(EDITED)
-      await page.getByRole('button', { name: 'Save' }).click()
+      const editor = page.locator(`form[data-message-acts="${id}"]`)
+      await editor.getByRole('textbox', { name: 'Edit your message', exact: true }).fill(EDITED)
+      await editor.getByRole('button', { name: 'Save', exact: true }).click()
       await expect(textOf(page, id)).toHaveText(EDITED)
       await page.evaluate(([m, text]) => window.fixture?.eraseShared(0, m, text), [
         id,

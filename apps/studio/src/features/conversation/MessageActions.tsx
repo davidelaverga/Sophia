@@ -5,6 +5,10 @@
 // the way is asked again with the same key, so it is never done twice.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import type { ContributionActPreview, ContributionActReceipt, DiscussionEntry, WithdrawnEntry } from '@sophia/contracts'
+import { useQueryClient } from '@tanstack/react-query'
+import { useAdmission } from '../../api/useAdmission.ts'
+import { saveRoomMissionEntry } from '../../api/mission.ts'
+import { missionKey } from '../mission/mission-view.ts'
 import { ApiError } from '../../api/client.ts'
 import { correctMessage, previewMessageAct, proofOf, withdrawMessage } from '../../api/message-acts.ts'
 import { accountOf } from '../../app/auth-callback.ts'
@@ -192,11 +196,12 @@ const fieldDraft = (step: Step): string | undefined =>
 
 interface Props extends Acting {
   acts: readonly MessageAct[]
+  canSaveRoomNote: boolean
   /** The message's words as the chat draws them. */
   children: ReactNode
 }
 
-export function MessageActions({ acts, children, ...acting }: Props) {
+export function MessageActions({ acts, canSaveRoomNote, children, ...acting }: Props) {
   const { entry } = acting
   const { step, setStep, send, begin, forget, unresolved } = useMessageAct(acting)
   const edit = useRef<HTMLButtonElement>(null)
@@ -211,6 +216,7 @@ export function MessageActions({ acts, children, ...acting }: Props) {
     return void begin('correct', draft)
   }
   const draft = fieldDraft(step)
+  const saveToBrief = canSaveRoomNote ? roomSaveAction(acting) : null
   return (
     <>
       {draft !== undefined ? (
@@ -234,6 +240,7 @@ export function MessageActions({ acts, children, ...acting }: Props) {
           edit={edit}
           onEdit={() => setStep({ at: 'editing', draft: entry.text })}
           onWithdraw={() => void begin('withdraw')}
+          saveToBrief={saveToBrief}
         />
       )}
       <ActStatus step={step} />
@@ -377,6 +384,65 @@ function EditForm(props: {
   )
 }
 
+function roomSaveAction(acting: Acting) {
+  const { entry } = acting
+  if (entry.origin !== 'composer' || entry.kind !== 'text' || entry.revision === undefined || !entry.text.trim()) {
+    return null
+  }
+  return <SaveToBrief key={entry.revision} {...acting} revision={entry.revision} />
+}
+
+/** Save the shown revision as evidence for a Brief. A lost reply keeps the same request and key. */
+function SaveToBrief({ projectId, identity, entry, revision, onActed }: Acting & { revision: number }) {
+  const queryClient = useQueryClient()
+  const save = useAdmission(async (key, expectedRevision: number) => {
+    const receipt = await saveRoomMissionEntry(identity.token, projectId, entry.id, key, { expectedRevision })
+    void queryClient.invalidateQueries({ queryKey: missionKey(projectId) })
+    return receipt
+  })
+  const sending = useRef(false)
+  const press = async () => {
+    if (sending.current || !stillSignedIn(accountOf(identity))) return
+    sending.current = true
+    try {
+      await save.send(revision)
+    } finally {
+      sending.current = false
+    }
+  }
+  const { status } = save.state
+  return (
+    <>
+      <button
+        type="button"
+        className="text-button"
+        aria-disabled={status === 'sending' || status === 'done' || undefined}
+        onClick={() => {
+          if (status !== 'sending' && status !== 'done') void press()
+        }}
+      >
+        {status === 'done'
+          ? 'Saved to Brief'
+          : status === 'unknown'
+            ? 'Retry save to Brief'
+            : status === 'sending'
+              ? 'Saving to Brief…'
+              : 'Save to Brief'}
+      </button>
+      {save.state.status === 'rejected' && (
+        <span className="chat-status" role="status">
+          {save.state.error.message}{' '}
+          {save.state.error.code === 'stale_revision' && (
+            <button type="button" className="text-button" onClick={() => onActed({ type: 'reread' })}>
+              Refresh messages
+            </button>
+          )}
+        </span>
+      )}
+    </>
+  )
+}
+
 /** Edit and Withdraw after the message's words, as its acts allow. */
 function ActButtons(props: {
   id: string
@@ -384,9 +450,10 @@ function ActButtons(props: {
   edit: RefObject<HTMLButtonElement | null>
   onEdit: () => void
   onWithdraw: () => void
+  saveToBrief: ReactNode
 }) {
   useHandedFocus(props.id, 'edit', props.edit)
-  if (props.acts.length === 0) return null
+  if (props.acts.length === 0 && !props.saveToBrief) return null
   return (
     <span className="message-acts">
       {props.acts.includes('correct') && (
@@ -405,6 +472,7 @@ function ActButtons(props: {
           Withdraw
         </button>
       )}
+      {props.saveToBrief}
     </span>
   )
 }

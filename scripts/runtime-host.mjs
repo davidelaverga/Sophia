@@ -28,6 +28,11 @@
  * and the launch's supervisor adopts that same lease (ProjectLease) without removing it, so the root stays leased
  * from preparation through the runtime's life.
  *
+ * `--prototype` explicitly requests native Prototype. This host holds that request before reading credentials,
+ * taking a lease or printing a closure. The supervisor starts a plain child process and has no independently
+ * enforced Prototype sandbox or egress policy. A digest over its files or operator-supplied policy digests cannot
+ * qualify that child. Prototype also needs its own recorded priced provider route and the existing signed grants.
+ *
  * Every model route's credential (config/runtime-unit.json: model_route and model_routes, by credential_ref) is
  * passed to dsh by name only and never printed. The default route's is required; a research route whose credential
  * is absent stays unusable (its requests fail with MISSING_CREDENTIAL, never another route), and the host says so. The
@@ -46,7 +51,7 @@ import { RuntimeSupervisor } from '../apps/execution-host/dist/runtime-superviso
 import { RUNTIME_DIR, DSH_ENTRY, loadRuntimeUnit } from './lib/common.mjs'
 import { assertRecordedArtifacts, executorClosureDigest, homeLayout } from './lib/profile.mjs'
 import { holdHostRoot, reconcileHostProfile } from './lib/root-lease.mjs'
-import { assertRecordedComposition, overlayRows, recordedBridge, stageAdmittedOverlay } from './lib/service-overlay.mjs'
+import { PROTOTYPE_HOST_UNQUALIFIED, assertRecordedComposition, overlayRows, recordedBridge, stageAdmittedOverlay } from './lib/service-overlay.mjs'
 import { assertToolchain } from './lib/toolchain.mjs'
 import { mockRouteOverlay, startMockLlm } from '../tests/support/mock-llm.mjs'
 
@@ -54,10 +59,15 @@ const { values } = parseArgs({
   options: {
     root: { type: 'string' },
     rehearse: { type: 'boolean', default: false },
+    prototype: { type: 'boolean', default: false },
     'service-overlay': { type: 'string' },
     'print-executor-digest': { type: 'boolean', default: false },
   },
 })
+if (values.prototype) {
+  console.error(`runtime-host: ${PROTOTYPE_HOST_UNQUALIFIED}`)
+  process.exit(2)
+}
 const url = process.env.SOPHIA_SERVICE_URL
 const token = process.env.SOPHIA_RUNTIME_TOKEN
 const printDigest = values['print-executor-digest']

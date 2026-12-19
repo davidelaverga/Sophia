@@ -1,0 +1,19 @@
+{
+  "id": "A90",
+  "goal": "M04-DTB",
+  "title": "Installation-qualified Finch B1 result tool",
+  "why": [
+    "Bind the explicitly qualified native result tool to the delivered create for the existing interactive slot.",
+    "Keep legacy create payloads, previously issued terms, and retained source packages compatible."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/RuntimeCommand/oneOf/0/properties/payload/properties/interactiveToolDigest",
+      "value": {
+        "const": "sha256:2f4268fde7a76fc0ddbff767d5487982f42a56760ac569b74a079bd750b412ce",
+        "description": "Present only on a native interactive create admitted with the Finch B1 result tool qualification."
+      }
+    }
+  ]
+}

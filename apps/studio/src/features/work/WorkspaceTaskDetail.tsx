@@ -25,7 +25,9 @@ import { WorkspaceVerdict } from './planning/WorkspaceVerdict.tsx'
 import { proposed, shownPlan, type WorkPlan } from './planning/plan.ts'
 import type { WorkspaceRow } from './planning/workspace-rows.ts'
 
-export const PREFIX = { work: TASK, native: TASK, human: TODO, decision: DECISION, goal: GOAL }
+export const PREFIX = { work: TASK, native: TASK, interactive: TASK, human: TODO, decision: DECISION, goal: GOAL }
+export type OpenNativeResult = (projectId: string, sessionId: string, versionId: string) => void
+export type NativeResultHref = (projectId: string, sessionId: string, versionId: string) => string | undefined
 
 type Selection = { kind: keyof typeof PREFIX; id: string }
 
@@ -115,6 +117,8 @@ interface DetailProps extends Shared {
   row: WorkspaceRow
   refreshHuman: () => void
   readEpoch?: number | undefined
+  nativeResultHref?: NativeResultHref | undefined
+  onOpenNativeResult?: OpenNativeResult | undefined
 }
 
 export function WorkspaceNativeRefusal({
@@ -174,7 +178,14 @@ function NativeDetail({
   )
 }
 
-export function WorkspaceTaskDetail({ row, refreshHuman, readEpoch, ...props }: DetailProps) {
+export function WorkspaceTaskDetail({
+  row,
+  refreshHuman,
+  readEpoch,
+  nativeResultHref,
+  onOpenNativeResult,
+  ...props
+}: DetailProps) {
   if (row.kind === 'native') return <NativeDetail {...props} row={row} readEpoch={readEpoch} />
   if (row.kind === 'work') return <WorkDetail work={row} {...props} />
   const { projectId, identity, membership, board, onClose, returnTo } = props
@@ -187,6 +198,9 @@ export function WorkspaceTaskDetail({ row, refreshHuman, readEpoch, ...props }: 
     >
       <div className="workspace-task-detail">
         <GoalLink {...props} />
+        {row.kind === 'interactive' && (
+          <InteractiveResult row={row} projectId={projectId} hrefFor={nativeResultHref} onOpen={onOpenNativeResult} />
+        )}
         {row.kind === 'decision' && (
           <Decision
             decision={row.decision}
@@ -211,6 +225,41 @@ export function WorkspaceTaskDetail({ row, refreshHuman, readEpoch, ...props }: 
       </div>
     </WorkspaceSheet>,
     document.body,
+  )
+}
+
+function InteractiveResult({
+  row,
+  projectId,
+  hrefFor,
+  onOpen,
+}: {
+  row: Extract<WorkspaceRow, { kind: 'interactive' }>
+  projectId: string
+  hrefFor: NativeResultHref | undefined
+  onOpen: OpenNativeResult | undefined
+}) {
+  const { run } = row
+  const result = run.stage === 'draft_ready' ? run.result : undefined
+  const href = result && hrefFor?.(projectId, result.sessionId, result.versionId)
+  return (
+    <>
+      <p>{row.status}</p>
+      {href && (
+        <a
+          className="text-button"
+          href={href}
+          onClick={(event) => {
+            if (!onOpen || event.defaultPrevented) return
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+            event.preventDefault()
+            onOpen(projectId, result.sessionId, result.versionId)
+          }}
+        >
+          Open draft
+        </a>
+      )}
+    </>
   )
 }
 

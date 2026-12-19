@@ -9,10 +9,11 @@ import type { Membership, Snapshot } from '@sophia/contracts'
 import { Icon, SwapLabel, Tip } from '@sophia/ui'
 import type { Identity } from '../../app/dev-identity.ts'
 import { projectTitle, useDocumentTitle } from '../../app/document-title.ts'
-import { routePath, type View, viewsShown } from '../../app/route.ts'
+import { exploreResultPath, routePath, type ExploreResultAddress, type View, viewsShown } from '../../app/route.ts'
 import { CommandsHost } from '../../app/CommandsHost.tsx'
 import { useCommands, useOffered } from '../../app/useCommands.ts'
 import { ATTENTION } from '../../app/attention.ts'
+import { CreativeFlowPilot, pilotExplore, useCreativeFlowPilot, usePilot } from '../../app/creative-flow-pilot.ts'
 import { CONVERSATIONS, KNOWLEDGE_WORK, VISION } from '../../app/vision.ts'
 import { SEARCHABLE } from '../../api/search.ts'
 import { hintBefore } from '../conversation/message-before.ts'
@@ -53,6 +54,7 @@ import { CALL_END } from '../voice/call-end.ts'
 import { browserTabs } from '../voice/call-tabs.ts'
 import { useMedia, WIDE } from '../../app/useMedia.ts'
 import { GoalList, type GoalPlan } from '../work/GoalList.tsx'
+import { useExploreAuthority } from '../explore/useStudioExplore.tsx'
 import { WorkspaceTasks } from '../work/WorkspaceTasks.tsx'
 import { WorkPulse } from '../work/WorkPulse.tsx'
 import { PendingView } from './PendingView.tsx'
@@ -230,6 +232,8 @@ interface Props {
   onShow: (view: View) => void
   /** Another project, at where a link in a message names (studio-links-in-place.md); absent, those keep a new tab. */
   onOpenProject?: (at: InStudio) => void
+  exploreResult?: ExploreResultAddress | null | undefined
+  onOpenExploreResult?: ((address: ExploreResultAddress) => void) | undefined
   /** Home: the two doors. A call goes on (the places' bar shows it). */
   onLeave: () => void
   /** Back to the projects, in Work: where a closed door sends you. */
@@ -656,10 +660,27 @@ function shellAt(s: {
 }
 
 export function ProjectShell(props: Props) {
+  const project = useProject(props)
+  const door = doorOf(project.snapshot)
+  const active = !props.background && props.routed !== false
+  const pilot = useCreativeFlowPilot(props.identity, props.projectId, active && !door.blocked)
+  return (
+    <CreativeFlowPilot.Provider value={pilot}>
+      <ProjectShellBody {...props} {...{ project, door }} />
+    </CreativeFlowPilot.Provider>
+  )
+}
+
+interface ProjectShellBodyProps extends Props {
+  project: ReturnType<typeof useProject>
+  door: ReturnType<typeof doorOf>
+}
+
+function ProjectShellBody(props: ProjectShellBodyProps) {
   const { projectId, view, identity, account, onShow, onLeave, onWork, onSignOut } = props
-  const { snapshot, feed, connection, checkedAt, room, membership } = useProject(props)
+  const { snapshot, feed, connection, checkedAt, room, membership } = props.project
+  const { loaded, blocked, shown } = props.door
   const { inviting, setInviting, searching, setSearching, invite, search } = useShellSheets(props)
-  const { loaded, blocked, shown } = doorOf(snapshot)
   const dockAt = useDockPlace(room, snapshot.data, onShow, dockShown(view, blocked), props.elsewhere)
   const work = useTasksWork(props, feed, membership, blocked, searching)
   const viewer = { me: membership?.actorId ?? null, plans: work.plans, reads: snapshot }
@@ -673,12 +694,10 @@ export function ProjectShell(props: Props) {
         <ProjectHeader
           title={<ShellTitle {...{ snapshot, membership, projectId, identity, room, onWork }} />}
           connection={{ state: shownConnection(connection, blocked, isStale(snapshot.error, loaded)), checkedAt }}
-          nav={blocked ? null : <ViewNav projectId={projectId} view={view} onShow={onShow} waiting={waiting} />}
+          nav={blocked ? null : <ViewNav {...{ projectId, view, onShow, waiting }} />}
           dock={dockAt.inHeader}
           share={shown && <HeadActions may={canInvite(membership)} projectId={projectId} go={{ invite, search }} />}
-          account={account}
-          onLeave={onLeave}
-          onWork={onWork}
+          {...{ account, onLeave, onWork }}
         />
         <UnderTheBar shell={props} {...{ loaded, blocked, room, snapshot: snapshot.data }} />
         <CommandsHost onSearch={SEARCHABLE && shown ? search : undefined} />
@@ -698,6 +717,8 @@ export function ProjectShell(props: Props) {
               pulse={<WorkPulse feed={feed} connection={connection} />}
               onShow={onShow}
               onOpenProject={props.onOpenProject}
+              exploreResult={props.exploreResult}
+              onOpenExploreResult={props.onOpenExploreResult}
               onInvite={invite}
               background={!!props.background}
               routed={props.routed !== false}
@@ -814,6 +835,8 @@ interface BodyProps {
   pulse: React.ReactNode
   onShow: (view: View) => void
   onOpenProject?: ((at: InStudio) => void) | undefined
+  exploreResult?: ExploreResultAddress | null | undefined
+  onOpenExploreResult?: ((address: ExploreResultAddress) => void) | undefined
   onInvite: () => void
   /** Kept out of sight for its call (the person is in the places): nothing in it is in view. */
   background: boolean
@@ -867,6 +890,11 @@ function pageDock(floating: React.ReactNode, resources: React.ReactNode) {
 const useBodyPanel = (p: BodyProps) =>
   useRoomPanel(p.snapshot, p.room, p.view === 'studio' && !p.background && p.routed, p.membership?.actorId ?? null)
 
+function useResearchProject(projectId: string, membership: Membership | undefined) {
+  const pilot = usePilot()
+  return pilotExplore(pilot?.grant) && canInvite(membership) ? projectId : undefined
+}
+
 /**
  * Studio is the room itself; every other view is a page, with the room one click away in the mini dock.
  * The lobby shows on every view: someone waiting at the door should never depend on which page you read.
@@ -876,6 +904,7 @@ function ProjectBody(props: BodyProps) {
   const { view, projectId, identity, room, membership, snapshot, pulse, onShow, background } = props
   // The side panel's state lives here, past a visit to another view (useRoomPanel). Out of sight for its call, its open
   // tab isn't in view: what arrives there meanwhile is new when the person comes back.
+  const researchProjectId = useResearchProject(projectId, membership)
   const panel = useBodyPanel(props)
   // So is the stage captions' hold: back from another view, what was said meanwhile has gone, as in the room.
   const captions = useHeldCaptions(room.captions)
@@ -886,7 +915,7 @@ function ProjectBody(props: BodyProps) {
   const catchUp = useCatchUp(room, { projectId, identity, me: membership?.actorId ?? '', names: useKnownNames(room) })
   // Around the viewer too: a report's source goes to the conversation or meeting it came from (project-go.tsx).
   const withViewer = (body: React.ReactNode) => (
-    <ProjectGoProvider onShow={onShow}>
+    <ProjectGoProvider onShow={onShow} researchProjectId={researchProjectId}>
       <WithViewer {...props} panel={panel} looking={looking}>
         {body}
         <ProjectSheets {...props} panel={panel} catchUp={catchUp.sheet} />
@@ -911,6 +940,9 @@ function ProjectBody(props: BodyProps) {
           background={background}
           routed={props.routed}
           elsewhere={props.elsewhere ?? null}
+          exploreResult={props.exploreResult}
+          onOpenExploreResult={props.onOpenExploreResult}
+          onCloseExploreResult={() => onShow('studio')}
         />
       </>,
     )
@@ -1085,16 +1117,32 @@ function PageBody(props: BodyProps) {
   return view === 'studio' ? null : <PendingView view={view} onShow={onShow} />
 }
 
+function useTaskResultLinks({ projectId, identity, membership, routed, background, onOpenExploreResult }: BodyProps) {
+  const authority = useExploreAuthority(projectId, identity.name, membership?.actorId)
+  const current = (own: string) => routed && !background && own === projectId && authority.current()
+  return {
+    nativeResultHref: (own: string, sessionId: string, versionId: string) =>
+      authority.allowed && current(own) ? exploreResultPath({ projectId, sessionId, versionId }) : undefined,
+    onOpenNativeResult: onOpenExploreResult
+      ? (own: string, sessionId: string, versionId: string) => {
+          if (current(own)) onOpenExploreResult({ projectId, sessionId, versionId })
+        }
+      : undefined,
+  }
+}
+
 /** Goals and Work list the goals; Work, with each goal's plan and the source-review pilot's entry (WBC-02). */
 function Goals(props: BodyProps) {
   const { view, projectId, identity, membership, snapshot, onShow, onInvite, plans, entry } = props
   const work = view === 'work'
   const names = useKnownNames(props.room)
+  const resultLinks = useTaskResultLinks(props)
   if (work && props.taskBoard) {
     return (
       <WorkspaceTasks
         key={JSON.stringify([projectId, identity.name, membership?.actorId])}
         {...{ projectId, identity, membership, snapshot, entry }}
+        {...resultLinks}
         board={props.taskBoard}
         boardReading={props.boardReading === true}
         boardFailed={props.boardFailed === true}

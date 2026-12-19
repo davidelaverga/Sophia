@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Finch B1</title><style>body{font:16px system-ui;max-width:36rem;margin:10px}label,button{display:block;margin:4px} [hidden]{display:none}</style><main><p>Simulation · no real assignments</p><h1>MV Example Finch (fictional)</h1><p>Fuel use is 8% above estimate.</p><label>Simulated actor <select id="who"><option>Shore analyst</option><option>Vessel team member</option><option>Chief engineer</option></select></label><button id="ack" hidden>Acknowledge exception</button><button id="assign">Assign follow-up</button><output role="status" id="s"></output></main><script>
+ const q=id=>document.getElementById(id), v="B1", role=()=>q('who')?.value ?? document.querySelector('input:checked').value;
+ let ready=v==='A',done=false;
+ function paint() {
+   const r=role(), chief=r==='Chief engineer', shore=r==='Shore analyst';
+   q('s').textContent=done?'Follow-up assigned':ready?'Ready for shore':v==='B1'?'Awaiting vessel response':'Awaiting chief engineer explanation';
+   if(q('ack'))q('ack').hidden=r!=='Vessel team member'||ready;
+   if(q('words')){q('words').disabled=!chief||ready;q('send').disabled=!chief||ready||!q('words').value.trim();}
+   q('assign').textContent=chief&&v==='B2'?'Assign shore follow-up':'Assign follow-up';
+   q('assign').disabled=!ready||done||(!shore&&!(v==='B2'&&chief));}
+ for (const e of document.querySelectorAll('input,select,textarea')){e.oninput=paint;e.onchange=paint}
+ if(q('ack'))q('ack').onclick=()=>{ready=true;paint()}
+ if(q('send'))q('send').onclick=()=>{q('accepted').hidden=false;q('accepted').textContent=q('words').value.trim();ready=true;paint()}
+ q('assign').onclick=()=>{done=true;paint()};paint();
+ </script></html>

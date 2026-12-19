@@ -87,7 +87,7 @@ test('mentions · an admin chooses members by their names; the message names the
   // A correction left as it was keeps the recipients.
   await sent.getByRole('button', { name: 'Edit' }).click()
   await page.getByRole('textbox', { name: 'Edit your message' }).fill('Marco, can you check the door plan by Friday?')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.locator('form.message-edit').getByRole('button', { name: 'Save', exact: true }).click()
   const fixed = line(page, 'by Friday')
   await expect(fixed.locator('.contribution-mentions')).toHaveText('to Marco')
   // Withdrawn: its place, never its words or whom it named.
@@ -113,7 +113,7 @@ test('mentions · a viewer is never offered them, and still writes, corrects and
   expect((await served(page)).some((s) => s.startsWith('mentions:'))).toBe(false)
   await mine.getByRole('button', { name: 'Edit' }).click()
   await page.getByRole('textbox', { name: 'Edit your message' }).fill('A viewer’s own words, fixed.')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.locator('form.message-edit').getByRole('button', { name: 'Save', exact: true }).click()
   await expect(line(page, 'fixed.')).toBeVisible()
 })
 

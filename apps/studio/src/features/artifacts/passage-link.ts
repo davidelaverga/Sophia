@@ -3,7 +3,7 @@
 // never changes (it is content-addressed), so the place is enough; nothing in the address, the history or a request
 // log can be tested against a guess of the words. Pure, so the link, its reading and the finding are unit-tested.
 import { wordsOf } from '../voice/voice-trail.ts'
-import { PASSAGE_PARAM, withReportLink } from './report-link.ts'
+import { KEEP_PASSAGE_PARAM, PASSAGE_PARAM, withReportLink } from './report-link.ts'
 
 /** The blocks a passage is placed in, in document order: the same list where it is selected and where it is found. */
 export const PASSAGE_BLOCKS = 'p, li, td, th, pre, blockquote, h2, h3, h4, h5, h6'
@@ -53,7 +53,12 @@ export interface Here {
 }
 
 /** A link to the passage of that version, on this page: its other parameters and its hash kept. */
-export function passageLink(here: Here, report: { artifactId: string; versionId: string }, at: Locator): string {
+export function passageLink(
+  here: Here,
+  report: { artifactId: string; versionId: string },
+  at: Locator,
+  { keepOnReload = false } = {},
+): string {
   const search = withReportLink(here.search, {
     artifactId: report.artifactId,
     versionId: report.versionId,
@@ -62,6 +67,7 @@ export function passageLink(here: Here, report: { artifactId: string; versionId:
   })
   const q = new URLSearchParams(search)
   q.set(PASSAGE_PARAM, locatorParam(at))
+  if (keepOnReload) q.set(KEEP_PASSAGE_PARAM, '1')
   return `${here.origin}${here.pathname}?${q.toString()}${here.hash}`
 }
 

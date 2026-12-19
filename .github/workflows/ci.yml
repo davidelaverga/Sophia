@@ -79,19 +79,26 @@ jobs:
   database:
     name: SQL, persistence and API on PostgreSQL 16
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: ci
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s --health-timeout 5s --health-retries 10
+    # PR #654 hit the 60-minute cap during the serial crossings after 52m 27s in test:db, leaving Q13 unrun.
+    timeout-minutes: 75
     env:
-      SOPHIA_DISPOSABLE_DATABASE_URL: postgres://postgres:ci@localhost:5432/postgres
+      SOPHIA_DISPOSABLE_DATABASE_URL: postgres://postgres:ci@127.0.0.1:5432/postgres
     steps:
+      # Finch checks both addresses inside PostgreSQL. Host networking with a loopback-only listener
+      # keeps those addresses on IPv4 loopback. The in-container socket check waits out initdb's temporary server.
+      - name: Start disposable PostgreSQL 16 on loopback
+        id: postgres
+        run: |
+          container=$(docker create --pull always --network host --env POSTGRES_PASSWORD=ci \
+            postgres:16 -c listen_addresses=127.0.0.1)
+          echo "container=$container" >> "$GITHUB_OUTPUT"
+          docker start "$container" >/dev/null
+          timeout 50s bash -c '
+            until [ "$(docker exec "$1" psql -X -U postgres -Atc "SHOW listen_addresses" 2>/dev/null)" = 127.0.0.1 ]; do
+              sleep 2
+            done
+            docker exec "$1" pg_isready -q -h 127.0.0.1 -U postgres
+          ' bash "$container"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0 (reads packageManager)
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -118,25 +125,35 @@ jobs:
           tests/integration/conversation-service.test.mjs
           tests/integration/contribution-runtime-host.test.mjs
       # Q13's exclusive admission and install groups, which the shared service above cannot qualify (they skip there):
-      # a PostgreSQL 16 cluster of their own, made in this service's image with no network, as its postgres user, the
+      # a PostgreSQL 16 cluster of their own, made in the same image with no network, as its postgres user, the
       # repository and this Node read-only. Its census, version and stages are printed; a skip or a missing stage fails.
       # Then D-Q13's trusted-creator group on a second such cluster, whose postgres is a plain installer, as on Supabase.
       - id: q13
-        run: scripts/q13-owned-pg16.sh '${{ job.services.postgres.id }}'
+        env:
+          POSTGRES_CONTAINER: ${{ steps.postgres.outputs.container }}
+        run: scripts/q13-owned-pg16.sh "$POSTGRES_CONTAINER"
         timeout-minutes: 6
-      # When a phase above fails, its name goes into the check's annotations: the log's tail is the PostgreSQL service's
-      # own output at cleanup, which does not say which phase failed (B53, run 39283483704). It reads only the phases'
-      # outcomes, prints no environment, and runs only after a failure, which already fails the job; the log is unchanged.
+      # Record the failed phase in the check annotations before PostgreSQL's cleanup logs (B53, run 39283483704).
       - name: Name the failed phase
         if: failure()
         env:
           PHASES: >-
-            install=${{ steps.install.outcome }} sql-pack=${{ steps.sql-pack.outcome }} sql=${{ steps.sql.outcome }}
-            db=${{ steps.db.outcome }} artifacts=${{ steps.artifacts.outcome }} crossing=${{ steps.crossing.outcome }}
-            q13=${{ steps.q13.outcome }}
+            postgres=${{ steps.postgres.outcome }} install=${{ steps.install.outcome }} sql-pack=${{ steps.sql-pack.outcome }}
+            sql=${{ steps.sql.outcome }} db=${{ steps.db.outcome }} artifacts=${{ steps.artifacts.outcome }}
+            crossing=${{ steps.crossing.outcome }} q13=${{ steps.q13.outcome }}
         run: |
           failed=$(printf '%s\n' $PHASES | sed -n 's/=failure$//p' | tr '\n' ' ')
           echo "::error title=Failed phase::${failed:-a setup step before install} (outcomes: $PHASES)"
+      - name: Stop disposable PostgreSQL 16
+        if: always() && steps.postgres.outputs.container != ''
+        env:
+          POSTGRES_CONTAINER: ${{ steps.postgres.outputs.container }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" != success ]; then
+            docker logs "$POSTGRES_CONTAINER" || echo '::warning::Could not read the PostgreSQL logs'
+          fi
+          docker rm --force --volumes "$POSTGRES_CONTAINER"
 
   room-media:
     name: Media bridge against a real LiveKit server
