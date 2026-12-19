@@ -34,7 +34,7 @@ import {
   withActor,
   type FounderBuildScope,
 } from '@sophia/persistence'
-import type { FastifyInstance, FastifyReply } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import type { ByteStore } from '../byte-store.ts'
 import { readRetainedPrototype } from '../retained-prototype.ts'
@@ -47,6 +47,7 @@ export const FOUNDER_BUILD_SCHEMA = `SELECT
   AS ok`
 
 const base = '/api/v1/projects/:projectId/explore/sessions/:sessionId/handoff/:approvalId'
+export const fullBuildReviewPath = `${base}/transfers/:transferId/returns/:returnId/verification`
 const params = (...additional: string[]) => {
   const names = ['projectId', 'sessionId', 'approvalId', ...additional]
   return {
@@ -231,7 +232,7 @@ function downloadTransfer(reply: FastifyReply, text: string, fileName: string) {
 }
 
 // Accept advertises the caller's ability to validate the precision receipt before any transfer effect.
-function transferScope<T extends FounderBuildScope>(req: {
+export function transferScope<T extends FounderBuildScope>(req: {
   params: T
   headers: { accept?: string | undefined }
 }): T & { precisionTransfer: boolean } {
@@ -335,9 +336,53 @@ function registerTransferWrites(app: FastifyInstance, pool: pg.Pool): void {
   )
 }
 
+const reviewerWork = new WeakMap<FastifyRequest, string>()
+
+export function bindFullBuildReviewWork(req: FastifyRequest, conversationId: string): void {
+  reviewerWork.set(req, conversationId)
+}
+
+export async function buildWorkIsOpen(
+  client: pg.PoolClient,
+  projectId: string,
+  conversationId: string,
+): Promise<boolean> {
+  const { rows } = await client.query<{ eligible: boolean }>(
+    `SELECT EXISTS (
+      SELECT FROM sophia.conversations AS work
+      JOIN sophia.conversation_settings AS settings USING (project_id)
+      JOIN sophia.projects AS project ON project.id = work.project_id
+      WHERE work.project_id = $1 AND work.id = $2 AND work.state = 'open'
+        AND settings.state = 'enabled' AND project.archived_at IS NULL
+    ) AS eligible`,
+    [projectId, conversationId],
+  )
+  return rows[0]?.eligible === true
+}
+
+async function writeFullReview(
+  client: pg.PoolClient,
+  req: FastifyRequest<{
+    Params: FullReviewPath
+    Headers: Headers
+    Body: FounderBuildFullVerificationRequest
+  }>,
+) {
+  const receipt = await recordFounderBuildFullReview(
+    client,
+    transferScope(req),
+    req.headers['idempotency-key'],
+    req.body,
+  )
+  const conversationId = reviewerWork.get(req)
+  // 0166 holds the project lock. Recheck Work after any wait for that lock and roll back the review if it closed.
+  if (conversationId && !(await buildWorkIsOpen(client, req.params.projectId, conversationId)))
+    throw new DomainError('forbidden', 'Creative Flow pilot unavailable')
+  return receipt
+}
+
 function registerFullReviews(app: FastifyInstance, pool: pg.Pool): void {
   const transferPath = `${base}/transfers/:transferId`
-  const review = `${transferPath}/returns/:returnId/verification`
   const reviewParams = params('transferId', 'returnId')
   app.get<{ Params: TransferPath }>(
     `${transferPath}/verification`,
@@ -350,7 +395,7 @@ function registerFullReviews(app: FastifyInstance, pool: pg.Pool): void {
     },
   )
   app.get<{ Params: FullReviewPath }>(
-    review,
+    fullBuildReviewPath,
     { schema: { params: reviewParams, response: { 200: ref('FounderBuildFullVerificationAccess') } } },
     (req, reply) => {
       noStore(reply)
@@ -360,7 +405,7 @@ function registerFullReviews(app: FastifyInstance, pool: pg.Pool): void {
     },
   )
   app.post<{ Params: FullReviewPath; Headers: Headers; Body: FounderBuildFullVerificationRequest }>(
-    review,
+    fullBuildReviewPath,
     {
       schema: {
         ...write('FounderBuildFullVerificationRequest', 'FounderBuildFullVerificationReceipt'),
@@ -369,9 +414,7 @@ function registerFullReviews(app: FastifyInstance, pool: pg.Pool): void {
     },
     (req, reply) => {
       noStore(reply)
-      return withActor(pool, req.actorId, 'write', (c) =>
-        recordFounderBuildFullReview(c, transferScope(req), req.headers['idempotency-key'], req.body),
-      )
+      return withActor(pool, req.actorId, 'write', (c) => writeFullReview(c, req))
     },
   )
 }

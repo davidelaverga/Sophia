@@ -72,11 +72,12 @@ export interface BuildReviewAddress {
   approvalId: string
   returnId: string
   transferId?: string
+  conversationId?: string
 }
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const BUILD_REVIEW = new RegExp(
-  `^/build-review/(${UUID})/(${UUID})/(${UUID})/(${UUID})(?:/transfers/(${UUID}))?/?$`,
+  `^/build-review/(${UUID})/(${UUID})/(${UUID})/(${UUID})(?:/transfers/(${UUID})(?:/work/(${UUID}))?)?/?$`,
   'i',
 )
 const EXPLORE_RESULT_PREFIX = new RegExp(`^/p/(${UUID})/studio/explore(?:/|$)`, 'iu')
@@ -108,9 +109,17 @@ const project = (projectId: string, view: View): Route => ({ projectId: projectI
 export const isBuildReviewPath = (pathname: string) => /^\/build-review(?:\/|$)/iu.test(pathname)
 
 function buildReviewAt(pathname: string): BuildReviewAddress | null {
-  const [, projectId, sessionId, approvalId, returnId, transferId] = BUILD_REVIEW.exec(pathname.toLowerCase()) ?? []
+  const [, projectId, sessionId, approvalId, returnId, transferId, conversationId] =
+    BUILD_REVIEW.exec(pathname.toLowerCase()) ?? []
   return projectId && sessionId && approvalId && returnId
-    ? { projectId, sessionId, approvalId, returnId, ...(transferId && { transferId }) }
+    ? {
+        projectId,
+        sessionId,
+        approvalId,
+        returnId,
+        ...(transferId && { transferId }),
+        ...(conversationId && { conversationId }),
+      }
     : null
 }
 
@@ -154,9 +163,12 @@ export function buildReviewPath({
   approvalId,
   returnId,
   transferId,
+  conversationId,
 }: BuildReviewAddress): string {
   const review = `/build-review/${projectId}/${sessionId}/${approvalId}/${returnId}`
-  return transferId ? `${review}/transfers/${transferId}` : review
+  if (!transferId) return review
+  const transfer = `${review}/transfers/${transferId}`
+  return conversationId ? `${transfer}/work/${conversationId}` : transfer
 }
 
 const explorePath = (projectId: string) => `/p/${projectId}/studio/explore`
