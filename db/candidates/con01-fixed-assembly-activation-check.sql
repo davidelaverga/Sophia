@@ -356,7 +356,26 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
         -- A renamed copy of the superseded draft still makes the final catalog mandatory.
         AND (p.proname='resolve_creative_flow_ask_delivery'
              OR md5(p.prosrc) IN (d.body_md5,'ef3dcff69532dc309ec9affc563b5444'))),
-     ask_delivery_profile AS (SELECT EXISTS(SELECT FROM ask_delivery_routines) AS present),
+     research_recovery_defs(f,h,body_md5,api) AS (VALUES
+      ('sophia.creative_flow_research_authorized(sophia.creative_flow_research_runs,boolean)',
+       '6afd980b2d4e6d26ee72f504b341e16b','085be6b0efabf58812659dd70ba7f076',false),
+      ('sophia.creative_flow_research_current(sophia.creative_flow_research_runs)',
+       '943e7c6100b9836b97c5b5d959390d3f','cca4b1b87c91a21268fdd04f187efbae',false),
+      ('sophia.creative_flow_research_executor_allowed(sophia.creative_flow_research_executors,boolean)',
+       'c59a6a4c1df9a13d90522c99243c9ee0','5beefe2752d9103be0cbaf12ffe991ad',false),
+      ('sophia.creative_flow_research_executor_current(sophia.creative_flow_research_executors)',
+       '1891e16ec3aa15f9d87ff8ca3e1e808c','f4cdb574af91fa47065ebb485b740e92',false),
+      ('sophia.start_qualified_work_research(uuid,uuid,text,text)',
+       '615ade6f395a31611f5d79d196522f86','186f34848530b6641fe3b2fb2ed6cbfb',true),
+      ('sophia.runtime_poll(bytea,text,text,bigint,integer)',
+       '0014e29751365b7d7945138ca240164e','d2e19fdbce72c4b0895e7b8dd4ecaafe',true)),
+     research_recovery_routines AS (
+      SELECT p.oid FROM pg_proc p WHERE p.pronamespace=to_regnamespace('sophia')
+       AND (p.proname IN ('creative_flow_research_authorized','creative_flow_research_executor_allowed')
+            OR EXISTS(SELECT FROM research_recovery_defs d WHERE md5(p.prosrc)=d.body_md5))),
+     research_recovery_profile AS (SELECT EXISTS(SELECT FROM research_recovery_routines) AS present),
+     ask_delivery_profile AS (
+      SELECT ((SELECT present FROM research_recovery_profile) OR EXISTS(SELECT FROM ask_delivery_routines)) AS present),
      metered_finch_profile AS (
       SELECT ((SELECT present FROM ask_delivery_profile)
        OR EXISTS(SELECT FROM pg_class c WHERE c.relnamespace=to_regnamespace('sophia')
@@ -791,6 +810,10 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       UNION ALL SELECT d.* FROM funded_research_defs d, funded_research_profile r, metered_research_profile m
        WHERE r.present AND d.f<>'sophia.runtime_poll(bytea,text,text,bigint,integer)'
         AND (NOT m.present OR NOT EXISTS(SELECT FROM metered_research_defs n WHERE n.f=d.f))
+        AND (NOT (SELECT present FROM research_recovery_profile)
+             OR NOT EXISTS(SELECT FROM research_recovery_defs n WHERE n.f=d.f))
+      UNION ALL SELECT d.f,d.h,d.api FROM research_recovery_defs d, research_recovery_profile r WHERE r.present
+       AND d.f<>'sophia.runtime_poll(bytea,text,text,bigint,integer)'
       UNION ALL SELECT d.* FROM metered_research_defs d, metered_research_profile m WHERE m.present
       UNION ALL SELECT d.* FROM sourced_explore_defs d, sourced_explore_profile s
        WHERE s.present AND d.f<>'sophia.managed_explore_version_entry(sophia.managed_explore_versions,uuid)'
@@ -881,7 +904,9 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       UNION ALL SELECT f,h FROM scoped_defs d CROSS JOIN compiler v WHERE (v.a80 OR v.a96) AND (NOT d.requires_a79 OR v.a79)
       UNION ALL SELECT d.f,CASE WHEN cf.present AND e.f IS NOT NULL THEN e.h
        WHEN r.present AND d.f='sophia.runtime_poll(bytea,text,text,bigint,integer)'
-        THEN (SELECT n.h FROM funded_research_defs n WHERE n.f=d.f)
+        THEN CASE WHEN (SELECT present FROM research_recovery_profile)
+             THEN (SELECT n.h FROM research_recovery_defs n WHERE n.f=d.f)
+             ELSE (SELECT n.h FROM funded_research_defs n WHERE n.f=d.f) END
        WHEN v.a103 AND d.f='sophia.interactive_work_packet(uuid,uuid)' THEN p.packet_sha
        WHEN q.reviewed AND d.f IN ('sophia.managed_explore_verified_package(sophia.managed_explore_versions,uuid)',
         'sophia.managed_explore_version_entry(sophia.managed_explore_versions,uuid)')
@@ -1267,6 +1292,8 @@ UNION ALL SELECT 'hold','semantic: unexpected Creative Flow function: '||p.oid::
        OR md5(p.prosrc) IN ('41dcae4a5ea5a404382b803d79e764cd','9e979d159cdf71775b90bc1544c21594','0fce77abf790f7d6cc322a76217c92e7')
        OR EXISTS(SELECT FROM metered_finch_defs d WHERE d.body_sha=md5(p.prosrc))
        OR p.oid IN (SELECT oid FROM ask_delivery_routines)
+       OR (p.oid IN (SELECT oid FROM research_recovery_routines)
+         AND p.oid IS DISTINCT FROM to_regprocedure('sophia.runtime_poll(bytea,text,text,bigint,integer)'))
        OR p.proname IN ('prepare_knowledge_only_work','start_qualified_work_research'))
   AND NOT EXISTS(SELECT FROM creative_flow_defs d WHERE p.oid=to_regprocedure(d.f))
 UNION ALL SELECT 'hold','semantic: mapped precision catalog incomplete or changed'

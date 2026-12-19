@@ -26,9 +26,9 @@ export function signedCreativeFlowFromEnv(
 }
 
 // 0197 already has the Research function signature. Bind the funded writer to the reviewed body and plain API grant.
-const signedEntry = `SELECT coalesce(
+const signedEntry = (body: string) => `SELECT coalesce(
   p.proowner=n.nspowner AND p.prosecdef AND p.proconfig @> ARRAY['search_path=pg_catalog, sophia']
-    AND md5(p.prosrc)=$2
+    AND md5(p.prosrc)=(${body})
     AND has_function_privilege(p.oid,'EXECUTE')
     AND has_function_privilege(to_regrole('sophia_api'),p.oid,'EXECUTE')
     AND NOT EXISTS (
@@ -233,8 +233,20 @@ SELECT EXISTS (
     ELSE NOT EXISTS (SELECT FROM producer_input) END
 ) AS ok`
 
+// Presence checks also recognize exact successor bodies under renamed signatures.
+export const researchRecoveryRoutineIdentity = `
+  p.proname IN ('creative_flow_research_authorized','creative_flow_research_executor_allowed')
+  OR md5(p.prosrc) IN ('085be6b0efabf58812659dd70ba7f076','cca4b1b87c91a21268fdd04f187efbae',
+    '5beefe2752d9103be0cbaf12ffe991ad','f4cdb574af91fa47065ebb485b740e92','186f34848530b6641fe3b2fb2ed6cbfb',
+    'd2e19fdbce72c4b0895e7b8dd4ecaafe')
+`
+const researchRecoveryFootprint = `SELECT EXISTS(
+  SELECT FROM pg_proc p WHERE p.pronamespace=to_regnamespace('sophia') AND (${researchRecoveryRoutineIdentity})
+) AS present`
+
 // A partial metered installation cannot activate through the historical Research or Explore profiles.
-const meteredResearchFootprint = `SELECT (to_regclass('sophia.creative_flow_research_meter_policies') IS NOT NULL
+const meteredResearchFootprint = `SELECT ((${researchRecoveryFootprint})
+  OR to_regclass('sophia.creative_flow_research_meter_policies') IS NOT NULL
   OR EXISTS(SELECT FROM pg_attribute a WHERE a.attrelid=to_regclass('sophia.creative_flow_research_sends')
     AND NOT a.attisdropped AND a.attname IN ('policy_sha256','request_sha256','request_bytes','input_cap','output_cap',
       'bound_micros','metered_response','metered_cost_micros'))
@@ -246,7 +258,18 @@ const meteredResearchFootprint = `SELECT (to_regclass('sophia.creative_flow_rese
       AND p.prosrc ~ 'requires a metered claim|creative_flow_research_require_metered_|metered_response')))) AS present`
 
 // A provisioned login may have exactly the paired private metered entry grants. Its policy is checked in SQL at use.
-export const meteredResearchCatalog = `WITH routine(signature,digest,sender,api) AS (VALUES
+export const meteredResearchCatalog = `WITH recovery_profile AS (
+  ${researchRecoveryFootprint}
+), recovery_routine(signature,historical,successor,api) AS (VALUES
+  ('sophia.creative_flow_research_current(sophia.creative_flow_research_runs)','3b0b58a50692af48f789cca53eaa3bc7','943e7c6100b9836b97c5b5d959390d3f',false),
+  ('sophia.creative_flow_research_executor_current(sophia.creative_flow_research_executors)','39ca3abbded8c1fb44423bed10a6e712','1891e16ec3aa15f9d87ff8ca3e1e808c',false),
+  ('sophia.runtime_poll(bytea,text,text,bigint,integer)','44c3309edcb18aac97cd3838d61cca5d','0014e29751365b7d7945138ca240164e',true),
+  ('sophia.start_qualified_work_research(uuid,uuid,text,text)','f438e1c64c904a65f8c3d047523b4a5c','615ade6f395a31611f5d79d196522f86',true),
+  ('sophia.runtime_lease(bytea,text,text)','0c03b5df34b70ee5b8781ce0bdcc768d','0c03b5df34b70ee5b8781ce0bdcc768d',false),
+  ('sophia.creative_flow_research_authorized(sophia.creative_flow_research_runs,boolean)',NULL,'6afd980b2d4e6d26ee72f504b341e16b',false),
+  ('sophia.creative_flow_research_executor_allowed(sophia.creative_flow_research_executors,boolean)',NULL,'c59a6a4c1df9a13d90522c99243c9ee0',false),
+  ('sophia.close_creative_flow_finch(uuid,uuid)',NULL,'97ce8b57000ccc9ec5d437d91d967605',false)
+), base_routine(signature,digest,sender,api) AS (VALUES
   ('sophia.close_creative_flow_research(uuid,uuid)','5d4998aaef72c8206e0e7176e2c36935',false,false),
   ('sophia.creative_flow_research_require_metered_send(sophia.research_scope,text)','2985aeb18e0051f08cb2da91a71b592e',false,false),
   ('sophia.runtime_research_context(bytea,text,text,jsonb)','d7466177d0eb5c5edb1dc0f3cb7dd462',false,true),
@@ -274,6 +297,10 @@ export const meteredResearchCatalog = `WITH routine(signature,digest,sender,api)
 ), unique_index(relation,name,digest) AS (VALUES
   ('sophia.creative_flow_research_meter_policies','sophia.creative_flow_research_meter_current','7821ff9ebdc70501515f954379562e39'),
   ('sophia.creative_flow_research_sends','sophia.creative_flow_research_meter_response_once','ef6c80c148ac2cccd025781a3f0197a3')
+), routine(signature,digest,sender,api) AS (
+  SELECT * FROM base_routine
+  UNION ALL SELECT d.signature, CASE WHEN p.present THEN d.successor ELSE d.historical END, false, d.api
+    FROM recovery_routine d CROSS JOIN recovery_profile p WHERE p.present OR d.historical IS NOT NULL
 ), installed AS (
   SELECT expected.*, p.oid,p.proowner,p.proacl,n.nspowner
   FROM routine expected LEFT JOIN pg_proc p ON p.oid=to_regprocedure(expected.signature)
@@ -284,6 +311,18 @@ export const meteredResearchCatalog = `WITH routine(signature,digest,sender,api)
 )
 SELECT to_regprocedure('sophia.read_native_sourced_explore_eligibility(uuid,uuid,uuid,uuid,text,uuid,uuid)') IS NOT NULL
   AND (${sourcedCatalog})
+  AND (NOT (SELECT present FROM recovery_profile) OR EXISTS (
+    SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE p.oid=to_regprocedure('sophia.resolve_creative_flow_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text)')
+      AND p.proowner=n.nspowner AND md5(pg_get_functiondef(p.oid))='f27bacceaf9b5b05a1c314af235b24d9'
+      AND NOT has_function_privilege(p.oid,'EXECUTE')
+      AND NOT has_function_privilege(to_regrole('sophia_worker'),p.oid,'EXECUTE')
+      AND NOT EXISTS (
+        SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+        WHERE a.grantor<>p.proowner OR a.privilege_type<>'EXECUTE' OR a.is_grantable
+          OR (a.grantee<>p.proowner AND a.grantee IS DISTINCT FROM to_regrole('sophia_creative_flow_ask_sender'))
+      )
+  ))
   AND NOT EXISTS (
     SELECT FROM installed p WHERE (p.proowner=p.nspowner AND md5(pg_get_functiondef(p.oid))=p.digest
       AND has_function_privilege(p.oid,'EXECUTE')=p.api
@@ -302,7 +341,8 @@ SELECT to_regprocedure('sophia.read_native_sourced_explore_eligibility(uuid,uuid
   ) AND NOT EXISTS (
     SELECT FROM pg_proc p WHERE p.pronamespace=to_regnamespace('sophia')
       AND (p.proname ~ 'creative_flow_research_meter|creative_flow_research_require_metered_'
-        OR md5(p.prosrc) IN ('9e979d159cdf71775b90bc1544c21594','0fce77abf790f7d6cc322a76217c92e7'))
+        OR md5(p.prosrc) IN ('9e979d159cdf71775b90bc1544c21594','0fce77abf790f7d6cc322a76217c92e7')
+        OR ${researchRecoveryRoutineIdentity})
       AND NOT EXISTS (SELECT FROM installed r WHERE r.oid=p.oid)
   ) AND NOT EXISTS (
     SELECT FROM protected_relation s LEFT JOIN pg_class c ON c.oid=to_regclass(s.name)
@@ -351,9 +391,10 @@ async function passesSourcedCatalog(pool: pg.Pool): Promise<boolean> {
 }
 
 async function passesFundedResearchCatalog(pool: pg.Pool): Promise<boolean> {
-  const { rows } = await pool.query<{ ok: boolean }>(signedEntry, [
+  const expectedBody = `CASE WHEN (${researchRecoveryFootprint}) THEN '186f34848530b6641fe3b2fb2ed6cbfb'
+    ELSE 'c77b2515fcb9c67210aac7e59bc4c4e1' END`
+  const { rows } = await pool.query<{ ok: boolean }>(signedEntry(expectedBody), [
     'sophia.start_qualified_work_research(uuid,uuid,text,text)',
-    'c77b2515fcb9c67210aac7e59bc4c4e1',
   ])
   return rows[0]?.ok === true && (await pool.query<{ ok: boolean }>(researchSchema)).rows[0]?.ok === true
 }

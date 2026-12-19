@@ -1922,7 +1922,7 @@ it('both operator catalog gates qualify the bare 0206 Ask resolver over the comp
   }
 })
 
-async function checkPrivateEnrollment(t: TestContext, version: '0205' | '0206') {
+async function checkPrivateEnrollment(t: TestContext, version: '0205' | '0206' | '0208') {
   const w = await open(false, version)
   t.after(() => close(w))
   await cutover(w)
@@ -1945,7 +1945,7 @@ async function checkPrivateEnrollment(t: TestContext, version: '0205' | '0206') 
         'sophia.claim_creative_flow_live_ask(uuid,uuid,text)',
         'sophia.authorize_creative_flow_live_ask_send(uuid,uuid,text,uuid)',
         'sophia.record_creative_flow_live_ask_outcome(uuid,uuid,text,uuid,jsonb)',
-        ...(version === '0206' ? [ASK_DELIVERY_RESOLVER] : []),
+        ...(version === '0205' ? [] : [ASK_DELIVERY_RESOLVER]),
       ],
     ],
     [
@@ -1998,7 +1998,7 @@ async function checkPrivateEnrollment(t: TestContext, version: '0205' | '0206') 
       }
       assert.deepEqual(await activationGateHolds(c), baseline)
     }
-    if (version === '0206') {
+    if (version !== '0205') {
       const askSender = 'sophia_creative_flow_ask_sender'
       await hold(`REVOKE EXECUTE ON FUNCTION ${ASK_DELIVERY_RESOLVER} FROM ${askSender}`, privateHold)
       await hold(`GRANT EXECUTE ON FUNCTION ${ASK_DELIVERY_RESOLVER} TO ${askSender} WITH GRANT OPTION`, privateHold)
@@ -2051,7 +2051,63 @@ async function checkPrivateEnrollment(t: TestContext, version: '0205' | '0206') 
   }
 }
 
-for (const version of ['0205', '0206'] as const) {
+for (const version of ['0205', '0206', '0208'] as const) {
   it(`both operator gates check only the exact ${version} private enrollment and preserve S3 TEMP hold`, (t) =>
     checkPrivateEnrollment(t, version))
 }
+
+it('both operator catalog gates hold partial 0207 and 0208 and qualify the complete Research successor', async (t) => {
+  const w = await open(false, '0206')
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const baseline = await activationGateHolds(c)
+    assert.deepEqual(baseline[0], [])
+    const poll = 'sophia.runtime_poll(bytea,text,text,bigint,integer)'
+    const recover = 'sophia.creative_flow_research_authorized(sophia.creative_flow_research_runs,boolean)'
+    const writer = 'sophia.start_qualified_work_research(uuid,uuid,text,text)'
+    const previous = await functionDefinitions(c, [poll, writer])
+    const recovery = readFileSync('db/migrations/0207_creative_flow_research_receipt_recovery.sql', 'utf8')
+    const ordering = readFileSync('db/migrations/0208_runtime_poll_lock_order.sql', 'utf8')
+    await assertActivationMutation(
+      c,
+      baseline,
+      recovery.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, ''),
+      EXECUTION_DEFINITION_HOLD + poll,
+    )
+    await assertActivationMutation(
+      c,
+      baseline,
+      ordering.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, ''),
+      EXECUTION_DEFINITION_HOLD + recover,
+    )
+    await c.query(recovery)
+    await c.query(ordering)
+    assert.deepEqual(await activationGateHolds(c), baseline)
+    for (const { signature, definition } of previous)
+      await assertActivationMutation(c, baseline, definition, EXECUTION_DEFINITION_HOLD + signature)
+    await assertActivationMutation(
+      c,
+      baseline,
+      `ALTER FUNCTION ${recover} OWNER TO sophia_api`,
+      EXECUTION_DEFINITION_HOLD + recover,
+    )
+    await assertActivationMutation(
+      c,
+      baseline,
+      `GRANT EXECUTE ON FUNCTION ${recover} TO PUBLIC`,
+      `required: function ACL changed: ${recover} / PUBLIC`,
+    )
+    await assertActivationMutation(
+      c,
+      baseline,
+      `REVOKE EXECUTE ON FUNCTION ${poll} FROM sophia_api`,
+      `required: function ACL changed: ${poll} / sophia_api`,
+    )
+  } finally {
+    c.release(true)
+  }
+})

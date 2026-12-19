@@ -777,3 +777,93 @@ test('Finch rejects mixed database authority and the ambient media bridge hash',
     )
   })
 })
+
+test('stock signed Finch startup and readiness require the complete 0208 Research successor', disposable, async (t) => {
+  const db = await createTestDatabase(undefined, { throughMigration: '0206', assembler: false })
+  const owner = new pg.Client(db.ownerUrl)
+  t.after(async () => {
+    await owner.end()
+    await db.drop()
+  })
+  await owner.connect()
+  await owner.query('SET search_path=pg_catalog')
+  const actorId = randomUUID()
+  const { projectId } = await seedProject(db.ownerUrl, { title: 'Fictional Finch', admin: actorId })
+  await owner.query("SELECT sophia.set_conversation_settings($1, 'enabled', 'Fictional Finch Work')", [projectId])
+  const authorization = 'Bearer ' + (await token(actorId))
+  const projectPath = '/api/v1/projects/' + projectId
+  let conversationId: string | undefined
+  await withStockServer(stockSettings(db.apiUrl), async (base) => {
+    const opened = await fetch(base + projectPath + '/conversations', {
+      method: 'POST',
+      headers: { authorization, 'content-type': 'application/json', 'idempotency-key': randomUUID() },
+      body: JSON.stringify({ title: 'Fictional Finch Work', text: 'Keep an ordinary Team note.', askSophia: false }),
+      signal: AbortSignal.timeout(5000),
+    })
+    assert.equal(opened.status, 202)
+    conversationId = parseConversationStarted(await opened.json()).conversation.id
+  })
+  assert.ok(conversationId)
+  const env = {
+    ...stockSettings(db.apiUrl),
+    SOPHIA_CREATIVE_FLOW_LIVE_RESEARCH: 'on',
+    SOPHIA_SOURCED_EXPLORE: 'on',
+    SOPHIA_MANAGED_EXPLORE: 'on',
+  }
+  const local = { ...env, SOPHIA_LOCAL_CREATIVE_FLOW: 'finch-native-v1' }
+  const pilot = {
+    ...env,
+    SOPHIA_CREATIVE_FLOW_PILOT_ACTOR_ID: actorId,
+    SOPHIA_CREATIVE_FLOW_PILOT_PROJECT_ID: projectId,
+    SOPHIA_CREATIVE_FLOW_PILOT_CONVERSATION_ID: conversationId,
+  }
+  const poll = 'sophia.runtime_poll(bytea,text,text,bigint,integer)'
+  const recover = 'sophia.creative_flow_research_authorized(sophia.creative_flow_research_runs,boolean)'
+  const writer = 'sophia.start_qualified_work_research(uuid,uuid,text,text)'
+  async function definition(signature: string): Promise<string> {
+    const { rows } = await owner.query<{ body: string }>('SELECT pg_get_functiondef($1::regprocedure) AS body', [
+      signature,
+    ])
+    assert.ok(rows[0]?.body)
+    return rows[0].body
+  }
+
+  const legacyPoll = await definition(poll)
+  const legacyWriter = await definition(writer)
+  await withStockServer(local, async (base) => assert.equal((await read(base + '/ready')).status, 200))
+  const recovery = await readFile('db/migrations/0207_creative_flow_research_receipt_recovery.sql', 'utf8')
+  const ordering = await readFile('db/migrations/0208_runtime_poll_lock_order.sql', 'utf8')
+  const refuse = /requires the exact metered Research catalog/
+  await owner.query(ordering)
+  await stockRefuses(pilot, refuse)
+  await owner.query(legacyPoll)
+  await owner.query(recovery)
+  await stockRefuses(local, refuse)
+  await owner.query(ordering)
+  const finalPoll = await definition(poll)
+  const finalWriter = await definition(writer)
+
+  // Both the standalone signed guard and the complete local catalog must qualify the intended successor.
+  for (const settings of [pilot, local]) {
+    await withStockServer(settings, async (base) => {
+      assert.equal((await read(base + '/ready')).status, 200)
+      if (settings === pilot) {
+        const scope = await read(base + projectPath + '/creative-flow-pilot', { authorization })
+        assert.equal(scope.status, 200)
+        assert.deepEqual(await scope.json(), { actorId, projectId, conversationId })
+      }
+      for (const [change, restore] of [
+        [legacyPoll, finalPoll],
+        [legacyWriter, finalWriter],
+        [`ALTER FUNCTION ${poll} SET statement_timeout=1000`, `ALTER FUNCTION ${poll} RESET statement_timeout`],
+        [
+          `GRANT EXECUTE ON FUNCTION ${recover} TO sophia_worker`,
+          `REVOKE EXECUTE ON FUNCTION ${recover} FROM sophia_worker`,
+        ],
+        [`REVOKE EXECUTE ON FUNCTION ${poll} FROM sophia_api`, `GRANT EXECUTE ON FUNCTION ${poll} TO sophia_api`],
+      ] as const) {
+        await readinessHolds(base, owner, change, restore)
+      }
+    })
+  }
+})

@@ -4,7 +4,11 @@ import type pg from 'pg'
 import { withoutActor } from '@sophia/persistence'
 import type { AppDeps } from './app.ts'
 import { parseOrigins } from './cors.ts'
-import { meteredResearchCatalog, type SignedCreativeFlow } from './signed-creative-flow.ts'
+import {
+  meteredResearchCatalog,
+  researchRecoveryRoutineIdentity,
+  type SignedCreativeFlow,
+} from './signed-creative-flow.ts'
 
 type Env = Readonly<Record<string, string | undefined>>
 type Listen = { host: string; port: number }
@@ -304,6 +308,18 @@ const FINCH_CATALOG_PROFILES = [
       triggers: 'c0a02cde39fd5dad2529bb4ebca5e77185a6c1e2caa7273b6e975a8610704d54',
     },
   },
+  {
+    version: '0208',
+    fingerprints: {
+      routines: '493453454b73344811ea739d36d97859d0c547a867c1ae1907f85d180f7981ad',
+      relations: 'bd04b5432a925c114075116cca0171eef9a4d1c97db8188e6fddab5385e7da8c',
+      columns: '5c4df74b03eb07fd35845e63197800a9134e0b7ee09852f81aa502275ef54c5d',
+      constraints: 'ec39b8352fa43bf0d2f3c732c8b2a4d03a1d27b389b478cf91be740ce7b66d2f',
+      indexes: '2cc30f90a04bab3991a0a61aa8ffa369f2cb4465781cfd52b581fed21c5d4b59',
+      policies: '02bb6e728fac3194c8efb1ef17b036f8bc5e9a734061d51928c7c865ae6483b6',
+      triggers: 'c0a02cde39fd5dad2529bb4ebca5e77185a6c1e2caa7273b6e975a8610704d54',
+    },
+  },
 ] as const
 
 // Measured on 17.6. All six other sections match the corresponding PG16 pins.
@@ -317,6 +333,7 @@ const FINCH_PG17_6_RELATIONS: Readonly<Record<(typeof FINCH_CATALOG_PROFILES)[nu
   '0204': '7d6fe621f219d270fc8ef9753af680a7a1c6f804c58a0d1bd1d6d846aa25b7d0',
   '0205': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
   '0206': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
+  '0208': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
 }
 const FINCH_PG16_CATALOG = FINCH_CATALOG_PROFILES.map((profile) => ({
   ...profile,
@@ -465,6 +482,7 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
   WHERE position('creative_flow' IN p.proname)>0
     -- Include renamed copies of the final and superseded resolver bodies in the fingerprint.
     OR md5(p.prosrc) IN ('3791409294953febf4c560de071f2c72','ef3dcff69532dc309ec9affc563b5444')
+    OR (${researchRecoveryRoutineIdentity})
     OR p.oid IN (SELECT to_regprocedure(signature) FROM required_routine)
     OR p.oid IN (SELECT tgfoid FROM pg_trigger WHERE NOT tgisinternal AND tgrelid IN (SELECT oid FROM scoped_relation))
     OR p.proname IN (
@@ -692,7 +710,7 @@ SELECT host(inet_server_addr()) AS server, host(inet_client_addr()) AS client,
   )
   AND NOT EXISTS (
     SELECT FROM required_routine r CROSS JOIN sophia_namespace n CROSS JOIN matched_profile m
-    LEFT JOIN funded_wrapper w ON m.version IN ('0200','0201','0202','0203','0204','0205','0206') AND w.signature=r.signature
+    LEFT JOIN funded_wrapper w ON m.version IN ('0200','0201','0202','0203','0204','0205','0206','0208') AND w.signature=r.signature
     LEFT JOIN pg_proc p ON p.oid=to_regprocedure(r.signature)
     WHERE md5(pg_get_functiondef(p.oid)) IS DISTINCT FROM coalesce(w.digest,r.digest)
       OR p.proowner IS DISTINCT FROM n.nspowner
@@ -755,7 +773,7 @@ export async function assertLocalCreativeFlowDatabase(
   if (peer.privileged) invalid('requires an API-only database login without worker or assembler authority')
   if (!peer.installed)
     invalid(
-      'requires the complete 0193 or 0200 Creative Flow catalog, exact 0201 sourced Explore profile, exact 0202 Ask metering profile, exact 0203 sourced eligibility profile, exact 0204 Research metering profile, exact 0205 Finch metering profile, or exact 0206 Ask delivery profile and API grants',
+      'requires the complete 0193 or 0200 Creative Flow catalog, exact 0201 sourced Explore profile, exact 0202 Ask metering profile, exact 0203 sourced eligibility profile, exact 0204 Research metering profile, exact 0205 Finch metering profile, exact 0206 Ask delivery profile, or exact 0208 Research recovery and runtime poll profile and API grants',
     )
 }
 
