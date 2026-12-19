@@ -360,6 +360,12 @@ export async function buildWorkIsOpen(
   return rows[0]?.eligible === true
 }
 
+async function requireBoundReviewWork(client: pg.PoolClient, req: FastifyRequest<{ Params: FullReviewPath }>) {
+  const conversationId = reviewerWork.get(req)
+  if (conversationId && !(await buildWorkIsOpen(client, req.params.projectId, conversationId)))
+    throw new DomainError('forbidden', 'Creative Flow pilot unavailable')
+}
+
 async function writeFullReview(
   client: pg.PoolClient,
   req: FastifyRequest<{
@@ -374,10 +380,8 @@ async function writeFullReview(
     req.headers['idempotency-key'],
     req.body,
   )
-  const conversationId = reviewerWork.get(req)
   // 0166 holds the project lock. Recheck Work after any wait for that lock and roll back the review if it closed.
-  if (conversationId && !(await buildWorkIsOpen(client, req.params.projectId, conversationId)))
-    throw new DomainError('forbidden', 'Creative Flow pilot unavailable')
+  await requireBoundReviewWork(client, req)
   return receipt
 }
 
@@ -399,9 +403,11 @@ function registerFullReviews(app: FastifyInstance, pool: pg.Pool): void {
     { schema: { params: reviewParams, response: { 200: ref('FounderBuildFullVerificationAccess') } } },
     (req, reply) => {
       noStore(reply)
-      return withActor(pool, req.actorId, 'read', (c) =>
-        readFounderBuildFullReview(c, transferScope(req), req.params.transferId, req.params.returnId),
-      )
+      return withActor(pool, req.actorId, 'read', async (c) => {
+        // Work and the review target must share the reviewer's repeatable-read snapshot.
+        await requireBoundReviewWork(c, req)
+        return readFounderBuildFullReview(c, transferScope(req), req.params.transferId, req.params.returnId)
+      })
     },
   )
   app.post<{ Params: FullReviewPath; Headers: Headers; Body: FounderBuildFullVerificationRequest }>(

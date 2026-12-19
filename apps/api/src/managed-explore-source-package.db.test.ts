@@ -35,6 +35,7 @@ import {
   approveTransferPrototype,
   exerciseFounderBuildTransfer,
 } from './fixtures/finch-explore-source/founder-transfer-checks.ts'
+import { assertBuildPilotReviewSnapshot } from './fixtures/finch-explore-source/build-pilot-review-read.ts'
 import { managedExplorePreviewReader } from './routes/managed-explore.ts'
 
 const scope = {
@@ -747,6 +748,8 @@ it('retains and reopens private Finch authored packages through the producer and
     tester,
     author,
     approval: b2Approval,
+    checkSourceReviewer: (path, reviewer) =>
+      assertBuildPilotReviewSnapshot({ owner, pool, projectId, founder, issuer, secret }, path, reviewer),
     otherApprovalId: b3Approval.id,
     source: b2Package,
     b3,

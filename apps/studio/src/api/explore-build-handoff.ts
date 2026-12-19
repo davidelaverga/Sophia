@@ -842,10 +842,13 @@ export async function sendFullBuildVerification(
   signal: AbortSignal,
 ) {
   fullReviewTarget(scope, kind, target)
+  // Use the same field order for a fresh action and an action parsed back from the held intent.
+  const { expectedRevision, outcome, evidenceId, evidenceSha256 } = body
+  const request = { expectedRevision, outcome, evidenceId, evidenceSha256 }
   try {
     return await callApi(
       fullReviewPath(scope),
-      { headers: precisionTransferHeaders, token: scope.token, body, key, signal },
+      { headers: precisionTransferHeaders, token: scope.token, body: request, key, signal },
       (value) => {
         const receipt = fullVerificationReceipt(value)
         if (
