@@ -117,7 +117,12 @@ test('a blind label becomes the owner’s; an empty row leaves the case as it is
     ),
   )
   assert.equal(ordered?.label.status, 'corrected')
-  assert.equal(applySheet(CASES, blind(w.id, 'media')).cases.filter((c) => c.label.status === 'corrected').length, 1)
+  // One row touches one case: every other case keeps the label it had, the owner's or a draft.
+  const others = applySheet(CASES, blind(w.id, 'media')).cases.filter((c) => c.id !== w.id)
+  assert.deepEqual(
+    others.map((c) => c.label),
+    CASES.filter((c) => c.id !== w.id).map((c) => c.label),
+  )
 })
 
 test('"ok" confirms a draft in the tuning set and is refused on a held-out case, on either sheet', () => {

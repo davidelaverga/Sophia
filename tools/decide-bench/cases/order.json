@@ -1,8 +1,8 @@
 [
   {
     "id": "order-001",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -72,14 +72,14 @@
     },
     "label": {
       "value": ["build-stage:ya4w", "version-ready:2asw", "mention:fqjk", "reply:6t3m"],
-      "reason": "build-stage:ya4w moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "build-stage:ya4w moves up: it expires within a day."
     }
   },
   {
     "id": "order-002",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -167,14 +167,14 @@
     },
     "label": {
       "value": ["version-ready:3k27", "version-ready:g9bz", "mention:shqf", "build-stage:g47s"],
-      "reason": "version-ready:8adk moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "version-ready:8adk moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-003",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -243,15 +243,15 @@
       ]
     },
     "label": {
-      "value": ["decision:xrbu", "permission:y4ef", "permission:bgfe", "decision:qafu"],
-      "reason": "decision:qafu moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "value": ["permission:bgfe", "decision:qafu", "version-ready:fm68", "reply:csa8"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-004",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -303,14 +303,14 @@
     },
     "label": {
       "value": ["build-stage:kfj5", "mention:7597", "mention:hh3u", "reply:vgmd"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-005",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -371,14 +371,14 @@
     },
     "label": {
       "value": ["approval-wanted:4r8f", "decision:sfnk", "reply:pb2h", "reply:y9st"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-006",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -447,15 +447,15 @@
       ]
     },
     "label": {
-      "value": ["build-stage:2jre", "build-stage:rt6n", "mention:x88y", "reply:wmt8"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["build-stage:2jre", "reply:p6qb", "mention:x88y", "build-stage:rt6n"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-007",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -570,14 +570,14 @@
     },
     "label": {
       "value": ["approval-wanted:4rns", "approval-wanted:3wms", "approval-wanted:8t5k", "decision:uaex"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-008",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -647,14 +647,14 @@
     },
     "label": {
       "value": ["decision:fe3q", "permission:8t6a", "guest:7att", "mention:s2y4"],
-      "reason": "mention:s2y4 moves up: it has waited three days or more.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "mention:s2y4 moves up: it has waited three days or more."
     }
   },
   {
     "id": "order-009",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -750,15 +750,15 @@
       ]
     },
     "label": {
-      "value": ["permission:ajgj", "reply:e4j6", "build-stage:557t", "build-stage:vk2a"],
-      "reason": "reply:e4j6 moves up: it has waited three days or more.",
-      "status": "draft"
+      "value": ["permission:ajgj", "build-stage:vk2a", "reply:barr", "mention:wndf"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-010",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -837,14 +837,14 @@
     },
     "label": {
       "value": ["permission:uxm5", "permission:wb5t", "guest:rspk", "version-ready:gx3m"],
-      "reason": "version-ready:9sbn moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "version-ready:9sbn moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-011",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -923,14 +923,14 @@
     },
     "label": {
       "value": ["decision:kfjp", "guest:nvjz", "version-ready:y9pd", "mention:jbmd"],
-      "reason": "mention:jbmd moves up: it has waited three days or more.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "mention:jbmd moves up: it has waited three days or more."
     }
   },
   {
     "id": "order-012",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -1008,15 +1008,15 @@
       ]
     },
     "label": {
-      "value": ["approval-wanted:3j2u", "version-ready:egvx", "permission:c9e5", "guest:jyat"],
-      "reason": "version-ready:egvx moves up: it has waited three days or more.",
-      "status": "draft"
+      "value": ["permission:c9e5", "approval-wanted:3j2u", "guest:jyat", "version-ready:egvx"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-013",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -1077,14 +1077,14 @@
     },
     "label": {
       "value": ["permission:ffsp", "decision:fxr9", "reply:ymcn", "mention:5j49"],
-      "reason": "decision:fxr9 moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "decision:fxr9 moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-014",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -1154,14 +1154,14 @@
     },
     "label": {
       "value": ["approval-wanted:dcyj", "version-ready:9h7g", "build-stage:kp5z", "reply:ju2z"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-015",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -1275,15 +1275,15 @@
       ]
     },
     "label": {
-      "value": ["decision:6dmr", "permission:a8hb", "permission:rhr9", "permission:psv3"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["decision:6dmr", "permission:rhr9", "version-ready:qbq3", "mention:h3ds"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-016",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -1362,14 +1362,14 @@
     },
     "label": {
       "value": ["build-stage:xvq2", "build-stage:ecpa", "mention:etkj", "build-stage:67mc"],
-      "reason": "build-stage:67mc moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "build-stage:67mc moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-017",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -1466,14 +1466,14 @@
     },
     "label": {
       "value": ["build-stage:u72m", "guest:jjym", "version-ready:mmx3", "build-stage:fnap"],
-      "reason": "build-stage:u72m moves up: it has waited three days or more.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "build-stage:u72m moves up: it has waited three days or more."
     }
   },
   {
     "id": "order-018",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -1524,15 +1524,15 @@
       ]
     },
     "label": {
-      "value": ["decision:gy3a", "version-ready:ggnu", "build-stage:wuz9", "reply:qmgu"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["build-stage:wuz9", "version-ready:ggnu", "reply:qmgu", "decision:gy3a"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-019",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -1620,14 +1620,14 @@
     },
     "label": {
       "value": ["mention:tkay", "guest:3sse", "build-stage:p2vd", "build-stage:4cuh"],
-      "reason": "mention:tkay moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "mention:tkay moves up: it expires within a day."
     }
   },
   {
     "id": "order-020",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -1706,14 +1706,14 @@
     },
     "label": {
       "value": ["approval-wanted:me4j", "version-ready:89px", "permission:7bsc", "permission:p24a"],
-      "reason": "version-ready:89px moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "version-ready:89px moves up: it expires within a day."
     }
   },
   {
     "id": "order-021",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -1782,15 +1782,15 @@
       ]
     },
     "label": {
-      "value": ["guest:s37r", "build-stage:pnyu", "reply:jvcu", "reply:w8s2"],
-      "reason": "reply:jvcu moves up: its project is busy today.",
-      "status": "draft"
+      "value": ["guest:s37r", "build-stage:pnyu", "reply:jvcu", "room-live:unxw"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-022",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -1887,14 +1887,14 @@
     },
     "label": {
       "value": ["decision:q896", "decision:qnaa", "reply:jszc", "permission:88f5"],
-      "reason": "decision:qnaa moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "decision:qnaa moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-023",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -1946,14 +1946,14 @@
     },
     "label": {
       "value": ["decision:nqz3", "build-stage:xws4", "reply:6kyy", "reply:e635"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-024",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -2040,15 +2040,15 @@
       ]
     },
     "label": {
-      "value": ["mention:ds9u", "version-ready:8nmv", "guest:bwh7", "build-stage:m2gb"],
-      "reason": "mention:ds9u moves up: it expires within a day.",
-      "status": "draft"
+      "value": ["guest:bwh7", "mention:ds9u", "build-stage:m2gb", "version-ready:8nmv"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-025",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -2127,14 +2127,14 @@
     },
     "label": {
       "value": ["decision:3fye", "permission:h9f8", "build-stage:z4d4", "build-stage:s6ga"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-026",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -2195,14 +2195,14 @@
     },
     "label": {
       "value": ["build-stage:twky", "version-ready:zsqa", "build-stage:42ym", "mention:39xw"],
-      "reason": "build-stage:twky moves up: it has waited three days or more.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "build-stage:twky moves up: it has waited three days or more."
     }
   },
   {
     "id": "order-027",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -2271,15 +2271,15 @@
       ]
     },
     "label": {
-      "value": ["approval-wanted:fb52", "decision:cuvs", "reply:hfsg", "version-ready:48vb"],
-      "reason": "reply:hfsg moves up: it expires within a day.",
-      "status": "draft"
+      "value": ["decision:cuvs", "approval-wanted:fb52", "reply:hfsg", "version-ready:48vb"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-028",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -2385,14 +2385,14 @@
     },
     "label": {
       "value": ["mention:mt2e", "guest:2ajk", "guest:dd65", "guest:5t5u"],
-      "reason": "mention:mt2e moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "mention:mt2e moves up: it expires within a day."
     }
   },
   {
     "id": "order-029",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -2471,14 +2471,14 @@
     },
     "label": {
       "value": ["decision:a7yt", "mention:ts6b", "guest:knkb", "mention:72zx"],
-      "reason": "mention:ts6b moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "mention:ts6b moves up: it expires within a day."
     }
   },
   {
     "id": "order-030",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -2556,15 +2556,15 @@
       ]
     },
     "label": {
-      "value": ["permission:fmg7", "version-ready:kp3e", "version-ready:upws", "mention:tevw"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["mention:tevw", "version-ready:kp3e", "reply:9y99", "permission:fmg7"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-031",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -2625,14 +2625,14 @@
     },
     "label": {
       "value": ["mention:b9jq", "guest:dn75", "guest:5t4t", "mention:7tr7"],
-      "reason": "mention:b9jq moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "mention:b9jq moves up: it expires within a day."
     }
   },
   {
     "id": "order-032",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -2729,14 +2729,14 @@
     },
     "label": {
       "value": ["build-stage:4zxy", "permission:dpf3", "permission:sfd8", "guest:ev2u"],
-      "reason": "build-stage:4zxy moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "build-stage:4zxy moves up: it expires within a day."
     }
   },
   {
     "id": "order-033",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -2823,15 +2823,15 @@
       ]
     },
     "label": {
-      "value": ["approval-wanted:xsuj", "decision:qeqm", "mention:hmyk", "decision:r562"],
-      "reason": "decision:r562 moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "value": ["guest:bh2e", "decision:qeqm", "approval-wanted:xsuj", "build-stage:gzts"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-034",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -2919,14 +2919,14 @@
     },
     "label": {
       "value": ["permission:k6jm", "build-stage:bfvc", "build-stage:q7pz", "reply:94dt"],
-      "reason": "build-stage:5zn9 moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "build-stage:5zn9 moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-035",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -3005,14 +3005,14 @@
     },
     "label": {
       "value": ["guest:nh86", "mention:hk22", "version-ready:fn2u", "mention:2dvq"],
-      "reason": "mention:hk22 moves up: it has waited three days or more.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "mention:hk22 moves up: it has waited three days or more."
     }
   },
   {
     "id": "order-036",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -3099,15 +3099,15 @@
       ]
     },
     "label": {
-      "value": ["version-ready:ervz", "build-stage:peah", "build-stage:9gmz", "build-stage:5wtt"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["version-ready:ervz", "reply:wvzw", "build-stage:5wtt", "room-live:6wdj"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-037",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -3168,14 +3168,14 @@
     },
     "label": {
       "value": ["guest:e5cf", "mention:s9pg", "mention:yu7a", "reply:zygg"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-038",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -3245,14 +3245,14 @@
     },
     "label": {
       "value": ["decision:fdgk", "version-ready:37pu", "version-ready:93pz", "mention:bgqz"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-039",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -3357,15 +3357,15 @@
       ]
     },
     "label": {
-      "value": ["decision:kpyg", "decision:s4f3", "decision:yrf2", "permission:y95z"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["decision:yrf2", "permission:y95z", "reply:93bb", "build-stage:y3un"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-040",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -3408,14 +3408,14 @@
     },
     "label": {
       "value": ["build-stage:8e3s", "mention:6sue", "room-live:hrqz"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-041",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -3503,14 +3503,14 @@
     },
     "label": {
       "value": ["version-ready:zeyp", "version-ready:3u58", "version-ready:j6xd", "version-ready:wemx"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-042",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -3597,15 +3597,15 @@
       ]
     },
     "label": {
-      "value": ["approval-wanted:3vcf", "approval-wanted:w28p", "decision:pyvg", "guest:mrxf"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["decision:pyvg", "guest:mrxf", "approval-wanted:w28p", "reply:658h"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-043",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -3666,14 +3666,14 @@
     },
     "label": {
       "value": ["build-stage:js7a", "version-ready:4qpz", "mention:7ymv", "reply:bga7"],
-      "reason": "version-ready:4qpz moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "version-ready:4qpz moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-044",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -3734,14 +3734,14 @@
     },
     "label": {
       "value": ["guest:gmve", "mention:zemk", "mention:hty5", "reply:9sep"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-045",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -3828,15 +3828,15 @@
       ]
     },
     "label": {
-      "value": ["approval-wanted:ybry", "approval-wanted:ukh2", "guest:5c3f", "guest:c9xf"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["guest:5c3f", "version-ready:wsbt", "build-stage:ffwj", "room-live:vbsw"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-046",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -3897,14 +3897,14 @@
     },
     "label": {
       "value": ["mention:xsyv", "build-stage:8xjd", "build-stage:2xh2", "room-live:cwak"],
-      "reason": "mention:xsyv moves up: it has waited three days or more.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "mention:xsyv moves up: it has waited three days or more."
     }
   },
   {
     "id": "order-047",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -3992,14 +3992,14 @@
     },
     "label": {
       "value": ["decision:nhzt", "decision:5p4b", "decision:jy8c", "build-stage:xumx"],
-      "reason": "build-stage:xumx moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "build-stage:xumx moves up: it expires within a day."
     }
   },
   {
     "id": "order-048",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -4059,15 +4059,15 @@
       ]
     },
     "label": {
-      "value": ["version-ready:vnx8", "build-stage:2tgz", "build-stage:wzuu", "reply:5aw4"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["version-ready:vnx8", "reply:5aw4", "build-stage:2tgz", "reply:ea9p"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-049",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -4146,14 +4146,14 @@
     },
     "label": {
       "value": ["approval-wanted:7n5f", "guest:sr9f", "guest:ym6w", "version-ready:99gm"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-050",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -4259,14 +4259,14 @@
     },
     "label": {
       "value": ["decision:hau5", "decision:fgmc", "guest:7z6h", "mention:3nx6"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-051",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -4317,15 +4317,15 @@
       ]
     },
     "label": {
-      "value": ["decision:wehj", "guest:fvab", "build-stage:ycyn", "mention:36r8"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["guest:fvab", "decision:wehj", "mention:36r8", "build-stage:ycyn"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-052",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -4395,14 +4395,14 @@
     },
     "label": {
       "value": ["version-ready:aejm", "guest:qv65", "build-stage:dzd2", "build-stage:nxpy"],
-      "reason": "guest:qv65 moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "guest:qv65 moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-053",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -4472,14 +4472,14 @@
     },
     "label": {
       "value": ["permission:v4ar", "reply:6ckt", "version-ready:8srb", "build-stage:q6tr"],
-      "reason": "reply:6ckt moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "reply:6ckt moves up: it expires within a day."
     }
   },
   {
     "id": "order-054",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -4557,15 +4557,15 @@
       ]
     },
     "label": {
-      "value": ["decision:n4ug", "decision:dk49", "decision:cwzt", "permission:hrsy"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["decision:dk49", "permission:hrsy", "version-ready:zjb8", "build-stage:hd7p"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-055",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -4653,14 +4653,14 @@
     },
     "label": {
       "value": ["approval-wanted:22pw", "guest:z2wu", "guest:t5qw", "mention:c6hr"],
-      "reason": "mention:c6hr moves up: it has waited three days or more.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "mention:c6hr moves up: it has waited three days or more."
     }
   },
   {
     "id": "order-056",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -4739,14 +4739,14 @@
     },
     "label": {
       "value": ["approval-wanted:ey2f", "reply:jx7m", "mention:24ge", "mention:5zpj"],
-      "reason": "reply:jx7m moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "reply:jx7m moves up: it expires within a day."
     }
   },
   {
     "id": "order-057",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -4824,15 +4824,15 @@
       ]
     },
     "label": {
-      "value": ["reply:n6wz", "version-ready:u2ux", "version-ready:txsh", "build-stage:agqp"],
-      "reason": "reply:n6wz moves up: it expires within a day.",
-      "status": "draft"
+      "value": ["version-ready:u2ux", "reply:n6wz", "build-stage:bs8n", "version-ready:47f9"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-058",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -4920,14 +4920,14 @@
     },
     "label": {
       "value": ["approval-wanted:r2cz", "approval-wanted:dnvv", "version-ready:v22n", "permission:a73v"],
-      "reason": "version-ready:v22n moves up: it has waited three days or more.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "version-ready:v22n moves up: it has waited three days or more."
     }
   },
   {
     "id": "order-059",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -4988,14 +4988,14 @@
     },
     "label": {
       "value": ["decision:f9wb", "version-ready:6xn3", "version-ready:fm2f", "version-ready:tjpg"],
-      "reason": "version-ready:6xn3 moves up: it has waited three days or more.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "version-ready:6xn3 moves up: it has waited three days or more."
     }
   },
   {
     "id": "order-060",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -5100,15 +5100,15 @@
       ]
     },
     "label": {
-      "value": ["build-stage:vn3j", "permission:x4w5", "build-stage:tcj2", "guest:vd2h"],
-      "reason": "build-stage:vn3j moves up: it expires within a day.",
-      "status": "draft"
+      "value": ["guest:gwyx", "permission:x4w5", "reply:5p3u", "build-stage:tcj2"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-061",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -5205,14 +5205,14 @@
     },
     "label": {
       "value": ["version-ready:5tpr", "build-stage:sq36", "permission:qrwa", "permission:4xxk"],
-      "reason": "version-ready:5tpr moves up: it has waited three days or more.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "version-ready:5tpr moves up: it has waited three days or more."
     }
   },
   {
     "id": "order-062",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -5309,14 +5309,14 @@
     },
     "label": {
       "value": ["permission:yc6r", "permission:n2xe", "guest:mhd9", "guest:tff3"],
-      "reason": "guest:69jz moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "guest:69jz moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-063",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -5421,15 +5421,15 @@
       ]
     },
     "label": {
-      "value": ["version-ready:4uh9", "guest:2vma", "guest:tz5m", "guest:pncv"],
-      "reason": "version-ready:4uh9 moves up: it has waited three days or more.",
-      "status": "draft"
+      "value": ["guest:tz5m", "permission:yq62", "version-ready:4uh9", "room-live:2xv9"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-064",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -5499,14 +5499,14 @@
     },
     "label": {
       "value": ["version-ready:5jd8", "version-ready:r6jn", "build-stage:bstj", "mention:3nr2"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-065",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -5558,14 +5558,14 @@
     },
     "label": {
       "value": ["build-stage:5y3g", "mention:dvbk", "mention:vudj", "reply:23t9"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-066",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -5634,15 +5634,15 @@
       ]
     },
     "label": {
-      "value": ["version-ready:nwec", "version-ready:yesy", "version-ready:5sck", "guest:jege"],
-      "reason": "version-ready:nwec moves up: it has waited three days or more.",
-      "status": "draft"
+      "value": ["guest:jege", "version-ready:nwec", "mention:6kr3", "build-stage:myrw"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-067",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -5730,14 +5730,14 @@
     },
     "label": {
       "value": ["decision:vtf7", "version-ready:gejz", "guest:c3w2", "version-ready:vknv"],
-      "reason": "version-ready:gejz moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "version-ready:gejz moves up: it expires within a day."
     }
   },
   {
     "id": "order-068",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -5798,14 +5798,14 @@
     },
     "label": {
       "value": ["guest:px2v", "version-ready:3sxa", "guest:dmuc", "build-stage:4n6j"],
-      "reason": "guest:dmuc moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "guest:dmuc moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-069",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -5883,15 +5883,15 @@
       ]
     },
     "label": {
-      "value": ["approval-wanted:fahk", "decision:na69", "build-stage:s9ny", "mention:3zg9"],
-      "reason": "build-stage:ywzb moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "value": ["decision:na69", "approval-wanted:fahk", "mention:3zg9", "reply:ajad"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-070",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -5961,14 +5961,14 @@
     },
     "label": {
       "value": ["decision:566t", "permission:fc6w", "mention:xqt5", "version-ready:gvnt"],
-      "reason": "mention:xqt5 moves up: its project is busy today.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "mention:xqt5 moves up: its project is busy today."
     }
   },
   {
     "id": "order-071",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -6056,14 +6056,14 @@
     },
     "label": {
       "value": ["reply:b4dx", "version-ready:g2yv", "version-ready:tvmg", "version-ready:qa3q"],
-      "reason": "reply:b4dx moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "reply:b4dx moves up: it expires within a day."
     }
   },
   {
     "id": "order-072",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -6132,15 +6132,15 @@
       ]
     },
     "label": {
-      "value": ["mention:faqp", "build-stage:tkby", "reply:zn6m", "reply:5etp"],
-      "reason": "mention:faqp moves up: it expires within a day.",
-      "status": "draft"
+      "value": ["mention:faqp", "reply:zn6m", "build-stage:tkby", "room-live:29wu"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-073",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -6210,14 +6210,14 @@
     },
     "label": {
       "value": ["guest:5zvg", "mention:v7w8", "reply:jqbr", "reply:wwh2"],
-      "reason": "reply:jd6a moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "reply:jd6a moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-074",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -6305,14 +6305,14 @@
     },
     "label": {
       "value": ["build-stage:qp6z", "guest:m42k", "guest:7bvp", "version-ready:38g2"],
-      "reason": "build-stage:qp6z moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "build-stage:qp6z moves up: it expires within a day."
     }
   },
   {
     "id": "order-075",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -6408,15 +6408,15 @@
       ]
     },
     "label": {
-      "value": ["guest:78u7", "permission:b32p", "version-ready:rs9t", "version-ready:469b"],
-      "reason": "permission:b32p moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "value": ["guest:khs5", "version-ready:469b", "mention:8j6g", "build-stage:dby3"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-076",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -6477,14 +6477,14 @@
     },
     "label": {
       "value": ["permission:s299", "decision:7dsd", "mention:shfw", "build-stage:3m55"],
-      "reason": "decision:7dsd moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "decision:7dsd moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-077",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -6581,14 +6581,14 @@
     },
     "label": {
       "value": ["version-ready:mtwz", "build-stage:epvg", "guest:a2uj", "guest:vvxf"],
-      "reason": "version-ready:mtwz moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "version-ready:mtwz moves up: it expires within a day."
     }
   },
   {
     "id": "order-078",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -6675,15 +6675,15 @@
       ]
     },
     "label": {
-      "value": ["build-stage:22t7", "decision:ftv3", "guest:ctbw", "version-ready:rn5p"],
-      "reason": "build-stage:22t7 moves up: it expires within a day.",
-      "status": "draft"
+      "value": ["guest:ctbw", "decision:ftv3", "version-ready:rn5p", "build-stage:22t7"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-079",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -6744,14 +6744,14 @@
     },
     "label": {
       "value": ["permission:eb7c", "mention:93xr", "guest:a8va", "mention:ub9c"],
-      "reason": "mention:93xr moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "mention:93xr moves up: it expires within a day."
     }
   },
   {
     "id": "order-080",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -6839,14 +6839,14 @@
     },
     "label": {
       "value": ["version-ready:23m2", "decision:ju77", "permission:7dw7", "version-ready:urty"],
-      "reason": "version-ready:23m2 moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "version-ready:23m2 moves up: it expires within a day."
     }
   },
   {
     "id": "order-081",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -6924,15 +6924,15 @@
       ]
     },
     "label": {
-      "value": ["version-ready:epyf", "build-stage:mpum", "mention:zs2x", "reply:ej8c"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["version-ready:epyf", "reply:ubqq", "mention:zs2x", "room-live:y4xw"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-082",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -7011,14 +7011,14 @@
     },
     "label": {
       "value": ["decision:xdjy", "decision:r2zc", "decision:kkaq", "reply:j7yn"],
-      "reason": "reply:j7yn moves up: its project is busy today.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "reply:j7yn moves up: its project is busy today."
     }
   },
   {
     "id": "order-083",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -7088,14 +7088,14 @@
     },
     "label": {
       "value": ["decision:gk3e", "guest:jzue", "mention:44ht", "mention:ey9k"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-084",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -7137,15 +7137,15 @@
       ]
     },
     "label": {
-      "value": ["version-ready:85zw", "version-ready:uzvq", "reply:wkf8"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["version-ready:uzvq", "version-ready:85zw", "reply:wkf8"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-085",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -7260,14 +7260,14 @@
     },
     "label": {
       "value": ["approval-wanted:fj8j", "permission:xwkj", "decision:emke", "mention:vg8v"],
-      "reason": "decision:emke moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "decision:emke moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-086",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -7328,14 +7328,14 @@
     },
     "label": {
       "value": ["approval-wanted:nh7x", "version-ready:ef47", "build-stage:jtv2", "mention:3t5c"],
-      "reason": "build-stage:bm57 moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "status": "draft",
+      "reason": "build-stage:bm57 moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
     }
   },
   {
     "id": "order-087",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -7431,15 +7431,15 @@
       ]
     },
     "label": {
-      "value": ["approval-wanted:5a47", "decision:vch9", "decision:zxmr", "reply:5t49"],
-      "reason": "reply:5t49 moves up: it expires within a day.",
-      "status": "draft"
+      "value": ["decision:vch9", "version-ready:j8mh", "reply:5t49", "approval-wanted:5a47"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-088",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -7509,14 +7509,14 @@
     },
     "label": {
       "value": ["version-ready:nzpc", "version-ready:4fyf", "mention:szw3", "mention:euca"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-089",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -7577,14 +7577,14 @@
     },
     "label": {
       "value": ["version-ready:jmpk", "version-ready:957z", "build-stage:r8kb", "reply:tfm8"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-090",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -7662,15 +7662,15 @@
       ]
     },
     "label": {
-      "value": ["permission:9bcz", "permission:nn4w", "guest:837g", "build-stage:xzyt"],
-      "reason": "version-ready:49wr moves down: it is the person's own item, so it can wait (the scout's own-item rule).",
-      "status": "draft"
+      "value": ["guest:837g", "permission:nn4w", "version-ready:49wr", "room-live:59f3"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-091",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -7731,14 +7731,14 @@
     },
     "label": {
       "value": ["approval-wanted:kggu", "permission:quy9", "reply:v4d4", "version-ready:9r6m"],
-      "reason": "reply:v4d4 moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "reply:v4d4 moves up: it expires within a day."
     }
   },
   {
     "id": "order-092",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -7817,14 +7817,14 @@
     },
     "label": {
       "value": ["decision:vxm3", "guest:t97x", "mention:pd2t", "mention:cxf2"],
-      "reason": "mention:pd2t moves up: it has waited three days or more.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "mention:pd2t moves up: it has waited three days or more."
     }
   },
   {
     "id": "order-093",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -7884,15 +7884,15 @@
       ]
     },
     "label": {
-      "value": ["mention:k2es", "mention:5v37", "mention:5u7y", "reply:rb2h"],
-      "reason": "mention:k2es moves up: it has waited three days or more.",
-      "status": "draft"
+      "value": ["mention:k2es", "reply:rb2h", "room-live:vpqw", "mention:5v37"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-094",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -7989,14 +7989,14 @@
     },
     "label": {
       "value": ["approval-wanted:e6dz", "approval-wanted:kuxr", "decision:y8u7", "reply:bvfc"],
-      "reason": "reply:bvfc moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "reply:bvfc moves up: it expires within a day."
     }
   },
   {
     "id": "order-095",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -8084,14 +8084,14 @@
     },
     "label": {
       "value": ["decision:89d4", "version-ready:2c7b", "permission:8v4r", "permission:wyux"],
-      "reason": "version-ready:2c7b moves up: it has waited three days or more.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "version-ready:2c7b moves up: it has waited three days or more."
     }
   },
   {
     "id": "order-096",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -8178,15 +8178,15 @@
       ]
     },
     "label": {
-      "value": ["approval-wanted:duqq", "decision:sx6a", "build-stage:y3cc", "guest:6g4m"],
-      "reason": "build-stage:y3cc moves up: it has waited three days or more.",
-      "status": "draft"
+      "value": ["guest:6g4m", "approval-wanted:duqq", "version-ready:emn5", "mention:sefy"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-097",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -8292,14 +8292,14 @@
     },
     "label": {
       "value": ["guest:srsz", "guest:yv3j", "guest:pmvx", "build-stage:uf2n"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-098",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -8360,14 +8360,14 @@
     },
     "label": {
       "value": ["approval-wanted:dmxp", "version-ready:pyxb", "version-ready:mxwq", "reply:49hn"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "The rules order is kept: nothing here outweighs the kind order."
     }
   },
   {
     "id": "order-099",
-    "use": "order",
     "heldOut": true,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -8427,15 +8427,15 @@
       ]
     },
     "label": {
-      "value": ["guest:fzmu", "build-stage:jrtb", "build-stage:8yru", "mention:5rhx"],
-      "reason": "The rules order is kept: nothing here outweighs the kind order.",
-      "status": "draft"
+      "value": ["guest:fzmu", "reply:75qp", "mention:5rhx", "build-stage:8yru"],
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "order-100",
-    "use": "order",
     "heldOut": false,
+    "use": "order",
     "input": {
       "candidates": [
         {
@@ -8541,8 +8541,8 @@
     },
     "label": {
       "value": ["approval-wanted:wqbz", "permission:up4k", "mention:eat4", "guest:j2yg"],
-      "reason": "mention:eat4 moves up: it expires within a day.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "mention:eat4 moves up: it expires within a day."
     }
   }
 ]

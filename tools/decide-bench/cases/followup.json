@@ -1,8 +1,8 @@
 [
   {
     "id": "followup-001",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -13,14 +13,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-002",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -31,14 +31,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-003",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -49,14 +49,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-004",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -67,14 +67,14 @@
     },
     "label": {
       "value": false,
-      "reason": "A Build is already running.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "A Build is already running."
     }
   },
   {
     "id": "followup-005",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -85,14 +85,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Someone else approved it; the offer is theirs.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Someone else approved it; the offer is theirs."
     }
   },
   {
     "id": "followup-006",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 4,
@@ -103,14 +103,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-007",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -121,14 +121,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-008",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 2,
@@ -139,14 +139,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Comments on this version are still open."
     }
   },
   {
     "id": "followup-009",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 4,
@@ -157,14 +157,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-010",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -175,14 +175,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-011",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 2,
@@ -193,14 +193,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Comments on this version are still open."
     }
   },
   {
     "id": "followup-012",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -211,14 +211,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-013",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -229,14 +229,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-014",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -247,14 +247,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-015",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -264,15 +264,15 @@
       "quotaLeft": null
     },
     "label": {
-      "value": false,
-      "reason": "The approval is more than a day old.",
-      "status": "draft"
+      "value": true,
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-016",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -283,14 +283,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-017",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -301,14 +301,14 @@
     },
     "label": {
       "value": false,
-      "reason": "A Build is already running.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "A Build is already running."
     }
   },
   {
     "id": "followup-018",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -319,14 +319,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-019",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 3,
@@ -337,14 +337,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Comments on this version are still open."
     }
   },
   {
     "id": "followup-020",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -355,14 +355,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-021",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": false,
       "openPins": 0,
@@ -373,14 +373,14 @@
     },
     "label": {
       "value": false,
-      "reason": "A newer version exists than the one approved.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-022",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": false,
       "openPins": 0,
@@ -391,14 +391,14 @@
     },
     "label": {
       "value": false,
-      "reason": "A Build is already running.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "A Build is already running."
     }
   },
   {
     "id": "followup-023",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -409,14 +409,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-024",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": false,
       "openPins": 0,
@@ -427,14 +427,14 @@
     },
     "label": {
       "value": false,
-      "reason": "A newer version exists than the one approved.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-025",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -445,14 +445,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-026",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -463,14 +463,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Someone else approved it; the offer is theirs.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Someone else approved it; the offer is theirs."
     }
   },
   {
     "id": "followup-027",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": false,
       "openPins": 4,
@@ -481,14 +481,14 @@
     },
     "label": {
       "value": false,
-      "reason": "A newer version exists than the one approved.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-028",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -499,14 +499,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Someone else approved it; the offer is theirs.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Someone else approved it; the offer is theirs."
     }
   },
   {
     "id": "followup-029",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 5,
@@ -517,14 +517,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Comments on this version are still open."
     }
   },
   {
     "id": "followup-030",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 5,
@@ -535,14 +535,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-031",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -553,14 +553,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-032",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 1,
@@ -571,14 +571,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Comments on this version are still open."
     }
   },
   {
     "id": "followup-033",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -588,15 +588,15 @@
       "quotaLeft": 52
     },
     "label": {
-      "value": false,
-      "reason": "Someone else approved it; the offer is theirs.",
-      "status": "draft"
+      "value": true,
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-034",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -607,14 +607,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-035",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -625,14 +625,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Someone else approved it; the offer is theirs.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Someone else approved it; the offer is theirs."
     }
   },
   {
     "id": "followup-036",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -643,14 +643,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-037",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 4,
@@ -661,14 +661,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Comments on this version are still open."
     }
   },
   {
     "id": "followup-038",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -679,14 +679,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Someone else approved it; the offer is theirs.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Someone else approved it; the offer is theirs."
     }
   },
   {
     "id": "followup-039",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -697,14 +697,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-040",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -715,14 +715,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-041",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -733,14 +733,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Someone else approved it; the offer is theirs.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Someone else approved it; the offer is theirs."
     }
   },
   {
     "id": "followup-042",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -751,14 +751,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-043",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": false,
       "openPins": 2,
@@ -769,14 +769,14 @@
     },
     "label": {
       "value": false,
-      "reason": "A Build is already running.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "A Build is already running."
     }
   },
   {
     "id": "followup-044",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -787,14 +787,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-045",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -805,14 +805,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-046",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -823,14 +823,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-047",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 0,
@@ -841,14 +841,14 @@
     },
     "label": {
       "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Nothing stands between the approval and the Build."
     }
   },
   {
     "id": "followup-048",
-    "use": "followup",
     "heldOut": true,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 4,
@@ -859,14 +859,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
-      "status": "draft"
+      "status": "corrected",
+      "reason": "Labelled by the owner."
     }
   },
   {
     "id": "followup-049",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 1,
@@ -877,14 +877,14 @@
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Comments on this version are still open."
     }
   },
   {
     "id": "followup-050",
-    "use": "followup",
     "heldOut": false,
+    "use": "followup",
     "input": {
       "latest": true,
       "openPins": 2,
@@ -895,8 +895,8 @@
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
-      "status": "draft"
+      "status": "draft",
+      "reason": "Comments on this version are still open."
     }
   }
 ]
