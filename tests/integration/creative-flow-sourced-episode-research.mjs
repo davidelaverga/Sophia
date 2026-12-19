@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { claimRuntimeOutbox, dispatchRuntimeOutbox } from '../../packages/persistence/src/index.ts'
-import { bindResearchRequest } from '../../apps/worker/src/creative-flow-research-metering.ts'
-import { createCreativeFlowResearchAccess } from '../../apps/worker/src/creative-flow-research-sender.ts'
+import { writeFileSync, readFileSync } from 'node:fs'
+import { dispatchOnce } from '../../apps/worker/src/runtime-dispatch.ts'
+import {
+  awaitReady,
+  readMeter,
+  signedTask,
+  until,
+} from '../../apps/worker/src/creative-flow-research-installed.fixture.mjs'
 
 export const sha = (text) => createHash('sha256').update(text).digest('hex')
 
 export async function dispatchEpisodeCreate(world, name) {
-  const claimed = await claimRuntimeOutbox(world.worker, name, 10, 30)
-  const [delivery] = claimed.filter(
-    (row) => row.project_id === world.policy.projectId && row.destination === 'native.create',
-  )
-  assert.ok(delivery?.lease_token)
-  const receipt = await dispatchRuntimeOutbox(world.worker, world.policy.projectId, delivery.id, delivery.lease_token)
-  assert.equal(receipt.result, 'enqueued')
+  const pass = await dispatchOnce(world.worker, { workerId: name })
+  assert.equal(pass.lost, 0)
+  assert.equal(pass.outcomes.filter(({ result }) => result === 'enqueued').length, 1)
 }
 
 export async function acceptSourcedEpisodeBrief(world, pins) {
@@ -76,118 +77,14 @@ export async function runtimeReceipt(runtime, attemptId, expectedCommand) {
   return { command, session }
 }
 
-function researchSender(world, session) {
-  const policy = { ...world.policy, ...world.enrollment }
-  const provider = 'openai-creative-flow-research'
-  let scripted
-  let calls = 0
-  const access = createCreativeFlowResearchAccess({
-    privateSender: world.privateSender,
-    scopedApi: world.api,
-    policy,
-    resolveQualifiedVault: async (locator) => ({ ...locator, credential: 'fictional-no-provider' }),
-    transport: async (url, init) => {
-      assert.equal(url, 'https://api.openai.com/v1/responses')
-      assert.equal(init.redirect, 'error')
-      assert.ok(scripted)
-      const id = 'resp_episode_fictional_' + ++calls
-      return Response.json({
-        id,
-        model: policy.model,
-        status: 'completed',
-        service_tier: 'default',
-        output: [{ ...scripted, type: 'function_call', status: 'completed', call_id: id }],
-        usage: {
-          input_tokens: 321,
-          output_tokens: 22,
-          total_tokens: 343,
-          input_tokens_details: { cached_tokens: 0, cache_write_tokens: 321 },
-        },
-      })
-    },
-  })
-  return async (name, args, input) => {
-    scripted = { name, arguments: JSON.stringify(args) }
-    const body = JSON.stringify({
-      model: policy.model,
-      max_output_tokens: policy.maxOutputTokens,
-      service_tier: 'default',
-      stream: false,
-      store: false,
-      parallel_tool_calls: false,
-      input: [{ role: 'user', content: input }],
-      tools: ['research_read_context', 'research_write_draft', 'research_submit_result', 'research_report_blocker'].map(
-        (tool) => ({ type: 'function', name: tool }),
-      ),
-    })
-    const evidence = bindResearchRequest(policy, {
-      body,
-      inputBound: policy.maxInputBytes + policy.framingTokens,
-      amountUsd: policy.boundMicros / 1e6,
-    })
-    const reserved = await world.runtime('research/reserve', {
-      ...session,
-      callId: name,
-      kind: 'model',
-      provider,
-      amountUsd: policy.boundMicros / 1e6,
-    })
-    assert.equal(reserved.statusCode, 200, reserved.body)
-    const { reservationId } = reserved.json()
-    const signal = AbortSignal.timeout(5000)
-    const { output } = await access.withSendScope(evidence, async () => {
-      const authority = await access.access.claim(
-        {
-          tokenSha256: world.tokenSha256,
-          runtimeUnitId: world.runtimeUnit,
-          bridgeInstanceId: world.bridge,
-          request: { ...session, reservationId },
-        },
-        signal,
-      )
-      assert.ok(authority)
-      const key = await access.access.resolveVault(policy, signal)
-      const result = await access.access.fetch('https://api.openai.com/v1/responses', {
-        method: 'POST',
-        redirect: 'error',
-        signal,
-        body,
-        headers: {
-          authorization: 'Bearer ' + key,
-          'openai-organization': policy.providerOrg,
-          'openai-project': policy.providerProject,
-          'content-type': 'application/json',
-          'user-agent': 'fictional-episode/1',
-        },
-      })
-      const output = await result.json()
-      return { providerRequestId: output.id, output }
-    })
-    const settled = await world.runtime('research/settle', {
-      ...session,
-      reservationId,
-      outcome: 'settled',
-      providerRequestId: output.id,
-      costUsd: 0.001023,
-      usage: {
-        provider,
-        model: policy.model,
-        inputTokens: 0,
-        outputTokens: 22,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 321,
-      },
-    })
-    assert.equal(settled.statusCode, 200, settled.body)
-    assert.equal(output.output[0].name, name)
-    return JSON.parse(output.output[0].arguments)
-  }
-}
-
-export async function publishSourcedEpisodeResearch(world, brief) {
-  const { conversationId, runtime } = world
+export async function publishSourcedEpisodeResearch(fixture, brief) {
+  const { world, runtime, approval, proceed, selectOperation, trace } = fixture
+  const { conversationId } = world
+  await awaitReady(world, runtime)
+  writeFileSync(approval, JSON.stringify(await world.qualify()), { mode: 0o600 })
+  writeFileSync(proceed, 'allow deterministic Research provider', { mode: 0o600 })
   const key = randomUUID()
-  const question = 'Which actor can act first in each fictional Finch workflow?'
+  const question = 'Who acts first in each fictional Finch handoff?'
   const start = () =>
     world.signed(
       '/api/v1/conversations/' + conversationId + '/research/qualified',
@@ -198,45 +95,56 @@ export async function publishSourcedEpisodeResearch(world, brief) {
   assert.equal(admitted.statusCode, 202, admitted.body)
   const original = admitted.json()
   assert.equal(original.message.text, question)
+  const { task } = original
+  selectOperation(task)
   await dispatchEpisodeCreate(world, 'fictional-funded-research')
-  const { session } = await runtimeReceipt(runtime, original.task.attemptId, 'creative-flow-research-model-v1')
-  const reportContext = await runtime('research/context', session)
-  assert.equal(reportContext.statusCode, 200, reportContext.body)
-  const { inputs, question: recordedQuestion } = reportContext.json()
-  assert.equal(recordedQuestion, question)
-  const facts = []
-  const citations = brief.sources.slice(0, 2)
-  for (const citation of citations) {
-    assert.ok(inputs.some(({ sourceId }) => sourceId === citation))
-    const page = await runtime('research/context', { ...session, sourceId: citation })
-    assert.equal(page.statusCode, 200, page.body)
-    facts.push(page.json().text)
-  }
-  for (const [index, fact] of facts.entries()) assert.ok(fact.includes(brief.facts[index]))
-  const send = researchSender(world, session)
-  const text = `# Fictional Finch handoffs\n\nIn A, shore assigns first [${citations[0]}]. In B, vessel acknowledgement precedes shore assignment [${citations[1]}].\n`
-  const draft = await send('research_write_draft', { text, expectedSha256: null }, [question, ...facts].join('\n'))
-  const written = await runtime('research/draft', { ...session, ...draft, callId: 'write-episode' })
-  assert.equal(written.statusCode, 200, written.body)
-  const result = await send(
-    'research_submit_result',
-    {
-      draftSha256: sha(text),
-      title: 'Fictional Finch handoffs',
-      summary: 'Two fictional orders.',
-      resultSummary: 'A and B start with different roles.',
-      limitations: ['Fictional data only.'],
-      citations,
-    },
-    text,
+  const completed = await until(async () => {
+    const detail = await signedTask(world, task.taskId)
+    if (['failed', 'cancelled', 'outcome_unknown'].includes(detail.task.state))
+      throw new Error('Installed Research ended without a published report: ' + detail.task.state)
+    return detail.task.phase === 'result_ready' && detail.result && detail
+  }, 'Installed Research did not publish the signed sourced report')
+  const output = completed.result.outputs?.find(({ format }) => format === 'markdown')
+  assert.ok(output && completed.task.artifactId)
+  const report = await world.read('/api/v1/sources/' + output.sourceId + '/content')
+  assert.equal(report.statusCode, 200, report.body)
+  const { text } = report.json()
+  assert.equal(sha(text), output.sha256)
+  const citations = [...text.matchAll(/\[([12])\]\(([a-f0-9-]{36})\)/gu)]
+    .sort((a, b) => Number(a[1]) - Number(b[1]))
+    .map((match) => match[2])
+  assert.deepEqual(citations, brief.sources.slice(0, 2))
+
+  const meter = await until(async () => {
+    const reservations = await readMeter(world, task)
+    return reservations[0]?.ended && reservations
+  }, 'Installed Research did not record its native turn end')
+  assert.equal(meter.length, 6)
+  assert.equal(new Set(meter.map(({ id }) => id)).size, 6)
+  assert.ok(
+    meter.every(
+      ({ state, claims, delivered, settled_usd }) =>
+        state === 'settled' && claims === 6 && delivered === 1 && settled_usd === '0.001023',
+    ),
   )
-  const submitted = await runtime('research/submit', { ...session, callId: 'submit-episode', result })
-  assert.equal(submitted.statusCode, 200, submitted.body)
-  const publication = submitted.json()
-  assert.equal(publication.taskId, original.task.taskId)
-  assert.equal(publication.sha256, sha(text))
+  const providerTrace = readFileSync(trace, 'utf8')
+  assert.equal(providerTrace.split('\n').filter((line) => line.startsWith('provider:')).length, 6)
   const replay = await start()
   assert.equal(replay.statusCode, 202, replay.body)
   assert.deepEqual(replay.json(), original)
-  return { publication, citations, text }
+  const reloaded = await signedTask(world, task.taskId)
+  assert.deepEqual(reloaded.result, completed.result)
+  assert.equal(readFileSync(trace, 'utf8'), providerTrace)
+  return {
+    publication: {
+      outcome: 'published',
+      taskId: task.taskId,
+      artifactId: completed.task.artifactId,
+      versionId: output.artifactVersionId,
+      sourceId: output.sourceId,
+      sha256: output.sha256,
+    },
+    citations,
+    text,
+  }
 }

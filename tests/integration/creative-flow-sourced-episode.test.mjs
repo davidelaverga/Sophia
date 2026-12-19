@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { managedExplorePreviewReader } from '../../apps/api/src/routes/managed-explore.ts'
 import { createPrototypePreviewContentHandler } from '../../apps/api/src/routes/prototype-preview-content.ts'
 import { markManagedExplorePreviewServed } from '../../packages/persistence/src/index.ts'
-import { researchFixture } from '../../apps/worker/src/creative-flow-research-fixture.ts'
+import { installedFixture, artifacts } from '../../apps/worker/src/creative-flow-research-installed.fixture.mjs'
 import { releaseSourcedResearch } from '../../scripts/creative-flow-sourced-release.mjs'
 import {
   readSourcedEpisodeCitation,
@@ -26,10 +29,14 @@ import {
 } from './creative-flow-sourced-episode-prototype.mjs'
 
 test(
-  'signed funded Work Research publishes the report used by two distinct sourced native designs',
+  'installed signed funded Work Research publishes the report used by two distinct sourced native designs',
   {
-    timeout: 60_000,
-    skip: process.env.SOPHIA_DISPOSABLE_DATABASE_URL ? false : 'Disposable PostgreSQL is required',
+    timeout: 80_000,
+    skip: !artifacts
+      ? 'Verified installed runtime artifact required'
+      : process.env.SOPHIA_DISPOSABLE_DATABASE_URL
+        ? false
+        : 'Disposable PostgreSQL is required',
   },
   async (t) => {
     const dbUrl = new URL(process.env.SOPHIA_DISPOSABLE_DATABASE_URL)
@@ -39,13 +46,23 @@ test(
         (!socket || socket.startsWith('/private/tmp/') || socket.startsWith('/tmp/')),
       'Use isolated loopback PostgreSQL',
     )
-    const world = await researchFixture(t)
+    const root = mkdtempSync(join(tmpdir(), 'sophia-installed-sourced-episode-'))
+    let fixture
+    t.after(async () => {
+      try {
+        await fixture?.runtime.stop()
+      } finally {
+        rmSync(root, { force: true, recursive: true })
+      }
+    })
+    fixture = await installedFixture(t, root, '', 'pair')
+    const { world } = fixture
     const finchMeter = new URL('../../db/migrations/0205_creative_flow_finch_metering.sql', import.meta.url)
     await world.owner.query(await readFile(finchMeter, 'utf8'))
     const { projectId, ownerId } = world.policy
     const directionId = randomUUID()
     const brief = await acceptSourcedEpisodeBrief(world, prototypePins(directionId))
-    const { publication, citations, text } = await publishSourcedEpisodeResearch(world, brief)
+    const { publication, citations, text } = await publishSourcedEpisodeResearch(fixture, brief)
     const native = await prepareSourcedPrototype(t, world, brief)
     const { request, grantId } = native
     const recovered = await readSourcedEpisodePublication(request, projectId, publication.taskId)
@@ -141,7 +158,7 @@ test(
   `,
       [projectId, publication.taskId],
     )
-    assert.deepEqual(rows[0], { prototypes: 1, research_sends: 2, research_micros: 2046 })
+    assert.deepEqual(rows[0], { prototypes: 1, research_sends: 6, research_micros: 6138 })
     await world.owner.query(
       'UPDATE sophia.native_interactive_source_releases SET revoked_at=clock_timestamp() WHERE (project_id,id)=($1,$2)',
       [projectId, release.releaseId],
@@ -162,8 +179,8 @@ test(
         nativeRunId: run.id,
         sessionId,
         versionIds: pair.directions.map(({ preview }) => preview.versionId),
-        researchSends: 2,
-        researchMicros: 2046,
+        researchSends: 6,
+        researchMicros: 6138,
         revokedPairStatus: 404,
       }),
     )
