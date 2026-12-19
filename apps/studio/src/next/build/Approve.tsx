@@ -43,6 +43,7 @@ export function Focus(props: {
 }
 
 const APPROVE_SAYS = 'vb-approve-says'
+const APPROVE_WARNS = 'vb-approve-warns'
 
 interface Props {
   named: Named
@@ -78,7 +79,7 @@ export function Approve({ named, screen, who, sending, result, again, onApprove,
           <dd>{AUDIENCE}</dd>
         </div>
       </dl>
-      <WhoBuilds who={who} warn />
+      <WhoBuilds who={who} warn={APPROVE_WARNS} />
       <p className="vb-note">{APPROVE_SCOPE}</p>
       <div role="status" id={APPROVE_SAYS} className="vb-says">
         {held && (
@@ -97,7 +98,7 @@ export function Approve({ named, screen, who, sending, result, again, onApprove,
         className="vn-pill"
         data-kind="primary"
         disabled={held !== null || sending}
-        aria-describedby={APPROVE_SAYS}
+        aria-describedby={`${APPROVE_SAYS} ${APPROVE_WARNS}`}
         onClick={onApprove}
       >
         {sending ? 'Approving…' : again ? 'Try again' : `Approve ${named.label}`}

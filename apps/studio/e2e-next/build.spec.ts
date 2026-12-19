@@ -423,11 +423,13 @@ test('Home has no Build card where this device handed nothing over', async ({ co
 })
 
 const who = (page: Page, within = part) => within(page).getByRole('region', { name: 'Who builds it' })
+// Never a price: what is left is a share of the window, and nothing here is in money.
+const MONEY = /[$€£]|per min|credit/u
 
 test('before approving, the approval says who builds it: the resource, its owner, its quota and where it runs', async ({
   context,
 }) => {
-  const page = await open(context)
+  const page = await open(context, 'who-claude-cloud')
   await part(page).getByRole('button', { name: 'Approve B2' }).click()
   const said = who(page, approval)
   await expect(said).toContainText('Simulated')
@@ -437,8 +439,34 @@ test('before approving, the approval says who builds it: the resource, its owner
   await expect(said.locator('[data-who-quota]')).toHaveText('62% left, resets in 3 h')
   await expect(said.locator('[data-who-place]')).toHaveText('In the cloud')
   await expect(said.locator('[data-who-warning]')).toHaveCount(0)
-  // Never a price: what is left is a share of the window, and nothing here is in money.
-  await expect(said).not.toContainText(/[$€£]|per min|credit/u)
+  await expect(said).not.toContainText(MONEY)
+})
+
+test('after the handoff an answer that agrees with the record stays, tagged, with what the record leaves out', async ({
+  context,
+}) => {
+  // The usual answer is an owner's Codex, as the record's transport says: it stays, with what the record leaves out.
+  const page = await open(context, 'approved-b2')
+  await expect(who(page).locator('[data-who-resource]')).toHaveText('Codex · subscription')
+  await expect(who(page).locator('[data-who-place]')).toHaveText('Your computer')
+  await part(page).getByRole('button', { name: 'Hand B2 to Build' }).click()
+  await expect(part(page).locator('[data-build-line]')).toBeVisible()
+  await expect(who(page).locator('[data-who-resource]')).toHaveText('Codex · subscription')
+  await expect(who(page)).toContainText('Simulated')
+})
+
+test('after the handoff an answer that names another tool than the record is not shown beside it', async ({
+  context,
+}) => {
+  // Claude Code in the cloud contradicts a record that says an owner's Codex by hand: only the record is said.
+  const page = await open(context, 'approved-b2,who-claude-cloud')
+  await expect(who(page).locator('[data-who-resource]')).toHaveText('Claude Code · subscription')
+  await part(page).getByRole('button', { name: 'Hand B2 to Build' }).click()
+  await expect(part(page).locator('[data-build-line]')).toBeVisible()
+  await expect(who(page).locator('[data-who-resource]')).toHaveText('Codex')
+  await expect(who(page).locator('[data-who-place]')).toHaveText('In an owner’s own checkout, by hand')
+  await expect(who(page)).not.toContainText('Simulated')
+  await expect(who(page)).not.toContainText('Claude Code')
 })
 
 test('a low quota warns before the handoff and does not hold it; the card and the report keep who builds', async ({
@@ -449,18 +477,22 @@ test('a low quota warns before the handoff and does not hold it; the card and th
   await expect(said.locator('[data-who-resource]')).toHaveText('Codex · subscription')
   await expect(said.locator('[data-who-owner]')).toHaveText('Marco Pereira')
   await expect(said.locator('[data-who-quota]')).toHaveAttribute('data-who-quota', 'low')
-  await expect(said.locator('[data-who-quota]')).toHaveText('8% left, resets in 2 h')
+  // Low is a word, not only the meter's colour.
+  await expect(said.locator('[data-who-quota]')).toHaveText('Low: 8% left, resets in 2 h')
   await expect(said.locator('[data-who-place]')).toHaveText('Marco Pereira’s computer')
   await expect(said.locator('[data-who-warning]')).toContainText('Codex is low: 8% left')
+  await expect(said).not.toContainText(MONEY)
   const hand = part(page).getByRole('button', { name: 'Hand B2 to Build' })
   await expect(hand).toBeEnabled()
+  // The press is described by the warning, so it is heard before handing over.
+  await expect(hand).toHaveAccessibleDescription(/Codex is low: 8% left/u)
   await hand.click()
   await expect(part(page).locator('[data-build-line]')).toBeVisible()
   // Handed over: the card still says who builds, and the warning about handing over has gone.
   await expect(said.locator('[data-who-resource]')).toHaveText('Codex · subscription')
   await expect(said.locator('[data-who-warning]')).toHaveCount(0)
   await openReport(page)
-  await expect(who(page, report).locator('[data-who-quota]')).toHaveText('8% left, resets in 2 h')
+  await expect(who(page, report).locator('[data-who-quota]')).toHaveText('Low: 8% left, resets in 2 h')
   await expect(who(page, report).locator('[data-who-warning]')).toHaveCount(0)
 })
 
@@ -471,10 +503,30 @@ test('a spent quota says so and leaves the handoff to the person; an unknown one
   await expect(who(page).locator('[data-who-quota]')).toHaveAttribute('data-who-quota', 'out')
   await expect(who(page).locator('[data-who-quota]')).toHaveText('None left, resets in 2 h')
   await expect(who(page).locator('[data-who-warning]')).toContainText('nothing left in this window')
+  await expect(who(page)).not.toContainText(MONEY)
   await expect(part(page).getByRole('button', { name: 'Hand B2 to Build' })).toBeEnabled()
   await page.goto(loopAt('approved-b2,who-quota-unknown'))
   await expect(who(page).locator('[data-who-quota]')).toHaveText('Not reported')
   await expect(who(page).locator('[data-who-warning]')).toHaveCount(0)
+  // Past its reset the figure is the old window's: it is said as that and warns of nothing.
+  await page.goto(loopAt('approved-b2,who-codex-low,who-reset-due'))
+  await expect(who(page).locator('[data-who-quota]')).toHaveText('8% was left before its reset, now due')
+  await expect(who(page).locator('[data-who-quota]')).toHaveAttribute('data-who-quota', 'unknown')
+  await expect(who(page).locator('[data-who-warning]')).toHaveCount(0)
+})
+
+test('a spent quota is said in the approval too, and the approve press is described by it without being held', async ({
+  context,
+}) => {
+  const page = await open(context, 'who-out')
+  await part(page).getByRole('button', { name: 'Approve B2' }).click()
+  const said = who(page, approval)
+  await expect(said.locator('[data-who-quota]')).toHaveText('None left, resets in 2 h')
+  await expect(said.locator('[data-who-warning]')).toContainText('nothing left in this window')
+  await expect(said).not.toContainText(MONEY)
+  const press = approval(page).getByRole('button', { name: 'Approve B2' })
+  await expect(press).toBeEnabled()
+  await expect(press).toHaveAccessibleDescription(/nothing left in this window/u)
 })
 
 test('a resource that is not a subscription shows no quota; one not picked yet is never invented', async ({
@@ -484,8 +536,11 @@ test('a resource that is not a subscription shows no quota; one not picked yet i
   await expect(who(page).locator('[data-who-resource]')).toHaveText('Claude Code · pay as you go')
   await expect(who(page).locator('[data-who-place]')).toHaveText('A virtual machine')
   await expect(who(page).locator('[data-who-quota]')).toHaveCount(0)
+  await expect(who(page)).not.toContainText(MONEY)
   await page.goto(loopAt('approved-b2,who-unpicked'))
   await expect(who(page)).toContainText('Build has not picked a resource yet.')
+  // No Build said so: the sentence is the simulated route's, and wears its tag.
+  await expect(who(page).locator('.vb-tag')).toHaveText('Simulated')
   await expect(who(page).locator('[data-who-resource]')).toHaveCount(0)
   await expect(part(page).getByRole('button', { name: 'Hand B2 to Build' })).toBeEnabled()
 })
@@ -498,7 +553,9 @@ test('where nothing says who builds, only the record’s own transport is shown,
   await part(page).getByRole('button', { name: 'Hand B2 to Build' }).click()
   await expect(who(page).locator('[data-who-resource]')).toHaveText('Codex')
   await expect(who(page).locator('[data-who-owner]')).toHaveText('An owner of this project')
-  await expect(who(page).locator('[data-who-place]')).toHaveText('An owner’s computer')
+  // The record says an owner, Codex and by hand; it names no machine, so none is drawn.
+  await expect(who(page).locator('[data-who-place]')).toHaveText('In an owner’s own checkout, by hand')
+  await expect(who(page).locator('[data-who-place] svg')).toHaveCount(0)
   await expect(who(page).locator('[data-who-quota]')).toHaveCount(0)
   await expect(who(page)).not.toContainText('Simulated')
 })

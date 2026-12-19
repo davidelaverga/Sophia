@@ -142,7 +142,8 @@ States covered: subscription with room; low (20% or under: a warning before the 
 spent (said, with a warning, the press stays enabled: today's Build has no rule that holds it); quota not reported;
 reset time not reported or already due; not a subscription (no quota line); none picked yet («Build has not picked a
 resource yet», nothing invented); route not served (only what the record says, not tagged simulated). Fixture
-switches: `who-codex-low`, `who-out`, `who-metered`, `who-quota-unknown`, `who-unpicked`, `who-off`.
+switches: `who-claude-cloud`, `who-codex-low`, `who-out`, `who-metered`, `who-quota-unknown`, `who-reset-due`,
+`who-unpicked`, `who-off` (the review changed the usual answer to the viewer's own Codex subscription, see below).
 
 Gaps: the answer is per design session, not per approval, so two approvals of one session read the same resource; the
 quota is read again once a minute and its «resets in» words move only then; a failed read of the route is treated as
@@ -154,3 +155,33 @@ Counts: 3414 unit tests (7 new in `builder.test.ts`), e2e-next 141 (32 in `build
 `oxlint --type-aware` and `prettier --check` clean. `src/next` is 15,466 lines excluding tests and stories (limit
 16,000). Not run: `pnpm check`, story tests, a screen reader, contrast of the meter. Screenshots:
 `/mnt/project-files/violet-pilot/vp-09/who/`. Not independently reviewed yet.
+
+### Review of «Who builds it» (independent, 2026-12-19)
+
+Eleven findings on d3885e3, all real, all fixed.
+
+1. «Not picked yet» is the simulated route's sentence and now wears the Simulated tag.
+2. Only an answer whose `resource` is null says «not picked yet»; an error page, a list or another shape says nothing.
+3. After the handoff the record wins. A simulated answer that names the record's tool stays, tagged, with what the
+   record leaves out; one that names another tool is not shown beside it. The fixture's usual answer is now the
+   viewer's own Codex subscription on their computer, so the usual run does not change resource at the handoff;
+   Claude Code in the cloud is the `who-claude-cloud` switch.
+4. From the record alone the place reads «In an owner's own checkout, by hand», with no machine named and no glyph.
+5. A share outside 0 to 100 is not reported; under 1 is «Under 1% left»; «None left» only at exactly 0; never rounded
+   up.
+6. The warning's id is in the approve and handoff presses' `aria-describedby`; a low quota says «Low:» in words.
+7. The words in time are read each minute (`app/use-now.ts`); past its reset the figure reads «8% was left before its
+   reset, now due», with no meter and no warning.
+8. Names and marks are looked up in maps, so a tool named `constructor` is a name.
+9. A reset time is a whole timestamp with its zone; anything else is «reset time not reported».
+10. An environment kind not known reads «Somewhere this page does not know yet», a plan not known «a plan this page
+    does not know yet».
+11. The route is asked again only while it answers.
+
+Still open: the answer is per design session, not per approval; from the record alone the owner reads «An owner of this
+project» even to that owner, because the record names no one; a failed read (not a 404) shows what the record says, or
+nothing, and is not retried; the phone card and report are checked for fit only in the approval.
+
+Counts after the fixes: 3417 unit tests, e2e-next 144 (35 in `build.spec.ts`), flag-off 33, `tsc`, `oxlint
+--type-aware` and `prettier --check` clean. `src/next` is 15,523 lines. Not run: `pnpm check`, story tests, a screen
+reader. All eleven screenshots retaken under the same names.

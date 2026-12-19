@@ -203,7 +203,7 @@ function Hand({ label, record, handoff }: { label: string; record: BuildDestinat
         className="vn-pill"
         data-kind="primary"
         disabled={handoff.sending}
-        aria-describedby={HANDOFF_SAYS}
+        aria-describedby={`${HANDOFF_SAYS} ${HANDOFF_WARNS}`}
         onClick={() => void handoff.press({ record, bindingId: binding.id })}
       >
         {handoff.sending ? 'Handing over…' : handoff.unknown ? 'Try again' : `Hand ${label} to Build`}
@@ -213,6 +213,10 @@ function Hand({ label, record, handoff }: { label: string; record: BuildDestinat
 }
 
 const HANDOFF_SAYS = 'vb-handoff-says'
+const HANDOFF_WARNS = 'vb-handoff-warns'
+/** Only before the handoff does a low quota warn of it; after, the warning's moment has passed. */
+const warnsAt = (record: { export: unknown } | null | undefined) =>
+  record?.export === null ? HANDOFF_WARNS : undefined
 
 function Standing({ report, source, onOpen }: { report: Report; source: RunSource; onOpen: () => void }) {
   const tag = SOURCE_TAG[source]
@@ -351,7 +355,7 @@ export function BuildPart(props: Props) {
             Approve {labelOf(viewed)}
           </button>
         )}
-        {stands && <WhoBuilds who={part.who} warn={part.record.data?.export === null} />}
+        {stands && <WhoBuilds who={part.who} warn={warnsAt(part.record.data)} />}
         {stands && (
           <BuildLine
             {...{ label, record: part.record, report: part.report, source: part.source, handoff: part.handoff }}

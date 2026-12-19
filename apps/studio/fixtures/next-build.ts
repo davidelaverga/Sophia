@@ -10,9 +10,11 @@
 // drops the second event from what arrives; `snapshot-off` refuses the whole-run read; `check-fails` fails the review;
 // `app-waiting` leaves the app check waiting and `app-fails` fails it; `events-fail(-first)` fail the looks at the run;
 // `approve-denied`, `handoff-denied` refuse without a conflict; `approve-slow`, `handoff-slow` answer late.
-// Who builds (request 11, SIMULATED): your Claude Code subscription in the cloud unless `who-codex-low` (another
+// Who builds (request 11, SIMULATED): your Codex subscription on your computer, which agrees with the record's one
+// transport, unless `who-claude-cloud` (your Claude Code subscription in the cloud), `who-codex-low` (another
 // owner's Codex, low, on their computer), `who-out` (nothing left), `who-metered` (no subscription, a VM),
-// `who-quota-unknown`, `who-unpicked` (none chosen yet) or `who-off` (the route is not served).
+// `who-quota-unknown`, `who-reset-due` (its reset time has passed), `who-unpicked` (none chosen yet) or `who-off`
+// (the route is not served).
 import { SESSION, VERSION_ID } from './next-studio-data.ts'
 import { APPROVAL_ID, APPROVED_KEY, json, missing, version, type Slot } from './next-studio.ts'
 
@@ -214,6 +216,11 @@ function events(query: URLSearchParams, fx: ReadonlySet<string>): Response {
 
 const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString()
 
+const quota = (fx: ReadonlySet<string>, theirs: boolean) => ({
+  percentLeft: fx.has('who-out') ? 0 : theirs ? 8 : 62,
+  resetsAt: inHours(fx.has('who-reset-due') ? -1 : theirs ? 2 : 3),
+})
+
 /** Who builds what this design hands over. Made up: no tool was asked, and no quota was read. */
 function who(fx: ReadonlySet<string>): Response {
   if (fx.has('who-off')) return missing()
@@ -222,13 +229,13 @@ function who(fx: ReadonlySet<string>): Response {
   if (fx.has('who-metered')) {
     return json({ resource: { tool: 'claude-code', plan: 'metered' }, owner: other, environment: 'vm' })
   }
-  const codex = fx.has('who-codex-low') || fx.has('who-out')
-  const left = fx.has('who-out') ? 0 : codex ? 8 : 62
+  const theirs = fx.has('who-codex-low') || fx.has('who-out')
+  const claude = fx.has('who-claude-cloud')
   return json({
-    resource: { tool: codex ? 'codex' : 'claude-code', plan: 'subscription' },
-    owner: codex ? other : { label: 'Mina Okafor', isYou: true },
-    quota: fx.has('who-quota-unknown') ? null : { percentLeft: left, resetsAt: inHours(codex ? 2 : 3) },
-    environment: codex ? 'owner_computer' : 'cloud',
+    resource: { tool: claude ? 'claude-code' : 'codex', plan: 'subscription' },
+    owner: theirs ? other : { label: 'Mina Okafor', isYou: true },
+    quota: fx.has('who-quota-unknown') ? null : quota(fx, theirs),
+    environment: claude ? 'cloud' : 'owner_computer',
   })
 }
 

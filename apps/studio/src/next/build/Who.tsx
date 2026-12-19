@@ -7,13 +7,14 @@ import claudeCode from '@lobehub/icons-static-svg/icons/claudecode-color.svg'
 import codex from '@lobehub/icons-static-svg/icons/codex-color.svg'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { useNow } from '../../app/use-now.ts'
 import type { LoopScope } from '../studio/source.ts'
 import {
-  fromTransport,
   ownerWords,
   placeWords,
   quotaView,
   resourceWords,
+  settleWho,
   UNPICKED,
   UNSERVED,
   WHO_NAME,
@@ -26,17 +27,18 @@ import { SOURCE_TAG } from './words.ts'
 
 const WHO_PACE_MS = 60_000
 
-/** Who builds, as the fixture route says it; where nothing answers, what the record's own transport says. */
+/** Who builds: what the record's own transport says, and beside it only a simulated answer that agrees with it. */
 export function useWho(scope: LoopScope, transport: string | undefined): Who | null {
   const { projectId, sessionId, token } = scope
   const asked = useQuery({
     queryKey: ['next-build-who', projectId, sessionId],
     queryFn: ({ signal }) => readWho({ projectId, sessionId, token }, signal),
     retry: false,
-    refetchInterval: WHO_PACE_MS,
+    // Asked again only while something answers: a route not served, or failing, is not asked every minute.
+    refetchInterval: (query) => (typeof query.state.data === 'object' ? WHO_PACE_MS : false),
   })
   if (asked.isPending) return null
-  return asked.data === undefined || asked.data === 'unserved' ? fromTransport(transport) : asked.data
+  return settleWho(asked.data, transport)
 }
 
 const GLYPH = {
@@ -58,10 +60,13 @@ const PLACE: Record<Place, ReactNode> = {
   vm: <path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01" />,
 }
 
-const LOGO: Readonly<Record<string, string>> = { 'claude-code': claudeCode, codex }
+const LOGO: ReadonlyMap<string, string> = new Map([
+  ['claude-code', claudeCode],
+  ['codex', codex],
+])
 
 function Mark({ tool }: { tool: string }) {
-  const logo = LOGO[tool]
+  const logo = LOGO.get(tool)
   return (
     <span className="vw-mark" data-tool={tool}>
       {logo ? (
@@ -120,21 +125,29 @@ function Facts({ builder, now }: { builder: Builder; now: number }) {
 
 interface Props {
   who: Who | null
-  /** Before a handoff: a low or spent quota is said as a warning. It never holds the press. */
-  warn?: boolean
+  /**
+   * Before a handoff: the id a low or spent quota's warning carries, so the press that follows is described by it.
+   * It never holds the press.
+   */
+  warn?: string | undefined
 }
 
-export function WhoBuilds({ who, warn = false }: Props) {
+export function WhoBuilds({ who, warn }: Props) {
+  // Words in time move while someone looks: «resets in 3 h» and a reset that falls due are read each minute.
+  const now = useNow()
   if (who === null) return null
   if (typeof who === 'string') {
     return (
       <section className="vb-part vw-who" aria-label={WHO_NAME} data-who={who}>
-        <h3 className="vb-part-head">{WHO_NAME}</h3>
+        <h3 className="vb-part-head">
+          {WHO_NAME}
+          {/* «Not picked yet» is the simulated route's answer, so it wears the same tag as any other of its words. */}
+          {who === 'unpicked' && <span className="vb-tag">{SOURCE_TAG.simulated}</span>}
+        </h3>
         <p className="vb-note">{who === 'unpicked' ? UNPICKED : UNSERVED}</p>
       </section>
     )
   }
-  const now = Date.now()
   const tag = SOURCE_TAG[who.source]
   const warning = warn ? quotaView(who, now)?.warning : null
   return (
@@ -145,7 +158,7 @@ export function WhoBuilds({ who, warn = false }: Props) {
       </h3>
       <Facts builder={who} now={now} />
       {warning && (
-        <p className="vb-held" role="status" data-who-warning>
+        <p className="vb-held" id={warn} data-who-warning>
           {warning}
         </p>
       )}
