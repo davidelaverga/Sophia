@@ -208,6 +208,33 @@ export function recordCreativeFlowResearchResponse(
   )
 }
 
+/** A later model turn requires the preceding private receipt to have settled through the runtime. */
+export function requireSettledResearchTurn(
+  scopedApi: pg.Pool,
+  binding: { projectId: string; ownerId: string; taskId: string; reservationId: string },
+  control: ServiceControl,
+) {
+  return withService(
+    scopedApi,
+    async (client) => {
+      const { rows: roles } = await client.query<{ ready: boolean }>(scopeReady)
+      if (roles[0]?.ready !== true) throw new Error('Research scope reader unavailable')
+      await client.query("SELECT set_config('sophia.actor_id',$1,true)", [binding.ownerId])
+      const { rows } = await client.query<{ settled: boolean }>(
+        `SELECT EXISTS (
+         SELECT FROM sophia.research_reservations r
+         JOIN sophia.research_allowances a ON (a.project_id,a.id)=(r.project_id,r.allowance_id)
+         WHERE (r.project_id,r.id,a.root_job_id)=($1::uuid,$2::uuid,$3::uuid)
+           AND r.kind='model' AND r.provider=$4 AND r.purpose='call' AND r.state='settled'
+       ) AS settled`,
+        [binding.projectId, binding.reservationId, binding.taskId, RESEARCH_PROVIDER],
+      )
+      if (rows[0]?.settled !== true) throw new Error('Previous private Research turn is unconfirmed')
+    },
+    control,
+  )
+}
+
 const activeReservation = `
  SELECT EXISTS (
    SELECT 1 FROM sophia.research_reservations r

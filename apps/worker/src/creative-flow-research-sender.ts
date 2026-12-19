@@ -43,6 +43,7 @@ interface SenderOptions {
   /** A separate existing API service connector. No sender grant is given to it. */
   readonly scopedApi: pg.Pool
   readonly policy: CreativeFlowResearchPolicy
+  readonly taskId?: string
   readonly resolveQualifiedVault: (
     locator: ResearchVaultLocator,
     signal: AbortSignal,
@@ -314,7 +315,12 @@ class ResearchAccess {
       request,
       { evidence, terms: policy },
       control,
-      (value) => boundAuthority(value, policy, request.request.reservationId, evidence),
+      (value) => {
+        const authority = boundAuthority(value, policy, request.request.reservationId, evidence)
+        if (this.options.taskId !== undefined && authority.taskId !== this.options.taskId)
+          throw new Error('Research claim belongs to another operation')
+        return authority
+      },
     )
     control.signal.throwIfAborted()
     if (!claim) return null
