@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import pg from 'pg'
@@ -416,8 +416,22 @@ test('Finch qualifies 0206 only with the exact Ask delivery resolver and complet
   assert.ok(original)
   const changedBody = original.replace('RETURN operation;', 'RETURN NULL;')
   assert.notEqual(changedBody, original)
+  const superseded = original.replace(
+    '(length(p_request_key) BETWEEN 1 AND 160)',
+    () => `(p_request_key COLLATE "C" ~ '^[!-~]{1,160}$')`,
+  )
+  assert.equal(
+    createHash('sha256').update(superseded).digest('hex'),
+    '7fe9050c82c1513d89d735278e7b7b584e3964a6b40dd6d5b2fdd0a549de1722',
+  )
+  const alias = 'superseded_ask_delivery'
   for (const [change, restore] of [
     [changedBody, original],
+    [superseded, original],
+    [
+      superseded.replace('resolve_creative_flow_ask_delivery', alias),
+      `DROP FUNCTION sophia.${alias}(uuid,uuid,uuid,uuid,text,uuid,text)`,
+    ],
     [`ALTER FUNCTION ${resolver} SECURITY INVOKER`, `ALTER FUNCTION ${resolver} SECURITY DEFINER`],
     [
       `ALTER FUNCTION ${resolver} RENAME TO unreviewed_ask_delivery`,

@@ -1,6 +1,6 @@
 # CF-E19 · Ask delivery catalog
 
-Davide owns the release. The signed-in Codex worker performed the catalog assignment on `private/finch-exec-catalog-dec19` from `0075aff9822129f1784b469b1f3f9795caaf89ed`, tree `a0b1fa0ffcd36363783e584562225af2e83ed0c8`. The native session ID was unavailable.
+Davide owns the release. The signed-in Codex worker performed the catalog assignment on `private/finch-exec-catalog-dec19` from `0075aff9822129f1784b469b1f3f9795caaf89ed`, tree `a0b1fa0ffcd36363783e584562225af2e83ed0c8`. The native session ID was unavailable. The signed-key follow-up starts from catalog draft commit `6e9aeb24d1daf5c338a3c169ff70f29b20548692`.
 
 ## Outcome
 
@@ -10,8 +10,9 @@ The guards refuse mixed installation, definition and owner drift, unexpected ove
 
 ## Exact dependency
 
-- Copy only the separately authored migration `0206_creative_flow_ask_delivery.sql` at SHA-256 `57bdf363c298516b736d007e580b9d1b8682125ab3d93d7b2003bcdff462bc4c` into a disposable test checkout, or run the tests on the integrated candidate.
-- The pinned `pg_get_functiondef` SHA-256 for `sophia.resolve_creative_flow_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text)` is `7fe9050c82c1513d89d735278e7b7b584e3964a6b40dd6d5b2fdd0a549de1722`. The definition is SECURITY DEFINER with fixed `search_path=pg_catalog, sophia, pg_temp`. Both operator checks bind the owner and exact ACL. API readiness pins the full catalog, including the resolver definition, ownership and ACL.
+- Copy only the separately authored migration `0206_creative_flow_ask_delivery.sql` at SHA-256 `fe98e3ce5eed3967b0b63ce0a0e7bbc5d79bb8ea80d48866cae02d57a9031351` into a disposable test checkout, or run the tests on the integrated candidate.
+- The pinned `pg_get_functiondef` SHA-256 for `sophia.resolve_creative_flow_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text)` is `ddf203136f1abd66a52ff2da41c0ba1667576aa2656fb6c04ae95151cf020582`. The definition is SECURITY DEFINER with fixed `search_path=pg_catalog, sophia, pg_temp`. Both operator checks bind the owner and exact ACL. API readiness pins the full catalog, including the resolver definition, ownership and ACL.
+- The final resolver accepts the signed Ask key contract of 1–160 characters and matches the stored key exactly. The guards refuse the previous printable-ASCII-only resolver, including a renamed copy. Its migration SHA-256 was `57bdf363c298516b736d007e580b9d1b8682125ab3d93d7b2003bcdff462bc4c`.
 - Confirm the migration receipt and resolver on an intended 0206 installation. Complete absence of this additive routine leaves the observable catalog at 0205. The existing 0205 profile cannot resolve queued Ask via this routine.
 
 ## Checks

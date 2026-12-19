@@ -1884,9 +1884,23 @@ it('both operator catalog gates qualify the bare 0206 Ask resolver over the comp
     assert.ok(resolver)
     const changedBody = resolver.definition.replace('RETURN operation;', 'RETURN NULL;')
     assert.notEqual(changedBody, resolver.definition)
+    const superseded = resolver.definition.replace(
+      '(length(p_request_key) BETWEEN 1 AND 160)',
+      () => `(p_request_key COLLATE "C" ~ '^[!-~]{1,160}$')`,
+    )
+    assert.equal(
+      createHash('sha256').update(superseded).digest('hex'),
+      '7fe9050c82c1513d89d735278e7b7b584e3964a6b40dd6d5b2fdd0a549de1722',
+    )
+    const alias = 'superseded_ask_delivery'
     const definitionHold = EXECUTION_DEFINITION_HOLD + ASK_DELIVERY_RESOLVER
     for (const [change, hold] of [
       [changedBody, definitionHold],
+      [superseded, definitionHold],
+      [
+        superseded.replace('resolve_creative_flow_ask_delivery', alias),
+        `semantic: unexpected Creative Flow function: sophia.${alias}(uuid,uuid,uuid,uuid,text,uuid,text)`,
+      ],
       [`ALTER FUNCTION ${ASK_DELIVERY_RESOLVER} SECURITY INVOKER`, definitionHold],
       [`ALTER FUNCTION ${ASK_DELIVERY_RESOLVER} OWNER TO sophia_api`, definitionHold],
       [`ALTER FUNCTION ${ASK_DELIVERY_RESOLVER} RENAME TO unreviewed_ask_delivery`, definitionHold],

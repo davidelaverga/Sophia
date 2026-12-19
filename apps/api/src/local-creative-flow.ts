@@ -295,7 +295,7 @@ const FINCH_CATALOG_PROFILES = [
   {
     version: '0206',
     fingerprints: {
-      routines: 'd5de247bcf2dfd1cacb585c4a66fe37e6869c00c0873945367b12589133f2076',
+      routines: '810f146d8eb749a87645e7a1a102a36908b531fb4cc66404afa0b553cd163169',
       relations: 'bd04b5432a925c114075116cca0171eef9a4d1c97db8188e6fddab5385e7da8c',
       columns: '5c4df74b03eb07fd35845e63197800a9134e0b7ee09852f81aa502275ef54c5d',
       constraints: 'ec39b8352fa43bf0d2f3c732c8b2a4d03a1d27b389b478cf91be740ce7b66d2f',
@@ -462,7 +462,9 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
   )
 ), scoped_routine AS (
   SELECT p.*,n.nspowner FROM pg_proc p JOIN sophia_namespace n ON p.pronamespace=n.oid
-  WHERE position('creative_flow' IN p.proname)>0 OR md5(p.prosrc)='ef3dcff69532dc309ec9affc563b5444'
+  WHERE position('creative_flow' IN p.proname)>0
+    -- Include renamed copies of the final and superseded resolver bodies in the fingerprint.
+    OR md5(p.prosrc) IN ('3791409294953febf4c560de071f2c72','ef3dcff69532dc309ec9affc563b5444')
     OR p.oid IN (SELECT to_regprocedure(signature) FROM required_routine)
     OR p.oid IN (SELECT tgfoid FROM pg_trigger WHERE NOT tgisinternal AND tgrelid IN (SELECT oid FROM scoped_relation))
     OR p.proname IN (

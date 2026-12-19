@@ -329,12 +329,15 @@ WITH l AS (SELECT * FROM pg_roles WHERE rolname=:'login'),
       ('creative_flow_finch_close_job','jobs','00da03a46fb63fc3c42eade315b0b7bd')),
      ask_delivery_def(f,h,body_md5,sha) AS (VALUES
       ('sophia.resolve_creative_flow_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text)',
-       'b7ef4006d1f27d33e0ec1d89d5fdb607','ef3dcff69532dc309ec9affc563b5444',
-       '7fe9050c82c1513d89d735278e7b7b584e3964a6b40dd6d5b2fdd0a549de1722')),
-     ask_delivery_profile AS (
-      SELECT EXISTS(SELECT FROM pg_proc p CROSS JOIN ask_delivery_def d
+       'f27bacceaf9b5b05a1c314af235b24d9','3791409294953febf4c560de071f2c72',
+       'ddf203136f1abd66a52ff2da41c0ba1667576aa2656fb6c04ae95151cf020582')),
+     ask_delivery_routines AS (
+      SELECT p.oid FROM pg_proc p CROSS JOIN ask_delivery_def d
        WHERE p.pronamespace=to_regnamespace('sophia')
-        AND (p.proname='resolve_creative_flow_ask_delivery' OR md5(p.prosrc)=d.body_md5)) AS present),
+        -- A renamed copy of the superseded draft still makes the final catalog mandatory.
+        AND (p.proname='resolve_creative_flow_ask_delivery'
+             OR md5(p.prosrc) IN (d.body_md5,'ef3dcff69532dc309ec9affc563b5444'))),
+     ask_delivery_profile AS (SELECT EXISTS(SELECT FROM ask_delivery_routines) AS present),
      metered_finch_profile AS (
       SELECT ((SELECT present FROM ask_delivery_profile)
        OR EXISTS(SELECT FROM pg_class c WHERE c.relnamespace=to_regnamespace('sophia')
@@ -1284,7 +1287,7 @@ UNION ALL SELECT 'hold','semantic: unexpected Creative Flow function: '||p.oid::
   AND (position('creative_flow' IN p.proname)>0 OR position('native_sourced_explore' IN p.proname)>0
        OR md5(p.prosrc) IN ('41dcae4a5ea5a404382b803d79e764cd','9e979d159cdf71775b90bc1544c21594','0fce77abf790f7d6cc322a76217c92e7')
        OR EXISTS(SELECT FROM metered_finch_defs d WHERE d.body_sha=md5(p.prosrc))
-       OR EXISTS(SELECT FROM ask_delivery_def d WHERE d.body_md5=md5(p.prosrc))
+       OR p.oid IN (SELECT oid FROM ask_delivery_routines)
        OR p.proname IN ('prepare_knowledge_only_work','start_qualified_work_research'))
   AND NOT EXISTS(SELECT FROM creative_flow_defs d WHERE p.oid=to_regprocedure(d.f))
 UNION ALL SELECT 'hold','semantic: mapped precision catalog incomplete or changed'
