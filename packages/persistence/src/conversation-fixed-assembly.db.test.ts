@@ -1909,8 +1909,8 @@ it('both operator gates check only the exact 0205 private enrollment and preserv
     for (const [login] of logins) await c.query(`CREATE ROLE ${login} LOGIN NOINHERIT`)
     assert.deepEqual(await activationGateHolds(c), baseline)
     for (const [login, routines] of logins) {
-      await c.query(`GRANT CONNECT ON DATABASE ${database} TO ${login};
-        GRANT USAGE ON SCHEMA sophia TO ${login}; GRANT EXECUTE ON FUNCTION ${routines.join(', ')} TO ${login}`)
+      await c.query(`GRANT USAGE ON SCHEMA sophia TO ${login};
+        GRANT EXECUTE ON FUNCTION ${routines.join(', ')} TO ${login}`)
       const { rows: authority } = await c.query<{ exact: boolean }>(
         `SELECT has_schema_privilege($1, 'sophia', 'USAGE') AND NOT has_schema_privilege($1, 'sophia', 'CREATE')
           AND has_database_privilege($1, current_database(), 'CONNECT')
@@ -1958,14 +1958,21 @@ it('both operator gates check only the exact 0205 private enrollment and preserv
     await c.query(`GRANT TEMP ON DATABASE ${database} TO PUBLIC`)
     assert.deepEqual(await activationGateHolds(c), baseline, 'PUBLIC TEMP permits the fixed and private profiles')
     await c.query('SELECT sophia.conversation_disable_fixed_assembly()')
-    await c.query('SELECT sophia.conversation_admit_assembler_login($1)', [s3Login])
-    const s3Holds = async () => (await c.query<{ what: string }>(LOGIN_CHECK, [s3Login])).rows.map(({ what }) => what)
+    // The bootstrap superuser provisions this disposable login, as in the owned-cluster S3 tests.
+    await c.query(`CREATE ROLE ${s3Login} LOGIN NOINHERIT;
+      GRANT ${ROLE} TO ${s3Login} WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
+      GRANT CONNECT ON DATABASE ${database} TO ${s3Login}`)
+    const s3Holds = async () =>
+      (await c.query<{ what: string }>(LOGIN_CHECK, [s3Login])).rows.map(({ what }) => what).toSorted()
     const tempHold = /TEMPORARY on the target database \(PUBLIC\)/
-    assert.ok((await s3Holds()).some((reason) => tempHold.test(reason)))
-    assert.ok(!(await s3Holds()).includes(privateHold))
+    const s3WithTemp = await s3Holds()
+    assert.ok(s3WithTemp.some((reason) => tempHold.test(reason)))
+    assert.ok(!s3WithTemp.includes(privateHold))
     await c.query(`REVOKE TEMP ON DATABASE ${database} FROM PUBLIC`)
     assert.ok(!(await s3Holds()).some((reason) => tempHold.test(reason)))
     assert.ok(!(await s3Holds()).includes(privateHold))
+    await c.query(`GRANT TEMP ON DATABASE ${database} TO PUBLIC`)
+    assert.deepEqual(await s3Holds(), s3WithTemp)
   } finally {
     await c.query('ROLLBACK')
     c.release(true)

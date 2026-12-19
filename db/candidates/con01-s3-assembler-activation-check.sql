@@ -425,7 +425,7 @@ WITH l AS (SELECT * FROM pg_roles WHERE rolname=:'login'),
         WHERE c.oid IS NULL OR c.relkind<>'r' OR c.relpersistence<>'p' OR pg_get_userbyid(c.relowner)<>'postgres'
          OR NOT c.relrowsecurity OR c.relforcerowsecurity
          OR coalesce(c.relacl,acldefault('r',c.relowner))::text IS DISTINCT FROM
-            CASE WHEN current_setting('server_version_num')='170006' AND (SELECT present FROM metered_finch_profile)
+            CASE WHEN current_setting('server_version_num')='170006'
               THEN '{postgres=arwdDxtm/postgres}' ELSE '{postgres=arwdDxt/postgres}' END
          OR EXISTS(SELECT FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attacl IS NOT NULL)
          OR EXISTS(SELECT FROM pg_policy p WHERE p.polrelid=c.oid))
