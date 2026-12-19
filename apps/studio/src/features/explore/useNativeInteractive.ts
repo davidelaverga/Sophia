@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { MissionFrame, NativeInteractivePreflight } from '@sophia/contracts'
 import { ApiError } from '../../api/client.ts'
 import { readInteractiveReceipt, readInteractiveTerms, startInteractive } from '../../api/native-interactive.ts'
+import { usePilot } from '../../app/creative-flow-pilot.ts'
 import type { HeldAt } from '../../app/held-in-tab.ts'
 import { snapshotKey } from '../studio/useProjectFeed.ts'
 import { checkB1Research, type SourcedB1Research } from './sourced-b1-input.ts'
@@ -112,6 +113,7 @@ function useFinalResearchCheck({ active, projectId, actorId, brief, token, at: {
 
 function useInteractiveTerms({ active, brief, projectId, actorId, token, at: { account } }: Props, enabled: boolean) {
   const scope = { projectId, actorId, token }
+  const signedPilot = usePilot()?.grant?.kind === 'signed'
   const termsKey = [
     'native-interactive',
     account,
@@ -127,6 +129,8 @@ function useInteractiveTerms({ active, brief, projectId, actorId, token, at: { a
     queryKey: termsKey,
     queryFn: ({ signal }) => readInteractiveTerms(scope, signal),
     enabled: active && enabled,
+    refetchOnWindowFocus: !signedPilot,
+    refetchOnReconnect: !signedPilot,
     networkMode: 'always',
     retry: false,
     gcTime: 0,

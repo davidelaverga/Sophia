@@ -4,6 +4,7 @@ import type { MissionFrame } from '@sophia/contracts'
 import type { InteractiveQuote } from '../../api/native-interactive.ts'
 import { ApiError } from '../../api/client.ts'
 import { accountOf } from '../../app/auth-callback.ts'
+import { usePilot } from '../../app/creative-flow-pilot.ts'
 import { devIdentities, type Identity } from '../../app/dev-identity.ts'
 import { InPlace } from '../../app/in-place.ts'
 import { routePath } from '../../app/route.ts'
@@ -46,8 +47,29 @@ interface Props {
   mayAct: () => boolean
 }
 
-export function NativeBriefInteractive({ projectId, identity, actorId, brief, visible, mayAct }: Props) {
-  const [open, setOpen] = useState(false)
+export function NativeBriefInteractive(props: Props) {
+  const mountKey = usePilot()?.prototypeIntent?.mountKey
+  return <PrototypeDisclosure key={mountKey} {...props} />
+}
+
+function usePrototypeDisclosure({ actorId, projectId, brief, mayAct }: Props) {
+  const [disclosed, setDisclosed] = useState<boolean | null>(null)
+  const memory = usePilot()?.prototypeIntent
+  const address = brief
+    ? JSON.stringify([actorId, projectId, brief.revision, brief.decisionId, brief.sourceId, brief.sha256])
+    : undefined
+  const restored = disclosed === null && address !== undefined && memory?.brief === address
+  const open = disclosed ?? restored
+  const setOpen = (next: boolean) => {
+    setDisclosed(next)
+    if (mayAct()) memory?.keep({ brief: next ? address : undefined })
+  }
+  return { open, setOpen, restored }
+}
+
+function PrototypeDisclosure(props: Props) {
+  const { projectId, identity, actorId, brief, visible, mayAct } = props
+  const { open, setOpen, restored } = usePrototypeDisclosure(props)
   const id = useId()
   const body = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
@@ -82,7 +104,7 @@ export function NativeBriefInteractive({ projectId, identity, actorId, brief, vi
       {label && active && (
         <div id={id} ref={body} className="native-design-body" tabIndex={-1}>
           <InteractiveRequest
-            {...{ state, brief, scope }}
+            {...{ state, brief, scope, restored }}
             onAdvance={() => body.current?.focus({ preventScroll: true })}
             onBack={() => {
               setOpen(false)
@@ -134,12 +156,14 @@ function InteractiveRequest({
   state,
   brief,
   scope,
+  restored,
   onAdvance,
   onBack,
 }: {
   state: RequestState
   brief: MissionFrame | null
   scope: InteractiveReceiptScope
+  restored: boolean
   onAdvance: () => void
   onBack: () => void
 }) {
@@ -162,7 +186,7 @@ function InteractiveRequest({
         onBack={onBack}
       />
     )
-  if (state.forFinch) return <RequestTerms {...{ state, brief, scope, onAdvance }} />
+  if (state.forFinch) return <RequestTerms {...{ state, brief, scope, restored, onAdvance }} />
   return notice && <p role="alert">{START_NOTICE[notice]}</p>
 }
 
@@ -227,11 +251,13 @@ function RequestTerms({
   state,
   brief,
   scope,
+  restored,
   onAdvance,
 }: {
   state: RequestState
   brief: MissionFrame | null
   scope: InteractiveReceiptScope
+  restored: boolean
   onAdvance: () => void
 }) {
   const { terms, notice } = state
@@ -245,6 +271,7 @@ function RequestTerms({
           key={interactiveQuoteKey(view)}
           quote={view}
           scope={scope}
+          restored={restored}
           onConfirm={state.confirm}
           onAdvance={onAdvance}
         />
@@ -284,17 +311,19 @@ function termsView(terms: RequestState['terms'], brief: MissionFrame | null, slo
 function ConfirmQuote({
   quote,
   scope,
+  restored,
   onConfirm,
   onAdvance,
 }: {
   quote: InteractiveQuote
   scope: InteractiveReceiptScope
+  restored: boolean
   onConfirm: RequestState['confirm']
   onAdvance: () => void
 }) {
   const [confirmed, setConfirmed] = useState(false)
   const { brief, resource } = quote
-  const research = useSourcedQuote(scope, quote)
+  const research = useSourcedQuote(scope, quote, !restored)
   const ready = confirmed && (!research.selection || research.eligible)
   return (
     <form
@@ -351,11 +380,17 @@ function QuoteSummary({ brief, resource }: Pick<InteractiveQuote, 'brief' | 'res
   )
 }
 
-function useSourcedQuote(scope: InteractiveReceiptScope, quote: InteractiveQuote) {
+function useSourcedSelection(scope: InteractiveReceiptScope) {
   const handoff = useProjectResearchHandoff()
   const candidate = handoff?.research
   const selection =
     SOURCED_B1 && candidate?.projectId === scope.projectId && candidate.account === scope.account ? candidate : null
+  return { selection, clear: () => handoff?.clearResearch() }
+}
+
+function useSourcedQuote(scope: InteractiveReceiptScope, quote: InteractiveQuote, automatic: boolean) {
+  const { selection, clear } = useSourcedSelection(scope)
+  const signedPilot = usePilot()?.grant?.kind === 'signed'
   const checked = useQuery({
     queryKey: [
       'sourced-b1-eligibility',
@@ -367,16 +402,18 @@ function useSourcedQuote(scope: InteractiveReceiptScope, quote: InteractiveQuote
     ],
     queryFn: ({ signal }) =>
       selection ? checkB1Research(scope, quote.resource.grantId, selection, signal) : Promise.resolve(false),
-    enabled: selection !== null,
+    enabled: automatic && selection !== null,
+    refetchOnWindowFocus: !signedPilot,
+    refetchOnReconnect: !signedPilot,
     gcTime: 0,
     retry: false,
   })
   return {
     selection,
     eligible: checked.isSuccess && !checked.isFetching && checked.data,
-    checking: checked.isFetching || checked.isPending,
+    checking: checked.isFetching || (automatic && checked.isPending),
     check: checked.refetch,
-    clear: () => handoff?.clearResearch(),
+    clear,
   }
 }
 
