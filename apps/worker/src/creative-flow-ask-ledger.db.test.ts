@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -18,7 +18,7 @@ import {
   parseConversationStarted,
   parseCreativeFlowLiveResourceView,
 } from '../../../packages/contracts/src/validate.ts'
-import { dispatchPrivateCreativeFlowAsk } from './creative-flow-ask-ledger.ts'
+import { ASK_DELIVERY_ROUTINE, dispatchPrivateCreativeFlowAsk } from './creative-flow-ask-ledger.ts'
 import { executePrivateAsk, type PrivateAskSenderSession } from './creative-flow-ask-private.ts'
 import { ASK_MODEL, ASK_ROUTE, ASK_URL, responsesBody, sha256 } from './creative-flow-ask-responses.ts'
 
@@ -131,6 +131,7 @@ async function approveEgress(
   writeRate: number | null,
 ) {
   const sourceId = randomUUID()
+  const approvalRef = randomUUID()
   await store.query(
     `INSERT INTO sophia.source_objects(project_id,id,owner_id,scope,sha256,mime,storage_key,byte_length,eligible,state)
       VALUES($1,$2,$3,'project',sophia.conversation_digest($4),'text/plain','fictional-finch/'||$2::uuid::text,octet_length($4),true,'ready')`,
@@ -144,9 +145,10 @@ async function approveEgress(
       SELECT p.id,o.id,s.id,s.sha256,s.eligibility_revision,p.audience_revision,o.draft_digest,$4,$5,16000,100000,10000,500000,$6
       FROM sophia.projects p JOIN sophia.creative_flow_operations o ON o.project_id=p.id
       JOIN sophia.source_objects s ON s.project_id=p.id WHERE (p.id,o.id,s.id)=($1,$2,$3)`,
-    [projectId, operationId, sourceId, randomUUID(), expiry(), writeRate],
+    [projectId, operationId, sourceId, approvalRef, expiry(), writeRate],
   )
   assert.equal(approval.rowCount, 1)
+  return approvalRef
 }
 
 async function fixtureSender(store: pg.Pool, databaseUrl: string) {
@@ -165,7 +167,7 @@ async function fixtureSender(store: pg.Pool, databaseUrl: string) {
   return { senderLogin, sender: createPool(url.href), senderUrl: url.href }
 }
 
-async function signedWork(t: TestContext, stageMicros = 4048) {
+async function signedWork(t: TestContext, stageMicros = 4048, loopback = false) {
   const db = await createTestDatabase(undefined, { assembler: false })
   const store = createPool(db.ownerUrl)
   const api = createPool(db.apiUrl)
@@ -182,18 +184,40 @@ async function signedWork(t: TestContext, stageMicros = 4048) {
     await store.end()
     await db.drop()
   })
+  const origin = loopback ? await app.listen({ host: '127.0.0.1', port: 0 }) : undefined
+  const request = async ({
+    url,
+    method = 'GET',
+    headers,
+    payload,
+  }: {
+    url: string
+    method?: 'GET' | 'PUT' | 'POST'
+    headers: Record<string, string>
+    payload?: object
+  }) => {
+    if (!origin) return app.inject({ url, method, headers, ...(payload ? { payload } : {}) })
+    const response = await fetch(origin + url, {
+      method,
+      headers: payload ? { ...headers, 'content-type': 'application/json' } : headers,
+      body: payload ? JSON.stringify(payload) : null,
+      redirect: 'error',
+    })
+    const body = await response.text()
+    return { statusCode: response.status, body, json: (): unknown => JSON.parse(body) }
+  }
 
   const actor = randomUUID()
   const { projectId } = await seedProject(db.ownerUrl, { title: 'Fictional Finch sender', admin: actor })
   const headers = { authorization: bearer(actor, secret) }
   const { payer, secretRef } = await enrollFixture(store, projectId, actor, stageMicros)
   const resources = `/api/v1/projects/${projectId}/creative-flow-live-resources`
-  const selection = await app.inject({ url: resources, headers })
+  const selection = await request({ url: resources, headers })
   assert.equal(selection.statusCode, 200)
-  const initial = parseCreativeFlowLiveResourceView(selection.json<unknown>())
+  const initial = parseCreativeFlowLiveResourceView(selection.json())
   assert.equal(initial.resources.find(({ resourceId }) => resourceId === payer.resourceId)?.capMicros, 4500)
   const change = (action: 'connect' | 'revoke', selectionRevision: string) =>
-    app.inject({
+    request({
       method: 'PUT',
       url: resources,
       headers,
@@ -201,18 +225,18 @@ async function signedWork(t: TestContext, stageMicros = 4048) {
     })
   const connected = await change('connect', initial.selectionRevision)
   assert.equal(connected.statusCode, 200)
-  const { selectionRevision } = parseCreativeFlowLiveResourceView(connected.json<unknown>())
-  const opened = await app.inject({
+  const { selectionRevision } = parseCreativeFlowLiveResourceView(connected.json())
+  const opened = await request({
     method: 'POST',
     url: `/api/v1/projects/${projectId}/conversations`,
     headers: { ...headers, 'idempotency-key': randomUUID() },
     payload: { title: 'Fictional Finch Work', text: 'Fictional Team discussion.', askSophia: false },
   })
   assert.equal(opened.statusCode, 202)
-  const { conversation } = parseConversationStarted(opened.json<unknown>())
-  const key = randomUUID()
+  const { conversation } = parseConversationStarted(opened.json())
+  const key = loopback ? `${randomUUID()} Finch` : randomUUID()
   const post = (signedHeaders: Record<string, string> = headers, requestKey = key) =>
-    app.inject({
+    request({
       method: 'POST',
       url: `/api/v1/conversations/${conversation.id}/creative-flow-live-ask`,
       headers: { ...signedHeaders, 'idempotency-key': requestKey },
@@ -221,7 +245,7 @@ async function signedWork(t: TestContext, stageMicros = 4048) {
   assert.equal((await post({ authorization: bearer(randomUUID(), secret) })).statusCode, 403)
   const admitted = await post()
   assert.equal(admitted.statusCode, 202, admitted.body)
-  const sent = parseConversationMessageSent(admitted.json<unknown>())
+  const sent = parseConversationMessageSent(admitted.json())
   assert.equal(sent.reply?.state, 'running')
   const { rows } = await store.query<{ id: string }>(
     'SELECT id FROM sophia.creative_flow_operations WHERE (project_id,request_key)=($1,$2)',
@@ -231,12 +255,15 @@ async function signedWork(t: TestContext, stageMicros = 4048) {
   assert.ok(operationId)
   return {
     address: { projectId, operationId },
+    actorId: actor,
+    conversationId: conversation.id,
     store,
     api,
     worker,
     sender,
     senderLogin,
     senderUrl,
+    key,
     payer,
     secretRef,
     sent,
@@ -245,9 +272,9 @@ async function signedWork(t: TestContext, stageMicros = 4048) {
     newAsk: () => post(headers, randomUUID()),
     revoke: () => change('revoke', selectionRevision),
     messages: async () => {
-      const reading = await app.inject({ url: `/api/v1/conversations/${conversation.id}/messages`, headers })
+      const reading = await request({ url: `/api/v1/conversations/${conversation.id}/messages`, headers })
       assert.equal(reading.statusCode, 200)
-      return parseConversationMessagePage(reading.json<unknown>()).messages
+      return parseConversationMessagePage(reading.json()).messages
     },
   }
 }
@@ -354,7 +381,7 @@ function mockSender(t: TestContext, f: SignedWork, responseUsage: unknown = usag
 async function assertReplay(f: SignedWork) {
   const replay = await f.post()
   assert.equal(replay.statusCode, 202)
-  const replayed = parseConversationMessageSent(replay.json<unknown>())
+  const replayed = parseConversationMessageSent(replay.json())
   assert.equal(replayed.message.id, f.sent.message.id)
   assert.equal(replayed.reply?.id, f.sent.reply?.id)
 }
@@ -724,6 +751,240 @@ test(
   },
 )
 
+async function queuedAskLauncher(
+  t: TestContext,
+  f: SignedWork,
+  approvalRef: string,
+  providerOutcome: 'published' | 'ambiguous',
+) {
+  const dir = await mkdtemp(join(tmpdir(), 'finch-ask-launch-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const file = join(dir, 'bootstrap.mjs')
+  const eventsFile = join(dir, 'events')
+  await writeFile(eventsFile, '', { mode: 0o600 })
+  const [deliveryId, redeliveryId, wrongReplyId, lostDeliveryId, excessGrantDelivery] = [
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+  ]
+  const lease = { ...leaseFixture(f, new AbortController().signal), stop: undefined }
+  const replyId = f.sent.reply?.id
+  assert.ok(replyId)
+  const delivery = {
+    projectId: f.address.projectId,
+    actorId: f.actorId,
+    conversationId: f.conversationId,
+    replyId,
+    requestKey: f.key,
+    approvalRef,
+    executorArtifactDigest,
+  }
+  await writeFile(
+    file,
+    `
+    import assert from 'node:assert/strict'
+    import { appendFileSync, writeFileSync } from 'node:fs'
+    import { join } from 'node:path'
+    import { createPool } from ${JSON.stringify(import.meta.resolve('@sophia/persistence'))}
+    const lease = { ...${JSON.stringify(lease)}, stop: new AbortController().signal }
+    const event = (name) => appendFileSync(${JSON.stringify(eventsFile)}, name + '\\n')
+    const deliveries = ${JSON.stringify([deliveryId, redeliveryId, wrongReplyId, lostDeliveryId, excessGrantDelivery])}
+    export function takePrivateAskDelivery(deliveryId, stop) {
+      stop.throwIfAborted()
+      if (!deliveries.includes(deliveryId)) return null
+      try {
+        writeFileSync(join(${JSON.stringify(dir)}, deliveryId), '', { flag: 'wx', mode: 0o600 })
+      } catch (error) {
+        if (error.code === 'EEXIST') return null
+        throw error
+      }
+      if (deliveryId === ${JSON.stringify(lostDeliveryId)}) throw new Error('fictional delivery response was lost')
+      const delivery = ${JSON.stringify(delivery)}
+      if (deliveryId === ${JSON.stringify(wrongReplyId)}) delivery.replyId = deliveryId
+      return {
+        delivery: { ...delivery, deliveryId },
+        pool: createPool(process.env.FINCH_FIXTURE_SENDER_DATABASE),
+        senderLogin: ${JSON.stringify(f.senderLogin)},
+      }
+    }
+    export function openPrivateAskLease(deliveryId, operationId, stop) {
+      stop.throwIfAborted()
+      assert.equal(deliveryId, ${JSON.stringify(deliveryId)})
+      assert.equal(operationId, lease.operationId)
+      event('lease')
+      return {
+        lease,
+        vault: { name: lease.vaultSource, read: (request, control) => {
+          control.signal.throwIfAborted()
+          assert.equal(request.leaseId, lease.id)
+          assert.equal(request.operationId, operationId)
+          assert.equal(request.secretRef, lease.secretRef)
+          event('vault')
+          return Promise.resolve({ ...request, sourceName: lease.vaultSource, apiKey: ${JSON.stringify(fixtureKey)} })
+        } },
+        transport: (url, init) => {
+          assert.equal(url, lease.url)
+          assert.equal(init.redirect, 'error')
+          assert.equal(init.method, 'POST')
+          assert.equal(init.body, ${JSON.stringify(responsesBody(question, source))})
+          assert.equal(new Headers(init.headers).get('Authorization'), ${JSON.stringify('Bearer ' + fixtureKey)})
+          event('provider')
+          if (${JSON.stringify(providerOutcome)} === 'ambiguous') throw new Error('fictional provider response was lost')
+          return Promise.resolve(Response.json(${JSON.stringify(providerReply())}))
+        },
+      }
+    }
+  `,
+    { mode: 0o600 },
+  )
+  const launch = (id: string) =>
+    new Promise<{ exit: number; receipt: unknown }>((resolve, reject) => {
+      execFile(
+        process.execPath,
+        ['apps/worker/src/creative-flow-ask-launch.ts', file, id],
+        { timeout: 25_000, env: { FINCH_FIXTURE_SENDER_DATABASE: f.senderUrl } },
+        (error, stdout) => {
+          if (error && typeof error.code !== 'number')
+            return reject(new Error('Ask launcher process failed', { cause: error }))
+          try {
+            const receipt: unknown = JSON.parse(stdout)
+            resolve({ exit: Number(error?.code ?? 0), receipt })
+          } catch (parseError) {
+            reject(new Error('Ask launcher receipt was invalid', { cause: parseError }))
+          }
+        },
+      )
+    })
+  return {
+    launch,
+    delivery,
+    deliveryId,
+    redeliveryId,
+    wrongReplyId,
+    lostDeliveryId,
+    excessGrantDelivery,
+    events: () => readFile(eventsFile, 'utf8'),
+  }
+}
+
+for (const providerOutcome of ['published', 'ambiguous'] as const) {
+  test(
+    `signed loopback Work Ask through the operator delivery launcher stays single-send (${providerOutcome})`,
+    { timeout: 60_000 },
+    async (t) => {
+      const f = await signedWork(t, 4048, true)
+      const approvalRef = await f.approve()
+      const { launch, delivery, deliveryId, redeliveryId, wrongReplyId, lostDeliveryId, excessGrantDelivery, events } =
+        await queuedAskLauncher(t, f, approvalRef, providerOutcome)
+      const { operationId } = f.address
+      const sql = 'SELECT sophia.resolve_creative_flow_ask_delivery($1,$2,$3,$4,$5,$6,$7) AS id'
+      const params = [
+        delivery.projectId,
+        delivery.actorId,
+        delivery.conversationId,
+        delivery.replyId,
+        delivery.requestKey,
+        delivery.approvalRef,
+        delivery.executorArtifactDigest,
+      ]
+      for (const pool of [f.api, f.worker, f.sender]) await assert.rejects(pool.query(sql, params), { code: '42501' })
+      await f.store.query(`GRANT EXECUTE ON FUNCTION ${ASK_DELIVERY_ROUTINE} TO ${f.senderLogin}`)
+      for (const pool of [f.api, f.worker]) await assert.rejects(pool.query(sql, params), { code: '42501' })
+      assert.equal((await f.sender.query<{ id: string | null }>(sql, params)).rows[0]?.id, operationId)
+      for (const [position, substitute] of [
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        sha256('wrong executor'),
+      ].entries()) {
+        const changed = params.with(position, substitute)
+        assert.equal((await f.sender.query<{ id: string | null }>(sql, changed)).rows[0]?.id, null)
+      }
+      const actorSession = await f.sender.connect()
+      try {
+        await actorSession.query('BEGIN')
+        await actorSession.query("SELECT set_config('sophia.actor_id',$1,true)", [f.actorId])
+        await assert.rejects(actorSession.query(sql, params), { code: '42501' })
+      } finally {
+        await actorSession.query('ROLLBACK')
+        actorSession.release()
+      }
+      const absent = randomUUID()
+      assert.deepEqual(await launch(absent), {
+        exit: 2,
+        receipt: { state: 'blocked', reason: 'delivery_unavailable', deliveryId: absent },
+      })
+      assert.deepEqual(await launch(lostDeliveryId), {
+        exit: 3,
+        receipt: { state: 'held', reason: 'delivery_unconfirmed', deliveryId: lostDeliveryId },
+      })
+      assert.equal(await events(), '')
+      assert.deepEqual(await launch(wrongReplyId), {
+        exit: 2,
+        receipt: { state: 'blocked', reason: 'delivery_unavailable', deliveryId: wrongReplyId },
+      })
+      assert.equal(await events(), '')
+      assert.equal(await accounting(f), undefined)
+
+      await f.store.query(`GRANT EXECUTE ON FUNCTION sophia.actor_id() TO ${f.senderLogin}`)
+      try {
+        assert.deepEqual(await launch(excessGrantDelivery), {
+          exit: 3,
+          receipt: { state: 'held', reason: 'delivery_unconfirmed', deliveryId: excessGrantDelivery },
+        })
+      } finally {
+        await f.store.query(`REVOKE EXECUTE ON FUNCTION sophia.actor_id() FROM ${f.senderLogin} RESTRICT`)
+      }
+      assert.equal(await events(), '')
+      assert.equal(await accounting(f), undefined)
+
+      const first = await launch(deliveryId)
+      // Recover exclusively through the original signed request key and a new signed read of its thread.
+      await assertReplay(f)
+      const messages = await f.messages()
+      assert.equal(messages.filter(({ id }) => id === f.sent.message.id).length, 1)
+      const published = providerOutcome === 'published'
+      assert.deepEqual(
+        messages.filter(({ author }) => author === 'sophia').map(({ text }) => text),
+        published ? [answer] : [],
+      )
+      assert.deepEqual(await launch(deliveryId), {
+        exit: 2,
+        receipt: { state: 'blocked', reason: 'delivery_unavailable', deliveryId },
+      })
+      assert.deepEqual(await launch(redeliveryId), {
+        exit: 2,
+        receipt: { state: 'blocked', reason: 'delivery_unavailable', deliveryId: redeliveryId },
+      })
+      assert.deepEqual(
+        first,
+        published
+          ? { exit: 0, receipt: { operationId, state: 'settled', disposition: 'published', requestSha256 } }
+          : { exit: 3, receipt: { operationId, state: 'uncertain', requestSha256 } },
+      )
+      assert.equal(await events(), 'lease\nvault\nprovider\n')
+      assert.partialDeepStrictEqual(
+        await accounting(f),
+        published
+          ? {
+              authorized: true,
+              result: 'published',
+              state: 'settled',
+              response_id: 'resp_finch_fixture',
+              committed: '604',
+            }
+          : { authorized: true, result: 'uncertain', state: 'uncertain', response_id: null, committed: '4048' },
+      )
+      assert.deepEqual(await f.messages(), messages)
+    },
+  )
+}
+
 for (const mode of ['legacy three-rate approval', 'under-reserved at the old rate'] as const) {
   test(`metered Ask holds ${mode} before vault access`, { timeout: 60_000 }, async (t) => {
     const f = await signedWork(t, mode === 'legacy three-rate approval' ? 4048 : 3648)
@@ -738,3 +999,23 @@ for (const mode of ['legacy three-rate approval', 'under-reserved at the old rat
     assert.equal(transport.mock.callCount(), 0)
   })
 }
+
+test(
+  'signed revocation holds queued operator delivery before lease or vault access',
+  { timeout: 60_000 },
+  async (t) => {
+    const f = await signedWork(t, 4048, true)
+    const approvalRef = await f.approve()
+    await f.store.query(`GRANT EXECUTE ON FUNCTION ${ASK_DELIVERY_ROUTINE} TO ${f.senderLogin}`)
+    const { launch, deliveryId, events } = await queuedAskLauncher(t, f, approvalRef, 'published')
+    assert.equal((await f.revoke()).statusCode, 200)
+    assert.deepEqual(await launch(deliveryId), {
+      exit: 2,
+      receipt: { state: 'blocked', reason: 'delivery_unavailable', deliveryId },
+    })
+    assert.equal(await events(), '')
+    await assertReplay(f)
+    assert.equal(await accounting(f), undefined)
+    assert.equal((await f.messages()).filter(({ author }) => author === 'sophia').length, 0)
+  },
+)
