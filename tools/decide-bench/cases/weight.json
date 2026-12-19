@@ -1,0 +1,852 @@
+[
+  {
+    "id": "weight-001",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 8,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-002",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 4,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-003",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 3,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": true
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-004",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "A small change reads well as a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-005",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "A small change reads well as a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-006",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "On a phone with other cards waiting, small is kinder.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-007",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 5,
+      "firstVersion": true,
+      "beside": 1,
+      "phone": true
+    },
+    "label": {
+      "value": "media",
+      "reason": "A first version is worth seeing at once.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-008",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 3,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-009",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": false,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "There is no preview to show large.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-010",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": false,
+      "changedElements": 5,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "There is no preview to show large.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-011",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": false,
+      "changedElements": 2,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "There is no preview to show large.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-012",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "A small change reads well as a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-013",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 6,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-014",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": false,
+      "changedElements": 8,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "There is no preview to show large.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-015",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "A small change reads well as a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-016",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "Four other cards are on screen: a large card would crowd them.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-017",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "On a phone with other cards waiting, small is kinder.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-018",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 2,
+      "firstVersion": true,
+      "beside": 3,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "A first version is worth seeing at once.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-019",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 3,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "Four other cards are on screen: a large card would crowd them.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-020",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "A small change reads well as a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-021",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": false,
+      "changedElements": 4,
+      "firstVersion": true,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "There is no preview to show large.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-022",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": false,
+      "changedElements": 4,
+      "firstVersion": true,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "There is no preview to show large.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-023",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 5,
+      "firstVersion": false,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-024",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 3,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": true
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-025",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 6,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-026",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": true,
+      "beside": 1,
+      "phone": true
+    },
+    "label": {
+      "value": "media",
+      "reason": "A first version is worth seeing at once.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-027",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 2,
+      "firstVersion": true,
+      "beside": 4,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "Four other cards are on screen: a large card would crowd them.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-028",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": false,
+      "changedElements": 3,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "There is no preview to show large.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-029",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "A small change reads well as a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-030",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "On a phone with other cards waiting, small is kinder.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-031",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": false,
+      "changedElements": 7,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "There is no preview to show large.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-032",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 5,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "Four other cards are on screen: a large card would crowd them.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-033",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 7,
+      "firstVersion": true,
+      "beside": 3,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "A first version is worth seeing at once.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-034",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": false,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 1,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "There is no preview to show large.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-035",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 4,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-036",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "On a phone with other cards waiting, small is kinder.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-037",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 0,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "On a phone with other cards waiting, small is kinder.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-038",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 4,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-039",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 2,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "Four other cards are on screen: a large card would crowd them.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-040",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 4,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": true
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-041",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 6,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "Four other cards are on screen: a large card would crowd them.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-042",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 7,
+      "firstVersion": false,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-043",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 5,
+      "firstVersion": false,
+      "beside": 2,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-044",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "Four other cards are on screen: a large card would crowd them.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-045",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 6,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-046",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 3,
+      "firstVersion": false,
+      "beside": 1,
+      "phone": false
+    },
+    "label": {
+      "value": "media",
+      "reason": "Enough changed that the picture says more than a sentence.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-047",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": false,
+      "changedElements": 7,
+      "firstVersion": false,
+      "beside": 0,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "There is no preview to show large.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-048",
+    "use": "weight",
+    "heldOut": true,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 3,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": true
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "Four other cards are on screen: a large card would crowd them.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-049",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 5,
+      "firstVersion": false,
+      "beside": 4,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "Four other cards are on screen: a large card would crowd them.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "weight-050",
+    "use": "weight",
+    "heldOut": false,
+    "input": {
+      "hasPreview": true,
+      "changedElements": 1,
+      "firstVersion": false,
+      "beside": 3,
+      "phone": false
+    },
+    "label": {
+      "value": "sentence",
+      "reason": "A small change reads well as a sentence.",
+      "status": "draft"
+    }
+  }
+]

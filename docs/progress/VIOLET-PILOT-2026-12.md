@@ -19,8 +19,8 @@ Roster for this mission only: one coordinator on Fable 5.2 in the project thread
 | VP-06 Home on live needs | approved 2026-12-17 | 2 | simulated | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-06-attempt-1.md), [attempt 2](../handoffs/VP-06-attempt-2.md) |
 | VP-07 Room entry | approved 2026-12-18 | 1 | simulated | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-07-attempt-1.md) |
 | VP-08 Studio loop | approved 2026-12-18 | 1 | simulated | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-08-attempt-1.md) |
-| VP-09 Approval and Build report | in review | 1 | simulated | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-09-attempt-1.md) |
-| VP-10 Decision benchmark | not_started | | | | |
+| VP-09 Approval and Build report | approved 2026-12-19 | 1 | simulated | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-09-attempt-1.md) |
+| VP-10 Decision benchmark | in progress: harness and draft cases built, rules-only run; labels await correction, paid adapters await a key and a ceiling | 1 | the benchmark's own (rules only) | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-10-attempt-1.md) |
 | VP-11 Task sessions, verdict and cleanup | not_started | | | | |
 
 ## Decisions
@@ -36,10 +36,12 @@ Roster for this mission only: one coordinator on Fable 5.2 in the project thread
 | 2026-12-17 | The agent definitions in `.claude/agents/` are the ones in force and now differ from the sealed copies in the pack's `claude/agents/`: a builder may add the dependencies its brief names from 03 section 6 and may embed the modules 03 section 4 allows; the tester runs `e2e/next-*.spec.ts` with the command in its brief until VP-06 adds `playwright.next.config.ts`; the scout has no shell; the reviewer's read-only rule is an instruction, not an enforced limit. This also supersedes 05 section 3's "needs a dependency" stop for dependencies a brief names | Coordinator, after the 17 December review | review comments on pull request 651 |
 | 2026-12-17 | The catalog is built on `@sophia/ui`, not Astryx (VP-02). The spike page weighed 239 KB of script and 155 KB of CSS on `@sophia/ui` against 1,048 KB and 481 KB on Astryx 0.7.27; lines written were 876 against 657. In the blind comparison two judges preferred the `@sophia/ui` result on all three prompts (67 and 64 of 75 against 43 and 48); the draw put it on the same side each time. Borrowed from Astryx: its motion and reduced-motion specs and agent-readable component docs. Nothing from the spike merges | Davide | decision card, 17 December |
 | 2026-12-18 | The size stop rule of the charter (01, «Stop rules») is raised from 12,000 to 16,000 lines of `apps/studio/src/next/` excluding tests and stories. The folder stood at 13,428 when VP-09 was due to start; the excess is work asked for after the charter (live mode, the richer Home). The sealed charter file is left as installed; this row is the rule in force | Davide | decision card, 18 December |
+| 2026-12-19 | Approval and Build report (VP-09) is approved with "Who builds it" shown. A low or spent subscription quota warns before the handoff and never blocks it | Davide | decision card, 19 December |
 
 ## Open, needing Davide
 
-- The OpenAI key source and a spend ceiling, before any paid call in VP-10.
+- The OpenAI key, an Anthropic key for Haiku 5.5, a spend ceiling and the day's list price for OpenAI Decisions, before any paid call in VP-10 (how: `tools/decide-bench/README.md`).
+- The 200 draft labels of the decision benchmark corrected (sheet `labels-to-correct.csv`), and 60 of them labelled again a week later.
 - Which `VITE_SOPHIA_*` flags the deployed Studio serves, so "live" can be claimed honestly for Home (binding map, "Served").
 - The six baseline tasks timed once on today's Studio (pack 07 §2), any time before the week-two checkpoint.
 

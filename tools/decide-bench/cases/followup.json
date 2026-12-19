@@ -1,0 +1,902 @@
+[
+  {
+    "id": "followup-001",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 1,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 138,
+      "quotaLeft": 95
+    },
+    "label": {
+      "value": false,
+      "reason": "Comments on this version are still open.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-002",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 221,
+      "quotaLeft": 86
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-003",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 84,
+      "quotaLeft": 87
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-004",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": false,
+      "minutesSince": 283,
+      "quotaLeft": 25
+    },
+    "label": {
+      "value": false,
+      "reason": "Someone else approved it; the offer is theirs.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-005",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 86,
+      "quotaLeft": 1
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-006",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": true,
+      "openPins": 4,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 61,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": false,
+      "reason": "Comments on this version are still open.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-007",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 301,
+      "quotaLeft": 52
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-008",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 187,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-009",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": false,
+      "openPins": 5,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 207,
+      "quotaLeft": 100
+    },
+    "label": {
+      "value": false,
+      "reason": "A newer version exists than the one approved.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-010",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 2,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 110,
+      "quotaLeft": 27
+    },
+    "label": {
+      "value": false,
+      "reason": "Comments on this version are still open.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-011",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 4,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 303,
+      "quotaLeft": 8
+    },
+    "label": {
+      "value": false,
+      "reason": "Comments on this version are still open.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-012",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": true,
+      "openPins": 5,
+      "buildRunning": false,
+      "mine": false,
+      "minutesSince": 40,
+      "quotaLeft": 16
+    },
+    "label": {
+      "value": false,
+      "reason": "Comments on this version are still open.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-013",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 64,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-014",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 124,
+      "quotaLeft": 79
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-015",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": false,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 146,
+      "quotaLeft": 100
+    },
+    "label": {
+      "value": false,
+      "reason": "A newer version exists than the one approved.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-016",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": false,
+      "minutesSince": 42,
+      "quotaLeft": 66
+    },
+    "label": {
+      "value": false,
+      "reason": "Someone else approved it; the offer is theirs.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-017",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": false,
+      "minutesSince": 86,
+      "quotaLeft": 27
+    },
+    "label": {
+      "value": false,
+      "reason": "Someone else approved it; the offer is theirs.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-018",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 305,
+      "quotaLeft": 2
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-019",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 4,
+      "buildRunning": false,
+      "mine": false,
+      "minutesSince": 207,
+      "quotaLeft": 17
+    },
+    "label": {
+      "value": false,
+      "reason": "Comments on this version are still open.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-020",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 276,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-021",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 233,
+      "quotaLeft": 64
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-022",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 348,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-023",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 220,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-024",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": false,
+      "minutesSince": 5,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": false,
+      "reason": "Someone else approved it; the offer is theirs.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-025",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": false,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 79,
+      "quotaLeft": 45
+    },
+    "label": {
+      "value": false,
+      "reason": "A newer version exists than the one approved.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-026",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": true,
+      "mine": true,
+      "minutesSince": 65,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": false,
+      "reason": "A Build is already running.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-027",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": false,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 239,
+      "quotaLeft": 93
+    },
+    "label": {
+      "value": false,
+      "reason": "A newer version exists than the one approved.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-028",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 136,
+      "quotaLeft": 86
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-029",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 2,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 35,
+      "quotaLeft": 82
+    },
+    "label": {
+      "value": false,
+      "reason": "Comments on this version are still open.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-030",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": true,
+      "mine": true,
+      "minutesSince": 15,
+      "quotaLeft": 40
+    },
+    "label": {
+      "value": false,
+      "reason": "A Build is already running.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-031",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 3,
+      "buildRunning": false,
+      "mine": false,
+      "minutesSince": 119,
+      "quotaLeft": 28
+    },
+    "label": {
+      "value": false,
+      "reason": "Comments on this version are still open.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-032",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 1,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 252,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": false,
+      "reason": "Comments on this version are still open.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-033",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": true,
+      "openPins": 2,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 260,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": false,
+      "reason": "Comments on this version are still open.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-034",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 296,
+      "quotaLeft": 47
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-035",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 3678,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": false,
+      "reason": "The approval is more than a day old.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-036",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": true,
+      "openPins": 2,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 245,
+      "quotaLeft": 87
+    },
+    "label": {
+      "value": false,
+      "reason": "Comments on this version are still open.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-037",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 308,
+      "quotaLeft": 27
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-038",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 4,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 279,
+      "quotaLeft": 62
+    },
+    "label": {
+      "value": false,
+      "reason": "Comments on this version are still open.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-039",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 122,
+      "quotaLeft": 15
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-040",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 226,
+      "quotaLeft": 72
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-041",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": false,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 80,
+      "quotaLeft": 27
+    },
+    "label": {
+      "value": false,
+      "reason": "A newer version exists than the one approved.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-042",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": true,
+      "mine": true,
+      "minutesSince": 50,
+      "quotaLeft": 90
+    },
+    "label": {
+      "value": false,
+      "reason": "A Build is already running.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-043",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": true,
+      "mine": true,
+      "minutesSince": 142,
+      "quotaLeft": 18
+    },
+    "label": {
+      "value": false,
+      "reason": "A Build is already running.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-044",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 198,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-045",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 189,
+      "quotaLeft": 41
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-046",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": false,
+      "minutesSince": 118,
+      "quotaLeft": 40
+    },
+    "label": {
+      "value": false,
+      "reason": "Someone else approved it; the offer is theirs.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-047",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 4,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 58,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": false,
+      "reason": "Comments on this version are still open.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-048",
+    "use": "followup",
+    "heldOut": true,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 278,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-049",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": false,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 123,
+      "quotaLeft": 70
+    },
+    "label": {
+      "value": false,
+      "reason": "A newer version exists than the one approved.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "followup-050",
+    "use": "followup",
+    "heldOut": false,
+    "input": {
+      "latest": true,
+      "openPins": 0,
+      "buildRunning": false,
+      "mine": true,
+      "minutesSince": 250,
+      "quotaLeft": null
+    },
+    "label": {
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
+      "status": "draft"
+    }
+  }
+]

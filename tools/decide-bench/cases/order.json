@@ -1,0 +1,7459 @@
+[
+  {
+    "id": "order-001",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 152,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 87,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "guest:3",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 230,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "reply:4",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 247,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "build-stage:5",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 262,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 4
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:1", "mention:2", "build-stage:5", "reply:4"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-002",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 329,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 216,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "room-live:3",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 345,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 6
+        },
+        {
+          "id": "reply:4",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 13,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        }
+      ]
+    },
+    "label": {
+      "value": ["build-stage:2", "reply:4", "room-live:3"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-003",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 234,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 208,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 5
+        },
+        {
+          "id": "mention:3",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 124,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 12
+        },
+        {
+          "id": "guest:4",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 26,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        }
+      ]
+    },
+    "label": {
+      "value": ["build-stage:2", "reply:1", "mention:3"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-004",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 129,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 40,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "mention:3",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 81,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "mention:4",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 332,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 4
+        },
+        {
+          "id": "reply:5",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 314,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 12
+        }
+      ]
+    },
+    "label": {
+      "value": ["mention:3", "reply:1", "mention:4", "reply:5"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-005",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 313,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 14,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 354,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:1", "reply:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-006",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 193,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 12
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 358,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "approval-wanted:3",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 142,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "version-ready:4",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 338,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 0
+        },
+        {
+          "id": "guest:5",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 67,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        }
+      ]
+    },
+    "label": {
+      "value": ["guest:5", "version-ready:2", "version-ready:4", "reply:1"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-007",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 101,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 296,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "room-live:3",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 346,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "reply:4",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 215,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "guest:5",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 225,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "build-stage:6",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 166,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:1", "version-ready:2", "build-stage:6", "reply:4"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-008",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 272,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 7
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 346,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 286,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "permission:4",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 320,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        }
+      ]
+    },
+    "label": {
+      "value": ["mention:2", "build-stage:1", "reply:3"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-009",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 271,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 16,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 204,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 3
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 259,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:1", "mention:2", "room-live:4"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-010",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 88,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 134,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 326,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "approval-wanted:4",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 350,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "approval-wanted:5",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 312,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:5", "build-stage:2", "mention:1", "reply:3"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-011",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 158,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 306,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "room-live:3",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 184,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        }
+      ]
+    },
+    "label": {
+      "value": ["mention:2", "room-live:3"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-012",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 316,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 182,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "approval-wanted:3",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 264,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 182,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:1", "build-stage:2", "room-live:4"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-013",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 312,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 193,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 12
+        },
+        {
+          "id": "version-ready:3",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 181,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "decision:4",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 202,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "build-stage:5",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 272,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 8
+        },
+        {
+          "id": "room-live:6",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 347,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 1
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:3", "build-stage:5", "reply:1", "mention:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-014",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 44,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 257,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 6
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 340,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "decision:4",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 16,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        }
+      ]
+    },
+    "label": {
+      "value": ["permission:3", "version-ready:1", "version-ready:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-015",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 24,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 65,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 41,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "decision:4",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 171,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 3
+        },
+        {
+          "id": "permission:5",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 307,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "permission:6",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 113,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 8
+        }
+      ]
+    },
+    "label": {
+      "value": ["permission:3", "permission:5", "permission:6", "version-ready:1"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-016",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 71,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 238,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "version-ready:3",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 197,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        }
+      ]
+    },
+    "label": {
+      "value": ["reply:1", "reply:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-017",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 298,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 2
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 6,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "approval-wanted:3",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 75,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "mention:4",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 111,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "version-ready:5",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 266,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 12
+        }
+      ]
+    },
+    "label": {
+      "value": ["build-stage:2", "version-ready:5", "mention:4", "mention:1"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-018",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 112,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 11
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 135,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "version-ready:3",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 209,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "decision:4",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 29,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:3", "mention:2", "reply:1"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-019",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 260,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 112,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 86,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "build-stage:4",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 219,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        }
+      ]
+    },
+    "label": {
+      "value": ["reply:1", "reply:2", "reply:3"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-020",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 209,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 312,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "build-stage:3",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 103,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        }
+      ]
+    },
+    "label": {
+      "value": ["reply:1", "reply:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-021",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": 201,
+          "waitingMin": 171,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 129,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 4
+        },
+        {
+          "id": "decision:3",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 274,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 234,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "approval-wanted:5",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 284,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        }
+      ]
+    },
+    "label": {
+      "value": ["decision:3", "reply:1", "reply:2", "room-live:4"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-022",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": 459,
+          "waitingMin": 36,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 11
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 350,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "guest:3",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 26,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "version-ready:4",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 64,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "room-live:5",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 96,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:4", "reply:1", "mention:2", "room-live:5"],
+      "reason": "reply:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-023",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": 1069,
+          "waitingMin": 106,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 64,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 7,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "build-stage:4",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 120,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "room-live:5",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 119,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "build-stage:6",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 7,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "build-stage:7",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 207,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "reply:8",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 301,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "guest:9",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 115,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        }
+      ]
+    },
+    "label": {
+      "value": ["reply:1", "build-stage:4", "build-stage:6", "build-stage:7"],
+      "reason": "reply:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-024",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": 552,
+          "waitingMin": 214,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 74,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "build-stage:3",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 348,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "version-ready:4",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 222,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "version-ready:5",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 189,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "mention:6",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 108,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:4", "version-ready:5", "build-stage:2", "build-stage:3"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-025",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": 1024,
+          "waitingMin": 23,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 248,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "version-ready:3",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 349,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "build-stage:4",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 69,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "mention:5",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 100,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "guest:6",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 178,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "mention:7",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 50,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "mention:8",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 77,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "build-stage:9",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 321,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 10
+        }
+      ]
+    },
+    "label": {
+      "value": ["build-stage:1", "version-ready:2", "version-ready:3", "build-stage:4"],
+      "reason": "build-stage:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-026",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": 325,
+          "waitingMin": 70,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 315,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 87,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "permission:4",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 236,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "room-live:5",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 287,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        }
+      ]
+    },
+    "label": {
+      "value": ["build-stage:1", "reply:2", "reply:3", "room-live:5"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-027",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": 857,
+          "waitingMin": 38,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 149,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 230,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "version-ready:4",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 135,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "guest:5",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 19,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        }
+      ]
+    },
+    "label": {
+      "value": ["mention:1", "version-ready:4", "reply:2", "reply:3"],
+      "reason": "mention:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-028",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": 967,
+          "waitingMin": 6,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 10
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 140,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "room-live:3",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 192,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "build-stage:4",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 273,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "permission:5",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 165,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        }
+      ]
+    },
+    "label": {
+      "value": ["mention:1", "build-stage:4", "mention:2", "room-live:3"],
+      "reason": "mention:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-029",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": 262,
+          "waitingMin": 186,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 261,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "guest:3",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 360,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "guest:4",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 187,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "permission:5",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 325,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 12
+        },
+        {
+          "id": "mention:6",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 181,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "permission:7",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 130,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "version-ready:8",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 127,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        }
+      ]
+    },
+    "label": {
+      "value": ["build-stage:1", "permission:7", "guest:3", "guest:4"],
+      "reason": "build-stage:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-030",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": 556,
+          "waitingMin": 120,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 354,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 233,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "decision:4",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 64,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "guest:5",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 295,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "version-ready:6",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 293,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        }
+      ]
+    },
+    "label": {
+      "value": ["permission:3", "guest:5", "reply:1", "version-ready:2"],
+      "reason": "reply:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-031",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": 1200,
+          "waitingMin": 298,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 182,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 161,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 151,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "mention:5",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 42,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        }
+      ]
+    },
+    "label": {
+      "value": ["reply:1", "mention:5", "reply:3", "room-live:4"],
+      "reason": "reply:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-032",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": 271,
+          "waitingMin": 320,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 2
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 289,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "approval-wanted:3",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 192,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "guest:4",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 200,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "approval-wanted:5",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 333,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "approval-wanted:6",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 309,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "permission:7",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 28,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "guest:8",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 131,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "decision:9",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 160,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:5", "approval-wanted:6", "decision:9", "permission:7"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-033",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": 307,
+          "waitingMin": 321,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 209,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 185,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "reply:4",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 276,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "build-stage:5",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 171,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "decision:6",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 219,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "version-ready:7",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 247,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "build-stage:8",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 142,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 2
+        },
+        {
+          "id": "reply:9",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 311,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        }
+      ]
+    },
+    "label": {
+      "value": ["reply:1", "version-ready:7", "build-stage:5", "build-stage:8"],
+      "reason": "reply:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-034",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": 639,
+          "waitingMin": 13,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 4
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 99,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 11
+        },
+        {
+          "id": "decision:3",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 263,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 13
+        },
+        {
+          "id": "permission:4",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 321,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "guest:5",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 113,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 3
+        },
+        {
+          "id": "approval-wanted:6",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 35,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 0
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:1", "permission:4", "decision:3", "guest:5"],
+      "reason": "version-ready:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-035",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": 957,
+          "waitingMin": 116,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 330,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 30,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 9
+        },
+        {
+          "id": "guest:4",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 211,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 5
+        },
+        {
+          "id": "reply:5",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 334,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "approval-wanted:6",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 39,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "reply:7",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 58,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        }
+      ]
+    },
+    "label": {
+      "value": ["mention:1", "permission:3", "guest:4", "reply:2"],
+      "reason": "mention:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-036",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": 1030,
+          "waitingMin": 213,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 42,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "decision:3",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 330,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 7
+        },
+        {
+          "id": "version-ready:4",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 149,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 8
+        },
+        {
+          "id": "build-stage:5",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 57,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "decision:6",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 237,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        }
+      ]
+    },
+    "label": {
+      "value": ["decision:6", "build-stage:1", "build-stage:5", "version-ready:4"],
+      "reason": "build-stage:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-037",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": 688,
+          "waitingMin": 93,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 190,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "guest:3",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 118,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "permission:4",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 310,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "decision:5",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 159,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        }
+      ]
+    },
+    "label": {
+      "value": ["permission:4", "mention:1", "guest:3", "reply:2"],
+      "reason": "mention:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-038",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": 964,
+          "waitingMin": 186,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 5
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 93,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "decision:3",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 258,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "reply:4",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 139,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "decision:5",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 25,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "approval-wanted:6",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 291,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "build-stage:7",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 305,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 8
+        },
+        {
+          "id": "mention:8",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 35,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 15
+        },
+        {
+          "id": "decision:9",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 268,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 8
+        }
+      ]
+    },
+    "label": {
+      "value": ["decision:3", "decision:5", "decision:9", "reply:1"],
+      "reason": "reply:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-039",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": 312,
+          "waitingMin": 340,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 167,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 326,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "build-stage:4",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 359,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "room-live:5",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 149,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 3
+        },
+        {
+          "id": "build-stage:6",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 307,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "permission:7",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 75,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "approval-wanted:8",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 124,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 4
+        }
+      ]
+    },
+    "label": {
+      "value": ["build-stage:1", "permission:7", "build-stage:2", "build-stage:4"],
+      "reason": "build-stage:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-040",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": 1183,
+          "waitingMin": 8,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 139,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "mention:3",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 161,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "version-ready:4",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 97,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "version-ready:5",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 80,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "decision:6",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 346,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        }
+      ]
+    },
+    "label": {
+      "value": ["build-stage:1", "version-ready:4", "version-ready:5", "mention:2"],
+      "reason": "build-stage:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-041",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 10044,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 193,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 6
+        },
+        {
+          "id": "approval-wanted:3",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 159,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "approval-wanted:4",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 96,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "build-stage:5",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 138,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:4", "build-stage:1", "build-stage:5", "mention:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-042",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 14391,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 322,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "decision:3",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 43,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "decision:4",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 264,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 3
+        },
+        {
+          "id": "build-stage:5",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 238,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        }
+      ]
+    },
+    "label": {
+      "value": ["decision:4", "mention:1", "build-stage:2", "build-stage:5"],
+      "reason": "mention:1 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-043",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 6983,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 203,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 97,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "approval-wanted:4",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 360,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 13
+        },
+        {
+          "id": "room-live:5",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 323,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        }
+      ]
+    },
+    "label": {
+      "value": ["reply:1", "build-stage:2", "reply:3", "room-live:5"],
+      "reason": "reply:1 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-044",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 10274,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 13
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 330,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "approval-wanted:3",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 31,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "version-ready:4",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 124,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "mention:5",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 277,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 10
+        },
+        {
+          "id": "room-live:6",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 297,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "approval-wanted:7",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 83,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "version-ready:8",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 96,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:7", "version-ready:1", "version-ready:2", "version-ready:4"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-045",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 6921,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 1
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 31,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "guest:3",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 31,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "permission:4",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 279,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 3
+        },
+        {
+          "id": "mention:5",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 167,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "decision:6",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 185,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:1", "guest:3", "permission:4", "mention:5"],
+      "reason": "version-ready:1 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-046",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 14139,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 213,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "mention:3",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 85,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "decision:4",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 291,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "room-live:5",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 92,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "guest:6",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 335,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "room-live:7",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 187,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "mention:8",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 227,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 7
+        },
+        {
+          "id": "version-ready:9",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 70,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        }
+      ]
+    },
+    "label": {
+      "value": ["guest:6", "version-ready:9", "reply:1", "build-stage:2"],
+      "reason": "reply:1 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-047",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 7028,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 65,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 360,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "decision:4",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 102,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "mention:5",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 41,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 11
+        }
+      ]
+    },
+    "label": {
+      "value": ["permission:3", "build-stage:1", "reply:2", "mention:5"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-048",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 13831,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 307,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 176,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 7
+        },
+        {
+          "id": "version-ready:4",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 293,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "mention:5",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 351,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        }
+      ]
+    },
+    "label": {
+      "value": ["build-stage:1", "build-stage:2", "mention:5", "reply:3"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-049",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 4778,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 315,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 198,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "mention:4",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 48,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "permission:5",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 238,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "room-live:6",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 195,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "room-live:7",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 241,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "decision:8",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 336,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "permission:9",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 207,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        }
+      ]
+    },
+    "label": {
+      "value": ["permission:3", "permission:5", "permission:9", "mention:1"],
+      "reason": "mention:1 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-050",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 9296,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 6,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 353,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 7
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 320,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "permission:5",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 87,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:1", "version-ready:2", "reply:3", "room-live:4"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-051",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 9289,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 171,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "guest:3",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 182,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 92,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 9
+        },
+        {
+          "id": "approval-wanted:5",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 214,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "build-stage:6",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 107,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "approval-wanted:7",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 124,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:7", "version-ready:1", "guest:3", "version-ready:2"],
+      "reason": "version-ready:1 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-052",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 13301,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 13
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 233,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "decision:3",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 21,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "mention:4",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 261,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "permission:5",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 172,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "guest:6",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 268,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "room-live:7",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 338,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "reply:8",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 188,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        }
+      ]
+    },
+    "label": {
+      "value": ["permission:5", "guest:6", "reply:1", "mention:2"],
+      "reason": "reply:1 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-053",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 7234,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 284,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "build-stage:3",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 41,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 14
+        },
+        {
+          "id": "build-stage:4",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 258,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "reply:5",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 154,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "room-live:6",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 69,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 15
+        },
+        {
+          "id": "decision:7",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 183,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "version-ready:8",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 59,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:8", "reply:1", "build-stage:4", "mention:2"],
+      "reason": "reply:1 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-054",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 9315,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 3
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 248,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "decision:3",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 304,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 14
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 124,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 10
+        },
+        {
+          "id": "build-stage:5",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 162,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:1", "version-ready:2", "build-stage:5", "room-live:4"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-055",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 8649,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 52,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "build-stage:3",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 273,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 49,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "guest:5",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 117,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "permission:6",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 297,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "decision:7",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 162,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 8
+        },
+        {
+          "id": "build-stage:8",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 264,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:1", "permission:6", "guest:5", "version-ready:2"],
+      "reason": "version-ready:1 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-056",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 309,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 161
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 70,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "mention:3",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 173,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "approval-wanted:4",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 111,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "mention:5",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 193,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "guest:6",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 178,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "decision:7",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 58,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "build-stage:8",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 285,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        }
+      ]
+    },
+    "label": {
+      "value": ["decision:7", "guest:6", "build-stage:2", "build-stage:8"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-057",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 330,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 94
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 105,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 26,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "decision:4",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 138,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 6
+        },
+        {
+          "id": "version-ready:5",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 135,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "version-ready:6",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 40,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        }
+      ]
+    },
+    "label": {
+      "value": ["permission:3", "version-ready:5", "version-ready:6", "build-stage:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-058",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 242,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 148
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 69,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "build-stage:3",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 212,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "permission:4",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 137,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "mention:5",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 176,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "mention:6",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 339,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "reply:7",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 53,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "permission:8",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 196,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "reply:9",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 74,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        }
+      ]
+    },
+    "label": {
+      "value": ["permission:8", "version-ready:1", "build-stage:2", "build-stage:3"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-059",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 231,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 133
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 156,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "build-stage:3",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 174,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 74,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "build-stage:5",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 75,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "approval-wanted:6",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 112,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "mention:7",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 254,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "decision:8",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 190,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        }
+      ]
+    },
+    "label": {
+      "value": ["decision:8", "build-stage:1", "build-stage:3", "build-stage:5"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-060",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 95,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 179
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 23,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 9
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 257,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "mention:4",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 23,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "build-stage:5",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 138,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "build-stage:6",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 56,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "version-ready:7",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 193,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 6
+        },
+        {
+          "id": "build-stage:8",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 300,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        }
+      ]
+    },
+    "label": {
+      "value": ["mention:1", "build-stage:5", "build-stage:6", "build-stage:8"],
+      "reason": "mention:1 moves up: its project is busy today.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-061",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 327,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 125
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 192,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "guest:3",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 202,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 332,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "reply:5",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 31,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "build-stage:6",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 76,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 4
+        },
+        {
+          "id": "reply:7",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 186,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "approval-wanted:8",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 353,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        }
+      ]
+    },
+    "label": {
+      "value": ["guest:3", "mention:1", "build-stage:6", "reply:2"],
+      "reason": "mention:1 moves up: its project is busy today.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-062",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 255,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 119
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 42,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 15
+        },
+        {
+          "id": "approval-wanted:3",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 94,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 21,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "build-stage:5",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 41,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "guest:6",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 163,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        }
+      ]
+    },
+    "label": {
+      "value": ["guest:6", "version-ready:1", "build-stage:5", "mention:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-063",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 33,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 167
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 33,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "mention:3",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 161,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "guest:4",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 356,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "permission:5",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 91,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "reply:6",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 34,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        }
+      ]
+    },
+    "label": {
+      "value": ["guest:4", "version-ready:1", "version-ready:2", "mention:3"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-064",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 76,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 99
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 340,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "build-stage:3",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 149,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 191,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "mention:5",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 32,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "room-live:6",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 341,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        }
+      ]
+    },
+    "label": {
+      "value": ["mention:1", "build-stage:3", "mention:5", "room-live:4"],
+      "reason": "mention:1 moves up: its project is busy today.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-065",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 300,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 130
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 296,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "approval-wanted:3",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 186,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 10
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 153,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "mention:5",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 215,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "mention:6",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 20,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:2", "mention:5", "mention:6", "reply:1"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-066",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 297,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 129
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 117,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "room-live:3",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 295,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "guest:4",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 359,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "reply:5",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 138,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "reply:6",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 214,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "mention:7",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 99,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "build-stage:8",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 145,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        }
+      ]
+    },
+    "label": {
+      "value": ["build-stage:1", "build-stage:2", "build-stage:8", "mention:7"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-067",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 181,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 67
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 213,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "decision:3",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 131,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "guest:4",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 244,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "reply:5",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 327,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "permission:6",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 223,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "approval-wanted:7",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 327,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "decision:8",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 23,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        }
+      ]
+    },
+    "label": {
+      "value": ["decision:3", "decision:8", "permission:6", "guest:4"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-068",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 12,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 66
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 272,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "decision:3",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 33,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "approval-wanted:4",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 252,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "room-live:5",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 224,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "build-stage:6",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 343,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 3
+        },
+        {
+          "id": "decision:7",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 237,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 0
+        },
+        {
+          "id": "permission:8",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 72,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 8
+        }
+      ]
+    },
+    "label": {
+      "value": ["decision:3", "decision:7", "permission:8", "reply:1"],
+      "reason": "reply:1 moves up: its project is busy today.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-069",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 141,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 99
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 317,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "guest:3",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 37,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "version-ready:4",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 267,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 14
+        },
+        {
+          "id": "version-ready:5",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 108,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "room-live:6",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 350,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "build-stage:7",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 70,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 7
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:5", "build-stage:1", "build-stage:2", "version-ready:4"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-070",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 177,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 194
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 159,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "approval-wanted:3",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 348,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "reply:4",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 270,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "guest:5",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 294,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        }
+      ]
+    },
+    "label": {
+      "value": ["guest:5", "version-ready:2", "mention:1", "reply:4"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-071",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": 1077,
+          "waitingMin": 354,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 6,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 289,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 2
+        },
+        {
+          "id": "decision:4",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 248,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "room-live:5",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 247,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "room-live:6",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 332,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "build-stage:7",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 232,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "reply:8",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 115,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "mention:9",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 257,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "guest:10",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 158,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:1", "guest:10", "build-stage:7", "mention:9"],
+      "reason": "version-ready:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-072",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 183,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 146,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "build-stage:3",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 242,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "guest:4",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 142,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "mention:5",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 139,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "mention:6",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 263,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "version-ready:7",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 236,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "approval-wanted:8",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 255,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "permission:9",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 182,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "decision:10",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 221,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "room-live:11",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 351,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "mention:12",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 329,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        }
+      ]
+    },
+    "label": {
+      "value": ["decision:10", "permission:9", "guest:4", "version-ready:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-073",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": 228,
+          "waitingMin": 259,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 101,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "build-stage:3",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 85,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "reply:4",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 256,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "decision:5",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 242,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 8
+        },
+        {
+          "id": "build-stage:6",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 119,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "version-ready:7",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 355,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "guest:8",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 127,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "mention:9",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 84,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 4
+        }
+      ]
+    },
+    "label": {
+      "value": ["mention:1", "guest:8", "version-ready:2", "version-ready:7"],
+      "reason": "mention:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-074",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 162,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 4539,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "room-live:3",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 288,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "mention:4",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 347,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "decision:5",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 329,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "mention:6",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 75,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "approval-wanted:7",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 94,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "build-stage:8",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 13,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "decision:9",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 240,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "approval-wanted:10",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 229,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:10", "decision:5", "decision:9", "mention:2"],
+      "reason": "mention:2 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-075",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 188,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 6
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 10144,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 324,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "decision:4",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 247,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 3
+        },
+        {
+          "id": "room-live:5",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 65,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "approval-wanted:6",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 162,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "reply:7",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 41,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "mention:8",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 300,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 15
+        },
+        {
+          "id": "version-ready:9",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 107,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 6
+        },
+        {
+          "id": "build-stage:10",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 168,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:2", "permission:3", "decision:4", "build-stage:10"],
+      "reason": "version-ready:2 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-076",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": 655,
+          "waitingMin": 310,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 11
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 10884,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "build-stage:3",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 279,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "approval-wanted:4",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 267,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "permission:5",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 178,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "reply:6",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 270,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "decision:7",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 120,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "version-ready:8",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 232,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "reply:9",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 352,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "reply:10",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 220,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "mention:11",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 188,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        }
+      ]
+    },
+    "label": {
+      "value": ["decision:7", "permission:5", "build-stage:2", "build-stage:1"],
+      "reason": "build-stage:2 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-077",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": 643,
+          "waitingMin": 69,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 7652,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "build-stage:3",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 34,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "mention:4",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 284,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "room-live:5",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 301,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 9
+        },
+        {
+          "id": "reply:6",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 143,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "decision:7",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 68,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "reply:8",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 45,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "permission:9",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 64,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:2", "build-stage:1", "permission:9", "build-stage:3"],
+      "reason": "version-ready:2 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-078",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": 1008,
+          "waitingMin": 297,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 5694,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "decision:3",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 69,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 13
+        },
+        {
+          "id": "mention:4",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 96,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "decision:5",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 316,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "permission:6",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 320,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 15
+        },
+        {
+          "id": "approval-wanted:7",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 30,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "version-ready:8",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 301,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "approval-wanted:9",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 197,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:9", "decision:5", "version-ready:2", "build-stage:1"],
+      "reason": "version-ready:2 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-079",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 280,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 8790,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "build-stage:3",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 314,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "reply:4",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 137,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "mention:5",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 14,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "version-ready:6",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 169,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "mention:7",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 88,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "reply:8",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 197,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "mention:9",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 66,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "decision:10",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 163,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "build-stage:11",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 13,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "version-ready:12",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 301,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:2", "version-ready:6", "version-ready:12", "build-stage:3"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-080",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": 661,
+          "waitingMin": 240,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 193,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "approval-wanted:3",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 61,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 15
+        },
+        {
+          "id": "mention:4",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 7,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "version-ready:5",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 37,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 9
+        },
+        {
+          "id": "approval-wanted:6",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 163,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "permission:7",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 196,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "permission:8",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 302,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 12
+        },
+        {
+          "id": "decision:9",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 39,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:6", "decision:9", "permission:7", "mention:1"],
+      "reason": "mention:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-081",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": 1142,
+          "waitingMin": 36,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 357,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 1
+        },
+        {
+          "id": "mention:3",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 315,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "mention:4",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 248,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "guest:5",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 172,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "mention:6",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 146,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "guest:7",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 227,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 5
+        },
+        {
+          "id": "version-ready:8",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 19,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "approval-wanted:9",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 154,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "decision:10",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 121,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 14
+        }
+      ]
+    },
+    "label": {
+      "value": ["mention:1", "decision:10", "guest:5", "version-ready:8"],
+      "reason": "mention:1 moves up: it expires within a day.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-082",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 72,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 213,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 7
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 154,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "mention:4",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 244,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "room-live:5",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 24,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "permission:6",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 23,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "guest:7",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 67,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "decision:8",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 20,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "build-stage:9",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 241,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 14
+        }
+      ]
+    },
+    "label": {
+      "value": ["permission:3", "permission:6", "guest:7", "version-ready:1"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-083",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": 385,
+          "waitingMin": 163,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 9198,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "room-live:3",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 304,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "reply:4",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 299,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "build-stage:5",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 74,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "mention:6",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 160,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "decision:7",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 350,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "build-stage:8",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 17,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "build-stage:9",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 272,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 4
+        }
+      ]
+    },
+    "label": {
+      "value": ["version-ready:1", "reply:2", "build-stage:5", "build-stage:8"],
+      "reason": "reply:2 moves up: it has waited three days or more.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-084",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 352,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 307,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "decision:3",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 353,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "permission:4",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 149,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "version-ready:5",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 58,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "decision:6",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 124,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "room-live:7",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 253,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "build-stage:8",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 149,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "build-stage:9",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 206,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "build-stage:10",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 278,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        }
+      ]
+    },
+    "label": {
+      "value": ["decision:6", "permission:4", "version-ready:5", "build-stage:1"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-085",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 33,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 210,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "guest:3",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 340,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "version-ready:4",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 159,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "approval-wanted:5",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 128,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "version-ready:6",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 97,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "version-ready:7",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 275,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "decision:8",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 128,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "room-live:9",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 192,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "build-stage:10",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 331,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "approval-wanted:11",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 141,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:11", "decision:8", "guest:3", "version-ready:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-086",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": 17,
+          "waitingMin": 216,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 23,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "version-ready:3",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 262,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "build-stage:4",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 262,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "version-ready:5",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 107,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "guest:6",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 312,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "version-ready:7",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 237,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "build-stage:8",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 351,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "version-ready:9",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 246,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        }
+      ]
+    },
+    "label": {
+      "value": ["guest:6", "version-ready:3", "version-ready:5", "version-ready:7"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-087",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": -8,
+          "waitingMin": 134,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 301,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 160,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 263,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 0
+        },
+        {
+          "id": "guest:5",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 191,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "approval-wanted:6",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 343,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 10
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:6", "permission:3", "guest:5", "version-ready:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-088",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": 8,
+          "waitingMin": 237,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 253,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "guest:3",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 70,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "decision:4",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 48,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "build-stage:5",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 287,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "build-stage:6",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 279,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "approval-wanted:7",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 28,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "permission:8",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 112,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "decision:9",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 168,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:7", "decision:4", "decision:9", "permission:8"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-089",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": -24,
+          "waitingMin": 324,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 165,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 9
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 210,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "reply:4",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 13,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "room-live:5",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 16,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "decision:6",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 318,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "approval-wanted:7",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 282,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "guest:8",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 106,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:7", "decision:6", "guest:8", "reply:3"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-090",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": 28,
+          "waitingMin": 76,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 16,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "mention:3",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 341,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "version-ready:4",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 153,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 3
+        },
+        {
+          "id": "guest:5",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 247,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "mention:6",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 196,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        }
+      ]
+    },
+    "label": {
+      "value": ["guest:5", "version-ready:4", "mention:3", "mention:6"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-091",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": 35,
+          "waitingMin": 161,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 236,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 218,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "approval-wanted:4",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 21,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "decision:5",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 169,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:4", "decision:5", "permission:3", "build-stage:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-092",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": -11,
+          "waitingMin": 119,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 143,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "reply:3",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 155,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "guest:4",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 177,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "guest:5",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 336,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 6
+        }
+      ]
+    },
+    "label": {
+      "value": ["guest:4", "version-ready:2", "guest:5", "reply:3"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-093",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": -29,
+          "waitingMin": 106,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 319,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 4
+        },
+        {
+          "id": "room-live:3",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 296,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "room-live:4",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 113,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "guest:5",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 192,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "version-ready:6",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 302,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "decision:7",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 32,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        }
+      ]
+    },
+    "label": {
+      "value": ["decision:7", "guest:5", "version-ready:6", "reply:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-094",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": -24,
+          "waitingMin": 164,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "mention:2",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 304,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 5
+        },
+        {
+          "id": "room-live:3",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 111,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "guest:4",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 343,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "reply:5",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 88,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 14
+        },
+        {
+          "id": "guest:6",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 18,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        }
+      ]
+    },
+    "label": {
+      "value": ["guest:4", "guest:6", "mention:2", "reply:5"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-095",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "mention:1",
+          "kind": "mention",
+          "expiresInMin": 44,
+          "waitingMin": 320,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 46,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 12
+        },
+        {
+          "id": "version-ready:3",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 15,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "version-ready:4",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 317,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "approval-wanted:5",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 111,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "mention:6",
+          "kind": "mention",
+          "expiresInMin": null,
+          "waitingMin": 339,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:5", "version-ready:3", "version-ready:4", "mention:6"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-096",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": 2,
+          "waitingMin": 97,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 85,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "guest:3",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 291,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 6
+        },
+        {
+          "id": "build-stage:4",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 12,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        },
+        {
+          "id": "permission:5",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 78,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "approval-wanted:6",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 168,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:6", "permission:5", "guest:3", "version-ready:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-097",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "version-ready:1",
+          "kind": "version-ready",
+          "expiresInMin": 24,
+          "waitingMin": 202,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 276,
+          "blocksOthers": false,
+          "mine": true,
+          "activity": 9
+        },
+        {
+          "id": "guest:3",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 42,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "approval-wanted:4",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 138,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "decision:5",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 141,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "room-live:6",
+          "kind": "room-live",
+          "expiresInMin": null,
+          "waitingMin": 214,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 13
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:4", "decision:5", "guest:3", "version-ready:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-098",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": 15,
+          "waitingMin": 278,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        },
+        {
+          "id": "reply:2",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 160,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 3
+        },
+        {
+          "id": "permission:3",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 276,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        },
+        {
+          "id": "reply:4",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 27,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 11
+        },
+        {
+          "id": "version-ready:5",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 40,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        }
+      ]
+    },
+    "label": {
+      "value": ["permission:3", "version-ready:5", "reply:2", "reply:4"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-099",
+    "use": "order",
+    "heldOut": true,
+    "input": {
+      "candidates": [
+        {
+          "id": "reply:1",
+          "kind": "reply",
+          "expiresInMin": 35,
+          "waitingMin": 122,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "version-ready:2",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 238,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 15
+        },
+        {
+          "id": "guest:3",
+          "kind": "guest",
+          "expiresInMin": null,
+          "waitingMin": 355,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "decision:4",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 307,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 7
+        },
+        {
+          "id": "permission:5",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 247,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "build-stage:6",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 163,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 1
+        }
+      ]
+    },
+    "label": {
+      "value": ["decision:4", "permission:5", "guest:3", "version-ready:2"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  },
+  {
+    "id": "order-100",
+    "use": "order",
+    "heldOut": false,
+    "input": {
+      "candidates": [
+        {
+          "id": "build-stage:1",
+          "kind": "build-stage",
+          "expiresInMin": 32,
+          "waitingMin": 331,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 4
+        },
+        {
+          "id": "build-stage:2",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 269,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "build-stage:3",
+          "kind": "build-stage",
+          "expiresInMin": null,
+          "waitingMin": 343,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 0
+        },
+        {
+          "id": "reply:4",
+          "kind": "reply",
+          "expiresInMin": null,
+          "waitingMin": 255,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 8
+        },
+        {
+          "id": "permission:5",
+          "kind": "permission",
+          "expiresInMin": null,
+          "waitingMin": 321,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "version-ready:6",
+          "kind": "version-ready",
+          "expiresInMin": null,
+          "waitingMin": 198,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 2
+        },
+        {
+          "id": "approval-wanted:7",
+          "kind": "approval-wanted",
+          "expiresInMin": null,
+          "waitingMin": 92,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 10
+        },
+        {
+          "id": "decision:8",
+          "kind": "decision",
+          "expiresInMin": null,
+          "waitingMin": 101,
+          "blocksOthers": false,
+          "mine": false,
+          "activity": 9
+        }
+      ]
+    },
+    "label": {
+      "value": ["approval-wanted:7", "decision:8", "permission:5", "version-ready:6"],
+      "reason": "The rules order is kept: nothing here outweighs the kind order.",
+      "status": "draft"
+    }
+  }
+]
