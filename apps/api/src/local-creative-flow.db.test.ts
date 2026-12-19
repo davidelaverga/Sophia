@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { get } from 'node:http'
 import { test } from 'node:test'
 import { SignJWT } from 'jose'
@@ -370,7 +370,7 @@ const after0193 = [
   '0197_creative_flow_live_research_preflight.sql',
   '0198_creative_flow_live_ask_completion.sql',
   '0199_sourced_explore_preview.sql',
-]
+] as const
 const fundedResearch = '0200_creative_flow_funded_research.sql'
 const catalogRefusal = /complete 0193 or 0200 Creative Flow catalog/
 
@@ -531,6 +531,14 @@ test('signed native Finch qualifies exact 0205 with the four restricted operator
   await owner.query('CREATE TABLE sophia.finch_acl_fixture (id uuid)')
   await withStockServer(env, async (base) => {
     assert.equal((await read(base + '/ready')).status, 200)
+    if ((await owner.query("SELECT current_setting('server_version_num') AS version")).rows[0]?.version === '170006') {
+      await readinessHolds(
+        base,
+        owner,
+        `GRANT pg_maintain TO ${sender} WITH INHERIT TRUE`,
+        `REVOKE pg_maintain FROM ${sender}`,
+      )
+    }
     for (const [change, restore] of [
       [revokeExecute(served, viewerRole), grantExecute(served, viewerRole)],
       [revokeExecute(receipt, sender), grantExecute(receipt, sender)],
@@ -562,6 +570,81 @@ test('signed native Finch qualifies exact 0205 with the four restricted operator
     await owner.query(revokeExecute(askRoutines, ask))
     assert.equal((await read(base + '/ready')).status, 200)
   })
+})
+
+test('signed local Finch on 17.6 rejects catalog drift and maintenance authority', disposable, async (t) => {
+  const db = await createTestDatabase(undefined, { throughMigration: '0193', assembler: false })
+  const owner = new pg.Client(db.ownerUrl)
+  const api = new pg.Pool({ connectionString: db.apiUrl })
+  t.after(async () => {
+    await api.end()
+    await owner.end()
+    await db.drop()
+  })
+  await owner.connect()
+  if ((await owner.query("SELECT current_setting('server_version_num') AS version")).rows[0]?.version !== '170006') {
+    return t.skip('requires PostgreSQL 17.6')
+  }
+  const env = {
+    ...stockSettings(db.apiUrl),
+    SOPHIA_LOCAL_CREATIVE_FLOW: 'finch-pilot-v1',
+    SOPHIA_CREATIVE_FLOW_PILOT_ACTOR_ID: randomUUID(),
+    SOPHIA_CREATIVE_FLOW_PILOT_PROJECT_ID: randomUUID(),
+    SOPHIA_CREATIVE_FLOW_PILOT_CONVERSATION_ID: randomUUID(),
+  }
+  const relation = 'sophia.creative_flow_operations'
+  const maintains = async () => {
+    const { rows } = await api.query<{ allowed: boolean }>("SELECT has_table_privilege($1, 'MAINTAIN') AS allowed", [
+      relation,
+    ])
+    return rows[0]?.allowed
+  }
+  const intermediary = 'finch_maintenance_fixture_' + randomBytes(6).toString('hex')
+  await owner.query(`CREATE ROLE ${intermediary} NOLOGIN`)
+  try {
+    await withStockServer(env, async (base) => {
+      assert.equal((await read(base + '/ready')).status, 200)
+      assert.equal(await maintains(), false)
+      for (const [change, restore] of [
+        [`GRANT MAINTAIN ON ${relation} TO sophia_api`, `REVOKE MAINTAIN ON ${relation} FROM sophia_api`],
+        ['GRANT pg_maintain TO sophia_api WITH INHERIT TRUE', 'REVOKE pg_maintain FROM sophia_api'],
+        [
+          `GRANT pg_maintain TO ${intermediary} WITH INHERIT TRUE; GRANT ${intermediary} TO sophia_api WITH INHERIT TRUE`,
+          `REVOKE ${intermediary} FROM sophia_api; REVOKE pg_maintain FROM ${intermediary}`,
+        ],
+      ] as const) {
+        await owner.query(change)
+        try {
+          assert.equal(await maintains(), true)
+          assert.equal((await read(base + '/ready')).status, 503)
+        } finally {
+          await owner.query(restore)
+        }
+        assert.equal(await maintains(), false)
+        assert.equal((await read(base + '/ready')).status, 200)
+      }
+      await readinessHolds(
+        base,
+        owner,
+        `ALTER TABLE ${relation} ADD COLUMN unexpected_finch_column boolean`,
+        `ALTER TABLE ${relation} DROP COLUMN unexpected_finch_column`,
+      )
+      for (const migration of after0193) {
+        await applyFinchMigration(owner, migration)
+        assert.equal((await read(base + '/ready')).status, 503, migration)
+      }
+      const profiles = (await readdir(new URL('../../../db/migrations/', import.meta.url)))
+        .filter((name) => /^020[0-5]_.*\.sql$/.test(name))
+        .toSorted()
+      assert.equal(profiles.length, 6)
+      for (const migration of profiles) {
+        await applyFinchMigration(owner, migration)
+        assert.equal((await read(base + '/ready')).status, 200, migration)
+      }
+    })
+  } finally {
+    await owner.query(`DROP ROLE ${intermediary}`)
+  }
 })
 
 test('Finch listens on exact 0193 and 0200 catalogs and holds every intermediate', disposable, async (t) => {

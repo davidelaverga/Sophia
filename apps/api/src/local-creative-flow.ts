@@ -206,7 +206,7 @@ export function localCreativeFlowFromEnv(env: Env, listen: Listen): LocalCreativ
 
 // The historical routine/trigger pins come from the 0193 fixed-assembly activation check.
 // The catalog fingerprints bind the entire scoped installation under search_path=pg_catalog.
-// Each accepted profile comes from a fresh PG16 migration fixture and requires no migration ledger.
+// Each accepted profile comes from a disposable migration fixture and requires no migration ledger.
 const FINCH_CATALOG_PROFILES = [
   {
     version: '0193',
@@ -292,7 +292,34 @@ const FINCH_CATALOG_PROFILES = [
       triggers: 'c0a02cde39fd5dad2529bb4ebca5e77185a6c1e2caa7273b6e975a8610704d54',
     },
   },
+] as const
+
+// Measured on 17.6. All six other sections match the corresponding PG16 pins.
+// Keep the full relation digest, including the owner MAINTAIN entry and its grant-option bit.
+const FINCH_PG17_6_RELATIONS: Readonly<Record<(typeof FINCH_CATALOG_PROFILES)[number]['version'], string>> = {
+  '0193': '7e9fcfe3736eb53b6394618fa238cd977eeeb21878c4d9f0e4239ad8591c55f2',
+  '0200': 'f992631f96351ff71e60f056570a4e2a3d1e2acf3c5a516da9f58e10db829cab',
+  '0201': '42e81890afbf2d4a3a38ae47e4a5d086bf0ba18782e9c9b4d947e4c4e1f0dcda',
+  '0202': '42e81890afbf2d4a3a38ae47e4a5d086bf0ba18782e9c9b4d947e4c4e1f0dcda',
+  '0203': '1614bdbc8c256dd5fa38ca16a2db47ebe916f6e2ab21842a3ae614391ff8b359',
+  '0204': '7d6fe621f219d270fc8ef9753af680a7a1c6f804c58a0d1bd1d6d846aa25b7d0',
+  '0205': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
+}
+const FINCH_PG16_CATALOG = FINCH_CATALOG_PROFILES.map((profile) => ({
+  ...profile,
+  min_server_version: 160000,
+  max_server_version: 169999,
+}))
+const FINCH_VERSIONED_CATALOG = [
+  ...FINCH_PG16_CATALOG,
+  ...FINCH_CATALOG_PROFILES.map(({ version, fingerprints }) => ({
+    version,
+    fingerprints: { ...fingerprints, relations: FINCH_PG17_6_RELATIONS[version] },
+    min_server_version: 170006,
+    max_server_version: 170006,
+  })),
 ]
+const FINCH_CATALOG_PINS = JSON.stringify(FINCH_VERSIONED_CATALOG)
 
 const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
   ('sophia.conversation_delivery_ineligible(sophia.outbox)','2ed7a565e6a38579f9c9ed0d795418b3',false),
@@ -512,6 +539,7 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
   CROSS JOIN sophia_namespace n
   WHERE r.rolcanlogin AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
     AND (r.rolvaliduntil IS NULL OR r.rolvaliduntil>clock_timestamp()) AND r.rolconnlimit<>0
+    -- Forbidding direct role memberships also fences inherited privileges such as PG17's pg_maintain.
     AND NOT EXISTS (SELECT FROM pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid)
     AND NOT EXISTS (SELECT FROM pg_shdepend d WHERE d.refclassid='pg_authid'::regclass
       AND d.refobjid=r.oid AND d.deptype='o')
@@ -603,8 +631,10 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
   SELECT jsonb_object_agg(kind,digest) AS fingerprints FROM catalog_section
 ), matched_profile AS (
   SELECT p.version FROM catalog_fingerprints c
-  JOIN jsonb_to_recordset($1::jsonb) p(version text,fingerprints jsonb) USING (fingerprints)
-  WHERE NOT EXISTS (SELECT FROM qualified_private_grant g WHERE p.version<g.version)
+  JOIN jsonb_to_recordset($1::jsonb) p(version text,fingerprints jsonb,min_server_version integer,max_server_version integer)
+    USING (fingerprints)
+  WHERE current_setting('server_version_num')::integer BETWEEN p.min_server_version AND p.max_server_version
+    AND NOT EXISTS (SELECT FROM qualified_private_grant g WHERE p.version<g.version)
 ), funded_wrapper(signature,digest) AS (VALUES
   ('sophia.claim_creative_flow(uuid,uuid,text)','fb0c6e3d4d101f5103652a66f2a8b16f'),
   ('sophia.finish_creative_flow(uuid,uuid,text,bigint)','9f4b87f8113073c5bb17b27ccd29df9b'),
@@ -612,7 +642,7 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
 ), privileged_role AS (
   SELECT oid FROM pg_roles WHERE rolname IN (
     'sophia_worker','sophia_conversation_assembler','pg_database_owner','pg_read_all_data',
-    'pg_write_all_data','pg_read_server_files','pg_write_server_files','pg_execute_server_program'
+    'pg_write_all_data','pg_maintain','pg_read_server_files','pg_write_server_files','pg_execute_server_program'
   ) OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication
 )
 SELECT host(inet_server_addr()) AS server, host(inet_client_addr()) AS client,
@@ -698,7 +728,7 @@ export async function assertLocalCreativeFlowDatabase(
     await client.query(
       "SET LOCAL search_path=pg_catalog; SET LOCAL TIME ZONE 'UTC'; SET LOCAL DateStyle TO 'ISO, YMD'; SET LOCAL jit=off",
     )
-    return client.query<FinchDatabase>(FINCH_DATABASE, [JSON.stringify(FINCH_CATALOG_PROFILES), allowRestrictedLogins])
+    return client.query<FinchDatabase>(FINCH_DATABASE, [FINCH_CATALOG_PINS, allowRestrictedLogins])
   })
   const peer = rows[0]
   if (!peer?.server || !peer.client || !loopbackIp(peer.server) || !loopbackIp(peer.client))
