@@ -1,5 +1,6 @@
-// Applies a filled review sheet to the case files: a row whose last column is "ok" confirms the draft, any other entry
-// replaces it, and an empty one leaves the draft a draft. Format the case files afterwards.
+// Applies a filled sheet (blind or drafts) to the case files: an entry in the last column becomes the owner's label, an
+// empty one leaves the case as it is. On the drafts sheet "ok" confirms a draft; on a held-out case it is refused.
+// Format the case files afterwards.
 // Usage: node tools/decide-bench/scripts/apply-corrections.ts SHEET.csv
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

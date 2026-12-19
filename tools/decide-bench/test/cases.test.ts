@@ -3,10 +3,13 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { checkContext, MAX_CONTEXT_STRING } from '../../../apps/studio/src/next/decide/port.ts'
 import { CaseError, MAX_REASON, USES, loadCases, readCase } from '../src/cases.ts'
-import { besideLead, playCase, signalWords } from '../src/play.ts'
+import { KIND_ORDER, orderCandidates } from '../../../apps/studio/src/next/decide/rules.ts'
+import type { OrderCase } from '../src/cases.ts'
+import { NOW, besideLead, movable, playCase, signalWords, toCandidate } from '../src/play.ts'
 import { ShapeError } from '../src/shape.ts'
 
 const CASES = loadCases(join(import.meta.dirname, '..', 'cases'))
+const ORDER = CASES.flatMap((c) => (c.use === 'order' ? [c] : []))
 const weight = (over: Record<string, unknown> = {}, input: Record<string, unknown> = {}) => ({
   id: 'weight-x',
   use: 'weight',
@@ -16,41 +19,131 @@ const weight = (over: Record<string, unknown> = {}, input: Record<string, unknow
   ...over,
 })
 
-test('the cases on disk: about 200 across the three uses, a third held out, every label a draft or corrected', () => {
+test('the cases on disk: about 200 across the three uses, a third held out, every label a draft or the owner’s', () => {
   assert.equal(CASES.length, 200)
   assert.deepEqual(
     USES.map((use) => CASES.filter((c) => c.use === use).length),
     [100, 50, 50],
   )
-  const held = CASES.filter((c) => c.heldOut).length
-  assert.ok(held >= 60 && held <= 70, String(held))
+  assert.equal(CASES.filter((c) => c.heldOut).length, 65)
   for (const use of USES) assert.ok(CASES.some((c) => c.use === use && c.heldOut))
 })
 
-test('an order label names exactly the places beside the lead, and never the lead', () => {
-  for (const c of CASES) {
-    if (c.use !== 'order') continue
-    const rulesSay = besideLead(c, [])
-    assert.equal(c.label.value.length, rulesSay.length, c.id)
-    assert.deepEqual([...c.label.value].toSorted(), [...new Set(c.label.value)].toSorted(), c.id)
+test('an order label is reachable by moving the tail only: it never names the lead and never moves a frozen item', () => {
+  for (const c of ORDER) {
+    const lead = orderCandidates(c.input.candidates.map(toCandidate), NOW)[0]?.id
+    const free = new Set(movable(c).ids)
+    assert.ok(lead !== undefined && !c.label.value.includes(lead), c.id)
+    assert.equal(new Set(c.label.value).size, c.label.value.length, c.id)
+    // Replaying the label's movable ids as picks must give the label back: frozen items are where the rules put them.
+    assert.deepEqual(
+      besideLead(
+        c,
+        c.label.value.filter((id) => free.has(id)),
+      ),
+      [...c.label.value],
+      c.id,
+    )
   }
 })
 
-test('no case carries personal content: only kinds, numbers and flags, and a short note', () => {
+test('order cases leave room to be wrong: most hold six or more, each has free places and something to move', () => {
+  assert.ok(ORDER.filter((c) => c.input.candidates.length >= 6).length >= 80)
+  for (const c of ORDER) {
+    const { ids, places } = movable(c)
+    assert.ok(ids.length >= 2 && places >= 1, c.id)
+  }
+  // Hard cases are hard: where the rules freeze an item beyond the lead’s default, the tail still has to move sometimes.
+  const frozenAhead = ORDER.filter((c) =>
+    c.input.candidates.some((s) => s.blocksOthers || (s.expiresInMin ?? 99999) <= 60),
+  )
+  assert.ok(frozenAhead.length >= 10)
+  assert.ok(frozenAhead.some((c) => besideLead(c, []).join() !== c.label.value.join()))
+})
+
+function strings(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  if (Array.isArray(value)) return value.flatMap(strings)
+  if (typeof value === 'object' && value !== null) return Object.values(value).flatMap(strings)
+  return []
+}
+
+test('no case carries personal content: every string in an input is a kind or an opaque id of that kind', () => {
   for (const c of CASES) {
     assert.ok(c.label.reason.length <= MAX_REASON && !c.label.reason.includes('\n'), c.id)
-    if (c.use === 'order') for (const s of c.input.candidates) assert.match(s.id, /^[a-z-]+:\d+$/, c.id)
+    // A note is a template sentence: no capitalised word after the first, apart from the product’s own "Build".
+    assert.doesNotMatch(c.label.reason.replaceAll('Build', 'build').slice(1), /\s[A-Z][a-z]/, c.id)
+    if (c.use !== 'order') {
+      assert.deepEqual(strings(c.input), [], c.id)
+      continue
+    }
+    for (const s of c.input.candidates) {
+      assert.ok(KIND_ORDER.includes(s.kind), c.id)
+      assert.match(s.id, /^[a-z-]+:[a-z0-9]{4}$/, c.id)
+      assert.equal(s.id.split(':')[0], s.kind, c.id)
+    }
+    assert.equal(strings(c.input).length, c.input.candidates.length * 2, c.id)
   }
 })
 
-test('every question a case asks passes the port’s own context check, and a signal label fits its limit', async () => {
+const token = (id: string): string => id.split(':')[1] ?? ''
+
+type Pick = (choices: readonly string[], place: number, c: OrderCase) => string
+
+async function score(pick: Pick): Promise<{ right: number; wrong: number }> {
+  let right = 0
+  let wrong = 0
+  for (const c of ORDER) {
+    const outcome = await playCase(c, (questions) =>
+      Promise.resolve(
+        questions.map((q, i) => ({
+          type: 'choice' as const,
+          choice: q.type === 'choice' ? pick(q.choices, i, c) : '',
+        })),
+      ),
+    )
+    if (outcome.correct) right += 1
+    if (outcome.wrongAction === true) wrong += 1
+  }
+  return { right, wrong }
+}
+
+test('an id or a position says nothing about the label: no shortcut policy beats the rules on the order', async () => {
+  const rules = await score((choices) => choices[0] ?? '')
+  const shortcuts: Record<string, Pick> = {
+    'the last offered': (choices) => choices.at(-1) ?? '',
+    'the offered, reversed': (choices, i) => choices[choices.length - 1 - i] ?? '',
+    'the smallest id token': (choices) => choices.toSorted((a, b) => token(a).localeCompare(token(b)))[0] ?? '',
+    'the largest id token': (choices) => choices.toSorted((a, b) => token(b).localeCompare(token(a)))[0] ?? '',
+    'the order the case holds them': (choices, i, c) =>
+      c.input.candidates.map((s) => s.id).filter((id) => choices.includes(id))[i] ?? '',
+    'the case order, reversed': (choices, i, c) =>
+      c.input.candidates
+        .map((s) => s.id)
+        .filter((id) => choices.includes(id))
+        .toReversed()[i] ?? '',
+  }
+  for (const [name, pick] of Object.entries(shortcuts)) {
+    const got = await score(pick)
+    assert.ok(got.right <= rules.right && got.wrong >= rules.wrong, `${name}: ${JSON.stringify(got)}`)
+  }
+})
+
+test('every request a case makes passes the port’s own context check, is one request, and a signal label fits', async () => {
   for (const c of CASES) {
-    await playCase(c, (question, context) => {
+    let requests = 0
+    await playCase(c, (questions, context) => {
+      requests += 1
       checkContext(context)
-      if (question.type === 'predicate') return Promise.resolve({ type: 'predicate', probability: 1 })
-      const choice = question.type === 'choice' ? (question.choices[0] ?? '') : ''
-      return Promise.resolve({ type: 'choice', choice })
+      return Promise.resolve(
+        questions.map((q) =>
+          q.type === 'predicate'
+            ? { type: 'predicate' as const, probability: 1 }
+            : { type: 'choice' as const, choice: q.type === 'choice' ? (q.choices[0] ?? '') : '' },
+        ),
+      )
     })
+    assert.equal(requests, 1, c.id)
   }
   const longest = signalWords({
     id: 'x:1',

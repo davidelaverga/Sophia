@@ -1,6 +1,6 @@
-// List prices the benchmark may use without being told. A price is a dated fact: the report shows where and when each
-// was read, and the owner can give the day's price on the command line instead. There is none here for OpenAI
-// Decisions, because its API reference states none.
+// List prices. A price is a dated fact: the harness refuses one read more than thirty days ago (budget.ts), so the
+// built-in Haiku price below is a reference to check against, and the day's price with its date is given on the command
+// line for every paid adapter. There is none here for OpenAI Decisions, because its API reference states none.
 import type { Price } from './adapter.ts'
 
 /** Claude Haiku 5.5, prompts up to 100K tokens. */

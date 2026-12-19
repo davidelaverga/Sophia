@@ -5,14 +5,24 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 export const REDACTED = '[key withheld]'
-/** Shorter values are not treated as keys: replacing them would shred ordinary text. */
-const MIN_SECRET = 8
+/** A shorter value cannot be withheld without shredding ordinary text, so it is refused as a key. */
+export const MIN_SECRET = 8
+
+export class ShortSecretError extends Error {
+  constructor() {
+    super(`a key of fewer than ${String(MIN_SECRET)} characters cannot be withheld from output and is refused`)
+    this.name = 'ShortSecretError'
+  }
+}
 
 export class Secrets {
   readonly #values: string[] = []
 
+  /** Holds a key for withholding. An empty value is no key; a non-empty one too short to withhold is refused. */
   add(value: string): void {
-    if (value.length >= MIN_SECRET && !this.#values.includes(value)) this.#values.push(value)
+    if (value === '') return
+    if (value.length < MIN_SECRET) throw new ShortSecretError()
+    if (!this.#values.includes(value)) this.#values.push(value)
   }
 
   /** The text with every known key replaced. */

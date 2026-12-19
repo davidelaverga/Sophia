@@ -1,4 +1,4 @@
-// Plays one case: turns it into the questions the pilot would ask the decide port (contract 04 §5), applies the answers
+// Plays one case: turns it into the questions the pilot would ask the decide port (contract 04 §5), in one request, applies the answers
 // the way the pilot would (the rules stay in force: `applyRanking` moves only the tail), and scores the result against
 // the label (acceptance 07 §3). The label is never part of a question or its context. The prompts and the offer
 // threshold below are fixed before any held-out case is run.
@@ -18,23 +18,31 @@ export const NOW = Date.parse('2026-12-01T09:00:00.000Z')
 /** A follow-up is offered at this probability or above. */
 export const OFFER_THRESHOLD = 0.5
 
+const PLACES = ['first', 'second', 'third', 'fourth'] as const
+
 export const PROMPTS = {
-  order: 'Which of these should this person see next?',
+  order: (place: number) => `Which of these should this person see ${PLACES[place - 1] ?? 'next'} beside the lead?`,
   weight: 'Show this new version as a sentence card or a media card?',
   followup: 'Offering to send the approved version to Build now is wanted.',
 } as const
 
 export type Context = DecideInput['context']
-/** Asks one question and returns the answer that would stand: the adapter's, or the rules' when it falls back. */
-export type Ask = (question: Question, context: Context) => Promise<Answer>
+/**
+ * Asks the questions of one case in ONE request and returns the answers that would stand, in the order asked: the
+ * adapter's, or the rules' when the request falls back. One request per case is how the product would have to call the
+ * port: its deadline (400 ms) is for one round trip, so the latency and cost of a call are those of a decision.
+ */
+export type Ask = (questions: readonly Question[], context: Context) => Promise<readonly Answer[]>
 
 export interface CaseOutcome {
   caseId: string
   use: Use
   heldOut: boolean
   correct: boolean
-  /** Null where 07 §3 defines no wrong action (the card's weight). */
+  /** Order: the item labelled first is not visible. Follow-up: an offer the label does not want. Null for the weight. */
   wrongAction: boolean | null
+  /** Follow-up only: an offer the label wants was withheld. The other side of the same error. */
+  withheld: boolean | null
   /** What following the answers gave, as words for the output. */
   got: string
 }
@@ -80,38 +88,33 @@ export function besideLead(c: OrderCase, picks: readonly string[]): string[] {
 }
 
 /** The ids a model may move, in the rules order, and how many of the four visible places they fill. */
-function movable(c: OrderCase): { ids: string[]; places: number } {
+export function movable(c: OrderCase): { ids: string[]; places: number } {
   const ordered = orderCandidates(c.input.candidates.map(toCandidate), NOW)
   const free = (x: Candidate, i: number) => i !== 0 && !isHard(x, NOW)
-  return {
-    ids: ordered.filter(free).map((x) => x.id),
-    places: ordered.slice(0, 1 + VISIBLE_BESIDE_LEAD).filter(free).length,
-  }
+  const ids = ordered.filter(free).map((x) => x.id)
+  return { ids, places: Math.min(ids.length, ordered.slice(0, 1 + VISIBLE_BESIDE_LEAD).filter(free).length) }
 }
 
 async function playOrder(c: OrderCase, ask: Ask): Promise<CaseOutcome> {
   const byId = new Map(c.input.candidates.map((s) => [s.id, s]))
   const { ids, places } = movable(c)
-  const picks: string[] = []
-  let left = ids
-  // One choice per visible place, each among what is left; a single remaining candidate needs no question.
-  for (let place = 1; place <= places && left.length > 1; place += 1) {
-    const context: Record<string, string | number> = { use: 'order', place }
-    for (const id of left) {
-      const s = byId.get(id)
-      if (s) context[id] = signalWords(s)
-    }
-    const question: Question = {
+  const context: Record<string, string | number> = { use: 'order' }
+  for (const id of ids) {
+    const s = byId.get(id)
+    if (s) context[id] = signalWords(s)
+  }
+  // One choice per free visible place, all in one request, each among every movable item (offered in the rules
+  // order). A pick named twice counts once, as `applyRanking` reads it.
+  const questions: Question[] = []
+  for (let place = 1; place <= places && ids.length > 1; place += 1)
+    questions.push({
       type: 'choice',
       id: `${c.id}/place${String(place)}`,
-      prompt: PROMPTS.order,
-      choices: left,
-    }
-    const answer = await ask(question, context)
-    const pick = answer.type === 'choice' && left.includes(answer.choice) ? answer.choice : (left[0] ?? '')
-    picks.push(pick)
-    left = left.filter((id) => id !== pick)
-  }
+      prompt: PROMPTS.order(place),
+      choices: ids,
+    })
+  const answers = questions.length === 0 ? [] : await ask(questions, context)
+  const picks = answers.flatMap((a) => (a.type === 'choice' && ids.includes(a.choice) ? [a.choice] : []))
   const visible = besideLead(c, picks)
   const wanted = c.label.value
   const first = wanted[0]
@@ -121,27 +124,37 @@ async function playOrder(c: OrderCase, ask: Ask): Promise<CaseOutcome> {
     heldOut: c.heldOut,
     correct: visible.length === wanted.length && visible.every((id, i) => id === wanted[i]),
     wrongAction: first !== undefined && !visible.includes(first),
+    withheld: null,
     got: visible.join(' '),
   }
 }
 
 async function playWeight(c: WeightCase, ask: Ask): Promise<CaseOutcome> {
   const question: Question = { type: 'choice', id: `${c.id}/weight`, prompt: PROMPTS.weight, choices: WEIGHTS }
-  const answer = await ask(question, { use: 'weight', ...c.input })
-  const got = answer.type === 'choice' ? answer.choice : ''
-  return { caseId: c.id, use: 'weight', heldOut: c.heldOut, correct: got === c.label.value, wrongAction: null, got }
+  const [answer] = await ask([question], { use: 'weight', ...c.input })
+  const got = answer?.type === 'choice' ? answer.choice : ''
+  return {
+    caseId: c.id,
+    use: 'weight',
+    heldOut: c.heldOut,
+    correct: got === c.label.value,
+    wrongAction: null,
+    withheld: null,
+    got,
+  }
 }
 
 async function playFollowup(c: FollowupCase, ask: Ask): Promise<CaseOutcome> {
   const question: Question = { type: 'predicate', id: `${c.id}/offer`, statement: PROMPTS.followup }
-  const answer = await ask(question, { use: 'followup', ...c.input })
-  const offered = answer.type === 'predicate' && answer.probability >= OFFER_THRESHOLD
+  const [answer] = await ask([question], { use: 'followup', ...c.input })
+  const offered = answer?.type === 'predicate' && answer.probability >= OFFER_THRESHOLD
   return {
     caseId: c.id,
     use: 'followup',
     heldOut: c.heldOut,
     correct: offered === c.label.value,
     wrongAction: offered && !c.label.value,
+    withheld: !offered && c.label.value,
     got: offered ? 'offer' : 'no offer',
   }
 }

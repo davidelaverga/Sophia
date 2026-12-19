@@ -1,17 +1,18 @@
-// Writes the sheets the owner corrects: every case with its draft label (labels-to-correct.csv), and the sixty cases he
-// labels again a week later without seeing the first answers (labels-second-pass.csv), from which his self-agreement is
-// reported (07 §3). Usage: node tools/decide-bench/scripts/review-sheet.ts OUT_DIR
+// Writes the sheets the owner labels. PRIMARY: labels-blind-held-out.csv, the held-out third with no draft and no
+// reason shown; the same sheet filled again a week later gives his self-agreement (07 §3). SECONDARY:
+// labels-drafts-tuning-set.csv, the tuning set with the script's draft and its reason beside each case.
+// Usage: node tools/decide-bench/scripts/review-sheet.ts OUT_DIR
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { USES, loadCases } from '../src/cases.ts'
-import { toSheet } from '../src/sheet.ts'
+import { loadCases } from '../src/cases.ts'
+import { toBlindSheet, toDraftsSheet } from '../src/sheet.ts'
 
 const out = process.argv[2]
 if (out === undefined) throw new Error('give the folder to write the sheets to')
 const cases = loadCases(join(import.meta.dirname, '..', 'cases'))
-// Three in every ten of each use: 30 + 15 + 15 = 60.
-const again = USES.flatMap((use) => cases.filter((c) => c.use === use).filter((_, i) => i % 10 < 3))
+const held = cases.filter((c) => c.heldOut)
+const tuning = cases.filter((c) => !c.heldOut)
 mkdirSync(out, { recursive: true })
-writeFileSync(join(out, 'labels-to-correct.csv'), toSheet(cases))
-writeFileSync(join(out, 'labels-second-pass.csv'), toSheet(again, true))
-console.log(`${String(cases.length)} cases to correct, ${String(again.length)} for the second pass`)
+writeFileSync(join(out, 'labels-blind-held-out.csv'), toBlindSheet(held))
+writeFileSync(join(out, 'labels-drafts-tuning-set.csv'), toDraftsSheet(tuning))
+console.log(`${String(held.length)} held-out cases to label blind, ${String(tuning.length)} tuning cases with drafts`)

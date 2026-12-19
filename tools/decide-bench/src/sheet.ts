@@ -1,23 +1,26 @@
-// The review sheet: each case in words a person can judge, with the draft label, its reason and an empty column for the
-// owner's correction; and the way back, from a filled sheet to corrected labels. Pure: text in, text out. A correction
-// that cannot be read is reported with its case id and changes nothing.
+// The labelling sheets: each case in words a person can judge, and the way back from a filled sheet to the owner's
+// labels. The BLIND sheet is the primary one: it shows no draft and no reason, and it lists what can be ordered in no
+// meaningful order, so nothing anchors the label. The drafts sheet (tuning set) shows the script's guess beside each
+// case for review. Pure: text in, text out. An entry that cannot be read is reported with its case id and changes nothing.
 import { orderCandidates } from '../../../apps/studio/src/next/decide/rules.ts'
 import { WEIGHTS } from './cases.ts'
 import type { Case, OrderCase, Signals } from './cases.ts'
-import { NOW, besideLead, toCandidate } from './play.ts'
+import { NOW, besideLead, movable, toCandidate } from './play.ts'
 
-export const HEADER = [
+export const BLIND_HEADER = ['id', 'use', 'what the person has in front of them', 'options', 'your label']
+export const DRAFTS_HEADER = [
   'id',
   'use',
   'what the person has in front of them',
   'options',
-  'draft label',
-  'why',
+  'draft (a script’s guess)',
+  'why the script says so',
   'your correction',
 ]
-/** What the owner writes when the draft is right. */
+/** What the owner writes when a draft is right. Not accepted on a held-out case: those are labelled blind. */
 export const AGREED = 'ok'
 const THEN = ' > '
+const LETTERS = 'ABCDEFGHIJKL'
 
 const span = (minutes: number): string => {
   const m = Math.abs(minutes)
@@ -25,6 +28,7 @@ const span = (minutes: number): string => {
   return m < 2880 ? `${String(Math.round(m / 60))} h` : `${String(Math.round(m / 1440))} d`
 }
 
+/** One item in words, without its id: the id means nothing to a person. */
 function signalsInWords(s: Signals): string {
   const parts: string[] = []
   if (s.expiresInMin !== null)
@@ -33,24 +37,42 @@ function signalsInWords(s: Signals): string {
   if (s.blocksOthers) parts.push('blocks others')
   if (s.mine) parts.push('their own')
   parts.push(`${String(s.activity)} events today`)
-  return `${s.id} (${parts.join(', ')})`
+  return `${s.kind} (${parts.join(', ')})`
+}
+
+/** The items a person may order, lettered in the order the case holds them (shuffled, so it says nothing). */
+export function lettered(c: OrderCase): { letter: string; signals: Signals }[] {
+  const free = new Set(movable(c).ids)
+  return c.input.candidates.filter((s) => free.has(s.id)).map((signals, i) => ({ letter: LETTERS[i] ?? '?', signals }))
 }
 
 function describeOrder(c: OrderCase): { what: string; options: string } {
   const byId = new Map(c.input.candidates.map((s) => [s.id, s]))
-  const ordered = orderCandidates(c.input.candidates.map(toCandidate), NOW).map((x) => byId.get(x.id))
-  const [lead, ...rest] = ordered.flatMap((s) => (s ? [s] : []))
-  const words = rest.map(signalsInWords).join('; ')
+  const letters = lettered(c)
+  const free = new Set(letters.map((l) => l.signals.id))
+  const fixed = orderCandidates(c.input.candidates.map(toCandidate), NOW)
+    .filter((x) => !free.has(x.id))
+    .flatMap((x) => byId.get(x.id) ?? [])
+  const [lead, ...held] = fixed
+  const then = held.length === 0 ? '' : ` Also fixed ahead by the hard rules: ${held.map(signalsInWords).join('; ')}.`
+  const yours = letters.map((l) => `${l.letter} = ${signalsInWords(l.signals)}`).join('; ')
+  const places = movable(c).places
   return {
-    what: `Lead: ${lead ? signalsInWords(lead) : 'none'}. Waiting, in the rules order: ${words}`,
-    options: `up to four ids, first to last, joined by "${THEN.trim()}"`,
+    what: `Lead card (fixed): ${lead ? signalsInWords(lead) : 'none'}.${then} Yours to order, listed in no particular order: ${yours}`,
+    options: `${String(places)} letter${places === 1 ? '' : 's'} for the free places beside the lead, first to last, joined by "${THEN.trim()}"`,
   }
+}
+
+/** A label's ids as the letters the sheet uses. */
+function asLetters(c: OrderCase, ids: readonly string[]): string {
+  const byId = new Map(lettered(c).map((l) => [l.signals.id, l.letter]))
+  return ids.flatMap((id) => byId.get(id) ?? []).join(THEN)
 }
 
 const yes = (v: boolean): string => (v ? 'yes' : 'no')
 
 function describe(c: Case): { what: string; options: string; draft: string } {
-  if (c.use === 'order') return { ...describeOrder(c), draft: c.label.value.join(THEN) }
+  if (c.use === 'order') return { ...describeOrder(c), draft: asLetters(c, c.label.value) }
   if (c.use === 'weight') {
     const i = c.input
     return {
@@ -71,13 +93,22 @@ function describe(c: Case): { what: string; options: string; draft: string } {
 const cell = (v: string): string => (/[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v)
 const line = (cells: readonly string[]): string => cells.map(cell).join(',')
 
-/** The sheet as CSV. With `blind`, the draft and its reason are left out: the second pass must not see them. */
-export function toSheet(cases: readonly Case[], blind = false): string {
+/** The blind sheet: every case in words and an empty last column. No draft, no reason. */
+export function toBlindSheet(cases: readonly Case[]): string {
   const rows = cases.map((c) => {
     const d = describe(c)
-    return [c.id, c.use, d.what, d.options, blind ? '' : d.draft, blind ? '' : c.label.reason, '']
+    return [c.id, c.use, d.what, d.options, '']
   })
-  return `${[HEADER, ...rows].map(line).join('\n')}\n`
+  return `${[BLIND_HEADER, ...rows].map(line).join('\n')}\n`
+}
+
+/** The drafts sheet: the script's guess and its reason beside each case, and an empty last column. */
+export function toDraftsSheet(cases: readonly Case[]): string {
+  const rows = cases.map((c) => {
+    const d = describe(c)
+    return [c.id, c.use, d.what, d.options, d.draft, c.label.reason, '']
+  })
+  return `${[DRAFTS_HEADER, ...rows].map(line).join('\n')}\n`
 }
 
 interface Reader {
@@ -128,13 +159,24 @@ export class CorrectionError extends Error {
   }
 }
 
-const CORRECTED = 'Corrected by the owner.'
+const CORRECTED = 'Labelled by the owner.'
 
 /** The same case with its draft confirmed as the owner's. */
 function confirmed(c: Case): Case {
+  if (c.heldOut) throw new CorrectionError(c.id, 'a held-out case is labelled blind: write the label itself, not "ok"')
   if (c.use === 'order') return { ...c, label: { ...c.label, status: 'corrected' } }
   if (c.use === 'weight') return { ...c, label: { ...c.label, status: 'corrected' } }
   return { ...c, label: { ...c.label, status: 'corrected' } }
+}
+
+function orderFrom(c: OrderCase, words: string): Case {
+  const byLetter = new Map(lettered(c).map((l) => [l.letter, l.signals.id]))
+  const letters = words.split('>').map((w) => w.trim().toUpperCase())
+  const wanted = movable(c).places
+  const picks = letters.flatMap((l) => byLetter.get(l) ?? [])
+  if (letters.length !== wanted || picks.length !== wanted || new Set(picks).size !== wanted)
+    throw new CorrectionError(c.id, `write ${String(wanted)} of this case's letters, each once, joined by ">"`)
+  return { ...c, label: { value: besideLead(c, picks), status: 'corrected', reason: CORRECTED } }
 }
 
 function corrected(c: Case, words: string): Case {
@@ -148,21 +190,22 @@ function corrected(c: Case, words: string): Case {
     if (words !== 'offer' && words !== 'no offer') throw new CorrectionError(c.id, 'write offer or no offer')
     return { ...c, label: { value: words === 'offer', status: 'corrected', reason: CORRECTED } }
   }
-  const value = words.split('>').map((id) => id.trim())
-  const known = new Set(c.input.candidates.map((s) => s.id))
-  const wanted = besideLead(c, []).length
-  if (value.length !== wanted || new Set(value).size !== value.length || value.some((id) => !known.has(id)))
-    throw new CorrectionError(c.id, `write ${String(wanted)} of this case's ids, each once`)
-  return { ...c, label: { value, status: 'corrected', reason: CORRECTED } }
+  return orderFrom(c, words)
 }
 
-/** The cases with every filled correction applied. A row with an empty correction leaves its case as it is. */
+/**
+ * The cases with every filled entry applied: the last column of either sheet. A row left empty leaves its case as it
+ * is. Throws for a sheet whose header is neither of the two.
+ */
 export function applySheet(cases: readonly Case[], sheet: string): { cases: Case[]; changed: number } {
-  const [, ...rows] = parseCsv(sheet)
+  const [header, ...rows] = parseCsv(sheet)
+  const last = (header?.length ?? 0) - 1
+  if (last !== BLIND_HEADER.length - 1 && last !== DRAFTS_HEADER.length - 1)
+    throw new CorrectionError('the sheet', 'its header is not one this benchmark writes')
   const given = new Map<string, string>()
   for (const row of rows) {
     const id = row[0] ?? ''
-    const words = (row[6] ?? '').trim().toLowerCase()
+    const words = (row[last] ?? '').trim().toLowerCase()
     if (id !== '' && words !== '') given.set(id, words)
   }
   const out = cases.map((c) => {

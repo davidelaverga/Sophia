@@ -1,15 +1,19 @@
 // OpenAI's Decisions API behind the decide port: POST /v1/decisions, model gpt-6-luna, questions of type predicate and
-// choice, answers read back by position. Written from the public API reference (developers.openai.com, Decisions,
-// "create") as read on 2026-12-19; NOT yet run against the live service. Two details are taken from a summary of that
-// page and must be checked on the first real call: that a choice is sent as `{ value }`, and that its answer's `choice`
-// is that value. No list price is built in: the reference states none, so the harness refuses to run this adapter
-// until a price is given. It guarantees a decision built only from the reply's validated fields, or it throws.
+// choice, answers read back by name where the reply names them and by position otherwise. Written from the public API
+// reference (developers.openai.com, Decisions, "create") as read on 2026-12-19; NOT yet run against the live service.
+// UNVERIFIED, each to be checked on the first real call: (1) a choice is sent as `{ value }` and its answer's `choice` is
+// that value; (2) usage is reported as `usage.input_tokens` and `usage.output_tokens` (if it is not, the usage reads as
+// unknown, every call is counted at its worst case and the harness stops this adapter after three); (3) `confidence` is
+// on a 0 to 1 scale (if it is not, the call fails with a message that says so, rather than every answer silently
+// falling back); (4) the API has no output limit to send, so the spend ceiling holds to "ceiling plus one call". No list
+// price is built in: the reference states none, so the harness refuses to run this adapter until one is given. It
+// guarantees a decision built only from the reply's validated fields, or it throws.
 import type { Answer, Decision, DecideInput, Question } from '../../../../apps/studio/src/next/decide/port.ts'
 import type { BenchAdapter, Usage } from '../adapter.ts'
 import { isRecord, list, record } from '../shape.ts'
 import { ModelStoppedError, UnsupportedByAdapterError } from './haiku.ts'
 import type { RemoteOptions } from './haiku.ts'
-import { LEGEND, MAX_REQUEST_CHARS, postJson, signalsText } from './wire.ts'
+import { LEGEND, MAX_REQUEST_CHARS, postJson, signalsText, tokenCount } from './wire.ts'
 
 export const DECISIONS_MODEL = 'gpt-6-luna'
 export const OPENAI_KEY_ENV = 'OPENAI_API_KEY'
@@ -26,11 +30,27 @@ function asked(q: Question, index: number): Record<string, unknown> {
   throw new UnsupportedByAdapterError('openai-decisions', q.type)
 }
 
-const tokens = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0)
+/** The usage a reply reports, or null when it does not name its input tokens in the form assumed here. */
+function usageOf(reply: Record<string, unknown>): Usage | null {
+  if (!isRecord(reply.usage)) return null
+  const input = tokenCount(reply.usage.input_tokens)
+  const output = tokenCount(reply.usage.output_tokens)
+  return input === null || input === 0 || output === null ? null : { inputTokens: input, outputTokens: output }
+}
 
-function usageOf(reply: Record<string, unknown>): Usage {
-  const u = record(reply.usage, 'usage')
-  return { inputTokens: tokens(u.input_tokens), outputTokens: tokens(u.output_tokens) }
+export class ConfidenceScaleError extends Error {
+  constructor() {
+    super('a confidence outside 0 to 1 came back: the scale is not the one this adapter assumes')
+    this.name = 'ConfidenceScaleError'
+  }
+}
+
+/** The answers in the order asked: by the name each carries when every one carries ours, by position otherwise. */
+function inOrder(given: readonly unknown[], howMany: number): unknown[] {
+  const byName = new Map<string, unknown>()
+  for (const item of given) if (isRecord(item) && typeof item.name === 'string') byName.set(item.name, item)
+  const names = Array.from({ length: howMany }, (_, i) => `q${String(i)}`)
+  return names.every((name) => byName.has(name)) ? names.map((name) => byName.get(name)) : [...given]
 }
 
 /** A choice answer's value: the string itself, or the `value` of an object that carries one. */
@@ -43,8 +63,9 @@ function answerOf(q: Question, raw: unknown): { answer: Answer | null; confidenc
   const a = record(raw, 'answer')
   if (a.type === 'refusal') throw new ModelStoppedError('refusal')
   const confidence = typeof a.confidence === 'number' ? a.confidence : null
+  if (confidence !== null && !(confidence >= 0 && confidence <= 1)) throw new ConfidenceScaleError()
   if (q.type === 'predicate' && typeof a.probability === 'number')
-    return { answer: { type: 'predicate', probability: a.probability }, confidence: null }
+    return { answer: { type: 'predicate', probability: a.probability }, confidence }
   const choice = q.type === 'choice' ? chosen(a.choice) : null
   return { answer: choice === null ? null : { type: 'choice', choice }, confidence }
 }
@@ -59,6 +80,7 @@ export function openaiDecisions(key: string, options: RemoteOptions = {}): Bench
       keyEnv: OPENAI_KEY_ENV,
       price: options.price ?? null,
       worstCase: { inputTokens: LEGEND.length + MAX_REQUEST_CHARS + 2000, outputTokens: BUDGETED_OUTPUT_TOKENS },
+      outputCapped: false,
     },
     async ask(input: DecideInput) {
       const body = {
@@ -68,7 +90,7 @@ export function openaiDecisions(key: string, options: RemoteOptions = {}): Bench
       }
       const reply = record(await postJson(send, URL, { authorization: `Bearer ${key}` }, body, input.signal), 'reply')
       const usage = usageOf(reply)
-      const given = list(reply.answers, 'answers')
+      const given = inOrder(list(reply.answers, 'answers'), input.questions.length)
       const answers: Record<string, Answer> = {}
       const confidence: Record<string, number | null> = {}
       input.questions.forEach((q, i) => {
@@ -81,7 +103,7 @@ export function openaiDecisions(key: string, options: RemoteOptions = {}): Bench
         confidence,
         adapter: 'openai-decisions',
         elapsedMs: 0,
-        inputTokens: usage.inputTokens,
+        inputTokens: usage?.inputTokens ?? null,
       }
       return { decision, usage }
     },

@@ -5,15 +5,15 @@
     "heldOut": false,
     "input": {
       "latest": true,
-      "openPins": 1,
+      "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 138,
-      "quotaLeft": 95
+      "minutesSince": 86,
+      "quotaLeft": 17
     },
     "label": {
-      "value": false,
-      "reason": "Comments on this version are still open.",
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
       "status": "draft"
     }
   },
@@ -26,8 +26,8 @@
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 221,
-      "quotaLeft": 86
+      "minutesSince": 13,
+      "quotaLeft": 84
     },
     "label": {
       "value": true,
@@ -44,8 +44,8 @@
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 84,
-      "quotaLeft": 87
+      "minutesSince": 168,
+      "quotaLeft": 81
     },
     "label": {
       "value": true,
@@ -60,14 +60,14 @@
     "input": {
       "latest": true,
       "openPins": 0,
-      "buildRunning": false,
-      "mine": false,
-      "minutesSince": 283,
-      "quotaLeft": 25
+      "buildRunning": true,
+      "mine": true,
+      "minutesSince": 14,
+      "quotaLeft": 38
     },
     "label": {
       "value": false,
-      "reason": "Someone else approved it; the offer is theirs.",
+      "reason": "A Build is already running.",
       "status": "draft"
     }
   },
@@ -79,13 +79,13 @@
       "latest": true,
       "openPins": 0,
       "buildRunning": false,
-      "mine": true,
-      "minutesSince": 86,
-      "quotaLeft": 1
+      "mine": false,
+      "minutesSince": 206,
+      "quotaLeft": 82
     },
     "label": {
-      "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
+      "value": false,
+      "reason": "Someone else approved it; the offer is theirs.",
       "status": "draft"
     }
   },
@@ -97,8 +97,8 @@
       "latest": true,
       "openPins": 4,
       "buildRunning": false,
-      "mine": true,
-      "minutesSince": 61,
+      "mine": false,
+      "minutesSince": 92,
       "quotaLeft": null
     },
     "label": {
@@ -116,8 +116,8 @@
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 301,
-      "quotaLeft": 52
+      "minutesSince": 275,
+      "quotaLeft": 84
     },
     "label": {
       "value": true,
@@ -131,15 +131,15 @@
     "heldOut": false,
     "input": {
       "latest": true,
-      "openPins": 0,
+      "openPins": 2,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 187,
-      "quotaLeft": null
+      "minutesSince": 4150,
+      "quotaLeft": 17
     },
     "label": {
-      "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
+      "value": false,
+      "reason": "Comments on this version are still open.",
       "status": "draft"
     }
   },
@@ -148,16 +148,16 @@
     "use": "followup",
     "heldOut": true,
     "input": {
-      "latest": false,
-      "openPins": 5,
+      "latest": true,
+      "openPins": 4,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 207,
-      "quotaLeft": 100
+      "minutesSince": 4057,
+      "quotaLeft": null
     },
     "label": {
       "value": false,
-      "reason": "A newer version exists than the one approved.",
+      "reason": "Comments on this version are still open.",
       "status": "draft"
     }
   },
@@ -167,15 +167,15 @@
     "heldOut": false,
     "input": {
       "latest": true,
-      "openPins": 2,
+      "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 110,
-      "quotaLeft": 27
+      "minutesSince": 54,
+      "quotaLeft": 99
     },
     "label": {
-      "value": false,
-      "reason": "Comments on this version are still open.",
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
       "status": "draft"
     }
   },
@@ -185,11 +185,11 @@
     "heldOut": false,
     "input": {
       "latest": true,
-      "openPins": 4,
+      "openPins": 2,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 303,
-      "quotaLeft": 8
+      "minutesSince": 95,
+      "quotaLeft": 18
     },
     "label": {
       "value": false,
@@ -203,15 +203,15 @@
     "heldOut": true,
     "input": {
       "latest": true,
-      "openPins": 5,
+      "openPins": 0,
       "buildRunning": false,
-      "mine": false,
-      "minutesSince": 40,
-      "quotaLeft": 16
+      "mine": true,
+      "minutesSince": 194,
+      "quotaLeft": 45
     },
     "label": {
-      "value": false,
-      "reason": "Comments on this version are still open.",
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
       "status": "draft"
     }
   },
@@ -224,8 +224,8 @@
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 64,
-      "quotaLeft": null
+      "minutesSince": 129,
+      "quotaLeft": 20
     },
     "label": {
       "value": true,
@@ -242,8 +242,8 @@
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 124,
-      "quotaLeft": 79
+      "minutesSince": 333,
+      "quotaLeft": 53
     },
     "label": {
       "value": true,
@@ -256,16 +256,16 @@
     "use": "followup",
     "heldOut": true,
     "input": {
-      "latest": false,
+      "latest": true,
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 146,
-      "quotaLeft": 100
+      "minutesSince": 2327,
+      "quotaLeft": null
     },
     "label": {
       "value": false,
-      "reason": "A newer version exists than the one approved.",
+      "reason": "The approval is more than a day old.",
       "status": "draft"
     }
   },
@@ -277,13 +277,13 @@
       "latest": true,
       "openPins": 0,
       "buildRunning": false,
-      "mine": false,
-      "minutesSince": 42,
-      "quotaLeft": 66
+      "mine": true,
+      "minutesSince": 347,
+      "quotaLeft": 30
     },
     "label": {
-      "value": false,
-      "reason": "Someone else approved it; the offer is theirs.",
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
       "status": "draft"
     }
   },
@@ -294,14 +294,14 @@
     "input": {
       "latest": true,
       "openPins": 0,
-      "buildRunning": false,
-      "mine": false,
-      "minutesSince": 86,
-      "quotaLeft": 27
+      "buildRunning": true,
+      "mine": true,
+      "minutesSince": 70,
+      "quotaLeft": null
     },
     "label": {
       "value": false,
-      "reason": "Someone else approved it; the offer is theirs.",
+      "reason": "A Build is already running.",
       "status": "draft"
     }
   },
@@ -314,8 +314,8 @@
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 305,
-      "quotaLeft": 2
+      "minutesSince": 291,
+      "quotaLeft": null
     },
     "label": {
       "value": true,
@@ -329,11 +329,11 @@
     "heldOut": false,
     "input": {
       "latest": true,
-      "openPins": 4,
+      "openPins": 3,
       "buildRunning": false,
-      "mine": false,
-      "minutesSince": 207,
-      "quotaLeft": 17
+      "mine": true,
+      "minutesSince": 199,
+      "quotaLeft": 13
     },
     "label": {
       "value": false,
@@ -350,8 +350,8 @@
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 276,
-      "quotaLeft": null
+      "minutesSince": 254,
+      "quotaLeft": 85
     },
     "label": {
       "value": true,
@@ -364,16 +364,16 @@
     "use": "followup",
     "heldOut": true,
     "input": {
-      "latest": true,
+      "latest": false,
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 233,
-      "quotaLeft": 64
+      "minutesSince": 22,
+      "quotaLeft": 3
     },
     "label": {
-      "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
+      "value": false,
+      "reason": "A newer version exists than the one approved.",
       "status": "draft"
     }
   },
@@ -382,16 +382,16 @@
     "use": "followup",
     "heldOut": false,
     "input": {
-      "latest": true,
+      "latest": false,
       "openPins": 0,
-      "buildRunning": false,
+      "buildRunning": true,
       "mine": true,
-      "minutesSince": 348,
-      "quotaLeft": null
+      "minutesSince": 285,
+      "quotaLeft": 88
     },
     "label": {
-      "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
+      "value": false,
+      "reason": "A Build is already running.",
       "status": "draft"
     }
   },
@@ -404,8 +404,8 @@
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 220,
-      "quotaLeft": null
+      "minutesSince": 317,
+      "quotaLeft": 85
     },
     "label": {
       "value": true,
@@ -418,16 +418,16 @@
     "use": "followup",
     "heldOut": true,
     "input": {
-      "latest": true,
+      "latest": false,
       "openPins": 0,
       "buildRunning": false,
-      "mine": false,
-      "minutesSince": 5,
-      "quotaLeft": null
+      "mine": true,
+      "minutesSince": 89,
+      "quotaLeft": 98
     },
     "label": {
       "value": false,
-      "reason": "Someone else approved it; the offer is theirs.",
+      "reason": "A newer version exists than the one approved.",
       "status": "draft"
     }
   },
@@ -436,16 +436,16 @@
     "use": "followup",
     "heldOut": false,
     "input": {
-      "latest": false,
+      "latest": true,
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 79,
-      "quotaLeft": 45
+      "minutesSince": 74,
+      "quotaLeft": null
     },
     "label": {
-      "value": false,
-      "reason": "A newer version exists than the one approved.",
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
       "status": "draft"
     }
   },
@@ -456,14 +456,14 @@
     "input": {
       "latest": true,
       "openPins": 0,
-      "buildRunning": true,
-      "mine": true,
-      "minutesSince": 65,
-      "quotaLeft": null
+      "buildRunning": false,
+      "mine": false,
+      "minutesSince": 3768,
+      "quotaLeft": 26
     },
     "label": {
       "value": false,
-      "reason": "A Build is already running.",
+      "reason": "Someone else approved it; the offer is theirs.",
       "status": "draft"
     }
   },
@@ -473,11 +473,11 @@
     "heldOut": true,
     "input": {
       "latest": false,
-      "openPins": 0,
+      "openPins": 4,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 239,
-      "quotaLeft": 93
+      "minutesSince": 4847,
+      "quotaLeft": 99
     },
     "label": {
       "value": false,
@@ -493,13 +493,13 @@
       "latest": true,
       "openPins": 0,
       "buildRunning": false,
-      "mine": true,
-      "minutesSince": 136,
-      "quotaLeft": 86
+      "mine": false,
+      "minutesSince": 305,
+      "quotaLeft": 44
     },
     "label": {
-      "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
+      "value": false,
+      "reason": "Someone else approved it; the offer is theirs.",
       "status": "draft"
     }
   },
@@ -509,11 +509,11 @@
     "heldOut": false,
     "input": {
       "latest": true,
-      "openPins": 2,
+      "openPins": 5,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 35,
-      "quotaLeft": 82
+      "minutesSince": 320,
+      "quotaLeft": null
     },
     "label": {
       "value": false,
@@ -527,15 +527,15 @@
     "heldOut": true,
     "input": {
       "latest": true,
-      "openPins": 0,
-      "buildRunning": true,
+      "openPins": 5,
+      "buildRunning": false,
       "mine": true,
-      "minutesSince": 15,
-      "quotaLeft": 40
+      "minutesSince": 19,
+      "quotaLeft": 14
     },
     "label": {
       "value": false,
-      "reason": "A Build is already running.",
+      "reason": "Comments on this version are still open.",
       "status": "draft"
     }
   },
@@ -545,15 +545,15 @@
     "heldOut": false,
     "input": {
       "latest": true,
-      "openPins": 3,
+      "openPins": 0,
       "buildRunning": false,
-      "mine": false,
-      "minutesSince": 119,
-      "quotaLeft": 28
+      "mine": true,
+      "minutesSince": 283,
+      "quotaLeft": 94
     },
     "label": {
-      "value": false,
-      "reason": "Comments on this version are still open.",
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
       "status": "draft"
     }
   },
@@ -566,8 +566,8 @@
       "openPins": 1,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 252,
-      "quotaLeft": null
+      "minutesSince": 180,
+      "quotaLeft": 31
     },
     "label": {
       "value": false,
@@ -581,15 +581,15 @@
     "heldOut": true,
     "input": {
       "latest": true,
-      "openPins": 2,
+      "openPins": 0,
       "buildRunning": false,
-      "mine": true,
-      "minutesSince": 260,
-      "quotaLeft": null
+      "mine": false,
+      "minutesSince": 319,
+      "quotaLeft": 52
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
+      "reason": "Someone else approved it; the offer is theirs.",
       "status": "draft"
     }
   },
@@ -602,8 +602,8 @@
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 296,
-      "quotaLeft": 47
+      "minutesSince": 134,
+      "quotaLeft": 95
     },
     "label": {
       "value": true,
@@ -619,13 +619,13 @@
       "latest": true,
       "openPins": 0,
       "buildRunning": false,
-      "mine": true,
-      "minutesSince": 3678,
+      "mine": false,
+      "minutesSince": 81,
       "quotaLeft": null
     },
     "label": {
       "value": false,
-      "reason": "The approval is more than a day old.",
+      "reason": "Someone else approved it; the offer is theirs.",
       "status": "draft"
     }
   },
@@ -635,15 +635,15 @@
     "heldOut": true,
     "input": {
       "latest": true,
-      "openPins": 2,
+      "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 245,
-      "quotaLeft": 87
+      "minutesSince": 299,
+      "quotaLeft": 86
     },
     "label": {
-      "value": false,
-      "reason": "Comments on this version are still open.",
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
       "status": "draft"
     }
   },
@@ -653,15 +653,15 @@
     "heldOut": false,
     "input": {
       "latest": true,
-      "openPins": 0,
+      "openPins": 4,
       "buildRunning": false,
-      "mine": true,
-      "minutesSince": 308,
-      "quotaLeft": 27
+      "mine": false,
+      "minutesSince": 119,
+      "quotaLeft": null
     },
     "label": {
-      "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
+      "value": false,
+      "reason": "Comments on this version are still open.",
       "status": "draft"
     }
   },
@@ -671,15 +671,15 @@
     "heldOut": false,
     "input": {
       "latest": true,
-      "openPins": 4,
+      "openPins": 0,
       "buildRunning": false,
-      "mine": true,
-      "minutesSince": 279,
-      "quotaLeft": 62
+      "mine": false,
+      "minutesSince": 127,
+      "quotaLeft": 22
     },
     "label": {
       "value": false,
-      "reason": "Comments on this version are still open.",
+      "reason": "Someone else approved it; the offer is theirs.",
       "status": "draft"
     }
   },
@@ -692,8 +692,8 @@
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 122,
-      "quotaLeft": 15
+      "minutesSince": 17,
+      "quotaLeft": null
     },
     "label": {
       "value": true,
@@ -710,8 +710,8 @@
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 226,
-      "quotaLeft": 72
+      "minutesSince": 290,
+      "quotaLeft": 7
     },
     "label": {
       "value": true,
@@ -724,16 +724,16 @@
     "use": "followup",
     "heldOut": false,
     "input": {
-      "latest": false,
+      "latest": true,
       "openPins": 0,
       "buildRunning": false,
-      "mine": true,
-      "minutesSince": 80,
-      "quotaLeft": 27
+      "mine": false,
+      "minutesSince": 214,
+      "quotaLeft": null
     },
     "label": {
       "value": false,
-      "reason": "A newer version exists than the one approved.",
+      "reason": "Someone else approved it; the offer is theirs.",
       "status": "draft"
     }
   },
@@ -744,14 +744,14 @@
     "input": {
       "latest": true,
       "openPins": 0,
-      "buildRunning": true,
+      "buildRunning": false,
       "mine": true,
-      "minutesSince": 50,
-      "quotaLeft": 90
+      "minutesSince": 35,
+      "quotaLeft": null
     },
     "label": {
-      "value": false,
-      "reason": "A Build is already running.",
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
       "status": "draft"
     }
   },
@@ -760,12 +760,12 @@
     "use": "followup",
     "heldOut": false,
     "input": {
-      "latest": true,
-      "openPins": 0,
+      "latest": false,
+      "openPins": 2,
       "buildRunning": true,
-      "mine": true,
-      "minutesSince": 142,
-      "quotaLeft": 18
+      "mine": false,
+      "minutesSince": 245,
+      "quotaLeft": 82
     },
     "label": {
       "value": false,
@@ -782,8 +782,8 @@
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 198,
-      "quotaLeft": null
+      "minutesSince": 165,
+      "quotaLeft": 40
     },
     "label": {
       "value": true,
@@ -800,8 +800,8 @@
       "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 189,
-      "quotaLeft": 41
+      "minutesSince": 113,
+      "quotaLeft": 44
     },
     "label": {
       "value": true,
@@ -817,13 +817,13 @@
       "latest": true,
       "openPins": 0,
       "buildRunning": false,
-      "mine": false,
-      "minutesSince": 118,
-      "quotaLeft": 40
+      "mine": true,
+      "minutesSince": 204,
+      "quotaLeft": 89
     },
     "label": {
-      "value": false,
-      "reason": "Someone else approved it; the offer is theirs.",
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
       "status": "draft"
     }
   },
@@ -833,15 +833,15 @@
     "heldOut": false,
     "input": {
       "latest": true,
-      "openPins": 4,
+      "openPins": 0,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 58,
-      "quotaLeft": null
+      "minutesSince": 241,
+      "quotaLeft": 36
     },
     "label": {
-      "value": false,
-      "reason": "Comments on this version are still open.",
+      "value": true,
+      "reason": "Nothing stands between the approval and the Build.",
       "status": "draft"
     }
   },
@@ -851,15 +851,15 @@
     "heldOut": true,
     "input": {
       "latest": true,
-      "openPins": 0,
+      "openPins": 4,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 278,
-      "quotaLeft": null
+      "minutesSince": 73,
+      "quotaLeft": 54
     },
     "label": {
-      "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
+      "value": false,
+      "reason": "Comments on this version are still open.",
       "status": "draft"
     }
   },
@@ -868,16 +868,16 @@
     "use": "followup",
     "heldOut": false,
     "input": {
-      "latest": false,
-      "openPins": 0,
+      "latest": true,
+      "openPins": 1,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 123,
-      "quotaLeft": 70
+      "minutesSince": 276,
+      "quotaLeft": 82
     },
     "label": {
       "value": false,
-      "reason": "A newer version exists than the one approved.",
+      "reason": "Comments on this version are still open.",
       "status": "draft"
     }
   },
@@ -887,15 +887,15 @@
     "heldOut": false,
     "input": {
       "latest": true,
-      "openPins": 0,
+      "openPins": 2,
       "buildRunning": false,
       "mine": true,
-      "minutesSince": 250,
+      "minutesSince": 289,
       "quotaLeft": null
     },
     "label": {
-      "value": true,
-      "reason": "Nothing stands between the approval and the Build.",
+      "value": false,
+      "reason": "Comments on this version are still open.",
       "status": "draft"
     }
   }

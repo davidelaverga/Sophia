@@ -6,8 +6,8 @@
 import type { Answer, Decision, DecideInput, Question } from '../../../../apps/studio/src/next/decide/port.ts'
 import type { BenchAdapter, Price, Usage } from '../adapter.ts'
 import { HAIKU_PRICE } from '../prices.ts'
-import { list, record, text } from '../shape.ts'
-import { LEGEND, MAX_REQUEST_CHARS, postJson, signalsText } from './wire.ts'
+import { isRecord, list, record, text } from '../shape.ts'
+import { LEGEND, MAX_REQUEST_CHARS, postJson, signalsText, tokenCount } from './wire.ts'
 import type { Fetch } from './wire.ts'
 
 export const HAIKU_MODEL = 'claude-haiku-5-5'
@@ -66,15 +66,16 @@ function requestBody(input: DecideInput): Record<string, unknown> {
   }
 }
 
-const tokens = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0)
-
-function usageOf(reply: Record<string, unknown>): Usage {
-  const u = record(reply.usage, 'usage')
-  return {
-    // Cache writes and reads are counted at the full input price: an upper bound.
-    inputTokens: tokens(u.input_tokens) + tokens(u.cache_creation_input_tokens) + tokens(u.cache_read_input_tokens),
-    outputTokens: tokens(u.output_tokens),
-  }
+/** The usage a reply reports, or null when it names no input tokens: a cost of zero is never assumed. */
+function usageOf(reply: Record<string, unknown>): Usage | null {
+  if (!isRecord(reply.usage)) return null
+  const u = reply.usage
+  const input = tokenCount(u.input_tokens)
+  const output = tokenCount(u.output_tokens)
+  if (input === null || input === 0 || output === null) return null
+  // Cache writes and reads are counted at the full input price: an upper bound.
+  const cached = (tokenCount(u.cache_creation_input_tokens) ?? 0) + (tokenCount(u.cache_read_input_tokens) ?? 0)
+  return { inputTokens: input + cached, outputTokens: output }
 }
 
 function replyText(reply: Record<string, unknown>): string {
@@ -107,7 +108,7 @@ function answersOf(questions: readonly Question[], raw: string): Record<string, 
 
 export interface RemoteOptions {
   fetch?: Fetch
-  /** Overrides the built-in list price. */
+  /** The list price with the day it was read. Without one the built-in price stands, and is refused once it is over thirty days old. */
   price?: Price | null
 }
 
@@ -121,6 +122,8 @@ export function haiku(key: string, options: RemoteOptions = {}): BenchAdapter {
       keyEnv: HAIKU_KEY_ENV,
       price: options.price === undefined ? HAIKU_PRICE : options.price,
       worstCase: { inputTokens: SYSTEM.length + MAX_REQUEST_CHARS + 2000, outputTokens: MAX_OUTPUT_TOKENS },
+      // `max_tokens` is sent, so the output of a call cannot pass the worst case.
+      outputCapped: true,
     },
     async ask(input) {
       const headers = { 'x-api-key': key, 'anthropic-version': '2026-10-21' }
@@ -134,7 +137,7 @@ export function haiku(key: string, options: RemoteOptions = {}): BenchAdapter {
         confidence,
         adapter: 'haiku-5.5',
         elapsedMs: 0,
-        inputTokens: usage.inputTokens,
+        inputTokens: usage?.inputTokens ?? null,
       }
       return { decision, usage }
     },

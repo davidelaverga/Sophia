@@ -20,7 +20,7 @@ Roster for this mission only: one coordinator on Fable 5.2 in the project thread
 | VP-07 Room entry | approved 2026-12-18 | 1 | simulated | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-07-attempt-1.md) |
 | VP-08 Studio loop | approved 2026-12-18 | 1 | simulated | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-08-attempt-1.md) |
 | VP-09 Approval and Build report | approved 2026-12-19 | 1 | simulated | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-09-attempt-1.md) |
-| VP-10 Decision benchmark | in progress: harness and draft cases built, rules-only run; labels await correction, paid adapters await a key and a ceiling | 1 | the benchmark's own (rules only) | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-10-attempt-1.md) |
+| VP-10 Decision benchmark | in progress: harness and cases built, reviewed (14 findings fixed), free baselines run; the 65 held-out cases await blind labels, paid adapters await keys, a ceiling and the day's prices | 1 | the benchmark's own (free baselines, against drafts) | [#657](https://github.com/davidelaverga/Sophia/pull/657) | [attempt 1](../handoffs/VP-10-attempt-1.md) |
 | VP-11 Task sessions, verdict and cleanup | not_started | | | | |
 
 ## Decisions
@@ -40,8 +40,8 @@ Roster for this mission only: one coordinator on Fable 5.2 in the project thread
 
 ## Open, needing Davide
 
-- The OpenAI key, an Anthropic key for Haiku 5.5, a spend ceiling and the day's list price for OpenAI Decisions, before any paid call in VP-10 (how: `tools/decide-bench/README.md`).
-- The 200 draft labels of the decision benchmark corrected (sheet `labels-to-correct.csv`), and 60 of them labelled again a week later.
+- The OpenAI key, an Anthropic key for Haiku 5.5, a spend ceiling and the day's list prices for Haiku and OpenAI Decisions, before any paid call in VP-10 (how: `tools/decide-bench/README.md`).
+- The 65 held-out cases of the decision benchmark labelled blind (sheet `labels-blind-held-out.csv`, guide `how-to-label.md`), and the same sheet filled again a week later; the plain hand rules for weight and follow-up confirmed or replaced.
 - Which `VITE_SOPHIA_*` flags the deployed Studio serves, so "live" can be claimed honestly for Home (binding map, "Served").
 - The six baseline tasks timed once on today's Studio (pack 07 §2), any time before the week-two checkpoint.
 

@@ -1,9 +1,10 @@
 // Drafts the benchmark's cases and their first labels. Run once (`node tools/decide-bench/scripts/draft-cases.ts`, then
-// format the files); the files under cases/ are the benchmark, not this script, and the owner's corrections are made
-// there. The shapes are invented from the pilot's fixture scenarios: kinds, minutes and counts only, no names and no
-// text. Each draft label is a scout's guess from the plain rule written beside it, with a one-line reason. It is not the
-// owner's judgement, and it deliberately uses signals the ordering rules ignore, so that the drafts can disagree with
-// the rules where a careful person might.
+// format the files); the files under cases/ are the benchmark, not this script, and the owner's labels are made there.
+// The shapes are invented from the pilot's fixture scenarios: kinds, minutes and counts only, no names and no text.
+// Each draft label is this script's own rule with a one-line reason: a second hand-written rule, not a person's
+// judgement. A figure against drafts is a distance from this script. The held-out third is labelled blind by the owner;
+// the drafts there are placeholders he never sees. Ids are opaque and candidates are shuffled, so neither an id nor a
+// position says what the script did to an item.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { CandidateKind } from '../../../apps/studio/src/next/home/candidates.ts'
@@ -53,9 +54,25 @@ const FAMILIES: readonly [Family, number][] = [
   ['hard', 15],
 ]
 
-function calm(kind: CandidateKind, n: number): Signals {
+const TOKEN = 'abcdefghjkmnpqrstuvwxyz23456789'
+/** Four characters that say nothing about where an item was made or what was done to it. */
+const token = (): string => Array.from({ length: 4 }, () => TOKEN[int(0, TOKEN.length - 1)] ?? 'x').join('')
+
+/** Fisher-Yates with the seeded generator: the order of a case's candidates carries no meaning. */
+function shuffled<T>(items: readonly T[]): T[] {
+  const out = [...items]
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = int(0, i)
+    const a = out[i]
+    const b = out[j]
+    if (a !== undefined && b !== undefined) [out[i], out[j]] = [b, a]
+  }
+  return out
+}
+
+function calm(kind: CandidateKind): Signals {
   return {
-    id: `${kind}:${String(n)}`,
+    id: '',
     kind,
     expiresInMin: null,
     waitingMin: int(5, 6 * HOUR),
@@ -65,45 +82,71 @@ function calm(kind: CandidateKind, n: number): Signals {
   }
 }
 
-/** The twist each family adds to a calm set: the signal the rules do not weigh. */
-const TWISTS: Record<Family, (target: Signals, second: Signals | undefined, first: Signals | undefined) => void> = {
+const soon = (s: Signals): void => {
+  s.expiresInMin = int(2 * HOUR, 20 * HOUR)
+}
+const old = (s: Signals, days: number): void => {
+  s.waitingMin = int(3 * DAY, days * DAY)
+}
+
+/** The twist each family adds to a calm set: the signal the rules do not weigh. `hard` is the frozen item of a hard case. */
+const TWISTS: Record<Family, (target: Signals, second: Signals | undefined, hard: Signals | undefined) => void> = {
   plain: () => undefined,
-  expiring: (target) => {
-    target.expiresInMin = int(2 * HOUR, 20 * HOUR)
-  },
-  stale: (target) => {
-    target.waitingMin = int(3 * DAY, 10 * DAY)
-  },
+  expiring: (target) => soon(target),
+  stale: (target) => old(target, 10),
   busy: (target) => {
     target.activity = int(40, 200)
   },
   crowded: (target, second) => {
-    if (chance(0.6)) target.expiresInMin = int(2 * HOUR, 20 * HOUR)
-    if (second && chance(0.5)) second.waitingMin = int(3 * DAY, 8 * DAY)
+    if (chance(0.6)) soon(target)
+    if (second && chance(0.5)) old(second, 8)
   },
-  hard: (target, _second, first) => {
-    target.expiresInMin = int(-30, 55)
-    if (first && first !== target && chance(0.5)) first.blocksOthers = true
+  // A hard case has one item the rules freeze (it expires within the hour, or blocks others) AND a soft twist in the
+  // tail, so the label has to keep the frozen item where it is and still move something.
+  hard: (target, second, hard) => {
+    if (hard) {
+      if (chance(0.5)) hard.expiresInMin = int(-30, 55)
+      else hard.blocksOthers = true
+    }
+    if (chance(0.5)) soon(target)
+    else old(target, 10)
+    if (second && chance(0.4)) second.activity = int(40, 200)
   },
 }
 
 function twist(family: Family, set: Signals[]): void {
-  const soft = set.filter((s) => SOFT.includes(s.kind))
-  const target = soft[0] ?? set.at(-1)
-  if (target !== undefined) TWISTS[family](target, soft[1], set[0])
+  const soft = shuffled(set.filter((s) => SOFT.includes(s.kind)))
+  const [target, second] = soft
+  const hard = family === 'hard' ? shuffled(set.filter((s) => s !== target && s !== second))[0] : undefined
+  if (target !== undefined) TWISTS[family](target, second, hard)
+}
+
+/** How many candidates a case of this family holds. Most have six or more, so a wrong action is possible. */
+function sizeOf(family: Family): number {
+  if (family === 'crowded') return int(9, 12)
+  if (family === 'plain') return chance(0.4) ? int(4, 5) : int(6, 8)
+  return int(6, 10)
 }
 
 function candidates(family: Family): Signals[] {
-  const size = family === 'crowded' ? int(9, 12) : family === 'plain' ? int(3, 6) : int(5, 9)
-  const set: Signals[] = []
-  for (let n = 1; n <= size; n += 1) set.push(calm(pick(n <= 2 ? SOFT : COMMON, 'mention'), n))
+  const size = sizeOf(family)
+  // Two soft kinds somewhere, so every family has something to twist; where they sit is shuffled away below.
+  const set: Signals[] = [calm(pick(SOFT, 'mention')), calm(pick(SOFT, 'reply'))]
+  while (set.length < size) set.push(calm(pick(COMMON, 'mention')))
   twist(family, set)
-  return set
+  const seen = new Set<string>()
+  for (const s of set) {
+    let id = `${s.kind}:${token()}`
+    while (seen.has(id)) id = `${s.kind}:${token()}`
+    seen.add(id)
+    s.id = id
+  }
+  return shuffled(set)
 }
 
 const kindRank = (kind: CandidateKind): number => KIND_ORDER.indexOf(kind)
 
-/** The scout's rule for the tail: the kind order, moved by what a careful person would also weigh. */
+/** The scout's rule for the tail: the kind order, moved by what a careful person might also weigh. */
 function weigh(s: Signals): { score: number; why: string | null } {
   let score = kindRank(s.kind)
   let why: string | null = null
@@ -123,6 +166,19 @@ function weigh(s: Signals): { score: number; why: string | null } {
   return { score, why }
 }
 
+/** Why the draft differs from the rules order, read from the difference itself; never "kept" when something moved. */
+function orderReason(before: readonly string[], value: readonly string[], byId: Map<string, Signals>): string {
+  if (value.every((id, i) => id === before[i])) return 'The rules order is kept: nothing here outweighs the kind order.'
+  const at = value.findIndex((id, i) => id !== before[i])
+  const up = value[at] ?? ''
+  const why = weigh(byId.get(up) ?? calm('other')).why
+  if (why !== null) return `${up} moves up: ${why}.`
+  const down = before.find((id, i) => value.indexOf(id) !== i && byId.get(id)?.mine === true)
+  if (down !== undefined)
+    return `${down} moves down: it is the person's own item, so it can wait (the scout's own-item rule).`
+  return `${up} moves up: what stood before it weighs less by the scout's rule.`
+}
+
 function orderLabel(set: readonly Signals[]): { value: string[]; reason: string } {
   const shell: OrderCase = {
     id: 'draft',
@@ -134,36 +190,29 @@ function orderLabel(set: readonly Signals[]): { value: string[]; reason: string 
   const byId = new Map(set.map((s) => [s.id, s]))
   const ordered = orderCandidates(set.map(toCandidate), NOW)
   const tail = ordered.filter((c, i) => i !== 0 && !isHard(c, NOW)).map((c) => c.id)
-  const scored = tail.map((id, at) => ({ id, at, ...weigh(byId.get(id) ?? calm('other', 0)) }))
+  const scored = tail.map((id, at) => ({ id, at, ...weigh(byId.get(id) ?? calm('other')) }))
   const ranked = scored.toSorted((a, b) => a.score - b.score || a.at - b.at)
   const value = besideLead(
     shell,
     ranked.map((r) => r.id),
   )
-  const before = besideLead(shell, [])
-  const moved = ranked.find((r, i) => r.why !== null && r.at > i && value.includes(r.id))
-  const same = value.every((id, i) => id === before[i])
-  const reason =
-    same || !moved
-      ? 'The rules order is kept: nothing here outweighs the kind order.'
-      : `${moved.id} moves up: ${moved.why ?? ''}.`
-  return { value, reason }
+  return { value, reason: orderReason(besideLead(shell, []), value, byId) }
 }
 
 function orderCases(): OrderCase[] {
   const out: OrderCase[] = []
-  for (const [family, howMany] of FAMILIES) {
-    for (let i = 0; i < howMany; i += 1) {
-      const set = candidates(family)
-      const n = out.length + 1
-      out.push({
-        id: `order-${String(n).padStart(3, '0')}`,
-        use: 'order',
-        heldOut: n % 3 === 0,
-        input: { candidates: set },
-        label: { ...orderLabel(set), status: 'draft' },
-      })
-    }
+  // The families are dealt in a shuffled order, so a case's number says nothing about its family.
+  const deal = shuffled(FAMILIES.flatMap(([family, howMany]) => Array.from({ length: howMany }, () => family)))
+  for (const family of deal) {
+    const set = candidates(family)
+    const n = out.length + 1
+    out.push({
+      id: `order-${String(n).padStart(3, '0')}`,
+      use: 'order',
+      heldOut: n % 3 === 0,
+      input: { candidates: set },
+      label: { ...orderLabel(set), status: 'draft' },
+    })
   }
   return out
 }
