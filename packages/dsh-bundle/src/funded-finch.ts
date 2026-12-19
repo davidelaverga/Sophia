@@ -47,6 +47,16 @@ export interface FundedFinchPolicy {
   readonly b2: Limits
 }
 
+export function fundedFinchRoute(policy: FundedFinchPolicy, phase: Phase) {
+  return {
+    provider: FUNDED_FINCH_PROVIDER,
+    model: FUNDED_FINCH_MODEL,
+    reasoningEffort: EFFORT,
+    maxTokens: policy[phase].maxOutputTokens,
+    prices: PRICES,
+  }
+}
+
 export interface FundedFinchCallBinding {
   readonly tokenSha256: string
   readonly runtimeUnitId: string

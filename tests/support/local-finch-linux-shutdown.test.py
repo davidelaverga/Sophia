@@ -15,7 +15,9 @@ import time
 import unittest
 
 
-launcher = runpy.run_path(Path(__file__).with_name("local-finch-linux.py"))
+launcher = runpy.run_path(
+    Path(__file__).resolve().parents[2] / "apps/execution-host/src/creative-flow-finch-linux.py"
+)
 finish_author = launcher["finish_author"]
 
 
