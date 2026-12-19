@@ -756,6 +756,7 @@ async function queuedAskLauncher(
   f: SignedWork,
   approvalRef: string,
   providerOutcome: 'published' | 'ambiguous',
+  additionalDeliveries: readonly string[] = [],
 ) {
   const dir = await mkdtemp(join(tmpdir(), 'finch-ask-launch-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
@@ -790,7 +791,7 @@ async function queuedAskLauncher(
     import { createPool } from ${JSON.stringify(import.meta.resolve('@sophia/persistence'))}
     const lease = { ...${JSON.stringify(lease)}, stop: new AbortController().signal }
     const event = (name) => appendFileSync(${JSON.stringify(eventsFile)}, name + '\\n')
-    const deliveries = ${JSON.stringify([deliveryId, redeliveryId, wrongReplyId, lostDeliveryId, excessGrantDelivery])}
+    const deliveries = ${JSON.stringify([deliveryId, redeliveryId, wrongReplyId, lostDeliveryId, excessGrantDelivery, ...additionalDeliveries])}
     export function takePrivateAskDelivery(deliveryId, stop) {
       stop.throwIfAborted()
       if (!deliveries.includes(deliveryId)) return null
@@ -810,10 +811,10 @@ async function queuedAskLauncher(
       }
     }
     export function openPrivateAskLease(deliveryId, operationId, stop) {
+      event('lease')
       stop.throwIfAborted()
       assert.equal(deliveryId, ${JSON.stringify(deliveryId)})
       assert.equal(operationId, lease.operationId)
-      event('lease')
       return {
         lease,
         vault: { name: lease.vaultSource, read: (request, control) => {
@@ -1017,5 +1018,71 @@ test(
     await assertReplay(f)
     assert.equal(await accounting(f), undefined)
     assert.equal((await f.messages()).filter(({ author }) => author === 'sophia').length, 0)
+  },
+)
+
+test(
+  'queued Ask holds resolver definition, search-path and owner drift and recovers after exact restoration',
+  { timeout: 60_000 },
+  async (t) => {
+    const f = await signedWork(t, 4048, true)
+    const approvalRef = await f.approve()
+    await f.store.query(`GRANT EXECUTE ON FUNCTION ${ASK_DELIVERY_ROUTINE} TO ${f.senderLogin}`)
+    const catalog = await f.store.query<{ definition: string; owner: string }>(
+      'SELECT pg_get_functiondef(oid) AS definition, pg_get_userbyid(proowner) AS owner FROM pg_proc WHERE oid=$1::regprocedure',
+      [ASK_DELIVERY_ROUTINE],
+    )
+    const original = catalog.rows[0]
+    assert.ok(original)
+    assert.equal(original.owner, 'postgres')
+    assert.equal(sha256(original.definition), 'ddf203136f1abd66a52ff2da41c0ba1667576aa2656fb6c04ae95151cf020582')
+    const changed = original.definition.replace('DECLARE operation uuid;', 'DECLARE operation uuid; -- fixture drift')
+    assert.notEqual(changed, original.definition)
+    const [bodyDelivery, searchPathDelivery, ownerDelivery] = [randomUUID(), randomUUID(), randomUUID()]
+    const { launch, deliveryId, events } = await queuedAskLauncher(t, f, approvalRef, 'published', [
+      bodyDelivery,
+      searchPathDelivery,
+      ownerDelivery,
+    ])
+    const expectHold = async (id: string) => {
+      assert.deepEqual(await launch(id), {
+        exit: 3,
+        receipt: { state: 'held', reason: 'delivery_unconfirmed', deliveryId: id },
+      })
+      assert.equal(await events(), '')
+      assert.equal(await accounting(f), undefined)
+    }
+    await f.store.query(changed)
+    try {
+      await expectHold(bodyDelivery)
+    } finally {
+      await f.store.query(original.definition)
+    }
+    await f.store.query(`ALTER FUNCTION ${ASK_DELIVERY_ROUTINE} SET search_path TO pg_catalog, sophia`)
+    try {
+      await expectHold(searchPathDelivery)
+    } finally {
+      await f.store.query(original.definition)
+    }
+    const changedOwner = 'finch_ask_owner_' + randomBytes(6).toString('hex')
+    await f.store.query(`CREATE ROLE ${changedOwner} NOLOGIN`)
+    try {
+      await f.store.query(`ALTER FUNCTION ${ASK_DELIVERY_ROUTINE} OWNER TO ${changedOwner}`)
+      await expectHold(ownerDelivery)
+    } finally {
+      await f.store.query(`ALTER FUNCTION ${ASK_DELIVERY_ROUTINE} OWNER TO postgres`)
+      await f.store.query(`DROP ROLE ${changedOwner}`)
+    }
+
+    assert.deepEqual(await launch(deliveryId), {
+      exit: 0,
+      receipt: { state: 'settled', disposition: 'published', operationId: f.address.operationId, requestSha256 },
+    })
+    await assertReplay(f)
+    assert.equal(await events(), 'lease\nvault\nprovider\n')
+    assert.deepEqual(
+      (await f.messages()).filter(({ author }) => author === 'sophia').map(({ text }) => text),
+      [answer],
+    )
   },
 )

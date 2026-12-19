@@ -25,6 +25,8 @@ const askRoutines = [
   'sophia.record_creative_flow_live_ask_outcome(uuid,uuid,text,uuid,jsonb)',
 ]
 export const ASK_DELIVERY_ROUTINE = 'sophia.resolve_creative_flow_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text)'
+// UTF-8 pg_get_functiondef with search_path=pg_catalog, measured on PostgreSQL 16.16 and 17.6.
+const askDeliveryDefinitionSha256 = 'ddf203136f1abd66a52ff2da41c0ba1667576aa2656fb6c04ae95151cf020582'
 const askDeliveryRoutines = [...askRoutines, ASK_DELIVERY_ROUTINE]
 
 export interface AskDeliveryBinding extends Omit<QueuedAskAdmission, 'operationId'> {
@@ -54,6 +56,14 @@ const senderCatalogQuery = `SELECT (r.rolcanlogin AND NOT (r.rolsuper OR r.rolby
           )
           AND (NOT $3::boolean OR (
             EXISTS (
+              SELECT 1 FROM pg_catalog.pg_proc p
+              JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+              WHERE p.oid=pg_catalog.to_regprocedure($4::text)
+                AND n.nspname='sophia' AND p.prokind='f' AND p.prosecdef
+                AND p.proowner=n.nspowner AND p.proowner=pg_catalog.to_regrole('postgres')
+                AND p.proconfig=ARRAY['search_path=pg_catalog, sophia, pg_temp']
+                AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.pg_get_functiondef(p.oid),'UTF8')),'hex')=$5::text
+            ) AND EXISTS (
               SELECT 1 FROM pg_catalog.pg_namespace n CROSS JOIN LATERAL pg_catalog.aclexplode(n.nspacl) a
               WHERE n.nspname='sophia' AND a.grantee=r.oid AND a.grantor=n.nspowner
                 AND a.privilege_type='USAGE' AND NOT a.is_grantable
@@ -100,10 +110,14 @@ async function privateSenderTransaction<T>(
   return withService(
     pool,
     async (client) => {
+      const requireDelivery = routines === askDeliveryRoutines
+      if (requireDelivery) await client.query('SET LOCAL search_path=pg_catalog')
       const { rows } = await client.query<{ ready: boolean }>(senderCatalogQuery, [
         routines,
         login,
-        routines === askDeliveryRoutines,
+        requireDelivery,
+        ASK_DELIVERY_ROUTINE,
+        askDeliveryDefinitionSha256,
       ])
       if (rows[0]?.ready !== true) throw new Error('Private Work Ask sender is unavailable')
       return run(client)
