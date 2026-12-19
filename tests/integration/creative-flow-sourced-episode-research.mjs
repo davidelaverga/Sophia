@@ -96,8 +96,13 @@ export async function publishSourcedEpisodeResearch(fixture, brief) {
   const { completed, meter } = await until(async () => {
     const meter = await readMeter(world, task)
     const completed = await signedTask(world, task.taskId)
-    if (['failed', 'cancelled', 'outcome_unknown'].includes(completed.task.state))
-      throw new Error('Installed Research ended without a published report: ' + completed.task.state)
+    if (['failed', 'cancelled', 'outcome_unknown'].includes(completed.task.state)) {
+      const { state, phase, reason } = completed.task
+      const reservations = meter.map(({ state, claims, delivered, ended }) => ({ state, claims, delivered, ended }))
+      throw new Error(
+        'Installed Research ended without a published report: ' + JSON.stringify({ state, phase, reason, reservations }),
+      )
+    }
     if (!meter[0]?.ended || completed.task.phase !== 'result_ready' || !completed.result?.provider) return false
     return { completed, meter }
   }, 'Installed Research did not record its native turn end and publish the signed sourced report with usage')
