@@ -31,6 +31,8 @@ test(
           reply.end(JSON.stringify({ projectId, bindings: [] }))
         } else if (path === '/v1/runtime/ready') {
           reply.writeHead(204).end()
+        } else if (path === '/v1/runtime/research/context') {
+          reply.writeHead(403).end()
         } else if (path === '/v1/runtime/commands?after=0&waitMs=100') {
           arrivals.push('poll')
           active.resolve()
@@ -60,7 +62,13 @@ test(
       { baseUrl: 'http://127.0.0.1:' + address.port, token },
       projectId,
       () => ({ taskId, attemptId, maxCalls: 1 }),
-      { stop: AbortSignal.timeout(6000), finished() {}, readiness: supervisor.channel, order: orderResearchRequests() },
+      {
+        stop: AbortSignal.timeout(6000),
+        finished() {},
+        readiness: supervisor.channel,
+        order: orderResearchRequests(),
+        failed: () => assert.fail('Unexpected failure of the private runtime relay'),
+      },
     )
     const call = (path: string, body?: object) =>
       fetch(channel.service.baseUrl + '/v1/runtime/' + path, {
@@ -77,6 +85,7 @@ test(
     try {
       assert.equal((await call('hello', {})).status, 200)
       assert.equal((await call('ready', { state: 'ready' })).status, 204)
+      assert.equal((await call('research/context', { attemptId })).status, 403)
       const poll = call('commands?after=0&waitMs=100')
       await active.promise
       const reserve = call('research/reserve', { attemptId })

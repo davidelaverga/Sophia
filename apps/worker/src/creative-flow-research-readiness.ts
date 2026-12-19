@@ -164,10 +164,14 @@ class ResearchRuntimeRequests {
   private generation: Generation | undefined
   private helloAccepted = false
   private readySent = false
-  private unanswered = false
+  private unansweredRoute: string | undefined
   private closing = false
   private queued = 0
   private tail = Promise.resolve()
+
+  get terminal() {
+    return this.unansweredRoute !== undefined
+  }
 
   forward(message: Request, connected: () => boolean) {
     if (this.closing || this.queued >= maximumQueued) throw unavailable()
@@ -175,7 +179,7 @@ class ResearchRuntimeRequests {
     // Funded poll takes the runtime row before the project. Reservation and other writes take them in the reverse
     // order. Keep at most one upstream request from this generation in flight, with a bounded 100 ms poll wait.
     const sent = this.tail.then(() => {
-      if (this.closing || this.unanswered || !connected()) throw unavailable()
+      if (this.closing || this.terminal || !connected()) throw unavailable()
       return this.send(message)
     })
     this.tail = sent.then(
@@ -217,7 +221,7 @@ class ResearchRuntimeRequests {
       return reply
     } catch (error) {
       // The API may still be completing a disconnected request. No subsequent model or poll traffic may overtake it.
-      this.unanswered = true
+      this.unansweredRoute = message.route
       throw error
     }
   }
@@ -232,7 +236,8 @@ class ResearchRuntimeRequests {
         route: 'ready',
         body: JSON.stringify({ state: 'not_ready', reason: 'Private Research runtime closed', unrecovered: [] }),
       })
-      if (status === 204 && !this.unanswered) return 'retired'
+      // Only a delayed ready write can put this same generation back into ready after retirement.
+      if (status === 204 && this.unansweredRoute !== 'ready') return 'retired'
       // A superseded lease is already unavailable. Never say hello again to obtain a new one.
       return status === 409 ? 'superseded' : 'unconfirmed'
     } catch {
@@ -260,8 +265,9 @@ export function superviseResearchReadiness(runtimeUnitId: string) {
       reply.writeHead(status).end(raw || undefined)
     }
     void run().catch(() => {
-      if (!reply.headersSent) reply.writeHead(403).end()
-      else reply.destroy()
+      // A broken private relay must cancel the child, while an ordinary API refusal stays an HTTP response.
+      if (lifecycle.terminal || reply.headersSent) reply.destroy()
+      else reply.writeHead(403).end()
     })
   })
   server.on('error', () => {

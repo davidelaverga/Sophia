@@ -121,22 +121,21 @@ async function listen(server: Server): Promise<string> {
   return 'http://127.0.0.1:' + address.port
 }
 
+interface GatewayControl {
+  stop: AbortSignal
+  finished: () => void
+  readiness: ReadinessChannel
+  order: OrderResearchRequest
+  failed: () => void
+}
+
 export async function researchGateway(
   service: ResearchService,
   projectId: string,
   select: () => PrivateResearchOperation | undefined,
-  {
-    stop,
-    finished,
-    readiness,
-    order,
-  }: {
-    stop: AbortSignal
-    finished: () => void
-    readiness: ReadinessChannel
-    order: OrderResearchRequest
-  },
+  control: GatewayControl,
 ) {
+  const { stop, finished, readiness, order, failed } = control
   const origin = localOrigin(service)
   const operation = bindOperation(select)
   let submitted = false
@@ -159,7 +158,11 @@ export async function researchGateway(
         readiness,
         { route: path + address.search, service, headers, ...(body !== undefined && { body }) },
         stop,
-      )
+      ).catch((error: unknown) => {
+        // Fence the direct ledger/provider path before the shared request order can advance.
+        failed()
+        throw error
+      })
     })
     if (status >= 200 && status < 300) inspect(raw, path, ended, reply)
     reply.writeHead(status, raw ? { 'content-type': 'application/json' } : undefined).end(raw || undefined)

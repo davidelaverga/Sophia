@@ -207,6 +207,7 @@ export async function apply(ctx: Context) {
       finished: shutdown,
       readiness: launch.readiness,
       order,
+      failed: () => end.abort(),
     })
     const channel = gateway
     const bridge = new installed.ControlBridge(ctx, {
