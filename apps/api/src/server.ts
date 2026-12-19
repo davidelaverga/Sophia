@@ -5,6 +5,8 @@ import { createActorVerifier } from './auth.ts'
 import { personalCompanionFrom } from './companion-config.ts'
 import { creativeFlowLiveWorkFromEnv } from './creative-flow-live.ts'
 import { creativeFlowPilotFromEnv } from './creative-flow-pilot.ts'
+import { openPrototypeAdmission, registerPrototypeAdmission } from './finch-prototype-admission.ts'
+import { prototypeAuthorityFromEnv, prototypeError } from './finch-prototype-authority.ts'
 import { parseOrigins } from './cors.ts'
 import type { InviteConfig } from './invite-token.ts'
 import { managedExploreAccountFromEnv } from './managed-explore-account.ts'
@@ -29,8 +31,18 @@ function required(name: string): string {
 
 const listen = { host: optional('HOST') ?? '127.0.0.1', port: Number(optional('PORT') ?? 8787) }
 const localCreativeFlow = localCreativeFlowFromEnv(process.env, listen)
-const signedCreativeFlow = signedCreativeFlowFromEnv(process.env)
+const prototypeAuthority = prototypeAuthorityFromEnv(process.env)
+const signedCreativeFlow = signedCreativeFlowFromEnv(process.env, prototypeAuthority)
 const pilot = creativeFlowPilotFromEnv(process.env)
+if (
+  prototypeAuthority &&
+  (!pilot ||
+    localCreativeFlow ||
+    !signedCreativeFlow.sourcedExplore ||
+    !signedCreativeFlow.creativeFlowLiveResearch ||
+    !conversationsOn())
+)
+  throw new Error(prototypeError)
 const signedLocalPilot = localCreativeFlow && 'signedPrototypePilot' in localCreativeFlow
 if (signedLocalPilot && !pilot) throw new Error('finch-pilot-v1 requires the signed Creative Flow pilot scope')
 if (localCreativeFlow && pilot && !signedLocalPilot)
@@ -136,6 +148,9 @@ function nativeStaticDesignFromEnv(): boolean {
   return true
 }
 
+const prototypeAdmission =
+  prototypeAuthority && pilot ? await openPrototypeAdmission(pool, prototypeAuthority, pilot) : undefined
+
 const addressedInputs =
   optional('SOPHIA_CONVERSATION_INPUT_ADDRESSING') === 'replay'
     ? 'replay'
@@ -151,6 +166,7 @@ const appDeps: AppDeps = {
       }
     : {}),
   ...signedCreativeFlow,
+  ...(prototypeAdmission ? { nativeInteractive: true, nativeInteractiveRevision: true } : {}),
   ...(creativeFlowLiveWork ? { creativeFlowLiveWork } : {}),
   logger: true,
   corsOrigins,
@@ -187,6 +203,7 @@ const appDeps: AppDeps = {
   }),
 }
 const app = localCreativeFlow && !signedLocalPilot ? buildApp(appDeps) : buildSignedApp(appDeps, pilot)
+if (prototypeAdmission) registerPrototypeAdmission(app, prototypeAdmission)
 if (localCreativeFlow) registerLocalCreativeFlowGuards(app, pool, localCreativeFlow, signedCreativeFlow)
 
 // One shutdown however many signals: app.close waits for the companion's accepted answers (its onClose), then the

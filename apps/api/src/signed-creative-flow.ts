@@ -1,28 +1,27 @@
 import type pg from 'pg'
 import { LIVE_ASK_METERING_SCHEMA, withoutActor } from '@sophia/persistence'
+import { prototypeError, prototypeSwitch, type PrototypeAuthority } from './finch-prototype-authority.ts'
 import { SOURCED_EXPLORE_SCHEMA } from './routes/sourced-explore-pair.ts'
 
 const RESEARCH = 'SOPHIA_CREATIVE_FLOW_LIVE_RESEARCH'
 const EXPLORE = 'SOPHIA_SOURCED_EXPLORE'
-const PROTOTYPE = 'SOPHIA_CREATIVE_FLOW_LIVE_PROTOTYPE'
 
 export interface SignedCreativeFlow {
   creativeFlowLiveResearch?: boolean
   sourcedExplore?: boolean
 }
 
-export function signedCreativeFlowFromEnv(env: Readonly<Record<string, string | undefined>>): SignedCreativeFlow {
+export function signedCreativeFlowFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+  prototype?: PrototypeAuthority,
+): SignedCreativeFlow {
   function enabled(name: string): boolean {
     const value = env[name]?.trim()
     if (!value || value === 'off') return false
     if (value === 'on') return true
     throw new Error(name + ' is on, off or unset')
   }
-  // Reserve the hosted opt-in without granting either native admission. Both phases need the exact paid sender
-  // catalog, a bound promotional payer and an independently qualified host before they can be composed here.
-  if (enabled(PROTOTYPE)) {
-    throw new Error(PROTOTYPE + ': prototype_host_unqualified; qualified Prototype host, payer and catalog required')
-  }
+  if (enabled(prototypeSwitch) && !prototype) throw new Error(prototypeError)
   return { creativeFlowLiveResearch: enabled(RESEARCH), sourcedExplore: enabled(EXPLORE) }
 }
 
