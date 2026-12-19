@@ -7,7 +7,13 @@ import {
   type PrivateResearchSession,
 } from './creative-flow-research-private.ts'
 import type { createCreativeFlowResearchAccess } from './creative-flow-research-sender.ts'
-import { researchGateway, type ResearchService } from './creative-flow-research-gateway.ts'
+import { researchGateway } from './creative-flow-research-gateway.ts'
+import {
+  orderResearchRequests,
+  type OrderResearchRequest,
+  type ReadinessChannel,
+  type ResearchService,
+} from './creative-flow-research-readiness.ts'
 
 export interface ResearchLaunch {
   bootstrap: string
@@ -19,6 +25,7 @@ export interface ResearchLaunch {
   dshVersion: string
   journal: string
   workspace: string
+  readiness: ReadinessChannel
 }
 
 type AdvertisedPolicy = Omit<PrivateResearchPolicy, 'approval' | 'policySha256'>
@@ -61,6 +68,13 @@ function launchDescriptor(value: unknown): value is ResearchLaunch {
   return (
     typeof value === 'object' &&
     value !== null &&
+    'readiness' in value &&
+    typeof value.readiness === 'object' &&
+    value.readiness !== null &&
+    'socketPath' in value.readiness &&
+    typeof value.readiness.socketPath === 'string' &&
+    'key' in value.readiness &&
+    typeof value.readiness.key === 'string' &&
     [
       'bootstrap',
       'bundleEntry',
@@ -132,6 +146,7 @@ function installedSender(
   policy: AdvertisedPolicy,
   operation: () => PrivateResearchOperation | undefined,
   stop: AbortSignal,
+  order: OrderResearchRequest,
 ): InstalledSender {
   let sender: InstalledSender | undefined
   function activeSender() {
@@ -150,6 +165,7 @@ function installedSender(
     sender = composePrivateResearchSender(
       {
         ...session,
+        order,
         lease: { ...session.lease, stop: AbortSignal.any([stop, session.lease.stop]) },
       },
       (approved, access) => new installed.FundedResearchSender(approved, access),
@@ -165,6 +181,10 @@ function installedSender(
   }
 }
 
+function logReadiness(message: string) {
+  if (message === 'readiness=ready') process.stderr.write('private Research readiness=ready\n')
+}
+
 export async function apply(ctx: Context) {
   const end = new AbortController()
   const remaining = Date.parse(launch.expiresAt) - Date.now()
@@ -178,10 +198,16 @@ export async function apply(ctx: Context) {
   )
   const policy = Object.freeze({ ...host.policy, prices: Object.freeze({ ...host.policy.prices }) })
   const shutdown = signalExit()
+  const order = orderResearchRequests()
   let gateway: Awaited<ReturnType<typeof researchGateway>> | undefined
   try {
     if (policy.executorDigest !== launch.executorDigest) throw unavailable()
-    gateway = await researchGateway(host.service, policy.projectId, () => host.operation(), stop, shutdown)
+    gateway = await researchGateway(host.service, policy.projectId, () => host.operation(), {
+      stop,
+      finished: shutdown,
+      readiness: launch.readiness,
+      order,
+    })
     const channel = gateway
     const bridge = new installed.ControlBridge(ctx, {
       protocolVersion: 1,
@@ -196,10 +222,8 @@ export async function apply(ctx: Context) {
       routes: {},
       roleRoutes: {},
       research: null,
-      fundedResearch: installedSender(host, policy, channel.operation, stop),
-      log: (message: string) => {
-        if (message === 'readiness=ready') process.stderr.write('private Research readiness=ready\n')
-      },
+      fundedResearch: installedSender(host, policy, channel.operation, stop, order),
+      log: logReadiness,
     })
     ctx.effect(() => {
       const dispose = bridge.start()

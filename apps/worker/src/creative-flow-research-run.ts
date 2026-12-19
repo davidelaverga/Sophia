@@ -5,6 +5,7 @@ import { isAbsolute, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ChildProcess } from 'node:child_process'
 import type { ResearchLaunch } from './creative-flow-research-runtime.ts'
+import { superviseResearchReadiness } from './creative-flow-research-readiness.ts'
 
 interface LaunchOptions {
   root: string
@@ -69,7 +70,7 @@ const ownedModules = [
   plugin,
   new URL(import.meta.url),
   new URL('./creative-flow-research-gateway.ts', import.meta.url),
-  ...['private', 'ledger', 'sender', 'metering'].map(
+  ...['private', 'ledger', 'sender', 'metering', 'readiness'].map(
     (name) => new URL('./creative-flow-research-' + name + '.ts', import.meta.url),
   ),
 ]
@@ -118,30 +119,67 @@ export function launchPrivateResearchRuntime({ root, bootstrapPath, expiresAt, e
   if (!(duration > 0) || duration > 900_000 || !/^[a-f0-9]{64}$/.test(expectedDigest)) throw unavailable()
   const { unit, layout, bundleEntry, executorDigest } = measurePrivateResearchRuntime(root, bootstrapPath)
   if (executorDigest !== expectedDigest) throw unavailable()
-  return launchRuntime({
-    unit,
-    runtimeDir: RUNTIME_DIR,
-    layout,
-    extraEnv: {
-      SOPHIA_PRIVATE_RESEARCH_BOOT: JSON.stringify({
-        bootstrap: pathToFileURL(bootstrapPath).href,
-        bundleEntry,
-        executorDigest,
-        expiresAt,
-        runtimeUnitId: unit.id,
-        bundle: unit.sophia_bundle.name + '@' + unit.sophia_bundle.version,
-        dshVersion: unit.dsh.package_version,
-        journal: join(layout.dshHome, 'private-research-journal'),
-        workspace: layout.cwd,
-      } satisfies ResearchLaunch),
+  const readiness = superviseResearchReadiness(unit.id)
+  let runtime: InstalledRuntime
+  try {
+    runtime = launchRuntime({
+      unit,
+      runtimeDir: RUNTIME_DIR,
+      layout,
+      extraEnv: {
+        SOPHIA_PRIVATE_RESEARCH_BOOT: JSON.stringify({
+          bootstrap: pathToFileURL(bootstrapPath).href,
+          bundleEntry,
+          executorDigest,
+          expiresAt,
+          runtimeUnitId: unit.id,
+          bundle: unit.sophia_bundle.name + '@' + unit.sophia_bundle.version,
+          dshVersion: unit.dsh.package_version,
+          journal: join(layout.dshHome, 'private-research-journal'),
+          workspace: layout.cwd,
+          readiness: readiness.channel,
+        } satisfies ResearchLaunch),
+      },
+      overlays: [
+        JSON.stringify([
+          { id: 'sophia-control-bridge', disabled: true },
+          { insert: [{ id: 'private-research-operator', name: plugin.href, config: {} }] },
+        ]),
+      ],
+    })
+  } catch (error) {
+    void readiness.close()
+    throw error
+  }
+  return superviseExit(runtime, readiness)
+}
+
+function superviseExit(runtime: InstalledRuntime, readiness: ReturnType<typeof superviseResearchReadiness>) {
+  const spawnFailed = new Promise<never>((_, reject) => runtime.child.once('error', reject))
+  const processExit = Promise.race([runtime.exited, spawnFailed])
+  const retire = () => readiness.close()
+  const retirement = processExit.then(retire, retire)
+  const exited = processExit.then(
+    async (result) => {
+      await retirement
+      return result
     },
-    overlays: [
-      JSON.stringify([
-        { id: 'sophia-control-bridge', disabled: true },
-        { insert: [{ id: 'private-research-operator', name: plugin.href, config: {} }] },
-      ]),
-    ],
-  })
+    async (error: unknown) => {
+      await retirement
+      throw error
+    },
+  )
+  // A programmatic caller can observe spawn failure through exited or stop without an unhandled rejection.
+  void exited.catch(() => {})
+  return {
+    ...runtime,
+    exited,
+    retirement,
+    stop(signal?: string) {
+      void runtime.stop(signal)
+      return exited
+    },
+  }
 }
 
 async function run(args: readonly string[]) {
@@ -162,18 +200,18 @@ async function run(args: readonly string[]) {
     }, 5000)
   }
   const expiry = setTimeout(stop, Math.max(0, Date.parse(expiresAt) - Date.now()))
-  const spawnFailed = new Promise<never>((_, reject) => child.child.once('error', reject))
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
   try {
-    await Promise.race([child.exited, spawnFailed])
+    await child.exited
   } finally {
     clearTimeout(expiry)
     clearTimeout(force)
     process.off('SIGINT', stop)
     process.off('SIGTERM', stop)
   }
-  process.stdout.write('{"state":"closed","result":"requires_signed_readback"}\n')
+  const retirement = await child.retirement
+  process.stdout.write(JSON.stringify({ state: 'closed', result: 'requires_signed_readback', retirement }) + '\n')
   return 3
 }
 

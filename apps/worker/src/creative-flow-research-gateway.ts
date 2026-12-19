@@ -1,59 +1,21 @@
 // The installed bridge sees only the operator's selected Research attempt.
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { once } from 'node:events'
-import { timingSafeEqual } from 'node:crypto'
 import type { PrivateResearchOperation } from './creative-flow-research-private.ts'
-
-export interface ResearchService {
-  baseUrl: string
-  token: string
-}
+import {
+  limited,
+  localOrigin,
+  relayRuntimeRequest,
+  runtimePosts,
+  sameBearer,
+  type OrderResearchRequest,
+  type ReadinessChannel,
+  type ResearchService,
+} from './creative-flow-research-readiness.ts'
 
 const prefix = '/v1/runtime/'
-const posts = new Set([
-  'hello',
-  'ready',
-  'receipts',
-  'observations',
-  'research/context',
-  'research/reserve',
-  'research/settle',
-  'research/draft',
-  'research/submit',
-])
-const limit = 512 * 1024
 const refused = () => new Error('Private Research runtime channel unavailable')
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
-
-function sameBearer(value: string | undefined, token: string) {
-  const given = Buffer.from(value ?? '')
-  const expected = Buffer.from('Bearer ' + token)
-  return given.length === expected.length && timingSafeEqual(given, expected)
-}
-
-async function limited(stream: AsyncIterable<Uint8Array> | ReadableStream<Uint8Array> | null) {
-  const chunks: Uint8Array[] = []
-  let length = 0
-  for await (const chunk of stream ?? []) {
-    length += chunk.length
-    if (length > limit) throw refused()
-    chunks.push(chunk)
-  }
-  return Buffer.concat(chunks).toString('utf8')
-}
-
-function localOrigin(service: ResearchService): URL {
-  const url = new URL(service.baseUrl)
-  if (
-    url.protocol !== 'http:' ||
-    url.hostname !== '127.0.0.1' ||
-    !url.port ||
-    url.href !== url.origin + '/' ||
-    !/^[A-Za-z0-9_-]{32,256}$/.test(service.token)
-  )
-    throw refused()
-  return url
-}
 
 function bindOperation(select: () => PrivateResearchOperation | undefined) {
   let target: Readonly<PrivateResearchOperation> | undefined
@@ -79,22 +41,21 @@ function destination(request: IncomingMessage, origin: URL) {
   if (
     address.origin !== origin.origin ||
     !address.pathname.startsWith(prefix) ||
-    !(commands || (request.method === 'POST' && posts.has(path))) ||
+    !(commands || (request.method === 'POST' && runtimePosts.has(path))) ||
     (!commands && !!address.search)
   )
     throw refused()
   return { address, path, commands }
 }
 
-function requestHeaders(request: IncomingMessage, token: string, hasBody: boolean): Record<string, string> {
+function requestHeaders(request: IncomingMessage, token: string): Record<string, string> {
   if (!sameBearer(request.headers.authorization, token)) throw refused()
-  const headers: Record<string, string> = { authorization: 'Bearer ' + token }
+  const headers: Record<string, string> = {}
   for (const name of ['x-sophia-runtime-unit', 'x-sophia-bridge-instance', 'x-sophia-bridge-protocol']) {
     const field = request.headers[name]
     if (typeof field !== 'string') throw refused()
     headers[name] = field
   }
-  if (hasBody) headers['content-type'] = 'application/json'
   return headers
 }
 
@@ -152,12 +113,29 @@ function published(raw: string, target: PrivateResearchOperation | undefined) {
   return !!target && result.taskId === target.taskId && (result.outcome === 'published' || result.outcome === 'blocked')
 }
 
+async function listen(server: Server): Promise<string> {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  if (!address || typeof address === 'string') throw refused()
+  return 'http://127.0.0.1:' + address.port
+}
+
 export async function researchGateway(
   service: ResearchService,
   projectId: string,
   select: () => PrivateResearchOperation | undefined,
-  stop: AbortSignal,
-  finished: () => void,
+  {
+    stop,
+    finished,
+    readiness,
+    order,
+  }: {
+    stop: AbortSignal
+    finished: () => void
+    readiness: ReadinessChannel
+    order: OrderResearchRequest
+  },
 ) {
   const origin = localOrigin(service)
   const operation = bindOperation(select)
@@ -170,20 +148,21 @@ export async function researchGateway(
   }
   async function forward(request: IncomingMessage, reply: ServerResponse) {
     stop.throwIfAborted()
-    const { address, path, commands } = destination(request, origin)
-    const headers = requestHeaders(request, service.token, !commands)
+    const { address, commands, path } = destination(request, origin)
+    const headers = requestHeaders(request, service.token)
     const body = commands ? undefined : await limited(request)
     const ended = checkBody(path, body, operation)
-    const response = await fetch(address, {
-      method: commands ? 'GET' : 'POST',
-      headers,
-      ...(body === undefined ? {} : { body }),
-      redirect: 'error',
-      signal: AbortSignal.any([stop, AbortSignal.timeout(10_000)]),
+    const { status, raw } = await order(() => {
+      stop.throwIfAborted()
+      if (reply.destroyed) throw refused()
+      return relayRuntimeRequest(
+        readiness,
+        { route: path + address.search, service, headers, ...(body !== undefined && { body }) },
+        stop,
+      )
     })
-    const raw = await limited(response.body)
-    if (response.ok) inspect(raw, path, ended, reply)
-    reply.writeHead(response.status, raw ? { 'content-type': 'application/json' } : undefined).end(raw || undefined)
+    if (status >= 200 && status < 300) inspect(raw, path, ended, reply)
+    reply.writeHead(status, raw ? { 'content-type': 'application/json' } : undefined).end(raw || undefined)
   }
   const server = createServer((request, reply) => {
     void forward(request, reply).catch(() => {
@@ -191,12 +170,8 @@ export async function researchGateway(
       else reply.destroy()
     })
   })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const address = server.address()
-  if (!address || typeof address === 'string') throw refused()
   return {
-    service: { baseUrl: 'http://127.0.0.1:' + address.port, token: service.token },
+    service: { baseUrl: await listen(server), token: service.token },
     operation,
     close() {
       server.closeAllConnections()

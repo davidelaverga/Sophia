@@ -7,6 +7,7 @@ import type {
   ResearchVaultLocator,
 } from './creative-flow-research-ledger.ts'
 import { bindResearchRequest } from './creative-flow-research-metering.ts'
+import type { OrderResearchRequest } from './creative-flow-research-readiness.ts'
 import { createCreativeFlowResearchAccess, type CreativeFlowResearchPolicy } from './creative-flow-research-sender.ts'
 
 type ResearchAccess = ReturnType<typeof createCreativeFlowResearchAccess>['access']
@@ -58,6 +59,7 @@ export interface PrivateResearchSession {
   readonly lease: PrivateResearchLease
   readonly privateSender: pg.Pool
   readonly scopedApi: pg.Pool
+  readonly order?: OrderResearchRequest
   readonly vault: PrivateResearchVault
   readonly transport: (url: string, init: RequestInit) => Promise<Response>
 }
@@ -119,6 +121,7 @@ function privateAccess(session: PrivateResearchSession, lease: ReturnType<typeof
     privateSender: session.privateSender,
     scopedApi: session.scopedApi,
     policy: lease.policy,
+    ...(session.order && { order: session.order }),
     ...(taskId === undefined ? {} : { taskId }),
     resolveQualifiedVault: readVault(lease, session.vault),
     transport: session.transport,
