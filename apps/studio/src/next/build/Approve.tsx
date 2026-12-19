@@ -3,6 +3,8 @@
 // be given only while the frame draws exactly the version named here.
 import { useEffect, useRef, type ReactNode } from 'react'
 import { AUDIENCE, APPROVE_SCOPE, heldFrom, type Named, type OnScreen } from './approval.ts'
+import type { Who } from './builder.ts'
+import { WhoBuilds } from './Who.tsx'
 import './build.css'
 
 /** A panel brought forward in the column beside the design: it takes the focus when it opens, and gives a way back. */
@@ -45,6 +47,8 @@ const APPROVE_SAYS = 'vb-approve-says'
 interface Props {
   named: Named
   screen: OnScreen
+  /** Who will build it once it is handed over, as far as anything says. */
+  who: Who | null
   sending: boolean
   /** What the last press came to, in words: no reply, a refusal, a reply about another version. */
   result: string | null
@@ -54,7 +58,7 @@ interface Props {
   onClose: () => void
 }
 
-export function Approve({ named, screen, sending, result, again, onApprove, onClose }: Props) {
+export function Approve({ named, screen, who, sending, result, again, onApprove, onClose }: Props) {
   const held = heldFrom(named, screen)
   return (
     <Focus name={`Approve ${named.label}`} title={`Approve ${named.label}`} onClose={onClose}>
@@ -74,6 +78,7 @@ export function Approve({ named, screen, sending, result, again, onApprove, onCl
           <dd>{AUDIENCE}</dd>
         </div>
       </dl>
+      <WhoBuilds who={who} warn />
       <p className="vb-note">{APPROVE_SCOPE}</p>
       <div role="status" id={APPROVE_SAYS} className="vb-says">
         {held && (

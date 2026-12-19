@@ -258,7 +258,8 @@ test('the report never calls a simulated run built, and says what it is', async 
   const page = await open(context, 'approved-b2,handed')
   await openReport(page)
   await expect(line(page)).toHaveAttribute('data-stage', 'checked', RUN)
-  await expect(report(page).getByText('Simulated', { exact: true })).toBeVisible()
+  // The report's own tag, in its head (who builds carries its own beside it).
+  await expect(report(page).getByRole('heading', { level: 2 }).locator('..').getByText('Simulated')).toBeVisible()
   await expect(line(page)).toHaveText(
     'In this simulated run, B2 came back at commit c4d1da7 and both its checks passed.',
   )
@@ -419,6 +420,99 @@ test('Home has no Build card where this device handed nothing over', async ({ co
   await page.goto(`${ON}/`)
   await expect(page.getByRole('main', { name: 'Home' })).toBeVisible()
   await expect(page.locator('[data-build-card]')).toHaveCount(0)
+})
+
+const who = (page: Page, within = part) => within(page).getByRole('region', { name: 'Who builds it' })
+
+test('before approving, the approval says who builds it: the resource, its owner, its quota and where it runs', async ({
+  context,
+}) => {
+  const page = await open(context)
+  await part(page).getByRole('button', { name: 'Approve B2' }).click()
+  const said = who(page, approval)
+  await expect(said).toContainText('Simulated')
+  await expect(said.locator('[data-who-resource]')).toHaveText('Claude Code · subscription')
+  await expect(said.locator('[data-who-owner]')).toHaveText('You')
+  await expect(said.locator('[data-who-quota]')).toHaveAttribute('data-who-quota', 'ok')
+  await expect(said.locator('[data-who-quota]')).toHaveText('62% left, resets in 3 h')
+  await expect(said.locator('[data-who-place]')).toHaveText('In the cloud')
+  await expect(said.locator('[data-who-warning]')).toHaveCount(0)
+  // Never a price: what is left is a share of the window, and nothing here is in money.
+  await expect(said).not.toContainText(/[$€£]|per min|credit/u)
+})
+
+test('a low quota warns before the handoff and does not hold it; the card and the report keep who builds', async ({
+  context,
+}) => {
+  const page = await open(context, 'approved-b2,who-codex-low')
+  const said = who(page)
+  await expect(said.locator('[data-who-resource]')).toHaveText('Codex · subscription')
+  await expect(said.locator('[data-who-owner]')).toHaveText('Marco Pereira')
+  await expect(said.locator('[data-who-quota]')).toHaveAttribute('data-who-quota', 'low')
+  await expect(said.locator('[data-who-quota]')).toHaveText('8% left, resets in 2 h')
+  await expect(said.locator('[data-who-place]')).toHaveText('Marco Pereira’s computer')
+  await expect(said.locator('[data-who-warning]')).toContainText('Codex is low: 8% left')
+  const hand = part(page).getByRole('button', { name: 'Hand B2 to Build' })
+  await expect(hand).toBeEnabled()
+  await hand.click()
+  await expect(part(page).locator('[data-build-line]')).toBeVisible()
+  // Handed over: the card still says who builds, and the warning about handing over has gone.
+  await expect(said.locator('[data-who-resource]')).toHaveText('Codex · subscription')
+  await expect(said.locator('[data-who-warning]')).toHaveCount(0)
+  await openReport(page)
+  await expect(who(page, report).locator('[data-who-quota]')).toHaveText('8% left, resets in 2 h')
+  await expect(who(page, report).locator('[data-who-warning]')).toHaveCount(0)
+})
+
+test('a spent quota says so and leaves the handoff to the person; an unknown one is said as not reported', async ({
+  context,
+}) => {
+  const page = await open(context, 'approved-b2,who-out')
+  await expect(who(page).locator('[data-who-quota]')).toHaveAttribute('data-who-quota', 'out')
+  await expect(who(page).locator('[data-who-quota]')).toHaveText('None left, resets in 2 h')
+  await expect(who(page).locator('[data-who-warning]')).toContainText('nothing left in this window')
+  await expect(part(page).getByRole('button', { name: 'Hand B2 to Build' })).toBeEnabled()
+  await page.goto(loopAt('approved-b2,who-quota-unknown'))
+  await expect(who(page).locator('[data-who-quota]')).toHaveText('Not reported')
+  await expect(who(page).locator('[data-who-warning]')).toHaveCount(0)
+})
+
+test('a resource that is not a subscription shows no quota; one not picked yet is never invented', async ({
+  context,
+}) => {
+  const page = await open(context, 'approved-b2,who-metered')
+  await expect(who(page).locator('[data-who-resource]')).toHaveText('Claude Code · pay as you go')
+  await expect(who(page).locator('[data-who-place]')).toHaveText('A virtual machine')
+  await expect(who(page).locator('[data-who-quota]')).toHaveCount(0)
+  await page.goto(loopAt('approved-b2,who-unpicked'))
+  await expect(who(page)).toContainText('Build has not picked a resource yet.')
+  await expect(who(page).locator('[data-who-resource]')).toHaveCount(0)
+  await expect(part(page).getByRole('button', { name: 'Hand B2 to Build' })).toBeEnabled()
+})
+
+test('where nothing says who builds, only the record’s own transport is shown, and it is not tagged simulated', async ({
+  context,
+}) => {
+  const page = await open(context, 'approved-b2,who-off')
+  await expect(who(page)).toContainText('Nothing here says yet which resource will build it.')
+  await part(page).getByRole('button', { name: 'Hand B2 to Build' }).click()
+  await expect(who(page).locator('[data-who-resource]')).toHaveText('Codex')
+  await expect(who(page).locator('[data-who-owner]')).toHaveText('An owner of this project')
+  await expect(who(page).locator('[data-who-place]')).toHaveText('An owner’s computer')
+  await expect(who(page).locator('[data-who-quota]')).toHaveCount(0)
+  await expect(who(page)).not.toContainText('Simulated')
+})
+
+test('on a phone who builds fits the screen in the approval', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const page = await open(context, 'who-codex-low')
+  await part(page).getByRole('button', { name: 'Approve B2' }).click()
+  const said = who(page, approval)
+  await expect(said.locator('[data-who-warning]')).toBeVisible()
+  const box = await said.boundingBox()
+  expect(box?.x ?? -1).toBeGreaterThanOrEqual(0)
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390)
+  await context.close()
 })
 
 test('on a phone the approval and the report come forward under the design and fit the screen', async ({ browser }) => {

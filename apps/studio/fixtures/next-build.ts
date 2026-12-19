@@ -10,6 +10,9 @@
 // drops the second event from what arrives; `snapshot-off` refuses the whole-run read; `check-fails` fails the review;
 // `app-waiting` leaves the app check waiting and `app-fails` fails it; `events-fail(-first)` fail the looks at the run;
 // `approve-denied`, `handoff-denied` refuse without a conflict; `approve-slow`, `handoff-slow` answer late.
+// Who builds (request 11, SIMULATED): your Claude Code subscription in the cloud unless `who-codex-low` (another
+// owner's Codex, low, on their computer), `who-out` (nothing left), `who-metered` (no subscription, a VM),
+// `who-quota-unknown`, `who-unpicked` (none chosen yet) or `who-off` (the route is not served).
 import { SESSION, VERSION_ID } from './next-studio-data.ts'
 import { APPROVAL_ID, APPROVED_KEY, json, missing, version, type Slot } from './next-studio.ts'
 
@@ -209,6 +212,27 @@ function events(query: URLSearchParams, fx: ReadonlySet<string>): Response {
   return json({ events: sent.map((e) => ({ ...e, seq: String(e.seq) })), source: 'simulated' })
 }
 
+const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString()
+
+/** Who builds what this design hands over. Made up: no tool was asked, and no quota was read. */
+function who(fx: ReadonlySet<string>): Response {
+  if (fx.has('who-off')) return missing()
+  if (fx.has('who-unpicked')) return json({ resource: null, source: 'simulated' })
+  const other = { label: 'Marco Pereira', isYou: false }
+  if (fx.has('who-metered')) {
+    return json({ resource: { tool: 'claude-code', plan: 'metered' }, owner: other, environment: 'vm' })
+  }
+  const codex = fx.has('who-codex-low') || fx.has('who-out')
+  const left = fx.has('who-out') ? 0 : codex ? 8 : 62
+  return json({
+    resource: { tool: codex ? 'codex' : 'claude-code', plan: 'subscription' },
+    owner: codex ? other : { label: 'Mina Okafor', isYou: true },
+    quota: fx.has('who-quota-unknown') ? null : { percentLeft: left, resetsAt: inHours(codex ? 2 : 3) },
+    environment: codex ? 'owner_computer' : 'cloud',
+  })
+}
+
+const WHO = new RegExp(`^/api/v1/projects/[^/]+/explore/sessions/${SESSION}/build-resource$`, 'u')
 const APPROVALS = new RegExp(`^/api/v1/projects/[^/]+/explore/sessions/${SESSION}/approvals$`, 'u')
 const HANDOFF = new RegExp(`^/api/v1/projects/[^/]+/explore/sessions/${SESSION}/handoff/([^/]+)/(.+)$`, 'u')
 
@@ -221,6 +245,7 @@ export function serveBuild(
 ): Promise<Response> | null {
   const [pathname = '', search = ''] = address.split('?')
   if (APPROVALS.test(pathname)) return method === 'POST' ? approved(init, fx) : null
+  if (WHO.test(pathname)) return method === 'GET' ? Promise.resolve(who(fx)) : null
   const [, approvalId, rest] = HANDOFF.exec(pathname) ?? []
   if (approvalId === undefined) return null
   const slot = slotOfApproval(decodeURIComponent(approvalId))

@@ -10,6 +10,7 @@ import {
 } from '../../api/explore-build-handoff.ts'
 import { sendExploreApproval } from '../../api/managed-explore.ts'
 import { approvalBody, type Named } from './approval.ts'
+import { readBuilder, type Who } from './builder.ts'
 import type { RunRead } from './follow.ts'
 import { readEvents, type RunSource } from './report-view.ts'
 
@@ -72,6 +73,20 @@ export async function readRun(at: BuildAt, after: number, whole: boolean, signal
     return await callApi(path, { method: 'GET', token: at.token, signal }, readRunBody)
   } catch (error: unknown) {
     if (notServed(error)) return null
+    throw error
+  }
+}
+
+/**
+ * SIMULATED. Which resource will build what this design hands over: no served route says it (request 11), so
+ * everywhere today the answer is `unserved`; only a fixture answers.
+ */
+export async function readWho(at: Omit<BuildAt, 'approvalId'>, signal: AbortSignal): Promise<Who> {
+  const path = `/api/v1/projects/${esc(at.projectId)}/explore/sessions/${esc(at.sessionId)}/build-resource` as const
+  try {
+    return await callApi(path, { method: 'GET', token: at.token, signal }, readBuilder)
+  } catch (error: unknown) {
+    if (notServed(error)) return 'unserved'
     throw error
   }
 }

@@ -24,6 +24,7 @@ import type { Report, RunSource } from './report-view.ts'
 import { StageSign } from './signs.tsx'
 import { approve, recordKey, remember, remembered, sendToBuild, type BuildAt } from './source.ts'
 import { useReport } from './use-build.ts'
+import { useWho, WhoBuilds } from './Who.tsx'
 import {
   approvedWords,
   handoffRefused,
@@ -275,6 +276,7 @@ function usePart({ scope, account, loop, viewed }: Props) {
   const at = approvalId ? { ...scope, approvalId } : null
   const { record, report, source } = useReport(at, label)
   const handoff = useHandoff(at)
+  const who = useWho(scope, record.data?.export?.manifest.transport)
   // The reply closes the view of the version it answers, and no other that was opened meanwhile.
   const approving = useApprove(scope, loop, (id) =>
     setOpen((now) => (now?.kind === 'approve' && now.named.id === id ? null : now)),
@@ -300,7 +302,8 @@ function usePart({ scope, account, loop, viewed }: Props) {
     if (heldFrom(named, screen) === null && until > Date.now()) void approving.press(named)
   }
   const shown = given ? null : open
-  return { open: shown, setOpen, stands, label, record, report, source, handoff, approving, screen, close, approveNow }
+  const state = { stands, label, record, report, source, handoff, who }
+  return { ...state, open: shown, setOpen, approving, screen, close, approveNow }
 }
 
 type Part = ReturnType<typeof usePart>
@@ -312,6 +315,7 @@ function Reading({ part, scope, loop }: { part: Part; scope: LoopScope; loop: Lo
   return (
     <BuildReport
       {...{ scope, report, source }}
+      who={part.who}
       record={record.data}
       version={stands.version}
       before={loop.versions.find((v) => v.id === stands.version.parentVersionId) ?? null}
@@ -347,6 +351,7 @@ export function BuildPart(props: Props) {
             Approve {labelOf(viewed)}
           </button>
         )}
+        {stands && <WhoBuilds who={part.who} warn={part.record.data?.export === null} />}
         {stands && (
           <BuildLine
             {...{ label, record: part.record, report: part.report, source: part.source, handoff: part.handoff }}
@@ -358,6 +363,7 @@ export function BuildPart(props: Props) {
         <Approve
           named={open.named}
           screen={part.screen}
+          who={part.who}
           sending={approving.sending}
           again={approving.again}
           result={approving.result(open.named.label)}

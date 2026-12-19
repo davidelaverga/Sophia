@@ -120,3 +120,37 @@ Counts after the fixes: 3407 unit tests, e2e-next 135 (26 in `build.spec.ts`), f
 Still not run: `pnpm check`, story tests, a screen reader. All twelve screenshots were retaken; what differs to the
 eye is the "Simulated" tag on the column's line, the wording of a return ("Its source review is waiting"), and the
 end of the run ("both its checks passed", Deployed app: passed).
+
+## Addendum, 2026-12-19: who builds it
+
+The owner's ask: once a build is approved, show which resource will build it, who owns it, what a Claude Code or Codex
+subscription has left before it resets, and which execution environment runs it.
+
+Built: a «Who builds it» section (`src/next/build/builder.ts`, `Who.tsx`) in the approval view, on the card of the
+approved version (before and after the handoff) and in the Build report. It shows the resource with its tool's mark,
+the owner («You» for the viewer), for a subscription a small meter with «62% left, resets in 3 h», and where it runs.
+No money is shown anywhere.
+
+| Fact | Real or simulated | From |
+|---|---|---|
+| Resource | Simulated before the handoff. After it, where nothing else answers, real: the record's `transport: manual_owner_codex` reads as Codex | fixture route `…/build-resource` (request 11); `export.manifest.transport` |
+| Owner | Simulated. From the real record only «An owner of this project»: it names no one | fixture route |
+| Quota before reset | Simulated. No served route carries it; with the real record alone no quota line is shown | fixture route |
+| Execution environment | Simulated (cloud, owner's computer, VM). From the real record: «An owner's computer», which is what its manual transport means | fixture route; transport |
+
+States covered: subscription with room; low (20% or under: a warning before the handoff, the press stays enabled);
+spent (said, with a warning, the press stays enabled: today's Build has no rule that holds it); quota not reported;
+reset time not reported or already due; not a subscription (no quota line); none picked yet («Build has not picked a
+resource yet», nothing invented); route not served (only what the record says, not tagged simulated). Fixture
+switches: `who-codex-low`, `who-out`, `who-metered`, `who-quota-unknown`, `who-unpicked`, `who-off`.
+
+Gaps: the answer is per design session, not per approval, so two approvals of one session read the same resource; the
+quota is read again once a minute and its «resets in» words move only then; a failed read of the route is treated as
+not served; the tool marks are the two the Studio's Resources already ship (Claude Code, Codex), any other tool gets a
+plain sign; the Home card does not carry who builds; whether a spent quota should hold the handoff is the owner's to
+decide (request 11).
+
+Counts: 3414 unit tests (7 new in `builder.test.ts`), e2e-next 141 (32 in `build.spec.ts`, 6 new), flag-off 33, `tsc`,
+`oxlint --type-aware` and `prettier --check` clean. `src/next` is 15,466 lines excluding tests and stories (limit
+16,000). Not run: `pnpm check`, story tests, a screen reader, contrast of the meter. Screenshots:
+`/mnt/project-files/violet-pilot/vp-09/who/`. Not independently reviewed yet.

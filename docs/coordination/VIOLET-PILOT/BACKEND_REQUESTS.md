@@ -170,6 +170,23 @@ second.
 - **Needed.** Either a need kind for «a Build you handed over changed stage» carrying the project, the design session
   and the approval, or a per-person read of open Builds with the same three identifiers.
 
+### 11. Who builds an approved version
+
+- **What the person gets.** Before approving and before handing over: which resource will build it, whose it is, how
+  much of a subscription's window is left and when it resets, and where the work runs (cloud, an owner's computer, a
+  virtual machine). The same is kept on the card and in the Build report.
+- **Today.** Nothing names a Build's resource. The record of a handoff says only `transport: manual_owner_codex` (an
+  owner's own Codex, by hand, in their checkout), and only after the handoff. The native resource catalog
+  (`/api/v1/projects/{id}/native-resources`) gives a resource's tool and owner but is not tied to a Build, carries no
+  quota and no execution environment; the Studio's quota observations (`sophia.capacity.observation.v1`) are served by
+  no route (Resources passes an empty list).
+- **Needed.** Per design session (and, once handed over, per approval): the resource chosen or `null` while none is,
+  with its tool, whether it is a subscription, its owner (label, `isYou`), the quota window that will be charged
+  (percent left, reset time, both nullable) and the execution environment (`cloud`, `owner_computer`, `vm`). The
+  pilot's fixture answers `GET …/explore/sessions/{sessionId}/build-resource`; any shape with these facts will do. No
+  price is wanted: a quota is a share of the subscription's own window.
+- **Open for the owner.** Whether a spent quota should hold the handoff. The pilot only warns.
+
 ### Also for «What changed»
 
 The report's «What B2 changes» is drawn from the version's own summary and, where element maps exist (request 1), from

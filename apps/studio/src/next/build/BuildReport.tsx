@@ -11,6 +11,8 @@ import { labelOf } from '../studio/versions.ts'
 import { Focus } from './Approve.tsx'
 import { changesOf, CHECK_WORDS, shortCommit, type Report, type Returned, type RunSource } from './report-view.ts'
 import { StageSign } from './signs.tsx'
+import type { Who } from './builder.ts'
+import { WhoBuilds } from './Who.tsx'
 import { GAP_NOTE, MAP_NOTE, NO_CHANGES, SOURCE_TAG } from './words.ts'
 
 function useBoxes(scope: LoopScope, version: ExploreVersion | null) {
@@ -112,12 +114,13 @@ interface Props {
   record: BuildDestination
   report: Report
   source: RunSource
+  who: Who | null
   version: ExploreVersion
   before: ExploreVersion | null
   onClose: () => void
 }
 
-export function BuildReport({ scope, record, report, source, version, before, onClose }: Props) {
+export function BuildReport({ scope, record, report, source, who, version, before, onClose }: Props) {
   const label = labelOf(version)
   return (
     <Focus name="Build report" title={`Build report · ${label}`} tag={SOURCE_TAG[source]} onClose={onClose}>
@@ -133,6 +136,7 @@ export function BuildReport({ scope, record, report, source, version, before, on
         )}
       </div>
       <StageList stages={report.stages} />
+      <WhoBuilds who={who} />
       {report.returned && <Back back={report.returned} />}
       <Changes scope={scope} version={version} before={before} />
       <Details record={record} />
