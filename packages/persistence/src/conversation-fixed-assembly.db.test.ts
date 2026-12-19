@@ -1856,3 +1856,118 @@ it('both operator catalog gates qualify the complete 0205 Finch profile and hold
     c.release(true)
   }
 })
+
+it('both operator gates check only the exact 0205 private enrollment and preserve S3 TEMP hold', async (t) => {
+  const w = await open(false, '0205')
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const c = await w.owner.connect()
+  const database = new URL(w.db.ownerUrl).pathname.slice(1)
+  const relation = 'sophia.managed_explore_precision_maps'
+  const privateHold = 'semantic: private Creative Flow enrollment incomplete or changed'
+  const sender = 'sophia_creative_flow_finch_sender'
+  const issuer = 'sophia.claim_creative_flow_finch_send(bytea,text,text,jsonb)'
+  const logins = [
+    [
+      'sophia_creative_flow_viewer',
+      ['sophia.resolve_managed_explore_preview(text)', 'sophia.mark_managed_explore_preview_served(text)'],
+    ],
+    [
+      'sophia_creative_flow_ask_sender',
+      [
+        'sophia.read_creative_flow_live_ask_authorization(uuid,uuid,text)',
+        'sophia.claim_creative_flow_live_ask(uuid,uuid,text)',
+        'sophia.authorize_creative_flow_live_ask_send(uuid,uuid,text,uuid)',
+        'sophia.record_creative_flow_live_ask_outcome(uuid,uuid,text,uuid,jsonb)',
+      ],
+    ],
+    [
+      'sophia_creative_flow_research_sender',
+      [
+        'sophia.claim_creative_flow_research_metered_send(bytea,text,text,jsonb,jsonb)',
+        'sophia.record_creative_flow_research_metered_response(uuid,jsonb)',
+      ],
+    ],
+    [
+      sender,
+      [
+        issuer,
+        'sophia.authorize_creative_flow_finch_send(bytea,text,text,uuid,jsonb)',
+        'sophia.record_creative_flow_finch_outcome(uuid,jsonb)',
+      ],
+    ],
+  ] as const
+  try {
+    await c.query('BEGIN')
+    await c.query('SET LOCAL search_path=pg_catalog')
+    const { rows } = await c.query<{ version: string }>("SELECT current_setting('server_version_num') AS version")
+    const is17 = rows[0]?.version === '170006'
+    assert.ok(is17 || rows[0]?.version?.startsWith('16'), 'requires a reviewed disposable PostgreSQL release')
+    const baseline = await activationGateHolds(c)
+    assert.deepEqual(baseline[0], [])
+    for (const [login] of logins) await c.query(`CREATE ROLE ${login} LOGIN NOINHERIT`)
+    assert.deepEqual(await activationGateHolds(c), baseline)
+    for (const [login, routines] of logins) {
+      await c.query(`GRANT CONNECT ON DATABASE ${database} TO ${login};
+        GRANT USAGE ON SCHEMA sophia TO ${login}; GRANT EXECUTE ON FUNCTION ${routines.join(', ')} TO ${login}`)
+      const { rows: authority } = await c.query<{ exact: boolean }>(
+        `SELECT has_schema_privilege($1, 'sophia', 'USAGE') AND NOT has_schema_privilege($1, 'sophia', 'CREATE')
+          AND has_database_privilege($1, current_database(), 'CONNECT')
+          AND NOT has_database_privilege($1, current_database(), 'CREATE, CONNECT WITH GRANT OPTION, TEMP WITH GRANT OPTION')
+          AND bool_and(has_function_privilege($1, f, 'EXECUTE') AND NOT has_function_privilege($1, f, 'EXECUTE WITH GRANT OPTION')) AS exact
+          FROM unnest($2::text[]) f`,
+        [login, routines],
+      )
+      assert.equal(authority[0]?.exact, true, login)
+    }
+    assert.deepEqual(await activationGateHolds(c), baseline)
+    const hold = async (mutation: string, reason: string) => {
+      await c.query('SAVEPOINT enrollment_drift')
+      try {
+        await c.query(mutation)
+        for (const reasons of await activationGateHolds(c)) assert.ok(reasons.includes(reason), mutation)
+      } finally {
+        await c.query('ROLLBACK TO enrollment_drift; RELEASE enrollment_drift')
+      }
+      assert.deepEqual(await activationGateHolds(c), baseline)
+    }
+    await hold(`REVOKE EXECUTE ON FUNCTION ${issuer} FROM ${sender}`, privateHold)
+    await hold(`ALTER FUNCTION ${issuer} OWNER TO sophia_api`, privateHold)
+    await hold(`GRANT EXECUTE ON FUNCTION ${issuer} TO ${sender} WITH GRANT OPTION`, privateHold)
+    await hold(`GRANT TEMP ON DATABASE ${database} TO ${sender}`, privateHold)
+    await hold(`ALTER DEFAULT PRIVILEGES IN SCHEMA sophia GRANT EXECUTE ON FUNCTIONS TO ${sender}`, privateHold)
+    if (is17) {
+      const { rows: maintenance } = await c.query<{ owner: boolean; sender: boolean }>(
+        "SELECT has_table_privilege('postgres',$1,'MAINTAIN') AS owner, has_table_privilege($2,$1,'MAINTAIN') AS sender",
+        [relation, sender],
+      )
+      assert.deepEqual(maintenance, [{ owner: true, sender: false }])
+      await hold(`REVOKE MAINTAIN ON ${relation} FROM postgres`, PRECISION_CATALOG_HOLD)
+      await hold(`GRANT MAINTAIN ON ${relation} TO ${sender}`, privateHold)
+      await hold(`GRANT pg_maintain TO ${sender} WITH INHERIT TRUE`, privateHold)
+      await hold(
+        `CREATE ROLE cf_a19_maintenance NOLOGIN; GRANT pg_maintain TO cf_a19_maintenance;
+        GRANT cf_a19_maintenance TO ${sender} WITH INHERIT TRUE`,
+        privateHold,
+      )
+      await hold('ALTER DEFAULT PRIVILEGES IN SCHEMA sophia GRANT EXECUTE ON FUNCTIONS TO PUBLIC', privateHold)
+    }
+
+    const s3Login = 'sophia_a19_s3_fixture'
+    await c.query(`GRANT TEMP ON DATABASE ${database} TO PUBLIC`)
+    assert.deepEqual(await activationGateHolds(c), baseline, 'PUBLIC TEMP permits the fixed and private profiles')
+    await c.query('SELECT sophia.conversation_disable_fixed_assembly()')
+    await c.query('SELECT sophia.conversation_admit_assembler_login($1)', [s3Login])
+    const s3Holds = async () => (await c.query<{ what: string }>(LOGIN_CHECK, [s3Login])).rows.map(({ what }) => what)
+    const tempHold = /TEMPORARY on the target database \(PUBLIC\)/
+    assert.ok((await s3Holds()).some((reason) => tempHold.test(reason)))
+    assert.ok(!(await s3Holds()).includes(privateHold))
+    await c.query(`REVOKE TEMP ON DATABASE ${database} FROM PUBLIC`)
+    assert.ok(!(await s3Holds()).some((reason) => tempHold.test(reason)))
+    assert.ok(!(await s3Holds()).includes(privateHold))
+  } finally {
+    await c.query('ROLLBACK')
+    c.release(true)
+  }
+})

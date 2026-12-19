@@ -443,7 +443,9 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
         LEFT JOIN pg_class c ON c.oid=to_regclass('sophia.'||d.r)
         WHERE c.oid IS NULL OR c.relkind<>'r' OR c.relpersistence<>'p' OR pg_get_userbyid(c.relowner)<>'postgres'
          OR NOT c.relrowsecurity OR c.relforcerowsecurity
-         OR coalesce(c.relacl,acldefault('r',c.relowner))::text<>'{postgres=arwdDxt/postgres}'
+         OR coalesce(c.relacl,acldefault('r',c.relowner))::text IS DISTINCT FROM
+            CASE WHEN current_setting('server_version_num')='170006' AND (SELECT present FROM metered_finch_profile)
+              THEN '{postgres=arwdDxtm/postgres}' ELSE '{postgres=arwdDxt/postgres}' END
          OR EXISTS(SELECT FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attacl IS NOT NULL)
          OR EXISTS(SELECT FROM pg_policy p WHERE p.polrelid=c.oid))
        AND NOT EXISTS(
@@ -931,6 +933,7 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
       JOIN pg_namespace n ON n.nspname='sophia'
       WHERE r.rolcanlogin AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
        AND r.rolconnlimit<>0 AND (r.rolvaliduntil IS NULL OR r.rolvaliduntil>clock_timestamp())
+       -- No direct edge also excludes inherited PG17 pg_maintain and other transitive authority.
        AND NOT EXISTS(SELECT FROM pg_auth_members m WHERE r.oid IN(m.member,m.roleid))
        AND has_database_privilege(r.oid,t.oid,'CONNECT')
        AND NOT has_database_privilege(r.oid,t.oid,'CREATE, CONNECT WITH GRANT OPTION, TEMP WITH GRANT OPTION')
@@ -973,7 +976,14 @@ WITH a AS (SELECT * FROM pg_roles WHERE rolname='sophia_conversation_assembler')
         OR EXISTS(SELECT FROM private_enrollment_roles r CROSS JOIN t JOIN pg_database d ON d.oid=t.oid
            CROSS JOIN LATERAL aclexplode(d.datacl) x WHERE x.grantee=r.oid
             AND (x.grantor<>d.datdba OR x.privilege_type<>'CONNECT' OR x.is_grantable))))) AS present,
-       ((SELECT present FROM metered_finch_profile) AND current_setting('server_version_num')::integer/10000=16
+       ((SELECT present FROM metered_finch_profile) AND (
+         current_setting('server_version_num')::integer/10000=16
+         OR (current_setting('server_version_num')='170006'
+          AND EXISTS(SELECT FROM pg_database d JOIN t ON d.oid=t.oid WHERE d.datdba=to_regrole('postgres'))
+          -- Built-in defaults and PUBLIC database TEMP keep their existing treatment.
+          AND NOT EXISTS(SELECT FROM pg_default_acl d CROSS JOIN LATERAL aclexplode(d.defaclacl) x
+           WHERE x.grantee=0 AND (d.defaclnamespace=0
+             OR d.defaclnamespace IN (SELECT oid FROM private_enrollment_scope)))))
         AND (SELECT count(*) FROM private_enrollment_ok)=4
         AND NOT EXISTS(SELECT FROM private_enrollment_objects e WHERE e.definition_ok IS DISTINCT FROM true OR NOT e.granted)) AS reviewed),
      fn_acl_expected(f,grantee,grantor,privilege_type,is_grantable) AS (
