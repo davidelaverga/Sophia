@@ -623,12 +623,6 @@ test('signed local Finch on 17.6 rejects catalog drift and maintenance authority
         assert.equal(await maintains(), false)
         assert.equal((await read(base + '/ready')).status, 200)
       }
-      await readinessHolds(
-        base,
-        owner,
-        `ALTER TABLE ${relation} ADD COLUMN unexpected_finch_column boolean`,
-        `ALTER TABLE ${relation} DROP COLUMN unexpected_finch_column`,
-      )
       for (const migration of after0193) {
         await applyFinchMigration(owner, migration)
         assert.equal((await read(base + '/ready')).status, 503, migration)
@@ -641,6 +635,13 @@ test('signed local Finch on 17.6 rejects catalog drift and maintenance authority
         await applyFinchMigration(owner, migration)
         assert.equal((await read(base + '/ready')).status, 200, migration)
       }
+      // A dropped column retains its slot, which would shift attnum for later migrations.
+      await readinessHolds(
+        base,
+        owner,
+        `ALTER TABLE ${relation} ADD COLUMN unexpected_finch_column boolean`,
+        `ALTER TABLE ${relation} DROP COLUMN unexpected_finch_column`,
+      )
     })
   } finally {
     await owner.query(`DROP ROLE ${intermediary}`)
