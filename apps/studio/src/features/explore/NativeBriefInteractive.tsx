@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useContext, useId, useRef, useState } from 'react'
 import type { MissionFrame } from '@sophia/contracts'
 import type { InteractiveQuote } from '../../api/native-interactive.ts'
@@ -11,7 +11,7 @@ import { routePath } from '../../app/route.ts'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
 import { linkHash, TASK } from '../resources/link.ts'
 import { useProjectResearchHandoff } from '../studio/project-go.tsx'
-import { checkB1Research } from './sourced-b1-input.ts'
+import { checkB1Release, readB1Research, sourcedB1Lease, withinSourcedB1Lease } from './sourced-b1-input.ts'
 import { SOURCED_B1 } from './sourced-b1-mode.ts'
 import {
   FINCH_TOOL_DIGEST,
@@ -263,15 +263,17 @@ function RequestTerms({
   const { terms, notice } = state
   const slow = useSlow(terms.isFetching)
   const view = termsView(terms, brief, slow)
+  const quote = typeof view === 'string' ? null : view
+  const preparation = useSourcedPreparation(scope)
+  const research = useSourcedQuote(scope, quote, !restored, preparation)
   return (
     <>
       {notice && <p role="alert">{START_NOTICE[notice]}</p>}
       {typeof view !== 'string' ? (
         <ConfirmQuote
-          key={interactiveQuoteKey(view)}
+          key={JSON.stringify([interactiveQuoteKey(view), preparation.address])}
           quote={view}
-          scope={scope}
-          restored={restored}
+          research={research}
           onConfirm={state.confirm}
           onAdvance={onAdvance}
         />
@@ -310,20 +312,17 @@ function termsView(terms: RequestState['terms'], brief: MissionFrame | null, slo
 
 function ConfirmQuote({
   quote,
-  scope,
-  restored,
+  research,
   onConfirm,
   onAdvance,
 }: {
   quote: InteractiveQuote
-  scope: InteractiveReceiptScope
-  restored: boolean
+  research: ReturnType<typeof useSourcedQuote>
   onConfirm: RequestState['confirm']
   onAdvance: () => void
 }) {
   const [confirmed, setConfirmed] = useState(false)
   const { brief, resource } = quote
-  const research = useSourcedQuote(scope, quote, !restored)
   const ready = confirmed && (!research.selection || research.eligible)
   return (
     <form
@@ -380,39 +379,76 @@ function QuoteSummary({ brief, resource }: Pick<InteractiveQuote, 'brief' | 'res
   )
 }
 
-function useSourcedSelection(scope: InteractiveReceiptScope) {
+function useSourcedPreparation(scope: InteractiveReceiptScope) {
   const handoff = useProjectResearchHandoff()
+  const pilot = usePilot()
+  const lease = sourcedB1Lease(pilot, scope)
   const candidate = handoff?.research
   const selection =
     SOURCED_B1 && candidate?.projectId === scope.projectId && candidate.account === scope.account ? candidate : null
-  return { selection, clear: () => handoff?.clearResearch() }
-}
-
-function useSourcedQuote(scope: InteractiveReceiptScope, quote: InteractiveQuote, automatic: boolean) {
-  const { selection, clear } = useSourcedSelection(scope)
-  const signedPilot = usePilot()?.grant?.kind === 'signed'
-  const checked = useQuery({
-    queryKey: [
-      'sourced-b1-eligibility',
-      scope.account,
-      scope.projectId,
-      scope.actorId,
-      interactiveQuoteKey(quote),
-      selection?.input,
-    ],
+  const client = useQueryClient()
+  const address = [
+    scope.account,
+    scope.projectId,
+    scope.actorId,
+    pilot?.prototypeIntent?.mountKey,
+    selection?.artifactId,
+    selection?.input,
+  ]
+  const queryKey = ['sourced-b1-report', ...address]
+  const sources = useQuery({
+    queryKey,
+    // The quote and the two reads can start together. The release check still needs all three.
     queryFn: ({ signal }) =>
-      selection ? checkB1Research(scope, quote.resource.grantId, selection, signal) : Promise.resolve(false),
-    enabled: automatic && selection !== null,
-    refetchOnWindowFocus: !signedPilot,
-    refetchOnReconnect: !signedPilot,
+      selection ? withinSourcedB1Lease(lease, signal, (current) => readB1Research(scope, selection, current)) : false,
+    enabled: selection !== null,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     gcTime: 0,
     retry: false,
   })
+  const freshlyReadable = () => {
+    const current = client.getQueryState<boolean>(queryKey)
+    return current?.status === 'success' && current.fetchStatus === 'idle' && current.data === true
+  }
+  return { selection, sources, address, freshlyReadable, clear: () => handoff?.clearResearch() }
+}
+
+function useSourcedQuote(
+  scope: InteractiveReceiptScope,
+  quote: InteractiveQuote | null,
+  automatic: boolean,
+  { selection, sources, address, freshlyReadable, clear }: ReturnType<typeof useSourcedPreparation>,
+) {
+  const lease = sourcedB1Lease(usePilot(), scope)
+  const readable = sources.isSuccess && !sources.isFetching && sources.data
+  const checked = useQuery({
+    queryKey: ['sourced-b1-eligibility', ...address, quote && interactiveQuoteKey(quote)],
+    queryFn: ({ signal }) =>
+      quote && selection && freshlyReadable()
+        ? withinSourcedB1Lease(lease, signal, (current) =>
+            checkB1Release(scope, quote.resource.grantId, selection, current),
+          )
+        : false,
+    enabled: quote !== null && automatic && readable,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    gcTime: 0,
+    retry: false,
+  })
+  const check = async () => {
+    if (readable) {
+      await checked.refetch({ cancelRefetch: false })
+    } else {
+      const current = await sources.refetch({ cancelRefetch: false })
+      if (!automatic && current.isSuccess && current.data) await checked.refetch({ cancelRefetch: false })
+    }
+  }
   return {
     selection,
-    eligible: checked.isSuccess && !checked.isFetching && checked.data,
-    checking: checked.isFetching || (automatic && checked.isPending),
-    check: checked.refetch,
+    eligible: readable && checked.isSuccess && !checked.isFetching && checked.data,
+    checking: sources.isFetching || checked.isFetching,
+    check,
     clear,
   }
 }

@@ -55,7 +55,7 @@ const resource = {
   egressDigest: pin,
   sandboxDigest: pin,
 } as const
-export const rootQuote: NativeInteractivePreflight = {
+export const rootQuote = {
   state: 'ready',
   brief: rootBrief,
   termsId: digest,
@@ -64,7 +64,7 @@ export const rootQuote: NativeInteractivePreflight = {
     routeId: 'native-interactive-v1',
     toolDigest: 'sha256:2f4268fde7a76fc0ddbff767d5487982f42a56760ac569b74a079bd750b412ce',
   },
-}
+} satisfies NativeInteractivePreflight
 export const childQuote = {
   state: 'ready',
   termsId: digest,

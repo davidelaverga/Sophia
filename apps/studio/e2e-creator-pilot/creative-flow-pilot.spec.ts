@@ -1729,13 +1729,19 @@ for (const mode of ['denied', 'alternateConversation', 'changed targets'] as con
   })
 }
 
-async function allowPrototypeResearch(context: BrowserContext, traffic: string[]) {
+async function servePrototypeReports(
+  context: BrowserContext,
+  traffic: string[],
+  sourceRead: ReturnType<typeof pausableRead>,
+) {
   const { artifactId, title, input } = prototypeResearch
   const path = `/api/v1/artifacts/${artifactId}/versions`
   await context.route(
     (url) => url.pathname === path,
-    (route) =>
-      route.fulfill({
+    async (route) => {
+      traffic.push('GET report-versions')
+      await sourceRead.wait()
+      return route.fulfill({
         json: [
           {
             id: input.versionId,
@@ -1753,12 +1759,15 @@ async function allowPrototypeResearch(context: BrowserContext, traffic: string[]
             trigger: { kind: 'research', taskId: resource },
           },
         ],
-      }),
+      })
+    },
   )
   await context.route(
     (url) => url.pathname === `${path}/${input.versionId}/sources`,
-    (route) =>
-      route.fulfill({
+    async (route) => {
+      traffic.push('GET report-sources')
+      await sourceRead.wait()
+      return route.fulfill({
         json: {
           sources: [input.citationA, input.citationB].map((sourceId) => ({
             sourceId,
@@ -1773,15 +1782,26 @@ async function allowPrototypeResearch(context: BrowserContext, traffic: string[]
             retrievedAt: null,
           })),
         },
-      }),
+      })
+    },
   )
+}
+
+async function allowPrototypeResearch(context: BrowserContext, traffic: string[]) {
+  const { input } = prototypeResearch
+  const sourceRead = pausableRead()
+  const gate = pausableRead()
+  await servePrototypeReports(context, traffic, sourceRead)
   await context.route(
     (url) => url.pathname.endsWith('/sourced-eligibility'),
-    (route) => {
+    async (route) => {
       traffic.push(`${route.request().method()} sourced-eligibility`)
+      expect(route.request().postDataJSON()).toEqual({ grantId: rootQuote.resource.grantId, sourcedInput: input })
+      await gate.wait()
       return route.fulfill({ json: { eligible: true } })
     },
   )
+  return { pauseSources: sourceRead.pause, pauseEligibility: gate.pause }
 }
 
 test('sourced Prototype terms reopen after a periodic pilot refresh without automatically posting eligibility', async ({
@@ -1817,5 +1837,157 @@ test('sourced Prototype terms reopen after a periodic pilot refresh without auto
   await expect(eligible).toBeVisible()
   await expect(page.getByRole('button', { name: 'Start interactive prototype' })).toBeDisabled()
   expect(postTraffic(traffic)).toEqual(['POST sourced-eligibility', 'POST sourced-eligibility'])
+  expect(api.outside).toEqual([])
+})
+
+async function observePrototypeStarts(context: BrowserContext) {
+  const starts: { key: string | null; body: unknown }[] = []
+  await context.route(
+    (url) => url.pathname.endsWith('/native-interactive-runs'),
+    async (route) => {
+      starts.push({ key: await route.request().headerValue('idempotency-key'), body: route.request().postDataJSON() })
+      return route.fulfill({
+        status: 202,
+        json: {
+          id: resource,
+          projectId: primary,
+          actorId: actor,
+          taskId: otherConversation,
+          goalId: conversation,
+          attemptId: secondary,
+          stage: 'admitted',
+          termsId: rootQuote.termsId,
+          brief: rootBrief,
+          resource: rootQuote.resource,
+        },
+      })
+    },
+  )
+  return starts
+}
+
+test('Q19 overlaps the quote and exact Research reads, then sends one explicitly consented start', async ({
+  context,
+  page,
+}) => {
+  const { traffic } = await prototypeRefreshFixture(context)
+  const sourceFixture = await allowPrototypeResearch(context, traffic)
+  const quote = pausableRead()
+  const releaseQuote = quote.pause()
+  const releaseSources = sourceFixture.pauseSources()
+  await context.route(
+    (url) => url.pathname.endsWith('/native-interactive-runs/preflight'),
+    async (route) => {
+      traffic.push('GET preflight')
+      await quote.wait()
+      return route.fulfill({ json: rootQuote })
+    },
+  )
+  const starts = await observePrototypeStarts(context)
+
+  await page.goto('/prototype-refresh.html')
+  await page.getByRole('button', { name: 'Use fixture Research' }).click()
+  await prototypeDisclosure(page).click()
+  try {
+    await expect
+      .poll(() => traffic.slice().sort(), { timeout: 2_500 })
+      .toEqual(['GET preflight', 'GET report-sources', 'GET report-versions'])
+  } finally {
+    releaseSources()
+    releaseQuote()
+  }
+  await expect(page.getByText('Research is eligible for these terms.', { exact: true })).toBeVisible()
+  expect(starts).toEqual([])
+
+  const releaseFinal = sourceFixture.pauseSources()
+  await rootTerms(page).check()
+  const start = page.getByRole('button', { name: 'Start interactive prototype', exact: true })
+  await start.click()
+  try {
+    await expect.poll(() => traffic.filter((item) => item.startsWith('GET report-')).length).toBe(4)
+    expect(postTraffic(traffic)).toEqual(['POST sourced-eligibility'])
+    expect(starts).toEqual([])
+  } finally {
+    releaseFinal()
+  }
+  await expect.poll(() => starts.length).toBe(1)
+  expect(starts[0]).toMatchObject({
+    key: expect.any(String),
+    body: { termsId: rootQuote.termsId, grantId: rootQuote.resource.grantId, sourcedInput: prototypeResearch.input },
+  })
+  expect(postTraffic(traffic)).toEqual(['POST sourced-eligibility', 'POST sourced-eligibility'])
+})
+
+const prototypeEligible = (page: Page) => page.getByText('Research is eligible for these terms.', { exact: true })
+const startPrototype = (page: Page) => page.getByRole('button', { name: 'Start interactive prototype', exact: true })
+
+async function choosePrototypeResearch(page: Page) {
+  await page.goto('/prototype-refresh.html')
+  await page.getByRole('button', { name: 'Use fixture Research' }).click()
+  await prototypeDisclosure(page).click()
+  await expect(prototypeEligible(page)).toBeVisible()
+}
+
+for (const mode of ['exact', 'denied', 'alternateConversation'] as const) {
+  test(`Q19 stops final sourced Prototype authorization on ${mode} refresh without replay`, async ({
+    context,
+    page,
+  }) => {
+    const { api, traffic } = await prototypeRefreshFixture(context)
+    const sourceFixture = await allowPrototypeResearch(context, traffic)
+    const starts = await observePrototypeStarts(context)
+    await choosePrototypeResearch(page)
+
+    const finishEligibility = sourceFixture.pauseEligibility()
+    await rootTerms(page).check()
+    await startPrototype(page).click()
+    await expect.poll(() => postTraffic(traffic).length).toBe(2)
+    const finishPilot = await holdPrototypeRefresh(page, api)
+    api.respond(mode)
+    const readback = page.waitForResponse((response) => response.url().endsWith('/creative-flow-pilot'))
+    finishEligibility()
+    finishPilot()
+    expect((await readback).status()).toBe(mode === 'denied' ? 403 : 200)
+
+    if (mode === 'denied') {
+      await expect(prototypeDisclosure(page)).toHaveCount(0)
+    } else {
+      await expect(prototypeDisclosure(page)).toHaveAttribute('aria-expanded', mode === 'exact' ? 'true' : 'false')
+    }
+    expect(starts).toEqual([])
+    expect(postTraffic(traffic)).toEqual(['POST sourced-eligibility', 'POST sourced-eligibility'])
+
+    if (mode !== 'exact') return
+    await expect(rootTerms(page)).not.toBeChecked()
+    await page.getByRole('button', { name: 'Check Research again', exact: true }).click()
+    await expect(prototypeEligible(page)).toBeVisible()
+    await expect(startPrototype(page)).toBeDisabled()
+    expect(starts).toEqual([])
+    await rootTerms(page).check()
+    await startPrototype(page).click()
+    await expect.poll(() => starts.length).toBe(1)
+    expect(starts[0]?.body).toMatchObject({ sourcedInput: prototypeResearch.input, termsId: rootQuote.termsId })
+    expect(postTraffic(traffic)).toHaveLength(4)
+    expect(api.outside).toEqual([])
+  })
+}
+
+test('Q19 stops final sourced Prototype authorization when the viewed Brief changes', async ({ context, page }) => {
+  const { api, traffic } = await prototypeRefreshFixture(context)
+  const sourceFixture = await allowPrototypeResearch(context, traffic)
+  const starts = await observePrototypeStarts(context)
+  await choosePrototypeResearch(page)
+  const finishEligibility = sourceFixture.pauseEligibility()
+  await rootTerms(page).check()
+  await startPrototype(page).click()
+  await expect.poll(() => postTraffic(traffic).length).toBe(2)
+  await page.getByRole('button', { name: 'Change fixture Brief and B1' }).click()
+  await expect(
+    page.getByText('The quote belongs to a different Brief. Review the current Brief and check again.'),
+  ).toBeVisible()
+  finishEligibility()
+  await expect(rootTerms(page)).toHaveCount(0)
+  expect(starts).toEqual([])
+  expect(postTraffic(traffic)).toHaveLength(2)
   expect(api.outside).toEqual([])
 })
