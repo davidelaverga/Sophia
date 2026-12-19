@@ -37,8 +37,12 @@ Roster for this mission only: one coordinator on Fable 5.2 in the project thread
 | 2026-12-17 | The catalog is built on `@sophia/ui`, not Astryx (VP-02). The spike page weighed 239 KB of script and 155 KB of CSS on `@sophia/ui` against 1,048 KB and 481 KB on Astryx 0.7.27; lines written were 876 against 657. In the blind comparison two judges preferred the `@sophia/ui` result on all three prompts (67 and 64 of 75 against 43 and 48); the draw put it on the same side each time. Borrowed from Astryx: its motion and reduced-motion specs and agent-readable component docs. Nothing from the spike merges | Davide | decision card, 17 December |
 | 2026-12-18 | The size stop rule of the charter (01, «Stop rules») is raised from 12,000 to 16,000 lines of `apps/studio/src/next/` excluding tests and stories. The folder stood at 13,428 when VP-09 was due to start; the excess is work asked for after the charter (live mode, the richer Home). The sealed charter file is left as installed; this row is the rule in force | Davide | decision card, 18 December |
 | 2026-12-19 | Approval and Build report (VP-09) is approved with "Who builds it" shown. A low or spent subscription quota warns before the handoff and never blocks it | Davide | decision card, 19 December |
+| 2026-12-19 | Model first, inside guarantees. The charter's line that rules come first and a model only reorders the tail (01) is replaced: a short list of guarantees stays as rules, a decision model chooses the rest among what the catalog allows, and what the person does feeds back. The sealed charter is not edited. The proposed guarantee list is `docs/coordination/VIOLET-PILOT/GUARANTEES.md`; the study is the document "Sophia: decision models and adaptive UI" | Davide | decision card, 19 December |
 
 ## Open, needing Davide
+
+- Confirm or correct the guarantee list (`docs/coordination/VIOLET-PILOT/GUARANTEES.md`), in particular the bound of two changed positions per visit.
+- Which model to try first, and whether personal-space history may leave the device (proposed: a small language model first; no, a local model for that space).
 
 - The OpenAI key, an Anthropic key for Haiku 5.5, a spend ceiling and the day's list prices for Haiku and OpenAI Decisions, before any paid call in VP-10 (how: `tools/decide-bench/README.md`).
 - The 65 held-out cases of the decision benchmark labelled blind (sheet `labels-blind-held-out.csv`, guide `how-to-label.md`), and the same sheet filled again a week later; the plain hand rules for weight and follow-up confirmed or replaced.
