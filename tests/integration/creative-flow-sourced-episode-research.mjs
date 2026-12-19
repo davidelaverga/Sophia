@@ -93,12 +93,20 @@ export async function publishSourcedEpisodeResearch(fixture, brief) {
   const { task } = original
   selectOperation(task)
   await dispatchEpisodeCreate(world, 'fictional-funded-research')
-  const completed = await until(async () => {
-    const detail = await signedTask(world, task.taskId)
-    if (['failed', 'cancelled', 'outcome_unknown'].includes(detail.task.state))
-      throw new Error('Installed Research ended without a published report: ' + detail.task.state)
-    return detail.task.phase === 'result_ready' && detail.result && detail
-  }, 'Installed Research did not publish the signed sourced report')
+  const { completed, meter } = await until(async () => {
+    const meter = await readMeter(world, task)
+    const completed = await signedTask(world, task.taskId)
+    if (['failed', 'cancelled', 'outcome_unknown'].includes(completed.task.state))
+      throw new Error('Installed Research ended without a published report: ' + completed.task.state)
+    if (!meter[0]?.ended || completed.task.phase !== 'result_ready' || !completed.result?.provider) return false
+    return { completed, meter }
+  }, 'Installed Research did not record its native turn end and publish the signed sourced report with usage')
+  assert.equal(completed.result.provider, 'openai-creative-flow-research')
+  assert.equal(completed.result.model, world.policy.model)
+  assert.equal(completed.result.inputTokens, 0)
+  assert.equal(completed.result.outputTokens, 22)
+  assert.equal(completed.result.cacheReadTokens, 0)
+  assert.equal(completed.result.cacheWriteTokens, 321)
   const output = completed.result.outputs?.find(({ format }) => format === 'markdown')
   assert.ok(output && completed.task.artifactId)
   const report = await world.read('/api/v1/sources/' + output.sourceId + '/content')
@@ -110,10 +118,6 @@ export async function publishSourcedEpisodeResearch(fixture, brief) {
     .map((match) => match[2])
   assert.deepEqual(citations, brief.sources.slice(0, 2))
 
-  const meter = await until(async () => {
-    const reservations = await readMeter(world, task)
-    return reservations[0]?.ended && reservations
-  }, 'Installed Research did not record its native turn end')
   assert.equal(meter.length, 6)
   assert.equal(new Set(meter.map(({ id }) => id)).size, 6)
   assert.ok(
