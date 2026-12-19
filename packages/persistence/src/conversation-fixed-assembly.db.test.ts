@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { after, before, describe, it } from 'node:test'
+import { after, before, describe, it, type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import pg from 'pg'
 import type { MissionProposalRequest } from '@sophia/contracts'
@@ -1857,8 +1857,59 @@ it('both operator catalog gates qualify the complete 0205 Finch profile and hold
   }
 })
 
-it('both operator gates check only the exact 0205 private enrollment and preserve S3 TEMP hold', async (t) => {
-  const w = await open(false, '0205')
+const ASK_DELIVERY_RESOLVER = 'sophia.resolve_creative_flow_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text)'
+
+it('both operator catalog gates qualify the bare 0206 Ask resolver over the complete 0205 catalog', async (t) => {
+  const w = await open(false, '0204')
+  t.after(() => close(w))
+  await cutover(w)
+  await enable(w)
+  const c = await w.owner.connect()
+  try {
+    await c.query('SET search_path=pg_catalog')
+    const baseline = await activationGateHolds(c)
+    assert.deepEqual(baseline[0], [])
+    const migration = readFileSync('db/migrations/0206_creative_flow_ask_delivery.sql', 'utf8')
+    await assertActivationMutation(
+      c,
+      baseline,
+      migration.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, ''),
+      EXECUTION_DEFINITION_HOLD + 'sophia.close_creative_flow_finch(uuid,uuid)',
+    )
+    await c.query(readFileSync('db/migrations/0205_creative_flow_finch_metering.sql', 'utf8'))
+    assert.deepEqual(await activationGateHolds(c), baseline)
+    await c.query(migration)
+    assert.deepEqual(await activationGateHolds(c), baseline)
+    const [resolver] = await functionDefinitions(c, [ASK_DELIVERY_RESOLVER])
+    assert.ok(resolver)
+    const changedBody = resolver.definition.replace('RETURN operation;', 'RETURN NULL;')
+    assert.notEqual(changedBody, resolver.definition)
+    const definitionHold = EXECUTION_DEFINITION_HOLD + ASK_DELIVERY_RESOLVER
+    for (const [change, hold] of [
+      [changedBody, definitionHold],
+      [`ALTER FUNCTION ${ASK_DELIVERY_RESOLVER} SECURITY INVOKER`, definitionHold],
+      [`ALTER FUNCTION ${ASK_DELIVERY_RESOLVER} OWNER TO sophia_api`, definitionHold],
+      [`ALTER FUNCTION ${ASK_DELIVERY_RESOLVER} RENAME TO unreviewed_ask_delivery`, definitionHold],
+      [
+        'CREATE FUNCTION sophia.resolve_creative_flow_ask_delivery(uuid) RETURNS uuid LANGUAGE sql AS $$ SELECT $1 $$',
+        'semantic: unexpected Creative Flow function: sophia.resolve_creative_flow_ask_delivery(uuid)',
+      ],
+      ...['PUBLIC', 'sophia_api', 'sophia_worker'].map(
+        (role) =>
+          [
+            `GRANT EXECUTE ON FUNCTION ${ASK_DELIVERY_RESOLVER} TO ${role}`,
+            `required: function ACL changed: ${ASK_DELIVERY_RESOLVER} / ${role}`,
+          ] as const,
+      ),
+    ] as const)
+      await assertActivationMutation(c, baseline, change, hold)
+  } finally {
+    c.release(true)
+  }
+})
+
+async function checkPrivateEnrollment(t: TestContext, version: '0205' | '0206') {
+  const w = await open(false, version)
   t.after(() => close(w))
   await cutover(w)
   await enable(w)
@@ -1880,6 +1931,7 @@ it('both operator gates check only the exact 0205 private enrollment and preserv
         'sophia.claim_creative_flow_live_ask(uuid,uuid,text)',
         'sophia.authorize_creative_flow_live_ask_send(uuid,uuid,text,uuid)',
         'sophia.record_creative_flow_live_ask_outcome(uuid,uuid,text,uuid,jsonb)',
+        ...(version === '0206' ? [ASK_DELIVERY_RESOLVER] : []),
       ],
     ],
     [
@@ -1910,13 +1962,13 @@ it('both operator gates check only the exact 0205 private enrollment and preserv
     assert.deepEqual(await activationGateHolds(c), baseline)
     for (const [login, routines] of logins) {
       await c.query(`GRANT USAGE ON SCHEMA sophia TO ${login};
-        GRANT EXECUTE ON FUNCTION ${routines.join(', ')} TO ${login}`)
+      GRANT EXECUTE ON FUNCTION ${routines.join(', ')} TO ${login}`)
       const { rows: authority } = await c.query<{ exact: boolean }>(
         `SELECT has_schema_privilege($1, 'sophia', 'USAGE') AND NOT has_schema_privilege($1, 'sophia', 'CREATE')
-          AND has_database_privilege($1, current_database(), 'CONNECT')
-          AND NOT has_database_privilege($1, current_database(), 'CREATE, CONNECT WITH GRANT OPTION, TEMP WITH GRANT OPTION')
-          AND bool_and(has_function_privilege($1, f, 'EXECUTE') AND NOT has_function_privilege($1, f, 'EXECUTE WITH GRANT OPTION')) AS exact
-          FROM unnest($2::text[]) f`,
+        AND has_database_privilege($1, current_database(), 'CONNECT')
+        AND NOT has_database_privilege($1, current_database(), 'CREATE, CONNECT WITH GRANT OPTION, TEMP WITH GRANT OPTION')
+        AND bool_and(has_function_privilege($1, f, 'EXECUTE') AND NOT has_function_privilege($1, f, 'EXECUTE WITH GRANT OPTION')) AS exact
+        FROM unnest($2::text[]) f`,
         [login, routines],
       )
       assert.equal(authority[0]?.exact, true, login)
@@ -1931,6 +1983,12 @@ it('both operator gates check only the exact 0205 private enrollment and preserv
         await c.query('ROLLBACK TO enrollment_drift; RELEASE enrollment_drift')
       }
       assert.deepEqual(await activationGateHolds(c), baseline)
+    }
+    if (version === '0206') {
+      const askSender = 'sophia_creative_flow_ask_sender'
+      await hold(`REVOKE EXECUTE ON FUNCTION ${ASK_DELIVERY_RESOLVER} FROM ${askSender}`, privateHold)
+      await hold(`GRANT EXECUTE ON FUNCTION ${ASK_DELIVERY_RESOLVER} TO ${askSender} WITH GRANT OPTION`, privateHold)
+      await hold(`GRANT EXECUTE ON FUNCTION ${ASK_DELIVERY_RESOLVER} TO ${sender}`, privateHold)
     }
     await hold(`REVOKE EXECUTE ON FUNCTION ${issuer} FROM ${sender}`, privateHold)
     await hold(`ALTER FUNCTION ${issuer} OWNER TO sophia_api`, privateHold)
@@ -1948,7 +2006,7 @@ it('both operator gates check only the exact 0205 private enrollment and preserv
       await hold(`GRANT pg_maintain TO ${sender} WITH INHERIT TRUE`, privateHold)
       await hold(
         `CREATE ROLE cf_a19_maintenance NOLOGIN; GRANT pg_maintain TO cf_a19_maintenance;
-        GRANT cf_a19_maintenance TO ${sender} WITH INHERIT TRUE`,
+      GRANT cf_a19_maintenance TO ${sender} WITH INHERIT TRUE`,
         privateHold,
       )
       await hold('ALTER DEFAULT PRIVILEGES IN SCHEMA sophia GRANT EXECUTE ON FUNCTIONS TO PUBLIC', privateHold)
@@ -1960,8 +2018,8 @@ it('both operator gates check only the exact 0205 private enrollment and preserv
     await c.query('SELECT sophia.conversation_disable_fixed_assembly()')
     // The bootstrap superuser provisions this disposable login, as in the owned-cluster S3 tests.
     await c.query(`CREATE ROLE ${s3Login} LOGIN NOINHERIT;
-      GRANT ${ROLE} TO ${s3Login} WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
-      GRANT CONNECT ON DATABASE ${database} TO ${s3Login}`)
+    GRANT ${ROLE} TO ${s3Login} WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
+    GRANT CONNECT ON DATABASE ${database} TO ${s3Login}`)
     const s3Holds = async () =>
       (await c.query<{ what: string }>(LOGIN_CHECK, [s3Login])).rows.map(({ what }) => what).toSorted()
     const tempHold = /TEMPORARY on the target database \(PUBLIC\)/
@@ -1977,4 +2035,9 @@ it('both operator gates check only the exact 0205 private enrollment and preserv
     await c.query('ROLLBACK')
     c.release(true)
   }
-})
+}
+
+for (const version of ['0205', '0206'] as const) {
+  it(`both operator gates check only the exact ${version} private enrollment and preserve S3 TEMP hold`, (t) =>
+    checkPrivateEnrollment(t, version))
+}
