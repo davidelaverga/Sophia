@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { managedExplorePreviewReader } from '../../apps/api/src/routes/managed-explore.ts'
 import { createPrototypePreviewContentHandler } from '../../apps/api/src/routes/prototype-preview-content.ts'
 import { markManagedExplorePreviewServed } from '../../packages/persistence/src/index.ts'
-import { installedFixture, artifacts } from '../../apps/worker/src/creative-flow-research-installed.fixture.mjs'
+import { installedFixture, artifacts } from '../support/creative-flow-research-installed.fixture.mjs'
 import { releaseSourcedResearch } from '../../scripts/creative-flow-sourced-release.mjs'
 import {
   readSourcedEpisodeCitation,

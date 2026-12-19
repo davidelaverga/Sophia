@@ -2,12 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { writeFileSync, readFileSync } from 'node:fs'
 import { dispatchOnce } from '../../apps/worker/src/runtime-dispatch.ts'
-import {
-  awaitReady,
-  readMeter,
-  signedTask,
-  until,
-} from '../../apps/worker/src/creative-flow-research-installed.fixture.mjs'
+import { awaitReady, readMeter, signedTask, until } from '../support/creative-flow-research-installed.fixture.mjs'
 
 export const sha = (text) => createHash('sha256').update(text).digest('hex')
 

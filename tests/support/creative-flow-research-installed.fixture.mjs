@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { loadRuntimeUnit, RUNTIME_DIR } from '../../../scripts/lib/common.mjs'
-import { homeLayout } from '../../../scripts/lib/profile.mjs'
-import { launchPrivateResearchRuntime, measurePrivateResearchRuntime } from './creative-flow-research-run.ts'
-import { stageRecordedProfile } from '../../../tests/support/recorded-profile.mjs'
-import { admitResearch, researchFixture } from './creative-flow-research-fixture.ts'
+import { loadRuntimeUnit, RUNTIME_DIR } from '../../scripts/lib/common.mjs'
+import { homeLayout } from '../../scripts/lib/profile.mjs'
+import {
+  launchPrivateResearchRuntime,
+  measurePrivateResearchRuntime,
+} from '../../apps/worker/src/creative-flow-research-run.ts'
+import { stageRecordedProfile } from './recorded-profile.mjs'
+import { admitResearch, researchFixture } from '../../apps/worker/src/creative-flow-research-fixture.ts'
 
 const unit = loadRuntimeUnit()
 const role = 'sophia-research-md-v1'
@@ -279,7 +282,7 @@ export async function readMeter(world, attempt) {
 /**
  * @param {Awaited<ReturnType<typeof researchFixture>>} world
  * @param {string} taskId
- * @returns {Promise<import('../../../packages/contracts/src/generated-types.ts').NativeTaskDetail>}
+ * @returns {Promise<import('../../packages/contracts/src/generated-types.ts').NativeTaskDetail>}
  */
 export async function signedTask(world, taskId) {
   const reply = await world.read(`/api/v1/projects/${world.policy.projectId}/native-tasks/${taskId}`)

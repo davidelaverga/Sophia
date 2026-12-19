@@ -12,7 +12,7 @@ import {
   readMeter,
   signedTask,
   until,
-} from './creative-flow-research-installed.fixture.mjs'
+} from '../../../tests/support/creative-flow-research-installed.fixture.mjs'
 
 const unit = loadRuntimeUnit()
 
