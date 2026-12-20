@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { addAbortListener } from 'node:events'
 import type { ServiceControl } from '@sophia/persistence'
 import type pg from 'pg'
+import { openAIRequestExpiry, type PrivateOpenAIRequestInit } from './creative-flow-openai-http.ts'
 import {
   RESEARCH_ROUTE,
   claimCreativeFlowResearch,
@@ -259,8 +260,8 @@ function providerRequest(
   init: RequestInit,
   policy: CreativeFlowResearchPolicy,
   authorization: { credential: string; evidence: ResearchRequestEvidence },
-  signal: AbortSignal,
-): RequestInit {
+  scope: { signal: AbortSignal; expiresAt: number },
+): PrivateOpenAIRequestInit {
   const headers = new Headers(init.headers)
   const userAgent = headers.get('user-agent')
   if (
@@ -281,7 +282,8 @@ function providerRequest(
     method: 'POST',
     redirect: 'error',
     body: init.body,
-    signal,
+    signal: scope.signal,
+    [openAIRequestExpiry]: scope.expiresAt,
     headers: {
       ...(userAgent && { 'User-Agent': userAgent }),
       authorization: `Bearer ${authorization.credential}`,
@@ -361,7 +363,16 @@ class ResearchAccess {
     frame.call = { phase: 'spent' }
     const control = remaining(policy.timeoutMs, init.signal, prior, authority)
     const { evidence } = frame
-    const outbound = providerRequest(url, init, policy, { credential, evidence }, control.signal)
+    const outbound = providerRequest(
+      url,
+      init,
+      policy,
+      { credential, evidence },
+      {
+        signal: control.signal,
+        expiresAt: Date.parse(authority.expiresAt),
+      },
+    )
     const { response } = await this.inDatabase(() =>
       withCreativeFlowResearchSend(scopedApi, ticket, authority, control, () => {
         const launched = bounded(control.signal, () => transport(endpoint, outbound))

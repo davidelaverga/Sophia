@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { loopbackResponses } from './creative-flow-openai-fixture.ts'
-import { openAIResponsesEndpoint } from './creative-flow-openai-http.ts'
+import {
+  openAIRequestExpiry,
+  openAIResponsesEndpoint,
+  type PrivateOpenAIRequestInit,
+} from './creative-flow-openai-http.ts'
 import { createPrivateResearchOpenAITransport } from './creative-flow-openai-private.ts'
 import { admitResearch, researchFixture } from './creative-flow-research-fixture.ts'
 import { RESEARCH_PROVIDER } from './creative-flow-research-ledger.ts'
@@ -12,7 +16,7 @@ import { createCreativeFlowResearchAccess } from './creative-flow-research-sende
 
 const key = 'fictional-finch-named-vault'
 const responseId = 'resp_FictionalFinchResearch'
-const cutoff = '2027-01-10T00:00:00Z'
+const cutoff = '2027-01-09T23:00:00Z'
 
 type Policy = PrivateResearchSession['lease']['policy']
 
@@ -64,6 +68,23 @@ for (const limited of [false, true]) {
       policy,
       stop: control.signal,
     }
+    const shortDeadline = new Date(Date.now() + policy.timeoutMs - 1).toISOString()
+    assert.throws(
+      () => createPrivateResearchOpenAITransport({ ...lease, expiresAt: shortDeadline }, cutoff),
+      /lease unavailable/,
+    )
+    assert.throws(
+      () =>
+        createPrivateResearchOpenAITransport(
+          {
+            ...lease,
+            policy: { ...policy, approval: { ...policy.approval, expiresAt: shortDeadline } },
+          },
+          cutoff,
+        ),
+      /lease unavailable/,
+    )
+    assert.throws(() => createPrivateResearchOpenAITransport(lease, '2027-01-09T23:00:00.001Z'), /lease unavailable/)
     const { dial, observed } = await loopbackResponses(t, (res) => {
       if (limited) {
         res.writeHead(429, { 'retry-after': '0' }).end('untrusted')
@@ -82,6 +103,8 @@ for (const limited of [false, true]) {
       assert.equal(locator.leaseId, lease.id)
       return Promise.resolve({ ...locator, sourceName: lease.vaultSource, credential: key })
     })
+    let signedClaimExpiry: number | undefined
+    const sendHttps = createPrivateResearchOpenAITransport(lease, cutoff)
     const connector = createCreativeFlowResearchAccess({
       privateSender: world.privateSender,
       scopedApi: world.api,
@@ -90,7 +113,11 @@ for (const limited of [false, true]) {
         signal.throwIfAborted()
         return vault({ ...locator, leaseId: lease.id, runtimeUnitId: lease.runtimeUnitId, expiresAt: lease.expiresAt })
       },
-      transport: createPrivateResearchOpenAITransport(lease, cutoff),
+      transport: (url, init: PrivateOpenAIRequestInit) => {
+        assert.ok(Number.isFinite(signedClaimExpiry))
+        assert.equal(init[openAIRequestExpiry], signedClaimExpiry)
+        return sendHttps(url, init)
+      },
     })
     const scope = { attemptId, nativeSessionId }
     const reserved = await world.runtime('research/reserve', {
@@ -111,6 +138,7 @@ for (const limited of [false, true]) {
         )
         if (!authority) throw new Error('Already claimed')
         assert.equal(authority.taskId, taskId)
+        signedClaimExpiry = Date.parse(authority.expiresAt)
         const secret = await connector.access.resolveVault(policy, control.signal)
         const response = await connector.access.fetch(openAIResponsesEndpoint, {
           method: 'POST',

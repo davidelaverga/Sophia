@@ -313,11 +313,12 @@ async function sendOnce(
   ready: Ready,
   secret: ResolvedCredential,
   dependencies: AskDispatchDependencies,
-  signal: AbortSignal,
-  stop: AbortSignal | undefined,
+  { signal, stop, expiresAt }: { signal: AbortSignal; stop: AbortSignal | undefined; expiresAt: number },
 ): Promise<AskTerminal> {
   try {
-    const result = await untilAbort(signal, () => callResponses(dependencies.transport, secret, ready, signal))
+    const result = await untilAbort(signal, () =>
+      callResponses(dependencies.transport, secret, { ...ready, expiresAt }, signal),
+    )
     signal.throwIfAborted()
     if (result.kind !== 'answered') return uncertain(result.kind)
     if (result.evidence.usedMicros > ready.reserve) return uncertain('evidence_unavailable')
@@ -356,7 +357,7 @@ async function afterClaim(
   const remaining = Math.floor(Math.min(deadline - Date.now(), control.deadline - performance.now()))
   if (!open(control) || remaining < 1) return uncertain('stopped')
   const signal = AbortSignal.any([control.signal, AbortSignal.timeout(remaining)])
-  return sendOnce(ready, secret, dependencies, signal, stop)
+  return sendOnce(ready, secret, dependencies, { signal, stop, expiresAt: deadline })
 }
 
 function configured(d: AskDispatchDependencies): boolean {

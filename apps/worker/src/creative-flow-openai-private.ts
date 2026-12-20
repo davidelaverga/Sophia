@@ -2,19 +2,16 @@ import type { PrivateAskSenderSession } from './creative-flow-ask-private.ts'
 import { ASK_INPUT_LIMIT, ASK_MODEL, ASK_OUTPUT_LIMIT, ASK_ROUTE, sha256 } from './creative-flow-ask-responses.ts'
 import type { PrivateResearchSession } from './creative-flow-research-private.ts'
 import { researchWireLimit } from './creative-flow-research-metering.ts'
-import { bindOpenAIResponses, openAIResponsesEndpoint } from './creative-flow-openai-http.ts'
-
-// Keep a full worst-case HTTP attempt window before the operator's conservative promotion hard stop.
-const promotionLimit = Date.parse('2027-01-10T00:00:00Z')
+import { bindOpenAIResponses, openAIPromotionCutoff, openAIResponsesEndpoint } from './creative-flow-openai-http.ts'
 
 function transportWindow(cutoff: string, timeoutMs: number, ...deadlines: string[]) {
   const limit = Date.parse(cutoff)
   const expiresAt = Math.min(limit, ...deadlines.map((deadline) => Date.parse(deadline)))
-  const latestStart = limit - timeoutMs
+  const latestStart = expiresAt - timeoutMs
   if (
     !/(?:Z|[+-]\d{2}:\d{2})$/.test(cutoff) ||
-    !(limit <= promotionLimit) ||
-    !(expiresAt > Date.now()) ||
+    deadlines.some((deadline) => !/[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)$/.test(deadline)) ||
+    !(limit <= openAIPromotionCutoff) ||
     !(latestStart >= Date.now())
   ) {
     throw new Error('Private Responses lease unavailable')
