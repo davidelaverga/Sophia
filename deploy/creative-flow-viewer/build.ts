@@ -49,13 +49,14 @@ const tracked = new Map(
 for (const file of ['deploy/creative-flow-viewer/index.ts', 'deploy/creative-flow-viewer/authority.ts']) {
   tracked.set(file, git('show', `${packaging}:${file}`))
 }
+const sessionCa = git('show', `${packaging}:deploy/supabase/prod-ca-2021.crt`)
 tracked.set(
   entry,
   `import { viewerEntry } from './deploy/creative-flow-viewer/index.ts';
    import { createFixedPrototypePreviewHandler } from './apps/api/src/routes/prototype-preview-fixed.ts';
    import { FIXED_PREVIEW_ENTRY as entry, FIXED_PREVIEW_SHELL as shell, FIXED_PREVIEW_DOCUMENT as document }
      from './apps/api/src/prototype-preview-transport.ts';
-   export default viewerEntry(createFixedPrototypePreviewHandler, {entry, shell, document});`,
+   export default viewerEntry(createFixedPrototypePreviewHandler, {entry, shell, document}, ${JSON.stringify(sessionCa)});`,
 )
 const design = 'packages/design/viewer-exports.ts'
 tracked.set(
