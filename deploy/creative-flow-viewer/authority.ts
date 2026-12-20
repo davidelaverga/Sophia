@@ -75,11 +75,16 @@ export function viewerPool(connectionString: string, transport: ViewerTransport 
   ) {
     throw new Error('Viewer database binding unavailable')
   }
-  if (pooledSession && (!sessionCa || new X509Certificate(sessionCa).fingerprint256 !== supavisorRoot))
-    throw new Error('Viewer session root unavailable')
+  let ca: string | undefined
+  if (pooledSession) {
+    if (!sessionCa) throw new Error('Viewer session root unavailable')
+    const root = new X509Certificate(sessionCa)
+    if (root.fingerprint256 !== supavisorRoot) throw new Error('Viewer session root unavailable')
+    ca = root.toString()
+  }
   const pool = new pg.Pool({
     connectionString,
-    ssl: { rejectUnauthorized: true, ...(pooledSession && { ca: sessionCa }) },
+    ssl: { rejectUnauthorized: true, ...(pooledSession && { ca }) },
     ...(pooledSession && { query_timeout: 2500 }),
     max: 1,
     connectionTimeoutMillis: 2500,

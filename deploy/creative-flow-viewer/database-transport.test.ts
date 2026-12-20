@@ -17,8 +17,9 @@ test('direct is the default and the exact session binding requires explicit opt-
   assert.throws(() => viewerTransport(''), /transport unavailable/u)
   assert.throws(() => viewerPool(session), /binding unavailable/u)
   assert.throws(() => viewerPool(session, mode), /root unavailable/u)
+  assert.throws(() => viewerPool(session, mode, 'untrusted fixture root'))
   const directPool = viewerPool(direct)
-  const sessionPool = viewerPool(session, mode, ca)
+  const sessionPool = viewerPool(session, mode, ca + ca)
   try {
     assert.deepEqual(directPool.options.ssl, { rejectUnauthorized: true })
     assert.deepEqual(sessionPool.options.ssl, { rejectUnauthorized: true, ca })
