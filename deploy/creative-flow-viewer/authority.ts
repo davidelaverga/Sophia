@@ -60,28 +60,35 @@ async function qualify(client: Pick<pg.Pool, 'query'>, pooledSession: boolean) {
   if (rows[0]?.qualified !== true) throw new Error('Viewer database authority unavailable')
 }
 
-export function viewerPool(connectionString: string, transport: ViewerTransport = 'direct', sessionCa?: string) {
-  const url = new URL(connectionString)
-  const pooledSession = transport === 'supavisor-session-v1'
+function verifyUrl(url: URL, username: string) {
   if (
     !['postgres:', 'postgresql:'].includes(url.protocol) ||
-    url.username !== (pooledSession ? sessionRole : viewerRole) ||
+    url.username !== username ||
     !url.password ||
     !url.hostname ||
     url.pathname.length < 2 ||
     url.search ||
-    url.hash ||
-    (pooledSession && (url.hostname !== sessionEndpoint || url.port !== '5432' || url.pathname !== '/postgres'))
+    url.hash
   ) {
     throw new Error('Viewer database binding unavailable')
   }
-  let ca: string | undefined
-  if (pooledSession) {
-    if (!sessionCa) throw new Error('Viewer session root unavailable')
-    const root = new X509Certificate(sessionCa)
-    if (root.fingerprint256 !== supavisorRoot) throw new Error('Viewer session root unavailable')
-    ca = root.toString()
+}
+
+function sessionRoot(url: URL, sessionCa: string | undefined) {
+  if (url.hostname !== sessionEndpoint || url.port !== '5432' || url.pathname !== '/postgres') {
+    throw new Error('Viewer database binding unavailable')
   }
+  if (!sessionCa) throw new Error('Viewer session root unavailable')
+  const root = new X509Certificate(sessionCa)
+  if (root.fingerprint256 !== supavisorRoot) throw new Error('Viewer session root unavailable')
+  return root.toString()
+}
+
+export function viewerPool(connectionString: string, transport: ViewerTransport = 'direct', sessionCa?: string) {
+  const url = new URL(connectionString)
+  const pooledSession = transport === 'supavisor-session-v1'
+  verifyUrl(url, pooledSession ? sessionRole : viewerRole)
+  const ca = pooledSession ? sessionRoot(url, sessionCa) : undefined
   const pool = new pg.Pool({
     connectionString,
     ssl: { rejectUnauthorized: true, ...(pooledSession && { ca }) },

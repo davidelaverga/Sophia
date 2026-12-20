@@ -4,8 +4,8 @@ import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import net, { type Socket } from 'node:net'
 import { join } from 'node:path'
-import tls from 'node:tls'
 import { mock } from 'node:test'
+import tls from 'node:tls'
 
 const endpoint = 'aws-0-us-west-1.pooler.supabase.com'
 const username = 'sophia_creative_flow_viewer.ikigawvpaxnvdjzzzhws'
@@ -16,55 +16,107 @@ const sslRequest = Buffer.from('0000000804d2162f', 'hex')
 
 async function read(socket: Socket, size: number): Promise<Buffer> {
   for (;;) {
-    const data: Buffer | null = socket.read(size)
-    if (data?.length === size) return data
+    const data: unknown = socket.read(size)
+    if (Buffer.isBuffer(data) && data.length === size) return data
     if (socket.destroyed || socket.readableEnded || data) throw new Error('Incomplete fixture PostgreSQL frame')
     await Promise.race([once(socket, 'readable'), once(socket, 'close')])
   }
 }
 
-/** Test-only emulator: terminate verified local TLS and map one documented startup identity to disposable PostgreSQL. */
+async function sessionStartup(incoming: Socket, database: URL) {
+  const length = (await read(incoming, 4)).readUInt32BE()
+  assert.ok(length >= 10 && length <= 2048)
+  const startup = await read(incoming, length - 4)
+  assert.equal(startup.readUInt32BE(), 196608)
+  const terms = startup.subarray(4).toString('utf8').split('\0')
+  assert.deepEqual(terms.splice(-2), ['', ''])
+  const fields = new Map<string, string>()
+  for (let i = 0; i < terms.length; i += 2) {
+    const name = terms[i]
+    const value = terms[i + 1]
+    assert.ok(name && value !== undefined)
+    fields.set(name, value)
+  }
+  assert.deepEqual([fields.get('user'), fields.get('database')], [username, 'postgres'])
+  fields.set('user', bare)
+  fields.set('database', database.pathname.slice(1))
+  // The viewer must set transaction-local controls even when startup settings are discarded.
+  fields.delete('options')
+  fields.delete('statement_timeout')
+  const payload = Buffer.from([...fields].flat().join('\0') + '\0\0')
+  const header = Buffer.alloc(8)
+  header.writeUInt32BE(8 + payload.length)
+  header.writeUInt32BE(196608, 4)
+  return Buffer.concat([header, payload])
+}
+
+function fixtureSockets() {
+  const sockets = new Set<Socket>()
+  return {
+    hold(socket: Socket) {
+      sockets.add(socket)
+      socket.setTimeout(20_000, () => socket.destroy())
+      socket.once('close', () => sockets.delete(socket))
+      socket.on('error', () => {})
+    },
+    close() {
+      for (const socket of sockets) socket.destroy()
+    },
+  }
+}
+
+function redirectTestClient(port: number, ca: Buffer) {
+  const originalConnect: unknown = Object.getOwnPropertyDescriptor(net.Socket.prototype, 'connect')?.value
+  assert.ok(typeof originalConnect === 'function')
+  const tcp = mock.method(net.Socket.prototype, 'connect', function (this: Socket, ...args: unknown[]) {
+    let target = args
+    if (args[1] === endpoint) {
+      assert.equal(Number(args[0]), 5432)
+      target = [port, '127.0.0.1']
+    }
+    const socket: unknown = Reflect.apply(originalConnect, this, target)
+    assert.ok(socket instanceof net.Socket)
+    return socket
+  })
+  const originalTls = tls.connect
+  const transport = mock.method(tls, 'connect', function (...args: unknown[]) {
+    const options = args[0]
+    if (options && typeof options === 'object' && 'servername' in options && options.servername === endpoint) {
+      assert.ok('rejectUnauthorized' in options && options.rejectUnauthorized === true)
+      assert.ok('ca' in options && typeof options.ca === 'string')
+      assert.equal(new X509Certificate(options.ca).fingerprint256, certificateFingerprint)
+      // Preserve hostname verification with the isolated CA only at the fixture socket.
+      args[0] = { ...options, ca }
+    }
+    const socket: unknown = Reflect.apply(originalTls, tls, args)
+    assert.ok(socket instanceof tls.TLSSocket)
+    return socket
+  })
+  return () => {
+    tcp.mock.restore()
+    transport.mock.restore()
+  }
+}
+
+/** Test-only emulator for the documented single startup mapping. All sockets are loopback. */
 export async function sessionPoolerFixture(database: URL, directory: string) {
   assert.equal(database.hostname, '127.0.0.1')
   const [ca, cert, key] = await Promise.all(
     ['ca.crt', 'server.crt', 'server.key'].map((name) => readFile(join(directory, name))),
   )
+  assert.ok(ca && cert && key)
   const context = tls.createSecureContext({ cert, key })
-  const sockets = new Set<Socket>()
+  const sockets = fixtureSockets()
   const negotiated: Array<{ user: string; database: string }> = []
-  function hold(socket: Socket) {
-    sockets.add(socket)
-    socket.setTimeout(20_000, () => socket.destroy())
-    socket.once('close', () => sockets.delete(socket))
-    socket.on('error', () => {})
-  }
   async function relay(client: Socket) {
-    const request = await read(client, 8)
-    assert.deepEqual(request, sslRequest)
+    assert.deepEqual(await read(client, 8), sslRequest)
     client.write('S')
     const incoming = new tls.TLSSocket(client, { isServer: true, secureContext: context })
-    hold(incoming)
-    const length = (await read(incoming, 4)).readUInt32BE()
-    assert.ok(length >= 10 && length <= 2048)
-    const startup = await read(incoming, length - 4)
-    assert.equal(startup.readUInt32BE(), 196608)
-    const terms = startup.subarray(4).toString('utf8').split('\0')
-    assert.deepEqual(terms.splice(-2), ['', ''])
-    const fields = new Map<string, string>()
-    for (let i = 0; i < terms.length; i += 2) fields.set(terms[i]!, terms[i + 1]!)
-    assert.deepEqual([fields.get('user'), fields.get('database')], [username, 'postgres'])
+    sockets.hold(incoming)
+    const startup = await sessionStartup(incoming, database)
     negotiated.push({ user: username, database: 'postgres' })
-    fields.set('user', bare)
-    fields.set('database', database.pathname.slice(1))
-    // Managed Supavisor can discard client startup settings. The viewer must set transaction-local controls itself.
-    fields.delete('options')
-    fields.delete('statement_timeout')
-    const payload = Buffer.from([...fields].flat().join('\0') + '\0\0')
-    const header = Buffer.alloc(8)
-    header.writeUInt32BE(8 + payload.length)
-    header.writeUInt32BE(196608, 4)
     const outgoing = net.connect(Number(database.port), database.hostname)
-    hold(outgoing)
+    sockets.hold(outgoing)
     await once(outgoing, 'connect')
     outgoing.write(sslRequest)
     assert.equal((await read(outgoing, 1)).toString(), 'S')
@@ -74,16 +126,16 @@ export async function sessionPoolerFixture(database: URL, directory: string) {
       rejectUnauthorized: true,
       checkServerIdentity: (_hostname, peer) => tls.checkServerIdentity('127.0.0.1', peer),
     })
-    hold(upstream)
+    sockets.hold(upstream)
     await once(upstream, 'secureConnect')
-    upstream.write(Buffer.concat([header, payload]))
+    upstream.write(startup)
     incoming.pipe(upstream).pipe(incoming)
     incoming.once('close', () => upstream.destroy())
     upstream.once('close', () => incoming.destroy())
   }
   const failures: unknown[] = []
   const server = net.createServer((socket) => {
-    hold(socket)
+    sockets.hold(socket)
     void relay(socket).catch((error: unknown) => {
       failures.push(error)
       socket.destroy()
@@ -93,34 +145,13 @@ export async function sessionPoolerFixture(database: URL, directory: string) {
   await once(server, 'listening')
   const address = server.address()
   assert.ok(address && typeof address !== 'string')
-  const originalConnect = net.Socket.prototype.connect
-  const tcp = mock.method(net.Socket.prototype, 'connect', function (this: Socket, ...args: unknown[]) {
-    if (args[1] === endpoint) {
-      assert.equal(Number(args[0]), 5432)
-      return Reflect.apply(originalConnect, this, [address.port, '127.0.0.1'])
-    }
-    return Reflect.apply(originalConnect, this, args)
-  })
-  const originalTls = tls.connect
-  const transport = mock.method(tls, 'connect', function (...args: unknown[]) {
-    const options = args[0] as tls.ConnectionOptions
-    if (options.servername === endpoint) {
-      assert.equal(options.rejectUnauthorized, true)
-      assert.equal(typeof options.ca, 'string')
-      // Preserve hostname verification and substitute the deliberately isolated certificate authority only at the fixture socket.
-      const supplied = options.ca as string
-      assert.equal(new X509Certificate(supplied).fingerprint256, certificateFingerprint)
-      return Reflect.apply(originalTls, tls, [{ ...options, ca }, ...args.slice(1)])
-    }
-    return Reflect.apply(originalTls, tls, args)
-  })
+  const restore = redirectTestClient(address.port, ca)
   return {
     binding: `postgresql://${username}:${database.password}@${endpoint}:5432/postgres`,
     negotiated,
     async close() {
-      tcp.mock.restore()
-      transport.mock.restore()
-      for (const socket of sockets) socket.destroy()
+      restore()
+      sockets.close()
       await new Promise<void>((done) => server.close(() => done()))
       assert.deepEqual(failures, [])
     },
