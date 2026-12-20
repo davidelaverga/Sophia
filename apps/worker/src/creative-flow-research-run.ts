@@ -70,6 +70,9 @@ const ownedModules = [
   plugin,
   new URL(import.meta.url),
   new URL('./creative-flow-research-gateway.ts', import.meta.url),
+  ...['openai-http', 'openai-private', 'ask-responses'].map(
+    (name) => new URL('./creative-flow-' + name + '.ts', import.meta.url),
+  ),
   ...['private', 'ledger', 'sender', 'metering', 'readiness'].map(
     (name) => new URL('./creative-flow-research-' + name + '.ts', import.meta.url),
   ),
@@ -100,7 +103,7 @@ export function measurePrivateResearchRuntime(root: string, bootstrapPath: strin
   const bundleEntry = pathToFileURL(join(bundleDir, 'dist/index.js')).href
   const executorDigest = hash(
     JSON.stringify([
-      'sophia-private-research-runtime-v1',
+      'sophia-private-research-runtime-v2',
       unit.id,
       runtime.digest,
       unit.sophia_bundle.archive_sha256,

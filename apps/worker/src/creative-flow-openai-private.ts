@@ -47,13 +47,13 @@ export function createPrivateAskOpenAITransport(lease: AskLease, promotionalCuto
   })
 }
 
-/** Supply as the transport of an isolated named-vault PrivateResearchSession. */
-export function createPrivateResearchOpenAITransport(
+/** Pin the lease once. The private sender allocates a one-shot transport inside each committed turn. */
+export function preparePrivateResearchOpenAITransport(
   lease: PrivateResearchSession['lease'],
   promotionalCutoff: string,
-): PrivateResearchSession['transport'] {
+): () => typeof fetch {
   const { stop, policy } = lease
-  return bindOpenAIResponses({
+  const binding = {
     providerOrg: policy.providerOrg,
     providerProject: policy.providerProject,
     model: policy.model,
@@ -62,5 +62,6 @@ export function createPrivateResearchOpenAITransport(
     maxRequestBytes: policy.maxInputBytes,
     maxResponseBytes: researchWireLimit,
     ...transportWindow(promotionalCutoff, policy.timeoutMs, lease.expiresAt, policy.approval.expiresAt),
-  })
+  }
+  return () => bindOpenAIResponses(binding)
 }

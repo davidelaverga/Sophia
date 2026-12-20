@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import fs, { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { loadRuntimeUnit } from '../../../scripts/lib/common.mjs'
+import { homeLayout } from '../../../scripts/lib/profile.mjs'
+import { stageRecordedProfile } from '../../../tests/support/recorded-profile.mjs'
+import { launchPrivateResearchRuntime, measurePrivateResearchRuntime } from './creative-flow-research-run.ts'
 import {
   artifacts,
   installedFixture,
@@ -73,7 +77,13 @@ test(
       assert.equal(new Set(receipts.map(({ id }) => id)).size, 5)
       assert.ok(receipts.every((row) => row.state === 'settled' && row.claims === 5 && row.delivered === 1))
       const before = readFileSync(trace, 'utf8')
-      assert.equal(before.split('\n').filter((line) => line.startsWith('provider:')).length, 5)
+      const posts = before.split('\n').filter((line) => line.startsWith('provider:'))
+      assert.equal(posts.length, receipts.length)
+      assert.deepEqual(
+        new Set(posts),
+        new Set(receipts.map(({ metering }) => `provider:${metering.request_sha256}:${metering.request_bytes}`)),
+      )
+      assert.equal(new Set(receipts.map(({ provider_request_id }) => provider_request_id)).size, 5)
       const replay = await attempt.replay()
       assert.equal(replay.statusCode, 202, replay.body)
       const readback = /** @type {{ task: { taskId: string } }} */ (replay.json())
@@ -100,6 +110,89 @@ test(
       await fixture?.runtime.stop()
       rmSync(root, { force: true, recursive: true })
     }
+  },
+)
+
+for (const failure of ['short-second', 'lost-second']) {
+  test(
+    `installed Research holds a ${failure} turn without replacement or resend`,
+    { timeout: 65_000, skip: artifacts ? false : 'Verified installed runtime artifact required' },
+    async (t) => {
+      const root = mkdtempSync(join(tmpdir(), 'sophia-research-second-denial-'))
+      let fixture
+      try {
+        fixture = await installedFixture(t, root, '', true, failure)
+        const { world, trace, proceed, approval } = fixture
+        await awaitReady(world, fixture.runtime)
+        writeFileSync(approval, JSON.stringify(await world.qualify()), { mode: 0o600 })
+        writeFileSync(proceed, 'allow the deterministic provider responses', { mode: 0o600 })
+        const attempt = await fixture.admit()
+        const rows = await until(async () => {
+          const current = await readMeter(world, attempt)
+          return current.some(({ state }) => state === 'uncertain') && current
+        }, 'The second reservation was not held uncertain')
+        assert.equal(rows.length, 2)
+        assert.equal(rows.filter(({ state }) => state === 'settled').length, 1)
+        assert.equal(rows.filter(({ state }) => state === 'uncertain').length, 1)
+        assert.ok(rows.every(({ claims, delivered }) => claims === 2 && delivered === 1))
+        const uncertain = rows.find(({ state }) => state === 'uncertain')
+        assert.equal(uncertain?.reserved_usd, '0.042880')
+        assert.equal(uncertain?.provider_request_id, null)
+        const before = readFileSync(trace, 'utf8')
+        const posts = before.split('\n').filter((line) => line.startsWith('provider:'))
+        assert.equal(posts.length, failure === 'short-second' ? 1 : 2)
+        const replay = await attempt.replay()
+        assert.equal(replay.statusCode, 202, replay.body)
+        assert.equal(replay.json().task.taskId, attempt.taskId)
+        assert.ok(!(await signedTask(world, attempt.taskId)).result)
+        assert.equal(readFileSync(trace, 'utf8'), before)
+        assert.equal((await readMeter(world, attempt)).length, 2)
+      } finally {
+        await fixture?.runtime.stop()
+        rmSync(root, { force: true, recursive: true })
+      }
+    },
+  )
+}
+
+test(
+  'changed OpenAI guard, factory, or adapter bytes invalidate the approved Research executor measurement',
+  { timeout: 65_000, skip: artifacts ? false : 'Verified installed runtime artifact required' },
+  (t) => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'sophia-research-executor-pin-')))
+    t.after(() => rmSync(root, { force: true, recursive: true }))
+    stageRecordedProfile(unit, homeLayout(root), { fixturePeerLinks: true })
+    const bootstrapPath = join(root, 'bootstrap.mjs')
+    writeFileSync(bootstrapPath, 'export const noop = true\n', { mode: 0o600 })
+    const { executorDigest } = measurePrivateResearchRuntime(root, bootstrapPath)
+    const original = readFileSync
+    for (const module of ['openai-http', 'openai-private', 'research-private']) {
+      const changed = new URL('./creative-flow-' + module + '.ts', import.meta.url)
+      const read = t.mock.method(fs, 'readFileSync', (file, options) => {
+        const bytes = original(file, options)
+        return file instanceof URL && file.href === changed.href
+          ? Buffer.concat([Buffer.from(bytes), Buffer.from('\n')])
+          : bytes
+      })
+      syncBuiltinESMExports()
+      try {
+        assert.notEqual(measurePrivateResearchRuntime(root, bootstrapPath).executorDigest, executorDigest, module)
+        assert.throws(
+          () =>
+            launchPrivateResearchRuntime({
+              root,
+              bootstrapPath,
+              expiresAt: new Date(Date.now() + 55_000).toISOString(),
+              expectedDigest: executorDigest,
+            }),
+          /Private Research launch unavailable/,
+        )
+      } finally {
+        read.mock.restore()
+        syncBuiltinESMExports()
+      }
+    }
+    assert.equal(measurePrivateResearchRuntime(root, bootstrapPath).executorDigest, executorDigest)
   },
 )
 

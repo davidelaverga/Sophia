@@ -25,12 +25,15 @@ function fixtureBootstrap() {
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
+import { once } from 'node:events'
+import http from 'node:http'
+import https from 'node:https'
 import { setTimeout as pause } from 'node:timers/promises'
 import pg from ${JSON.stringify(pgEntry.href)}
 
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'))
-export function openPrivateResearchRuntime(identity, stop) {
-  const { lease, unitId, service, trace, proceed, approval, selection, privateSenderUrl, scopedApiUrl, publish } =
+export async function openPrivateResearchRuntime(identity, stop) {
+  const { lease, unitId, service, trace, proceed, approval, selection, privateSenderUrl, scopedApiUrl, publish, failure } =
     json(new URL('./bootstrap.json', import.meta.url))
   assert.equal(identity.executorDigest, lease.policy.executorDigest)
   const privateSender = new pg.Pool({ connectionString: privateSenderUrl, max: 1 })
@@ -40,12 +43,115 @@ export function openPrivateResearchRuntime(identity, stop) {
   let inputs
   const passages = []
   let citations
+  function providerResponse(bytes, authorization) {
+    record('provider:' + createHash('sha256').update(bytes).digest('hex') + ':' + bytes.length)
+    assert.equal(authorization, 'Bearer fictional-finch-fixture-token')
+    const body = JSON.parse(bytes.toString('utf8'))
+    assert.equal(body.model, lease.policy.model)
+    assert.equal(body.service_tier, 'default')
+    assert.equal(body.max_output_tokens, 64)
+    assert.equal(body.tools.length, 4)
+    const toolOutputs = body.input.filter(({ type }) => type === 'function_call_output')
+    let name = 'research_report_blocker'
+    let args = { reason: 'One-shot fictional fixture ends here.', remainingWork: 'Retain the cited question.' }
+    if (publish) {
+      if (turns === 0) {
+        name = 'research_read_context'
+        args = {}
+      } else if (turns === 1) {
+        const context = JSON.parse(toolOutputs.at(-1).output)
+        assert.match(context.question, /fictional Finch handoff/i)
+        assert.equal(context.inputs.length, publish === 'pair' ? 3 : 2)
+        inputs = context.inputs.map(({ sourceId }) => sourceId)
+        name = 'research_read_context'
+        args = { sourceId: inputs[0] }
+      } else if (turns <= inputs.length + 1) {
+        const passage = toolOutputs.at(-1).output
+        assert.ok(passage.includes(inputs[turns - 2]))
+        passages.push(passage)
+        if (turns <= inputs.length) {
+          name = 'research_read_context'
+          args = { sourceId: inputs[turns - 1] }
+        } else {
+          const facts = publish === 'pair'
+            ? [
+                [/shore analyst assigning/i, 'In A, shore assigns first'],
+                [/requires vessel acknowledgement before shore assigns/i, 'In B, vessel acknowledgement precedes shore assignment'],
+              ]
+            : [[/shore team assigns first in option A/i, 'The shore team assigns first in option A']]
+          citations = facts.map(([pattern]) => {
+            const index = passages.findIndex((evidence) => pattern.test(evidence))
+            assert.notEqual(index, -1)
+            return inputs[index]
+          })
+          assert.equal(new Set(citations).size, facts.length)
+          const findings = facts.map(([, fact], index) => fact + ' [' + (index + 1) + '](' + citations[index] + ').')
+          const limit = publish === 'pair' ? 'The notes describe fictional workflows only.' : 'The note covers option A.'
+          name = 'research_write_draft'
+          args = { text: '# Fictional Finch handoff\n\n## Findings\n' + findings.join('\n\n') +
+              '\n\n## Limitations\n' + limit + '\n', expectedSha256: null }
+        }
+      } else {
+        assert.equal(turns, inputs.length + 2)
+        const draft = JSON.parse(toolOutputs.at(-1).output)
+        assert.match(draft.sha256, /^[0-9a-f]{64}$/)
+        name = 'research_submit_result'
+        args = { draftSha256: draft.sha256, title: 'Fictional Finch handoff',
+          summary: publish === 'pair' ? 'The two workflows start with different roles.' : 'The shore team assigns first in option A.',
+          resultSummary: publish === 'pair' ? 'The reviewed notes distinguish shore-first and vessel-first workflows.' : 'The reviewed note identifies the shore team.',
+          limitations: [publish === 'pair' ? 'The notes describe fictional workflows only.' : 'The note covers option A.'], citations }
+      }
+    }
+    turns++
+    return {
+      id: 'resp_cf_fictional_research' + (publish ? '_' + turns : ''),
+      model: body.model, status: 'completed', service_tier: 'default',
+      output: [{ type: 'function_call', status: 'completed', call_id: 'cf_fictional_' + turns,
+        name, arguments: JSON.stringify(args) }],
+      usage: { input_tokens: 321, output_tokens: 22, total_tokens: 343,
+        input_tokens_details: { cached_tokens: 0, cache_write_tokens: 321 } },
+    }
+  }
+  const provider = http.createServer((request, response) => {
+    assert.equal(request.url, '/v1/responses')
+    assert.equal(request.method, 'POST')
+    const bytes = []
+    request.on('data', (chunk) => bytes.push(chunk))
+    request.on('end', () => {
+      try {
+        const result = providerResponse(Buffer.concat(bytes), request.headers.authorization)
+        if (failure === 'lost-second' && turns === 2) {
+          response.writeHead(200, { 'content-type': 'application/json' })
+          response.write('{', () => response.destroy())
+          return
+        }
+        response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result))
+      } catch {
+        response.writeHead(500).end()
+      }
+    })
+  })
+  provider.listen(0, '127.0.0.1')
+  await once(provider, 'listening')
+  const port = provider.address().port
+  const originalRequest = https.request
+  const originalNow = Date.now
+  https.request = (options, receive) => {
+    assert.equal(options.hostname, 'api.openai.com')
+    assert.equal(options.servername, 'api.openai.com')
+    assert.equal(options.port, 443)
+    assert.equal(options.rejectUnauthorized, true)
+    return http.request({
+      hostname: '127.0.0.1', port, path: options.path, method: options.method,
+      signal: options.signal, headers: options.headers, agent: false,
+    }, receive)
+  }
   return {
     service,
     policy: lease.policy,
     operation: () => existsSync(selection) ? json(selection) : undefined,
     openSender: () => ({
-      privateSender, scopedApi,
+      privateSender, scopedApi, promotionalCutoff: '2027-01-09T23:00:00Z',
       lease: { ...lease, stop, policy: { ...lease.policy, ...json(approval) } },
       vault: {
         name: lease.vaultSource,
@@ -55,83 +161,20 @@ export function openPrivateResearchRuntime(identity, stop) {
           const { runtimeUnitId, expiresAt, ...pin } = locator
           assert.equal(runtimeUnitId, unitId)
           assert.equal(expiresAt, lease.expiresAt)
+          if (failure === 'short-second' && turns === 1)
+            Date.now = () => Date.parse(lease.expiresAt) - lease.policy.timeoutMs + 1
           return { ...pin, sourceName: lease.vaultSource, credential: 'fictional-finch-fixture-token' }
         },
       },
-      async transport(url, init) {
-        const bytes = Buffer.from(init.body, 'utf8')
-        record('provider:' + createHash('sha256').update(bytes).digest('hex') + ':' + bytes.length)
-        assert.equal(url, 'https://api.openai.com/v1/responses')
-        assert.equal(init.redirect, 'error')
-        assert.equal(new Headers(init.headers).get('authorization'), 'Bearer fictional-finch-fixture-token')
-        const body = JSON.parse(init.body)
-        assert.equal(body.model, lease.policy.model)
-        assert.equal(body.service_tier, 'default')
-        assert.equal(body.max_output_tokens, 64)
-        assert.equal(body.tools.length, 4)
-        const toolOutputs = body.input.filter(({ type }) => type === 'function_call_output')
-        let name = 'research_report_blocker'
-        let args = { reason: 'One-shot fictional fixture ends here.', remainingWork: 'Retain the cited question.' }
-        if (publish) {
-          if (turns === 0) {
-            name = 'research_read_context'
-            args = {}
-          } else if (turns === 1) {
-            const context = JSON.parse(toolOutputs.at(-1).output)
-            assert.match(context.question, /fictional Finch handoff/i)
-            assert.equal(context.inputs.length, publish === 'pair' ? 3 : 2)
-            inputs = context.inputs.map(({ sourceId }) => sourceId)
-            name = 'research_read_context'
-            args = { sourceId: inputs[0] }
-          } else if (turns <= inputs.length + 1) {
-            const passage = toolOutputs.at(-1).output
-            assert.ok(passage.includes(inputs[turns - 2]))
-            passages.push(passage)
-            if (turns <= inputs.length) {
-              name = 'research_read_context'
-              args = { sourceId: inputs[turns - 1] }
-            } else {
-              const facts = publish === 'pair'
-                ? [
-                    [/shore analyst assigning/i, 'In A, shore assigns first'],
-                    [/requires vessel acknowledgement before shore assigns/i, 'In B, vessel acknowledgement precedes shore assignment'],
-                  ]
-                : [[/shore team assigns first in option A/i, 'The shore team assigns first in option A']]
-              citations = facts.map(([pattern]) => {
-                const index = passages.findIndex((evidence) => pattern.test(evidence))
-                assert.notEqual(index, -1)
-                return inputs[index]
-              })
-              assert.equal(new Set(citations).size, facts.length)
-              const findings = facts.map(([, fact], index) => fact + ' [' + (index + 1) + '](' + citations[index] + ').')
-              const limit = publish === 'pair' ? 'The notes describe fictional workflows only.' : 'The note covers option A.'
-              name = 'research_write_draft'
-              args = { text: '# Fictional Finch handoff\n\n## Findings\n' + findings.join('\n\n') +
-                  '\n\n## Limitations\n' + limit + '\n', expectedSha256: null }
-            }
-          } else {
-            assert.equal(turns, inputs.length + 2)
-            const draft = JSON.parse(toolOutputs.at(-1).output)
-            assert.match(draft.sha256, /^[0-9a-f]{64}$/)
-            name = 'research_submit_result'
-            args = { draftSha256: draft.sha256, title: 'Fictional Finch handoff',
-              summary: publish === 'pair' ? 'The two workflows start with different roles.' : 'The shore team assigns first in option A.',
-              resultSummary: publish === 'pair' ? 'The reviewed notes distinguish shore-first and vessel-first workflows.' : 'The reviewed note identifies the shore team.',
-              limitations: [publish === 'pair' ? 'The notes describe fictional workflows only.' : 'The note covers option A.'], citations }
-          }
-        }
-        turns++
-        return Response.json({
-          id: 'resp_cf_fictional_research' + (publish ? '_' + turns : ''),
-          model: body.model, status: 'completed', service_tier: 'default',
-          output: [{ type: 'function_call', status: 'completed', call_id: 'cf_fictional_' + turns,
-            name, arguments: JSON.stringify(args) }],
-          usage: { input_tokens: 321, output_tokens: 22, total_tokens: 343,
-            input_tokens_details: { cached_tokens: 0, cache_write_tokens: 321 } },
-        })
-      },
     }),
-    close: () => Promise.allSettled([privateSender.end(), scopedApi.end()]),
+    close: () => {
+      https.request = originalRequest
+      Date.now = originalNow
+      provider.closeAllConnections()
+      return Promise.allSettled([
+        privateSender.end(), scopedApi.end(), new Promise((resolve) => provider.close(resolve)),
+      ])
+    },
   }
 }
 `
@@ -152,7 +195,7 @@ export async function until(read, description, timeoutMs = 14_000) {
   throw new Error(description)
 }
 
-export async function installedFixture(t, root, drift = '', publish = false) {
+export async function installedFixture(t, root, drift = '', publish = false, failure = '') {
   root = realpathSync(root)
   const layout = homeLayout(root)
   stageRecordedProfile(unit, layout, { fixturePeerLinks: true })
@@ -181,6 +224,7 @@ export async function installedFixture(t, root, drift = '', publish = false) {
       approval,
       selection,
       publish,
+      failure,
       privateSenderUrl: world.privateSenderUrl,
       scopedApiUrl: world.scopedApiUrl,
       lease: {

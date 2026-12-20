@@ -1,5 +1,6 @@
 // Explicit composition for one isolated installed Research sender. The ordinary worker never loads it.
 import type pg from 'pg'
+import { preparePrivateResearchOpenAITransport } from './creative-flow-openai-private.ts'
 import { requireSettledResearchTurn } from './creative-flow-research-ledger.ts'
 import type {
   ResearchClaimRequest,
@@ -61,7 +62,7 @@ export interface PrivateResearchSession {
   readonly scopedApi: pg.Pool
   readonly order?: OrderResearchRequest
   readonly vault: PrivateResearchVault
-  readonly transport: (url: string, init: RequestInit) => Promise<Response>
+  readonly promotionalCutoff: string
 }
 
 export interface PrivateResearchOperation {
@@ -124,7 +125,7 @@ function privateAccess(session: PrivateResearchSession, lease: ReturnType<typeof
     ...(session.order && { order: session.order }),
     ...(taskId === undefined ? {} : { taskId }),
     resolveQualifiedVault: readVault(lease, session.vault),
-    transport: session.transport,
+    openTransport: preparePrivateResearchOpenAITransport(lease, session.promotionalCutoff),
   })
 }
 

@@ -51,8 +51,8 @@ interface SenderOptions {
     locator: ResearchVaultLocator,
     signal: AbortSignal,
   ) => Promise<ResearchVaultLocator & { readonly credential: string }>
-  /** The isolated caller supplies a single-send transport with no fallback or redirects. */
-  readonly transport: (url: string, init: RequestInit) => Promise<Response>
+  /** Allocated only for the committed send, under its current database authority. */
+  readonly openTransport: () => (url: string, init: PrivateOpenAIRequestInit) => Promise<Response>
 }
 
 type ClaimTicket = NonNullable<Awaited<ReturnType<typeof claimCreativeFlowResearch>>>['ticket']
@@ -356,7 +356,7 @@ class ResearchAccess {
     return value.credential
   }
   fetch = async (url: string, init: RequestInit) => {
-    const { policy, scopedApi, transport } = this.options
+    const { policy, scopedApi, openTransport } = this.options
     const frame = this.scopes.getStore()
     if (frame?.call.phase !== 'ready' || !init.signal) throw new Error('No qualified Research send scope')
     const { ticket, authority, control: prior, credential } = frame.call
@@ -375,7 +375,7 @@ class ResearchAccess {
     )
     const { response } = await this.inDatabase(() =>
       withCreativeFlowResearchSend(scopedApi, ticket, authority, control, () => {
-        const launched = bounded(control.signal, () => transport(endpoint, outbound))
+        const launched = bounded(control.signal, () => openTransport()(endpoint, outbound))
         // Preserve uncertainty if the scope transaction fails after launching the request.
         void launched.catch(() => undefined)
         return { response: launched }
