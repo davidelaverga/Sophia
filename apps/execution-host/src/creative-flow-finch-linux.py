@@ -28,6 +28,8 @@ WRITE_FILE = 1 << 1
 TRUNCATE = 1 << 14
 OPENSSL_CONFIG_PATH = "/etc/ssl/openssl.cnf"
 OPENSSL_CONFIG_MAX_BYTES = 256_000
+RELAY_IDLE_SECONDS = 30
+RELAY_RESPONSE_IDLE_SECONDS = 120
 
 
 def require(condition):
@@ -322,6 +324,7 @@ class RelayConnection:
         self.write_deadline = [None, None]
         self.read_eof = [False, False]
         self.last_activity = time.monotonic()
+        self.response_deadline = None
         self.connect_deadline = self.last_activity + 2 if connecting else None
 
     def readers(self):
@@ -337,6 +340,13 @@ class RelayConnection:
     def transfer(self, readable, writable, now):
         if any(deadline is not None and now >= deadline
                for deadline in [self.connect_deadline, *self.write_deadline]):
+            return False
+        # A forwarded request can wait for one non-streaming funded response. The
+        # trusted supervisor and sender still enforce the request's own deadline.
+        deadline = self.response_deadline
+        if deadline is None:
+            deadline = self.last_activity + RELAY_IDLE_SECONDS
+        if now >= deadline:
             return False
         if self.connect_deadline is not None:
             if self.sockets[1] not in writable:
@@ -354,9 +364,13 @@ class RelayConnection:
                         self.write_deadline[i] = None
                     if sent:
                         self.last_activity = now
+                        if i == 1:
+                            self.response_deadline = now + RELAY_RESPONSE_IDLE_SECONDS
                 if endpoint in readable:
                     data = endpoint.recv(65536)
                     self.last_activity = now
+                    if i == 1:
+                        self.response_deadline = None
                     if data:
                         self.pending[1 - i] = data
                         self.write_deadline[1 - i] = now + 2
@@ -367,7 +381,7 @@ class RelayConnection:
             pass
         except OSError:
             return False
-        return not all(self.read_eof) and now < self.last_activity + 30
+        return not all(self.read_eof)
 
     def close(self):
         for endpoint in self.sockets:

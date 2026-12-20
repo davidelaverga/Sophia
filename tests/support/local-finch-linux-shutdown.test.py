@@ -22,18 +22,81 @@ finish_author = launcher["finish_author"]
 
 
 class RelayTest(unittest.TestCase):
-    def receive(self, connection, peer, length):
+    def receive(self, connection, peer, length, now=None):
         data = bytearray()
         deadline = time.monotonic() + 2
         while time.monotonic() < deadline:
             ready, writable, _ = select.select([peer, *connection.readers()], connection.writers(), [], 0.1)
-            connection.transfer(ready, writable, time.monotonic())
+            connection.transfer(ready, writable, time.monotonic() if now is None else now)
             if peer in ready:
                 fragment = peer.recv(65536)
                 data.extend(fragment)
                 if (length == 0 and not fragment) or (length and len(data) >= length):
                     return bytes(data)
         self.fail("relay did not finish transferring the designated fixture bytes")
+
+    def dispatch(self, connection, author, supervisor, now):
+        request = b"POST /v1/finch-private/dispatch HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}"
+        author.sendall(request)
+        self.assertEqual(self.receive(connection, supervisor, len(request), now), request)
+
+    def test_silent_dispatch_uses_response_window_then_returns_to_ordinary_idle(self):
+        author, front = socket.socketpair()
+        back, supervisor = socket.socketpair()
+        with author, supervisor, front, back:
+            connection = launcher["RelayConnection"](front, back, False)
+            started = int(connection.last_activity) + 1
+            self.dispatch(connection, author, supervisor, started)
+            self.assertTrue(connection.transfer([], [], started + 30))
+            self.assertTrue(connection.transfer([], [], started + 119))
+            response = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}"
+            supervisor.sendall(response)
+            self.assertEqual(self.receive(connection, author, len(response), started + 119), response)
+            self.assertFalse(connection.transfer([], [], started + 149))
+
+    def test_response_at_expiry_is_not_forwarded(self):
+        author, front = socket.socketpair()
+        back, supervisor = socket.socketpair()
+        with author, supervisor, front, back:
+            connection = launcher["RelayConnection"](front, back, False)
+            started = int(connection.last_activity) + 1
+            self.dispatch(connection, author, supervisor, started)
+            supervisor.sendall(b"late response")
+            ready, _, _ = select.select(connection.readers(), [], [], 2)
+            self.assertEqual(ready, [back])
+            self.assertFalse(connection.transfer(ready, [], started + 120))
+            self.assertEqual(connection.writers(), [])
+
+    def test_unused_connection_retains_short_idle_limit(self):
+        author, front = socket.socketpair()
+        back, supervisor = socket.socketpair()
+        with author, supervisor, front, back:
+            connection = launcher["RelayConnection"](front, back, False)
+            self.assertTrue(connection.transfer([], [], connection.last_activity + 29))
+            self.assertFalse(connection.transfer([], [], connection.last_activity + 30))
+
+    def test_upstream_connect_retains_two_second_limit(self):
+        author, front = socket.socketpair()
+        back, supervisor = socket.socketpair()
+        with author, supervisor, front, back:
+            connection = launcher["RelayConnection"](front, back, True)
+            self.assertTrue(connection.transfer([], [], connection.last_activity + 1))
+            self.assertFalse(connection.transfer([], [], connection.last_activity + 2))
+
+    def test_stop_cleanup_closes_both_ends_of_a_waiting_dispatch(self):
+        author, front = socket.socketpair()
+        back, supervisor = socket.socketpair()
+        with author, supervisor, front, back:
+            connection = launcher["RelayConnection"](front, back, False)
+            started = int(connection.last_activity) + 1
+            self.dispatch(connection, author, supervisor, started)
+            self.assertTrue(connection.transfer([], [], started + 31))
+            # The relay's Stop finally closes connections before waiting for the author to exit.
+            connection.close()
+            self.assertEqual([front.fileno(), back.fileno()], [-1, -1])
+            for peer in (author, supervisor):
+                peer.settimeout(1)
+                self.assertEqual(peer.recv(1), b"")
 
     def assert_exchange(self, connection, author, supervisor):
         request = b"POST /v1/runtime/hello HTTP/1.1\r\nContent-Length: 3\r\n\r\nreq"
