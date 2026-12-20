@@ -20,6 +20,7 @@ const artifacts = existsSync(join(RUNTIME_DIR, 'node_modules', '@deepseek-ai', '
 // The provider boundary records invocation and fails locally if it is ever reached.
 const bootstrap = String.raw`
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
+import https from 'node:https'
 import { setTimeout as pause } from 'node:timers/promises'
 import pg from ${JSON.stringify(import.meta.resolve('pg'))}
 
@@ -29,6 +30,11 @@ export function openPrivateResearchRuntime(launch, stop) {
   const privateSender = new pg.Pool({ connectionString: privateSenderUrl, max: 1 })
   const scopedApi = new pg.Pool({ connectionString: scopedApiUrl, max: 1 })
   const record = (value) => appendFileSync(paths.trace, value + '\n')
+  const originalRequest = https.request
+  https.request = () => {
+    record('provider-invoked')
+    throw new Error('Unqualified fictional provider send')
+  }
   return {
     service,
     policy,
@@ -36,6 +42,7 @@ export function openPrivateResearchRuntime(launch, stop) {
     openSender: () => ({
       privateSender,
       scopedApi,
+      promotionalCutoff: '2027-01-09T23:00:00Z',
       lease: { id: paths.lease, runtimeUnitId: paths.unit, expiresAt: launch.expiresAt, stop,
         vaultSource: 'fictional-finch-vault', policy: { ...policy, ...json(paths.approved) } },
       vault: {
@@ -52,12 +59,11 @@ export function openPrivateResearchRuntime(launch, stop) {
           }
         },
       },
-      async transport() {
-        record('provider-invoked')
-        throw new Error('Fictional provider response was lost')
-      },
     }),
-    close: () => Promise.allSettled([privateSender.end(), scopedApi.end()]),
+    close: () => {
+      https.request = originalRequest
+      return Promise.allSettled([privateSender.end(), scopedApi.end()])
+    },
   }
 }
 `
