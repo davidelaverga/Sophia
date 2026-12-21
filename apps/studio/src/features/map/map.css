@@ -1,0 +1,1379 @@
+/* The project as a map (docs/plans/project-map.md). The camera writes three numbers on the stage (--cx, --cy, --k) and
+   everything stands by them: a piece has its place on the map (--x, --y) and turns it into one on the screen here, so a
+   move is drawn without React. Pale water, islands in layers of white paper, ink for words, violet for Sophia alone and
+   the warm tone for what waits on this person. */
+@property --x {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --y {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --dx {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --dy {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+/* The view fills the window, under a bar that lets it through. */
+.page.mapped {
+  max-width: none;
+  height: var(--map-h, 100dvh);
+  margin-top: calc(-1 * var(--topbar));
+  padding: 0;
+}
+.shell:has(> .report-pane[data-size='side']) > main.page.mapped {
+  padding-inline: 0;
+}
+:root .shell.shell[data-view='map'] .topbar {
+  border-bottom-color: transparent;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.map {
+  --water: var(--vn-color-atmosphere-base, var(--void));
+  --water-deep: var(--vn-color-atmosphere-deep, var(--plane));
+  --paper: var(--vn-color-card-lead, var(--surface-well));
+  --ink: var(--vn-color-ink-primary, var(--text));
+  --ink-2: var(--vn-color-ink-secondary, var(--text-2));
+  --sophia: var(--vn-color-violet-halo, var(--accent));
+  --sophia-ink: var(--vn-color-violet-text, var(--accent));
+  --you: var(--vn-color-warm-you, var(--warm));
+  --hair: color-mix(in srgb, var(--ink) 9%, transparent);
+  --s: clamp(0.2, calc(var(--k, 0.3) * 1.22), 1);
+  /* 1 while pieces are too far to read, 0 once they can be. */
+  --afar: clamp(0, calc((0.56 - var(--k, 0.3)) * 8), 1);
+  /* How large what stands around a sheet is drawn: its places are on the screen, not on the map. */
+  --p: clamp(0.5, calc(var(--k, 0.3) * 1.3), 1);
+  position: relative;
+  height: 100%;
+  overflow: clip;
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  color: var(--ink);
+  background:
+    radial-gradient(60% 50% at 8% 0%, var(--vn-color-atmosphere-bloom-warm, transparent), transparent),
+    radial-gradient(75% 55% at 60% 108%, color-mix(in srgb, var(--sophia) 16%, transparent), transparent),
+    linear-gradient(165deg, transparent 40%, var(--water-deep)), var(--water);
+}
+.map[data-held] {
+  cursor: grabbing;
+}
+.map-note {
+  position: absolute;
+  inset: 46% 24px auto;
+  max-width: 46ch;
+  margin-inline: auto;
+  text-align: center;
+}
+
+/* The bar stays readable over whatever passes under it. */
+.map::before {
+  content: '';
+  position: absolute;
+  z-index: 7;
+  inset: 0 0 auto;
+  height: calc(var(--topbar) + 18px);
+  background: linear-gradient(var(--water) 76%, transparent);
+  pointer-events: none;
+}
+
+/* ── The ground ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+.map-relief {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.map-world {
+  transform: translate(calc(var(--cx, 0) * 1px), calc(var(--cy, 0) * 1px)) scale(var(--k, 0.3));
+}
+.relief {
+  transition: opacity var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
+}
+.relief path {
+  fill: none;
+  transition:
+    fill var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
+    stroke var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
+}
+.relief-line {
+  stroke: color-mix(in srgb, var(--sophia) 15%, transparent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.relief-line.far {
+  stroke: color-mix(in srgb, var(--sophia) 8%, transparent);
+}
+.relief .relief-under {
+  fill: var(--vn-color-map-depth);
+  transform: translateY(13px);
+}
+.relief .relief-shore {
+  fill: color-mix(in srgb, var(--paper) 40%, transparent);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.relief .relief-land {
+  fill: color-mix(in srgb, var(--paper) 58%, transparent);
+  pointer-events: none;
+}
+.relief .relief-high {
+  fill: color-mix(in srgb, var(--paper) 78%, transparent);
+  pointer-events: none;
+}
+.relief:hover .relief-line.near,
+.relief[data-on] .relief-line.near {
+  stroke: color-mix(in srgb, var(--sophia) 34%, transparent);
+}
+.relief:not([data-on]):hover .relief-shore {
+  fill: color-mix(in srgb, var(--paper) 66%, transparent);
+}
+.relief[data-on] .relief-shore {
+  cursor: inherit;
+}
+.relief[data-aside] {
+  opacity: 0.42;
+}
+.map[data-finding] .relief,
+.map[data-working] .relief {
+  opacity: 0.6;
+}
+
+/* ── Names ──────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.lands,
+.land-pieces {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.land-name,
+.land-heart,
+.piece,
+.around,
+.map-tip,
+.map-light,
+.map-thread,
+.map-says {
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: calc(var(--cx, 0) * 1px + var(--x) * var(--k, 0.3) * 1px)
+    calc(var(--cy, 0) * 1px + var(--y) * var(--k, 0.3) * 1px);
+}
+.land-name {
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  width: max-content;
+  max-width: 148px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 16px;
+  background: radial-gradient(closest-side, var(--paper) 35%, transparent);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  animation: land-in var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) both;
+  animation-delay: calc(420ms + var(--l) * 90ms);
+  transition:
+    opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    scale var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.land-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.land-note {
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.land-note b {
+  display: block;
+  color: var(--you);
+  font-weight: 600;
+}
+.land-name:hover {
+  scale: 1.05;
+}
+.land-name:active {
+  scale: 0.98;
+}
+.land[data-on] .land-name {
+  opacity: var(--afar);
+  pointer-events: none;
+}
+.land[data-aside] .land-name {
+  opacity: 0.6;
+}
+.land-heart {
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: clamp(218px, calc(var(--k, 0.3) * 400px), 356px);
+  opacity: 0;
+  pointer-events: none;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  scale: 0.94;
+  transition: scale var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
+}
+.land-heart:focus {
+  outline: none;
+}
+.land[data-on] .land-heart {
+  opacity: calc((1 - var(--afar)) * var(--shown, 1));
+  scale: 1;
+}
+.land-heart h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.land-heart p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.land-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.land-progress > span {
+  display: block;
+  width: 88px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--hair);
+}
+.land-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+  transform-origin: 0 50%;
+  transition: scale var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle);
+}
+.land-beyond {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+/* ── Pieces ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.piece {
+  --face: var(--paper);
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: var(--face);
+  box-shadow: var(--vn-shadow-map-rest);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  /* On a phone's whole map a piece is too small to tell: the names are what is read there. */
+  opacity: clamp(0.3, calc((var(--k, 0.3) - 0.14) * 12), 1);
+  transform: translate(-50%, -50%) scale(calc(var(--s) * var(--lift, 1)));
+  animation: piece-in var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) both;
+  animation-delay: calc(560ms + var(--l) * 90ms + var(--n) * 34ms);
+  transition:
+    --lift var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    opacity var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
+    box-shadow var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    background-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+@property --lift {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+.piece[data-kind='task'] {
+  align-items: center;
+  gap: 10px;
+  width: 184px;
+  height: 56px;
+  padding: 0 12px;
+  border-radius: 14px;
+}
+.piece:is([data-kind='report'], [data-kind='making']) {
+  flex-direction: column;
+  justify-content: space-between;
+  width: 116px;
+  height: 138px;
+  padding: 12px 11px 10px;
+  border-radius: 9px;
+}
+.piece-words {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  /* Read once there is room to: from afar a sheet is only a sheet. */
+  opacity: clamp(0, calc((var(--k, 0.3) - 0.44) * 7), 1);
+}
+.piece-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.piece-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.piece[data-kind='task'] .piece-title {
+  -webkit-line-clamp: 2;
+}
+.piece[data-kind='task']:not([data-standing='yours']) .piece-note {
+  display: none;
+}
+.piece[data-kind='task'][data-standing='yours'] {
+  height: 70px;
+}
+.piece:not([data-kind='task']) .piece-title {
+  -webkit-line-clamp: 5;
+  font-weight: 600;
+}
+.piece-note {
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.piece[data-standing='yours'] {
+  box-shadow: var(--vn-shadow-map-yours);
+}
+.piece[data-standing='yours'] .piece-note {
+  color: var(--you);
+  font-weight: 600;
+}
+.piece[data-standing='done'][data-kind='task'] {
+  --face: color-mix(in srgb, var(--paper) 74%, transparent);
+}
+.piece[data-standing='done'][data-kind='task'] .piece-title,
+.piece[data-standing='stopped'] .piece-title {
+  color: var(--ink-2);
+}
+.piece-dots {
+  display: flex;
+  gap: 3px;
+}
+.piece-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sophia) 62%, transparent);
+}
+.piece-mark {
+  flex: none;
+  box-sizing: border-box;
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 34%, transparent);
+  border-radius: 50%;
+}
+.piece-mark[data-standing='done'] {
+  border-color: transparent;
+  background:
+    no-repeat center / 9px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.8 4.8l1.9 1.8 3.6-4'/%3E%3C/svg%3E"),
+    color-mix(in srgb, var(--ink) 46%, transparent);
+}
+.piece-mark[data-standing='moving'] {
+  border-color: color-mix(in srgb, var(--sophia) 26%, transparent);
+  border-top-color: var(--sophia);
+  animation: map-turn var(--vn-motion-duration-map-turn) linear infinite;
+}
+.piece-mark[data-standing='waiting'] {
+  border-color: transparent;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ink) 58%, transparent) 0 3px, var(--hair) 3.6px);
+}
+.piece-mark[data-standing='yours'] {
+  border-color: transparent;
+  background: var(--you);
+  box-shadow: var(--vn-shadow-map-call);
+  animation: map-call var(--vn-motion-duration-orb-work) var(--vn-motion-easing-settle) infinite;
+}
+.piece-mark[data-standing='planned'] {
+  border-style: dashed;
+}
+.piece-mark[data-standing='stopped'] {
+  border-color: transparent;
+  background: linear-gradient(color-mix(in srgb, var(--ink) 46%, transparent) 0 0) no-repeat center / 9px 1.6px;
+}
+/* From afar the mark is what is left to read of a slip, so it is drawn larger. */
+.piece .piece-mark {
+  scale: calc(1 + 0.7 * var(--afar));
+  translate: calc(5px * var(--afar)) 0;
+}
+.piece:hover {
+  --lift: 1.05;
+  box-shadow: var(--vn-shadow-map-lift);
+  z-index: 4;
+}
+.map[data-at='all'] .piece:hover {
+  --lift: 1.32;
+}
+.piece:active {
+  --lift: 0.97;
+}
+.piece[data-chosen] {
+  --lift: 1.06;
+  --face: var(--vn-color-map-lit);
+  z-index: 4;
+  box-shadow: var(--vn-shadow-map-chosen);
+}
+.land[data-aside] .piece {
+  opacity: 0.4;
+}
+/* One piece looked at: the rest of its island steps back. */
+.map[data-at='piece'] .land[data-on] .piece:not([data-chosen], [data-read]) {
+  opacity: 0.34;
+}
+.map[data-at='piece'] .land-heart {
+  --shown: 0.2;
+}
+
+/* A sheet in the making: its lines come and go while she writes nothing yet, and it turns solid as the report lands. */
+.piece[data-kind='making'] {
+  --face: color-mix(in srgb, var(--paper) 46%, transparent);
+  box-shadow: var(--vn-shadow-map-making);
+}
+.piece[data-kind='making'] .piece-title {
+  color: var(--sophia-ink);
+}
+.piece-writing {
+  display: grid;
+  gap: 6px;
+}
+.piece-writing i {
+  height: 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--sophia) 26%, transparent);
+  transform-origin: 0 50%;
+  animation: map-write var(--vn-motion-duration-orb-work) var(--vn-motion-easing-orb-breathe) infinite alternate;
+}
+.piece-writing i:nth-child(2) {
+  animation-delay: 300ms;
+}
+.piece-writing i:nth-child(3) {
+  width: 62%;
+  animation-delay: 600ms;
+}
+
+/* ── Looking for something ──────────────────────────────────────────────────────────────────────────────────────── */
+.map[data-finding] :is(.piece, .land-name)[data-found='false'] {
+  opacity: 0.2;
+}
+.map[data-finding] .piece[data-found='true'] {
+  opacity: 1;
+  --lift: 1.18;
+  --face: var(--vn-color-map-lit);
+  z-index: 4;
+  box-shadow: var(--vn-shadow-map-found);
+}
+.map[data-finding] .land-name[data-found='true'] {
+  opacity: 1;
+  text-decoration: underline 1.5px;
+  text-underline-offset: 3px;
+}
+
+/* ── Sophia at work ─────────────────────────────────────────────────────────────────────────────────────────────── */
+.map[data-working] .piece:not([data-kind='making'], [data-read]) {
+  opacity: 0.38;
+}
+.map[data-working] .land:not([data-on]) .land-name {
+  opacity: 0.55;
+}
+.map[data-working] .land-heart {
+  --shown: 0.12;
+}
+.map .lands .piece[data-read] {
+  opacity: 1;
+  z-index: 4;
+  --lift: 1.08;
+  box-shadow: var(--vn-shadow-map-reading);
+}
+.map-thread {
+  z-index: 0;
+  width: calc(var(--far) * var(--k, 0.3) * 1px);
+  height: 0;
+  border-top: 1.5px solid color-mix(in srgb, var(--sophia) 40%, transparent);
+  transform-origin: 0 50%;
+  transform: rotate(var(--turn));
+  pointer-events: none;
+  /* A thread leaves from the sheet's edge, not from over its words. */
+  -webkit-mask-image: linear-gradient(90deg, transparent calc(66px * var(--s)), var(--ink) calc(74px * var(--s)));
+  mask-image: linear-gradient(90deg, transparent calc(66px * var(--s)), var(--ink) calc(74px * var(--s)));
+  animation: map-draw var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) both;
+}
+.around {
+  z-index: 5;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  cursor: default;
+}
+.around-page {
+  --reach: 1;
+  position: absolute;
+  z-index: 1;
+  width: 0;
+  height: 0;
+}
+.around-face {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  gap: 1px;
+  width: 172px;
+  min-height: 42px;
+  align-content: center;
+  padding: 6px 12px 7px;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--vn-shadow-map-page);
+  color: var(--ink);
+  text-decoration: none;
+  transform: translate(
+      calc(-50% + var(--dx) * var(--reach) * var(--p) * 1px),
+      calc(-50% + var(--dy) * var(--reach) * var(--p) * 1px)
+    )
+    scale(var(--p));
+  animation: around-in var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) both;
+  transition:
+    opacity var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle),
+    transform var(--vn-motion-duration-map-drift) var(--vn-motion-easing-settle),
+    box-shadow var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.around-title {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: map-words var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) both;
+}
+.around-note {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.around-face:hover {
+  box-shadow: var(--vn-shadow-map-page-lift);
+}
+.around-thread {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: calc(var(--far) * var(--reach) * var(--p) * 1px);
+  height: 2px;
+  margin-top: -1px;
+  transform-origin: 0 50%;
+  transform: rotate(var(--turn));
+  background: color-mix(in srgb, var(--sophia) 26%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent calc(62px * var(--s)), var(--ink) calc(70px * var(--s)));
+  mask-image: linear-gradient(90deg, transparent calc(62px * var(--s)), var(--ink) calc(70px * var(--s)));
+  animation: map-draw var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) both;
+  transition: opacity var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle);
+}
+/* While she reads it, what it says travels to the sheet. */
+.around-page[data-state='under_way'] .around-face {
+  box-shadow: var(--vn-shadow-map-page-reading);
+}
+.around-page[data-state='under_way'] .around-thread {
+  background:
+    linear-gradient(90deg, transparent, var(--sophia), transparent) 0 0 / 60px 100% repeat-x,
+    color-mix(in srgb, var(--sophia) 24%, transparent);
+  animation:
+    map-draw var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) both,
+    map-flow var(--vn-motion-duration-map-flow) linear infinite;
+}
+.around-page[data-state='failed'] .around-face {
+  background: color-mix(in srgb, var(--paper) 55%, transparent);
+  color: var(--ink-2);
+}
+.around-page[data-state='failed'] .around-thread {
+  opacity: 0.35;
+}
+.around-page[data-cited='true'] .around-face {
+  box-shadow: var(--vn-shadow-map-page-cited);
+}
+/* The report is out: what it cites sends its light in, and the rest drifts off. */
+.around[data-gathering] .around-page[data-cited='true'] .around-thread {
+  background:
+    linear-gradient(90deg, transparent, var(--sophia), transparent) 0 0 / 90px 100% repeat-x,
+    color-mix(in srgb, var(--sophia) 30%, transparent);
+  animation: map-flow-in var(--vn-motion-duration-map-flow) linear infinite;
+}
+.around[data-gathering] .around-page:not([data-cited='true']) .around-face {
+  opacity: 0;
+  transform: translate(calc(-50% + var(--dx) * 1.5px), calc(-50% + var(--dy) * 1.5px));
+}
+.around[data-gathering] .around-page:not([data-cited='true']) .around-thread {
+  opacity: 0;
+}
+.map-light {
+  z-index: 6;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transition:
+    --x var(--vn-motion-duration-map-drift) var(--vn-motion-easing-settle),
+    --y var(--vn-motion-duration-map-drift) var(--vn-motion-easing-settle),
+    --dx var(--vn-motion-duration-map-drift) var(--vn-motion-easing-settle),
+    --dy var(--vn-motion-duration-map-drift) var(--vn-motion-easing-settle);
+}
+.map-light i {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 38% 34%,
+    var(--vn-color-orb-glint) 0 8%,
+    var(--vn-color-orb-cloud) 34%,
+    var(--vn-color-orb-cloud-deep) 74%,
+    var(--vn-color-orb-cloud-darkest)
+  );
+  box-shadow: var(--vn-shadow-map-light);
+  /* Beside what she reads, not over its words. */
+  transform: translate(
+      calc(var(--dx) * var(--reach, 1) * var(--p) * 1px),
+      calc(var(--dy) * var(--reach, 1) * var(--p) * 1px)
+    )
+    translate(calc(-74px * var(--p)), calc(-20px * var(--p)));
+  animation: map-breathe var(--vn-motion-duration-orb-work) var(--vn-motion-easing-orb-breathe) infinite alternate;
+}
+.map-light:not([data-reading]) i {
+  transform: translate(0, calc(-69px * var(--s) - 24px));
+}
+.map-says {
+  z-index: 6;
+  width: 0;
+  margin: 0;
+  pointer-events: none;
+}
+.map-says span {
+  position: absolute;
+  top: calc(69px * var(--s) + 16px);
+  width: max-content;
+  max-width: 300px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  color: var(--sophia-ink);
+  font-size: 12px;
+  font-weight: 500;
+  transform: translateX(-50%);
+  animation: map-words var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) both;
+}
+
+/* ── Over the map: the path, the field, the panel ───────────────────────────────────────────────────────────────── */
+.map-tip {
+  z-index: 7;
+  display: grid;
+  gap: 1px;
+  width: max-content;
+  max-width: 230px;
+  padding: 7px 12px 8px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: color-mix(in srgb, var(--water) 72%, transparent);
+  font-size: 11.5px;
+  line-height: 1.35;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 38px * (var(--s) + 0.5)));
+  animation: map-words var(--vn-motion-duration-press) var(--vn-motion-easing-settle) both;
+}
+.map-tip b {
+  color: var(--water);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.map-top {
+  position: absolute;
+  z-index: 8;
+  top: calc(var(--topbar) + 10px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  transform: translateX(-50%);
+  cursor: default;
+}
+.map[data-at='piece'] .map-top {
+  left: calc((100% - 400px) / 2);
+  max-width: calc(100% - 440px);
+}
+.map-path,
+.map-yours {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  -webkit-backdrop-filter: blur(var(--vn-blur-map-bar));
+  backdrop-filter: blur(var(--vn-blur-map-bar));
+  box-shadow: var(--vn-shadow-map-bar);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  animation: map-words var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) both;
+}
+.map-path > svg {
+  flex: none;
+  rotate: -90deg;
+  opacity: 0.5;
+}
+.map-path :is(button, span) {
+  overflow: hidden;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 26px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+.map-path button {
+  cursor: pointer;
+}
+.map-path button:hover {
+  background: var(--hair);
+  color: var(--ink);
+}
+.map-path [aria-current] {
+  color: var(--ink);
+  font-weight: 500;
+}
+.map-yours {
+  flex: none;
+  gap: 9px;
+  padding: 0 15px 0 12px;
+  color: var(--you);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    scale var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    box-shadow var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+.map-yours .piece-mark {
+  width: 8px;
+  height: 8px;
+}
+.map-yours:hover {
+  box-shadow: var(--vn-shadow-map-bar-lift);
+}
+.map-yours:active {
+  scale: 0.97;
+}
+.map-as {
+  position: absolute;
+  z-index: 8;
+  bottom: 26px;
+  left: 24px;
+}
+.map-missing {
+  position: absolute;
+  z-index: 8;
+  bottom: 78px;
+  left: 24px;
+  max-width: 34ch;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.map-field {
+  position: absolute;
+  z-index: 9;
+  bottom: 22px;
+  left: 50%;
+  width: min(330px, calc(100% - 210px));
+  transform: translateX(-50%);
+  cursor: default;
+  transition:
+    width var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
+    left var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
+}
+.map-field:focus-within,
+.map-field[data-open] {
+  width: min(560px, calc(100% - 210px));
+}
+.map[data-at='piece'] .map-field {
+  left: calc((100% - 400px) / 2);
+  width: min(330px, calc(100% - 640px));
+}
+.map-field-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 7px 0 17px;
+  border-radius: 23px;
+  background: var(--paper);
+  box-shadow: var(--vn-shadow-map-field);
+  color: var(--ink-2);
+  transition: box-shadow var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.map-field:focus-within .map-field-box {
+  box-shadow: var(--vn-shadow-map-field-asking);
+}
+.map-field-words {
+  flex: 1;
+  min-width: 0;
+}
+.map-field input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  user-select: text;
+}
+/* The whole field shows the focus, so the input inside it shows none of its own. */
+.map .map-field input:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+.map-field input::placeholder {
+  color: var(--ink-2);
+}
+.map-field-go {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--water);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  animation: map-words var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) both;
+}
+.map-field-go kbd {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  opacity: 0.7;
+}
+.map-field-go[data-sending] {
+  background: color-mix(in srgb, var(--sophia) 14%, transparent);
+  color: var(--sophia-ink);
+  cursor: default;
+}
+.map-found {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  left: 0;
+  margin: 0;
+  padding: 6px;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: var(--vn-shadow-map-menu);
+  list-style: none;
+  opacity: 0;
+  transform: translateY(8px);
+  visibility: hidden;
+  transition:
+    opacity var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    transform var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    visibility var(--vn-motion-duration-press);
+}
+.map-found[data-shown='true'] {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+}
+.map-found li {
+  display: grid;
+  gap: 1px;
+  padding: 8px 13px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.map-found li[aria-selected='true'] {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.map-found li[data-kind='ask'][aria-selected='true'] {
+  background: color-mix(in srgb, var(--sophia) 11%, transparent);
+}
+.map-found-title {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-found-where {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-found li[data-kind='ask'] .map-found-where {
+  color: var(--sophia-ink);
+}
+.map-field-said {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  left: 0;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--vn-shadow-map-refused);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.map-side {
+  position: absolute;
+  z-index: 10;
+  top: calc(var(--topbar) + 10px);
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  width: 384px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: linear-gradient(var(--paper), var(--paper)), var(--water);
+  box-shadow: var(--vn-shadow-map-panel);
+  cursor: default;
+  user-select: text;
+  animation: side-in var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) both;
+}
+.map-side header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 14px 6px 22px;
+}
+.map-side-where {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-side-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 22px 24px;
+  animation: map-words var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) both;
+  animation-delay: 90ms;
+}
+.map-side h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+.map-side h2:focus {
+  outline: none;
+}
+.map-side-standing {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: -8px 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.map-side-standing[data-standing='yours'] {
+  color: var(--you);
+  font-weight: 600;
+}
+.map-side-ask {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--you) 9%, transparent);
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.map-side dl {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+}
+.map-side dl:empty {
+  display: none;
+}
+.map-fact {
+  display: grid;
+  gap: 2px;
+}
+.map-fact dt {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.map-fact dd {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.map-side-work {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The panel is the card here: the research's own card keeps its parts and loses its frame. */
+.map-side-work > .work-card {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.map-cites {
+  width: 100%;
+}
+.map-cites h3 {
+  margin: 0 0 4px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 400;
+}
+.map-cites ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.map-cites li {
+  display: grid;
+  gap: 1px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--hair);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.map-cites li:last-child {
+  border-bottom: 0;
+}
+.map-cites :is(a, .text-button) {
+  color: var(--ink);
+  text-align: left;
+  text-decoration-color: var(--hair);
+  text-underline-offset: 3px;
+}
+.map-cites-from {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+/* ── The same, in words ─────────────────────────────────────────────────────────────────────────────────────────── */
+.map-list {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  overflow-y: auto;
+  padding: calc(var(--topbar) + 64px) 24px 110px;
+  background: color-mix(in srgb, var(--water) 86%, transparent);
+  -webkit-backdrop-filter: blur(var(--vn-blur-map-menu));
+  backdrop-filter: blur(var(--vn-blur-map-menu));
+  touch-action: auto;
+  cursor: default;
+  animation: map-words var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) both;
+}
+.map-list section {
+  max-width: 640px;
+  margin: 0 auto 34px;
+}
+.map-list h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 6px;
+  padding: 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.map-list h2 span {
+  flex: none;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.map-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.map-list li button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.map-list li button:hover,
+.map-list li button[aria-pressed='true'] {
+  background: var(--paper);
+}
+.map-list li button[data-found='false'] {
+  opacity: 0.35;
+}
+.map-list-title {
+  flex: 1;
+  min-width: 0;
+}
+.map-list-note {
+  flex: none;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.piece-mark[data-kind='report'] {
+  width: 11px;
+  height: 14px;
+  margin-inline: 1px 2px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 40%, transparent);
+  border-radius: 3px;
+  background: none;
+}
+
+/* ── Focus ──────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.map :is(.piece, .land-name, .around-face, .map-path button, .map-yours, .map-list button):focus-visible {
+  outline: 2px solid var(--sophia);
+  outline-offset: 3px;
+}
+
+/* ── A phone ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 720px) {
+  :is(.around-page, .map-light) {
+    --reach: 0.56;
+  }
+  .around-face {
+    width: 112px;
+    min-height: 0;
+    padding: 5px 9px 6px;
+  }
+  /* Above «Join the room», which floats at the corner. */
+  .map-field,
+  .map-field:focus-within,
+  .map-field[data-open],
+  .map[data-at='piece'] .map-field {
+    bottom: 78px;
+    left: 50%;
+    width: calc(100% - 24px);
+  }
+  .map-as {
+    bottom: 24px;
+    left: 12px;
+  }
+  .map-top,
+  .map[data-at='piece'] .map-top {
+    left: 50%;
+    max-width: calc(100% - 20px);
+  }
+  .map[data-at='piece'] :is(.map-field, .map-as) {
+    display: none;
+  }
+  .map-side-body {
+    padding-bottom: 88px;
+  }
+  /* A thumb's height. */
+  :is(.map-path, .map-yours) {
+    height: 44px;
+  }
+  .map-path button {
+    height: 40px;
+  }
+  .map-side {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    height: 55%;
+    border-radius: 24px 24px 0 0;
+    animation-name: side-up;
+  }
+}
+
+/* ── How things come ────────────────────────────────────────────────────────────────────────────────────────────── */
+@keyframes land-in {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+@keyframes piece-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(calc(var(--s) * 0.7));
+  }
+}
+@keyframes around-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+}
+@keyframes map-draw {
+  from {
+    clip-path: inset(-4px 100% -4px 0);
+  }
+  to {
+    clip-path: inset(-4px 0 -4px 0);
+  }
+}
+@keyframes map-flow {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: -60px 0;
+  }
+}
+@keyframes map-flow-in {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: -90px 0;
+  }
+}
+@keyframes map-words {
+  from {
+    opacity: 0;
+    filter: blur(var(--vn-blur-map-away));
+  }
+}
+@keyframes map-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes map-call {
+  60%,
+  to {
+    box-shadow: var(--vn-shadow-map-called);
+  }
+}
+@keyframes map-write {
+  from {
+    scale: 0.4 1;
+  }
+}
+@keyframes map-breathe {
+  from {
+    scale: 0.9;
+  }
+  to {
+    scale: 1.08;
+  }
+}
+@keyframes side-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes side-up {
+  from {
+    transform: translateY(60%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map *,
+  .map *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

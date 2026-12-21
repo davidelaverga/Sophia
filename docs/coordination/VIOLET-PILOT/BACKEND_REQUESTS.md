@@ -219,3 +219,25 @@ read below; no API serves it, and the card shows it only where the build sets `V
   a step begins or ends would take the place of the polling.
 - **Open for the owner.** Whether a search's own words are shown to every member (they are the agent's, drawn from the
   question every member can already read). A withdrawn source must leave this list as it leaves the report's.
+
+## Asking from the project's map (21 December 2026)
+
+The Studio can draw a project as a map (`docs/plans/project-map.md`). Everything on it is read from what the API serves
+today, except the question asked there and her reading of the project's own records. The pilot's fixture page answers
+both; the ordinary build has no map (`VITE_SOPHIA_MAP`).
+
+### 13. A question that begins a research
+
+- **What the person gets.** They write a question over the map and press Enter. Her research appears where its report
+  will stand, reads the project's own reports in their places, then pages around it, and turns into the report.
+- **Today.** A person's question reaches Sophia in a conversation or in the room, and she decides whether to research.
+  No route begins one from a question alone.
+- **Needed.** `POST /api/v1/projects/{id}/research`, editors and admins, with an `Idempotency-Key`:
+  `{ question, goalId: string | null }` → `{ taskId }`. The task then arrives in the snapshot as any other research, with
+  its `goalId` when it was asked inside a goal. The same key again answers with the same task: the map sends it again
+  after no reply, and says in words why when it is refused.
+- **And in request 12's steps.** When what she reads is a record of the project, `sourceId` and `title` from the moment
+  the read begins, and `sourceId` the same one the report's version carries. That is what tells the map which piece she
+  is on; without it the read is a row in the list and nothing moves on the map.
+- **Open for the owner.** Whether a question typed here spends from the same allowance as one asked in the room, and how
+  many may run at once in a project.

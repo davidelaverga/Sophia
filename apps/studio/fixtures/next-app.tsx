@@ -379,6 +379,8 @@ const { serveStudio } = await import('./next-studio.ts')
 const { serveBuild } = await import('./next-build.ts')
 const { startResearch } = await import('./next-research.ts')
 const serveResearch = startResearch(fx)
+const { startMap } = await import('./next-map.ts')
+const serveMap = startMap(fx)
 const inner = window.fetch.bind(window)
 const SEEN = /^\/api\/v1\/me\/needs\/([^/]+)\/seen$/
 
@@ -416,6 +418,7 @@ const servePilot = (
   init: RequestInit | undefined,
   passOn: () => Promise<Response>,
 ) =>
+  serveMap(pathname, method, init, passOn) ??
   serveResearch(pathname, method, passOn) ??
   serveBuild(pathname + search, method, init, fx) ??
   serveStudio(pathname, method, init, fx)

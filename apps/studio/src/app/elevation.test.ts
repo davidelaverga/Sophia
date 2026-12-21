@@ -7,15 +7,16 @@ import { describe, it } from 'node:test'
 
 const STUDIO = new URL('../../', import.meta.url)
 
-/** The Violet pilot's sheets (src/next/) speak their own tokens, held to this same rule by src/next/theme/guards.test.ts. */
-const PILOT = 'src/next/'
+/** The Violet pilot's sheets (src/next/ and its map) speak their own tokens, held to this same rule by
+    src/next/theme/guards.test.ts. */
+const PILOT = ['src/next/', 'src/features/map/']
 /** Every sheet the Studio paints with: the app's and its features' (src/), and the opening's (public/). */
 function sheets(): { name: string; css: string }[] {
   const under = (dir: string) =>
     readdirSync(new URL(dir, STUDIO), { recursive: true, encoding: 'utf8' })
       .filter((path) => path.endsWith('.css'))
       .map((path) => `${dir}${path.replaceAll('\\', '/')}`)
-  const mine = [...under('src/'), ...under('public/')].filter((name) => !name.startsWith(PILOT))
+  const mine = [...under('src/'), ...under('public/')].filter((name) => !PILOT.some((dir) => name.startsWith(dir)))
   return mine.map((name) => ({
     name,
     css: readFileSync(new URL(name, STUDIO), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''),

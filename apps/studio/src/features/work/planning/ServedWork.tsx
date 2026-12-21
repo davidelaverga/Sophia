@@ -169,7 +169,12 @@ export interface ServedTaskBoard {
   exportPlan: (goalId: string) => React.ReactNode
 }
 
+/** The board as it was read, and what answers a decision on it: what the Map draws (docs/plans/project-map.md). */
+export type ReadBoard = Pick<ServedTaskBoard, 'goals' | 'coverage' | 'viewerId' | 'people' | 'now' | 'ports'>
+
 export interface ServedWork {
+  /** The board as read, whichever flags are on; undefined while none can be shown. */
+  board?: ReadBoard | undefined
   /** Authorized collection and context on the normal Tasks entry point. */
   taskBoard?: ServedTaskBoard | undefined
   /** Each goal's plan from the served board, by the goal's id; undefined while no board can be shown. */
@@ -330,5 +335,9 @@ export function useServedWork({ projectId, identity, feed, actorId, canAct, enab
   }, [board, people, viewerId, projectId, now, canAct])
   const taskBoard = TASKS ? composeTaskBoard(context, rows) : undefined
   const boardFailed = read.failed && (TASKS || read.view === null)
-  return { plans, taskBoard, entry, boardReading: read.reading, boardFailed, retryBoard: read.retry }
+  const { ports: answers } = context
+  const seen = board
+    ? { goals: board.goals, coverage: board.coverage, viewerId, people, now, ports: answers }
+    : undefined
+  return { plans, board: seen, taskBoard, entry, boardReading: read.reading, boardFailed, retryBoard: read.retry }
 }

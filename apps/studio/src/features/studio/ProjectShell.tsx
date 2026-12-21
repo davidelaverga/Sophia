@@ -57,7 +57,7 @@ import { GoalList, type GoalPlan } from '../work/GoalList.tsx'
 import { useExploreAuthority } from '../explore/useStudioExplore.tsx'
 import { WorkspaceTasks } from '../work/WorkspaceTasks.tsx'
 import { WorkPulse } from '../work/WorkPulse.tsx'
-import { PendingView } from './PendingView.tsx'
+import { PendingView, type PendingViewName } from './PendingView.tsx'
 import { GOAL, MESSAGE, showInAddress } from '../resources/link.ts'
 import { WelcomeBand } from '../access/WelcomeBand.tsx'
 import { ADDRESS_NAMED } from '../resources/useAddressed.ts'
@@ -93,6 +93,12 @@ import { ViewFailed } from './ViewFailed.tsx'
 const NextStudio =
   import.meta.env.VITE_SOPHIA_NEXT === '1'
     ? lazy(() => import('../../next/studio/NextStudioMount.tsx').catch(() => ({ default: () => null })))
+    : null
+
+// The project's map (docs/plans/project-map.md): its own chunk, asked for only where the build turns it on.
+const ProjectMap =
+  import.meta.env.VITE_SOPHIA_MAP === '1'
+    ? lazy(() => import('../map/ProjectMap.tsx').then((m) => ({ default: m.ProjectMap })))
     : null
 
 // The Invite sheet (and its QR encoder) loads the first time someone opens it.
@@ -391,6 +397,7 @@ function useBeyondTheView(
 /** Other words people type for each view (docs/plans/palette-also.md): «what changed» is Updates, «sophia» Conversations. */
 const VIEW_ALSO: Readonly<Record<View, readonly string[]>> = {
   studio: ['room', 'call'],
+  map: ['overview', 'islands'],
   conversations: ['sophia', 'ask', 'chat'],
   goals: ['outcomes'],
   work: ['board', 'plan'],
@@ -541,6 +548,7 @@ function useTasksWork(
   const own = !!props.plans
   return {
     plans: props.plans ?? served.plans,
+    board: own ? undefined : served.board,
     taskBoard: own ? undefined : served.taskBoard,
     entry: served.entry,
     boardReading: !own && served.boardReading,
@@ -839,6 +847,8 @@ interface BodyProps {
   /** The source-review pilot's entry under each goal in Tasks (WBC-02), where Sophia offers it. */
   entry?: ServedWork['entry']
   taskBoard?: ServedWork['taskBoard']
+  /** The board as read, for the Map. */
+  board?: ServedWork['board']
   /** The served board's first read is under way (search-honest.md). */
   boardReading?: boolean
   /** The served board's reads failed with none read, and how to read it again (silent-views.md). */
@@ -956,7 +966,7 @@ function ProjectBody(props: BodyProps) {
   return withViewer(
     <>
       {lobby}
-      <main className={pageClass(legacyWork, props.plans, view === 'conversations' && CONVERSATIONS)} data-content>
+      <main className={pageClass(view, legacyWork, props.plans)} data-content>
         {/* A view that fails to draw says so in its place, its pulse too; the shell and the call stay (view-boundary.md). */}
         <ViewFailed view={view}>
           {resources ?? <PageBody {...props} />}
@@ -1093,9 +1103,11 @@ function useWorkPassageEntry({
 }
 
 /** Tasks beside its pulse; with a plan, Tasks takes the page's width and its pulse goes under. */
-function pageClass(work: boolean, plans: BodyProps['plans'], panes = false): string {
+function pageClass(view: View, work: boolean, plans: BodyProps['plans']): string {
   // Conversations fill the window under the bar, in panes that scroll on their own (docs/plans/conversations-panes.md).
-  if (panes) return 'page panes'
+  if (view === 'conversations' && CONVERSATIONS) return 'page panes'
+  // The Map fills it whole, the bar over it (docs/plans/project-map.md).
+  if (view === 'map') return 'page mapped'
   if (!work) return 'page'
   return Object.keys(plans ?? {}).length > 0 ? 'page planned' : 'page split'
 }
@@ -1108,6 +1120,7 @@ function PageBody(props: BodyProps) {
   const { view, projectId, identity, membership, snapshot, onShow } = props
   if (view === 'knowledge') return <Knowledge {...{ projectId, identity, membership, snapshot }} />
   if (view === 'goals' || view === 'work') return <Goals {...props} />
+  if (view === 'map') return <MapOfProject {...props} />
   if (view === 'conversations' && CONVERSATIONS) {
     return <ConversationsView {...{ projectId, identity, membership }} cursor={snapshot?.cursor} />
   }
@@ -1116,7 +1129,29 @@ function PageBody(props: BodyProps) {
     const inCall = props.room.status === 'live' || props.room.status === 'reconnecting'
     return <UpdatesView {...{ projectId, identity, snapshot, membership, inCall }} meetings={VISION} />
   }
-  return view === 'studio' ? null : <PendingView view={view} onShow={onShow} />
+  return <Pending view={view} onShow={onShow} />
+}
+
+/** The room is drawn elsewhere (StudioShell); any other view says what it will be. */
+const Pending = ({ view, onShow }: { view: PendingViewName | 'studio'; onShow: BodyProps['onShow'] }) =>
+  view === 'studio' ? null : <PendingView view={view} onShow={onShow} />
+
+/** The Map (docs/plans/project-map.md): a prototype behind its own flag, and its own chunk. */
+function MapOfProject(props: BodyProps) {
+  if (!ProjectMap) return null
+  const { projectId, identity, snapshot, membership, board } = props
+  return (
+    <Suspense fallback={null}>
+      <ProjectMap
+        {...{ projectId, identity, snapshot }}
+        key={projectId}
+        board={board}
+        boardFailed={props.boardFailed === true}
+        retryBoard={props.retryBoard}
+        canAct={canInvite(membership)}
+      />
+    </Suspense>
+  )
 }
 
 function useTaskResultLinks({ projectId, identity, membership, routed, background, onOpenExploreResult }: BodyProps) {

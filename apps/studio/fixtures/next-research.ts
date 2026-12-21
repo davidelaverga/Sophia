@@ -16,7 +16,7 @@ const QUESTION = 'How should the PDF export retry when the renderer times out, w
 const TITLE = 'Retrying the PDF export'
 
 /** What a step is, and when it runs: seconds from the page's opening. */
-interface Planned {
+export interface Planned {
   kind: ResearchStep['kind']
   from: number
   to: number
@@ -30,6 +30,8 @@ interface Planned {
   status?: number
   /** The report cites it. */
   cited?: true
+  /** One of the project's own records: its text's id, known from the moment she opens it. */
+  record?: string
 }
 
 const PLAN: readonly Planned[] = [
@@ -76,7 +78,7 @@ const PLAN: readonly Planned[] = [
 const ENDS = 27
 const FAILS_UNTIL = 12
 
-const sourceIdOf = (i: number) => id(`f1${String(i).padStart(2, '0')}`)
+export const sourceIdOf = (i: number) => id(`f1${String(i).padStart(2, '0')}`)
 const citedIds = PLAN.flatMap((p, i) => (p.cited ? [sourceIdOf(i)] : []))
 
 const REPORT_TEXT = `# ${TITLE}
@@ -102,12 +104,12 @@ async function textHash(): Promise<string> {
 }
 
 /** The research's clock: how far it is, and when a moment of it was. */
-interface Clock {
+export interface Clock {
   elapsed: () => number
   at: (seconds: number) => string
 }
 
-const clockFrom = (start: number): Clock => ({
+export const clockFrom = (start: number): Clock => ({
   elapsed: () => (Date.now() - start) / 1000,
   at: (seconds) => new Date(start + seconds * 1000).toISOString(),
 })
@@ -133,7 +135,7 @@ function taskNow({ elapsed, at }: Clock): NativeTask {
 }
 
 /** A step that has begun, as it is now: under way, or over with what it brought or what the site answered. */
-function stepNow(p: Planned, i: number, over: boolean, startedAt: string): ResearchStep {
+export function stepNow(p: Planned, i: number, over: boolean, startedAt: string): ResearchStep {
   const failed = p.status !== undefined
   const open: ResearchStep = {
     id: id(`f2${String(i).padStart(2, '0')}`),
@@ -141,8 +143,8 @@ function stepNow(p: Planned, i: number, over: boolean, startedAt: string): Resea
     state: 'under_way',
     query: p.query ?? null,
     url: p.url ?? null,
-    sourceId: null,
-    title: null,
+    sourceId: p.record ?? null,
+    title: p.record ? (p.title ?? null) : null,
     coverage: null,
     results: null,
     originHttpStatus: null,
@@ -150,9 +152,15 @@ function stepNow(p: Planned, i: number, over: boolean, startedAt: string): Resea
   }
   if (!over) return open
   if (failed) return { ...open, state: 'failed', originHttpStatus: p.status ?? null }
-  const kept = { sourceId: sourceIdOf(i), title: p.title ?? null, coverage: p.coverage ?? null }
-  return { ...open, ...kept, state: 'done', results: p.results ?? null }
+  return { ...open, ...broughtBy(p, i), state: 'done' }
 }
+
+const broughtBy = (p: Planned, i: number) => ({
+  sourceId: p.record ?? sourceIdOf(i),
+  title: p.title ?? null,
+  coverage: p.coverage ?? null,
+  results: p.results ?? null,
+})
 
 function stepsNow({ elapsed, at }: Clock) {
   const now = elapsed()

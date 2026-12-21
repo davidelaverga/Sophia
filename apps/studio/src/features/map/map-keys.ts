@@ -1,0 +1,74 @@
+// The keyboard on the map: Esc steps out, an arrow goes to what is nearest that way, and after a press the focus goes where
+// the person went.
+import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
+import { nextThatWay, type Way } from './camera.ts'
+import type { Chart, Point } from './map-layout.ts'
+import type { At } from './use-chart.ts'
+import { placeKey, type Where } from './use-where.ts'
+
+const element = (attribute: string, key: string) => `[${attribute}="${CSS.escape(key)}"]`
+
+/** What takes the focus after going from one place to another; null when it is the panel's to take, or nobody's. */
+function focusAfter(from: Where, to: Where): string | null {
+  if (to.at === 'piece') return null
+  if (to.at === 'all') return from.at === 'island' ? element('data-island', from.id) : null
+  return from.at === 'piece' ? element('data-key', from.key) : element('data-heart', to.id)
+}
+
+/** After a press, the focus goes where the person went: into the goal, back onto the piece or the goal they left. */
+export function useFollowFocus(stage: RefObject<HTMLElement | null>, where: Where) {
+  const before = useRef(where)
+  const pressed = useRef(false)
+  useEffect(() => {
+    const from = before.current
+    before.current = where
+    if (!pressed.current || placeKey(from) === placeKey(where)) return
+    pressed.current = false
+    const to = focusAfter(from, where)
+    if (to) stage.current?.querySelector<HTMLElement>(to)?.focus({ preventScroll: true })
+  }, [stage, where])
+  return pressed
+}
+
+const WAYS: Readonly<Record<string, Way>> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+}
+
+interface Stop extends Point {
+  id: string
+  to: string
+}
+
+/** What an arrow can reach: inside a goal its pieces, from afar the goals. */
+const stopsOf = (chart: Chart, at: At): Stop[] =>
+  at.land
+    ? at.land.spots.map((s) => ({ x: s.x, y: s.y, id: s.piece.key, to: element('data-key', s.piece.key) }))
+    : chart.lands.map((l) => ({ x: l.x, y: l.y, id: l.island.id, to: element('data-island', l.island.id) }))
+
+function nextStop(on: HTMLElement, chart: Chart, at: At, way: Way): Stop | null {
+  const stops = stopsOf(chart, at)
+  const here = on.dataset.key ?? on.dataset.island
+  const from = stops.find((p) => p.id === here) ?? at.land ?? { x: 0, y: 0 }
+  return nextThatWay(from, stops, way)
+}
+
+/** Esc steps out, where there is somewhere to; an arrow goes to the nearest piece that way, or from afar to the nearest goal. */
+export function mapKeys(stage: RefObject<HTMLElement | null>, chart: Chart, at: At, out: (() => void) | null) {
+  return (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && out) {
+      e.preventDefault()
+      out()
+      return
+    }
+    const way = WAYS[e.key]
+    const on = e.target instanceof HTMLElement ? e.target : null
+    if (!way || !on || on.closest('[data-own]')) return
+    const next = nextStop(on, chart, at, way)
+    if (!next) return
+    e.preventDefault()
+    stage.current?.querySelector<HTMLElement>(next.to)?.focus({ preventScroll: true })
+  }
+}

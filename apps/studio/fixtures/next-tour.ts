@@ -109,6 +109,20 @@ const SCENES: readonly Scene[] = [
     press: 'Look around: B1 and B2, the approval, the comments.',
     watch: 'The pilot’s other screen. Only the softer outlines reach it; the rest is as it was.',
   },
+  {
+    title: 'The project as a map',
+    fx: 'map',
+    path: `/p/${PROJECT}/map`,
+    press: 'Go into a goal, open a report, come out with Esc. Scroll to go closer, drag to move.',
+    watch: 'Each goal is an island, as big as what it holds. What waits on you is the only warm thing on it.',
+  },
+  {
+    title: 'A question, asked on the map',
+    fx: 'map',
+    path: `/p/${PROJECT}/map`,
+    press: 'Type “Why did two teams leave in week three?” below, press Enter, and watch for half a minute.',
+    watch: 'She reads your own reports where they stand, then pages. What she cites stays; the island grows.',
+  },
 ]
 
 const SCENE_KEY = 'fixture.next.scene'
@@ -143,8 +157,9 @@ const STYLE = `
 .tour button[data-main]:hover:not(:disabled) { background: #7d6be0; }
 .tour[data-away] { background: #3a2c12; }
 .tour[data-away] .tour-count, .tour[data-away] .tour-say b { color: #f0c36a; }
+html body .page.mapped { --map-h: calc(100dvh - 58px); } html body .shell:has(> .page.mapped) { min-height: calc(100dvh - 58px); }
 html body main[data-next].vh-home, html body [data-next] .vh-page { min-height: calc(100vh - 58px); }
-@media (max-width: 760px) { .tour { flex-wrap: wrap; gap: 8px; } .tour-at { max-width: none; } }
+@media (max-width: 760px) { .tour { gap: 8px; } .tour-at { flex: 1; min-width: 0; } .tour-say { display: none; } }
 `
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] => {

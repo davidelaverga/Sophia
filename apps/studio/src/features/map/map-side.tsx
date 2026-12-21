@@ -1,0 +1,204 @@
+// What was pressed on the map, opened beside it (docs/plans/project-map.md): a task with what it waits on, a decision
+// answered right there, a report with what it cites and the way into it, or the research Sophia is doing. The map moves
+// over to make room, so the piece stays in sight.
+import { useEffect, useRef, type ReactNode } from 'react'
+import { Icon, Tip } from '@sophia/ui'
+import type { NativeTask, ReportSource } from '@sophia/contracts'
+import type { Identity } from '../../app/dev-identity.ts'
+import { hostOf, sourceTitle } from '../artifacts/report-view.ts'
+import { nativeTaskDetailKey, useOwnedTaskDetail } from '../artifacts/task-detail.ts'
+import { useDocumentViewer } from '../artifacts/viewer-context.ts'
+import { WorkCard } from '../artifacts/WorkCard.tsx'
+import { useProjectGo } from '../studio/project-go.tsx'
+import { Decision } from '../work/planning/Decision.tsx'
+import type { ReadBoard } from '../work/planning/ServedWork.tsx'
+import type { Island, Piece, ReportPiece, TaskPiece } from './map-model.ts'
+
+export interface SideProps {
+  piece: Piece
+  island: Island
+  projectId: string
+  identity: Identity
+  canAct: boolean
+  board: ReadBoard | undefined
+  /** A finished report's sources: undefined while they are read. */
+  sources: readonly ReportSource[] | undefined
+  /** The research this piece comes from, while Sophia is at it. */
+  task: NativeTask | undefined
+  /** The finished research a report came from. */
+  from: NativeTask | undefined
+  /** The project's own records among the sources, by their place on the map. */
+  own: ReadonlyMap<string, string>
+  onOpen: (key: string) => void
+  onClose: () => void
+}
+
+export function MapSide(props: SideProps) {
+  const { piece, island, onClose, task } = props
+  const head = useRef<HTMLHeadingElement>(null)
+  const working = piece.kind === 'making' || task !== undefined
+  // What was opened takes the focus, so a screen reader and the keyboard go on from it; so does the report that takes
+  // the place of the work it came from, when the focus was on what left.
+  useEffect(() => head.current?.focus({ preventScroll: true }), [piece.key])
+  useEffect(() => {
+    if (document.activeElement === document.body) head.current?.focus({ preventScroll: true })
+  }, [working])
+  return (
+    <aside className="map-side" data-own data-kind={piece.kind} aria-labelledby="map-side-title">
+      <header>
+        <span className="map-side-where">{island.title}</span>
+        <button type="button" className="round has-tip" aria-label="Close" onClick={onClose}>
+          <Icon name="close" />
+          <Tip label="Back to the map" keys="Esc" side="bottom" align="end" />
+        </button>
+      </header>
+      <div className="map-side-body" key={working ? 'work' : piece.key}>
+        <h2 id="map-side-title" ref={head} tabIndex={-1}>
+          {working ? 'Sophia’s research' : piece.title}
+        </h2>
+        <SideBody {...props} />
+      </div>
+    </aside>
+  )
+}
+
+function SideBody(props: SideProps) {
+  const { piece, task, projectId, identity, canAct } = props
+  const at = task ?? (piece.kind === 'making' ? piece.task : undefined)
+  if (at)
+    return (
+      <ul className="tasks map-side-work">
+        <WorkCard task={at} projectId={projectId} identity={identity} canAct={canAct} />
+      </ul>
+    )
+  if (piece.kind === 'task') return <TaskSide {...props} piece={piece} />
+  return piece.kind === 'report' ? <ReportSide {...props} piece={piece} /> : null
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="map-fact">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
+
+/** What a task's own decision asked: open for this person, or answered, so the result is left where the question was. */
+function decisionAbout(piece: TaskPiece, board: ReadBoard | undefined) {
+  const about = board?.goals.flatMap((g) => g.decisions).filter((d) => d.work_id === piece.id) ?? []
+  return about.find((d) => d.decision_id === piece.decisionId) ?? about.find((d) => d.state === 'accepted')
+}
+
+function TaskSide({ piece, board }: SideProps & { piece: TaskPiece }) {
+  const decision = decisionAbout(piece, board)
+  // What a tool of theirs asks to run: it is reviewed whole in Tasks, never allowed from here.
+  const request = decision ? null : piece.asks
+  return (
+    <>
+      <p className="map-side-standing" data-standing={piece.standing}>
+        <span className="piece-mark" data-standing={piece.standing} />
+        {piece.note}
+      </p>
+      {board && decision && (
+        <Decision
+          decision={decision}
+          people={board.people}
+          now={board.now}
+          viewerId={board.viewerId}
+          onDecide={board.coverage === 'unavailable' ? undefined : board.ports.decide}
+        />
+      )}
+      {request && <p className="map-side-ask">{request}</p>}
+      <TaskFacts piece={piece} />
+      <InTasks id={piece.id} request={request !== null} />
+    </>
+  )
+}
+
+const TaskFacts = ({ piece }: { piece: TaskPiece }) => (
+  <dl>
+    {piece.asks && piece.doer && <Fact label="With">{piece.doer}</Fact>}
+    {piece.waits && <Fact label="Waits on">{piece.waits}</Fact>}
+    {piece.said && <Fact label="Last heard">{piece.said}</Fact>}
+  </dl>
+)
+
+function InTasks({ id, request }: { id: string; request: boolean }) {
+  const go = useProjectGo()
+  if (!go) return null
+  return (
+    <button
+      type="button"
+      className={request ? 'pill primary' : 'pill'}
+      onClick={() => go({ view: 'work', taskId: id })}
+    >
+      {request ? 'Review it in Tasks' : 'Open in Tasks'}
+    </button>
+  )
+}
+
+/** The question a report answers, from its research. */
+function Answers({ from, projectId, identity }: { from: NativeTask } & Pick<SideProps, 'projectId' | 'identity'>) {
+  const queryKey = nativeTaskDetailKey(projectId, from, identity.name)
+  const { detail } = useOwnedTaskDetail({ queryKey, projectId, taskId: from.id, identity })
+  const question = detail?.research?.question
+  return question ? <Fact label="Answers">{question}</Fact> : null
+}
+
+function ReportSide({ piece, sources, own, onOpen, from, projectId, identity }: SideProps & { piece: ReportPiece }) {
+  const viewer = useDocumentViewer()
+  return (
+    <>
+      <p className="map-side-standing">
+        {[piece.note, piece.versionNumber > 1 ? `Version ${String(piece.versionNumber)}` : null]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      {viewer && (
+        <button type="button" className="pill primary" onClick={() => viewer.open({ artifactId: piece.artifactId })}>
+          Read the report
+        </button>
+      )}
+      <dl>{from && <Answers {...{ from, projectId, identity }} />}</dl>
+      <Cites {...{ piece, sources, own, onOpen }} />
+    </>
+  )
+}
+
+/** What it cites: a page opens in its own tab; one of the project's own records is gone to on the map. */
+function Cites({
+  piece,
+  sources,
+  own,
+  onOpen,
+}: Pick<SideProps, 'sources' | 'own' | 'onOpen'> & { piece: ReportPiece }) {
+  if (!sources) return piece.cited > 0 ? <p className="read-note">Reading what it cites…</p> : null
+  if (sources.length === 0) return null
+  return (
+    <section className="map-cites" aria-label="What it cites">
+      <h3>{`Rests on ${String(sources.length)} ${sources.length === 1 ? 'source' : 'sources'}`}</h3>
+      <ul>
+        {sources.map((s) => {
+          const key = own.get(s.sourceId)
+          return (
+            <li key={s.sourceId}>
+              {key ? (
+                <button type="button" className="text-button" onClick={() => onOpen(key)}>
+                  {sourceTitle(s)}
+                </button>
+              ) : s.url ? (
+                <a href={s.url} target="_blank" rel="noopener noreferrer">
+                  {sourceTitle(s)}
+                </a>
+              ) : (
+                <span>{sourceTitle(s)}</span>
+              )}
+              <span className="map-cites-from">{s.url ? hostOf(s.url) : 'From the project'}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}

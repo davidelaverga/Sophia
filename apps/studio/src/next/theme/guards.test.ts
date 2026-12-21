@@ -1,20 +1,25 @@
 // Studio's shadow, glow and motion guards (src/app/elevation.test.ts, glow.test.ts, motion.test.ts) leave the pilot's
 // sheets out, because the pilot speaks its own tokens. This holds those sheets to the same rule in the pilot's words:
-// a hand-written sheet under src/next/ takes every shadow, every glow, every duration and every easing from a --vn-
-// token, and writes no colour of its own. Only the generated violet.css holds values.
+// a hand-written sheet under src/next/, or of the project's map, takes every shadow, every glow, every duration and
+// every easing from a --vn- token, and writes no colour of its own. Only the generated violet.css holds values, and
+// map-tokens.css those the map adds.
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
-const NEXT = new URL('../', import.meta.url)
-const GENERATED = 'theme/violet.css'
+const SRC = new URL('../../', import.meta.url)
+const PILOT = ['next/', 'features/map/']
+const VALUES = ['next/theme/violet.css', 'features/map/map-tokens.css']
 
 const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '')
 const sheets = () =>
-  readdirSync(NEXT, { recursive: true, encoding: 'utf8' })
-    .map((path) => path.replaceAll('\\', '/'))
-    .filter((path) => path.endsWith('.css') && path !== GENERATED)
-    .map((name) => ({ name, css: strip(readFileSync(new URL(name, NEXT), 'utf8')) }))
+  PILOT.flatMap((dir) =>
+    readdirSync(new URL(dir, SRC), { recursive: true, encoding: 'utf8' }).map(
+      (path) => dir + path.replaceAll('\\', '/'),
+    ),
+  )
+    .filter((path) => path.endsWith('.css') && !VALUES.includes(path))
+    .map((name) => ({ name, css: strip(readFileSync(new URL(name, SRC), 'utf8')) }))
 
 /** Every `property: value` of a sheet whose property matches, as `file  property: value` (spaces collapsed). */
 const declared = (css: string, name: string, property: RegExp) =>
@@ -43,8 +48,9 @@ const valueOf = (entry: string) => entry.slice(entry.indexOf(': ') + 2)
 describe('the pilot’s sheets read the pilot’s tokens', () => {
   it('finds the hand-written sheets and what they declare', () => {
     const all = sheets()
-    assert.ok(all.some((s) => s.name === 'theme/field.css'))
-    assert.ok(all.every((s) => s.name !== GENERATED))
+    assert.ok(all.some((s) => s.name === 'next/theme/field.css'))
+    assert.ok(all.some((s) => s.name === 'features/map/map.css'))
+    assert.ok(all.every((s) => !VALUES.includes(s.name)))
     assert.ok(all.flatMap((s) => declared(s.css, s.name, SHADOW)).length >= 3)
     assert.ok(all.flatMap((s) => declared(s.css, s.name, MOTION)).length >= 3)
   })

@@ -1,0 +1,56 @@
+/* What the map adds to the pilot's tokens (src/next/theme/violet.css): its own shadows, its lit paper and the times of a
+   place one travels through. The only sheet of the map that holds values: src/next/theme/guards.test.ts keeps the rest
+   to these names and the pilot's. */
+.map {
+  --vn-color-map-lit: #fff;
+  --vn-color-map-depth: rgb(60 40 110 / 0.045);
+  --vn-shadow-map-rest: 0 0 0 1px var(--hair), 0 5px 14px -5px rgb(60 40 110 / 0.16);
+  --vn-shadow-map-yours:
+    0 0 0 1.5px color-mix(in srgb, var(--you) 62%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--you) 12%, transparent), 0 8px 20px -6px rgb(150 83 40 / 0.3);
+  /* The mark of what waits on this person calls once and again. */
+  --vn-shadow-map-call: 0 0 0 0 color-mix(in srgb, var(--you) 50%, transparent);
+  --vn-shadow-map-called: 0 0 0 10px transparent;
+  --vn-shadow-map-lift:
+    0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent), 0 14px 30px -8px rgb(60 40 110 / 0.3);
+  --vn-shadow-map-chosen:
+    0 0 0 1px var(--hair), 0 0 0 9px color-mix(in srgb, var(--paper) 55%, transparent),
+    0 26px 54px -12px rgb(60 40 110 / 0.42);
+  --vn-shadow-map-making: 0 0 0 1.5px color-mix(in srgb, var(--sophia) 34%, transparent);
+  --vn-shadow-map-found:
+    0 0 0 1px var(--hair), 0 0 0 9px color-mix(in srgb, var(--paper) 55%, transparent),
+    0 22px 46px -12px rgb(60 40 110 / 0.42);
+  --vn-shadow-map-reading:
+    0 0 0 1.5px color-mix(in srgb, var(--sophia) 72%, transparent),
+    0 0 0 9px color-mix(in srgb, var(--sophia) 12%, transparent),
+    0 16px 34px -10px color-mix(in srgb, var(--sophia) 46%, transparent);
+  --vn-shadow-map-page: 0 0 0 1px var(--hair), 0 8px 22px -8px rgb(60 40 110 / 0.26);
+  --vn-shadow-map-page-lift:
+    0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent), 0 14px 30px -8px rgb(60 40 110 / 0.32);
+  --vn-shadow-map-page-reading:
+    0 0 0 1.5px color-mix(in srgb, var(--sophia) 60%, transparent),
+    0 0 0 8px color-mix(in srgb, var(--sophia) 10%, transparent);
+  --vn-shadow-map-page-cited:
+    0 0 0 1px color-mix(in srgb, var(--sophia) 44%, transparent), 0 8px 22px -8px rgb(60 40 110 / 0.26);
+  --vn-shadow-map-light:
+    0 0 0 6px color-mix(in srgb, var(--sophia) 13%, transparent),
+    0 0 44px 14px color-mix(in srgb, var(--sophia) 34%, transparent);
+  --vn-shadow-map-bar: 0 6px 20px -8px rgb(60 40 110 / 0.22);
+  --vn-shadow-map-bar-lift: 0 10px 26px -8px rgb(150 83 40 / 0.4);
+  --vn-shadow-map-field: 0 0 0 1px var(--hair), 0 14px 38px -12px rgb(60 40 110 / 0.3);
+  --vn-shadow-map-field-asking:
+    0 0 0 1.5px color-mix(in srgb, var(--sophia) 52%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--sophia) 10%, transparent), 0 20px 48px -12px rgb(60 40 110 / 0.34);
+  --vn-shadow-map-menu: 0 0 0 1px var(--hair), 0 24px 60px -16px rgb(60 40 110 / 0.34);
+  --vn-shadow-map-panel: 0 0 0 1px var(--hair), 0 30px 80px -24px rgb(60 40 110 / 0.36);
+  --vn-shadow-map-refused: 0 0 0 1px color-mix(in srgb, var(--vn-color-state-stop, var(--danger)) 40%, transparent);
+  --vn-blur-map-bar: 14px;
+  --vn-blur-map-menu: 22px;
+  --vn-blur-map-away: 3px;
+  /* A change of place or size, a piece arriving, a page finding its way to the sheet; then the loops. */
+  --vn-motion-duration-map-settle: 420ms;
+  --vn-motion-duration-map-arrive: 640ms;
+  --vn-motion-duration-map-drift: 1000ms;
+  --vn-motion-duration-map-flow: 800ms;
+  --vn-motion-duration-map-turn: 1500ms;
+}

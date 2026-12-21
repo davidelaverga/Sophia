@@ -61,9 +61,14 @@ function readMeta(step: ResearchStep, state: TrailRow['state'], host: string | n
   return [host, how].filter(Boolean).join(' · ') || null
 }
 
-/** Its site while it is being opened; then its own title, or its site when it has none. */
-const readTitle = (step: ResearchStep, state: TrailRow['state'], host: string | null) =>
-  state === 'under_way' ? `Reading ${host ?? 'a page'}` : step.title?.trim() || (host ?? 'A page')
+/**
+ * Its site while it is being opened; then its own title, or its site when it has none. One of the project's own records
+ * has no site: its title says what is being read from the start.
+ */
+const readTitle = (step: ResearchStep, state: TrailRow['state'], host: string | null) => {
+  const title = step.title?.trim() || null
+  return state === 'under_way' ? `Reading ${host ?? title ?? 'a page'}` : (title ?? host ?? 'A page')
+}
 
 const isCited = (step: ResearchStep, cited: ReadonlySet<string> | null) =>
   cited && step.state === 'done' && step.sourceId !== null ? cited.has(step.sourceId) : null
