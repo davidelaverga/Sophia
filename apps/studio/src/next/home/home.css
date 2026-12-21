@@ -641,6 +641,14 @@
   flex-direction: column;
   gap: 10px;
 }
+/* The decision's whole question, where the card's sentence was cut or is of an earlier revision: read before a choice. */
+[data-next] .vd-question {
+  margin: 0;
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+  overflow-wrap: anywhere;
+}
 [data-next] .vd-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));

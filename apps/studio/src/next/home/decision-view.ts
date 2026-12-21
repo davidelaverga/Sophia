@@ -6,17 +6,9 @@
 // same in both places.
 import type { WorkReceipt } from '@sophia/contracts'
 import type { Disposition } from '../../features/work/planning/answers.ts'
-import { readBoardView } from '../../features/work/planning/board-view.ts'
 import type { BoardDecision, BoardView } from '../../features/work/planning/board-view.ts'
 import { actionable, latestDecisions } from '../../features/work/planning/plan.ts'
 import type { Candidate } from './candidates.ts'
-
-/** The board as the Work view reads it; a board it would not read is no board here either. */
-export function boardFrom(value: unknown): BoardView {
-  const read = readBoardView(value)
-  if (!read.ok) throw new Error('The board could not be read.')
-  return read.value
-}
 
 /** The decision a candidate's card is about: the anchor its need gives, else its record id without its kind. */
 export const decisionIdOf = (candidate: Candidate): string =>
@@ -40,6 +32,19 @@ export function dispositionOf(receipt: WorkReceipt): Disposition {
   return receipt.rejection === 'expired' ? 'expired' : 'conflict'
 }
 
+/** The card's sentence as one text: what the person has read before the choices. */
+const saidBy = (candidate: Candidate): string => candidate.sentence.map((part) => part.text).join('')
+
+/**
+ * The decision's question as the board has it now, when the card's sentence does not carry it whole: the sentence is cut
+ * at its limit, and it is the need's, which may be of an earlier revision than the one an answer goes to. A choice is
+ * recorded once, so the whole question stands beside the choices then. Null when the sentence already says it.
+ */
+export function questionBeside(decision: BoardDecision, candidate: Candidate): string | null {
+  const question = decision.question.trim()
+  return question === '' || saidBy(candidate).includes(question) ? null : question
+}
+
 export const CHOICE_LABEL = 'Your choice'
 
 /** What is said under the choices, in the Work view's words. A denial names no one here: Home has no names to give. */
@@ -51,6 +56,13 @@ export const DECISION_SAID: Record<Disposition | 'sending', string> = {
   expired: 'This decision expired. Nothing was chosen.',
   unknown: 'Checking whether your choice was recorded. Do not choose again yet.',
 }
+
+/**
+ * Whether the choice that was pressed still reads as chosen: while its answer is out, once it is recorded, and while it
+ * is not known (it may have been taken). A refusal says nothing was chosen, so no choice may look pressed under it.
+ */
+export const standsChosen = (state: Disposition | 'sending'): boolean =>
+  state === 'sending' || state === 'recorded' || state === 'unknown'
 
 /** The mark the line wears (the card's own result marks): going, done, or not done. */
 export const phaseOf = (state: Disposition | 'sending'): 'sending' | 'done' | 'refused' => {

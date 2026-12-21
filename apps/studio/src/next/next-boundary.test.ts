@@ -57,6 +57,7 @@ const FEATURES = new Set([
   'features/work/planning/answers.ts',
   'features/work/planning/plan.ts',
   'features/work/planning/board-view.ts',
+  'features/work/planning/project-board.ts',
 ])
 
 /** Section 4: the Studio's own layers the pilot may read, besides features (above) and its own folder. */
