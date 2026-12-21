@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { BoardDecision, BoardView } from '../../features/work/planning/board-view.ts'
-import { answersHere, decisionIdOf, decisionOn, DECISION_SAID, dispositionOf, phaseOf } from './decision-view.ts'
+import {
+  answersHere,
+  decisionIdOf,
+  decisionOn,
+  DECISION_SAID,
+  dispositionOf,
+  phaseOf,
+  standsChosen,
+} from './decision-view.ts'
 import type { Candidate } from './candidates.ts'
 
 const NOW = Date.parse('2026-12-21T12:00:00Z')
@@ -79,6 +87,14 @@ describe('how an answer went', () => {
     assert.equal(phaseOf('sending'), 'sending')
     assert.equal(phaseOf('recorded'), 'done')
     for (const state of ['unknown', 'conflict', 'denied', 'expired'] as const) assert.equal(phaseOf(state), 'refused')
+  })
+
+  it('leaves no choice looking pressed under a refusal, which says nothing was chosen', () => {
+    for (const state of ['sending', 'recorded', 'unknown'] as const) assert.equal(standsChosen(state), true)
+    for (const state of ['conflict', 'denied', 'expired'] as const) {
+      assert.equal(standsChosen(state), false)
+      assert.match(DECISION_SAID[state], /[Nn]othing/)
+    }
   })
 
   it('never says a choice was recorded unless it was, and warns against choosing again while that is not known', () => {

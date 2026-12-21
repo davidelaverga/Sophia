@@ -52,6 +52,13 @@ export const DECISION_SAID: Record<Disposition | 'sending', string> = {
   unknown: 'Checking whether your choice was recorded. Do not choose again yet.',
 }
 
+/**
+ * Whether the choice that was pressed still reads as chosen: while its answer is out, once it is recorded, and while it
+ * is not known (it may have been taken). A refusal says nothing was chosen, so no choice may look pressed under it.
+ */
+export const standsChosen = (state: Disposition | 'sending'): boolean =>
+  state === 'sending' || state === 'recorded' || state === 'unknown'
+
 /** The mark the line wears (the card's own result marks): going, done, or not done. */
 export const phaseOf = (state: Disposition | 'sending'): 'sending' | 'done' | 'refused' => {
   if (state === 'sending') return 'sending'

@@ -10,7 +10,8 @@
 //   projects-late   the projects read answers after 3 s    projects-fail   the projects read is refused (503)
 //   seen=slow   a seen mark takes 1.5 s             seen=fail    the first seen mark is refused (503, may be asked again)
 //   seen=refuse every seen mark is refused (403, never again)
-//   (and `demo=1`, its own query: signs in as the fixture's person and turns the pilot on, to look at it by hand)
+//   (and `demo=1`, its own query: signs in as the fixture's person and turns the pilot on, to look at it by hand, with
+//   a guide above the app that walks its scenes: fixtures/next-tour.ts; `scene=3` opens the third)
 //   decide=slow / lost / expired / conflict / denied   how the first card's decision takes its answer (default: recorded)
 //   decide=none   the board carries no decision, as the app's own fixture has it
 //   reread-fail the first needs re-read (10 s or more after opening) is refused (503) after 1.2 s; later ones answer after 1.2 s
@@ -18,6 +19,9 @@
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
 import { flagsOf, answerFor } from './next-home-data.ts'
 import type { HomeFlags } from './next-home-data.ts'
+import { arriving, startTour } from './next-tour.ts'
+
+arriving()
 
 type SendMode = 'ok' | 'slow' | 'lost' | 'refuse'
 
@@ -120,6 +124,9 @@ const textOf = (body: unknown): string => {
   return typeof text === 'string' ? text : ''
 }
 
+/** The demo is kept for the tab, so a reload on any address keeps it (and its guide, fixtures/next-tour.ts). */
+const DEMO_KEY = 'fixture.next.demo'
+
 /** One part of an unsigned token: base64url of its JSON. */
 const tokenPart = (value: object) =>
   btoa(JSON.stringify(value)).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_')
@@ -129,8 +136,9 @@ const tokenPart = (value: object) =>
  * in any browser to be looked at (the browser checks seed the same storage themselves, e2e-next/support.ts). Synthetic,
  * as everything here: an unsigned session only this page's synthetic Auth service ever sees.
  */
-function seedDemo(): void {
-  if (new URLSearchParams(window.location.search).get('demo') !== '1') return
+function seedDemo(): boolean {
+  if (new URLSearchParams(window.location.search).get('demo') === '1') sessionStorage.setItem(DEMO_KEY, '1')
+  if (sessionStorage.getItem(DEMO_KEY) !== '1') return false
   const person = { id: '00000000-0000-4000-8000-00000000a0a1', email: 'mara@sophia.test' }
   const exp = Math.floor(Date.now() / 1000) + 24 * 3600
   const claims = { sub: person.id, email: person.email, role: 'authenticated', aud: 'authenticated', exp }
@@ -153,6 +161,7 @@ function seedDemo(): void {
   }
   localStorage.setItem('sb-127-auth-token', JSON.stringify(session))
   localStorage.setItem('sophia.next', 'on')
+  return true
 }
 
 const PROJECT = '00000000-0000-4000-8000-0000000000aa'
@@ -297,8 +306,9 @@ async function takeMessage(init: RequestInit | undefined, headers: Headers): Pro
   return json(receipt)
 }
 
-seedDemo()
+const demo = seedDemo()
 await import('./app.tsx')
+if (demo) startTour()
 const { serveStudio } = await import('./next-studio.ts')
 const { serveBuild } = await import('./next-build.ts')
 const inner = window.fetch.bind(window)

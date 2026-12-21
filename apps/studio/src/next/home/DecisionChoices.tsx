@@ -11,7 +11,15 @@ import type { Disposition } from '../../features/work/planning/answers.ts'
 import type { BoardDecision, BoardView } from '../../features/work/planning/board-view.ts'
 import { Tick } from '../surface/components/Tick.tsx'
 import type { Candidate } from './candidates.ts'
-import { answersHere, CHOICE_LABEL, DECISION_SAID, decisionIdOf, decisionOn, phaseOf } from './decision-view.ts'
+import {
+  answersHere,
+  CHOICE_LABEL,
+  DECISION_SAID,
+  decisionIdOf,
+  decisionOn,
+  phaseOf,
+  standsChosen,
+} from './decision-view.ts'
 
 export interface DecisionDeps {
   /** Who is signed in (the token's subject), and the account's name in the query cache. */
@@ -64,7 +72,7 @@ function send(decision: BoardDecision, projectId: string, answer: Answered, choi
   sendAnswer(key, { chosen: choice, operation_id: operation }, () => deps.answer(projectId, body))
 }
 
-/** One choice: a press while it may be sent, ringed once chosen, turning while its answer is out. */
+/** One choice: a press while it may be sent, in ink once chosen, turning while its answer is out. */
 function Choice(props: { label: string; chosen: boolean; going: boolean; open: boolean; onChoose: () => void }) {
   const { label, chosen, going, open, onChoose } = props
   return (
@@ -108,7 +116,7 @@ function Shown(props: { decision: BoardDecision; answer: Answered; onChoose: (ch
           <Choice
             key={c.key}
             label={c.label}
-            chosen={answer?.chosen === c.key}
+            chosen={answer?.chosen === c.key && state !== null && standsChosen(state)}
             going={state === 'sending' && answer?.chosen === c.key}
             open={operationFor(answer, c.key, () => 'try') !== null}
             onChoose={() => onChoose(c.key)}
