@@ -40,6 +40,7 @@ import type { Destination } from './handlers.ts'
 import type { ReadState } from './needs-read.ts'
 import { useArrange } from './use-arrange.ts'
 import { useCarousel } from './use-carousel.ts'
+import { useHeld } from './use-held.ts'
 import { WaitingList } from './WaitingList.tsx'
 import { toCandidates } from './to-candidates.ts'
 import type { Source } from './to-candidates.ts'
@@ -214,7 +215,8 @@ function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now:
   const [plain, setPlain] = useState(false)
   const empty = front.length === 0 && view.waiting.length === 0
   const fresh = useMemo(() => new Set(view.fresh), [view.fresh])
-  const rows = { handlers, letGo, now, onLetGo, fresh }
+  const { held, hold, undo } = useHeld(onLetGo)
+  const rows = { handlers, letGo, now, onLetGo: hold, held, onUndo: undo, fresh }
   return (
     <>
       <button type="button" className="vh-toggle" aria-pressed={plain} onClick={() => setPlain((on) => !on)}>

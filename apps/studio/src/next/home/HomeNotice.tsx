@@ -17,6 +17,28 @@ const Button = ({ words, onClick }: { words: string; onClick: () => void }) => (
   </button>
 )
 
+/**
+ * While the needs are read: the line under her light, and the shapes of the cards where the cards will stand, so what
+ * arrives takes a place already drawn rather than replacing a notice. Still: the field does not move to look busy.
+ * Past six seconds the notice below takes over, with its way out (I-9).
+ */
+function Ghosts() {
+  return (
+    <section className="vh-ghosts" data-notice="loading" role="status" aria-busy="true">
+      <p className="vh-quiet">{LOADING}</p>
+      <div className="vh-ghost-row" aria-hidden>
+        {['side', 'lead', 'side'].map((place, at) => (
+          <span key={at} className="vh-ghost" data-ghost={place}>
+            <i />
+            <i />
+            <i />
+          </span>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export function HomeNotice({ state, onRetry, onStop, onSignIn }: Props) {
   if (state.kind === 'refused') {
     const notice = refusedNotice(state.status)
@@ -36,15 +58,12 @@ export function HomeNotice({ state, onRetry, onStop, onSignIn }: Props) {
       </section>
     )
   }
+  if (state.kind === 'loading') return <Ghosts />
   return (
     <section className="vh-notice" data-notice={state.kind} role="status" aria-busy="true">
       <p>{LOADING}</p>
-      {state.kind === 'slow' && (
-        <>
-          <p data-slow>{SLOW_NOTE}</p>
-          <Button words={STOP_WAITING} onClick={onStop} />
-        </>
-      )}
+      <p data-slow>{SLOW_NOTE}</p>
+      <Button words={STOP_WAITING} onClick={onStop} />
     </section>
   )
 }

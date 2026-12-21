@@ -218,7 +218,37 @@
   transition: background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
 }
 [data-next] button.vs-tile {
+  position: relative;
   cursor: pointer;
+}
+/* A tile that opens its record answers the pointer (a deeper wash) and carries a small arrow in its corner: quiet at
+   rest, whole under the pointer or the focus. A press on it leaves Home, and the arrow is what says so. */
+[data-next] button.vs-tile:hover {
+  background: var(--vn-color-mark-work);
+}
+[data-next] button.vs-tile[data-kind='quote']:hover {
+  background: var(--vn-color-mark-violet);
+}
+[data-next] .vs-tile-go {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  color: var(--vn-color-ink-secondary);
+  opacity: 0.45;
+  transition:
+    opacity var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    translate var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+[data-next] button.vs-tile:is(:hover, :focus-visible) .vs-tile-go {
+  color: var(--vn-color-ink-primary);
+  opacity: 1;
+  translate: 2px 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next] button.vs-tile:is(:hover, :focus-visible) .vs-tile-go {
+    translate: none;
+  }
 }
 [data-next] button.vs-tile:focus-visible {
   outline: 2px solid var(--vn-color-violet-halo);
