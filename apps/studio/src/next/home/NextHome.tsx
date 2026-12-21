@@ -291,7 +291,7 @@ export function NextHome(props: NextHomeProps) {
   const slow = useSlow(state.kind === 'loading')
   const shown: ReadState = state.kind === 'loading' && slow ? { kind: 'slow' } : state
   return (
-    <main data-next className="vh-home" aria-label={HOME_NAME}>
+    <main data-next className="vh-home" aria-label={HOME_NAME} tabIndex={-1}>
       <div className="vn-light">
         <SophiaLight mode="rest" target={null} attention={null} working={false} onPaper />
       </div>
