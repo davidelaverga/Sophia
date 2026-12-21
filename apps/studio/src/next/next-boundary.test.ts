@@ -123,7 +123,7 @@ describe('what the pilot imports (03 section 4)', () => {
 })
 
 describe('what reaches the pilot', () => {
-  const MOUNT_POINTS = new Set(['app/SignedIn.tsx', 'features/studio/ProjectShell.tsx'])
+  const MOUNT_POINTS = new Set(['app/App.tsx', 'app/SignedIn.tsx', 'features/studio/ProjectShell.tsx'])
 
   it('is nothing outside src/next but the mount points’ own lazy imports', () => {
     const reaching: string[] = []
@@ -159,6 +159,23 @@ describe('what reaches the pilot', () => {
     const asked = text.match(/import\('\.\.\/next\//g) ?? []
     assert.ok(asked.length >= 2)
     assert.equal(guarded.length, asked.length)
+  })
+
+  it('is reached from the app’s root for its look alone: no static import, one chunk, behind the build’s constant', () => {
+    const text = readFileSync(join(SRC, 'app/App.tsx'), 'utf8')
+    const staticOnes = [...text.matchAll(/^\s*(?:import|export)\b[^;]*?\bfrom\s*['"]([^'"]+)['"]/gm)].map(
+      (m) => m[1] ?? '',
+    )
+    assert.deepEqual(
+      staticOnes.filter((spec) => spec.includes('/next/')),
+      [],
+    )
+    const guarded =
+      text.match(/import\.meta\.env\.VITE_SOPHIA_NEXT === '1'\s*\?\s*lazy\(\(\) => import\('\.\.\/next\//g) ?? []
+    const asked = text.match(/import\('\.\.\/next\/[^']+'\)/g) ?? []
+    // The sign-in page downloads the look and nothing else of the pilot.
+    assert.deepEqual(asked, ["import('../next/room-look/RoomLook.tsx')"])
+    assert.equal(guarded.length, 1)
   })
 
   it('is reached from ProjectShell the same way: no static import, and its one chunk behind the build’s constant', () => {

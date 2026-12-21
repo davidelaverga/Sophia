@@ -80,12 +80,34 @@ export function stateFor(need: NeedFacts, now: number): Candidate['state'] {
   return need.kind === 'reply' || need.kind === 'mention' ? null : { tone: 'wait', words: 'Waiting on you' }
 }
 
-/** What a press can do: the need's own word (today's NEED_WORDS), and for a reply, Mark seen. Plain: Open only. */
+/** The press that opens a permission's task: the Resources sheet's own words for it. */
+export const OPEN_IN_TASKS = 'Open in Tasks'
+const PILL_MAX = 40
+
+/** "Open Onboarding pilot": the press that goes to the project's room, where its door stands. */
+const openProject = (need: NeedFacts): string => {
+  const title = need.projectTitle?.trim() ?? ''
+  return title === '' ? 'Open' : cutText(`Open ${title}`, PILL_MAX)
+}
+
+/**
+ * What a press can do: the need's own word (today's NEED_WORDS), and for a reply, Mark seen. Plain: Open only.
+ *
+ * Two kinds say what their press does here, not today's word. A permission is answered in the tool that asked: the
+ * Studio only shows it, on the task that waits for it, so its press says where it goes and «Allow or refuse» is not
+ * offered. A guest is let in where the card stands (`letIn`, handlers.ts); the door's other answers are in the room,
+ * one press away.
+ */
 export function actionsFor(need: NeedFacts): Candidate['actions'] {
   switch (need.kind) {
-    case 'decision':
     case 'permission':
+      return [{ name: 'openRecord', label: OPEN_IN_TASKS, primary: true }]
     case 'guest':
+      return [
+        { name: 'openRecord', label: openProject(need), primary: false },
+        { name: 'letIn', label: NEED_WORDS.guest, primary: true },
+      ]
+    case 'decision':
     case 'mention':
       return [{ name: 'openRecord', label: NEED_WORDS[need.kind], primary: true }]
     case 'reply':

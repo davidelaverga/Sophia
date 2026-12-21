@@ -90,6 +90,8 @@
   --bevel: none;
   --elev-card: var(--vn-shadow-card-far);
   --elev-menu: var(--vn-shadow-card);
+  /* The door's panel floats over a view: it stands off it as a card does. */
+  --elev-lobby: var(--vn-shadow-card);
   /* One pace and one settle for every press and every entrance, the pilot's. */
   --motion-fast: var(--vn-motion-duration-press);
   --motion-base: var(--vn-motion-duration-enter);
@@ -117,7 +119,10 @@
 }
 /* Places stand in the Home's atmosphere. A place is its own opaque layer under the bar, so it paints the same field
    from the window's corner (fixed): the bar and the place meet with no seam. */
-:root[data-next-room][data-theme='light'] :is(.places, .places .c3-space) {
+/* So do the pages before and beside the signed-in app (app/App.tsx wears the look at its root): the sign-in, an
+   invitation's page, a load that failed (.screen) and the terms and the privacy notice (.legal). The way in is the
+   same field the person lands on, not a dark door to a light room. */
+:root[data-next-room][data-theme='light'] :is(.places, .places .c3-space, .screen, .legal) {
   background:
     radial-gradient(60% 45% at 0% 0%, var(--vn-color-atmosphere-bloom-warm), transparent),
     radial-gradient(70% 40% at 40% 100%, var(--vn-color-atmosphere-bloom-violet), transparent),

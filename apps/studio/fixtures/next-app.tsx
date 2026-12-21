@@ -15,12 +15,15 @@
 //   decide=slow / lost / expired / conflict / denied   how the first card's decision takes its answer (default: recorded)
 //     (conflict: the first answer is refused and the board then serves the decision's second revision, a longer question)
 //   decide=none   the board carries no decision, as the app's own fixture has it
+//   door=slow / lost / refuse   how «Let in» on the guest's card is taken (default: the guest is let in and the card goes)
 //   reread-fail the first needs re-read (10 s or more after opening) is refused (503) after 1.2 s; later ones answer after 1.2 s
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
 import { flagsOf, answerFor } from './next-home-data.ts'
 import type { HomeFlags } from './next-home-data.ts'
 import { arriving, startTour } from './next-tour.ts'
+import { PROJECT_NAME } from './demo.ts'
+import { waitingAtTheDoor } from './report-data.ts'
 import { firstGoal } from './work-data.ts'
 
 arriving()
@@ -167,6 +170,8 @@ function seedDemo(): boolean {
 }
 
 const PROJECT = '00000000-0000-4000-8000-0000000000aa'
+/** The page's own person: the one `demo=1` signs in, and the one the browser checks seed. */
+const PERSON = '00000000-0000-4000-8000-00000000a0a1'
 const DECISION_NEED = 'decision:d1'
 /** The decision the first card is about, on the project's board, for the page's own person to decide. */
 const decisionD1 = () => ({
@@ -177,7 +182,7 @@ const decisionD1 = () => ({
   plan_revision: 2,
   candidate_version_ref: null,
   question: revised ? REVISED_QUESTION : 'Ship the retry with the hotfix?',
-  decider_id: '00000000-0000-4000-8000-00000000a0a1',
+  decider_id: PERSON,
   choices: [
     { key: 'ship', label: 'Ship it with the hotfix' },
     { key: 'hold', label: 'Hold it for the next release' },
@@ -205,8 +210,23 @@ function boardWithDecision(): Response {
     coverage: 'complete',
     // The project's own goal with its plan and tasks (work-data.ts), so a card that opens Tasks lands on its record:
     // the task that waits on the permission, and the decision. A board with the decision alone left Tasks empty.
-    goals: [{ ...firstGoal('mara'), decisions: [decisionD1()] }],
+    goals: [{ ...waitingOnThePerson(firstGoal('mara')), decisions: [decisionD1()] }],
   })
+}
+
+/**
+ * The permission Home's card says waits on the page's own person names them on the board too: the app's fixture has
+ * another member answer it, and a card that says «Waiting on you» over a record that says someone else would read as
+ * a fault of Home's.
+ */
+function waitingOnThePerson<T extends { items: { waiting_on: { kind: string; respondent_id: string | null }[] }[] }>(
+  goal: T,
+): T {
+  const items = goal.items.map((item) => ({
+    ...item,
+    waiting_on: item.waiting_on.map((w) => (w.kind === 'native_permission' ? { ...w, respondent_id: PERSON } : w)),
+  }))
+  return { ...goal, items }
 }
 
 /** Why an answer is refused, by `fx`; a conflict refuses only an answer to the first revision, and moves the board on. */
@@ -268,6 +288,27 @@ function decisionRoutes(pathname: string, method: string, init: RequestInit | un
   return null
 }
 
+const GUEST_NEED = 'guest:g1'
+const DOOR = /^\/api\/v1\/lobby\/[^/]+\/decision$/
+/** How many answers the door took, so `door=lost` can lose only the first reply. */
+let doorAnswers = 0
+
+/**
+ * «Let in» from the guest's card, by `fx`: `door=slow` takes 1.5 s, `door=refuse` refuses it, `door=lost` loses its
+ * first reply after letting the guest in; otherwise the guest is let in and the need goes. The answer is the room's
+ * own door's (fixture-api.ts), by the entry that waits there, so the room stops listing the guest too.
+ */
+async function answerDoor(init: RequestInit | undefined): Promise<Response> {
+  doorAnswers += 1
+  if (fx.has('door=slow')) await after(1500, init?.signal)
+  if (fx.has('door=refuse')) return json({ code: 'forbidden', message: 'Not permitted', retry: 'never' }, 403)
+  const answer = await inner(`/api/v1/lobby/${waitingAtTheDoor.id}/decision`, init)
+  seen.add(GUEST_NEED)
+  sessionStorage.setItem(SEEN_KEY, JSON.stringify([...seen]))
+  if (fx.has('door=lost') && doorAnswers === 1) throw new TypeError('Failed to fetch')
+  return answer
+}
+
 /** `reread-fail` has refused its one re-read. */
 let rereadFailed = false
 
@@ -287,10 +328,15 @@ async function readNeeds(signal?: AbortSignal | null): Promise<Response> {
   return json(onTheBoard(answerFor(flags, Date.now(), seen)))
 }
 
-/** The permission names the task that holds its wait on the board this page serves (work-data.ts, `work-1`). */
+/**
+ * The needs as the rest of this page holds their records. The permission names the task that holds its wait on the
+ * board this page serves (work-data.ts, `work-1`). In the guided demo the guest is the one who waits at the room's own
+ * door (report-data.ts), so the card and the door name one person.
+ */
 function onTheBoard<T extends { needs: Record<string, unknown>[] }>(answer: T): T {
   const needs = answer.needs.map((n) => {
     const ref = n['ref']
+    if (n['kind'] === 'guest' && demo) return { ...n, title: `${waitingAtTheDoor.displayName} is in the lobby` }
     if (n['kind'] !== 'permission' || typeof ref !== 'object' || ref === null) return n
     return { ...n, ref: { ...ref, within: 'work-1' } }
   })
@@ -337,7 +383,25 @@ function projectsRead(init: RequestInit | undefined, passOn: () => Promise<Respo
   if (fx.has('projects-fail')) {
     return Promise.resolve(json({ code: 'dependency_unavailable', message: 'Not now', retry: 'safe_read' }, 503))
   }
-  return fx.has('projects-late') ? after(3000, init?.signal).then(passOn) : null
+  if (fx.has('projects-late')) return after(3000, init?.signal).then(passOn)
+  return demo ? passOn().then(namedAsTheCards) : null
+}
+
+/**
+ * In the guided demo the project goes by one name: the app's fixture lists it as «Fixture project» while the needs
+ * name it as the demo does, so the way into its room and the cards about it read as two projects. Here the list takes
+ * the needs' name. Any other page keeps the list as the app's fixture gives it.
+ */
+async function namedAsTheCards(answer: Response): Promise<Response> {
+  if (!answer.ok) return answer
+  const body: unknown = await answer.clone().json()
+  if (typeof body !== 'object' || body === null) return answer
+  const listed: unknown = Reflect.get(body, 'projects')
+  if (!Array.isArray(listed)) return answer
+  const projects = listed.map((p: unknown) =>
+    typeof p === 'object' && p !== null && Reflect.get(p, 'projectId') === PROJECT ? { ...p, title: PROJECT_NAME } : p,
+  )
+  return json({ ...body, projects }, answer.status)
 }
 
 /** Approval and Build first (it reads the query), then the Studio loop; null for anything else. */
@@ -364,6 +428,7 @@ function serve(
   if (method === 'GET' && pathname === '/api/v1/projects') return projectsRead(init, passOn)
   if (method !== 'POST') return null
   if (pathname === '/api/v1/personal/turns') return takeMessage(init, new Headers(init?.headers))
+  if (DOOR.test(pathname)) return answerDoor(init)
   return seenMark(pathname, init)
 }
 

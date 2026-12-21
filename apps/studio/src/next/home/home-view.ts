@@ -59,6 +59,8 @@ export const EMPTY_LINE = needsLabel(0)
 export const LIST_VIEW = 'List view'
 /** Shown once the person has moved a card: their arrangement is given back for Sophia's. */
 export const SOPHIAS_ORDER = 'Back to Sophia’s order'
+/** Said to a screen reader once a card was moved by the keyboard: where it stands now. */
+export const movedWords = (to: number, of: number): string => `Moved to place ${String(to)} of ${String(of)}.`
 export const CARD_VIEW = 'Card view'
 export const NEW_MARK = 'new'
 export const LET_GO = 'Let it go'

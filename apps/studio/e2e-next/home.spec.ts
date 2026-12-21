@@ -52,15 +52,18 @@ test.describe('cards from the needs', () => {
         kind === 'reply'
           ? 'Read'
           : kind === 'guest'
-            ? 'Let in'
+            ? 'Open Fixture project'
             : kind === 'permission'
-              ? 'Allow or refuse'
+              ? 'Open in Tasks'
               : kind === 'mention'
                 ? 'Read'
                 : 'Decide'
-      // A reply is a pill card: it shows only its primary press (Mark seen), so Read is in its larger view.
+      // A card shows only its primary press (a reply's Mark seen, a guest's Let in): the press that opens the record
+      // is in its larger view.
       const pressed =
-        kind === 'reply' ? (await card.getByRole('button', { name: 'Open' }).click(), page.getByRole('dialog')) : card
+        kind === 'reply' || kind === 'guest'
+          ? (await card.getByRole('button', { name: 'Open' }).click(), page.getByRole('dialog'))
+          : card
       await pressed.getByRole('button', { name: press, exact: true }).click()
       await expect(page).toHaveURL(where)
       await expect(home(page)).toHaveCount(0)
@@ -74,6 +77,52 @@ test.describe('cards from the needs', () => {
     await expect(cards(page)).toHaveCount(4)
     expect((await listed(page)).seen).toEqual(['reply:t9'])
   })
+})
+
+test('Let in answers the door from the card: the guest is let in, the card goes, and Home stays', async ({
+  context,
+}) => {
+  const page = await open(context)
+  const card = cards(page).filter({ hasText: 'Marco Pereira' })
+  await card.getByRole('button', { name: 'Let in', exact: true }).click()
+  await expect(card).toHaveCount(0)
+  await expect(cards(page)).toHaveCount(4)
+  await expect(home(page)).toHaveCount(1)
+  const answers = (await listed(page)).requests.filter((r) => r.method === 'POST' && r.url.endsWith('/decision'))
+  expect(answers.map((r) => r.body)).toEqual(['{"decision":"admit"}'])
+})
+
+test('a refused Let in says so on the card, which stays with its press', async ({ context }) => {
+  const page = await open(context, 'door=refuse')
+  const card = cards(page).filter({ hasText: 'Marco Pereira' })
+  await card.getByRole('button', { name: 'Let in', exact: true }).click()
+  await expect(card.locator('.vs-result')).toHaveText('That was refused, so nothing changed.')
+  await expect(cards(page)).toHaveCount(5)
+})
+
+test('a permission’s larger view names its task and what was asked, and its press says where it goes', async ({
+  context,
+}) => {
+  const page = await open(context)
+  await cards(page).filter({ hasText: 'Claude Code asks' }).getByRole('button', { name: 'Open' }).click()
+  const view = page.getByRole('dialog')
+  await expect(view.locator('[data-permission]')).toContainText('Implement the PDF retry')
+  await expect(view.locator('[data-permission]')).toContainText('Run a shell command')
+  await expect(view.getByRole('button', { name: 'Open in Tasks', exact: true })).toBeVisible()
+})
+
+test('Alt and an arrow carry the card that has the focus to the next place, and say where it stands', async ({
+  context,
+}) => {
+  const page = await open(context)
+  const order = () => page.locator('.vs-slot').evaluateAll((slots) => slots.map((s) => s.getAttribute('data-slot')))
+  const before = await order()
+  await page.locator('.vs-slot [data-opener]').first().focus()
+  await page.keyboard.press('Alt+ArrowRight')
+  const after = await order()
+  expect(after.slice(0, 2)).toEqual([before[1], before[0]])
+  await expect(page.locator('[data-moved]')).toHaveText(`Moved to place 2 of ${String(before.length)}.`)
+  await expect(page.locator('.vs-slot [data-opener]').nth(1)).toBeFocused()
 })
 
 test.describe('waiting and refusing', () => {

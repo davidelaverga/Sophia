@@ -27,6 +27,7 @@ import { begin } from '../src/app/entry.ts'
 import '../src/app/theme.css'
 import { conversations, conversationMission, messagesOf } from './conversation-data.ts'
 import { attentionAnswer } from './attention-data.ts'
+import { personId } from './fake-people.ts'
 import { dropStream, installFixtureApi, MENTIONED_IN, publish, unexpected } from './fixture-api.ts'
 import { SOPHIAS_DESCRIPTION, TITLE } from './report-data.ts'
 import { SOURCE_REVIEW } from './source-review-data.ts'
@@ -240,12 +241,24 @@ if (pilot || sessionStorage.getItem(WORK_KEY) === 'lost') {
     // lands on that message. Every other page keeps the empty discussion its checks expect.
     messages:
       sessionStorage.getItem('fixture.next.demo') === '1'
-        ? [{ id: MENTIONED_IN, text: 'Can you check the door plan before Friday?', revision: 2 }]
+        ? [
+            {
+              id: MENTIONED_IN,
+              text: 'Can you check the door plan before Friday?',
+              revision: 2,
+              // The member Home's card names, five minutes back as the card says.
+              by: personId(1),
+              at: new Date(Date.now() - 5 * 60_000).toISOString(),
+            },
+          ]
         : [],
     goals: [goal],
     reportVersions: 1,
     reportTitle: TITLE,
-    waiting: false,
+    // The pilot's guided demo: the guest Home's card names still waits at the room's door, until let in there or here.
+    waiting:
+      sessionStorage.getItem('fixture.next.demo') === '1' &&
+      !(sessionStorage.getItem('fixture.next.seen') ?? '').includes('guest:g1'),
     description: SOPHIAS_DESCRIPTION,
     versionsFail: false,
     sourcesHeld: false,

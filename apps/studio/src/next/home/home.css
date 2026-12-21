@@ -723,6 +723,62 @@
   display: none;
 }
 
+/* A permission's record in its larger view (PermissionDetail.tsx): the task that waits, then what was asked, set as
+   the command it is. Labels are the quiet line; the words asked are the ones to read. */
+[data-next] .vn-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+}
+[data-next] .vn-detail[data-reading] {
+  min-height: 96px;
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-card-tile);
+  animation: vn-reading var(--vn-motion-duration-orb-speak) var(--vn-motion-easing-settle) infinite alternate;
+}
+@keyframes vn-reading {
+  to {
+    opacity: 0.45;
+  }
+}
+[data-next] .vn-detail > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+[data-next] .vn-detail dt {
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vn-detail dd {
+  margin: 0;
+  color: var(--vn-color-ink-primary);
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+  overflow-wrap: anywhere;
+}
+[data-next] .vn-detail .vn-asked {
+  padding: 10px 12px;
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-card-tile);
+  /* The Studio's own mono: a command is data, and data speaks in mono there too. */
+  font-family: var(--mono);
+  font-size: var(--vn-type-meta-size);
+  line-height: 1.5;
+}
+[data-next] .vn-detail .vn-who {
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next] .vn-detail[data-reading] {
+    animation: none;
+  }
+}
+
 /* The journey from a card to the page it opens (travel.ts). The card and that page share one name, and the browser
    draws the way between them as one surface that grows: the card's own face, with the card's corners, from where the
    card stood to where the page stands, in the focus time on the one curve. Nothing is scaled on the way (a card's

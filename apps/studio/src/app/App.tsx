@@ -25,6 +25,7 @@ import { useOpening } from './useOpening.ts'
 import { useProjectRoute } from './useProjectRoute.ts'
 import { LoadFailed } from './LoadFailed.tsx'
 import { NewVersion } from './NewVersion.tsx'
+import { NEXT } from './next.ts'
 import { loadSignedIn, warmSignedIn } from './signed-in-load.ts'
 
 // Invitation links are a separate door: their page loads only when someone opens one.
@@ -32,6 +33,14 @@ const JoinFlow = lazy(() => import('../features/access/JoinFlow.tsx').then((m) =
 const BuildReview =
   import.meta.env.VITE_SOPHIA_MANAGED_EXPLORE === '1'
     ? lazy(() => import('../features/explore/BuildReview.tsx').then((m) => ({ default: m.BuildReview })))
+    : null
+// The Violet pilot's look for the pages before and beside the signed-in app (sign-in, an invitation, the terms, a load
+// that failed): with the pilot on, a person came in through a dark door to a light Home. Its own small chunk, asked for
+// only where the build makes the pilot available and this browser keeps it on (app/next.ts); it draws nothing. A look
+// that cannot be fetched is no look.
+const PilotLook =
+  import.meta.env.VITE_SOPHIA_NEXT === '1'
+    ? lazy(() => import('../next/room-look/RoomLook.tsx').catch(() => ({ default: () => null })))
     : null
 // The signed-in Studio is its own chunk (docs/plans/signed-in-later.md): a sign-in page never downloads it.
 const Studio = lazy(() => loadSignedIn().then((m) => ({ default: m.Studio })))
@@ -348,6 +357,11 @@ function AppBody() {
 export function App() {
   return (
     <>
+      {PilotLook && NEXT && (
+        <Suspense fallback={null}>
+          <PilotLook />
+        </Suspense>
+      )}
       <AppBody />
       <NewVersion signal={newVersion} />
     </>

@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { NeedAt } from '../../api/needs.ts'
+import { decideLobbyEntry } from '../../api/access.ts'
 import { listNeeds, markNeedSeen } from '../../api/needs.ts'
 import { listProjects } from '../../api/personal.ts'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -278,6 +279,10 @@ function Open(props: NextHomeMountProps) {
     [onGo, openAt],
   )
   const markSeen = useCallback((id: string) => markNeedSeen(token, id), [token])
+  const letIn = useCallback(
+    (entryId: string) => decideLobbyEntry(token, entryId, 'admit').then(() => undefined),
+    [token],
+  )
   const decisions = useDecisions(identity)
   const top = (
     <>
@@ -309,6 +314,7 @@ function Open(props: NextHomeMountProps) {
       source="live"
       navigate={navigate}
       markSeen={markSeen}
+      letIn={letIn}
       onRetry={again}
       onStopWaiting={reading.stop}
       onSignIn={onSignIn}

@@ -3,16 +3,18 @@
 // composer are the mount's (NextHomeMount.tsx): `top` and `footer` are their places.
 import type { ProjectSummary } from '@sophia/contracts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { useSlow } from '../../app/useSlow.ts'
 import { SophiaLight } from '../../features/light/SophiaLight.tsx'
 import { GONE_MS } from '../surface/leave.ts'
 import { SurfaceHost } from '../surface/SurfaceHost.tsx'
 import { specsFor } from './build-spec.ts'
-import { cardAfter } from './card-keys.ts'
+import { cardAfter, movesCard } from './card-keys.ts'
 import type { Candidate } from './candidates.ts'
 import { DecisionChoices } from './DecisionChoices.tsx'
 import type { DecisionDeps } from './DecisionChoices.tsx'
+import { PermissionDetail } from './PermissionDetail.tsx'
 import { keepLetGo, letGoKey, phase, readLetGo, storeIn } from './expired.ts'
 import type { LetGoStore } from './expired.ts'
 import { HomeNotice } from './HomeNotice.tsx'
@@ -29,6 +31,7 @@ import {
   HOME_LABEL,
   HOME_NAME,
   LIST_VIEW,
+  movedWords,
   SOPHIAS_ORDER,
   CARD_VIEW,
   NO_PROBLEMS,
@@ -45,7 +48,7 @@ import { handlersFor } from './handlers.ts'
 import type { Destination } from './handlers.ts'
 import type { ReadState } from './needs-read.ts'
 import { useArrange } from './use-arrange.ts'
-import { useCardDrag } from './use-card-drag.ts'
+import { settle, useCardDrag } from './use-card-drag.ts'
 import { useDesk } from './use-desk.ts'
 import { useCarousel } from './use-carousel.ts'
 import { useHeld } from './use-held.ts'
@@ -77,6 +80,8 @@ export interface NextHomeProps {
   navigate: (destination: Destination, from?: string) => void
   /** `markNeedSeen` with the person's token applied. */
   markSeen: (needId: string) => Promise<void>
+  /** The door's «Let in» with the person's token applied, by lobby entry. Without it, the press goes to the room. */
+  letIn?: (entryId: string) => Promise<void>
   onRetry: () => void
   onStopWaiting: () => void
   onSignIn: () => void
@@ -139,16 +144,10 @@ function useHome(props: NextHomeProps, needs: Needs, now: number) {
   )
   if (advanced.track !== track) setTrack(advanced.track)
   const view = advanced.view
-  const { navigate, markSeen } = props
+  const { navigate, markSeen, letIn } = props
   const handlers = useMemo(
-    () =>
-      handlersFor({
-        needs: () => needs,
-        navigate,
-        markSeen,
-        onSeen: leave,
-      }),
-    [needs, navigate, markSeen, leave],
+    () => handlersFor({ needs: () => needs, navigate, markSeen, onSeen: leave, ...(letIn ? { letIn } : {}) }),
+    [needs, navigate, markSeen, leave, letIn],
   )
   const onLetGo = useCallback((id: string) => setLetGo(keepLetGo(store, id)), [store])
   // Sophia's order, then the person's own: a card they dragged onto another stands where they put it (desk.ts), and
@@ -163,17 +162,42 @@ function useHome(props: NextHomeProps, needs: Needs, now: number) {
   return { view, handlers, letGo, onLetGo, front, specs, leave, desk }
 }
 
-/** The arrow keys walk the cards from one opener to the next (card-keys.ts); a card whose larger view is open is not one. */
-function onCardKeys(e: KeyboardEvent<HTMLDivElement>) {
-  const openers = [...e.currentTarget.querySelectorAll<HTMLElement>('.vs-stays:not([inert]) [data-opener]')]
-  const at = openers.findIndex((opener) => opener === document.activeElement)
-  const to = cardAfter(e.key, at, openers.length)
-  if (to === null) return
-  e.preventDefault()
-  openers[to]?.focus()
-}
-
 type Swap = (a: string, b: string) => void
+
+const OPENERS = '.vs-stays:not([inert]) [data-opener]'
+
+/**
+ * The arrow keys walk the cards from one opener to the next (card-keys.ts); a card whose larger view is open is not
+ * one. With Alt, the card that has the focus is carried there instead: it changes places with the card that stood
+ * there, keeps the focus, and its new place is said. `said` is that word, for the field's status.
+ */
+function useCardKeys(onSwap: Swap) {
+  const [said, setSaid] = useState('')
+  const onKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLDivElement>) => {
+      const field = e.currentTarget
+      const openers = [...field.querySelectorAll<HTMLElement>(OPENERS)]
+      const at = openers.findIndex((opener) => opener === document.activeElement)
+      const to = cardAfter(e.key, at, openers.length)
+      if (to === null) return
+      e.preventDefault()
+      const [mine, other] = [openers[at]?.dataset['opener'], openers[to]?.dataset['opener']]
+      if (!movesCard(e) || mine === undefined || other === undefined) {
+        openers[to]?.focus()
+        return
+      }
+      settle(field)
+      flushSync(() => {
+        onSwap(mine, other)
+      })
+      // The card moved in the document: the focus goes with it, to the place it now holds.
+      ;[...field.querySelectorAll<HTMLElement>(OPENERS)].find((opener) => opener.dataset['opener'] === mine)?.focus()
+      setSaid(movedWords(to + 1, openers.length))
+    },
+    [onSwap],
+  )
+  return { said, onKeyDown }
+}
 
 /** The way back from the person's own arrangement of the cards: there only once they have moved one. */
 function OwnOrder({ arranged, onReset }: { arranged: boolean; onReset: () => void }) {
@@ -191,6 +215,7 @@ function OwnOrder({ arranged, onReset }: { arranged: boolean; onReset: () => voi
 function Field({ children, onFront, onSwap }: { children: ReactNode; onFront: (place: number) => void; onSwap: Swap }) {
   const field = useArrange<HTMLDivElement>()
   useCardDrag(field, onSwap)
+  const keys = useCardKeys(onSwap)
   const row = useCarousel(field)
   const { front } = row
   useEffect(() => {
@@ -198,8 +223,11 @@ function Field({ children, onFront, onSwap }: { children: ReactNode; onFront: (p
   }, [front, onFront])
   return (
     // The keys are the cards' own (their openers are the buttons); the field only hears them on their way up.
-    <div ref={field} className="vh-field" data-field onKeyDown={onCardKeys}>
+    <div ref={field} className="vh-field" data-field onKeyDown={keys.onKeyDown}>
       {children}
+      <p className="vh-live" role="status" aria-live="polite" data-moved>
+        {keys.said}
+      </p>
       {row.count > 1 && (
         <p className="vh-dots" aria-hidden data-dots>
           {Array.from({ length: row.count }, (_, place) => (
@@ -257,13 +285,19 @@ function Notes({ view, tally }: { view: HomeView; tally: ProblemTally }) {
   )
 }
 
-/** A decision's own choices for its card's larger view (DecisionChoices.tsx); once recorded, the card goes. */
+/**
+ * What a card's larger view holds beyond the card, from its record on the board: a decision's own choices
+ * (DecisionChoices.tsx; once recorded, the card goes), and a permission's task and what was asked (PermissionDetail.tsx).
+ */
 function useMore(decisions: DecisionDeps | undefined, now: number, leave: (id: string) => void) {
   return useCallback(
-    (candidate: Candidate) =>
-      candidate.kind === 'decision' && decisions ? (
-        <DecisionChoices candidate={candidate} deps={decisions} now={now} onRecorded={leave} />
-      ) : null,
+    (candidate: Candidate) => {
+      if (!decisions) return null
+      if (candidate.kind === 'decision') {
+        return <DecisionChoices candidate={candidate} deps={decisions} now={now} onRecorded={leave} />
+      }
+      return candidate.kind === 'permission' ? <PermissionDetail candidate={candidate} deps={decisions} /> : null
+    },
     [decisions, now, leave],
   )
 }

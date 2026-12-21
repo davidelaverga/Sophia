@@ -48,6 +48,8 @@ export const membership: Membership = { actorId: ME, role: 'admin' }
 export interface Said {
   text: string
   me?: boolean
+  /** Who wrote it, by actor id, when it is a member the page names; absent, the viewer (`me`) or the other voice. */
+  by?: string
   /** Its entry id, kept as written (a message written on the page); absent, by its place in the discussion. */
   id?: string
   /** The entry it answers (A20's reply), by id, with who wrote that and its first words, recorded with the reply. */
@@ -79,7 +81,10 @@ export const idOf = (message: string | Said, n: number) =>
   typeof message !== 'string' && message.id ? message.id : entryIdOf(n)
 
 /** Who wrote a message: the viewer's own, or another member's. */
-export const authorOf = (message: string | Said) => (typeof message === 'string' || !message.me ? OTHER : ME)
+export const authorOf = (message: string | Said) => {
+  if (typeof message === 'string') return OTHER
+  return message.by ?? (message.me ? ME : OTHER)
+}
 
 export const said = (message: string | Said, n: number): DiscussionEntry => ({
   id: idOf(message, n),

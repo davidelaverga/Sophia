@@ -41,12 +41,33 @@ describe('the sentence of each kind', () => {
     assert.ok(long && text(long.sentence).length <= SENTENCE_MAX)
   })
 
-  it('says the same action words as today’s Home', () => {
+  it('says the same action words as today’s Home, where the press does what today’s does', () => {
     const labels = Object.fromEntries(built().map((c) => [c.kind, c.actions.map((a) => a.label)]))
     assert.deepEqual(labels['decision'], ['Decide'])
-    assert.deepEqual(labels['permission'], ['Allow or refuse'])
-    assert.deepEqual(labels['guest'], ['Let in'])
     assert.deepEqual(labels['reply'], ['Read', 'Mark seen'])
+  })
+
+  it('says what the press does where it is not today’s: a permission opens its task, a guest is let in here', () => {
+    const actions = Object.fromEntries(built().map((c) => [c.kind, c.actions]))
+    // A permission is answered in its tool; the Studio shows it on its task, so no «Allow or refuse» is offered.
+    assert.deepEqual(actions['permission'], [{ name: 'openRecord', label: 'Open in Tasks', primary: true }])
+    assert.deepEqual(actions['guest'], [
+      { name: 'openRecord', label: 'Open Finch', primary: false },
+      { name: 'letIn', label: 'Let in', primary: true },
+    ])
+    const untitled = toCandidates(
+      [need({ id: 'guest:g2', kind: 'guest', title: 'A guest', projectTitle: '  ' })],
+      [project()],
+      NOW,
+      'simulated',
+    )
+    assert.deepEqual(
+      untitled.candidates[0]?.actions.map((a) => a.label),
+      ['Open', 'Let in'],
+    )
+    const long = need({ id: 'guest:g3', kind: 'guest', title: 'A guest', projectTitle: 'x'.repeat(90) })
+    const cut = toCandidates([long], [project()], NOW, 'simulated').candidates[0]?.actions[0]?.label ?? ''
+    assert.ok(cut.length <= 40 && cut.endsWith('…'), cut)
   })
 
   it('says the deadline in today’s words, and a guest’s wait', () => {

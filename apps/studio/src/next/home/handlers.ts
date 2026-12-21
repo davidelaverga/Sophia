@@ -28,6 +28,11 @@ export interface HomeDeps {
   markSeen: (needId: string) => Promise<void>
   /** Called once the service has said the reply is seen, so it leaves Home. */
   onSeen: (candidateId: string) => void
+  /**
+   * The door's own answer, «Let in», with the token applied (`decideLobbyEntry … 'admit'`), by the lobby entry. Without
+   * it the press goes to the room, where the door is.
+   */
+  letIn?: (entryId: string) => Promise<void>
 }
 
 export const NOT_ON_HOME = 'This is not available on Home yet, so nothing was done.'
@@ -36,6 +41,8 @@ export const SEEN_WORDS = 'Marked as seen.'
 export const SEEN_REFUSED = 'That was refused, so nothing changed.'
 export const NO_RECORD = 'This is no longer waiting, so nothing was done.'
 export const NOT_A_REPLY = 'Only a reply can be marked as seen.'
+export const LET_IN_WORDS = 'Let in.'
+export const NOT_AT_THE_DOOR = 'No one is waiting at this door any more, so nothing was done.'
 
 const personalAt = (turnId: string | null): Destination => ({
   kind: 'personal',
@@ -78,6 +85,34 @@ function seenOnOpening(deps: HomeDeps, candidate: Candidate): void {
   )
 }
 
+/**
+ * How a write that failed reads on its pill. The press again is offered where it can change the answer: an outcome
+ * nobody knows (a reply that never came may have landed), or a refusal the service says may be asked again. A refusal
+ * that would be the same again offers nothing.
+ */
+function failed(error: unknown): ActionResult {
+  if (replyLost(error) || !(error instanceof ApiError)) return { ok: false, words: UNKNOWN_OUTCOME, again: true }
+  return { ok: false, words: SEEN_REFUSED, again: ASK_AGAIN.has(error.retry) }
+}
+
+/**
+ * «Let in», where the card stands: the guest's own lobby entry is answered, as the room's door answers it (one press,
+ * no asking first; LobbyPanel). Letting in someone already let in changes nothing, so the press again is safe. The
+ * card goes once the service has said so.
+ */
+async function letInGuest(deps: HomeDeps, candidate: Candidate, letIn: (entryId: string) => Promise<void>) {
+  const need = deps.needs().find((n) => n.id === candidate.ref.recordId)
+  if (!need) return refuse(NO_RECORD)
+  if (need.kind !== 'guest' || need.ref.kind !== 'lobby_entry') return refuse(NOT_AT_THE_DOOR)
+  try {
+    await letIn(need.ref.id)
+  } catch (error: unknown) {
+    return failed(error)
+  }
+  deps.onSeen(candidate.id)
+  return { ok: true, words: LET_IN_WORDS, leaves: true } satisfies ActionResult
+}
+
 export function handlersFor(deps: HomeDeps): ActionHandlers<Candidate> {
   const openRecord = (_input: unknown, candidate: Candidate): Promise<ActionResult> => {
     const destination = destinationOf(candidate, deps.needs())
@@ -95,19 +130,19 @@ export function handlersFor(deps: HomeDeps): ActionHandlers<Candidate> {
     } catch (error: unknown) {
       // markNeedSeen sends no Idempotency-Key: the mark is the same whenever it is made (a 204, twice is once), so the
       // press again is the retry, for the same need id. A reply that never came may have landed: say so.
-      // The pill offers the press again where it can change the answer: an outcome nobody knows, or a refusal the
-      // service says may be asked again. A refusal that would be the same again offers nothing.
-      if (replyLost(error) || !(error instanceof ApiError)) return { ok: false, words: UNKNOWN_OUTCOME, again: true }
-      return { ok: false, words: SEEN_REFUSED, again: ASK_AGAIN.has(error.retry) }
+      return failed(error)
     }
     deps.onSeen(candidate.id)
     return { ok: true, words: SEEN_WORDS, leaves: true }
   }
   const unserved = (): Promise<ActionResult> => Promise.resolve(refuse(NOT_ON_HOME))
   const refused: ActionName[] = ['joinRoom', 'approveVersion', 'sendToBuild', 'pinComment', 'tryAgain']
+  const { letIn } = deps
   return {
     openRecord,
     markSeen,
+    // With no door to answer from here, the press goes to the room, where the door is.
+    letIn: (input, candidate) => (letIn ? letInGuest(deps, candidate, letIn) : openRecord(input, candidate)),
     ...Object.fromEntries(refused.map((name) => [name, unserved])),
   }
 }

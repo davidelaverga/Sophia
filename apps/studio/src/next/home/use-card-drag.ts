@@ -2,7 +2,8 @@
 // it (desk.ts). Every step is shown. Under way: the card leaves the desk and follows the pointer, and the card it is
 // over makes room. Done: the two glide into each other's place (use-arrange.ts). Let go over nothing, or Escape: the
 // card comes back to where it stood. A press that does not travel is still a press: the card opens as before. Only on
-// the desk-wide field and with a fine pointer; on a phone the cards are a row the finger scrolls.
+// the desk-wide field and with a fine pointer; on a phone the cards are a row the finger scrolls. The keyboard moves a
+// card too, at any width (NextHome.tsx: Alt and an arrow), and settles the cards the same way first (`settle`).
 import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import { flushSync } from 'react-dom'
@@ -71,6 +72,11 @@ function offer(field: HTMLElement, id: string | null) {
   }
 }
 
+/** Once a card has been on the desk its entrance is over: moved in the document, it must not come in again. */
+export function settle(field: HTMLElement): void {
+  for (const card of field.querySelectorAll(CARD)) card.setAttribute('data-settled', '')
+}
+
 function follow(drag: Drag, field: HTMLElement, e: PointerEvent) {
   drag.dx = e.clientX - drag.x
   drag.dy = e.clientY - drag.y
@@ -79,8 +85,7 @@ function follow(drag: Drag, field: HTMLElement, e: PointerEvent) {
     drag.on = true
     drag.card.setAttribute('data-dragging', '')
     field.setAttribute('data-arranging', '')
-    // Once a card has been on the desk its entrance is over: moved in the document, it must not come in again.
-    for (const card of field.querySelectorAll(CARD)) card.setAttribute('data-settled', '')
+    settle(field)
   }
   drag.card.style.setProperty('transform', `translate(${String(drag.dx)}px, ${String(drag.dy)}px)`)
   const over = dropOn(boxesOf(field), drag.id, e.clientX, e.clientY)
