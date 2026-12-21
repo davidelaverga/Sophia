@@ -9,6 +9,7 @@ import {
   MOST,
   offersPersonal,
   offersTryAgain,
+  outShown,
   overBy,
   showsOut,
   SCOPE_LINE,
@@ -55,6 +56,22 @@ describe('the composer’s words', () => {
 
 const ready = (text: string, phase: Phase = IDLE, epoch: number | null = 3) =>
   canSend({ epoch: epoch ?? undefined, text, phase })
+
+describe('the words that went out', () => {
+  const out = { text: 'What is still open?', epoch: 3 }
+
+  it('are shown while they go and once received, in the epoch they were written in', () => {
+    assert.equal(outShown(out, { kind: 'sending' }, 3), 'What is still open?')
+    assert.equal(outShown(out, { kind: 'sent' }, 3), 'What is still open?')
+    assert.equal(outShown(null, { kind: 'sent' }, 3), null)
+    assert.equal(outShown(out, IDLE, 3), null)
+  })
+
+  it('are not shown once the personal space was erased: a later epoch hides them, sent or still going', () => {
+    assert.equal(outShown(out, { kind: 'sent' }, 4), null)
+    assert.equal(outShown(out, { kind: 'sending' }, 4), null)
+  })
+})
 
 describe('when Send can go', () => {
   it('needs words, not only spaces', () => {

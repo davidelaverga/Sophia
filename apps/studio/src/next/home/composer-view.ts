@@ -52,6 +52,20 @@ export const offersTryAgain = (phase: Phase): boolean => phase.kind === 'failed'
 /** The words that went out stay in sight while they go and once they are received; typing again lets them go. */
 export const showsOut = (phase: Phase): boolean => phase.kind === 'sending' || phase.kind === 'sent'
 
+/** The words that went out, and the epoch of the personal space they were written in. */
+export interface Out {
+  readonly text: string
+  readonly epoch: number
+}
+
+/**
+ * What the row over the field shows: the words that went out, while they go and once received, in the epoch they were
+ * written in. A later epoch is an erasure (here or on another device): what was erased is not shown again, whatever
+ * the send came to (Codex P2 on #665).
+ */
+export const outShown = (out: Out | null, phase: Phase, epoch: number): string | null =>
+  out !== null && out.epoch === epoch && showsOut(phase) ? out.text : null
+
 /** A sent message offers the way to her answer. */
 export const offersPersonal = (phase: Phase): boolean => phase.kind === 'sent'
 
