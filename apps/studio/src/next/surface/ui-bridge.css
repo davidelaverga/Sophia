@@ -10,8 +10,11 @@
   --text-3: var(--vn-color-ink-secondary);
   --text-4: var(--vn-color-ink-secondary);
   --line: var(--vn-color-card-tile);
-  --line-2: var(--vn-color-ink-secondary);
-  --line-3: var(--vn-color-ink-secondary);
+  /* The edge of an outlined control: the secondary ink let through at 65 %, a violet grey that still stands 3:1 from a
+     card's face. At full strength every pill wore a near-black line, and a row of them read as wire, not as presses. */
+  --vs-edge: color-mix(in srgb, var(--vn-color-ink-secondary) 65%, transparent);
+  --line-2: var(--vs-edge);
+  --line-3: var(--vs-edge);
   --void: var(--vn-color-ink-on-ink);
   --plane: var(--vn-color-card-surface);
   --plane-2: var(--vn-color-card-surface);
