@@ -2,6 +2,7 @@
 import { EVIDENCE_MEANING, EVIDENCE_WORDS } from './card-view.ts'
 import type { Evidence } from './card-view.ts'
 import { SENDING_WORDS } from './pill-view.ts'
+import { Tick } from './Tick.tsx'
 import { isLeaving } from '../press-state.ts'
 import type { PressState } from '../press-state.ts'
 
@@ -24,6 +25,7 @@ export function Result({ state }: { state: PressState }) {
       data-phase={state.phase}
       data-leaves={isLeaving(state) || undefined}
     >
+      {state.phase === 'done' && <Tick />}
       {resultWords(state)}
     </p>
   )

@@ -19,6 +19,7 @@ import {
   listOf,
   countWords,
   EMPTY_LINE,
+  EMPTY_TEACH,
   droppedWords,
   goneWords,
   SOURCE_NOTE,
@@ -42,6 +43,8 @@ import type { ReadState } from './needs-read.ts'
 import { useArrange } from './use-arrange.ts'
 import { useCarousel } from './use-carousel.ts'
 import { useHeld } from './use-held.ts'
+import { keepPlace } from './place.ts'
+import { usePlace } from './use-place.ts'
 import { WaitingList } from './WaitingList.tsx'
 import { toCandidates } from './to-candidates.ts'
 import type { Source } from './to-candidates.ts'
@@ -59,6 +62,8 @@ export interface NextHomeProps {
   /** A re-read is out now, behind the cards; and the press that starts one. */
   rereading?: boolean
   onReread?: () => void
+  /** Home reads what needs the person here (the gate today's Home has): an empty Home then says what will stand on it. */
+  teaches?: boolean
   projects: readonly ProjectSummary[]
   source: Source
   navigate: (destination: Destination) => void
@@ -157,9 +162,13 @@ function onCardKeys(e: KeyboardEvent<HTMLDivElement>) {
 }
 
 /** The field of cards. It owns the arranged element, so the arrangement starts and stops with it (a list view, an empty Home). */
-function Field({ children }: { children: ReactNode }) {
+function Field({ children, onFront }: { children: ReactNode; onFront: (place: number) => void }) {
   const field = useArrange<HTMLDivElement>()
   const row = useCarousel(field)
+  const { front } = row
+  useEffect(() => {
+    if (front >= 0) onFront(front)
+  }, [front, onFront])
   return (
     // The keys are the cards' own (their openers are the buttons); the field only hears them on their way up.
     <div ref={field} className="vh-field" data-field onKeyDown={onCardKeys}>
@@ -228,8 +237,15 @@ function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now:
   const empty = front.length === 0 && view.waiting.length === 0
   const fresh = useMemo(() => new Set(view.fresh), [view.fresh])
   const moved = useMoved(front, view.waiting)
-  const { held, hold, undo } = useHeld(onLetGo)
-  const rows = { handlers, letGo, now, onLetGo: hold, held, onUndo: undo, fresh }
+  const { held, going, hold, undo } = useHeld(onLetGo)
+  const rows = { handlers, letGo, now, onLetGo: hold, held, going, onUndo: undo, fresh }
+  const { account } = props
+  const place = usePlace(account)
+  const onFront = useCallback(
+    (at: number) => keepPlace(account, { front: at > 0 ? (front[at]?.id ?? null) : null }),
+    [account, front],
+  )
+  const onToggle = useCallback((open: boolean) => keepPlace(account, { waitingOpen: open }), [account])
   return (
     <>
       <button type="button" className="vh-toggle" aria-pressed={plain} onClick={() => setPlain((on) => !on)}>
@@ -249,13 +265,20 @@ function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now:
         onReread={props.onReread ?? props.onRetry}
       />
       {empty && <p className="vh-quiet">{EMPTY_LINE}</p>}
+      {empty && props.teaches === true && <p className="vh-teach">{EMPTY_TEACH}</p>}
       {!empty && plain && <WaitingList label={HOME_LABEL} candidates={listOf(view)} {...rows} open />}
       {!empty && !plain && (
         <>
-          <Field>
+          <Field onFront={onFront}>
             <SurfaceHost specs={specs} candidates={front} handlers={handlers} onProblem={onProblem} fresh={fresh} />
           </Field>
-          <WaitingList label={WAITING_LABEL} candidates={view.waiting} {...rows} />
+          <WaitingList
+            label={WAITING_LABEL}
+            candidates={view.waiting}
+            {...rows}
+            startOpen={place.waitingOpen}
+            onToggle={onToggle}
+          />
         </>
       )}
       <Notes view={view} tally={tally} />

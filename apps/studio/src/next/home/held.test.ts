@@ -5,12 +5,17 @@ import { heldFor } from './held.ts'
 function setup() {
   const kept: string[] = []
   const seen: (readonly string[])[] = []
+  const going: (readonly string[])[] = []
   let timers: { at: number; fn: () => void; off: boolean }[] = []
   let now = 0
   const held = heldFor({
     keep: (id) => void kept.push(id),
-    onChange: (ids) => void seen.push(ids),
+    onChange: (ids, folding) => {
+      seen.push(ids)
+      going.push(folding)
+    },
     holdMs: 6000,
+    foldMs: 260,
     later: (fn, ms) => {
       const timer = { at: now + ms, fn, off: false }
       timers.push(timer)
@@ -20,13 +25,19 @@ function setup() {
       timer.off = true
     },
   })
+  /** Time moves on, firing each wait as it comes due, in order: one started by another fires in the same stretch. */
   const wait = (ms: number) => {
-    now += ms
-    const due = timers.filter((t) => t.at <= now && !t.off)
-    timers = timers.filter((t) => t.at > now)
-    for (const t of due) t.fn()
+    const until = now + ms
+    for (;;) {
+      const next = timers.filter((t) => t.at <= until && !t.off).toSorted((a, b) => a.at - b.at)[0]
+      if (!next) break
+      now = next.at
+      timers = timers.filter((t) => t !== next)
+      next.fn()
+    }
+    now = until
   }
-  return { held, kept, seen, wait, last: () => seen.at(-1) ?? [] }
+  return { held, kept, seen, wait, last: () => seen.at(-1) ?? [], folding: () => going.at(-1) ?? [] }
 }
 
 describe('what is held before it is kept', () => {
@@ -37,8 +48,10 @@ describe('what is held before it is kept', () => {
     wait(5999)
     assert.deepEqual(kept, [])
     wait(1)
+    assert.deepEqual(kept, [], 'the hold is over: it folds away first')
+    assert.deepEqual(last(), [], 'no way back is offered once it folds')
+    wait(260)
     assert.deepEqual(kept, ['a'])
-    assert.deepEqual(last(), [])
     wait(60_000)
     assert.deepEqual(kept, ['a'])
   })
@@ -61,7 +74,7 @@ describe('what is held before it is kept', () => {
     held.hold('a')
     wait(3000)
     assert.deepEqual(kept, [], 'three seconds into the second hold')
-    wait(3000)
+    wait(3260)
     assert.deepEqual(kept, ['a'])
   })
 
@@ -70,9 +83,9 @@ describe('what is held before it is kept', () => {
     held.hold('a')
     wait(3000)
     held.hold('a')
-    wait(3000)
+    wait(3260)
     assert.deepEqual(kept, ['a'])
-    wait(3000)
+    wait(6000)
     assert.deepEqual(kept, ['a'])
   })
 
@@ -90,12 +103,39 @@ describe('what is held before it is kept', () => {
     assert.deepEqual(kept, ['a', 'c'], 'kept once: the wait that was running keeps nothing again')
   })
 
+  it('folds away for a moment once its hold is over, with no way back, and is kept at the end of it', () => {
+    const { held, kept, wait, last, folding } = setup()
+    held.hold('a')
+    wait(6000)
+    assert.deepEqual(folding(), ['a'])
+    assert.deepEqual(last(), [])
+    held.undo('a')
+    held.hold('a')
+    wait(259)
+    assert.deepEqual(kept, [], 'still folding: an Undo or a second press changes nothing now')
+    wait(1)
+    assert.deepEqual(kept, ['a'])
+    assert.deepEqual(folding(), [])
+    wait(60_000)
+    assert.deepEqual(kept, ['a'], 'the press made while it folded started nothing')
+  })
+
+  it('leaving while one folds keeps it at once, once', () => {
+    const { held, kept, wait } = setup()
+    held.hold('a')
+    wait(6100)
+    held.flush()
+    assert.deepEqual(kept, ['a'])
+    wait(60_000)
+    assert.deepEqual(kept, ['a'])
+  })
+
   it('holds each on its own time', () => {
     const { held, kept, wait, last } = setup()
     held.hold('a')
     wait(4000)
     held.hold('b')
-    wait(2000)
+    wait(2260)
     assert.deepEqual(kept, ['a'])
     assert.deepEqual(last(), ['b'])
     wait(4000)

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from 'react'
 import type { RefObject } from 'react'
 import { useShortcuts } from '../../app/shortcuts.ts'
 import { Icon } from '@sophia/ui'
+import { Tick } from '../surface/components/Tick.tsx'
 import {
   canSend,
   FIELD_NAME,
@@ -72,6 +73,7 @@ function Status({ id, phase, over, ready, onSend, onOpenPersonal }: StatusProps)
     <div id={id} className="vc-status" role="status" aria-live="polite">
       {words && (
         <p className="vc-said" data-phase={phase.kind}>
+          {phase.kind === 'sent' && <Tick />}
           {words}
         </p>
       )}
@@ -166,6 +168,7 @@ export function Composer({ account, name, token, epoch, onOpenPersonal, onWords 
         {out !== null && (
           <p className="vc-out" data-out={phase.kind}>
             <span className="vc-out-words">{out}</span>
+            {phase.kind === 'sent' && <Tick />}
           </p>
         )}
       </div>

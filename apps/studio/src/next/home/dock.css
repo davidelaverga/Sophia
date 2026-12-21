@@ -286,15 +286,9 @@
   border-radius: var(--vn-radius-pill);
   animation: vs-turn var(--vn-motion-duration-orb-speak) linear infinite;
 }
+/* Received: the row's mark is the drawn tick (Tick.tsx), in place of the arc. */
 [data-next] .vc-out[data-out='sent']::after {
-  width: 6px;
-  height: 10px;
-  margin: -3px 3px 0;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  border-radius: 0;
-  rotate: 45deg;
-  animation: none;
+  content: none;
 }
 /* How the send went, with its mark before the words: the turning arc while it goes, a tick once received, a stop when
    it was not. The same marks a card's press has (surface.css). */
@@ -322,12 +316,7 @@
   color: var(--vn-color-state-ok);
 }
 [data-next] .vc-said[data-phase='sent']::before {
-  width: 7px;
-  height: 11px;
-  margin: -3px 3px 0;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  rotate: 45deg;
+  content: none;
 }
 [data-next] .vc-said[data-phase='failed']::before {
   width: 12px;
