@@ -13,6 +13,7 @@
 //   (and `demo=1`, its own query: signs in as the fixture's person and turns the pilot on, to look at it by hand, with
 //   a guide above the app that walks its scenes: fixtures/next-tour.ts; `scene=3` opens the third)
 //   decide=slow / lost / expired / conflict / denied   how the first card's decision takes its answer (default: recorded)
+//     (conflict: the first answer is refused and the board then serves the decision's second revision, a longer question)
 //   decide=none   the board carries no decision, as the app's own fixture has it
 //   reread-fail the first needs re-read (10 s or more after opening) is refused (503) after 1.2 s; later ones answer after 1.2 s
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
@@ -169,12 +170,12 @@ const DECISION_NEED = 'decision:d1'
 /** The decision the first card is about, on the project's board, for the page's own person to decide. */
 const decisionD1 = () => ({
   decision_id: 'd1',
-  revision: 1,
+  revision: revised ? 2 : 1,
   work_id: 'work-retry',
   plan_id: 'plan-retry',
   plan_revision: 1,
   candidate_version_ref: null,
-  question: 'Ship the retry with the hotfix?',
+  question: revised ? REVISED_QUESTION : 'Ship the retry with the hotfix?',
   decider_id: '00000000-0000-4000-8000-00000000a0a1',
   choices: [
     { key: 'ship', label: 'Ship it with the hotfix' },
@@ -187,6 +188,9 @@ const decisionD1 = () => ({
   plan_reaction: decided ? 'pending' : 'not_needed',
 })
 let decided: string | null = null
+/** `decide=conflict`: the decision moved to its second revision while the person was choosing on the first. */
+let revised = false
+const REVISED_QUESTION = 'Ship the retry with the hotfix, now that the export fix is out of it and ships next week?'
 /** How many answers the page took, so `decide=lost` can lose only the first reply. */
 let answersTaken = 0
 
@@ -211,16 +215,26 @@ function boardWithDecision(): Response {
   })
 }
 
+/** Why an answer is refused, by `fx`; a conflict refuses only an answer to the first revision, and moves the board on. */
+function rejectionOf(revision: string): 'expired' | 'conflict' | 'denied' | null {
+  if (fx.has('decide=expired')) return 'expired'
+  if (fx.has('decide=denied')) return 'denied'
+  if (!fx.has('decide=conflict') || revision !== '1') return null
+  revised = true
+  return 'conflict'
+}
+
 /**
  * The answer to that decision, by `fx`: `decide=slow` takes 1.5 s, `decide=lost` loses its first reply after recording
- * it, `decide=expired`, `decide=conflict` and `decide=denied` refuse it; otherwise it is recorded and the need goes.
+ * it, `decide=expired` and `decide=denied` refuse it, `decide=conflict` refuses the first and serves the decision's next
+ * revision, which takes its answer; otherwise it is recorded and the need goes.
  */
 async function answerD1(init: RequestInit | undefined): Promise<Response> {
   const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
   const field = (name: string) => (typeof body === 'object' && body !== null ? String(Reflect.get(body, name)) : '')
   answersTaken += 1
   if (fx.has('decide=slow')) await after(1500, init?.signal)
-  const rejection = (['expired', 'conflict', 'denied'] as const).find((r) => fx.has(`decide=${r}`)) ?? null
+  const rejection = rejectionOf(field('revision'))
   if (!rejection) {
     decided = field('choice')
     seen.add(DECISION_NEED)

@@ -8,6 +8,7 @@ import {
   DECISION_SAID,
   dispositionOf,
   phaseOf,
+  questionBeside,
   standsChosen,
 } from './decision-view.ts'
 import type { Candidate } from './candidates.ts'
@@ -87,6 +88,22 @@ describe('how an answer went', () => {
     assert.equal(phaseOf('sending'), 'sending')
     assert.equal(phaseOf('recorded'), 'done')
     for (const state of ['unknown', 'conflict', 'denied', 'expired'] as const) assert.equal(phaseOf(state), 'refused')
+  })
+
+  it('puts the whole question beside the choices when the card’s sentence does not carry it', () => {
+    const saying = (...texts: string[]): Candidate => ({ ...card({}), sentence: texts.map((text) => ({ text })) })
+    const whole = decision()
+    assert.equal(questionBeside(whole, saying('A decision is waiting: “', whole.question, '”')), null)
+    // Cut at the sentence's limit: the card says only its start.
+    const long = decision({ question: `${'Ship the retry with the hotfix '.repeat(8)}or hold it?` })
+    assert.equal(
+      questionBeside(long, saying('A decision is waiting: “', `${long.question.slice(0, 159)}…`, '”')),
+      long.question,
+    )
+    // The need is of an earlier revision than the board's.
+    const revised = decision({ revision: 2, question: 'Ship the retry without the export fix?' })
+    assert.equal(questionBeside(revised, saying('A decision is waiting: “', whole.question, '”')), revised.question)
+    assert.equal(questionBeside(decision({ question: '  ' }), saying('A decision is waiting.')), null)
   })
 
   it('leaves no choice looking pressed under a refusal, which says nothing was chosen', () => {

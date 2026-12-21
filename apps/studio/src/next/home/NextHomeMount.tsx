@@ -43,7 +43,8 @@ import { cardOf, travel } from './travel.ts'
 import { answerDecision, readBoard } from '../../api/work.ts'
 import { tokenSubject } from '../../app/auth-callback.ts'
 import type { DecisionDeps } from './DecisionChoices.tsx'
-import { boardFrom, dispositionOf } from './decision-view.ts'
+import { dispositionOf } from './decision-view.ts'
+import { projectBoard } from '../../features/work/planning/project-board.ts'
 import { useNeedsRead } from './use-needs-read.ts'
 import './dock.css'
 
@@ -248,7 +249,7 @@ function useDecisions(identity: Identity): DecisionDeps {
     () => ({
       viewerId: tokenSubject(token),
       name,
-      readBoard: (projectId, signal) => readBoard(token, projectId, boardFrom, signal),
+      readBoard: (projectId, signal) => readBoard(token, projectId, projectBoard(projectId), signal),
       // No reply, or one that broke the contract, is not confirmed (as the Work view takes it).
       answer: (projectId, body) => answerDecision(token, projectId, body).then(dispositionOf, () => 'unknown' as const),
     }),

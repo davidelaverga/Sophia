@@ -4,7 +4,7 @@
 // longer be answered: the card's own press still opens the record.
 import { Button } from '@sophia/ui'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { WorkDecisionAnswer } from '@sophia/contracts'
 import { answerKey, operationFor, sendAnswer, useAnswer } from '../../features/work/planning/answers.ts'
 import type { Disposition } from '../../features/work/planning/answers.ts'
@@ -18,6 +18,7 @@ import {
   decisionIdOf,
   decisionOn,
   phaseOf,
+  questionBeside,
   standsChosen,
 } from './decision-view.ts'
 
@@ -90,8 +91,22 @@ function Choice(props: { label: string; chosen: boolean; going: boolean; open: b
   )
 }
 
-/** The decision a card is about, read from its project's board, with its answer; no decision when it is not shown here. */
-function useDecision(candidate: Candidate, deps: DecisionDeps, now: number) {
+/**
+ * A refusal because the decision had changed: the board is read again at once, so the choices in view are the current
+ * ones, and the refusal stays said under them (an answer is kept per revision, and the newer one has none yet) until
+ * an answer to that one says something else. Nothing here changes without its word.
+ */
+function useChanged(decisionId: string | null, conflicted: boolean, reread: () => unknown): boolean {
+  const [at, setAt] = useState<string | null>(null)
+  if (conflicted && decisionId !== null && at !== decisionId) setAt(decisionId)
+  useEffect(() => {
+    if (conflicted) void reread()
+  }, [conflicted, reread])
+  return at !== null && at === decisionId
+}
+
+/** The decision a card is about, as its project's board has it now, and the way to read that board again. */
+function useBoardDecision(candidate: Candidate, deps: DecisionDeps) {
   const projectId = candidate.ref.projectId
   const board = useQuery({
     queryKey: ['next-decision-board', projectId, deps.name],
@@ -99,26 +114,50 @@ function useDecision(candidate: Candidate, deps: DecisionDeps, now: number) {
     enabled: projectId !== null,
   })
   const found = board.data ? decisionOn(board.data, decisionIdOf(candidate)) : null
-  const answer = useAnswer(answerKey(found?.decision_id ?? '', found?.revision ?? 0, deps.viewerId)) ?? null
-  // Once an answer is out or in, the choices stay to be read even if the board no longer offers them.
-  const shown = found !== null && (answer !== null || answersHere(found, deps.viewerId, now))
-  return { decision: shown ? found : null, projectId: projectId ?? '', answer }
+  const key = answerKey(found?.decision_id ?? '', found?.revision ?? 0, deps.viewerId)
+  return { found, id: found?.decision_id ?? null, key, projectId: projectId ?? '', reread: board.refetch }
 }
 
-/** The choices and, under them, what the answer came to. */
-function Shown(props: { decision: BoardDecision; answer: Answered; onChoose: (choice: string) => void }) {
-  const { decision, answer, onChoose } = props
-  const state = answer?.state ?? null
+/** That decision with its answer; no decision when it is not shown here. */
+function useDecision(candidate: Candidate, deps: DecisionDeps, now: number) {
+  const { found, id, key, projectId, reread } = useBoardDecision(candidate, deps)
+  const answer = useAnswer(key) ?? null
+  const changed = useChanged(id, answer?.state === 'conflict', reread)
+  const answerable = found !== null && answersHere(found, deps.viewerId, now)
+  // Once an answer is out or in, or one was refused because the decision changed, what was shown stays to be read even
+  // if the board no longer offers its choices here: they are then closed.
+  const shown = answer !== null || changed || answerable
+  return { decision: shown ? found : null, projectId, answer, changed, answerable }
+}
+
+interface ShownProps {
+  decision: BoardDecision
+  answer: Answered
+  /** The decision's whole question, when the card's sentence does not carry it (questionBeside). */
+  question: string | null
+  /** An answer to an earlier revision of it was refused because it had changed. */
+  changed: boolean
+  /** The board offers its choices to this person now. */
+  answerable: boolean
+  onChoose: (choice: string) => void
+}
+
+/** The question when the card does not say it whole, the choices and, under them, what the answer came to. */
+function Shown({ decision, answer, question, changed, answerable, onChoose }: ShownProps) {
+  const state = answer?.state ?? (changed ? 'conflict' : null)
+  const pressed = answer !== null && state !== null && standsChosen(state) ? answer.chosen : null
+  const offered = answer !== null || answerable
   return (
-    <div className="vd" data-decision={decision.decision_id}>
+    <div className="vd" data-decision={decision.decision_id} data-revision={decision.revision}>
+      {question && <p className="vd-question">{question}</p>}
       <div className="vd-choices" role="group" aria-label={CHOICE_LABEL}>
         {decision.choices.map((c) => (
           <Choice
             key={c.key}
             label={c.label}
-            chosen={answer?.chosen === c.key && state !== null && standsChosen(state)}
-            going={state === 'sending' && answer?.chosen === c.key}
-            open={operationFor(answer, c.key, () => 'try') !== null}
+            chosen={pressed === c.key}
+            going={state === 'sending' && pressed === c.key}
+            open={offered && operationFor(answer, c.key, () => 'try') !== null}
             onChoose={() => onChoose(c.key)}
           />
         ))}
@@ -132,10 +171,17 @@ function Shown(props: { decision: BoardDecision; answer: Answered; onChoose: (ch
 }
 
 export function DecisionChoices({ candidate, deps, now, onRecorded }: Props) {
-  const { decision, projectId, answer } = useDecision(candidate, deps, now)
+  const { decision, projectId, answer, changed, answerable } = useDecision(candidate, deps, now)
   useRecorded(answer?.state === 'recorded', () => onRecorded(candidate.id))
   if (!decision) return null
   return (
-    <Shown decision={decision} answer={answer} onChoose={(choice) => send(decision, projectId, answer, choice, deps)} />
+    <Shown
+      decision={decision}
+      answer={answer}
+      question={questionBeside(decision, candidate)}
+      changed={changed}
+      answerable={answerable}
+      onChoose={(choice) => send(decision, projectId, answer, choice, deps)}
+    />
   )
 }
