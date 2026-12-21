@@ -408,11 +408,13 @@
 [data-next].vh-home {
   position: relative;
 }
+/* The row sits where the Studio's bar does (48 tall, at its gutter of 3vw, never under 16), so her mark and the account
+   stay still when a person goes from Home to Personal, to their projects or into one. */
 [data-next] .vh-top {
   position: absolute;
-  inset: 8px 0 auto;
+  inset: 6px 0 auto;
   z-index: 5;
-  padding: 0 16px;
+  padding: 0 calc(max(16px, 3vw) - 10px) 0 calc(max(16px, 3vw) - 4px);
 }
 [data-next] .vh-footer {
   position: sticky;

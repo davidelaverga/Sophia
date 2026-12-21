@@ -69,3 +69,170 @@
     background: linear-gradient(var(--vn-color-card-lead), var(--vn-color-card-lead)), var(--vn-color-atmosphere-base);
   }
 }
+
+/* ── Every place, one material ───────────────────────────────────────────────────────────────────────────────────────
+   The look is worn at every signed-in place while the pilot is on (app/SignedIn.tsx), so Places, Personal, a project's
+   other views and every sheet stand on the Home's ground. Today's screens are built on the Studio's roles (--r-2,
+   --surface-well, --lift, --motion-fast ...), so most of the look is those roles pointed at the pilot's tokens here, once,
+   at the root: no screen is edited, and none of this reaches a page without the mark. */
+:root[data-next-room][data-theme='light'] {
+  /* Faces: a well and a control are the Home's lead card, near opaque, so nothing reads through a face that covers. */
+  --surface-well: var(--vn-color-card-lead);
+  --control: var(--vn-color-card-lead);
+  /* Shapes, a step toward the Home's: a tile for what holds words, a card for what holds a record. A press is a pill
+     (below); these steps are also a text field's and a report's, which must stay boxes. */
+  --r-1: 6px;
+  --r-2: 10px;
+  --r-3: var(--vn-radius-tile);
+  --r-4: var(--vn-radius-card);
+  /* The Home's presses are flat: no line of light under a face, no bevel under the primary. */
+  --lift: none;
+  --bevel: none;
+  --elev-card: var(--vn-shadow-card-far);
+  --elev-menu: var(--vn-shadow-card);
+  /* One pace and one settle for every press and every entrance, the pilot's. */
+  --motion-fast: var(--vn-motion-duration-press);
+  --motion-base: var(--vn-motion-duration-enter);
+  --ease: var(--vn-motion-easing-settle);
+  --focus-ring: var(--vn-color-violet-halo);
+}
+/* A press is a pill, wherever it is. */
+:root[data-next-room][data-theme='light']
+  :is(.pill, .ghost, .round, .crumb, .chip-private, .segmented, .segmented button, .segmented::before) {
+  border-radius: var(--vn-radius-pill);
+}
+/* The primary press is ink on every screen, as on Home: violet stays Sophia's and what is live. */
+:root[data-next-room][data-theme='light'] .pill.primary:not(:disabled, [aria-disabled='true']) {
+  border-color: transparent;
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+}
+:root[data-next-room][data-theme='light'] .pill.primary:hover:not(:disabled, [aria-disabled='true']) {
+  background: color-mix(in srgb, var(--vn-pill-primary) 84%, var(--vn-color-ink-on-ink));
+}
+/* A bar over a view that scrolls is the field itself, let through: the Studio's paper showed as a cream band on it. */
+:root[data-next-room][data-theme='light'] .topbar {
+  border-bottom-color: var(--vn-color-card-tile);
+  background: color-mix(in srgb, var(--vn-color-atmosphere-base) 80%, transparent);
+}
+/* Places stand in the Home's atmosphere. A place is its own opaque layer under the bar, so it paints the same field
+   from the window's corner (fixed): the bar and the place meet with no seam. */
+:root[data-next-room][data-theme='light'] :is(.places, .places .c3-space) {
+  background:
+    radial-gradient(60% 45% at 0% 0%, var(--vn-color-atmosphere-bloom-warm), transparent),
+    radial-gradient(70% 40% at 40% 100%, var(--vn-color-atmosphere-bloom-violet), transparent),
+    linear-gradient(160deg, transparent 45%, var(--vn-color-atmosphere-deep)), var(--vn-color-atmosphere-base);
+  background-attachment: fixed;
+}
+:root[data-next-room][data-theme='light'] .places .places-bar {
+  border-bottom-color: transparent;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* A project in the list is one of the Home's cards: its hairline, its glass, its shadow, and its rise under the pointer. */
+:root[data-next-room][data-theme='light'] .places .c3-proj {
+  border-color: var(--vn-color-card-hairline);
+  box-shadow: var(--vn-shadow-card-far);
+  -webkit-backdrop-filter: blur(var(--vn-blur-card));
+  backdrop-filter: blur(var(--vn-blur-card));
+  transition:
+    box-shadow var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    translate var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+@media (hover: hover) {
+  :root[data-next-room][data-theme='light'] .places .c3-proj:hover {
+    box-shadow: var(--vn-shadow-card);
+    translate: 0 -1px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-next-room][data-theme='light'] .places .c3-proj:hover {
+    translate: none;
+  }
+}
+/* One row of places. On Home the places are named at the end of the row, before the account, in the secondary ink; here
+   the same three stood in the middle, in a boxed switch. Under the look they are that row: at the end, no track, the
+   Home's weight, and the place you are in on a tile wash that still slides from one to the next. */
+:root[data-next-room][data-theme='light'] .places .places-bar {
+  grid-template-columns: 1fr auto auto;
+  column-gap: 8px;
+}
+:root[data-next-room][data-theme='light'] .places .places-switch {
+  min-height: 36px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-next-room][data-theme='light'] .places .places-switch button {
+  height: 36px;
+  color: var(--vn-color-ink-secondary);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+:root[data-next-room][data-theme='light'] .places .places-switch button:is(:hover, [aria-pressed='true']) {
+  color: var(--vn-color-ink-primary);
+}
+:root[data-next-room][data-theme='light'] .places .places-switch::before {
+  background: var(--vn-color-card-tile);
+  box-shadow: none;
+}
+/* Her mark at the Home's size in every bar, so it does not shrink on the way out of Home. */
+:root[data-next-room][data-theme='light'] .topbar .mark {
+  gap: 8px;
+  font-weight: var(--vn-font-weight-emphasis);
+}
+:root[data-next-room][data-theme='light'] .topbar .mark .umbral {
+  width: 24px;
+  height: 24px;
+}
+/* «You are here» is said one way: a tile wash under the name, as the places row says it. In a project the bar said it
+   with a line on its border; the same thumb, which already slides from view to view, is that wash here. */
+:root[data-next-room][data-theme='light'] .view-nav {
+  isolation: isolate;
+}
+:root[data-next-room][data-theme='light'] .view-nav::after {
+  top: 8px;
+  bottom: 8px;
+  z-index: -1;
+  height: auto;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-card-tile);
+}
+:root[data-next-room][data-theme='light'] .view-nav a:hover {
+  color: var(--vn-color-ink-primary);
+}
+/* The appearance is the look's while the pilot is on (wear.ts holds the root on paper), so the control that chooses one
+   would answer with nothing. It is not offered here; the person's choice is kept and is back with today's Studio. */
+:root[data-next-room][data-theme='light']
+  :is(.menu-choices[aria-label='Theme'], .settings-part:has([aria-label='Theme'])) {
+  display: none;
+}
+:root[data-next-room][data-theme='light'] .menu-sep:has(+ .menu-choices[aria-label='Theme']) {
+  display: none;
+}
+/* What stood still under the pointer, measured place by place: the account mark, a project's name, who can see a
+   place, a report's title and a fold. Each answers in the pilot's press time. */
+:root[data-next-room][data-theme='light'] :is(.project-name-open, .chip-private, .report-card-title, summary) {
+  transition:
+    background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    border-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+:root[data-next-room][data-theme='light'] .account-btn .avatar {
+  transition: background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+:root[data-next-room][data-theme='light'] .account-btn:is(:hover, :focus-visible, [aria-expanded='true']) .avatar {
+  border-color: var(--vn-color-warm-you);
+  background: var(--vn-color-mark-person);
+}
+@media (hover: hover) {
+  :root[data-next-room][data-theme='light'] :is(.project-name-open, .chip-private):hover {
+    background: var(--vn-color-card-tile);
+  }
+  :root[data-next-room][data-theme='light'] :is(.report-card-title, summary):hover {
+    color: var(--vn-color-violet-text);
+  }
+}

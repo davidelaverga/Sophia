@@ -124,6 +124,10 @@ function Locked({ onGo, account, call }: { onGo: (place: Place) => void; account
   return (
     <main data-next className="vh-home" aria-label={HOME_NAME}>
       <div className="vh-page">
+        {/* The places stay where they are on every other screen: at the top, not under the notice. */}
+        <div className="vh-top">
+          <Places onGo={onGo} account={account} inCall={call !== null} onLock={null} />
+        </div>
         <section className="vh-notice" data-notice="locked" role="status">
           <h1 className="vh-notice-title">{LOCKED_TITLE}</h1>
           <p>{LOCKED_BODY}</p>
@@ -131,10 +135,11 @@ function Locked({ onGo, account, call }: { onGo: (place: Place) => void; account
             {OPEN_PERSONAL_TO_UNLOCK}
           </button>
         </section>
-        <div className="vh-footer">
-          <Places onGo={onGo} account={account} inCall={call !== null} onLock={null} />
-          {call && <CallRow call={call} />}
-        </div>
+        {call && (
+          <div className="vh-footer">
+            <CallRow call={call} />
+          </div>
+        )}
       </div>
     </main>
   )

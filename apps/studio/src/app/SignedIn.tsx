@@ -35,8 +35,9 @@ const NextHomeMount =
   import.meta.env.VITE_SOPHIA_NEXT === '1'
     ? lazy(() => import('../next/home/NextHomeMount.tsx').then((m) => ({ default: m.NextHomeMount })))
     : null
-// The pilot's look for today's room (VP-07, the Violet field): worn while a project is on screen, by the same rule. A
-// look that cannot be fetched is no look: the room stays as it is rather than the Studio failing to open.
+// The pilot's look (VP-07, the Violet field): first worn while a project is on screen, now at every signed-in place
+// while the pilot is on, so Home, Places and a project are one ground (HomeOrPilot). A look that cannot be fetched is
+// no look: the Studio stays as it is rather than failing to open.
 const RoomLook =
   import.meta.env.VITE_SOPHIA_NEXT === '1'
     ? lazy(() => import('../next/room-look/RoomLook.tsx').catch(() => ({ default: () => null })))
@@ -71,14 +72,36 @@ function HomeOrPilot(props: {
   actions: Parameters<typeof AccountMenu>[0]['actions']
   sheets: { opening: Opening | null }
 }) {
-  const { project, identity, routing, openProject, call, lock, setLock, out, actions, sheets } = props
+  const { project, routing, sheets } = props
   const [held, setHeld] = useState(false)
   const keep = project === null && routing.route.place === 'home' && (sheets.opening !== null || held)
   if (keep !== held) setHeld(keep)
-  if (project) return roomLook || null
-  if (!NextHomeMount || !onPilot(routing.route.place) || keep) return props.children
+  // The look is worn at every place while the pilot is on, not only over a project: Places, Personal and every sheet
+  // stand on the same ground as the pilot's Home. One fragment in every branch, so the look is never taken off and put
+  // on again between two places (that would show the Studio's own appearance for a frame).
+  if (project) return <>{roomLook}</>
+  if (!NextHomeMount || !onPilot(routing.route.place) || keep) {
+    return (
+      <>
+        {roomLook}
+        {props.children}
+      </>
+    )
+  }
   return (
-    <Suspense fallback={null}>
+    <>
+      {roomLook}
+      <PilotHome {...props} />
+    </>
+  )
+}
+
+/** The pilot's Home in Places' place (HomeOrPilot decides when). */
+function PilotHome(props: Parameters<typeof HomeOrPilot>[0]) {
+  const { identity, routing, openProject, call, lock, setLock, out, actions } = props
+  if (!NextHomeMount) return null
+  return (
+    <Suspense key="pilot-home" fallback={null}>
       <NextHomeMount
         identity={identity}
         openAt={routing.openAt}

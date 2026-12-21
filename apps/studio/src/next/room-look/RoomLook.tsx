@@ -1,4 +1,4 @@
-// Mounted by app/SignedIn.tsx while a project is on screen and the pilot is on: it draws nothing, it wears the look.
+// Mounted by app/SignedIn.tsx at every signed-in place while the pilot is on: it draws nothing, it wears the look.
 import { useLayoutEffect } from 'react'
 import { wearRoomLook } from './wear.ts'
 import '../theme/violet.css'
