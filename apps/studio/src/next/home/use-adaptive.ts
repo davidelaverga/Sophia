@@ -8,7 +8,7 @@ import type { Corrections } from '../decide/guarantees.ts'
 import type { DecidePort } from '../decide/port.ts'
 import type { Visit } from '../decide/signals.ts'
 import type { Candidate } from './candidates.ts'
-import { correctionsKey, keptIn, parseCorrections, parseVisit, visitKey } from './corrections.ts'
+import { correctionsIn, correctionsKey, keptIn, parseVisit, visitKey } from './corrections.ts'
 import { feedbackKey, storedLog } from './feedback.ts'
 import type { FeedbackLog } from './feedback.ts'
 import { frontOf } from './home-view.ts'
@@ -16,6 +16,8 @@ import { frontOf } from './home-view.ts'
 /** What answers the one ordering question, and how real it is, in a word shown beside what it did ("Simulated"). */
 export interface Decider {
   port: DecidePort
+  /** It runs on this device, so it may be told of private items (guarantee 15). A cloud model says false. */
+  onDevice: boolean
   label: string
 }
 
@@ -37,19 +39,12 @@ export interface AdaptiveState {
 
 export function useAdaptive(account: string, steady: boolean): AdaptiveState {
   const kept = useMemo(() => keptIn(browser), [])
-  const [corrections, setCorrections] = useState(() => parseCorrections(kept.read(correctionsKey(account))))
+  const own = useMemo(() => correctionsIn(kept, correctionsKey(account)), [kept, account])
+  const [corrections, setCorrections] = useState(own.now)
   const [lastVisit] = useState(() => (steady ? parseVisit(kept.read(visitKey(account))) : null))
-  const current = useRef(corrections)
-  const change = useCallback(
-    (next: (was: Corrections) => Corrections) => {
-      current.current = next(current.current)
-      setCorrections(current.current)
-      kept.write(correctionsKey(account), JSON.stringify(current.current))
-    },
-    [kept, account],
-  )
+  const change = useCallback((next: (was: Corrections) => Corrections) => setCorrections(own.change(next)), [own])
   const keepVisit = useCallback(
-    (order: readonly string[]) => kept.write(visitKey(account), JSON.stringify(order)),
+    (order: readonly string[]) => void kept.write(visitKey(account), JSON.stringify(order)),
     [kept, account],
   )
   const log = useMemo(() => storedLog(browser, feedbackKey(account)), [account])
@@ -94,18 +89,19 @@ export function useDecision(decider: Decider | undefined, input: DecisionInput):
     latest.current = input
   })
   const port = decider?.port
+  const onDevice = decider?.onDevice === true
   useEffect(() => {
     if (!port) return undefined
     const { candidates, now, letGo, corrections, lastVisit, inCall } = latest.current
     const { front } = frontOf(candidates, now, letGo, corrections)
     const { movable, places } = movableOf(front, now, lastVisit)
     const stop = new AbortController()
-    void askOrder({ port, movable, places, visit: visitNow(now, inCall), now, signal: stop.signal }).then(
+    void askOrder({ port, onDevice, movable, places, visit: visitNow(now, inCall), now, signal: stop.signal }).then(
       (proposal) => {
         if (!stop.signal.aborted) setSettled({ proposal })
       },
     )
     return () => stop.abort()
-  }, [port])
+  }, [port, onDevice])
   return settled
 }

@@ -9,14 +9,13 @@ export const VISIBLE_BESIDE_LEAD = 4
 
 /**
  * Rule 3: the calm default order of kinds, the one that stands when no decision does (it is late, unsure or absent).
- * It is the owner's own order (19 December, in words and in 65 blind answers): someone waiting comes first, then a
- * permission or a decision, then a ready version and an approval wanted, then mentions, replies and Build stages; a
- * live room last. The hard rules (rule 1) stay above it.
+ * It is the owner's own order (19 December): someone waiting comes first, then a decision, then a permission, then a work
+ * result. The kinds he did not name are placed from his 65 blind answers. The hard rules (rule 1) stay above it.
  */
 export const KIND_ORDER: readonly CandidateKind[] = [
   'guest',
-  'permission',
   'decision',
+  'permission',
   'version-ready',
   'approval-wanted',
   'mention',
@@ -39,11 +38,20 @@ function expiry(c: Candidate): number | null {
   return Number.isNaN(at) ? null : at
 }
 
-/** Rule 1: expires within the hour (an expired one too), or blocks others. */
+/**
+ * Rule 1: expires within the hour (an expired one too), or blocks others. An `other` past its deadline is not: that kind
+ * never leaves as the expired do (expired.ts), so it would hold the lead for good.
+ */
 export function isHard(c: Candidate, now: number): boolean {
   if (c.signals.blocksOthers) return true
   const at = expiry(c)
-  return at !== null && at - now <= HOUR
+  return at !== null && at - now <= HOUR && !outlived(c, now)
+}
+
+/** An `other` past its deadline: it stays a card, but neither a hard rule nor its old place keeps it in the lead. */
+export function outlived(c: Candidate, now: number): boolean {
+  const at = expiry(c)
+  return c.kind === 'other' && at !== null && at < now && !c.signals.blocksOthers
 }
 
 /** Soonest first; one without an expiry after one with. 0 when both are alike. */
@@ -116,16 +124,17 @@ const VISIBLE_SLOTS = 1 + VISIBLE_BESIDE_LEAD
 /**
  * Where new arrivals go (04 §4 rule 5): at the end of the visible set, so their "new" mark is seen. When the visible set
  * is full they take its last slots and what was there moves down into "Everything waiting". Never above the leading
- * hard-rule items. To put arrivals at the end of the whole list instead, return `placed`.
+ * hard-rule items, and never above the lead however many arrive. To put arrivals at the end of the whole list instead,
+ * return `placed`.
  */
 function arrivalIndex(placed: number, hardLead: number, arrivals: number): number {
-  return Math.max(hardLead, Math.min(placed, VISIBLE_SLOTS - arrivals))
+  return Math.max(hardLead, Math.min(placed, 1), Math.min(placed, VISIBLE_SLOTS - arrivals))
 }
 
 /**
  * Rule 5, between recomputes: candidates already placed keep their positions (resolved ones leave); those that arrived
- * go to the end of the visible set, marked new, in the default kind order, unless rule 1 applies, then each takes its
- * place among the leading hard-rule items.
+ * go to the end of the visible set, marked new, in the default kind order. One that rule 1 holds, arrived or turned hard
+ * since it was placed, takes its place among the leading hard-rule items, so none is left out of sight.
  */
 export function place(previousOrder: readonly string[], candidates: readonly Candidate[], now: number): Placed {
   const byId = new Map(unique(candidates).map((c) => [c.id, c]))
@@ -134,15 +143,17 @@ export function place(previousOrder: readonly string[], candidates: readonly Can
     const c = byId.get(id)
     if (c) kept.push(c)
   }
+  // A lead that has outlived its deadline gives its place up; anywhere else it stays where it is.
+  const first = kept[0]
+  if (first && outlived(first, now)) kept.push(...kept.splice(0, 1))
   const known = new Set(kept.map((c) => c.id))
   const arrived = [...byId.values()].filter((c) => !known.has(c.id))
   const firstSoft = kept.findIndex((c) => !isHard(c, now))
   const head = kept.slice(0, firstSoft === -1 ? kept.length : firstSoft)
-  const tail = kept.slice(head.length)
-  const hardNew = arrived.filter((c) => isHard(c, now))
+  const tail = kept.slice(head.length).filter((c) => !isHard(c, now))
+  const hardNew = [...kept.slice(head.length), ...arrived].filter((c) => isHard(c, now))
   const fresh = arrived.filter((c) => !isHard(c, now)).toSorted(byKindThenExpiry)
-  // Placed items keep their order, even one that has turned hard since; each hard arrival goes in before the first
-  // placed item that expires later.
+  // The leading hard items keep their order; each newly hard one goes in before the first of them that expires later.
   const lead = [...head]
   for (const c of hardNew.toSorted(bySoonest)) {
     const at = lead.findIndex((p) => bySoonest(c, p) < 0)

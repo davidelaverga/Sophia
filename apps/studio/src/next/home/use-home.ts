@@ -1,13 +1,13 @@
 // Everything Home's ready state shows, worked out from the read: the view, the handlers, what "let it go" has kept, and
 // the adaptive part (GUARANTEES.md): the corrections, the one decision asked on opening, and the feedback log.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { byAction } from '../surface/perform.ts'
 import type { ActionHandlers } from '../surface/perform.ts'
 import { specsFor } from './build-spec.ts'
 import type { Candidate } from './candidates.ts'
 import { toolsFor } from './card-tools.ts'
 import type { CardTool, ToolAct } from './card-tools.ts'
-import { bringBack, moveTo, pin, setAside, step, unpin } from './corrections.ts'
+import { bringBack, moveTo, pin, setAside, step, trimmed, undoAside, unpin } from './corrections.ts'
 import { keepLetGo, letGoKey, phase, readLetGo, storeIn } from './expired.ts'
 import type { LetGoStore } from './expired.ts'
 import type { FeedbackWhat } from './feedback.ts'
@@ -33,10 +33,17 @@ const browserStore = (account: string): LetGoStore =>
 
 export type Needs = Extract<ReadState, { kind: 'ready' }>['needs']
 
-/** What "not this" just set aside, and the order it stood in, so Undo puts it back where it was. */
+/** What "not this" just set aside, with the order and the pins as they were, so Undo puts it back as it was. */
 interface Undo {
   id: string
   order: readonly string[]
+  pinned: readonly string[]
+}
+
+/** The last correction: which card, and whether the press it was made with has gone, so the focus must be put on it. */
+export interface Landed {
+  id: string
+  focus: boolean
 }
 
 const WHAT: Readonly<Record<ToolAct, FeedbackWhat>> = {
@@ -90,10 +97,33 @@ interface Corrects {
   restore: (order: readonly string[]) => void
 }
 
+/** True once for each thing set aside: whoever asks first takes the focus. */
+function useClaim(undo: Undo | null): () => boolean {
+  const claimed = useRef<Undo | null>(null)
+  return useCallback(() => {
+    if (undo === null || claimed.current === undo) return false
+    claimed.current = undo
+    return true
+  }, [undo])
+}
+
+/** Keeps a correction, forgetting first what is no longer on Home. */
+function useChange(view: HomeView | null, keep: AdaptiveState['change']): AdaptiveState['change'] {
+  return useCallback(
+    (next) => {
+      const live = new Set(view ? listOf(view).map((c) => c.id) : [])
+      keep((was) => trimmed(next(was), live))
+    },
+    [keep, view],
+  )
+}
+
 /** The person's corrections as presses: each takes effect at once, is kept, and is noted. */
 function useCorrects({ view, now, adaptive, note, restore }: Corrects) {
-  const { corrections, change } = adaptive
+  const { corrections } = adaptive
   const [undo, setUndo] = useState<Undo | null>(null)
+  const [landed, setLanded] = useState<Landed | null>(null)
+  const change = useChange(view, adaptive.change)
   const tools = useMemo(
     () => (view ? toolsFor(view, corrections, now) : new Map<string, CardTool>()),
     [view, corrections, now],
@@ -102,25 +132,30 @@ function useCorrects({ view, now, adaptive, note, restore }: Corrects) {
     (act: ToolAct, id: string) => {
       const group = tools.get(id)?.group ?? []
       note(WHAT[act], id)
-      setUndo(act === 'aside' && view ? { id, order: view.order } : null)
+      setUndo(act === 'aside' && view ? { id, order: view.order, pinned: corrections.pinned } : null)
+      setLanded(act === 'aside' ? null : { id, focus: false })
       if (act === 'pin') change((c) => pin(c, id))
       else if (act === 'unpin') change((c) => unpin(c, id))
       else if (act === 'aside') change((c) => setAside(c, id))
       else change((c) => step(c, group, id, act === 'earlier' ? -1 : 1))
     },
-    [tools, view, change, note],
+    [tools, view, corrections, change, note],
   )
+  const claimUndo = useClaim(undo)
   const onUndo = useCallback(() => {
     if (!undo) return
     restore(undo.order)
-    change((c) => bringBack(c, undo.id))
+    change((c) => undoAside(c, undo.id, undo.pinned))
+    note('back', undo.id)
     setUndo(null)
-  }, [undo, restore, change])
+    setLanded({ id: undo.id, focus: true })
+  }, [undo, restore, change, note])
   const onBringBack = useCallback(
     (id: string) => {
       setUndo(null)
       change((c) => bringBack(c, id))
       note('back', id)
+      setLanded({ id, focus: true })
     },
     [change, note],
   )
@@ -133,11 +168,14 @@ function useCorrects({ view, now, adaptive, note, restore }: Corrects) {
       const group = tools.get(dragged)?.group ?? []
       setUndo(null)
       note('moved', dragged)
+      setLanded({ id: dragged, focus: false })
       change((c) => moveTo(c, group, dragged, over))
     },
     [tools, change, note],
   )
-  return { tools, onAct, undo: undo?.id ?? null, onUndo, onBringBack, canDrop, onMove }
+  // Undo is offered while its card is still on Home: one that has resolved since has nothing to come back.
+  const undoable = undo !== null && view !== null && listOf(view).some((c) => c.id === undo.id)
+  return { tools, onAct, undo: undoable ? undo : null, landed, claimUndo, onUndo, onBringBack, canDrop, onMove }
 }
 
 /** The order Home shows: nothing until the decision asked on opening has settled, then the track from read to read. */
@@ -207,5 +245,11 @@ export function useHome(props: NextHomeProps, needs: Needs, now: number) {
     [front, view, now, letGo],
   )
   const corrects = useCorrects({ view, now, adaptive, note, restore })
+  const { onLead } = props
+  const lead = view ? (view.lead?.ref.projectId ?? null) : undefined
+  // Before the paint, so what stands beside Home (the Room entrance) never shows another lead first.
+  useLayoutEffect(() => {
+    if (lead !== undefined) onLead?.(lead)
+  }, [lead, onLead])
   return { view, handlers, letGo, onLetGo, front, specs, corrects }
 }

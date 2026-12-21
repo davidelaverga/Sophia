@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { FIVE, NOW, project } from '../home/test-support.ts'
 import { toCandidates } from '../home/to-candidates.ts'
-import { askOrder, placeQuestion } from './ask-order.ts'
+import { MIN_CONFIDENCE, askOrder, placeQuestion } from './ask-order.ts'
 import { MAX_CONTEXT_ENTRIES, MAX_CONTEXT_STRING, checkContext } from './port.ts'
 import type { DecidePort, Decision, Question } from './port.ts'
 import { MAX_SIGNALLED, contextFor, partOfDay } from './signals.ts'
@@ -24,8 +24,8 @@ const answering = (choose: (q: Extract<Question, { type: 'choice' }>, n: number)
     return Promise.resolve(decision)
   },
 })
-const ask = (port: DecidePort, movable = candidates, places = 3) =>
-  askOrder({ port, movable, places, visit: VISIT, now: NOW, signal: new AbortController().signal })
+const ask = (port: DecidePort, movable = candidates, places = 3, onDevice = true) =>
+  askOrder({ port, onDevice, movable, places, visit: VISIT, now: NOW, signal: new AbortController().signal })
 
 describe('the signals a decision sees', () => {
   it('tells the visit and each candidate in kinds, minutes and flags', () => {
@@ -67,15 +67,60 @@ describe('the signals a decision sees', () => {
 })
 
 describe('the one question', () => {
-  it('asks one choice per free place among the ids offered, and returns the picks once each', async () => {
+  it('asks one choice per free place among those offered, and returns every id once, the picks first', async () => {
     assert.equal(placeQuestion(2, ['a', 'b']).id, 'place-2')
     const last = await ask(answering((q) => q.choices.at(-1) ?? ''))
-    assert.deepEqual(last, [candidates.at(-1)?.id])
+    const ids = candidates.map((c) => c.id)
+    assert.deepEqual(last, [ids.at(-1), ...ids.slice(0, -1)])
     const each = await ask(answering((q, n) => q.choices[n] ?? ''))
+    assert.deepEqual(each, ids)
+  })
+  it('15: offers twelve at most, by position and never by id, and a private item only to a decider on this device', async () => {
+    let seen: string[] = []
+    const watching = answering((q) => {
+      seen = [...q.choices]
+      return q.choices[0] ?? ''
+    })
     assert.deepEqual(
-      each,
-      candidates.slice(0, 3).map((c) => c.id),
+      await ask(watching, many),
+      many.map((c) => c.id),
     )
+    assert.equal(seen.length, MAX_SIGNALLED)
+    assert.ok(seen.every((choice, n) => choice === `c${String(n)}`))
+    const priv = candidates.filter((c) => c.scope.kind === 'private')
+    assert.ok(priv.length > 0)
+    await ask(watching, candidates, 3, true)
+    assert.equal(seen.length, candidates.length)
+    await ask(watching, candidates, 3, false)
+    assert.equal(seen.length, candidates.length - priv.length)
+    // What was not offered keeps its place, whatever the decider makes of the rest.
+    const others = candidates.filter((c) => c.scope.kind !== 'private')
+    const mixed = [...others.slice(0, 1), ...priv, ...others.slice(1)]
+    const back = await ask(
+      answering((q, n) => q.choices.at(-1 - n) ?? ''),
+      mixed,
+      4,
+      false,
+    )
+    assert.deepEqual(
+      back?.slice(1, 1 + priv.length),
+      priv.map((c) => c.id),
+    )
+    assert.notDeepEqual(
+      back,
+      mixed.map((c) => c.id),
+    )
+  })
+  it('13: an unsure answer is no decision; one that states no confidence stands', async () => {
+    const stating = (confidence: number | null): DecidePort => ({
+      decide: async (input) => {
+        const made = await answering((q) => q.choices[1] ?? '').decide(input)
+        return { ...made, confidence: Object.fromEntries(input.questions.map((q) => [q.id, confidence])) }
+      },
+    })
+    assert.equal(await ask(stating(MIN_CONFIDENCE - 0.01)), null)
+    assert.equal((await ask(stating(MIN_CONFIDENCE)))?.[0], candidates[1]?.id)
+    assert.equal((await ask(stating(null)))?.[0], candidates[1]?.id)
   })
   it('asks nothing when there is one thing to place or no place for it', async () => {
     let asked = 0
@@ -103,7 +148,15 @@ describe('the one question', () => {
     stop.abort()
     const port = answering((q) => q.choices[0] ?? '')
     assert.equal(
-      await askOrder({ port, movable: candidates, places: 2, visit: VISIT, now: NOW, signal: stop.signal }),
+      await askOrder({
+        port,
+        onDevice: true,
+        movable: candidates,
+        places: 2,
+        visit: VISIT,
+        now: NOW,
+        signal: stop.signal,
+      }),
       null,
     )
   })

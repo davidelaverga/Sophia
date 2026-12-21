@@ -32,7 +32,7 @@ const flags = flagsOf(query)
 const PROJECTS = projectsFor(flags)
 const mode = deciderMode(query.get('decider'))
 const DECIDER = mode
-  ? { port: simulatedDecider(mode, Number(query.get('seed') ?? '7') || 7), label: DECIDER_LABEL }
+  ? { onDevice: true, port: simulatedDecider(mode, Number(query.get('seed') ?? '7') || 7), label: DECIDER_LABEL }
   : undefined
 const TOKEN = 'fixture-token'
 const pressed: string[] = []

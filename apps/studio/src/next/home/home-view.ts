@@ -2,7 +2,7 @@
 // and the words around them. Order is the rules' (decide/rules.ts); no model is asked in this slice.
 import { needsLabel } from '../../features/personal/needs-you.ts'
 import { applyCorrections, guardOrder } from '../decide/guarantees.ts'
-import type { Corrections } from '../decide/guarantees.ts'
+import type { Basis, Corrections, Guarded } from '../decide/guarantees.ts'
 import { isHard, orderCandidates, place, split } from '../decide/rules.ts'
 import type { Candidate } from './candidates.ts'
 import { phase } from './expired.ts'
@@ -26,6 +26,8 @@ export interface HomeView {
   /** Whether a decision shaped the order Home opened on, and which ids it placed. */
   source: 'decision' | 'default'
   suggested: string[]
+  /** What the opening order rests on, for the words under Home. */
+  basis: Basis
 }
 
 /** The adaptive part of Home (GUARANTEES.md): the person's corrections, and what a decision proposed on opening. */
@@ -61,11 +63,15 @@ export function frontOf(
   return { front: aside.length === 0 ? active : active.filter((c) => !aside.includes(c)), aside, expired, gone }
 }
 
+/** How an order that no decision was asked for came about. */
+const BY_RULE: Omit<Guarded, 'order'> = { source: 'default', suggested: [], basis: 'default' }
+
 export function homeView({ candidates, dropped, now, letGo, previousOrder, adaptive }: HomeInput): HomeView {
   const { front, aside, expired, gone } = frontOf(candidates, now, letGo, adaptive?.corrections)
   const opened = !previousOrder && adaptive ? guardOrder({ ...adaptive, candidates: front, now }) : null
   const placed = previousOrder ? place(previousOrder, front, now) : { order: orderCandidates(front, now), fresh: [] }
-  const order = opened?.order ?? (adaptive ? applyCorrections(placed.order, now, adaptive.corrections) : placed.order)
+  const settled = adaptive ? applyCorrections(placed.order, now, adaptive.corrections) : placed.order
+  const { order, source, suggested, basis } = opened ?? { ...BY_RULE, order: settled }
   const { lead, visible, waiting } = split(order)
   return {
     lead,
@@ -76,8 +82,9 @@ export function homeView({ candidates, dropped, now, letGo, previousOrder, adapt
     order: order.map((c) => c.id),
     fresh: placed.fresh,
     aside: aside.map((c) => c.id),
-    source: opened?.source ?? 'default',
-    suggested: opened?.suggested ?? [],
+    source,
+    suggested,
+    basis,
   }
 }
 
@@ -110,9 +117,16 @@ export const ASIDE_NOTE = 'Set aside by you.'
 export const ASIDE_SAID = 'Set aside. It waits under Everything waiting.'
 export const DECIDING = 'Arranging what needs you…'
 /** How the order came about, said only where a decider is in use. `label` is how real it is ("Simulated"). */
-export const decidedNote = (label: string): string => `${label}: a decider suggested this order, inside the guarantees.`
-export const defaultNote = (label: string): string =>
-  `${label}: no suggestion came in time, so this is the default order.`
+export const orderNote = (label: string, basis: Basis): string => `${label}: ${ORDER_WORDS[basis]}`
+const ORDER_WORDS: Readonly<Record<Basis, string>> = {
+  decision: 'a decider suggested this order, inside the guarantees.',
+  unchanged: 'a decider left this order as it was.',
+  default: 'no suggestion was used, so this is the default order.',
+  'last-visit': 'no suggestion was used, so this stays close to your last visit.',
+}
+/** Said after a correction, for someone who does not see the cards move. */
+export const placeWords = (at: number, count: number): string => `Now in place ${at} of ${count}.`
+export const OUT_OF_FRONT = 'Now under Everything waiting.'
 export const LET_GO = 'Let it go'
 export const EXPIRED_NOTE = 'Past its deadline. Kept here for a few days.'
 export const SOURCE_NOTE = {

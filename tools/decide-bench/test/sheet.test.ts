@@ -83,7 +83,7 @@ test('a reason never says the rules order is kept when the draft moved something
     assert.equal(c.label.reason.startsWith('The rules order is kept'), same, c.id)
     if (same) kept += 1
   }
-  // Both sides must exist for the check to mean something. Under the owner's default order (19 December 2026) seven
+  // Both sides must exist for the check to mean something. Under the owner's default order (19 December 2026) six
   // drafts equal the rules order; under the order the drafts were made with it was twenty.
   assert.ok(kept > 3 && kept < 90, String(kept))
   assert.ok(CASES.some((c) => c.label.reason.includes('own-item rule')))

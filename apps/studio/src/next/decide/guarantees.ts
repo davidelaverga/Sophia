@@ -10,7 +10,7 @@
 //   13    no proposal (late, unsure, invalid, absent) leaves the calm default order
 // Rule 8 (nothing moves between reads) stays where it was: rules.ts `place`.
 import type { Candidate } from '../home/candidates.ts'
-import { isHard, orderCandidates, VISIBLE_BESIDE_LEAD } from './rules.ts'
+import { isHard, orderCandidates, outlived, VISIBLE_BESIDE_LEAD } from './rules.ts'
 
 /** Guarantee 9: how many places beside the lead may differ from the last visit's. A proposal of the owner's to confirm. */
 export const CHANGE_BOUND = 2
@@ -22,11 +22,15 @@ export interface Corrections {
   readonly pinned: readonly string[]
   /** "Not this": set aside into "Everything waiting" until brought back. */
   readonly aside: readonly string[]
-  /** Moves, oldest first: `[a, b]` says a stands before b. A later one wins over an earlier one. */
-  readonly before: readonly (readonly [string, string])[]
+  /** Moves, oldest first: `[a, b]` says a stands before b. A later one wins over the earlier ones it contradicts. */
+  readonly before: readonly Before[]
+  /** The cards the person moved, as against those they were moved past. */
+  readonly moved: readonly string[]
 }
 
-export const NO_CORRECTIONS: Corrections = { pinned: [], aside: [], before: [] }
+export type Before = readonly [string, string]
+
+export const NO_CORRECTIONS: Corrections = { pinned: [], aside: [], before: [], moved: [] }
 
 export interface GuardInput {
   /** The candidates that may stand in front: not expired, not set aside. */
@@ -44,16 +48,23 @@ export interface Guarded {
   order: Candidate[]
   /** Whether a decision shaped this order, or the calm default stands. */
   source: 'decision' | 'default'
-  /** Ids a decision put somewhere the default (or the last visit) would not have: what "why this" may say of them. */
+  /** Ids a decision lifted above where they stood without it: what "why this" may say of them. */
   suggested: string[]
+  /**
+   * What the order rests on, for the words under Home: a decision that changed it; one that left it as it was; the
+   * calm default; or, with no decision in time, the last visit's order, moved towards the default by the bound.
+   */
+  basis: Basis
 }
+
+export type Basis = 'decision' | 'unchanged' | 'default' | 'last-visit'
 
 /** The items no decision moves: the hard-rule ones, or the lead when none is hard (guarantee 3). */
 function headOf(base: readonly Candidate[], now: number, lastVisit: readonly string[] | null): Candidate[] {
   const hard = base.filter((c) => isHard(c, now))
   if (hard.length > 0) return hard
-  const was = base.find((c) => c.id === lastVisit?.[0])
-  const lead = was ?? base[0]
+  const was = base.find((c) => c.id === lastVisit?.[0] && !outlived(c, now))
+  const lead = was ?? base.find((c) => !outlived(c, now)) ?? base[0]
   return lead ? [lead] : []
 }
 
@@ -108,18 +119,46 @@ export function bounded<T extends { id: string }>(
   return [...work.slice(0, seen), ...rest]
 }
 
-/** The person's moves and pins applied to a tail: each `[a, b]` puts a just before b; the pinned then stand first. */
-export function corrected<T extends { id: string }>(tail: readonly T[], corrections: Corrections): T[] {
-  const work = [...tail]
-  for (const [a, b] of corrections.before) {
-    const from = work.findIndex((c) => c.id === a)
-    const to = work.findIndex((c) => c.id === b)
-    if (from === -1 || to === -1 || from < to) continue
-    const [moved] = work.splice(from, 1)
-    if (moved) work.splice(to, 0, moved)
+/** Whether these words, followed one after another, put `from` before `to`. */
+function leadsTo(pairs: readonly Before[], from: string, to: string): boolean {
+  const seen = new Set([from])
+  const queue = [from]
+  for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+    if (at === to) return true
+    for (const [a, b] of pairs)
+      if (a === at && !seen.has(b)) {
+        seen.add(b)
+        queue.push(b)
+      }
   }
-  const pins = corrections.pinned.flatMap((id) => work.filter((c) => c.id === id))
-  return [...pins, ...work.filter((c) => !corrections.pinned.includes(c.id))]
+  return false
+}
+
+/** The words that can all hold at once: an earlier one that contradicts later ones, directly or through others, goes. */
+export function consistent(pairs: readonly Before[]): Before[] {
+  const kept: Before[] = []
+  for (const pair of pairs.toReversed()) if (!leadsTo(kept, pair[1], pair[0])) kept.push(pair)
+  return kept.toReversed()
+}
+
+/**
+ * The person's moves and pins applied to a tail: the pinned first, in the order pinned, then the rest as they stood,
+ * except that each card brings before it the cards the person put before it. Applied to its own result it changes
+ * nothing, so an order settles at once.
+ */
+export function corrected<T extends { id: string }>(tail: readonly T[], corrections: Corrections): T[] {
+  const pins = corrections.pinned.flatMap((id) => tail.filter((c) => c.id === id))
+  const free = tail.filter((c) => !corrections.pinned.includes(c.id))
+  const pairs = consistent(corrections.before)
+  const placed = new Set<T>()
+  const put = (c: T) => {
+    if (placed.has(c)) return
+    // The words hold together (`consistent`), so this never comes back to a card it is placing.
+    for (const other of free) if (pairs.some(([a, b]) => b === c.id && a === other.id)) put(other)
+    placed.add(c)
+  }
+  free.forEach(put)
+  return [...pins, ...placed]
 }
 
 /** How many items at the front no correction moves: the hard-rule ones, or the lead alone. */
@@ -146,25 +185,49 @@ export function movableOf(
   return { movable: lastVisit ? steadyTail(tail, lastVisit) : tail, places: Math.max(0, VISIBLE_SLOTS - head.length) }
 }
 
+/** How many of the first `slots` places hold a different item. */
+const differing = (a: readonly Candidate[], b: readonly Candidate[], slots: number): number =>
+  Array.from({ length: slots }, (_, i) => a[i]?.id !== b[i]?.id).filter(Boolean).length
+
+/**
+ * From the last visit's tail towards the target, with the person's word applied: the furthest step whose result, as it
+ * will be seen, changes no more than the bound. The person's own order is not a change here: both ends have it.
+ */
+function stepped(steady: Candidate[], target: Candidate[], slots: number, bound: number, corrections: Corrections) {
+  const from = corrected(steady, corrections)
+  const to = corrected(target, corrections)
+  for (let most = bound; most > 0; most--) {
+    const next = corrected(bounded(from, to, slots, most), corrections)
+    if (differing(from, next, slots) <= bound) return next
+  }
+  return from
+}
+
+const sameIds = (a: readonly Candidate[], b: readonly Candidate[]): boolean =>
+  a.length === b.length && a.every((c, i) => c.id === b[i]?.id)
+
 /** The order Home opens on. A decision can only reorder the tail, by at most the bound; the person's word comes last. */
 export function guardOrder(input: GuardInput): Guarded {
   const { now, lastVisit, corrections } = input
   const base = orderCandidates(input.candidates, now)
   const head = headOf(base, now, lastVisit)
-  const inHead = new Set(head.map((c) => c.id))
-  const tail = base.filter((c) => !inHead.has(c.id))
+  const tail = base.filter((c) => !head.some((h) => h.id === c.id))
   const proposal = Array.isArray(input.proposal) ? (input.proposal as readonly unknown[]) : null
   const steady = lastVisit ? steadyTail(tail, lastVisit) : null
-  const target = proposal ? proposedTail(steady ?? tail, proposal) : tail
+  const standing = steady ?? tail
+  const target = proposal ? proposedTail(standing, proposal) : tail
   const slots = Math.max(0, VISIBLE_SLOTS - head.length)
-  const settled = steady ? bounded(steady, target, slots, input.bound ?? CHANGE_BOUND) : target
-  const reference = steady ?? tail
-  const suggested = proposal ? settled.filter((c, i) => reference[i]?.id !== c.id).map((c) => c.id) : []
-  return {
-    order: [...head, ...corrected(settled, corrections)],
-    source: proposal && suggested.length > 0 ? 'decision' : 'default',
-    suggested,
-  }
+  const settled = steady
+    ? stepped(steady, target, slots, input.bound ?? CHANGE_BOUND, corrections)
+    : corrected(target, corrections)
+  const reference = corrected(standing, corrections)
+  const was = new Map(reference.map((c, i) => [c.id, i]))
+  const suggested = proposal ? settled.filter((c, i) => i < (was.get(c.id) ?? 0)).map((c) => c.id) : []
+  const order = [...head, ...settled]
+  const decided = suggested.length > 0
+  const asDefault = sameIds(order, applyCorrections(base, now, corrections))
+  const basis: Basis = decided ? 'decision' : proposal ? 'unchanged' : asDefault ? 'default' : 'last-visit'
+  return { order, source: decided ? 'decision' : 'default', suggested, basis }
 }
 
 /** The places beside the lead (by position) where two orders differ: what guarantee 9 counts. */

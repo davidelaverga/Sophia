@@ -160,6 +160,28 @@ describe('rule 5: stability', () => {
     assert.deepEqual(ids(p.order), ['guest:sooner', 'reply:blocker', 'guest:soon'])
     assert.deepEqual(p.fresh, [])
   })
+  it('1: brings an item that has turned hard since to the front, from wherever it stood', () => {
+    const many = ['a', 'b', 'c', 'd', 'e', 'f'].map((r) => cand('reply', r))
+    const risen = cand('decision', 'risen', { expiresAt: at(59) })
+    const was = [...ids(many), 'decision:risen']
+    const p = place(was, [...many, risen], NOW)
+    assert.deepEqual(ids(p.order), ['decision:risen', ...ids(many)])
+    assert.deepEqual(p.fresh, [])
+    assert.deepEqual(ids(place(ids(p.order), [...many, risen], NOW).order), ids(p.order))
+  })
+  it('3: keeps the lead however many arrive at once', () => {
+    const arrivals = ['1', '2', '3', '4', '5', '6'].map((r) => cand('mention', r))
+    assert.equal(place(['reply:r', 'mention:m'], [...base.slice(1), ...arrivals], NOW).order[0]?.id, 'reply:r')
+  })
+  it('6: an item of an unknown kind past its deadline holds no place in front', () => {
+    assert.equal(isHard(cand('other', 'old', { expiresAt: at(-60) }), NOW), false)
+    assert.equal(isHard(cand('other', 'soon', { expiresAt: at(30) }), NOW), true)
+    assert.equal(isHard(cand('decision', 'old', { expiresAt: at(-60) }), NOW), true)
+    const old = cand('other', 'old', { expiresAt: at(-60) })
+    const p = place(['other:old', 'reply:r', 'mention:m'], [old, ...base.slice(1)], NOW)
+    assert.deepEqual(ids(p.order), ['reply:r', 'mention:m', 'other:old'])
+    assert.deepEqual(ids(place(ids(p.order), [old, ...base.slice(1)], NOW).order), ids(p.order))
+  })
   it('drops what resolved without moving the rest', () => {
     const p = place(['reply:r', 'gone:x', 'mention:m'], [base[2] as Candidate, base[1] as Candidate], NOW)
     assert.deepEqual(ids(p.order), ['reply:r', 'mention:m'])

@@ -2,12 +2,13 @@
 // card offers, and the view with a decision and corrections applied (GUARANTEES.md 6, 8, 11, 12).
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { NO_CORRECTIONS } from '../decide/guarantees.ts'
+import { NO_CORRECTIONS, corrected } from '../decide/guarantees.ts'
 import type { Corrections } from '../decide/guarantees.ts'
 import { groupsOf, itemsFor, toolsFor } from './card-tools.ts'
 import {
   KEPT,
   bringBack,
+  correctionsIn,
   correctionsKey,
   keptIn,
   moveBefore,
@@ -17,6 +18,8 @@ import {
   pin,
   setAside,
   step,
+  trimmed,
+  undoAside,
   unpin,
   visitKey,
 } from './corrections.ts'
@@ -33,6 +36,16 @@ const G = 'guest:guest:g1'
 const P = 'permission:permission:w1'
 const M = 'mention:mention:m1'
 const R = 'reply:reply:t9'
+/** mulberry32: the same seed gives the same rounds. */
+function seeded(seed: number): () => number {
+  let a = seed
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
 const NO_MARKS = { pinned: false, moved: false, fresh: false, suggested: false }
 
 const cands = (needs = FIVE, now = NOW) => toCandidates(needs, [project()], now, 'simulated').candidates
@@ -52,6 +65,13 @@ const store = () => {
   return { held, getItem: (k: string) => held.get(k) ?? null, setItem: (k: string, v: string) => void held.set(k, v) }
 }
 
+/** An order of ids with the corrections applied. */
+const show = (order: readonly string[], c: Corrections) =>
+  corrected(
+    order.map((id) => ({ id })),
+    c,
+  ).map((x) => x.id)
+
 describe('corrections', () => {
   it('pin, unpin, not this and bring back are each other’s undo, and a pin leaves with a card set aside', () => {
     const pinned = pin(pin(NO_CORRECTIONS, 'a'), 'b')
@@ -68,9 +88,12 @@ describe('corrections', () => {
     assert.deepEqual(moveBefore(one, 'b', 'a').before, [['b', 'a']])
     assert.equal(moveBefore(one, 'a', 'a'), one)
   })
-  it('moveTo and step: earlier is one word, later one for each card passed; pins trade among pins only', () => {
+  it('moveTo and step: one word for each card passed, either way; pins trade among pins only', () => {
     const order = ['a', 'b', 'c', 'd']
-    assert.deepEqual(moveTo(NO_CORRECTIONS, order, 'd', 'b').before, [['d', 'b']])
+    assert.deepEqual(moveTo(NO_CORRECTIONS, order, 'd', 'b').before, [
+      ['d', 'b'],
+      ['d', 'c'],
+    ])
     assert.deepEqual(moveTo(NO_CORRECTIONS, order, 'a', 'c').before, [
       ['b', 'a'],
       ['c', 'a'],
@@ -79,20 +102,62 @@ describe('corrections', () => {
     assert.equal(step(NO_CORRECTIONS, order, 'a', -1), NO_CORRECTIONS)
     assert.equal(step(NO_CORRECTIONS, order, 'd', 1), NO_CORRECTIONS)
     assert.equal(step(NO_CORRECTIONS, order, 'zz', 1), NO_CORRECTIONS)
-    const pins: Corrections = { pinned: ['a', 'b', 'c'], aside: [], before: [] }
+    const pins: Corrections = { ...NO_CORRECTIONS, pinned: ['a', 'b', 'c'] }
     assert.deepEqual(moveTo(pins, ['a', 'b', 'c'], 'a', 'c').pinned, ['b', 'c', 'a'])
     assert.deepEqual(moveTo(pins, ['a', 'b', 'c'], 'c', 'a').pinned, ['c', 'a', 'b'])
     assert.equal(moveTo({ ...pins, pinned: ['a'] }, order, 'a', 'c').before.length, 0)
   })
-  it('keeps the latest sixty of each kind', () => {
+  it('any run of moves gives exactly the order asked for, settles at once, and comes out again on a reload', () => {
+    const random = seeded(3)
+    const base = ['a', 'b', 'c', 'd', 'e']
+    for (let round = 0; round < 1500; round++) {
+      let c = NO_CORRECTIONS
+      let order = base
+      for (let n = 0; n < 8; n++) {
+        const id = base[Math.floor(random() * 5)] ?? 'a'
+        const target = base[Math.floor(random() * 5)] ?? 'a'
+        const want = order.filter((other) => other !== id)
+        want.splice(order.indexOf(target), 0, id)
+        c = moveTo(c, order, id, target)
+        order = show(order, c)
+        assert.deepEqual(order, want, `${id} onto ${target}`)
+        assert.deepEqual(show(order, c), order)
+        assert.deepEqual(show(base, parseCorrections(JSON.stringify(c))), order)
+      }
+    }
+  })
+  it('a contradiction kept by an older page is read back as words that can all hold', () => {
+    const kept = JSON.stringify({
+      before: [
+        ['a', 'b'],
+        ['b', 'c'],
+        ['c', 'a'],
+      ],
+    })
+    assert.deepEqual(parseCorrections(kept).before, [
+      ['b', 'c'],
+      ['c', 'a'],
+    ])
+  })
+  it('keeps the latest sixty, and forgets what has gone before what a person can still see', () => {
     let c = NO_CORRECTIONS
     for (let n = 0; n < KEPT + 5; n++) c = setAside(pin(moveBefore(c, `a${n}`, `b${n}`), `p${n}`), `s${n}`)
-    assert.deepEqual([c.pinned.length, c.aside.length, c.before.length], [KEPT, KEPT, KEPT])
-    assert.equal(c.pinned[0], 'p5')
+    const cut = trimmed(c, new Set(['s0', 'p1']))
+    assert.deepEqual([cut.pinned.length, cut.aside.length], [KEPT, KEPT])
+    assert.ok(cut.aside.includes('s0') && cut.pinned.includes('p1'))
+    assert.ok(!cut.aside.includes('s1') && !cut.pinned.includes('p0'))
+    assert.equal(trimmed(moveBefore(NO_CORRECTIONS, 'a', 'b'), new Set()).before.length, 1)
+  })
+  it('undoing "not this" gives the card back its pin, where it was among the pins', () => {
+    const was = pin(pin(pin(NO_CORRECTIONS, 'a'), 'b'), 'c')
+    const back = undoAside(setAside(was, 'b'), 'b', was.pinned)
+    assert.deepEqual([back.pinned, back.aside], [['a', 'b', 'c'], []])
+    const plain = undoAside(setAside(was, 'x'), 'x', was.pinned)
+    assert.deepEqual(plain.pinned, ['a', 'b', 'c'])
   })
   it('reads back only lists of ids: anything else is nothing, and no word of a card is ever in it', () => {
     const kept = JSON.stringify({ pinned: ['a', 7, '', 'a'], aside: 'x', before: [['a', 'b'], ['c'], 'no', [1, 2]] })
-    assert.deepEqual(parseCorrections(kept), { pinned: ['a'], aside: [], before: [['a', 'b']] })
+    assert.deepEqual(parseCorrections(kept), { ...NO_CORRECTIONS, pinned: ['a'], before: [['a', 'b']] })
     for (const bad of [null, 'not json', '7', 'null', '[]']) assert.deepEqual(parseCorrections(bad).pinned, [])
     assert.equal(parseCorrections(JSON.stringify({ pinned: ['x'.repeat(201)] })).pinned.length, 0)
     assert.deepEqual(parseVisit(JSON.stringify(['a', 3, 'b'])), ['a', 'b'])
@@ -101,6 +166,25 @@ describe('corrections', () => {
     assert.equal(parseVisit('nope'), null)
     const text = JSON.stringify(pin(setAside(moveBefore(NO_CORRECTIONS, D, G), M), P))
     for (const c of cands()) for (const part of wordsOf(c)) assert.ok(!text.includes(part))
+  })
+  it('starts each change from what another tab kept, and from its own once the store refuses', () => {
+    const s = store()
+    const one = correctionsIn(keptIn(s), 'k')
+    const two = correctionsIn(keptIn(s), 'k')
+    one.change((c) => pin(c, 'a'))
+    assert.deepEqual(two.change((c) => setAside(c, 'b')).pinned, ['a'])
+    assert.deepEqual(one.change((c) => pin(c, 'c')).aside, ['b'])
+    const full = { getItem: s.getItem, setItem: () => assert.fail('full') }
+    const page = correctionsIn(keptIn(full), 'k')
+    page.change((c) => setAside(c, 'x'))
+    const after = page.change((c) => pin(c, 'y'))
+    assert.deepEqual(
+      [after.aside, after.pinned],
+      [
+        ['b', 'x'],
+        ['a', 'c', 'y'],
+      ],
+    )
   })
   it('is kept per account, and a store that refuses keeps nothing without throwing', () => {
     assert.notEqual(correctionsKey('a'), correctionsKey('b'))
@@ -221,7 +305,44 @@ describe('Home with corrections and a decision', () => {
   })
 })
 
+describe('from read to read', () => {
+  it('a card brought back as a new read lands is not called new', () => {
+    const aside = setAside(NO_CORRECTIONS, G)
+    const first = advance(null, [FIVE], input(aside))
+    const back = advance(first.track, [[...FIVE]], input(NO_CORRECTIONS))
+    assert.ok(back.view.order.includes(G))
+    assert.deepEqual(back.view.fresh, [])
+  })
+  it('settles in one step, whatever was kept', () => {
+    const cycle: Corrections = {
+      ...NO_CORRECTIONS,
+      before: [
+        [P, G],
+        [G, M],
+        [M, P],
+      ],
+    }
+    const data = [FIVE]
+    const once = advance(null, data, input(cycle))
+    assert.equal(advance(once.track, data, input(cycle)).track, once.track)
+  })
+})
+
 describe('the tools each card offers', () => {
+  it('says "you arranged this" of the card moved, not of those it passed, and only while one of them is there', () => {
+    const c = moveTo(NO_CORRECTIONS, [G, P, M, R], M, G)
+    const why = (needs = FIVE, id = M) => toolsFor(homeView(input(c, null, needs)), c, NOW).get(id)?.why
+    assert.equal(why(), MOVED_WHY)
+    assert.notEqual(why(FIVE, G), MOVED_WHY)
+    assert.notEqual(why(FIVE.filter((n) => n.kind !== 'guest' && n.kind !== 'permission')), MOVED_WHY)
+  })
+  it('a move never takes a card out of sight: the last in front has no "move later"', () => {
+    const more = [...FIVE, need({ id: 'reply:t10', kind: 'reply' }), need({ id: 'reply:t11', kind: 'reply' })]
+    const view = homeView(input(NO_CORRECTIONS, null, more))
+    assert.ok(view.waiting.length > 0)
+    const last = toolsFor(view, NO_CORRECTIONS, NOW).get(view.beside.at(-1)?.id ?? '')
+    assert.ok(!itemsFor(last as never).some((i) => i.act === 'later'))
+  })
   it('a held card can be neither pinned nor moved, and a hard one not set aside', () => {
     const tools = toolsFor(homeView(input(NO_CORRECTIONS)), NO_CORRECTIONS, NOW)
     assert.deepEqual(itemsFor(tools.get(D) as never), [])

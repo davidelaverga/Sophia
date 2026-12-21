@@ -162,11 +162,14 @@ function useReads(identity: Identity, locked: boolean) {
   const answered = projectsRead(projects)
   const state = combineReads(reading.state, answered)
   const list = useMemo(() => projects.data?.projects ?? [], [projects.data])
-  // The leading card's project, by the view Home draws (leadProjectId): the entrance names its room.
-  const lead = useMemo(
+  // The leading card's project: the entrance names its room. Home says which card leads once it is drawn (a correction
+  // may have changed it); until then it is the one the default order leads with.
+  const [shownLead, setShownLead] = useState<string | null | undefined>(undefined)
+  const byDefault = useMemo(
     () => (state.kind === 'ready' ? leadProjectId(state.needs, list, state.now) : null),
     [state, list],
   )
+  const lead = state.kind === 'ready' && shownLead !== undefined ? shownLead : byDefault
   const entrance = useMemo(() => entranceFor(list, lead), [list, lead])
   const { retry } = reading
   const { refetch } = projects
@@ -174,7 +177,16 @@ function useReads(identity: Identity, locked: boolean) {
     if (answered === 'failed') void refetch()
     retry()
   }, [answered, refetch, retry])
-  return { reading, state, list, entrance, epoch: projects.data?.personalEpoch, failed: answered === 'failed', again }
+  return {
+    reading,
+    state,
+    list,
+    entrance,
+    epoch: projects.data?.personalEpoch,
+    failed: answered === 'failed',
+    again,
+    onLead: setShownLead,
+  }
 }
 
 function CallRow({ call }: { call: Call }) {
@@ -238,7 +250,7 @@ function Dock({ identity, entrance, epoch, failed, again, inCall, onEnter, onOpe
 
 function Open(props: NextHomeMountProps) {
   const { identity, openAt, onOpenProject, onGo, onSignIn, call, account, onLock } = props
-  const { reading, state, list, entrance, epoch, failed, again } = useReads(identity, props.locked)
+  const { reading, state, list, entrance, epoch, failed, again, onLead } = useReads(identity, props.locked)
   const { token } = identity
   const navigate = useCallback(
     (destination: Destination) => {
@@ -274,6 +286,7 @@ function Open(props: NextHomeMountProps) {
       projects={list}
       source="live"
       inCall={call !== null}
+      onLead={onLead}
       navigate={navigate}
       markSeen={markSeen}
       onRetry={again}

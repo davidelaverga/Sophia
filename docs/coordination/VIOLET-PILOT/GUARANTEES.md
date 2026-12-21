@@ -34,6 +34,13 @@ A guarantee is a rule that holds whatever a decision model answers, and also whe
 14. The model chooses only among offered options. It never writes words, grants an action, records an approval, or sees message text or names.
 15. Signals sent to a cloud model are structured values only (kinds, times, counts, flags). Whether personal-space history may leave the device is an open question for the owner; until answered, it does not.
 
+## How the build reads these (for the owner to confirm)
+
+- **1 and 2 over 8.** An item that comes within its last hour, or starts to block others, moves to the front at the next read, even though 8 keeps the rest where they stand.
+- **9 is about decisions.** It holds wherever a decider is in use, late or not: when none answers in time, the order moves from the last visit's towards the default by two places at most, and Home says which of the two it shows. It may stop short of the default when the person's own moves leave no step that small. With no decider, as in the mounted Home today, each visit opens on the default order, so an item that arrived last visit takes its own place on the next.
+- **13, "unsure".** A decision that states less than 0.5 confidence does not stand. The number is provisional until the benchmark sets one. A decision that states none stands.
+- **15, until answered.** A decider that does not run on the device is offered no private item at all, not even its kind. Such an item keeps its place.
+
 ## How it is checked
 
 Each guarantee gets a test that holds for any decider, including one that answers at random and one that never answers. A guarantee violation is counted separately from a wrong preference, and its pass line is zero.

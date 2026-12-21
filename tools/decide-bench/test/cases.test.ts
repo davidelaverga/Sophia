@@ -110,24 +110,62 @@ async function score(pick: Pick): Promise<{ right: number; wrong: number }> {
   return { right, wrong }
 }
 
-test('an id or a position says nothing about the label: no shortcut policy beats the rules on the order', async () => {
-  const rules = await score((choices) => choices[0] ?? '')
-  const shortcuts: Record<string, Pick> = {
-    'the last offered': (choices) => choices.at(-1) ?? '',
-    'the offered, reversed': (choices, i) => choices[choices.length - 1 - i] ?? '',
-    'the smallest id token': (choices) => choices.toSorted((a, b) => token(a).localeCompare(token(b)))[0] ?? '',
-    'the largest id token': (choices) => choices.toSorted((a, b) => token(b).localeCompare(token(a)))[0] ?? '',
-    'the order the case holds them': (choices, i, c) =>
-      c.input.candidates.map((s) => s.id).filter((id) => choices.includes(id))[i] ?? '',
-    'the case order, reversed': (choices, i, c) =>
-      c.input.candidates
-        .map((s) => s.id)
-        .filter((id) => choices.includes(id))
-        .toReversed()[i] ?? '',
+/** mulberry32: the same seed gives the same guesses. */
+function seeded(seed: number): () => number {
+  let at = seed
+  return () => {
+    at = (at + 0x6d2b79f5) | 0
+    let t = Math.imul(at ^ (at >>> 15), 1 | at)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
-  for (const [name, pick] of Object.entries(shortcuts)) {
-    const got = await score(pick)
-    assert.ok(got.right <= rules.right && got.wrong >= rules.wrong, `${name}: ${JSON.stringify(got)}`)
+}
+
+/** The offered ids in the order the case holds them. */
+const caseOrder = (choices: readonly string[], c: OrderCase): string[] =>
+  c.input.candidates.map((s) => s.id).filter((id) => choices.includes(id))
+
+/** A guess for each case, the same for the same seed: one item lifted over the rest, or a whole order drawn at random. */
+const guessing =
+  (seed: number, shape: 'one' | 'order'): Pick =>
+  (choices, i, c) => {
+    const random = seeded(seed * 1000 + ORDER.indexOf(c))
+    const drawn = choices.map((id) => ({ id, key: random() })).toSorted((a, b) => a.key - b.key)
+    return drawn[shape === 'one' ? 0 : i]?.id ?? ''
+  }
+
+/** What 95 of 100 rounds of guessing in this shape do not beat: the most right, the fewest wrong. */
+async function luck(shape: 'one' | 'order'): Promise<{ right: number; wrong: number }> {
+  const rounds = []
+  for (let seed = 1; seed <= 200; seed++) rounds.push(await score(guessing(seed, shape)))
+  const right = rounds.map((r) => r.right).toSorted((a, b) => b - a)
+  const wrong = rounds.map((r) => r.wrong).toSorted((a, b) => a - b)
+  const at = Math.floor(rounds.length * 0.05)
+  return { right: right[at] ?? 0, wrong: wrong[at] ?? 0 }
+}
+
+test('an id or a position says nothing about the label: no shortcut policy beats guessing on the order', async () => {
+  // Held against guessing, not against the rules: a default order may itself sit far from the labels. Each shortcut is
+  // held against guesses of its own shape, since lifting one item leaves the rest in the rules order.
+  const shortcuts: Record<'one' | 'order', Record<string, Pick>> = {
+    one: {
+      'the last offered': (choices) => choices.at(-1) ?? '',
+      'the smallest id token': (choices) => choices.toSorted((a, b) => token(a).localeCompare(token(b)))[0] ?? '',
+      'the largest id token': (choices) => choices.toSorted((a, b) => token(b).localeCompare(token(a)))[0] ?? '',
+    },
+    order: {
+      'the offered, reversed': (choices, i) => choices[choices.length - 1 - i] ?? '',
+      'the order the case holds them': (choices, i, c) => caseOrder(choices, c)[i] ?? '',
+      'the case order, reversed': (choices, i, c) => caseOrder(choices, c).toReversed()[i] ?? '',
+    },
+  }
+  for (const shape of ['one', 'order'] as const) {
+    const best = await luck(shape)
+    for (const [name, pick] of Object.entries(shortcuts[shape])) {
+      const got = await score(pick)
+      const said = `${name}: ${JSON.stringify(got)}, guessing at best ${JSON.stringify(best)}`
+      assert.ok(got.right <= best.right && got.wrong >= best.wrong, said)
+    }
   }
 })
 

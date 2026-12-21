@@ -6,38 +6,63 @@ No model is called. The only decider that exists is a simulated one, in the fixt
 
 ## What exists
 
-- **The guarantee layer** (`src/next/decide/guarantees.ts`), pure code around any decider. A proposal can only reorder the items behind the fixed front; it cannot drop, add or rewrite one. Between two visits it changes at most two places beside the lead (`CHANGE_BOUND`).
-- **The calm default** (`decide/rules.ts`), in the owner's order: a guest waiting, a permission, a decision, a work result, then the rest. An item that expires within the hour or blocks others still stands before all of them.
-- **What a decider is told** (`decide/signals.ts`, `ask-order.ts`): kinds, ages, deadlines, counts, device, hour, in a call or not. At most 12 candidates. Never a title, a name or a message. Context limit of the port: 96 entries, from 16.
-- **The person's word** (`home/corrections.ts`, `card-tools.ts`, `CardTools.tsx`, `use-drag-order.ts`): why this, pin, not this with Undo, move earlier or later, and dragging on a desk. Kept per account in the browser.
+- **The guarantee layer** (`src/next/decide/guarantees.ts`), pure code around any decider. A proposal can only reorder the items behind the fixed front; it cannot drop, add or rewrite one. Where a decider is in use, at most two places beside the lead change between two visits with the same items and corrections (`CHANGE_BOUND`). The mounted Home has no decider, so there the bound does not apply: each visit opens on the default.
+- **The calm default** (`decide/rules.ts`), in the owner's order: a guest waiting, a decision, a permission, a work result, then the rest. An item that expires within the hour or blocks others still stands before all of them.
+- **What a decider is told** (`decide/signals.ts`, `ask-order.ts`): kinds, ages, deadlines, flags, the person's role, device, part of the day, in a call or not. At most 12 candidates, offered by position and never by id. No private item goes to a decider that is not on the device. Never a title, a name or a message. Context limit of the port: 96 entries, from 16.
+- **The person's word** (`home/corrections.ts`, `card-tools.ts`, `CardTools.tsx`, `use-drag-order.ts`): why this, pin, not this with Undo, move earlier or later, and dragging on a desk. Kept per account in the browser. A move is kept as one word for each card passed, and words that contradict later ones are dropped, so an order always settles.
 - **The feedback log** (`home/feedback.ts`): ids, kinds, places and times, 200 entries, in the browser only.
 - **Fixtures**: `decider=sim`, `late` or `wild`, with `seed=`.
 - **Benchmark**: each order case records the lead it was labelled with, so a new default order does not change what was asked.
 
 ## Figures
 
-The new default against the owner's 33 held-out order labels: his exact order in 1 of 33 (it was 0), a wrong action in 1 of 33 (it was 0). On all 100 order cases, 67 of them still a script's drafts: exact 20% to 8%, wrong action 4% to 13%. So the default follows the order he described and does not predict his choices. The default was also set after his labels were seen, so the held-out figure is not independent.
+The new default against the owner's 33 held-out order labels: his exact order in 1 of 33 (it was 0), a wrong action in 1 of 33 (it was 0). On all 100 order cases, 67 of them still a script's drafts: exact 20% to 7%, wrong action 4% to 13%. So the default follows the order he described and does not predict his choices. The default was also set after his labels were seen, so the held-out figure is not independent.
 
 ## Checks
 
 | Check | Result |
 |---|---|
-| Unit tests, `apps/studio` | 3464 pass |
+| Unit tests, `apps/studio` | 3483 pass |
 | Unit tests, `tools/decide-bench` | 42 pass |
 | Types, lint, format | clean |
-| Pilot browser suite | one full run: 164 passed, 2 failed (below); the adaptive spec and the first of the two passed after the fixes |
+| Pilot browser suite | 180 of 180 pass, in one run with nothing else on the machine |
 | Today's Home, look and lens with the pilot off | 33 pass |
 
-The two failures: `studio-coop.spec.ts` "her line about a version that is read late" ran out of its 30 s on this machine and is now marked slow; `studio.spec.ts:167` missed a 5 s wait once at first open and passed on both repeats. The full suite has not been run again since.
+An earlier full run had 8 failures. Seven were page openings over 5 s while a review and the linter ran beside it; one was a check that found two announcement lines where it expected one, since separated. `studio-coop.spec.ts` "her line about a version that is read late" needs more than 30 s on this machine and is marked slow.
 
 Not run: `pnpm check` (needs Docker), the story tests.
 
 ## Not verified, and gaps
 
 - All evidence is simulated. No live (local) run, and no real decider.
-- Corrections and the log stay in one browser (backend request 12). Two devices do not agree, and signing out does not clear them.
-- Who else has answered and the quota level are always sent as unknown (backend request 13).
-- `src/next` is about 17,100 lines without tests and stories, under the owner's limit of 20,000.
+- Corrections and the log stay in one browser (backend request 12). Two devices do not agree, two tabs agree after a reload, and signing out does not clear them.
+- The quota level is always sent as unknown, and who else has answered is not sent at all (backend request 13).
+- The least confidence that stands (0.5) is a placeholder: no decider has been measured yet.
+- `src/next` is about 17,500 lines without tests and stories, under the owner's limit of 20,000.
+
+## Review
+
+An independent review of 96c2b86 found 13 points and a few small ones. All 13 are fixed, each with a test.
+
+1. **Contradictory moves crashed Home for good** (three ordinary drags, or a run of menu moves on a phone; a reload crashed again). Moves are now kept so that they cannot contradict each other, and an older browser's contradiction is dropped as it is read. Checked by 1,500 random runs of 8 moves, and by the exact drags in the browser.
+2. A drag could land the wrong card: same cause, same fix.
+3. An item that became urgent while Home was open could stay out of sight. It now moves to the front at the next read.
+4. The bound of two places was applied before the person's corrections, so more could change. It is now measured on the order as seen.
+5. The words under Home were wrong when a late decider followed an earlier visit. Four cases now have their own words.
+6. An unsure answer was accepted. See the threshold above.
+7. Undo lost a pin, and left the log saying the card was still set aside.
+8. The Room entrance named the default lead's room, not the shown one's.
+9. "You arranged this" and "Suggested" were said of cards that had only made room.
+10. The focus was lost after Undo and Bring back; a move could take a card out of sight without a word.
+11. Five arrivals at once could replace the lead.
+12. An item of an unknown kind past its deadline held the lead.
+13. A decider was offered every item, by record id, private ones included.
+
+The small ones, also fixed: two tabs overwrote each other's corrections, the oldest set-aside card came back first at the cap, a card brought back was called new, and the five card buttons shared one name.
+
+A second reviewer read the fixes, undid them one at a time and saw a unit test fail each time (the entrance and the focus are checked in the browser only). It found no serious defect and seven smaller ones, all fixed: point 12 was only half fixed; a correction was lost if the browser refused a later write; private items sank when a decider was not told of them; Undo outlived its card; the same place said twice was heard once; "came in time" was said of answers that were unsure, not late; and the benchmark's no-shortcut check was looser than it should be.
+
+While fixing these the coordinator found the default order did not follow the owner's words (permission stood before decision), and corrected it.
 
 ## Needs the owner
 

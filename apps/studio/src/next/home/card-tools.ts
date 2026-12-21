@@ -24,10 +24,12 @@ export interface CardTool {
 
 const frontOf = (view: HomeView): Candidate[] => [...(view.lead ? [view.lead] : []), ...view.beside]
 
-/** The ids behind the fixed head in the order shown, split into the pinned and the rest: a move stays inside one. */
+/**
+ * The ids in front behind the fixed head, in the order shown, split into the pinned and the rest: a move stays inside
+ * one, and never takes a card out of sight ("Not this" does that, and says so).
+ */
 export function groupsOf(view: HomeView, corrections: Corrections, now: number): { pinned: string[]; free: string[] } {
-  const active = view.order.length
-  const shown = [...frontOf(view), ...view.waiting].slice(0, active)
+  const shown = frontOf(view)
   const tail = shown.slice(headLength(shown, now)).map((c) => c.id)
   return {
     pinned: tail.filter((id) => corrections.pinned.includes(id)),
@@ -40,13 +42,16 @@ export function toolsFor(view: HomeView, corrections: Corrections, now: number):
   const front = frontOf(view)
   const held = headLength(front, now)
   const groups = groupsOf(view, corrections, now)
-  const moved = new Set(corrections.before.flat())
+  const here = new Set(front.map((c) => c.id))
+  const moved = (id: string) =>
+    corrections.moved.includes(id) &&
+    corrections.before.some(([a, b]) => (a === id && here.has(b)) || (b === id && here.has(a)))
   return new Map(
     front.map((c, at) => {
       const pinned = at >= held && corrections.pinned.includes(c.id)
       const marks = {
         pinned,
-        moved: at >= held && moved.has(c.id),
+        moved: at >= held && moved(c.id),
         fresh: view.fresh.includes(c.id),
         suggested: view.suggested.includes(c.id),
       }

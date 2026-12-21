@@ -61,16 +61,20 @@ export function storedLog(
       return []
     }
   }
-  let kept = read()
+  // What this page wrote and the store would not keep.
+  let unkept: FeedbackEntry[] = []
+  const entries = () => [...read(), ...unkept].slice(-cap)
   return {
+    // Read again each time: another tab writes the same log.
     record: (entry) => {
-      kept = [...kept, entry].slice(-cap)
+      const all = [...entries(), entry].slice(-cap)
       try {
-        storage.setItem(key, JSON.stringify(kept))
+        storage.setItem(key, JSON.stringify(all))
+        unkept = []
       } catch {
-        // Not kept past this page.
+        unkept = [...unkept, entry].slice(-cap)
       }
     },
-    entries: () => kept,
+    entries,
   }
 }

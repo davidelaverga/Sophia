@@ -9,6 +9,7 @@ import {
   applyCorrections,
   bounded,
   changedBeside,
+  consistent,
   corrected,
   guardOrder,
   headLength,
@@ -111,7 +112,7 @@ function someCorrections(random: () => number, candidates: readonly Candidate[])
     { length: Math.floor(random() * 4) },
     () => [pickOf(random, all), pickOf(random, all)] as const,
   )
-  return { pinned: some(3), aside: [], before: before.filter(([a, b]) => a !== b) }
+  return { ...NO_CORRECTIONS, pinned: some(3), before: before.filter(([a, b]) => a !== b) }
 }
 
 for (const [name, decider] of [
@@ -165,6 +166,20 @@ for (const [name, decider] of [
       }
     })
 
+    it('9: and so with corrections in force, as the order is seen', () => {
+      const random = seeded(17)
+      for (let round = 0; round < ROUNDS; round++) {
+        const candidates = someCandidates(random, 0.15)
+        const corrections = someCorrections(random, candidates)
+        let lastVisit = ids(guard(candidates, decider(random, candidates), { corrections }).order)
+        for (let visit = 0; visit < 4; visit++) {
+          const next = ids(guard(candidates, decider(random, candidates), { lastVisit, corrections }).order)
+          assert.ok(changedBeside(lastVisit, next) <= CHANGE_BOUND, `${lastVisit.join()} -> ${next.join()}`)
+          lastVisit = next
+        }
+      }
+    })
+
     it('11: a pin stands first behind the head and a move holds, whatever is proposed', () => {
       const random = seeded(15)
       for (let round = 0; round < ROUNDS; round++) {
@@ -172,7 +187,7 @@ for (const [name, decider] of [
         const { movable } = movableOf(candidates, NOW, null)
         if (movable.length < 3) continue
         const [a, b, c] = shuffled(random, ids(movable)) as [string, string, string]
-        const corrections: Corrections = { pinned: [a], aside: [], before: [[b, c]] }
+        const corrections: Corrections = { ...NO_CORRECTIONS, pinned: [a], before: [[b, c]] }
         const out = ids(guard(candidates, decider(random, candidates), { corrections }).order)
         const head = out.length - movable.length
         assert.equal(out[head], a)
@@ -201,7 +216,37 @@ describe('13: no decision leaves the calm default', () => {
     const moved = guard(candidates, ['reply:c'])
     assert.equal(moved.source, 'decision')
     assert.deepEqual(ids(moved.order), ['guest:a', 'reply:c', 'decision:b'])
-    assert.deepEqual(moved.suggested, ['reply:c', 'decision:b'])
+    assert.deepEqual(moved.suggested, ['reply:c'], 'only the card it lifted, not the one that made room')
+  })
+})
+
+describe('6: an item of an unknown kind past its deadline', () => {
+  const old = cand('other', 'old', { expiresAt: new Date(NOW - 60 * MIN).toISOString() })
+  const rest = [cand('decision', 'b'), cand('reply', 'c')]
+  it('does not hold the lead, on a first visit or from the last', () => {
+    for (const lastVisit of [null, ['other:old', 'decision:b', 'reply:c']])
+      assert.equal(guard([old, ...rest], null, { lastVisit }).order[0]?.id, 'decision:b')
+    assert.equal(guard([old], null).order[0]?.id, 'other:old', 'alone, it is all there is')
+  })
+})
+
+describe('what the order rests on', () => {
+  const candidates = [
+    cand('guest', 'a'),
+    cand('decision', 'b'),
+    cand('permission', 'e'),
+    cand('mention', 'd'),
+    cand('reply', 'c'),
+  ]
+  const last = ['guest:a', 'reply:c', 'mention:d', 'decision:b', 'permission:e']
+  it('tells a decision, one that changed nothing, the default, and an order carried from the last visit apart', () => {
+    assert.equal(guard(candidates, ['reply:c']).basis, 'decision')
+    assert.equal(guard(candidates, ['decision:b', 'permission:e', 'mention:d', 'reply:c']).basis, 'unchanged')
+    assert.equal(guard(candidates, last.slice(1), { lastVisit: last }).basis, 'unchanged')
+    assert.equal(guard(candidates, null).basis, 'default')
+    const late = guard(candidates, null, { lastVisit: last })
+    assert.notDeepEqual(ids(late.order), ids(orderCandidates(candidates, NOW)))
+    assert.equal(late.basis, 'last-visit')
   })
 })
 
@@ -217,13 +262,13 @@ describe('the parts', () => {
   })
   it('corrected: a later move wins over an earlier one, and pins stand first in the order pinned', () => {
     const tail = list('a', 'b', 'c', 'd')
-    assert.equal(flat(corrected(tail, { pinned: [], aside: [], before: [['d', 'a']] })), 'dabc')
-    assert.equal(flat(corrected(tail, { pinned: ['c', 'a'], aside: [], before: [['d', 'b']] })), 'cadb')
+    assert.equal(flat(corrected(tail, { ...NO_CORRECTIONS, before: [['d', 'a']] })), 'dabc')
+    assert.equal(flat(corrected(tail, { ...NO_CORRECTIONS, pinned: ['c', 'a'], before: [['d', 'b']] })), 'cadb')
     assert.equal(
       flat(
         corrected(tail, {
+          ...NO_CORRECTIONS,
           pinned: ['zz'],
-          aside: [],
           before: [
             ['zz', 'a'],
             ['a', 'd'],
@@ -233,10 +278,33 @@ describe('the parts', () => {
       'abcd',
     )
   })
+  it('corrected: words that contradict each other settle at once, the later ones standing', () => {
+    const cycle: Corrections = {
+      ...NO_CORRECTIONS,
+      before: [
+        ['a', 'b'],
+        ['b', 'c'],
+        ['c', 'a'],
+      ],
+    }
+    assert.equal(flat(corrected(list('a', 'b', 'c'), cycle)), 'bca')
+    assert.deepEqual(consistent(cycle.before), [
+      ['b', 'c'],
+      ['c', 'a'],
+    ])
+    const random = seeded(18)
+    const names = ['a', 'b', 'c', 'd', 'e', 'f']
+    for (let round = 0; round < ROUNDS; round++) {
+      const before = Array.from({ length: 12 }, () => [pickOf(random, names), pickOf(random, names)] as const)
+      const once = corrected(list(...shuffled(random, names)), { ...NO_CORRECTIONS, before })
+      assert.equal(flat(once).length, names.length)
+      assert.equal(flat(corrected(once, { ...NO_CORRECTIONS, before })), flat(once))
+    }
+  })
   it('applyCorrections and headLength: the lead alone, or every hard item, is never moved', () => {
     const soft = [cand('guest', 'g'), cand('decision', 'd'), cand('reply', 'r')]
     assert.equal(headLength(soft, NOW), 1)
-    const pinned: Corrections = { pinned: ['reply:r', 'guest:g'], aside: [], before: [] }
+    const pinned: Corrections = { ...NO_CORRECTIONS, pinned: ['reply:r', 'guest:g'] }
     assert.deepEqual(ids(applyCorrections(soft, NOW, pinned)), ['guest:g', 'reply:r', 'decision:d'])
     const hard = [cand('reply', 'h', { blocksOthers: true }), cand('mention', 'k', { blocksOthers: true }), ...soft]
     assert.equal(headLength(hard, NOW), 2)

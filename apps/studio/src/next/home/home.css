@@ -150,7 +150,8 @@
   line-height: var(--vn-type-meta-line);
   color: var(--vn-color-ink-secondary);
 }
-[data-next] .vh-live {
+[data-next] .vh-live,
+[data-next] .vh-said {
   position: absolute;
   width: 1px;
   height: 1px;

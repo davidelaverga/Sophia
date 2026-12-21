@@ -241,6 +241,19 @@ test.describe('the room entrance', () => {
     expect((await listed(page)).sent).toEqual([])
   })
 
+  test('names the project of the card shown in the lead: setting that card aside changes the room it enters', async ({
+    context,
+  }) => {
+    const page = await open(context, 'split', '&projects=two')
+    await expect(home(page).getByRole('button', { name: 'Enter the room · Research notes' })).toBeVisible()
+    const lead = home(page).locator('.vs-slot', { has: page.locator('.vs-card[data-lead="true"]') })
+    await expect(lead).toContainText('Marco Pereira')
+    await lead.getByRole('button', { name: 'About this card' }).click()
+    await page.getByRole('menuitem', { name: 'Not this' }).click()
+    await expect(lead).toContainText('Ship the retry')
+    await expect(home(page).getByRole('button', { name: 'Enter the room · Fixture project' })).toBeVisible()
+  })
+
   test('a short menu names the other projects, by the menu button pattern', async ({ context }) => {
     const page = await open(context, '', '&projects=two')
     const toggle = home(page).getByRole('button', { name: /Other rooms/ })

@@ -76,6 +76,11 @@ for (const size of SIZES) {
     }) => {
       await open(page)
       await expect(page.getByRole('button', { name: 'About this card' })).toHaveCount(5)
+      // Each button is named by its own card, so five in a row are told apart.
+      const names = await page
+        .getByRole('button', { name: 'About this card' })
+        .evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))
+      expect(new Set(names).size).toBe(5)
       await expect(panel(page)).toHaveCount(0)
       await more(page, 'guest').click()
       await expect(panel(page).locator('[data-why]')).toHaveText(
@@ -94,6 +99,7 @@ for (const size of SIZES) {
       await more(page, 'decision').click()
       await expect(panel(page).locator('[data-why]')).toContainText(/Expires in \d+ min: kept in front\./)
       await expect(panel(page).getByRole('menuitem')).toHaveCount(0)
+      await expect(page.getByRole('dialog', { name: 'About this card' })).toBeFocused()
     })
   })
 }
@@ -131,6 +137,9 @@ for (const size of SIZES) {
       await page.keyboard.press('Enter')
       expect(await order(page)).toEqual(DEFAULT)
       await expect(undo).toHaveCount(0)
+      // The press that was in focus has gone: the focus is on the card it brought back, and its place is said.
+      await expect(more(page, 'guest')).toBeFocused()
+      await expect(page.locator('[data-landed]')).toHaveText('Now in place 2 of 5.')
       await choose(page, 'guest', 'Not this')
       await page.reload()
       await expect(page.locator('[data-next] .vs-slot').first()).toBeVisible()
@@ -141,6 +150,83 @@ for (const size of SIZES) {
       await expect(row.locator('[data-aside]')).toContainText('Set aside by you.')
       await row.getByRole('button', { name: 'Bring back' }).click()
       expect(sorted(await order(page))).toEqual(sorted(DEFAULT))
+      await expect(more(page, 'guest')).toBeFocused()
+      await expect(page.locator('[data-mark="new"]')).toHaveCount(0)
+    })
+  })
+}
+
+for (const size of SIZES) {
+  test.describe(`undo after not this, ${size.name}`, () => {
+    test.use(size.use)
+
+    test('not this on a pinned card, undone: it is pinned again, and stays so after a reload', async ({ page }) => {
+      await open(page)
+      await choose(page, 'mention', 'Pin')
+      await choose(page, 'mention', 'Not this')
+      await page.locator('[data-undo]').getByRole('button', { name: 'Undo' }).click()
+      expect(await kept(page)).toContain('"what":"back"')
+      const pinned = ['decision', 'mention', 'guest', 'permission', 'reply']
+      expect(await order(page)).toEqual(pinned)
+      await expect(slot(page, 'mention').locator('[data-mark="pinned"]')).toBeVisible()
+      await page.reload()
+      await expect(slot(page, 'mention').locator('[data-mark="pinned"]')).toBeVisible()
+      expect(await order(page)).toEqual(pinned)
+    })
+
+    test('the list view and back takes the focus from nothing while Undo is still offered', async ({ page }) => {
+      await open(page)
+      await choose(page, 'guest', 'Not this')
+      await expect(page.locator('[data-undo] button')).toBeFocused()
+      await page.getByRole('button', { name: 'List view' }).press('Enter')
+      await page.getByRole('button', { name: 'Card view' }).press('Enter')
+      await expect(page.locator('[data-undo]')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'List view' })).toBeFocused()
+    })
+  })
+}
+
+for (const size of SIZES) {
+  test.describe(`moves that contradict each other, ${size.name}`, () => {
+    test.use(size.use)
+
+    test('a run of moves, one set aside and one brought back leaves Home standing, and a reload shows the same', async ({
+      page,
+    }) => {
+      await open(page)
+      await choose(page, 'guest', 'Move later')
+      await choose(page, 'guest', 'Move later')
+      await choose(page, 'mention', 'Move later')
+      await choose(page, 'guest', 'Not this')
+      await choose(page, 'permission', 'Move later')
+      await page.getByRole('button', { name: 'Everything waiting (1)' }).click()
+      await page.getByRole('button', { name: 'Bring back' }).click()
+      const settled = await order(page)
+      expect(sorted(settled)).toEqual(sorted(DEFAULT))
+      await page.reload()
+      await expect(page.locator('[data-next] .vs-slot')).toHaveCount(5)
+    })
+
+    test('words kept in a circle by an older page do not stop Home from opening', async ({ page }) => {
+      await open(page)
+      const ids = await page
+        .locator('.vs-slot[data-slot]')
+        .evaluateAll((slots) => slots.map((s) => s.getAttribute('data-slot') ?? ''))
+      const [, a, b, c] = ids
+      await page.evaluate(
+        (before) =>
+          localStorage.setItem(
+            'sophia.next.home.corrections:fixture',
+            JSON.stringify({ pinned: [], aside: [], before }),
+          ),
+        [
+          [a, b],
+          [b, c],
+          [c, a],
+        ],
+      )
+      await page.reload()
+      await expect(page.locator('[data-next] .vs-slot')).toHaveCount(5)
     })
   })
 }
@@ -213,10 +299,25 @@ for (const size of SIZES) {
     }) => {
       await open(page, '?decider=late')
       expect(await order(page)).toEqual(DEFAULT)
-      await expect(page.locator('[data-order="default"]')).toHaveText(/^Simulated: no suggestion came in time/)
+      await expect(page.locator('[data-order="default"]')).toHaveText(/^Simulated: no suggestion was used/)
       await open(page, '?decider=wild')
       expect(await order(page)).toEqual(DEFAULT)
       await expect(page.locator('[data-order="default"]')).toBeVisible()
+    })
+
+    test('a decider that is late after a visit it shaped: the order keeps to that visit within the bound, and says so', async ({
+      page,
+    }) => {
+      await open(page, '?decider=sim&seed=11')
+      await open(page, '?decider=sim&seed=23')
+      const before = await order(page)
+      await open(page, '?decider=late')
+      const after = await order(page)
+      expect(changedBeside(before, after)).toBeLessThanOrEqual(2)
+      const asDefault = after.join() === DEFAULT.join()
+      await expect(page.locator('[data-order]')).toContainText(
+        asDefault ? 'so this is the default order' : 'so this stays close to your last visit',
+      )
     })
   })
 }
@@ -293,6 +394,45 @@ test.describe('reordering by dragging, on a desk', () => {
     await page.reload()
     await expect(page.locator('[data-next] .vs-slot').first()).toBeVisible()
     expect(await order(page)).toEqual(['decision', 'reply', 'guest', 'permission', 'mention'])
+  })
+})
+
+test.describe('drag after drag, on a desk', () => {
+  const drag = async (page: Page, kind: Kind, onto: Kind) => {
+    await still(page)
+    await slot(page, kind).locator('.vs-card').hover()
+    await slot(page, kind).locator('[data-grip]').dragTo(slot(page, onto).locator('.vs-card'))
+  }
+
+  test('three drags that go round in a circle land where they were dropped, and Home opens again', async ({ page }) => {
+    await open(page)
+    await drag(page, 'guest', 'mention')
+    await expect.poll(() => order(page)).toEqual(['decision', 'permission', 'mention', 'guest', 'reply'])
+    await drag(page, 'permission', 'guest')
+    await expect.poll(() => order(page)).toEqual(['decision', 'mention', 'guest', 'permission', 'reply'])
+    await drag(page, 'permission', 'mention')
+    await expect.poll(() => order(page)).toEqual(['decision', 'permission', 'mention', 'guest', 'reply'])
+    await page.reload()
+    await expect(page.locator('[data-next] .vs-slot').first()).toBeVisible()
+    expect(await order(page)).toEqual(['decision', 'permission', 'mention', 'guest', 'reply'])
+  })
+
+  test('a drag after a move lands on the card it was dropped on, and no other card jumps', async ({ page }) => {
+    await open(page)
+    await choose(page, 'mention', 'Move earlier')
+    await drag(page, 'permission', 'guest')
+    await expect.poll(() => order(page)).toEqual(['decision', 'permission', 'guest', 'mention', 'reply'])
+  })
+
+  test('two tabs: a correction made in one keeps the one made in the other', async ({ page, context }) => {
+    await open(page)
+    const other = await context.newPage()
+    await open(other)
+    await choose(page, 'reply', 'Pin')
+    await choose(other, 'guest', 'Not this')
+    await page.reload()
+    await expect(page.locator('[data-next] .vs-slot').first()).toBeVisible()
+    expect(await order(page)).toEqual(['decision', 'reply', 'permission', 'mention'])
   })
 })
 

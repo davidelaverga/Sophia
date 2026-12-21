@@ -202,7 +202,8 @@ Home now takes corrections (pin, "not this", a move) and keeps a log of what it 
 live in one browser's `localStorage`: they do not follow the person to another device, and nothing can be measured from
 them. Wanted: a per-person store, readable and erasable by that person, for
 
-- corrections: lists of candidate ids (pinned, set aside, `[a, b]` pairs meaning a before b);
+- corrections: lists of candidate ids (pinned, set aside, moved, and `[a, b]` pairs meaning a before b, which must not
+  go round in a circle);
 - feedback entries: `{ at, what, id, kind, place, order }`, where `what` is shown, acted, pinned, unpinned, aside, back
   or moved, and `order` says whether a decision or the default shaped the order.
 

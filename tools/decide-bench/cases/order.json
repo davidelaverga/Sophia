@@ -6554,7 +6554,7 @@
     "label": {
       "value": ["permission:s299", "decision:7dsd", "mention:shfw", "build-stage:3m55"],
       "status": "draft",
-      "reason": "The rules order is kept: the owner’s default order gives this draft as it stands."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {

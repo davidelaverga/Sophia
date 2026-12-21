@@ -101,7 +101,16 @@ function Panel({ anchor, tool, onAct, onClose }: PanelProps) {
   }
   const host = anchor.closest('[data-next]') ?? document.body
   return createPortal(
-    <div ref={panel} className="vh-pop" data-pop={tool.id} style={at} tabIndex={-1} onKeyDown={onKeyDown}>
+    <div
+      ref={panel}
+      className="vh-pop"
+      data-pop={tool.id}
+      style={at}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      // With nothing to choose it is not a menu: only the line, named and read as the focus reaches it.
+      {...(items.length === 0 && { role: 'dialog', 'aria-label': MORE_LABEL, 'aria-describedby': whyId })}
+    >
       <p id={whyId} className="vh-why" data-why>
         <span className="vh-why-label">{WHY_LABEL}</span>
         {tool.why}
@@ -129,10 +138,12 @@ function Panel({ anchor, tool, onAct, onClose }: PanelProps) {
 
 export interface CardToolsProps {
   tool: CardTool
+  /** What the card says, so its button is told apart from the others'. */
+  name: string
   onAct: (act: ToolAct, id: string) => void
 }
 
-export function CardTools({ tool, onAct }: CardToolsProps) {
+export function CardTools({ tool, name, onAct }: CardToolsProps) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const close = useCallback((back: boolean) => {
@@ -168,8 +179,8 @@ export function CardTools({ tool, onAct }: CardToolsProps) {
         type="button"
         className="vh-more"
         data-more={tool.id}
-        aria-label={MORE_LABEL}
-        aria-haspopup="menu"
+        aria-label={`${MORE_LABEL}: ${name}`}
+        aria-haspopup={itemsFor(tool).length > 0 ? 'menu' : 'dialog'}
         aria-expanded={open}
         onClick={() => setOpen((on) => !on)}
       >

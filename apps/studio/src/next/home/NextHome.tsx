@@ -14,8 +14,9 @@ import { HomeNotice } from './HomeNotice.tsx'
 import {
   ASIDE_SAID,
   DECIDING,
-  decidedNote,
-  defaultNote,
+  orderNote,
+  OUT_OF_FRONT,
+  placeWords,
   UNDO,
   listOf,
   countWords,
@@ -44,7 +45,7 @@ import { useCarousel } from './use-carousel.ts'
 import { useDragOrder } from './use-drag-order.ts'
 import type { DragOrder } from './use-drag-order.ts'
 import { useHome } from './use-home.ts'
-import type { Needs } from './use-home.ts'
+import type { Landed, Needs } from './use-home.ts'
 import { WaitingList } from './WaitingList.tsx'
 import type { Source } from './to-candidates.ts'
 import '../theme/violet.css'
@@ -80,6 +81,8 @@ export interface NextHomeProps {
   decider?: Decider
   /** A call is going: one of the structured signals a decider is told. */
   inCall?: boolean
+  /** Told the project of the card in the lead, as shown (null: it has none, or nothing leads). */
+  onLead?: (projectId: string | null) => void
 }
 
 /** The field of cards. It owns the arranged element, so the arrangement starts and stops with it (a list view, an empty Home). */
@@ -133,10 +136,15 @@ function Notes({ view, refreshFailed }: { view: HomeView; refreshFailed: boolean
   )
 }
 
-/** "Not this" said back, with the way to undo it: the focus goes to it, since the card it was pressed on has gone. */
-function UndoLine({ onUndo }: { onUndo: () => void }) {
+/**
+ * "Not this" said back, with the way to undo it: the focus goes to it, since the card it was pressed on has gone. Once
+ * for each card set aside (`claim`): coming back from the List view takes the focus from nothing.
+ */
+function UndoLine({ onUndo, claim }: { onUndo: () => void; claim: () => boolean }) {
   const press = useRef<HTMLButtonElement>(null)
-  useEffect(() => press.current?.focus(), [])
+  useEffect(() => {
+    if (claim()) press.current?.focus()
+  }, [claim])
   return (
     <p className="vh-undo" role="status" data-undo>
       <span>{ASIDE_SAID}</span>
@@ -152,22 +160,57 @@ function OrderLine({ view, decider }: { view: HomeView; decider: Decider | undef
   if (!decider) return null
   return (
     <p className="vh-order" role="note" data-order={view.source}>
-      {view.source === 'decision' ? decidedNote(decider.label) : defaultNote(decider.label)}
+      {orderNote(decider.label, view.basis)}
     </p>
   )
 }
 
 type Home = ReturnType<typeof useHome>
 
+/** The control of a card wherever it now stands: its own button in front, else its row's, else the list's heading. */
+function controlOf(root: HTMLElement, id: string): HTMLElement | null {
+  const named = (name: string) => `[data-${name}="${CSS.escape(id)}"]`
+  const rows = root.querySelector<HTMLElement>('.vh-waiting-head')
+  const row = root.querySelector<HTMLElement>(`${named('entry')} button`)
+  return root.querySelector<HTMLElement>(named('more')) ?? (row?.offsetParent ? row : rows)
+}
+
+/** After a correction: says where the card now stands and, where its own press has gone, puts the focus on it. */
+function Landing({ landed, view }: { landed: Landed | null; view: HomeView }) {
+  const line = useRef<HTMLParagraphElement>(null)
+  const done = useRef<Landed | null>(null)
+  const [said, setSaid] = useState({ words: '', turn: 0 })
+  useEffect(() => {
+    if (landed === done.current) return
+    done.current = landed
+    const front = [...(view.lead ? [view.lead] : []), ...view.beside].map((c) => c.id)
+    const at = landed ? front.indexOf(landed.id) : -1
+    const here = landed !== null && listOf(view).some((c) => c.id === landed.id)
+    const words = !here ? '' : at === -1 ? OUT_OF_FRONT : placeWords(at + 1, front.length)
+    setSaid(({ turn }) => ({ words, turn: turn + 1 }))
+    const root = line.current?.closest<HTMLElement>('[data-next]')
+    if (landed?.focus && root) controlOf(root, landed.id)?.focus()
+  }, [landed, view])
+  return (
+    <p ref={line} className="vh-said" role="status" data-landed>
+      {/* A new line each time, so the same words said twice are heard twice. */}
+      <span key={said.turn}>{said.words}</span>
+    </p>
+  )
+}
+
+/** What a card says, as the name of its own button: five buttons in a row are told apart by it. */
+const nameOf = (c: Candidate): string => c.sentence.map((part) => part.text).join('')
+
 /** The cards in front, each with its tools, and "Everything waiting" under them. */
 function Front({ home, view, rows }: { home: Home; view: HomeView; rows: Rows }) {
-  const { tools, onAct, canDrop, onMove, undo, onUndo } = home.corrects
+  const { tools, onAct, canDrop, onMove, undo, onUndo, claimUndo } = home.corrects
   const drag = useDragOrder(canDrop, onMove)
   const { tally, onProblem } = useProblems()
   const toolsOf = useCallback(
     (candidate: Candidate) => {
       const tool = tools.get(candidate.id)
-      return tool ? <CardTools tool={tool} onAct={onAct} /> : null
+      return tool ? <CardTools tool={tool} name={nameOf(candidate)} onAct={onAct} /> : null
     },
     [tools, onAct],
   )
@@ -182,7 +225,7 @@ function Front({ home, view, rows }: { home: Home; view: HomeView; rows: Rows })
           tools={toolsOf}
         />
       </Field>
-      {undo !== null && <UndoLine key={undo} onUndo={onUndo} />}
+      {undo !== null && <UndoLine key={undo.id} onUndo={onUndo} claim={claimUndo} />}
       <WaitingList label={WAITING_LABEL} candidates={view.waiting} {...rows} />
       {tally.times > 0 && (
         <p className="vh-note" role="note" data-problems>
@@ -219,6 +262,7 @@ function Arranged({ home, view, now, props }: { home: Home; view: HomeView; now:
         {countWords(view)}
         {view.fresh.length > 0 && ` ${newWords(view.fresh.length)}`}
       </p>
+      <Landing landed={home.corrects.landed} view={view} />
       {empty && <p className="vh-quiet">{EMPTY_LINE}</p>}
       {!empty && plain && <WaitingList label={HOME_LABEL} candidates={listOf(view)} {...rows} open />}
       {!empty && !plain && <Front home={home} view={view} rows={rows} />}

@@ -7,6 +7,7 @@
 //   send=refuse the service refuses the message     (default)    the message is received once
 //   url         a mention titled with a web address  markers     a private word in the reply, a project word in a decision
 //   arrive      a mention arrives 15 s after opening  ticking     the decision's deadline passes 90 s after the page opened
+//   split       nothing expires soon, and the guest waits in the second project (with `projects=two`)
 //   projects-late   the projects read answers after 3 s    projects-fail   the projects read is refused (503)
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
@@ -61,6 +62,7 @@ const flags: HomeFlags = flagsOf(
     markers: fx.has('markers') ? '1' : '0',
     arrive: fx.has('arrive') ? '1' : '0',
     ticking: fx.has('ticking') ? '1' : '0',
+    split: fx.has('split') ? '1' : '0',
   }),
 )
 const MODES: readonly SendMode[] = ['slow', 'lost', 'refuse']

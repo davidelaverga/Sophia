@@ -22,6 +22,8 @@ export interface HomeFlags {
   ticking: boolean
   /** A second project whose room has people in it now. */
   room: boolean
+  /** Nothing expires soon, and the guest waits in the second project (`projects=two`): each project has a possible lead. */
+  split: boolean
   /** Ids of needs left out of the answer, so a page can show fewer. */
   without: readonly string[]
 }
@@ -39,6 +41,7 @@ export function flagsOf(query: URLSearchParams): HomeFlags {
     arrive: query.get('arrive') === '1',
     ticking: query.get('ticking') === '1',
     room: query.get('room') === '1',
+    split: query.get('split') === '1',
     without: query.getAll('without'),
   }
 }
@@ -108,8 +111,12 @@ function added(flags: HomeFlags, now: number): Record<string, unknown>[] {
   ]
 }
 
+/** The second project the app's fixture page serves with `projects=two` (app.tsx). */
+const SECOND = { projectId: '00000000-0000-4000-8000-00000000009a', projectTitle: 'Research notes' }
+
 /** The repository's needs, with the flags' changes to them: a fixed deadline, the I-5 markers. */
 function changed(flags: HomeFlags, needs: Record<string, unknown>[]): Record<string, unknown>[] {
+  if (flags.split) return needs.map((n) => ({ ...n, expiresAt: null, ...(n['kind'] === 'guest' && SECOND) }))
   return needs.map((n) => {
     if (flags.url && typeof n['id'] === 'string' && n['id'].startsWith('mention:'))
       return { ...n, title: 'Read https://www.figma.com/file/abc?x=1 before Friday' }

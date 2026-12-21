@@ -44,8 +44,9 @@ export function entranceFor(projects: readonly ProjectSummary[], leadId: string 
 }
 
 /**
- * The project of the card Home leads with, by the same view Home draws (no second ranking), or null when nothing leads
- * or the lead has no project (a reply is private). The expired never lead, so nothing let go changes it.
+ * The project of the card the default order leads with, or null when nothing leads or the lead has no project (a reply
+ * is private). It stands in until Home says which card it shows in the lead (NextHome's `onLead`): a correction or a
+ * decision may have changed it. The expired never lead, so nothing let go changes it.
  */
 export function leadProjectId(
   needs: readonly NeedFacts[],

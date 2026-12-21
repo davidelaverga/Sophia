@@ -4,11 +4,16 @@
 import type { Candidate } from '../home/candidates.ts'
 import { FALLBACK_ADAPTER, guarded } from './port.ts'
 import type { DecidePort, Question } from './port.ts'
-import { contextFor } from './signals.ts'
+import { MAX_SIGNALLED, contextFor } from './signals.ts'
 import type { Visit } from './signals.ts'
+
+/** A decision that states less confidence than this is unsure, and none stands. Provisional: the benchmark sets it. */
+export const MIN_CONFIDENCE = 0.5
 
 export interface OrderAsk {
   port: DecidePort
+  /** The decider runs on this device. One that does not is never told of a private item (guarantee 15). */
+  onDevice: boolean
   /** The candidates a decision may move, in the order that stands without it. */
   movable: readonly Candidate[]
   /** How many places beside the lead are free. */
@@ -25,24 +30,34 @@ export const placeQuestion = (place: number, choices: readonly string[]): Questi
   choices,
 })
 
-/** The ids a decision ranked, best first (each once), or null when none stands. Never throws. */
+/** The movable ids with those offered in the order decided; one that was not offered keeps the place it stood in. */
+function fill(movable: readonly Candidate[], offered: readonly string[], picked: readonly string[]): string[] {
+  const ranked = [...new Set([...picked, ...offered])]
+  return movable.map((c) => (offered.includes(c.id) ? (ranked.shift() ?? c.id) : c.id))
+}
+
+/** The movable ids as a decision orders them (each once), or null when none stands. Never throws. */
 export async function askOrder(ask: OrderAsk): Promise<string[] | null> {
-  const choices = ask.movable.map((c) => c.id)
+  // Offered by position ("c0" is the first), as the context names them: a record's id never leaves the page.
+  const offered = ask.movable.filter((c) => ask.onDevice || c.scope.kind !== 'private').slice(0, MAX_SIGNALLED)
+  const byChoice = new Map(offered.map((c, i) => [`c${String(i)}`, c.id]))
+  const choices = [...byChoice.keys()]
   const places = Math.min(ask.places, choices.length)
   if (places < 1 || choices.length < 2) return null
   const questions = Array.from({ length: places }, (_, i) => placeQuestion(i + 1, choices))
   try {
-    const decision = await guarded(ask.port).decide({
+    const decision = await guarded(ask.port, { minConfidence: MIN_CONFIDENCE }).decide({
       questions,
-      context: contextFor(ask.visit, ask.movable, ask.now),
+      context: contextFor(ask.visit, offered, ask.now),
       signal: ask.signal,
     })
     if (decision.adapter === FALLBACK_ADAPTER || ask.signal.aborted) return null
     const picked = questions.flatMap((q) => {
       const answer = decision.answers[q.id]
-      return answer?.type === 'choice' ? [answer.choice] : []
+      const id = answer?.type === 'choice' ? byChoice.get(answer.choice) : undefined
+      return id === undefined ? [] : [id]
     })
-    return [...new Set(picked)]
+    return fill(ask.movable, [...byChoice.values()], picked)
   } catch {
     return null
   }
