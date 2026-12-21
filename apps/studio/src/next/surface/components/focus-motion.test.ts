@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { msOf, startFrom, tabTarget } from './focus-motion.ts'
+import { dragBy, LET_GO, msOf, releaseOf, restMs, speedOf, startFrom, tabTarget } from './focus-motion.ts'
 
 const view = { left: 100, top: 50, width: 600, height: 400 }
 
@@ -73,5 +73,44 @@ describe('where Tab goes inside the view', () => {
   it('leaves Tab alone when nothing can take the focus', () => {
     assert.equal(tabTarget([], null, false), null)
     assert.equal(tabTarget([], 'a', true), null)
+  })
+})
+
+describe('dragging the larger view down', () => {
+  it('follows the finger down, and resists it up', () => {
+    assert.equal(dragBy(0), 0)
+    assert.equal(dragBy(120), 120)
+    assert.equal(dragBy(-100), -30)
+    assert.ok(dragBy(-400) > -100, 'four times the pull is nowhere near four times the give')
+  })
+
+  it('lets go when dragged far enough, whatever the speed', () => {
+    assert.equal(releaseOf(120, 0, 400), 'dismiss')
+    assert.equal(releaseOf(119, 0, 400), 'settle')
+  })
+
+  it('lets go on a flick from a real drag, and not on a twitch', () => {
+    assert.equal(releaseOf(40, LET_GO.speed, 400), 'dismiss')
+    assert.equal(releaseOf(40, LET_GO.speed - 0.01, 400), 'settle')
+    assert.equal(releaseOf(LET_GO.least - 1, 3, 400), 'settle')
+  })
+
+  it('never lets go upward, nor for a view with no height', () => {
+    assert.equal(releaseOf(-200, 3, 400), 'settle')
+    assert.equal(releaseOf(0, 3, 400), 'settle')
+    assert.equal(releaseOf(200, 3, 0), 'settle')
+  })
+
+  it('leaves at the speed it was thrown, within its bounds', () => {
+    assert.equal(restMs(400, 2, 160, 320), 200)
+    assert.equal(restMs(400, 10, 160, 320), 160, 'never faster than the least')
+    assert.equal(restMs(400, 0.5, 160, 320), 320, 'never slower than the most')
+    assert.equal(restMs(400, 0, 160, 320), 320, 'a finger that had stopped takes the most')
+  })
+
+  it('reads the finger’s speed from two moments', () => {
+    assert.equal(speedOf({ y: 100, t: 0 }, { y: 160, t: 100 }), 0.6)
+    assert.equal(speedOf({ y: 100, t: 5 }, { y: 160, t: 5 }), 0)
+    assert.equal(speedOf({ y: 160, t: 0 }, { y: 100, t: 100 }), -0.6)
   })
 })

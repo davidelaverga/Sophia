@@ -587,7 +587,8 @@
   top: 50%;
   left: 50%;
   z-index: 21;
-  translate: -50% -50%;
+  /* Where a finger has dragged it (FocusView.tsx): its own place, and that far down. */
+  translate: -50% calc(-50% + var(--vs-drag, 0px));
   width: min(540px, calc(100vw - 32px));
   max-height: calc(100vh - 48px);
   overflow-y: auto;
@@ -598,6 +599,37 @@
   box-shadow: var(--vn-shadow-focus);
   transform: none;
   animation: vs-fade var(--vn-motion-duration-focus) var(--vn-motion-easing-settle) both;
+}
+/* Dragged by its head under a finger: it follows the finger with no easing of its own, settles back on the one curve
+   when let go too soon, and goes on down when thrown (the time is the hand's, set on the view itself). The bar at its
+   top says it can be dragged, where there is a finger to drag it. */
+[data-next] .vs-focus:is([data-settling], [data-leaving]) {
+  transition: translate var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+[data-next] .vs-focus[data-dragging] {
+  box-shadow: var(--vn-shadow-card-lift);
+}
+[data-next] .vs-grab {
+  display: none;
+}
+@media (pointer: coarse) {
+  [data-next] .vs-grip {
+    touch-action: none;
+  }
+  [data-next] .vs-grab {
+    display: block;
+    width: 36px;
+    height: 4px;
+    margin: -14px auto 12px;
+    border-radius: var(--vn-radius-pill);
+    background: var(--vn-color-ink-secondary);
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next] .vs-focus:is([data-settling], [data-leaving]) {
+    transition: none;
+  }
 }
 [data-next] .vs-focus-head {
   display: flex;

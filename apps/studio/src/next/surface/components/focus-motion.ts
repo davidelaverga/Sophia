@@ -35,3 +35,30 @@ export function tabTarget<T>(items: readonly T[], active: T | null, back: boolea
   if (!back && (active === last || (active !== null && !items.includes(active)))) return first
   return null
 }
+
+/**
+ * How far the view moves for a finger that has moved `dy`: down, it follows the finger; up, it gives a little and
+ * resists (a square root), so the hand feels there is nothing that way.
+ */
+export const dragBy = (dy: number): number => (dy >= 0 ? dy : -Math.round(Math.sqrt(-dy) * 3))
+
+/** When a release lets the view go: dragged this part of its own height, or flicked this fast (px per ms) from a real drag. */
+export const LET_GO = { part: 0.3, speed: 0.5, least: 24 } as const
+
+/** What a release does: the view goes on down and closes, or settles back where it was. */
+export function releaseOf(dy: number, speed: number, height: number): 'dismiss' | 'settle' {
+  if (height <= 0) return 'settle'
+  if (dy >= height * LET_GO.part) return 'dismiss'
+  return speed >= LET_GO.speed && dy >= LET_GO.least ? 'dismiss' : 'settle'
+}
+
+/**
+ * How long the rest of the way takes: at the speed the finger had, so the view leaves as it was thrown, never faster
+ * than `least` nor slower than `most`. A finger that had stopped takes `most`.
+ */
+export const restMs = (distance: number, speed: number, least: number, most: number): number =>
+  Math.round(Math.min(most, Math.max(least, speed > 0 ? distance / speed : most)))
+
+/** The finger's speed down the screen between two moments, in px per ms; 0 when no time has passed. */
+export const speedOf = (from: { y: number; t: number }, to: { y: number; t: number }): number =>
+  to.t > from.t ? (to.y - from.y) / (to.t - from.t) : 0

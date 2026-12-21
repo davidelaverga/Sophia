@@ -39,6 +39,7 @@ import { RoomEntrance } from './RoomEntrance.tsx'
 import { entranceFor, leadProjectId } from './room-entrance-view.ts'
 import type { Entrance } from './room-entrance-view.ts'
 import { CARRY_NOTE, carryDraft, showChat, wouldCarry } from '../room-entry/carry-draft.ts'
+import { cardOf, travel } from './travel.ts'
 import { useNeedsRead } from './use-needs-read.ts'
 import './dock.css'
 
@@ -241,10 +242,13 @@ function Open(props: NextHomeMountProps) {
   const { reading, state, list, entrance, epoch, failed, again } = useReads(identity, props.locked)
   const { token } = identity
   const navigate = useCallback(
-    (destination: Destination) => {
+    (destination: Destination, from?: string) => {
       const move = moveFor(destination)
-      if (move.kind === 'place') onGo(move.place)
-      else openAt(move.projectId, move.view, move.at)
+      // The card that was pressed grows into the page it opens (travel.ts); with no card, the move is simply made.
+      travel(from === undefined ? null : cardOf(from), () => {
+        if (move.kind === 'place') onGo(move.place)
+        else openAt(move.projectId, move.view, move.at)
+      })
     },
     [onGo, openAt],
   )
