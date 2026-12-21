@@ -1,29 +1,14 @@
 // The evidence on a Home card (design 02 section 6: every card that asks something carries the record it came from),
-// from the need's own typed fields with fixed templates. Pure. A need gives little: when it was asked, when it stops
-// waiting, and for a mention the words themselves. Nothing here is guessed, and other people's words appear only as the
+// from the need's own typed fields with fixed templates. Pure. A need gives little: when it was asked and, for a mention,
+// the words themselves (when it stops waiting is the state line's). Nothing here is guessed, and other people's words appear only as the
 // quote they are. Each tile opens the record.
-import { about, ago } from '../../app/time-words.ts'
+import { ago } from '../../app/time-words.ts'
 import type { Candidate } from './candidates.ts'
 import type { NeedFacts } from './to-candidates.ts'
 
 type Tile = Candidate['evidence'][number]
 
 const time = (value: string | null): number => (value === null ? Number.NaN : Date.parse(value))
-
-/** "20 min" over "left to decide"; nothing once the time has passed (the state line says Expired). */
-function leftTile(need: NeedFacts, now: number): Tile[] {
-  const at = time(need.expiresAt)
-  if (Number.isNaN(at) || at <= now) return []
-  const left = at - now < 60_000 ? 'A moment' : about(at - now)
-  return [
-    {
-      kind: 'time',
-      label: left,
-      sub: need.kind === 'decision' ? 'left to decide' : 'left to answer',
-      opens: 'openRecord',
-    },
-  ]
-}
 
 /** "1 h ago" over "asked"; nothing when the record's time cannot be read. */
 function askedTile(need: NeedFacts, now: number, sub: string): Tile[] {
@@ -40,13 +25,16 @@ function quoteTile(need: NeedFacts, now: number): Tile[] {
   return [{ kind: 'quote', label: `“${words}”`, sub: when, opens: 'openRecord' }]
 }
 
-/** Up to two tiles for a need. A guest and a reply carry none: their card is the whole of what the record says. */
+/**
+ * The tiles for a need. A guest and a reply carry none: their card is the whole of what the record says. The time left
+ * is no tile: the state line beside the scope says it («Expires in 20 min», sentence-view.ts), and a card says a fact
+ * once.
+ */
 export function evidenceFor(need: NeedFacts, now: number): Candidate['evidence'] {
   switch (need.kind) {
     case 'decision':
-      return [...leftTile(need, now), ...askedTile(need, now, 'asked')].slice(0, 2)
     case 'permission':
-      return [...leftTile(need, now), ...askedTile(need, now, 'asked')].slice(0, 2)
+      return askedTile(need, now, 'asked')
     case 'mention':
       return quoteTile(need, now)
     default:

@@ -66,13 +66,19 @@
   --vs-face: var(--vn-color-card-lead);
   box-shadow: var(--vn-shadow-card-lead);
 }
-/* Between a phone and a desk: two columns, the lead across both. */
+/* Between a phone and a desk: two columns, the lead in the first across two rows and the others beside it, so what
+   follows the lead is in view rather than under the dock. Across both columns the lead stood 1,000 px wide and pushed
+   every other press below the fold at 1024×768. */
 @media (min-width: 761px) {
   [data-next] .vh-field .vs-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row dense;
     gap: 16px;
   }
-  [data-next] .vh-field .vs-stays .vs-card[data-lead='true'],
+  [data-next] .vh-field .vs-stays .vs-card[data-lead='true'] {
+    grid-column: 1;
+    grid-row: span 2;
+  }
   [data-next] .vh-field .vs-cards > .vs-fallback {
     grid-column: 1 / -1;
   }
@@ -292,12 +298,26 @@
     padding: 196px 24px 40px;
   }
 }
+/* A short desk (a laptop's 800 px): her light stands lower in a smaller box and the field comes up 52 px, so the lowest
+   card's press clears the dock's mist instead of waiting under it. */
+@media (min-width: 761px) and (max-height: 880px) {
+  [data-next].vh-home .vn-light {
+    height: 236px;
+  }
+  [data-next] .vh-page {
+    padding-top: 144px;
+  }
+}
 [data-next] .vh-dots {
   display: none;
 }
 /* A phone: the cards stand in one row that scrolls sideways and settles on a card. Each is a little narrower than the
    screen, so the cards beside the one in front stay slightly in view and say there is more; those stand a step back. */
 @media (max-width: 760px) {
+  /* The places take a second row on a phone: her light stands under it, not behind it. */
+  [data-next].vh-home .vn-light {
+    inset-block-start: 14px;
+  }
   [data-next] .vh-page {
     padding: 188px 16px 32px;
   }
