@@ -20,6 +20,8 @@ const runtimePaths = new Set([
   'native-interactive/revision-result',
 ])
 const commandRoles = new Set(['sophia-native-interactive-v1', 'sophia-native-interactive-revision-v1'])
+/** @type {ReadonlySet<unknown>} */
+const cleanupKinds = new Set(['hold', 'stop'])
 const refused = () => new Error('Funded Finch authoring relay refused')
 const hash = (value) => createHash('sha256').update(value, 'utf8').digest('hex')
 const privateWireLimit = 540_672
@@ -74,11 +76,7 @@ function checkCommands(bytes, scope, attempts, routerStops) {
     )
       throw refused()
     // Interactive work cannot resume on this attempt, so Hold also retires its funded dispatch authority.
-    if (
-      command.kind === 'hold' ||
-      command.kind === 'stop' ||
-      (command.kind === 'create' && command.payload?.scrubbed === true)
-    ) {
+    if (cleanupKinds.has(command.kind) || (command.kind === 'create' && command.payload?.scrubbed === true)) {
       let revoked = routerStops.get(binding.attemptId)
       if (!revoked) {
         if (routerStops.size >= 256) throw refused()
