@@ -383,11 +383,8 @@
   justify-content: center;
   gap: 8px;
 }
-/* A press that may be made again: the pill that was pressed is where the retry is, ringed in the refusal's tone. */
-[data-next] .vs-pill[data-again] {
-  outline: 2px solid var(--vn-color-state-stop);
-  outline-offset: 2px;
-}
+/* A press that may be made again: the pill that was pressed is where the retry is. Its words change and the line
+   beside it says why; it wears no ring (a ring is the focus's). */
 /* Under the finger a pill gives a little, and comes back: the press is felt before anything is said. */
 [data-next] :is(.vs-pill, .vc-send, .vn-pill) {
   transition:
@@ -459,6 +456,11 @@
 }
 [data-next] .vs-card[data-opens] :is(.vs-tile, .vs-pill) {
   pointer-events: auto;
+}
+/* Under the press the card comes back down: it is felt before its larger view opens. */
+[data-next] .vs-card[data-opens]:has(.vs-open:active) {
+  transform: none;
+  box-shadow: var(--vn-shadow-card-far);
 }
 @media (hover: hover) {
   [data-next] .vs-card[data-opens]:hover {

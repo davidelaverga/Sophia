@@ -160,7 +160,7 @@
   gap: 8px;
   min-height: var(--vn-size-touch-min);
   padding: 0 18px;
-  border: 1px solid var(--vn-color-ink-secondary);
+  border: 1px solid var(--vs-edge, var(--vn-color-ink-secondary));
   border-radius: var(--vn-radius-pill);
   background: transparent;
   color: var(--vn-color-ink-primary);
@@ -202,6 +202,28 @@
   color: var(--vn-color-violet-text);
   box-shadow: var(--vn-shadow-room-glow);
 }
+/* The Room entrance answers the pointer: its face takes Sophia's wash and it rises a little, as a door that gives; under
+   the press it comes back down. It was the one press on Home that did not move at all. */
+[data-next] .vn-room {
+  transition:
+    background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    translate var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    scale var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+@media (hover: hover) {
+  [data-next] .vn-room:hover {
+    background: var(--vn-color-card-lead);
+    translate: 0 -1px;
+  }
+}
+[data-next] .vn-room:active {
+  translate: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next] .vn-room:hover {
+    translate: none;
+  }
+}
 [data-next] .vn-composer {
   display: flex;
   align-items: center;
@@ -210,7 +232,7 @@
   max-width: 520px;
   min-height: var(--vn-size-touch-min);
   padding: 0 18px;
-  border: 1px solid var(--vn-color-ink-secondary);
+  border: 1px solid var(--vs-edge, var(--vn-color-ink-secondary));
   border-radius: var(--vn-radius-pill);
   background: var(--vn-color-card-surface);
   -webkit-backdrop-filter: blur(var(--vn-blur-card));
