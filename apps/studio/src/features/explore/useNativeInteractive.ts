@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient, type QueryState } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MissionFrame, NativeInteractivePreflight } from '@sophia/contracts'
 import { ApiError } from '../../api/client.ts'
 import { readInteractiveReceipt, readInteractiveTerms, startInteractive } from '../../api/native-interactive.ts'
+import { usePilot } from '../../app/creative-flow-pilot.ts'
 import type { HeldAt } from '../../app/held-in-tab.ts'
+import { useProjectResearchHandoff } from '../studio/project-go.tsx'
 import { snapshotKey } from '../studio/useProjectFeed.ts'
-import { checkB1Research, type SourcedB1Research } from './sourced-b1-input.ts'
+import { checkB1Research, sourcedB1Lease, withinSourcedB1Lease, type SourcedB1Research } from './sourced-b1-input.ts'
 import {
   beginDesignTabWrite,
   changeNativeTab,
@@ -85,33 +87,52 @@ function noticeForStart(
   return releaseHeld() ? refusal : null
 }
 
-function useFinalResearchCheck({ active, projectId, actorId, brief, token, at: { account } }: Props) {
-  const check = useRef<AbortController | null>(null)
-  useEffect(
-    () => () => check.current?.abort(),
-    [active, projectId, actorId, brief?.revision, brief?.decisionId, brief?.sourceId, brief?.sha256, account],
-  )
-  return async (confirmed: PendingInteractive, research: SourcedB1Research) => {
-    const request = new AbortController()
-    check.current = request
-    try {
-      const eligible = await checkB1Research(
-        { projectId, account, token },
-        confirmed.quote.resource.grantId,
-        research,
-        request.signal,
-      )
-      return eligible && !request.signal.aborted
-    } catch {
-      return false
-    } finally {
-      if (check.current === request) check.current = null
-    }
+interface ResearchConsent {
+  research: SourcedB1Research
+  signal: AbortSignal
+  quoteCurrent: () => boolean
+}
+
+function useSourcedConsentScope({ active, projectId, actorId, brief, token, at: { account } }: Props) {
+  const selected = useProjectResearchHandoff()?.research
+  const view = useRef<AbortController | null>(null)
+  useLayoutEffect(() => {
+    const controller = new AbortController()
+    view.current = controller
+    return () => controller.abort()
+  }, [
+    active,
+    projectId,
+    actorId,
+    brief?.revision,
+    brief?.decisionId,
+    brief?.sourceId,
+    brief?.sha256,
+    account,
+    token,
+    selected,
+  ])
+  return (research: SourcedB1Research) => (research === selected ? view.current?.signal : undefined)
+}
+
+async function confirmReleasedResearch(
+  scope: InteractiveReceiptScope,
+  grantId: string,
+  consent: ResearchConsent,
+  lease: ReturnType<typeof sourcedB1Lease>,
+) {
+  try {
+    return await withinSourcedB1Lease(lease, consent.signal, (signal) =>
+      checkB1Research(scope, grantId, consent.research, signal),
+    )
+  } catch {
+    return false
   }
 }
 
 function useInteractiveTerms({ active, brief, projectId, actorId, token, at: { account } }: Props, enabled: boolean) {
   const scope = { projectId, actorId, token }
+  const signedPilot = usePilot()?.grant?.kind === 'signed'
   const termsKey = [
     'native-interactive',
     account,
@@ -127,6 +148,8 @@ function useInteractiveTerms({ active, brief, projectId, actorId, token, at: { a
     queryKey: termsKey,
     queryFn: ({ signal }) => readInteractiveTerms(scope, signal),
     enabled: active && enabled,
+    refetchOnWindowFocus: !signedPilot,
+    refetchOnReconnect: !signedPilot,
     networkMode: 'always',
     retry: false,
     gcTime: 0,
@@ -164,8 +187,9 @@ function useInteractiveWrite(props: Props, { at, record }: ReturnType<typeof use
   const [notice, setNotice] = useState<StartNotice | null>(null)
   const [storageFailed, setStorageFailed] = useState(false)
   const client = useQueryClient()
-  const scope = { projectId, actorId, token }
-  const checkResearch = useFinalResearchCheck(props)
+  const scope = { projectId, actorId, token, account: at.account }
+  // Bind the final check to the grant that rendered the consent, even across a fast same-scope refresh.
+  const lease = sourcedB1Lease(usePilot(), scope)
   const sendHeld = async (confirmed: PendingInteractive, replay: boolean) => {
     const saved = 'kind' in record ? EMPTY_INTERACTIVE_REQUESTS : record
     const held = { ...saved, pending: confirmed }
@@ -188,14 +212,17 @@ function useInteractiveWrite(props: Props, { at, record }: ReturnType<typeof use
       if (refusal) setNotice(refusal)
     }
   }
-  const submit = async (confirmed: PendingInteractive, replay: boolean, research?: SourcedB1Research) => {
+  const submit = async (confirmed: PendingInteractive, replay: boolean, consent?: ResearchConsent) => {
     if (!active || !brief || !mayAct()) return
     const finish = beginDesignTabWrite(at)
     if (!finish) return
     try {
-      if (research && (!(await checkResearch(confirmed, research)) || !mayAct())) {
-        setNotice('research-unavailable')
-        return
+      if (consent) {
+        const eligible = await confirmReleasedResearch(scope, confirmed.quote.resource.grantId, consent, lease)
+        if (!eligible || !mayAct() || consent.signal.aborted || lease?.valid() === false || !consent.quoteCurrent()) {
+          setNotice('research-unavailable')
+          return
+        }
       }
       await sendHeld(confirmed, replay)
     } finally {
@@ -205,8 +232,17 @@ function useInteractiveWrite(props: Props, { at, record }: ReturnType<typeof use
   return { submit, notice, storageFailed }
 }
 
+function bindResearchConsent(
+  research: SourcedB1Research,
+  signal: AbortSignal | undefined,
+  quoteCurrent: () => boolean,
+) {
+  return signal && !signal.aborted ? { research, signal, quoteCurrent } : undefined
+}
+
 export function useNativeInteractive(props: Props) {
   const { brief } = props
+  const consentScope = useSourcedConsentScope(props)
   const tab = useInteractiveTab(props.at)
   const { record, sending } = tab
   const { submit, notice, storageFailed } = useInteractiveWrite(props, tab)
@@ -220,10 +256,16 @@ export function useNativeInteractive(props: Props) {
   const { termsKey, terms } = useInteractiveTerms(props, mayConfirm)
   const confirm = (quoteKey: string, research?: SourcedB1Research) => {
     if (!brief || !mayConfirm) return
-    const quote = confirmedQuote(client.getQueryState<NativeInteractivePreflight>(termsKey), brief, quoteKey)
+    const checkedQuote = () =>
+      confirmedQuote(client.getQueryState<NativeInteractivePreflight>(termsKey), brief, quoteKey)
+    const quote = checkedQuote()
     if (!quote) return
+    const consent = research
+      ? bindResearchConsent(research, consentScope(research), () => checkedQuote() !== null)
+      : undefined
+    if (research && !consent) return
     const sourced = research ? { sourcedInput: research.input } : {}
-    void submit({ key: crypto.randomUUID(), quote, admitted: null, ...sourced }, false, research)
+    void submit({ key: crypto.randomUUID(), quote, admitted: null, ...sourced }, false, consent)
   }
   const recover = () => {
     if (pending) void submit(pending, true)

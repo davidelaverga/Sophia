@@ -97,6 +97,32 @@ function leaseFor(client: QueryClient, key: QueryKey, current: () => PilotGrant 
   }
 }
 
+interface PrototypeIntent {
+  brief?: string | undefined
+  feedback?: { version: string; receiptId: string } | undefined
+}
+
+// Keep addresses only. The last matching receipt can park them during a recheck, but never authorizes rendering.
+function usePrototypeIntent(
+  read: { data: CreativeFlowPilotScope | null | undefined; isSuccess: boolean },
+  credential: { generation: number; checking: boolean },
+  sameCredential: boolean,
+) {
+  const scope = sameCredential && credential.checking && read.isSuccess ? read.data : null
+  const key = scope
+    ? JSON.stringify([credential.generation, scope.actorId, scope.projectId, scope.conversationId])
+    : null
+  const [memory, setMemory] = useState<{ key: string | null; intent: PrototypeIntent }>({ key, intent: {} })
+  if (memory.key !== key) setMemory({ key, intent: {} })
+  if (!key || memory.key !== key) return undefined
+  return {
+    ...memory.intent,
+    scopeKey: key,
+    keep: (change: PrototypeIntent) =>
+      setMemory((previous) => (previous.key === key ? { key, intent: { ...previous.intent, ...change } } : previous)),
+  }
+}
+
 /** One memory-only receipt per active shell, subject, project and credential generation. */
 export function useCreativeFlowPilot(identity: Identity, projectId: string | null, active: boolean) {
   const client = useQueryClient()
@@ -131,9 +157,14 @@ export function useCreativeFlowPilot(identity: Identity, projectId: string | nul
   }
   // Subscribe to stale time as well as the result so an expired receipt disappears even if polling was delayed.
   const grant = read.isStale && !local ? null : current()
+  const intent = usePrototypeIntent(read, credential, sameCredential)
   return {
     grant,
     current,
+    prototypeIntent:
+      grant?.kind === 'signed' && intent
+        ? { ...intent, mountKey: JSON.stringify([intent.scopeKey, client.getQueryState(key)?.dataUpdateCount]) }
+        : undefined,
     capture: () => leaseFor(client, key, current),
     recheck: () => void client.invalidateQueries({ queryKey: key, exact: true }),
   }

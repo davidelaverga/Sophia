@@ -1,236 +1,200 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import fs, { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { setTimeout as pause } from 'node:timers/promises'
 import { test } from 'node:test'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import { loadRuntimeUnit, RUNTIME_DIR } from '../../../scripts/lib/common.mjs'
-import { verifyProfile } from '../../../scripts/lib/gate.mjs'
+import { loadRuntimeUnit } from '../../../scripts/lib/common.mjs'
 import { homeLayout } from '../../../scripts/lib/profile.mjs'
-import { launchRuntime } from '../../../scripts/lib/runtime.mjs'
 import { stageRecordedProfile } from '../../../tests/support/recorded-profile.mjs'
-import { admitResearch, researchFixture } from './creative-flow-research-fixture.ts'
+import { launchPrivateResearchRuntime, measurePrivateResearchRuntime } from './creative-flow-research-run.ts'
+import {
+  artifacts,
+  installedFixture,
+  awaitReady,
+  readMeter,
+  signedTask,
+  until,
+} from '../../../tests/support/creative-flow-research-installed.fixture.mjs'
 
 const unit = loadRuntimeUnit()
-const role = 'sophia-research-md-v1'
-const route = 'creative-flow-research-model-v1'
-const composition = new URL('./creative-flow-research-private.ts', import.meta.url)
-const pgEntry = pathToFileURL(fileURLToPath(import.meta.resolve('pg')))
-const artifacts = existsSync(join(RUNTIME_DIR, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'))
 
-/** Synthetic bootstrap only. Its database urls are disposable fixture logins, never operator or provider material. */
-function fixturePlugin(bundle, dshVersion) {
-  return String.raw`
-import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
-import { appendFileSync, existsSync, readFileSync } from 'node:fs'
-import { setTimeout as pause } from 'node:timers/promises'
-import pg from ${JSON.stringify(pgEntry.href)}
-import { ControlBridge, FundedResearchSender, inject } from ${JSON.stringify(pathToFileURL(join(bundle, 'dist/index.js')).href)}
-import { composePrivateResearchSender } from ${JSON.stringify(composition.href)}
-export { inject }
-
-export function apply(ctx, { bootstrap }) {
-  const { lease, unitId, service, trace, proceed, approval, journalDir, workspace, privateSenderUrl, scopedApiUrl } =
-    JSON.parse(readFileSync(bootstrap, 'utf8'))
-  const privateSender = new pg.Pool({ connectionString: privateSenderUrl, max: 1 })
-  const scopedApi = new pg.Pool({ connectionString: scopedApiUrl, max: 1 })
-  const end = new AbortController()
-  const record = (phase) => appendFileSync(trace, phase + '\n')
-  // Hello establishes the actual native lease. This fixture reads the SQL-issued digest on first prepare,
-  // after signed readiness and before the parent dispatches work.
-  let composed
-  const getSender = () => composed ??= composePrivateResearchSender({
-    lease: {
-      ...lease, stop: end.signal,
-      policy: { ...lease.policy, ...JSON.parse(readFileSync(approval, 'utf8')) },
-    },
-    privateSender, scopedApi,
-    vault: {
-      name: lease.vaultSource,
-      async read(locator, signal) {
-        record('vault-after-claim')
-        while (!existsSync(proceed)) await pause(20, undefined, { signal })
-        const { runtimeUnitId, expiresAt, ...pin } = locator
-        assert.equal(runtimeUnitId, unitId)
-        assert.equal(expiresAt, lease.expiresAt)
-        return { ...pin, sourceName: lease.vaultSource, credential: 'fictional-finch-fixture-token' }
-      },
-    },
-    async transport(url, init) {
-      const bytes = Buffer.from(init.body, 'utf8')
-      record('provider:' + createHash('sha256').update(bytes).digest('hex') + ':' + bytes.length)
-      assert.equal(url, 'https://api.openai.com/v1/responses')
-      assert.equal(init.redirect, 'error')
-      assert.equal(new Headers(init.headers).get('authorization'), 'Bearer fictional-finch-fixture-token')
-      const body = JSON.parse(init.body)
-      assert.equal(body.model, lease.policy.model)
-      assert.equal(body.service_tier, 'default')
-      assert.equal(body.max_output_tokens, 64)
-      assert.equal(body.tools.length, 4)
-      return Response.json({
-        id: 'resp_cf_fictional_research', model: body.model, status: 'completed', service_tier: 'default',
-        output: [{
-          type: 'function_call', status: 'completed', call_id: 'cf_fictional_blocker',
-          name: 'research_report_blocker', arguments: JSON.stringify({
-            reason: 'One-shot fictional fixture ends here.', remainingWork: 'Retain the cited question.',
+test(
+  'operator launch publishes and reads back one signed, source-grounded Research result',
+  { timeout: 65_000, skip: artifacts ? false : 'Verified installed runtime artifact required' },
+  async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'sophia-research-operator-result-'))
+    let fixture
+    try {
+      fixture = await installedFixture(t, root, '', true)
+      const { world, trace, proceed, approval } = fixture
+      await awaitReady(world, fixture.runtime)
+      writeFileSync(approval, JSON.stringify(await world.qualify()), { mode: 0o600 })
+      writeFileSync(proceed, 'allow the deterministic provider responses', { mode: 0o600 })
+      const attempt = await fixture.admit()
+      const { result, task } = await until(async () => {
+        const detail = await signedTask(world, attempt.taskId)
+        return detail.task.phase === 'result_ready' && detail.result && { result: detail.result, task: detail.task }
+      }, 'Signed source-grounded result was not published').catch(async (/** @type {unknown} */ error) => {
+        const rows = await readMeter(world, attempt)
+        const detail = await signedTask(world, attempt.taskId)
+        t.diagnostic(
+          JSON.stringify({
+            phase: detail.task.phase,
+            receipts: rows.map(({ state, claims, delivered, ended }) => ({ state, claims, delivered, ended })),
+            fakePosts: existsSync(trace)
+              ? readFileSync(trace, 'utf8')
+                  .split('\n')
+                  .filter((line) => line.startsWith('provider:')).length
+              : 0,
           }),
-        }],
-        usage: { input_tokens: 321, output_tokens: 22, total_tokens: 343,
-          input_tokens_details: { cached_tokens: 0, cache_write_tokens: 321 } },
+        )
+        throw error
       })
-    },
-  }, (policy, access) => new FundedResearchSender(policy, access))
-  const fundedResearch = {
-    policy: lease.policy,
-    prepare: (...args) => getSender().prepare(...args),
-    send: (...args) => getSender().send(...args),
-  }
-  const bridge = new ControlBridge(ctx, {
-    protocolVersion: 1, bundle: '@sophia/dsh-bundle@0.1.0', dshVersion: ${JSON.stringify(dshVersion)},
-    runtimeUnitId: unitId, service, journalDir, workspace, pollWaitMs: 100,
-    settleTimeoutMs: 5000, routes: {}, roleRoutes: {}, research: null, fundedResearch,
-    log: (message) => process.stderr.write(message + '\n'),
-  })
-  ctx.effect(() => {
-    const stop = bridge.start()
-    return () => {
-      end.abort()
-      void Promise.resolve(stop()).finally(() => Promise.allSettled([privateSender.end(), scopedApi.end()]))
+      assert.ok(result.sourceId)
+      assert.match(result.markdown, /The reviewed note identifies the shore team/)
+      const markdown = result.outputs?.find(({ format }) => format === 'markdown')
+      assert.ok(markdown && task.artifactId)
+      const report = await world.read(`/api/v1/sources/${markdown.sourceId}/content`)
+      assert.equal(report.statusCode, 200, report.body)
+      const content = /** @type {{ text: string; sha256: string }} */ (report.json())
+      assert.equal(content.sha256, markdown.sha256)
+      assert.equal(createHash('sha256').update(content.text).digest('hex'), markdown.sha256)
+      assert.match(content.text, /The shore team assigns first in option A/)
+      const citation = /\[1\]\(([0-9a-f-]{36})\)/.exec(content.text)?.[1]
+      assert.ok(citation)
+      const source = await world.read(
+        `/api/v1/artifacts/${task.artifactId}/versions/${markdown.artifactVersionId}/sources/${citation}/content`,
+      )
+      assert.equal(source.statusCode, 200, source.body)
+      const evidence = /** @type {{ text: string; sourceId: string; sha256: string }} */ (source.json())
+      assert.equal(evidence.sourceId, citation)
+      assert.equal(createHash('sha256').update(evidence.text).digest('hex'), evidence.sha256)
+      assert.match(evidence.text, /shore team assigns first in option A/i)
+      const receipts = await readMeter(world, attempt)
+      assert.equal(receipts.length, 5)
+      assert.equal(new Set(receipts.map(({ id }) => id)).size, 5)
+      assert.ok(receipts.every((row) => row.state === 'settled' && row.claims === 5 && row.delivered === 1))
+      const before = readFileSync(trace, 'utf8')
+      const posts = before.split('\n').filter((line) => line.startsWith('provider:'))
+      assert.equal(posts.length, receipts.length)
+      assert.deepEqual(
+        new Set(posts),
+        new Set(receipts.map(({ metering }) => `provider:${metering.request_sha256}:${metering.request_bytes}`)),
+      )
+      assert.equal(new Set(receipts.map(({ provider_request_id }) => provider_request_id)).size, 5)
+      const replay = await attempt.replay()
+      assert.equal(replay.statusCode, 202, replay.body)
+      const readback = /** @type {{ task: { taskId: string } }} */ (replay.json())
+      assert.equal(readback.task.taskId, attempt.taskId)
+      const reloaded = (await signedTask(world, attempt.taskId)).result
+      assert.ok(reloaded)
+      assert.equal(reloaded.sourceId, result.sourceId)
+      assert.equal(reloaded.sha256, result.sha256)
+      assert.equal(reloaded.outputs?.[0]?.artifactVersionId, markdown.artifactVersionId)
+      assert.equal(readFileSync(trace, 'utf8'), before)
+      t.diagnostic(
+        JSON.stringify({
+          taskId: attempt.taskId,
+          artifactVersionId: markdown.artifactVersionId,
+          reportSha256: markdown.sha256,
+          citedSourceId: citation,
+          citedSha256: evidence.sha256,
+          deliveries: 1,
+          settledReservations: receipts.length,
+          providerCalls: 5,
+        }),
+      )
+    } finally {
+      await fixture?.runtime.stop()
+      rmSync(root, { force: true, recursive: true })
     }
-  })
-}
-`
-}
+  },
+)
 
-/**
- * @template T
- * @param {() => Promise<T | false>} read
- * @param {string} description
- */
-async function until(read, description, timeoutMs = 14_000) {
-  const deadline = performance.now() + timeoutMs
-  while (performance.now() < deadline) {
-    const result = await read()
-    if (result) return result
-    await pause(30)
-  }
-  throw new Error(description)
-}
-
-async function installedFixture(t, root, drift = '') {
-  const world = await researchFixture(t, {
-    installed: true,
-    runtimeUnitId: unit.id,
-    limits: {
-      model: 'finch-fixture-snapshot',
-      timeoutMs: 15_000,
+for (const failure of ['short-second', 'lost-second']) {
+  test(
+    `installed Research holds a ${failure} turn without replacement or resend`,
+    { timeout: 65_000, skip: artifacts ? false : 'Verified installed runtime artifact required' },
+    async (t) => {
+      const root = mkdtempSync(join(tmpdir(), 'sophia-research-second-denial-'))
+      let fixture
+      try {
+        fixture = await installedFixture(t, root, '', true, failure)
+        const { world, trace, proceed, approval } = fixture
+        await awaitReady(world, fixture.runtime)
+        writeFileSync(approval, JSON.stringify(await world.qualify()), { mode: 0o600 })
+        writeFileSync(proceed, 'allow the deterministic provider responses', { mode: 0o600 })
+        const attempt = await fixture.admit()
+        const rows = await until(async () => {
+          const current = await readMeter(world, attempt)
+          return current.some(({ state }) => state === 'uncertain') && current
+        }, 'The second reservation was not held uncertain')
+        assert.equal(rows.length, 2)
+        assert.equal(rows.filter(({ state }) => state === 'settled').length, 1)
+        assert.equal(rows.filter(({ state }) => state === 'uncertain').length, 1)
+        assert.ok(rows.every(({ claims, delivered }) => claims === 2 && delivered === 1))
+        const uncertain = rows.find(({ state }) => state === 'uncertain')
+        assert.equal(uncertain?.reserved_usd, '0.042880')
+        assert.equal(uncertain?.provider_request_id, null)
+        const before = readFileSync(trace, 'utf8')
+        const posts = before.split('\n').filter((line) => line.startsWith('provider:'))
+        assert.equal(posts.length, failure === 'short-second' ? 1 : 2)
+        const replay = await attempt.replay()
+        assert.equal(replay.statusCode, 202, replay.body)
+        assert.equal(replay.json().task.taskId, attempt.taskId)
+        assert.ok(!(await signedTask(world, attempt.taskId)).result)
+        assert.equal(readFileSync(trace, 'utf8'), before)
+        assert.equal((await readMeter(world, attempt)).length, 2)
+      } finally {
+        await fixture?.runtime.stop()
+        rmSync(root, { force: true, recursive: true })
+      }
     },
-  })
-  const layout = homeLayout(root)
-  const bundle = stageRecordedProfile(unit, layout, { fixturePeerLinks: true })
-  const gate = verifyProfile({ unit, runtimeDir: RUNTIME_DIR, ...layout })
-  assert.equal(gate.ok, true, JSON.stringify(gate.checks.filter(({ ok }) => !ok)))
-  const modulePath = join(root, 'funded-research-fixture.mjs')
-  const bootstrap = join(root, 'funded-research-fixture.json')
-  const trace = join(root, 'fixture-trace.txt')
-  const proceed = join(root, 'vault-reviewed')
-  const approval = join(root, 'meter-policy.sha256')
-  const url = await world.listen()
-  writeFileSync(modulePath, fixturePlugin(bundle, unit.dsh.package_version), { mode: 0o600 })
-  writeFileSync(
-    bootstrap,
-    JSON.stringify({
-      unitId: unit.id,
-      service: { baseUrl: url, token: world.token },
-      trace,
-      proceed,
-      approval,
-      journalDir: join(layout.dshHome, 'funded-fin-fixture-journal'),
-      workspace: layout.cwd,
-      privateSenderUrl: world.privateSenderUrl,
-      scopedApiUrl: world.scopedApiUrl,
-      lease: {
-        id: randomUUID(),
-        runtimeUnitId: unit.id,
-        expiresAt: new Date(Date.now() + 55_000).toISOString(),
-        vaultSource: 'fictional-finch-vault',
-        policy: {
-          ...world.policy,
-          ...(drift === 'model' && { model: 'finch-unapproved-snapshot' }),
-          ...(drift === 'rates' && { prices: { ...world.policy.prices, input: 1 } }),
-          nativeResourceId: world.nativeResourceId,
-        },
-      },
-    }),
-    { mode: 0o600 },
   )
-  const runtime = launchRuntime({
-    unit,
-    runtimeDir: RUNTIME_DIR,
-    layout,
-    overlays: [
-      JSON.stringify([
-        { id: 'sophia-control-bridge', disabled: true },
-        {
-          insert: [
-            {
-              id: 'funded-research-fixture',
-              name: pathToFileURL(modulePath).href,
-              config: { bootstrap },
-            },
-          ],
-        },
-      ]),
-    ],
-  })
-  return { world, runtime, trace, proceed, approval }
 }
 
-/** @param {Awaited<ReturnType<typeof researchFixture>>} world */
-async function awaitReady({ owner, runtimeId }) {
-  await until(async () => {
-    const { rows } = await owner.query('SELECT roles,ready_state FROM sophia.runtime_instances WHERE id=$1', [
-      runtimeId,
-    ])
-    const ready = /** @type {{ ready_state: string, roles: { id: string, route: string }[] } | undefined} */ (rows[0])
-    if (ready?.ready_state !== 'ready') return false
-    assert.deepEqual(
-      ready.roles.map(({ id, route: selected }) => [id, selected]),
-      [[role, route]],
-    )
-    return true
-  }, 'Installed isolated Research did not become ready')
-}
-
-/**
- * @param {Awaited<ReturnType<typeof researchFixture>>} world
- * @param {Awaited<ReturnType<typeof admitResearch>>} attempt
- */
-async function readMeter(world, attempt) {
-  const { rows } = await world.owner.query(
-    `SELECT r.id,r.state,r.reserved_usd::text,r.settled_usd::text,r.usage,r.provider_request_id,
-       (SELECT row_to_json(s) FROM sophia.creative_flow_research_sends s
-        WHERE (s.project_id,s.reservation_id)=(t.project_id,r.id)) AS metering,
-       (SELECT count(*)::int FROM sophia.creative_flow_research_sends s
-        WHERE (s.project_id,s.task_id)=(t.project_id,t.job_id)) AS claims,
-       (SELECT count(*)::int FROM sophia.runtime_receipts rr
-        JOIN sophia.runtime_commands cmd ON (cmd.project_id,cmd.id)=(rr.project_id,rr.runtime_command_id)
-        WHERE (cmd.project_id,cmd.attempt_id,rr.stage)=(t.project_id,$2,'delivered')) AS delivered,
-       EXISTS(SELECT 1 FROM sophia.native_observations n
-        JOIN sophia.execution_bindings b ON (b.project_id,b.id)=(n.project_id,n.binding_id)
-        WHERE (b.project_id,b.attempt_id,n.type)=(t.project_id,$2,'turn/end')) AS ended
-     FROM sophia.research_tasks t
-     LEFT JOIN sophia.research_reservations r ON (r.project_id,r.allowance_id)=(t.project_id,t.allowance_id)
-     WHERE (t.project_id,t.job_id)=($1,$3)`,
-    [world.policy.projectId, attempt.attemptId, attempt.taskId],
-  )
-  return /** @type {{id: string, state: string, reserved_usd: string, settled_usd: string | null, provider_request_id: string | null, metering: { policy_sha256: string, request_sha256: string, request_bytes: number, input_cap: number, output_cap: number, metered_response: object | null }, usage: { model: string, outputTokens: number }, claims: number, delivered: number, ended: boolean}[]} */ (
-    rows
-  )
-}
+test(
+  'changed OpenAI guard, factory, or adapter bytes invalidate the approved Research executor measurement',
+  { timeout: 65_000, skip: artifacts ? false : 'Verified installed runtime artifact required' },
+  (t) => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'sophia-research-executor-pin-')))
+    t.after(() => rmSync(root, { force: true, recursive: true }))
+    stageRecordedProfile(unit, homeLayout(root), { fixturePeerLinks: true })
+    const bootstrapPath = join(root, 'bootstrap.mjs')
+    writeFileSync(bootstrapPath, 'export const noop = true\n', { mode: 0o600 })
+    const { executorDigest } = measurePrivateResearchRuntime(root, bootstrapPath)
+    const original = readFileSync
+    for (const module of ['openai-http', 'openai-private', 'research-private']) {
+      const changed = new URL('./creative-flow-' + module + '.ts', import.meta.url)
+      const read = t.mock.method(fs, 'readFileSync', (file, options) => {
+        const bytes = original(file, options)
+        return file instanceof URL && file.href === changed.href
+          ? Buffer.concat([Buffer.from(bytes), Buffer.from('\n')])
+          : bytes
+      })
+      syncBuiltinESMExports()
+      try {
+        assert.notEqual(measurePrivateResearchRuntime(root, bootstrapPath).executorDigest, executorDigest, module)
+        assert.throws(
+          () =>
+            launchPrivateResearchRuntime({
+              root,
+              bootstrapPath,
+              expiresAt: new Date(Date.now() + 55_000).toISOString(),
+              expectedDigest: executorDigest,
+            }),
+          /Private Research launch unavailable/,
+        )
+      } finally {
+        read.mock.restore()
+        syncBuiltinESMExports()
+      }
+    }
+    assert.equal(measurePrivateResearchRuntime(root, bootstrapPath).executorDigest, executorDigest)
+  },
+)
 
 for (const revokedScope of [null, 'stage', 'tariff']) {
   const label = revokedScope
@@ -246,11 +210,11 @@ for (const revokedScope of [null, 'stage', 'tariff']) {
       try {
         fixture = await installedFixture(t, root)
         const { world, trace, proceed, approval } = fixture
-        await awaitReady(world)
+        await awaitReady(world, fixture.runtime)
         const enrollment = await world.qualify()
         const { policySha256 } = enrollment
         writeFileSync(approval, JSON.stringify(enrollment), { mode: 0o600 })
-        const attempt = await admitResearch(world, true)
+        const attempt = await fixture.admit()
         const duringVault = await until(async () => {
           if (!existsSync(trace)) return false
           const rows = await readMeter(world, attempt)
@@ -351,11 +315,11 @@ for (const drift of ['model', 'rates']) {
       try {
         fixture = await installedFixture(t, root, drift)
         const { world, trace, proceed, approval } = fixture
-        await awaitReady(world)
+        await awaitReady(world, fixture.runtime)
         const enrollment = await world.qualify()
         writeFileSync(approval, JSON.stringify(enrollment), { mode: 0o600 })
         writeFileSync(proceed, 'allow a synthetic send to expose a failed fence', { mode: 0o600 })
-        const attempt = await admitResearch(world, true)
+        const attempt = await fixture.admit()
         const [receipt] = await until(async () => {
           const rows = await readMeter(world, attempt)
           return (rows[0]?.state === 'uncertain' || rows[0]?.state === 'settled') && rows

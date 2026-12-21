@@ -1,11 +1,14 @@
 // Explicit composition for one isolated installed Research sender. The ordinary worker never loads it.
 import type pg from 'pg'
+import { preparePrivateResearchOpenAITransport } from './creative-flow-openai-private.ts'
+import { requireSettledResearchTurn } from './creative-flow-research-ledger.ts'
 import type {
   ResearchClaimRequest,
   ResearchRequestEvidence,
   ResearchVaultLocator,
 } from './creative-flow-research-ledger.ts'
 import { bindResearchRequest } from './creative-flow-research-metering.ts'
+import type { OrderResearchRequest } from './creative-flow-research-readiness.ts'
 import { createCreativeFlowResearchAccess, type CreativeFlowResearchPolicy } from './creative-flow-research-sender.ts'
 
 type ResearchAccess = ReturnType<typeof createCreativeFlowResearchAccess>['access']
@@ -57,8 +60,15 @@ export interface PrivateResearchSession {
   readonly lease: PrivateResearchLease
   readonly privateSender: pg.Pool
   readonly scopedApi: pg.Pool
+  readonly order?: OrderResearchRequest
   readonly vault: PrivateResearchVault
-  readonly transport: (url: string, init: RequestInit) => Promise<Response>
+  readonly promotionalCutoff: string
+}
+
+export interface PrivateResearchOperation {
+  readonly attemptId: string
+  readonly taskId: string
+  readonly maxCalls: number
 }
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
@@ -107,20 +117,83 @@ function readVault(lease: ReturnType<typeof bindLease>, vault: PrivateResearchVa
   }
 }
 
-function privateAccess(session: PrivateResearchSession, lease: ReturnType<typeof bindLease>) {
+function privateAccess(session: PrivateResearchSession, lease: ReturnType<typeof bindLease>, taskId?: string) {
   return createCreativeFlowResearchAccess({
     privateSender: session.privateSender,
     scopedApi: session.scopedApi,
     policy: lease.policy,
+    ...(session.order && { order: session.order }),
+    ...(taskId === undefined ? {} : { taskId }),
     resolveQualifiedVault: readVault(lease, session.vault),
-    transport: session.transport,
+    openTransport: preparePrivateResearchOpenAITransport(lease, session.promotionalCutoff),
   })
 }
 
-/**
- * Bind an operator-injected instance of the measured bundle's sender. It keeps its own preparation,
- * cost meter and settlement contract. This layer gives it exactly one send and the committed database scope.
- */
+function qualifiedOperation(operation: PrivateResearchOperation | undefined, bound: number) {
+  if (!operation) return undefined
+  const target = Object.freeze({ ...operation })
+  if (
+    !uuid.test(target.attemptId) ||
+    !uuid.test(target.taskId) ||
+    !Number.isInteger(target.maxCalls) ||
+    target.maxCalls < 1 ||
+    target.maxCalls > 16 ||
+    target.maxCalls * bound > 150_000_000
+  )
+    throw new Error('Invalid private Research operation')
+  return target
+}
+
+class ResearchTurns<Prepared extends QuotedCall> {
+  private remaining: number
+  private sending = false
+  private previous: string | undefined
+  private prepared: { value: Prepared; evidence: ResearchRequestEvidence } | undefined
+
+  constructor(maxCalls: number) {
+    this.remaining = maxCalls
+  }
+
+  prepare(make: () => { value: Prepared; evidence: ResearchRequestEvidence }, usable: boolean): Prepared {
+    if (this.remaining === 0 || this.prepared || this.sending || !usable)
+      throw new Error('Private Research lease has no preparation slot')
+    this.remaining--
+    try {
+      this.prepared = make()
+      return this.prepared.value
+    } catch (error) {
+      this.remaining = 0
+      throw error
+    }
+  }
+
+  async send<Outcome>(
+    prepared: Prepared,
+    reservationId: string,
+    usable: boolean,
+    operation: (evidence: ResearchRequestEvidence, previous: string | undefined) => Promise<Outcome>,
+  ) {
+    const authorized = this.prepared
+    this.prepared = undefined
+    if (!authorized || authorized.value !== prepared || !usable) {
+      this.remaining = 0
+      throw new Error('Private Research lease has no send slot')
+    }
+    this.sending = true
+    try {
+      const result = await operation(authorized.evidence, this.previous)
+      this.previous = reservationId
+      return result
+    } catch (error) {
+      this.remaining = 0
+      throw error
+    } finally {
+      this.sending = false
+    }
+  }
+}
+
+/** Bind the measured sender to one admitted attempt. Every added turn requires settled predecessor evidence. */
 export function composePrivateResearchSender<
   Prepared extends QuotedCall,
   Options,
@@ -133,44 +206,45 @@ export function composePrivateResearchSender<
     policy: PrivateResearchPolicy,
     access: ResearchAccess,
   ) => Sender & RuntimeSender<Prepared, Options, Meter, Outcome>,
+  operation?: PrivateResearchOperation,
 ) {
   const lease = bindLease(session)
-  const { access, withSendScope } = privateAccess(session, lease)
+  const target = qualifiedOperation(operation, lease.policy.boundMicros)
+  const { access, withSendScope } = privateAccess(session, lease, target?.taskId)
   const sender = instantiate(lease.policy, access)
   const prepareInstalled = sender.prepare.bind(sender)
   const sendInstalled = sender.send.bind(sender)
-  let preparationAvailable = true
-  let preparedCall: { value: Prepared; evidence: ResearchRequestEvidence } | undefined
+  const turns = new ResearchTurns<Prepared>(target?.maxCalls ?? 1)
   const usable = () => !lease.stop.aborted && Date.now() < lease.cutoff
-  const prepare: typeof sender.prepare = (options, meter) => {
-    if (!preparationAvailable || !usable()) throw new Error('Private Research lease has no preparation slot')
-    preparationAvailable = false
-    const prepared = prepareInstalled(options, meter)
-    const evidence = bindResearchRequest(lease.policy, prepared)
-    preparedCall = { value: prepared, evidence }
-    return prepared
-  }
+  const prepare: typeof sender.prepare = (options, meter) =>
+    turns.prepare(() => {
+      const value = prepareInstalled(options, meter)
+      return { value, evidence: bindResearchRequest(lease.policy, value) }
+    }, usable())
   const send: typeof sender.send = (prepared, claim, signal, current, meter) => {
-    const authorized = preparedCall
-    preparedCall = undefined
-    if (
-      !authorized ||
-      prepared !== authorized.value ||
-      !usable() ||
-      signal.aborted ||
-      !current() ||
-      claim.runtimeUnitId !== lease.runtimeUnitId
-    ) {
-      return Promise.reject(new Error('Private Research lease has no send slot'))
-    }
-    const combined = AbortSignal.any([
-      signal,
-      lease.stop,
-      AbortSignal.timeout(Math.max(0, Math.min(lease.policy.timeoutMs, lease.cutoff - Date.now()))),
-    ])
-    return withSendScope(authorized.evidence, () =>
-      sendInstalled(prepared, claim, combined, () => usable() && current(), meter),
-    )
+    const authorized =
+      usable() &&
+      !signal.aborted &&
+      current() &&
+      claim.runtimeUnitId === lease.runtimeUnitId &&
+      (!target || target.attemptId === claim.request.attemptId)
+    return turns.send(prepared, claim.request.reservationId, authorized, async (evidence, previous) => {
+      const duration = Math.max(0, Math.min(lease.policy.timeoutMs, lease.cutoff - Date.now()))
+      const combined = AbortSignal.any([signal, lease.stop, AbortSignal.timeout(duration)])
+      if (target && previous) {
+        await requireSettledResearchTurn(
+          session.scopedApi,
+          {
+            projectId: lease.policy.projectId,
+            ownerId: lease.policy.ownerId,
+            taskId: target.taskId,
+            reservationId: previous,
+          },
+          { deadline: performance.now() + duration, signal: combined },
+        )
+      }
+      return withSendScope(evidence, () => sendInstalled(prepared, claim, combined, () => usable() && current(), meter))
+    })
   }
   Object.defineProperties(sender, {
     prepare: { value: prepare },

@@ -1,4 +1,4 @@
-import { CancelledError, useQuery } from '@tanstack/react-query'
+import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode, type Ref } from 'react'
 import { ApiError } from '../../api/client.ts'
 import {
@@ -29,6 +29,7 @@ import type { Admission } from '../../api/useAdmission.ts'
 import { Mark } from '../../app/Mark.tsx'
 import { HomeLink } from '../../app/SignIn.tsx'
 import { keepHeld, keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
+import { useOnline } from '../personal/online.ts'
 import { focusIfDropped } from '../personal/focus.ts'
 import {
   FullVerificationReceiptFacts,
@@ -47,7 +48,7 @@ import { useExploreAdmission } from './useExploreAdmission.ts'
 import './build-review.css'
 
 interface Props {
-  scope: BuildReviewScope & { transferId?: string }
+  scope: BuildReviewScope & { transferId?: string; conversationId?: string }
   account: string
   onSignOut: () => Promise<boolean>
   mayReview?: (() => boolean) | undefined
@@ -262,12 +263,19 @@ const draftForTarget = (held: HeldAt, target: FullVerificationTarget): HeldAt =>
   path: [target.transferSha256, target.release?.id ?? 'source-review'],
 })
 
-function useFullBuildReview({ account, scope, mayReview }: FullReviewProps) {
-  const [saved, setSaved] = useState<FullVerificationReceipt | null>(null)
-  const identity = [scope.projectId, scope.sessionId, scope.approvalId, scope.transferId, scope.returnId]
-  const held: HeldAt = { account, part: 'managed-explore', project: JSON.stringify(['full-build-review', ...identity]) }
+function useFullReviewRead(scope: FullBuildReviewScope, identity: string[], mayReview: Props['mayReview']) {
+  const scopedReviewer = Boolean(scope.conversationId)
+  const online = useOnline()
+  const [credential, setCredential] = useState({ token: scope.token, generation: 0 })
+  const currentCredential = credential.token === scope.token
+  if (scopedReviewer && !currentCredential) setCredential({ token: scope.token, generation: credential.generation + 1 })
+  const canCheck = !scopedReviewer || (online && currentCredential)
+  const queryKey = ['explore-build-full-review', ...identity, credential.generation] as const
   const read = useQuery({
-    queryKey: ['explore-build-full-review', account, ...identity],
+    queryKey,
+    enabled: canCheck,
+    refetchOnMount: scopedReviewer ? 'always' : true,
+    refetchInterval: scopedReviewer ? 60_000 : false,
     queryFn: ({ signal }) => {
       if (mayReview?.() === false) throw new CancelledError({ revert: true })
       return getFullBuildReview(scope, signal)
@@ -277,8 +285,52 @@ function useFullBuildReview({ account, scope, mayReview }: FullReviewProps) {
     retry: false,
     gcTime: 0,
   })
+  return { read, queryKey, canCheck, scopedReviewer }
+}
+
+function useReviewAccessCheck(token: string, access: ReturnType<typeof useFullReviewRead>) {
+  const client = useQueryClient()
+  const pending = useRef<AbortController | null>(null)
+  const [checking, setChecking] = useState(false)
+  const { read, queryKey, canCheck } = access
+  useLayoutEffect(() => () => pending.current?.abort(), [token, canCheck])
+
+  const cancel = () => {
+    if (!pending.current) return
+    pending.current.abort()
+    void client.cancelQueries({ queryKey, exact: true })
+  }
+
+  // Checking access is separate from sending. The result cannot settle an earlier POST or replace its key.
+  const confirm = async <R,>(action: FullVerificationAction, send: () => Promise<R | undefined>) => {
+    if (!canCheck || pending.current) return undefined
+    const attempt = new AbortController()
+    pending.current = attempt
+    setChecking(true)
+    try {
+      const current = await read.refetch({ cancelRefetch: false })
+      if (attempt.signal.aborted || !navigator.onLine || !current.isSuccess || current.isFetching) return undefined
+      if (current.data.kind !== action.kind || !sameFullVerificationTarget(current.data.target, action.target))
+        return undefined
+      return send()
+    } finally {
+      pending.current = null
+      setChecking(false)
+    }
+  }
+  return { checking, confirm, cancel }
+}
+
+function useFullBuildReview({ account, scope, mayReview }: FullReviewProps) {
+  const [saved, setSaved] = useState<FullVerificationReceipt | null>(null)
+  const identity = [scope.projectId, scope.sessionId, scope.approvalId, scope.transferId, scope.returnId]
+  if (scope.conversationId) identity.push(scope.conversationId)
+  const access = useFullReviewRead(scope, [account, ...identity], mayReview)
+  const { read, canCheck, scopedReviewer } = access
+  const check = useReviewAccessCheck(scope.token, access)
+  const held: HeldAt = { account, part: 'managed-explore', project: JSON.stringify(['full-build-review', ...identity]) }
   const controller = useRef<AbortController | null>(null)
-  useLayoutEffect(() => () => controller.current?.abort(), [scope.token])
+  useLayoutEffect(() => () => controller.current?.abort(), [scope.token, canCheck])
   const write = useExploreAdmission(held, parseFullVerificationAction, async (key, action) => {
     const pending = new AbortController()
     controller.current = pending
@@ -298,20 +350,43 @@ function useFullBuildReview({ account, scope, mayReview }: FullReviewProps) {
     keepHeld(held, null)
     write.reset()
   }
+  const guarded = guardedReviewWrite(write, mayReview)
   return {
     held,
     read,
-    write: guardedReviewWrite(write, mayReview),
+    canCheck,
+    scopedReviewer,
+    checking: check.checking,
+    write: scopedReviewer ? checkedFullReviewWrite(guarded, check.confirm) : guarded,
     saved,
     clearLocalRetry,
-    cancel: () => controller.current?.abort(),
+    cancel: () => {
+      check.cancel()
+      controller.current?.abort()
+    },
+  }
+}
+
+type FullReviewWrite = ReturnType<typeof guardedReviewWrite<FullVerificationAction, FullVerificationReceipt>>
+
+function checkedFullReviewWrite(write: FullReviewWrite, confirm: ReturnType<typeof useReviewAccessCheck>['confirm']) {
+  return {
+    state: write.state,
+    submit: (action: FullVerificationAction) => confirm(action, () => write.submit(action)),
+    retry: () =>
+      write.state.status === 'unknown' ? confirm(write.state.args, write.retry) : Promise.resolve(undefined),
   }
 }
 
 function FullBuildReview(props: FullReviewProps) {
   const review = useFullBuildReview(props)
   return (
-    <ReviewPage onSignOut={props.onSignOut}>
+    <ReviewPage
+      onSignOut={() => {
+        review.cancel()
+        return props.onSignOut()
+      }}
+    >
       <FullReviewContent {...review} />
     </ReviewPage>
   )
@@ -324,6 +399,17 @@ function FullReviewContent(state: FullReviewState) {
   const failure = read.error
   const recheck = () => void read.refetch()
   const writeError = write.state.status === 'rejected' ? write.state.error : undefined
+  if (!state.canCheck) return <p role="status">Reconnect to check full-transfer review access.</p>
+  if (state.checking)
+    return (
+      <p role="status">
+        Checking full-transfer review access…{' '}
+        <button type="button" className="text-button" onClick={state.cancel}>
+          Stop waiting
+        </button>
+      </p>
+    )
+  if (state.scopedReviewer && read.isFetching) return <p role="status">Checking full-transfer review access…</p>
   if (fullVerificationUnavailable(failure)) {
     return (
       <p role="status">
@@ -351,7 +437,10 @@ function ActiveFullReview({
   clearLocalRetry,
   review: { kind, target, revision },
   waiting,
-}: Omit<FullReviewState, 'read'> & { review: Awaited<ReturnType<typeof getFullBuildReview>>; waiting: boolean }) {
+}: Omit<FullReviewState, 'read' | 'canCheck' | 'scopedReviewer' | 'checking'> & {
+  review: Awaited<ReturnType<typeof getFullBuildReview>>
+  waiting: boolean
+}) {
   const pending = heldFullReview(write)
   const sameTarget = pending?.kind === kind && sameFullVerificationTarget(pending.target, target)
   const currentReceipt = saved?.kind === kind && sameFullVerificationTarget(saved.target, target) ? saved : undefined

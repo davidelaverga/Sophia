@@ -1,5 +1,6 @@
 // Wire contract for the incumbent private Work Ask Responses route. The caller supplies the only transport.
 import { createHash } from 'node:crypto'
+import { openAIRequestExpiry, type PrivateOpenAIRequestInit } from './creative-flow-openai-http.ts'
 
 export const ASK_ROUTE = 'creative-flow-openai-responses-v1'
 export const ASK_MODEL = 'gpt-6-luna'
@@ -52,6 +53,7 @@ interface AskRequest {
   readonly body: string
   readonly source: string
   readonly quote: AskQuote
+  readonly expiresAt?: number
 }
 
 type ReadResult =
@@ -234,7 +236,7 @@ export async function callResponses(
   request: AskRequest,
   signal: AbortSignal,
 ): Promise<ReadResult> {
-  const response = await transport(ASK_URL, {
+  const outbound: PrivateOpenAIRequestInit = {
     method: 'POST',
     redirect: 'error',
     cache: 'no-store',
@@ -246,7 +248,9 @@ export async function callResponses(
     },
     body: request.body,
     signal,
-  })
+    [openAIRequestExpiry]: request.expiresAt,
+  }
+  const response = await transport(ASK_URL, outbound)
   if (!response.ok || response.redirected) {
     // An HTTP status alone cannot prove that the provider spent zero.
     void response.body?.cancel().catch(() => undefined)

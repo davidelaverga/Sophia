@@ -15,7 +15,7 @@ importers:
 packages:
 
   '@sophia/dsh-bundle@file:sophia-dsh-bundle-0.1.0.tgz':
-    resolution: {integrity: sha512-ZeSxjhmN5CmdwMVjTRJ4pvKfTjf26Ntr11NlRqguagnf7MjKRnhPccR0gH4zHBOtF8FU5NUg7gb8/r4uuCjN5g==, tarball: file:sophia-dsh-bundle-0.1.0.tgz}
+    resolution: {integrity: sha512-EGVkcKjI48jOrySVYc9Ynu4TCcRacPJe3BcdCmtAbNjCFMTadqSxgmyiSwZaq4/wCng3bSYmrBcBbEveTG2ixQ==, tarball: file:sophia-dsh-bundle-0.1.0.tgz}
     version: 0.1.0
     peerDependencies:
       '@deepseek-ai/cordis': 4.0.4

@@ -34,7 +34,8 @@ import {
   type VerificationReceipt,
 } from '../../api/explore-build-handoff.ts'
 import { keepTabDrafts, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
-import { buildReviewPath } from '../../app/route.ts'
+import { usePilot } from '../../app/creative-flow-pilot.ts'
+import { buildReviewPath, type BuildReviewAddress } from '../../app/route.ts'
 import type { getExploreHandoff } from '../../api/managed-explore.ts'
 import { saveBlob } from '../artifacts/download.ts'
 import {
@@ -810,16 +811,25 @@ function FullTransferVerification({
           Refresh verification status
         </button>
         {returnId && projection.sourceTarget && (
-          <CopyBuildText
-            name="Full-transfer reviewer link"
-            text={
-              new URL(buildReviewPath({ ...scope, transferId: transfer.id, returnId }), window.location.origin).href
-            }
-          />
+          <FullTransferReviewLink address={{ ...scope, transferId: transfer.id, returnId }} />
         )}
       </section>
       <FullVerificationHistory status={projection} />
     </>
+  )
+}
+
+function FullTransferReviewLink({ address }: { address: BuildReviewAddress }) {
+  const grant = usePilot()?.grant
+  const destination =
+    grant?.kind === 'signed' && grant.scope.projectId === address.projectId
+      ? { ...address, conversationId: grant.scope.conversationId }
+      : address
+  return (
+    <CopyBuildText
+      name="Full-transfer reviewer link"
+      text={new URL(buildReviewPath(destination), window.location.origin).href}
+    />
   )
 }
 
