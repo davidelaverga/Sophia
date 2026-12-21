@@ -36,7 +36,8 @@ const SCENES: readonly Scene[] = [
     title: 'A decision that changed meanwhile',
     fx: 'decide=conflict',
     press: 'Open “A decision is waiting” and choose one.',
-    watch: 'It says why nothing was chosen, in place, and leaves no choice pressed.',
+    watch:
+      'It says why nothing was chosen, and shows the decision as it is now: its whole question, no choice pressed.',
   },
   {
     title: 'A press and its result',
