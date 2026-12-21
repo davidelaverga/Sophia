@@ -8,7 +8,7 @@ import { WRITE_TIMEOUT_MS } from '../../api/client.ts'
 import { draftOf, goingOut, keptOnDevice, onOpening, oneAtATime, readKept } from '../../features/personal/draft.ts'
 import type { Draft, Kept } from '../../features/personal/draft.ts'
 import { sendWords, settle } from './composer-send.ts'
-import { canSend, IDLE } from './composer-view.ts'
+import { canSend, IDLE, showsOut } from './composer-view.ts'
 import type { Phase } from './composer-view.ts'
 
 interface Args {
@@ -28,6 +28,9 @@ export function useComposer({ account, name, token, epoch }: Args) {
   const first = useState(() => opened(account, epoch))[0]
   const [draft, setDraft] = useState<Draft | null>(first.draft)
   const [phase, setPhase] = useState<Phase>(first.back ? { kind: 'failed', why: 'unconfirmed' } : IDLE)
+  // The words on their way, shown over the field while they go and once they are received (I-1: the pending row, then
+  // the delivered row). Words that did not go are back in the field, so they are not shown twice.
+  const [out, setOut] = useState<string | null>(null)
   // The epoch the field's words were read in: a later one is an erasure, which takes the words from the field.
   const [readIn, setReadIn] = useState(epoch)
   if (epoch !== readIn) {
@@ -61,6 +64,7 @@ export function useComposer({ account, name, token, epoch }: Args) {
     const words = { text: draft.text.trim(), key: draft.key }
     // I-1: said at once, in the press itself, before anything is asked of the service.
     setPhase({ kind: 'sending' })
+    setOut(words.text)
     const outcome = await oneAtATime(account, async (taken) => {
       if (taken) return 'taken' as const
       keep((kept) => goingOut(kept, words, Date.now() + WRITE_TIMEOUT_MS))
@@ -70,6 +74,7 @@ export function useComposer({ account, name, token, epoch }: Args) {
     })
     if (outcome === 'taken') {
       setPhase({ kind: 'waiting' })
+      setOut(null)
       return
     }
     const after = settle(readKept(account, epoch), words, outcome, typed.current)
@@ -77,8 +82,9 @@ export function useComposer({ account, name, token, epoch }: Args) {
     typed.current = after.draft?.text ?? ''
     setDraft(after.draft)
     setPhase(outcome === 'sent' ? { kind: 'sent' } : { kind: 'failed', why: outcome })
+    if (outcome !== 'sent') setOut(null)
     // What she may now answer is read again where Personal next looks.
     if (outcome === 'sent') void client.invalidateQueries({ queryKey: ['personal', name], exact: true })
   }, [draft, epoch, text, phase, account, keep, token, client, name])
-  return { text, phase, change, send }
+  return { text, phase, out: showsOut(phase) ? out : null, change, send }
 }

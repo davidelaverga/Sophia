@@ -52,6 +52,8 @@ export const Refused: Story = {
     withRuntime({
       state: {
         phase: 'refused',
+        by: null,
+        again: false,
         action: 'approveVersion',
         words: 'Finch asks for a second approver. Nothing changed.',
       },

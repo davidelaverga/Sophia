@@ -61,6 +61,8 @@ export function destinationOf(candidate: Candidate, needs: readonly NeedFacts[])
 }
 
 const refuse = (words: string): ActionResult => ({ ok: false, words })
+/** What the service says about asking again (the Error body's `retry`) that makes the same press worth making. */
+const ASK_AGAIN: ReadonlySet<ApiError['retry']> = new Set(['safe_read', 'same_admission_key', 'reconcile_first'])
 
 /**
  * Opening a reply is its seen mark, as on today's Home (useNeeds: a reply is marked once its turn is shown). It is asked
@@ -92,10 +94,13 @@ export function handlersFor(deps: HomeDeps): ActionHandlers<Candidate> {
     } catch (error: unknown) {
       // markNeedSeen sends no Idempotency-Key: the mark is the same whenever it is made (a 204, twice is once), so the
       // press again is the retry, for the same need id. A reply that never came may have landed: say so.
-      return refuse(replyLost(error) || !(error instanceof ApiError) ? UNKNOWN_OUTCOME : SEEN_REFUSED)
+      // The pill offers the press again where it can change the answer: an outcome nobody knows, or a refusal the
+      // service says may be asked again. A refusal that would be the same again offers nothing.
+      if (replyLost(error) || !(error instanceof ApiError)) return { ok: false, words: UNKNOWN_OUTCOME, again: true }
+      return { ok: false, words: SEEN_REFUSED, again: ASK_AGAIN.has(error.retry) }
     }
     deps.onSeen(candidate.id)
-    return { ok: true, words: SEEN_WORDS }
+    return { ok: true, words: SEEN_WORDS, leaves: true }
   }
   const unserved = (): Promise<ActionResult> => Promise.resolve(refuse(NOT_ON_HOME))
   const refused: ActionName[] = ['joinRoom', 'approveVersion', 'sendToBuild', 'pinComment', 'tryAgain']

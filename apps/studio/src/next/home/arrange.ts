@@ -32,3 +32,32 @@ export function arrange(cards: readonly (Stood | null)[], gap: number, floor: nu
   const lowest = cards.reduce((max, card, place) => (card ? Math.max(max, card.bottom + (rises[place] ?? 0)) : max), 0)
   return { rises, slack: cards.some(Boolean) ? Math.max(0, Math.round(floor - lowest)) : 0 }
 }
+
+/** Where a card stands on the page once arranged, by its candidate id. */
+export type Places = ReadonlyMap<string, { readonly left: number; readonly top: number }>
+
+export interface Glide {
+  readonly id: string
+  /** From where it stood to where it stands: what to undo at the start so it is seen to travel. */
+  readonly dx: number
+  readonly dy: number
+}
+
+/** A step smaller than this is not seen as travel. */
+const SEEN_PX = 2
+
+/**
+ * The cards that glide when the cards themselves changed: those that were there before and are there now, and stand
+ * somewhere else. None when the same cards stand (a resize, a card that grew): the layout is then simply redrawn, so
+ * nothing slides while a window is dragged. A card that just arrived has nowhere to come from: its own entrance draws it.
+ */
+export function glidesOf(before: Places, now: Places): Glide[] {
+  const same = before.size === now.size && [...before.keys()].every((id) => now.has(id))
+  if (before.size === 0 || same) return []
+  return [...now].flatMap(([id, is]) => {
+    const was = before.get(id)
+    if (!was) return []
+    const [dx, dy] = [was.left - is.left, was.top - is.top]
+    return Math.abs(dx) + Math.abs(dy) < SEEN_PX ? [] : [{ id, dx, dy }]
+  })
+}

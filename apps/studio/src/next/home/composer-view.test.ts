@@ -10,6 +10,7 @@ import {
   offersPersonal,
   offersTryAgain,
   overBy,
+  showsOut,
   SCOPE_LINE,
   statusWords,
   type Phase,
@@ -39,6 +40,16 @@ describe('the composer’s words', () => {
     assert.equal(offersTryAgain(IDLE), false)
     assert.equal(offersPersonal({ kind: 'sent' }), true)
     assert.equal(offersPersonal(IDLE), false)
+  })
+
+  it('keeps the words that went out in sight while they go and once received, and not when they came back', () => {
+    assert.equal(showsOut({ kind: 'sending' }), true)
+    assert.equal(showsOut({ kind: 'sent' }), true)
+    assert.equal(showsOut(IDLE), false, 'typing again lets them go')
+    assert.equal(showsOut({ kind: 'waiting' }), false)
+    for (const why of ['unsent', 'unconfirmed', 'erased'] as const) {
+      assert.equal(showsOut({ kind: 'failed', why }), false, `${why}: the words are back in the field, not shown twice`)
+    }
   })
 })
 

@@ -2,6 +2,7 @@
 import { EVIDENCE_MEANING, EVIDENCE_WORDS } from './card-view.ts'
 import type { Evidence } from './card-view.ts'
 import { SENDING_WORDS } from './pill-view.ts'
+import { isLeaving } from '../press-state.ts'
 import type { PressState } from '../press-state.ts'
 
 /** What the card says about its last press: sending, what happened, or the refusal, in words. */
@@ -10,10 +11,19 @@ export function resultWords(state: PressState): string {
   return state.phase === 'idle' ? '' : state.words
 }
 
-/** A live region that exists before anything is said, so a screen reader announces each result as it arrives. */
+/**
+ * A live region that exists before anything is said, so a screen reader announces each result as it arrives. Its phase
+ * draws the mark before the words (a tick, a stop), and `data-leaves` is what the card goes by once it has said so.
+ */
 export function Result({ state }: { state: PressState }) {
   return (
-    <p className="vs-result" role="status" aria-live="polite" data-phase={state.phase}>
+    <p
+      className="vs-result"
+      role="status"
+      aria-live="polite"
+      data-phase={state.phase}
+      data-leaves={isLeaving(state) || undefined}
+    >
       {resultWords(state)}
     </p>
   )

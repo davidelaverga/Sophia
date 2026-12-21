@@ -49,6 +49,9 @@ export function statusWords(phase: Phase): string | null {
 /** A failed or unknown send offers Try again, which sends the same words under the same key. */
 export const offersTryAgain = (phase: Phase): boolean => phase.kind === 'failed' && phase.why !== 'erased'
 
+/** The words that went out stay in sight while they go and once they are received; typing again lets them go. */
+export const showsOut = (phase: Phase): boolean => phase.kind === 'sending' || phase.kind === 'sent'
+
 /** A sent message offers the way to her answer. */
 export const offersPersonal = (phase: Phase): boolean => phase.kind === 'sent'
 

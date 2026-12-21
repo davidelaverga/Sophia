@@ -95,7 +95,7 @@ describe('markSeen', () => {
     const { made, marks, left } = deps()
     const c = byKind('reply')
     const result = await press(made, c, 'markSeen')
-    assert.deepEqual(result, { ok: true, words: 'Marked as seen.' })
+    assert.deepEqual(result, { ok: true, words: 'Marked as seen.', leaves: true })
     assert.deepEqual(marks, ['reply:t9'])
     assert.deepEqual(left, [c.id])
   })
@@ -111,7 +111,7 @@ describe('markSeen', () => {
     })
     const c = byKind('reply')
     const first = await press(made, c, 'markSeen')
-    assert.deepEqual(first, { ok: false, words: UNKNOWN_OUTCOME })
+    assert.deepEqual(first, { ok: false, words: UNKNOWN_OUTCOME, again: true })
     assert.deepEqual(left, [])
     const second = await press(made, c, 'markSeen')
     assert.equal(second.ok, true)
@@ -125,9 +125,39 @@ describe('markSeen', () => {
     const refused = await press(made, byKind('reply'), 'markSeen')
     assert.equal(refused.ok, false)
     assert.notEqual(refused.words, UNKNOWN_OUTCOME)
+    assert.equal(offersAgain(refused), false, 'never: the same press would be refused the same')
     const notReply = await press(made, byKind('decision'), 'markSeen')
     assert.equal(notReply.ok, false)
     assert.deepEqual(left, [])
+  })
+})
+
+/** Whether a result offers the same press again. */
+const offersAgain = (result: Awaited<ReturnType<typeof press>>): boolean => !result.ok && Boolean(result.again)
+
+describe('markSeen offers the press again only where it can change the answer', () => {
+  const refusedAs = async (retry: ApiError['retry']) => {
+    const { made } = deps({ markSeen: () => Promise.reject(new ApiError(409, 'conflict', 'Not now', retry)) })
+    const result = await press(made, byKind('reply'), 'markSeen')
+    return offersAgain(result)
+  }
+
+  it('where the service says it may be asked again', async () => {
+    for (const retry of ['safe_read', 'same_admission_key', 'reconcile_first'] as const) {
+      assert.equal(await refusedAs(retry), true, retry)
+    }
+  })
+
+  it('not where it says never, or to sign in again first', async () => {
+    for (const retry of ['never', 'reauthorize'] as const) assert.equal(await refusedAs(retry), false, retry)
+  })
+
+  it('not where nothing is waiting any more, or the card is not a reply', async () => {
+    const { made } = deps({ needs: () => [] })
+    const gone = await press(made, byKind('reply'), 'markSeen')
+    assert.equal(offersAgain(gone), false)
+    const notReply = await press(deps().made, byKind('decision'), 'markSeen')
+    assert.equal(offersAgain(notReply), false)
   })
 })
 

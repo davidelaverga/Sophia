@@ -280,6 +280,83 @@
 [data-next] .vs-result[data-phase='refused'] {
   color: var(--vn-color-state-stop);
 }
+/* What the last press came to, with its mark before the words: a turning arc while it is out, a tick once it is done, a
+   stop when it was refused. The mark is drawn, never a glyph, and says nothing of its own: the words do. */
+[data-next] .vs-result:not([data-phase='idle']) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: vs-fade var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
+}
+[data-next] .vs-result[data-phase='done'] {
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vs-result[data-phase='refused'] {
+  align-items: flex-start;
+}
+[data-next] .vs-result[data-phase='refused']::before {
+  margin-top: 3px;
+}
+[data-next] .vs-result:not([data-phase='idle'])::before,
+[data-next] .vs-pill[data-busy]::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+}
+[data-next] .vs-result[data-phase='sending']::before,
+[data-next] .vs-pill[data-busy]::before {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--vn-radius-pill);
+  animation: vs-turn var(--vn-motion-duration-orb-speak) linear infinite;
+}
+[data-next] .vs-result[data-phase='done']::before {
+  width: 7px;
+  height: 11px;
+  margin: -3px 3px 0;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+[data-next] .vs-result[data-phase='refused']::before {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-radius: var(--vn-radius-pill);
+  background: linear-gradient(currentColor, currentColor) center / 6px 2px no-repeat;
+}
+/* The pill that is out carries the same turning arc before its words, in its own ink. */
+[data-next] .vs-pill[data-busy] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+/* A press that may be made again: the pill that was pressed is where the retry is, ringed in the refusal's tone. */
+[data-next] .vs-pill[data-again] {
+  outline: 2px solid var(--vn-color-state-stop);
+  outline-offset: 2px;
+}
+/* Under the finger a pill gives a little, and comes back: the press is felt before anything is said. */
+[data-next] :is(.vs-pill, .vc-send, .vn-pill) {
+  transition:
+    scale var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    border-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+[data-next] :is(.vs-pill, .vc-send, .vn-pill):active:not(:disabled, [aria-disabled='true']) {
+  scale: 0.97;
+}
+/* A card its press settled: it stands with its result in the ok tone (leave.ts, SAID_MS), then goes. Nothing on it is
+   pressed meanwhile. */
+[data-next] .vs-slot:has(.vs-result[data-leaves]) .vs-stays .vs-card {
+  pointer-events: none;
+}
+[data-next] .vs-slot[data-going] .vs-stays .vs-card {
+  animation: vs-out var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) forwards;
+}
 
 /* How real a card is, when it is not the current record: the first word of its scope line. */
 [data-next] .vs-scope .vs-evidence-label:first-child {
@@ -742,7 +819,29 @@
     opacity: 1;
   }
 }
+@keyframes vs-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+@keyframes vs-gone {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vs-turn {
+  to {
+    rotate: 1turn;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  [data-next] .vs-slot[data-going] .vs-stays .vs-card {
+    animation: vs-gone var(--vn-motion-duration-reduced) var(--vn-motion-easing-settle) forwards;
+  }
+  [data-next] :is(.vs-pill, .vc-send, .vn-pill):active:not(:disabled, [aria-disabled='true']) {
+    scale: none;
+  }
   [data-next] .vs-card,
   [data-next] .vs-card.vs-focus,
   [data-next] .vs-veil {
