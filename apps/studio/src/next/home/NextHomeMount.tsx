@@ -40,6 +40,10 @@ import { entranceFor, leadProjectId } from './room-entrance-view.ts'
 import type { Entrance } from './room-entrance-view.ts'
 import { CARRY_NOTE, carryDraft, showChat, wouldCarry } from '../room-entry/carry-draft.ts'
 import { cardOf, travel } from './travel.ts'
+import { answerDecision, readBoard } from '../../api/work.ts'
+import { tokenSubject } from '../../app/auth-callback.ts'
+import type { DecisionDeps } from './DecisionChoices.tsx'
+import { boardFrom, dispositionOf } from './decision-view.ts'
 import { useNeedsRead } from './use-needs-read.ts'
 import './dock.css'
 
@@ -237,6 +241,21 @@ function Dock({ identity, entrance, epoch, failed, again, inCall, onEnter, onOpe
   )
 }
 
+/** What answering a decision on Home needs, with the person's token applied (DecisionChoices.tsx). */
+function useDecisions(identity: Identity): DecisionDeps {
+  const { token, name } = identity
+  return useMemo(
+    () => ({
+      viewerId: tokenSubject(token),
+      name,
+      readBoard: (projectId, signal) => readBoard(token, projectId, boardFrom, signal),
+      // No reply, or one that broke the contract, is not confirmed (as the Work view takes it).
+      answer: (projectId, body) => answerDecision(token, projectId, body).then(dispositionOf, () => 'unknown' as const),
+    }),
+    [token, name],
+  )
+}
+
 function Open(props: NextHomeMountProps) {
   const { identity, openAt, onOpenProject, onGo, onSignIn, call, account, onLock } = props
   const { reading, state, list, entrance, epoch, failed, again } = useReads(identity, props.locked)
@@ -253,6 +272,7 @@ function Open(props: NextHomeMountProps) {
     [onGo, openAt],
   )
   const markSeen = useCallback((id: string) => markNeedSeen(token, id), [token])
+  const decisions = useDecisions(identity)
   const top = (
     <>
       <Places onGo={onGo} account={account} inCall={call !== null} onLock={onLock} />
@@ -278,6 +298,7 @@ function Open(props: NextHomeMountProps) {
       rereading={reading.rereading}
       onReread={reading.reread}
       teaches={NEEDS_SHOWN}
+      decisions={decisions}
       projects={list}
       source="live"
       navigate={navigate}

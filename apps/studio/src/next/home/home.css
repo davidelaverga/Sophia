@@ -629,6 +629,48 @@
   }
 }
 
+/* A decision's own choices in its card's larger view (DecisionChoices.tsx): the choices side by side, of equal width,
+   none of them dressed as the one to press (silence never chooses, and neither does the layout). The one that was
+   chosen keeps a ring while its answer is out and once it is in; what the answer came to is said under them with the
+   card's own marks. */
+[data-next] .vs-more:empty {
+  display: none;
+}
+[data-next] .vd {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+[data-next] .vd-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+[data-next] .vd-choice {
+  border-color: var(--vn-color-ink-primary);
+}
+[data-next] .vd-choice[data-chosen] {
+  outline: 2px solid var(--vn-color-ink-primary);
+  outline-offset: 2px;
+}
+[data-next] .vd-choice[aria-disabled='true']:not([data-chosen]) {
+  border-color: var(--vn-color-ink-secondary);
+  color: var(--vn-color-ink-secondary);
+}
+/* The one that was chosen stays in ink once nothing more can be pressed: it is what was chosen, not a press switched
+   off. */
+[data-next] .vd-choice[data-chosen][aria-disabled='true'] {
+  border-color: var(--vn-color-ink-primary);
+  background: var(--vn-color-card-tile);
+  color: var(--vn-color-ink-primary);
+  opacity: 1;
+}
+/* Where the choices stand, they are the view's presses: the card's own press, which only opens the record, steps
+   aside, so nothing reads as the answer but the answers. The record is still one press away, on the tile above. */
+[data-next] .vs-focus:has(.vd) .vs-actions {
+  display: none;
+}
+
 /* The journey from a card to the page it opens (travel.ts). The card and that page share one name, and the browser
    draws the way between them as one surface that grows: the card's own face, with the card's corners, from where the
    card stood to where the page stands, in the focus time on the one curve. Nothing is scaled on the way (a card's

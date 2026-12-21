@@ -11,6 +11,8 @@
 //   seen=slow   a seen mark takes 1.5 s             seen=fail    the first seen mark is refused (503, may be asked again)
 //   seen=refuse every seen mark is refused (403, never again)
 //   (and `demo=1`, its own query: signs in as the fixture's person and turns the pilot on, to look at it by hand)
+//   decide=slow / lost / expired / conflict / denied   how the first card's decision takes its answer (default: recorded)
+//   decide=none   the board carries no decision, as the app's own fixture has it
 //   reread-fail the first needs re-read (10 s or more after opening) is refused (503) after 1.2 s; later ones answer after 1.2 s
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
@@ -153,6 +155,102 @@ function seedDemo(): void {
   localStorage.setItem('sophia.next', 'on')
 }
 
+const PROJECT = '00000000-0000-4000-8000-0000000000aa'
+const DECISION_NEED = 'decision:d1'
+/** The decision the first card is about, on the project's board, for the page's own person to decide. */
+const decisionD1 = () => ({
+  decision_id: 'd1',
+  revision: 1,
+  work_id: 'work-retry',
+  plan_id: 'plan-retry',
+  plan_revision: 1,
+  candidate_version_ref: null,
+  question: 'Ship the retry with the hotfix?',
+  decider_id: '00000000-0000-4000-8000-00000000a0a1',
+  choices: [
+    { key: 'ship', label: 'Ship it with the hotfix' },
+    { key: 'hold', label: 'Hold it for the next release' },
+  ],
+  expires_at: new Date(Date.now() + 20 * 60_000).toISOString(),
+  state: seen.has(DECISION_NEED) ? 'accepted' : 'proposed',
+  selected_choice: decided,
+  choice_receipt_id: decided ? 'receipt-d1' : null,
+  plan_reaction: decided ? 'pending' : 'not_needed',
+})
+let decided: string | null = null
+/** How many answers the page took, so `decide=lost` can lose only the first reply. */
+let answersTaken = 0
+
+/** The project's board with that decision (`fx` without `decide=none`); the app's own fixture reads no decision. */
+function boardWithDecision(): Response {
+  return json({
+    schema_version: 'sophia.work.board.v1',
+    project_id: PROJECT,
+    snapshot_cursor: '1',
+    observed_at: new Date().toISOString(),
+    coverage: 'complete',
+    goals: [
+      {
+        goal_id: 'goal-retry',
+        current_plan: null,
+        proposed_plans: [],
+        next_checkpoint: null,
+        items: [],
+        decisions: [decisionD1()],
+      },
+    ],
+  })
+}
+
+/**
+ * The answer to that decision, by `fx`: `decide=slow` takes 1.5 s, `decide=lost` loses its first reply after recording
+ * it, `decide=expired`, `decide=conflict` and `decide=denied` refuse it; otherwise it is recorded and the need goes.
+ */
+async function answerD1(init: RequestInit | undefined): Promise<Response> {
+  const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
+  const field = (name: string) => (typeof body === 'object' && body !== null ? String(Reflect.get(body, name)) : '')
+  answersTaken += 1
+  if (fx.has('decide=slow')) await after(1500, init?.signal)
+  const rejection = (['expired', 'conflict', 'denied'] as const).find((r) => fx.has(`decide=${r}`)) ?? null
+  if (!rejection) {
+    decided = field('choice')
+    seen.add(DECISION_NEED)
+    sessionStorage.setItem(SEEN_KEY, JSON.stringify([...seen]))
+  }
+  log.requests.push({
+    method: 'POST',
+    url: `/decisions/d1/answer`,
+    body: `${field('choice')} ${field('operation_id')}`,
+  })
+  if (fx.has('decide=lost') && answersTaken === 1) throw new TypeError('Failed to fetch')
+  return json({
+    schema_version: 'sophia.work.receipt.v1',
+    operation_id: field('operation_id'),
+    receipt_id: 'receipt-d1',
+    project_id: PROJECT,
+    work_id: 'work-retry',
+    assignment_id: null,
+    assignment_generation: null,
+    kind: 'decision',
+    revision: 2,
+    observed_at: new Date().toISOString(),
+    admission: rejection ? 'rejected' : 'recorded',
+    // The contract's own rule: a rejected answer was never sent on, and has no effect.
+    delivery: rejection ? 'not_sent' : 'not_applicable',
+    effect: rejection ? 'not_applicable' : 'choice_recorded',
+    rejection,
+    evidence_refs: ['fixture-decision'],
+  })
+}
+
+/** The board and the decision's answer, where the page serves them itself; null for anything else. */
+function decisionRoutes(pathname: string, method: string, init: RequestInit | undefined): Promise<Response> | null {
+  if (fx.has('decide=none')) return null
+  if (method === 'GET' && pathname === `/api/v1/projects/${PROJECT}/plans`) return Promise.resolve(boardWithDecision())
+  if (method === 'POST' && pathname === `/api/v1/projects/${PROJECT}/decisions/d1/answer`) return answerD1(init)
+  return null
+}
+
 /** `reread-fail` has refused its one re-read. */
 let rereadFailed = false
 
@@ -232,7 +330,7 @@ function serve(
   passOn: () => Promise<Response>,
   search: string,
 ): Promise<Response> | null {
-  const studio = servePilot(pathname, search, method, init)
+  const studio = servePilot(pathname, search, method, init) ?? decisionRoutes(pathname, method, init)
   if (studio) return studio
   if (method === 'GET' && pathname === '/api/v1/me/needs') return readNeeds(init?.signal)
   if (method === 'GET' && pathname === '/api/v1/projects') return projectsRead(init, passOn)
