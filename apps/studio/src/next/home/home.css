@@ -3,6 +3,11 @@
 [data-next].vh-home {
   min-height: 100vh;
 }
+/* Home takes the focus when a press that just left has nowhere nearer to hand it (News.tsx). It is the page, not a
+   control: it wears no ring, and the next Tab goes to its first control. */
+[data-next].vh-home:focus {
+  outline: none;
+}
 /* The field has depth (design 02 section 1.1): Sophia's light spreads behind the cards as an aura, violet with the warm
    of the pair beside it, and soft white mist lies in the corners. Both are still: nothing here moves to look busy. */
 [data-next].vh-home::before,

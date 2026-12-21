@@ -13,16 +13,22 @@ interface Props {
 
 const SAID_ELSEWHERE: readonly NewsItem['kind'][] = ['arrived']
 
-/** The cards' own region, a focusable one that stays (surface/SurfaceHost.tsx), or the list in its place. */
-const cardsOf = (from: Element): HTMLElement | null =>
-  from.closest('[data-next]')?.querySelector<HTMLElement>('[data-surface]') ?? null
+/**
+ * Where the focus goes as the press leaves: the cards' own region where there is one (surface/SurfaceHost.tsx), else
+ * Home itself, which is always there (the List view, an empty Home and the plain list have no cards region; Codex P2
+ * on #667). Both take the focus without being a stop of their own.
+ */
+const afterPress = (from: Element): HTMLElement | null => {
+  const home = from.closest<HTMLElement>('[data-next]')
+  return home?.querySelector<HTMLElement>('[data-surface]') ?? home
+}
 
 export function News({ items, onReread }: Props) {
   if (items.length === 0) return null
   const press = (e: MouseEvent<HTMLButtonElement>) => {
-    const cards = cardsOf(e.currentTarget)
+    const next = afterPress(e.currentTarget)
     onReread()
-    cards?.focus()
+    next?.focus()
   }
   return (
     <div className="vh-news" data-news>
