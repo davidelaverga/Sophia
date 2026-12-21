@@ -21,6 +21,7 @@
 import { flagsOf, answerFor } from './next-home-data.ts'
 import type { HomeFlags } from './next-home-data.ts'
 import { arriving, startTour } from './next-tour.ts'
+import { firstGoal } from './work-data.ts'
 
 arriving()
 
@@ -171,9 +172,9 @@ const DECISION_NEED = 'decision:d1'
 const decisionD1 = () => ({
   decision_id: 'd1',
   revision: revised ? 2 : 1,
-  work_id: 'work-retry',
-  plan_id: 'plan-retry',
-  plan_revision: 1,
+  work_id: 'work-1',
+  plan_id: 'plan-1',
+  plan_revision: 2,
   candidate_version_ref: null,
   question: revised ? REVISED_QUESTION : 'Ship the retry with the hotfix?',
   decider_id: '00000000-0000-4000-8000-00000000a0a1',
@@ -202,16 +203,9 @@ function boardWithDecision(): Response {
     snapshot_cursor: '1',
     observed_at: new Date().toISOString(),
     coverage: 'complete',
-    goals: [
-      {
-        goal_id: 'goal-retry',
-        current_plan: null,
-        proposed_plans: [],
-        next_checkpoint: null,
-        items: [],
-        decisions: [decisionD1()],
-      },
-    ],
+    // The project's own goal with its plan and tasks (work-data.ts), so a card that opens Tasks lands on its record:
+    // the task that waits on the permission, and the decision. A board with the decision alone left Tasks empty.
+    goals: [{ ...firstGoal('mara'), decisions: [decisionD1()] }],
   })
 }
 
@@ -290,7 +284,17 @@ async function readNeeds(signal?: AbortSignal | null): Promise<Response> {
   }
   if (flags.slow) await after(8000, signal)
   if (flags.refuse) return json({ code: 'forbidden', message: 'Not permitted', retry: 'never' }, flags.refuse)
-  return json(answerFor(flags, Date.now(), seen))
+  return json(onTheBoard(answerFor(flags, Date.now(), seen)))
+}
+
+/** The permission names the task that holds its wait on the board this page serves (work-data.ts, `work-1`). */
+function onTheBoard<T extends { needs: Record<string, unknown>[] }>(answer: T): T {
+  const needs = answer.needs.map((n) => {
+    const ref = n['ref']
+    if (n['kind'] !== 'permission' || typeof ref !== 'object' || ref === null) return n
+    return { ...n, ref: { ...ref, within: 'work-1' } }
+  })
+  return { ...answer, needs }
 }
 
 /** The seen marks that were refused once already (`seen=fail` refuses only the first). */

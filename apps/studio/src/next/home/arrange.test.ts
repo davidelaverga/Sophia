@@ -83,3 +83,24 @@ describe('the cards that glide when the cards change', () => {
     assert.deepEqual(glidesOf(places({}), places({ a: [0, 0] })), [])
   })
 })
+
+it('the same cards in another order did change: the person moved one, and both are seen to travel', () => {
+  const before = new Map([
+    ['a', { left: 0, top: 0 }],
+    ['b', { left: 300, top: 0 }],
+  ])
+  const now = new Map([
+    ['b', { left: 0, top: 0 }],
+    ['a', { left: 300, top: 0 }],
+  ])
+  assert.deepEqual(glidesOf(before, now), [
+    { id: 'b', dx: 300, dy: 0 },
+    { id: 'a', dx: -300, dy: 0 },
+  ])
+  // The same order, moved by a resize: nothing slides.
+  const resized = new Map([
+    ['a', { left: 10, top: 0 }],
+    ['b', { left: 320, top: 0 }],
+  ])
+  assert.deepEqual(glidesOf(before, resized), [])
+})

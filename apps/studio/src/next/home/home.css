@@ -313,6 +313,50 @@
   outline-offset: 2px;
 }
 
+/* A card dragged on the desk (use-card-drag.ts). Under way: it leaves the desk, larger and over the others, and follows
+   the pointer with no lag; the card it is over makes room and takes the halo, so it is plain what will change places.
+   A card that has stood on the desk does not come in again when it is moved in the document. */
+[data-next] .vh-field .vs-stays .vs-card[data-settled] {
+  animation: none;
+}
+/* A card on the desk is pressed and moved, not read by selection: a press that began beside a card and travelled
+   painted every card's words as selected. Its larger view keeps its words selectable. */
+[data-next] .vh-field .vs-stays {
+  user-select: none;
+}
+[data-next] .vh-field[data-arranging] {
+  user-select: none;
+  cursor: grabbing;
+}
+[data-next] .vh-field[data-arranging] .vs-open {
+  cursor: grabbing;
+}
+[data-next] .vh-field .vs-stays .vs-card[data-dragging] {
+  z-index: 6;
+  scale: 1.03;
+  box-shadow: var(--vn-shadow-focus);
+  transition: scale var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+  pointer-events: none;
+}
+[data-next] .vh-field .vs-stays .vs-card[data-drop] {
+  scale: 0.97;
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 4px;
+  background: var(--vn-color-card-wash);
+}
+/* The way back from the person's arrangement, under the cards: said only once a card was moved. */
+[data-next] .vh-arranged {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next] .vh-field .vs-stays .vs-card:is([data-dragging], [data-drop]) {
+    scale: none;
+    transition: none;
+  }
+}
+
 /* Everything waiting. */
 [data-next] .vh-waiting {
   width: 100%;
