@@ -73,7 +73,12 @@ function checkCommands(bytes, scope, attempts, routerStops) {
       binding.runtimeUnitId !== scope.runtimeUnitId
     )
       throw refused()
-    if (command.kind === 'stop' || (command.kind === 'create' && command.payload?.scrubbed === true)) {
+    // Interactive work cannot resume on this attempt, so Hold also retires its funded dispatch authority.
+    if (
+      command.kind === 'hold' ||
+      command.kind === 'stop' ||
+      (command.kind === 'create' && command.payload?.scrubbed === true)
+    ) {
       let revoked = routerStops.get(binding.attemptId)
       if (!revoked) {
         if (routerStops.size >= 256) throw refused()
