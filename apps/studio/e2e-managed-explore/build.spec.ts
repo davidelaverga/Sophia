@@ -383,14 +383,11 @@ const release = {
   },
 }
 
-async function serveReleaseReadback(
-  page: Page,
-  { legacy, fixture }: Awaited<ReturnType<typeof prepareFullReportedDeployment>>,
-) {
+function releaseSourceTarget({ legacy, fixture }: Awaited<ReturnType<typeof prepareFullReportedDeployment>>) {
   const current = legacy.state.returns.at(-1)
   if (!current) throw new Error('Expected a saved full transfer return.')
   const { manifest, sha256, id } = fixture.receipt
-  const sourceTarget: FullVerificationTarget = {
+  return {
     format: 'full_transfer_v1',
     exportId: manifest.exportId,
     exportSha256: manifest.exportSha256,
@@ -407,7 +404,12 @@ async function serveReleaseReadback(
     candidateSha: 'b'.repeat(40),
     mergeSha: releaseEvidence.mergeSha,
     pullRequestNumber: 7,
-  }
+  } satisfies FullVerificationTarget
+}
+
+async function serveReleaseReadback(page: Page, prepared: Awaited<ReturnType<typeof prepareFullReportedDeployment>>) {
+  const { legacy } = prepared
+  const sourceTarget = releaseSourceTarget(prepared)
   let readback: 'current' | 'stale' | 'wrong-return' | 'withdrawn' | 'unavailable' = 'current'
   await page.route(/\/transfers\/[^/]+\/verification$/u, (route) => {
     if (readback === 'withdrawn') return route.fulfill({ status: 403 })
@@ -489,6 +491,178 @@ test('links the reported deployment only with a current exact release', async ({
   await expect(result).toHaveCount(0)
   expect(fixture.writes).toHaveLength(2)
 })
+
+function replacementReturn({ legacy }: Awaited<ReturnType<typeof prepareFullReportedDeployment>>) {
+  const prior = legacy.state.returns.at(-1)
+  if (!prior) throw new Error('Expected the original Build return.')
+  return {
+    ...prior,
+    id: '00000000-0000-4000-8000-000000000959',
+    candidateSha: 'f'.repeat(40),
+    pullRequestNumber: undefined,
+    deploymentReference: undefined,
+    deployedSha: undefined,
+  }
+}
+
+function historicalSourceReceipt(sourceTarget: FullVerificationTarget, revision: number) {
+  return {
+    id: '00000000-0000-4000-8000-000000000965',
+    kind: 'source_review',
+    target: sourceTarget,
+    outcome: 'passed',
+    matchAtRecord: 'matched',
+    evidence: {
+      id: '00000000-0000-4000-8000-000000000968',
+      sha256: release.sha256,
+      reference: release.reference,
+      observedAt: release.observedAt,
+    },
+    reviewerId: '00000000-0000-4000-8000-000000000966',
+    sourceAuthorId: '00000000-0000-4000-8000-000000000967',
+    recordedAt: release.observedAt,
+    revision,
+  }
+}
+
+async function serveMixedReturnSnapshots(
+  page: Page,
+  prepared: Awaited<ReturnType<typeof prepareFullReportedDeployment>>,
+) {
+  const { legacy, fixture } = prepared
+  const sourceTarget = releaseSourceTarget(prepared)
+  const next = replacementReturn(prepared)
+  const revision = legacy.state.revision
+  const pending = Promise.withResolvers<void>()
+  const replacementObserved = Promise.withResolvers<void>()
+  const newer = { destination: false, transfer: false, verification: false, hold: false }
+  const receipt = historicalSourceReceipt(sourceTarget, revision)
+  await page.route(/\/handoff\/[^/]+\/destination\/source-evidence$/u, (route) =>
+    route.fulfill({
+      json: {
+        destination: newer.destination
+          ? { ...legacy.state, revision: revision + 1, returns: [...legacy.state.returns, next] }
+          : legacy.state,
+        sourceMatch: 'pending',
+        sourceEvidenceReceipts: [],
+      },
+    }),
+  )
+  const base = `/transfers/${fixture.receipt.id}`
+  await page.route(
+    (url) => url.pathname.endsWith(base),
+    (route) =>
+      route.fulfill({
+        json: {
+          transfer: fixture.receipt,
+          revision: revision + Number(newer.transfer),
+          currentReturn: newer.transfer ? next : legacy.state.returns.at(-1),
+          currentReturnScope: 'full_transfer',
+          sourceCheck: 'awaiting_full_transfer_source_review',
+        },
+      }),
+  )
+  await page.route(
+    (url) => url.pathname.endsWith(`${base}/verification`),
+    async (route) => {
+      const changed = newer.verification
+      if (changed && newer.hold) await pending.promise
+      await route.fulfill({
+        json: {
+          revision: revision + Number(changed),
+          currentReturnId: changed ? next.id : sourceTarget.returnId,
+          sourceTarget: changed
+            ? { ...sourceTarget, returnId: next.id, candidateSha: next.candidateSha, pullRequestNumber: null }
+            : sourceTarget,
+          appTarget: changed ? null : { ...sourceTarget, release },
+          status: 'awaiting_verification',
+          checks: { sourceReview: changed ? 'pending' : 'passed', deployedApp: 'pending' },
+          receipts: [receipt],
+        },
+      })
+      if (changed) replacementObserved.resolve()
+    },
+  )
+  return { newer, pending, next, replacementObserved }
+}
+
+for (const first of ['destination', 'transfer'] as const) {
+  test(`mixed Build snapshots suppress current status when ${first} advances first`, async ({ page }) => {
+    const prepared = await prepareFullReportedDeployment(page)
+    const { newer, pending, next, replacementObserved } = await serveMixedReturnSnapshots(page, prepared)
+    await openHandoff(page)
+    const inspector = page.getByRole('button', { name: 'Inspect Build', exact: true })
+    const reviewer = page.getByRole('button', { name: 'Copy full-transfer reviewer link' })
+    const status = page.getByRole('region', { name: 'Current full-transfer verification' })
+    const saved = page.getByRole('region', { name: 'Saved build evidence' })
+    const history = page.getByRole('region', { name: 'Full-transfer verification records' })
+    await expect(reviewer).toBeVisible()
+    await expect(status).toBeVisible()
+    await expect(history.getByText('Current return', { exact: false })).toBeVisible()
+
+    newer[first] = true
+    if (first === 'transfer') newer.verification = true
+    await page.getByRole('button', { name: 'Refresh verification status' }).click()
+    if (first === 'transfer') await replacementObserved.promise
+    await expect(saved.getByText(next.candidateSha, { exact: true })).toBeVisible()
+    await expect(page.getByText('The Build return or its checks changed.')).toBeVisible()
+    await expect(status).toHaveCount(0)
+    await expect(inspector).toHaveCount(0)
+    await expect(reviewer).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Save reported evidence' })).toHaveCount(0)
+    await expect(saved.getByText(/^(Current|Earlier) return$/u)).toHaveCount(0)
+    await expect(saved.getByText('b'.repeat(40), { exact: true })).toBeVisible()
+    await expect(history.getByText(/Source review · Matched at recording/u)).toBeVisible()
+    await expect(history.getByText(/Current return|Earlier return/u)).toHaveCount(0)
+
+    newer.destination = newer.transfer = newer.verification = newer.hold = true
+    try {
+      await page.getByRole('button', { name: 'Check again', exact: true }).click()
+      await expect(inspector).toBeVisible()
+      await inspector.click()
+      const current = page.getByRole('region', { name: 'Reported Build' })
+      await expect(current.getByText(next.id, { exact: true })).toBeVisible()
+      await expect(current.getByRole('link', { name: /Open reported candidate/u })).toHaveAttribute(
+        'href',
+        `https://github.com/${target.repository}/commit/${next.candidateSha}`,
+      )
+      await expect(page.getByText('Checking full-transfer verification…')).toBeVisible()
+      await expect(reviewer).toHaveCount(0)
+      await expect(
+        saved.getByRole('listitem').filter({ hasText: next.candidateSha }).getByText('Current return'),
+      ).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Save reported evidence' })).toBeEnabled()
+    } finally {
+      pending.resolve()
+    }
+    await expect(status.getByText('Awaiting independent verification')).toBeVisible()
+    await expect(history.getByText(/Earlier return/u)).toBeVisible()
+    await expectCurrentReviewerLink(page, reviewer, prepared.fixture.receipt.id, next.id)
+    expect(prepared.fixture.writes).toHaveLength(2)
+  })
+}
+
+async function expectCurrentReviewerLink(
+  page: Page,
+  action: ReturnType<Page['getByRole']>,
+  transferId: string,
+  id: string,
+) {
+  await page.evaluate(() =>
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      value: () => Promise.reject(new Error('Synthetic clipboard refusal')),
+    }),
+  )
+  await action.click()
+  const path = buildReviewPath({
+    projectId: PROJECT,
+    sessionId: fixtureSessionId,
+    approvalId: approval.id,
+    returnId: id,
+    transferId,
+  })
+  await expect(page.getByLabel('Full-transfer reviewer link')).toHaveValue(new URL(path, page.url()).href)
+}
 
 test('reads exact verification outcomes in the founder handoff and keeps earlier receipts with their reported return', async ({
   page,

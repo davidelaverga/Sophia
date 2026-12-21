@@ -560,7 +560,6 @@ function TransferExchange(props: PackageProps) {
         {...props}
         status={read.data.status}
         disabled={props.disabled || read.isFetching}
-        transferRefreshing={read.isFetching}
         recheckTransfer={() => void read.refetch()}
       />
     )
@@ -645,18 +644,36 @@ function OpenTransfer({ disabled, onOpen }: { disabled: boolean; onOpen: (id: st
 
 interface SealedTransferProps extends PackageProps {
   status: BuildTransferStatus
-  transferRefreshing: boolean
   recheckTransfer: () => void
 }
 
 function SealedTransfer(props: SealedTransferProps) {
+  const verification = useFullTransferVerification(props)
+  const agrees = matchesTransferDestination(props) && verification.matches
+  const refused = scopeRefused(verification.read.error)
+  const showCurrent = agrees && !props.disabled && !refused
+  const history = refused ? undefined : verification.read.data
+  return (
+    <>
+      <h4>Full Build transfer · v{props.status.transfer.manifest.versionNumber}</h4>
+      {agrees ? (
+        <CurrentTransferResult props={props} verification={verification} showCurrent={showCurrent} />
+      ) : (
+        <FullVerificationNotice message="The Build return or its checks changed." recheck={verification.recheck} />
+      )}
+      {agrees && <SealedTransferActions {...props} />}
+      <TransferHistory {...props} showCurrent={showCurrent} />
+      {history && <FullVerificationHistory status={history} showCurrent={showCurrent && !!verification.projection} />}
+    </>
+  )
+}
+
+function SealedTransferActions(props: SealedTransferProps) {
   const { status, scope, disabled, onAction, lastReturn } = props
   const { transfer, revision } = status
   const { manifest } = transfer
   return (
     <>
-      <h4>Full Build transfer · v{manifest.versionNumber}</h4>
-      <CurrentTransferResult {...props} />
       <SealedDestination transfer={transfer} />
       <DownloadBuildFile
         token={scope.token}
@@ -688,7 +705,6 @@ function SealedTransfer(props: SealedTransferProps) {
           })
         }
       />
-      <TransferHistory {...props} status={status} />
     </>
   )
 }
@@ -805,8 +821,13 @@ function NativeTransferBoundary({
   )
 }
 
-function TransferHistory(props: SealedTransferProps) {
-  const { destination, verified, source, status } = props
+function TransferHistory({
+  destination,
+  verified,
+  source,
+  status,
+  showCurrent,
+}: SealedTransferProps & { showCurrent: boolean }) {
   const { currentReturn, currentReturnScope } = status
   const records = reportedReturns(destination, verified)
   if (currentReturn && !records.some(({ id }) => id === currentReturn.id)) records.push(currentReturn)
@@ -817,7 +838,7 @@ function TransferHistory(props: SealedTransferProps) {
       {records.length > 0 && (
         <ReportedEvidence
           records={records}
-          currentId={currentReturn?.id}
+          currentId={showCurrent ? currentReturn?.id : undefined}
           currentScope={currentReturnScope}
           receipts={receipts}
           sourceReceipts={sourceReceipts}
@@ -834,6 +855,9 @@ function useFullTransferVerification(props: SealedTransferProps) {
   const read = useQuery({
     queryKey: [...transferKey(account, scope, readInstance), 'verification', transfer.id, transfer.sha256, returnId],
     queryFn: ({ signal }) => getFullBuildVerification(scope, transfer, signal),
+    // A previous response for this transfer can fill history while the new return's check loads.
+    placeholderData: (previous, query) =>
+      query?.queryKey.at(-3) === transfer.id && query.queryKey.at(-2) === transfer.sha256 ? previous : undefined,
     retry: false,
     gcTime: 0,
   })
@@ -842,14 +866,10 @@ function useFullTransferVerification(props: SealedTransferProps) {
     recheckTransfer()
     void read.refetch()
   }
-  const matches = !read.isSuccess || matchesCurrentFullBuildVerification(read.data, status)
-  return {
-    read,
-    recheck,
-    returnId,
-    matches,
-    projection: read.isSuccess && matches && !read.isFetching ? read.data : undefined,
-  }
+  const fresh = read.isSuccess && !read.isFetching && !read.isPlaceholderData
+  const matches =
+    !fresh || (read.data.revision === status.revision && matchesCurrentFullBuildVerification(read.data, status))
+  return { read, recheck, returnId, matches, projection: fresh && matches ? read.data : undefined }
 }
 
 function scopeRefused(error: unknown) {
@@ -859,20 +879,25 @@ function scopeRefused(error: unknown) {
   )
 }
 
-function currentTransferReport(props: SealedTransferProps) {
-  const report = currentReportedReturn(props)
-  const { status, destination } = props
-  return report &&
+function matchesTransferDestination({ destination, status }: SealedTransferProps) {
+  const current = destination.returns.at(-1) ?? null
+  return (
     status.revision === destination.revision &&
-    JSON.stringify(report) === JSON.stringify(status.currentReturn)
-    ? report
-    : undefined
+    (!destination.verification || destination.verification.currentReturnId === (current?.id ?? null)) &&
+    JSON.stringify(current) === JSON.stringify(status.currentReturn)
+  )
 }
 
-function CurrentTransferResult(props: SealedTransferProps) {
-  const verification = useFullTransferVerification(props)
-  const report =
-    verification.matches && !scopeRefused(verification.read.error) ? currentTransferReport(props) : undefined
+function CurrentTransferResult({
+  props,
+  verification,
+  showCurrent,
+}: {
+  props: SealedTransferProps
+  verification: ReturnType<typeof useFullTransferVerification>
+  showCurrent: boolean
+}) {
+  const report = showCurrent ? currentReportedReturn(props) : undefined
   const { status } = props
   return (
     <>
@@ -898,25 +923,22 @@ function FullTransferVerification({
   verification: ReturnType<typeof useFullTransferVerification>
 }) {
   const { read, recheck, returnId, projection } = verification
-  if (props.transferRefreshing || read.isFetching || read.isPending)
+  if (props.disabled || read.isFetching || read.isPending)
     return <p role="status">Checking full-transfer verification…</p>
   if (read.isError)
     return <FullVerificationFailure error={read.error} hasFullReturn={returnId !== null} recheck={recheck} />
   if (!projection) return <FullVerificationNotice message="The Build return or its checks changed." recheck={recheck} />
   return (
-    <>
-      <section aria-label="Current full-transfer verification">
-        <h4>Current full-transfer verification</h4>
-        <FullVerificationState status={projection} />
-        <button type="button" className="text-button" onClick={recheck}>
-          Refresh verification status
-        </button>
-        {returnId && projection.sourceTarget && (
-          <FullTransferReviewLink address={{ ...props.scope, transferId: props.status.transfer.id, returnId }} />
-        )}
-      </section>
-      <FullVerificationHistory status={projection} />
-    </>
+    <section aria-label="Current full-transfer verification">
+      <h4>Current full-transfer verification</h4>
+      <FullVerificationState status={projection} />
+      <button type="button" className="text-button" onClick={recheck}>
+        Refresh verification status
+      </button>
+      {returnId && projection.sourceTarget && (
+        <FullTransferReviewLink address={{ ...props.scope, transferId: props.status.transfer.id, returnId }} />
+      )}
+    </section>
   )
 }
 

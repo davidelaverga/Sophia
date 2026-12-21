@@ -395,7 +395,20 @@ export function FullVerificationState({ status }: { status: FullVerificationStat
   )
 }
 
-export function FullVerificationHistory({ status }: { status: FullVerificationStatus }) {
+function recordedCheckScope(receipt: FullVerificationReceipt, status: FullVerificationStatus) {
+  if (receipt.target.returnId !== status.currentReturnId) return 'Earlier return'
+  if (receipt.kind === 'deployed_app' && receipt.target.release?.id !== status.appTarget?.release?.id)
+    return 'Earlier deployment'
+  return 'Current return'
+}
+
+export function FullVerificationHistory({
+  status,
+  showCurrent,
+}: {
+  status: FullVerificationStatus
+  showCurrent: boolean
+}) {
   if (!status.receipts.length) return null
   return (
     <section aria-label="Full-transfer verification records">
@@ -403,12 +416,8 @@ export function FullVerificationHistory({ status }: { status: FullVerificationSt
       {status.receipts.toReversed().map((receipt) => (
         <details key={receipt.id} className="build-recorded-observations">
           <summary>
-            {verificationKindLabel[receipt.kind]} · {matchLabel[receipt.matchAtRecord]} at recording ·{' '}
-            {receipt.target.returnId !== status.currentReturnId
-              ? 'Earlier return'
-              : receipt.kind === 'deployed_app' && receipt.target.release?.id !== status.appTarget?.release?.id
-                ? 'Earlier deployment'
-                : 'Current return'}
+            {verificationKindLabel[receipt.kind]} · {matchLabel[receipt.matchAtRecord]} at recording
+            {showCurrent && ` · ${recordedCheckScope(receipt, status)}`}
           </summary>
           <FullVerificationReceiptFacts receipt={receipt} />
         </details>
