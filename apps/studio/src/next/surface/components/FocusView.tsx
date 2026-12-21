@@ -14,7 +14,7 @@ import type {
 import { useRuntime } from '../runtime-context.ts'
 import { Result } from './CardFrame.tsx'
 import { CLOSE_WORDS } from './card-view.ts'
-import { dragBy, msOf, releaseOf, restMs, speedOf, startFrom, tabTarget } from './focus-motion.ts'
+import { dragBy, msOf, releaseOf, restMs, speedAt, startFrom, tabTarget } from './focus-motion.ts'
 
 export interface FocusViewProps {
   title: string
@@ -92,11 +92,11 @@ interface Moment {
 /** What a release does to the view: back where it was, or on down at the speed it was thrown, then closed. */
 function released(
   el: HTMLElement,
-  was: { start: Moment; before: Moment; last: Moment },
+  was: { start: Moment; moves: readonly Moment[]; last: Moment },
   do_: { tokenMs: (name: string) => number; after: (ms: number, then: () => void) => void; onClose: () => void },
 ) {
   const dy = was.last.y - was.start.y
-  const speed = speedOf(was.before, was.last)
+  const speed = speedAt(was.moves, was.last)
   if (releaseOf(dy, speed, el.offsetHeight) === 'settle') {
     el.dataset['settling'] = ''
     el.style.setProperty(DRAG, '0px')
@@ -119,7 +119,7 @@ function released(
  * would not run.
  */
 function useDragDown(view: RefObject<HTMLElement | null>, onClose: () => void) {
-  const drag = useRef<{ start: Moment; before: Moment; last: Moment } | null>(null)
+  const drag = useRef<{ start: Moment; moves: Moment[] } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(
     () => () => {
@@ -139,26 +139,34 @@ function useDragDown(view: RefObject<HTMLElement | null>, onClose: () => void) {
     const pressed = e.target instanceof Element ? e.target.closest('button, a') : null
     if (e.pointerType === 'mouse' || pressed || !view.current) return
     const now = { y: e.clientY, t: e.timeStamp }
-    drag.current = { start: now, before: now, last: now }
+    drag.current = { start: now, moves: [now] }
     e.currentTarget.setPointerCapture(e.pointerId)
     delete view.current.dataset['settling']
   }
   const onPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
     const el = view.current
     if (!drag.current || !el) return
-    drag.current = { start: drag.current.start, before: drag.current.last, last: { y: e.clientY, t: e.timeStamp } }
+    // The last few moves are enough to read the speed of the release (focus-motion.ts, speedAt).
+    drag.current.moves = [...drag.current.moves.slice(-7), { y: e.clientY, t: e.timeStamp }]
     el.dataset['dragging'] = ''
     el.style.setProperty(DRAG, `${String(dragBy(e.clientY - drag.current.start.y))}px`)
   }
-  const onPointerUp = () => {
-    const el = view.current
+  /** The finger lets go where and when it does; a drag the browser takes away ends where it last was, at rest. */
+  const end = (el: HTMLElement, last: Moment | null) => {
     const was = drag.current
     drag.current = null
-    if (!was || !el) return
+    if (!was) return
     delete el.dataset['dragging']
-    released(el, was, { tokenMs, after, onClose })
+    const at = was.moves.at(-1) ?? was.start
+    released(el, { ...was, last: last ?? { y: at.y, t: Infinity } }, { tokenMs, after, onClose })
   }
-  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp }
+  const onPointerUp = (e: ReactPointerEvent<HTMLElement>) => {
+    if (view.current) end(view.current, { y: e.clientY, t: e.timeStamp })
+  }
+  const onPointerCancel = () => {
+    if (view.current) end(view.current, null)
+  }
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel }
 }
 
 export function FocusView({ title, body, evidence, actions, onClose }: FocusViewProps) {

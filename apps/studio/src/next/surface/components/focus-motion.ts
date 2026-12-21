@@ -62,3 +62,16 @@ export const restMs = (distance: number, speed: number, least: number, most: num
 /** The finger's speed down the screen between two moments, in px per ms; 0 when no time has passed. */
 export const speedOf = (from: { y: number; t: number }, to: { y: number; t: number }): number =>
   to.t > from.t ? (to.y - from.y) / (to.t - from.t) : 0
+
+/** How far back a release looks for the finger's speed: what it did in its last tenth of a second. */
+export const SPEED_WINDOW_MS = 100
+
+/**
+ * The finger's speed as it let go: from the earliest of its moves within SPEED_WINDOW_MS of the release, to the
+ * release itself. A finger that moved fast and then held still lets go at rest: its moves are older than the window,
+ * so the speed is 0 and a short drag settles back (Codex P2 on #669).
+ */
+export function speedAt(moves: readonly { y: number; t: number }[], release: { y: number; t: number }): number {
+  const recent = moves.find((move) => move.t >= release.t - SPEED_WINDOW_MS && move.t < release.t)
+  return recent ? speedOf(recent, release) : 0
+}

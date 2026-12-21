@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { found, LAND_MS, TRAVEL } from './travel.ts'
+import { found, landing, LAND_MS, TRAVEL } from './travel.ts'
 
 describe('waiting for the page a card opens', () => {
   it('has it at once when it is there', async () => {
@@ -33,5 +33,30 @@ describe('waiting for the page a card opens', () => {
 
   it('names the journey with a valid CSS identifier', () => {
     assert.match(TRAVEL, /^[a-z][\w-]*$/)
+  })
+})
+
+const main = (name: string, drawn: boolean) => ({ name, getClientRects: () => (drawn ? [{}] : []) })
+const doc = (...mains: ReturnType<typeof main>[]) => ({ querySelectorAll: () => mains })
+
+describe('the page a card lands on', () => {
+  it('is the main that is drawn, not the first in the document (Codex P2 on #669)', () => {
+    assert.equal(landing(doc(main('today’s Home, hidden', false), main('Personal', true)))?.name, 'Personal')
+  })
+
+  it('is none while nothing is drawn yet, or there is no main', () => {
+    assert.equal(landing(doc(main('hidden', false))), null)
+    assert.equal(landing(doc()), null)
+  })
+
+  it('asks only for mains that are not Home’s own', () => {
+    let asked = ''
+    landing({
+      querySelectorAll: (selector: string) => {
+        asked = selector
+        return []
+      },
+    })
+    assert.equal(asked, 'main:not([data-next])')
   })
 })
