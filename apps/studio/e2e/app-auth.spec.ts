@@ -1815,9 +1815,6 @@ const openResearchNotes = (page: Page) => openFromPlaces(page, 'Research notes',
 
 const shownToast = (page: Page) => page.locator('.toast[data-shown]')
 
-/** What the join itself says when it shuts an open padlock (lock-notice-on-join.md); it may still be up for 8 s. */
-const JOIN_NOTICE = 'Your personal space locked, so nothing private shows if you share your screen.'
-
 /** The call's pill in the head of the project on screen (call-stays-across-projects.md). */
 const headPill = (page: Page) => page.locator('.topbar:visible .room-pill')
 
@@ -1829,8 +1826,8 @@ test('places · opening another project in a call keeps the call: that project�
   await openResearchNotes(page)
   await expect(headPill(page)).toContainText('In Fixture project')
   await expect(headPill(page).getByRole('button', { name: 'Leave the room' })).toBeVisible()
-  // The join's own notice may still be up: nothing else, and nothing saying the call ended.
-  await expect(shownToast(page).filter({ hasNotText: JOIN_NOTICE }), 'nothing ended, so nothing is said').toHaveCount(0)
+  // Nothing says the call ended (a join says nothing either: hide-while-sharing.md).
+  await expect(shownToast(page), 'nothing ended, so nothing is said').toHaveCount(0)
   expect(await roomTokens(page), 'the same call: no join again').toBe(joins)
   await headPill(page).locator('button.t').click()
   await expect(page).toHaveURL(new RegExp(`/p/${WORK_PROJECT}`))
@@ -2091,8 +2088,8 @@ test('places · a call dropped out of sight comes back on its own: the places’
   // Fixed wait kept: negative check: the call pill stays and no toast comes
   await page.waitForTimeout(600)
   await expect(callPill).toBeVisible()
-  // The join's own notice may still be up (lock-notice-on-join.md): nothing else, and nothing saying the call ended.
-  await expect(shownToast(page).filter({ hasNotText: JOIN_NOTICE })).toHaveCount(0)
+  // Nothing says the call ended (a join says nothing either: hide-while-sharing.md).
+  await expect(shownToast(page)).toHaveCount(0)
   expect(await roomTokens(page)).toBe(joins + 1)
 })
 

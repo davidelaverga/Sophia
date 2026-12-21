@@ -6,8 +6,9 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { callEnded, NOTICE } from '../features/personal/notice-view.ts'
 import { Places, type Opening } from '../features/personal/Places.tsx'
 import type { InCall } from '../features/personal/PlacesBar.tsx'
-import { OPEN } from '../features/personal/lock.ts'
-import { useLock, useUnlockOnReturn } from '../features/personal/useLock.ts'
+import { OPEN, shownLock } from '../features/personal/lock.ts'
+import { browserScreens } from '../features/personal/screen-shared.ts'
+import { useLock, useScreenShared, useUnlockOnReturn } from '../features/personal/useLock.ts'
 import { useCallSeen } from '../features/personal/useSinceNews.ts'
 import { ProjectShell, type ProjectCall } from '../features/studio/ProjectShell.tsx'
 import { AccountMenu } from './AccountMenu.tsx'
@@ -148,28 +149,39 @@ function useForgetWhileLocked(locked: boolean) {
 }
 
 /**
- * Back from the provider the padlock sent the person to: a check that passed opens the space, unless a call began
- * meanwhile (it shut the padlock after the check left), and goes there only if no project is on screen.
+ * Back from the provider the padlock sent the person to: a check that passed opens the space, and goes there only if
+ * no project is on screen.
  */
 function useProviderReturn(input: {
-  call: ProjectCall | null
   project: string | null
   place: Place
   setLock: (lock: typeof OPEN) => void
   goTo: (place: 'personal') => void
   say: ShowToast
 }) {
-  const { call, project, place, setLock, goTo, say } = input
+  const { project, place, setLock, goTo, say } = input
   const landed = useRef(place) // where the return put them, before its check is answered
   useUnlockOnReturn({
     passed: () => {
-      if (call) return
       setLock(OPEN)
       // Only while they are still where the return put them: a check that passes late never moves someone who went on.
       if (!project && place === landed.current) goTo('personal')
     },
     unchecked: () => say(NOTICE.unchecked),
   })
+}
+
+/**
+ * The person's padlock (useLock), and what the places and projects show: a screen shared from a call hides the space as
+ * the padlock does, only while it lasts (hide-while-sharing.md).
+ */
+function useShownLock(identity: Identity, call: ProjectCall | null) {
+  const [padlock, setLock, padlockNow] = useLock(accountOf(identity))
+  const lock = shownLock(padlock, useScreenShared(call?.sending.screen ?? false))
+  // A late write (a copy) checks again as it lands: a share begun since, in this tab or another, hides the space too
+  // (Codex P2 on #631).
+  const lockedNow = useCallback(() => padlockNow() || browserScreens.shared(), [padlockNow])
+  return [lock, setLock, lockedNow] as const
 }
 
 /** From a project, your data and how privacy works open at home, where the personal space's sheets are. */
@@ -255,7 +267,8 @@ function ProjectShells(props: ShellsProps) {
 
 /**
  * Everything a signed-in person reaches: the three places (home, their personal space, their work space) and an open
- * project. The personal padlock lives here, above both, so a room shuts it wherever the person is; so does the toast,
+ * project. The personal padlock lives here, above both, so a screen shared from a call hides the space wherever the
+ * person is; so does the toast,
  * so a result is said the same way in a project and in the places, and a call that ends out of sight says why.
  */
 /** A project opened from the places: the call joined with it when asked (the join request), then the project. */
@@ -317,10 +330,10 @@ function SignedIn(props: SignedInProps) {
   const ended = useRef<OnEnded | null>(null)
   const [call, reportCall] = useCall(ended, identity)
   const join = useJoinRequest(route.projectId)
-  const [lock, setLock, lockedNow] = useLock(accountOf(identity), call?.projectId ?? null, toast.show)
+  const [lock, setLock, lockedNow] = useShownLock(identity, call)
   const project = route.projectId
   const openProject = opening(join.ask, open, join.askInvite)
-  useProviderReturn({ call, project, place: route.place, setLock, goTo, say: toast.show })
+  useProviderReturn({ project, place: route.place, setLock, goTo, say: toast.show })
   useSayings({ ended, say: toast.show, project, notice })
   const sheets = useSheetsAtHome(leave)
   const out = signOuts(toast.show, props)

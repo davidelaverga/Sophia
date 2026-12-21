@@ -33,6 +33,7 @@ import { SOURCE_REVIEW } from './source-review-data.ts'
 import { PILOT_MEMBER, pilotKnowledgeRead } from './melih-pilot-data.ts'
 import { goal } from './work-data.ts'
 import { bootTheme } from '../src/app/theme.ts'
+import { browserScreens } from '../src/features/personal/screen-shared.ts'
 
 declare global {
   interface Window {
@@ -350,6 +351,8 @@ if (pilot || sessionStorage.getItem(WORK_KEY) === 'lost') {
 }
 
 begin()
+// As main.tsx: the tabs are asked whether one shares a screen as the page starts (hide-while-sharing.md).
+browserScreens.start()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html must contain #root')
