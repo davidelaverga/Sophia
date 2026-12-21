@@ -11,7 +11,24 @@ export const TRAVEL = 'vn-travel'
 export const LAND_MS = 500
 
 /** The tokens the journey is drawn by. They live on Home, which leaves; the page's root holds them while it lasts. */
-const TOKENS = ['--vn-motion-duration-focus', '--vn-motion-duration-press', '--vn-motion-easing-settle'] as const
+const TOKENS = [
+  '--vn-motion-duration-focus',
+  '--vn-motion-duration-enter',
+  '--vn-motion-duration-press',
+  '--vn-motion-duration-reduced',
+  '--vn-motion-easing-settle',
+  '--vn-radius-card',
+  '--vn-color-card-lead',
+] as const
+
+/** Set on the page's root while a journey lasts, so the rest of Home can let go as quickly as the card does. */
+export const TRAVELLING = 'data-vn-travel'
+
+/**
+ * The ground of the page the card opens, read once it stands: the growing surface ends in it, so nothing changes
+ * colour as the journey lands (the card's own face is white, a project's page is not).
+ */
+const GROUND = '--vn-travel-ground'
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -53,6 +70,7 @@ export function travel(from: HTMLElement | null, go: () => void): void {
   const root = document.documentElement
   const drawn = getComputedStyle(from)
   for (const token of TOKENS) root.style.setProperty(token, drawn.getPropertyValue(token))
+  root.setAttribute(TRAVELLING, '')
   from.style.setProperty('view-transition-name', TRAVEL)
   let landed: HTMLElement | null = null
   const transition = document.startViewTransition(async () => {
@@ -60,9 +78,12 @@ export function travel(from: HTMLElement | null, go: () => void): void {
     from.style.removeProperty('view-transition-name')
     landed = await found(() => landing(document), LAND_MS)
     landed?.style.setProperty('view-transition-name', TRAVEL)
+    root.style.setProperty(GROUND, getComputedStyle(document.body).backgroundColor)
   })
   const clear = () => {
     landed?.style.removeProperty('view-transition-name')
+    root.removeAttribute(TRAVELLING)
+    root.style.removeProperty(GROUND)
     for (const token of TOKENS) root.style.removeProperty(token)
   }
   transition.finished.then(clear, clear)
