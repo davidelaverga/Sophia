@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { dragBy, LET_GO, msOf, releaseOf, restMs, speedOf, startFrom, tabTarget } from './focus-motion.ts'
+import {
+  dragBy,
+  LET_GO,
+  msOf,
+  releaseOf,
+  restMs,
+  SPEED_WINDOW_MS,
+  speedAt,
+  speedOf,
+  startFrom,
+  tabTarget,
+} from './focus-motion.ts'
 
 const view = { left: 100, top: 50, width: 600, height: 400 }
 
@@ -112,5 +123,33 @@ describe('dragging the larger view down', () => {
     assert.equal(speedOf({ y: 100, t: 0 }, { y: 160, t: 100 }), 0.6)
     assert.equal(speedOf({ y: 100, t: 5 }, { y: 160, t: 5 }), 0)
     assert.equal(speedOf({ y: 160, t: 0 }, { y: 100, t: 100 }), -0.6)
+  })
+})
+
+describe('the finger’s speed as it lets go', () => {
+  it('is what it did in its last tenth of a second, up to the release', () => {
+    const moves = [
+      { y: 300, t: 1000 },
+      { y: 340, t: 1040 },
+      { y: 390, t: 1080 },
+    ]
+    assert.equal(speedAt(moves, { y: 400, t: 1090 }), 100 / 90)
+  })
+
+  it('is nothing for a finger that moved fast and then held still (Codex P2 on #669)', () => {
+    const moves = [
+      { y: 300, t: 0 },
+      { y: 350, t: 40 },
+    ]
+    assert.equal(speedAt(moves, { y: 350, t: 2040 }), 0)
+    assert.equal(releaseOf(50, speedAt(moves, { y: 350, t: 2040 }), 400), 'settle')
+  })
+
+  it('looks no further back than the window, and is nothing with no move in it', () => {
+    const old = { y: 0, t: 0 }
+    const recent = { y: 90, t: 1000 - SPEED_WINDOW_MS }
+    assert.equal(speedAt([old, recent], { y: 100, t: 1000 }), 10 / SPEED_WINDOW_MS)
+    assert.equal(speedAt([old], { y: 100, t: 1000 }), 0)
+    assert.equal(speedAt([], { y: 100, t: 1000 }), 0)
   })
 })

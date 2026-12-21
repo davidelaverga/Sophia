@@ -42,8 +42,19 @@ export function cardOf(candidateId: string): HTMLElement | null {
   )
 }
 
-/** The page the move opened: a `main` that is not Home's. Null while it is not there yet. */
-export const landing = (doc: ParentNode): HTMLElement | null => doc.querySelector<HTMLElement>('main:not([data-next])')
+/** As much of an element as `landing` asks: whether it is drawn at all. */
+interface Drawn {
+  getClientRects: () => ArrayLike<unknown>
+}
+
+/**
+ * The page the move opened: the `main` that is not Home's and is drawn. A place can keep another `main` in the
+ * document, hidden (Places renders today's Home before Personal, hidden while Personal shows): that one is no
+ * destination, and a card named after it would have nothing to grow into (Codex P2 on #669). An element with no box
+ * is hidden by itself or by an ancestor. Null while none is there yet.
+ */
+export const landing = <T extends Drawn>(doc: { querySelectorAll: (selector: string) => ArrayLike<T> }): T | null =>
+  Array.from(doc.querySelectorAll('main:not([data-next])')).find((main) => main.getClientRects().length > 0) ?? null
 
 /** Looks until `find` has it or `ms` have passed. By timer: frames may not run while a transition holds the page. */
 export const found = <T>(
@@ -76,7 +87,7 @@ export function travel(from: HTMLElement | null, go: () => void): void {
   const transition = document.startViewTransition(async () => {
     flushSync(go)
     from.style.removeProperty('view-transition-name')
-    landed = await found(() => landing(document), LAND_MS)
+    landed = await found(() => landing<HTMLElement>(document), LAND_MS)
     landed?.style.setProperty('view-transition-name', TRAVEL)
     root.style.setProperty(GROUND, getComputedStyle(document.body).backgroundColor)
   })
