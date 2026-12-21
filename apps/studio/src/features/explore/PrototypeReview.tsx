@@ -126,6 +126,7 @@ function HandoffContents({
         scope={{ ...scope, sessionId, approvalId: approval.id }}
         account={account}
         approved={handoff}
+        versionNumber={version.number}
         native={native}
       />
     </section>

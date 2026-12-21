@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { ApiError } from '../../api/client.ts'
 import {
   buildTransferFilename,
   findBuildTransfer,
@@ -24,6 +25,7 @@ import {
   type BuildScope,
   type BuildTransfer,
   type BuildTransferStatus,
+  type FullVerificationStatus,
   type RepositoryBinding,
   type SourceDestinationEvidence,
   type SourceEvidenceReceipt,
@@ -46,11 +48,13 @@ import {
   verificationKindLabel,
 } from './BuildVerificationEvidence.tsx'
 import { useExploreAdmission } from './useExploreAdmission.ts'
+import { BuildInspection } from './BuildInspection.tsx'
 
 interface Props {
   account: string
   scope: BuildScope
   approved: Awaited<ReturnType<typeof getExploreHandoff>>
+  versionNumber: number
   native?: boolean
 }
 
@@ -67,22 +71,40 @@ function storedTransfer(at: HeldAt) {
   }
 }
 
-const transferKey = (account: string, scope: BuildScope) =>
-  ['explore-build-transfer', account, scope.projectId, scope.sessionId, scope.approvalId] as const
+const transferKey = (account: string, scope: BuildScope, readInstance: string) =>
+  ['explore-build-transfer', account, scope.projectId, scope.sessionId, scope.approvalId, readInstance] as const
+
+function useReturnFocus() {
+  const [lastReturn, setLastReturn] = useState<string>()
+  const returnFocus = useRef<string>(undefined)
+  return {
+    lastReturn,
+    remember: (id: string) => {
+      returnFocus.current = id
+      setLastReturn(id)
+    },
+    takeReturnFocus: (id: string) => {
+      if (returnFocus.current !== id) return false
+      returnFocus.current = undefined
+      return true
+    },
+  }
+}
 
 function useBuild({ account, scope }: Props) {
   const parts = [scope.projectId, scope.sessionId, scope.approvalId]
   const client = useQueryClient()
+  const readInstance = useId()
   const transferAt = buildDraft({ account, scope }, 'transfer')
   const [locator, setLocator] = useState(() => storedTransfer(transferAt))
-  const [lastReturn, setLastReturn] = useState<string>()
+  const { remember, ...focus } = useReturnFocus()
   const rememberTransfer = (next: TransferLocator) => {
     const saved = parseTransferLocator(next)
     keepTabDrafts(transferAt, saved)
     setLocator(saved)
   }
   const read = useQuery({
-    queryKey: ['explore-build-destination', account, ...parts],
+    queryKey: ['explore-build-destination', account, ...parts, readInstance],
     queryFn: ({ signal }) => getAvailableBuildDestination(scope, signal),
     retry: false,
     gcTime: 0,
@@ -100,13 +122,13 @@ function useBuild({ account, scope }: Props) {
         if ('manifestSha256' in receipt) rememberTransfer(receipt)
         const draft = actionDraft({ account, scope }, action)
         if (draft) keepTabDrafts(draft, null)
-        if ('status' in receipt) setLastReturn(receipt.id)
+        if ('status' in receipt) remember(receipt.id)
         return receipt
       } finally {
         if (pending.current === controller) pending.current = null
         if (!controller.signal.aborted) {
           void read.refetch()
-          void client.invalidateQueries({ queryKey: transferKey(account, scope) })
+          void client.invalidateQueries({ queryKey: transferKey(account, scope, readInstance) })
         }
       }
     },
@@ -118,12 +140,14 @@ function useBuild({ account, scope }: Props) {
     (write.state.args.kind === 'transfers' || write.state.args.kind === 'transfer-return')
   return {
     read,
+    readInstance,
+    recheckDestination: () => void read.refetch(),
     write,
     canSend,
     locator,
     rememberTransfer,
     fullPending,
-    lastReturn,
+    ...focus,
     cancel: () => pending.current?.abort(),
   }
 }
@@ -170,8 +194,20 @@ function BuildNotice({
 }
 
 export function BuildHandoff(props: Props) {
-  const { account, scope } = props
-  const key = JSON.stringify([account, scope.projectId, scope.sessionId, scope.approvalId])
+  const { account, approved, scope } = props
+  const [credential, setCredential] = useState({ token: scope.token, generation: 0 })
+  if (credential.token !== scope.token) {
+    setCredential({ token: scope.token, generation: credential.generation + 1 })
+    return null
+  }
+  const key = JSON.stringify([
+    account,
+    scope.projectId,
+    scope.sessionId,
+    scope.approvalId,
+    approved.versionId,
+    credential.generation,
+  ])
   return <ScopedBuildHandoff key={key} {...props} />
 }
 
@@ -200,11 +236,14 @@ function ScopedBuildHandoff(props: Props) {
           {...props}
           destination={destination}
           source={source}
+          readInstance={build.readInstance}
+          recheckDestination={build.recheckDestination}
           binding={destination.binding}
           locator={build.locator}
           rememberTransfer={build.rememberTransfer}
           fullPending={build.fullPending}
           lastReturn={build.lastReturn}
+          takeReturnFocus={build.takeReturnFocus}
           disabled={!canSend}
           onAction={onAction}
         />
@@ -361,6 +400,9 @@ interface BoundProps extends Props {
   rememberTransfer: (locator: TransferLocator) => void
   fullPending: boolean
   lastReturn: string | undefined
+  takeReturnFocus: (returnId: string) => boolean
+  readInstance: string
+  recheckDestination: () => void
 }
 function BoundHandoff(props: BoundProps) {
   const { binding, destination, disabled, onAction } = props
@@ -400,7 +442,7 @@ function BoundHandoff(props: BoundProps) {
 
 type ExportRecord = NonNullable<BuildDestination['export']>
 function PreparedExport(props: BoundProps & { record: ExportRecord }) {
-  const { approved, binding, record, account, scope } = props
+  const { approved, binding, record, account, scope, readInstance } = props
   const entry = approved.files[0]
   const read = useQuery({
     queryKey: [
@@ -412,6 +454,7 @@ function PreparedExport(props: BoundProps & { record: ExportRecord }) {
       binding.id,
       record.id,
       record.sha256,
+      readInstance,
     ],
     queryFn: ({ signal }) => {
       if (!entry) throw new Error('Approved source is unavailable')
@@ -447,11 +490,19 @@ function PreparedExport(props: BoundProps & { record: ExportRecord }) {
 
 type PackageProps = BoundProps & { verified: VerifiedBuildExport }
 
-function useTransferExchange({ account, scope, verified, locator, rememberTransfer, native }: PackageProps) {
+function useTransferExchange({
+  account,
+  scope,
+  readInstance,
+  verified,
+  locator,
+  rememberTransfer,
+  native,
+}: PackageProps) {
   const [requestedId, request] = useState<string>()
   const id = locator?.id ?? requestedId
   const read = useQuery({
-    queryKey: [...transferKey(account, scope), verified.id, verified.sha256, id],
+    queryKey: [...transferKey(account, scope, readInstance), verified.id, verified.sha256, id],
     queryFn: async ({ signal }) => {
       if (!id) {
         const found = await findBuildTransfer(scope, verified, signal)
@@ -605,6 +656,7 @@ function SealedTransfer(props: SealedTransferProps) {
   return (
     <>
       <h4>Full Build transfer · v{manifest.versionNumber}</h4>
+      <CurrentTransferResult {...props} />
       <SealedDestination transfer={transfer} />
       <DownloadBuildFile
         token={scope.token}
@@ -762,7 +814,6 @@ function TransferHistory(props: SealedTransferProps) {
   const sourceReceipts = source && new Map(source.sourceEvidenceReceipts.map((item) => [item.receiptId, item]))
   return (
     <div className="build-evidence-history">
-      <FullTransferVerification {...props} />
       {records.length > 0 && (
         <ReportedEvidence
           records={records}
@@ -776,32 +827,82 @@ function TransferHistory(props: SealedTransferProps) {
   )
 }
 
-function FullTransferVerification({
-  account,
-  scope,
-  status,
-  transferRefreshing,
-  recheckTransfer,
-}: SealedTransferProps) {
+function useFullTransferVerification(props: SealedTransferProps) {
+  const { account, scope, readInstance, status, recheckDestination, recheckTransfer } = props
   const { transfer, currentReturn, currentReturnScope } = status
   const returnId = currentReturnScope === 'full_transfer' ? (currentReturn?.id ?? null) : null
   const read = useQuery({
-    queryKey: [...transferKey(account, scope), 'verification', transfer.id, transfer.sha256, returnId],
+    queryKey: [...transferKey(account, scope, readInstance), 'verification', transfer.id, transfer.sha256, returnId],
     queryFn: ({ signal }) => getFullBuildVerification(scope, transfer, signal),
     retry: false,
     gcTime: 0,
   })
-  if (transferRefreshing || read.isFetching || read.isPending)
-    return <p role="status">Checking full-transfer verification…</p>
   const recheck = () => {
+    recheckDestination()
     recheckTransfer()
     void read.refetch()
   }
+  const matches = !read.isSuccess || matchesCurrentFullBuildVerification(read.data, status)
+  return {
+    read,
+    recheck,
+    returnId,
+    matches,
+    projection: read.isSuccess && matches && !read.isFetching ? read.data : undefined,
+  }
+}
+
+function scopeRefused(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    (error.status === 401 || error.status === 403 || (error.status === 404 && !fullVerificationUnavailable(error)))
+  )
+}
+
+function currentTransferReport(props: SealedTransferProps) {
+  const report = currentReportedReturn(props)
+  const { status, destination } = props
+  return report &&
+    status.revision === destination.revision &&
+    JSON.stringify(report) === JSON.stringify(status.currentReturn)
+    ? report
+    : undefined
+}
+
+function CurrentTransferResult(props: SealedTransferProps) {
+  const verification = useFullTransferVerification(props)
+  const report =
+    verification.matches && !scopeRefused(verification.read.error) ? currentTransferReport(props) : undefined
+  const { status } = props
+  return (
+    <>
+      {report && (
+        <InspectReportedBuild
+          key={report.id}
+          props={props}
+          report={report}
+          transfer={status.currentReturnScope === 'full_transfer' ? status.transfer : undefined}
+          verification={verification.projection}
+        />
+      )}
+      <FullTransferVerification props={props} verification={verification} />
+    </>
+  )
+}
+
+function FullTransferVerification({
+  props,
+  verification,
+}: {
+  props: SealedTransferProps
+  verification: ReturnType<typeof useFullTransferVerification>
+}) {
+  const { read, recheck, returnId, projection } = verification
+  if (props.transferRefreshing || read.isFetching || read.isPending)
+    return <p role="status">Checking full-transfer verification…</p>
   if (read.isError)
     return <FullVerificationFailure error={read.error} hasFullReturn={returnId !== null} recheck={recheck} />
-  const projection = read.data
-  if (!matchesCurrentFullBuildVerification(projection, status))
-    return <FullVerificationNotice message="The Build return or its checks changed." recheck={recheck} />
+  if (!projection) return <FullVerificationNotice message="The Build return or its checks changed." recheck={recheck} />
   return (
     <>
       <section aria-label="Current full-transfer verification">
@@ -811,7 +912,7 @@ function FullTransferVerification({
           Refresh verification status
         </button>
         {returnId && projection.sourceTarget && (
-          <FullTransferReviewLink address={{ ...scope, transferId: transfer.id, returnId }} />
+          <FullTransferReviewLink address={{ ...props.scope, transferId: props.status.transfer.id, returnId }} />
         )}
       </section>
       <FullVerificationHistory status={projection} />
@@ -903,12 +1004,53 @@ function reportedReturns(destination: BuildDestination, verified: VerifiedBuildE
   )
 }
 
+function currentReportedReturn({ destination, verified, disabled }: PackageProps) {
+  // The destination lists returns in server revision order. Never fall back to an earlier matching return.
+  const current = destination.returns.at(-1)
+  if (
+    !disabled &&
+    current &&
+    (!destination.verification || destination.verification.currentReturnId === current.id) &&
+    current.exportId === verified.id &&
+    current.exportSha256 === verified.sha256 &&
+    current.repositoryId === verified.manifest.repositoryId
+  )
+    return current
+  return undefined
+}
+
+function InspectReportedBuild({
+  props,
+  report,
+  transfer,
+  verification,
+}: {
+  props: PackageProps
+  report: BuildDestination['returns'][number]
+  transfer?: BuildTransfer | undefined
+  verification?: FullVerificationStatus | undefined
+}) {
+  const { approved, takeReturnFocus, verified, versionNumber } = props
+  return (
+    <BuildInspection
+      report={report}
+      repository={verified.manifest.repository}
+      version={{ number: versionNumber, id: approved.versionId, approvalId: approved.approvalId }}
+      takeFocus={takeReturnFocus}
+      transfer={transfer}
+      verification={verification}
+    />
+  )
+}
+
 function BuildPackage(props: PackageProps & { renderOnly?: boolean }) {
   const { verified, scope, destination, source, disabled, onAction, lastReturn, renderOnly = false } = props
   const records = reportedReturns(destination, verified)
+  const report = currentReportedReturn(props)
   return (
     <>
       <h4>Render-only Build export</h4>
+      {report && <InspectReportedBuild key={`inspect-${report.id}`} props={props} report={report} />}
       <details>
         <summary>Destination-bound export SHA-256</summary>
         <code>{verified.sha256}</code>
@@ -1124,7 +1266,7 @@ function ReturnForm({
   }
   return (
     <form
-      className="build-fields"
+      className="build-fields build-return-form"
       onInput={draft.keep}
       onSubmit={(event) => {
         event.preventDefault()

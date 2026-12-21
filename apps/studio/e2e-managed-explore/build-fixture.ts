@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto'
 import { expect, type Page, type Route } from '@playwright/test'
 import { canonicalJson } from '@sophia/coordination'
 import { PROJECT, membership } from '../fixtures/data.ts'
-import type { BuildDestination, BuildExport, RepositoryBinding } from '../src/api/explore-build-handoff.ts'
+import type {
+  BuildDestination,
+  BuildEvidence,
+  BuildExport,
+  RepositoryBinding,
+} from '../src/api/explore-build-handoff.ts'
 import { approval, fixtureSessionId, mockApi, v2 } from './api-fixture.ts'
 import { prototype } from './preview.ts'
 
@@ -218,12 +223,19 @@ function sealFixture(exported: BuildExport, revision: number) {
   }
 }
 
-function fullTransferReturn(legacy: Fixture, exported: BuildExport, body: unknown, transferSha256: string) {
+function fullTransferReturn(
+  legacy: Fixture,
+  exported: BuildExport,
+  body: unknown,
+  transferSha256: string,
+  evidence: Partial<BuildEvidence>,
+) {
   const observed = {
     exportId: exported.id,
     exportSha256: exported.sha256,
     repositoryId: target.repositoryId,
     candidateSha: 'b'.repeat(40),
+    ...evidence,
   }
   expect(body).toEqual({
     transferSha256,
@@ -241,7 +253,7 @@ function fullTransferReturn(legacy: Fixture, exported: BuildExport, body: unknow
   return { transferId, transferSha256, return: reported }
 }
 
-export async function mockFullTransfer(page: Page, legacy: Fixture) {
+export async function mockFullTransfer(page: Page, legacy: Fixture, evidence: Partial<BuildEvidence> = {}) {
   const exported = legacy.state.export
   if (!exported) throw new Error('A prepared export is required')
   const sealed = sealFixture(exported, legacy.state.revision + 1)
@@ -267,7 +279,7 @@ export async function mockFullTransfer(page: Page, legacy: Fixture) {
       return fixture.dropSealReply ? route.abort() : reply(route, fixture.receipt)
     }
     expect(pathname.endsWith(path + '/returns')).toBe(true)
-    const result = fullTransferReturn(legacy, exported, body, fixture.receipt.sha256)
+    const result = fullTransferReturn(legacy, exported, body, fixture.receipt.sha256, evidence)
     replies.set(key, result)
     return reply(route, result)
   }
