@@ -10,7 +10,7 @@ import { byAction } from './perform.ts'
 import { SpecView } from './registry.tsx'
 import { RuntimeContext } from './runtime-context.ts'
 import { useCardActions } from './use-card-actions.ts'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { ActionHandlers } from './perform.ts'
 import type { CardEntry, SurfaceCandidate } from './host-view.ts'
 import type { ActionName } from './actions.ts'
@@ -22,6 +22,8 @@ interface Props<C extends SurfaceCandidate> {
   handlers: ActionHandlers<C>
   /** It arrived since the last read: the card says so. */
   fresh?: boolean | undefined
+  /** The host's own content for the card's larger view (runtime-context.ts). */
+  more?: ReactNode
   /** A test seam: called while the card renders, so a test can make one card throw. */
   beforeCard?: ((candidateId: string) => void) | undefined
 }
@@ -88,7 +90,7 @@ function useGoing(leaving: boolean): boolean {
 }
 
 export function CardSlot<C extends SurfaceCandidate>(props: Props<C>) {
-  const { entry, candidate, candidates, handlers, fresh = false, beforeCard } = props
+  const { entry, candidate, candidates, handlers, fresh = false, more = null, beforeCard } = props
   beforeCard?.(entry.candidateId)
   const [failed, setFailed] = useState(false)
   const { open, root, local, origin } = useFocusState(entry.focus !== null)
@@ -96,8 +98,17 @@ export function CardSlot<C extends SurfaceCandidate>(props: Props<C>) {
   const source = sourceOf(entry.card)
   const going = useGoing(isLeaving(state))
   const runtime = useMemo(
-    () => ({ state, source, begin, fail: () => setFailed(true), close: () => void run('closeFocus'), origin, fresh }),
-    [state, source, begin, run, origin, fresh],
+    () => ({
+      state,
+      source,
+      begin,
+      fail: () => setFailed(true),
+      close: () => void run('closeFocus'),
+      origin,
+      fresh,
+      more,
+    }),
+    [state, source, begin, run, origin, fresh, more],
   )
   const forSpec = useMemo(() => byAction((action) => () => run(action)), [run])
   if (failed) return <PlainCard candidate={candidate} candidates={candidates} handlers={handlers} />

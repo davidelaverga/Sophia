@@ -10,6 +10,9 @@ import { GONE_MS } from '../surface/leave.ts'
 import { SurfaceHost } from '../surface/SurfaceHost.tsx'
 import { specsFor } from './build-spec.ts'
 import { cardAfter } from './card-keys.ts'
+import type { Candidate } from './candidates.ts'
+import { DecisionChoices } from './DecisionChoices.tsx'
+import type { DecisionDeps } from './DecisionChoices.tsx'
 import { keepLetGo, letGoKey, phase, readLetGo, storeIn } from './expired.ts'
 import type { LetGoStore } from './expired.ts'
 import { HomeNotice } from './HomeNotice.tsx'
@@ -64,6 +67,8 @@ export interface NextHomeProps {
   onReread?: () => void
   /** Home reads what needs the person here (the gate today's Home has): an empty Home then says what will stand on it. */
   teaches?: boolean
+  /** What answering a decision here needs (the board, the answer call, who is signed in). Without it, none is answered here. */
+  decisions?: DecisionDeps
   projects: readonly ProjectSummary[]
   source: Source
   navigate: (destination: Destination, from?: string) => void
@@ -148,7 +153,7 @@ function useHome(props: NextHomeProps, needs: Needs, now: number) {
     () => specsFor(front, view.lead?.id ?? null, phase(listOf(view), now, letGo).active),
     [front, view, now, letGo],
   )
-  return { view, handlers, letGo, onLetGo, front, specs }
+  return { view, handlers, letGo, onLetGo, front, specs, leave }
 }
 
 /** The arrow keys walk the cards from one opener to the next (card-keys.ts); a card whose larger view is open is not one. */
@@ -230,8 +235,31 @@ function Notes({ view, tally }: { view: HomeView; tally: ProblemTally }) {
   )
 }
 
+/** A decision's own choices for its card's larger view (DecisionChoices.tsx); once recorded, the card goes. */
+function useMore(decisions: DecisionDeps | undefined, now: number, leave: (id: string) => void) {
+  return useCallback(
+    (candidate: Candidate) =>
+      candidate.kind === 'decision' && decisions ? (
+        <DecisionChoices candidate={candidate} deps={decisions} now={now} onRecorded={leave} />
+      ) : null,
+    [decisions, now, leave],
+  )
+}
+
+/** Home's place as it was left, and what keeps it as the row and the list change (place.ts). */
+function useKeptPlace(account: string, front: readonly Candidate[]) {
+  const place = usePlace(account)
+  const onFront = useCallback(
+    (at: number) => keepPlace(account, { front: at > 0 ? (front[at]?.id ?? null) : null }),
+    [account, front],
+  )
+  const onToggle = useCallback((open: boolean) => keepPlace(account, { waitingOpen: open }), [account])
+  return { place, onFront, onToggle }
+}
+
 function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now: number }) {
-  const { view, handlers, letGo, onLetGo, front, specs } = useHome(props, needs, now)
+  const { view, handlers, letGo, onLetGo, front, specs, leave } = useHome(props, needs, now)
+  const more = useMore(props.decisions, now, leave)
   const { tally, onProblem } = useProblems()
   const [plain, setPlain] = useState(false)
   const empty = front.length === 0 && view.waiting.length === 0
@@ -239,13 +267,7 @@ function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now:
   const moved = useMoved(front, view.waiting)
   const { held, going, hold, undo } = useHeld(onLetGo)
   const rows = { handlers, letGo, now, onLetGo: hold, held, going, onUndo: undo, fresh }
-  const { account } = props
-  const place = usePlace(account)
-  const onFront = useCallback(
-    (at: number) => keepPlace(account, { front: at > 0 ? (front[at]?.id ?? null) : null }),
-    [account, front],
-  )
-  const onToggle = useCallback((open: boolean) => keepPlace(account, { waitingOpen: open }), [account])
+  const { place, onFront, onToggle } = useKeptPlace(props.account, front)
   return (
     <>
       <button type="button" className="vh-toggle" aria-pressed={plain} onClick={() => setPlain((on) => !on)}>
@@ -270,7 +292,14 @@ function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now:
       {!empty && !plain && (
         <>
           <Field onFront={onFront}>
-            <SurfaceHost specs={specs} candidates={front} handlers={handlers} onProblem={onProblem} fresh={fresh} />
+            <SurfaceHost
+              specs={specs}
+              candidates={front}
+              handlers={handlers}
+              onProblem={onProblem}
+              fresh={fresh}
+              more={more}
+            />
           </Field>
           <WaitingList
             label={WAITING_LABEL}

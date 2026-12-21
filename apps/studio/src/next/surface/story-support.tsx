@@ -33,6 +33,7 @@ export const withRuntime =
         close: () => undefined,
         origin: null,
         fresh: false,
+        more: null,
         ...runtime,
       }}
     >
