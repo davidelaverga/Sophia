@@ -1,12 +1,12 @@
 // "Everything waiting": the candidates that are not in front, as a collapsed list that opens, and the plain List view
 // (the same rows, open). Each row is the surface's own plain row, so its actions are the cards' actions. An expired item
-// says so and can be let go.
+// says so and can be let go: the press is held for a few seconds, with Undo where it was (use-held.ts).
 import { useId, useState } from 'react'
 import { PlainRow } from '../surface/PlainList.tsx'
 import type { ActionHandlers } from '../surface/perform.ts'
 import type { Candidate } from './candidates.ts'
 import { phaseOf } from './expired.ts'
-import { EXPIRED_NOTE, LET_GO, NEW_MARK, waitingHeading } from './home-view.ts'
+import { expiredRow, NEW_MARK, waitingHeading } from './home-view.ts'
 
 interface Props {
   label: string
@@ -15,12 +15,29 @@ interface Props {
   letGo: ReadonlySet<string>
   now: number
   onLetGo: (id: string) => void
+  /** The rows whose "Let it go" is held, and the press that takes one back. */
+  held: readonly string[]
+  onUndo: (id: string) => void
   /** Open from the start, with no heading to press (the List view). */
   open?: boolean
   fresh?: ReadonlySet<string>
 }
 
-export function WaitingList({ label, candidates, handlers, letGo, now, onLetGo, open = false, fresh }: Props) {
+/** An expired row's note and its press: "Let it go", or, while that is held, that it was let go and Undo. */
+function Expired({ held, onPress }: { held: boolean; onPress: () => void }) {
+  const row = expiredRow(held)
+  return (
+    <p className="vh-expired" data-expired data-held={held || undefined}>
+      <span role="status">{row.note}</span>
+      <button type="button" className="vh-let-go" onClick={onPress}>
+        {row.press}
+      </button>
+    </p>
+  )
+}
+
+export function WaitingList(props: Props) {
+  const { label, candidates, handlers, letGo, now, onLetGo, held, onUndo, open = false, fresh } = props
   const [opened, setOpened] = useState(open)
   const listId = useId()
   if (candidates.length === 0) return null
@@ -46,12 +63,10 @@ export function WaitingList({ label, candidates, handlers, letGo, now, onLetGo, 
               </ol>
               {fresh?.has(candidate.id) && <span className="vh-new">{NEW_MARK}</span>}
               {phaseOf(candidate, now, letGo) === 'expired' && (
-                <p className="vh-expired" data-expired>
-                  <span>{EXPIRED_NOTE}</span>
-                  <button type="button" className="vh-let-go" onClick={() => onLetGo(candidate.id)}>
-                    {LET_GO}
-                  </button>
-                </p>
+                <Expired
+                  held={held.includes(candidate.id)}
+                  onPress={() => (held.includes(candidate.id) ? onUndo(candidate.id) : onLetGo(candidate.id))}
+                />
               )}
             </li>
           ))}

@@ -60,6 +60,14 @@ export const LIST_VIEW = 'List view'
 export const CARD_VIEW = 'Card view'
 export const NEW_MARK = 'new'
 export const LET_GO = 'Let it go'
+/** While "Let it go" is held: what the row says, and the press that takes it back. Proposed copy, to be approved. */
+export const LET_GO_HELD = 'Let go.'
+export const UNDO = 'Undo'
+/** How long the way back is offered: the six seconds the Studio's own Undo has. */
+export const HELD_MS = 6000
+/** The row's note and its press: an expired row offers to let it go, a held one says so and offers the way back. */
+export const expiredRow = (held: boolean): { note: string; press: string } =>
+  held ? { note: LET_GO_HELD, press: UNDO } : { note: EXPIRED_NOTE, press: LET_GO }
 export const EXPIRED_NOTE = 'Past its deadline. Kept here for a few days.'
 export const SOURCE_NOTE = {
   live: '',

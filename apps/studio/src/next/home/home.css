@@ -256,15 +256,121 @@
   line-height: var(--vn-type-meta-line);
   color: var(--vn-color-state-wait);
 }
+/* A quiet press, as the places are: named in ink, a tile wash under the pointer. */
 [data-next] .vh-let-go {
   min-height: 44px;
   padding: 0 14px;
   border: 0;
+  border-radius: var(--vn-radius-pill);
   background: transparent;
-  color: var(--vn-color-violet-text);
+  color: var(--vn-color-ink-primary);
   font: inherit;
-  text-decoration: underline;
+  font-weight: var(--vn-font-weight-emphasis);
   cursor: pointer;
+  transition: background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+[data-next] .vh-let-go:hover {
+  background: var(--vn-color-card-tile);
+}
+/* Held: the row steps back (the field shows through it) and says it was let go, with a tick; Undo is where the press
+   was. The words keep their ink: a held row is still read. */
+[data-next] .vh-entry:has(.vh-expired[data-held]) {
+  background: var(--vn-color-card-far);
+  border-style: dashed;
+  border-color: var(--vn-color-ink-secondary);
+}
+[data-next] .vh-expired[data-held] {
+  color: var(--vn-color-ink-primary);
+}
+[data-next] .vh-expired[data-held] > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-next] .vh-expired[data-held] > span::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 7px;
+  height: 11px;
+  margin: -3px 3px 0;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+/* While the needs are read: the line under her light and the cards' shapes where the cards will stand (the lead in the
+   middle, one on each side on a desk; the lead and one on a tablet; the lead alone on a phone). Nothing moves. */
+[data-next] .vh-ghosts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  width: 100%;
+}
+[data-next] .vh-ghost-row {
+  display: grid;
+  grid-template-columns: 7fr 9fr 7fr;
+  align-items: start;
+  gap: 22px;
+  width: 100%;
+}
+[data-next] .vh-ghost {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 150px;
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px solid var(--vn-color-card-hairline);
+  border-radius: var(--vn-radius-card);
+  background: var(--vn-color-card-far);
+  animation: vs-fade var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
+}
+[data-next] .vh-ghost[data-ghost='lead'] {
+  min-height: 260px;
+  margin-top: 0;
+  background: var(--vn-color-card-surface);
+  box-shadow: var(--vn-shadow-card-far);
+}
+[data-next] .vh-ghost > i {
+  height: 12px;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-card-tile);
+}
+[data-next] .vh-ghost > i:first-child {
+  width: 78%;
+  height: 16px;
+}
+[data-next] .vh-ghost > i:nth-child(2) {
+  width: 52%;
+}
+[data-next] .vh-ghost > i:last-child {
+  width: 34%;
+  height: 36px;
+  margin-top: auto;
+  align-self: flex-end;
+}
+@media (max-width: 1040px) {
+  [data-next] .vh-ghost-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  [data-next] .vh-ghost {
+    margin-top: 0;
+  }
+  [data-next] .vh-ghost:first-child {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  [data-next] .vh-ghost-row {
+    grid-template-columns: min(78vw, 340px);
+    justify-content: center;
+  }
+  [data-next] .vh-ghost:last-child {
+    display: none;
+  }
 }
 
 /* Waiting, slow, closed door, failed. */
