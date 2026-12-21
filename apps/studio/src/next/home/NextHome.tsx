@@ -66,7 +66,7 @@ export interface NextHomeProps {
   teaches?: boolean
   projects: readonly ProjectSummary[]
   source: Source
-  navigate: (destination: Destination) => void
+  navigate: (destination: Destination, from?: string) => void
   /** `markNeedSeen` with the person's token applied. */
   markSeen: (needId: string) => Promise<void>
   onRetry: () => void

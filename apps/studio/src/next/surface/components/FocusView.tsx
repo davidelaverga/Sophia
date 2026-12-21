@@ -1,13 +1,20 @@
 // The card brought forward (design 02 section 1.5): it comes to the centre, larger, from where it stood, and everything
 // else is blurred back behind a veil. It is a dialog over the same page, never a page change: Esc, the Close press and a
-// press on the veil close it, Tab stays inside it, and the host returns focus to the card's opener.
+// press on the veil close it, Tab stays inside it, and the host returns focus to the card's opener. Under a finger it
+// can also be dragged down by its head: it follows the finger, and a release far enough or fast enough lets it go on
+// down and close, at the speed it was thrown; otherwise it settles back.
 import { Button, Card as UiCard } from '@sophia/ui'
 import { useEffect, useId, useLayoutEffect, useRef } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react'
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+  RefObject,
+} from 'react'
 import { useRuntime } from '../runtime-context.ts'
 import { Result } from './CardFrame.tsx'
 import { CLOSE_WORDS } from './card-view.ts'
-import { msOf, startFrom, tabTarget } from './focus-motion.ts'
+import { dragBy, msOf, releaseOf, restMs, speedAt, startFrom, tabTarget } from './focus-motion.ts'
 
 export interface FocusViewProps {
   title: string
@@ -75,6 +82,93 @@ function useComeForward(origin: DOMRect | null) {
   return view
 }
 
+const DRAG = '--vs-drag'
+
+interface Moment {
+  y: number
+  t: number
+}
+
+/** What a release does to the view: back where it was, or on down at the speed it was thrown, then closed. */
+function released(
+  el: HTMLElement,
+  was: { start: Moment; moves: readonly Moment[]; last: Moment },
+  do_: { tokenMs: (name: string) => number; after: (ms: number, then: () => void) => void; onClose: () => void },
+) {
+  const dy = was.last.y - was.start.y
+  const speed = speedAt(was.moves, was.last)
+  if (releaseOf(dy, speed, el.offsetHeight) === 'settle') {
+    el.dataset['settling'] = ''
+    el.style.setProperty(DRAG, '0px')
+    do_.after(do_.tokenMs('--vn-motion-duration-enter'), () => delete el.dataset['settling'])
+    return
+  }
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return do_.onClose()
+  const least = do_.tokenMs('--vn-motion-duration-press')
+  const ms = restMs(window.innerHeight - dy, speed, least, do_.tokenMs('--vn-motion-duration-focus'))
+  el.dataset['leaving'] = ''
+  el.style.setProperty('transition-duration', `${String(ms)}ms`)
+  el.style.setProperty(DRAG, `${String(window.innerHeight)}px`)
+  do_.after(ms, do_.onClose)
+}
+
+/**
+ * The view dragged down by its head under a finger (a mouse has the Close press and the veil). Each move puts the view
+ * where the finger is; the release decides by focus-motion.ts. The view's own sheet draws the settle and the leaving
+ * (`data-settling`, `data-leaving`); the close is by timer, so it never waits on an animation that a hidden page
+ * would not run.
+ */
+function useDragDown(view: RefObject<HTMLElement | null>, onClose: () => void) {
+  const drag = useRef<{ start: Moment; moves: Moment[] } | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current)
+    },
+    [],
+  )
+  const tokenMs = (name: string) => {
+    const el = view.current
+    return el ? msOf(getComputedStyle(el).getPropertyValue(name)) : 0
+  }
+  const after = (ms: number, then: () => void) => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(then, ms)
+  }
+  const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
+    const pressed = e.target instanceof Element ? e.target.closest('button, a') : null
+    if (e.pointerType === 'mouse' || pressed || !view.current) return
+    const now = { y: e.clientY, t: e.timeStamp }
+    drag.current = { start: now, moves: [now] }
+    e.currentTarget.setPointerCapture(e.pointerId)
+    delete view.current.dataset['settling']
+  }
+  const onPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
+    const el = view.current
+    if (!drag.current || !el) return
+    // The last few moves are enough to read the speed of the release (focus-motion.ts, speedAt).
+    drag.current.moves = [...drag.current.moves.slice(-7), { y: e.clientY, t: e.timeStamp }]
+    el.dataset['dragging'] = ''
+    el.style.setProperty(DRAG, `${String(dragBy(e.clientY - drag.current.start.y))}px`)
+  }
+  /** The finger lets go where and when it does; a drag the browser takes away ends where it last was, at rest. */
+  const end = (el: HTMLElement, last: Moment | null) => {
+    const was = drag.current
+    drag.current = null
+    if (!was) return
+    delete el.dataset['dragging']
+    const at = was.moves.at(-1) ?? was.start
+    released(el, { ...was, last: last ?? { y: at.y, t: Infinity } }, { tokenMs, after, onClose })
+  }
+  const onPointerUp = (e: ReactPointerEvent<HTMLElement>) => {
+    if (view.current) end(view.current, { y: e.clientY, t: e.timeStamp })
+  }
+  const onPointerCancel = () => {
+    if (view.current) end(view.current, null)
+  }
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel }
+}
+
 export function FocusView({ title, body, evidence, actions, onClose }: FocusViewProps) {
   const { state, origin } = useRuntime()
   const titleId = useId()
@@ -83,6 +177,7 @@ export function FocusView({ title, body, evidence, actions, onClose }: FocusView
   useEffect(() => heading.current?.focus(), [])
   useEscape(onClose)
   useHoldFocus(view)
+  const grip = useDragDown(view, onClose)
   return (
     <>
       <div className="vs-veil" data-veil onClick={onClose} />
@@ -97,14 +192,17 @@ export function FocusView({ title, body, evidence, actions, onClose }: FocusView
         aria-labelledby={titleId}
         onKeyDown={keepTab}
       >
-        <header className="vs-focus-head">
-          <h2 id={titleId} ref={heading} tabIndex={-1} className="vs-focus-title">
-            {title}
-          </h2>
-          <Button className="vs-close" aria-describedby={titleId} onClick={onClose}>
-            {CLOSE_WORDS}
-          </Button>
-        </header>
+        <div className="vs-grip" data-grip {...grip}>
+          <span className="vs-grab" aria-hidden />
+          <header className="vs-focus-head">
+            <h2 id={titleId} ref={heading} tabIndex={-1} className="vs-focus-title">
+              {title}
+            </h2>
+            <Button className="vs-close" aria-describedby={titleId} onClick={onClose}>
+              {CLOSE_WORDS}
+            </Button>
+          </header>
+        </div>
         <div className="vs-body">{body}</div>
         <div className="vs-evidence">{evidence}</div>
         <div className="vs-actions">{actions}</div>

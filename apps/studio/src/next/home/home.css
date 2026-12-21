@@ -628,3 +628,38 @@
     transition: none;
   }
 }
+
+/* The journey from a card to the page it opens (travel.ts). The card and that page share one name, and the browser
+   draws the way between them as one surface that grows: the card's own face, with the card's corners, from where the
+   card stood to where the page stands, in the focus time on the one curve. Nothing is scaled on the way (a card's
+   sentence stretched to a page's width reads as a fault): the card keeps its size at the frame's corner and lets go in
+   the press time, and the page is uncovered at its own size as the frame opens, coming in once the frame is most of
+   the way there. The surface starts as the card's face and ends as the ground of the page it opens (travel.ts reads
+   it), so nothing changes colour on landing. The rest of Home lets go as quickly as the card. These are the page's own pseudo-elements, so they
+   are not under [data-next]; the name and the root's mark are the pilot's alone. */
+::view-transition-group(vn-travel) {
+  overflow: clip;
+  border-radius: var(--vn-radius-card);
+  background: var(--vn-travel-ground, transparent);
+  animation-duration: var(--vn-motion-duration-focus);
+  animation-timing-function: var(--vn-motion-easing-settle);
+}
+::view-transition-old(vn-travel),
+::view-transition-new(vn-travel) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top left;
+}
+::view-transition-old(vn-travel) {
+  background: var(--vn-color-card-lead);
+  animation-duration: var(--vn-motion-duration-press);
+}
+::view-transition-new(vn-travel) {
+  animation-duration: var(--vn-motion-duration-enter);
+  animation-delay: var(--vn-motion-duration-reduced);
+  animation-fill-mode: both;
+}
+:root[data-vn-travel]::view-transition-old(root) {
+  animation-duration: var(--vn-motion-duration-press);
+}

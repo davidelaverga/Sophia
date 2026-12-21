@@ -10,6 +10,7 @@
 //   projects-late   the projects read answers after 3 s    projects-fail   the projects read is refused (503)
 //   seen=slow   a seen mark takes 1.5 s             seen=fail    the first seen mark is refused (503, may be asked again)
 //   seen=refuse every seen mark is refused (403, never again)
+//   (and `demo=1`, its own query: signs in as the fixture's person and turns the pilot on, to look at it by hand)
 //   reread-fail the first needs re-read (10 s or more after opening) is refused (503) after 1.2 s; later ones answer after 1.2 s
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
@@ -117,6 +118,41 @@ const textOf = (body: unknown): string => {
   return typeof text === 'string' ? text : ''
 }
 
+/** One part of an unsigned token: base64url of its JSON. */
+const tokenPart = (value: object) =>
+  btoa(JSON.stringify(value)).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_')
+
+/**
+ * `demo=1`: the page signs in as the fixture's own person and turns the pilot on by itself, so it can be opened by hand
+ * in any browser to be looked at (the browser checks seed the same storage themselves, e2e-next/support.ts). Synthetic,
+ * as everything here: an unsigned session only this page's synthetic Auth service ever sees.
+ */
+function seedDemo(): void {
+  if (new URLSearchParams(window.location.search).get('demo') !== '1') return
+  const person = { id: '00000000-0000-4000-8000-00000000a0a1', email: 'mara@sophia.test' }
+  const exp = Math.floor(Date.now() / 1000) + 24 * 3600
+  const claims = { sub: person.id, email: person.email, role: 'authenticated', aud: 'authenticated', exp }
+  const session = {
+    access_token: `${tokenPart({ alg: 'none', typ: 'JWT' })}.${tokenPart({ ...claims, is_anonymous: false })}.synthetic`,
+    refresh_token: `synthetic-refresh-${person.id}`,
+    token_type: 'bearer',
+    expires_in: 24 * 3600,
+    expires_at: exp,
+    user: {
+      id: person.id,
+      aud: 'authenticated',
+      role: 'authenticated',
+      email: person.email,
+      is_anonymous: false,
+      app_metadata: { provider: 'email' },
+      user_metadata: {},
+      created_at: '2026-10-01T00:00:00Z',
+    },
+  }
+  localStorage.setItem('sb-127-auth-token', JSON.stringify(session))
+  localStorage.setItem('sophia.next', 'on')
+}
+
 /** `reread-fail` has refused its one re-read. */
 let rereadFailed = false
 
@@ -163,6 +199,7 @@ async function takeMessage(init: RequestInit | undefined, headers: Headers): Pro
   return json(receipt)
 }
 
+seedDemo()
 await import('./app.tsx')
 const { serveStudio } = await import('./next-studio.ts')
 const { serveBuild } = await import('./next-build.ts')

@@ -22,7 +22,8 @@ export type Destination =
 export interface HomeDeps {
   /** The needs as last read; the record a candidate came from is found here, never in a spec. */
   needs: () => readonly NeedFacts[]
-  navigate: (destination: Destination) => void
+  /** `from`: the candidate whose card was pressed, so the move can start from that card (travel.ts). */
+  navigate: (destination: Destination, from?: string) => void
   /** `api/needs.ts`' markNeedSeen with the token already applied. */
   markSeen: (needId: string) => Promise<void>
   /** Called once the service has said the reply is seen, so it leaves Home. */
@@ -81,7 +82,7 @@ export function handlersFor(deps: HomeDeps): ActionHandlers<Candidate> {
   const openRecord = (_input: unknown, candidate: Candidate): Promise<ActionResult> => {
     const destination = destinationOf(candidate, deps.needs())
     if (!destination) return Promise.resolve(refuse(NO_RECORD))
-    deps.navigate(destination)
+    deps.navigate(destination, candidate.id)
     seenOnOpening(deps, candidate)
     return Promise.resolve({ ok: true, words: OPENED_WORDS })
   }

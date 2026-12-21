@@ -3,7 +3,7 @@
 // reader by the live count beside it (NextHome), so they are drawn here and not said twice. The press leaves as soon as
 // it is made (the line says the read is out, then goes once it is in), so the focus is handed to the cards rather than
 // dropped on the page.
-import type { MouseEvent } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import type { NewsItem } from './news-view.ts'
 
 interface Props {
@@ -23,13 +23,29 @@ const afterPress = (from: Element): HTMLElement | null => {
   return home?.querySelector<HTMLElement>('[data-surface]') ?? home
 }
 
+/**
+ * The press beside a failed read. It leaves when a read starts, by this press or by the page's own pace (every 20 s),
+ * and again when the read is in; whenever it leaves while it holds the focus, the focus is handed on (afterPress), so
+ * it is never dropped on the page (Codex P2s on #667).
+ */
+function Press({ words, onPress }: { words: string; onPress: () => void }) {
+  const button = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const el = button.current
+    // A layout effect's cleanup runs before the button is taken out, so it can still say whether it had the focus.
+    return () => {
+      if (el && document.activeElement === el) afterPress(el)?.focus()
+    }
+  }, [])
+  return (
+    <button ref={button} type="button" className="vh-news-press" onClick={onPress}>
+      {words}
+    </button>
+  )
+}
+
 export function News({ items, onReread }: Props) {
   if (items.length === 0) return null
-  const press = (e: MouseEvent<HTMLButtonElement>) => {
-    const next = afterPress(e.currentTarget)
-    onReread()
-    next?.focus()
-  }
   return (
     <div className="vh-news" data-news>
       {items.map((item) => (
@@ -41,11 +57,7 @@ export function News({ items, onReread }: Props) {
           aria-hidden={SAID_ELSEWHERE.includes(item.kind) || undefined}
         >
           <span>{item.words}</span>
-          {item.press !== null && (
-            <button type="button" className="vh-news-press" onClick={press}>
-              {item.press}
-            </button>
-          )}
+          {item.press !== null && <Press words={item.press} onPress={onReread} />}
         </p>
       ))}
     </div>
