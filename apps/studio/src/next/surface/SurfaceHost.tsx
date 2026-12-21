@@ -21,6 +21,8 @@ export interface SurfaceHostProps<C extends SurfaceCandidate> {
   handlers: ActionHandlers<C>
   /** Called once when the surface is replaced by the plain list, with why (the validator's codes, never a spec's words). */
   onProblem?: ((problems: readonly HostProblem[]) => void) | undefined
+  /** The candidates that arrived since the last read: their cards say so, until the next read. */
+  fresh?: ReadonlySet<string> | undefined
   /** A test seam: called while each card renders, so a test can make one card throw. */
   beforeCard?: ((candidateId: string) => void) | undefined
 }
@@ -30,6 +32,7 @@ export function SurfaceHost<C extends SurfaceCandidate>({
   candidates,
   handlers,
   onProblem,
+  fresh,
   beforeCard,
 }: SurfaceHostProps<C>) {
   const decision = useMemo(() => decideSurface(specs, candidates, jsonRenderAccepts), [specs, candidates])
@@ -52,6 +55,7 @@ export function SurfaceHost<C extends SurfaceCandidate>({
               candidate={candidate}
               candidates={candidates}
               handlers={handlers}
+              fresh={fresh?.has(entry.candidateId) === true}
               beforeCard={beforeCard}
             />
           </CardBoundary>

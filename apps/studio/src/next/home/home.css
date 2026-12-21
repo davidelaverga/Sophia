@@ -3,6 +3,11 @@
 [data-next].vh-home {
   min-height: 100vh;
 }
+/* Home takes the focus when a press that just left has nowhere nearer to hand it (News.tsx). It is the page, not a
+   control: it wears no ring, and the next Tab goes to its first control. */
+[data-next].vh-home:focus {
+  outline: none;
+}
 /* The field has depth (design 02 section 1.1): Sophia's light spreads behind the cards as an aura, violet with the warm
    of the pair beside it, and soft white mist lies in the corners. Both are still: nothing here moves to look busy. */
 [data-next].vh-home::before,
@@ -46,7 +51,9 @@
   gap: 24px;
   max-width: 1240px;
   margin: 0 auto;
-  padding: 196px 32px 48px;
+  /* Where the cards begin, under her light: the news line stands just above it (see .vh-news). */
+  --vh-pad: 196px;
+  padding: var(--vh-pad) 32px 48px;
 }
 [data-next] .vh-field {
   width: 100%;
@@ -163,6 +170,108 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Home's own news (news-view.ts): one quiet row under her light, just above where the cards begin. It stands over the
+   page and takes no room in it, so nothing below moves when there is something to say; her light rises a little to make
+   room, as someone lifts their head to speak. Each item is a small plane with its mark; a failed read is in the
+   refusal's tone and carries its press. */
+[data-next] .vh-news {
+  position: absolute;
+  top: calc(var(--vh-pad) - 36px);
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 8px;
+  width: max-content;
+  max-width: min(100% - 32px, 640px);
+  translate: -50% 0;
+}
+[data-next] .vh-news-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--vn-color-card-hairline);
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-card-lead);
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  box-shadow: var(--vn-shadow-card-far);
+  animation: vs-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
+}
+[data-next] .vh-news-item::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--vn-radius-pill);
+  background: currentColor;
+}
+[data-next] .vh-news-item[data-news='arrived'] {
+  color: var(--vn-color-violet-text);
+}
+[data-next] .vh-news-item[data-news='stale'] {
+  padding-right: 4px;
+  color: var(--vn-color-state-stop);
+}
+[data-next] .vh-news-item[data-news='reading']::before {
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  background: none;
+  animation: vs-turn var(--vn-motion-duration-orb-speak) linear infinite;
+}
+[data-next] .vh-news-press {
+  min-height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-card-tile);
+  color: var(--vn-color-ink-primary);
+  font: inherit;
+  font-weight: var(--vn-font-weight-emphasis);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+[data-next] .vh-news-press:hover {
+  background: var(--vn-color-mark-work);
+}
+[data-next] .vh-news-press:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+/* A finger needs the whole press: 44 px tall on a coarse pointer, the row with it. */
+@media (pointer: coarse) {
+  [data-next] .vh-news-press {
+    min-height: 44px;
+    padding: 0 14px;
+  }
+  [data-next] .vh-news-item[data-news='stale'] {
+    padding-block: 2px;
+  }
+}
+/* Her light makes room for the row. */
+[data-next].vh-home .vn-light {
+  transition: translate var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+[data-next].vh-home:has(.vh-news) .vn-light {
+  translate: 0 -30px;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next].vh-home .vn-light {
+    transition: none;
+  }
+  [data-next] .vh-news-item {
+    animation: vs-fade var(--vn-motion-duration-reduced) var(--vn-motion-easing-settle) backwards;
+  }
 }
 
 /* The List view toggle: out of sight until it has the focus, always reachable by keyboard. */
@@ -401,7 +510,7 @@
 
 @media (max-width: 1040px) {
   [data-next] .vh-page {
-    padding: 196px 24px 40px;
+    padding: var(--vh-pad) 24px 40px;
   }
 }
 /* A short desk (a laptop's 800 px): her light stands lower in a smaller box and the field comes up 52 px, so the lowest
@@ -411,7 +520,7 @@
     height: 236px;
   }
   [data-next] .vh-page {
-    padding-top: 144px;
+    --vh-pad: 144px;
   }
 }
 [data-next] .vh-dots {
@@ -425,7 +534,8 @@
     inset-block-start: 14px;
   }
   [data-next] .vh-page {
-    padding: 188px 16px 32px;
+    --vh-pad: 188px;
+    padding: var(--vh-pad) 16px 32px;
   }
   [data-next] .vh-field {
     --vh-card: min(78vw, 340px);

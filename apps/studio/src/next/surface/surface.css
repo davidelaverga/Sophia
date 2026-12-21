@@ -407,6 +407,21 @@
   background: transparent;
   cursor: pointer;
 }
+/* A card that arrived since the last read says so in its corner, in Sophia's violet, until the next read. */
+[data-next] .vs-new {
+  position: absolute;
+  top: -9px;
+  right: 16px;
+  z-index: 1;
+  padding: 1px 9px;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-violet-text);
+  color: var(--vn-color-violet-on-violet);
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  font-weight: var(--vn-font-weight-emphasis);
+  pointer-events: none;
+}
 [data-next] .vs-open:focus-visible {
   outline: 2px solid var(--vn-color-violet-halo);
   outline-offset: 3px;

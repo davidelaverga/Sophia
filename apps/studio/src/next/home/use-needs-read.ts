@@ -17,6 +17,10 @@ export interface NeedsReading {
   state: ReadState
   /** The last re-read failed: the cards are those read before it. */
   refreshFailed: boolean
+  /** A re-read is out now, behind the cards. */
+  rereading: boolean
+  /** Reads again behind the cards, now, where a re-read may start; the cards stay. */
+  reread: () => void
   retry: () => void
   stop: () => void
 }
@@ -119,9 +123,20 @@ export function useNeedsRead(read: Read, enabled = true): NeedsReading {
   }, [clock])
   const quiet = useMemo<ReadState>(() => ({ kind: 'ready', needs: [], now: clock }), [clock])
   const retry = useCallback(() => run('first'), [run])
+  const may = enabled && mayReread(machine)
+  const reread = useCallback(() => {
+    if (may) run('again')
+  }, [may, run])
   const stop = useCallback(() => {
     abort()
     dispatch({ type: 'stop' })
   }, [abort])
-  return { state: enabled ? machine.state : quiet, refreshFailed: enabled && machine.refreshFailed, retry, stop }
+  return {
+    state: enabled ? machine.state : quiet,
+    refreshFailed: enabled && machine.refreshFailed,
+    rereading: enabled && machine.background,
+    reread,
+    retry,
+    stop,
+  }
 }
