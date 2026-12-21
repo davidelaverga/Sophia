@@ -32,6 +32,12 @@ Under the live sources flag (`VITE_SOPHIA_LIVE_SOURCES=1`, off everywhere but th
 
 **One change is not behind the flag:** the card keeps its question while its detail is read again. Before, it turned to "Research" for as long as that read took.
 
+## Copy
+
+Approved by Luis, 2026-12-21: the words above, "What she read", "No source read", "Loading what she read…", and those of a failed read.
+
+Not in the list he approved, so still open: "Searching the web" and "Searched the web" (a search recorded without its words), "Reading a page" and "A page" (a page recorded without its address), and "Read: …" (heard by a screen reader only, before the last page's title).
+
 ## What it needs
 
 The read is proposed: `docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md`, request 12.
