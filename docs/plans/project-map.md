@@ -1,6 +1,6 @@
 # The project as a map
 
-> 2026-12-21 · Luis · prototype · "Sigue mejorando y llevando más a ese UI de Truffle, que sea así bien clean y dinámico… sea ambicioso, no te limites por reglas del repo" · Then: "que se vea más estético, más premium, menos como una mancha"
+> 2026-12-21 · Luis · prototype · "Sigue mejorando y llevando más a ese UI de Truffle, que sea así bien clean y dinámico… sea ambicioso, no te limites por reglas del repo" · Then: "que se vea más estético, más premium, menos como una mancha" · Then, of looking for something: "no me gusta… el background como con letras y la barra de chat ahí también en el medio"
 
 ## The gap
 
@@ -37,7 +37,11 @@ Reports with no goal stand on a base of their own.
 
 **How they move.** A press goes in; Esc, the path and Back come out, with the focus where it was. The arrows go to the nearest piece. The wheel, a drag or two fingers move by hand; "See the whole map" brings it back. Each place has an address. "As a list" says the same in rows.
 
-**One field.** Its words light up what they find and the map goes there. A question can be asked from it, about the goal one is in, or about the project.
+**One place for words: the column at the right.** The field is at its head and never moves; under it goes what its words offer, or the piece that is open. The model moves aside for the column, so nothing lies over it. On a phone the field waits under the thumb and goes to the top while it is used.
+
+**One field.** Each row it offers and the piece on the model are one thing: the picked row plants a label on its piece, and pointing at the piece picks its row. A question can be asked from it, about the goal one is in, or about the project; it is the first row when the words ask, the last when they don't.
+
+**A word on the model is read, or it isn't there.** Nothing is ever written faintly. While something is looked for the model goes blank and low, what was found stands up lit, and one label is all it says.
 
 **Her research happens on the map** (it needs the live steps of `research-live-sources.md`):
 
@@ -46,6 +50,8 @@ Reports with no goal stand on a base of their own.
 3. Each page she opens takes a place around the sheet, and what is under it makes room; one that didn't open says so. The sheet gets a page thicker.
 4. While she writes, the camera steps back to show what she used.
 5. Daylight comes back and the sheet becomes the report, in place. What it cites stays; the rest leaves. The panel turns into the report.
+
+**Tasks that aren't here yet are said to be missing.** Without them a goal looks as if it had none. While they are on their way, or when they couldn't be read, it is said where what waits on you would be, with "Try again".
 
 **A question that doesn't go** keeps its words in the field and says why, with "Try again". After no reply the same key goes again, so it is never asked twice; and if the project's records come to show her on that same question, the map goes to it instead of saying it isn't known.
 
@@ -68,7 +74,9 @@ Requests 12 and 13 in `docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md`. With
 
 ## Copy
 
-Approved by Luis, 2026-12-21: "Find, or ask Sophia", "Ask Sophia about …", "Go to it", "2 wait on you", "Next one for you", "See the whole map", "As a list", "As a map", "Outside any goal", "Waits on you", "Answers", "Rests on 5 sources", "From the project", "Sophia is researching", "Nothing was asked.", "Sophia didn't answer, so it isn't known whether she took it.", "The tasks couldn't be read, so they're not on the map.", "Goals, and what Sophia makes for them, will be drawn here."
+Approved by Luis, 2026-12-21: "Find, or ask Sophia", "Ask Sophia about …", "2 wait on you", "Next one for you", "See the whole map", "As a list", "As a map", "Outside any goal", "Waits on you", "Answers", "Rests on 5 sources", "From the project", "Sophia is researching", "Nothing was asked.", "Sophia didn't answer, so it isn't known whether she took it.", "The tasks couldn't be read, so they're not on the map.", "Goals, and what Sophia makes for them, will be drawn here." ("Go to it" was approved too, and is gone: the row is what one presses.)
+
+In use elsewhere in the product, and now here: "Nothing matches “…”", "Reading tasks…". New, to be approved: "Clear" (the name a screen reader gives the field's ×) and "Asking Sophia…".
 
 ## Not checked
 

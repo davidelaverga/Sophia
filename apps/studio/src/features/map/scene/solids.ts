@@ -51,8 +51,12 @@ export interface Now {
   low: ReadonlySet<string>
 }
 
-/** How little of a piece is left standing under the pages. */
+/** How little of a piece is left standing under the pages, and while something else is looked for. */
 const LOW = 0.18
+const BLANK = 0.3
+
+/** While something is looked for, all the rest is a blank model: low, with no colour and no light of its own. */
+const blank = (key: string, now: Now) => now.found !== null && !now.found.has(key)
 
 function fullOf(piece: Piece, now: Now): number {
   if (piece.kind === 'task') return TASK_TALL[piece.standing]
@@ -61,7 +65,8 @@ function fullOf(piece: Piece, now: Now): number {
 }
 
 /** How tall a piece stands. A report being made grows by a sheet for every page she has opened for it. */
-export const tallOf = (piece: Piece, now: Now): number => fullOf(piece, now) * (now.low.has(piece.key) ? LOW : 1)
+export const tallOf = (piece: Piece, now: Now): number =>
+  fullOf(piece, now) * (blank(piece.key, now) ? BLANK : now.low.has(piece.key) && !now.found ? LOW : 1)
 
 const TASK_STUFF: Readonly<Record<Standing, Stuff>> = {
   done: 'built',
@@ -109,14 +114,14 @@ export const AT = {
   h: 17,
 } as const
 
-const RISE = { pointed: 7, chosen: 16, found: 44, read: 26 }
+const RISE = { pointed: 7, chosen: 16, found: 44, picked: 78, read: 26 }
 
 /** How far a piece is raised over the base for what is asked of it now; what several ask, the most. */
 export function raisedBy(key: string, now: Now): number {
+  if (now.found) return now.found.has(key) ? (now.pointed === key ? RISE.picked : RISE.found) : 0
   return Math.max(
     now.pointed === key ? RISE.pointed : 0,
     now.chosen === key ? RISE.chosen : 0,
-    now.found?.has(key) ? RISE.found : 0,
     now.read.has(key) ? RISE.read : 0,
   )
 }
@@ -126,8 +131,8 @@ export const topOf = (piece: Piece, now: Now): number => TOP + tallOf(piece, now
 
 /** How far a piece steps back: 0 not at all, 1 into the base. */
 function dimOf(key: string, land: Land, now: Now): number {
+  if (now.found) return now.found.has(key) ? 0 : 0.86
   if (now.read.has(key) || now.chosen === key || now.making?.key === key) return 0
-  if (now.found) return now.found.has(key) ? 0 : 0.72
   if (now.low.has(key)) return 0.9
   if (now.making || now.chosen) return 0.5
   return now.land !== null && now.land !== land.island.id ? 0.5 : 0
@@ -141,6 +146,12 @@ function idOf(piece: Piece): string {
 
 const GLOW: Partial<Record<Stuff, number>> = { 'under-way': 0.85, yours: 1, making: 1 }
 
+/** The light at a piece's foot: its own, or Sophia's violet on what is read, or was looked for and found. */
+function glowOf(key: string, stuff: Stuff, now: Now): number {
+  if (now.found) return now.found.has(key) ? 1 : 0
+  return now.read.has(key) ? 1 : (GLOW[stuff] ?? 0)
+}
+
 interface OnBase {
   spot: Spot
   land: Land
@@ -151,8 +162,7 @@ interface OnBase {
 function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Palette): Solid {
   const { piece, x, y, w, h } = spot
   const stuff = stuffOf(piece)
-  const { top, side } = palette.stuffs[stuff]
-  const read = now.read.has(piece.key)
+  const { top, side } = palette.stuffs[blank(piece.key, now) ? 'base' : stuff]
   const warm = stuff === 'yours'
   const sheets = piece.kind !== 'task'
   const tall = tallOf(piece, now)
@@ -171,7 +181,7 @@ function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Pale
       ...top,
       ...side,
       ...(warm ? palette.you : palette.sophia),
-      read ? 1 : (GLOW[stuff] ?? 0),
+      glowOf(piece.key, stuff, now),
       x,
       y,
       w,
@@ -185,7 +195,10 @@ function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Pale
 function baseSolid(land: Land, order: number, now: Now, palette: Palette): Solid {
   const { box, island } = land
   const { top, side } = palette.stuffs.base
-  const aside = now.land !== null && now.land !== island.id
+  // While something is looked for, only the goals that hold some of it are lit.
+  const { found } = now
+  const holds = !found || found.has(island.id) || land.spots.some((s) => found.has(s.piece.key))
+  const aside = found ? !holds : now.land !== null && now.land !== island.id
   return {
     id: `base:${island.id}`,
     kind: KINDS.base,
@@ -198,11 +211,11 @@ function baseSolid(land: Land, order: number, now: Now, palette: Palette): Solid
       OFF,
       BASE,
       1,
-      aside ? 0.45 : 0,
+      aside ? (found ? 0.8 : 0.45) : 0,
       ...top,
       ...side,
       ...palette.sophia,
-      island.total > 0 ? island.done / island.total : 0,
+      island.total > 0 && holds ? island.done / island.total : 0,
       land.x,
       land.y,
       box.right - box.left,

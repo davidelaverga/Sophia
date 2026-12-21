@@ -1,7 +1,8 @@
 // The project's map on the pilot's fixture page (`fx=map`, next-app.tsx): the snapshot, the work board, the reports and
 // their sources of the project in next-map-data.ts, and a research task that begins when the map asks (proposed:
 // BACKEND_REQUESTS.md, request 13) and answers its steps by the clock (request 12). `map=refuse` refuses the first
-// question, `map=lost` loses the first answer after taking it, `map=empty` serves a project with nothing in it. Simulated.
+// question, `map=lost` loses the first answer after taking it, `map=empty` serves a project with nothing in it, `map=slow`
+// takes six seconds to bring the board, and `map=unread` refuses it. Simulated.
 import type { ArtifactVersion, NativeTask, NativeTaskDetail, ReportSource } from '@sophia/contracts'
 import type { BoardDecision, GoalView, ItemView, PlanItem } from '../src/features/work/planning/board-view.ts'
 import { PROJECT } from './data.ts'
@@ -548,9 +549,16 @@ function researchRead(pathname: string): Response | Promise<Response> | null {
   return pathname === `${BASE}/native-tasks/${ASKED.task}/steps` ? json(askedSteps(asked)) : null
 }
 
-async function read(pathname: string, passOn: () => Promise<Response>, empty: boolean): Promise<Response> {
-  if (pathname === `${BASE}/snapshot`) return snapshotNow(passOn, empty)
-  if (pathname === `${BASE}/plans`) return board(empty ? [] : GOALS)
+async function plans(fx: ReadonlySet<string>): Promise<Response> {
+  if (fx.has('map=unread'))
+    return json({ code: 'internal', message: 'The board could not be read', retry: 'never' }, 500)
+  if (fx.has('map=slow')) await new Promise((resolve) => setTimeout(resolve, 6_000))
+  return board(fx.has('map=empty') ? [] : GOALS)
+}
+
+async function read(pathname: string, passOn: () => Promise<Response>, fx: ReadonlySet<string>): Promise<Response> {
+  if (pathname === `${BASE}/snapshot`) return snapshotNow(passOn, fx.has('map=empty'))
+  if (pathname === `${BASE}/plans`) return plans(fx)
   const [, artifact, sources] = REPORT_READ.exec(pathname) ?? []
   const [, source] = CONTENT.exec(pathname) ?? []
   const answer = artifact ? await reportRead(artifact, !!sources) : source ? await textRead(source) : null
@@ -569,11 +577,10 @@ type Serve = (
 /** Answers the map's project when the page asks for it (`fx=map…`), else nothing. */
 export function startMap(fx: ReadonlySet<string>): Serve {
   if (![...fx].some((f) => f === 'map' || f.startsWith('map='))) return () => null
-  const empty = fx.has('map=empty')
   return (pathname, method, init, passOn) => {
     const body = typeof init?.body === 'string' ? init.body : '{}'
     if (method === 'POST' && pathname === `${BASE}/research`) return takeQuestion(body, fx)
     if (method === 'POST' && pathname === `${BASE}/decisions/${DECISION}/answer`) return answerDecision(body)
-    return method === 'GET' && READS.test(pathname) ? read(pathname, passOn, empty) : null
+    return method === 'GET' && READS.test(pathname) ? read(pathname, passOn, fx) : null
   }
 }

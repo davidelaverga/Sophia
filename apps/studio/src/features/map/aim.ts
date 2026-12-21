@@ -46,7 +46,7 @@ const acrossPhone = (land: Land): Box => ({
 })
 
 export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
-  // What the words find stands up out of the model, so it is seen from the corner, over the list of it.
+  // What the words find stands up out of the model, so it is seen from the corner.
   if (seen.found && seen.found.length > 0)
     return fit(grown(union(seen.found), 60), view, { least: leastFound, most: ALOFT })
   if (seen.spot) return onPiece(seen.spot, seen, view)
@@ -104,15 +104,20 @@ export function inShot(work: { phase: string; light: LightAt | null; own: Readon
   return { keys: [...work.own], must: work.phase === 'gathering' }
 }
 
-/** One line of the field's list. */
-const ROW = 47
+/** One row of what the field's words offer, and the most of a phone they take. */
+const ROW = 53
+const MOST_ROWS = 0.4
 
-/** What of the stage lies free of the rest: the bar and the path over it, the field and its list, the open panel. */
-export function viewOf(size: { w: number; h: number }, over: { panel: boolean; list?: number }): View {
-  const list = over.list ? over.list * ROW + 16 : 0
-  if (size.w < PHONE) {
-    const bottom = over.panel ? size.h * 0.56 : 148
-    return { ...size, clear: { left: 10, top: 112, right: 10, bottom: Math.max(bottom, list && 148 + list) } }
-  }
-  return { ...size, clear: { left: 28, top: 116, right: over.panel ? 428 : 28, bottom: 104 + list } }
+/**
+ * What of the stage lies free of the rest. The column at the right holds the field and, under it, what its words offer or
+ * the piece that is open: the model moves over for it. On a phone what the words offer comes down from the top, for the
+ * keyboard takes the bottom; `rows` is how many there are, null while nothing is typed.
+ */
+export function viewOf(size: { w: number; h: number }, over: { panel: boolean; rows: number | null }): View {
+  const { panel, rows } = over
+  if (size.w >= PHONE)
+    return { ...size, clear: { left: 28, top: 116, right: panel || rows !== null ? 428 : 28, bottom: 44 } }
+  if (rows !== null)
+    return { ...size, clear: { left: 10, top: 124 + Math.min(rows * ROW, size.h * MOST_ROWS), right: 10, bottom: 80 } }
+  return { ...size, clear: { left: 10, top: 112, right: 10, bottom: panel ? size.h * 0.56 : 148 } }
 }

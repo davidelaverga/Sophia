@@ -1,10 +1,15 @@
-// Over the map: the way back out, step by step; what waits on this person, one press at a time; and, when the tasks could
-// not be read, that they are missing.
+// Over the map, all in one place: the way back out, step by step; what waits on this person, one press at a time; and,
+// while the tasks aren't on the map, that they are on their way or could not be read.
 import { Icon } from '@sophia/ui'
 import { pieceName } from './land-view.tsx'
 import { yoursOn, type Island, type TaskPiece } from './map-model.ts'
 import type { At } from './use-chart.ts'
 import { ALL, type Where } from './use-where.ts'
+
+export interface TasksRead {
+  state: 'here' | 'reading' | 'failed'
+  retry: (() => void) | undefined
+}
 
 interface TopProps {
   at: At
@@ -12,9 +17,10 @@ interface TopProps {
   press: (to: Where) => void
   /** Back to seeing all of it, once the person moved it by hand; null while all of it is in sight. */
   whole: (() => void) | null
+  tasks: TasksRead
 }
 
-export function MapTop({ at, islands, press, whole }: TopProps) {
+export function MapTop({ at, islands, press, whole, tasks }: TopProps) {
   const yours = yoursOn(islands)
   const { land, spot } = at
   return (
@@ -50,6 +56,7 @@ export function MapTop({ at, islands, press, whole }: TopProps) {
         </nav>
       )}
       <Yours yours={yours} at={spot?.piece.key ?? null} press={press} />
+      <TasksSaid {...tasks} />
     </div>
   )
 }
@@ -75,15 +82,25 @@ function Yours({
   )
 }
 
-export function TasksMissing({ failed, retry }: { failed: boolean; retry: (() => void) | undefined }) {
-  if (!failed) return null
+/** Without its tasks a goal looks as if it had none: while they aren't here, that is said where what waits would be. */
+function TasksSaid({ state, retry }: TasksRead) {
+  if (state === 'here') return null
   return (
-    <p className="map-missing" role="status" data-own>
-      The tasks couldn’t be read, so they’re not on the map.{' '}
-      {retry && (
-        <button type="button" className="text-button" onClick={retry}>
-          Try again
-        </button>
+    <p className="map-tasks" role="status" data-state={state}>
+      {state === 'reading' ? (
+        <>
+          <span className="piece-mark" data-standing="moving" aria-hidden />
+          Reading tasks…
+        </>
+      ) : (
+        <span>
+          The tasks couldn’t be read, so they’re not on the map.{' '}
+          {retry && (
+            <button type="button" className="text-button" onClick={retry}>
+              Try again
+            </button>
+          )}
+        </span>
       )}
     </p>
   )

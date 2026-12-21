@@ -10,21 +10,21 @@ import { useCommands } from '../../app/useCommands.ts'
 import type { ReadBoard } from '../work/planning/ServedWork.tsx'
 import { AroundSheet } from './around-view.tsx'
 import type { Camera, View } from './camera.ts'
-import { asks, find } from './find.ts'
 import { LandView, placeAt } from './land-view.tsx'
 import { MapField } from './map-field.tsx'
 import { useFollowFocus, useMapKeys } from './map-keys.ts'
-import type { Chart, Spot } from './map-layout.ts'
+import type { Chart, Land, Point, Spot } from './map-layout.ts'
 import { MapList } from './map-list.tsx'
-import type { Piece } from './map-model.ts'
+import { islandNote, type Piece } from './map-model.ts'
 import { MapSide } from './map-side.tsx'
-import { MapTop, TasksMissing } from './map-top.tsx'
+import { MapTop, type TasksRead } from './map-top.tsx'
 import { overOf, underPages } from './scene/asked.ts'
 import { ModelView, type Sight } from './scene/ModelView.tsx'
-import { topOf, type Now } from './scene/solids.ts'
+import { TOP, topOf, type Now } from './scene/solids.ts'
 import { useAsk } from './use-ask.ts'
 import { atOf, useChart, type At } from './use-chart.ts'
 import { useFlights } from './use-flights.ts'
+import { useSeek } from './use-seek.ts'
 import { ALL, useWhere, type Where } from './use-where.ts'
 import { useWork, type Work } from './use-work.ts'
 import './map-tokens.css'
@@ -35,7 +35,8 @@ export interface ProjectMapProps {
   identity: Identity
   snapshot: Snapshot | undefined
   board: ReadBoard | undefined
-  /** The board could not be read: the tasks on the map are missing, not none. */
+  /** The board is on its way, or could not be read: the tasks on the map are missing, not none. */
+  boardReading: boolean
   boardFailed: boolean
   retryBoard?: (() => void) | undefined
   /** Editors and admins ask Sophia and decide; viewers look. */
@@ -103,28 +104,28 @@ function useNow({ chart, land, chosen, pointed, found, work }: Asked): Now {
 }
 
 /** Where the person is on the map, what is with it, and how they move. */
-function useStage({ snapshot, board, projectId, identity }: StageProps) {
+function useStage({ snapshot, board, projectId, identity, canAct }: StageProps) {
   const stage = useRef<HTMLElement>(null)
   const { islands, chart, spots, records } = useChart(snapshot, board)
   const { where, go } = useWhere()
   const at = useMemo(() => atOf(where, chart), [where, chart])
-  const [words, setWords] = useState('')
-  const [pointed, setPointed] = useState<Spot | null>(null)
-  const found = useMemo(() => (words.trim().length > 1 ? find(words, islands) : null), [words, islands])
+  const { seek, setWords, pointed, goal, setPointed, shown } = useSeek(islands, spots, canAct)
+  const seeking = seek.words.trim() === '' ? null : seek.choices.length
   const work = useWork({ snapshot, chart, chosen: at.spot?.piece ?? null, records, projectId, identity })
   const pressed = useFollowFocus(stage, where)
-  // What the words find lights up and the map goes to it; a question leaves the map as it is, and offers it in the list.
-  const shown = found && found.length > 0 && !asks(words) ? found : null
   const model = useSight()
   const { flat, seen: onLook } = model
-  const { strayed, whole } = useFlights({ stage, chart, spots, where, at, work, found: shown, go, flat, seen: onLook })
+  const flight = { stage, chart, spots, where, at, work, found: shown, seeking, go, flat, seen: onLook }
+  const { strayed, whole } = useFlights(flight)
   const press = useCallback(
     (to: Where) => {
       pressed.current = true
+      // What was gone to takes the column, so the words that led to it are done.
       setPointed(null)
+      setWords('')
       go(to)
     },
-    [go, pressed],
+    [go, pressed, setPointed, setWords],
   )
   const openPiece = useCallback((piece: Piece) => press({ at: 'piece', key: piece.key }), [press])
   const out = () => {
@@ -134,13 +135,14 @@ function useStage({ snapshot, board, projectId, identity }: StageProps) {
   // Esc is the map's only where there is somewhere to step out to.
   const leave = strayed || at.land || at.spot ? out : null
   const now = useNow({ ...named(at, pointed), chart, found: shown, work })
-  const seen = { islands, chart, spots, records, where, at, work, found, now, model }
+  const seen = { islands, chart, spots, records, where, at, work, now, model }
   return {
     ...seen,
     stage,
-    words,
-    setWords,
+    seek,
+    seeking: seeking !== null,
     pointed,
+    goal,
     setPointed,
     press,
     openPiece,
@@ -154,16 +156,15 @@ type OnStage = ReturnType<typeof useStage>
 
 function Stage(props: StageProps) {
   const on = useStage(props)
-  const { stage, chart, spots, where, at, work, pointed, press, openPiece, setWords } = on
+  const { stage, chart, spots, where, at, work, press, openPiece } = on
   const [listed, setListed] = useState(false)
   const keys = useMapKeys(stage, chart, at, on.leave)
   const { asking, ask, arrived, taken } = useAsk({ projectId: props.projectId, identity: props.identity, spots })
   useEffect(() => {
     if (!arrived) return
     taken()
-    setWords('')
     openPiece(arrived.piece)
-  }, [arrived, taken, openPiece, setWords])
+  }, [arrived, taken, openPiece])
   return (
     <section
       ref={stage}
@@ -171,6 +172,7 @@ function Stage(props: StageProps) {
       aria-label={`Map of ${props.snapshot.title}`}
       data-at={where.at}
       data-flat={on.model.flat || undefined}
+      data-seeking={on.seeking || undefined}
       data-finding={on.now.found ? '' : undefined}
       data-working={work.light ? '' : undefined}
       onKeyDown={keys}
@@ -181,16 +183,20 @@ function Stage(props: StageProps) {
       <span className="sr-only" role="status">
         {heard(work)}
       </span>
-      {pointed && !at.land?.spots.includes(pointed) && <PointedAt spot={pointed} now={on.now} />}
-      <MapTop {...{ at, press }} islands={on.islands} whole={on.whole} />
+      <Planted on={on} />
+      <MapTop {...{ at, press }} islands={on.islands} whole={on.whole} tasks={tasksRead(props)} />
       {listed && <Listed on={on} />}
-      <TasksMissing failed={props.boardFailed} retry={props.retryBoard} />
       {chart.lands.length > 0 && <AsWhat listed={listed} turn={() => setListed(!listed)} />}
       <Field on={on} asking={asking} onAsk={props.canAct ? ask : undefined} />
       <Side on={on} {...props} />
     </section>
   )
 }
+
+const tasksRead = ({ boardReading, boardFailed, retryBoard }: ProjectMapProps): TasksRead => ({
+  state: boardFailed ? 'failed' : boardReading ? 'reading' : 'here',
+  retry: retryBoard,
+})
 
 /** How much of a page's place around a sheet a phone has room for: map.css's own `--reach`. */
 const REACH = { desk: 1, phone: 0.56 }
@@ -247,7 +253,7 @@ interface FieldProps {
   onAsk: ((question: string, goalId: string | null) => Promise<void>) | undefined
 }
 
-/** The one field over the map; a question asked inside a goal is about that goal. */
+/** The one field beside the map; a question asked inside a goal is about that goal. */
 function Field({ on, asking, onAsk }: FieldProps) {
   const field = useRef<HTMLInputElement>(null)
   const goal = on.at.land?.island.goal ?? null
@@ -255,13 +261,8 @@ function Field({ on, asking, onAsk }: FieldProps) {
   return (
     <MapField
       {...{ field, asking }}
-      words={on.words}
-      onWords={on.setWords}
-      found={on.found ?? []}
-      onOpen={(f) => {
-        on.setWords('')
-        on.press(f.piece ? { at: 'piece', key: f.key } : { at: 'island', id: f.island.id })
-      }}
+      seek={on.seek}
+      onOpen={(f) => on.press(f.piece ? { at: 'piece', key: f.key } : { at: 'island', id: f.island.id })}
       onAsk={onAsk ? (question) => void onAsk(question, goal?.id ?? null) : undefined}
       about={goal?.title ?? null}
     />
@@ -315,12 +316,31 @@ function OnTheMap({ work, now }: { work: Work; now: Now }) {
   )
 }
 
-/** From afar a piece can't be read: under the pointer it says its name. */
-function PointedAt({ spot, now }: { spot: Spot; now: Now }) {
+/** Where a goal's own label is planted: by the corner its name is printed at. */
+const byName = ({ name }: Land) => ({ x: name.x + 90, y: name.y + 24 })
+
+/**
+ * The one name standing over the model. From afar a piece can't be read, so under the pointer it says its own; while
+ * something is looked for it is what the picked row names, with its goal.
+ */
+function Planted({ on }: { on: OnStage }) {
+  const { chart, at, now, pointed, goal } = on
+  if (pointed) {
+    const land = chart.lands.find((l) => l.spots.includes(pointed))
+    // Inside its goal it can be read where it is.
+    if (!now.found && land === at.land) return null
+    const under = now.found ? land?.island.title : pointed.piece.note
+    return <Tag at={pointed} z={topOf(pointed.piece, now)} title={pointed.piece.title} under={under} />
+  }
+  const land = now.found && goal ? chart.lands.find((l) => l.island === goal) : undefined
+  return land ? <Tag at={byName(land)} z={TOP} title={land.island.title} under={islandNote(land.island)} /> : null
+}
+
+function Tag({ at, z, title, under }: { at: Point; z: number; title: string; under: string | undefined }) {
   return (
-    <span className="map-tip" style={placeAt(spot, topOf(spot.piece, now))} aria-hidden>
-      <b>{spot.piece.title}</b>
-      {spot.piece.note}
+    <span className="map-tip" style={placeAt(at, z)} aria-hidden>
+      <b>{title}</b>
+      {under}
     </span>
   )
 }

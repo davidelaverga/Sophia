@@ -1146,6 +1146,7 @@ function MapOfProject(props: BodyProps) {
         {...{ projectId, identity, snapshot }}
         key={projectId}
         board={board}
+        boardReading={props.boardReading === true}
         boardFailed={props.boardFailed === true}
         retryBoard={props.retryBoard}
         canAct={canInvite(membership)}

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ArtifactVersion, Goal, NativeTask, ReportSource, Snapshot } from '@sophia/contracts'
+import { ApiError } from '../../api/client.ts'
 import type { ResearchStep } from '../../api/research-steps.ts'
 import type { GoalView } from '../work/planning/board-view.ts'
 import { aimAt, inShot, viewOf } from './aim.ts'
@@ -29,7 +30,8 @@ import { overOf, underPages } from './scene/asked.ts'
 import { colourOf } from './scene/palette.ts'
 import { AT, KINDS, solidsOf, STUFFS, TOP, topOf, type Now, type Palette, type Solid } from './scene/solids.ts'
 import { headFor, moving, settle, still, valueAt } from './scene/tween.ts'
-import { newest } from './use-ask.ts'
+import { failureOf, newest, type AskState } from './use-ask.ts'
+import { choicesOf, rowOf } from './use-seek.ts'
 import { hashOf, whereIn } from './use-where.ts'
 
 // ── What is given ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -378,6 +380,23 @@ describe('what is built', () => {
     assert.equal(read(inside.get('base:a'), 'dim'), 0)
   })
 
+  it('is blank but for what was found: no colour, no light, no work done, and what the picked row names highest', () => {
+    const chart = chartOf([
+      { ...withTasks(piece('mine', { standing: 'yours' }), piece('now', { standing: 'moving' })), done: 1 },
+    ])
+    const other = chartOf([island('b', 3, 1)])
+    const now = { found: new Set(['task:mine']) }
+    const on = built(chart, now)
+    const [mine, rest] = [on.get('task:mine'), on.get('task:now')]
+    const plain = built(other, now)
+    assert.deepEqual([read(mine, 'glow'), read(rest, 'glow')], [1, 0])
+    assert.notEqual(read(rest, 'top'), read(built(chart).get('task:now'), 'top'), 'its colour is what it said')
+    assert.equal(read(rest, 'top'), read(plain.get('task:b-0'), 'top'), 'and blank, all are the same')
+    assert.ok(read(rest, 'tall') < read(built(chart).get('task:now'), 'tall'))
+    assert.ok(read(on.get('base:a'), 'glow') > 0 && read(plain.get('base:b'), 'glow') === 0)
+    assert.ok(read(built(chart, { ...now, pointed: 'task:mine' }).get('task:mine'), 'z') > read(mine, 'z'))
+  })
+
   it('lays a piece’s words on its top, however high that is', () => {
     const [land] = chartOf([withTasks(piece('yes', { standing: 'done' }))]).lands
     const spot = land?.spots[0]
@@ -591,6 +610,10 @@ describe('the camera', () => {
   })
 })
 
+const SMALL_DESK = { w: 1024, h: 560 }
+const NARROWED = { panel: false, rows: 5 }
+const underRows = (rows: number) => viewOf({ w: 390, h: 700 }, { panel: false, rows }).clear.top
+
 describe('what the camera shows by itself', () => {
   const chart = chartOf(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => island(id, 4, 3)))
   const spots = chart.lands.flatMap((l) => l.spots)
@@ -599,12 +622,12 @@ describe('what the camera shows by itself', () => {
   const far = at('report:h-1')
   const near = at('report:a-1')
   assert.ok(from && far && near)
-  const view = viewOf({ w: 1440, h: 800 }, { panel: true })
+  const view = viewOf({ w: 1440, h: 800 }, { panel: true, rows: null })
 
   it('keeps clear of the panel, beside it on a desk and under it on a phone', () => {
     const c = aimAt({ land: null, spot: from, with: [], found: null }, chart, view)
     assert.ok(free(onStage(c, view, from), view))
-    const phone = viewOf({ w: 390, h: 700 }, { panel: true })
+    const phone = viewOf({ w: 390, h: 700 }, { panel: true, rows: null })
     const p = aimAt({ land: null, spot: from, with: [], found: null }, chart, phone)
     assert.ok(onStage(p, phone, from).y < 700 * 0.45)
   })
@@ -630,10 +653,10 @@ describe('what the camera shows by itself', () => {
   it('shows all of a wide map on a desk, and on a phone only what leaves its names apart', () => {
     const whole = { land: null, spot: null, with: [], found: null }
     const wide = chartOf(Array.from({ length: 40 }, (_, i) => island(String(i), 4, 3)))
-    const desk = viewOf({ w: 1440, h: 800 }, { panel: false })
+    const desk = viewOf({ w: 1440, h: 800 }, { panel: false, rows: null })
     const all = aimAt(whole, wide, desk)
     for (const l of wide.lands) assert.ok(free(onStage(all, desk, l), desk), l.island.id)
-    const phone = viewOf({ w: 390, h: 700 }, { panel: false })
+    const phone = viewOf({ w: 390, h: 700 }, { panel: false, rows: null })
     const small = aimAt(whole, wide, phone)
     assert.equal(small.k, 0.27)
     assert.ok(onStage(small, phone, wide.lands[0]?.name ?? { x: 0, y: 0 }).x > 0, 'it opens where the names begin')
@@ -642,7 +665,7 @@ describe('what the camera shows by itself', () => {
   it('keeps a goal in sight whole beside a piece of it, so going to the next one moves nothing', () => {
     const [land] = chart.lands
     assert.ok(land)
-    const wide = viewOf({ w: 1600, h: 900 }, { panel: true })
+    const wide = viewOf({ w: 1600, h: 900 }, { panel: true, rows: null })
     const looks = land.spots.map((spot) => aimAt({ land, spot, with: [], found: null }, chart, wide))
     const [first] = looks
     assert.ok(first && first.k >= READABLE)
@@ -651,16 +674,19 @@ describe('what the camera shows by itself', () => {
     for (const p of cornersOf(land.box)) assert.ok(free(onStage(first, wide, p), wide))
   })
 
-  it('shows what was found from the corner, over the list of it', () => {
+  it('shows what was found from the corner, beside the rows of it on a desk and below them on a phone', () => {
     const [land] = chart.lands
     assert.ok(land)
-    const open = viewOf({ w: 1440, h: 800 }, { panel: false, list: 5 })
-    assert.ok(open.clear.bottom > viewOf({ w: 1440, h: 800 }, { panel: false }).clear.bottom + 200)
+    const open = viewOf({ w: 1440, h: 800 }, { panel: false, rows: 5 })
+    assert.deepEqual(open, view, 'the words take the panel’s place, not another one')
     const c = aimAt({ land: null, spot: null, with: [], found: [land.box] }, chart, open)
     assert.ok(tiltOf(c.k, open) > 0.8)
     assert.ok(free(onStage(c, open, land), open))
-    const over = aimAt({ land: null, spot: null, with: [], found: chart.lands.map((l) => l.box) }, chart, open)
+    const all = chart.lands.map((l) => l.box)
+    const over = aimAt({ land: null, spot: null, with: [], found: all }, chart, viewOf(SMALL_DESK, NARROWED))
     assert.equal(over.k, 0.3, 'never so far that it can’t be made out')
+    assert.ok(underRows(3) > underRows(1))
+    assert.equal(underRows(40), underRows(20), 'and rows without end leave the model its room')
   })
 
   it('keeps in the shot the record she is reading now, and all of them only as the report comes out', () => {
@@ -692,6 +718,36 @@ describe('the field', () => {
   it('finds nothing by the little words alone', () => {
     assert.deepEqual(telling('what is it for'), [])
     assert.deepEqual(found('what is it for'), [])
+  })
+
+  it('offers to ask Sophia after what it found, and before it when the words ask', () => {
+    const kinds = (q: string, canAsk = true) => choicesOf(q, find(q, islands), canAsk).map((c) => c.kind)
+    assert.deepEqual(kinds('survey'), ['found', 'found', 'ask'])
+    assert.deepEqual(kinds('who sent the survey'), ['ask', 'found', 'found'])
+    assert.deepEqual(kinds('zebra'), ['ask'])
+    assert.deepEqual(kinds('survey', false), ['found', 'found'], 'and doesn’t to who can’t')
+    assert.deepEqual(kinds('ze'), [], 'two letters ask nothing')
+  })
+
+  it('picks the row of the piece under the pointer, and goes back to where the arrows left it', () => {
+    const rows = choicesOf('survey', find('survey', islands), true)
+    const second = rows[1]?.kind === 'found' ? rows[1].found.key : ''
+    assert.equal(rowOf(rows, second, 0), 1)
+    assert.equal(rowOf(rows, 'task:not-found', 2), 2)
+    assert.equal(rowOf(rows, null, 2), 2)
+    assert.equal(rowOf(rows, null, 9), 2, 'fewer rows never leave it on none')
+    assert.equal(rowOf([], null, 1), 0)
+  })
+
+  it('says why a question didn’t go only while it is the one in the field, and never while it goes', () => {
+    const args = { question: 'Why did two teams leave?' }
+    const error = new ApiError(429, 'limited', 'Three are under way.', 'never')
+    const refused: AskState = { status: 'rejected', args, error }
+    assert.equal(failureOf(refused, ' Why did two teams leave? '), 'Nothing was asked. Three are under way.')
+    assert.match(failureOf({ status: 'unknown', args }, args.question) ?? '', /isn’t known/)
+    assert.equal(failureOf(refused, 'Why did two'), null)
+    const going = { status: 'sending', args } as AskState
+    assert.equal(failureOf(going, args.question), null)
   })
 
   it('knows a question by how it begins or ends', () => {

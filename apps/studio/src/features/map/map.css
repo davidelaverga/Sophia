@@ -114,7 +114,8 @@
   position: absolute;
   top: 0;
   left: 0;
-  translate: calc(var(--cx, 0) * 1px + var(--k, 0.3) * 1px * (var(--ax, 1) * var(--x) + var(--bx, 0) * var(--y)))
+  --at: calc(var(--cx, 0) * 1px + var(--k, 0.3) * 1px * (var(--ax, 1) * var(--x) + var(--bx, 0) * var(--y)));
+  translate: var(--at)
     calc(
       var(--cy, 0) * 1px + var(--k, 0.3) * 1px *
         (var(--ay, 0) * var(--x) + var(--by, 1) * var(--y) - var(--up, 0) * var(--z, 0))
@@ -124,6 +125,16 @@
     --x var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
     --y var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
     --z var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
+}
+/* What the column at the right takes of the stage. */
+.map:is([data-at='piece'], [data-seeking]) {
+  --taken: 400px;
+}
+/* A label stands in the middle over its place, or as near it as leaves it whole on the stage; its stem stays put. The
+   percents are of the label's own width, wherever this is used. */
+.map-tip,
+.map-says {
+  --aside: min(100vw - var(--taken, 0px) - 10px - var(--at) - 100%, max(-50%, 10px - var(--at)));
 }
 /* What lies on it lies as its ground does. */
 .land-base,
@@ -212,11 +223,14 @@
   color: var(--ink);
   pointer-events: none;
 }
-.land[data-aside] .land-name {
-  opacity: 0.45;
+/* Beside the goal one is in, the others are there without their words; under the pointer or the keys they say their name. */
+.land[data-aside] :is(.land-name, .land-note) {
+  opacity: 0;
 }
-.land[data-aside] .land-note {
-  opacity: calc(0.45 * var(--afar));
+.land[data-aside][data-named] .land-name,
+.land[data-aside] .land-name:is(:hover, :focus-visible),
+.land[data-aside] .land-base:hover + .land-name {
+  opacity: 1;
 }
 .land-heart {
   z-index: 2;
@@ -397,7 +411,7 @@
   z-index: 4;
 }
 .land[data-aside] .piece {
-  opacity: 0.4;
+  opacity: 0;
 }
 /* One piece looked at: the rest of its base steps back. */
 .map[data-at='piece'] .land[data-on] .piece:not([data-chosen], [data-read]) {
@@ -405,7 +419,7 @@
 }
 /* With pages around a sheet, what they are over is not to be read. */
 .map[data-at='piece'] .land[data-on] .piece[data-low]:not([data-chosen], [data-read]) {
-  opacity: 0.1;
+  opacity: 0;
 }
 .map[data-at='piece'] .land-heart {
   --shown: 0.6;
@@ -462,27 +476,26 @@
 }
 
 /* ── Looking for something ──────────────────────────────────────────────────────────────────────────────────────── */
-.map[data-finding] :is(.piece, .land-name)[data-found='false'] {
-  opacity: 0.24;
+/* A word on the model is there to be read or it isn't there. While something is looked for the model is blank, and what
+   was found stands on it with its mark; its name stands over it, upright (.map-tip). */
+.map[data-finding] .land .piece:not([data-found='true']),
+.map[data-finding] .land:not(:focus-within) .land-name,
+.map[data-finding] .land :is(.land-note, .land-heart) {
+  opacity: 0;
 }
-.map[data-finding] .land-note {
-  opacity: calc(0.24 * var(--afar));
-}
-.map[data-finding] .piece[data-found='true'] {
+.map[data-finding] .land .piece[data-found='true'] {
   z-index: 4;
   opacity: 1;
 }
-.map[data-finding] .land-name[data-found='true'] {
-  opacity: 1;
-  color: var(--sophia-ink);
-}
 
 /* ── Sophia at work ─────────────────────────────────────────────────────────────────────────────────────────────── */
-.map[data-working] .piece:not([data-kind='making'], [data-read]) {
-  opacity: 0.45;
+/* While she is at it, only the goals she is working for and reading from say their names. */
+.map[data-working] .land:not([data-on], [data-named]) :is(.piece, .land-name),
+.map[data-working] .land .land-note {
+  opacity: 0;
 }
-.map[data-working] .land:not([data-on]) .land-name {
-  opacity: 0.6;
+.map[data-working] .land[data-named] .land-name {
+  opacity: 1;
 }
 .map[data-working] .land-heart {
   --shown: 0.3;
@@ -624,7 +637,7 @@ a.around-face:hover {
   color: var(--sophia-ink);
   font-size: 12px;
   font-weight: 500;
-  transform: translateX(-50%);
+  transform: translateX(var(--aside));
   animation: map-words var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) both;
 }
 
@@ -643,8 +656,22 @@ a.around-face:hover {
   font-size: 11.5px;
   line-height: 1.35;
   pointer-events: none;
-  transform: translate(-50%, calc(-100% - 78px * var(--k, 0.3) - 6px));
+  transform: translate(var(--aside), calc(-100% - 78px * var(--k, 0.3) - 6px));
   animation: map-words var(--vn-motion-duration-press) var(--vn-motion-easing-settle) both;
+}
+/* What was looked for has its name, and its goal's, planted on it: the only words on the model then. */
+.map[data-finding] .map-tip {
+  transform: translate(var(--aside), calc(-100% - 34px));
+}
+.map[data-finding] .map-tip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(-1 * var(--aside));
+  width: 2px;
+  height: 34px;
+  background: linear-gradient(color-mix(in srgb, var(--sophia) 24%, transparent), var(--sophia));
+  translate: -50% 0;
 }
 .map-tip b {
   color: var(--ink);
@@ -654,18 +681,13 @@ a.around-face:hover {
 .map-top {
   position: absolute;
   z-index: 8;
-  top: calc(var(--topbar) + 10px);
-  left: 50%;
+  top: calc(var(--topbar) + 15px);
+  left: 24px;
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: calc(100% - 32px);
-  transform: translateX(-50%);
-  cursor: default;
-}
-.map[data-at='piece'] .map-top {
-  left: calc((100% - 400px) / 2);
   max-width: calc(100% - 440px);
+  cursor: default;
 }
 .map-path,
 .map-yours {
@@ -744,64 +766,77 @@ a.around-face:hover {
   bottom: 26px;
   left: 24px;
 }
-.map-missing {
-  position: absolute;
-  z-index: 8;
-  bottom: 78px;
-  left: 24px;
-  max-width: 34ch;
+/* Tasks that take no time are not announced: it waits as long as things take to settle. */
+.map-tasks {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  max-width: 46ch;
   margin: 0;
+  padding: 7px 15px 7px 11px;
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  -webkit-backdrop-filter: blur(var(--vn-blur-map-bar));
+  backdrop-filter: blur(var(--vn-blur-map-bar));
+  box-shadow: var(--vn-shadow-map-bar);
   color: var(--ink-2);
   font-size: 12.5px;
   line-height: 1.45;
+  animation: map-words var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-map-settle) both;
 }
+.map-tasks[data-state='failed'] {
+  padding-left: 15px;
+  color: var(--ink);
+}
+/* The column at the right: the field at its head, always in the same place, and under it what its words offer or the
+   piece that is open. Nothing of it lies over the model, which moves aside for it. */
 .map-field {
   position: absolute;
-  z-index: 9;
-  bottom: 22px;
-  left: 50%;
-  width: min(330px, calc(100% - 210px));
-  transform: translateX(-50%);
+  z-index: 11;
+  top: calc(var(--topbar) + 10px);
+  right: 16px;
+  display: grid;
+  gap: 8px;
+  width: 268px;
+  max-height: calc(100% - var(--topbar) - 26px);
   cursor: default;
-  transition:
-    width var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
-    left var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
+  transition: width var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
 }
 .map-field:focus-within,
-.map-field[data-open] {
-  width: min(560px, calc(100% - 210px));
-}
+.map-field[data-open],
 .map[data-at='piece'] .map-field {
-  left: calc((100% - 400px) / 2);
-  width: min(330px, calc(100% - 640px));
+  width: 384px;
 }
 .map-field-box {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 46px;
-  padding: 0 7px 0 17px;
-  border-radius: 23px;
+  height: 44px;
+  padding: 0 8px 0 16px;
+  border-radius: 22px;
   background: var(--paper);
   box-shadow: var(--vn-shadow-map-field);
   color: var(--ink-2);
   transition: box-shadow var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
 }
+.map-field-box > svg {
+  flex: none;
+}
 .map-field:focus-within .map-field-box {
   box-shadow: var(--vn-shadow-map-field-asking);
 }
-.map-field-words {
+.map-field input {
   flex: 1;
   min-width: 0;
-}
-.map-field input {
-  width: 100%;
   border: 0;
   outline: none;
   background: none;
   color: var(--ink);
   font: inherit;
   font-size: 14px;
+  text-overflow: ellipsis;
   user-select: text;
 }
 /* The whole field shows the focus, so the input inside it shows none of its own. */
@@ -812,110 +847,149 @@ a.around-face:hover {
 .map-field input::placeholder {
   color: var(--ink-2);
 }
-.map-field-go {
+.map-field kbd {
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 14px;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  margin: 0 5px 0 0;
+  padding: 0 6px;
   border: 0;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--water);
+  border-radius: 7px;
+  background: var(--hair);
+  box-shadow: none;
+  color: var(--ink-2);
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  animation: map-words var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) both;
+  font-size: 12px;
 }
-.map-field-go kbd {
-  min-width: 0;
-  min-height: 0;
+.map-field:focus-within .map-field-box kbd {
+  visibility: hidden;
+}
+.map-field-clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 0;
+  border-radius: 50%;
   background: none;
-  color: inherit;
-  font: inherit;
-  opacity: 0.7;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
 }
-.map-field-go[data-sending] {
-  background: color-mix(in srgb, var(--sophia) 14%, transparent);
-  color: var(--sophia-ink);
-  cursor: default;
+.map-field-clear:hover {
+  background: var(--hair);
+  color: var(--ink);
 }
-.map-found {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
-  left: 0;
-  margin: 0;
-  padding: 6px;
-  border-radius: 20px;
+.map-offers {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 8px;
+  border-radius: 24px;
   background: var(--paper);
-  box-shadow: var(--vn-shadow-map-menu);
+  box-shadow: var(--vn-shadow-map-panel);
+  transform-origin: 50% 0;
+  animation: offers-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) both;
+}
+.map-offers ul {
+  margin: 0;
+  padding: 0;
   list-style: none;
-  opacity: 0;
-  transform: translateY(8px);
-  visibility: hidden;
-  transition:
-    opacity var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
-    transform var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
-    visibility var(--vn-motion-duration-press);
 }
-.map-found[data-shown='true'] {
-  opacity: 1;
-  transform: none;
-  visibility: visible;
-}
-.map-found li {
-  display: grid;
-  gap: 1px;
-  padding: 8px 13px;
-  border-radius: 14px;
+.map-offers li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 52px;
+  padding: 7px 8px 8px 14px;
+  border-radius: 16px;
   cursor: pointer;
 }
-.map-found li[aria-selected='true'] {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+.map-offers li[aria-selected='true'] {
+  background: color-mix(in srgb, var(--sophia) 9%, transparent);
 }
-.map-found li[data-kind='ask'][aria-selected='true'] {
-  background: color-mix(in srgb, var(--sophia) 11%, transparent);
+/* Its room is kept in every row, so picking one moves no words. */
+.map-offers li:not([aria-selected='true']) kbd {
+  visibility: hidden;
 }
-.map-found-title {
-  overflow: hidden;
-  font-size: 13.5px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The question stands apart from what was found. */
+.map-offers li[data-kind='found'] + li[data-kind='ask'],
+.map-offers li[data-kind='ask'] + li[data-kind='found'] {
+  position: relative;
+  margin-top: 13px;
 }
-.map-found-where {
-  overflow: hidden;
+.map-offers li[data-kind='found'] + li[data-kind='ask']::before,
+.map-offers li[data-kind='ask'] + li[data-kind='found']::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  right: 14px;
+  left: 14px;
+  border-top: 1px solid var(--hair);
+}
+.map-offer-words {
+  flex: 1;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
   color: var(--ink-2);
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.4;
 }
-.map-found li[data-kind='ask'] .map-found-where {
+.map-offer-words b {
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.map-offers li[data-kind='ask'] .map-offer-words {
   color: var(--sophia-ink);
 }
-.map-field-said {
+.map-offer-sophia {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-inline: -6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sophia) 13%, transparent);
+  color: var(--sophia-ink);
+}
+.map-offer-sophia[data-sending] {
+  position: relative;
+}
+.map-offer-sophia[data-sending]::after {
+  content: '';
   position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
-  left: 0;
+  inset: -3px;
+  border: 1.5px solid transparent;
+  border-top-color: var(--sophia);
+  border-radius: 50%;
+  animation: map-turn var(--vn-motion-duration-map-turn) linear infinite;
+}
+.map-offers-none {
   margin: 0;
-  padding: 10px 16px;
-  border-radius: 16px;
-  background: var(--paper);
-  box-shadow: var(--vn-shadow-map-refused);
+  padding: 10px 14px 9px;
+  color: var(--ink-2);
   font-size: 13px;
-  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.map-field-said {
+  margin: 0;
+  padding: 10px 14px 11px;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .map-side {
   position: absolute;
   z-index: 10;
-  top: calc(var(--topbar) + 10px);
+  top: calc(var(--topbar) + 62px);
   right: 16px;
   bottom: 16px;
   display: flex;
@@ -928,6 +1002,10 @@ a.around-face:hover {
   cursor: default;
   user-select: text;
   animation: side-in var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) both;
+}
+/* The words typed take the column; what was open is there again once they are gone. */
+.map[data-seeking] .map-side {
+  visibility: hidden;
 }
 .map-side header {
   display: flex;
@@ -1064,11 +1142,14 @@ a.around-face:hover {
   z-index: 7;
   inset: 0;
   overflow-y: auto;
-  padding: calc(var(--topbar) + 64px) 24px 110px;
+  padding: calc(var(--topbar) + 74px) 24px 60px;
   background: var(--water);
   touch-action: auto;
   cursor: default;
   animation: map-words var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) both;
+}
+.map:is([data-at='piece'], [data-seeking]) .map-list {
+  padding-right: 424px;
 }
 .map-list section {
   max-width: 640px;
@@ -1117,9 +1198,6 @@ a.around-face:hover {
 .map-list li button[aria-pressed='true'] {
   background: var(--paper);
 }
-.map-list li button[data-found='false'] {
-  opacity: 0.35;
-}
 .map-list-title {
   flex: 1;
   min-width: 0;
@@ -1128,6 +1206,15 @@ a.around-face:hover {
   flex: none;
   color: var(--ink-2);
   font-size: 12.5px;
+}
+/* As wide as the other marks, so the words beside them line up. */
+.map-offers .piece-mark[data-kind='report'] {
+  margin-inline: 2px 3px;
+}
+/* A goal among what was found: its base. */
+.piece-mark[data-kind='goal'] {
+  height: 11px;
+  border-radius: 4px;
 }
 .piece-mark[data-kind='report'] {
   width: 11px;
@@ -1157,22 +1244,47 @@ a.around-face:hover {
     min-height: 0;
     padding: 5px 9px 6px;
   }
-  /* Above «Join the room», which floats at the corner. */
-  .map-field,
-  .map-field:focus-within,
-  .map-field[data-open],
-  .map[data-at='piece'] .map-field {
+  .map:is([data-at='piece'], [data-seeking]) {
+    --taken: 0px;
+  }
+  /* At rest under the thumb, above «Join the room», which floats at the corner; in use at the top, for the keyboard takes
+     the bottom. */
+  .map .map-field {
+    top: auto;
+    right: 12px;
     bottom: 78px;
-    left: 50%;
-    width: calc(100% - 24px);
+    left: 12px;
+    width: auto;
+  }
+  .map .map-field:is(:focus-within, [data-open]) {
+    top: calc(var(--topbar) + 10px);
+    bottom: auto;
+    animation: map-words var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) both;
+  }
+  .map-offers {
+    max-height: 42svh;
+  }
+  .map-field input {
+    font-size: 16px;
+  }
+  .map-field-clear {
+    width: 40px;
+    height: 40px;
+    margin-right: -5px;
+  }
+  .map:has(.map-field:is(:focus-within, [data-open])) .map-top {
+    visibility: hidden;
+  }
+  .map:is([data-at='piece'], [data-seeking]) .map-list {
+    padding-right: 24px;
   }
   .map-as {
     bottom: 24px;
     left: 12px;
   }
-  .map-top,
-  .map[data-at='piece'] .map-top {
-    left: 50%;
+  .map-top {
+    top: calc(var(--topbar) + 10px);
+    left: 10px;
     max-width: calc(100% - 20px);
   }
   .map[data-at='piece'] :is(.map-field, .map-as) {
@@ -1261,6 +1373,12 @@ a.around-face:hover {
 @keyframes map-write {
   from {
     scale: 0.4 1;
+  }
+}
+@keyframes offers-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
   }
 }
 @keyframes side-in {

@@ -96,7 +96,7 @@ function PieceMark({ spot, order, near, now, onOpen, onPoint }: PieceProps) {
 }
 
 /** The goal's name, printed on its base: large from afar, where it is the way in, and its heading once inside. */
-function Name({ land, on, found, onEnter }: { land: Land; on: boolean; found: boolean | null; onEnter: () => void }) {
+function Name({ land, on, onEnter }: { land: Land; on: boolean; onEnter: () => void }) {
   const { island } = land
   const note = islandNote(island)
   // From afar what came of it is there to be seen beside its work, so the base says how far it is.
@@ -109,7 +109,6 @@ function Name({ land, on, found, onEnter }: { land: Land; on: boolean; found: bo
         type="button"
         className="land-name"
         style={placeAt(land.name, TOP)}
-        data-found={found ?? undefined}
         data-island={island.id}
         aria-label={said}
         tabIndex={on ? -1 : 0}
@@ -118,7 +117,7 @@ function Name({ land, on, found, onEnter }: { land: Land; on: boolean; found: bo
       >
         <span className="land-title">{island.title}</span>
       </button>
-      <span className="land-note" style={placeAt(land.aim, TOP)} data-found={found ?? undefined} aria-hidden>
+      <span className="land-note" style={placeAt(land.aim, TOP)} aria-hidden>
         {far}
         {yours > 0 && <b>{`${String(yours)} for you`}</b>}
       </span>
@@ -158,11 +157,20 @@ export interface LandProps {
 /** The base's own size, for the press that goes in anywhere on it. */
 const sizeOf = ({ box }: Land): CSSProperties => ({ width: box.right - box.left, height: box.bottom - box.top })
 
+/** Whether its name is there to be read beside the goal one is in: Sophia reads something on it. */
+const isNamed = ({ spots }: Land, { read }: Now): boolean => spots.some((s) => read.has(s.piece.key))
+
 export function LandView({ land, order, on, aside, now, onEnter, onOpen, onPoint }: LandProps) {
   return (
-    <li className="land" data-on={on || undefined} data-aside={aside || undefined} style={{ ['--l' as string]: order }}>
+    <li
+      className="land"
+      data-on={on || undefined}
+      data-aside={aside || undefined}
+      data-named={isNamed(land, now) || undefined}
+      style={{ ['--l' as string]: order }}
+    >
       <div className="land-base" style={{ ...placeAt(land, TOP), ...sizeOf(land) }} aria-hidden onClick={onEnter} />
-      <Name land={land} on={on} found={now.found ? now.found.has(land.island.id) : null} onEnter={onEnter} />
+      <Name land={land} on={on} onEnter={onEnter} />
       <ul className="land-pieces" aria-label={land.island.title}>
         {land.spots.map((spot, i) => (
           <li key={spot.piece.key}>

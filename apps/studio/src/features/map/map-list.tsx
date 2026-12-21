@@ -4,6 +4,10 @@ import type { Island, Piece } from './map-model.ts'
 import { islandNote, piecesOf } from './map-model.ts'
 import { pieceName } from './land-view.tsx'
 
+/** What of a goal the words leave: all of it when they find the goal itself. */
+const rowsOf = (island: Island, found: ReadonlySet<string> | null) =>
+  found && !found.has(island.id) ? piecesOf(island).filter((p) => found.has(p.key)) : piecesOf(island)
+
 export function MapList({
   islands,
   chosen,
@@ -15,20 +19,20 @@ export function MapList({
   found: ReadonlySet<string> | null
   onOpen: (piece: Piece, island: Island) => void
 }) {
+  const left = found ? islands.filter((i) => found.has(i.id) || rowsOf(i, found).length > 0) : islands
   return (
     <div className="map-list" data-own>
-      {islands.map((island) => (
+      {left.map((island) => (
         <section key={island.id} aria-label={island.title}>
           <h2>
             {island.title}
             <span>{islandNote(island)}</span>
           </h2>
           <ul>
-            {piecesOf(island).map((piece) => (
+            {rowsOf(island, found).map((piece) => (
               <li key={piece.key}>
                 <button
                   type="button"
-                  data-found={found?.has(piece.key)}
                   data-key={piece.key}
                   aria-pressed={chosen === piece.key}
                   aria-label={pieceName(piece)}

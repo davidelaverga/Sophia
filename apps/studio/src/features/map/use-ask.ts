@@ -3,6 +3,7 @@
 // lost but the records come to carry that question, she took it: that is said by going to it, not by a failure.
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import type { ApiError } from '../../api/client.ts'
 import { askOnMap, type MapAsk } from '../../api/map-ask.ts'
 import { useAdmission } from '../../api/useAdmission.ts'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -38,6 +39,20 @@ interface Given {
   spots: ReadonlyMap<string, Spot>
 }
 
+export type AskState =
+  | { status: 'idle' | 'sending' | 'done' }
+  | { status: 'unknown'; args: { question: string } }
+  | { status: 'rejected'; args: { question: string }; error: ApiError }
+
+/** Why the question in the field didn't go; null while it goes, and once its words are other ones. */
+export function failureOf(asking: AskState, words: string): string | null {
+  if (asking.status !== 'unknown' && asking.status !== 'rejected') return null
+  if (asking.args.question !== words.trim()) return null
+  return asking.status === 'rejected'
+    ? `Nothing was asked. ${asking.error.message}`
+    : 'Sophia didn’t answer, so it isn’t known whether she took it.'
+}
+
 export function useAsk(given: Given) {
   const { projectId, identity, spots } = given
   const client = useQueryClient()
@@ -60,7 +75,7 @@ export function useAsk(given: Given) {
   const took = useTookAnyway(lost, before, given)
   const arrived = awaited ? [...spots.values()].find(isIt) : took
   // It is still being asked until the map has her research to go to.
-  const asking = awaited ? { status: 'sending' as const } : admission.state
+  const asking: AskState = awaited ? { status: 'sending' } : admission.state
   const taken = () => {
     setAwaited(null)
     admission.reset()

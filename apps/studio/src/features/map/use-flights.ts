@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { aimAt, inShot, viewOf } from './aim.ts'
 import { landInSight, type Camera, type View } from './camera.ts'
-import { MOST_FOUND, type Found } from './find.ts'
+import type { Found } from './find.ts'
 import { boxAround, type Box, type Chart, type Spot } from './map-layout.ts'
 import { useCamera } from './use-camera.ts'
 import type { At } from './use-chart.ts'
@@ -44,6 +44,8 @@ export interface Flight {
   at: At
   work: Work
   found: readonly Found[] | null
+  /** How many rows the field's words offer; null while nothing is typed. */
+  seeking: number | null
   go: (to: Where, how?: 'press' | 'hand') => void
   /** The model can't be drawn here, so the map is its flat plan. */
   flat: boolean
@@ -57,18 +59,12 @@ export interface Strayed {
   whole: () => void
 }
 
-/** What of the stage is free to look through, with a panel beside it or the field's list over it. */
-function useView(
-  stage: RefObject<HTMLElement | null>,
-  { panel, list }: { panel: boolean; list: number },
-  flat: boolean,
-) {
+/** What of the stage is free to look through, beside the column. */
+function useView(stage: RefObject<HTMLElement | null>, panel: boolean, rows: number | null, flat: boolean) {
   const size = useSize(stage)
-  // One line for each thing found, and one to ask Sophia instead.
-  const lines = list > 0 ? Math.min(list, MOST_FOUND) + 1 : 0
   const view = useMemo(
-    () => ({ ...viewOf(size ?? { w: 1200, h: 800 }, { panel, list: lines }), flat }),
-    [size, panel, lines, flat],
+    () => ({ ...viewOf(size ?? { w: 1200, h: 800 }, { panel, rows }), flat }),
+    [size, panel, rows, flat],
   )
   return { size, view }
 }
@@ -85,8 +81,9 @@ function useStayWhole({ box: { left, top, right, bottom } }: Chart, seenWhole: (
 }
 
 /** Flies to where the person is, whenever that changes, or what is with it does; a move by hand is left where it is. */
-export function useFlights({ stage, chart, spots, where, at, work, found, go, flat, seen }: Flight): Strayed {
-  const { size, view } = useView(stage, { panel: at.spot !== null, list: found?.length ?? 0 }, flat)
+export function useFlights(flight: Flight): Strayed {
+  const { stage, chart, spots, where, at, work, found, seeking, go, flat, seen } = flight
+  const { size, view } = useView(stage, at.spot !== null, seeking, flat)
   const all = useMemo(() => aimAt({ land: null, spot: null, with: [], found: null }, chart, view), [chart, view])
   const byHand = useRef<string | null>(null)
   // Where the person took the camera in their own hand beside a piece: it is theirs until they go somewhere else.
@@ -109,7 +106,7 @@ export function useFlights({ stage, chart, spots, where, at, work, found, go, fl
   const shot = inShot(work)
   const own = shot.keys.filter((k) => k !== at.spot?.piece.key)
   const lookingFor = found && found.length > 0 ? found.map((f) => f.key).join(',') : ''
-  const heading = `${placeKey(where)}|${work.phase}|${own.join(',')}|${lookingFor}|${String(size?.w)}x${String(size?.h)}|${String(flat)}`
+  const heading = `${placeKey(where)}|${work.phase}|${own.join(',')}|${String(seeking !== null)}|${lookingFor}|${String(size?.w)}x${String(size?.h)}|${String(flat)}`
   const target = useRef<Camera>(all)
   const opened = useRef(false)
   useEffect(() => {
@@ -123,7 +120,7 @@ export function useFlights({ stage, chart, spots, where, at, work, found, go, fl
       byHand.current = null
       return undefined
     }
-    if (theirs.current === placeKey(where) && !lookingFor) return undefined
+    if (theirs.current === placeKey(where) && seeking === null) return undefined
     theirs.current = null
     setStrayed(false)
     if (!opened.current) {
@@ -132,7 +129,7 @@ export function useFlights({ stage, chart, spots, where, at, work, found, go, fl
       camera.to(target.current, OPENING)
       return undefined
     }
-    const timer = setTimeout(() => camera.to(target.current), lookingFor ? WORDS_REST : 0)
+    const timer = setTimeout(() => camera.to(target.current), seeking === null ? 0 : WORDS_REST)
     return () => clearTimeout(timer)
     // The heading names every reason to fly; the target is read as it is when it does.
   }, [heading, camera]) // oxlint-disable-line react-hooks/exhaustive-deps
