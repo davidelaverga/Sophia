@@ -2,6 +2,7 @@
 // (the same rows, open). Each row is the surface's own plain row, so its actions are the cards' actions. An expired item
 // says so and can be let go: the press is held for a few seconds, with Undo where it was (use-held.ts).
 import { useId, useState } from 'react'
+import { Tick } from '../surface/components/Tick.tsx'
 import { PlainRow } from '../surface/PlainList.tsx'
 import type { ActionHandlers } from '../surface/perform.ts'
 import type { Candidate } from './candidates.ts'
@@ -18,6 +19,11 @@ interface Props {
   /** The rows whose "Let it go" is held, and the press that takes one back. */
   held: readonly string[]
   onUndo: (id: string) => void
+  /** The rows folding away: their hold is over and they are about to be kept. */
+  going?: readonly string[]
+  /** Whether the list starts open (as it was left), and told as it is opened or shut. */
+  startOpen?: boolean
+  onToggle?: (open: boolean) => void
   /** Open from the start, with no heading to press (the List view). */
   open?: boolean
   fresh?: ReadonlySet<string>
@@ -28,7 +34,10 @@ function Expired({ held, onPress }: { held: boolean; onPress: () => void }) {
   const row = expiredRow(held)
   return (
     <p className="vh-expired" data-expired data-held={held || undefined}>
-      <span role="status">{row.note}</span>
+      <span role="status">
+        {held && <Tick />}
+        {row.note}
+      </span>
       <button type="button" className="vh-let-go" onClick={onPress}>
         {row.press}
       </button>
@@ -38,7 +47,12 @@ function Expired({ held, onPress }: { held: boolean; onPress: () => void }) {
 
 export function WaitingList(props: Props) {
   const { label, candidates, handlers, letGo, now, onLetGo, held, onUndo, open = false, fresh } = props
-  const [opened, setOpened] = useState(open)
+  const { going = [], startOpen = false, onToggle } = props
+  const [opened, setOpened] = useState(open || startOpen)
+  const toggle = () => {
+    onToggle?.(!opened)
+    setOpened(!opened)
+  }
   const listId = useId()
   if (candidates.length === 0) return null
   return (
@@ -49,7 +63,7 @@ export function WaitingList(props: Props) {
           className="vh-waiting-head"
           aria-expanded={opened}
           aria-controls={listId}
-          onClick={() => setOpened((on) => !on)}
+          onClick={toggle}
         >
           {waitingHeading(candidates.length)}
         </button>
@@ -57,17 +71,24 @@ export function WaitingList(props: Props) {
       <div id={listId} hidden={!opened}>
         <ol className="vh-rows" aria-label={label}>
           {candidates.map((candidate) => (
-            <li key={candidate.id} className="vh-entry" data-entry={candidate.id}>
-              <ol className="vs-plain">
-                <PlainRow candidate={candidate} candidates={candidates} handlers={handlers} />
-              </ol>
-              {fresh?.has(candidate.id) && <span className="vh-new">{NEW_MARK}</span>}
-              {phaseOf(candidate, now, letGo) === 'expired' && (
-                <Expired
-                  held={held.includes(candidate.id)}
-                  onPress={() => (held.includes(candidate.id) ? onUndo(candidate.id) : onLetGo(candidate.id))}
-                />
-              )}
+            <li
+              key={candidate.id}
+              className="vh-entry"
+              data-entry={candidate.id}
+              data-going={going.includes(candidate.id) || undefined}
+            >
+              <div className="vh-entry-in">
+                <ol className="vs-plain">
+                  <PlainRow candidate={candidate} candidates={candidates} handlers={handlers} />
+                </ol>
+                {fresh?.has(candidate.id) && <span className="vh-new">{NEW_MARK}</span>}
+                {phaseOf(candidate, now, letGo) === 'expired' && (
+                  <Expired
+                    held={held.includes(candidate.id)}
+                    onPress={() => (held.includes(candidate.id) ? onUndo(candidate.id) : onLetGo(candidate.id))}
+                  />
+                )}
+              </div>
             </li>
           ))}
         </ol>

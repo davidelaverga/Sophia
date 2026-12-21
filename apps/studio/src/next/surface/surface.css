@@ -342,13 +342,32 @@
   border-radius: var(--vn-radius-pill);
   animation: vs-turn var(--vn-motion-duration-orb-speak) linear infinite;
 }
+/* Done: the mark is drawn (Tick.tsx), not a shape of borders. */
 [data-next] .vs-result[data-phase='done']::before {
-  width: 7px;
-  height: 11px;
-  margin: -3px 3px 0;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  rotate: 45deg;
+  content: none;
+}
+/* The tick: a circle that closes, then a tick that draws itself, in the ink of the words beside it. Each stroke is one
+   length long (pathLength), so the dash that hides it is the same for any size. */
+[data-next] .vs-tick {
+  flex: none;
+  overflow: visible;
+}
+[data-next] .vs-tick :is(circle, path) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: vs-draw var(--vn-motion-duration-focus) var(--vn-motion-easing-settle) forwards;
+}
+[data-next] .vs-tick circle {
+  rotate: -90deg;
+  transform-origin: center;
+}
+[data-next] .vs-tick path {
+  animation-delay: var(--vn-motion-duration-enter);
 }
 [data-next] .vs-result[data-phase='refused']::before {
   width: 12px;
@@ -875,12 +894,21 @@
     opacity: 0;
   }
 }
+@keyframes vs-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
 @keyframes vs-turn {
   to {
     rotate: 1turn;
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  [data-next] .vs-tick :is(circle, path) {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
   [data-next] .vs-slot[data-going] .vs-stays .vs-card {
     animation: vs-gone var(--vn-motion-duration-reduced) var(--vn-motion-easing-settle) forwards;
   }

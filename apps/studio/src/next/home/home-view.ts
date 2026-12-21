@@ -65,6 +65,13 @@ export const LET_GO_HELD = 'Let go.'
 export const UNDO = 'Undo'
 /** How long the way back is offered: the six seconds the Studio's own Undo has. */
 export const HELD_MS = 6000
+/** How long the row folds away once its hold is over: the enter duration (240 ms) and a little room. */
+export const FOLD_MS = 260
+/**
+ * Under "Nothing needs you right now", where Home reads what needs the person: what will stand here, so an empty Home
+ * says what it is for. Proposed copy, to be approved.
+ */
+export const EMPTY_TEACH = 'When a decision, a permission or a mention waits on you, it shows up here.'
 /** The row's note and its press: an expired row offers to let it go, a held one says so and offers the way back. */
 export const expiredRow = (held: boolean): { note: string; press: string } =>
   held ? { note: LET_GO_HELD, press: UNDO } : { note: EXPIRED_NOTE, press: LET_GO }

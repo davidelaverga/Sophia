@@ -157,6 +157,15 @@
   font-size: var(--vn-type-sentence-size);
   line-height: var(--vn-type-sentence-line);
 }
+/* What an empty Home is for, under its line: one sentence, at a width that reads. */
+[data-next] .vh-teach {
+  max-width: 38ch;
+  margin-top: -14px;
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  text-align: center;
+}
 [data-next] .vh-note {
   max-width: 560px;
   font-size: var(--vn-type-meta-size);
@@ -343,6 +352,36 @@
   border-radius: var(--vn-radius-tile);
   background: var(--vn-color-card-surface);
 }
+/* A row that is let go folds away and the list closes the gap: its one track goes to nothing while it fades, and its
+   own padding and the gap above it go with it. Then it is kept and taken out (held.ts, FOLD_MS). */
+[data-next] .vh-entry {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    padding var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    margin var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    border-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+[data-next] .vh-entry-in {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+[data-next] .vh-entry[data-going] {
+  grid-template-rows: 0fr;
+  margin-top: -12px;
+  padding-block: 0;
+  border-color: transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next] .vh-entry {
+    transition: opacity var(--vn-motion-duration-reduced) var(--vn-motion-easing-settle);
+  }
+}
 [data-next] .vh-entry .vs-plain {
   margin: 0;
   padding: 0;
@@ -395,17 +434,6 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-[data-next] .vh-expired[data-held] > span::before {
-  content: '';
-  flex: none;
-  box-sizing: border-box;
-  width: 7px;
-  height: 11px;
-  margin: -3px 3px 0;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  rotate: 45deg;
 }
 
 /* While the needs are read: the line under her light and the cards' shapes where the cards will stand (the lead in the
