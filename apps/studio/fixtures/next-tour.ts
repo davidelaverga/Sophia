@@ -4,6 +4,7 @@
 // the pilot has not redrawn, so the strip says when the screen in view is one of those, and offers the way back.
 // Fixture only: nothing of it is in the app, and it is not on the page without `demo=1`.
 import { PROJECT } from './data.ts'
+import { RESEARCH_TASK } from './next-research.ts'
 import { SESSION } from './next-studio-data.ts'
 
 interface Scene {
@@ -86,6 +87,20 @@ const SCENES: readonly Scene[] = [
     fx: 'empty',
     press: 'Only look.',
     watch: 'It says what will show up here, in place of an empty page.',
+  },
+  {
+    title: 'Her sources, as she reads them',
+    fx: 'sources',
+    path: `/p/${PROJECT}/work#task-${RESEARCH_TASK}`,
+    press: 'Only watch for about 25 seconds, then press the line it folds into.',
+    watch: 'Each search and page is a row: under way, then what it brought. At the end it says which ones are cited.',
+  },
+  {
+    title: 'When what she reads can’t be loaded',
+    fx: 'sources=fail',
+    path: `/p/${PROJECT}/work#task-${RESEARCH_TASK}`,
+    press: 'Press “Try again” now, and once more after 12 seconds.',
+    watch: 'It says she is still at work and what is missing. The research itself never stops.',
   },
   {
     title: 'The Studio loop',

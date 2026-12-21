@@ -16,6 +16,8 @@
 //     (conflict: the first answer is refused and the board then serves the decision's second revision, a longer question)
 //   decide=none   the board carries no decision, as the app's own fixture has it
 //   door=slow / lost / refuse   how «Let in» on the guest's card is taken (default: the guest is let in and the card goes)
+//   sources     a research task runs for its first 27 s, each search and page listed as it is opened (next-research.ts)
+//   sources=fail   the same, but what she reads can't be loaded for the first 12 s     sources=done   it had ended before
 //   reread-fail the first needs re-read (10 s or more after opening) is refused (503) after 1.2 s; later ones answer after 1.2 s
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
@@ -375,6 +377,8 @@ await import('./app.tsx')
 if (demo) startTour()
 const { serveStudio } = await import('./next-studio.ts')
 const { serveBuild } = await import('./next-build.ts')
+const { startResearch } = await import('./next-research.ts')
+const serveResearch = startResearch(fx)
 const inner = window.fetch.bind(window)
 const SEEN = /^\/api\/v1\/me\/needs\/([^/]+)\/seen$/
 
@@ -404,9 +408,17 @@ async function namedAsTheCards(answer: Response): Promise<Response> {
   return json({ ...body, projects }, answer.status)
 }
 
-/** Approval and Build first (it reads the query), then the Studio loop; null for anything else. */
-const servePilot = (pathname: string, search: string, method: string, init: RequestInit | undefined) =>
-  serveBuild(pathname + search, method, init, fx) ?? serveStudio(pathname, method, init, fx)
+/** The research at work, then Approval and Build (it reads the query), then the Studio loop; null for anything else. */
+const servePilot = (
+  pathname: string,
+  search: string,
+  method: string,
+  init: RequestInit | undefined,
+  passOn: () => Promise<Response>,
+) =>
+  serveResearch(pathname, method, passOn) ??
+  serveBuild(pathname + search, method, init, fx) ??
+  serveStudio(pathname, method, init, fx)
 
 /** A seen mark's answer, or null when the address is not one. */
 function seenMark(pathname: string, init: RequestInit | undefined): Promise<Response> | null {
@@ -422,7 +434,7 @@ function serve(
   passOn: () => Promise<Response>,
   search: string,
 ): Promise<Response> | null {
-  const studio = servePilot(pathname, search, method, init) ?? decisionRoutes(pathname, method, init)
+  const studio = servePilot(pathname, search, method, init, passOn) ?? decisionRoutes(pathname, method, init)
   if (studio) return studio
   if (method === 'GET' && pathname === '/api/v1/me/needs') return readNeeds(init?.signal)
   if (method === 'GET' && pathname === '/api/v1/projects') return projectsRead(init, passOn)

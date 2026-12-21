@@ -4,19 +4,22 @@
 // its row says what the design is doing (designing, reviewing) or why there is none; once published it is an output
 // row like the others, with how it was reviewed. The footer opens the viewer on its sources and limitations. A report
 // delivered without the PDF it asked for offers editors "Try PDF again" (RetryPdf). Hold and Stop live on its goal
-// (WorkControls), as for every task, a PDF rendering again included.
+// (WorkControls), as for every task, a PDF rendering again included. Under the live sources flag, each search and page
+// is listed as she opens it (ReadTrail).
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { nativeTaskDetailKey, nativeTaskRead, useNativeTaskFence, useOwnedTaskDetail } from './task-detail.ts'
 import { TaskRefused } from './TaskRefused.tsx'
 import { ReportRefused } from './ReportRefused.tsx'
 import { useOwnedVersions } from './report-versions.ts'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ArtifactVersion, NativeTask, NativeTaskDetail, ResearchProgress } from '@sophia/contracts'
 import { Card, Icon, Tag } from '@sophia/ui'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useDocumentViewer, type OpenRequest } from './DocumentViewer.tsx'
 import { downloadSource } from './download.ts'
 import { reviewTag } from './HtmlView.tsx'
+import { ReadTrail } from './ReadTrail.tsx'
+import { trailMode } from './read-trail-view.ts'
 import { RetryPdf } from './RetryPdf.tsx'
 import {
   elapsedText,
@@ -34,6 +37,7 @@ import './artifacts.css'
 import { WORKING_PHASES } from '../voice/room-view.ts'
 import { clock } from '../../app/time-words.ts'
 import { useNow } from '../../app/use-now.ts'
+import { LIVE_SOURCES } from '../../app/live-sources.ts'
 import { TASK } from '../resources/link.ts'
 import { useAddressed } from '../resources/useAddressed.ts'
 
@@ -157,10 +161,18 @@ export function useNamedCard(taskId: string) {
   }, [named, taskId])
 }
 
+/** The question, kept while the task's detail is read again as its phase moves: a card never loses its title to a read. */
+function useQuestion(asked: string | undefined): string {
+  const [kept, setKept] = useState(asked)
+  if (asked !== undefined && asked !== kept) setKept(asked)
+  return asked ?? kept ?? 'Research'
+}
+
 export function WorkCard(props: Props) {
   const { task, identity, projectId, canAct = false } = props
   const { taskRefused, refused, research, outputs, versions, words, current } = useResearch(props)
   const now = useNow()
+  const question = useQuestion(research?.question)
   const open = useOpen(task.artifactId)
   const retry = offersRetry(canAct, words, research, refused)
   // Its own detail refused (task-detail-read.ts): only that refusal and its retry, never the normal Researching or
@@ -175,8 +187,8 @@ export function WorkCard(props: Props) {
     // The card takes the focus when a control inside it goes (Try PDF again, once the PDF renders again).
     <Card as="li" className="task work-card" data-state={words.state} data-task={task.id} tabIndex={-1}>
       <CardHead words={words} task={task} research={research} now={now} />
-      <p className="work-card-question">{research?.question ?? 'Research'}</p>
-      {words.state === 'researching' && research && <Progress research={research} />}
+      <p className="work-card-question">{question}</p>
+      <AtWork {...{ task, projectId, identity, words, research }} versionId={outputs[0]?.artifactVersionId} />
       <ReportOutputs
         refused={refused}
         task={task}
@@ -320,6 +332,23 @@ function CardHead({
         {research && <span>{spendText(research)}</span>}
       </span>
     </div>
+  )
+}
+
+interface AtWorkProps extends Pick<Props, 'task' | 'projectId' | 'identity'> {
+  words: StateWords
+  research: ResearchProgress | undefined
+  versionId: string | undefined
+}
+
+/** What the research has used so far while it runs, and, under the live sources flag, each search and page of it. */
+function AtWork({ words, research, ...trail }: AtWorkProps) {
+  const progress = words.state === 'researching' && research ? <Progress research={research} /> : null
+  if (!LIVE_SOURCES || words.state === 'starting') return progress
+  return (
+    <ReadTrail {...trail} mode={trailMode(words.state)}>
+      {progress}
+    </ReadTrail>
   )
 }
 

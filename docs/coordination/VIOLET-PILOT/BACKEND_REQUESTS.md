@@ -193,3 +193,29 @@ The report's «What B2 changes» is drawn from the version's own summary and, wh
 which elements are new, moved, resized or gone between a version and its parent. What the *Build* changed in the
 repository, said from component up to page instead of as commits, has no record: it would need the return to carry a
 short structured list (level, name, changes) written by the builder and kept with the return.
+
+## Research as it happens (21 December 2026)
+
+The Studio's research card can list each search and each page as Sophia opens it. The pilot's fixture page answers the
+read below; no API serves it, and the card shows it only where the build sets `VITE_SOPHIA_LIVE_SOURCES=1`.
+
+### 12. A research task's steps
+
+- **What the person gets.** While she researches, a row for each search and each page: under way, then its title and how
+  much of it was read, or why it brought nothing. When the report is out, which of them it cites.
+- **Today.** The card says «3 of 8 reads · 2 of 5 searches», read every 15 seconds. The sources are listed only once the
+  report is published (`GET /api/v1/artifacts/{id}/versions/{id}/sources`).
+- **What the records already hold**, read in the migrations and not run: `research_reservations` keeps every search and
+  read with its state, its `query` or `target_url` and when it began (0024, 0025), and members may read it;
+  `source_provenance` keeps what each brought, by its reservation, with title, address and coverage (0024, 0027); the
+  source is written for the whole project and eligible from the start (`put_text_source`, 0012). No migration seems
+  needed.
+- **Needed.** `GET /api/v1/projects/{id}/native-tasks/{id}/steps`, members only, in the order they began:
+  `{ steps: [{ id, kind: 'search' | 'read', state: 'under_way' | 'done' | 'failed', query, url, sourceId, title,
+  coverage, results, originHttpStatus, startedAt }], thinking }`. `thinking` is true while a model call is reserved and
+  no search or read is. Any shape with these facts will do.
+- **How often it is read.** Every 2 seconds while the task runs and the tab is in sight, every 8 after a failure, and
+  once more when it ends; for a task that ended before, only when the person asks. An event in the project's stream when
+  a step begins or ends would take the place of the polling.
+- **Open for the owner.** Whether a search's own words are shown to every member (they are the agent's, drawn from the
+  question every member can already read). A withdrawn source must leave this list as it leaves the report's.

@@ -15,6 +15,8 @@ process.env.VITE_SUPABASE_URL = `http://127.0.0.1:${String(port)}/synthetic-auth
 process.env.VITE_SOPHIA_VISION = '0'
 process.env.VITE_SOPHIA_ATTENTION = '1'
 process.env.VITE_SOPHIA_NEXT = off ? '0' : '1'
+// A research task's searches and pages as they are opened: proposed, and answered by this page's fixture only.
+process.env.VITE_SOPHIA_LIVE_SOURCES = off ? '0' : '1'
 // The Studio loop's versions (VP-08) are framed from another origin than the Studio's, as a deployment's are: the same
 // server under its other loopback name. Simulated pages (fixtures/next-studio-data.ts), served with a policy under
 // which nothing in them runs or loads from elsewhere.

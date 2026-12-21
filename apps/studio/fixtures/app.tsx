@@ -283,6 +283,8 @@ if (pilot || sessionStorage.getItem(WORK_KEY) === 'lost') {
     missionPlus: conversationMission(),
   }
   installFixtureApi(project)
+  // A page in front of this one says its part of the project moved (next-research.ts): the open streams hear of it.
+  addEventListener('fixture.publish', () => publish(project))
   if (sessionStorage.getItem(PROJECTS_KEY) === 'two') withSecondProject()
   if (sessionStorage.getItem(FIRST_KEY) === '1') withFirstRun()
   const fixture = window.fetch
