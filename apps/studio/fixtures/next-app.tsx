@@ -8,6 +8,8 @@
 //   url         a mention titled with a web address  markers     a private word in the reply, a project word in a decision
 //   arrive      a mention arrives 15 s after opening  ticking     the decision's deadline passes 90 s after the page opened
 //   projects-late   the projects read answers after 3 s    projects-fail   the projects read is refused (503)
+//   seen=slow   a seen mark takes 1.5 s             seen=fail    the first seen mark is refused (503, may be asked again)
+//   seen=refuse every seen mark is refused (403, never again)
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
 import { flagsOf, answerFor } from './next-home-data.ts'
@@ -121,7 +123,16 @@ async function readNeeds(signal?: AbortSignal | null): Promise<Response> {
   return json(answerFor(flags, Date.now(), seen))
 }
 
-function markSeen(id: string): Response {
+/** The seen marks that were refused once already (`seen=fail` refuses only the first). */
+const failedOnce = new Set<string>()
+
+async function markSeen(id: string, signal: AbortSignal | null | undefined): Promise<Response> {
+  if (fx.has('seen=slow')) await after(1500, signal)
+  if (fx.has('seen=refuse')) return json({ code: 'forbidden', message: 'Not permitted', retry: 'never' }, 403)
+  if (fx.has('seen=fail') && !failedOnce.has(id)) {
+    failedOnce.add(id)
+    return json({ code: 'dependency_unavailable', message: 'Not now', retry: 'safe_read' }, 503)
+  }
   seen.add(id)
   sessionStorage.setItem(SEEN_KEY, JSON.stringify([...seen]))
   log.seen.push(id)
@@ -157,6 +168,12 @@ function projectsRead(init: RequestInit | undefined, passOn: () => Promise<Respo
 const servePilot = (pathname: string, search: string, method: string, init: RequestInit | undefined) =>
   serveBuild(pathname + search, method, init, fx) ?? serveStudio(pathname, method, init, fx)
 
+/** A seen mark's answer, or null when the address is not one. */
+function seenMark(pathname: string, init: RequestInit | undefined): Promise<Response> | null {
+  const marked = SEEN.exec(pathname)
+  return marked ? markSeen(decodeURIComponent(marked[1] ?? ''), init?.signal) : null
+}
+
 /** What this page answers itself, or null for the app's own fixture API. */
 function serve(
   pathname: string,
@@ -171,8 +188,7 @@ function serve(
   if (method === 'GET' && pathname === '/api/v1/projects') return projectsRead(init, passOn)
   if (method !== 'POST') return null
   if (pathname === '/api/v1/personal/turns') return takeMessage(init, new Headers(init?.headers))
-  const marked = SEEN.exec(pathname)
-  return marked ? Promise.resolve(markSeen(decodeURIComponent(marked[1] ?? ''))) : null
+  return seenMark(pathname, init)
 }
 
 window.fetch = (input, init) => {

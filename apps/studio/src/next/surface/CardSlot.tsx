@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PlainCard } from './PlainList.tsx'
 import { NO_FOCUS, sourceOf } from './host-view.ts'
+import { SAID_MS } from './leave.ts'
+import { isLeaving } from './press-state.ts'
 import { byAction } from './perform.ts'
 import { SpecView } from './registry.tsx'
 import { RuntimeContext } from './runtime-context.ts'
@@ -72,12 +74,24 @@ function useFocusState(hasFocus: boolean) {
   return { open: open && hasFocus, root, local, origin }
 }
 
+/** A card whose press settled it stands with its result for SAID_MS, then goes: true from then on. */
+function useGoing(leaving: boolean): boolean {
+  const [going, setGoing] = useState(false)
+  useEffect(() => {
+    if (!leaving) return undefined
+    const timer = setTimeout(() => setGoing(true), SAID_MS)
+    return () => clearTimeout(timer)
+  }, [leaving])
+  return going && leaving
+}
+
 export function CardSlot<C extends SurfaceCandidate>({ entry, candidate, candidates, handlers, beforeCard }: Props<C>) {
   beforeCard?.(entry.candidateId)
   const [failed, setFailed] = useState(false)
   const { open, root, local, origin } = useFocusState(entry.focus !== null)
   const { state, begin, run } = useCardActions(entry.candidateId, candidates, handlers, local)
   const source = sourceOf(entry.card)
+  const going = useGoing(isLeaving(state))
   const runtime = useMemo(
     () => ({ state, source, begin, fail: () => setFailed(true), close: () => void run('closeFocus'), origin }),
     [state, source, begin, run, origin],
@@ -85,7 +99,13 @@ export function CardSlot<C extends SurfaceCandidate>({ entry, candidate, candida
   const forSpec = useMemo(() => byAction((action) => () => run(action)), [run])
   if (failed) return <PlainCard candidate={candidate} candidates={candidates} handlers={handlers} />
   return (
-    <div ref={root} className="vs-slot" data-slot={entry.candidateId} data-open={open || undefined}>
+    <div
+      ref={root}
+      className="vs-slot"
+      data-slot={entry.candidateId}
+      data-open={open || undefined}
+      data-going={going || undefined}
+    >
       <RuntimeContext value={runtime}>
         <div className="vs-stays" inert={open}>
           <SpecView spec={entry.card} handlers={forSpec} />

@@ -6,8 +6,16 @@ import { NO_CANDIDATE, NOT_SERVED, UNKNOWN_OUTCOME, unservedWords } from './host
 import type { ActionInput, ActionName } from './actions.ts'
 import type { SurfaceCandidate } from './host-view.ts'
 
+/**
+ * How a press went, in words. `leaves`: it settled what the card was for, so the card goes once it has said so.
+ * `again`: the same press may be made again, so the pill that was pressed offers it.
+ */
 export type ActionResult =
-  { readonly ok: true; readonly words: string } | { readonly ok: false; readonly words: string }
+  | { readonly ok: true; readonly words: string; readonly leaves?: boolean }
+  | { readonly ok: false; readonly words: string; readonly again?: boolean }
+
+/** Could not tell: the words say the press can be made again, and the pill offers it. */
+const UNKNOWN: ActionResult = { ok: false, words: UNKNOWN_OUTCOME, again: true }
 
 /** The caller's handler for one action: it gets the action, the card's candidate id and the candidate itself. */
 export type ActionHandler<C extends SurfaceCandidate> = (input: ActionInput, candidate: C) => Promise<ActionResult>
@@ -62,8 +70,8 @@ export async function perform<C extends SurfaceCandidate>(
   if (!handler) return { ok: false, words: NOT_SERVED }
   try {
     const answer: unknown = await handler(input, candidate)
-    return isResult(answer) ? answer : { ok: false, words: UNKNOWN_OUTCOME }
+    return isResult(answer) ? answer : UNKNOWN
   } catch {
-    return { ok: false, words: UNKNOWN_OUTCOME }
+    return UNKNOWN
   }
 }

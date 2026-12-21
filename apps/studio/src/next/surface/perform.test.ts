@@ -115,6 +115,7 @@ describe('performing an action', () => {
       assert.deepEqual(await perform({ action: 'markSeen' }, MINE.id, CANDIDATES, { markSeen: handler }), {
         ok: false,
         words: UNKNOWN_OUTCOME,
+        again: true,
       })
     }
   })

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { arrange, UPPER_OF } from './arrange.ts'
+import { arrange, glidesOf, UPPER_OF } from './arrange.ts'
 import type { Stood } from './arrange.ts'
 
 const at = (top: number, bottom: number): Stood => ({ top, bottom })
@@ -51,5 +51,35 @@ describe('the arrangement of the cards on a desk', () => {
     assert.deepEqual(arrange([at(0, 100)], 24, 300), { rises: [0], slack: 200 })
     assert.deepEqual(arrange([], 24, 300), { rises: [], slack: 0 })
     assert.deepEqual(arrange([null, null], 24, 300), { rises: [0, 0], slack: 0 })
+  })
+})
+
+const places = (entries: Record<string, [number, number]>) =>
+  new Map(Object.entries(entries).map(([id, [left, top]]) => [id, { left, top }]))
+
+describe('the cards that glide when the cards change', () => {
+  it('glides a card that stayed and stands elsewhere, from where it stood', () => {
+    const before = places({ a: [0, 0], b: [0, 300], c: [400, 0] })
+    const now = places({ a: [0, 0], c: [0, 300] })
+    assert.deepEqual(glidesOf(before, now), [{ id: 'c', dx: 400, dy: -300 }])
+  })
+
+  it('glides nothing while the same cards stand: a resize or a card that grew only redraws', () => {
+    const before = places({ a: [0, 0], b: [0, 300] })
+    assert.deepEqual(glidesOf(before, places({ a: [0, 0], b: [0, 340] })), [])
+  })
+
+  it('leaves a card that just arrived to its own entrance, and glides those it moved', () => {
+    const before = places({ a: [0, 0], b: [0, 300] })
+    const now = places({ new: [0, 0], a: [0, 200], b: [0, 500] })
+    assert.deepEqual(glidesOf(before, now), [
+      { id: 'a', dx: 0, dy: -200 },
+      { id: 'b', dx: 0, dy: -200 },
+    ])
+  })
+
+  it('does not count a step under two pixels as travel, nor anything on the first arrangement', () => {
+    assert.deepEqual(glidesOf(places({ a: [0, 0], b: [0, 300] }), places({ a: [0, 1] })), [])
+    assert.deepEqual(glidesOf(places({}), places({ a: [0, 0] })), [])
   })
 })

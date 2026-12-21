@@ -216,6 +216,163 @@
 [data-next] .vc-held {
   padding: 8px 0;
 }
+/* The field is the pill's own: the Studio's field dress (its border, its ground, its ring) stays out, so the pill is
+   one shape with one ring. */
+[data-next] .vc-field,
+[data-next] .vc-field:focus {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+/* The pill answers the pointer and the caret: its edge darkens under the pointer and it lifts a little with the caret
+   in it, so where the words will go is seen before a word is typed. */
+[data-next] .vc-pill {
+  transition:
+    border-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    box-shadow var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+[data-next] .vc-pill:hover {
+  border-color: var(--vn-color-ink-primary);
+}
+[data-next] .vc-pill:focus-within {
+  border-color: transparent;
+  background: var(--vn-color-card-lead);
+  box-shadow: var(--vn-shadow-card-lift);
+}
+/* The words on their way (I-1: the pending row, then the delivered row): what was written stands over the field on the
+   person's own side, beside the scope line, so the dock grows by a few pixels and no card's press goes under it. One
+   line; the whole of it is in Personal. */
+[data-next] .vc-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+[data-next] .vc-head .vc-scope {
+  flex: none;
+}
+[data-next] .vc-out {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 6px 0 0;
+  padding: 3px 10px;
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  animation: vc-rise var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
+}
+[data-next] .vc-out-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The row's own mark, after the words: the arc while it goes, a tick once it is received. */
+[data-next] .vc-out::after {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--vn-radius-pill);
+  animation: vs-turn var(--vn-motion-duration-orb-speak) linear infinite;
+}
+[data-next] .vc-out[data-out='sent']::after {
+  width: 6px;
+  height: 10px;
+  margin: -3px 3px 0;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  border-radius: 0;
+  rotate: 45deg;
+  animation: none;
+}
+/* How the send went, with its mark before the words: the turning arc while it goes, a tick once received, a stop when
+   it was not. The same marks a card's press has (surface.css). */
+[data-next] .vc-said {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-next] .vc-said::before,
+[data-next] .vc-send[data-busy]::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+}
+[data-next] .vc-said[data-phase='sending']::before,
+[data-next] .vc-send[data-busy]::before {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--vn-radius-pill);
+  animation: vs-turn var(--vn-motion-duration-orb-speak) linear infinite;
+}
+[data-next] .vc-said[data-phase='sent'] {
+  color: var(--vn-color-state-ok);
+}
+[data-next] .vc-said[data-phase='sent']::before {
+  width: 7px;
+  height: 11px;
+  margin: -3px 3px 0;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+[data-next] .vc-said[data-phase='failed']::before {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-radius: var(--vn-radius-pill);
+  background: linear-gradient(currentColor, currentColor) center / 6px 2px no-repeat;
+}
+[data-next] .vc-said:is([data-phase='waiting'], [data-phase='idle'])::before {
+  content: none;
+}
+/* The pill's edge says a send that did not go, where the words came back to: its border at rest, its ring with the
+   caret in it (one ring, never two). */
+[data-next] .vc-pill[data-phase='failed'] {
+  border-color: var(--vn-color-state-stop);
+}
+[data-next] .vc-pill[data-phase='failed']:focus-within {
+  border-color: transparent;
+  outline-color: var(--vn-color-state-stop);
+}
+[data-next] .vc-said[data-phase='failed'] {
+  align-items: flex-start;
+}
+[data-next] .vc-said[data-phase='failed']::before {
+  margin-top: 3px;
+}
+/* While the words go, the send press turns in place of its arrow. */
+[data-next] .vc-send[data-busy] svg {
+  display: none;
+}
+[data-next] .vc-send[data-busy]:disabled {
+  border-color: transparent;
+  color: var(--vn-color-ink-primary);
+}
+@keyframes vc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-next] .vc-out {
+    animation: vs-fade var(--vn-motion-duration-reduced) var(--vn-motion-easing-settle) backwards;
+  }
+}
 [data-next] .vc-status {
   display: flex;
   flex-wrap: wrap;

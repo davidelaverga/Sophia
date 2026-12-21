@@ -38,7 +38,11 @@ export function useCardActions<C extends SurfaceCandidate>(
       pill.current = null
       const result = await perform({ action }, candidateId, candidates, handlers)
       sending.current = false
-      dispatch(result.ok ? { type: 'succeeded', words: result.words } : { type: 'refused', words: result.words })
+      dispatch(
+        result.ok
+          ? { type: 'succeeded', words: result.words, leaves: result.leaves === true }
+          : { type: 'refused', words: result.words, again: result.again === true },
+      )
     },
     [candidateId, candidates, handlers, local],
   )

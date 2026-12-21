@@ -2,12 +2,14 @@
 // leading. It renders; the words are in home-view.ts and sentence-view.ts, the order in decide/rules.ts. The places row, the Room entrance and the
 // composer are the mount's (NextHomeMount.tsx): `top` and `footer` are their places.
 import type { ProjectSummary } from '@sophia/contracts'
-import { useCallback, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { useSlow } from '../../app/useSlow.ts'
 import { SophiaLight } from '../../features/light/SophiaLight.tsx'
+import { GONE_MS } from '../surface/leave.ts'
 import { SurfaceHost } from '../surface/SurfaceHost.tsx'
 import { specsFor } from './build-spec.ts'
+import { cardAfter } from './card-keys.ts'
 import { keepLetGo, letGoKey, phase, readLetGo, storeIn } from './expired.ts'
 import type { LetGoStore } from './expired.ts'
 import { HomeNotice } from './HomeNotice.tsx'
@@ -79,10 +81,31 @@ const browserStore = (account: string): LetGoStore =>
 
 type Needs = Extract<ReadState, { kind: 'ready' }>['needs']
 
+/**
+ * The cards that left Home by a press here. A card is taken GONE_MS after the service said so: it says so itself first
+ * and then goes (surface/leave.ts), so the receipt is read where the press was and nothing vanishes under the hand.
+ */
+function useLeft() {
+  const [left, setLeft] = useState<readonly string[]>([])
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
+  useEffect(() => {
+    const pending = timers.current
+    return () => pending.forEach((timer) => clearTimeout(timer))
+  }, [])
+  const leave = useCallback((id: string) => {
+    const timer = setTimeout(() => {
+      timers.current.delete(timer)
+      setLeft((before) => [...before, id])
+    }, GONE_MS)
+    timers.current.add(timer)
+  }, [])
+  return { left, leave }
+}
+
 /** Everything Ready shows, worked out from the read: the view, the handlers, and what "let it go" has kept. */
 function useHome(props: NextHomeProps, needs: Needs, now: number) {
   const store = useMemo(() => props.letGoStore ?? browserStore(props.account), [props.letGoStore, props.account])
-  const [left, setLeft] = useState<readonly string[]>([])
+  const { left, leave } = useLeft()
   const [letGo, setLetGo] = useState<ReadonlySet<string>>(() => readLetGo(store))
   const built = useMemo(
     () => toCandidates(needs, props.projects, now, props.source),
@@ -105,9 +128,9 @@ function useHome(props: NextHomeProps, needs: Needs, now: number) {
         needs: () => needs,
         navigate,
         markSeen,
-        onSeen: (id) => setLeft((before) => [...before, id]),
+        onSeen: leave,
       }),
-    [needs, navigate, markSeen],
+    [needs, navigate, markSeen, leave],
   )
   const onLetGo = useCallback((id: string) => setLetGo(keepLetGo(store, id)), [store])
   const front = useMemo(() => [...(view.lead ? [view.lead] : []), ...view.beside], [view])
@@ -118,12 +141,23 @@ function useHome(props: NextHomeProps, needs: Needs, now: number) {
   return { view, handlers, letGo, onLetGo, front, specs }
 }
 
+/** The arrow keys walk the cards from one opener to the next (card-keys.ts); a card whose larger view is open is not one. */
+function onCardKeys(e: KeyboardEvent<HTMLDivElement>) {
+  const openers = [...e.currentTarget.querySelectorAll<HTMLElement>('.vs-stays:not([inert]) [data-opener]')]
+  const at = openers.findIndex((opener) => opener === document.activeElement)
+  const to = cardAfter(e.key, at, openers.length)
+  if (to === null) return
+  e.preventDefault()
+  openers[to]?.focus()
+}
+
 /** The field of cards. It owns the arranged element, so the arrangement starts and stops with it (a list view, an empty Home). */
 function Field({ children }: { children: ReactNode }) {
   const field = useArrange<HTMLDivElement>()
   const row = useCarousel(field)
   return (
-    <div ref={field} className="vh-field" data-field>
+    // The keys are the cards' own (their openers are the buttons); the field only hears them on their way up.
+    <div ref={field} className="vh-field" data-field onKeyDown={onCardKeys}>
       {children}
       {row.count > 1 && (
         <p className="vh-dots" aria-hidden data-dots>

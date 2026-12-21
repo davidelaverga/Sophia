@@ -9,7 +9,9 @@ import {
   MOST,
   offersPersonal,
   offersTryAgain,
+  outShown,
   overBy,
+  showsOut,
   SCOPE_LINE,
   statusWords,
   type Phase,
@@ -40,10 +42,36 @@ describe('the composer’s words', () => {
     assert.equal(offersPersonal({ kind: 'sent' }), true)
     assert.equal(offersPersonal(IDLE), false)
   })
+
+  it('keeps the words that went out in sight while they go and once received, and not when they came back', () => {
+    assert.equal(showsOut({ kind: 'sending' }), true)
+    assert.equal(showsOut({ kind: 'sent' }), true)
+    assert.equal(showsOut(IDLE), false, 'typing again lets them go')
+    assert.equal(showsOut({ kind: 'waiting' }), false)
+    for (const why of ['unsent', 'unconfirmed', 'erased'] as const) {
+      assert.equal(showsOut({ kind: 'failed', why }), false, `${why}: the words are back in the field, not shown twice`)
+    }
+  })
 })
 
 const ready = (text: string, phase: Phase = IDLE, epoch: number | null = 3) =>
   canSend({ epoch: epoch ?? undefined, text, phase })
+
+describe('the words that went out', () => {
+  const out = { text: 'What is still open?', epoch: 3 }
+
+  it('are shown while they go and once received, in the epoch they were written in', () => {
+    assert.equal(outShown(out, { kind: 'sending' }, 3), 'What is still open?')
+    assert.equal(outShown(out, { kind: 'sent' }, 3), 'What is still open?')
+    assert.equal(outShown(null, { kind: 'sent' }, 3), null)
+    assert.equal(outShown(out, IDLE, 3), null)
+  })
+
+  it('are not shown once the personal space was erased: a later epoch hides them, sent or still going', () => {
+    assert.equal(outShown(out, { kind: 'sent' }, 4), null)
+    assert.equal(outShown(out, { kind: 'sending' }, 4), null)
+  })
+})
 
 describe('when Send can go', () => {
   it('needs words, not only spaces', () => {

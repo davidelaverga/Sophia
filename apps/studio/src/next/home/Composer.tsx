@@ -1,6 +1,8 @@
 // The Home composer (02 section 5.1): a pill, "Message Sophia", private to the person. It renders; the words are in
 // composer-view.ts, the send in composer-send.ts and the draft in use-composer.ts.
 import { useEffect, useId, useRef } from 'react'
+import type { RefObject } from 'react'
+import { useShortcuts } from '../../app/shortcuts.ts'
 import { Icon } from '@sophia/ui'
 import {
   canSend,
@@ -51,6 +53,9 @@ export function ComposerHeld({ failed = false, onRetry }: { failed?: boolean; on
   )
 }
 
+/** No keys of its own: the Studio's key listener is what carries a stray key to the field (`data-typing-sink`). */
+const NO_KEYS = {}
+
 interface StatusProps {
   id: string
   phase: Phase
@@ -65,7 +70,11 @@ function Status({ id, phase, over, ready, onSend, onOpenPersonal }: StatusProps)
   const words = statusWords(phase)
   return (
     <div id={id} className="vc-status" role="status" aria-live="polite">
-      {words && <p data-phase={phase.kind}>{words}</p>}
+      {words && (
+        <p className="vc-said" data-phase={phase.kind}>
+          {words}
+        </p>
+      )}
       {over > 0 && <p>{overWords(over)}</p>}
       {offersTryAgain(phase) && (
         <button type="button" className="vn-pill vc-action" onClick={onSend} disabled={!ready}>
@@ -81,59 +90,100 @@ function Status({ id, phase, over, ready, onSend, onOpenPersonal }: StatusProps)
   )
 }
 
+interface PillProps {
+  field: RefObject<HTMLTextAreaElement | null>
+  ids: { scope: string; status: string }
+  text: string
+  phase: Phase
+  ready: boolean
+  onChange: (text: string) => void
+  onSend: () => void
+}
+
+/** The pill itself: the field, named and described, and the send press, which turns while the words go. */
+function Pill({ field, ids, text, phase, ready, onChange, onSend }: PillProps) {
+  return (
+    <div className="vn-composer vc-pill" data-phase={phase.kind}>
+      <label className="sr-only" htmlFor={`${ids.scope}-field`}>
+        {FIELD_NAME}
+      </label>
+      <textarea
+        ref={field}
+        id={`${ids.scope}-field`}
+        className="vc-field"
+        rows={1}
+        placeholder={PLACEHOLDER}
+        value={text}
+        aria-describedby={`${ids.scope} ${ids.status}`}
+        // A key pressed with the caret nowhere lands here, as in the Studio's own composers (app/shortcuts.ts).
+        data-typing-sink
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          // Esc leaves the field once it is empty, so the keys of the page are the page's again.
+          if (e.key === 'Escape' && text === '') field.current?.blur()
+          if (keyAction(e.key, e.shiftKey, e.nativeEvent.isComposing) !== 'send') return
+          e.preventDefault()
+          onSend()
+        }}
+      />
+      <button
+        type="submit"
+        className="vc-send"
+        aria-label={SEND_LABEL}
+        disabled={!ready}
+        data-busy={phase.kind === 'sending' || undefined}
+      >
+        <Icon name="send" />
+      </button>
+    </div>
+  )
+}
+
 export function Composer({ account, name, token, epoch, onOpenPersonal, onWords }: Props) {
-  const { text, phase, change, send } = useComposer({ account, name, token, epoch })
+  const { text, phase, out, change, send } = useComposer({ account, name, token, epoch })
   const has = text.trim() !== ''
   useEffect(() => onWords?.(has), [has, onWords])
   const field = useRef<HTMLTextAreaElement>(null)
   const scope = useId()
   const status = useId()
-  const over = overBy(text)
   const ready = canSend({ epoch, text, phase })
+  const onSend = () => void send()
+  useShortcuts(NO_KEYS)
   return (
     <form
       className="vc"
       data-composer="ready"
       onSubmit={(e) => {
         e.preventDefault()
-        void send()
+        onSend()
         field.current?.focus()
       }}
     >
-      <p id={scope} className="vc-scope">
-        {SCOPE_LINE}
-      </p>
-      <div className="vn-composer vc-pill">
-        <label className="sr-only" htmlFor={`${scope}-field`}>
-          {FIELD_NAME}
-        </label>
-        <textarea
-          ref={field}
-          id={`${scope}-field`}
-          className="vc-field"
-          rows={1}
-          placeholder={PLACEHOLDER}
-          value={text}
-          aria-describedby={`${scope} ${status}`}
-          onChange={(e) => change(e.target.value)}
-          onKeyDown={(e) => {
-            const action = keyAction(e.key, e.shiftKey, e.nativeEvent.isComposing)
-            if (action === 'send') {
-              e.preventDefault()
-              void send()
-            }
-          }}
-        />
-        <button type="submit" className="vc-send" aria-label={SEND_LABEL} disabled={!ready}>
-          <Icon name="send" />
-        </button>
+      <div className="vc-head">
+        <p id={scope} className="vc-scope">
+          {SCOPE_LINE}
+        </p>
+        {out !== null && (
+          <p className="vc-out" data-out={phase.kind}>
+            <span className="vc-out-words">{out}</span>
+          </p>
+        )}
       </div>
+      <Pill
+        field={field}
+        ids={{ scope, status }}
+        text={text}
+        phase={phase}
+        ready={ready}
+        onChange={change}
+        onSend={onSend}
+      />
       <Status
         id={status}
         phase={phase}
-        over={over}
+        over={overBy(text)}
         ready={ready}
-        onSend={() => void send()}
+        onSend={onSend}
         onOpenPersonal={onOpenPersonal}
       />
     </form>
