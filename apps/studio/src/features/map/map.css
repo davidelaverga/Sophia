@@ -1,7 +1,8 @@
-/* The project as a map (docs/plans/project-map.md). The camera writes three numbers on the stage (--cx, --cy, --k) and
-   everything stands by them: a piece has its place on the map (--x, --y) and turns it into one on the screen here, so a
-   move is drawn without React. Pale water, islands in layers of white paper, ink for words, violet for Sophia alone and
-   the warm tone for what waits on this person. */
+/* The project as a model of itself (docs/plans/project-map.md). The solids are drawn on a canvas under all this (scene/);
+   here are their words and presses. The camera writes where it is, and how far it leans, on the stage (--cx, --cy, --k,
+   --ax … --up), and everything stands by them: a piece has its place on the map (--x, --y, --z) and turns it into one on
+   the screen here, so a move is drawn without React. White paper, ink for words, violet for what is done, under way or
+   Sophia's, and the warm tone for what waits on this person. */
 @property --x {
   syntax: '<number>';
   inherits: true;
@@ -12,12 +13,7 @@
   inherits: true;
   initial-value: 0;
 }
-@property --dx {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 0;
-}
-@property --dy {
+@property --z {
   syntax: '<number>';
   inherits: true;
   initial-value: 0;
@@ -52,7 +48,7 @@
   --hair: color-mix(in srgb, var(--ink) 9%, transparent);
   --s: clamp(0.2, calc(var(--k, 0.3) * 1.22), 1);
   /* 1 while pieces are too far to read, 0 once they can be. */
-  --afar: clamp(0, calc((0.56 - var(--k, 0.3)) * 8), 1);
+  --afar: clamp(0, calc((0.7 - var(--k, 0.3)) * 4), 1);
   /* How large what stands around a sheet is drawn: its places are on the screen, not on the map. */
   --p: clamp(0.5, calc(var(--k, 0.3) * 1.3), 1);
   position: relative;
@@ -78,6 +74,10 @@
   margin-inline: auto;
   text-align: center;
 }
+/* Under the ground plan of a first goal (scene/solids.ts). */
+.map-none {
+  top: calc(50% + 158px);
+}
 
 /* The bar stays readable over whatever passes under it. */
 .map::before {
@@ -90,67 +90,57 @@
   pointer-events: none;
 }
 
-/* ── The ground ─────────────────────────────────────────────────────────────────────────────────────────────────── */
-.map-relief {
+/* ── The model ──────────────────────────────────────────────────────────────────────────────────────────────────── */
+.map-model {
   position: absolute;
   inset: 0;
+  pointer-events: none;
+}
+.map-model canvas {
+  display: block;
   width: 100%;
   height: 100%;
-  pointer-events: none;
 }
-.map-world {
-  transform: translate(calc(var(--cx, 0) * 1px), calc(var(--cy, 0) * 1px)) scale(var(--k, 0.3));
-}
-.relief {
-  transition: opacity var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
-}
-.relief path {
-  fill: none;
+
+/* Everything written on the model has a place on it and a height over the ground, and falls on the screen from both. */
+.land-base,
+.land-name,
+.land-note,
+.land-heart,
+.piece,
+.around,
+.map-tip,
+.map-says {
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: calc(var(--cx, 0) * 1px + var(--k, 0.3) * 1px * (var(--ax, 1) * var(--x) + var(--bx, 0) * var(--y)))
+    calc(
+      var(--cy, 0) * 1px + var(--k, 0.3) * 1px *
+        (var(--ay, 0) * var(--x) + var(--by, 1) * var(--y) - var(--up, 0) * var(--z, 0))
+    );
+  /* As long as the solid under it takes (scene/scene.ts), so they go together. */
   transition:
-    fill var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
-    stroke var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
+    --x var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
+    --y var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
+    --z var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
 }
-.relief-line {
-  stroke: color-mix(in srgb, var(--sophia) 15%, transparent);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+/* What lies on it lies as its ground does. */
+.land-base,
+.land-name,
+.land-note,
+.land-heart,
+.piece {
+  --lies: matrix(var(--ax, 1), var(--ay, 0), var(--bx, 0), var(--by, 1), 0, 0) scale(var(--k, 0.3));
+  transform-origin: 0 0;
 }
-.relief-line.far {
-  stroke: color-mix(in srgb, var(--sophia) 8%, transparent);
+
+/* Read as a list, the model waits under it, without its words. */
+.lands {
+  transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
 }
-.relief .relief-under {
-  fill: var(--vn-color-map-depth);
-  transform: translateY(13px);
-}
-.relief .relief-shore {
-  fill: color-mix(in srgb, var(--paper) 40%, transparent);
-  pointer-events: auto;
-  cursor: pointer;
-}
-.relief .relief-land {
-  fill: color-mix(in srgb, var(--paper) 58%, transparent);
-  pointer-events: none;
-}
-.relief .relief-high {
-  fill: color-mix(in srgb, var(--paper) 78%, transparent);
-  pointer-events: none;
-}
-.relief:hover .relief-line.near,
-.relief[data-on] .relief-line.near {
-  stroke: color-mix(in srgb, var(--sophia) 34%, transparent);
-}
-.relief:not([data-on]):hover .relief-shore {
-  fill: color-mix(in srgb, var(--paper) 66%, transparent);
-}
-.relief[data-on] .relief-shore {
-  cursor: inherit;
-}
-.relief[data-aside] {
-  opacity: 0.42;
-}
-.map[data-finding] .relief,
-.map[data-working] .relief {
-  opacity: 0.6;
+.lands[inert] {
+  opacity: 0;
 }
 
 /* ── Names ──────────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -160,117 +150,106 @@
   padding: 0;
   list-style: none;
 }
-.land-name,
-.land-heart,
-.piece,
-.around,
-.map-tip,
-.map-light,
-.map-thread,
-.map-says {
-  position: absolute;
-  top: 0;
-  left: 0;
-  translate: calc(var(--cx, 0) * 1px + var(--x) * var(--k, 0.3) * 1px)
-    calc(var(--cy, 0) * 1px + var(--y) * var(--k, 0.3) * 1px);
+.land-base {
+  border-radius: 30px;
+  cursor: pointer;
+  transform: var(--lies) translate(-50%, -50%);
+}
+.land[data-on] .land-base {
+  cursor: inherit;
 }
 .land-name {
-  z-index: 3;
-  display: grid;
-  justify-items: center;
-  gap: 1px;
-  width: max-content;
-  max-width: 148px;
-  padding: 8px 10px;
+  z-index: 2;
+  display: block;
+  width: 300px;
+  padding: 0;
   border: 0;
-  border-radius: 16px;
-  background: radial-gradient(closest-side, var(--paper) 35%, transparent);
+  background: none;
   color: var(--ink);
   font: inherit;
-  text-align: center;
+  text-align: left;
   cursor: pointer;
-  transform: translate(-50%, -50%);
+  /* Printed large on its base while the base is far, and at a heading's size once inside. */
+  transform: var(--lies) scale(calc(1 + 0.54 * var(--afar)));
   animation: land-in var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) both;
-  animation-delay: calc(420ms + var(--l) * 90ms);
+  animation-delay: calc(520ms + var(--l) * 68ms);
   transition:
-    opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
-    scale var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+    --x var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
+    --y var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
+    --z var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
+    opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
 }
 .land-title {
-  font-size: 12.5px;
+  display: block;
+  font-size: 26px;
   font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  line-height: 1.12;
+  letter-spacing: -0.028em;
   text-wrap: balance;
 }
+/* How far it is, from afar: up close the same corner says what the goal is for. */
 .land-note {
+  z-index: 2;
+  width: 262px;
   color: var(--ink-2);
-  font-size: 11px;
-  line-height: 1.35;
+  font-size: 34px;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+  opacity: var(--afar);
+  pointer-events: none;
+  transform: var(--lies);
 }
 .land-note b {
   display: block;
   color: var(--you);
   font-weight: 600;
 }
-.land-name:hover {
-  scale: 1.05;
-}
-.land-name:active {
-  scale: 0.98;
+.land:not([data-on]) .land-name:hover .land-title,
+.land:not([data-on]) .land-base:hover + .land-name .land-title {
+  color: var(--sophia-ink);
 }
 .land[data-on] .land-name {
-  opacity: var(--afar);
+  color: var(--ink);
   pointer-events: none;
 }
 .land[data-aside] .land-name {
-  opacity: 0.6;
+  opacity: 0.45;
+}
+.land[data-aside] .land-note {
+  opacity: calc(0.45 * var(--afar));
 }
 .land-heart {
   z-index: 2;
   display: grid;
-  justify-items: center;
-  gap: 8px;
-  width: clamp(218px, calc(var(--k, 0.3) * 400px), 356px);
+  gap: 16px;
+  width: 262px;
   opacity: 0;
   pointer-events: none;
-  text-align: center;
-  transform: translate(-50%, -50%);
-  scale: 0.94;
-  transition: scale var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
+  transform: var(--lies);
 }
 .land-heart:focus {
   outline: none;
 }
 .land[data-on] .land-heart {
   opacity: calc((1 - var(--afar)) * var(--shown, 1));
-  scale: 1;
-}
-.land-heart h2 {
-  margin: 0;
-  font-size: 21px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
 }
 .land-heart p {
   margin: 0;
   color: var(--ink-2);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 13.5px;
+  line-height: 1.5;
   text-wrap: pretty;
 }
 .land-progress {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 .land-progress > span {
   display: block;
-  width: 88px;
+  width: 96px;
   height: 3px;
   overflow: hidden;
   border-radius: 3px;
@@ -280,143 +259,111 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--ink);
+  background: var(--sophia);
   transform-origin: 0 50%;
   transition: scale var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle);
 }
 .land-beyond {
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 /* ── Pieces ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* The words and the mark on top of a solid; the solid itself is the model's, and rises on the same curve. */
 .piece {
-  --face: var(--paper);
   z-index: 1;
   box-sizing: border-box;
   display: flex;
   overflow: hidden;
   padding: 0;
   border: 0;
-  background: var(--face);
-  box-shadow: var(--vn-shadow-map-rest);
+  background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  /* On a phone's whole map a piece is too small to tell: the names are what is read there. */
-  opacity: clamp(0.3, calc((var(--k, 0.3) - 0.14) * 12), 1);
-  transform: translate(-50%, -50%) scale(calc(var(--s) * var(--lift, 1)));
+  transform: var(--lies) translate(-50%, -50%);
   animation: piece-in var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) both;
-  animation-delay: calc(560ms + var(--l) * 90ms + var(--n) * 34ms);
+  animation-delay: calc(900ms + var(--l) * 68ms + var(--n) * 24ms);
   transition:
-    --lift var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
-    opacity var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
-    box-shadow var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
-    background-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
-}
-@property --lift {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 1;
+    --x var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
+    --y var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
+    --z var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle),
+    opacity var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
 }
 .piece[data-kind='task'] {
   align-items: center;
-  gap: 10px;
-  width: 184px;
-  height: 56px;
-  padding: 0 12px;
-  border-radius: 14px;
+  gap: 12px;
+  width: 204px;
+  height: 64px;
+  padding: 0 14px 0 15px;
+  border-radius: 13px;
 }
 .piece:is([data-kind='report'], [data-kind='making']) {
   flex-direction: column;
   justify-content: space-between;
-  width: 116px;
-  height: 138px;
-  padding: 12px 11px 10px;
-  border-radius: 9px;
+  width: 122px;
+  height: 146px;
+  padding: 14px 12px 12px;
+  border-radius: 8px;
 }
 .piece-words {
   display: grid;
   gap: 2px;
   min-width: 0;
-  /* Read once there is room to: from afar a sheet is only a sheet. */
-  opacity: clamp(0, calc((var(--k, 0.3) - 0.44) * 7), 1);
 }
-.piece-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+/* Read once there is room to: from afar a piece is its shape. */
+.piece-words,
+.piece > .piece-note,
+.piece-writing {
+  opacity: clamp(0, calc((var(--k, 0.3) - 0.5) * 6), 1);
 }
 .piece-title {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 500;
-  line-height: 1.25;
-  letter-spacing: -0.005em;
+  line-height: 1.27;
+  letter-spacing: -0.008em;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-}
-.piece[data-kind='task'] .piece-title {
   -webkit-line-clamp: 2;
 }
 .piece[data-kind='task']:not([data-standing='yours']) .piece-note {
   display: none;
 }
-.piece[data-kind='task'][data-standing='yours'] {
-  height: 70px;
-}
 .piece:not([data-kind='task']) .piece-title {
-  -webkit-line-clamp: 5;
+  -webkit-line-clamp: 6;
+  font-size: 13px;
   font-weight: 600;
 }
 .piece-note {
   color: var(--ink-2);
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.3;
   white-space: nowrap;
-}
-.piece[data-standing='yours'] {
-  box-shadow: var(--vn-shadow-map-yours);
 }
 .piece[data-standing='yours'] .piece-note {
   color: var(--you);
   font-weight: 600;
 }
-.piece[data-standing='done'][data-kind='task'] {
-  --face: color-mix(in srgb, var(--paper) 74%, transparent);
-}
-.piece[data-standing='done'][data-kind='task'] .piece-title,
-.piece[data-standing='stopped'] .piece-title {
+.piece:is([data-standing='planned'], [data-standing='stopped']) .piece-title {
   color: var(--ink-2);
-}
-.piece-dots {
-  display: flex;
-  gap: 3px;
-}
-.piece-dots i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--sophia) 62%, transparent);
 }
 .piece-mark {
   flex: none;
   box-sizing: border-box;
   display: block;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border: 1.5px solid color-mix(in srgb, var(--ink) 34%, transparent);
   border-radius: 50%;
 }
 .piece-mark[data-standing='done'] {
   border-color: transparent;
   background:
-    no-repeat center / 9px
+    no-repeat center / 10px
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.8 4.8l1.9 1.8 3.6-4'/%3E%3C/svg%3E"),
-    color-mix(in srgb, var(--ink) 46%, transparent);
+    var(--sophia);
 }
 .piece-mark[data-standing='moving'] {
   border-color: color-mix(in srgb, var(--sophia) 26%, transparent);
@@ -440,47 +387,33 @@
   border-color: transparent;
   background: linear-gradient(color-mix(in srgb, var(--ink) 46%, transparent) 0 0) no-repeat center / 9px 1.6px;
 }
-/* From afar the mark is what is left to read of a slip, so it is drawn larger. */
+/* From afar the mark is what is left to read of a piece, so it is drawn larger. */
 .piece .piece-mark {
-  scale: calc(1 + 0.7 * var(--afar));
-  translate: calc(5px * var(--afar)) 0;
+  scale: calc(1 + 0.75 * var(--afar));
+  translate: calc(6px * var(--afar)) 0;
 }
-.piece:hover {
-  --lift: 1.05;
-  box-shadow: var(--vn-shadow-map-lift);
-  z-index: 4;
-}
-.map[data-at='all'] .piece:hover {
-  --lift: 1.32;
-}
-.piece:active {
-  --lift: 0.97;
-}
+.piece:hover,
 .piece[data-chosen] {
-  --lift: 1.06;
-  --face: var(--vn-color-map-lit);
   z-index: 4;
-  box-shadow: var(--vn-shadow-map-chosen);
 }
 .land[data-aside] .piece {
   opacity: 0.4;
 }
-/* One piece looked at: the rest of its island steps back. */
+/* One piece looked at: the rest of its base steps back. */
 .map[data-at='piece'] .land[data-on] .piece:not([data-chosen], [data-read]) {
-  opacity: 0.34;
+  opacity: 0.62;
+}
+/* With pages around a sheet, what they are over is not to be read. */
+.map[data-at='piece'] .land[data-on] .piece[data-low]:not([data-chosen], [data-read]) {
+  opacity: 0.1;
 }
 .map[data-at='piece'] .land-heart {
-  --shown: 0.2;
-}
-
-/* A sheet in the making: its lines come and go while she writes nothing yet, and it turns solid as the report lands. */
-.piece[data-kind='making'] {
-  --face: color-mix(in srgb, var(--paper) 46%, transparent);
-  box-shadow: var(--vn-shadow-map-making);
+  --shown: 0.6;
 }
 .piece[data-kind='making'] .piece-title {
   color: var(--sophia-ink);
 }
+/* A sheet in the making: its lines come and go while she writes nothing yet. */
 .piece-writing {
   display: grid;
   gap: 6px;
@@ -488,7 +421,7 @@
 .piece-writing i {
   height: 3px;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--sophia) 26%, transparent);
+  background: color-mix(in srgb, var(--sophia) 34%, transparent);
   transform-origin: 0 50%;
   animation: map-write var(--vn-motion-duration-orb-work) var(--vn-motion-easing-orb-breathe) infinite alternate;
 }
@@ -500,51 +433,63 @@
   animation-delay: 600ms;
 }
 
+/* ── The plan ───────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* Where the model can't be drawn: the same places and the same colours, seen from straight above. */
+.map[data-flat] .land-base {
+  background: var(--vn-color-map-base);
+  box-shadow: var(--vn-shadow-map-plan);
+}
+.map[data-flat] .piece {
+  background: var(--vn-color-map-built);
+  box-shadow: var(--vn-shadow-map-plan-piece);
+}
+.map[data-flat] .piece:is([data-standing='moving'], [data-kind='making']) {
+  background: var(--vn-color-map-making);
+}
+.map[data-flat] .piece[data-standing='waiting'] {
+  background: var(--vn-color-map-waiting);
+}
+.map[data-flat] .piece[data-standing='yours'] {
+  background: var(--vn-color-map-yours);
+}
+.map[data-flat] .piece[data-standing='stopped'] {
+  background: var(--vn-color-map-stopped);
+}
+.map[data-flat] .piece[data-standing='planned'] {
+  border: 1.5px dashed color-mix(in srgb, var(--sophia) 46%, transparent);
+  background: none;
+  box-shadow: none;
+}
+
 /* ── Looking for something ──────────────────────────────────────────────────────────────────────────────────────── */
 .map[data-finding] :is(.piece, .land-name)[data-found='false'] {
-  opacity: 0.2;
+  opacity: 0.24;
+}
+.map[data-finding] .land-note {
+  opacity: calc(0.24 * var(--afar));
 }
 .map[data-finding] .piece[data-found='true'] {
-  opacity: 1;
-  --lift: 1.18;
-  --face: var(--vn-color-map-lit);
   z-index: 4;
-  box-shadow: var(--vn-shadow-map-found);
+  opacity: 1;
 }
 .map[data-finding] .land-name[data-found='true'] {
   opacity: 1;
-  text-decoration: underline 1.5px;
-  text-underline-offset: 3px;
+  color: var(--sophia-ink);
 }
 
 /* ── Sophia at work ─────────────────────────────────────────────────────────────────────────────────────────────── */
 .map[data-working] .piece:not([data-kind='making'], [data-read]) {
-  opacity: 0.38;
+  opacity: 0.45;
 }
 .map[data-working] .land:not([data-on]) .land-name {
-  opacity: 0.55;
+  opacity: 0.6;
 }
 .map[data-working] .land-heart {
-  --shown: 0.12;
+  --shown: 0.3;
 }
 .map .lands .piece[data-read] {
-  opacity: 1;
   z-index: 4;
-  --lift: 1.08;
-  box-shadow: var(--vn-shadow-map-reading);
-}
-.map-thread {
-  z-index: 0;
-  width: calc(var(--far) * var(--k, 0.3) * 1px);
-  height: 0;
-  border-top: 1.5px solid color-mix(in srgb, var(--sophia) 40%, transparent);
-  transform-origin: 0 50%;
-  transform: rotate(var(--turn));
-  pointer-events: none;
-  /* A thread leaves from the sheet's edge, not from over its words. */
-  -webkit-mask-image: linear-gradient(90deg, transparent calc(66px * var(--s)), var(--ink) calc(74px * var(--s)));
-  mask-image: linear-gradient(90deg, transparent calc(66px * var(--s)), var(--ink) calc(74px * var(--s)));
-  animation: map-draw var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) both;
+  opacity: 1;
 }
 .around {
   z-index: 5;
@@ -659,42 +604,6 @@ a.around-face:hover {
 .around[data-gathering] .around-page:not([data-cited='true']) .around-thread {
   opacity: 0;
 }
-.map-light {
-  z-index: 6;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-  transition:
-    --x var(--vn-motion-duration-map-drift) var(--vn-motion-easing-settle),
-    --y var(--vn-motion-duration-map-drift) var(--vn-motion-easing-settle),
-    --dx var(--vn-motion-duration-map-drift) var(--vn-motion-easing-settle),
-    --dy var(--vn-motion-duration-map-drift) var(--vn-motion-easing-settle);
-}
-.map-light i {
-  position: absolute;
-  width: 26px;
-  height: 26px;
-  margin: -13px;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 38% 34%,
-    var(--vn-color-orb-glint) 0 8%,
-    var(--vn-color-orb-cloud) 34%,
-    var(--vn-color-orb-cloud-deep) 74%,
-    var(--vn-color-orb-cloud-darkest)
-  );
-  box-shadow: var(--vn-shadow-map-light);
-  /* Beside what she reads, not over its words. */
-  transform: translate(
-      calc(var(--dx) * var(--reach, 1) * var(--p) * 1px),
-      calc(var(--dy) * var(--reach, 1) * var(--p) * 1px)
-    )
-    translate(calc(-74px * var(--p)), calc(-20px * var(--p)));
-  animation: map-breathe var(--vn-motion-duration-orb-work) var(--vn-motion-easing-orb-breathe) infinite alternate;
-}
-.map-light:not([data-reading]) i {
-  transform: translate(0, calc(-69px * var(--s) - 24px));
-}
 .map-says {
   z-index: 6;
   width: 0;
@@ -703,10 +612,13 @@ a.around-face:hover {
 }
 .map-says span {
   position: absolute;
-  top: calc(69px * var(--s) + 16px);
+  top: calc(73px * var(--k, 1) + 14px);
+  overflow: hidden;
   width: max-content;
-  max-width: 300px;
-  padding: 4px 11px;
+  max-width: 340px;
+  padding: 4px 13px 5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   border-radius: 999px;
   background: color-mix(in srgb, var(--paper) 82%, transparent);
   color: var(--sophia-ink);
@@ -725,16 +637,17 @@ a.around-face:hover {
   max-width: 230px;
   padding: 7px 12px 8px;
   border-radius: 11px;
-  background: var(--ink);
-  color: color-mix(in srgb, var(--water) 72%, transparent);
+  background: var(--paper);
+  box-shadow: var(--vn-shadow-map-menu);
+  color: var(--ink-2);
   font-size: 11.5px;
   line-height: 1.35;
   pointer-events: none;
-  transform: translate(-50%, calc(-100% - 38px * (var(--s) + 0.5)));
+  transform: translate(-50%, calc(-100% - 78px * var(--k, 0.3) - 6px));
   animation: map-words var(--vn-motion-duration-press) var(--vn-motion-easing-settle) both;
 }
 .map-tip b {
-  color: var(--water);
+  color: var(--ink);
   font-size: 12.5px;
   font-weight: 500;
 }
@@ -1152,9 +1065,7 @@ a.around-face:hover {
   inset: 0;
   overflow-y: auto;
   padding: calc(var(--topbar) + 64px) 24px 110px;
-  background: color-mix(in srgb, var(--water) 86%, transparent);
-  -webkit-backdrop-filter: blur(var(--vn-blur-map-menu));
-  backdrop-filter: blur(var(--vn-blur-map-menu));
+  background: var(--water);
   touch-action: auto;
   cursor: default;
   animation: map-words var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) both;
@@ -1235,8 +1146,11 @@ a.around-face:hover {
 
 /* ── A phone ────────────────────────────────────────────────────────────────────────────────────────────────────── */
 @media (max-width: 720px) {
-  :is(.around-page, .map-light) {
+  .around-page {
     --reach: 0.56;
+  }
+  .map-says span {
+    max-width: 216px;
   }
   .around-face {
     width: 112px;
@@ -1290,13 +1204,11 @@ a.around-face:hover {
 @keyframes land-in {
   from {
     opacity: 0;
-    scale: 0.9;
   }
 }
 @keyframes piece-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -30%) scale(calc(var(--s) * 0.7));
   }
 }
 @keyframes around-in {
@@ -1349,14 +1261,6 @@ a.around-face:hover {
 @keyframes map-write {
   from {
     scale: 0.4 1;
-  }
-}
-@keyframes map-breathe {
-  from {
-    scale: 0.9;
-  }
-  to {
-    scale: 1.08;
   }
 }
 @keyframes side-in {

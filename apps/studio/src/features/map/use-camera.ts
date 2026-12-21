@@ -1,8 +1,9 @@
-// Moves the map's camera and writes it to the stage as three numbers (`--cx`, `--cy`, `--k`) that everything on it is
-// placed by, so a move redraws the page without React. A press flies there; the wheel, a drag or two fingers move it by
+// Moves the map's camera and writes it to the stage as a few numbers (where its origin is, how close, and how the ground
+// lies) that everything on it is placed by, so a move redraws the page without React; the drawing under it (scene/) is told in
+// the same breath, so the two never part. A press flies there; the wheel, a drag or two fingers move it by
 // hand, and where that leaves it is told once it rests. With reduced motion every move is where it ends.
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react'
-import { held, onTheWay, origin, panBy, zoomAt, type Camera, type View } from './camera.ts'
+import { held, onTheWay, origin, panBy, planeOf, zoomAt, type Camera, type View } from './camera.ts'
 import type { Box, Point } from './map-layout.ts'
 
 const FLIGHT = 1050
@@ -22,6 +23,8 @@ interface Bounds {
   /** The map's own edge, and the furthest it is looked at from. */
   box: Box
   least: number
+  /** Told of every look, to draw it. */
+  seen: (c: Camera, view: View) => void
 }
 
 const write = (stage: HTMLElement, c: Camera, view: View) => {
@@ -29,6 +32,13 @@ const write = (stage: HTMLElement, c: Camera, view: View) => {
   stage.style.setProperty('--cx', o.x.toFixed(2))
   stage.style.setProperty('--cy', o.y.toFixed(2))
   stage.style.setProperty('--k', c.k.toFixed(4))
+  const p = planeOf(c.k, view)
+  stage.style.setProperty('--ax', p.a.toFixed(5))
+  stage.style.setProperty('--ay', p.b.toFixed(5))
+  stage.style.setProperty('--bx', p.c.toFixed(5))
+  stage.style.setProperty('--by', p.d.toFixed(5))
+  stage.style.setProperty('--up', p.lift.toFixed(5))
+  stage.style.setProperty('--tilt', p.tilt.toFixed(4))
 }
 
 /** The flight itself: one at a time, each from wherever the last one had got to. */
@@ -39,6 +49,7 @@ function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bound
     (c: Camera) => {
       at.current = c
       if (stage.current) write(stage.current, c, bounds.current.view)
+      bounds.current.seen(c, bounds.current.view)
     },
     [stage, bounds],
   )
@@ -115,7 +126,10 @@ function dragging(stage: HTMLElement, hand: Hand) {
     const box = stage.getBoundingClientRect()
     const by = fingers.length > 1 ? spread(fingers) / Math.max(1, spread(before)) : 1
     const at = { x: b.x - box.left, y: b.y - box.top }
-    hand.move((c, bounds) => zoomAt(panBy(c, { x: b.x - a.x, y: b.y - a.y }), bounds.view, at, by, bounds.least))
+    hand.move((c, bounds) => {
+      const dragged = panBy(c, bounds.view, { x: b.x - a.x, y: b.y - a.y })
+      return zoomAt(dragged, bounds.view, at, by, bounds.least)
+    })
   }
   const up = (e: PointerEvent) => {
     const wasDown = fingers.some((f) => f.id === e.pointerId)

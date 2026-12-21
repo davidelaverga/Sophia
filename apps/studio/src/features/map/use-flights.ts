@@ -2,8 +2,8 @@
 // with Sophia to what she is reading. A move by hand is left where it is, and beside a piece it keeps the camera.
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { aimAt, inShot, viewOf } from './aim.ts'
-import { landInSight, type Camera } from './camera.ts'
-import type { Found } from './find.ts'
+import { landInSight, type Camera, type View } from './camera.ts'
+import { MOST_FOUND, type Found } from './find.ts'
 import { boxAround, type Box, type Chart, type Spot } from './map-layout.ts'
 import { useCamera } from './use-camera.ts'
 import type { At } from './use-chart.ts'
@@ -45,6 +45,10 @@ export interface Flight {
   work: Work
   found: readonly Found[] | null
   go: (to: Where, how?: 'press' | 'hand') => void
+  /** The model can't be drawn here, so the map is its flat plan. */
+  flat: boolean
+  /** Told of every look, to draw it. */
+  seen: (c: Camera, view: View) => void
 }
 
 /** The whole map moved by hand, and the way back to seeing all of it. */
@@ -53,10 +57,36 @@ export interface Strayed {
   whole: () => void
 }
 
-/** Flies to where the person is, whenever that changes, or what is with it does; a move by hand is left where it is. */
-export function useFlights({ stage, chart, spots, where, at, work, found, go }: Flight): Strayed {
+/** What of the stage is free to look through, with a panel beside it or the field's list over it. */
+function useView(
+  stage: RefObject<HTMLElement | null>,
+  { panel, list }: { panel: boolean; list: number },
+  flat: boolean,
+) {
   const size = useSize(stage)
-  const view = useMemo(() => viewOf(size ?? { w: 1200, h: 800 }, at.spot !== null), [size, at.spot])
+  // One line for each thing found, and one to ask Sophia instead.
+  const lines = list > 0 ? Math.min(list, MOST_FOUND) + 1 : 0
+  const view = useMemo(
+    () => ({ ...viewOf(size ?? { w: 1200, h: 800 }, { panel, list: lines }), flat }),
+    [size, panel, lines, flat],
+  )
+  return { size, view }
+}
+
+/** Seen whole, it stays whole: a goal that joins, or work that is read in after it, is brought into sight. */
+function useStayWhole({ box: { left, top, right, bottom } }: Chart, seenWhole: () => boolean, show: () => void) {
+  const latest = useRef(() => {})
+  useEffect(() => {
+    latest.current = () => {
+      if (seenWhole()) show()
+    }
+  })
+  useEffect(() => latest.current(), [left, top, right, bottom])
+}
+
+/** Flies to where the person is, whenever that changes, or what is with it does; a move by hand is left where it is. */
+export function useFlights({ stage, chart, spots, where, at, work, found, go, flat, seen }: Flight): Strayed {
+  const { size, view } = useView(stage, { panel: at.spot !== null, list: found?.length ?? 0 }, flat)
   const all = useMemo(() => aimAt({ land: null, spot: null, with: [], found: null }, chart, view), [chart, view])
   const byHand = useRef<string | null>(null)
   // Where the person took the camera in their own hand beside a piece: it is theirs until they go somewhere else.
@@ -75,17 +105,17 @@ export function useFlights({ stage, chart, spots, where, at, work, found, go }: 
     byHand.current = placeKey(next)
     go(next, 'hand')
   }
-  const camera = useCamera(stage, { view, box: chart.box, least: all.k * 0.8 }, onRest)
+  const camera = useCamera(stage, { view, box: chart.box, least: all.k * 0.8, seen }, onRest)
   const shot = inShot(work)
   const own = shot.keys.filter((k) => k !== at.spot?.piece.key)
   const lookingFor = found && found.length > 0 ? found.map((f) => f.key).join(',') : ''
-  const heading = `${placeKey(where)}|${work.phase}|${own.join(',')}|${lookingFor}|${String(size?.w)}x${String(size?.h)}`
+  const heading = `${placeKey(where)}|${work.phase}|${own.join(',')}|${lookingFor}|${String(size?.w)}x${String(size?.h)}|${String(flat)}`
   const target = useRef<Camera>(all)
   const opened = useRef(false)
   useEffect(() => {
-    const beside = own.flatMap((k) => spots.get(k) ?? [])
+    const others = own.flatMap((k) => spots.get(k) ?? [])
     const boxes = found && found.length > 0 ? boxesOf(found, chart, spots) : null
-    target.current = aimAt({ ...at, with: beside, must: shot.must, found: boxes }, chart, view)
+    target.current = aimAt({ ...at, with: others, must: shot.must, found: boxes }, chart, view)
   })
   useEffect(() => {
     if (!size) return undefined
@@ -98,7 +128,7 @@ export function useFlights({ stage, chart, spots, where, at, work, found, go }: 
     setStrayed(false)
     if (!opened.current) {
       opened.current = true
-      camera.to({ ...target.current, k: target.current.k * 0.86 }, 0)
+      camera.to({ ...target.current, k: target.current.k * 0.8 }, 0)
       camera.to(target.current, OPENING)
       return undefined
     }
@@ -106,6 +136,11 @@ export function useFlights({ stage, chart, spots, where, at, work, found, go }: 
     return () => clearTimeout(timer)
     // The heading names every reason to fly; the target is read as it is when it does.
   }, [heading, camera]) // oxlint-disable-line react-hooks/exhaustive-deps
+  useStayWhole(
+    chart,
+    () => opened.current && where.at === 'all' && !strayed && !lookingFor,
+    () => camera.to(target.current),
+  )
   const whole = () => {
     setStrayed(false)
     camera.to(all)

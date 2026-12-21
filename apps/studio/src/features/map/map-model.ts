@@ -1,6 +1,6 @@
-// What the project's map holds (docs/plans/project-map.md): each goal an island, and on it its tasks and the reports its
+// What the project's map holds (docs/plans/project-map.md): each goal a base, and on it its tasks and the reports its
 // work made, by relations the records carry (a task's goal, a report's task), never by likeness. A report no goal's work
-// made stands on an island of its own. Pure: the snapshot and the board as served, read into pieces.
+// made stands on a base of its own. Pure: the snapshot and the board as served, read into pieces.
 import type { ArtifactVersion, Goal, NativeTask, Snapshot } from '@sophia/contracts'
 import type { BoardDecision, GoalView, ItemView, Lifecycle } from '../work/planning/board-view.ts'
 import { goalReports } from '../work/goal-reports.ts'
@@ -197,7 +197,7 @@ function islandOf(
   }
 }
 
-/** The project as islands: its goals in the order the project lists them, then the reports outside them. */
+/** The project's bases: its goals in the order the project lists them, then the reports outside them. */
 export function islandsOf(
   snapshot: Snapshot,
   board: readonly GoalView[],
@@ -223,13 +223,14 @@ export const piecesOf = (island: Island): readonly Piece[] => [...island.tasks, 
 
 const count = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`
 
-/** An island's second line: «5 of 8 done · 3 reports»; nothing is said for what it has none of. */
+/** How far a goal's work is. */
+export const doneOf = ({ done, total }: { done: number; total: number }): string =>
+  `${String(done)} of ${String(total)} done`
+
+/** A base's second line: «5 of 8 done · 3 reports»; nothing is said for what it has none of. */
 export function islandNote(island: Island): string {
   const reports = island.results.filter((r) => r.kind === 'report').length
-  return [
-    island.total > 0 ? `${String(island.done)} of ${String(island.total)} done` : null,
-    reports > 0 ? count(reports, 'report', 'reports') : null,
-  ]
+  return [island.total > 0 ? doneOf(island) : null, reports > 0 ? count(reports, 'report', 'reports') : null]
     .filter(Boolean)
     .join(' · ')
 }

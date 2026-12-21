@@ -3,9 +3,7 @@
 import { useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { Icon } from '@sophia/ui'
 import type { ApiError } from '../../api/client.ts'
-import { asks, type Found } from './find.ts'
-
-const MOST_FOUND = 5
+import { MOST_FOUND, asks, type Found } from './find.ts'
 
 export type AskState =
   | { status: 'idle' | 'sending' | 'done' }

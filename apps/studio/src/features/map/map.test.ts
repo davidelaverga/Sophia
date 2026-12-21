@@ -1,5 +1,5 @@
 // The map's pure parts (docs/plans/project-map.md): what is an island and what stands on it, places that never move,
-// closed coasts, where the camera goes, what the field finds, and what stands around a report while it is made.
+// what is built of it and what is asked of it, where the camera goes, what the field finds, and what stands around a report while it is made.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ArtifactVersion, Goal, NativeTask, ReportSource, Snapshot } from '@sophia/contracts'
@@ -7,11 +7,29 @@ import type { ResearchStep } from '../../api/research-steps.ts'
 import type { GoalView } from '../work/planning/board-view.ts'
 import { aimAt, inShot, viewOf } from './aim.ts'
 import { citedSources, lightAt, MOST, openedPages, ownRead, workingWords } from './around.ts'
-import { fit, landInSight, nextThatWay, onTheWay, origin, READABLE, zoomAt } from './camera.ts'
+import {
+  fit,
+  landInSight,
+  nextThatWay,
+  onStage,
+  onTheWay,
+  panBy,
+  planeOf,
+  READABLE,
+  tiltOf,
+  WHOLE,
+  zoomAt,
+  type Camera,
+  type View,
+} from './camera.ts'
 import { asks, find, telling } from './find.ts'
-import { chartOf, HEART, spotAt, type Box, type Chart } from './map-layout.ts'
+import { cells, chartOf, NAME, PLOT, spotAt, type Box, type Chart } from './map-layout.ts'
 import { islandNote, islandsOf, LOOSE, yoursOn, type Island, type ReportPiece, type TaskPiece } from './map-model.ts'
-import { HEIGHTS, reliefOf, seedOf } from './relief.ts'
+import { overOf, underPages } from './scene/asked.ts'
+import { colourOf } from './scene/palette.ts'
+import { AT, KINDS, solidsOf, STUFFS, TOP, topOf, type Now, type Palette, type Solid } from './scene/solids.ts'
+import { headFor, moving, settle, still, valueAt } from './scene/tween.ts'
+import { newest } from './use-ask.ts'
 import { hashOf, whereIn } from './use-where.ts'
 
 // ── What is given ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -210,25 +228,42 @@ const boxOf = (s: { x: number; y: number; w: number; h: number }): Box => ({
 const touch = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
 describe('where things stand', () => {
-  it('keeps every piece clear of the others and of the goal’s name, on a full island', () => {
+  it('keeps every piece clear of the others and of the goal’s name, on a full base', () => {
     const [land] = chartOf([island('a', 16, 12)]).lands
     assert.ok(land)
-    const boxes = [boxOf({ ...HEART, x: land.x, y: land.y }), ...land.spots.map(boxOf)]
+    const name = { left: land.name.x, top: land.name.y, right: land.name.x + NAME.w, bottom: land.name.y + NAME.h }
+    const boxes = [name, ...land.spots.map(boxOf)]
     assert.equal(boxes.length, 29)
+    for (const b of boxes)
+      assert.ok(
+        b.left > land.box.left && b.right < land.box.right && b.top > land.box.top && b.bottom < land.box.bottom,
+      )
     const touching = boxes.flatMap((a, i) =>
       boxes.slice(i + 1).flatMap((b, j) => (touch(a, b) ? [[i, i + 1 + j]] : [])),
     )
     assert.deepEqual(touching, [])
   })
 
-  it('moves nothing when a piece joins, on its island or on the others', () => {
-    const before = places(chartOf([island('a', 3, 1), island('b', 4, 3), island('c', 1, 0)]))
-    const after = places(chartOf([island('a', 4, 2), island('b', 4, 3), island('c', 2, 0)]))
+  it('moves nothing when a piece joins where there is room, on its base or on the others', () => {
+    const before = places(chartOf([island('a', 2, 1), island('b', 4, 3), island('c', 1, 0)]))
+    const after = places(chartOf([island('a', 3, 2), island('b', 4, 3), island('c', 2, 0)]))
     for (const [key, at] of before) assert.equal(after.get(key), at, key)
     assert.equal(after.size, before.size + 3)
   })
 
-  it('leaves water between any two islands, however many there are', () => {
+  it('moves only what is under it, and straight down, when a base needs another row', () => {
+    const [before, after] = [3, 4].map((n) => chartOf([island('a', n, 1), island('b', 1, 0), island('c', 1, 0)]).lands)
+    assert.deepEqual(
+      before?.map((l, i) => [(after?.[i]?.x ?? 0) - l.x, Math.sign((after?.[i]?.box.top ?? 0) - l.box.top)]),
+      [
+        [0, 0],
+        [0, 1],
+        [0, 0],
+      ],
+    )
+  })
+
+  it('leaves a street between any two bases, however many there are', () => {
     const { lands } = chartOf(Array.from({ length: 24 }, (_, i) => island(String(i), (i * 5) % 13, (i * 3) % 8)))
     assert.equal(lands.length, 24)
     const met = lands.flatMap((a, i) => lands.slice(i + 1).filter((b) => touch(a.box, b.box)))
@@ -240,47 +275,205 @@ describe('where things stand', () => {
     assert.equal(land?.spots.length, 28)
     assert.equal(land.beyond, 5)
   })
+
+  it('keeps each goal in the cell it took as others join, and the whole near the window’s shape', () => {
+    for (let n = 1; n < 30; n += 1) assert.deepEqual(cells(n + 1).slice(0, n), cells(n))
+    assert.equal(new Set(cells(30).map((c) => `${c.col},${c.row}`)).size, 30)
+    const { box } = chartOf(Array.from({ length: 30 }, (_, i) => island(String(i), 4, 3)))
+    const shape = (box.right - box.left) / (box.bottom - box.top)
+    assert.ok(shape > 0.8 && shape < 2.6, String(shape))
+  })
 })
 
-// ── The ground ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── What is built ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const box: Box = { left: -300, top: -200, right: 300, bottom: 200 }
-const rise = { x: 0, y: 0, rx: 220, ry: 140, up: 1 }
-const area = (path: string) => {
-  const points = [...path.matchAll(/Q(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const)
-  return Math.abs(
-    points.reduce((n, [x, y], i) => {
-      const [nx, ny] = points[(i + 1) % points.length] ?? [0, 0]
-      return n + x * ny - nx * y
-    }, 0) / 2,
-  )
+const NOTHING: Now = {
+  land: null,
+  chosen: null,
+  pointed: null,
+  found: null,
+  read: new Set(),
+  making: null,
+  low: new Set(),
 }
+/** Each colour told apart by its first number, the top and its side alike. */
+const PALETTE: Palette = {
+  stuffs: Object.fromEntries(
+    STUFFS.map((s, i) => [s, { top: [i, 0, 0], side: [i, 1, 0] }]),
+  ) as unknown as Palette['stuffs'],
+  sophia: [0.4, 0.3, 0.8],
+  you: [0.9, 0.6, 0.3],
+  shade: [0, 0, 0],
+}
+const built = (chart: Chart, now: Partial<Now> = {}) =>
+  new Map(solidsOf(chart, { ...NOTHING, ...now }, PALETTE).map((s) => [s.id, s]))
+const read = (s: Solid | undefined, what: keyof typeof AT) => s?.to[AT[what]] ?? Number.NaN
+const withTasks = (...tasks: TaskPiece[]) => ({ ...island('a', 0, 0), tasks, total: tasks.length })
 
-describe('the coast', () => {
-  it('is closed at every height, and each height stands inside the one under it', () => {
-    const relief = reliefOf([rise], box, 3)
-    const areas = (Object.keys(HEIGHTS) as (keyof typeof HEIGHTS)[])
-      .filter((h) => h !== 'high')
-      .map((h) => {
-        assert.equal(relief[h].split('M').length, relief[h].split('Z').length, h)
-        return area(relief[h])
-      })
-    assert.ok((areas.at(-1) ?? 0) > 1000)
+describe('what is built', () => {
+  it('raises work as it gets done: only drawn before it starts, half its height under way, whole when done', () => {
+    const chart = chartOf([
+      withTasks(piece('no'), piece('now', { standing: 'moving' }), piece('yes', { standing: 'done' })),
+    ])
+    const on = built(chart)
+    const [no, now, yes] = ['no', 'now', 'yes'].map((id) => on.get(`task:${id}`))
+    assert.deepEqual([no?.outline, now?.outline, yes?.outline], [true, false, false])
+    assert.equal(read(no, 'tall'), 0)
+    assert.ok(read(now, 'tall') > 0 && read(now, 'tall') < read(yes, 'tall'))
+  })
+
+  it('lights in the warm colour only what waits on this person', () => {
+    const chart = chartOf([
+      withTasks(
+        piece('mine', { standing: 'yours' }),
+        piece('now', { standing: 'moving' }),
+        piece('yes', { standing: 'done' }),
+      ),
+    ])
+    const on = built(chart)
     assert.deepEqual(
-      areas,
-      areas.toSorted((a, b) => b - a),
+      [...on.values()].filter((s) => s.warm).map((s) => s.id),
+      ['task:mine'],
     )
+    assert.equal(read(on.get('task:mine'), 'seam'), PALETTE.you[0])
+    assert.ok(read(on.get('task:now'), 'glow') > 0 && read(on.get('task:yes'), 'glow') === 0)
   })
 
-  it('grows when something joins, and is the same for the same pieces', () => {
-    const more = [rise, { ...rise, x: 260, y: 60 }]
-    assert.ok(area(reliefOf(more, box, 3).shore) > area(reliefOf([rise], box, 3).shore) * 1.2)
-    assert.equal(reliefOf(more, box, 3).shore, reliefOf(more, box, 3).shore)
-    assert.equal(seedOf('goal-1'), seedOf('goal-1'))
+  it('draws along a base how much of its goal is done, and nothing on one with no work', () => {
+    const chart = chartOf([{ ...island('a', 4, 0), done: 3 }, island('b', 0, 2)])
+    const on = built(chart)
+    assert.equal(read(on.get('base:a'), 'glow'), 0.75)
+    assert.equal(read(on.get('base:b'), 'glow'), 0)
   })
 
-  it('has no ground where nothing has come up', () => {
-    assert.equal(reliefOf([{ ...rise, up: 0 }], box, 3).shore, '')
+  it('makes a report as thick as what it rests on, up to a stack that still stands on its base', () => {
+    const cited = (n: number) => {
+      const on = built(chartOf([{ ...island('a', 0, 0), results: [{ ...sheet('1'), cited: n }] }]))
+      return read(on.get('report:1'), 'tall')
+    }
+    assert.ok(cited(0) > 0 && cited(4) > cited(1))
+    assert.equal(cited(40), cited(10))
+  })
+
+  it('grows a report in the making by each page she opens, and keeps its solid once it is out', () => {
+    const base = { goals: [goal('g1', 'One')] }
+    const during = snapshot({ ...base, work: [work('t1', 'g1', 'r1', 'running')] })
+    const after = snapshot({ ...base, work: [work('t1', 'g1', 'r1', 'succeeded')], artifacts: [report('r1', 't1')] })
+    const at = (s: Snapshot) => chartOf(islandsOf(s, [], 'me', NOW))
+    const tall = (opened: number) =>
+      read(built(at(during), { making: { key: 'report:r1', opened } }).get('made:t1'), 'tall')
+    assert.ok(tall(3) > tall(0))
+    assert.ok(built(at(after)).get('made:t1'), 'the same solid, so it settles instead of being swapped')
+  })
+
+  it('raises what is asked for and lets the rest step back; what is read or chosen never does', () => {
+    const chart = chartOf([island('a', 3, 1), island('b', 1, 1)])
+    const found = built(chart, { found: new Set(['task:a-1']) })
+    assert.ok(read(found.get('task:a-1'), 'z') > read(found.get('task:a-0'), 'z'))
+    assert.deepEqual([read(found.get('task:a-1'), 'dim'), read(found.get('task:a-0'), 'dim') > 0], [0, true])
+    const inside = built(chart, { land: 'a', chosen: 'task:a-0', read: new Set(['report:b-0']) })
+    assert.equal(read(inside.get('task:a-0'), 'dim'), 0)
+    assert.equal(read(inside.get('report:b-0'), 'dim'), 0)
+    assert.ok(read(inside.get('task:b-0'), 'dim') > 0 && read(inside.get('base:b'), 'dim') > 0)
+    assert.equal(read(inside.get('base:a'), 'dim'), 0)
+  })
+
+  it('lays a piece’s words on its top, however high that is', () => {
+    const [land] = chartOf([withTasks(piece('yes', { standing: 'done' }))]).lands
+    const spot = land?.spots[0]
+    assert.ok(land && spot)
+    for (const now of [NOTHING, { ...NOTHING, chosen: 'task:yes' }, { ...NOTHING, low: new Set(['task:yes']) }]) {
+      const solid: Solid | undefined = solidsOf(chartOf([withTasks(spot.piece as TaskPiece)]), now, PALETTE).find(
+        (s) => s.id === 'task:yes',
+      )
+      assert.equal(topOf(spot.piece, now), read(solid, 'z') + read(solid, 'tall'))
+    }
+    assert.ok(topOf(spot.piece, { ...NOTHING, low: new Set(['task:yes']) }) > TOP)
+    assert.ok(topOf(spot.piece, { ...NOTHING, low: new Set(['task:yes']) }) < topOf(spot.piece, NOTHING))
+  })
+
+  it('draws where a first goal will stand while there is none, and builds nothing', () => {
+    const empty = chartOf([])
+    const plot = solidsOf(empty, NOTHING, PALETTE)
+    assert.deepEqual(empty.box, PLOT.box)
+    assert.equal(plot.length, PLOT.places.length + 1)
+    assert.ok(plot.every((s) => s.outline && s.kind !== KINDS.base && read(s, 'tall') === 0))
+  })
+})
+
+describe('what moves on it', () => {
+  it('goes from wherever it had got to, and is still once there', () => {
+    const first = headFor(still([0]), [10], 1000, 400)
+    const half = valueAt(first, 1200)[0] ?? 0
+    assert.ok(half > 0 && half < 10)
+    const second = headFor(first, [-10], 1200, 400)
+    assert.equal(valueAt(second, 1200)[0], half, 'no jump where it turns back')
+    assert.deepEqual(valueAt(second, 1600), [-10])
+    assert.deepEqual([moving(second, 1599), moving(second, 1600)], [true, false])
+  })
+
+  it('is not begun again by being asked for the same', () => {
+    const g = headFor(still([0]), [10], 1000, 400)
+    assert.equal(headFor(g, [10], 1300, 400), g)
+  })
+
+  it('settles as the page does: quick to leave, slow to arrive', () => {
+    assert.deepEqual([settle(0), settle(1), settle(2)], [0, 1, 1])
+    assert.ok(settle(0.25) > 0.5 && settle(0.5) > settle(0.25) && settle(0.9) < 1)
+  })
+})
+
+describe('Sophia on the model', () => {
+  const chart = chartOf([island('a', 0, 2), island('b', 0, 1)])
+  const spots = new Map(chart.lands.flatMap((l) => l.spots.map((s) => [s.piece.key, s] as const)))
+  const on = spots.get('report:a-0') ?? null
+  const far = spots.get('report:b-0')
+  const page = { id: 'p1', x: 120, y: -40 } as unknown as Parameters<typeof overOf>[0]['pages'][number]
+  const at = (over: Partial<Parameters<typeof overOf>[0]>, reach = 1) =>
+    overOf({ sheet: on, pages: [page], own: new Set(), light: null, ...over }, spots, NOTHING, reach)
+
+  it('joins the sheet to each record of the project it rests on, and to nothing that isn’t on the map', () => {
+    const { arcs } = at({ own: new Set(['report:b-0', 'report:gone', 'report:a-0']) })
+    assert.deepEqual(
+      arcs.map((a) => a.id),
+      ['report:b-0>'],
+    )
+    assert.ok(far && on && far.y !== on.y)
+    assert.deepEqual([arcs[0]?.from.y, arcs[0]?.to.y], [far.y - far.h / 2 + 5, on.y - on.h / 2 + 5])
+  })
+
+  it('takes her light to what she reads: over the record, or beside the page', () => {
+    const record = at({ light: { on: 'piece', key: 'report:b-0' } }).light
+    assert.ok(record && far && record.y === far.y - far.h / 2 && record.dx === 0)
+    const [near, phone] = [
+      at({ light: { on: 'page', id: 'p1' } }).light,
+      at({ light: { on: 'page', id: 'p1' } }, 0.5).light,
+    ]
+    assert.equal(near?.x, on?.x)
+    assert.equal((near?.dx ?? 0) - (phone?.dx ?? 0), 60, 'a phone keeps the pages closer')
+  })
+
+  it('clears what her pages are over, and nothing else: not the work beside it, nor a record she rests on', () => {
+    const [land] = chartOf([island('a', 4, 3)]).lands
+    const last = land?.spots.at(-1)
+    assert.ok(land && last)
+    assert.deepEqual(underPages(last, land.spots, new Set()), ['report:a-0', 'report:a-1'])
+    assert.deepEqual(underPages(last, land.spots, new Set(['report:a-1'])), ['report:a-0'])
+  })
+
+  it('has no light, and nothing flowing, once she is done', () => {
+    assert.deepEqual([at({}).light, at({}).busy], [null, false])
+    assert.equal(at({ light: { on: 'sheet' } }).busy, true)
+  })
+})
+
+describe('the model’s colours', () => {
+  it('takes them as the sheet writes them, and nothing it could get wrong', () => {
+    assert.deepEqual(colourOf(' #ff0000 '), [1, 0, 0])
+    assert.deepEqual(colourOf('#0f0'), [0, 1, 0])
+    assert.equal(colourOf(''), null)
+    assert.equal(colourOf('rgb(1 2 3)'), null)
+    assert.equal(colourOf('#12345'), null)
   })
 })
 
@@ -302,34 +495,70 @@ describe('a report that was being made', () => {
     assert.equal(spotAt(chart, 'report:r1')?.piece.key, 'report:r1')
     assert.equal(spotAt(chart, 'making:t2'), null)
   })
+
+  it('knows the research begun since a question went from the ones already under way, and takes the last begun', () => {
+    const at = (id: string, minute: string) => ({
+      ...work(id, 'g1', null, 'running' as const),
+      createdAt: `2026-12-01T09:${minute}:00.000Z`,
+    })
+    const under = [at('t1', '50'), at('t3', '20'), at('t2', '10')]
+    const chart = chartOf(islandsOf(snapshot({ goals: [goal('g1', 'One')], work: under }), [], 'me', NOW))
+    const spots = chart.lands.flatMap((l) => l.spots)
+    assert.equal(newest(new Set(['t1']), spots)?.task.id, 't3')
+    assert.equal(newest(new Set(['t1', 't2', 't3']), spots), undefined)
+  })
 })
 
 // ── The camera ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const VIEW = { w: 1440, h: 800, clear: { left: 28, top: 116, right: 28, bottom: 104 } }
-const seen = (c: { x: number; y: number; k: number }, p: { x: number; y: number }, view = VIEW) => {
-  const o = origin(c, view)
-  return { x: o.x + p.x * c.k, y: o.y + p.y * c.k }
-}
+const VIEW: View = { w: 1440, h: 800, clear: { left: 28, top: 116, right: 28, bottom: 104 } }
+/** Whether a point on the stage is in the part of it nothing covers. */
+const free = (p: { x: number; y: number }, { w, h, clear }: View) =>
+  p.x >= clear.left - 1 && p.x <= w - clear.right + 1 && p.y >= clear.top - 1 && p.y <= h - clear.bottom + 1
+const cornersOf = (b: Box) => [b.left, b.right].flatMap((x) => [b.top, b.bottom].map((y) => ({ x, y })))
 
 describe('the camera', () => {
-  it('shows a whole box in the part nothing covers', () => {
-    const wide: Box = { left: -2000, top: -600, right: 2400, bottom: 900 }
-    const c = fit(wide, VIEW)
-    const a = seen(c, { x: wide.left, y: wide.top })
-    const b = seen(c, { x: wide.right, y: wide.bottom })
-    assert.ok(a.x >= 27.9 && a.y >= 115.9 && b.x <= VIEW.w - 27.9 && b.y <= VIEW.h - 103.9)
+  it('sees the model from its corner while it is whole, and faces it once it can be read', () => {
+    assert.deepEqual([tiltOf(0.1, VIEW), tiltOf(WHOLE, VIEW), tiltOf(READABLE, VIEW), tiltOf(1.7, VIEW)], [1, 1, 0, 0])
+    const up = planeOf(1, VIEW)
+    assert.deepEqual([up.a, up.d], [1, 1])
+    assert.ok(Math.abs(up.b) + Math.abs(up.c) < 1e-9, 'its words are level')
+    const [high, low] = [planeOf(WHOLE, VIEW), planeOf(READABLE, VIEW)]
+    assert.ok(high.b < 0 && high.c > 0 && high.d < 1, 'its rows rise to the right, away from the reader')
+    assert.ok(high.lift > low.lift && low.lift > 0, 'an edge still shows up close')
+    assert.equal(tiltOf(0.1, { ...VIEW, flat: true }), 0)
+  })
+
+  it('shows a whole box in the part nothing covers, at every angle', () => {
+    const narrow: View = { ...VIEW, w: 420 }
+    for (const view of [VIEW, narrow])
+      for (const size of [400, 900, 1300, 1900, 4400]) {
+        const box: Box = { left: -size / 2, top: -size / 4, right: size / 2, bottom: size / 4 }
+        const c = fit(box, view)
+        const inside = cornersOf(box).every((p) => free(onStage(c, view, p), view))
+        assert.ok(inside, `${String(size)} in ${String(view.w)}`)
+      }
   })
 
   it('zooms around the pointer: what is under it stays there', () => {
-    const c = { x: 300, y: -80, k: 0.5 }
-    const at = { x: 1000, y: 250 }
-    const under = (cam: typeof c) => {
-      const o = origin(cam, VIEW)
-      return [(at.x - o.x) / cam.k, (at.y - o.y) / cam.k].map((n) => Math.round(n * 1000))
+    // Going in turns the ground as well as bringing it nearer, so a point of it is followed through both.
+    const c: Camera = { x: 300, y: -80, k: 0.4 }
+    const point = { x: 520, y: 130 }
+    const at = onStage(c, VIEW, point)
+    for (const by of [0.8, 1.2, 1.5, 2.5]) {
+      const p = onStage(zoomAt(c, VIEW, at, by, 0.1), VIEW, point)
+      assert.ok(Math.hypot(p.x - at.x, p.y - at.y) < 1e-6, String(by))
     }
-    assert.deepEqual(under(zoomAt(c, VIEW, at, 1.4, 0.1)), under(c))
     assert.equal(zoomAt(c, VIEW, at, 0.01, 0.2).k, 0.2)
+  })
+
+  it('moves under the hand by as much as the hand does, whatever the angle', () => {
+    for (const k of [0.2, 0.55, 1.1]) {
+      const c = { x: 10, y: 20, k }
+      const before = onStage(c, VIEW, { x: 0, y: 0 })
+      const after = onStage(panBy(c, VIEW, { x: 60, y: -35 }), VIEW, { x: 0, y: 0 })
+      assert.ok(Math.hypot(after.x - before.x - 60, after.y - before.y + 35) < 1e-6, String(k))
+    }
   })
 
   it('flies from one look to another and ends exactly there', () => {
@@ -341,7 +570,7 @@ describe('the camera', () => {
     assert.ok(steps.every((s, i) => i === 0 || (s.k > (steps[i - 1]?.k ?? 0) && s.x > (steps[i - 1]?.x ?? 0))))
   })
 
-  it('takes a move by hand for being on an island only from where it can be read', () => {
+  it('takes a move by hand for being on a goal only from where it can be read', () => {
     const chart = chartOf([island('a', 3, 1), island('b', 3, 1)])
     const [a, b] = chart.lands
     assert.ok(a && b)
@@ -370,14 +599,14 @@ describe('what the camera shows by itself', () => {
   const far = at('report:h-1')
   const near = at('report:a-1')
   assert.ok(from && far && near)
-  const view = viewOf({ w: 1440, h: 800 }, true)
+  const view = viewOf({ w: 1440, h: 800 }, { panel: true })
 
   it('keeps clear of the panel, beside it on a desk and under it on a phone', () => {
     const c = aimAt({ land: null, spot: from, with: [], found: null }, chart, view)
-    assert.ok(seen(c, from, view).x < 1440 - 428)
-    const phone = viewOf({ w: 390, h: 700 }, true)
+    assert.ok(free(onStage(c, view, from), view))
+    const phone = viewOf({ w: 390, h: 700 }, { panel: true })
     const p = aimAt({ land: null, spot: from, with: [], found: null }, chart, phone)
-    assert.ok(seen(p, from, phone).y < 700 * 0.45)
+    assert.ok(onStage(p, phone, from).y < 700 * 0.45)
   })
 
   it('goes as far as it must to follow her, and stays near for a finished report', () => {
@@ -385,24 +614,53 @@ describe('what the camera shows by itself', () => {
     const finished = aimAt({ land: null, spot: from, with: [far], found: null }, chart, view)
     const alone = aimAt({ land: null, spot: from, with: [], found: null }, chart, view)
     assert.ok(must.k < READABLE)
-    for (const s of [from, far]) {
-      const p = seen(must, s, view)
-      assert.ok(p.x > 28 && p.x < 1440 - 428 && p.y > 116 && p.y < 800 - 104)
-    }
+    assert.ok(tiltOf(must.k, view) > 0.8, 'from the corner, never half turned')
+    for (const s of [from, far]) assert.ok(free(onStage(must, view, s), view))
     assert.deepEqual(finished, alone)
     assert.ok(aimAt({ land: null, spot: from, with: [near], found: null }, chart, view).k >= READABLE)
+  })
+
+  it('never stops half turned on its way to follow her', () => {
+    for (const other of spots) {
+      const c = aimAt({ land: null, spot: from, with: [other], must: true, found: null }, chart, view)
+      assert.ok(c.k >= READABLE || tiltOf(c.k, view) > 0.8, `${other.piece.key} ${String(c.k)}`)
+    }
   })
 
   it('shows all of a wide map on a desk, and on a phone only what leaves its names apart', () => {
     const whole = { land: null, spot: null, with: [], found: null }
     const wide = chartOf(Array.from({ length: 40 }, (_, i) => island(String(i), 4, 3)))
-    const desk = viewOf({ w: 1440, h: 800 }, false)
+    const desk = viewOf({ w: 1440, h: 800 }, { panel: false })
     const all = aimAt(whole, wide, desk)
-    for (const l of wide.lands) {
-      const p = seen(all, l, desk)
-      assert.ok(p.x > 0 && p.x < 1440 && p.y > 0 && p.y < 800, l.island.id)
-    }
-    assert.equal(aimAt(whole, wide, viewOf({ w: 390, h: 700 }, false)).k, 0.17)
+    for (const l of wide.lands) assert.ok(free(onStage(all, desk, l), desk), l.island.id)
+    const phone = viewOf({ w: 390, h: 700 }, { panel: false })
+    const small = aimAt(whole, wide, phone)
+    assert.equal(small.k, 0.27)
+    assert.ok(onStage(small, phone, wide.lands[0]?.name ?? { x: 0, y: 0 }).x > 0, 'it opens where the names begin')
+  })
+
+  it('keeps a goal in sight whole beside a piece of it, so going to the next one moves nothing', () => {
+    const [land] = chart.lands
+    assert.ok(land)
+    const wide = viewOf({ w: 1600, h: 900 }, { panel: true })
+    const looks = land.spots.map((spot) => aimAt({ land, spot, with: [], found: null }, chart, wide))
+    const [first] = looks
+    assert.ok(first && first.k >= READABLE)
+    const tasks = looks.slice(0, land.island.tasks.length)
+    for (const c of tasks) assert.deepEqual(c, first)
+    for (const p of cornersOf(land.box)) assert.ok(free(onStage(first, wide, p), wide))
+  })
+
+  it('shows what was found from the corner, over the list of it', () => {
+    const [land] = chart.lands
+    assert.ok(land)
+    const open = viewOf({ w: 1440, h: 800 }, { panel: false, list: 5 })
+    assert.ok(open.clear.bottom > viewOf({ w: 1440, h: 800 }, { panel: false }).clear.bottom + 200)
+    const c = aimAt({ land: null, spot: null, with: [], found: [land.box] }, chart, open)
+    assert.ok(tiltOf(c.k, open) > 0.8)
+    assert.ok(free(onStage(c, open, land), open))
+    const over = aimAt({ land: null, spot: null, with: [], found: chart.lands.map((l) => l.box) }, chart, open)
+    assert.equal(over.k, 0.3, 'never so far that it can’t be made out')
   })
 
   it('keeps in the shot the record she is reading now, and all of them only as the report comes out', () => {

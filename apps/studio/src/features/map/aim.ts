@@ -1,8 +1,8 @@
 // What the camera should show for where a person is (docs/plans/project-map.md): all of the map, one goal, one piece with
 // what surrounds it, or everything the field's words find. Pure.
 import type { LightAt } from './around.ts'
-import { fit, READABLE, type Camera, type View } from './camera.ts'
-import { boxAround, union, type Box, type Chart, type Land, type Spot } from './map-layout.ts'
+import { fit, onStage, panBy, READABLE, WHOLE, type Camera, type View } from './camera.ts'
+import { boxAround, NAME, union, type Box, type Chart, type Land, type Spot } from './map-layout.ts'
 
 const PHONE = 720
 
@@ -27,27 +27,72 @@ const grown = (b: Box, by: number): Box => ({
   bottom: b.bottom + by,
 })
 
-const leastFor = (view: View) => (view.w < PHONE ? READABLE + 0.08 : READABLE + 0.06)
+/** A goal is always near enough to be read: what of a long one doesn't fit is a drag away. */
+const leastFor = (view: View) => (view.w < PHONE ? 0.78 : 0.84)
 
-/** From afar on a phone the goals' names still stand apart: what doesn't fit is a drag away. */
-const leastAll = (view: View) => (view.w < PHONE ? 0.17 : 0.05)
+/** From afar on a phone the goals' names can still be read: what doesn't fit is a drag away. */
+const leastAll = (view: View) => (view.w < PHONE ? 0.27 : 0.05)
+
+/** As near as the whole model is still seen from its corner. */
+const ALOFT = 0.5
+
+/** What was found can always be made out, even when it is all over the project. */
+const leastFound = 0.3
+
+/** A phone holds a goal's name and its work across; what came of it is beside them. */
+const acrossPhone = (land: Land): Box => ({
+  ...land.box,
+  right: Math.min(land.box.right, land.name.x + NAME.w + (land.name.x - land.box.left)),
+})
 
 export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
-  if (seen.found && seen.found.length > 0) return fit(grown(union(seen.found), 60), view, { most: 0.9 })
+  // What the words find stands up out of the model, so it is seen from the corner, over the list of it.
+  if (seen.found && seen.found.length > 0)
+    return fit(grown(union(seen.found), 60), view, { least: leastFound, most: ALOFT })
   if (seen.spot) return onPiece(seen.spot, seen, view)
-  if (seen.land) return fit(grown(seen.land.box, 26), view, { least: leastFor(view), most: 1.08 })
-  return fit(grown(chart.box, 70), view, { least: leastAll(view), most: 0.8 })
+  if (seen.land) return onLand(seen.land, view)
+  return onAll(chart, view)
+}
+
+/** All of it. Where it is wider than the window its left edge is what shows, for that is where names begin. */
+function onAll(chart: Chart, view: View): Camera {
+  const box = grown(chart.box, 36)
+  const c = fit(box, view, { least: leastAll(view), most: WHOLE })
+  const cut = view.clear.left - onStage(c, view, { x: box.left, y: box.top }).x
+  return cut > 0 ? panBy(c, view, { x: cut, y: 0 }) : c
+}
+
+/** One goal: all of it, or as much as can be read, from its name down. */
+function onLand(land: Land, view: View): Camera {
+  const box = grown(view.w < PHONE ? acrossPhone(land) : land.box, view.w < PHONE ? 0 : 22)
+  const c = fit(box, view, { least: leastFor(view), most: 1.12 })
+  const seen = (view.h - view.clear.top - view.clear.bottom) / c.k
+  return { ...c, y: Math.min(c.y, box.top + seen / 2) }
 }
 
 /** The room a sheet keeps when it is shown with others from further: itself and the line under it. */
 const SHEET_ROOM = { w: 280, h: 330 }
 
-function onPiece(spot: Spot, { with: others, must }: Seen, view: View): Camera {
+/**
+ * A piece with its own base, whole, when both can still be read: going from one piece to the next then moves nothing.
+ * On a long base, or on a phone, the piece alone.
+ */
+function near(spot: Spot, land: Land | null, view: View): Camera {
   const size = spot.piece.kind === 'task' ? { w: 420, h: 260 } : view.w < PHONE ? { w: 330, h: 300 } : AROUND
-  const near = fit(boxAround([{ ...spot, ...size }]), view, { most: 1.16 })
-  if (others.length === 0) return near
-  const together = fit(grown(boxAround([{ ...spot, ...SHEET_ROOM }, ...others]), 20), view)
-  return must || together.k >= READABLE ? together : near
+  const alone = boxAround([{ ...spot, ...size }])
+  const around = spot.piece.kind === 'task' ? boxAround([spot]) : alone
+  const whole = land && fit(grown(union([land.box, around]), 14), view, { most: 1.12 })
+  return whole && whole.k >= leastFor(view) ? whole : fit(alone, view, { most: 1.16 })
+}
+
+function onPiece(spot: Spot, { land, with: others, must }: Seen, view: View): Camera {
+  const close = near(spot, land, view)
+  if (others.length === 0) return close
+  const both = grown(boxAround([{ ...spot, ...SHEET_ROOM }, ...others]), 20)
+  const together = fit(both, view)
+  if (together.k >= READABLE) return together
+  // Too far apart to be read together: from the corner then, with her light crossing the model, never half turned.
+  return must ? fit(both, view, { most: ALOFT }) : close
 }
 
 /**
@@ -59,8 +104,15 @@ export function inShot(work: { phase: string; light: LightAt | null; own: Readon
   return { keys: [...work.own], must: work.phase === 'gathering' }
 }
 
-/** What of the stage nothing covers: the bar and the path over it, the field under it, the panel beside or below it. */
-export function viewOf(size: { w: number; h: number }, panel: boolean): View {
-  if (size.w < PHONE) return { ...size, clear: { left: 10, top: 112, right: 10, bottom: panel ? size.h * 0.56 : 148 } }
-  return { ...size, clear: { left: 28, top: 116, right: panel ? 428 : 28, bottom: 104 } }
+/** One line of the field's list. */
+const ROW = 47
+
+/** What of the stage lies free of the rest: the bar and the path over it, the field and its list, the open panel. */
+export function viewOf(size: { w: number; h: number }, over: { panel: boolean; list?: number }): View {
+  const list = over.list ? over.list * ROW + 16 : 0
+  if (size.w < PHONE) {
+    const bottom = over.panel ? size.h * 0.56 : 148
+    return { ...size, clear: { left: 10, top: 112, right: 10, bottom: Math.max(bottom, list && 148 + list) } }
+  }
+  return { ...size, clear: { left: 28, top: 116, right: over.panel ? 428 : 28, bottom: 104 + list } }
 }

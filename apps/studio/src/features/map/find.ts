@@ -4,6 +4,9 @@
 import { hasAll } from '../search/word-match.ts'
 import { piecesOf, type Island, type Piece } from './map-model.ts'
 
+/** The most the field's list shows, so that it never covers the map it is about. */
+export const MOST_FOUND = 5
+
 export interface Found {
   key: string
   island: Island

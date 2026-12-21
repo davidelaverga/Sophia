@@ -1,7 +1,8 @@
-// Where everything on the map stands (docs/plans/project-map.md). Places are fixed: a goal's name at its island's heart,
-// its work to the left of it and what came of the work to the right, each in the next free place of its side, so a new
-// piece joins at the edge and moves none. Islands are set down in the project's order, each in the nearest open water to
-// the first. The same project always draws the same map, for everyone in it. Pure; one unit is a pixel at zoom 1.
+// Where everything on the project's model stands (docs/plans/project-map.md). Each goal is a base: its name along the
+// top, its work in two columns under it and what came of the work beside them, each piece in the next free place of its
+// grid, so a new one joins at the end and moves none. Bases stand on a lattice that grows by the row or the column that
+// keeps it nearest to the window's shape. The same project always draws the same model, for everyone in it. Pure; one
+// unit is a pixel at zoom 1.
 import type { Island, Piece } from './map-model.ts'
 
 export interface Point {
@@ -16,49 +17,34 @@ export interface Box {
   bottom: number
 }
 
-/** The heart: room for the goal's name, its outcome and how far it is. */
-export const HEART = { w: 372, h: 156 }
-export const TASK = { w: 184, h: 56 }
-export const SHEET = { w: 116, h: 138 }
+interface Grid {
+  w: number
+  h: number
+  gap: number
+  cols: number
+  rows: number
+}
 
-/** The work's places, nearest the heart first. */
-const WORK: readonly Point[] = [
-  { x: -361, y: -52 },
-  { x: -379, y: 34 },
-  { x: -352, y: 122 },
-  { x: -186, y: -152 },
-  { x: -121, y: 158 },
-  { x: -444, y: -140 },
-  { x: -600, y: -84 },
-  { x: -614, y: 4 },
-  { x: -589, y: 94 },
-  { x: -444, y: 212 },
-  { x: -197, y: 246 },
-  { x: -320, y: -236 },
-  { x: -65, y: -238 },
-  { x: -679, y: -176 },
-  { x: -553, y: -266 },
-  { x: -685, y: 186 },
-]
+export const TASK: Grid = { w: 204, h: 64, gap: 14, cols: 2, rows: 8 }
+export const SHEET: Grid = { w: 122, h: 146, gap: 18, cols: 3, rows: 4 }
+/** The reports no goal's work made have no work beside them: they take the whole base. */
+const LOOSE_SHEET: Grid = { ...SHEET, cols: 5, rows: 4 }
 
-/** What came of it. */
-const RESULTS: readonly Point[] = [
-  { x: 318, y: -38 },
-  { x: 479, y: 24 },
-  { x: 323, y: 124 },
-  { x: 103, y: 180 },
-  { x: 475, y: -146 },
-  { x: 121, y: -178 },
-  { x: 641, y: -62 },
-  { x: 638, y: 112 },
-  { x: 482, y: 198 },
-  { x: 267, y: 300 },
-  { x: 99, y: 352 },
-  { x: 636, y: -230 },
-]
+const across = (g: Grid, cols = g.cols) => cols * (g.w + g.gap) - g.gap
+const down = (g: Grid, rows: number) => rows * (g.h + g.gap) - g.gap
 
-/** The open water kept between two coasts. */
-const WATER = 250
+/** The base's own margins: around it, over the first row for the goal's name, and between its two grids. */
+const PAD = 32
+const HEAD = 172
+const GUTTER = 42
+/** A goal's name and its work are this wide: what came of it is beside them. */
+export const NAME = { w: across(TASK), h: HEAD - PAD }
+
+const RESULTS = PAD + across(TASK) + GUTTER
+const NARROW = RESULTS + across(SHEET, 2) + PAD
+const WIDE = RESULTS + across(SHEET) + PAD
+/** The street between two bases. */
+const STREET = 92
 
 export interface Spot {
   piece: Piece
@@ -70,12 +56,15 @@ export interface Spot {
 
 export interface Land {
   island: Island
-  /** The heart's place on the map. */
+  /** The middle of its base. */
   x: number
   y: number
+  /** Where its name begins, and what it is for: the corners of their text. */
+  name: Point
+  aim: Point & { w: number }
   /** Its pieces, each at its place on the map. */
   spots: readonly Spot[]
-  /** Pieces that found no place: they are in the list, and the island says how many. */
+  /** Pieces that found no place: they are in the list, and the base says how many. */
   beyond: number
   box: Box
 }
@@ -85,8 +74,6 @@ export interface Chart {
   box: Box
 }
 
-const sizeOf = (piece: Piece) => (piece.kind === 'task' ? TASK : SHEET)
-
 const reach = (points: readonly { x: number; y: number; w: number; h: number }[]): Box => ({
   left: Math.min(...points.map((p) => p.x - p.w / 2)),
   top: Math.min(...points.map((p) => p.y - p.h / 2)),
@@ -94,72 +81,92 @@ const reach = (points: readonly { x: number; y: number; w: number; h: number }[]
   bottom: Math.max(...points.map((p) => p.y + p.h / 2)),
 })
 
-/** The pieces of one side at its places, around the heart. */
-const seat = (pieces: readonly Piece[], places: readonly Point[]): Spot[] =>
-  places.flatMap((at, i) => {
+export type Place = Omit<Spot, 'piece'>
+
+/** The first places of a grid, row by row from its corner. */
+function places(n: number, grid: Grid, corner: Point): Place[] {
+  return Array.from({ length: Math.min(n, grid.cols * grid.rows) }, (_, i) => ({
+    x: corner.x + (i % grid.cols) * (grid.w + grid.gap) + grid.w / 2,
+    y: corner.y + Math.floor(i / grid.cols) * (grid.h + grid.gap) + grid.h / 2,
+    w: grid.w,
+    h: grid.h,
+  }))
+}
+
+const seat = (pieces: readonly Piece[], grid: Grid, corner: Point): Spot[] =>
+  places(pieces.length, grid, corner).flatMap((at, i) => {
     const piece = pieces[i]
-    return piece ? [{ piece, ...at, ...sizeOf(piece) }] : []
+    return piece ? [{ piece, ...at }] : []
   })
 
-/** The places of the `n` pieces of a side and of a few more, by threes. */
-const upTo = (n: number, places: readonly Point[], size: { w: number; h: number }) =>
-  n === 0 ? [] : places.slice(0, Math.ceil((n + 1) / 3) * 3).map((p) => ({ ...p, ...size }))
+const rowsOf = (n: number, grid: Grid) => Math.min(grid.rows, Math.ceil(n / grid.cols))
+const sheetsOf = (island: Island) => (island.goal ? SHEET : LOOSE_SHEET)
 
-/**
- * What an island keeps clear: its own reach, with room for the next piece of each side, so one more task or report
- * seldom changes where its neighbours stand.
- */
-function kept(island: Island): Box {
-  return reach([
-    { x: 0, y: 0, ...HEART },
-    ...upTo(island.tasks.length, WORK, TASK),
-    ...upTo(island.results.length, RESULTS, SHEET),
-  ])
-}
+/** How tall a base is with this many pieces; never shorter than one row of reports. */
+const tall = (tasks: number, results: number, sheets: Grid) =>
+  HEAD + Math.max(down(SHEET, 1), down(TASK, rowsOf(tasks, TASK)), down(sheets, rowsOf(results, sheets))) + PAD
 
-const shift = (box: Box, by: Point): Box => ({
-  left: box.left + by.x,
-  top: box.top + by.y,
-  right: box.right + by.x,
-  bottom: box.bottom + by.y,
-})
+/** What a base keeps clear under it: itself with one more of each, so one that joins seldom moves its neighbours. */
+const kept = (island: Island) => tall(island.tasks.length + 1, island.results.length + 1, sheetsOf(island))
 
-const apart = (a: Box, b: Box) =>
-  a.right + WATER <= b.left || b.right + WATER <= a.left || a.bottom + WATER <= b.top || b.bottom + WATER <= a.top
-
-const TURN = Math.PI * (3 - Math.sqrt(5))
-
-/** The nearest place to the first island where this one touches no other: a spiral, wider than tall as a screen is. */
-function openWater(box: Box, taken: readonly Box[]): Point {
-  for (let i = 0; i < 6_000; i += 1) {
-    const r = 34 * Math.sqrt(i)
-    const at = { x: Math.round(r * Math.cos(i * TURN) * 1.5), y: Math.round(r * Math.sin(i * TURN)) }
-    if (taken.every((t) => apart(shift(box, at), t))) return at
-  }
-  return { x: 0, y: Math.max(...taken.map((t) => t.bottom)) + WATER - box.top }
-}
-
-function landOf(island: Island, at: Point): Land {
-  const seated = [...seat(island.tasks, WORK), ...seat(island.results, RESULTS)]
-  const spots = seated.map((s) => ({ ...s, x: s.x + at.x, y: s.y + at.y }))
+function landOf(island: Island, { x, y }: Point): Land {
+  const sheets = sheetsOf(island)
+  const work = seat(island.tasks, TASK, { x: x + PAD, y: y + HEAD })
+  const made = seat(island.results, sheets, { x: x + (island.goal ? RESULTS : PAD), y: y + HEAD })
+  const w = island.goal && island.results.length > 2 ? WIDE : NARROW
+  const h = tall(island.tasks.length, island.results.length, sheets)
   return {
     island,
-    ...at,
-    spots,
-    beyond: island.tasks.length + island.results.length - seated.length,
-    box: reach([{ ...at, ...HEART }, ...spots]),
+    x: x + w / 2,
+    y: y + h / 2,
+    name: { x: x + PAD, y: y + PAD },
+    aim: { x: x + RESULTS, y: y + PAD, w: w - RESULTS - PAD },
+    spots: [...work, ...made],
+    beyond: island.tasks.length + island.results.length - work.length - made.length,
+    box: { left: x, top: y, right: x + w, bottom: y + h },
   }
+}
+
+/** A usual base with its street, and how wide for its height a lattice of them fills a window seen from its corner. */
+const CELL = { w: WIDE + STREET, h: 470 }
+const SHAPE = 1.45
+
+/** How far a lattice is from that shape, either way. */
+const off = (cols: number, rows: number) => Math.abs(Math.log((cols * CELL.w) / (rows * CELL.h) / SHAPE))
+
+/** The lattice's cells in the order they are taken, the same however many follow: each goal keeps the one it took. */
+export function cells(n: number): { col: number; row: number }[] {
+  const taken = [{ col: 0, row: 0 }]
+  let [cols, rows] = [1, 1]
+  while (taken.length < n) {
+    const wider = off(cols + 1, rows) < off(cols, rows + 1)
+    if (wider) for (let row = 0; row < rows; row += 1) taken.push({ col: cols, row })
+    else for (let col = 0; col < cols; col += 1) taken.push({ col, row: rows })
+    if (wider) cols += 1
+    else rows += 1
+  }
+  return taken.slice(0, n)
 }
 
 export function chartOf(islands: readonly Island[]): Chart {
-  const taken: Box[] = []
-  const lands = islands.map((island) => {
-    const box = kept(island)
-    const at = openWater(box, taken)
-    taken.push(shift(box, at))
-    return landOf(island, at)
+  const at = cells(islands.length)
+  const deep: number[] = []
+  islands.forEach((island, i) => {
+    const row = at[i]?.row ?? 0
+    deep[row] = Math.max(deep[row] ?? 0, kept(island))
   })
-  return { lands, box: lands.length > 0 ? union(lands.map((l) => l.box)) : { left: 0, top: 0, right: 0, bottom: 0 } }
+  const topOf = (row: number) => deep.slice(0, row).reduce((sum, h) => sum + h + STREET, 0)
+  const lands = islands.map((island, i) => {
+    const { col, row } = at[i] ?? { col: 0, row: 0 }
+    return landOf(island, { x: col * (WIDE + STREET), y: topOf(row) })
+  })
+  return { lands, box: lands.length > 0 ? union(lands.map((l) => l.box)) : PLOT.box }
+}
+
+/** Where the first goal will stand, and the places its work will take: all there is of a project with none. */
+export const PLOT = {
+  box: { left: 0, top: 0, right: NARROW, bottom: tall(4, 2, SHEET) },
+  places: [...places(4, TASK, { x: PAD, y: HEAD }), ...places(2, SHEET, { x: RESULTS, y: HEAD })],
 }
 
 export const union = (boxes: readonly Box[]): Box => ({

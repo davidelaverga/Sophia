@@ -114,14 +114,16 @@ const SCENES: readonly Scene[] = [
     fx: 'map',
     path: `/p/${PROJECT}/map`,
     press: 'Go into a goal, open a report, come out with Esc. Scroll to go closer, drag to move.',
-    watch: 'Each goal is an island, as big as what it holds. What waits on you is the only warm thing on it.',
+    watch:
+      'Each goal is built as it gets done: solid is done, violet is under way, an outline is still to do, amber waits on you.',
   },
   {
     title: 'A question, asked on the map',
     fx: 'map',
     path: `/p/${PROJECT}/map`,
     press: 'Type “Why did two teams leave in week three?” below, press Enter, and watch for half a minute.',
-    watch: 'She reads your own reports where they stand, then pages. What she cites stays; the island grows.',
+    watch:
+      'She goes to your own reports where they stand, then to pages. What she cites stays, joined to what she made.',
   },
 ]
 

@@ -37,12 +37,12 @@ export function MapSide(props: SideProps) {
   const { piece, island, onClose, task } = props
   const head = useRef<HTMLHeadingElement>(null)
   const working = piece.kind === 'making' || task !== undefined
-  // What was opened takes the focus, so a screen reader and the keyboard go on from it; so does the report that takes
-  // the place of the work it came from, when the focus was on what left.
+  // What was opened takes the focus, so a screen reader and the keyboard go on from it; so does what
+  // takes the place of what they were on: a report where its research was, a decision once it is answered.
   useEffect(() => head.current?.focus({ preventScroll: true }), [piece.key])
   useEffect(() => {
     if (document.activeElement === document.body) head.current?.focus({ preventScroll: true })
-  }, [working])
+  }, [working, piece.standing])
   return (
     <aside className="map-side" data-own data-kind={piece.kind} aria-labelledby="map-side-title">
       <header>

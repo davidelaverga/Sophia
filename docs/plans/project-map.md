@@ -1,6 +1,6 @@
 # The project as a map
 
-> 2026-12-21 · Luis · prototype · "Sigue mejorando y llevando más a ese UI de Truffle, que sea así bien clean y dinámico… sea ambicioso, no te limites por reglas del repo"
+> 2026-12-21 · Luis · prototype · "Sigue mejorando y llevando más a ese UI de Truffle, que sea así bien clean y dinámico… sea ambicioso, no te limites por reglas del repo" · Then: "que se vea más estético, más premium, menos como una mancha"
 
 ## The gap
 
@@ -10,9 +10,22 @@ A project is five lists: goals, tasks, reports, sources, updates. Nothing shows 
 
 Under the map flag (`VITE_SOPHIA_MAP=1`, off everywhere but the pilot's fixture page) a project has one more view, **Map**. The other views are as they were.
 
-**An island is a goal.** Its coast is drawn by what stands on it: its work on one side, what came of it on the other. A goal with more in it is bigger land. Reports with no goal stand on an island of their own.
+**The project is a model of itself, and it gets built.** A goal is a base; its work stands on one side, what came of it on the other. How far a thing is, is how solid it is:
 
-**A piece never moves.** Each takes its place from its order and its goal, so a new one takes the next place and the others stay. The land grows under it.
+| On the model | Says |
+|---|---|
+| a solid white block | done |
+| a low violet one | under way |
+| a dashed outline on the ground | still to do |
+| a raised amber one, with its light | waits on you |
+| a sheet, thicker the more it cites | a report |
+| the violet line along the base's front edge | how much of the goal is done |
+
+Reports with no goal stand on a base of their own.
+
+**From far it is seen from a corner; near, it turns to face the reader.** How far it leans depends only on how close one is, so words always end up straight before they have to be read.
+
+**A piece never moves.** Each takes its place from its order and its goal, so a new one takes the next place and the others stay. The base grows under it.
 
 **Warm is only what waits on you.** One button goes from one to the next, and a decision is answered beside the map, where it stays with its result.
 
@@ -28,15 +41,21 @@ Under the map flag (`VITE_SOPHIA_MAP=1`, off everywhere but the pilot's fixture 
 
 **Her research happens on the map** (it needs the live steps of `research-live-sources.md`):
 
-1. A sheet appears where the report will stand.
-2. The project's own reports she reads light up where they are, and a thread runs from each to the sheet.
-3. Each page she opens takes a place around the sheet; one that didn't open says so.
+1. The daylight goes down, and a sheet appears where the report will stand. She is the light on the model.
+2. The project's own reports she reads rise where they are as she gets to them, and a thread runs from each to the sheet.
+3. Each page she opens takes a place around the sheet, and what is under it makes room; one that didn't open says so. The sheet gets a page thicker.
 4. While she writes, the camera steps back to show what she used.
-5. The sheet becomes the report, in place. What it cites stays; the rest leaves. The panel turns into the report.
+5. Daylight comes back and the sheet becomes the report, in place. What it cites stays; the rest leaves. The panel turns into the report.
 
-**A question that doesn't go** keeps its words in the field and says why, with "Try again". After no reply the same key goes again, so it is never asked twice.
+**A question that doesn't go** keeps its words in the field and says why, with "Try again". After no reply the same key goes again, so it is never asked twice; and if the project's records come to show her on that same question, the map goes to it instead of saying it isn't known.
 
-**No invented progress.** Every piece, thread and page is a record. Pages have no place on the map of their own: they stand around the report they belong to.
+**No invented progress.** Every piece, thread and page is a record, and so is every height. Pages have no place on the map of their own: they stand around the report they belong to.
+
+## How it is drawn
+
+- The solids are one canvas (WebGL2, `src/features/map/scene/`, our own code, no library). Words and presses are the page's own elements over it, placed by the same numbers, so they are read, focused and pressed as anything else is.
+- It draws only while something moves or Sophia is at work: at rest, no draw call in 2.5 s. Its resolution is capped at twice the screen's.
+- Where the canvas can't be had, or the system takes it back three times, the map is the same as a flat plan.
 
 ## What it touches of what was decided
 
@@ -49,8 +68,8 @@ Requests 12 and 13 in `docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md`. With
 
 ## Copy
 
-Open, for Luis: "Find, or ask Sophia", "Ask Sophia about …", "Go to it", "2 wait on you", "Next one for you", "See the whole map", "As a list", "As a map", "Outside any goal", "Waits on you", "Answers", "Rests on 5 sources", "From the project", "Sophia is researching", "Nothing was asked.", "Sophia didn't answer, so it isn't known whether she took it.", "The tasks couldn't be read, so they're not on the map.", "Goals, and what Sophia makes for them, will be drawn here."
+Approved by Luis, 2026-12-21: "Find, or ask Sophia", "Ask Sophia about …", "Go to it", "2 wait on you", "Next one for you", "See the whole map", "As a list", "As a map", "Outside any goal", "Waits on you", "Answers", "Rests on 5 sources", "From the project", "Sophia is researching", "Nothing was asked.", "Sophia didn't answer, so it isn't known whether she took it.", "The tasks couldn't be read, so they're not on the map.", "Goals, and what Sophia makes for them, will be drawn here."
 
 ## Not checked
 
-A screen reader, a phone in the hand, a real API, reduced motion by eye (the rule is in the sheet and in the camera), Playwright.
+A screen reader, a phone in the hand, a slow graphics card, a real API, reduced motion by eye (the rule is in the sheet, the camera and the canvas), Playwright.

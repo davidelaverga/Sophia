@@ -1,6 +1,6 @@
 // The keyboard on the map: Esc steps out, an arrow goes to what is nearest that way, and after a press the focus goes where
 // the person went.
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import { nextThatWay, type Way } from './camera.ts'
 import type { Chart, Point } from './map-layout.ts'
 import type { At } from './use-chart.ts'
@@ -55,9 +55,11 @@ function nextStop(on: HTMLElement, chart: Chart, at: At, way: Way): Stop | null 
   return nextThatWay(from, stops, way)
 }
 
+type Pressed = Pick<KeyboardEvent, 'key' | 'target' | 'preventDefault'>
+
 /** Esc steps out, where there is somewhere to; an arrow goes to the nearest piece that way, or from afar to the nearest goal. */
-export function mapKeys(stage: RefObject<HTMLElement | null>, chart: Chart, at: At, out: (() => void) | null) {
-  return (e: KeyboardEvent) => {
+function mapKeys(stage: RefObject<HTMLElement | null>, chart: Chart, at: At, out: (() => void) | null) {
+  return (e: Pressed) => {
     if (e.key === 'Escape' && out) {
       e.preventDefault()
       out()
@@ -71,4 +73,21 @@ export function mapKeys(stage: RefObject<HTMLElement | null>, chart: Chart, at: 
     e.preventDefault()
     stage.current?.querySelector<HTMLElement>(next.to)?.focus({ preventScroll: true })
   }
+}
+
+/** The map's keys, also for a person who has only moved it by hand: a drag leaves the focus nowhere, and Esc still works. */
+export function useMapKeys(stage: RefObject<HTMLElement | null>, chart: Chart, at: At, out: (() => void) | null) {
+  const keys = mapKeys(stage, chart, at, out)
+  const latest = useRef(keys)
+  useEffect(() => {
+    latest.current = keys
+  })
+  useEffect(() => {
+    const nowhere = (e: KeyboardEvent) => {
+      if (e.target === document.body && !e.defaultPrevented) latest.current(e)
+    }
+    document.addEventListener('keydown', nowhere)
+    return () => document.removeEventListener('keydown', nowhere)
+  }, [])
+  return keys
 }

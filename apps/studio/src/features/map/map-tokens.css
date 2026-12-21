@@ -2,28 +2,32 @@
    place one travels through. The only sheet of the map that holds values: src/next/theme/guards.test.ts keeps the rest
    to these names and the pilot's. */
 .map {
-  --vn-color-map-lit: #fff;
-  --vn-color-map-depth: rgb(60 40 110 / 0.045);
-  --vn-shadow-map-rest: 0 0 0 1px var(--hair), 0 5px 14px -5px rgb(60 40 110 / 0.16);
-  --vn-shadow-map-yours:
-    0 0 0 1.5px color-mix(in srgb, var(--you) 62%, transparent),
-    0 0 0 7px color-mix(in srgb, var(--you) 12%, transparent), 0 8px 20px -6px rgb(150 83 40 / 0.3);
+  /* The model's own colours, a top and its side in the shade; scene/palette.ts reads them, so each is a plain #rrggbb. */
+  --vn-color-map-base: #fbfaff;
+  --vn-color-map-base-side: #a99dcb;
+  --vn-color-map-built: #ffffff;
+  --vn-color-map-built-side: #9c8fc4;
+  --vn-color-map-under-way: #f3efff;
+  --vn-color-map-under-way-side: #8b78dc;
+  --vn-color-map-waiting: #ebe8f1;
+  --vn-color-map-waiting-side: #a29bb5;
+  --vn-color-map-yours: #fff4e6;
+  --vn-color-map-yours-side: #cf8f58;
+  --vn-color-map-stopped: #dcd8e4;
+  --vn-color-map-stopped-side: #a39cb3;
+  --vn-color-map-sheet: #ffffff;
+  --vn-color-map-sheet-side: #a79bc9;
+  --vn-color-map-making: #eee8ff;
+  --vn-color-map-making-side: #7f69dd;
+  --vn-color-map-sophia: #6d5bd0;
+  --vn-color-map-you: #f0a052;
+  --vn-color-map-shade: #2a1c5a;
+  /* Where the model can't be drawn, its plan: what stands on the ground is only just off it. */
+  --vn-shadow-map-plan: 0 0 0 1px var(--hair), 0 18px 40px -22px rgb(60 40 110 / 0.3);
+  --vn-shadow-map-plan-piece: 0 0 0 1px var(--hair), 0 4px 12px -5px rgb(60 40 110 / 0.24);
   /* The mark of what waits on this person calls once and again. */
   --vn-shadow-map-call: 0 0 0 0 color-mix(in srgb, var(--you) 50%, transparent);
   --vn-shadow-map-called: 0 0 0 10px transparent;
-  --vn-shadow-map-lift:
-    0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent), 0 14px 30px -8px rgb(60 40 110 / 0.3);
-  --vn-shadow-map-chosen:
-    0 0 0 1px var(--hair), 0 0 0 9px color-mix(in srgb, var(--paper) 55%, transparent),
-    0 26px 54px -12px rgb(60 40 110 / 0.42);
-  --vn-shadow-map-making: 0 0 0 1.5px color-mix(in srgb, var(--sophia) 34%, transparent);
-  --vn-shadow-map-found:
-    0 0 0 1px var(--hair), 0 0 0 9px color-mix(in srgb, var(--paper) 55%, transparent),
-    0 22px 46px -12px rgb(60 40 110 / 0.42);
-  --vn-shadow-map-reading:
-    0 0 0 1.5px color-mix(in srgb, var(--sophia) 72%, transparent),
-    0 0 0 9px color-mix(in srgb, var(--sophia) 12%, transparent),
-    0 16px 34px -10px color-mix(in srgb, var(--sophia) 46%, transparent);
   --vn-shadow-map-page: 0 0 0 1px var(--hair), 0 8px 22px -8px rgb(60 40 110 / 0.26);
   --vn-shadow-map-page-lift:
     0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent), 0 14px 30px -8px rgb(60 40 110 / 0.32);
@@ -32,9 +36,6 @@
     0 0 0 8px color-mix(in srgb, var(--sophia) 10%, transparent);
   --vn-shadow-map-page-cited:
     0 0 0 1px color-mix(in srgb, var(--sophia) 44%, transparent), 0 8px 22px -8px rgb(60 40 110 / 0.26);
-  --vn-shadow-map-light:
-    0 0 0 6px color-mix(in srgb, var(--sophia) 13%, transparent),
-    0 0 44px 14px color-mix(in srgb, var(--sophia) 34%, transparent);
   --vn-shadow-map-bar: 0 6px 20px -8px rgb(60 40 110 / 0.22);
   --vn-shadow-map-bar-lift: 0 10px 26px -8px rgb(150 83 40 / 0.4);
   --vn-shadow-map-field: 0 0 0 1px var(--hair), 0 14px 38px -12px rgb(60 40 110 / 0.3);

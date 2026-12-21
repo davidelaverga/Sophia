@@ -1,0 +1,244 @@
+// What the model is made of (docs/plans/project-map.md): a base for each goal and on it a solid for each piece, shaped by
+// what the records say and nothing else. Work that is done is a block; work not started is only its outline on the base;
+// what is under way is low, with Sophia's violet or its own light at its foot; what waits on this person is lit warm; a
+// report is a stack of sheets, thicker the more sources it cites. Pure: heights and colours, no drawing.
+import { PLOT, SHEET, type Chart, type Land, type Spot } from '../map-layout.ts'
+import type { Piece, Standing } from '../map-model.ts'
+
+/** A colour as the drawing takes it: 0…1 for each of red, green and blue. */
+export type Colour = readonly [number, number, number]
+
+/** The model's own colours, by the names map-tokens.css gives them. */
+export const STUFFS = ['base', 'built', 'under-way', 'waiting', 'yours', 'stopped', 'sheet', 'making'] as const
+export type Stuff = (typeof STUFFS)[number]
+
+export interface Palette {
+  /** The top of each, and its side in the shade. */
+  stuffs: Readonly<Record<Stuff, { top: Colour; side: Colour }>>
+  sophia: Colour
+  you: Colour
+  shade: Colour
+}
+
+/** Over the ground, so the base casts its shadow on it. */
+const OFF = 16
+const BASE = 30
+export const TOP = OFF + BASE
+
+const TASK_TALL: Readonly<Record<Standing, number>> = {
+  done: 26,
+  moving: 13,
+  waiting: 13,
+  yours: 26,
+  stopped: 5,
+  planned: 0,
+}
+const SHEETS = { least: 10, each: 2.8, most: 10 }
+
+/** What is asked of the model now, besides what stands on it. */
+export interface Now {
+  /** The goal looked at, the piece looked at, and the one under the pointer. */
+  land: string | null
+  chosen: string | null
+  pointed: string | null
+  /** What the field's words find; null while nothing is looked for. */
+  found: ReadonlySet<string> | null
+  /** The project's own records Sophia reads or a report rests on. */
+  read: ReadonlySet<string>
+  /** Her report in the making, and how many pages she has opened for it; null when she isn't at one. */
+  making: { key: string; opened: number } | null
+  /** What the pages around a sheet are over: it is lowered, to make room for them. */
+  low: ReadonlySet<string>
+}
+
+/** How little of a piece is left standing under the pages. */
+const LOW = 0.18
+
+function fullOf(piece: Piece, now: Now): number {
+  if (piece.kind === 'task') return TASK_TALL[piece.standing]
+  const opened = now.making?.key === piece.key ? now.making.opened : 0
+  return SHEETS.least + Math.min(piece.kind === 'report' ? piece.cited : opened, SHEETS.most) * SHEETS.each
+}
+
+/** How tall a piece stands. A report being made grows by a sheet for every page she has opened for it. */
+export const tallOf = (piece: Piece, now: Now): number => fullOf(piece, now) * (now.low.has(piece.key) ? LOW : 1)
+
+const TASK_STUFF: Readonly<Record<Standing, Stuff>> = {
+  done: 'built',
+  moving: 'under-way',
+  waiting: 'waiting',
+  yours: 'yours',
+  stopped: 'stopped',
+  planned: 'base',
+}
+const stuffOf = (piece: Piece): Stuff =>
+  piece.kind === 'task' ? TASK_STUFF[piece.standing] : piece.kind === 'report' ? 'sheet' : 'making'
+
+export const KINDS = { base: 0, block: 1, sheets: 2 } as const
+
+export interface Solid {
+  /** The same through what a piece becomes: a report keeps the place and the solid of the research that made it. */
+  id: string
+  kind: (typeof KINDS)[keyof typeof KINDS]
+  round: number
+  bevel: number
+  /** The base it stands on: its shadow stays on it. */
+  on: Solid | null
+  /** How soon after the first it comes up when the map opens. */
+  order: number
+  /** Everything about it that can change, in the order the drawing reads it. */
+  to: readonly number[]
+  /** Only drawn on the base: work not started. */
+  outline: boolean
+  warm: boolean
+}
+
+/** The order of a solid's changing values, as `to` holds them. */
+export const AT = {
+  z: 0,
+  tall: 1,
+  grown: 2,
+  dim: 3,
+  top: 4,
+  side: 7,
+  seam: 10,
+  glow: 13,
+  x: 14,
+  y: 15,
+  w: 16,
+  h: 17,
+} as const
+
+const RISE = { pointed: 7, chosen: 16, found: 44, read: 26 }
+
+/** How far a piece is raised over the base for what is asked of it now; what several ask, the most. */
+export function raisedBy(key: string, now: Now): number {
+  return Math.max(
+    now.pointed === key ? RISE.pointed : 0,
+    now.chosen === key ? RISE.chosen : 0,
+    now.found?.has(key) ? RISE.found : 0,
+    now.read.has(key) ? RISE.read : 0,
+  )
+}
+
+/** The height of a piece's top over the ground: where its words lie. */
+export const topOf = (piece: Piece, now: Now): number => TOP + tallOf(piece, now) + raisedBy(piece.key, now)
+
+/** How far a piece steps back: 0 not at all, 1 into the base. */
+function dimOf(key: string, land: Land, now: Now): number {
+  if (now.read.has(key) || now.chosen === key || now.making?.key === key) return 0
+  if (now.found) return now.found.has(key) ? 0 : 0.72
+  if (now.low.has(key)) return 0.9
+  if (now.making || now.chosen) return 0.5
+  return now.land !== null && now.land !== land.island.id ? 0.5 : 0
+}
+
+/** A report keeps the solid of the research that made it, so its stack settles instead of being swapped. */
+function idOf(piece: Piece): string {
+  const task = piece.kind === 'making' ? piece.task.id : piece.kind === 'report' ? piece.taskId : null
+  return task ? `made:${task}` : piece.key
+}
+
+const GLOW: Partial<Record<Stuff, number>> = { 'under-way': 0.85, yours: 1, making: 1 }
+
+interface OnBase {
+  spot: Spot
+  land: Land
+  base: Solid
+  order: number
+}
+
+function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Palette): Solid {
+  const { piece, x, y, w, h } = spot
+  const stuff = stuffOf(piece)
+  const { top, side } = palette.stuffs[stuff]
+  const read = now.read.has(piece.key)
+  const warm = stuff === 'yours'
+  const sheets = piece.kind !== 'task'
+  const tall = tallOf(piece, now)
+  return {
+    id: idOf(piece),
+    kind: sheets ? KINDS.sheets : KINDS.block,
+    round: sheets ? 8 : 13,
+    bevel: sheets ? 1 : 2.4,
+    on: base,
+    order,
+    to: [
+      TOP + raisedBy(piece.key, now),
+      tall,
+      1,
+      dimOf(piece.key, land, now),
+      ...top,
+      ...side,
+      ...(warm ? palette.you : palette.sophia),
+      read ? 1 : (GLOW[stuff] ?? 0),
+      x,
+      y,
+      w,
+      h,
+    ],
+    outline: tall === 0,
+    warm,
+  }
+}
+
+function baseSolid(land: Land, order: number, now: Now, palette: Palette): Solid {
+  const { box, island } = land
+  const { top, side } = palette.stuffs.base
+  const aside = now.land !== null && now.land !== island.id
+  return {
+    id: `base:${island.id}`,
+    kind: KINDS.base,
+    round: 30,
+    bevel: 3.4,
+    on: null,
+    order,
+    // A base's light is how much of its goal is done, along its front edge.
+    to: [
+      OFF,
+      BASE,
+      1,
+      aside ? 0.45 : 0,
+      ...top,
+      ...side,
+      ...palette.sophia,
+      island.total > 0 ? island.done / island.total : 0,
+      land.x,
+      land.y,
+      box.right - box.left,
+      box.bottom - box.top,
+    ],
+    outline: false,
+    warm: false,
+  }
+}
+
+/** The ground plan of a first goal: only drawn, for nothing of it is built. */
+function plotSolids(palette: Palette): Solid[] {
+  const { box, places } = PLOT
+  const { top, side } = palette.stuffs.base
+  const whole = { x: box.right / 2, y: box.bottom / 2, w: box.right, h: box.bottom }
+  return [whole, ...places].map((at, i) => ({
+    id: `plot:${String(i)}`,
+    kind: KINDS.block,
+    round: i === 0 ? 30 : at.w === SHEET.w ? 8 : 13,
+    bevel: 0,
+    on: null,
+    order: i * 2,
+    to: [0, 0, 1, 0, ...top, ...side, ...palette.sophia, 0, at.x, at.y, at.w, at.h],
+    outline: true,
+    warm: false,
+  }))
+}
+
+/** The whole model, each base before what stands on it. */
+export function solidsOf(chart: Chart, now: Now, palette: Palette): Solid[] {
+  if (chart.lands.length === 0) return plotSolids(palette)
+  return chart.lands.flatMap((land, i) => {
+    const base = baseSolid(land, i * 2, now, palette)
+    return [
+      base,
+      ...land.spots.map((s, n) => pieceSolid({ spot: s, land, base, order: i * 2 + 5 + n * 0.7 }, now, palette)),
+    ]
+  })
+}
