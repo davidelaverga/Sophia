@@ -98,7 +98,13 @@ const SCENES: readonly Scene[] = [
 
 const SCENE_KEY = 'fixture.next.scene'
 /** What a scene must not inherit: the padlock a call shut, a message left unsent, the lens, the build remembered. */
-const LET_GO = ['sophia.personal.lock.', 'sophia.personal.draft.', 'sophia.viewer.', 'sophia.next.build.']
+const LET_GO = [
+  'sophia.personal.lock.',
+  'sophia.personal.draft.',
+  'sophia.viewer.',
+  'sophia.next.build.',
+  'sophia.next.desk.',
+]
 const ELSEWHERE = 'This screen is today’s Studio: the pilot has not redrawn it.'
 const MOVED = 'You moved on from this scene, to another of the pilot’s screens.'
 

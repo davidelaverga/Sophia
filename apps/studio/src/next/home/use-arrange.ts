@@ -82,6 +82,17 @@ function arrangeCards(field: HTMLElement, cards: readonly HTMLElement[]) {
   if (slack > 0) field.style.setProperty('margin-bottom', `${-slack}px`)
 }
 
+/** By field, the way to tell its arrangement that a card was let go away from where it stood. */
+const nudges = new WeakMap<HTMLElement, (id: string, dx: number, dy: number) => void>()
+
+/**
+ * A dragged card was let go `dx`, `dy` from its place (use-card-drag.ts): its next glide starts there, so it is seen to
+ * travel from the pointer and not from the place it was lifted from.
+ */
+export function droppedAt(field: HTMLElement, id: string, dx: number, dy: number): void {
+  nudges.get(field)?.(id, dx, dy)
+}
+
 /** A ref for Home's field of cards: while it is mounted, the cards in it are kept arranged. */
 export function useArrange<T extends HTMLElement>() {
   const field = useRef<T>(null)
@@ -96,6 +107,10 @@ export function useArrange<T extends HTMLElement>() {
         stood = apply(el, stood)
       })
     }
+    nudges.set(el, (id, dx, dy) => {
+      const was = stood.get(id)
+      if (was) stood = new Map(stood).set(id, { left: was.left + dx, top: was.top + dy })
+    })
     const sizes = new ResizeObserver(run)
     const watch = () => {
       sizes.disconnect()
@@ -107,6 +122,7 @@ export function useArrange<T extends HTMLElement>() {
     changes.observe(el, { childList: true, subtree: true })
     watch()
     return () => {
+      nudges.delete(el)
       cancelAnimationFrame(queued)
       sizes.disconnect()
       changes.disconnect()

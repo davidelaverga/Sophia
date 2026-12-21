@@ -57,6 +57,8 @@ export const listOf = (view: HomeView): Candidate[] => [
 export const waitingHeading = (count: number): string => `Everything waiting (${count})`
 export const EMPTY_LINE = needsLabel(0)
 export const LIST_VIEW = 'List view'
+/** Shown once the person has moved a card: their arrangement is given back for Sophia's. */
+export const SOPHIAS_ORDER = 'Back to Sophia’s order'
 export const CARD_VIEW = 'Card view'
 export const NEW_MARK = 'new'
 export const LET_GO = 'Let it go'

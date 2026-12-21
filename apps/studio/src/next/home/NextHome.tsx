@@ -29,6 +29,7 @@ import {
   HOME_LABEL,
   HOME_NAME,
   LIST_VIEW,
+  SOPHIAS_ORDER,
   CARD_VIEW,
   NO_PROBLEMS,
   newWords,
@@ -44,6 +45,8 @@ import { handlersFor } from './handlers.ts'
 import type { Destination } from './handlers.ts'
 import type { ReadState } from './needs-read.ts'
 import { useArrange } from './use-arrange.ts'
+import { useCardDrag } from './use-card-drag.ts'
+import { useDesk } from './use-desk.ts'
 import { useCarousel } from './use-carousel.ts'
 import { useHeld } from './use-held.ts'
 import { keepPlace } from './place.ts'
@@ -148,12 +151,16 @@ function useHome(props: NextHomeProps, needs: Needs, now: number) {
     [needs, navigate, markSeen, leave],
   )
   const onLetGo = useCallback((id: string) => setLetGo(keepLetGo(store, id)), [store])
-  const front = useMemo(() => [...(view.lead ? [view.lead] : []), ...view.beside], [view])
+  // Sophia's order, then the person's own: a card they dragged onto another stands where they put it (desk.ts), and
+  // the card in the first place is the lead, whoever put it there.
+  const sophias = useMemo(() => [...(view.lead ? [view.lead] : []), ...view.beside], [view])
+  const desk = useDesk(props.account, sophias)
+  const front = desk.ordered
   const specs = useMemo(
-    () => specsFor(front, view.lead?.id ?? null, phase(listOf(view), now, letGo).active),
+    () => specsFor(front, view.lead ? (front[0]?.id ?? null) : null, phase(listOf(view), now, letGo).active),
     [front, view, now, letGo],
   )
-  return { view, handlers, letGo, onLetGo, front, specs, leave }
+  return { view, handlers, letGo, onLetGo, front, specs, leave, desk }
 }
 
 /** The arrow keys walk the cards from one opener to the next (card-keys.ts); a card whose larger view is open is not one. */
@@ -166,9 +173,24 @@ function onCardKeys(e: KeyboardEvent<HTMLDivElement>) {
   openers[to]?.focus()
 }
 
+type Swap = (a: string, b: string) => void
+
+/** The way back from the person's own arrangement of the cards: there only once they have moved one. */
+function OwnOrder({ arranged, onReset }: { arranged: boolean; onReset: () => void }) {
+  if (!arranged) return null
+  return (
+    <p className="vh-arranged">
+      <button type="button" className="vp-link" onClick={onReset}>
+        {SOPHIAS_ORDER}
+      </button>
+    </p>
+  )
+}
+
 /** The field of cards. It owns the arranged element, so the arrangement starts and stops with it (a list view, an empty Home). */
-function Field({ children, onFront }: { children: ReactNode; onFront: (place: number) => void }) {
+function Field({ children, onFront, onSwap }: { children: ReactNode; onFront: (place: number) => void; onSwap: Swap }) {
   const field = useArrange<HTMLDivElement>()
+  useCardDrag(field, onSwap)
   const row = useCarousel(field)
   const { front } = row
   useEffect(() => {
@@ -258,7 +280,7 @@ function useKeptPlace(account: string, front: readonly Candidate[]) {
 }
 
 function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now: number }) {
-  const { view, handlers, letGo, onLetGo, front, specs, leave } = useHome(props, needs, now)
+  const { view, handlers, letGo, onLetGo, front, specs, leave, desk } = useHome(props, needs, now)
   const more = useMore(props.decisions, now, leave)
   const { tally, onProblem } = useProblems()
   const [plain, setPlain] = useState(false)
@@ -291,7 +313,7 @@ function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now:
       {!empty && plain && <WaitingList label={HOME_LABEL} candidates={listOf(view)} {...rows} open />}
       {!empty && !plain && (
         <>
-          <Field onFront={onFront}>
+          <Field onFront={onFront} onSwap={desk.swap}>
             <SurfaceHost
               specs={specs}
               candidates={front}
@@ -301,6 +323,7 @@ function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now:
               more={more}
             />
           </Field>
+          <OwnOrder arranged={desk.arranged} onReset={desk.reset} />
           <WaitingList
             label={WAITING_LABEL}
             candidates={view.waiting}

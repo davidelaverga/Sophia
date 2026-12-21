@@ -27,7 +27,7 @@ import { begin } from '../src/app/entry.ts'
 import '../src/app/theme.css'
 import { conversations, conversationMission, messagesOf } from './conversation-data.ts'
 import { attentionAnswer } from './attention-data.ts'
-import { dropStream, installFixtureApi, publish, unexpected } from './fixture-api.ts'
+import { dropStream, installFixtureApi, MENTIONED_IN, publish, unexpected } from './fixture-api.ts'
 import { SOPHIAS_DESCRIPTION, TITLE } from './report-data.ts'
 import { SOURCE_REVIEW } from './source-review-data.ts'
 import { PILOT_MEMBER, pilotKnowledgeRead } from './melih-pilot-data.ts'
@@ -236,7 +236,12 @@ if (pilot || sessionStorage.getItem(WORK_KEY) === 'lost') {
     revision: published,
     ...(pilot && { role: PILOT_MEMBER.role }),
     exchange: false,
-    messages: [],
+    // The pilot's guided demo (next-tour.ts): the room's chat holds the message Home's mention names, so its «Read»
+    // lands on that message. Every other page keeps the empty discussion its checks expect.
+    messages:
+      sessionStorage.getItem('fixture.next.demo') === '1'
+        ? [{ id: MENTIONED_IN, text: 'Can you check the door plan before Friday?', revision: 2 }]
+        : [],
     goals: [goal],
     reportVersions: 1,
     reportTitle: TITLE,

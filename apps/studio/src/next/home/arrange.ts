@@ -48,11 +48,14 @@ const SEEN_PX = 2
 
 /**
  * The cards that glide when the cards themselves changed: those that were there before and are there now, and stand
- * somewhere else. None when the same cards stand (a resize, a card that grew): the layout is then simply redrawn, so
- * nothing slides while a window is dragged. A card that just arrived has nowhere to come from: its own entrance draws it.
+ * somewhere else. None when the same cards stand in the same order (a resize, a card that grew): the layout is then
+ * simply redrawn, so nothing slides while a window is dragged. The same cards in another order did change: the person
+ * moved one (desk.ts), and both are seen to travel. A card that just arrived has nowhere to come from: its own entrance
+ * draws it.
  */
 export function glidesOf(before: Places, now: Places): Glide[] {
-  const same = before.size === now.size && [...before.keys()].every((id) => now.has(id))
+  const order = [...now.keys()]
+  const same = before.size === now.size && [...before.keys()].every((id, place) => order[place] === id)
   if (before.size === 0 || same) return []
   return [...now].flatMap(([id, is]) => {
     const was = before.get(id)
