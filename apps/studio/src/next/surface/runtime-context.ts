@@ -16,6 +16,8 @@ export interface CardRuntime {
   readonly close: () => void
   /** Where the card stood on the screen when its larger view was asked for, so the view can come forward from there. */
   readonly origin: DOMRect | null
+  /** The card arrived since the last read: it says so, until the next read. */
+  readonly fresh: boolean
 }
 
 const NOTHING: CardRuntime = {
@@ -25,6 +27,7 @@ const NOTHING: CardRuntime = {
   fail: () => undefined,
   close: () => undefined,
   origin: null,
+  fresh: false,
 }
 
 export const RuntimeContext = createContext<CardRuntime>(NOTHING)

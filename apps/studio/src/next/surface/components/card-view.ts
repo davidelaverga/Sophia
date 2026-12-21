@@ -16,4 +16,6 @@ export const EVIDENCE_MEANING: Readonly<Record<Evidence, string>> = {
 }
 
 export const OPEN_WORDS = 'Open'
+/** What a card that arrived since the last read says, in its corner. */
+export const NEW_WORDS = 'new'
 export const CLOSE_WORDS = 'Close'

@@ -10,6 +10,7 @@
 //   projects-late   the projects read answers after 3 s    projects-fail   the projects read is refused (503)
 //   seen=slow   a seen mark takes 1.5 s             seen=fail    the first seen mark is refused (503, may be asked again)
 //   seen=refuse every seen mark is refused (403, never again)
+//   reread-fail the first needs re-read (10 s or more after opening) is refused (503) after 1.2 s; later ones answer after 1.2 s
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
 import { flagsOf, answerFor } from './next-home-data.ts'
@@ -116,8 +117,20 @@ const textOf = (body: unknown): string => {
   return typeof text === 'string' ? text : ''
 }
 
+/** `reread-fail` has refused its one re-read. */
+let rereadFailed = false
+
 async function readNeeds(signal?: AbortSignal | null): Promise<Response> {
   log.reads.push('needs')
+  // `reread-fail`: the first re-read (one that starts 10 s or more after the page opened) is refused after a moment,
+  // once; those after it go after a moment. By the clock, not by count: a development build reads twice as it mounts.
+  if (fx.has('reread-fail') && performance.now() >= 10_000) {
+    await after(1200, signal)
+    if (!rereadFailed) {
+      rereadFailed = true
+      return json({ code: 'dependency_unavailable', message: 'Not now', retry: 'safe_read' }, 503)
+    }
+  }
   if (flags.slow) await after(8000, signal)
   if (flags.refuse) return json({ code: 'forbidden', message: 'Not permitted', retry: 'never' }, flags.refuse)
   return json(answerFor(flags, Date.now(), seen))

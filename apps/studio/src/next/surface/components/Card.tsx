@@ -6,7 +6,7 @@ import { useId } from 'react'
 import type { ReactNode } from 'react'
 import { useRuntime } from '../runtime-context.ts'
 import { Result } from './CardFrame.tsx'
-import { OPEN_WORDS } from './card-view.ts'
+import { NEW_WORDS, OPEN_WORDS } from './card-view.ts'
 
 export interface CardProps {
   candidateId: string
@@ -20,7 +20,7 @@ export interface CardProps {
 }
 
 export function Card({ candidateId, weight, lead, body, evidence, actions, onOpen }: CardProps) {
-  const { state } = useRuntime()
+  const { state, fresh } = useRuntime()
   const bodyId = useId()
   return (
     <UiCard
@@ -29,6 +29,7 @@ export function Card({ candidateId, weight, lead, body, evidence, actions, onOpe
       data-card={weight}
       data-lead={lead}
       data-opens={onOpen ? true : undefined}
+      data-fresh={fresh || undefined}
       aria-labelledby={bodyId}
     >
       {onOpen && (
@@ -36,6 +37,7 @@ export function Card({ candidateId, weight, lead, body, evidence, actions, onOpe
           <span className="vs-open-words">{OPEN_WORDS}</span>
         </button>
       )}
+      {fresh && <span className="vs-new">{NEW_WORDS}</span>}
       <div id={bodyId} className="vs-body">
         {body}
       </div>

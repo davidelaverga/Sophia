@@ -20,6 +20,8 @@ interface Props<C extends SurfaceCandidate> {
   candidate: C
   candidates: readonly C[]
   handlers: ActionHandlers<C>
+  /** It arrived since the last read: the card says so. */
+  fresh?: boolean | undefined
   /** A test seam: called while the card renders, so a test can make one card throw. */
   beforeCard?: ((candidateId: string) => void) | undefined
 }
@@ -85,7 +87,8 @@ function useGoing(leaving: boolean): boolean {
   return going && leaving
 }
 
-export function CardSlot<C extends SurfaceCandidate>({ entry, candidate, candidates, handlers, beforeCard }: Props<C>) {
+export function CardSlot<C extends SurfaceCandidate>(props: Props<C>) {
+  const { entry, candidate, candidates, handlers, fresh = false, beforeCard } = props
   beforeCard?.(entry.candidateId)
   const [failed, setFailed] = useState(false)
   const { open, root, local, origin } = useFocusState(entry.focus !== null)
@@ -93,8 +96,8 @@ export function CardSlot<C extends SurfaceCandidate>({ entry, candidate, candida
   const source = sourceOf(entry.card)
   const going = useGoing(isLeaving(state))
   const runtime = useMemo(
-    () => ({ state, source, begin, fail: () => setFailed(true), close: () => void run('closeFocus'), origin }),
-    [state, source, begin, run, origin],
+    () => ({ state, source, begin, fail: () => setFailed(true), close: () => void run('closeFocus'), origin, fresh }),
+    [state, source, begin, run, origin, fresh],
   )
   const forSpec = useMemo(() => byAction((action) => () => run(action)), [run])
   if (failed) return <PlainCard candidate={candidate} candidates={candidates} handlers={handlers} />

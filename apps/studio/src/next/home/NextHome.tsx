@@ -13,6 +13,8 @@ import { cardAfter } from './card-keys.ts'
 import { keepLetGo, letGoKey, phase, readLetGo, storeIn } from './expired.ts'
 import type { LetGoStore } from './expired.ts'
 import { HomeNotice } from './HomeNotice.tsx'
+import { News } from './News.tsx'
+import { newsOf, steppedBack } from './news-view.ts'
 import {
   listOf,
   countWords,
@@ -27,7 +29,6 @@ import {
   NO_PROBLEMS,
   newWords,
   problemsNote,
-  REFRESH_FAILED,
   tallyProblems,
   WAITING_LABEL,
 } from './home-view.ts'
@@ -55,6 +56,9 @@ export interface NextHomeProps {
   account: string
   /** The last re-read failed: the cards are those read before it. */
   refreshFailed?: boolean
+  /** A re-read is out now, behind the cards; and the press that starts one. */
+  rereading?: boolean
+  onReread?: () => void
   projects: readonly ProjectSummary[]
   source: Source
   navigate: (destination: Destination) => void
@@ -181,15 +185,23 @@ function useProblems() {
   return { tally, onProblem }
 }
 
-/** The quiet notes under Home: a refresh that failed, what is not shown and why, the surface's fallback counted. */
-function Notes({ view, tally, refreshFailed }: { view: HomeView; tally: ProblemTally; refreshFailed: boolean }) {
+/**
+ * The cards that stepped back from the front to "Everything waiting" at the last change of the front (news-view.ts),
+ * while they still wait: said under her light, so a card never leaves the field without a word.
+ */
+function useMoved(front: readonly { id: string }[], waiting: readonly { id: string }[]): number {
+  const now = front.map((c) => c.id)
+  const key = now.join('|')
+  const waits = waiting.map((c) => c.id)
+  const [was, setWas] = useState<{ key: string; front: string[]; moved: string[] }>({ key, front: now, moved: [] })
+  if (was.key !== key) setWas({ key, front: now, moved: steppedBack(was.front, waits) })
+  return was.moved.filter((id) => waits.includes(id)).length
+}
+
+/** The quiet notes under Home: what is not shown and why, the surface's fallback counted. */
+function Notes({ view, tally }: { view: HomeView; tally: ProblemTally }) {
   return (
     <>
-      {refreshFailed && (
-        <p className="vh-note" role="note" data-refresh-failed>
-          {REFRESH_FAILED}
-        </p>
-      )}
       {view.dropped > 0 && (
         <p className="vh-note" role="note">
           {droppedWords(view.dropped)}
@@ -215,6 +227,7 @@ function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now:
   const [plain, setPlain] = useState(false)
   const empty = front.length === 0 && view.waiting.length === 0
   const fresh = useMemo(() => new Set(view.fresh), [view.fresh])
+  const moved = useMoved(front, view.waiting)
   const { held, hold, undo } = useHeld(onLetGo)
   const rows = { handlers, letGo, now, onLetGo: hold, held, onUndo: undo, fresh }
   return (
@@ -226,17 +239,26 @@ function Ready({ props, needs, now }: { props: NextHomeProps; needs: Needs; now:
         {countWords(view)}
         {view.fresh.length > 0 && ` ${newWords(view.fresh.length)}`}
       </p>
+      <News
+        items={newsOf({
+          refreshFailed: props.refreshFailed === true,
+          rereading: props.rereading === true,
+          arrived: view.fresh.length,
+          moved,
+        })}
+        onReread={props.onReread ?? props.onRetry}
+      />
       {empty && <p className="vh-quiet">{EMPTY_LINE}</p>}
       {!empty && plain && <WaitingList label={HOME_LABEL} candidates={listOf(view)} {...rows} open />}
       {!empty && !plain && (
         <>
           <Field>
-            <SurfaceHost specs={specs} candidates={front} handlers={handlers} onProblem={onProblem} />
+            <SurfaceHost specs={specs} candidates={front} handlers={handlers} onProblem={onProblem} fresh={fresh} />
           </Field>
           <WaitingList label={WAITING_LABEL} candidates={view.waiting} {...rows} />
         </>
       )}
-      <Notes view={view} tally={tally} refreshFailed={props.refreshFailed === true} />
+      <Notes view={view} tally={tally} />
     </>
   )
 }

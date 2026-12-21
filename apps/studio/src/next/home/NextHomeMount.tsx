@@ -271,6 +271,8 @@ function Open(props: NextHomeMountProps) {
       state={state}
       account={accountOf(identity)}
       refreshFailed={reading.refreshFailed}
+      rereading={reading.rereading}
+      onReread={reading.reread}
       projects={list}
       source="live"
       navigate={navigate}
