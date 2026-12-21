@@ -14,8 +14,8 @@ Only the order has a rule today (04 §4). The weight and the follow-up have none
 
 | Adapter | Use | Set | Cases | Accuracy | Wrong action | Withheld | Fallback | Median | 95th | Cost per 1,000 | Bar |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| rules | Order beside the lead | all | 100 | 20.0% (13 to 29, n=100) | 4.0% (2 to 10, n=100) | n/a | 0.0% (0 to 4, n=100) | in process | in process | $0.0000 |  |
-| rules | Order beside the lead | held out | 33 | 0.0% (0 to 10, n=33) | 0.0% (0 to 10, n=33) | n/a | 0.0% (0 to 10, n=33) | in process | in process | $0.0000 |  |
+| rules | Order beside the lead | all | 100 | 8.0% (4 to 15, n=100) | 13.0% (8 to 21, n=100) | n/a | 0.0% (0 to 4, n=100) | in process | in process | $0.0000 |  |
+| rules | Order beside the lead | held out | 33 | 3.0% (1 to 15, n=33) | 3.0% (1 to 15, n=33) | n/a | 0.0% (0 to 10, n=33) | in process | in process | $0.0000 |  |
 | no rule exists today; constant baseline (always sentence) | Weight of a version card | all | 50 | 56.0% (42 to 69, n=50) | n/a | n/a | 0.0% (0 to 7, n=50) | in process | in process | $0.0000 |  |
 | no rule exists today; constant baseline (always sentence) | Weight of a version card | held out | 16 | 37.5% (18 to 61, n=16) | n/a | n/a | 0.0% (0 to 19, n=16) | in process | in process | $0.0000 |  |
 | plain hand rule | Weight of a version card | all | 50 | 78.0% (65 to 87, n=50) | n/a | n/a | 0.0% (0 to 7, n=50) | in process | in process | $0.0000 |  |

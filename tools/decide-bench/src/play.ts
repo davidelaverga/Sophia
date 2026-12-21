@@ -79,9 +79,19 @@ export function signalWords(s: Signals): string {
   return `e=${expires},w=${waiting},b=${s.blocksOthers ? '1' : '0'},m=${s.mine ? '1' : '0'},a=${String(s.activity)}`
 }
 
+/**
+ * The case's candidates in the rules order, with the lead the labeller was shown held in front when the case records
+ * one: a label orders the cards beside that lead, so a later change of the default order must not swap it out.
+ */
+export function rulesOrder(c: OrderCase): Candidate[] {
+  const ordered = orderCandidates(c.input.candidates.map(toCandidate), NOW)
+  const lead = ordered.find((x) => x.id === c.input.lead)
+  return lead ? [lead, ...ordered.filter((x) => x !== lead)] : ordered
+}
+
 /** The ids beside the lead once the picks are applied to the rules order. */
 export function besideLead(c: OrderCase, picks: readonly string[]): string[] {
-  const ordered = orderCandidates(c.input.candidates.map(toCandidate), NOW)
+  const ordered = rulesOrder(c)
   return applyRanking(ordered, picks, NOW)
     .slice(1, 1 + VISIBLE_BESIDE_LEAD)
     .map((x) => x.id)
@@ -89,7 +99,7 @@ export function besideLead(c: OrderCase, picks: readonly string[]): string[] {
 
 /** The ids a model may move, in the rules order, and how many of the four visible places they fill. */
 export function movable(c: OrderCase): { ids: string[]; places: number } {
-  const ordered = orderCandidates(c.input.candidates.map(toCandidate), NOW)
+  const ordered = rulesOrder(c)
   const free = (x: Candidate, i: number) => i !== 0 && !isHard(x, NOW)
   const ids = ordered.filter(free).map((x) => x.id)
   return { ids, places: Math.min(ids.length, ordered.slice(0, 1 + VISIBLE_BESIDE_LEAD).filter(free).length) }

@@ -67,7 +67,7 @@ Only the order has a rule today (contract 04 §4). The other two questions have 
 
 ## How a case is played
 
-The same questions in the same format go to every adapter, through the decide port's own shapes and its context check (at most 16 entries, strings of at most 40 characters). The label is never in a question. **Every case is one request**, because the product's deadline (400 ms) is for one round trip: a latency and a cost in the table are those of one decision.
+The same questions in the same format go to every adapter, through the decide port's own shapes and its context check (at most 96 entries, strings of at most 40 characters). The label is never in a question. **Every case is one request**, because the product's deadline (400 ms) is for one round trip: a latency and a cost in the table are those of one decision.
 
 - **Order.** The rules order the candidates; the lead and every hard-rule item keep their places. One request carries a `choice` per free visible place, each among every movable candidate, offered in the rules order. The picks are applied with the pilot's `applyRanking` (a pick named twice counts once). Right: the cards beside the lead equal the label. Wrong action: the item labelled first is not among them.
 - **Weight.** One `choice` between `sentence` and `media`. No wrong action is defined for it (07 §3).

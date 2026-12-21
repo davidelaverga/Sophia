@@ -2,6 +2,7 @@
 // result shows on the card. A spec is validated before anything renders; on any problem the host shows the plain
 // ordered list of the candidates and says so, never a broken or partial surface. Each card has its own error boundary.
 import { useEffect, useMemo } from 'react'
+import type { ReactNode } from 'react'
 import { CardBoundary } from './CardBoundary.tsx'
 import { CardSlot } from './CardSlot.tsx'
 import { PlainCard, PlainList } from './PlainList.tsx'
@@ -23,6 +24,8 @@ export interface SurfaceHostProps<C extends SurfaceCandidate> {
   onProblem?: ((problems: readonly HostProblem[]) => void) | undefined
   /** A test seam: called while each card renders, so a test can make one card throw. */
   beforeCard?: ((candidateId: string) => void) | undefined
+  /** The caller's own controls for a card (Home's "why this" and corrections), drawn on the card; a spec cannot ask for them. */
+  tools?: ((candidate: C) => ReactNode) | undefined
 }
 
 export function SurfaceHost<C extends SurfaceCandidate>({
@@ -31,6 +34,7 @@ export function SurfaceHost<C extends SurfaceCandidate>({
   handlers,
   onProblem,
   beforeCard,
+  tools,
 }: SurfaceHostProps<C>) {
   const decision = useMemo(() => decideSurface(specs, candidates, jsonRenderAccepts), [specs, candidates])
   useEffect(() => {
@@ -53,6 +57,7 @@ export function SurfaceHost<C extends SurfaceCandidate>({
               candidates={candidates}
               handlers={handlers}
               beforeCard={beforeCard}
+              tools={tools?.(candidate)}
             />
           </CardBoundary>
         )

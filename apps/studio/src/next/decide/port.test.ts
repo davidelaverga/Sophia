@@ -454,12 +454,12 @@ describe('guarded: the context', () => {
     })
     assert.equal(port.log().length, 0)
   })
-  it('rejects more than 16 entries, so a message cannot be split across many short ones', async () => {
+  it('rejects more than 96 entries, so a message cannot be split across many short ones', async () => {
     const { port } = setup(answering(decision({ type: 'choice', choice: 'reply:1' })))
-    const split = Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`m${String(i)}`, 'part of a sentence']))
+    const split = Object.fromEntries(Array.from({ length: 97 }, (_, i) => [`m${String(i)}`, 'part of a sentence']))
     await assert.rejects(run(port, [q], split), { code: 'context-too-many-entries' })
-    const sixteen = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`s${String(i)}`, i]))
-    await run(port, [q], sixteen)
+    const full = Object.fromEntries(Array.from({ length: 96 }, (_, i) => [`s${String(i)}`, i]))
+    await run(port, [q], full)
     assert.equal(port.log().length, 1)
   })
   it('accepts 40 characters, numbers, booleans and null', async () => {

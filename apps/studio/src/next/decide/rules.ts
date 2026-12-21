@@ -7,16 +7,21 @@ const HOUR = 3_600_000
 /** The lead and the four beside it. */
 export const VISIBLE_BESIDE_LEAD = 4
 
-/** Rule 3: the default order of kinds. */
+/**
+ * Rule 3: the calm default order of kinds, the one that stands when no decision does (it is late, unsure or absent).
+ * It is the owner's own order (19 December, in words and in 65 blind answers): someone waiting comes first, then a
+ * permission or a decision, then a ready version and an approval wanted, then mentions, replies and Build stages; a
+ * live room last. The hard rules (rule 1) stay above it.
+ */
 export const KIND_ORDER: readonly CandidateKind[] = [
-  'approval-wanted',
-  'decision',
-  'permission',
   'guest',
+  'permission',
+  'decision',
   'version-ready',
-  'build-stage',
+  'approval-wanted',
   'mention',
   'reply',
+  'build-stage',
   'other',
   'room-live',
 ]

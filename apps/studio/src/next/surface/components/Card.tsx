@@ -2,9 +2,9 @@
 // press. Built on the kit's Card. The weight and the lead change size and dress, never meaning. A card that has a
 // larger view is pressed anywhere to open it: its opener is a real button stretched under the card's own controls.
 import { Card as UiCard } from '@sophia/ui'
-import { useId } from 'react'
+import { useContext, useId } from 'react'
 import type { ReactNode } from 'react'
-import { useRuntime } from '../runtime-context.ts'
+import { ToolsContext, useRuntime } from '../runtime-context.ts'
 import { Result } from './CardFrame.tsx'
 import { OPEN_WORDS } from './card-view.ts'
 
@@ -22,6 +22,7 @@ export interface CardProps {
 export function Card({ candidateId, weight, lead, body, evidence, actions, onOpen }: CardProps) {
   const { state } = useRuntime()
   const bodyId = useId()
+  const tools = useContext(ToolsContext)
   return (
     <UiCard
       as="article"
@@ -42,6 +43,7 @@ export function Card({ candidateId, weight, lead, body, evidence, actions, onOpe
       <div className="vs-evidence">{evidence}</div>
       <div className="vs-actions">{actions}</div>
       <Result state={state} />
+      {tools !== null && <div className="vs-tools">{tools}</div>}
     </UiCard>
   )
 }

@@ -20,7 +20,7 @@ describe('the rules adapter', () => {
     assert.equal(d.confidence['q'], null)
   })
   it('answers bare kinds by the default kind order, first offered on a tie, the same every time', async () => {
-    assert.equal(bestChoice(['reply', 'decision', 'approval-wanted']), 'approval-wanted')
+    assert.equal(bestChoice(['reply', 'approval-wanted', 'decision']), 'decision')
     assert.equal(bestChoice(['mention', 'guest:y', 'guest:z']), 'guest:y')
     const input = { questions: [choice('q', ['mention', 'guest', 'reply'])], context: {}, signal }
     assert.deepEqual((await rulesAdapter.decide(input)).answers, (await rulesAdapter.decide(input)).answers)

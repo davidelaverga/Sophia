@@ -46,7 +46,14 @@ interface Common {
 
 export interface OrderCase extends Common {
   use: 'order'
-  input: { candidates: readonly Signals[] }
+  input: {
+    candidates: readonly Signals[]
+    /**
+     * The lead card the labeller was shown when the label was given. The label orders the cards beside THAT lead, so it
+     * stays the lead when the case is played, whatever the default order has become since. Absent: the rules' own lead.
+     */
+    lead?: string
+  }
   /** The ids wanted beside the lead, first to last: up to four. */
   label: Label<readonly string[]>
 }
@@ -128,7 +135,7 @@ function readLabel<T>(raw: unknown, where: string, value: (v: unknown) => T): La
 
 function readOrder(c: Json, common: Common): OrderCase {
   const input = record(c.input, `${common.id}.input`)
-  onlyKeys(input, ['candidates'], `${common.id}.input`)
+  onlyKeys(input, ['candidates', 'lead'], `${common.id}.input`)
   const candidates = list(input.candidates, `${common.id}.input.candidates`).map((s, i) =>
     readSignals(s, `${common.id}.candidates[${String(i)}]`),
   )
@@ -140,7 +147,11 @@ function readOrder(c: Json, common: Common): OrderCase {
   )
   if (new Set(label.value).size !== label.value.length || label.value.some((id) => !ids.has(id)))
     throw new CaseError('bad-shape', common.id, 'the label names a candidate that is not in the case, or one twice')
-  return { ...common, use: 'order', input: { candidates }, label }
+  if (input.lead === undefined) return { ...common, use: 'order', input: { candidates }, label }
+  const lead = text(input.lead, `${common.id}.input.lead`)
+  if (!ids.has(lead) || label.value.includes(lead))
+    throw new CaseError('bad-shape', common.id, 'the lead shown is not a candidate of the case, or the label names it')
+  return { ...common, use: 'order', input: { candidates, lead }, label }
 }
 
 function readWeight(c: Json, common: Common): WeightCase {

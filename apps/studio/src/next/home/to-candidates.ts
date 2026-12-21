@@ -121,6 +121,9 @@ function fromNeed(need: NeedFacts, projects: readonly ProjectSummary[], now: num
       // Nothing in a need says it holds others up, and Home does not guess: only a record that says so sets it.
       blocksOthers: false,
       mine: true,
+      role: projects.find((p) => p.projectId === need.projectId)?.role ?? null,
+      live: false,
+      answeredByOthers: null,
     },
     source,
   }
@@ -165,7 +168,15 @@ function fromRoom(project: ProjectSummary, source: Source): Candidate | null {
         }
       : {}),
     actions: [{ name: 'openRecord', label: cutText(`Open ${project.title}`, LIMITS.pillLabel), primary: true }],
-    signals: { expiresAt: null, waitingSince: null, blocksOthers: false, mine: false },
+    signals: {
+      expiresAt: null,
+      waitingSince: null,
+      blocksOthers: false,
+      mine: false,
+      role: project.role,
+      live: true,
+      answeredByOthers: null,
+    },
     source,
   }
 }

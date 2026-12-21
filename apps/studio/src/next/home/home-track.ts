@@ -9,10 +9,20 @@ export interface Track {
   data: readonly unknown[]
   order: readonly string[]
   fresh: readonly string[]
+  /** How the order Home opened on came about: kept for the visit, since later reads only place arrivals. */
+  source: HomeView['source']
+  suggested: readonly string[]
 }
 
 const sameList = <T>(a: readonly T[], b: readonly T[]): boolean =>
   a.length === b.length && a.every((x, i) => x === b[i])
+
+/** What is carried from the last read: the arrivals still marked, and how the opening order came about. */
+function carried(track: Track | null, sameRead: boolean, view: HomeView) {
+  const still = (ids: readonly string[]) => ids.filter((id) => view.order.includes(id))
+  if (track === null) return { fresh: [], source: view.source, suggested: view.suggested }
+  return { fresh: sameRead ? still(track.fresh) : view.fresh, source: track.source, suggested: still(track.suggested) }
+}
 
 /** The view for these inputs, and the memory to carry on: the same object when nothing in it changed. */
 export function advance(
@@ -22,7 +32,15 @@ export function advance(
 ): { track: Track; view: HomeView } {
   const view = homeView({ ...input, previousOrder: track?.order })
   const sameRead = track !== null && sameList(track.data, data)
-  const fresh = track === null ? [] : sameRead ? track.fresh.filter((id) => view.order.includes(id)) : view.fresh
-  const keep = track !== null && sameRead && sameList(track.order, view.order) && sameList(track.fresh, fresh)
-  return { track: keep ? track : { data, order: view.order, fresh }, view: { ...view, fresh } }
+  const { fresh, source, suggested } = carried(track, sameRead, view)
+  const keep =
+    track !== null &&
+    sameRead &&
+    sameList(track.order, view.order) &&
+    sameList(track.fresh, fresh) &&
+    sameList(track.suggested, suggested)
+  return {
+    track: keep ? track : { data, order: view.order, fresh, source, suggested },
+    view: { ...view, fresh, source, suggested },
+  }
 }

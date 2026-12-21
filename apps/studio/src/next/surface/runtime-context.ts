@@ -1,6 +1,7 @@
 // What a card's components may ask of the card they sit in. It is the one place the press state reaches them: a pill
 // reads whether it is sending, and a card reads the words of the result. No spec writes into it.
 import { createContext, useContext } from 'react'
+import type { ReactNode } from 'react'
 import { IDLE } from './press-state.ts'
 import type { Evidence } from './components/card-view.ts'
 import type { PressState } from './press-state.ts'
@@ -29,3 +30,9 @@ const NOTHING: CardRuntime = {
 
 export const RuntimeContext = createContext<CardRuntime>(NOTHING)
 export const useRuntime = (): CardRuntime => useContext(RuntimeContext)
+
+/**
+ * What the surface's caller draws on a card beside its spec (Home's "why this" and its corrections): the caller's own
+ * controls, made from the card's candidate. No spec writes into it, and a card's larger view does not carry it.
+ */
+export const ToolsContext = createContext<ReactNode>(null)

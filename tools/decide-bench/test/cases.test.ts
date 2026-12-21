@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { checkContext, MAX_CONTEXT_STRING } from '../../../apps/studio/src/next/decide/port.ts'
 import { CaseError, MAX_REASON, USES, loadCases, readCase } from '../src/cases.ts'
-import { KIND_ORDER, orderCandidates } from '../../../apps/studio/src/next/decide/rules.ts'
+import { KIND_ORDER } from '../../../apps/studio/src/next/decide/rules.ts'
 import type { OrderCase } from '../src/cases.ts'
-import { NOW, besideLead, movable, playCase, signalWords, toCandidate } from '../src/play.ts'
+import { besideLead, movable, playCase, rulesOrder, signalWords } from '../src/play.ts'
 import { ShapeError } from '../src/shape.ts'
 
 const CASES = loadCases(join(import.meta.dirname, '..', 'cases'))
@@ -31,7 +31,7 @@ test('the cases on disk: about 200 across the three uses, a third held out, ever
 
 test('an order label is reachable by moving the tail only: it never names the lead and never moves a frozen item', () => {
   for (const c of ORDER) {
-    const lead = orderCandidates(c.input.candidates.map(toCandidate), NOW)[0]?.id
+    const lead = rulesOrder(c)[0]?.id
     const free = new Set(movable(c).ids)
     assert.ok(lead !== undefined && !c.label.value.includes(lead), c.id)
     assert.equal(new Set(c.label.value).size, c.label.value.length, c.id)
@@ -82,7 +82,9 @@ test('no case carries personal content: every string in an input is a kind or an
       assert.match(s.id, /^[a-z-]+:[a-z0-9]{4}$/, c.id)
       assert.equal(s.id.split(':')[0], s.kind, c.id)
     }
-    assert.equal(strings(c.input).length, c.input.candidates.length * 2, c.id)
+    // The lead the labeller was shown is one of the case's own ids.
+    assert.ok(c.input.lead === undefined || c.input.candidates.some((s) => s.id === c.input.lead), c.id)
+    assert.equal(strings(c.input).length, c.input.candidates.length * 2 + (c.input.lead === undefined ? 0 : 1), c.id)
   }
 })
 

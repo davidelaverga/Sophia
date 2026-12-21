@@ -2,10 +2,9 @@
 // labels. The BLIND sheet is the primary one: it shows no draft and no reason, and it lists what can be ordered in no
 // meaningful order, so nothing anchors the label. The drafts sheet (tuning set) shows the script's guess beside each
 // case for review. Pure: text in, text out. An entry that cannot be read is reported with its case id and changes nothing.
-import { orderCandidates } from '../../../apps/studio/src/next/decide/rules.ts'
 import { WEIGHTS } from './cases.ts'
 import type { Case, OrderCase, Signals } from './cases.ts'
-import { NOW, besideLead, movable, toCandidate } from './play.ts'
+import { besideLead, movable, rulesOrder } from './play.ts'
 
 export const BLIND_HEADER = ['id', 'use', 'what the person has in front of them', 'options', 'your label']
 export const DRAFTS_HEADER = [
@@ -50,7 +49,7 @@ function describeOrder(c: OrderCase): { what: string; options: string } {
   const byId = new Map(c.input.candidates.map((s) => [s.id, s]))
   const letters = lettered(c)
   const free = new Set(letters.map((l) => l.signals.id))
-  const fixed = orderCandidates(c.input.candidates.map(toCandidate), NOW)
+  const fixed = rulesOrder(c)
     .filter((x) => !free.has(x.id))
     .flatMap((x) => byId.get(x.id) ?? [])
   const [lead, ...held] = fixed

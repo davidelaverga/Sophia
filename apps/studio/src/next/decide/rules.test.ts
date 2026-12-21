@@ -66,7 +66,7 @@ describe('rules 2 and 3: the lead and the default order', () => {
   })
   it('makes the first of the default order the lead when nothing is hard', () => {
     const list = [cand('reply', 'r'), cand('decision', 'd'), cand('approval-wanted', 'a')]
-    assert.equal(leadOf(orderCandidates(list, NOW))?.id, 'approval-wanted:a')
+    assert.equal(leadOf(orderCandidates(list, NOW))?.id, 'decision:d')
   })
   it('makes the soonest hard candidate the lead, whatever its kind', () => {
     const list = [cand('approval-wanted', 'a'), cand('room-live', 'room', { expiresAt: at(3) })]
@@ -222,11 +222,11 @@ describe('applyRanking: a proposal reorders the tail only', () => {
   it('keeps the lead when nothing is hard and reorders the rest', () => {
     const soft = orderCandidates(tail, NOW)
     const out = applyRanking(soft, ['reply:t4', 'approval-wanted:t1'], NOW)
-    assert.deepEqual(ids(out), ['approval-wanted:t1', 'reply:t4', 'guest:t2', 'mention:t3'])
+    assert.deepEqual(ids(out), ['guest:t2', 'reply:t4', 'approval-wanted:t1', 'mention:t3'])
   })
   it('ignores unknown and repeated ids and keeps unnamed ones in their order', () => {
     const out = applyRanking(ordered, ['ghost', 'mention:t3', 'mention:t3'], NOW)
-    assert.deepEqual(ids(out).slice(2), ['mention:t3', 'approval-wanted:t1', 'guest:t2', 'reply:t4'])
+    assert.deepEqual(ids(out).slice(2), ['mention:t3', 'guest:t2', 'approval-wanted:t1', 'reply:t4'])
   })
   it('counts a candidate given twice once, so no slot is filled twice', () => {
     const [a, b, c] = [tail[0] as Candidate, tail[1] as Candidate, tail[2] as Candidate]

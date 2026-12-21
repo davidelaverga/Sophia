@@ -193,3 +193,23 @@ The report's «What B2 changes» is drawn from the version's own summary and, wh
 which elements are new, moved, resized or gone between a version and its parent. What the *Build* changed in the
 repository, said from component up to page instead of as commits, has no record: it would need the return to carry a
 short structured list (level, name, changes) written by the builder and kept with the return.
+
+## The adaptive Home (19 December 2026)
+
+### 12. A place to keep corrections and the feedback log
+
+Home now takes corrections (pin, "not this", a move) and keeps a log of what it showed and what was done with it. Both
+live in one browser's `localStorage`: they do not follow the person to another device, and nothing can be measured from
+them. Wanted: a per-person store, readable and erasable by that person, for
+
+- corrections: lists of candidate ids (pinned, set aside, `[a, b]` pairs meaning a before b);
+- feedback entries: `{ at, what, id, kind, place, order }`, where `what` is shown, acted, pinned, unpinned, aside, back
+  or moved, and `order` says whether a decision or the default shaped the order.
+
+Ids, kinds, places and times only. No title, no name, no message text. Whether this history may leave the person's device
+for the personal space is the owner's open question; until it is answered nothing is sent anywhere.
+
+### 13. Signals a decision would use and no read serves
+
+Who else already answered an item, and the quota level of the resource behind it. Today the first is kept as unknown and
+not sent, and the second is sent as unknown (`decide/signals.ts`). The person's role is read from the project list.

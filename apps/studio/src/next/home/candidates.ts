@@ -41,6 +41,17 @@ export interface Candidate {
   /** 0 to 2. */
   actions: readonly { name: ActionName; label: string; primary: boolean }[]
   /** Facts the rules and the decide port may use. No free text from other people's messages. */
-  signals: { expiresAt: string | null; waitingSince: string | null; blocksOthers: boolean; mine: boolean }
+  signals: {
+    expiresAt: string | null
+    waitingSince: string | null
+    blocksOthers: boolean
+    mine: boolean
+    /** The person's role in the candidate's project, where the record gives one. */
+    role?: 'admin' | 'editor' | 'viewer' | null
+    /** People are in the candidate's room now. */
+    live?: boolean
+    /** How many other people already answered it; null where no record says (none does today). */
+    answeredByOthers?: number | null
+  }
   source: 'live' | 'replayed' | 'simulated'
 }

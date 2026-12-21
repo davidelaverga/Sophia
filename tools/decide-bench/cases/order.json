@@ -68,7 +68,8 @@
           "mine": false,
           "activity": 1
         }
-      ]
+      ],
+      "lead": "permission:3m3h"
     },
     "label": {
       "value": ["build-stage:ya4w", "version-ready:2asw", "mention:fqjk", "reply:6t3m"],
@@ -163,7 +164,8 @@
           "mine": false,
           "activity": 5
         }
-      ]
+      ],
+      "lead": "guest:uycv"
     },
     "label": {
       "value": ["version-ready:3k27", "version-ready:g9bz", "mention:shqf", "build-stage:g47s"],
@@ -240,7 +242,8 @@
           "mine": true,
           "activity": 3
         }
-      ]
+      ],
+      "lead": "approval-wanted:trwz"
     },
     "label": {
       "value": ["permission:bgfe", "decision:qafu", "version-ready:fm68", "reply:csa8"],
@@ -299,12 +302,13 @@
           "mine": true,
           "activity": 6
         }
-      ]
+      ],
+      "lead": "decision:3un9"
     },
     "label": {
       "value": ["build-stage:kfj5", "mention:7597", "mention:hh3u", "reply:vgmd"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -367,12 +371,13 @@
           "mine": false,
           "activity": 6
         }
-      ]
+      ],
+      "lead": "approval-wanted:k93j"
     },
     "label": {
       "value": ["approval-wanted:4r8f", "decision:sfnk", "reply:pb2h", "reply:y9st"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -444,7 +449,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "guest:26hy"
     },
     "label": {
       "value": ["build-stage:2jre", "reply:p6qb", "mention:x88y", "build-stage:rt6n"],
@@ -566,12 +572,13 @@
           "mine": false,
           "activity": 3
         }
-      ]
+      ],
+      "lead": "approval-wanted:n86z"
     },
     "label": {
       "value": ["approval-wanted:4rns", "approval-wanted:3wms", "approval-wanted:8t5k", "decision:uaex"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -643,7 +650,8 @@
           "mine": false,
           "activity": 15
         }
-      ]
+      ],
+      "lead": "decision:dxc9"
     },
     "label": {
       "value": ["decision:fe3q", "permission:8t6a", "guest:7att", "mention:s2y4"],
@@ -747,7 +755,8 @@
           "mine": false,
           "activity": 12
         }
-      ]
+      ],
+      "lead": "decision:fjca"
     },
     "label": {
       "value": ["permission:ajgj", "build-stage:vk2a", "reply:barr", "mention:wndf"],
@@ -833,7 +842,8 @@
           "mine": false,
           "activity": 7
         }
-      ]
+      ],
+      "lead": "decision:x8t6"
     },
     "label": {
       "value": ["permission:uxm5", "permission:wb5t", "guest:rspk", "version-ready:gx3m"],
@@ -919,7 +929,8 @@
           "mine": true,
           "activity": 8
         }
-      ]
+      ],
+      "lead": "approval-wanted:hv5y"
     },
     "label": {
       "value": ["decision:kfjp", "guest:nvjz", "version-ready:y9pd", "mention:jbmd"],
@@ -1005,7 +1016,8 @@
           "mine": false,
           "activity": 3
         }
-      ]
+      ],
+      "lead": "guest:5jxp"
     },
     "label": {
       "value": ["permission:c9e5", "approval-wanted:3j2u", "guest:jyat", "version-ready:egvx"],
@@ -1073,7 +1085,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "approval-wanted:vh2b"
     },
     "label": {
       "value": ["permission:ffsp", "decision:fxr9", "reply:ymcn", "mention:5j49"],
@@ -1150,12 +1163,13 @@
           "mine": false,
           "activity": 83
         }
-      ]
+      ],
+      "lead": "guest:sr4z"
     },
     "label": {
       "value": ["approval-wanted:dcyj", "version-ready:9h7g", "build-stage:kp5z", "reply:ju2z"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -1272,7 +1286,8 @@
           "mine": false,
           "activity": 10
         }
-      ]
+      ],
+      "lead": "approval-wanted:zc4t"
     },
     "label": {
       "value": ["decision:6dmr", "permission:rhr9", "version-ready:qbq3", "mention:h3ds"],
@@ -1358,7 +1373,8 @@
           "mine": false,
           "activity": 10
         }
-      ]
+      ],
+      "lead": "version-ready:fg5b"
     },
     "label": {
       "value": ["build-stage:xvq2", "build-stage:ecpa", "mention:etkj", "build-stage:67mc"],
@@ -1462,7 +1478,8 @@
           "mine": true,
           "activity": 2
         }
-      ]
+      ],
+      "lead": "permission:tdw3"
     },
     "label": {
       "value": ["build-stage:u72m", "guest:jjym", "version-ready:mmx3", "build-stage:fnap"],
@@ -1521,7 +1538,8 @@
           "mine": false,
           "activity": 13
         }
-      ]
+      ],
+      "lead": "decision:rg48"
     },
     "label": {
       "value": ["build-stage:wuz9", "version-ready:ggnu", "reply:qmgu", "decision:gy3a"],
@@ -1616,7 +1634,8 @@
           "mine": false,
           "activity": 6
         }
-      ]
+      ],
+      "lead": "build-stage:874y"
     },
     "label": {
       "value": ["mention:tkay", "guest:3sse", "build-stage:p2vd", "build-stage:4cuh"],
@@ -1702,7 +1721,8 @@
           "mine": false,
           "activity": 12
         }
-      ]
+      ],
+      "lead": "approval-wanted:t86y"
     },
     "label": {
       "value": ["approval-wanted:me4j", "version-ready:89px", "permission:7bsc", "permission:p24a"],
@@ -1779,7 +1799,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "permission:vkvp"
     },
     "label": {
       "value": ["guest:s37r", "build-stage:pnyu", "reply:jvcu", "room-live:unxw"],
@@ -1883,7 +1904,8 @@
           "mine": true,
           "activity": 3
         }
-      ]
+      ],
+      "lead": "approval-wanted:aufe"
     },
     "label": {
       "value": ["decision:q896", "decision:qnaa", "reply:jszc", "permission:88f5"],
@@ -1942,12 +1964,13 @@
           "mine": false,
           "activity": 14
         }
-      ]
+      ],
+      "lead": "approval-wanted:yy8f"
     },
     "label": {
       "value": ["decision:nqz3", "build-stage:xws4", "reply:6kyy", "reply:e635"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -2037,7 +2060,8 @@
           "mine": true,
           "activity": 11
         }
-      ]
+      ],
+      "lead": "guest:63yq"
     },
     "label": {
       "value": ["guest:bwh7", "mention:ds9u", "build-stage:m2gb", "version-ready:8nmv"],
@@ -2123,12 +2147,13 @@
           "mine": true,
           "activity": 14
         }
-      ]
+      ],
+      "lead": "approval-wanted:8aqj"
     },
     "label": {
       "value": ["decision:3fye", "permission:h9f8", "build-stage:z4d4", "build-stage:s6ga"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -2191,7 +2216,8 @@
           "mine": false,
           "activity": 0
         }
-      ]
+      ],
+      "lead": "approval-wanted:4v5x"
     },
     "label": {
       "value": ["build-stage:twky", "version-ready:zsqa", "build-stage:42ym", "mention:39xw"],
@@ -2268,7 +2294,8 @@
           "mine": false,
           "activity": 2
         }
-      ]
+      ],
+      "lead": "guest:6c8c"
     },
     "label": {
       "value": ["decision:cuvs", "approval-wanted:fb52", "reply:hfsg", "version-ready:48vb"],
@@ -2381,7 +2408,8 @@
           "mine": false,
           "activity": 3
         }
-      ]
+      ],
+      "lead": "approval-wanted:cqk6"
     },
     "label": {
       "value": ["mention:mt2e", "guest:2ajk", "guest:dd65", "guest:5t5u"],
@@ -2467,7 +2495,8 @@
           "mine": false,
           "activity": 10
         }
-      ]
+      ],
+      "lead": "guest:umfb"
     },
     "label": {
       "value": ["decision:a7yt", "mention:ts6b", "guest:knkb", "mention:72zx"],
@@ -2553,7 +2582,8 @@
           "mine": false,
           "activity": 15
         }
-      ]
+      ],
+      "lead": "permission:xuvc"
     },
     "label": {
       "value": ["mention:tevw", "version-ready:kp3e", "reply:9y99", "permission:fmg7"],
@@ -2621,7 +2651,8 @@
           "mine": false,
           "activity": 8
         }
-      ]
+      ],
+      "lead": "permission:v4pn"
     },
     "label": {
       "value": ["mention:b9jq", "guest:dn75", "guest:5t4t", "mention:7tr7"],
@@ -2725,7 +2756,8 @@
           "mine": false,
           "activity": 12
         }
-      ]
+      ],
+      "lead": "decision:3kym"
     },
     "label": {
       "value": ["build-stage:4zxy", "permission:dpf3", "permission:sfd8", "guest:ev2u"],
@@ -2820,7 +2852,8 @@
           "mine": false,
           "activity": 15
         }
-      ]
+      ],
+      "lead": "approval-wanted:dfkr"
     },
     "label": {
       "value": ["guest:bh2e", "decision:qeqm", "approval-wanted:xsuj", "build-stage:gzts"],
@@ -2915,7 +2948,8 @@
           "mine": false,
           "activity": 13
         }
-      ]
+      ],
+      "lead": "approval-wanted:hw6n"
     },
     "label": {
       "value": ["permission:k6jm", "build-stage:bfvc", "build-stage:q7pz", "reply:94dt"],
@@ -3001,7 +3035,8 @@
           "mine": false,
           "activity": 0
         }
-      ]
+      ],
+      "lead": "permission:np9e"
     },
     "label": {
       "value": ["guest:nh86", "mention:hk22", "version-ready:fn2u", "mention:2dvq"],
@@ -3096,7 +3131,8 @@
           "mine": false,
           "activity": 3
         }
-      ]
+      ],
+      "lead": "permission:dabc"
     },
     "label": {
       "value": ["version-ready:ervz", "reply:wvzw", "build-stage:5wtt", "room-live:6wdj"],
@@ -3164,7 +3200,8 @@
           "mine": false,
           "activity": 0
         }
-      ]
+      ],
+      "lead": "permission:2qw4"
     },
     "label": {
       "value": ["guest:e5cf", "mention:s9pg", "mention:yu7a", "reply:zygg"],
@@ -3241,7 +3278,8 @@
           "mine": false,
           "activity": 10
         }
-      ]
+      ],
+      "lead": "decision:erxd"
     },
     "label": {
       "value": ["decision:fdgk", "version-ready:37pu", "version-ready:93pz", "mention:bgqz"],
@@ -3354,7 +3392,8 @@
           "mine": false,
           "activity": 9
         }
-      ]
+      ],
+      "lead": "approval-wanted:drpq"
     },
     "label": {
       "value": ["decision:yrf2", "permission:y95z", "reply:93bb", "build-stage:y3un"],
@@ -3404,12 +3443,13 @@
           "mine": false,
           "activity": 8
         }
-      ]
+      ],
+      "lead": "approval-wanted:x2hn"
     },
     "label": {
       "value": ["build-stage:8e3s", "mention:6sue", "room-live:hrqz"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -3499,7 +3539,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "guest:jwzf"
     },
     "label": {
       "value": ["version-ready:zeyp", "version-ready:3u58", "version-ready:j6xd", "version-ready:wemx"],
@@ -3594,7 +3635,8 @@
           "mine": true,
           "activity": 0
         }
-      ]
+      ],
+      "lead": "approval-wanted:aftf"
     },
     "label": {
       "value": ["decision:pyvg", "guest:mrxf", "approval-wanted:w28p", "reply:658h"],
@@ -3662,7 +3704,8 @@
           "mine": false,
           "activity": 13
         }
-      ]
+      ],
+      "lead": "permission:ep4m"
     },
     "label": {
       "value": ["build-stage:js7a", "version-ready:4qpz", "mention:7ymv", "reply:bga7"],
@@ -3730,7 +3773,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "approval-wanted:uwvz"
     },
     "label": {
       "value": ["guest:gmve", "mention:zemk", "mention:hty5", "reply:9sep"],
@@ -3825,7 +3869,8 @@
           "mine": false,
           "activity": 6
         }
-      ]
+      ],
+      "lead": "approval-wanted:g6ye"
     },
     "label": {
       "value": ["guest:5c3f", "version-ready:wsbt", "build-stage:ffwj", "room-live:vbsw"],
@@ -3893,12 +3938,13 @@
           "mine": false,
           "activity": 3
         }
-      ]
+      ],
+      "lead": "guest:rrsq"
     },
     "label": {
       "value": ["mention:xsyv", "build-stage:8xjd", "build-stage:2xh2", "room-live:cwak"],
       "status": "draft",
-      "reason": "mention:xsyv moves up: it has waited three days or more."
+      "reason": "The rules order is kept: the owner’s default order gives this draft as it stands."
     }
   },
   {
@@ -3988,7 +4034,8 @@
           "mine": false,
           "activity": 13
         }
-      ]
+      ],
+      "lead": "approval-wanted:8dgc"
     },
     "label": {
       "value": ["decision:nhzt", "decision:5p4b", "decision:jy8c", "build-stage:xumx"],
@@ -4056,7 +4103,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "approval-wanted:cet6"
     },
     "label": {
       "value": ["version-ready:vnx8", "reply:5aw4", "build-stage:2tgz", "reply:ea9p"],
@@ -4142,12 +4190,13 @@
           "mine": false,
           "activity": 12
         }
-      ]
+      ],
+      "lead": "permission:6v83"
     },
     "label": {
       "value": ["approval-wanted:7n5f", "guest:sr9f", "guest:ym6w", "version-ready:99gm"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -4255,12 +4304,13 @@
           "mine": true,
           "activity": 14
         }
-      ]
+      ],
+      "lead": "approval-wanted:pdk8"
     },
     "label": {
       "value": ["decision:hau5", "decision:fgmc", "guest:7z6h", "mention:3nx6"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -4314,7 +4364,8 @@
           "mine": false,
           "activity": 1
         }
-      ]
+      ],
+      "lead": "decision:fcd8"
     },
     "label": {
       "value": ["guest:fvab", "decision:wehj", "mention:36r8", "build-stage:ycyn"],
@@ -4391,7 +4442,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "permission:zt7g"
     },
     "label": {
       "value": ["version-ready:aejm", "guest:qv65", "build-stage:dzd2", "build-stage:nxpy"],
@@ -4468,7 +4520,8 @@
           "mine": false,
           "activity": 6
         }
-      ]
+      ],
+      "lead": "permission:s4s8"
     },
     "label": {
       "value": ["permission:v4ar", "reply:6ckt", "version-ready:8srb", "build-stage:q6tr"],
@@ -4554,7 +4607,8 @@
           "mine": false,
           "activity": 8
         }
-      ]
+      ],
+      "lead": "approval-wanted:nmcn"
     },
     "label": {
       "value": ["decision:dk49", "permission:hrsy", "version-ready:zjb8", "build-stage:hd7p"],
@@ -4649,7 +4703,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "build-stage:g7qu"
     },
     "label": {
       "value": ["approval-wanted:22pw", "guest:z2wu", "guest:t5qw", "mention:c6hr"],
@@ -4735,7 +4790,8 @@
           "mine": false,
           "activity": 14
         }
-      ]
+      ],
+      "lead": "version-ready:ben3"
     },
     "label": {
       "value": ["approval-wanted:ey2f", "reply:jx7m", "mention:24ge", "mention:5zpj"],
@@ -4821,7 +4877,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "version-ready:3a78"
     },
     "label": {
       "value": ["version-ready:u2ux", "reply:n6wz", "build-stage:bs8n", "version-ready:47f9"],
@@ -4916,7 +4973,8 @@
           "mine": false,
           "activity": 6
         }
-      ]
+      ],
+      "lead": "permission:9krc"
     },
     "label": {
       "value": ["approval-wanted:r2cz", "approval-wanted:dnvv", "version-ready:v22n", "permission:a73v"],
@@ -4984,7 +5042,8 @@
           "mine": false,
           "activity": 9
         }
-      ]
+      ],
+      "lead": "decision:vf3m"
     },
     "label": {
       "value": ["decision:f9wb", "version-ready:6xn3", "version-ready:fm2f", "version-ready:tjpg"],
@@ -5097,7 +5156,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "decision:yymp"
     },
     "label": {
       "value": ["guest:gwyx", "permission:x4w5", "reply:5p3u", "build-stage:tcj2"],
@@ -5201,7 +5261,8 @@
           "mine": true,
           "activity": 3
         }
-      ]
+      ],
+      "lead": "approval-wanted:9bdg"
     },
     "label": {
       "value": ["version-ready:5tpr", "build-stage:sq36", "permission:qrwa", "permission:4xxk"],
@@ -5305,7 +5366,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "decision:keeg"
     },
     "label": {
       "value": ["permission:yc6r", "permission:n2xe", "guest:mhd9", "guest:tff3"],
@@ -5418,7 +5480,8 @@
           "mine": false,
           "activity": 3
         }
-      ]
+      ],
+      "lead": "decision:42hk"
     },
     "label": {
       "value": ["guest:tz5m", "permission:yq62", "version-ready:4uh9", "room-live:2xv9"],
@@ -5495,12 +5558,13 @@
           "mine": false,
           "activity": 2
         }
-      ]
+      ],
+      "lead": "decision:by4u"
     },
     "label": {
       "value": ["version-ready:5jd8", "version-ready:r6jn", "build-stage:bstj", "mention:3nr2"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -5554,12 +5618,13 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "approval-wanted:m6jr"
     },
     "label": {
       "value": ["build-stage:5y3g", "mention:dvbk", "mention:vudj", "reply:23t9"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -5631,7 +5696,8 @@
           "mine": false,
           "activity": 6
         }
-      ]
+      ],
+      "lead": "approval-wanted:frmf"
     },
     "label": {
       "value": ["guest:jege", "version-ready:nwec", "mention:6kr3", "build-stage:myrw"],
@@ -5726,7 +5792,8 @@
           "mine": true,
           "activity": 6
         }
-      ]
+      ],
+      "lead": "approval-wanted:afue"
     },
     "label": {
       "value": ["decision:vtf7", "version-ready:gejz", "guest:c3w2", "version-ready:vknv"],
@@ -5794,7 +5861,8 @@
           "mine": false,
           "activity": 3
         }
-      ]
+      ],
+      "lead": "guest:syp2"
     },
     "label": {
       "value": ["guest:px2v", "version-ready:3sxa", "guest:dmuc", "build-stage:4n6j"],
@@ -5880,7 +5948,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "approval-wanted:zjvk"
     },
     "label": {
       "value": ["decision:na69", "approval-wanted:fahk", "mention:3zg9", "reply:ajad"],
@@ -5957,7 +6026,8 @@
           "mine": true,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "approval-wanted:9tms"
     },
     "label": {
       "value": ["decision:566t", "permission:fc6w", "mention:xqt5", "version-ready:gvnt"],
@@ -6052,7 +6122,8 @@
           "mine": false,
           "activity": 9
         }
-      ]
+      ],
+      "lead": "guest:4cg8"
     },
     "label": {
       "value": ["reply:b4dx", "version-ready:g2yv", "version-ready:tvmg", "version-ready:qa3q"],
@@ -6129,7 +6200,8 @@
           "mine": false,
           "activity": 12
         }
-      ]
+      ],
+      "lead": "approval-wanted:bhm5"
     },
     "label": {
       "value": ["mention:faqp", "reply:zn6m", "build-stage:tkby", "room-live:29wu"],
@@ -6206,7 +6278,8 @@
           "mine": true,
           "activity": 14
         }
-      ]
+      ],
+      "lead": "guest:5axh"
     },
     "label": {
       "value": ["guest:5zvg", "mention:v7w8", "reply:jqbr", "reply:wwh2"],
@@ -6301,7 +6374,8 @@
           "mine": false,
           "activity": 1
         }
-      ]
+      ],
+      "lead": "permission:bceg"
     },
     "label": {
       "value": ["build-stage:qp6z", "guest:m42k", "guest:7bvp", "version-ready:38g2"],
@@ -6405,7 +6479,8 @@
           "mine": false,
           "activity": 5
         }
-      ]
+      ],
+      "lead": "decision:a4dd"
     },
     "label": {
       "value": ["guest:khs5", "version-ready:469b", "mention:8j6g", "build-stage:dby3"],
@@ -6473,12 +6548,13 @@
           "mine": true,
           "activity": 5
         }
-      ]
+      ],
+      "lead": "build-stage:kqej"
     },
     "label": {
       "value": ["permission:s299", "decision:7dsd", "mention:shfw", "build-stage:3m55"],
       "status": "draft",
-      "reason": "decision:7dsd moves down: it is the person's own item, so it can wait (the scout's own-item rule)."
+      "reason": "The rules order is kept: the owner’s default order gives this draft as it stands."
     }
   },
   {
@@ -6577,7 +6653,8 @@
           "mine": false,
           "activity": 13
         }
-      ]
+      ],
+      "lead": "permission:a2x4"
     },
     "label": {
       "value": ["version-ready:mtwz", "build-stage:epvg", "guest:a2uj", "guest:vvxf"],
@@ -6672,7 +6749,8 @@
           "mine": false,
           "activity": 15
         }
-      ]
+      ],
+      "lead": "decision:n6xx"
     },
     "label": {
       "value": ["guest:ctbw", "decision:ftv3", "version-ready:rn5p", "build-stage:22t7"],
@@ -6740,7 +6818,8 @@
           "mine": false,
           "activity": 0
         }
-      ]
+      ],
+      "lead": "reply:3zqq"
     },
     "label": {
       "value": ["permission:eb7c", "mention:93xr", "guest:a8va", "mention:ub9c"],
@@ -6835,7 +6914,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "approval-wanted:3g5u"
     },
     "label": {
       "value": ["version-ready:23m2", "decision:ju77", "permission:7dw7", "version-ready:urty"],
@@ -6921,7 +7001,8 @@
           "mine": false,
           "activity": 9
         }
-      ]
+      ],
+      "lead": "permission:ftaz"
     },
     "label": {
       "value": ["version-ready:epyf", "reply:ubqq", "mention:zs2x", "room-live:y4xw"],
@@ -7007,7 +7088,8 @@
           "mine": false,
           "activity": 7
         }
-      ]
+      ],
+      "lead": "decision:znae"
     },
     "label": {
       "value": ["decision:xdjy", "decision:r2zc", "decision:kkaq", "reply:j7yn"],
@@ -7084,12 +7166,13 @@
           "mine": false,
           "activity": 12
         }
-      ]
+      ],
+      "lead": "approval-wanted:z8bg"
     },
     "label": {
       "value": ["decision:gk3e", "guest:jzue", "mention:44ht", "mention:ey9k"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -7134,7 +7217,8 @@
           "mine": false,
           "activity": 10
         }
-      ]
+      ],
+      "lead": "permission:pa72"
     },
     "label": {
       "value": ["version-ready:uzvq", "version-ready:85zw", "reply:wkf8"],
@@ -7256,7 +7340,8 @@
           "mine": false,
           "activity": 13
         }
-      ]
+      ],
+      "lead": "approval-wanted:3fve"
     },
     "label": {
       "value": ["approval-wanted:fj8j", "permission:xwkj", "decision:emke", "mention:vg8v"],
@@ -7324,7 +7409,8 @@
           "mine": false,
           "activity": 2
         }
-      ]
+      ],
+      "lead": "approval-wanted:mf32"
     },
     "label": {
       "value": ["approval-wanted:nh7x", "version-ready:ef47", "build-stage:jtv2", "mention:3t5c"],
@@ -7428,7 +7514,8 @@
           "mine": false,
           "activity": 5
         }
-      ]
+      ],
+      "lead": "approval-wanted:4rte"
     },
     "label": {
       "value": ["decision:vch9", "version-ready:j8mh", "reply:5t49", "approval-wanted:5a47"],
@@ -7505,7 +7592,8 @@
           "mine": false,
           "activity": 2
         }
-      ]
+      ],
+      "lead": "guest:gsnd"
     },
     "label": {
       "value": ["version-ready:nzpc", "version-ready:4fyf", "mention:szw3", "mention:euca"],
@@ -7573,12 +7661,13 @@
           "mine": false,
           "activity": 15
         }
-      ]
+      ],
+      "lead": "approval-wanted:mrf8"
     },
     "label": {
       "value": ["version-ready:jmpk", "version-ready:957z", "build-stage:r8kb", "reply:tfm8"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -7659,7 +7748,8 @@
           "mine": false,
           "activity": 137
         }
-      ]
+      ],
+      "lead": "approval-wanted:zd2k"
     },
     "label": {
       "value": ["guest:837g", "permission:nn4w", "version-ready:49wr", "room-live:59f3"],
@@ -7727,7 +7817,8 @@
           "mine": false,
           "activity": 6
         }
-      ]
+      ],
+      "lead": "approval-wanted:b93q"
     },
     "label": {
       "value": ["approval-wanted:kggu", "permission:quy9", "reply:v4d4", "version-ready:9r6m"],
@@ -7813,7 +7904,8 @@
           "mine": false,
           "activity": 0
         }
-      ]
+      ],
+      "lead": "decision:f5n5"
     },
     "label": {
       "value": ["decision:vxm3", "guest:t97x", "mention:pd2t", "mention:cxf2"],
@@ -7881,7 +7973,8 @@
           "mine": false,
           "activity": 15
         }
-      ]
+      ],
+      "lead": "approval-wanted:g8ms"
     },
     "label": {
       "value": ["mention:k2es", "reply:rb2h", "room-live:vpqw", "mention:5v37"],
@@ -7985,7 +8078,8 @@
           "mine": true,
           "activity": 12
         }
-      ]
+      ],
+      "lead": "approval-wanted:bmu7"
     },
     "label": {
       "value": ["approval-wanted:e6dz", "approval-wanted:kuxr", "decision:y8u7", "reply:bvfc"],
@@ -8080,7 +8174,8 @@
           "mine": false,
           "activity": 4
         }
-      ]
+      ],
+      "lead": "decision:sk3c"
     },
     "label": {
       "value": ["decision:89d4", "version-ready:2c7b", "permission:8v4r", "permission:wyux"],
@@ -8175,7 +8270,8 @@
           "mine": false,
           "activity": 8
         }
-      ]
+      ],
+      "lead": "decision:bckq"
     },
     "label": {
       "value": ["guest:6g4m", "approval-wanted:duqq", "version-ready:emn5", "mention:sefy"],
@@ -8288,12 +8384,13 @@
           "mine": false,
           "activity": 15
         }
-      ]
+      ],
+      "lead": "permission:a9vw"
     },
     "label": {
       "value": ["guest:srsz", "guest:yv3j", "guest:pmvx", "build-stage:uf2n"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -8356,12 +8453,13 @@
           "mine": true,
           "activity": 1
         }
-      ]
+      ],
+      "lead": "approval-wanted:eegp"
     },
     "label": {
       "value": ["approval-wanted:dmxp", "version-ready:pyxb", "version-ready:mxwq", "reply:49hn"],
       "status": "draft",
-      "reason": "The rules order is kept: nothing here outweighs the kind order."
+      "reason": "Drafted as the earlier default order, kept then; the owner’s default order now differs."
     }
   },
   {
@@ -8424,7 +8522,8 @@
           "mine": true,
           "activity": 5
         }
-      ]
+      ],
+      "lead": "permission:j3th"
     },
     "label": {
       "value": ["guest:fzmu", "reply:75qp", "mention:5rhx", "build-stage:8yru"],
@@ -8537,7 +8636,8 @@
           "mine": true,
           "activity": 13
         }
-      ]
+      ],
+      "lead": "approval-wanted:4asd"
     },
     "label": {
       "value": ["approval-wanted:wqbz", "permission:up4k", "mention:eat4", "guest:j2yg"],

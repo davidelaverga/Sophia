@@ -1,7 +1,9 @@
 // What Home shows and says, pure (02 section 5.1, 04 section 4): the lead, the four beside it, "Everything waiting",
 // and the words around them. Order is the rules' (decide/rules.ts); no model is asked in this slice.
 import { needsLabel } from '../../features/personal/needs-you.ts'
-import { orderCandidates, place, split } from '../decide/rules.ts'
+import { applyCorrections, guardOrder } from '../decide/guarantees.ts'
+import type { Corrections } from '../decide/guarantees.ts'
+import { isHard, orderCandidates, place, split } from '../decide/rules.ts'
 import type { Candidate } from './candidates.ts'
 import { phase } from './expired.ts'
 
@@ -19,6 +21,20 @@ export interface HomeView {
   order: string[]
   /** Ids that arrived since `previousOrder`: shown with a "new" mark until the next recompute. */
   fresh: string[]
+  /** Ids the person set aside ("not this"): they wait in "Everything waiting" until brought back. */
+  aside: string[]
+  /** Whether a decision shaped the order Home opened on, and which ids it placed. */
+  source: 'decision' | 'default'
+  suggested: string[]
+}
+
+/** The adaptive part of Home (GUARANTEES.md): the person's corrections, and what a decision proposed on opening. */
+export interface Adaptive {
+  corrections: Corrections
+  /** Ids a decision ranked, best first; null when none stands (it was late, unsure or absent). */
+  proposal: readonly string[] | null
+  /** The order the last visit ended on, for the bound on change; null where it is not kept. */
+  lastVisit: readonly string[] | null
 }
 
 export interface HomeInput {
@@ -28,20 +44,40 @@ export interface HomeInput {
   letGo: ReadonlySet<string>
   /** The order shown before, when this is a refresh between recomputes (rule 5); omit on load. */
   previousOrder?: readonly string[] | undefined
+  /** Omitted: the rules order alone, as before. */
+  adaptive?: Adaptive | undefined
 }
 
-export function homeView({ candidates, dropped, now, letGo, previousOrder }: HomeInput): HomeView {
+/** What may stand in front: not expired, and not set aside ("not this" never hides an item a hard rule holds). */
+export function frontOf(
+  candidates: readonly Candidate[],
+  now: number,
+  letGo: ReadonlySet<string>,
+  corrections: Corrections | undefined,
+) {
   const { active, expired, gone } = phase(candidates, now, letGo)
-  const placed = previousOrder ? place(previousOrder, active, now) : { order: orderCandidates(active, now), fresh: [] }
-  const { lead, visible, waiting } = split(placed.order)
+  const set = new Set(corrections?.aside ?? [])
+  const aside = active.filter((c) => set.has(c.id) && !isHard(c, now))
+  return { front: aside.length === 0 ? active : active.filter((c) => !aside.includes(c)), aside, expired, gone }
+}
+
+export function homeView({ candidates, dropped, now, letGo, previousOrder, adaptive }: HomeInput): HomeView {
+  const { front, aside, expired, gone } = frontOf(candidates, now, letGo, adaptive?.corrections)
+  const opened = !previousOrder && adaptive ? guardOrder({ ...adaptive, candidates: front, now }) : null
+  const placed = previousOrder ? place(previousOrder, front, now) : { order: orderCandidates(front, now), fresh: [] }
+  const order = opened?.order ?? (adaptive ? applyCorrections(placed.order, now, adaptive.corrections) : placed.order)
+  const { lead, visible, waiting } = split(order)
   return {
     lead,
     beside: visible,
-    waiting: [...waiting, ...expired],
+    waiting: [...waiting, ...aside, ...expired],
     dropped,
     gone: gone.length,
-    order: placed.order.map((c) => c.id),
+    order: order.map((c) => c.id),
     fresh: placed.fresh,
+    aside: aside.map((c) => c.id),
+    source: opened?.source ?? 'default',
+    suggested: opened?.suggested ?? [],
   }
 }
 
@@ -59,6 +95,24 @@ export const EMPTY_LINE = needsLabel(0)
 export const LIST_VIEW = 'List view'
 export const CARD_VIEW = 'Card view'
 export const NEW_MARK = 'new'
+export const MORE_LABEL = 'About this card'
+export const WHY_LABEL = 'Why this'
+export const PIN = 'Pin'
+export const UNPIN = 'Unpin'
+export const PINNED_MARK = 'Pinned'
+export const NOT_THIS = 'Not this'
+export const MOVE_EARLIER = 'Move earlier'
+export const MOVE_LATER = 'Move later'
+export const DRAG_HINT = 'Drag to move'
+export const BRING_BACK = 'Bring back'
+export const UNDO = 'Undo'
+export const ASIDE_NOTE = 'Set aside by you.'
+export const ASIDE_SAID = 'Set aside. It waits under Everything waiting.'
+export const DECIDING = 'Arranging what needs you…'
+/** How the order came about, said only where a decider is in use. `label` is how real it is ("Simulated"). */
+export const decidedNote = (label: string): string => `${label}: a decider suggested this order, inside the guarantees.`
+export const defaultNote = (label: string): string =>
+  `${label}: no suggestion came in time, so this is the default order.`
 export const LET_GO = 'Let it go'
 export const EXPIRED_NOTE = 'Past its deadline. Kept here for a few days.'
 export const SOURCE_NOTE = {

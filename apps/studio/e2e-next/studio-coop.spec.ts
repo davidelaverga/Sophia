@@ -1720,6 +1720,8 @@ async function stamps(page: Page): Promise<number[]> {
 test('her line about a version that is read late is placed when it lands: it never stands before a turn said meanwhile, nor carries an earlier time', async ({
   context,
 }) => {
+  // It plays 27 s of the session's clock frame by frame: about as long in real time on a small machine.
+  test.slow()
   const page = await open(context, 'edit-slow')
   await startHeld(page)
   await page.clock.runFor(6_500)

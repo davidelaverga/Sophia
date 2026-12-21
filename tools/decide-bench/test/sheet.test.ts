@@ -77,12 +77,15 @@ test('the drafts sheet covers the tuning set, with the script’s guess and its 
 test('a reason never says the rules order is kept when the draft moved something', () => {
   let kept = 0
   for (const c of CASES) {
-    if (c.use !== 'order') continue
+    // Only a draft carries the script's reason: the owner's own label may equal the rules order and says nothing of it.
+    if (c.use !== 'order' || c.label.status !== 'draft') continue
     const same = besideLead(c, []).join() === c.label.value.join()
     assert.equal(c.label.reason.startsWith('The rules order is kept'), same, c.id)
     if (same) kept += 1
   }
-  assert.ok(kept > 10 && kept < 90, String(kept))
+  // Both sides must exist for the check to mean something. Under the owner's default order (19 December 2026) seven
+  // drafts equal the rules order; under the order the drafts were made with it was twenty.
+  assert.ok(kept > 3 && kept < 90, String(kept))
   assert.ok(CASES.some((c) => c.label.reason.includes('own-item rule')))
 })
 

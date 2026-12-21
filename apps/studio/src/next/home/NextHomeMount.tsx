@@ -273,6 +273,7 @@ function Open(props: NextHomeMountProps) {
       refreshFailed={reading.refreshFailed}
       projects={list}
       source="live"
+      inCall={call !== null}
       navigate={navigate}
       markSeen={markSeen}
       onRetry={again}

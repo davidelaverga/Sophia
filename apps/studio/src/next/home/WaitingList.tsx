@@ -6,7 +6,7 @@ import { PlainRow } from '../surface/PlainList.tsx'
 import type { ActionHandlers } from '../surface/perform.ts'
 import type { Candidate } from './candidates.ts'
 import { phaseOf } from './expired.ts'
-import { EXPIRED_NOTE, LET_GO, NEW_MARK, waitingHeading } from './home-view.ts'
+import { ASIDE_NOTE, BRING_BACK, EXPIRED_NOTE, LET_GO, NEW_MARK, waitingHeading } from './home-view.ts'
 
 interface Props {
   label: string
@@ -18,9 +18,13 @@ interface Props {
   /** Open from the start, with no heading to press (the List view). */
   open?: boolean
   fresh?: ReadonlySet<string>
+  /** Set aside by the person ("not this"): each says so and can be brought back. */
+  aside?: ReadonlySet<string>
+  onBringBack?: (id: string) => void
 }
 
-export function WaitingList({ label, candidates, handlers, letGo, now, onLetGo, open = false, fresh }: Props) {
+export function WaitingList(props: Props) {
+  const { label, candidates, handlers, letGo, now, onLetGo, open = false, fresh, aside, onBringBack } = props
   const [opened, setOpened] = useState(open)
   const listId = useId()
   if (candidates.length === 0) return null
@@ -45,6 +49,14 @@ export function WaitingList({ label, candidates, handlers, letGo, now, onLetGo, 
                 <PlainRow candidate={candidate} candidates={candidates} handlers={handlers} />
               </ol>
               {fresh?.has(candidate.id) && <span className="vh-new">{NEW_MARK}</span>}
+              {aside?.has(candidate.id) && onBringBack && (
+                <p className="vh-expired" data-aside>
+                  <span>{ASIDE_NOTE}</span>
+                  <button type="button" className="vh-let-go" onClick={() => onBringBack(candidate.id)}>
+                    {BRING_BACK}
+                  </button>
+                </p>
+              )}
               {phaseOf(candidate, now, letGo) === 'expired' && (
                 <p className="vh-expired" data-expired>
                   <span>{EXPIRED_NOTE}</span>

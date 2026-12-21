@@ -3,7 +3,8 @@
 // fixture project, no account. Query flags: `slow=1` (the read takes 8 s), `refuse=403|401` (the service refuses),
 // `empty=1` (nothing waits), `unknown=1` (adds a need of a kind the Studio does not know, after the validated read:
 // the validator would refuse it on the wire), `expired=1` (adds one need two hours and one five days past its deadline),
-// `room=1` (a second project whose room is live).
+// `room=1` (a second project whose room is live), `decider=sim|late|wild` with `seed=` (a simulated decider suggests the
+// opening order inside the guarantees: next-home-decider.ts).
 // `window.nextHomeFixture.pressed` lists what was pressed.
 import '@fontsource-variable/geist/wght.css'
 import { StrictMode, useCallback, useMemo, useState } from 'react'
@@ -15,6 +16,7 @@ import { NextHome } from '../src/next/home/NextHome.tsx'
 import { useNeedsRead } from '../src/next/home/use-needs-read.ts'
 import type { Destination } from '../src/next/home/handlers.ts'
 import { answerFor, flagsOf, projectsFor, UNKNOWN_NEED } from './next-home-data.ts'
+import { DECIDER_LABEL, deciderMode, simulatedDecider } from './next-home-decider.ts'
 
 declare global {
   interface Window {
@@ -28,6 +30,10 @@ const query = new URLSearchParams(location.search)
 bootTheme(query.get('theme') ?? 'light')
 const flags = flagsOf(query)
 const PROJECTS = projectsFor(flags)
+const mode = deciderMode(query.get('decider'))
+const DECIDER = mode
+  ? { port: simulatedDecider(mode, Number(query.get('seed') ?? '7') || 7), label: DECIDER_LABEL }
+  : undefined
 const TOKEN = 'fixture-token'
 const pressed: string[] = []
 window.nextHomeFixture = { pressed }
@@ -98,6 +104,7 @@ function Page() {
       onStopWaiting={reading.stop}
       onSignIn={() => setLast('Would sign in again.')}
       footer={footer}
+      {...(DECIDER ? { decider: DECIDER } : {})}
     />
   )
 }

@@ -40,8 +40,13 @@ export const DEADLINE_MS = 400
 export const FALLBACK_ADAPTER = 'fallback'
 /** The longest context string: a label or an id, never a sentence. */
 export const MAX_CONTEXT_STRING = 40
-/** The most context entries: enough for structured signals, too few to carry a message split across keys. */
-export const MAX_CONTEXT_ENTRIES = 16
+/**
+ * The most context entries. Raised from 16 to 96 on 19 December 2026, deliberately, when the owner chose "model first,
+ * inside guarantees": a decision now sees the visit (device, part of day, place, call, quota) and up to twelve
+ * candidates with seven structured signals each (signals.ts). Each value is still a number, a flag or a label of at
+ * most 40 characters, so the room for a message split across keys is 96 short labels and no sentence.
+ */
+export const MAX_CONTEXT_ENTRIES = 96
 
 /** A context value that could be message text. Thrown before any adapter is called. */
 export type ContextErrorCode =

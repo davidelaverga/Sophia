@@ -6,9 +6,9 @@ import { PlainCard } from './PlainList.tsx'
 import { NO_FOCUS, sourceOf } from './host-view.ts'
 import { byAction } from './perform.ts'
 import { SpecView } from './registry.tsx'
-import { RuntimeContext } from './runtime-context.ts'
+import { RuntimeContext, ToolsContext } from './runtime-context.ts'
 import { useCardActions } from './use-card-actions.ts'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { ActionHandlers } from './perform.ts'
 import type { CardEntry, SurfaceCandidate } from './host-view.ts'
 import type { ActionName } from './actions.ts'
@@ -20,6 +20,8 @@ interface Props<C extends SurfaceCandidate> {
   handlers: ActionHandlers<C>
   /** A test seam: called while the card renders, so a test can make one card throw. */
   beforeCard?: ((candidateId: string) => void) | undefined
+  /** The caller's own controls for this card, drawn on it (never by a spec). */
+  tools?: ReactNode
 }
 
 /**
@@ -72,7 +74,8 @@ function useFocusState(hasFocus: boolean) {
   return { open: open && hasFocus, root, local, origin }
 }
 
-export function CardSlot<C extends SurfaceCandidate>({ entry, candidate, candidates, handlers, beforeCard }: Props<C>) {
+export function CardSlot<C extends SurfaceCandidate>(props: Props<C>) {
+  const { entry, candidate, candidates, handlers, beforeCard, tools } = props
   beforeCard?.(entry.candidateId)
   const [failed, setFailed] = useState(false)
   const { open, root, local, origin } = useFocusState(entry.focus !== null)
@@ -88,7 +91,9 @@ export function CardSlot<C extends SurfaceCandidate>({ entry, candidate, candida
     <div ref={root} className="vs-slot" data-slot={entry.candidateId} data-open={open || undefined}>
       <RuntimeContext value={runtime}>
         <div className="vs-stays" inert={open}>
-          <SpecView spec={entry.card} handlers={forSpec} />
+          <ToolsContext value={tools ?? null}>
+            <SpecView spec={entry.card} handlers={forSpec} />
+          </ToolsContext>
         </div>
         {open && entry.focus && <SpecView spec={entry.focus} handlers={forSpec} />}
       </RuntimeContext>
