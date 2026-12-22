@@ -399,6 +399,14 @@ describe('unlocking', () => {
 })
 
 describe('the padlock’s words', () => {
+  it('explains room entry, screen sharing and the padlock in privacy Help', () => {
+    const rule = PRIVACY_RULES.find(({ lead }) => lead === 'The padlock locks your personal space.')
+    assert.equal(
+      rule?.rest,
+      'It stays locked until you confirm it’s you. Joining a room leaves Personal available. Sharing your screen from Studio hides Personal until you stop sharing.',
+    )
+  })
+
   it('promise only that opening it asks who you are, never a passkey that may not be offered', () => {
     const words = [
       LOCK_TIP.you.label,

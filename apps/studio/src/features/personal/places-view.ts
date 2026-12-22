@@ -76,7 +76,7 @@ export const PRIVACY_RULES = [
   },
   {
     lead: 'The padlock locks your personal space.',
-    rest: 'Opening it again asks you to confirm it’s you. It also locks by itself when you join a room, and stays locked until you open it.',
+    rest: 'It stays locked until you confirm it’s you. Joining a room leaves Personal available. Sharing your screen from Studio hides Personal until you stop sharing.',
   },
 ] as const
 
