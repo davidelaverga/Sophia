@@ -1,6 +1,6 @@
 // Private metered Research ledger crossing. The ordinary worker cannot claim provider sends.
 import type pg from 'pg'
-import { withService, type ServiceControl } from '@sophia/persistence'
+import { PRIVATE_FINCH_MEMBERSHIP_SQL, withService, type ServiceControl } from '@sophia/persistence'
 
 const claimRoutine = 'sophia.claim_creative_flow_research_metered_send(bytea,text,text,jsonb,jsonb)'
 const receiptRoutine = 'sophia.record_creative_flow_research_metered_response(uuid,jsonb)'
@@ -11,6 +11,7 @@ const roleSafety = `
 const senderReady = `SELECT (
   ${roleSafety}
   AND r.rolcanlogin AND NOT r.rolreplication AND current_user=session_user
+  AND ${PRIVATE_FINCH_MEMBERSHIP_SQL}
   AND NOT pg_has_role(r.oid,'sophia_api','MEMBER')
   AND NOT pg_has_role(r.oid,'sophia_worker','MEMBER')
   AND NOT has_function_privilege(r.oid,'sophia.claim_creative_flow_research_model_send(bytea,text,text,jsonb)','EXECUTE')

@@ -1,5 +1,5 @@
 import type pg from 'pg'
-import { withoutActor } from '@sophia/persistence'
+import { PRIVATE_FINCH_MEMBERSHIP_SQL, withoutActor } from '@sophia/persistence'
 import { NATIVE_INTERACTIVE_REVISION_SCHEMA, NATIVE_INTERACTIVE_SCHEMA } from './routes/native-interactive.ts'
 
 // PG catalog pins for the reviewed funded Finch routines and fences through 0205. Measure under pg_catalog.
@@ -42,7 +42,7 @@ const catalog = `WITH routine(signature,digest,grantee) AS (VALUES
   WHERE r.rolname='sophia_creative_flow_finch_sender'
     AND r.rolcanlogin AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
     AND (r.rolvaliduntil IS NULL OR r.rolvaliduntil>clock_timestamp()) AND r.rolconnlimit<>0
-    AND NOT EXISTS (SELECT FROM pg_auth_members m WHERE r.oid IN (m.member,m.roleid))
+    AND ${PRIVATE_FINCH_MEMBERSHIP_SQL}
     AND NOT EXISTS (SELECT FROM pg_shdepend d WHERE d.refclassid='pg_authid'::regclass
       AND d.refobjid=r.oid AND d.deptype='o')
     AND has_database_privilege(r.oid,current_database(),'CONNECT')

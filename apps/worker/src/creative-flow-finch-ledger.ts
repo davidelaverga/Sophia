@@ -1,5 +1,5 @@
 import type pg from 'pg'
-import { withService, type ServiceControl } from '@sophia/persistence'
+import { PRIVATE_FINCH_MEMBERSHIP_SQL, withService, type ServiceControl } from '@sophia/persistence'
 import {
   exactFinchKeys,
   finchRecord,
@@ -19,6 +19,7 @@ const eligibleLogin = `SELECT (
   -- The dedicated login cannot execute sophia.actor_id(). Read its setting directly.
   AND nullif(pg_catalog.current_setting('sophia.actor_id',true),'') IS NULL
   AND NOT pg_has_role(r.oid,n.nspowner,'MEMBER')
+  AND ${PRIVATE_FINCH_MEMBERSHIP_SQL}
   AND NOT pg_has_role(r.oid,'sophia_api','MEMBER') AND NOT pg_has_role(r.oid,'sophia_worker','MEMBER')
   AND p.prosecdef AND NOT pg_has_role(r.oid,p.proowner,'MEMBER')
   AND has_function_privilege(r.oid,p.oid,'EXECUTE')

@@ -522,6 +522,7 @@ export {
   type ResearchTaskFunding,
 } from './api-contributions.ts'
 export { readProjectNativeResources } from './project-resources.ts'
+export { PRIVATE_FINCH_MEMBERSHIP_SQL } from './creative-flow-private-membership.ts'
 export { changeCreativeFlowResource, readCreativeFlowResources } from './creative-flow-resources.ts'
 export {
   createOwnerHostPairing,

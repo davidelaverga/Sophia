@@ -1,5 +1,6 @@
 import { X509Certificate } from 'node:crypto'
 import pg from 'pg'
+import { PRIVATE_FINCH_MEMBERSHIP_SQL } from '../../packages/persistence/src/creative-flow-private-membership.ts'
 
 export const viewerRole = 'sophia_creative_flow_viewer'
 const sessionEndpoint = 'aws-0-us-west-1.pooler.supabase.com'
@@ -29,7 +30,7 @@ const qualifySql = `
    SELECT FROM pg_roles r
    WHERE r.rolname = $1 AND r.rolname = current_user AND r.rolname = session_user
      AND r.rolcanlogin AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
-     AND NOT EXISTS (SELECT FROM pg_auth_members m WHERE m.member = r.oid OR m.roleid = r.oid)
+     AND ${PRIVATE_FINCH_MEMBERSHIP_SQL}
      AND NOT EXISTS (SELECT FROM pg_shdepend d WHERE d.refclassid = 'pg_authid'::regclass
        AND d.refobjid = r.oid AND d.deptype = 'o')
  )
