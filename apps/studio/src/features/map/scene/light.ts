@@ -177,6 +177,17 @@ function lend(gl: Gl, p: Program, made: Pictures | null, region: Region) {
   gl.uniform4f(p.at('u_region'), ...region)
 }
 
+/** Whether her light has still to be asked for: at rest it is worked out once, and is not asked again. */
+function resting() {
+  let at: readonly number[] = []
+  let rests = 0
+  return (hers: readonly number[], stirs: boolean): number => {
+    rests = stirs || !same(at, hers) ? 0 : rests + 1
+    at = hers
+    return rests
+  }
+}
+
 /** Throws where the graphics card can't keep light finer than a screen's: the map then shows its plan. */
 export function lightOn(gl: Gl, { sun }: Hour): Light {
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float'))
@@ -187,6 +198,7 @@ export function lightOn(gl: Gl, { sun }: Hour): Light {
   let turns = 0
   let fresh = 0
   let hersTurns = 0
+  const rest = resting()
 
   const gathered = (p: Pictures, lit: Lit) => {
     if (turns >= TURNS) return
@@ -202,11 +214,18 @@ export function lightOn(gl: Gl, { sun }: Hour): Light {
       hersTurns = 0
       return
     }
+    const rests = rest(lit.hers, lit.moved || hersTurns === 0)
+    if (rests > TURNS) return
     gl.bindFramebuffer(gl.FRAMEBUFFER, p.onHers)
     gl.viewport(0, 0, Math.ceil(p.w / 2), Math.ceil(p.h / 2))
     reach.use()
     gl.uniform3f(reach.at('u_at'), ...lit.hers)
-    ask(kit, reach, p, { lit, sun, turn: hersTurns % 64, part: hersTurns === 0 ? 1 : HERS })
+    ask(kit, reach, p, {
+      lit,
+      sun,
+      turn: hersTurns % 64,
+      part: hersTurns === 0 ? 1 : Math.max(LEAST, HERS / (1 + rests * 0.2)),
+    })
     hersTurns += 1
   }
   return {

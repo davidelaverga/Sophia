@@ -5,9 +5,10 @@ import { middle, planeOf } from '../camera.ts'
 import { copies, program, type Program } from './gl.ts'
 import { hourNow } from './hour.ts'
 import { lightOn, type Lit } from './light.ts'
-import { block, SQUARE, strip } from './mesh.ts'
+import { block, FINE, SQUARE, strip, THIN } from './mesh.ts'
 import * as shaders from './shaders.ts'
 import type { Colour, Palette } from './solids.ts'
+import { targetOn } from './target.ts'
 
 export interface Frame {
   look: Camera
@@ -18,6 +19,8 @@ export interface Frame {
   dusk: number
   /** What stands there, as SOLID_FOURS vectors each. */
   pieces: readonly number[]
+  /** And the sheets of the reports, the same way. */
+  sheets: readonly number[]
   /** Shadows on the floor and outlines there, as FLOOR_FOURS vectors each. */
   under: readonly number[]
   /** The model as light meets it. */
@@ -69,7 +72,6 @@ function shared({ gl, f, px, on }: Drawing, p: Program) {
 }
 
 function parts(gl: Gl) {
-  const { points, order } = block()
   // The hour the map was opened at: the light doesn't move while it is looked at.
   const hour = hourNow()
   return {
@@ -81,7 +83,8 @@ function parts(gl: Gl) {
     arc: program(gl, shaders.ARC_VERTEX, shaders.ARC_FRAGMENT),
     orb: program(gl, shaders.ORB_VERTEX, shaders.ORB_FRAGMENT),
     square: copies(gl, { points: SQUARE, sizes: [2] }, 1),
-    solids: copies(gl, { points, sizes: [4, 4], order }, SOLID_FOURS),
+    solids: copies(gl, { ...block(FINE), sizes: [4, 4] }, SOLID_FOURS),
+    sheets: copies(gl, { ...block(THIN), sizes: [4, 4] }, SOLID_FOURS),
     floors: copies(gl, { points: SQUARE, sizes: [2] }, FLOOR_FOURS),
     arcs: copies(gl, { points: strip(), sizes: [2] }, ARC_FOURS),
   }
@@ -130,6 +133,25 @@ function drawRoom(d: Drawing) {
   on.square([0, 0, 0, 0])
 }
 
+function drawSolids({ on, f }: Drawing) {
+  on.solids(f.pieces)
+  on.sheets(f.sheets)
+}
+
+/** What stands on the floor as the floor gives it back: only what is nearest of it, so first how near that is. */
+function drawBack(d: Drawing) {
+  const { gl, on } = d
+  gl.enable(gl.DEPTH_TEST)
+  inLight(d, on.solid)
+  gl.uniform1f(on.solid.at('u_back'), 1)
+  gl.colorMask(false, false, false, false)
+  drawSolids(d)
+  gl.colorMask(true, true, true, true)
+  drawSolids(d)
+  gl.clear(gl.DEPTH_BUFFER_BIT)
+  gl.disable(gl.DEPTH_TEST)
+}
+
 /** The shadows and outlines on the floor, which is flat and needs no depth; then what stands on it. */
 function drawPieces(d: Drawing) {
   const { gl, on, f, palette } = d
@@ -140,7 +162,8 @@ function drawPieces(d: Drawing) {
   on.floors(f.under)
   gl.enable(gl.DEPTH_TEST)
   inLight(d, on.solid)
-  on.solids(f.pieces)
+  gl.uniform1f(on.solid.at('u_back'), 0)
+  drawSolids(d)
   gl.disable(gl.DEPTH_TEST)
 }
 
@@ -163,7 +186,8 @@ function drawLight(d: Drawing) {
 }
 
 export interface Painter {
-  size: (view: View, px: number) => void
+  /** With so many dots for one of the page's; and as finely as it can be, or as quickly. */
+  size: (view: View, px: number, fine: boolean) => void
   /** Draws it, and says whether the light on it is still being worked out. */
   draw: (f: Frame) => boolean
   /** Gives the context back: the model is never drawn again. */
@@ -172,10 +196,11 @@ export interface Painter {
 
 /** Null where the room can't be drawn: the map then shows its flat plan (map.css). */
 export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | null {
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power' })
+  const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' })
   if (!gl) return null
   const release = () => gl.getExtension('WEBGL_lose_context')?.loseContext()
   let on: Parts
+  let target = targetOn(gl)
   try {
     on = parts(gl)
   } catch (err: unknown) {
@@ -185,9 +210,10 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
   }
   let px = 1
   return {
-    size: (view, ratio) => {
+    size: (view, ratio, fine) => {
       const [w, h] = [view.w, view.h].map((n) => Math.max(1, Math.round(n * ratio))) as [number, number] // oxlint-disable-line typescript/no-unsafe-type-assertion
       px = ratio
+      target?.size(w, h, fine)
       // Given a size again a canvas is wiped: only another one is given.
       if (canvas.width === w && canvas.height === h) return
       canvas.width = w
@@ -196,6 +222,7 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
     draw: (f) => {
       if (gl.isContextLost()) return false
       const more = f.lit.pieces.length > 0 && on.light.follow(f.lit)
+      target?.open()
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
@@ -205,8 +232,14 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
       const d: Drawing = { gl, on, f, px, palette }
       gl.disable(gl.DEPTH_TEST)
       drawRoom(d)
+      drawBack(d)
       drawPieces(d)
       drawLight(d)
+      // A card that can't show it so is drawn on as it is, from the next look on.
+      if (target && !target.show()) {
+        target = null
+        return true
+      }
       return more
     },
     release,

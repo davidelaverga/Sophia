@@ -1,9 +1,10 @@
 // The shapes the model is drawn from (docs/plans/project-map.md): one block with round corners and a cut edge, stretched to
 // each solid's size in the shader; a square of floor; and a strip for the arcs. Pure.
 
-/** Steps in a round corner, and in the cut of the edge from the wall to the top. */
-const CORNER = 7
-const CUT = 3
+/** Steps in a round corner, and in the cut of the edge from the wall to the top: a piece is looked at from near, and of a
+ * report's sheets there are many, each thin. */
+export const FINE = { corner: 18, cut: 6 }
+export const THIN = { corner: 7, cut: 3 }
 
 const SIGNS = [
   [1, 1],
@@ -21,34 +22,35 @@ interface Ring {
   up: number
 }
 
-const RINGS: readonly Ring[] = [
+const ringsOf = (cut: number): readonly Ring[] => [
   { inset: 0, drop: 0, foot: true, up: 0 },
   { inset: 0, drop: 1, foot: false, up: 0 },
-  ...Array.from({ length: CUT }, (_, i) => {
-    const a = ((i + 1) / CUT) * (Math.PI / 2)
+  ...Array.from({ length: cut }, (_, i) => {
+    const a = ((i + 1) / cut) * (Math.PI / 2)
     return { inset: 1 - Math.cos(a), drop: 1 - Math.sin(a), foot: false, up: Math.sin(a) }
   }),
 ]
 
 /** Eight numbers a corner: which way it stands and faces, and where on the edge it is. */
-export function block(): { points: Float32Array; order: Uint16Array } {
+export function block({ corner, cut }: typeof FINE): { points: Float32Array; order: Uint16Array } {
+  const rings = ringsOf(cut)
   const around = SIGNS.flatMap(([x, y], q) =>
-    Array.from({ length: CORNER + 1 }, (_, i) => {
-      const a = (q + i / CORNER) * (Math.PI / 2)
+    Array.from({ length: corner + 1 }, (_, i) => {
+      const a = (q + i / corner) * (Math.PI / 2)
       return [x, y, Math.cos(a), Math.sin(a)]
     }),
   )
   const n = around.length
-  const points = RINGS.flatMap((r) => around.flatMap((c) => [...c, r.inset, r.drop, r.foot ? 1 : 0, r.up]))
+  const points = rings.flatMap((r) => around.flatMap((c) => [...c, r.inset, r.drop, r.foot ? 1 : 0, r.up]))
   points.push(0, 0, 0, 0, 1, 0, 0, 1)
   const order: number[] = []
-  for (let r = 0; r + 1 < RINGS.length; r += 1)
+  for (let r = 0; r + 1 < rings.length; r += 1)
     for (let i = 0; i < n; i += 1) {
       const [a, b] = [r * n + i, r * n + ((i + 1) % n)]
       order.push(a, b, a + n, b, b + n, a + n)
     }
-  const last = (RINGS.length - 1) * n
-  for (let i = 0; i < n; i += 1) order.push(last + i, last + ((i + 1) % n), RINGS.length * n)
+  const last = (rings.length - 1) * n
+  for (let i = 0; i < n; i += 1) order.push(last + i, last + ((i + 1) % n), rings.length * n)
   return { points: new Float32Array(points), order: new Uint16Array(order) }
 }
 

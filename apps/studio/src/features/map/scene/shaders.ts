@@ -34,6 +34,8 @@ vec4 place(vec3 p) {
   return vec4(s.x / u_size.x * 2.0 - w, w - s.y / u_size.y * 2.0, ((FAR + NEAR) * w - 2.0 * FAR * NEAR) / (FAR - NEAR), w);
 }
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) - 0.5; }
+// How what waits breathes, each in its own time: the piece and its light on the floor alike.
+float breath(vec2 whose) { return 1.0 + 0.22 * sin(u_time * 1.35 + dot(whose, vec2(0.013, 0.017))); }
 float rounded(vec2 p, vec2 size, float r) {
   vec2 q = abs(p) - size + r;
   return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
@@ -47,7 +49,9 @@ float bar(float x, float at, float half_, float soft) { return smoothstep(half_,
 float panes(vec3 p) {
   vec2 way = normalize(u_sun.xy);
   vec2 q = p.xy - u_sun.xy * (p.z / u_sun.z);
-  float u = dot(q, vec2(-way.y, way.x)), v = dot(q, way);
+  // The day goes on outside: what falls in wanders, slower than one sees it go.
+  float u = dot(q, vec2(-way.y, way.x)) + 30.0 * sin(u_time * 0.17) + 12.0 * sin(u_time * 0.41 + 1.0);
+  float v = dot(q, way) + 34.0 * sin(u_time * 0.13 + 2.0);
   // Two windows, each as tall as the room: what falls through them crosses the floor in two long slants.
   float x = abs(abs(u - 190.0) - 1010.0);
   float soft = 9.0 + 0.012 * abs(v) + 0.05 * max(p.z, 0.0);
@@ -135,8 +139,10 @@ layout(location = 6) in vec4 i_side;
 layout(location = 7) in vec4 i_seam;
 // How it leans in the air: how much higher it is a step to the right and a step nearer, each from its middle.
 layout(location = 8) in vec4 i_lean;
-out vec3 v_at;
-out vec3 v_n;
+uniform float u_back;
+// Taken where the piece is, never past its edge: a dot half on it would say what is beyond.
+centroid out vec3 v_at;
+centroid out float v_up;
 out vec2 v_in;
 flat out vec4 v_box;
 flat out vec4 v_form;
@@ -151,7 +157,7 @@ void main() {
   float z = i_state.x + (a_ring.z > 0.5 ? 0.0 : i_state.y - a_ring.y * bevel);
   mat2 turn = mat2(cos(i_form.z), sin(i_form.z), -sin(i_form.z), cos(i_form.z));
   v_at = vec3(i_box.xy + turn * in2, z);
-  v_n = vec3(turn * a_corner.zw * sqrt(max(0.0, 1.0 - a_ring.w * a_ring.w)), a_ring.w);
+  v_up = a_ring.w;
   v_in = in2;
   v_box = vec4(i_box.xy, hold);
   v_form = i_form;
@@ -159,12 +165,14 @@ void main() {
   v_top = i_top;
   v_side = i_side;
   v_seam = i_seam;
-  gl_Position = place(vec3(v_at.xy, v_at.z + dot(v_at.xy - i_box.xy, i_lean.xy)));
+  float high = v_at.z + dot(v_at.xy - i_box.xy, i_lean.xy);
+  gl_Position = place(vec3(v_at.xy, u_back > 0.5 ? -high : high));
 }`
 
 export const SOLID_FRAGMENT = `${HEAD}${SEEN}${LIGHT}
-in vec3 v_at;
-in vec3 v_n;
+uniform float u_back;
+centroid in vec3 v_at;
+centroid in float v_up;
 in vec2 v_in;
 flat in vec4 v_box;
 flat in vec4 v_form;
@@ -173,6 +181,16 @@ flat in vec4 v_top;
 flat in vec4 v_side;
 flat in vec4 v_seam;
 out vec4 colour;
+
+// Which way it faces on the cut edge, this far in from the wall (1 at it, 0 on the top): round a corner every point its
+// own way, however few the steps the corner is made of.
+vec3 facing(float in1) {
+  vec2 q = abs(v_in) - v_box.zw + v_form.x;
+  vec2 away2 = q.x > 0.0 && q.y > 0.0 ? normalize(q) : q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  away2 *= vec2(v_in.x < 0.0 ? -1.0 : 1.0, v_in.y < 0.0 ? -1.0 : 1.0);
+  float c = cos(v_form.z), s = sin(v_form.z);
+  return vec3(mat2(c, s, -s, c) * away2 * in1, sqrt(1.0 - in1 * in1));
+}
 
 // The light on a solid here: a top has its own, and a wall more of the room the higher it is.
 struct Here { vec4 seen; float reaches; };
@@ -201,6 +219,9 @@ vec3 printed(vec3 col, vec3 n) {
   return mix(col, lin(v_side.rgb) * 0.62, text * far * step(0.99, n.z) * min(v_form.w, 1.0));
 }
 
+// How much of a piece the floor gives back at its foot, and how high up it there is none left.
+const vec2 GIVES_BACK = vec2(0.5, 24.0);
+
 // Resin: the light in it is at its foot, and is seen through it from wherever the eye is.
 vec3 resin(vec3 n, vec3 to, float h, vec3 light) {
   vec3 own = lin(v_seam.rgb), pale = lin(v_top.rgb);
@@ -210,18 +231,38 @@ vec3 resin(vec3 n, vec3 to, float h, vec3 light) {
   float core = 1.0 - smoothstep(-5.0, 4.0, rounded(foot, v_box.zw - 13.0, max(v_form.x - 5.0, 3.0)));
   float edge = smoothstep(-9.0, 0.0, rounded(v_in, v_box.zw, v_form.x));
   float wall = 1.0 - smoothstep(0.1, 0.7, n.z);
-  vec3 body = mix(mix(pale, own, mix(0.42, 0.1, core)), own, wall * (0.94 - 0.5 * h));
+  // What is under way has a current in it, and a gleam that goes round its edge; what waits on the person breathes.
+  bool warm = own.r > own.b;
+  float gives = warm ? breath(v_box.xy) : 1.0;
+  vec2 swim = foot * 0.034 + v_box.xy * 0.01;
+  swim += 0.9 * vec2(sin(swim.y * 1.3 + u_time * 0.55), sin(swim.x * 1.1 - u_time * 0.45));
+  float current = warm ? 0.5 - (gives - 1.0) * 1.6 : smoothstep(0.1, 0.95, 0.5 + 0.5 * sin(swim.x * 1.7 + swim.y * 1.2 - u_time * 0.8));
+  vec2 round2 = v_in / v_box.zw;
+  float gleam = warm ? 0.0 : pow(0.5 + 0.5 * cos(atan(round2.y, round2.x) - u_time * 1.25 - v_box.y * 0.02), 14.0);
+  vec3 body = mix(mix(pale, own, mix(0.42, 0.06 + (warm ? 0.16 : 0.44) * current, core)), own, wall * (0.94 - 0.5 * h));
   vec3 col = body * (light * 0.6 + 0.34);
-  col += mix(own, pale, 0.72) * core * (0.24 + 0.5 * wall * (1.0 - h));
-  return col + mix(own, vec3(1.0), 0.5) * edge * (1.0 - wall) * 0.2;
+  col += mix(own, pale, 0.72) * core * (0.24 + 0.5 * wall * (1.0 - h)) * gives * (warm ? 1.0 : 1.12 - 0.5 * current);
+  col += mix(own, vec3(1.0), 0.7) * gleam * wall * h * 0.8;
+  return col + mix(own, vec3(1.0), 0.5) * edge * (1.0 - wall) * (0.2 + 1.1 * gleam);
 }
 
 void main() {
   // What comes up out of the floor, or goes back into it, is seen only over it.
   if (v_at.z < 0.0) discard;
-  vec3 n = normalize(v_n);
+  // From here the whole cut edge may be no wider than a dot: what a dot shows is what all of it in there comes to.
+  float in1 = 1.0 + rounded(v_in, v_box.zw, v_form.x) / max(min(v_form.y, v_state.y), 0.01);
+  float across = min(fwidth(in1), 2.0);
+  bool cut = v_up > 0.0 && in1 + across > 0.0;
+  vec3 ways[4];
+  vec3 n = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    ways[i] = facing(v_up <= 0.0 ? 1.0 : clamp(in1 + ((float(i) + 0.5) / 4.0 - 0.5) * across, 0.0, 1.0));
+    n += ways[i];
+  }
+  n = normalize(n);
   float h = clamp((v_at.z - v_state.x) / max(v_state.y, 0.01), 0.0, 1.0);
-  vec3 to = normalize(eyeAt() - v_at);
+  // What the floor gives back is the piece as an eye under the floor would see it.
+  vec3 to = normalize(eyeAt() * vec3(1.0, 1.0, u_back > 0.5 ? -1.0 : 1.0) - v_at);
   Here at = here(n, h);
   vec3 light = lightOn(at.seen, n, v_at) + her(v_at, n, at.reaches);
   bool paper = v_side.a > 1.5;
@@ -233,14 +274,17 @@ void main() {
   if (paper) col = printed(col, n);
   // Glaze and resin are polished, paper not at all.
   if (!paper) {
-    vec3 back = reflect(-to, n);
+    vec3 back = vec3(0.0);
+    if (cut) for (int i = 0; i < 4; i++) back += 0.25 * studio(reflect(-to, ways[i])) * mirror(dot(ways[i], to));
+    else back = studio(reflect(-to, n)) * mirror(dot(n, to));
     float open = mix(0.35, 1.0, smoothstep(0.1, 0.95, at.seen.x));
-    col += studio(back) * mirror(dot(n, to)) * open * room() * (1.0 - 0.6 * v_state.w);
+    col += back * open * room() * (1.0 - 0.6 * v_state.w);
   }
   // Stepped back, a piece is plain clay.
   vec3 clay = lin(vec3(0.955, 0.945, 0.98)) * 0.93 * light;
   col = mix(col, clay, v_state.w * 0.66);
-  colour = vec4(clamp(shown(col), 0.0, 1.0), 1.0);
+  float there = u_back > 0.5 ? GIVES_BACK.x * pow(max(0.0, 1.0 - v_at.z / GIVES_BACK.y), 2.0) : 1.0;
+  colour = vec4(clamp(shown(col), 0.0, 1.0) * there, there);
 }`
 
 /** The shadow of what stands on the floor, the light it gives off there, or the outline of what will stand there. */
@@ -286,22 +330,27 @@ float shadow(vec2 p) {
   float close = cover(p, v_box.zw + 3.0, v_more.x + 8.0, 26.0);
   return (all * 0.66 + close * 0.42) * v_rise.w;
 }
+// Dashes with round ends, as many as go into a quarter of the way round, so they are the same everywhere and meet.
 float outline(vec2 p) {
-  float px = 1.0 / (u_k * u_px);
-  float d = abs(rounded(p, v_box.zw - 1.0, v_more.x));
-  float line = 1.0 - smoothstep(0.55 * px + 0.35, 1.35 * px + 0.55, d);
-  vec2 q = abs(p) - v_box.zw + v_more.x;
-  float along = q.x > q.y ? p.y : p.x;
-  float dash = smoothstep(0.30, 0.36, abs(fract(along / 13.0) - 0.5));
-  float corner = step(0.0, min(q.x, q.y));
-  return line * mix(dash, 1.0, corner) * v_more.z;
+  vec2 size = v_box.zw - 1.0;
+  float r = min(v_more.x, min(size.x, size.y));
+  vec2 side = size - r, q = abs(p) - side;
+  float turn = r * 1.5707963, quarter = side.x + turn + side.y;
+  float along = q.x > 0.0 && q.y > 0.0 ? side.y + r * atan(q.y, q.x) : q.x > q.y ? abs(p.y) : quarter - abs(p.x);
+  float each = quarter / max(1.0, floor(quarter / 14.0 + 0.5));
+  float off = max(abs(fract(along / each + 0.5) - 0.5) * each - 0.24 * each, 0.0);
+  float d = length(vec2(off, rounded(p, size, r)));
+  // As thick on the screen from everywhere, and as soft across as it is along, however it is seen.
+  float dot1 = length(vec2(dFdx(d), dFdy(d)));
+  float wide = 0.42 + 0.62 / (u_k * u_px);
+  return (1.0 - smoothstep(-0.75, 0.75, (d - wide) / max(dot1, 1e-4))) * v_more.z;
 }
 void main() {
   vec2 p = v_at - v_box.xy;
   // The light of what is lit falls on the floor around it, and is light: it adds more than it covers.
   if (v_more.y > 1.5) {
     float d = max(rounded(p, v_box.zw, v_more.x), 0.0) / v_rise.y;
-    float a = v_rise.w * exp(-d * d * 2.2) * (1.0 - smoothstep(1.0, 1.7, d));
+    float a = v_rise.w * exp(-d * d * 2.2) * (1.0 - smoothstep(1.0, 1.7, d)) * (v_more.y > 2.5 ? breath(v_box.xy) : 1.0);
     colour = vec4((v_more.y > 2.5 ? u_warm : u_line) * a, a * 0.6);
     return;
   }

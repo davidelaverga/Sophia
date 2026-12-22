@@ -5,7 +5,7 @@ import type { Camera, View } from '../camera.ts'
 import { middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
 import type { Lit } from './light.ts'
 import { painter, type Frame, type Painter } from './painter.ts'
-import { paced, partOf, SHARP, type Sharp } from './sharp.ts'
+import { LEVELS, paced, partOf, SHARP, type Sharp } from './sharp.ts'
 import { AT, KINDS, type Palette, type Solid } from './solids.ts'
 import { onStrike, stirred, strike, swellAt } from '../touch.ts'
 import { bentAt, wayFrom, type Way, type Words } from './way.ts'
@@ -329,6 +329,8 @@ interface Moment {
   /** The way she is on, or came by. */
   way: Way | null
   now: number
+  /** How long the room has been alive, in seconds. */
+  time: number
 }
 
 /** Where on the page her light is, or is heading for: over the model while she is at work, else at its own place. */
@@ -389,7 +391,8 @@ function frameAt(m: Moment): Frame {
   const values = new Map(standing.map((s) => [s.id, solids.value(s.id, now)]))
   const of = (s: Solid) => values.get(s.id) ?? s.to
   const pieces = standing.filter((s) => !s.outline && at(of(s), AT.tall) > 0.4)
-  const leaves = pieces.filter((s) => s.kind === KINDS.sheets).length <= MOST_LEAVES
+  const sheets = pieces.filter((s) => s.kind === KINDS.sheets)
+  const leaves = sheets.length <= MOST_LEAVES
   const onFloor = standing.filter((s) => s.casts !== 0)
   const spills = pieces.filter((s) => at(of(s), AT.glow) > 0)
   const borne = (s: Solid): Borne => {
@@ -400,9 +403,10 @@ function frameAt(m: Moment): Frame {
   return {
     look,
     view,
-    time: (now / 1000) % 1000,
+    time: m.time,
     dusk: lights.value('dusk', now)[0] ?? 0,
-    pieces: pieces.flatMap((s) => pieceFours(s, of(s), leaves, borne(s))),
+    pieces: pieces.filter((s) => s.kind !== KINDS.sheets).flatMap((s) => pieceFours(s, of(s), leaves, borne(s))),
+    sheets: sheets.flatMap((s) => pieceFours(s, of(s), leaves, borne(s))),
     under: [
       ...onFloor.flatMap((s) => floorFours(s, of(s), (at(of(s), AT.grown) - 0.9) * 10)),
       ...spills.flatMap((s) => spillFours(s, of(s))),
@@ -439,15 +443,17 @@ interface Run {
   looked: number
   sharp: Sharp
   part: number
+  /** How long the room has been alive: it stops with it, so nothing jumps when it goes on. */
+  time: number
   /** Whether the light has still to follow what moved, and whether it is not yet worked out in full. */
   moved: boolean
   more: boolean
 }
 
 function momentOf(run: Run, now: number): Moment | null {
-  const { look, view, shown, leaves, lamp, solids, lights, moved, way } = run
+  const { look, view, shown, leaves, lamp, solids, lights, moved, way, time } = run
   if (!look || !view) return null
-  return { look, view, shown, standing: [...shown.solids, ...leaves], lamp, solids, lights, moved, way, now }
+  return { look, view, shown, standing: [...shown.solids, ...leaves], lamp, solids, lights, moved, way, now, time }
 }
 
 /** Never fewer than this for a pixel of the page: under it an edge is a stair. */
@@ -458,11 +464,20 @@ const dotsOf = (part: number) => Math.max(LEAST_PX, Math.min(PX, window.devicePi
 function fine(run: Run, part: number) {
   if (run.part === part || !run.view) return
   run.part = part
-  run.paint.size(run.view, dotsOf(part))
+  run.paint.size(run.view, dotsOf(part), part === 1)
 }
 
 /** A look this long ago is where the camera stands. */
 const STANDS = 130
+
+/** By itself the room is drawn this often, in milliseconds, and until so long after a hand was last near it. */
+const LIVES = { each: 30, until: 90_000 }
+/** After a rest it goes on from where it was, no further than this. */
+const MOST_LATE = 50
+
+/** Light goes on in it while there is someone to see it, on a card that keeps up. */
+const lives = ({ looked, sharp }: Run, now: number) =>
+  !calm() && sharp.level < LEVELS.length - 1 && now - looked < LIVES.until
 
 /** Whether anything goes from one place to another; light that is still being worked out, or flows, stands. */
 const goes = ({ looked, solids, lights }: Run, now: number) =>
@@ -470,6 +485,7 @@ const goes = ({ looked, solids, lights }: Run, now: number) =>
 
 function drawIt(run: Run) {
   const now = performance.now()
+  if (!calm()) run.time += Math.min(MOST_LATE, now - run.drawn) / 1000
   const moves = goes(run, now)
   if (moves && run.drawn > 0 && now - run.drawn > 5) run.sharp = paced(run.sharp, now - run.drawn)
   // As soon as nothing moves, every dot of it.
@@ -484,15 +500,18 @@ function drawIt(run: Run) {
   run.drawn = now
 }
 
+/** Whether the next frame is one of a move, or of light that is still being worked out. */
+const goesOn = ({ more, moved, part, shown, solids, lights }: Run, now: number) =>
+  more || moved || part < 1 || (shown.busy && !calm()) || solids.any(now) || lights.any(now) || stirred(now)
+
 function wake(run: Run) {
   if (run.frame !== 0) return
   const step = () => {
-    // The camera has drawn this frame already.
-    if (performance.now() - run.drawn > 5) drawIt(run)
+    const before = performance.now()
+    // The camera has drawn this frame already; and what only lives is drawn less often.
+    if (before - run.drawn > (goesOn(run, before) ? 5 : LIVES.each)) drawIt(run)
     const now = performance.now()
-    const { more, moved, shown, solids, lights } = run
-    const on = more || moved || (shown.busy && !calm()) || solids.any(now) || lights.any(now) || stirred(now)
-    run.frame = on || run.part < 1 ? requestAnimationFrame(step) : 0
+    run.frame = goesOn(run, now) || lives(run, now) ? requestAnimationFrame(step) : 0
   }
   run.frame = requestAnimationFrame(step)
 }
@@ -576,12 +595,12 @@ function showIt(run: Run, next: Shown) {
 
 /** Drawn with the page's own move, not a frame after it: the words stay on their solids. */
 function lookAt(run: Run, c: Camera, v: View) {
-  if (v.w !== run.view?.w || v.h !== run.view.h) run.paint.size(v, dotsOf(run.part))
+  if (v.w !== run.view?.w || v.h !== run.view.h) run.paint.size(v, dotsOf(run.part), run.part === 1)
   run.look = c
   run.view = v
   run.looked = performance.now()
   drawIt(run)
-  if (run.more || run.part < 1) wake(run)
+  if (run.more || run.part < 1 || lives(run, run.looked)) wake(run)
 }
 
 function lampTo(run: Run, to: Lamp | null, how: 'is' | 'goes') {
@@ -612,6 +631,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     looked: 0,
     sharp: SHARP,
     part: 1,
+    time: 0,
     moved: true,
     more: false,
   }

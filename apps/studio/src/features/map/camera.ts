@@ -44,7 +44,7 @@ const EYE = {
   near: { turn: 0, up: rad(78) },
 }
 /** How far the head leans with the pointer, at each end. */
-const LEAN = { far: { turn: rad(2.6), up: rad(1.8) }, near: { turn: rad(0.7), up: rad(0.9) } }
+const LEAN = { far: { turn: rad(3.9), up: rad(2.5) }, near: { turn: rad(0.7), up: rad(0.9) } }
 /** The lens: how far off the eye is, in window heights. Up close it is longer, so that words stay square. */
 const LENS = { far: 1.62, near: 2.5 }
 
