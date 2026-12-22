@@ -441,6 +441,8 @@ interface Run {
   drawn: number
   /** When it was last looked at from elsewhere, how finely it is drawn in a move, and how finely it is now. */
   looked: number
+  /** When someone last did anything, or something of the project changed. */
+  met: number
   sharp: Sharp
   part: number
   /** How long the room has been alive: it stops with it, so nothing jumps when it goes on. */
@@ -470,14 +472,14 @@ function fine(run: Run, part: number) {
 /** A look this long ago is where the camera stands. */
 const STANDS = 130
 
-/** By itself the room is drawn this often, in milliseconds, and until so long after a hand was last near it. */
+/** By itself the room is drawn this often, in milliseconds, and until so long after someone last did anything. */
 const LIVES = { each: 30, until: 90_000 }
 /** After a rest it goes on from where it was, no further than this. */
 const MOST_LATE = 50
 
 /** Light goes on in it while there is someone to see it, on a card that keeps up. */
-const lives = ({ looked, sharp }: Run, now: number) =>
-  !calm() && sharp.level < LEVELS.length - 1 && now - looked < LIVES.until
+const lives = ({ met, sharp }: Run, now: number) =>
+  !calm() && sharp.level < LEVELS.length - 1 && now - met < LIVES.until
 
 /** Whether anything goes from one place to another; light that is still being worked out, or flows, stands. */
 const goes = ({ looked, solids, lights }: Run, now: number) =>
@@ -590,6 +592,7 @@ function showIt(run: Run, next: Shown) {
   else sendHer(run, take)
   if (elsewhere) setOut(run, was, next.words ?? [])
   run.moved = true
+  run.met = now
   wake(run)
 }
 
@@ -612,6 +615,15 @@ function lampTo(run: Run, to: Lamp | null, how: 'is' | 'goes') {
   wake(run)
 }
 
+/** Told of every hand on the page, by whatever it comes. */
+function onHand(met: () => void): () => void {
+  const ways = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const
+  for (const way of ways) window.addEventListener(way, met, { passive: true })
+  return () => {
+    for (const way of ways) window.removeEventListener(way, met)
+  }
+}
+
 /** Null where it can't be drawn. */
 export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | null {
   const paint = painter(canvas, palette)
@@ -629,6 +641,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     frame: 0,
     drawn: 0,
     looked: 0,
+    met: performance.now(),
     sharp: SHARP,
     part: 1,
     time: 0,
@@ -636,12 +649,17 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     more: false,
   }
   const quiet = onStrike(() => wake(run))
+  const alone = onHand(() => {
+    run.met = performance.now()
+    if (lives(run, run.met)) wake(run)
+  })
   return {
     look: (c, v) => lookAt(run, c, v),
     show: (next) => showIt(run, next),
     lamp: (to, how) => lampTo(run, to, how),
     stop: () => {
       quiet()
+      alone()
       cancelAnimationFrame(run.frame)
       paint.release()
     },
