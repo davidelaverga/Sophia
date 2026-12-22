@@ -566,6 +566,7 @@ export type SourcedExploreEligibilityRequest = { "grantId": string; "sourcedInpu
 export type SourcedExploreEligibility = { "eligible": boolean; };
 export type ManagedExploreFixedPreviewPermit = { "url": string; "expiresAt": string; "versionId": string; "manifestSha256": string; "entrySha256": string; "capability": string; };
 export type ManagedExploreFixedFeedbackPreviewPermit = { "url": string; "expiresAt": string; "versionId": string; "manifestSha256": string; "entrySha256": string; "viewId": string; "capability": string; };
+export type CreativeFlowPilotScope = { "actorId": string; "projectId": string; "conversationId": string; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -874,4 +875,5 @@ export interface Operations {
   "runtimeNativeSourcedExploreContext": { method: "POST"; path: "/v1/runtime/native-interactive/sourced-context"; request: ResearchContextRequest; response: NativeSourcedExploreContext; };
   "runtimeNativeSourcedExploreResult": { method: "POST"; path: "/v1/runtime/native-interactive/sourced-result"; request: NativeSourcedExploreResultRequest; response: NativeInteractiveResultReceipt; };
   "readSourcedExploreEligibility": { method: "POST"; path: "/api/v1/projects/{projectId}/native-interactive-runs/sourced-eligibility"; request: SourcedExploreEligibilityRequest; response: SourcedExploreEligibility; };
+  "readCreativeFlowPilot": { method: "GET"; path: "/api/v1/projects/{projectId}/creative-flow-pilot"; request: undefined; response: CreativeFlowPilotScope; };
 }

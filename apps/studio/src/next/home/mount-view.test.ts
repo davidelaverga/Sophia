@@ -5,7 +5,11 @@ import {
   inCallWords,
   LEAVE_CALL_FIRST,
   LOCK_NOW,
+  HIDDEN_TITLE,
   LOCKED_BODY,
+  LOCKED_TITLE,
+  OPEN_PERSONAL_TO_UNLOCK,
+  hiddenWords,
   readsNeeds,
   TODAYS_HOME,
   todaysHomeChoice,
@@ -20,6 +24,14 @@ describe('the words around the pilot’s Home', () => {
   it('says why nothing is read while Personal is locked, and how to get today’s Home back', () => {
     assert.match(LOCKED_BODY, /locked/)
     assert.match(TODAYS_HOME, /today’s Home/)
+  })
+
+  it('offers to unlock only what the person locked: a shared screen says so, and a tab still asking says nothing', () => {
+    assert.equal(hiddenWords('you')?.title, LOCKED_TITLE)
+    assert.equal(hiddenWords('you')?.unlock, OPEN_PERSONAL_TO_UNLOCK)
+    assert.equal(hiddenWords('screen')?.title, HIDDEN_TITLE)
+    assert.equal(hiddenWords('screen')?.unlock, null)
+    assert.equal(hiddenWords(null), null)
   })
 
   it('offers the way back to today’s Home as a press, and while a call is live only as words (it reloads the page)', () => {

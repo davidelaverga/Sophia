@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { ConversationMessage } from '@sophia/contracts'
 import { sendConversationMessage, type MessageAsk } from '../../api/conversations.ts'
 import type { ApiError } from '../../api/client.ts'
+import { simulatedWork } from '../../app/creative-flow-pilot.ts'
 import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { Sheet } from '../../app/Sheet.tsx'
@@ -39,12 +40,12 @@ export function passageWriteFailure(error: ApiError): string {
 
 function usePassageAnswer(props: Props, question: string) {
   const { identity, projectId, conversation, held, onHeld } = props
-  const simulation = useSimulatedAskBinding({
-    projectId,
-    token: identity.token,
-    me: tokenSubject(identity.token) ?? '',
-  })
-  const canSend = props.canSend && (simulation.available || Boolean(held?.ask.simulationSelection))
+  const simulated = simulatedWork(identity)
+  const simulation = useSimulatedAskBinding(
+    { projectId, token: identity.token, me: tokenSubject(identity.token) ?? '' },
+    simulated,
+  )
+  const canSend = props.canSend && (held?.ask.simulationSelection ? simulated : simulation.available)
   const query = useQueryClient()
   const [recordedOnly, setRecordedOnly] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)

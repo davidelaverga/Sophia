@@ -1,3 +1,4 @@
+import type { CreativeFlowPilotScope } from '@sophia/contracts'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
 import type pg from 'pg'
@@ -82,6 +83,7 @@ import { creativeFlowLiveRoutes } from './routes/creative-flow-live.ts'
 import { LIVE_WORK_SCHEMA } from './creative-flow-live.ts'
 import { liveWorkResearchRoutes } from './routes/live-work-research.ts'
 import { signedCreativeFlowFailure } from './signed-creative-flow.ts'
+import { registerCreativeFlowPilot } from './creative-flow-pilot.ts'
 import { sourceRoutes } from './routes/sources.ts'
 import type { LiveKitConfig } from './livekit.ts'
 import { NotificationHub } from './notification-hub.ts'
@@ -487,6 +489,28 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerNativeRunner(app, deps)
   // Member API contributions (A48, 0094): the whole boundary only when the API is built with it; off by default.
   if (deps.apiContributions === true) apiContributionRoutes(app, { pool: deps.pool })
+  return app
+}
+
+/** The standard signed server always installs the pilot boundary, including when its scope is disabled. */
+export function buildSignedApp(deps: AppDeps, pilot: CreativeFlowPilotScope | null): FastifyInstance {
+  const admissions = [
+    deps.creativeFlowLiveWork,
+    deps.creativeFlowLiveResearch,
+    deps.sourcedExplore,
+    deps.managedExplore,
+    deps.nativeInteractive,
+    deps.nativeInteractiveRevision,
+    deps.founderBuildHandoff,
+  ]
+  if (!pilot && admissions.some(Boolean))
+    throw new Error('Enabled Creative Flow routes require a configured signed pilot scope')
+  if (pilot && !deps.conversations) throw new Error('The signed Creative Flow pilot requires conversations')
+  if (deps.creativeFlowResourceSimulation || deps.creativeFlowAskSimulation || deps.syntheticSourceBoundWork) {
+    throw new Error('Creative Flow simulations require the isolated local composition')
+  }
+  const app = buildApp(deps)
+  registerCreativeFlowPilot(app, deps.pool, pilot)
   return app
 }
 

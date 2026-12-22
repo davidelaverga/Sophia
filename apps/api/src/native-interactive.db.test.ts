@@ -3258,6 +3258,14 @@ describe('signed native interactive admission', () => {
     status(originalFeedback, 200)
     assert.deepEqual(originalFeedback.json(), [feedback.json()])
     assert.equal((await content(new Request(permit.url))).status, 200)
+    await owner.query("SELECT sophia.set_conversation_settings($1,'enabled','fixture:sourced-native-pair')", [
+      w.projectId,
+    ])
+    const opening = await request(`/api/v1/projects/${w.projectId}/conversations`, {
+      payload: { title: 'Fictional Finch sourced Work', text: w.noteText, askSophia: false },
+    })
+    status(opening, 202)
+    const { conversation } = opening.json<ConversationStarted>()
     await withStockServer(
       {
         SOPHIA_API_DATABASE_URL: db.apiUrl,
@@ -3266,6 +3274,9 @@ describe('signed native interactive admission', () => {
         SOPHIA_CONVERSATIONS: 'on',
         SOPHIA_CREATIVE_FLOW_LIVE_RESEARCH: 'on',
         SOPHIA_SOURCED_EXPLORE: 'on',
+        SOPHIA_CREATIVE_FLOW_PILOT_ACTOR_ID: author,
+        SOPHIA_CREATIVE_FLOW_PILOT_PROJECT_ID: w.projectId,
+        SOPHIA_CREATIVE_FLOW_PILOT_CONVERSATION_ID: conversation.id,
       },
       async (stockOrigin) => {
         assert.equal((await fetch(stockOrigin + '/ready', { signal: AbortSignal.timeout(5000) })).status, 200)

@@ -12,6 +12,7 @@ import type {
   RuntimeCommand,
   SourceContent,
 } from '@sophia/contracts'
+import { parseConversationStarted } from '@sophia/contracts/validate'
 import {
   admitResearchTask,
   claimManagedExploreDispatch,
@@ -80,7 +81,7 @@ async function assertStockSourcedPair(
     assert.equal(result.headers.get('cache-control'), 'private, no-store')
     assert.deepEqual(await result.json(), pair)
     const denied = await apiRead(base, pairUrl, { authorization: `Bearer ${await signMember(editor)}` })
-    assert.equal(denied.status, 404)
+    assert.equal(denied.status, 403)
   })
 }
 
@@ -120,7 +121,7 @@ it('reads a sourced pair through signed Studio API and holds on stale or lost sc
     sourcedExplore: true,
     managedExplorePreviewOrigin: previewOrigin,
   })
-  const off = buildApp({ pool, verifyActor, managedExplorePreviewOrigin: previewOrigin })
+  const off = buildApp({ pool, verifyActor, conversations: true, managedExplorePreviewOrigin: previewOrigin })
   t.after(async () => {
     await Promise.all([app.close(), off.close()])
     await Promise.all([owner.end(), pool.end(), worker.end()])
@@ -152,6 +153,18 @@ it('reads a sourced pair through signed Studio API and holds on stale or lost sc
       ...(payload ? { payload } : {}),
     })
   }
+  await owner.query("SELECT sophia.set_conversation_settings($1, 'enabled', 'Fictional Finch Work')", [projectId])
+  const openedWork = await signed(
+    `/api/v1/projects/${projectId}/conversations`,
+    {
+      title: 'Fictional Finch Work',
+      text: 'Keep the two fictional alternatives.',
+      askSophia: false,
+    },
+    { server: off },
+  )
+  assert.equal(openedWork.statusCode, 202)
+  const { conversation } = parseConversationStarted(openedWork.json<unknown>())
   const mission = `/api/v1/projects/${projectId}/mission`
   const noteText = 'Fictional Finch teams compare immediate shore assignment and vessel acknowledgement.'
   const note = await withActor(pool, founder, 'write', (client) =>
@@ -421,7 +434,13 @@ it('reads a sourced pair through signed Studio API and holds on stale or lost sc
     SUPABASE_JWT_ISSUER: issuer,
     SUPABASE_JWT_SECRET: secret,
   }
-  const sourcedStock = { ...stock, SOPHIA_SOURCED_EXPLORE: 'on' }
+  const sourcedStock = {
+    ...stock,
+    SOPHIA_SOURCED_EXPLORE: 'on',
+    SOPHIA_CREATIVE_FLOW_PILOT_ACTOR_ID: founder,
+    SOPHIA_CREATIVE_FLOW_PILOT_PROJECT_ID: projectId,
+    SOPHIA_CREATIVE_FLOW_PILOT_CONVERSATION_ID: conversation.id,
+  }
   await stockRefuses(sourcedStock, /SOPHIA_SOURCED_EXPLORE requires the sourced Explore catalog/)
   await stockRefuses(
     { ...stock, SOPHIA_CREATIVE_FLOW_LIVE_RESEARCH: 'on' },

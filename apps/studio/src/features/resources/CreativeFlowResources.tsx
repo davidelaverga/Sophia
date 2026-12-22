@@ -218,12 +218,19 @@ export function CreativeFlowResources(scope: Scope) {
   )
 }
 
-export function LiveCreativeFlowResources(scope: Scope) {
+export function LiveCreativeFlowResources({
+  mayRead,
+  authorizeChange,
+  ...scope
+}: Scope & { mayRead: () => boolean; authorizeChange: () => (() => boolean) | undefined }) {
   const client = useQueryClient()
-  const read = useLiveWorkSelection(scope)
+  const read = useLiveWorkSelection(scope, true, mayRead)
   const queryKey = liveSelectionKey(scope)
   const change = useMutation({
-    mutationFn: (body: CreativeFlowResourceChange) => changeLiveResource(scope, body),
+    mutationFn: ({ body, authorized }: { body: CreativeFlowResourceChange; authorized: () => boolean }) => {
+      if (!authorized()) throw new Error('Live Work scope is unavailable.')
+      return changeLiveResource(scope, body, authorized)
+    },
     onMutate: () => client.cancelQueries({ queryKey, exact: true }),
     // Even a refused or unconfirmed write can follow a selection change in another tab.
     onSettled: () => client.invalidateQueries({ queryKey, exact: true }),
@@ -249,7 +256,10 @@ export function LiveCreativeFlowResources(scope: Scope) {
       <BindingChoices
         view={read.data}
         busy={false}
-        change={(action, resourceId) => change.mutate({ action, resourceId, selectionRevision })}
+        change={(action, resourceId) => {
+          const authorized = authorizeChange()
+          if (authorized) change.mutate({ body: { action, resourceId, selectionRevision }, authorized })
+        }}
       />
       {change.isError && (
         <p role="status">The change couldn’t be confirmed. Review the current selection before trying again.</p>

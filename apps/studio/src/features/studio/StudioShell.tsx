@@ -14,6 +14,7 @@ import type { ExploreResultAddress } from '../../app/route.ts'
 import { VISION } from '../../app/vision.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useCommands } from '../../app/useCommands.ts'
+import { useMedia } from '../../app/useMedia.ts'
 import { useMembership } from '../access/useAccess.ts'
 import { askDraft } from '../artifacts/passage.ts'
 import type { Passage } from '../artifacts/PassageBar.tsx'
@@ -96,6 +97,8 @@ export function useRoomPanel(
     studio ? paramIn(window.location.search, 'panel', PANELS) : null,
   )
   const [opener, setOpener] = useState<Panel | null>(panel)
+  // Match the fixed overlay in theme.css. The top bar stays visible above it.
+  const narrow = useMedia('(max-width: 760px)')
   // The room back on screen (Back to an earlier Studio entry from another view): the panel its address names, read in
   // the render, before this one is written over it (Codex P2 on #545).
   const [wasStudio, setWasStudio] = useState(studio)
@@ -123,6 +126,7 @@ export function useRoomPanel(
     panel,
     opener,
     aim,
+    coversStage: studio && narrow && panel !== null,
     unread,
     /** A new message from someone else, beside the closed chat for a moment (chat-pace.md). */
     peek,
@@ -372,10 +376,12 @@ function RoomPanelToggles({ panel, briefReturn }: { panel: RoomPanel; briefRetur
 
 /** The panel's call row and its note: this room's, or another project's call going on while this one is open. */
 function panelCallOf(room: ProjectRoom, looking: string | null, open: Panel | null, elsewhere?: InCall | null) {
-  if (elsewhere) return { call: <CallPillSwitches call={elsewhere} />, note: elsewhere.note }
+  const roomNote = room.mediaError ?? room.error
+  if (elsewhere) return { call: <CallPillSwitches call={elsewhere} />, note: elsewhere.note, roomNote }
   return {
     call: <PanelCallSwitches room={room} looking={looking} />,
     note: panelNote(open, room.mediaError, room.error),
+    roomNote,
   }
 }
 
@@ -403,7 +409,7 @@ export function StudioShell(props: Props) {
   const me = membership?.actorId ?? ''
   const names = useKnownNames(room)
   useShellKeys(setLens, panel)
-  const { call, note } = panelCallOf(room, looking, panel.panel, props.elsewhere)
+  const { call, note, roomNote } = panelCallOf(room, looking, panel.panel, props.elsewhere)
   const explore = useStudioExplore({ ...props, owns, membership, call })
   const native = useRoomNativePreview({ projectId, identity, me }, owns, membership?.role, panel, explore.authority)
   const common = { projectId, identity, me, names, exploreNote: explore.note, nativeDesign: native.design }
@@ -411,16 +417,12 @@ export function StudioShell(props: Props) {
   const stageExtras = { snapshot, room, made, panel, common, spoken: latestSpoken(held), catchUp, background }
   const { present, under, showing } = useUnderTheLine(stageExtras, panel.panel === 'chat')
   const { roomNotesAvailable, ...firstStep } = useFirstStep({ projectId, identity, snapshot, room, panel })
-  // The page's main part, unless out of sight for its call: then another page has it. The element itself stays the
-  // same, so going Home and back keeps everything under it (a brief being written, the chat's place): only its role
-  // follows (Codex on #569).
+  // Only the foreground room is a landmark. Keeping the same element preserves the open draft and chat position.
   return (
     <div className="studio" data-content role={background ? undefined : 'main'}>
       <RoomStage
-        room={room}
-        snapshot={snapshot}
-        projectId={projectId}
-        identity={identity}
+        {...{ room, snapshot, projectId, identity }}
+        inert={panel.coversStage}
         lensBar={CHOOSES ? <LensSwitcher lens={state.lens} onChange={setLens} /> : null}
         lensBody={<LensBody lens={state.lens} made={under} tabs={CHOOSES} />}
         captions={captions}
@@ -432,6 +434,7 @@ export function StudioShell(props: Props) {
       {explore.session}
       <SidePanel
         open={panel.panel}
+        coversStage={panel.coversStage}
         opener={panel.opener}
         aim={panel.aim}
         onOpen={panel.show}
@@ -452,6 +455,7 @@ export function StudioShell(props: Props) {
         brief={<BriefWithTasks common={common} cursor={snapshot?.cursor} onRevision={panel.brief.onRevision} />}
         call={call}
         note={note}
+        roomNote={roomNote}
       />
     </div>
   )

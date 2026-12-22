@@ -14,6 +14,7 @@ import { CommandsHost } from '../../app/CommandsHost.tsx'
 import { NEXT } from '../../app/next.ts'
 import { useCommands, useOffered } from '../../app/useCommands.ts'
 import { ATTENTION } from '../../app/attention.ts'
+import { CreativeFlowPilot, pilotExplore, useCreativeFlowPilot, usePilot } from '../../app/creative-flow-pilot.ts'
 import { CONVERSATIONS, KNOWLEDGE_WORK, VISION } from '../../app/vision.ts'
 import { SEARCHABLE } from '../../api/search.ts'
 import { hintBefore } from '../conversation/message-before.ts'
@@ -667,10 +668,27 @@ function shellAt(s: {
 }
 
 export function ProjectShell(props: Props) {
+  const project = useProject(props)
+  const door = doorOf(project.snapshot)
+  const active = !props.background && props.routed !== false
+  const pilot = useCreativeFlowPilot(props.identity, props.projectId, active && !door.blocked)
+  return (
+    <CreativeFlowPilot.Provider value={pilot}>
+      <ProjectShellBody {...props} {...{ project, door }} />
+    </CreativeFlowPilot.Provider>
+  )
+}
+
+interface ProjectShellBodyProps extends Props {
+  project: ReturnType<typeof useProject>
+  door: ReturnType<typeof doorOf>
+}
+
+function ProjectShellBody(props: ProjectShellBodyProps) {
   const { projectId, view, identity, account, onShow, onLeave, onWork, onSignOut } = props
-  const { snapshot, feed, connection, checkedAt, room, membership } = useProject(props)
+  const { snapshot, feed, connection, checkedAt, room, membership } = props.project
+  const { loaded, blocked, shown } = props.door
   const { inviting, setInviting, searching, setSearching, invite, search } = useShellSheets(props)
-  const { loaded, blocked, shown } = doorOf(snapshot)
   const dockAt = useDockPlace(room, snapshot.data, onShow, dockShown(view, blocked), props.elsewhere)
   const work = useTasksWork(props, feed, membership, blocked, searching)
   const viewer = { me: membership?.actorId ?? null, plans: work.plans, reads: snapshot }
@@ -684,12 +702,10 @@ export function ProjectShell(props: Props) {
         <ProjectHeader
           title={<ShellTitle {...{ snapshot, membership, projectId, identity, room, onWork }} />}
           connection={{ state: shownConnection(connection, blocked, isStale(snapshot.error, loaded)), checkedAt }}
-          nav={blocked ? null : <ViewNav projectId={projectId} view={view} onShow={onShow} waiting={waiting} />}
+          nav={blocked ? null : <ViewNav {...{ projectId, view, onShow, waiting }} />}
           dock={dockAt.inHeader}
           share={shown && <HeadActions may={canInvite(membership)} projectId={projectId} go={{ invite, search }} />}
-          account={account}
-          onLeave={onLeave}
-          onWork={onWork}
+          {...{ account, onLeave, onWork }}
         />
         <UnderTheBar shell={props} {...{ loaded, blocked, room, snapshot: snapshot.data }} />
         <CommandsHost onSearch={SEARCHABLE && shown ? search : undefined} />
@@ -897,6 +913,11 @@ function PilotLoop({ projectId, identity, membership, background, routed, explor
   )
 }
 
+function useResearchProject(projectId: string, membership: Membership | undefined) {
+  const pilot = usePilot()
+  return pilotExplore(pilot?.grant) && canInvite(membership) ? projectId : undefined
+}
+
 /**
  * Studio is the room itself; every other view is a page, with the room one click away in the mini dock.
  * The lobby shows on every view: someone waiting at the door should never depend on which page you read.
@@ -906,6 +927,7 @@ function ProjectBody(props: BodyProps) {
   const { view, projectId, identity, room, membership, snapshot, pulse, onShow, background } = props
   // The side panel's state lives here, past a visit to another view (useRoomPanel). Out of sight for its call, its open
   // tab isn't in view: what arrives there meanwhile is new when the person comes back.
+  const researchProjectId = useResearchProject(projectId, membership)
   const panel = useBodyPanel(props)
   // So is the stage captions' hold: back from another view, what was said meanwhile has gone, as in the room.
   const captions = useHeldCaptions(room.captions)
@@ -916,7 +938,7 @@ function ProjectBody(props: BodyProps) {
   const catchUp = useCatchUp(room, { projectId, identity, me: membership?.actorId ?? '', names: useKnownNames(room) })
   // Around the viewer too: a report's source goes to the conversation or meeting it came from (project-go.tsx).
   const withViewer = (body: React.ReactNode) => (
-    <ProjectGoProvider onShow={onShow} researchProjectId={canInvite(membership) ? projectId : undefined}>
+    <ProjectGoProvider onShow={onShow} researchProjectId={researchProjectId}>
       <WithViewer {...props} panel={panel} looking={looking}>
         {body}
         <ProjectSheets {...props} panel={panel} catchUp={catchUp.sheet} />

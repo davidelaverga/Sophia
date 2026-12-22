@@ -128,6 +128,29 @@ test.describe('the account menu on the pilot Home (C)', () => {
   })
 })
 
+test.describe('a shared screen on the pilot Home', () => {
+  test('a screen shared from a call hides Home, offers no unlock, and gives it back when the share stops', async ({
+    context,
+  }) => {
+    const page = await open(context)
+    await expect(cards(page).first()).toBeVisible()
+    // What another tab of this browser says on the channel when its call's screen share goes on or off.
+    const share = (sharing: boolean) =>
+      page.evaluate((on) => {
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a BroadcastChannel has no origin
+        new BroadcastChannel('sophia.screen.v1').postMessage({ tab: 'other', sharing: on })
+      }, sharing)
+    await share(true)
+    const hidden = home(page).locator('[data-notice="hidden"]')
+    await expect(hidden).toContainText('Hidden while you share your screen')
+    await expect(hidden.getByRole('button')).toHaveCount(0)
+    await expect(cards(page)).toHaveCount(0)
+    await share(false)
+    await expect(hidden).toHaveCount(0)
+    await expect(cards(page).first()).toBeVisible()
+  })
+})
+
 test.describe('a live call (D)', () => {
   test('"Back to today’s Home" is plain words while a call is live, and the way back to the room stays', async ({
     context,

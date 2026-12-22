@@ -69,3 +69,13 @@ While fixing these the coordinator found the default order did not follow the ow
 1. The guarantee list: the bound of two places, and whether a waiting guest should stand before something that expires within the hour.
 2. Which model goes first behind the port, with a key in an environment of his and a spend ceiling.
 3. Whether personal-space history may leave the device. Until then it does not.
+
+## After main moved (22 December)
+
+`origin/main` at `bdfdfed08` is merged in. One file conflicted (`ProjectShell.tsx`: both sides added a function at the
+same place; both are kept). Main now hides the personal space while a screen is shared from a call, instead of locking it
+when a call starts, so the pilot's Home says "Hidden while you share your screen", offers no unlock, and comes back when
+the share stops. A tab just opened, still asking the others whether one shares, shows nothing and says nothing.
+
+On the merged tree: 3507 unit tests, 42 benchmark tests, 181 pilot browser tests in one run, 33 with the flag off, types,
+lint and formatting. `pnpm check` was not run (no Docker here).

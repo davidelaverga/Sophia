@@ -3,11 +3,12 @@
 // place stays on screen is said there instead. Pure, so the words are tested.
 
 import { ErasureWaits } from './copy.ts'
+import { HIDDEN_WHILE_SHARING } from './places-view.ts'
 
 export const NOTICE = {
   locked: 'Your personal space is locked. Opening it asks you to confirm it’s you.',
-  /** A call that began shut a padlock that was open (lock-notice-on-join.md); Luis's words, 2026-11-28. */
-  lockedOnJoin: 'Your personal space locked, so nothing private shows if you share your screen.',
+  /** Personal asked for while a screen is shared from a call (hide-while-sharing.md). */
+  hidden: HIDDEN_WHILE_SHARING,
   kept: 'Kept',
   carried: (project: string) => `Carried to ${project}`,
   takenBack: 'Back in your notes',

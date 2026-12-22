@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query'
 import type {
   InteractiveWorkAvailability,
   InteractiveWorkPassage,
@@ -9,6 +9,7 @@ import type {
 import { parseConversationMessageSent, parseInteractiveWorkAvailability } from '@sophia/contracts/validate'
 import { ApiError, callApi } from '../../api/client.ts'
 import { listConversations } from '../../api/conversations.ts'
+import { pilotConversation, pilotExplore, usePilot } from '../../app/creative-flow-pilot.ts'
 import { draftsKey, type HeldAt } from '../../app/held-in-tab.ts'
 import { useMounted } from '../../app/useMounted.ts'
 import { CONVERSATIONS } from '../../app/vision.ts'
@@ -122,9 +123,10 @@ function refreshRefusedWorkAddress(query: QueryClient, at: HeldAt, ask: Question
 export function NativeInteractiveWorkQuestion(props: Props) {
   const { scope, account, related, proof } = props
   const go = useProjectGo()
+  const pilot = usePilot()
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
-  if (!CONVERSATIONS || !go || !proof?.viewId) return null
+  if (!CONVERSATIONS || !go || !proof?.viewId || !pilotExplore(pilot?.grant)) return null
   const at: HeldAt = {
     account,
     part: 'managed-explore',
@@ -142,6 +144,8 @@ export function NativeInteractiveWorkQuestion(props: Props) {
           key={draftsKey(at)}
           {...props}
           at={at}
+          destinationAllowed={(id) => questionInPilot(pilot?.grant, scope, id)}
+          destinationCurrent={(id) => questionInPilot(pilot?.current(), scope, id)}
           close={() => setOpen(false)}
           returnTo={() => button.current}
           onSent={(conversationId) => {
@@ -154,29 +158,60 @@ export function NativeInteractiveWorkQuestion(props: Props) {
   )
 }
 
+function questionInPilot(
+  grant: NonNullable<ReturnType<typeof usePilot>>['grant'] | undefined,
+  scope: Props['scope'],
+  id: string,
+) {
+  if (grant?.kind === 'isolated') return pilotExplore(grant)
+  return pilotConversation(grant, scope.projectId, scope.actorId, id)
+}
+
 interface SheetProps extends Props {
   at: HeldAt
+  destinationAllowed: (id: string) => boolean
+  destinationCurrent: (id: string) => boolean
   close: () => void
   returnTo: () => HTMLButtonElement | null
   onSent: (conversationId: string) => void
 }
 
+function pilotReceiptUnavailable(error: unknown): error is ApiError {
+  if (!(error instanceof ApiError)) return false
+  if (error.status === 401 || error.status === 403) return true
+  return error.status === 404 && error.code === 'not_found' && error.retry === 'never' && !error.unstructuredHttp
+}
+
 async function postQuestion(
-  scope: Props['scope'],
-  at: HeldAt,
+  { scope, at, destinationCurrent, mayAct }: SheetProps,
   delivery: QuestionDelivery | null,
   key: string,
-  onRefusal: (ask: Question) => void,
+  {
+    recovering,
+    recheckPilot,
+    onRefusal,
+  }: {
+    recovering: boolean
+    recheckPilot: (() => void) | undefined
+    onRefusal: (ask: Question) => void
+  },
 ) {
   if (!delivery || delivery.key !== key || !ownsWorkQuestion(at, delivery))
     throw new ApiError(0, 'work_question_not_held', 'This tab couldn’t keep the Work question', 'never')
   const body = delivery.ask
+  const mayRenew = () => mayAct() && destinationCurrent(body.conversationId)
   const received = await callApi(
     questionPath(scope),
-    { token: scope.token, key, body },
+    { token: scope.token, key, body, ...(recheckPilot && { mayRenew }) },
     parseConversationMessageSent,
   ).catch((error: unknown) => {
-    if (isWorkAddressRefusal(error) && ownsWorkQuestion(at, delivery)) onRefusal(body)
+    if (!ownsWorkQuestion(at, delivery)) throw error
+    // A pilot refusal can arrive before receipt lookup and cannot settle an earlier unanswered question.
+    if (recovering && recheckPilot && pilotReceiptUnavailable(error)) {
+      recheckPilot()
+      throw new ApiError(error.status, error.code, error.message, 'same_admission_key', { cause: error })
+    }
+    if (isWorkAddressRefusal(error)) onRefusal(body)
     throw error
   })
   if (received.sophia !== 'asked' || !received.reply || received.message.text !== body.text)
@@ -202,18 +237,44 @@ async function checkBeforeSend(
   if (!canSend()) throw new Error('Prototype access changed')
 }
 
+interface QuestionState {
+  held: Held<Question> | null
+  refusal: string | null
+  draftRevision: number
+}
+
+const EMPTY_QUESTION: QuestionState = { held: null, refusal: null, draftRevision: 0 }
+
+// The signed-in account cache follows a live delivery when the sheet closes or the pilot gate hides it.
+function useQuestionState({ at, scope }: SheetProps) {
+  const client = useQueryClient()
+  const key = ['interactive-work-question', draftsKey(at)] as const
+  const { data = EMPTY_QUESTION } = useQuery<QuestionState>({
+    queryKey: key,
+    queryFn: skipToken,
+    initialData: () => ({ ...EMPTY_QUESTION, held: restoredWorkQuestion(at, scope.manifestSha256) }),
+    gcTime: Infinity,
+  })
+  const latest = () => client.getQueryData<QuestionState>(key)
+  const update = (change: (state: QuestionState) => QuestionState) =>
+    client.setQueryData<QuestionState>(key, (previous) => previous && change(previous))
+  return { data, latest, update }
+}
+
+type QuestionView = ReturnType<typeof useQuestionState>
+
 function useQuestionWrite(
-  { at, scope }: SheetProps,
+  props: SheetProps,
+  { data: { held, refusal }, update }: QuestionView,
   current: () => boolean,
-  onPage: () => boolean,
   onRefusal: (ask: Question) => void,
 ) {
+  const { at } = props
+  const pilot = usePilot()
   const delivery = useRef<QuestionDelivery | null>(null)
   const settled = useRef(false)
-  const [held, setHeld] = useState<Held<Question> | null>(() => restoredWorkQuestion(at, scope.manifestSha256))
-  const [refusal, setRefusal] = useState<string | null>(null)
   const say = (words: string | null) => {
-    if (onPage()) setRefusal(words)
+    if (current()) update((state) => ({ ...state, refusal: words }))
   }
   const write = useHeldWrite(
     held,
@@ -222,14 +283,19 @@ function useQuestionWrite(
       if (next?.sending) {
         delivery.current = beginWorkQuestion(at, next, held)
         settled.current = false
-        if (onPage() && delivery.current) setHeld(next)
+        if (delivery.current) update((state) => ({ ...state, held: next }))
         return
       }
       if (!delivery.current || !settleWorkQuestion(at, delivery.current, next !== null)) return
       settled.current = next === null
-      if (onPage()) setHeld(next)
+      update((state) => ({ ...state, held: next, draftRevision: state.draftRevision + 1 }))
     },
-    (key) => postQuestion(scope, at, delivery.current, key, onRefusal),
+    (key) =>
+      postQuestion(props, delivery.current, key, {
+        recovering: held !== null,
+        recheckPilot: pilot?.grant?.kind === 'signed' ? pilot.recheck : undefined,
+        onRefusal,
+      }),
     {
       words: refusal,
       onWords: say,
@@ -240,10 +306,10 @@ function useQuestionWrite(
     },
     true,
   )
-  return { held, write, say, delivery, settled }
+  return { write, say, delivery, settled }
 }
 
-function useSend(props: SheetProps) {
+function useSend(props: SheetProps, view: QuestionView) {
   const { at, scope, mayAct, onSent } = props
   const query = useQueryClient()
   const mounted = useMounted()
@@ -256,29 +322,41 @@ function useSend(props: SheetProps) {
     // The exact projection belongs to the authenticated address. A reopened sheet may already be using it.
     if (current()) refreshRefusedWorkAddress(query, at, ask)
   }
-  const { held, write, say, delivery, settled } = useQuestionWrite(props, current, onPage, refresh)
+  const {
+    data: { held },
+    latest,
+    update,
+  } = view
+  const { write, say, delivery, settled } = useQuestionWrite(props, view, current, refresh)
+  const maySend = (id: string) => onPage() && mayAct() && props.destinationCurrent(id)
+  const finish = (conversationId: string) => {
+    const sent = delivery.current
+    if (!current() || !settled.current || !sent) return
+    const advance = clearSubmittedWorkDraft(at, sent)
+    update((state) => ({ ...state, draftRevision: state.draftRevision + 1 }))
+    void query.invalidateQueries({ queryKey: listKey(scope.projectId, at.account) })
+    void query.invalidateQueries({ queryKey: messagesKey(conversationId, at.account) })
+    if (advance && onPage()) onSent(conversationId)
+  }
   const send = async (ask: Question) => {
     if (sending.current) return
     sending.current = true
     setChecking(true)
     say(null)
     try {
-      await checkBeforeSend(props, ask, !!held, () => onPage() && mayAct())
-      if (!(await write.run(ask))) return
-      if (!current() || !settled.current || !delivery.current) return
-      const advance = clearSubmittedWorkDraft(at, delivery.current)
-      void query.invalidateQueries({ queryKey: listKey(scope.projectId, at.account) })
-      void query.invalidateQueries({ queryKey: messagesKey(ask.conversationId, at.account) })
-      if (advance && onPage()) onSent(ask.conversationId)
+      await checkBeforeSend(props, ask, !!held, () => maySend(ask.conversationId))
+      // A reopened sheet may have pressed while this one was checking the preview or address.
+      if (latest()?.held !== held || !(await write.run(ask))) return
+      finish(ask.conversationId)
     } catch (error) {
       if (isWorkAddressRefusal(error)) refresh(ask)
-      else say('Work or prototype access changed. Check access before sending again.')
+      else if (onPage()) say('Work or prototype access changed. Check access before sending again.')
     } finally {
       sending.current = false
       if (mounted.current) setChecking(false)
     }
   }
-  return { held, write, checking, send }
+  return { write, checking, send }
 }
 
 function displayedDraft(draft: Draft | null, held: Held<Question> | null) {
@@ -287,15 +365,24 @@ function displayedDraft(draft: Draft | null, held: Held<Question> | null) {
   return { destination: conversationId, text, relatedRunId, passage }
 }
 
-function useDraft({ at, related }: SheetProps, held: Held<Question> | null) {
-  const [draft, setDraft] = useState<Draft | null>(() => readWorkDraft(at))
+function useDraft({ at, related }: SheetProps, { held, draftRevision }: QuestionState) {
+  const [editing, setEditing] = useState<{ draft: Draft | null; revision: number }>(() => ({
+    draft: readWorkDraft(at),
+    revision: draftRevision,
+  }))
+  // The field applies keystrokes synchronously. A delivery settlement re-reads the exact tab draft.
+  let { draft } = editing
+  if (editing.revision !== draftRevision) {
+    draft = readWorkDraft(at)
+    setEditing({ draft, revision: draftRevision })
+  }
   const { destination, text, relatedRunId: savedRunId, passage } = displayedDraft(draft, held)
   const relatedRunId = savedRunId ?? related?.runId
   const currentRelated = related?.runId === relatedRunId ? related : undefined
   const remember = (data: Draft | null) => {
     const next = data?.destination || data?.text ? data : null
+    setEditing({ draft: next, revision: draftRevision })
     keepWorkDraft(at, next)
-    setDraft(next)
   }
   return {
     draft,
@@ -342,11 +429,12 @@ function passageState(
 }
 
 function useDestination(
-  { at, scope }: SheetProps,
+  { at, scope, destinationAllowed }: SheetProps,
   { destination, currentRelated, relatedRunId, passage }: ReturnType<typeof useDraft>,
   locked: boolean,
 ) {
-  const { conversations, rows } = useConversations({ at, scope })
+  const { conversations, rows: candidates } = useConversations({ at, scope })
+  const rows = candidates.filter(({ id }) => destinationAllowed(id))
   const picked = rows.some(({ id }) => id === destination)
   const available = useQuery({
     queryKey: workAvailabilityKey(at, destination, relatedRunId),
@@ -363,7 +451,9 @@ function useDestination(
     ...selection,
     checkedAddress: !!address,
     checkingPassages: reading,
-    checkPassages: () => void available.refetch(),
+    checkPassages: () => {
+      if (picked) void available.refetch()
+    },
     ready: !!currentRelated && !!address && selection.selectionEligible,
     status: questionStatus({
       reading,
@@ -388,31 +478,37 @@ function describedAttempt(
   return related ? `${label} ${stages[related.stage]}` : label
 }
 
+function questionFromDraft(draft: ReturnType<typeof useDraft>, manifestSha256: string): Question | null {
+  const { relatedRunId, destination: conversationId, passage, text } = draft
+  return relatedRunId ? { conversationId, manifestSha256, relatedRunId, passage, text: text.trim() } : null
+}
+
 function QuestionSheet(props: SheetProps) {
   const { close, returnTo, scope, attemptNumber } = props
-  const { held, write, checking, send } = useSend(props)
-  const draft = useDraft(props, held)
-  const { currentRelated, relatedRunId, destination, text, passage } = draft
+  const view = useQuestionState(props)
+  const { held } = view.data
+  const { write, checking, send } = useSend(props, view)
+  const draft = useDraft(props, view.data)
+  const { currentRelated, relatedRunId, destination, text } = draft
   const locked = !!held
   const target = useDestination(props, draft, locked)
   const attempt = describedAttempt(relatedRunId, currentRelated, attemptNumber)
   const busy = checking || write.busy
-  const ready = !!text.trim() && (locked || target.ready) && !busy
-  const submit = () =>
-    relatedRunId &&
-    void send({
-      conversationId: destination,
-      manifestSha256: scope.manifestSha256,
-      relatedRunId,
-      passage,
-      text: text.trim(),
-    })
+  const ready = !!text.trim() && (locked || target.ready) && !busy && props.destinationAllowed(destination)
+  const submit = () => {
+    const ask = held?.ask ?? questionFromDraft(draft, scope.manifestSha256)
+    if (ask) void send(ask)
+  }
   return (
     <NamedWorkQuestionSheet
       id="native-interactive-work-question"
       title="Ask about B1 in Work"
       className="native-interactive-work-question"
-      {...{ close, returnTo }}
+      close={() => {
+        view.update((state) => ({ ...state, refusal: null }))
+        close()
+      }}
+      returnTo={returnTo}
     >
       <p>You’re viewing Finch B1, version 1.</p>
       {attempt && <p>{attempt}</p>}

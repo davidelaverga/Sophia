@@ -134,7 +134,7 @@ export { READ_TIMEOUT_MS, WRITE_TIMEOUT_MS } from './timeouts.ts'
  * its body), or when the caller's own signal does. Without it, a server that takes the connection and never answers
  * leaves "Creating…" or "Joining…" on screen for good.
  */
-async function inTime<T>(ms: number, run: (signal: AbortSignal) => Promise<T>, outer?: AbortSignal): Promise<T> {
+export async function inTime<T>(ms: number, run: (signal: AbortSignal) => Promise<T>, outer?: AbortSignal): Promise<T> {
   const limit = new AbortController()
   const abort = () => limit.abort()
   if (outer?.aborted) abort()
@@ -319,6 +319,8 @@ function postIdempotent<T>(
 }
 
 interface CallInit {
+  /** A gated command must still have its original authority before renewing or resending after a 401. */
+  mayRenew?: () => boolean
   /** Null for a public call (an invitation preview). */
   token: string | null
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH'
@@ -388,17 +390,21 @@ export function callApi<T>(path: `/api/${string}`, init: CallInit, parse: (value
   const send = async (signal: AbortSignal) => {
     let res: Response
     try {
-      res = await apiFetch(apiUrl(path), {
-        method,
-        headers: {
-          ...(init.token ? auth(init.token) : {}),
-          ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
-          ...(init.key ? { 'idempotency-key': init.key } : {}),
-          ...init.headers,
+      res = await apiFetch(
+        apiUrl(path),
+        {
+          method,
+          headers: {
+            ...(init.token ? auth(init.token) : {}),
+            ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+            ...(init.key ? { 'idempotency-key': init.key } : {}),
+            ...init.headers,
+          },
+          ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+          signal,
         },
-        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-        signal,
-      })
+        init.mayRenew,
+      )
     } catch {
       throw new ApiError(0, 'outcome_unknown', 'No reply from Sophia', retry)
     }

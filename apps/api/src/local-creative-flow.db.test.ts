@@ -5,7 +5,7 @@ import { get } from 'node:http'
 import { test } from 'node:test'
 import { SignJWT } from 'jose'
 import pg from 'pg'
-import { parseConversationInputStarted } from '@sophia/contracts/validate'
+import { parseConversationInputStarted, parseConversationStarted } from '@sophia/contracts/validate'
 import { createTestDatabase, seedProject } from '@sophia/test-support'
 import { viewerAuthority, viewerRole } from '../../../deploy/creative-flow-viewer/authority.ts'
 import { assertLocalCreativeFlowDatabase } from './local-creative-flow.ts'
@@ -272,6 +272,25 @@ test('hosted Prototype cannot activate on 0204 and default signed starts remain 
   )
 
   const authorization = 'Bearer ' + (await token(admin))
+  await owner.query("SELECT sophia.set_conversation_settings($1, 'enabled', 'Fictional Finch Work')", [projectId])
+  let conversationId: string | undefined
+  await withStockServer(stockSettings(db.apiUrl), async (base) => {
+    const opened = await fetch(base + root + '/conversations', {
+      method: 'POST',
+      headers: { authorization, 'content-type': 'application/json', 'idempotency-key': randomUUID() },
+      body: JSON.stringify({ title: 'Fictional Finch Work', text: 'Keep an ordinary Team note.', askSophia: false }),
+      signal: AbortSignal.timeout(5000),
+    })
+    assert.equal(opened.status, 202)
+    conversationId = parseConversationStarted(await opened.json()).conversation.id
+  })
+  assert.ok(conversationId)
+  const pilot = {
+    ...env,
+    SOPHIA_CREATIVE_FLOW_PILOT_ACTOR_ID: admin,
+    SOPHIA_CREATIVE_FLOW_PILOT_PROJECT_ID: projectId,
+    SOPHIA_CREATIVE_FLOW_PILOT_CONVERSATION_ID: conversationId,
+  }
   const binding = {
     missionRevision: 1,
     decisionId: randomUUID(),
@@ -297,7 +316,7 @@ test('hosted Prototype cannot activate on 0204 and default signed starts remain 
     ).rows
   const before = await counts()
 
-  await withStockServer({ ...env, SOPHIA_CREATIVE_FLOW_LIVE_PROTOTYPE: 'off' }, async (base) => {
+  await withStockServer({ ...pilot, SOPHIA_CREATIVE_FLOW_LIVE_PROTOTYPE: 'off' }, async (base) => {
     const post = (path: string, body: object) =>
       fetch(base + path, {
         method: 'POST',

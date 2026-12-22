@@ -19,9 +19,8 @@ import { Composer, ComposerHeld } from './Composer.tsx'
 import { HOME_NAME } from './home-view.ts'
 import type { Destination } from './handlers.ts'
 import {
-  LOCKED_BODY,
-  LOCKED_TITLE,
-  OPEN_PERSONAL_TO_UNLOCK,
+  hiddenWords,
+  type HiddenBy,
   BACK_TO_ROOM,
   inCallWords,
   LOCK_NOW,
@@ -59,8 +58,10 @@ export interface NextHomeMountProps {
   onSignIn: () => void
   /** The call that is still going, wherever the person is. */
   call: Call | null
-  /** The personal padlock is shut: nothing personal is read while it is. */
+  /** The personal space is hidden, by the padlock or a shared screen: nothing personal is read while it is. */
   locked: boolean
+  /** What hid it, for the words; null while the tabs are still asked whether one shares a screen. */
+  hiddenBy: HiddenBy | null
   /** Today's account menu, as SignedIn draws it over a project: sign out, your data, privacy and the rest. */
   account: ReactNode
   /** Shuts the personal padlock (the places' "Lock now"). */
@@ -114,19 +115,25 @@ function Places({ onGo, account, inCall, onLock }: Top) {
   )
 }
 
-function Locked({ onGo, account, call }: { onGo: (place: Place) => void; account: ReactNode; call: Call | null }) {
+function Locked({ onGo, account, call, hiddenBy, onLock }: NextHomeMountProps) {
+  const words = hiddenWords(hiddenBy)
   return (
     <main data-next className="vh-home" aria-label={HOME_NAME}>
       <div className="vh-page">
-        <section className="vh-notice" data-notice="locked" role="status">
-          <h1 className="vh-notice-title">{LOCKED_TITLE}</h1>
-          <p>{LOCKED_BODY}</p>
-          <button type="button" className="vn-pill vh-button" onClick={() => onGo('personal')}>
-            {OPEN_PERSONAL_TO_UNLOCK}
-          </button>
-        </section>
+        {words && (
+          <section className="vh-notice" data-notice={hiddenBy === 'screen' ? 'hidden' : 'locked'} role="status">
+            <h1 className="vh-notice-title">{words.title}</h1>
+            <p>{words.body}</p>
+            {words.unlock && (
+              <button type="button" className="vn-pill vh-button" onClick={() => onGo('personal')}>
+                {words.unlock}
+              </button>
+            )}
+          </section>
+        )}
         <div className="vh-footer">
-          <Places onGo={onGo} account={account} inCall={call !== null} onLock={null} />
+          {/* Over a shared screen Lock now still locks: the padlock then stays after the share, as in today's places. */}
+          <Places onGo={onGo} account={account} inCall={call !== null} onLock={hiddenBy === 'screen' ? onLock : null} />
           {call && <CallRow call={call} />}
         </div>
       </div>
@@ -135,8 +142,7 @@ function Locked({ onGo, account, call }: { onGo: (place: Place) => void; account
 }
 
 export function NextHomeMount(props: NextHomeMountProps) {
-  const { locked, onGo, account, call } = props
-  return locked ? <Locked onGo={onGo} account={account} call={call} /> : <Open {...props} />
+  return props.locked ? <Locked {...props} /> : <Open {...props} />
 }
 
 /** How the projects read stands, for Home's one state: a list (even an empty one) is an answer; no list and an error is not. */
