@@ -20,7 +20,10 @@
   --beside: var(--report-w);
 }
 /* The field is wider while it is used, and beside what is open. */
-.shell.shell:has(> main.mapped .map-field:is(:focus-within, [data-open]), > main.mapped .map[data-at='piece'])
+.shell.shell:has(
+    > main.mapped .map-field:is(:focus-within, [data-open]),
+    > main.mapped .map[data-at='piece']:not([data-page])
+  )
   > .lobby {
   --taken: calc(16px + 384px);
 }
@@ -113,8 +116,12 @@
     width: auto;
     max-width: none;
   }
-  /* The piece that is open has the foot; its canvas, no name at the top. */
-  .shell.shell.shell.shell:has(> main.mapped .map[data-at='piece']) > .lobby {
+  /* The field is gone while a piece is open, and its page leaves this much of the foot free (use-flights.ts). */
+  .shell.shell.shell.shell:has(> main.mapped .map[data-page]) > .lobby {
+    bottom: 82px;
+  }
+  /* What is open beside its piece has the foot; its canvas, no name at the top. */
+  .shell.shell.shell.shell:has(> main.mapped .map[data-at='piece']:not([data-page])) > .lobby {
     top: calc(var(--topbar) + 10px);
     bottom: auto;
   }

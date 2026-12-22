@@ -143,7 +143,7 @@ These are the curves' own numbers, with the mean wait of a piece in them; they d
 
 **Nothing stands on a plate that isn't one** (Luis, 2026-12-22: "Ahora mismo todo es tiles y ya"). Everywhere on the canvas the pieces stand on the room's own floor, which has their shadow and the light of what is lit, and every name is upright beside what it names. Under the pointer a task or a report says its goal, and what is of another goal steps back, so what else there is for the same one is what stays. A report's name is on its page only while it is open; until then the page has its lines.
 
-**A section is read from where it is.** In Tasks and Updates opening a piece puts it beside the canvas, which steps back whole; in Goals and Knowledge one goes in. Words in the field stand up what they find, in any order.
+**A section is read from where it is.** In Tasks a task opens where it stands: the piece grows until all of it is written on it, what is behind it goes back and what is beside it moves over, and it is read from over it (`page.ts`). Esc, its ×, Back or a press on the floor puts it back as it was. In Updates opening a piece puts it beside the canvas, which steps back whole; in Goals and Knowledge one goes in. Words in the field stand up what they find, in any order.
 
 **The list is one press away.** "As a list" turns a section into the page it had, and "As a map" back. A task's own page is reached from any section with "Open in Tasks". Without WebGL each section is its page.
 

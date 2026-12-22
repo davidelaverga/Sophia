@@ -636,20 +636,21 @@ describe('a project with a few goals, seen from nearer', () => {
   })
 })
 
+/** So many that wait on the person, under way, planned and done. */
+const mix = ([yours, moving, planned, finished]: readonly [number, number, number, number]) =>
+  island(
+    'a',
+    (
+      [
+        ['yours', yours],
+        ['moving', moving],
+        ['planned', planned],
+        ['done', finished],
+      ] as const
+    ).flatMap(([standing, n]) => Array.from({ length: n }, (_, i) => task(`${standing}${String(i)}`, standing))),
+  )
+
 describe('Tasks, few or many', () => {
-  /** So many that wait on the person, under way, planned and done. */
-  const mix = ([yours, moving, planned, finished]: readonly [number, number, number, number]) =>
-    island(
-      'a',
-      (
-        [
-          ['yours', yours],
-          ['moving', moving],
-          ['planned', planned],
-          ['done', finished],
-        ] as const
-      ).flatMap(([standing, n]) => Array.from({ length: n }, (_, i) => task(`${standing}${String(i)}`, standing))),
-    )
   /** What is said beside each piece at the most (map.css): two lines and who has it, or three of what is asked. */
   const drawn = (counts: readonly [number, number, number, number]) => {
     const chart = arranged('work', [mix(counts)], asked())
@@ -714,5 +715,88 @@ describe('Tasks, few or many', () => {
     for (const counts of MIXES.filter(([yours, , , finished]) => yours > 0 && finished > 0))
       for (const open of ['group:complete', 'group:active', 'group:yours'])
         assert.equal(inFront(counts, open), inFront(counts, null), `${counts.join(' ')}, ${open}`)
+  })
+})
+
+const spotsIn = ({ lands }: Chart) => lands.flatMap((l) => l.spots)
+const landOf = (key: string, { lands }: Chart) => lands.find((l) => l.spots.some((s) => s.piece.key === key))
+
+describe('A task open as its own page', () => {
+  const PAGE = { w: 440, h: 380 }
+  const MIXES = [
+    [1, 2, 3, 1],
+    [0, 4, 2, 0],
+    [3, 3, 9, 14],
+    [1, 0, 0, 0],
+  ] as const
+  const each = (check: (key: string, as: { shut: Chart; open: Chart; narrow: boolean }) => void) => {
+    for (const counts of MIXES)
+      for (const narrow of [false, true]) {
+        const shut = arranged('work', [mix(counts)], asked({ narrow }))
+        const pieces = shut.lands.filter((l) => l.reads).flatMap((l) => l.spots)
+        for (const { piece } of pieces) {
+          const page = { key: piece.key, ...PAGE, w: narrow ? 349 : PAGE.w }
+          check(piece.key, { shut, open: arranged('work', [mix(counts)], asked({ narrow, page })), narrow })
+        }
+      }
+  }
+
+  it('loses nothing, and covers no other piece, nor the name of one or of a group', () => {
+    each((key, { shut, open }) => {
+      assert.deepEqual(keysOn(open).toSorted(), keysOn(shut).toSorted())
+      const page = spotsIn(open).find((s) => s.piece.key === key)
+      assert.ok(page?.page, key)
+      const box = {
+        left: page.x - page.w / 2,
+        right: page.x + page.w / 2,
+        top: page.y - page.h / 2,
+        bottom: page.y + page.h / 2,
+      }
+      for (const s of spotsIn(open)) {
+        if (s === page) continue
+        const right = s.x + s.w / 2 + (s.named ?? 0)
+        const apart =
+          s.x - s.w / 2 >= box.right || right <= box.left || s.y - s.h / 2 >= box.bottom || s.y + s.h / 2 <= box.top
+        assert.ok(apart, `${key} is over ${s.piece.key}`)
+      }
+      for (const {
+        name,
+        island: { title },
+      } of open.lands) {
+        const apart = name.x >= box.right || name.x + 120 <= box.left || name.y >= box.bottom || name.y + 20 <= box.top
+        assert.ok(apart, `${key} is over the name of ${title}`)
+      }
+    })
+  })
+
+  it('grows from the corner it stood on, with its group’s name where it was', () => {
+    each((key, { shut, open, narrow }) => {
+      const [was, is] = [shut, open].map((c) => spotsIn(c).find((s) => s.piece.key === key))
+      assert.ok(was && is)
+      const corner = ({ x, y, w, h }: typeof was) => [x - w / 2, narrow ? y - h / 2 : y + h / 2]
+      assert.deepEqual(corner(is), corner(was))
+      assert.deepEqual(landOf(key, open)?.name, landOf(key, shut)?.name)
+    })
+  })
+
+  it('is looked at whole, as large as it is written, in the middle of what is free', () => {
+    const view: View = { w: 1440, h: 850, clear: { left: 0, top: 116, right: 0, bottom: 74 } }
+    each((key, { open, narrow }) => {
+      if (narrow) return
+      const land = landOf(key, open) ?? null
+      const spot = land?.spots.find((s) => s.piece.key === key) ?? null
+      const seen: View = { ...view, ...(open.look && { pose: open.look.pose }) }
+      const c = aimAt({ land, spot, with: [], found: null }, open, seen)
+      assert.ok(spot && c.k > 0.9, `${key} ${String(c.k)}`)
+      const at = onStageAll(c, seen, [
+        {
+          left: spot.x - spot.w / 2,
+          right: spot.x + spot.w / 2,
+          top: spot.y - spot.h / 2,
+          bottom: spot.y + spot.h / 2,
+        },
+      ])
+      assert.ok(at.top >= 115 && at.bottom <= 777 && Math.abs(at.left + at.right - 1440) < 2, key)
+    })
   })
 })

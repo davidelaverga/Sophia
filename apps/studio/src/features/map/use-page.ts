@@ -1,0 +1,40 @@
+// How large the page of the piece that is open is (page.ts): as tall as what is written on it, which only the page knows,
+// so it is measured before it is seen and again whenever it says something else.
+import { useCallback, useLayoutEffect, useMemo, useState, type RefObject } from 'react'
+import { pageOf, pageRoom, type Page } from './page.ts'
+
+export interface Pages {
+  /** The page of this piece. */
+  of: (key: string) => Page
+  /** The most of the window one takes: past that what is written on it scrolls. */
+  most: number
+  /** What is written on it is this tall. */
+  sized: (key: string, tall: number) => void
+}
+
+export function usePages(free: { w: number; h: number }): Pages {
+  const { w, h } = free
+  const room = useMemo(() => pageRoom({ w, h }), [w, h])
+  const [last, setLast] = useState<{ key: string; tall: number } | null>(null)
+  const sized = useCallback(
+    (key: string, tall: number) => setLast((was) => (was?.key === key && was.tall === tall ? was : { key, tall })),
+    [],
+  )
+  return useMemo(
+    () => ({ of: (key) => pageOf(key, room, last?.key === key ? last.tall : null), most: room.most, sized }),
+    [room, last, sized],
+  )
+}
+
+/** Tells how tall this is, from before it is first seen on. */
+export function useTall(el: RefObject<HTMLElement | null>, key: string | null, sized: Pages['sized']) {
+  useLayoutEffect(() => {
+    const page = el.current
+    if (!page || key === null) return undefined
+    const tell = () => sized(key, page.offsetHeight)
+    tell()
+    const watch = new ResizeObserver(tell)
+    watch.observe(page)
+    return () => watch.disconnect()
+  }, [el, key, sized])
+}

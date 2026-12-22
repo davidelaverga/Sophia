@@ -237,9 +237,12 @@ vec3 resin(vec3 n, vec3 to, float h, vec3 light) {
   vec2 swim = foot * 0.034 + v_box.xy * 0.01;
   swim += 0.9 * vec2(sin(swim.y * 1.3 + u_time * 0.55), sin(swim.x * 1.1 - u_time * 0.45));
   float current = warm ? 0.5 - (gives - 1.0) * 1.6 : smoothstep(0.1, 0.95, 0.5 + 0.5 * sin(swim.x * 1.7 + swim.y * 1.2 - u_time * 0.8));
+  // One that is open is written on: its light keeps to its edge, and what is under the words is pale and still.
+  float open = smoothstep(90.0, 180.0, v_box.z) * core;
+  current = mix(current, 0.5, open);
   vec2 round2 = v_in / v_box.zw;
   float gleam = warm ? 0.0 : pow(0.5 + 0.5 * cos(atan(round2.y, round2.x) - u_time * 1.25 - v_box.y * 0.02), 14.0);
-  vec3 body = mix(mix(pale, own, mix(0.42, 0.06 + (warm ? 0.16 : 0.44) * current, core)), own, wall * (0.94 - 0.5 * h));
+  vec3 body = mix(mix(pale, own, mix(0.42, 0.06 + (warm ? 0.16 : 0.44) * current, core) * (1.0 - 0.72 * open)), own, wall * (0.94 - 0.5 * h));
   vec3 col = body * (light * 0.6 + 0.34);
   col += mix(own, pale, 0.72) * core * (0.24 + 0.5 * wall * (1.0 - h)) * gives * (warm ? 1.0 : 1.12 - 0.5 * current);
   col += mix(own, vec3(1.0), 0.7) * gleam * wall * h * 0.8;

@@ -1,6 +1,7 @@
 // What was pressed on the map, opened beside it (docs/plans/project-map.md): a task with what it waits on, a decision
 // answered right there, a report with what it cites and the way into it, or the research Sophia is doing. The map moves
-// over to make room, so the piece stays in sight.
+// over to make room, so the piece stays in sight. In Tasks a task isn't opened beside itself: it grows, and this is written
+// on it (page.ts).
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Icon, Tip } from '@sophia/ui'
 import type { NativeTask, ReportSource } from '@sophia/contracts'
@@ -13,7 +14,10 @@ import { useProjectGo } from '../studio/project-go.tsx'
 import { Decision } from '../work/planning/Decision.tsx'
 import type { ReadBoard } from '../work/planning/ServedWork.tsx'
 import type { Lit } from './around-view.tsx'
+import type { Spot } from './map-layout.ts'
 import type { Island, Piece, ReportPiece, TaskPiece } from './map-model.ts'
+import { useTall, type Pages } from './use-page.ts'
+import { lying, sized } from './words.ts'
 
 export interface SideProps {
   piece: Piece
@@ -38,11 +42,26 @@ export interface SideProps {
   inTasks: boolean
   /** Said before going to a task in Tasks. */
   onTask: () => void
+  /** Where it opened as its own page: what stands there, how high its top is, and what is told how tall it is. */
+  page?: { spot: Spot; z: number; flat: boolean; pages: Pages } | undefined
 }
 
+/** Written on the piece itself, and gone wherever it goes. */
+const writtenOn = ({ spot, z, flat, pages }: NonNullable<SideProps['page']>) => ({
+  ...lying(spot, z, 'middle'),
+  ...sized(spot),
+  'data-rides': spot.piece.key,
+  'data-place': flat || undefined,
+  style: { width: spot.w, maxHeight: pages.most },
+})
+
+const NOBODY = () => undefined
+
 export function MapSide(props: SideProps) {
-  const { piece, island, onClose, task } = props
+  const { piece, island, onClose, task, page } = props
   const head = useRef<HTMLHeadingElement>(null)
+  const side = useRef<HTMLElement>(null)
+  useTall(side, page ? piece.key : null, page?.pages.sized ?? NOBODY)
   const working = piece.kind === 'making' || task !== undefined
   // What was opened takes the focus, so a screen reader and the keyboard go on from it; so does what
   // takes the place of what they were on: a report where its research was, a decision once it is answered.
@@ -51,7 +70,15 @@ export function MapSide(props: SideProps) {
     if (document.activeElement === document.body) head.current?.focus({ preventScroll: true })
   }, [working, piece.standing])
   return (
-    <aside className="map-side" data-own data-kind={piece.kind} aria-labelledby="map-side-title">
+    <aside
+      ref={side}
+      className={page ? 'map-side map-page' : 'map-side'}
+      data-own
+      data-kind={piece.kind}
+      data-standing={piece.standing}
+      aria-labelledby="map-side-title"
+      {...(page && writtenOn(page))}
+    >
       <header>
         <span className="map-side-where">{island.title}</span>
         <button type="button" className="round has-tip" aria-label="Close" onClick={onClose}>

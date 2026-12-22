@@ -240,6 +240,9 @@ function leaning({ lean, touch }: Flight, again: () => void) {
   }
 }
 
+/** What is being read keeps still under the pointer. */
+const onPage = (e: PointerEvent) => e.target instanceof Element && e.target.closest('[data-rides]') !== null
+
 /**
  * The eye leans with a pointer that hovers over `page`, a little: what is nearer moves more, and the model is seen to be
  * there. What stands under the pointer rises to it, and gives way under a press (touch.ts).
@@ -263,13 +266,14 @@ function useLean(page: RefObject<HTMLElement | null>, stage: RefObject<HTMLEleme
     }
     const move = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' || e.buttons !== 0) return
+      if (onPage(e)) return leans.gone()
       leans.lean({ x: (e.clientX / window.innerWidth) * 2 - 1, y: (e.clientY / window.innerHeight) * 2 - 1 })
-      leans.feel(on(e), 1)
+      return leans.feel(on(e), 1)
     }
     const press = (e: PointerEvent) => {
-      if (e.button === 0) leans.feel(on(e), PRESSED)
+      if (e.button === 0 && !onPage(e)) leans.feel(on(e), PRESSED)
     }
-    const letGo = (e: PointerEvent) => leans.feel(on(e), e.pointerType === 'mouse' ? 1 : 0)
+    const letGo = (e: PointerEvent) => leans.feel(on(e), e.pointerType === 'mouse' && !onPage(e) ? 1 : 0)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerdown', press)
     el.addEventListener('pointerup', letGo)

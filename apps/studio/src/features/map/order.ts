@@ -3,11 +3,14 @@
 import { rad, type Pose } from './camera.ts'
 import { chartOf, union, type Box, type Chart, type Land, type Point, type Spot } from './map-layout.ts'
 import type { Island, Piece, TaskPiece } from './map-model.ts'
+import type { Page } from './page.ts'
 
 /** What an order is asked besides the pieces. */
 export interface Asked {
   /** The goal or the group that is open: its pieces are laid out to be read. */
   open: string | null
+  /** The piece that is open as its own page, and how large that is. */
+  page?: Page | undefined
   /** A phone: one thing under another. */
   narrow: boolean
   /** Updates: what changed, by the pieces' keys, and what is said of each. */

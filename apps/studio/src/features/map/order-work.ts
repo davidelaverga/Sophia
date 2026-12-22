@@ -18,6 +18,7 @@ import {
 import { rad } from './camera.ts'
 import { union, type Chart, type Land, type Point, type Spot } from './map-layout.ts'
 import type { Island, Piece, TaskPiece } from './map-model.ts'
+import { FACING, makeWay } from './page.ts'
 
 const TASK: Named = { w: 84, h: 68, name: 204, row: 60, col: 36 }
 /** With more than so many one behind another they are seen from farther, and two lines of a name take more of the floor. */
@@ -170,13 +171,16 @@ function setOutAll(all: readonly Island[], asked: Asked): Land[] {
   return nearness(inDepth(closedUp)) > nearness(inRow(closedUp)) ? inDepth(asked) : inRow(asked)
 }
 
-export const workOf = (all: readonly Island[], asked: Asked): Chart =>
-  done(
-    { lands: setOutAll(all, asked) },
+export function workOf(all: readonly Island[], asked: Asked): Chart {
+  const { page, narrow } = asked
+  const lands = setOutAll(all, asked)
+  return done(
+    { lands: page ? makeWay(lands, page, narrow) : lands },
     {
-      pose: lookFrom(-2, UP, asked.narrow),
-      most: asked.narrow ? 1.1 : NEAREST,
-      least: asked.narrow ? 0.88 : 0.66,
+      pose: page ? FACING : lookFrom(-2, UP, narrow),
+      most: narrow ? 1.1 : NEAREST,
+      least: narrow ? 0.88 : 0.66,
       holds: true,
     },
   )
+}

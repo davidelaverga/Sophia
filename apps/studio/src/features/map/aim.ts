@@ -40,6 +40,9 @@ const leastFor = (view: View) => (view.w < PHONE ? 0.78 : 0.84)
 /** As near as the whole model is still seen from its corner. */
 const ALOFT = 0.5
 
+/** From here what is written on a page is as large as it says. */
+const AS_WRITTEN = 0.97
+
 /** What was found can always be made out, even when it is all over the project. */
 const leastFound = 0.3
 
@@ -64,6 +67,8 @@ export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
 
 /** A section that is read from where it is: beside what is open all of it is still there, as much smaller as that takes. */
 function onSection({ spot, land }: Seen, lands: readonly Land[], look: Look, view: View): Camera {
+  // Written as large as the rest of the app: its top is a little nearer than the floor the look is measured on.
+  if (spot?.page) return fit([boxAround([spot])], view, { most: AS_WRITTEN })
   if (spot) return onBoard(lands, { ...look, least: 0.5 }, view)
   return onBoard(land?.enters ? [land] : lands, look, view)
 }

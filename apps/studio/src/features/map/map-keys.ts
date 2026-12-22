@@ -11,8 +11,9 @@ const element = (attribute: string, key: string) => `[${attribute}="${CSS.escape
 /** What takes the focus after going from one place to another; null when it is the panel's to take, or nobody's. */
 function focusAfter(from: Where, to: Where): string | null {
   if (to.at === 'piece') return null
-  if (to.at === 'all') return from.at === 'island' ? element('data-island', from.id) : null
-  return from.at === 'piece' ? element('data-key', from.key) : element('data-heart', to.id)
+  if (from.at === 'piece') return element('data-key', from.key)
+  if (to.at === 'island') return element('data-heart', to.id)
+  return from.at === 'island' ? element('data-island', from.id) : null
 }
 
 /** After a press, the focus goes where the person went: into the goal, back onto the piece or the goal they left. */

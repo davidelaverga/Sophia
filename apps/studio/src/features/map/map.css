@@ -1013,7 +1013,7 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 }
 .map-field:focus-within,
 .map-field[data-open],
-.map[data-at='piece'] .map-field {
+.map[data-at='piece']:not([data-page]) .map-field {
   width: 384px;
 }
 .map-field-box {
@@ -1210,6 +1210,59 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   cursor: default;
   user-select: text;
   animation: side-in var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) backwards;
+}
+/* What is open in Tasks is the piece itself (page.ts): what is written there lies on it, its edge is the frame, and it goes
+   wherever the piece goes. */
+.map-page {
+  z-index: 5;
+  top: 0;
+  right: auto;
+  left: 0;
+  overflow: visible;
+  border-radius: 13px;
+  background: none;
+  box-shadow: none;
+  transform-origin: 0 0;
+  animation: map-page-in var(--vn-motion-duration-focus) var(--vn-motion-easing-settle) var(--vn-motion-duration-press)
+    backwards;
+}
+.map-side.map-page header {
+  padding: 20px 20px 4px 30px;
+}
+.map-side.map-page .map-side-body {
+  padding: 4px 30px 30px;
+  animation: none;
+}
+/* It is the card: what it asks is written on it like the rest, and not in a box of its own. */
+.map-page .plan-ask {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.map-page .plan-ask > .avatar {
+  display: none;
+}
+/* Its own words are on it now. */
+.piece[data-page] {
+  visibility: hidden;
+}
+/* What moved back goes out before it gets under what is at the head of the window: no word is read through another. */
+@media (min-width: 721px) {
+  .map[data-page] .lands {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent calc(var(--topbar) + 58px),
+      var(--ink) calc(var(--topbar) + 84px)
+    );
+  }
+  .map[data-page] .lands > * {
+    pointer-events: auto;
+  }
 }
 /* The words typed take the column; what was open is there again once they are gone. */
 .map[data-seeking] .map-side {
@@ -1530,7 +1583,7 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   .map:is([data-at='piece'], [data-seeking]) .lands {
     mask-image: none;
   }
-  .map-side-body {
+  .map-side:not(.map-page) .map-side-body {
     padding-bottom: 88px;
   }
   /* A thumb's height. */
@@ -1540,7 +1593,7 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   .map-path button {
     height: 40px;
   }
-  .map-side {
+  .map-side:not(.map-page) {
     top: auto;
     right: 0;
     bottom: 0;
@@ -1554,6 +1607,11 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 }
 
 /* ── How things come ────────────────────────────────────────────────────────────────────────────────────────────── */
+@keyframes map-page-in {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes land-in {
   from {
     opacity: 0;

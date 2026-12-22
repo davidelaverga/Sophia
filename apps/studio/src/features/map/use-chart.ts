@@ -7,8 +7,9 @@ import type { ReadBoard } from '../work/planning/ServedWork.tsx'
 import type { Records } from './around.ts'
 import { arranged } from './arrange.ts'
 import type { Asked } from './order.ts'
+import type { Pages } from './use-page.ts'
 import { chartOf, spotAt, type Chart, type Land, type Setting, type Spot } from './map-layout.ts'
-import { islandsOf, type Island } from './map-model.ts'
+import { islandsOf, type Island, type Piece } from './map-model.ts'
 import type { Where } from './use-where.ts'
 
 /** The project's own records by their text's id: where each is on the map, and in which goal. */
@@ -39,16 +40,28 @@ export function useChart(
 const spotsOf = (chart: Chart) => new Map(chart.lands.flatMap((l) => l.spots.map((s) => [s.piece.key, s])))
 
 /** The same pieces as this section sets them out. What is open is looked for in the last chart: groups are its own. */
-export function useOrder(order: Order, islands: readonly Island[], where: Where, asked: Omit<Asked, 'open'>) {
-  const { narrow, changed, more, year } = asked
+export function useOrder(
+  order: Order,
+  islands: readonly Island[],
+  where: Where,
+  asked: Omit<Asked, 'open' | 'page'> & { pages?: Pages },
+) {
+  const { narrow, changed, more, year, pages } = asked
   const chart = useMemo(() => {
-    const closed = arranged(order, islands, { open: null, narrow, changed, more, year })
-    const { land } = atOf(where, closed)
-    return land?.enters ? arranged(order, islands, { open: land.island.id, narrow, changed, more, year }) : closed
-  }, [order, islands, where, narrow, changed, more, year])
+    const as = { narrow, changed, more, year }
+    const closed = arranged(order, islands, { open: null, ...as })
+    const { land, spot } = atOf(where, closed)
+    const page = pages && spot && opensAsPage(order, spot.piece) ? pages.of(spot.piece.key) : undefined
+    return land?.enters || page
+      ? arranged(order, islands, { open: land?.enters ? land.island.id : null, page, ...as })
+      : closed
+  }, [order, islands, where, narrow, changed, more, year, pages])
   const spots = useMemo(() => spotsOf(chart), [chart])
   return { chart, spots }
 }
+
+/** In Tasks a task opens where it stands; what Sophia is making keeps its pages around it, and says the rest beside them. */
+const opensAsPage = (order: Order, piece: Piece) => order === 'work' && piece.kind === 'task'
 
 export interface At {
   land: Land | null

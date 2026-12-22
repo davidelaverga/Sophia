@@ -27,12 +27,13 @@ import { MapSide } from './map-side.tsx'
 import { MapTop, NAMES, type TasksRead } from './map-top.tsx'
 import { lightTelling, overOf, underPages } from './scene/asked.ts'
 import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
-import { topOf, type Now } from './scene/solids.ts'
+import { isPlace, topOf, type Now } from './scene/solids.ts'
 import { useAsk } from './use-ask.ts'
 import { useDigest } from './use-digest.ts'
 import { useChanges } from './use-changes.ts'
 import { atOf, useChart, useOrder, type At } from './use-chart.ts'
-import { useFlights, useView } from './use-flights.ts'
+import { freeOf, useFlights, useSize, useView, type Size } from './use-flights.ts'
+import { usePages, type Pages } from './use-page.ts'
 import { useSeek } from './use-seek.ts'
 import { placed } from './words.ts'
 import { ALL, useWhere, type Where } from './use-where.ts'
@@ -159,6 +160,7 @@ type Charted = Omit<ReturnType<typeof useChart>, 'spots'> & { spots: ReadonlyMap
 interface Looking extends Charted, ReturnType<typeof useWhere> {
   order: Order
   stage: RefObject<HTMLElement | null>
+  size: Size | null
   at: At
   /** What the field's words find; null while they find nothing in particular. */
   shown: readonly Found[] | null
@@ -174,10 +176,11 @@ function poseOf({ land, spot }: At, { look, inside }: Chart) {
 
 /** How the map is looked at: what is at work or open on it, with what is around that, and the flights there. */
 function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) {
-  const { order, stage, chart, spots, records, where, go, at, rows, shown: found } = on
+  const { order, stage, size, chart, spots, records, where, go, at, rows, shown: found } = on
   const model = useSight()
   const { flat, seen } = model
-  const { size, view } = useView(stage, { panel: at.spot !== null, rows, flat, pose: poseOf(at, chart) })
+  const page = at.spot?.page === true
+  const view = useView(size, { panel: at.spot !== null && !page, page, rows, flat, pose: poseOf(at, chart) })
   const before = useCallback(() => lookBefore(stage.current), [stage])
   const chosen = at.spot?.piece ?? null
   const read = useWork({ snapshot, chart, chosen, records, projectId, identity, follows: order === 'map' })
@@ -220,7 +223,7 @@ const useChanged = (list: readonly Change[], told: ReadonlyMap<string, string>):
 const NOTHING_NEW: ReadonlyMap<string, string> = new Map()
 
 /** The pieces as this section sets them out, and what changed of them since they were last seen. */
-function useOrdered(props: StageProps, where: Where, busy: boolean) {
+function useOrdered(props: StageProps, { where, busy, pages }: { where: Where; busy: boolean; pages: Pages }) {
   const { order, snapshot, board, projectId, identity } = props
   const { islands, records } = useChart(snapshot, board)
   const tasks = tasksRead(props)
@@ -243,7 +246,7 @@ function useOrdered(props: StageProps, where: Where, busy: boolean) {
     shows: order === 'updates',
   })
   const changed = useChanged(changes.list, told.changed)
-  const other = useOrder(order, islands, where, { narrow, changed, more: told.more, year })
+  const other = useOrder(order, islands, where, { narrow, changed, more: told.more, year, pages })
   const { chart, spots } = order === 'map' ? map : other
   // Only the map stands as it did while it is told.
   const drawn = order === 'map' ? changes.drawn : chart
@@ -259,13 +262,18 @@ function useStage(props: StageProps) {
   // Words in the field, or her at work, and nothing is told meanwhile.
   const [busy, setBusy] = useState(false)
   const { where, go } = useWhere(order)
-  const { tasks, changes, news, ...charted } = useOrdered(props, where, busy || listed)
+  const size = useSize(stage)
+  const pages = usePages(freeOf(size))
+  const { tasks, changes, news, ...charted } = useOrdered(props, { where, busy: busy || listed, pages })
   const { islands, chart, spots } = charted
   const at = useMemo(() => atOf(where, chart), [where, chart])
   const { seek, setWords, pointed, goal, setPointed, shown } = useSeek(islands, chart, spots, canAct)
   const rows = seek.words.trim() === '' ? null : seek.choices.length
   const pressed = useFollowFocus(stage, where)
-  const { strayed, whole, ...looked } = useLooking({ ...charted, order, stage, where, go, at, rows, shown }, props)
+  const { strayed, whole, ...looked } = useLooking(
+    { ...charted, order, stage, size, where, go, at, rows, shown },
+    props,
+  )
   const { work } = looked
   const press = useCallback(
     (to: Where) => {
@@ -292,7 +300,7 @@ function useStage(props: StageProps) {
   const homes = useMemo(() => new Map(islands.flatMap((i) => piecesOf(i).map((p) => [p.key, i]))), [islands])
   const kin = useKin(pointed, homes)
   const now = useNow({ ...named(at, pointed, changes.now?.change.land ?? over), chart, kin, found: shown, work })
-  const seen = { ...charted, ...looked, order, snapshot, homes, stage, where, at, now }
+  const seen = { ...charted, ...looked, order, snapshot, homes, stage, where, at, now, pages }
   const field = { seek, seeking: rows !== null, pointed, goal, setPointed, setOver }
   return {
     ...seen,
@@ -332,8 +340,12 @@ const stateOf = ({ at, where, model, seeking, now, work }: OnStage) => ({
   'data-seeking': seeking || undefined,
   'data-finding': now.found ? '' : undefined,
   'data-working': work.light ? '' : undefined,
+  'data-page': at.spot?.page,
   'data-around': at.spot && work.pages.length > 0 ? '' : undefined,
 })
+
+const isFloor = (at: EventTarget) =>
+  at instanceof Element && !at.closest('button, a, input, [data-own], .map-field, .map-top')
 
 function Stage(props: StageProps) {
   const on = useStage(props)
@@ -360,6 +372,10 @@ function Stage(props: StageProps) {
       data-opening={opening || undefined}
       {...stateOf(on)}
       onKeyDown={keys}
+      onClick={(e) => {
+        // The floor around a page is the way back from it, as it is from a sheet.
+        if (at.spot?.page && isFloor(e.target)) on.out()
+      }}
     >
       <Model on={on} />
       <Lands on={on} listed={listed} />
@@ -491,7 +507,7 @@ function Field({ on, asking, onAsk }: FieldProps) {
 }
 
 function Side({ on, projectId, identity, canAct, board, snapshot, order, onTask }: StageProps & { on: OnStage }) {
-  const { at, work, records, press, out, lit } = on
+  const { at, work, records, press, out, lit, now, pages } = on
   if (!at.spot || !at.land) return null
   const { piece } = at.spot
   return (
@@ -505,6 +521,7 @@ function Side({ on, projectId, identity, canAct, board, snapshot, order, onTask 
       from={piece.kind === 'report' ? snapshot.work.find((t) => t.id === piece.taskId) : undefined}
       own={records.key}
       lit={lit}
+      page={at.spot.page && { spot: at.spot, z: topOf(at.spot, now), flat: isPlace(at.spot, now), pages }}
       onOpen={(key) => press({ at: 'piece', key })}
       onClose={out}
     />

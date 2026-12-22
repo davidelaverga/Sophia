@@ -114,9 +114,10 @@ export function sendTo(g: Going, to: readonly number[], now: number, { x, y, z }
   const far = Math.hypot(one(to, x) - one(from, x), one(to, y) - one(from, y))
   if (far < 1) return headFor(g, to, now, PACE.move)
   const ms = within(PACE.near + far * PACE.each, PACE.near, PACE.far)
-  if (!flies) return headFor(g, to, now, ms)
   const flying = moving(g, now) && now > g.began
+  // A name on the floor sets out with what it names, or it would be under it on the way.
   const sent = headFor(g, to, now, ms, flying ? 0 : waitOf(one(to, x), one(to, y)))
+  if (!flies) return sent
   const up = flying ? Math.max(0, one(from, z) - one(to, z)) : 0
   const speed = to.map((_, i) => (sent.speed?.[i] ?? 0) + (i === z ? thrown(far, up, ms) : 0))
   return { ...sent, speed, loose: [x, y] }

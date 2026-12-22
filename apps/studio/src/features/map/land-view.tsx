@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react'
 import { SHEET, type Land, type Spot } from './map-layout.ts'
 import { doneOf, islandNote, type Piece, type Standing } from './map-model.ts'
 import { footOf, isPlace, tallOf, topOf, type Now } from './scene/solids.ts'
-import { lying, placed } from './words.ts'
+import { lying, placed, sized } from './words.ts'
 
 const STANDING_WORDS: Readonly<Record<Standing, string>> = {
   done: 'Done',
@@ -124,8 +124,8 @@ const asksOn = ({ piece, w, called }: Spot): true | undefined =>
   called || (piece.standing === 'yours' && w > 65) ? true : undefined
 
 /** Its name is beside it, but for the report one is at: that is a page, with its name on it. */
-const isNamedBy = ({ piece, named }: Spot, { chosen }: Now): boolean =>
-  named !== undefined && (piece.kind === 'task' || chosen !== piece.key)
+const isNamedBy = ({ piece, named, page }: Spot, { chosen }: Now): boolean =>
+  named !== undefined && !page && (piece.kind === 'task' || chosen !== piece.key)
 
 function PieceMark({ spot, order, near, of, now, onOpen, onPoint }: PieceProps) {
   const { piece } = spot
@@ -136,8 +136,10 @@ function PieceMark({ spot, order, near, of, now, onOpen, onPoint }: PieceProps) 
       type="button"
       className="piece"
       {...placeOf(spot, now, order)}
+      {...sized(spot)}
       data-kind={piece.kind}
       data-piled={spot.piled}
+      data-page={spot.page}
       data-standing={piece.standing}
       data-key={piece.key}
       data-chosen={chosen || undefined}
@@ -145,8 +147,8 @@ function PieceMark({ spot, order, near, of, now, onOpen, onPoint }: PieceProps) 
       aria-label={pieceName(piece)}
       aria-pressed={chosen}
       // From afar only the goals are stops for the keyboard; inside one, its pieces, but for those that made room.
-      tabIndex={near && !low ? 0 : -1}
-      aria-hidden={low}
+      tabIndex={near && !low && !spot.page ? 0 : -1}
+      aria-hidden={low || spot.page}
       onClick={() => onOpen(piece)}
       onPointerEnter={() => onPoint(spot)}
       onPointerLeave={() => onPoint(null)}

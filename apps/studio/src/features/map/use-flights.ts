@@ -11,9 +11,14 @@ import type { At } from './use-chart.ts'
 import { ALL, placeKey, type Where } from './use-where.ts'
 import type { Work } from './use-work.ts'
 
+export interface Size {
+  w: number
+  h: number
+}
+
 /** The stage's size, followed as it changes. */
-function useSize(stage: RefObject<HTMLElement | null>) {
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
+export function useSize(stage: RefObject<HTMLElement | null>) {
+  const [size, setSize] = useState<Size | null>(null)
   useEffect(() => {
     const el = stage.current
     if (!el) return undefined
@@ -50,7 +55,7 @@ export interface Flight {
   found: readonly Found[] | null
   /** Whether something is typed in the field. */
   seeking: boolean
-  size: { w: number; h: number } | null
+  size: Size | null
   view: View
   go: (to: Where, how?: 'press' | 'hand') => void
   /** The model can't be drawn here, so the map is its flat plan. */
@@ -68,21 +73,40 @@ export interface Strayed {
 
 const FOOT = 74
 const HEAD = 178
+/** Over a page and under it: on a phone the section's name gives it its place, and who is at the door is at its foot. */
+const ROUND = { desk: { head: 116, foot: FOOT }, phone: { head: 138, foot: 158 } }
+const roundOf = (w: number) => (w < PHONE ? ROUND.phone : ROUND.desk)
+/** Before it has been measured. */
+const FIRST: Size = { w: 1200, h: 800 }
+
+/** What is over the stage, and from where it is looked at. */
+interface Over {
+  panel: boolean
+  /** A piece is open as its own page. */
+  page: boolean
+  rows: number | null
+  flat: boolean
+  pose: Pose | undefined
+}
+
+/** What a page may take of the stage: all that nothing at its head or its foot is over. */
+export const freeOf = (size: Size | null): Size => {
+  const { w, h } = size ?? FIRST
+  const { head, foot } = roundOf(w)
+  return { w, h: h - head - foot }
+}
 
 /** What of the stage is free to look through, beside the column. */
-export function useView(
-  stage: RefObject<HTMLElement | null>,
-  { panel, rows, flat, pose }: { panel: boolean; rows: number | null; flat: boolean; pose: Pose | undefined },
-) {
-  const size = useSize(stage)
-  const view = useMemo((): View => {
-    const free = viewOf(size ?? { w: 1200, h: 800 }, { panel, rows })
+export function useView(size: Size | null, { panel, page, rows, flat, pose }: Over) {
+  return useMemo((): View => {
+    const free = viewOf(size ?? FIRST, { panel, rows })
     if (!pose) return { ...free, flat }
+    const { head, foot } = roundOf(free.w)
+    if (page) return { ...free, flat, pose, clear: { left: 0, top: head, right: 0, bottom: foot } }
     // What is read in a section stays clear of its name, which a phone has lower, and of what is at the window's foot.
     const [over, under] = [Math.max(free.clear.top, free.w < PHONE ? HEAD : 0), Math.max(free.clear.bottom, FOOT)]
     return { ...free, flat, pose, clear: { ...free.clear, top: over, bottom: under } }
-  }, [size, panel, rows, flat, pose])
-  return { size, view }
+  }, [size, panel, page, rows, flat, pose])
 }
 
 /** Seen whole, it stays whole: a goal that joins, or work that is read in after it, is brought into sight. */
@@ -121,7 +145,7 @@ export function useFlights(flight: Flight): Strayed {
   const shot = inShot(work)
   const own = shot.keys.filter((k) => k !== at.spot?.piece.key)
   const lookingFor = found && found.length > 0 ? found.map((f) => f.key).join(',') : ''
-  const heading = `${order}|${placeKey(where)}|${work.phase}|${own.join(',')}|${String(seeking)}|${lookingFor}|${String(size?.w)}x${String(size?.h)}|${String(flat)}`
+  const heading = `${order}|${placeKey(where)}|${work.phase}|${own.join(',')}|${String(seeking)}|${lookingFor}|${at.spot?.page ? String(at.spot.h) : ''}|${String(size?.w)}x${String(size?.h)}|${String(flat)}`
   const target = useRef<Camera>(all)
   const opened = useRef(false)
   useEffect(() => {

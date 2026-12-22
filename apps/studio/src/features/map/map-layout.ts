@@ -65,6 +65,8 @@ export interface Spot {
   under?: true
   /** It is larger than the rest, and so is its name. */
   called?: true
+  /** It is open, and all of it is written on it (page.ts). */
+  page?: true
 }
 
 export interface Land {

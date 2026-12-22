@@ -9,6 +9,8 @@ import { onStrike, stirred, swellAt } from './touch.ts'
 
 /** Where in what a word says its place is. */
 const AT = { x: 0, y: 1, z: 2 }
+/** Where, after that and what it stands off by, how large its piece is. */
+const SIZE = { w: 5, h: 6 }
 
 /** Something by its corner, by its middle, or a goal's name, which is printed larger the farther it is. */
 type Lies = 'corner' | 'middle' | 'name'
@@ -23,6 +25,9 @@ export const lying = (at: { x: number; y: number }, z: number, how: Lies = 'corn
   ...placed(at, z),
   'data-lies': how,
 })
+
+/** How large the piece is that something is written on, so it is seen only as far as that has grown. */
+export const sized = ({ w, h }: { w: number; h: number }) => ({ 'data-size': `${String(w)} ${String(h)}` })
 
 /** What stands off a place by so much of the screen, whatever the look: as large as --p in map.css has it. */
 interface Off {
@@ -102,19 +107,30 @@ function draw(el: Element, on: readonly number[], lie: Lie, k: number) {
 const pointOf = ([x = 0, y = 0]: readonly number[]) => ({ x, y })
 const risen = (at: readonly number[], by: number) => (by === 0 ? at : at.map((n, i) => (i === AT.z ? n + by : n)))
 
+/** The piece it is written on: its own, or the one its page is of. */
+const keyOf = (el: Element) => (el instanceof HTMLElement ? (el.dataset.key ?? el.dataset.rides) : undefined)
+
 /** Whether what is written here is on a piece, which can leave the floor, and not in an outline there. */
-const isPiece = (el: Element) => el instanceof HTMLElement && 'key' in el.dataset && !('place' in el.dataset)
+const isPiece = (el: Element) => keyOf(el) !== undefined && !(el instanceof HTMLElement && 'place' in el.dataset)
+
+/** All that an element says of its place, as one. */
+function saidBy(el: Element): string {
+  if (!(el instanceof HTMLElement)) return el.getAttribute('data-thread') ?? ''
+  const { placed: at = '', size } = el.dataset
+  return size === undefined ? at : `${at} 0 0 ${size}`
+}
 
 /** Where every word is on its way to, by what it says of its place. */
 function goings() {
   const known = new WeakMap<Element, { said: string; going: Going }>()
   // A piece that goes to another part of the table is written anew there, and comes from where it was.
   const pieces = new Map<string, Going>()
-  return (el: Element, said: string, now: number): Going => {
+  return (el: Element, now: number): Going => {
+    const said = saidBy(el)
     const word = known.get(el)
     if (word?.said === said) return word.going
     const to = said.split(' ').map(Number)
-    const key = el instanceof HTMLElement ? el.dataset.key : undefined
+    const key = keyOf(el)
     const was = word?.going ?? (key === undefined ? undefined : pieces.get(key))
     const going = was && !calm() ? sendTo(was, to, now, AT, isPiece(el)) : still(to)
     known.set(el, { said, going })
@@ -123,9 +139,17 @@ function goings() {
   }
 }
 
+/** A page is seen as far as its piece has grown, and all of it once that is there. */
+function uncover(el: HTMLElement, going: Going, now: number) {
+  const [is, whole] = [valueAt(going, now), going.to]
+  const off = (i: number) => Math.max(0, ((whole[i] ?? 0) - (is[i] ?? 0)) / 2)
+  el.style.clipPath = moving(going, now) ? `inset(${short(off(SIZE.h))}px ${short(off(SIZE.w))}px round 13px)` : ''
+}
+
 /** A piece's words go with the hand over it, and lean as it flies; what is on the floor, or in an outline there, stays. */
 function writeOn(el: HTMLElement, going: Going, { lie, k, now }: { lie: Lie; k: number; now: number }) {
   const at = valueAt(going, now)
+  if (el.dataset.rides !== undefined) uncover(el, going, now)
   if (!isPiece(el)) return write(el, at, { lie, k })
   const swell = swellAt(pointOf(at), Number.parseFloat(el.style.width) || 0, now)
   return write(el, risen(at, swell), { lie, k, lean: leanOf(going, now, AT) })
@@ -144,12 +168,12 @@ export function wordsOn(stage: HTMLElement): Words {
     const lie = lieOf(last.c, last.view)
     let on = stirred(now)
     for (const el of stage.querySelectorAll<HTMLElement>('[data-placed]')) {
-      const going = goingOf(el, el.dataset.placed ?? '', now)
+      const going = goingOf(el, now)
       writeOn(el, going, { lie, k, now })
       on ||= moving(going, now)
     }
     for (const el of stage.querySelectorAll('[data-thread]')) {
-      const going = goingOf(el, el.getAttribute('data-thread') ?? '', now)
+      const going = goingOf(el, now)
       draw(el, valueAt(going, now), lie, last.c.k)
       on ||= moving(going, now)
     }
