@@ -51,6 +51,8 @@ export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
       view,
       { least: leastFound, most: ALOFT },
     )
+  // A section with nothing of its own is seen where its first piece will stand.
+  if (chart.lands.length === 0) return fit([grown(chart.box, 30)], view, { most: WHOLE })
   if (chart.look?.holds) return onSection(seen, chart.lands, chart.look, view)
   if (seen.spot) return onPiece(seen.spot, seen, view)
   if (seen.land) return onLand(seen.land, view)

@@ -560,3 +560,21 @@ describe('a piece on its way to another order', () => {
     assert.deepEqual(leanOf(still([0, 0, 0]), 10, axes), [0, 0])
   })
 })
+
+describe('a section with nothing of its own', () => {
+  // A look that is no number stays with the room: every section after it would be blank too.
+  it('is looked at from somewhere, on a desk and on a phone', () => {
+    for (const [view, narrow] of [
+      [DESK, false],
+      [HAND, true],
+    ] as const)
+      for (const order of ['map', 'goals', 'work', 'knowledge', 'updates'] as const) {
+        const chart = arranged(order, [island('a', [], [], true)], asked({ narrow }))
+        const { x, y, k } = aimAt({ land: null, spot: null, with: [], found: null }, chart, {
+          ...view,
+          ...(chart.look && { pose: chart.look.pose }),
+        })
+        assert.ok([x, y, k].every(Number.isFinite) && k > 0, `${order} ${String(x)} ${String(y)} ${String(k)}`)
+      }
+  })
+})
