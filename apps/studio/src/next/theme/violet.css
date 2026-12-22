@@ -68,10 +68,14 @@
   --vn-shadow-card-far: 0px 8px 22px 0px #3c286e14;
   --vn-shadow-card-lift: 0px 20px 52px 0px #3c286e29, 0px 3px 10px 0px #3c286e12;
   --vn-shadow-media: 0px 18px 44px 0px #5546b84d, 0px 2px 6px 0px #3c286e14;
-  --vn-shadow-piece: 0px 2px 0px 0px #cfc7e6, 0px 3px 0px 0px #b7abd9, 0px 18px 34px -10px #3c286e1f, 0px 44px 70px -18px #3c286e14;
-  --vn-shadow-piece-lift: 0px 3px 0px 0px #cfc7e6, 0px 5px 0px 0px #b7abd9, 0px 34px 54px -14px #3c286e29, 0px 70px 96px -24px #3c286e1a;
-  --vn-shadow-piece-screen: 0px 2px 0px 0px #15121d, 0px 3px 0px 0px #0d0b13, 0px 20px 38px -12px #3c286e33, 0px 46px 72px -18px #3c286e1a;
-  --vn-shadow-piece-violet: 0px 2px 0px 0px #4636a3, 0px 3px 0px 0px #372a86, 0px 20px 38px -12px #5546b852, 0px 46px 72px -18px #5546b82e;
+  --vn-shadow-piece:
+    0px 2px 0px 0px #cfc7e6, 0px 3px 0px 0px #b7abd9, 0px 18px 34px -10px #3c286e1f, 0px 44px 70px -18px #3c286e14;
+  --vn-shadow-piece-lift:
+    0px 3px 0px 0px #cfc7e6, 0px 5px 0px 0px #b7abd9, 0px 34px 54px -14px #3c286e29, 0px 70px 96px -24px #3c286e1a;
+  --vn-shadow-piece-screen:
+    0px 2px 0px 0px #15121d, 0px 3px 0px 0px #0d0b13, 0px 20px 38px -12px #3c286e33, 0px 46px 72px -18px #3c286e1a;
+  --vn-shadow-piece-violet:
+    0px 2px 0px 0px #4636a3, 0px 3px 0px 0px #372a86, 0px 20px 38px -12px #5546b852, 0px 46px 72px -18px #5546b82e;
   --vn-shadow-piece-key: 0px 1.5px 0px 0px #cfc7e6, 0px 5px 10px -4px #3c286e1a;
   --vn-blur-card: 20px;
   --vn-blur-behind-focus: 12px;
