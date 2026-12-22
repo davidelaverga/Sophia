@@ -83,7 +83,7 @@ Under the map flag, Home stands on the project's model. **Each thing that needs 
 
 **They are held, not laid out.** The pointer moves them a little, the near ones give way, one that is carried leans into its way and the others make room as it passes. Letting go moves nothing more; Escape puts everything back. At rest nothing moves and nothing is drawn. With reduced motion they are simply there.
 
-**A thread joins a thing to its piece** only while one is on it, and says which goal it is in. Pointing at the piece lights its thing the same way.
+**A thread joins a thing to its piece** while one is on it, and joins the first of them at rest. It says which goal the piece is in, right by the piece, and goes down between the cards, never behind one (`wire.ts`). Pointing at the piece lights its thing the same way.
 
 **It is answered where it is.** "Decide" opens the choices here instead of going to Tasks; it says under way, its result in place, or why it didn't go, with "Try again". Without the map Home is as it was.
 

@@ -1,5 +1,5 @@
 // The project's model as Home has it, under the cards (docs/plans/project-map.md): which piece a card is about, how the
-// table is looked at, what of it is under the pointer, and the way a thread takes from a card to its piece. Pure.
+// table is looked at, and what of it is under the pointer. Pure.
 import type { NeedAt } from '../../api/needs.ts'
 import { fit, onMap, onStage, planeOf, type Camera, type View } from './camera.ts'
 import type { Box, Chart, Land, Point, Spot } from './map-layout.ts'
@@ -107,49 +107,5 @@ export function lyingOf(c: Camera, view: View, spot: Spot, now: Now): Lying {
     ...corner,
     along: [along.x - corner.x, along.y - corner.y],
     down: [down.x - corner.x, down.y - corner.y],
-  }
-}
-
-export interface Wire {
-  /** The ring it leaves the card by, against its edge. */
-  from: Point
-  d: string
-  /** Where it passes at this height. */
-  xAt: (y: number) => number
-}
-
-/** How far from a card's corner a thread may leave it, and how far off its edge the ring it leaves by stands. */
-const EDGE = 34
-const RING = 4
-
-const at = (n: number) => String(Math.round(n * 10) / 10)
-const p = (x: number, y: number) => `${at(x)} ${at(y)}`
-
-const bent = (t: number, a: number, b: number, c: number, d: number) =>
-  (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d
-
-/** Where the bend from `from` to `to` passes at height `y`: it only ever goes down, so half and half again finds it. */
-function passes(from: Point, to: Point, bend: number, y: number): number {
-  let [low, high] = [0, 1]
-  for (let i = 0; i < 20; i += 1) {
-    const t = (low + high) / 2
-    if (bent(t, from.y, from.y + bend, to.y - bend, to.y) < y) low = t
-    else high = t
-  }
-  return bent(low, from.x, from.x, to.x, to.x)
-}
-
-/**
- * The way from a card to its piece: from its lower edge, from as near over the piece as the card goes, leaving straight
- * and arriving straight. It hangs behind whatever stands lower in the air.
- */
-export function wireOf(card: Box, to: Point): Wire {
-  const x = Math.max(card.left + EDGE, Math.min(card.right - EDGE, to.x))
-  const from = { x, y: card.bottom + RING }
-  const bend = Math.max(12, (to.y - from.y) * 0.52)
-  return {
-    from,
-    d: `M${p(x, card.bottom)}V${at(from.y)}C${p(from.x, from.y + bend)} ${p(to.x, to.y - bend)} ${p(to.x, to.y)}`,
-    xAt: (y) => passes(from, to, bend, y),
   }
 }

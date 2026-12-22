@@ -1,10 +1,10 @@
-// The project's model as Home has it (table.ts): which piece a card is about, the look at the table, and the thread.
+// The project's model as Home has it (table.ts): which piece a card is about, and the look at the table.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { onStage } from './camera.ts'
 import { chartOf } from './map-layout.ts'
 import type { Island, TaskPiece } from './map-model.ts'
-import { lyingOf, PHONE, pieceOf, tableAim, tableView, underPoint, wireOf } from './table.ts'
+import { lyingOf, PHONE, pieceOf, tableAim, tableView, underPoint } from './table.ts'
 import type { Now } from './scene/solids.ts'
 
 const task = (id: string): TaskPiece => ({
@@ -84,20 +84,5 @@ describe('the project’s model on Home', () => {
     assert.ok(along[0] > 0 && down[1] > 0, 'its top runs to the right and its side comes to the person')
     const middle = { x: x + along[0] / 2 + down[0] / 2, y: y + along[1] / 2 + down[1] / 2 }
     assert.equal(underPoint(c, view, middle, chart, NOW)?.spot?.piece.key, spot.piece.key)
-  })
-
-  it('lets a thread leave a card straight under it, and arrive at its piece from above', () => {
-    const card = { left: 100, top: 100, right: 400, bottom: 300 }
-    const to = { x: 700, y: 600 }
-    const { from, d, xAt } = wireOf(card, to)
-    assert.equal(from.x, 366, 'as near over the piece as the card goes, off its corner')
-    assert.ok(d.startsWith('M366 300V304C366 ') && d.endsWith(' 700 600'))
-    assert.ok(Math.abs(xAt(from.y + 1) - from.x) < 3 && Math.abs(xAt(to.y - 1) - to.x) < 3)
-    let last = from.x
-    for (let y = from.y; y <= to.y; y += 20) {
-      assert.ok(xAt(y) >= last - 0.01, 'it never turns back')
-      last = xAt(y)
-    }
-    assert.equal(wireOf(card, { x: 250, y: 600 }).from.x, 250, 'straight down when the piece is under the card')
   })
 })

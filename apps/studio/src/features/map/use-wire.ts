@@ -1,9 +1,10 @@
-// The thread from the card a person looks at to its piece on the table under it (table.ts has its way). It is written on the
+// The thread from the card a person looks at to its piece on the table under it (wire.ts has its way). It is written on the
 // page without React: where the cards stand is read while they settle, and every look of the camera moves its lower end.
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { onStage, type Camera, type View } from './camera.ts'
 import type { Box, Point } from './map-layout.ts'
-import { PHONE, wireOf, type Wire } from './table.ts'
+import { PHONE } from './table.ts'
+import { wireOf, type Wire } from './wire.ts'
 
 /** As long as anything on Home takes to come to rest: a card's lift, its glide, a piece that rises. */
 const SETTLES = 1400
@@ -13,6 +14,21 @@ const CARD = '.vs-stays > .vs-card, .vs-fallback'
 interface Standing extends Box {
   /** It is the card's larger view: nothing else stands between it and the table. */
   open: boolean
+  /** Where the other cards rest: the thread goes round them, and a little move of theirs under the pointer turns nothing. */
+  others: readonly Box[]
+}
+
+/** Where a card rests, whatever moves it now. */
+function resting(card: HTMLElement, stage: DOMRect): Box | null {
+  const field = card.offsetParent?.getBoundingClientRect()
+  if (!field) return null
+  const [left, top] = [field.left - stage.left + card.offsetLeft, field.top - stage.top + card.offsetTop]
+  return { left, top, right: left + card.offsetWidth, bottom: top + card.offsetHeight }
+}
+
+function othersOf(slot: Element | null | undefined, stage: DOMRect): Box[] {
+  const all = slot?.closest('.vh-field')?.querySelectorAll<HTMLElement>('.vs-stays > .vs-card') ?? []
+  return [...all].flatMap((el) => (slot?.contains(el) ? [] : (resting(el, stage) ?? [])))
 }
 
 /** Where the card the thread leaves stands on the stage now, or its larger view while that is open; null when it is not there. */
@@ -21,9 +37,17 @@ function standing(stage: HTMLElement, id: string): Standing | null {
   const large = slot?.querySelector('[data-focus]') ?? null
   const card = large ?? slot?.querySelector(CARD)
   if (!card) return null
-  const { left, top } = stage.getBoundingClientRect()
+  const under = stage.getBoundingClientRect()
+  const { left, top } = under
   const r = card.getBoundingClientRect()
-  return { left: r.left - left, top: r.top - top, right: r.right - left, bottom: r.bottom - top, open: large !== null }
+  return {
+    left: r.left - left,
+    top: r.top - top,
+    right: r.right - left,
+    bottom: r.bottom - top,
+    open: large !== null,
+    others: large ? [] : othersOf(slot, under),
+  }
 }
 
 export interface Seat extends Point {
@@ -49,6 +73,8 @@ const UNDER = 12
 const CLEAR = 6
 /** How far in from its start the thread meets a tag. */
 const TAG = 24
+/** From so far over its piece, what is said would read as another goal's: it hangs from the piece instead. */
+const FAR = 70
 
 /** Beside the thread, clear of it: to its right, or to its left where the window ends; on a phone, on the wider side. */
 function beside(el: HTMLElement, { from, xAt }: Wire, top: number, wide: number) {
@@ -64,7 +90,7 @@ function beside(el: HTMLElement, { from, xAt }: Wire, top: number, wide: number)
   el.style.visibility = top < from.y + CLEAR ? 'hidden' : ''
 }
 
-/** Under an open card it is a tag of the card's own, and the thread hangs from it. */
+/** A tag on the thread: under the open card it leaves, or at the piece it ends in. */
 function across(el: HTMLElement, { xAt }: Wire, top: number, wide: number) {
   el.style.maxWidth = ''
   el.style.visibility = ''
@@ -73,9 +99,17 @@ function across(el: HTMLElement, { xAt }: Wire, top: number, wide: number) {
   el.style.translate = `${String(Math.round(x))}px ${String(Math.round(top))}px`
 }
 
-/** In the air just over the table; under an open card, right under it, where nothing else stands. */
-const heightOf = (on: Standing, { from }: Wire, end: Point, { clear }: View, tall: number) =>
-  on.open ? from.y + UNDER : Math.min(clear.top, end.y) - OVER - tall
+/**
+ * Where its words go. Under an open card, right under it, where nothing else stands. Over the table, in the air beside
+ * the thread, for a piece at its back; one nearer the front has them at itself, over the thread where the dock is close.
+ */
+function saysAt(on: Standing, { from }: Wire, end: Point, view: View, tall: number): { top: number; tag: boolean } {
+  if (on.open) return { top: from.y + UNDER, tag: true }
+  const top = Math.min(view.clear.top, end.y) - OVER - tall
+  if (view.w <= PHONE || end.y - top - tall < FAR) return { top, tag: false }
+  const below = end.y + UNDER
+  return { top: below + tall > view.h - view.clear.bottom ? end.y - UNDER - tall : below, tag: true }
+}
 
 /** The thread itself, and the marks at its two ends. */
 function drawn(svg: SVGSVGElement, { from, d }: Wire, end: Point) {
@@ -102,13 +136,14 @@ export function useWire(
     const [on, to, look] = [stands.current, ends.current, last.current]
     if (!svg.current || !on || !to || !look) return
     const end = onStage(look.c, look.view, to, to.z)
-    const wire = wireOf(on, end)
+    const { w: wide } = look.view
+    const wire = wireOf(on, end, { others: wide <= PHONE ? [] : on.others, wide })
     drawn(svg.current, wire, end)
     const words = says.current
     if (!words) return
-    words.toggleAttribute('data-tag', on.open)
-    const top = heightOf(on, wire, end, look.view, words.offsetHeight)
-    if (on.open) across(words, wire, top, look.view.w)
+    const { top, tag } = saysAt(on, wire, end, look.view, words.offsetHeight)
+    words.toggleAttribute('data-tag', tag)
+    if (tag) across(words, wire, top, look.view.w)
     else beside(words, wire, top, look.view.w)
   }, [svg, says])
   const follow = useCallback(() => {
