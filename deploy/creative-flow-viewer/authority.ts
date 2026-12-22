@@ -1,6 +1,18 @@
+import { X509Certificate } from 'node:crypto'
 import pg from 'pg'
 
 export const viewerRole = 'sophia_creative_flow_viewer'
+const sessionEndpoint = 'aws-0-us-west-1.pooler.supabase.com'
+const sessionRole = `${viewerRole}.ikigawvpaxnvdjzzzhws`
+const supavisorRoot = '80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA'
+
+type ViewerTransport = 'direct' | 'supavisor-session-v1'
+
+export function viewerTransport(value: string | undefined): ViewerTransport {
+  if (value === undefined || value === 'direct') return 'direct'
+  if (value === 'supavisor-session-v1') return value
+  throw new Error('Viewer database transport unavailable')
+}
 
 const resolve = 'sophia.resolve_managed_explore_preview(text)'
 const mark = 'sophia.mark_managed_explore_preview_served(text)'
@@ -17,10 +29,11 @@ const qualifySql = `
    SELECT FROM pg_roles r
    WHERE r.rolname = $1 AND r.rolname = current_user AND r.rolname = session_user
      AND r.rolcanlogin AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
-     AND NOT EXISTS (SELECT FROM pg_auth_members m WHERE m.member = r.oid)
+     AND NOT EXISTS (SELECT FROM pg_auth_members m WHERE m.member = r.oid OR m.roleid = r.oid)
      AND NOT EXISTS (SELECT FROM pg_shdepend d WHERE d.refclassid = 'pg_authid'::regclass
        AND d.refobjid = r.oid AND d.deptype = 'o')
  )
+ AND (NOT $4 OR EXISTS (SELECT FROM pg_stat_ssl WHERE pid = pg_backend_pid() AND ssl))
  AND coalesce(nullif(current_setting('sophia.actor_id', true), ''), '') = ''
  AND NOT has_database_privilege(current_database(), 'CREATE, CONNECT WITH GRANT OPTION, TEMP WITH GRANT OPTION')
  AND has_schema_privilege(to_regnamespace('sophia'), 'USAGE')
@@ -42,16 +55,15 @@ const qualifySql = `
         WHERE a.attrelid=c.oid AND acl.grantee IN (0,current_user::regrole::oid))
  ) AS qualified`
 
-async function qualify(client: Pick<pg.Pool, 'query'>) {
-  const { rows } = await client.query<{ qualified: unknown }>(qualifySql, [viewerRole, resolve, mark])
+async function qualify(client: Pick<pg.Pool, 'query'>, pooledSession: boolean) {
+  const { rows } = await client.query<{ qualified: unknown }>(qualifySql, [viewerRole, resolve, mark, pooledSession])
   if (rows[0]?.qualified !== true) throw new Error('Viewer database authority unavailable')
 }
 
-export function viewerPool(connectionString: string) {
-  const url = new URL(connectionString)
+function verifyUrl(url: URL, username: string) {
   if (
     !['postgres:', 'postgresql:'].includes(url.protocol) ||
-    url.username !== viewerRole ||
+    url.username !== username ||
     !url.password ||
     !url.hostname ||
     url.pathname.length < 2 ||
@@ -60,9 +72,27 @@ export function viewerPool(connectionString: string) {
   ) {
     throw new Error('Viewer database binding unavailable')
   }
+}
+
+function sessionRoot(url: URL, sessionCa: string | undefined) {
+  if (url.hostname !== sessionEndpoint || url.port !== '5432' || url.pathname !== '/postgres') {
+    throw new Error('Viewer database binding unavailable')
+  }
+  if (!sessionCa) throw new Error('Viewer session root unavailable')
+  const root = new X509Certificate(sessionCa)
+  if (root.fingerprint256 !== supavisorRoot) throw new Error('Viewer session root unavailable')
+  return root.toString()
+}
+
+export function viewerPool(connectionString: string, transport: ViewerTransport = 'direct', sessionCa?: string) {
+  const url = new URL(connectionString)
+  const pooledSession = transport === 'supavisor-session-v1'
+  verifyUrl(url, pooledSession ? sessionRole : viewerRole)
+  const ca = pooledSession ? sessionRoot(url, sessionCa) : undefined
   const pool = new pg.Pool({
     connectionString,
-    ssl: { rejectUnauthorized: true },
+    ssl: { rejectUnauthorized: true, ...(pooledSession && { ca }) },
+    ...(pooledSession && { query_timeout: 2500 }),
     max: 1,
     connectionTimeoutMillis: 2500,
     idleTimeoutMillis: 5000,
@@ -84,26 +114,35 @@ interface RetainedEntry {
   storageKey: unknown
 }
 
-export function viewerAuthority(pool: pg.Pool) {
-  async function operation<Result>(readOnly: boolean, query: string, permit: string) {
+export function viewerAuthority(pool: pg.Pool, transport: ViewerTransport = 'direct') {
+  const pooledSession = transport === 'supavisor-session-v1'
+  async function transaction<Result>(readOnly: boolean, run: (client: pg.PoolClient) => Promise<Result>) {
     const client = await pool.connect()
     let completed = false
     try {
       await client.query(readOnly ? 'BEGIN READ ONLY' : 'BEGIN')
       await client.query("SET LOCAL statement_timeout = '2s'; SET LOCAL lock_timeout = '1s'")
-      await qualify(client)
-      const { rows } = await client.query<{ result: Result }>(query, [permit])
+      if (pooledSession) await client.query('SET LOCAL search_path = pg_catalog')
+      await qualify(client, pooledSession)
+      const result = await run(client)
       await client.query('COMMIT')
       completed = true
-      return rows[0]?.result
+      return result
     } finally {
       // Destroy an interrupted transaction. The database rolls it back as the socket closes.
       client.release(!completed)
     }
   }
 
+  function operation<Result>(readOnly: boolean, query: string, permit: string) {
+    return transaction(readOnly, async (client) => {
+      const { rows } = await client.query<{ result: Result }>(query, [permit])
+      return rows[0]?.result
+    })
+  }
+
   return {
-    check: () => qualify(pool),
+    check: () => (pooledSession ? transaction(true, async () => {}) : qualify(pool, false)),
     async readPermit(this: void, permit: string) {
       const result = await operation<RetainedEntry | null>(
         true,

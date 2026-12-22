@@ -8,11 +8,11 @@ import {
 } from './creative-flow-ask-dispatch.ts'
 import { ASK_MODEL, ASK_ROUTE, callResponses, responsesBody, sha256 } from './creative-flow-ask-responses.ts'
 import { loopbackResponses } from './creative-flow-openai-fixture.ts'
-import { openAIResponsesEndpoint } from './creative-flow-openai-http.ts'
+import { bindOpenAIResponses, openAIResponsesEndpoint } from './creative-flow-openai-http.ts'
 import { createPrivateAskOpenAITransport } from './creative-flow-openai-private.ts'
 
 const clock = Date.parse('2026-12-14T12:00:00Z')
-const cutoff = '2027-01-10T00:00:00Z'
+const cutoff = '2027-01-09T23:00:00Z'
 const payer = {
   projectId: '00000000-0000-4000-8000-000000000001',
   payerAccountId: '00000000-0000-4000-8000-000000000002',
@@ -52,7 +52,7 @@ function ask(t: TestContext) {
 
 const id = (n: number) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
 
-function askAccounting(transport: typeof fetch, events: string[]) {
+function askAccounting(transport: typeof fetch, events: string[], signedExpiry = quote.expiresAt) {
   const operationId = id(4)
   const replyId = id(5)
   const executorArtifactDigest = 'a'.repeat(64)
@@ -71,7 +71,7 @@ function askAccounting(transport: typeof fetch, events: string[]) {
     requestKey: 'fixture-http-key',
     draftDigest: sha256(question),
     sourceDigest: sha256(source),
-    expiresAt: quote.expiresAt,
+    expiresAt: signedExpiry,
     scope: 'synthetic-finch',
     funding: 'verified-isolated-promotion',
   }
@@ -99,7 +99,7 @@ function askAccounting(transport: typeof fetch, events: string[]) {
           provider: 'openai',
           routeId: ASK_ROUTE,
           model: ASK_MODEL,
-          expiresAt: quote.expiresAt,
+          expiresAt: signedExpiry,
           reasoningEffort: 'high',
           maxOutputTokens: 4096,
           boundMicros: 6048,
@@ -217,10 +217,23 @@ test('rejects altered request pins, absent vault credential and expired scopes b
     { model: 'finch-unapproved' },
     { max_output_tokens: 4097 },
     { service_tier: 'flex' },
+    { service_tier: 'auto' },
     { store: true },
     { stream: true },
     { background: true },
     { prompt_cache_retention: '24h' },
+    { prompt_cache_options: { ttl: '12h' } },
+    { completion_window: '2h' },
+    { data_residency: 'eu' },
+    {
+      input: [
+        {
+          role: 'developer',
+          content: [{ type: 'input_text', text: 'Finch', prompt_cache_breakpoint: { ttl: '12h' } }],
+        },
+      ],
+    },
+    { tools: [{ type: 'web_search', name: 'research_read_context' }] },
   ]) {
     const changed = JSON.stringify({ ...JSON.parse(body), ...patch })
     const approvedDigest = { ...lease, quote: { ...lease.quote, requestSha256: sha256(changed) } }
@@ -229,7 +242,8 @@ test('rejects altered request pins, absent vault credential and expired scopes b
       /Private Responses request refused/,
     )
   }
-  assert.throws(() => createPrivateAskOpenAITransport(lease, '2027-01-10T00:00:00.001Z'), /lease unavailable/)
+  assert.throws(() => createPrivateAskOpenAITransport(lease, '2027-01-09T23:00:00.001Z'), /lease unavailable/)
+  assert.throws(() => createPrivateAskOpenAITransport(lease, '2027-01-10T00:00:00Z'), /lease unavailable/)
   const almostClosed = createPrivateAskOpenAITransport(lease, new Date(clock + 15_050).toISOString())
   t.mock.timers.setTime(clock + 51)
   await assert.rejects(almostClosed(openAIResponsesEndpoint, request), /Private Responses request refused/)
@@ -237,6 +251,65 @@ test('rejects altered request pins, absent vault credential and expired scopes b
   t.mock.timers.setTime(clock + 60_000)
   await assert.rejects(expired(openAIResponsesEndpoint, request), /Private Responses request refused/)
   assert.equal(dial.mock.callCount(), 0)
+})
+
+test('the Ask launch window uses the earlier quote and rechecks the full timeout at send', async (t) => {
+  const { lease, request } = ask(t)
+  const { dial } = await loopbackResponses(t, (res) =>
+    res.writeHead(200, { 'content-type': 'application/json' }).end('{}'),
+  )
+  const withQuoteExpiry = (offset: number) => ({
+    ...lease,
+    quote: { ...lease.quote, expiresAt: new Date(clock + offset).toISOString() },
+  })
+  assert.throws(() => createPrivateAskOpenAITransport(withQuoteExpiry(14_999), cutoff), /lease unavailable/)
+  const allowable = createPrivateAskOpenAITransport(withQuoteExpiry(15_000), cutoff)
+  const stale = createPrivateAskOpenAITransport(withQuoteExpiry(15_000), cutoff)
+  assert.equal((await allowable(openAIResponsesEndpoint, request)).status, 200)
+  t.mock.timers.setTime(clock + 1)
+  await assert.rejects(stale(openAIResponsesEndpoint, request), /Private Responses request refused/)
+  assert.equal(dial.mock.callCount(), 1)
+})
+
+test('a shorter signed Ask claim leaves the original authorized outcome uncertain without dialing', async (t) => {
+  const { lease } = ask(t)
+  const { dial } = await loopbackResponses(t, () => assert.fail('Out of scope'))
+  const events: string[] = []
+  const shortClaim = new Date(clock + 14_999).toISOString()
+  const { dispatch, terminal } = askAccounting(createPrivateAskOpenAITransport(lease, cutoff), events, shortClaim)
+  assert.deepEqual(await dispatch(), { state: 'uncertain', requestSha256: quote.requestSha256 })
+  assert.deepEqual(terminal, [{ state: 'uncertain', reason: 'provider_error', usedMicros: null }])
+  assert.deepEqual(events, ['claim', 'vault', 'authorize', 'record'])
+  assert.equal(dial.mock.callCount(), 0)
+})
+
+test('the transport reserves its full timeout before the hard cutoff and keeps an earlier latest start', async (t) => {
+  const { lease, request } = ask(t)
+  const { dial } = await loopbackResponses(t, (res) =>
+    res.writeHead(200, { 'content-type': 'application/json' }).end('{}'),
+  )
+  const cutoffMs = Date.parse(cutoff)
+  const window = {
+    ...payer,
+    model: ASK_MODEL,
+    maxOutputTokens: 4096,
+    maxRequestBytes: 16_000,
+    maxResponseBytes: 4096,
+    timeoutMs: 2000,
+    expiresAt: cutoffMs + 5000,
+    stop: lease.stop,
+  }
+  t.mock.timers.setTime(cutoffMs - 2000)
+  const boundToCutoff = bindOpenAIResponses({ ...window, latestStart: cutoffMs })
+  const earlier = bindOpenAIResponses({ ...window, latestStart: cutoffMs - 2001 })
+  assert.equal(
+    (await bindOpenAIResponses({ ...window, latestStart: cutoffMs })(openAIResponsesEndpoint, request)).status,
+    200,
+  )
+  await assert.rejects(earlier(openAIResponsesEndpoint, request), /Private Responses request refused/)
+  t.mock.timers.setTime(cutoffMs - 1999)
+  await assert.rejects(boundToCutoff(openAIResponsesEndpoint, request), /Private Responses request refused/)
+  assert.equal(dial.mock.callCount(), 1)
 })
 
 for (const mode of ['redirect', '429', 'oversized', 'encoded', 'lost body'] as const) {
@@ -278,16 +351,25 @@ for (const mode of ['redirect', '429', 'oversized', 'encoded', 'lost body'] as c
 for (const endOfScope of ['caller stop', 'lease stop', 'deadline'] as const) {
   test(`aborts an in-flight response on ${endOfScope}`, async (t) => {
     const { lease, controller, stop, request } = ask(t)
-    const active =
-      endOfScope === 'deadline'
-        ? { ...lease, quote: { ...lease.quote, expiresAt: new Date(clock + 250).toISOString() } }
-        : lease
     const { promise: atBody, resolve: sent } = Promise.withResolvers<void>()
     const { dial } = await loopbackResponses(t, (res) => {
       res.writeHead(200, { 'content-type': 'application/json' })
       res.write('{', () => sent())
     })
-    const transport = createPrivateAskOpenAITransport(active, cutoff)
+    const transport =
+      endOfScope === 'deadline'
+        ? bindOpenAIResponses({
+            ...payer,
+            model: ASK_MODEL,
+            maxOutputTokens: 4096,
+            maxRequestBytes: 16_000,
+            maxResponseBytes: 4096,
+            timeoutMs: 250,
+            expiresAt: clock + 250,
+            latestStart: clock,
+            stop: lease.stop,
+          })
+        : createPrivateAskOpenAITransport(lease, cutoff)
     const rejected = assert.rejects(transport(openAIResponsesEndpoint, request), /Private Responses request refused/)
     await atBody
     if (endOfScope === 'caller stop') controller.abort(new Error('private caller reason'))

@@ -1,6 +1,7 @@
 import type { ArtifactVersion, ReportSource, SourcedExploreInput } from '@sophia/contracts'
 import { listArtifactVersions, listReportSources } from '../../api/artifacts.ts'
 import { readSourcedEligibility } from '../../api/native-interactive.ts'
+import type { usePilot } from '../../app/creative-flow-pilot.ts'
 
 export interface SourcedB1Research {
   account: string
@@ -39,18 +40,76 @@ export function matchesB1Research(
   )
 }
 
-export async function checkB1Research(
-  scope: { account: string; projectId: string; token: string },
-  grantId: string,
+type ResearchScope = { account: string; projectId: string; token: string }
+
+export async function readB1Research(
+  scope: ResearchScope,
   selection: SourcedB1Research,
   signal: AbortSignal,
 ): Promise<boolean> {
   const { account, projectId, artifactId, input } = selection
   if (account !== scope.account || projectId !== scope.projectId) return false
-  const versions = await listArtifactVersions(scope.token, artifactId, signal)
+  signal.throwIfAborted()
+  const [versions, { sources }] = await Promise.all([
+    listArtifactVersions(scope.token, artifactId, signal),
+    listReportSources(scope.token, artifactId, input.versionId, signal),
+  ])
+  signal.throwIfAborted()
   const version = versions.find(({ id }) => id === input.versionId)
-  if (!version) return false
-  const { sources } = await listReportSources(scope.token, artifactId, input.versionId, signal)
-  if (!matchesB1Research(selection, version, sources)) return false
-  return (await readSourcedEligibility(scope, { grantId, sourcedInput: input }, signal)).eligible
+  return version !== undefined && matchesB1Research(selection, version, sources)
+}
+
+export async function checkB1Release(
+  scope: ResearchScope,
+  grantId: string,
+  selection: SourcedB1Research,
+  signal: AbortSignal,
+): Promise<boolean> {
+  if (selection.account !== scope.account || selection.projectId !== scope.projectId) return false
+  signal.throwIfAborted()
+  return (await readSourcedEligibility(scope, { grantId, sourcedInput: selection.input }, signal)).eligible
+}
+
+export async function checkB1Research(
+  scope: ResearchScope,
+  grantId: string,
+  selection: SourcedB1Research,
+  signal: AbortSignal,
+): Promise<boolean> {
+  return (await readB1Research(scope, selection, signal)) && (await checkB1Release(scope, grantId, selection, signal))
+}
+
+export function sourcedB1Lease(
+  pilot: ReturnType<typeof usePilot>,
+  { actorId, projectId }: { actorId: string; projectId: string },
+) {
+  if (!pilot) return undefined
+  const grant = pilot.grant
+  if (!grant) return null
+  if (grant.kind !== 'signed') return undefined
+  const lease = pilot.capture()
+  return lease?.grant.scope.actorId === actorId &&
+    lease.grant.scope.projectId === projectId &&
+    lease.grant.scope.conversationId === grant.scope.conversationId
+    ? lease
+    : null
+}
+
+export async function withinSourcedB1Lease(
+  lease: ReturnType<typeof sourcedB1Lease>,
+  signal: AbortSignal,
+  read: (signal: AbortSignal) => Promise<boolean>,
+): Promise<boolean> {
+  if (lease === null || signal.aborted) return false
+  if (lease === undefined) return read(signal)
+  if (!lease.valid()) return false
+  const controller = new AbortController()
+  const current = AbortSignal.any([signal, controller.signal])
+  const stop = lease.watch(() => controller.abort())
+  try {
+    const eligible = await read(current)
+    return eligible && !current.aborted && lease.valid()
+  } finally {
+    stop()
+  }
 }

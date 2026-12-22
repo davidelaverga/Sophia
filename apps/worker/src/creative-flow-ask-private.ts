@@ -66,6 +66,15 @@ export interface PrivateAskSenderSession {
 
 export type OpenPrivateAskSender = (operationId: string, stop: AbortSignal) => Promise<PrivateAskSenderSession | null>
 
+export interface QueuedAskAdmission {
+  readonly operationId: string
+  readonly projectId: string
+  readonly actorId: string
+  readonly replyId: string
+  readonly requestKey: string
+  readonly executorArtifactDigest: string
+}
+
 function validRoute({ routeId, model, url }: PrivateAskLease): boolean {
   return routeId === ASK_ROUTE && model === ASK_MODEL && url === ASK_URL
 }
@@ -103,13 +112,23 @@ function samePrice(left: AskPrice, right: AskPrice): boolean {
   )
 }
 
-function leaseMeasurement(lease: PrivateAskLease): AskDispatchDependencies['measureRequest'] {
+function leaseMeasurement(
+  lease: PrivateAskLease,
+  admission?: QueuedAskAdmission,
+): AskDispatchDependencies['measureRequest'] {
   return (binding, body, control, approved) => {
     const { quote, claimMicrosCeiling } = lease
     if (
       control.signal.aborted ||
       binding.operationId !== lease.operationId ||
       binding.credentialRef !== lease.secretRef
+    )
+      return Promise.resolve(null)
+    if (
+      admission &&
+      (binding.signedActorId !== admission.actorId ||
+        binding.replyId !== admission.replyId ||
+        binding.requestKey !== admission.requestKey)
     )
       return Promise.resolve(null)
     if (!sameAskPayer(binding, lease.payer) || !samePrice(quote, approved) || sha256(body) !== quote.requestSha256)
@@ -164,11 +183,23 @@ function leaseTransport(lease: PrivateAskLease, transport: typeof fetch): typeof
 }
 
 /** Receives an opaque operation ID from a trusted supervisor. Project, credentials and limits belong to the lease. */
-export async function executePrivateAsk(operationId: string, session: PrivateAskSenderSession, stop: AbortSignal) {
+export async function executePrivateAsk(
+  operationId: string,
+  session: PrivateAskSenderSession,
+  stop: AbortSignal,
+  admission?: QueuedAskAdmission,
+) {
   const { lease, vault, pool, senderLogin, transport } = session
   if (typeof transport !== 'function' || typeof vault.read !== 'function' || !senderLogin)
     return { state: 'blocked', reason: 'sender_unavailable' } as const
   if (!isAskOperationId(operationId) || !validLease(lease, operationId, vault))
+    return { state: 'blocked', reason: 'lease_unavailable' } as const
+  if (
+    admission &&
+    (admission.operationId !== operationId ||
+      admission.projectId !== lease.payer.projectId ||
+      admission.executorArtifactDigest !== lease.executorArtifactDigest)
+  )
     return { state: 'blocked', reason: 'lease_unavailable' } as const
   const stopSignal = AbortSignal.any([stop, lease.stop])
   const scope = Object.freeze({
@@ -184,7 +215,8 @@ export async function executePrivateAsk(operationId: string, session: PrivateAsk
       executorArtifactDigest: scope.executorArtifactDigest,
       privateSender: pool,
       senderLogin,
-      measureRequest: leaseMeasurement(scope),
+      requireDeliveryCatalog: admission !== undefined,
+      measureRequest: leaseMeasurement(scope, admission),
       resolveCredential: leaseCredential(scope, vault),
       transport: leaseTransport(scope, transport),
     },

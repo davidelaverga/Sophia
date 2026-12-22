@@ -382,3 +382,27 @@ test('a bridge already pinned to one child cannot be enrolled for a different ch
   await assert.rejects(router.enroll(b2.peer, enrollment, signal), denied)
   assert.deepEqual([...b1.events, ...b2.events], [])
 })
+
+test('failed sender construction leaves both the bridge and peer free for valid enrollment', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: clock })
+  const b1 = fixture('b1')
+  const b2 = fixture('b2')
+  const alternatePeer = Object.freeze({})
+  const router = createPrivateFinchRouter({
+    verifyAttempt: (peer, attemptId) => {
+      const observation = attemptId === b1.binding.attemptId ? b1.observation : b2.observation
+      return Promise.resolve({ ...observation, peer })
+    },
+  })
+
+  await assert.rejects(
+    router.enroll(
+      b1.peer,
+      { ...b1.enrollment, session: { ...b1.enrollment.session, vaultSource: 'wrong-fixture' } },
+      signal,
+    ),
+    /Private Finch sender refused/,
+  )
+  await router.enroll(alternatePeer, b1.enrollment, signal)
+  await router.enroll(b1.peer, b2.enrollment, signal)
+})

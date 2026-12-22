@@ -76,7 +76,7 @@ it('checks committed Research sends and refuses revoked or closed reservations a
       await atVault?.()
       return { ...locator, vaultRef: otherVault ?? locator.vaultRef, credential: 'fictional-vault-value' }
     },
-    transport: (url, init) => {
+    openTransport: () => (url, init) => {
       assert.equal(url, endpoint)
       assert.equal(init.redirect, 'error')
       assert.equal(new Headers(init.headers).get('user-agent'), 'fictional-research-fixture/1')
@@ -164,7 +164,7 @@ it('checks committed Research sends and refuses revoked or closed reservations a
     resolveQualifiedVault: () => {
       throw new Error('Overprivileged caller reached the vault')
     },
-    transport: () => {
+    openTransport: () => {
       throw new Error('Overprivileged caller reached the transport')
     },
   })
@@ -182,7 +182,7 @@ it('checks committed Research sends and refuses revoked or closed reservations a
       scopedApi: api,
       policy: altered,
       resolveQualifiedVault: () => assert.fail('Changed approval reached the vault'),
-      transport: () => assert.fail('Changed approval reached the transport'),
+      openTransport: () => assert.fail('Changed approval reached the transport'),
     })
   const noApproval = { ...policy }
   Reflect.deleteProperty(noApproval, 'approval')

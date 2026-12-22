@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { addAbortListener } from 'node:events'
 import type { ServiceControl } from '@sophia/persistence'
 import type pg from 'pg'
+import { openAIRequestExpiry, type PrivateOpenAIRequestInit } from './creative-flow-openai-http.ts'
 import {
   RESEARCH_ROUTE,
   claimCreativeFlowResearch,
@@ -16,6 +17,7 @@ import {
   type ResearchVaultLocator,
 } from './creative-flow-research-ledger.ts'
 import { inspectResearchResponse, matchesResearchRequest, researchSha256 } from './creative-flow-research-metering.ts'
+import type { OrderResearchRequest } from './creative-flow-research-readiness.ts'
 
 const endpoint = 'https://api.openai.com/v1/responses'
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
@@ -42,13 +44,15 @@ interface SenderOptions {
   readonly privateSender: pg.Pool
   /** A separate existing API service connector. No sender grant is given to it. */
   readonly scopedApi: pg.Pool
+  readonly order?: OrderResearchRequest
   readonly policy: CreativeFlowResearchPolicy
+  readonly taskId?: string
   readonly resolveQualifiedVault: (
     locator: ResearchVaultLocator,
     signal: AbortSignal,
   ) => Promise<ResearchVaultLocator & { readonly credential: string }>
-  /** The isolated caller supplies a single-send transport with no fallback or redirects. */
-  readonly transport: (url: string, init: RequestInit) => Promise<Response>
+  /** Allocated only for the committed send, under its current database authority. */
+  readonly openTransport: () => (url: string, init: PrivateOpenAIRequestInit) => Promise<Response>
 }
 
 type ClaimTicket = NonNullable<Awaited<ReturnType<typeof claimCreativeFlowResearch>>>['ticket']
@@ -256,8 +260,8 @@ function providerRequest(
   init: RequestInit,
   policy: CreativeFlowResearchPolicy,
   authorization: { credential: string; evidence: ResearchRequestEvidence },
-  signal: AbortSignal,
-): RequestInit {
+  scope: { signal: AbortSignal; expiresAt: number },
+): PrivateOpenAIRequestInit {
   const headers = new Headers(init.headers)
   const userAgent = headers.get('user-agent')
   if (
@@ -278,7 +282,8 @@ function providerRequest(
     method: 'POST',
     redirect: 'error',
     body: init.body,
-    signal,
+    signal: scope.signal,
+    [openAIRequestExpiry]: scope.expiresAt,
     headers: {
       ...(userAgent && { 'User-Agent': userAgent }),
       authorization: `Bearer ${authorization.credential}`,
@@ -292,6 +297,11 @@ function providerRequest(
 class ResearchAccess {
   private readonly options: SenderOptions
   private readonly scopes = new AsyncLocalStorage<{ call: Call; evidence: ResearchRequestEvidence }>()
+
+  /** Gate only the ledger transaction. Vault lookup and provider response streaming stay outside this queue. */
+  private inDatabase<T>(run: () => Promise<T>): Promise<T> {
+    return this.options.order ? this.options.order(run) : run()
+  }
 
   constructor(options: SenderOptions) {
     const policy = freezeApprovalTerms(options.policy)
@@ -309,12 +319,13 @@ class ResearchAccess {
     const request = copyRequest(input)
     const control = remaining(policy.timeoutMs, signal)
     const { evidence } = frame
-    const claim = await claimCreativeFlowResearch(
-      privateSender,
-      request,
-      { evidence, terms: policy },
-      control,
-      (value) => boundAuthority(value, policy, request.request.reservationId, evidence),
+    const claim = await this.inDatabase(() =>
+      claimCreativeFlowResearch(privateSender, request, { evidence, terms: policy }, control, (value) => {
+        const authority = boundAuthority(value, policy, request.request.reservationId, evidence)
+        if (this.options.taskId !== undefined && authority.taskId !== this.options.taskId)
+          throw new Error('Research claim belongs to another operation')
+        return authority
+      }),
     )
     control.signal.throwIfAborted()
     if (!claim) return null
@@ -345,20 +356,31 @@ class ResearchAccess {
     return value.credential
   }
   fetch = async (url: string, init: RequestInit) => {
-    const { policy, scopedApi, transport } = this.options
+    const { policy, scopedApi, openTransport } = this.options
     const frame = this.scopes.getStore()
     if (frame?.call.phase !== 'ready' || !init.signal) throw new Error('No qualified Research send scope')
     const { ticket, authority, control: prior, credential } = frame.call
     frame.call = { phase: 'spent' }
     const control = remaining(policy.timeoutMs, init.signal, prior, authority)
     const { evidence } = frame
-    const outbound = providerRequest(url, init, policy, { credential, evidence }, control.signal)
-    const { response } = await withCreativeFlowResearchSend(scopedApi, ticket, authority, control, () => {
-      const launched = bounded(control.signal, () => transport(endpoint, outbound))
-      // Preserve uncertainty if the scope transaction fails after launching the request.
-      void launched.catch(() => undefined)
-      return { response: launched }
-    })
+    const outbound = providerRequest(
+      url,
+      init,
+      policy,
+      { credential, evidence },
+      {
+        signal: control.signal,
+        expiresAt: Date.parse(authority.expiresAt),
+      },
+    )
+    const { response } = await this.inDatabase(() =>
+      withCreativeFlowResearchSend(scopedApi, ticket, authority, control, () => {
+        const launched = bounded(control.signal, () => openTransport()(endpoint, outbound))
+        // Preserve uncertainty if the scope transaction fails after launching the request.
+        void launched.catch(() => undefined)
+        return { response: launched }
+      }),
+    )
     const received = await bounded(control.signal, async () =>
       inspectResearchResponse(await response, evidence, policy.model, control.signal),
     )
@@ -385,7 +407,7 @@ class ResearchAccess {
         if (outcome.providerRequestId !== receipt.responseId) {
           throw new Error('Installed Research response differs from the private receipt')
         }
-        await recordCreativeFlowResearchResponse(privateSender, reservationId, receipt, control)
+        await this.inDatabase(() => recordCreativeFlowResearchResponse(privateSender, reservationId, receipt, control))
         return outcome
       } finally {
         frame.call = { phase: 'spent' }

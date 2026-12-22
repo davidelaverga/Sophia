@@ -4,7 +4,11 @@ import type pg from 'pg'
 import { withoutActor } from '@sophia/persistence'
 import type { AppDeps } from './app.ts'
 import { parseOrigins } from './cors.ts'
-import { meteredResearchCatalog, type SignedCreativeFlow } from './signed-creative-flow.ts'
+import {
+  meteredResearchCatalog,
+  researchRecoveryRoutineIdentity,
+  type SignedCreativeFlow,
+} from './signed-creative-flow.ts'
 
 type Env = Readonly<Record<string, string | undefined>>
 type Listen = { host: string; port: number }
@@ -14,6 +18,11 @@ const FINCH_NATIVE_PROFILE = {
   nativeInteractiveRevision: true,
 } as const satisfies Partial<AppDeps>
 
+const FINCH_PILOT_PROFILE = {
+  ...FINCH_NATIVE_PROFILE,
+  signedPrototypePilot: true,
+} as const
+
 const FINCH_PROFILE = {
   ...FINCH_NATIVE_PROFILE,
   syntheticSourceBoundWork: true,
@@ -21,7 +30,13 @@ const FINCH_PROFILE = {
   creativeFlowAskSimulation: true,
 } as const satisfies Partial<AppDeps>
 
-type LocalCreativeFlowProfile = typeof FINCH_PROFILE | typeof FINCH_NATIVE_PROFILE
+type LocalCreativeFlowProfile = typeof FINCH_PROFILE | typeof FINCH_NATIVE_PROFILE | typeof FINCH_PILOT_PROFILE
+
+const FINCH_MODES = new Map<string, LocalCreativeFlowProfile>([
+  ['finch-v1', FINCH_PROFILE],
+  ['finch-native-v1', FINCH_NATIVE_PROFILE],
+  ['finch-pilot-v1', FINCH_PILOT_PROFILE],
+])
 
 const HOSTING_MARKERS = [
   'RENDER',
@@ -177,7 +192,8 @@ export function localCreativeFlowFromEnv(env: Env, listen: Listen): LocalCreativ
   const read = (name: string) => env[name]?.trim() || undefined
   const mode = read('SOPHIA_LOCAL_CREATIVE_FLOW')
   if (!mode || mode === 'off') return undefined
-  if (mode !== 'finch-v1' && mode !== 'finch-native-v1') invalid('must be finch-v1, finch-native-v1, off or unset')
+  const profile = FINCH_MODES.get(mode)
+  if (!profile) invalid('must be finch-v1, finch-native-v1, finch-pilot-v1, off or unset')
 
   assertIsolatedEnvironment(env, read)
   if (!loopbackIp(listen.host) || !Number.isInteger(listen.port) || listen.port < 0 || listen.port > 65535)
@@ -189,12 +205,12 @@ export function localCreativeFlowFromEnv(env: Env, listen: Listen): LocalCreativ
   assertAuth(read)
   assertOrigins(read, listen)
   assertLocalLiveKit(read)
-  return mode === 'finch-native-v1' ? FINCH_NATIVE_PROFILE : FINCH_PROFILE
+  return profile
 }
 
 // The historical routine/trigger pins come from the 0193 fixed-assembly activation check.
 // The catalog fingerprints bind the entire scoped installation under search_path=pg_catalog.
-// Each accepted profile comes from a fresh PG16 migration fixture and requires no migration ledger.
+// Each accepted profile comes from a disposable migration fixture and requires no migration ledger.
 const FINCH_CATALOG_PROFILES = [
   {
     version: '0193',
@@ -280,7 +296,60 @@ const FINCH_CATALOG_PROFILES = [
       triggers: 'c0a02cde39fd5dad2529bb4ebca5e77185a6c1e2caa7273b6e975a8610704d54',
     },
   },
+  {
+    version: '0206',
+    fingerprints: {
+      routines: '810f146d8eb749a87645e7a1a102a36908b531fb4cc66404afa0b553cd163169',
+      relations: 'bd04b5432a925c114075116cca0171eef9a4d1c97db8188e6fddab5385e7da8c',
+      columns: '5c4df74b03eb07fd35845e63197800a9134e0b7ee09852f81aa502275ef54c5d',
+      constraints: 'ec39b8352fa43bf0d2f3c732c8b2a4d03a1d27b389b478cf91be740ce7b66d2f',
+      indexes: '2cc30f90a04bab3991a0a61aa8ffa369f2cb4465781cfd52b581fed21c5d4b59',
+      policies: '02bb6e728fac3194c8efb1ef17b036f8bc5e9a734061d51928c7c865ae6483b6',
+      triggers: 'c0a02cde39fd5dad2529bb4ebca5e77185a6c1e2caa7273b6e975a8610704d54',
+    },
+  },
+  {
+    version: '0208',
+    fingerprints: {
+      routines: '493453454b73344811ea739d36d97859d0c547a867c1ae1907f85d180f7981ad',
+      relations: 'bd04b5432a925c114075116cca0171eef9a4d1c97db8188e6fddab5385e7da8c',
+      columns: '5c4df74b03eb07fd35845e63197800a9134e0b7ee09852f81aa502275ef54c5d',
+      constraints: 'ec39b8352fa43bf0d2f3c732c8b2a4d03a1d27b389b478cf91be740ce7b66d2f',
+      indexes: '2cc30f90a04bab3991a0a61aa8ffa369f2cb4465781cfd52b581fed21c5d4b59',
+      policies: '02bb6e728fac3194c8efb1ef17b036f8bc5e9a734061d51928c7c865ae6483b6',
+      triggers: 'c0a02cde39fd5dad2529bb4ebca5e77185a6c1e2caa7273b6e975a8610704d54',
+    },
+  },
+] as const
+
+// Measured on 17.6. All six other sections match the corresponding PG16 pins.
+// Keep the full relation digest, including the owner MAINTAIN entry and its grant-option bit.
+const FINCH_PG17_6_RELATIONS: Readonly<Record<(typeof FINCH_CATALOG_PROFILES)[number]['version'], string>> = {
+  '0193': '7e9fcfe3736eb53b6394618fa238cd977eeeb21878c4d9f0e4239ad8591c55f2',
+  '0200': 'f992631f96351ff71e60f056570a4e2a3d1e2acf3c5a516da9f58e10db829cab',
+  '0201': '42e81890afbf2d4a3a38ae47e4a5d086bf0ba18782e9c9b4d947e4c4e1f0dcda',
+  '0202': '42e81890afbf2d4a3a38ae47e4a5d086bf0ba18782e9c9b4d947e4c4e1f0dcda',
+  '0203': '1614bdbc8c256dd5fa38ca16a2db47ebe916f6e2ab21842a3ae614391ff8b359',
+  '0204': '7d6fe621f219d270fc8ef9753af680a7a1c6f804c58a0d1bd1d6d846aa25b7d0',
+  '0205': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
+  '0206': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
+  '0208': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
+}
+const FINCH_PG16_CATALOG = FINCH_CATALOG_PROFILES.map((profile) => ({
+  ...profile,
+  min_server_version: 160000,
+  max_server_version: 169999,
+}))
+const FINCH_VERSIONED_CATALOG = [
+  ...FINCH_PG16_CATALOG,
+  ...FINCH_CATALOG_PROFILES.map(({ version, fingerprints }) => ({
+    version,
+    fingerprints: { ...fingerprints, relations: FINCH_PG17_6_RELATIONS[version] },
+    min_server_version: 170006,
+    max_server_version: 170006,
+  })),
 ]
+const FINCH_CATALOG_PINS = JSON.stringify(FINCH_VERSIONED_CATALOG)
 
 const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
   ('sophia.conversation_delivery_ineligible(sophia.outbox)','2ed7a565e6a38579f9c9ed0d795418b3',false),
@@ -388,6 +457,8 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
       WHERE position('creative_flow_finch_' IN p.proname)>0)
     OR EXISTS(SELECT FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
       JOIN sophia_namespace n ON n.oid=c.relnamespace WHERE starts_with(t.tgname,'creative_flow_finch_'))) AS present
+), ask_delivery_profile AS (
+  SELECT to_regprocedure('sophia.resolve_creative_flow_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text)') IS NOT NULL AS present
 ), scoped_relation AS (
   SELECT c.*,n.nspowner FROM pg_class c JOIN sophia_namespace n ON c.relnamespace=n.oid
   WHERE c.relkind NOT IN ('i','I') AND (
@@ -409,6 +480,9 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
 ), scoped_routine AS (
   SELECT p.*,n.nspowner FROM pg_proc p JOIN sophia_namespace n ON p.pronamespace=n.oid
   WHERE position('creative_flow' IN p.proname)>0
+    -- Include renamed copies of the final and superseded resolver bodies in the fingerprint.
+    OR md5(p.prosrc) IN ('3791409294953febf4c560de071f2c72','ef3dcff69532dc309ec9affc563b5444')
+    OR (${researchRecoveryRoutineIdentity})
     OR p.oid IN (SELECT to_regprocedure(signature) FROM required_routine)
     OR p.oid IN (SELECT tgfoid FROM pg_trigger WHERE NOT tgisinternal AND tgrelid IN (SELECT oid FROM scoped_relation))
     OR p.proname IN (
@@ -465,7 +539,7 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
     AND NOT EXISTS (SELECT FROM pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid)
 ), private_role(kind,name,entry_count) AS (VALUES
   ('viewer','sophia_creative_flow_viewer',2),
-  ('ask','sophia_creative_flow_ask_sender',4),
+  ('ask','sophia_creative_flow_ask_sender',CASE WHEN (SELECT present FROM ask_delivery_profile) THEN 5 ELSE 4 END),
   ('research','sophia_creative_flow_research_sender',2),
   ('finch','sophia_creative_flow_finch_sender',3)
 ), private_entry(kind,signature) AS (VALUES
@@ -473,6 +547,7 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
   ('ask','sophia.claim_creative_flow_live_ask(uuid,uuid,text)'),
   ('ask','sophia.authorize_creative_flow_live_ask_send(uuid,uuid,text,uuid)'),
   ('ask','sophia.record_creative_flow_live_ask_outcome(uuid,uuid,text,uuid,jsonb)'),
+  ('ask','sophia.resolve_creative_flow_ask_delivery(uuid,uuid,uuid,uuid,text,uuid,text)'),
   ('research','sophia.claim_creative_flow_research_metered_send(bytea,text,text,jsonb,jsonb)'),
   ('research','sophia.record_creative_flow_research_metered_response(uuid,jsonb)'),
   ('finch','sophia.claim_creative_flow_finch_send(bytea,text,text,jsonb)'),
@@ -500,6 +575,7 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
   CROSS JOIN sophia_namespace n
   WHERE r.rolcanlogin AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
     AND (r.rolvaliduntil IS NULL OR r.rolvaliduntil>clock_timestamp()) AND r.rolconnlimit<>0
+    -- Forbidding direct role memberships also fences inherited privileges such as PG17's pg_maintain.
     AND NOT EXISTS (SELECT FROM pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid)
     AND NOT EXISTS (SELECT FROM pg_shdepend d WHERE d.refclassid='pg_authid'::regclass
       AND d.refobjid=r.oid AND d.deptype='o')
@@ -529,7 +605,8 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
 ), qualified_private_grant AS (
   SELECT routine,grantee,version FROM qualified_research_grant WHERE NOT (SELECT present FROM metered_finch_profile)
   UNION ALL
-  SELECT a.routine,a.grantee,'0205' FROM private_entry_acl a JOIN qualified_private_login l USING (kind,grantee)
+  SELECT a.routine,a.grantee,CASE WHEN (SELECT present FROM ask_delivery_profile) THEN '0206' ELSE '0205' END
+  FROM private_entry_acl a JOIN qualified_private_login l USING (kind,grantee)
   WHERE a.kind<>'research' OR EXISTS (
     SELECT FROM qualified_research_grant g WHERE (g.routine,g.grantee)=(a.routine,a.grantee)
   )
@@ -591,8 +668,10 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
   SELECT jsonb_object_agg(kind,digest) AS fingerprints FROM catalog_section
 ), matched_profile AS (
   SELECT p.version FROM catalog_fingerprints c
-  JOIN jsonb_to_recordset($1::jsonb) p(version text,fingerprints jsonb) USING (fingerprints)
-  WHERE NOT EXISTS (SELECT FROM qualified_private_grant g WHERE p.version<g.version)
+  JOIN jsonb_to_recordset($1::jsonb) p(version text,fingerprints jsonb,min_server_version integer,max_server_version integer)
+    USING (fingerprints)
+  WHERE current_setting('server_version_num')::integer BETWEEN p.min_server_version AND p.max_server_version
+    AND NOT EXISTS (SELECT FROM qualified_private_grant g WHERE p.version<g.version)
 ), funded_wrapper(signature,digest) AS (VALUES
   ('sophia.claim_creative_flow(uuid,uuid,text)','fb0c6e3d4d101f5103652a66f2a8b16f'),
   ('sophia.finish_creative_flow(uuid,uuid,text,bigint)','9f4b87f8113073c5bb17b27ccd29df9b'),
@@ -600,7 +679,7 @@ const FINCH_DATABASE = `WITH required_routine(signature,digest,api) AS (VALUES
 ), privileged_role AS (
   SELECT oid FROM pg_roles WHERE rolname IN (
     'sophia_worker','sophia_conversation_assembler','pg_database_owner','pg_read_all_data',
-    'pg_write_all_data','pg_read_server_files','pg_write_server_files','pg_execute_server_program'
+    'pg_write_all_data','pg_maintain','pg_read_server_files','pg_write_server_files','pg_execute_server_program'
   ) OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication
 )
 SELECT host(inet_server_addr()) AS server, host(inet_client_addr()) AS client,
@@ -631,7 +710,7 @@ SELECT host(inet_server_addr()) AS server, host(inet_client_addr()) AS client,
   )
   AND NOT EXISTS (
     SELECT FROM required_routine r CROSS JOIN sophia_namespace n CROSS JOIN matched_profile m
-    LEFT JOIN funded_wrapper w ON m.version IN ('0200','0201','0202','0203','0204','0205') AND w.signature=r.signature
+    LEFT JOIN funded_wrapper w ON m.version IN ('0200','0201','0202','0203','0204','0205','0206','0208') AND w.signature=r.signature
     LEFT JOIN pg_proc p ON p.oid=to_regprocedure(r.signature)
     WHERE md5(pg_get_functiondef(p.oid)) IS DISTINCT FROM coalesce(w.digest,r.digest)
       OR p.proowner IS DISTINCT FROM n.nspowner
@@ -686,7 +765,7 @@ export async function assertLocalCreativeFlowDatabase(
     await client.query(
       "SET LOCAL search_path=pg_catalog; SET LOCAL TIME ZONE 'UTC'; SET LOCAL DateStyle TO 'ISO, YMD'; SET LOCAL jit=off",
     )
-    return client.query<FinchDatabase>(FINCH_DATABASE, [JSON.stringify(FINCH_CATALOG_PROFILES), allowRestrictedLogins])
+    return client.query<FinchDatabase>(FINCH_DATABASE, [FINCH_CATALOG_PINS, allowRestrictedLogins])
   })
   const peer = rows[0]
   if (!peer?.server || !peer.client || !loopbackIp(peer.server) || !loopbackIp(peer.client))
@@ -694,7 +773,7 @@ export async function assertLocalCreativeFlowDatabase(
   if (peer.privileged) invalid('requires an API-only database login without worker or assembler authority')
   if (!peer.installed)
     invalid(
-      'requires the complete 0193 or 0200 Creative Flow catalog, exact 0201 sourced Explore profile, exact 0202 Ask metering profile, exact 0203 sourced eligibility profile, exact 0204 Research metering profile, or exact 0205 Finch metering profile and API grants',
+      'requires the complete 0193 or 0200 Creative Flow catalog, exact 0201 sourced Explore profile, exact 0202 Ask metering profile, exact 0203 sourced eligibility profile, exact 0204 Research metering profile, exact 0205 Finch metering profile, exact 0206 Ask delivery profile, or exact 0208 Research recovery and runtime poll profile and API grants',
     )
 }
 

@@ -96,6 +96,21 @@ DO $$ DECLARE f record; pickers text[]:=ARRAY['admit_research_task','admit_nativ
    'why:=sophia.creative_flow_research_delivery(o,b,rt);',
    'IF why IS NOT NULL THEN RAISE EXCEPTION']);
 BEGIN
+ IF to_regprocedure('sophia.creative_flow_research_executor_allowed(sophia.creative_flow_research_executors,boolean)') IS NOT NULL THEN
+  research_scoped:=research_scoped||jsonb_build_object(
+   'sophia.creative_flow_research_executor_allowed(sophia.creative_flow_research_executors,boolean)'::regprocedure::oid::text, ARRAY[
+   '(i.project_id,i.id,i.resource_id,i.runtime_unit_id)=',
+   '(e.project_id,e.runtime_id,e.native_resource_id,e.runtime_unit_id)',
+   'i.lease_id=e.lease_id AND i.ready_state=''ready''',
+   'jsonb_array_length(i.roles)=1',
+   '"id":"sophia-research-md-v1","route":"creative-flow-research-model-v1"',
+   'AND NOT sophia.contribution_resource(n.project_id,n.id)']);
+  IF position('sophia.creative_flow_research_executor_allowed(e,false)' IN pg_get_functiondef(
+    'sophia.creative_flow_research_executor_current(sophia.creative_flow_research_executors)'::regprocedure))=0
+   OR position('sophia.creative_flow_research_authorized(run,false)' IN pg_get_functiondef(
+    'sophia.creative_flow_research_current(sophia.creative_flow_research_runs)'::regprocedure))=0
+  THEN RAISE EXCEPTION 'Funded Research delivery lost its live readiness fence'; END IF;
+ END IF;
  FOR f IN SELECT p.oid, p.proname, p.prosrc FROM pg_proc p WHERE p.pronamespace='sophia'::regnamespace
    AND p.prosrc ~* 'from\s+sophia\.runtime_instances' LOOP
   IF f.proname=ANY(pickers) THEN

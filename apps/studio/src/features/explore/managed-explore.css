@@ -475,6 +475,35 @@
   gap: 8px;
 }
 
+.build-inspection {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+}
+.build-inspection :is(h4, p) {
+  margin: 0;
+}
+.build-inspection > .pill {
+  justify-self: start;
+}
+.build-inspection-content {
+  display: grid;
+  gap: 8px;
+}
+.build-inspection-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.build-inspection-links .pill {
+  max-width: 100%;
+  white-space: normal;
+}
+
 .build-evidence-history {
   display: grid;
   gap: 12px;
