@@ -1243,6 +1243,23 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   font-size: 13px;
   font-weight: 600;
 }
+/* Someone as the figure they made (use-seated.ts): it has air around it for its shadow and its light. */
+.seat-figure {
+  width: 104px;
+  height: 104px;
+  margin: -12px 0 -5px;
+  pointer-events: none;
+  animation: seat-in var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) backwards;
+}
+.map-people li:has(.seat-figure) {
+  width: 76px;
+}
+.map-people ul:has(.seat-figure) {
+  align-items: end;
+}
+.map-people [data-hand] .seat-figure {
+  margin: -22px 0 5px;
+}
 /* Whoever asks for a turn stands up. */
 .map-people [data-hand] .seat {
   margin: -9px 0 14px;
@@ -1357,6 +1374,18 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   }
   .map:is([data-page], :has(.map-people)) .lands > * {
     pointer-events: auto;
+  }
+  /* What is said in passing is over the table, and not over those who sit there. */
+  :root:has(.map .seat-figure) .toast {
+    bottom: 132px;
+  }
+  .map:has(.seat-figure) .lands {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent calc(var(--topbar) + 58px),
+      var(--ink) calc(var(--topbar) + 84px) calc(100% - 136px),
+      transparent calc(100% - 112px)
+    );
   }
 }
 /* The words typed take the column; what was open is there again once they are gone. */
@@ -1704,6 +1733,14 @@ button.land-name:is(:hover, :focus-visible) .land-title,
     height: 1px;
     clip-path: inset(50%);
   }
+  .map-people li:has(.seat-figure) {
+    width: 34px;
+  }
+  .map-people .seat-figure {
+    width: 54px;
+    height: 54px;
+    margin: -14px 0 -6px;
+  }
   .map-people-room {
     inset: -8px;
   }
@@ -1737,6 +1774,12 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 }
 
 /* ── How things come ────────────────────────────────────────────────────────────────────────────────────────────── */
+@keyframes seat-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.86);
+  }
+}
 @keyframes map-page-in {
   from {
     opacity: 0;

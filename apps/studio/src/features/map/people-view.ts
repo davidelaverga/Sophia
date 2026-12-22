@@ -1,6 +1,7 @@
 // Who sits at the table (docs/plans/project-map.md): the people in the project's room, by what the Studio already says of
 // them in the call or, before joining, by what the server lists. Nothing here tells what a person looks at: no one said
 // so. Pure.
+import { figureOf } from '../figure/kept.ts'
 import type { Attendee } from '../personal/places-view.ts'
 import { mutedMic, orderParticipants, presenceRole, shortName, type RoomParticipant } from '../voice/room-view.ts'
 import type { RoomPresence } from '../voice/room-presence.ts'
@@ -11,6 +12,9 @@ export interface Seated {
   name: string
   /** By whom their voice is known in the call; null out of it, where nobody is heard. */
   voice: string | null
+  /** By whom the figure they made is known: anyone else's as the call knows them, and one's own by their account, which is
+   * another name for the same person. */
+  figure: string | null
   you: boolean
   speaking: boolean
   muted: boolean
@@ -18,6 +22,9 @@ export interface Seated {
   /** The one thing that sets them apart. */
   line: string | null
 }
+
+/** They made a figure this device knows: they sit at the table as it, and not as their light. */
+export const asFigure = ({ figure }: Pick<Seated, 'figure'>): boolean => figure !== null && figureOf(figure) !== null
 
 /** The most that have a place: how many more there are is said beside them. */
 export const MOST = 8
@@ -34,9 +41,10 @@ function named<T extends { name: string }>(people: readonly T[]): (T & { id: str
 
 type Person = Omit<Seated, 'id'>
 
-const heard = (p: RoomParticipant): Person => ({
+const heard = (p: RoomParticipant, account: string): Person => ({
   name: shortName(p.name),
   voice: p.identity,
+  figure: p.local ? account : p.identity,
   you: p.local,
   speaking: p.speaking,
   muted: mutedMic(p),
@@ -47,6 +55,7 @@ const heard = (p: RoomParticipant): Person => ({
 const listed = ({ name, guest }: Attendee): Person => ({
   name,
   voice: null,
+  figure: null,
   you: false,
   speaking: false,
   muted: false,
@@ -54,10 +63,17 @@ const listed = ({ name, guest }: Attendee): Person => ({
   line: guest ? 'guest' : null,
 })
 
+/** `account`: this person's own, by which their figure is kept. */
 export function seatsOf(
   inCall: readonly RoomParticipant[],
   before: RoomPresence,
+  account: string,
 ): { seats: readonly Seated[]; more: number } {
-  const all = inCall.length > 0 ? orderParticipants(inCall).map(heard) : before.known ? before.people.map(listed) : []
+  const all =
+    inCall.length > 0
+      ? orderParticipants(inCall).map((p) => heard(p, account))
+      : before.known
+        ? before.people.map(listed)
+        : []
   return { seats: named(all).slice(0, MOST), more: Math.max(0, all.length - MOST) }
 }

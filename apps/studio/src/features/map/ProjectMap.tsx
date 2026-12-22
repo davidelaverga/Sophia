@@ -6,6 +6,8 @@ import type { Order } from '../../app/map.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { EmptyState, ReadNote } from '@sophia/ui'
 import type { Snapshot } from '@sophia/contracts'
+import { useFigures } from '../figure/kept.ts'
+import { figureStudio } from '../figure/studio.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import { useCommands } from '../../app/useCommands.ts'
@@ -28,7 +30,7 @@ import { MapList } from './map-list.tsx'
 import { piecesOf, type Piece, type Island } from './map-model.ts'
 import { MapSide } from './map-side.tsx'
 import { People } from './people.tsx'
-import { seatsOf } from './people-view.ts'
+import { asFigure, seatsOf } from './people-view.ts'
 import { MapTop, NAMES, type TasksRead } from './map-top.tsx'
 import { lightTelling, overOf, underPages } from './scene/asked.ts'
 import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
@@ -57,7 +59,7 @@ export interface ProjectMapProps {
   /** Out of the project, to where all of them are. */
   onProjects: () => void
   /** Its room, for who is in it; and going there. */
-  room: Pick<ProjectRoom, 'participants' | 'voiceLevel'>
+  room: Pick<ProjectRoom, 'participants' | 'voiceLevel' | 'sophia'>
   onRoom: () => void
   /** The model can't be drawn here: only the map has a plan of it, and every other section its page. */
   onFlat: () => void
@@ -184,6 +186,8 @@ interface Looking extends Charted, ReturnType<typeof useWhere> {
   rows: number | null
   /** Where one comes to who goes on going farther. */
   beyond: Way | null
+  /** Someone sits at the table as their figure. */
+  figures: boolean
 }
 
 /** From where: a page that is open from over it, what is set out to be read from before it, and all of it from its own. */
@@ -195,11 +199,11 @@ function poseOf({ land, spot }: At, { look, inside }: Chart) {
 
 /** How the map is looked at: what is at work or open on it, with what is around that, and the flights there. */
 function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) {
-  const { order, stage, size, chart, spots, records, where, go, at, rows, beyond, shown: found } = on
+  const { order, stage, size, chart, spots, records, where, go, at, rows, beyond, figures, shown: found } = on
   const model = useSight()
   const { flat, seen } = model
   const page = at.spot?.page === true
-  const view = useView(size, { panel: at.spot !== null && !page, page, rows, flat, pose: poseOf(at, chart) })
+  const view = useView(size, { panel: at.spot !== null && !page, page, rows, flat, figures, pose: poseOf(at, chart) })
   const before = useCallback(() => lookBefore(stage.current), [stage])
   const chosen = at.spot?.piece ?? null
   const read = useWork({ snapshot, chart, chosen, records, projectId, identity, follows: order === 'map' })
@@ -282,6 +286,13 @@ const outOf = ({ land, spot }: At): Where => (spot && land && !land.reads ? { at
 const beyondOf = (at: At, press: (to: Where) => void, onProjects: () => void): Way =>
   at.land ? { to: null, go: () => press(outOf(at)) } : { to: 'work', go: onProjects }
 
+/** The stage's size, who is at its foot, and what they leave of it to a page. */
+function useFoot(stage: RefObject<HTMLElement | null>, props: StageProps) {
+  const size = useSize(stage)
+  const table = useTable(props)
+  return { size, table, pages: usePages(freeOf(size, table.figures)) }
+}
+
 /** Where the person is on the map, what is with it, and how they move. */
 function useStage(props: StageProps) {
   const { order, snapshot, canAct } = props
@@ -290,8 +301,7 @@ function useStage(props: StageProps) {
   // Words in the field, or her at work, and nothing is told meanwhile.
   const [busy, setBusy] = useState(false)
   const { where, go } = useWhere(order)
-  const size = useSize(stage)
-  const pages = usePages(freeOf(size))
+  const { size, table, pages } = useFoot(stage, props)
   const { tasks, changes, news, ...charted } = useOrdered(props, { where, busy: busy || listed, pages })
   const { islands, chart, spots } = charted
   const at = useMemo(() => atOf(where, chart), [where, chart])
@@ -310,7 +320,7 @@ function useStage(props: StageProps) {
   )
   const beyond = beyondOf(at, press, props.onProjects)
   const { strayed, whole, ...looked } = useLooking(
-    { ...charted, order, stage, size, where, go, at, rows, shown, beyond },
+    { ...charted, order, stage, size, where, go, at, rows, shown, beyond, figures: table.figures },
     props,
   )
   const { work } = looked
@@ -329,7 +339,7 @@ function useStage(props: StageProps) {
   const homes = useMemo(() => new Map(islands.flatMap((i) => piecesOf(i).map((p) => [p.key, i]))), [islands])
   const kin = useKin(pointed, homes)
   const now = useNow({ ...named(at, pointed, changes.now?.change.land ?? over), chart, kin, found: shown, work })
-  const seen = { ...charted, ...looked, order, snapshot, homes, stage, where, at, now, pages }
+  const seen = { ...charted, ...looked, order, snapshot, homes, stage, where, at, now, pages, table }
   const field = { seek, seeking: rows !== null, pointed, goal, setPointed, setOver }
   return {
     ...seen,
@@ -374,11 +384,25 @@ const stateOf = ({ at, where, model, seeking, now, work }: OnStage) => ({
 })
 
 /** Who is in the project's room: in the call as it has them, and out of it as the server lists them. */
-function InTheRoom({ room, projectId, identity, onRoom }: ProjectMapProps) {
-  const { participants, voiceLevel } = room
-  const before = useRoomPresence(projectId, identity, participants.length === 0)
-  return <People {...seatsOf(participants, before)} level={voiceLevel} onRoom={onRoom} />
+function useTable({ room, projectId, identity }: ProjectMapProps) {
+  const before = useRoomPresence(projectId, identity, room.participants.length === 0)
+  const { participants } = room
+  const account = accountOf(identity)
+  const table = useMemo(() => seatsOf(participants, before, account), [participants, before, account])
+  const made = useFigures()
+  return useMemo(() => {
+    // A figure is taller than a light: what is on the floor leaves them that much more of the foot.
+    const figures = made >= 0 && table.seats.some(asFigure)
+    // Where none can be drawn everyone is their light.
+    if (figures && !figureStudio())
+      return { ...table, seats: table.seats.map((s) => ({ ...s, figure: null })), figures: false }
+    return { ...table, figures }
+  }, [table, made])
 }
+
+const AtTable = ({ on: { table }, room, onRoom }: ProjectMapProps & { on: OnStage }) => (
+  <People {...table} {...{ onRoom }} level={room.voiceLevel} sophia={room.sophia?.output === 'playing'} />
+)
 
 const isFloor = (at: EventTarget) =>
   at instanceof Element && !at.closest('button, a, input, [data-own], .map-field, .map-top')
@@ -435,7 +459,7 @@ function Stage(props: StageProps) {
       )}
       <Field on={on} asking={asking} onAsk={props.canAct ? ask : undefined} />
       <Side on={on} {...props} />
-      <InTheRoom {...props} />
+      <AtTable on={on} {...props} />
     </section>
   )
 }

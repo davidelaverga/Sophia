@@ -1,0 +1,110 @@
+// Draws figures (shaders.ts), all with one context, each copied to where it is shown: a page holds few of them. How long the
+// first ones take says how finely the rest are drawn, so a slow card has plainer figures and not a slow page.
+import type { Pose } from './alive.ts'
+import { GLASSES, HAIR_COLOURS, HAIRS, headColours, SKINS, TOP_COLOURS, TOPS, type Look } from './look.ts'
+import { FRAGMENT, VERTEX } from './shaders.ts'
+
+export interface Studio {
+  draw: (to: HTMLCanvasElement, look: Look, pose: Pose) => void
+  /** It takes this card too long to have them move all the time. */
+  slow: () => boolean
+}
+
+type Gl = WebGL2RenderingContext
+
+/** What a hood, a blazer or glasses have besides the person's own colour. */
+const PLAIN = { accent: '#f6f1e8', frame: '#3a2f3f' }
+const colour = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+
+/** The first are timed; at more than this for one as large as at the table, in milliseconds, they are drawn plainly and sit
+ * still: a full table is drawn some sixty times a second while someone speaks. */
+const TIMED = 4
+const SLOW = 3
+const SEAT = 208 * 208
+
+function programOn(gl: Gl): WebGLProgram | null {
+  const program = gl.createProgram()
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, VERTEX],
+    [gl.FRAGMENT_SHADER, FRAGMENT],
+  ] as const) {
+    const shader = gl.createShader(type)
+    if (!shader) return null
+    gl.shaderSource(shader, source)
+    gl.compileShader(shader)
+    gl.attachShader(program, shader)
+  }
+  gl.linkProgram(program)
+  if (gl.getProgramParameter(program, gl.LINK_STATUS)) return program
+  console.warn('Figures can’t be drawn here: people keep their light.', gl.getProgramInfoLog(program))
+  return null
+}
+
+/** What says one of them, by the names shaders.ts gives. */
+function tellFigure(gl: Gl, at: (name: string) => WebGLUniformLocation | null, look: Look, pose: Pose) {
+  const three = (name: string, hex: string | undefined) => gl.uniform3fv(at(name), colour(hex ?? PLAIN.frame))
+  three('uSkin', SKINS[look.skin])
+  three('uHairC', headColours(look.hair)[look.hairColour])
+  // Under a scarf nobody can tell: dark, as most are.
+  three('uBrow', look.hair === 'scarf' ? HAIR_COLOURS[0] : HAIR_COLOURS[look.hairColour])
+  three('uTop', TOP_COLOURS[look.colour])
+  three('uAcc', PLAIN.accent)
+  three('uGlassC', PLAIN.frame)
+  gl.uniform1i(at('uHair'), HAIRS.indexOf(look.hair))
+  gl.uniform1i(at('uCloth'), TOPS.indexOf(look.top))
+  gl.uniform1i(at('uGlasses'), GLASSES.indexOf(look.glasses))
+  gl.uniform1i(at('uBeard'), look.beard ? 1 : 0)
+  gl.uniform4f(at('uHead'), pose.yaw, pose.pitch, 0, 0)
+  gl.uniform4f(at('uFace'), pose.blink, pose.mouth, pose.brow, 0.7)
+  gl.uniform3f(at('uBody'), 0, 1, pose.voice)
+}
+
+function open(): Studio | null {
+  const canvas = document.createElement('canvas')
+  const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' })
+  const program = gl && programOn(gl)
+  if (!gl || !program) return null
+  gl.useProgram(program)
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+  gl.enableVertexAttribArray(0)
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+  const places = new Map<string, WebGLUniformLocation | null>()
+  const at = (name: string) => {
+    if (!places.has(name)) places.set(name, gl.getUniformLocation(program, name))
+    return places.get(name) ?? null
+  }
+  const took: number[] = []
+  let slow = false
+  /** The first of all compiles: it says nothing of the rest. */
+  const time = (began: number) => {
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+    took.push(((performance.now() - began) * SEAT) / Math.max(SEAT, canvas.width * canvas.height))
+    if (took.length === TIMED) slow = Math.min(...took.slice(1)) > SLOW
+  }
+  return {
+    slow: () => slow,
+    draw: (to, look, pose) => {
+      const { width, height } = to
+      const on = to.getContext('2d')
+      if (!on || width === 0 || gl.isContextLost()) return
+      const began = performance.now()
+      if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height })
+      gl.viewport(0, 0, width, height)
+      gl.uniform2f(at('uRes'), width, height)
+      gl.uniform1i(at('uAA'), slow ? 1 : 2)
+      tellFigure(gl, at, look, pose)
+      gl.clearColor(0, 0, 0, 0)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      if (took.length < TIMED) time(began)
+      on.clearRect(0, 0, width, height)
+      on.drawImage(canvas, 0, 0)
+    },
+  }
+}
+
+let one: Studio | null | undefined
+
+/** The page's one; null where figures can't be drawn, and people keep their light. */
+export const figureStudio = (): Studio | null => (one === undefined ? (one = open()) : one)

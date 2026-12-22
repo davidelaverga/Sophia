@@ -1,0 +1,95 @@
+/* «Your figure» (FigureSheet.tsx): the person large, and under them each choice as it looks on them. */
+.figure-hero {
+  display: block;
+  width: min(100%, 300px);
+  aspect-ratio: 1;
+  margin: -28px auto -12px;
+}
+.figure-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.figure-group legend {
+  padding: 0;
+  margin-bottom: 8px;
+  color: var(--text-2);
+  font-size: var(--type-small);
+  font-weight: 500;
+}
+.figure-group > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.figure-swatch {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+}
+.figure-pick {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-3);
+  background: var(--surface-raised);
+  cursor: pointer;
+}
+.figure-pick canvas {
+  width: 78px;
+  height: 78px;
+  margin: 0 -5px -8px;
+}
+:is(.figure-swatch, .figure-pick)[aria-pressed='true'] {
+  outline: 2px solid var(--halo);
+  outline-offset: 2px;
+}
+:is(.figure-swatch, .figure-pick):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+/* What it comes to is at hand however far down the choices one is. */
+.figure-acts {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 12px 0;
+  background: var(--sheet-plane);
+}
+/* The choices go out as they come to it, and none is seen under it. */
+.figure-acts::before,
+.figure-acts::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 20px;
+  pointer-events: none;
+}
+.figure-acts::before {
+  bottom: 100%;
+  background: linear-gradient(to top, var(--sheet-plane), transparent);
+}
+.figure-acts::after {
+  top: 100%;
+  background: var(--sheet-plane);
+}
+@media (pointer: coarse) {
+  .figure-swatch {
+    width: 40px;
+    height: 40px;
+  }
+}

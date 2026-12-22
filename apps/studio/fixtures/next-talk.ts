@@ -1,7 +1,10 @@
-// People talking in the room of the pilot's fixture page (`fx=talk`, next-app.tsx): the others take turns, each for a few
+// People in the room of the pilot's fixture page. `fx=figures` gives the others the figures they made, which no API serves
+// yet; and `fx=talk` has them talk: the others take turns, each for a few
 // seconds, as loud as the syllables of someone who talks, with a breath between them. Simulated: no one is heard.
 import { setVoiceLevel } from './fake-livekit.ts'
-import { count, setSpeaking } from './fake-people.ts'
+import { count, personId, setSpeaking } from './fake-people.ts'
+import { keepFigure } from '../src/features/figure/kept.ts'
+import type { Look } from '../src/features/figure/look.ts'
 
 const STEP = 60
 /** How long each turn is and the quiet after it, in milliseconds; then it begins again. */
@@ -26,4 +29,18 @@ export function talking(): void {
     since += STEP
     if (since > lasts + QUIET) [turn, since] = [turn + 1, 0]
   }, STEP)
+}
+
+/** In the order they are in the room. */
+const FIGURES: readonly Look[] = [
+  { skin: 5, hair: 'curls', hairColour: 0, top: 'hood', colour: 5, glasses: 'none', beard: false },
+  { skin: 1, hair: 'bob', hairColour: 3, top: 'roll', colour: 2, glasses: 'round', beard: false },
+  { skin: 2, hair: 'scarf', hairColour: 3, top: 'crew', colour: 1, glasses: 'none', beard: false },
+  { skin: 0, hair: 'none', hairColour: 2, top: 'crew', colour: 6, glasses: 'square', beard: true },
+  { skin: 4, hair: 'bun', hairColour: 0, top: 'crew', colour: 4, glasses: 'none', beard: false },
+  { skin: 3, hair: 'part', hairColour: 1, top: 'blazer', colour: 0, glasses: 'none', beard: false },
+]
+
+export function figured(): void {
+  FIGURES.slice(0, count).forEach((look, i) => keepFigure(personId(i + 1), look))
 }

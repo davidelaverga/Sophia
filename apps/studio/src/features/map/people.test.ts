@@ -4,7 +4,9 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { RoomParticipant } from '../voice/room-view.ts'
 import { READING, UNKNOWN } from '../voice/room-presence.ts'
-import { MOST, seatsOf } from './people-view.ts'
+import { keepFigure } from '../figure/kept.ts'
+import type { Look } from '../figure/look.ts'
+import { asFigure, MOST, seatsOf } from './people-view.ts'
 import { crowdOn, type Person } from './scene/crowd.ts'
 
 const person = (identity: string, name: string, over: Partial<RoomParticipant> = {}): RoomParticipant => ({
@@ -36,6 +38,7 @@ describe('who sits at the table', () => {
         person('c', 'Ana', { standing: 'guest', handRaised: true }),
       ],
       UNKNOWN,
+      'me',
     )
     assert.deepEqual(
       seats.map((s) => [s.name, s.you, s.speaking, s.muted, s.line]),
@@ -49,7 +52,7 @@ describe('who sits at the table', () => {
   })
 
   it('has who the server lists before one joins, whom nobody hears; and no one while that isn’t known', () => {
-    const { seats } = seatsOf([], listed({ name: 'Marco', guest: false }, { name: 'Ana', guest: true }))
+    const { seats } = seatsOf([], listed({ name: 'Marco', guest: false }, { name: 'Ana', guest: true }), 'me')
     assert.deepEqual(
       seats.map((s) => [s.name, s.voice, s.speaking, s.line]),
       [
@@ -57,14 +60,15 @@ describe('who sits at the table', () => {
         ['Ana', null, false, 'guest'],
       ],
     )
-    for (const unknown of [UNKNOWN, READING]) assert.deepEqual(seatsOf([], unknown).seats, [])
+    for (const unknown of [UNKNOWN, READING]) assert.deepEqual(seatsOf([], unknown, 'me').seats, [])
   })
 
   it('is the same light for someone before one joins and after, and another for one of the same name', () => {
-    const before = seatsOf([], listed({ name: 'Marco', guest: false }, { name: 'Marco', guest: false })).seats
+    const before = seatsOf([], listed({ name: 'Marco', guest: false }, { name: 'Marco', guest: false }), 'me').seats
     const after = seatsOf(
       [person('x', 'Marco'), person('y', 'Marco'), person('a', 'Luis', { local: true })],
       UNKNOWN,
+      'me',
     ).seats
     const marcos = after.filter((s) => s.name === 'Marco').map((s) => s.id)
     assert.deepEqual(
@@ -76,8 +80,28 @@ describe('who sits at the table', () => {
 
   it('says how many more there are than have a place', () => {
     const all = Array.from({ length: MOST + 3 }, (_, i) => person(String(i), `P${String(i)}`))
-    const { seats, more } = seatsOf(all, UNKNOWN)
+    const { seats, more } = seatsOf(all, UNKNOWN, 'me')
     assert.deepEqual([seats.length, more], [MOST, 3])
+  })
+})
+
+describe('their figures', () => {
+  const LOOK: Look = { skin: 2, hair: 'bun', hairColour: 1, top: 'crew', colour: 3, glasses: 'none', beard: false }
+
+  it('is one’s own by the account, whatever the call knows one by, and anyone else’s by the call', () => {
+    const seat = () =>
+      seatsOf([person('in-call', 'Luis', { local: true }), person('b', 'Noor')], UNKNOWN, 'account').seats
+    assert.deepEqual(seat().map(asFigure), [false, false])
+    keepFigure('account', LOOK)
+    assert.deepEqual(seat().map(asFigure), [true, false])
+    keepFigure('b', LOOK)
+    assert.deepEqual(seat().map(asFigure), [true, true])
+    keepFigure('account', null)
+    assert.deepEqual(seat().map(asFigure), [false, true])
+  })
+
+  it('is nobody’s before one joins, when only names are known', () => {
+    assert.ok(seatsOf([], listed({ name: 'Noor', guest: false }), 'account').seats.every((s) => !asFigure(s)))
   })
 })
 

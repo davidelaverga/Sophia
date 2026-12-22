@@ -76,11 +76,17 @@ export interface Strayed {
   whole: () => void
 }
 
+/** What the foot of the window keeps clear, for the people at the table: more where they sit there as figures. */
 const FOOT = 74
+const FIGURES = 124
 const HEAD = 178
 /** Over a page and under it: on a phone the section's name gives it its place, and who is at the door is at its foot. */
-const ROUND = { desk: { head: 116, foot: FOOT }, phone: { head: 138, foot: 158 } }
-const roundOf = (w: number) => (w < PHONE ? ROUND.phone : ROUND.desk)
+const ROUND = {
+  desk: { head: 116, foot: FOOT },
+  figures: { head: 116, foot: FIGURES },
+  phone: { head: 138, foot: 158 },
+}
+const roundOf = (w: number, figures: boolean) => (w < PHONE ? ROUND.phone : figures ? ROUND.figures : ROUND.desk)
 /** Before it has been measured. */
 const FIRST: Size = { w: 1200, h: 800 }
 
@@ -91,27 +97,31 @@ interface Over {
   page: boolean
   rows: number | null
   flat: boolean
+  figures: boolean
   pose: Pose | undefined
 }
 
 /** What a page may take of the stage: all that nothing at its head or its foot is over. */
-export const freeOf = (size: Size | null): Size => {
+export const freeOf = (size: Size | null, figures: boolean): Size => {
   const { w, h } = size ?? FIRST
-  const { head, foot } = roundOf(w)
+  const { head, foot } = roundOf(w, figures)
   return { w, h: h - head - foot }
 }
 
 /** What of the stage is free to look through, beside the column. */
-export function useView(size: Size | null, { panel, page, rows, flat, pose }: Over) {
+export function useView(size: Size | null, { panel, page, rows, flat, figures, pose }: Over) {
   return useMemo((): View => {
     const free = viewOf(size ?? FIRST, { panel, rows })
     if (!pose) return { ...free, flat }
-    const { head, foot } = roundOf(free.w)
+    const { head, foot } = roundOf(free.w, figures)
     if (page) return { ...free, flat, pose, clear: { left: 0, top: head, right: 0, bottom: foot } }
     // What is read in a section stays clear of its name, which a phone has lower, and of what is at the window's foot.
-    const [over, under] = [Math.max(free.clear.top, free.w < PHONE ? HEAD : 0), Math.max(free.clear.bottom, FOOT)]
+    const [over, under] = [
+      Math.max(free.clear.top, free.w < PHONE ? HEAD : 0),
+      Math.max(free.clear.bottom, free.w < PHONE ? FOOT : foot),
+    ]
     return { ...free, flat, pose, clear: { ...free.clear, top: over, bottom: under } }
-  }, [size, panel, page, rows, flat, pose])
+  }, [size, panel, page, rows, flat, figures, pose])
 }
 
 /** Seen whole, it stays whole: a goal that joins, or work that is read in after it, is brought into sight. */

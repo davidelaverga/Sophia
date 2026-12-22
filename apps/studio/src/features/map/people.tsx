@@ -1,10 +1,12 @@
-// The people in the room, on this side of the table (docs/plans/project-map.md): the room draws each one's light
-// (scene/crowd.ts), and here are their initial, their name and what sets them apart, where a screen reader finds them too. A
+// The people in the room, on this side of the table (docs/plans/project-map.md): each as the figure they made of themselves
+// (use-seated.ts), or as a light the room draws (scene/crowd.ts) with their initial. Here are those, their name and what sets them apart, where a screen reader finds them too. A
 // press goes to the room they are in. They keep their place from one section to the next, at the foot of the window, where
 // nothing of the model is written.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { Icon, Tip } from '@sophia/ui'
-import type { Seated } from './people-view.ts'
+import { useFigures } from '../figure/kept.ts'
+import { asFigure, type Seated } from './people-view.ts'
+import { useSeated } from './use-seated.ts'
 import { useWorld } from './world/world.ts'
 
 interface PeopleProps {
@@ -12,6 +14,8 @@ interface PeopleProps {
   more: number
   /** How loud someone in the call is now, 0…1. */
   level: (identity: string) => number
+  /** Sophia is heard. */
+  sophia: boolean
   onRoom: () => void
 }
 
@@ -21,13 +25,13 @@ const STEADY = 0.6
 const LEAST = 0.22
 
 /** Tells the room where each of them sits, and whom to listen to. */
-function useSeats(list: RefObject<HTMLUListElement | null>, seats: readonly Seated[], level: PeopleProps['level']) {
+function useLights(list: RefObject<HTMLUListElement | null>, seats: readonly Seated[], level: PeopleProps['level']) {
   const world = useWorld()
   const latest = useRef({ seats, level })
   useLayoutEffect(() => {
     latest.current = { seats, level }
   })
-  const who = seats.map((s) => `${s.id}${s.hand ? '^' : ''}`).join(' ')
+  const who = seats.map((s) => `${s.id}${s.hand ? '^' : ''}${asFigure(s) ? '*' : ''}`).join(' ')
   useLayoutEffect(() => {
     const el = list.current
     if (!el || !world || world === 'none') return undefined
@@ -61,18 +65,25 @@ function useSeats(list: RefObject<HTMLUListElement | null>, seats: readonly Seat
   }, [world])
 }
 
-export function People({ seats, more, level, onRoom }: PeopleProps) {
+export function People({ seats, more, level, sophia, onRoom }: PeopleProps) {
   const list = useRef<HTMLUListElement>(null)
-  useSeats(list, seats, level)
+  const made = useFigures()
+  const figures = seats.filter(asFigure).map((s) => s.id)
+  useLights(list, seats, level)
+  useSeated(list, { seats, level, sophia }, figures.length > 0 ? `${String(made)} ${figures.join(' ')}` : '')
   if (seats.length === 0) return null
   return (
     <div className="map-people" data-own>
       <ul ref={list} aria-label="In the room">
         {seats.map((s) => (
           <li key={s.id} data-speaking={s.speaking || undefined} data-hand={s.hand || undefined}>
-            <span className="seat" data-seat={s.id} aria-hidden>
-              {s.name.charAt(0)}
-            </span>
+            {asFigure(s) ? (
+              <canvas className="seat-figure" data-figure={s.figure} aria-hidden />
+            ) : (
+              <span className="seat" data-seat={s.id} aria-hidden>
+                {s.name.charAt(0)}
+              </span>
+            )}
             <span className="seat-name">
               {s.you ? `${s.name} · you` : s.name}
               {s.muted && (
