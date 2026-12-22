@@ -83,7 +83,9 @@ Requests 12 and 13 in `docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md`. With
 
 Approved by Luis, 2026-12-21: "Find, or ask Sophia", "Ask Sophia about …", "2 wait on you", "Next one for you", "See the whole map", "As a list", "As a map", "Outside any goal", "Waits on you", "Answers", "Rests on 5 sources", "From the project", "Sophia is researching", "Nothing was asked.", "Sophia didn't answer, so it isn't known whether she took it.", "The tasks couldn't be read, so they're not on the map.", "Goals, and what Sophia makes for them, will be drawn here." ("Go to it" was approved too, and is gone: the row is what one presses.)
 
-In use elsewhere in the product, and now here: "Nothing matches “…”", "Reading tasks…". New, to be approved: "Clear" (the name a screen reader gives the field's ×) and "Asking Sophia…"; and, of coming back: "5 changes since you were here", "A change since you were here", "Skip", "Show me again", "New report", "New version", "New task", "New goal".
+Approved by Luis, 2026-12-21, of coming back: "5 changes since you were here", "A change since you were here", "Skip", "Show me again", "New report", "New version", "New task", "New goal".
+
+In use elsewhere in the product, and now here: "Nothing matches “…”", "Reading tasks…". New, to be approved: "Clear" (the name a screen reader gives the field's ×) and "Asking Sophia…".
 
 ## Not checked
 
