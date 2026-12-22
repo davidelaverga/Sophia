@@ -98,6 +98,7 @@ const boxOfSpot = ({ x, y, w, h }: { x: number; y: number; w: number; h: number 
   right: x + w / 2,
   bottom: y + h / 2,
 })
+const dayOf = (month: number, day: number) => new Date(Date.UTC(2026, month, day)).toISOString()
 /** Two that stand on the same place: those of a pile do, one over the other. */
 const clashes = (chart: Chart) =>
   chart.lands.flatMap((land) => {
@@ -177,8 +178,8 @@ describe('the orders of the canvas', () => {
     assert.equal(open.spots.length, heap.spots.length)
   })
 
-  it('stands on the floor in Goals, Tasks and Updates, with nothing under it', () => {
-    for (const order of ['goals', 'work', 'updates'] as const) {
+  it('stands on the floor in every section, with nothing under it', () => {
+    for (const order of ['goals', 'work', 'knowledge', 'updates'] as const) {
       const { lands } = arranged(order, PROJECT, asked({ changed, narrow: true }))
       assert.ok(lands.length > 0 && lands.every((l) => l.bare === true && floorOf(l) === 0), order)
       assert.ok(
@@ -203,6 +204,37 @@ describe('the orders of the canvas', () => {
         assert.ok(spots.every((s) => (s.named ?? 0) > 200))
         assert.ok(rooms.every((r, i) => rooms.slice(i + 1).every((other) => !meet(r, other))))
       }
+  })
+
+  it('leaves each report’s name its own room, before its sheets and clear of the row in front', () => {
+    const some = [5, 8, 1, 14].flatMap((n, month) =>
+      [...Array(n).keys()].map((i) => report(`k${String(month)}-${String(i)}`, dayOf(8 + month, 1 + i))),
+    )
+    const spots = arranged('knowledge', [island('a', [], some)], asked()).lands.flatMap((l) => l.spots)
+    assert.equal(spots.length, some.length)
+    // Two lines of a name, as near as they are read.
+    const rooms = spots.map((s) => {
+      const { left, bottom } = boxOfSpot(s)
+      return { left, top: bottom, right: left + (s.named ?? 0), bottom: bottom + 60 }
+    })
+    assert.ok(rooms.every((r, i) => rooms.slice(i + 1).every((other) => !meet(r, other))))
+    assert.ok(rooms.every((r) => spots.every((s) => !meet(r, boxOfSpot(s)))))
+  })
+
+  it('is as thick as what it rests on', () => {
+    const chart = arranged(
+      'knowledge',
+      [
+        island(
+          'a',
+          [],
+          [1, 4, 30].map((cited) => report(`c${String(cited)}`, null, { cited })),
+        ),
+      ],
+      asked(),
+    )
+    const tall = (id: string) => chart.lands.flatMap((l) => l.spots).find((s) => s.piece.id === id)?.tall ?? 0
+    assert.ok(tall('c1') < tall('c4') && tall('c4') < tall('c30'))
   })
 
   it('has the group that is open to itself: the others are out of the window', () => {
@@ -234,12 +266,13 @@ describe('the orders of the canvas', () => {
     const { lands } = arranged('knowledge', PROJECT, asked())
     const front = lands.toSorted((a, b) => b.box.bottom - a.box.bottom).map((l) => l.island.title)
     assert.deepEqual(front, ['December', 'October', 'December 2025', 'Earlier'])
-    // Each a step over the one before it.
-    const floors = lands.toSorted((a, b) => b.box.bottom - a.box.bottom).map(floorOf)
-    assert.deepEqual(
-      floors,
-      floors.toSorted((a, b) => a - b),
-    )
+    // Each behind the one that came after it, and the last report of all is the largest.
+    const rows = lands.toSorted((a, b) => b.box.bottom - a.box.bottom)
+    assert.ok(rows.every((l, i) => i === 0 || l.box.bottom < (rows[i - 1]?.box.top ?? 0)))
+    const spots = lands.flatMap((l) => l.spots)
+    const largest = spots.toSorted((a, b) => b.w - a.w)[0]
+    assert.equal(largest?.piece.key, 'report:r2')
+    assert.equal(spots.filter((s) => s.called).length, 1)
   })
 
   it('Updates brings forward what changed, the person’s own first, and says what else the list has', () => {

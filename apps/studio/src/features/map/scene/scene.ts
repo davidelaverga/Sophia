@@ -97,7 +97,7 @@ function solidFours(s: Solid, v: readonly number[], p: Part): number[] {
   const [t, d, e] = [AT.top, AT.side, AT.seam]
   return [
     [p.x, p.y, at(v, AT.w) / 2, at(v, AT.h) / 2],
-    [s.round, s.bevel, p.turn, p.printed ? 1 : 0],
+    [s.round, s.bevel, p.turn, p.printed ? (s.lined ? 2 : 1) : 0],
     [p.z, p.tall, at(v, AT.grown), at(v, AT.dim)],
     [at(v, t), at(v, t + 1), at(v, t + 2), 1],
     [at(v, d), at(v, d + 1), at(v, d + 2), s.kind],

@@ -114,7 +114,7 @@ Under the map flag there is one room, one model and one light of Sophia's in the
 | Map | each goal with its work and what came of it | where everything is |
 | Goals | each goal's work in a stack, its reports in a pile beside it | how tall it stands is how far it is; the row in front is what asks for you |
 | Tasks | each task a piece on the floor with its name at its side, in columns: For you, Active, Up next, Complete, Closed | what waits on you is first, larger, and says what it asks; what isn't begun is only drawn on the floor; what is done is a stack |
-| Knowledge | the reports on a stair of months | the last month in front, how thick each report is |
+| Knowledge | each report its own sheets on the floor, a row for each month going back | the last report is the largest, in front; how thick each is, is how many sources it has |
 | Updates | what changed on a tray, in front | the rest of the project, small, behind it |
 | Projects | each project's goals together on the floor, small, with its name before them | which has work under way, which waits on you, how much there is |
 | Studio | the model under her light | |
@@ -139,13 +139,13 @@ Under the map flag there is one room, one model and one light of Sophia's in the
 
 These are the curves' own numbers, with the mean wait of a piece in them; they don't say how many frames a card draws.
 
-**Nothing stands on a plate that isn't one** (Luis, 2026-12-22: "Ahora mismo todo es tiles y ya"). In Goals, Tasks and Updates the pieces stand on the room's own floor, which has their shadow and the light of what is lit, and every name is upright beside what it names. The base is left for a goal one is in, and for Knowledge's months. Under the pointer a task says its goal in place of who has it.
+**Nothing stands on a plate that isn't one** (Luis, 2026-12-22: "Ahora mismo todo es tiles y ya"). In Goals, Tasks, Knowledge and Updates the pieces stand on the room's own floor, which has their shadow and the light of what is lit, and every name is upright beside what it names. The base is left for a goal one is in. Under the pointer a task or a report says its goal, and what is of another goal steps back, so what else there is for the same one is what stays. A report's name is on its page only while it is open; until then the page has its lines.
 
 **A section is read from where it is.** In Tasks and Updates opening a piece puts it beside the canvas, which steps back whole; in Goals and Knowledge one goes in. Words in the field stand up what they find, in any order.
 
 **The list is one press away.** "As a list" turns a section into the page it had, and "As a map" back. A task's own page is reached from any section with "Open in Tasks". Without WebGL each section is its page.
 
-- `src/features/map/arrange.ts` is the orders (`order-goals.ts` and `order-work.ts` are two of them, `order.ts` what they share), `shelf.ts` the projects on the floor; both are pure, and `arrange.test.ts` holds them to it: nothing stands on something else, no piece is lost or twice, what waits on the person is nearest, all of it fits a desk, and a phone begins at its top with the first group whole across.
+- `src/features/map/arrange.ts` is the orders (`order-goals.ts`, `order-work.ts` and `order-knowledge.ts` are three of them, `order.ts` what they share), `shelf.ts` the projects on the floor; both are pure, and `arrange.test.ts` holds them to it: nothing stands on something else, no piece is lost or twice, what waits on the person is nearest, all of it fits a desk, and a phone begins at its top with the first group whole across.
 - `ProjectMap` stays mounted from one section to the next: a section is an order (`app/map.ts`), a camera and which words are said.
 - Updates joins what this device saw change with the project's own digest (`use-digest.ts`); what of it is no piece is counted, and is in the list, where "Mark as seen" stays.
 - With more than twelve projects, or on a phone, Projects is its list beside the model of the one pointed at.

@@ -71,6 +71,10 @@ export interface Spot {
   onFloor?: true
   /** Its name stands upright at its side, this wide, and not on it. */
   named?: number
+  /** That name is before it instead, under its near edge. */
+  under?: true
+  /** It is larger than the rest, and so is its name. */
+  called?: true
 }
 
 export interface Land {
@@ -87,7 +91,7 @@ export interface Land {
   beyond: number
   box: Box
   /** What it is, where it isn't a goal as the map has it (arrange.ts). */
-  form?: 'tower' | 'zone' | 'step' | 'far' | 'ground'
+  form?: 'tower' | 'zone' | 'far' | 'ground'
   /** Whose it is, among a person's projects (shelf.ts). */
   of?: string
   /** Whether a press on it goes in. */

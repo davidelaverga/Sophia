@@ -129,3 +129,24 @@ export function groupOn(
     box,
   }
 }
+
+/** A report's sheets on the floor and how wide its name before them may be; between it and the next; and in the hand. */
+export const LEAF = { w: 92, h: 112, name: 184 }
+export const BESIDE = 24
+export const LEAF_IN_HAND: Named = { w: 62, h: 76, name: 250, row: 26, col: 0 }
+/** How tall it stands: each source it rests on is so much more of it. */
+const THICK = { least: 12, each: 4.4, most: 10 }
+
+/** A report whose sheets come up to a line from this corner on, with its name before them. */
+export const captioned = (piece: Piece, { w, h, name }: typeof LEAF, at: { x: number; line: number }): Spot => ({
+  piece,
+  x: at.x + w / 2,
+  y: at.line - h / 2,
+  w,
+  h,
+  foot: 0,
+  onFloor: true,
+  named: name,
+  under: true,
+  ...(piece.kind === 'report' && { tall: THICK.least + Math.min(piece.cited, THICK.most) * THICK.each }),
+})

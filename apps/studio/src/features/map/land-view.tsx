@@ -4,7 +4,7 @@
 import type { CSSProperties } from 'react'
 import { floorOf, SHEET, type Land, type Spot } from './map-layout.ts'
 import { doneOf, islandNote, type Piece, type Standing } from './map-model.ts'
-import { isPlace, tallOf, topOf, type Now } from './scene/solids.ts'
+import { footOf, isPlace, tallOf, topOf, type Now } from './scene/solids.ts'
 import { lying, placed } from './words.ts'
 
 const STANDING_WORDS: Readonly<Record<Standing, string>> = {
@@ -76,6 +76,7 @@ const nowOf = (spot: Spot, now: Now) => ({
   'data-found': now.found?.has(spot.piece.key) ?? undefined,
   'data-read': now.read.has(spot.piece.key) || undefined,
   'data-low': now.low.has(spot.piece.key) || undefined,
+  'data-other': (now.kin && !now.kin.has(spot.piece.key)) || undefined,
 })
 
 /** Its name at its side: what it asks, where it waits on the person, and what it is under that. */
@@ -89,25 +90,42 @@ function SideWords({ spot: { piece, says }, of }: { spot: Spot; of: string | nul
   )
 }
 
-/** Where its words are: on it, as it lies, or upright at its side, half way up. */
+/** How far up the screen something this deep and this tall reaches, in the map's units. */
+const reachOf = (deep: number, tall: number) => deep * 0.7 + tall * 0.72
+
+/** Where its words are: on it, as it lies; or upright, at its side half way up, or before it from its left. */
 function placeOf(spot: Spot, now: Now, order: number) {
   const size = { width: spot.w, height: spot.h, ['--n' as string]: order }
-  if (spot.named === undefined)
+  if (!isNamedBy(spot, now))
     return {
       ...lying(spot, topOf(spot, now), 'middle'),
       style: { ...size, ['--z' as string]: lies(spot) ? 1 : spot.w / SHEET.w },
       'data-face': lies(spot) ? 'row' : 'sheet',
       'data-called': (lies(spot) && spot.h > 80) || undefined,
     }
+  const tall = tallOf(spot, now)
+  const own = { ['--n' as string]: order, ['--w' as string]: spot.w, ['--name' as string]: spot.named }
+  if (spot.under)
+    return {
+      ...placed({ x: spot.x - spot.w / 2, y: spot.y + spot.h / 2 + 10 }, footOf(spot, now)),
+      style: { ...own, ['--rise' as string]: reachOf(spot.h + 10, tall) },
+      'data-face': 'under',
+      'data-called': spot.called,
+    }
   return {
-    ...placed({ x: spot.x + spot.w / 2, y: spot.y }, topOf(spot, now) - tallOf(spot, now) / 2),
-    style: { ['--n' as string]: order, ['--w' as string]: spot.w, ['--name' as string]: spot.named },
+    ...placed({ x: spot.x + spot.w / 2, y: spot.y }, topOf(spot, now) - tall / 2),
+    style: own,
     'data-face': 'side',
     'data-called': asksOn(spot),
   }
 }
 /** What waits on the person is said in full, where it is larger than the rest. */
-const asksOn = ({ piece, w }: Spot): true | undefined => (piece.standing === 'yours' && w > 65 ? true : undefined)
+const asksOn = ({ piece, w, called }: Spot): true | undefined =>
+  called || (piece.standing === 'yours' && w > 65) ? true : undefined
+
+/** Its name is beside it, but for the report one is at: that is a page, with its name on it. */
+const isNamedBy = ({ piece, named }: Spot, { chosen }: Now): boolean =>
+  named !== undefined && (piece.kind === 'task' || chosen !== piece.key)
 
 function PieceMark({ spot, order, near, of, now, onOpen, onPoint }: PieceProps) {
   const { piece } = spot
@@ -133,7 +151,7 @@ function PieceMark({ spot, order, near, of, now, onOpen, onPoint }: PieceProps) 
       onPointerEnter={() => onPoint(spot)}
       onPointerLeave={() => onPoint(null)}
     >
-      {spot.named === undefined ? <PieceFace spot={spot} /> : <SideWords {...{ spot, of }} />}
+      {isNamedBy(spot, now) ? <SideWords {...{ spot, of }} /> : <PieceFace spot={spot} />}
     </button>
   )
 }
@@ -206,14 +224,11 @@ function Count({ land: { island, form, spots, beyond } }: { land: Land }) {
 const riseOf = ({ name, spots }: Land): number =>
   Math.max(0, ...spots.map((s) => (name.y - s.y + s.h / 2) * 0.54 + ((s.foot ?? 0) + (s.tall ?? 0)) * 0.84))
 
-/** Whether its name stands upright before it: where nothing is under it, and on a month's step, which has room for it. */
-const isUpright = ({ bare, form }: Land) => bare === true || form === 'step'
-
 /** The name of what isn't a goal laid out: a stack one goes into, a group of pieces, a month. */
 function Named({ land, on, onEnter, onOver }: NameProps) {
   const { island, form, name, beyond } = land
-  const place = isUpright(land)
-    ? { ...placed(name, floorOf(land)), style: { ['--wide' as string]: name.w, ['--rise' as string]: riseOf(land) } }
+  const place = land.bare
+    ? { ...placed(name, 0), style: { ['--wide' as string]: name.w, ['--rise' as string]: riseOf(land) } }
     : { ...lying(name, floorOf(land)), style: { width: name.w } }
   const words = (
     <>
@@ -288,7 +303,6 @@ export function LandView({ land, order, on, aside, goalOf, now, onEnter, onOpen,
       data-form={land.form}
       data-enters={land.enters}
       data-bare={land.bare}
-      data-upright={isUpright(land) || undefined}
       style={{ ['--l' as string]: order }}
     >
       {!land.bare && (
@@ -306,7 +320,7 @@ export function LandView({ land, order, on, aside, goalOf, now, onEnter, onOpen,
           <li key={spot.piece.key}>
             {/* Named at its side it is another thing than printed on: neither keeps where the other's words were. */}
             <PieceMark
-              key={spot.named === undefined ? 'on' : 'side'}
+              key={isNamedBy(spot, now) ? 'side' : 'on'}
               spot={spot}
               order={i}
               near={on || land.reads === true}

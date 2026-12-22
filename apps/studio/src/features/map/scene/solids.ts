@@ -50,6 +50,8 @@ export interface Now {
   making: { key: string; opened: number } | null
   /** What the pages around a sheet are over: it is lowered, to make room for them. */
   low: ReadonlySet<string>
+  /** What is of the same goal as the piece under the pointer, where a section has all of them apart: the rest steps back. */
+  kin?: ReadonlySet<string> | undefined
   /** What was lifted off the model and is held up to the person (Home): a lit plate is left in its place. */
   up?: ReadonlySet<string>
   /** An empty table offers nothing: a first goal is placed on the map alone. */
@@ -117,6 +119,8 @@ export interface Solid {
   warm: boolean
   /** Standing on the room's floor, how high what stands there is: that is its shadow. None for what lies on another. */
   casts?: number
+  /** Its first page has its lines from near too: its name isn't printed there. */
+  lined?: true
 }
 
 /** The order of a solid's changing values, as `to` holds them. */
@@ -171,6 +175,7 @@ function dimOf(key: string, land: Land, now: Now): number {
   if (now.read.has(key) || now.chosen === key || now.making?.key === key) return 0
   if (now.low.has(key)) return 0.9
   if (now.making || now.chosen) return 0.5
+  if (now.kin && !now.kin.has(key)) return 0.5
   return stepsBack(land, now, 0.5)
 }
 
@@ -203,6 +208,10 @@ function castOf(spot: Spot, { spots }: Land, now: Now): number {
   return Math.max(...over.map((s) => footOf(s, now) + tallOf(s, now)))
 }
 
+/** A report named beside it has lines on it; the one that is open has its name there. */
+const linedOf = ({ piece, named }: Spot, now: Now) =>
+  piece.kind !== 'task' && named !== undefined && now.chosen !== piece.key ? { lined: true as const } : {}
+
 function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Palette): Solid {
   const { piece, x, y, w, h } = spot
   const stuff = stuffOf(piece)
@@ -234,12 +243,13 @@ function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Pale
     ],
     outline: isPlace(spot, now),
     warm,
+    ...linedOf(spot, now),
     ...(base === null && !isPlace(spot, now) && { casts: castOf(spot, land, now) }),
   }
 }
 
 /** How much of a goal is done, along the front edge of its base; what isn't a goal has no such edge. */
-const EDGELESS: ReadonlySet<Land['form']> = new Set(['zone', 'step'])
+const EDGELESS: ReadonlySet<Land['form']> = new Set(['zone'])
 function edgeOf({ form, island }: Land, holds: boolean): number {
   if (EDGELESS.has(form)) return -1
   return holds && island.total > 0 ? island.done / island.total : 0

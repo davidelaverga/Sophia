@@ -22,7 +22,7 @@ import { MapField } from './map-field.tsx'
 import { useFollowFocus, useMapKeys } from './map-keys.ts'
 import { floorOf, type Chart, type Land, type Point, type Spot } from './map-layout.ts'
 import { MapList } from './map-list.tsx'
-import { islandNote, piecesOf, type Piece } from './map-model.ts'
+import { islandNote, piecesOf, type Piece, type Island } from './map-model.ts'
 import { MapSide } from './map-side.tsx'
 import { MapTop, NAMES, type TasksRead } from './map-top.tsx'
 import { lightTelling, overOf, underPages } from './scene/asked.ts'
@@ -113,6 +113,7 @@ const named = (at: At, pointed: Spot | null, over: Land | null) => ({
 })
 
 interface Asked extends ReturnType<typeof named> {
+  kin: ReadonlySet<string> | undefined
   chart: Chart
   found: readonly { key: string }[] | null
   work: Work
@@ -121,7 +122,7 @@ interface Asked extends ReturnType<typeof named> {
 const NONE: ReadonlySet<string> = new Set()
 
 /** What is asked of the model now: a new answer only when one of its parts changes. */
-function useNow({ chart, land, chosen, pointed, found, work }: Asked): Now {
+function useNow({ chart, land, chosen, pointed, kin, found, work }: Asked): Now {
   const { sheet, own, pages, phase } = work
   const making = work.light && sheet ? sheet.piece.key : null
   const opened = pages.length
@@ -136,14 +137,22 @@ function useNow({ chart, land, chosen, pointed, found, work }: Asked): Now {
       land,
       chosen,
       pointed,
+      kin: chosen === null && !found ? kin : undefined,
       found: found && new Set(found.map((f) => f.key)),
       read,
       making: making === null ? null : { key: making, opened },
       low,
     }),
-    [land, chosen, pointed, found, read, making, opened, low],
+    [land, chosen, pointed, kin, found, read, making, opened, low],
   )
 }
+
+/** What else is known, or being done, for the goal of what is pointed at, where its name is beside it and not its goal's. */
+const useKin = (pointed: Spot | null, homes: ReadonlyMap<string, Island>): ReadonlySet<string> | undefined =>
+  useMemo(() => {
+    const home = pointed?.named === undefined ? undefined : homes.get(pointed.piece.key)
+    return home && new Set(piecesOf(home).map((p) => p.key))
+  }, [pointed, homes])
 
 type Charted = Omit<ReturnType<typeof useChart>, 'spots'> & { spots: ReadonlyMap<string, Spot> }
 
@@ -271,8 +280,9 @@ function useStage(props: StageProps) {
   // Esc is the map's only where there is somewhere to step out to.
   const leave = changes.now || strayed || at.land || at.spot ? out : null
   const [over, setOver] = useState<Land | null>(null)
-  const now = useNow({ ...named(at, pointed, over), chart, found: shown, work })
   const homes = useMemo(() => new Map(islands.flatMap((i) => piecesOf(i).map((p) => [p.key, i]))), [islands])
+  const kin = useKin(pointed, homes)
+  const now = useNow({ ...named(at, pointed, over), chart, kin, found: shown, work })
   const seen = { ...charted, ...looked, order, snapshot, homes, stage, where, at, now }
   const field = { seek, seeking: rows !== null, pointed, goal, setPointed, setOver }
   return {

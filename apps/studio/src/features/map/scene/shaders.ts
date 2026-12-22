@@ -230,19 +230,21 @@ vec3 progress(vec3 col, vec3 n, float h) {
   return col + front * step(0.001, v_seam.a) * (1.0 - slot) * light * 0.42 * exp(-past * 0.16);
 }
 
-// The first page of a report has its lines, to be told from afar for what it is.
+// The first page of a report has its lines, to be told from afar for what it is; and from near, where its name isn't on it.
 vec3 printed(vec3 col, vec3 n) {
-  float far = 1.0 - smoothstep(0.46, 0.62, u_k);
+  bool lined = v_form.w > 1.5;
+  float far = lined ? 1.0 : 1.0 - smoothstep(0.46, 0.62, u_k);
+  float size = lined ? v_box.z / 61.0 : 1.0;
   vec2 p = v_in + v_box.zw;
   float wide = 2.0 * v_box.z;
   float text = 0.0;
   for (int i = 0; i < 5; i++) {
-    float y = i == 0 ? 24.0 : 40.0 + float(i) * 17.0;
+    float y = (i == 0 ? 24.0 : 40.0 + float(i) * 17.0) * size;
     float to = i == 0 ? 0.74 : i == 4 ? 0.52 : 0.84;
-    float d = rounded(p - vec2(0.13 * wide + 0.5 * (to - 0.13) * wide, y), vec2(0.5 * (to - 0.13) * wide, i == 0 ? 5.0 : 2.6), 2.0);
+    float d = rounded(p - vec2(0.13 * wide + 0.5 * (to - 0.13) * wide, y), vec2(0.5 * (to - 0.13) * wide, (i == 0 ? 5.0 : 2.6) * size), 2.0 * size);
     text = max(text, (1.0 - smoothstep(-0.6, 0.9, d * u_k * u_px)) * (i == 0 ? 0.62 : 0.3));
   }
-  return mix(col, lin(v_side.rgb) * 0.62, text * far * step(0.99, n.z) * v_form.w);
+  return mix(col, lin(v_side.rgb) * 0.62, text * far * step(0.99, n.z) * min(v_form.w, 1.0));
 }
 
 // Resin: the light in it is at its foot, and is seen through it from wherever the eye is.

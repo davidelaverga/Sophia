@@ -334,6 +334,14 @@ const read = (s: Solid | undefined, what: keyof typeof AT) => s?.to[AT[what]] ??
 const withTasks = (...tasks: TaskPiece[]) => ({ ...island('a', 0, 0), tasks, total: tasks.length })
 
 describe('what is built', () => {
+  it('steps back from what is of another goal than the piece under the pointer, and from nothing else', () => {
+    const chart = chartOf([withTasks(piece('one'), piece('same'), piece('other'))])
+    const on = built(chart, { pointed: 'task:one', kin: new Set(['task:one', 'task:same']) })
+    const dims = ['one', 'same', 'other'].map((id) => read(on.get(`task:${id}`), 'dim'))
+    assert.deepEqual(dims.slice(0, 2), [0, 0])
+    assert.ok((dims[2] ?? 0) > 0)
+  })
+
   it('raises work as it gets done: only drawn before it starts, half its height under way, whole when done', () => {
     const chart = chartOf([
       withTasks(piece('no'), piece('now', { standing: 'moving' }), piece('yes', { standing: 'done' })),
