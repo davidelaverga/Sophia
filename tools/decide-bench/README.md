@@ -12,9 +12,13 @@ node tools/decide-bench/src/cli.ts
 
 # With the paid adapters. Each needs its key in the environment, a spend ceiling, and the day's list price.
 node tools/decide-bench/src/cli.ts \
-  --adapters rules,hand-rule,haiku,openai --ceiling-usd 2 \
-  --price haiku=IN:OUT --price openai=IN:OUT --price-date YYYY-MM-DD
+  --adapters rules,hand-rule,openai,openai-unguided --ceiling-usd 2 \
+  --price openai=IN:OUT --price-date YYYY-MM-DD
 ```
+
+`openai` sends the owner's order in his own words (`GUIDANCE` in `src/adapters/wire.ts`) with every request; `openai-unguided` leaves them out, so the report shows what the words are worth. Both are fixed before any held-out case is run.
+
+`--deadline-ms N` lets an answer take longer than the product's 400 ms and still count, for a run far from where the product would call from. The report says so, and the bar still holds the 95th percentile to 400 ms.
 
 The keys are read from `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`. Export them from a secret store or with `read -s` before the command; do not write them on the command line, where they would stay in the shell history.
 
@@ -69,7 +73,7 @@ Only the order has a rule today (contract 04 §4). The other two questions have 
 
 The same questions in the same format go to every adapter, through the decide port's own shapes and its context check (at most 96 entries, strings of at most 40 characters). The label is never in a question. **Every case is one request**, because the product's deadline (400 ms) is for one round trip: a latency and a cost in the table are those of one decision.
 
-- **Order.** The rules order the candidates; the lead and every hard-rule item keep their places. One request carries a `choice` per free visible place, each among every movable candidate, offered in the rules order. The picks are applied with the pilot's `applyRanking` (a pick named twice counts once). Right: the cards beside the lead equal the label. Wrong action: the item labelled first is not among them.
+- **Order.** The rules order the candidates; the lead and every hard-rule item keep their places. The request is Home's own (`placeQuestion` in `ask-order.ts`, `contextFor` in `signals.ts`): a `choice` per free visible place, each among every movable candidate, offered by position in the rules order (`c0` is the first) and never by id. The events in a candidate's project, which the owner's sheet showed, are not sent, because Home does not know them. The picks are applied with the pilot's `applyRanking` (a pick named twice counts once). Right: the cards beside the lead equal the label. Wrong action: the item labelled first is not among them.
 - **Weight.** One `choice` between `sentence` and `media`. No wrong action is defined for it (07 §3).
 - **Follow-up.** One `predicate`; the offer is made at a probability of 0.5 or more. The error has two sides and both are reported: wrong action (an offer the label does not want) and withheld (an offer the label wants, not made).
 
@@ -86,6 +90,6 @@ Stated confidence is recorded per question and reported as a mean for right and 
 | `rules` | The pilot's rules for the order; constants elsewhere | Run; deterministic |
 | `hand-rule` | The plain hand rule for weight and follow-up | Run; deterministic |
 | `haiku` | Claude Haiku 5.5, Messages API, JSON-schema output, thinking off, effort low, output limited | Written from the API reference; not yet run against the service |
-| `openai` | OpenAI Decisions, `POST /v1/decisions`, `gpt-6-luna` | Written from the public reference as read on 2026-12-19; not yet run. Unverified: the choice format, the usage field names, the confidence scale, and the absence of an output limit (see `src/adapters/openai-decisions.ts`) |
+| `openai`, `openai-unguided` | OpenAI Decisions, `POST /v1/decisions`, `gpt-6-luna` | Written from the public guide and reference, read again on 2026-12-22, whose example shows the choice format, the confidence scale and the usage names it relies on; not yet run. The guide lists $0.10 per million input tokens and no charge for output (copy of 2026-12-20) |
 
 A local open-weight decider is optional in the goal and is not built.

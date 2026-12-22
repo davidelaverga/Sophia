@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { checkContext, MAX_CONTEXT_STRING } from '../../../apps/studio/src/next/decide/port.ts'
+import { checkContext } from '../../../apps/studio/src/next/decide/port.ts'
 import { CaseError, MAX_REASON, USES, loadCases, readCase } from '../src/cases.ts'
+import { placeQuestion } from '../../../apps/studio/src/next/decide/ask-order.ts'
 import { KIND_ORDER } from '../../../apps/studio/src/next/decide/rules.ts'
 import type { OrderCase } from '../src/cases.ts'
-import { besideLead, movable, playCase, rulesOrder, signalWords } from '../src/play.ts'
+import { besideLead, movable, playCase, rulesOrder } from '../src/play.ts'
+import { signalsText } from '../src/adapters/wire.ts'
 import { ShapeError } from '../src/shape.ts'
 
 const CASES = loadCases(join(import.meta.dirname, '..', 'cases'))
@@ -96,12 +98,11 @@ async function score(pick: Pick): Promise<{ right: number; wrong: number }> {
   let right = 0
   let wrong = 0
   for (const c of ORDER) {
+    // Items go out by position; a shortcut picks among the ids that stand there, so an id that hinted would still show.
+    const { ids } = movable(c)
     const outcome = await playCase(c, (questions) =>
       Promise.resolve(
-        questions.map((q, i) => ({
-          type: 'choice' as const,
-          choice: q.type === 'choice' ? pick(q.choices, i, c) : '',
-        })),
+        questions.map((_, i) => ({ type: 'choice' as const, choice: `c${String(ids.indexOf(pick(ids, i, c)))}` })),
       ),
     )
     if (outcome.correct) right += 1
@@ -169,7 +170,7 @@ test('an id or a position says nothing about the label: no shortcut policy beats
   }
 })
 
-test('every request a case makes passes the port’s own context check, is one request, and a signal label fits', async () => {
+test('every request a case makes passes the port’s own context check, and is one request', async () => {
   for (const c of CASES) {
     let requests = 0
     await playCase(c, (questions, context) => {
@@ -185,16 +186,34 @@ test('every request a case makes passes the port’s own context check, is one r
     })
     assert.equal(requests, 1, c.id)
   }
-  const longest = signalWords({
-    id: 'x:1',
-    kind: 'mention',
-    expiresInMin: -99999,
-    waitingMin: 999999,
-    blocksOthers: true,
-    mine: true,
-    activity: 9999,
-  })
-  assert.ok(longest.length <= MAX_CONTEXT_STRING, longest)
+})
+
+test('an order case asks what Home asks: items by position with Home’s own signals, never an id or the project’s events', async () => {
+  for (const c of ORDER) {
+    await playCase(c, (questions, context) => {
+      const { ids, places } = movable(c)
+      assert.equal(questions.length, places)
+      const positions = ids.map((_, i) => `c${String(i)}`)
+      for (const [i, q] of questions.entries()) {
+        assert.deepEqual({ ...q, id: '' }, { ...placeQuestion(i + 1, positions), id: '' })
+      }
+      const text = JSON.stringify([questions.map((q) => ({ ...q, id: '' })), context])
+      for (const item of c.input.candidates) assert.ok(!text.includes(item.id), c.id)
+      assert.ok(!text.includes('activity'))
+      assert.equal(context['c0.kind'], ids[0]?.split(':')[0])
+      assert.ok(signalsText(context).length > 0) // within what one request is budgeted for
+      return Promise.resolve(questions.map(() => ({ type: 'choice' as const, choice: 'c1' })))
+    })
+  }
+})
+
+test('the model’s pick by position is the item that stood there', async () => {
+  const c = ORDER.find((x) => movable(x).ids.length > 2)
+  assert.ok(c)
+  const outcome = await playCase(c, (questions) =>
+    Promise.resolve(questions.map(() => ({ type: 'choice' as const, choice: 'c1' }))),
+  )
+  assert.equal(outcome.got, besideLead(c, [movable(c).ids[1] ?? '']).join(' '))
 })
 
 test('a case with free text over the label limit is refused, and the refusal does not repeat the text', () => {

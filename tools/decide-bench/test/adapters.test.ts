@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import type { DecideInput } from '../../../apps/studio/src/next/decide/port.ts'
 import { HAIKU_MODEL, haiku } from '../src/adapters/haiku.ts'
 import { ConfidenceScaleError, DECISIONS_MODEL, openaiDecisions } from '../src/adapters/openai-decisions.ts'
-import { HttpError, MAX_REQUEST_CHARS, RequestTooLongError } from '../src/adapters/wire.ts'
+import { GUIDANCE, HttpError, MAX_REQUEST_CHARS, RequestTooLongError } from '../src/adapters/wire.ts'
 import type { Fetch } from '../src/adapters/wire.ts'
 import { loadCases } from '../src/cases.ts'
 import { toJson, toMarkdown } from '../src/output.ts'
@@ -211,6 +211,21 @@ test('openai decisions: questions go out named by position; answers are read by 
   }
   const refused = server({ answers: [{ type: 'refusal', name: 'q0' }], usage: {} })
   await assert.rejects(openaiDecisions(FAKE_KEY, { fetch: refused.send }).ask(predicate), /stopped without an answer/)
+})
+
+test('the owner’s words go with a request unless it is the unguided one, and name nothing read off his labels', async () => {
+  const reply = { answers: [{ type: 'choice', name: 'q0', choice: 'reply:2', confidence: 0.7 }], usage: {} }
+  const guided = server(reply)
+  const plain = server(reply)
+  const withWords = await openaiDecisions(FAKE_KEY, { fetch: guided.send }).ask(choice)
+  const without = await openaiDecisions(FAKE_KEY, { fetch: plain.send, guided: false }).ask(choice)
+  assert.equal(withWords.decision.adapter, 'openai-decisions')
+  assert.equal(without.decision.adapter, 'openai-decisions-unguided')
+  const input = (sent: Sent[]) => String(dig(sent[0]?.body, 'input'))
+  assert.ok(input(guided.sent).includes(GUIDANCE))
+  assert.equal(input(guided.sent).replace(` ${GUIDANCE}`, ''), input(plain.sent))
+  for (const notHis of ['mention', 'reply', 'build', 'approval-wanted', 'room-live'])
+    assert.ok(!GUIDANCE.includes(notHis))
 })
 
 test('a request longer than one call is budgeted for is refused before it is sent', async () => {

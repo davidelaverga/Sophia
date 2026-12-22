@@ -7,7 +7,7 @@ import type { Answer, Decision, DecideInput, Question } from '../../../../apps/s
 import type { BenchAdapter, Price, Usage } from '../adapter.ts'
 import { HAIKU_PRICE } from '../prices.ts'
 import { isRecord, list, record, text } from '../shape.ts'
-import { LEGEND, MAX_REQUEST_CHARS, postJson, signalsText, tokenCount } from './wire.ts'
+import { GUIDANCE, LEGEND, MAX_REQUEST_CHARS, postJson, signalsText, tokenCount } from './wire.ts'
 import type { Fetch } from './wire.ts'
 
 export const HAIKU_MODEL = 'claude-haiku-5-5'
@@ -15,7 +15,7 @@ export const HAIKU_KEY_ENV = 'ANTHROPIC_API_KEY'
 const URL = 'https://api.anthropic.com/v1/messages'
 const MAX_OUTPUT_TOKENS = 200
 
-const SYSTEM = `${LEGEND} For a choice question answer with exactly one of its choices and probability 0. For a predicate answer with the probability from 0 to 1 that the statement is true and an empty choice.`
+const SYSTEM = `${LEGEND} ${GUIDANCE} For a choice question answer with exactly one of its choices and probability 0. For a predicate answer with the probability from 0 to 1 that the statement is true and an empty choice.`
 
 const SCHEMA = {
   type: 'object',
@@ -110,6 +110,8 @@ export interface RemoteOptions {
   fetch?: Fetch
   /** The list price with the day it was read. Without one the built-in price stands, and is refused once it is over thirty days old. */
   price?: Price | null
+  /** False leaves the owner's words out of the request (OpenAI Decisions only). Default: they are sent. */
+  guided?: boolean
 }
 
 /** The Haiku adapter. The key stays in this closure and goes only into the request header. */

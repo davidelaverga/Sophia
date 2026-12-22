@@ -13,7 +13,7 @@ import { playCase } from './play.ts'
 import type { CaseOutcome, Context } from './play.ts'
 import { Secrets, safeMessage } from './secrets.ts'
 
-/** A call is given up after this long; the product's own deadline (400 ms) is applied to the measured time. */
+/** A call is given up after this long; the product's own deadline, or the run's, is applied to the measured time. */
 export const CALL_TIMEOUT_MS = 20_000
 /** A paid adapter stops after this many replies whose usage could not be read: its cost would be a guess. */
 export const MAX_UNKNOWN_USAGE = 3
@@ -62,6 +62,11 @@ export interface RunOptions {
   secrets?: Secrets
   hasKey?: (env: string) => boolean
   now?: () => number
+  /**
+   * How late an answer may be and still stand. Default: the product's 400 ms. A run far from where the product would
+   * call from may allow more, to read what a model answers; its latency is still held to 400 ms by the bar.
+   */
+  deadlineMs?: number
   /** The day prices are checked against, in ms. Defaults to the clock. */
   today?: number
 }
@@ -82,6 +87,7 @@ interface Session {
   run: AdapterRun
   unknownUsage: number
   errorsInARow: number
+  deadlineMs: number
 }
 
 async function answerOf(s: Session, questions: readonly Question[], context: Context) {
@@ -101,7 +107,7 @@ function whyNot(
   questions: readonly Question[],
   decision: Decision | null,
   elapsed: number,
-  timed: boolean,
+  deadlineMs: number | null,
 ): FallbackReason | null {
   if (decision === null) return 'error'
   try {
@@ -110,7 +116,7 @@ function whyNot(
   } catch {
     return 'invalid-answer'
   }
-  return timed && elapsed > DEADLINE_MS ? 'timeout' : null
+  return deadlineMs !== null && elapsed > deadlineMs ? 'timeout' : null
 }
 
 /** Counts a call against the ceiling (the worst case when its usage is unknown) and returns reserved and billed. */
@@ -151,7 +157,7 @@ async function askOnce(s: Session, c: Case, questions: readonly Question[], cont
   s.run.reservedUsd += cost.reservedUsd
   s.run.billedUsd += cost.billedUsd
   watch(s, asked.failed, asked.usage)
-  const reason = whyNot(questions, asked.decision, asked.elapsed, s.adapter.timed)
+  const reason = whyNot(questions, asked.decision, asked.elapsed, s.adapter.timed ? s.deadlineMs : null)
   const stands =
     reason === null && asked.decision !== null
       ? asked.decision
@@ -195,6 +201,7 @@ async function runAdapter(adapter: BenchAdapter, cases: readonly Case[], meter: 
     run,
     unknownUsage: 0,
     errorsInARow: 0,
+    deadlineMs: options.deadlineMs ?? DEADLINE_MS,
   }
   for (const c of cases) {
     if (adapter.covers && !adapter.covers.includes(c.use)) continue

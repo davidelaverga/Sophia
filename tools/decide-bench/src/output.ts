@@ -1,6 +1,7 @@
 // The benchmark's two outputs: a table a person reads and the same numbers with the per-request log as JSON. Neither
 // holds a context, a prompt or a key; the caller writes them through `writeClean`. The output carries no date and no
 // machine name, so two runs of the free adapters give the same bytes.
+import { DEADLINE_MS } from '../../../apps/studio/src/next/decide/port.ts'
 import { CONSTANT_BASELINE, HAND_RULE } from './adapter.ts'
 import { USES } from './cases.ts'
 import type { Case, Use } from './cases.ts'
@@ -74,9 +75,9 @@ function labelLines(cases: readonly Case[]): string[] {
   ]
 }
 
-const EXPLAINED = [
+const explained = (deadlineMs: number): string[] => [
   'One request per case, so a latency and a cost are those of one decision. Each rate shows its 95% interval and its count.',
-  'Wrong action: for the order, the item labelled first is not among the visible four; for the follow-up, an offer the label does not want. Withheld: an offer the label wants that was not made. Fallback: the baseline answered instead (an error, an answer outside what was offered, or more than 400 ms).',
+  `Wrong action: for the order, the item labelled first is not among the visible four; for the follow-up, an offer the label does not want. Withheld: an offer the label wants that was not made. Fallback: the baseline answered instead (an error, an answer outside what was offered, or more than ${String(deadlineMs)} ms).${deadlineMs > DEADLINE_MS ? ` This run let an answer take longer than the product's ${String(DEADLINE_MS)} ms, to read what the model answers; the bar still holds its 95th percentile to ${String(DEADLINE_MS)} ms.` : ''}`,
   `The bar (acceptance 07 §3) is read on the held-out cases only, against the rules for the order and against the plain hand rule for the two questions that have no rule; both sides of the follow-up error must be no worse. Under ${String(MIN_CASES_FOR_BAR)} cases it reads "too few cases".`,
   'Only the order has a rule today (04 §4). The weight and the follow-up have none: their "rules" rows are a constant, shown for scale, and the plain hand rule is a proposal for the owner to confirm or replace.',
 ]
@@ -119,14 +120,14 @@ function notes(reports: readonly AdapterReport[]): string[] {
 }
 
 /** The table, as Markdown. */
-export function toMarkdown(runs: readonly AdapterRun[], cases: readonly Case[]): string {
+export function toMarkdown(runs: readonly AdapterRun[], cases: readonly Case[], deadlineMs = DEADLINE_MS): string {
   const reports = runs.map(report)
   const lines = [
     '# Decision benchmark',
     '',
     ...labelLines(cases),
     '',
-    ...EXPLAINED.flatMap((line) => [line, '']),
+    ...explained(deadlineMs).flatMap((line) => [line, '']),
     '| Adapter | Use | Set | Cases | Accuracy | Wrong action | Withheld | Fallback | Median | 95th | Cost per 1,000 | Bar |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|',
   ]

@@ -3,6 +3,7 @@
 // the label (acceptance 07 §3). The label is never part of a question or its context. The prompts and the offer
 // threshold below are fixed before any held-out case is run.
 import type { Candidate } from '../../../apps/studio/src/next/home/candidates.ts'
+import { placeQuestion } from '../../../apps/studio/src/next/decide/ask-order.ts'
 import type { Answer, DecideInput, Question } from '../../../apps/studio/src/next/decide/port.ts'
 import {
   applyRanking,
@@ -10,6 +11,8 @@ import {
   orderCandidates,
   VISIBLE_BESIDE_LEAD,
 } from '../../../apps/studio/src/next/decide/rules.ts'
+import { contextFor } from '../../../apps/studio/src/next/decide/signals.ts'
+import type { Visit } from '../../../apps/studio/src/next/decide/signals.ts'
 import type { Case, FollowupCase, OrderCase, Signals, Use, WeightCase } from './cases.ts'
 import { WEIGHTS } from './cases.ts'
 
@@ -18,10 +21,10 @@ export const NOW = Date.parse('2026-12-01T09:00:00.000Z')
 /** A follow-up is offered at this probability or above. */
 export const OFFER_THRESHOLD = 0.5
 
-const PLACES = ['first', 'second', 'third', 'fourth'] as const
+/** The visit every order case is asked under: a case holds its items only, and the labeller was told nothing else. */
+export const VISIT: Visit = { device: 'desk', place: 'home', hour: 9, inCall: false, quota: 'unknown' }
 
 export const PROMPTS = {
-  order: (place: number) => `Which of these should this person see ${PLACES[place - 1] ?? 'next'} beside the lead?`,
   weight: 'Show this new version as a sentence card or a media card?',
   followup: 'Offering to send the approved version to Build now is wanted.',
 } as const
@@ -67,16 +70,10 @@ export function toCandidate(s: Signals): Candidate {
       waitingSince: at(s.waitingMin, -1),
       blocksOthers: s.blocksOthers,
       mine: s.mine,
+      live: s.kind === 'room-live',
     },
     source: 'simulated',
   }
-}
-
-/** One candidate's signals as a label of at most 40 characters: minutes to expiry, minutes waiting, three facts. */
-export function signalWords(s: Signals): string {
-  const expires = s.expiresInMin === null ? '-' : String(s.expiresInMin)
-  const waiting = s.waitingMin === null ? '-' : String(s.waitingMin)
-  return `e=${expires},w=${waiting},b=${s.blocksOthers ? '1' : '0'},m=${s.mine ? '1' : '0'},a=${String(s.activity)}`
 }
 
 /**
@@ -106,25 +103,18 @@ export function movable(c: OrderCase): { ids: string[]; places: number } {
 }
 
 async function playOrder(c: OrderCase, ask: Ask): Promise<CaseOutcome> {
-  const byId = new Map(c.input.candidates.map((s) => [s.id, s]))
   const { ids, places } = movable(c)
-  const context: Record<string, string | number> = { use: 'order' }
-  for (const id of ids) {
-    const s = byId.get(id)
-    if (s) context[id] = signalWords(s)
-  }
-  // One choice per free visible place, all in one request, each among every movable item (offered in the rules
-  // order). A pick named twice counts once, as `applyRanking` reads it.
+  // Home's own question (`askOrder`): the same words, the same signals, items offered by position ("c0" is the first in
+  // the rules order) and never by id. One choice per free visible place, all in one request. A pick named twice counts
+  // once, as `applyRanking` reads it. A case's count of events in the project is not sent: Home does not know it.
+  const offered = rulesOrder(c).filter((x) => ids.includes(x.id))
+  const byChoice = new Map(offered.map((x, i) => [`c${String(i)}`, x.id]))
+  const context = { use: 'order', ...contextFor(VISIT, offered, NOW) }
   const questions: Question[] = []
   for (let place = 1; place <= places && ids.length > 1; place += 1)
-    questions.push({
-      type: 'choice',
-      id: `${c.id}/place${String(place)}`,
-      prompt: PROMPTS.order(place),
-      choices: ids,
-    })
+    questions.push({ ...placeQuestion(place, [...byChoice.keys()]), id: `${c.id}/place${String(place)}` })
   const answers = questions.length === 0 ? [] : await ask(questions, context)
-  const picks = answers.flatMap((a) => (a.type === 'choice' && ids.includes(a.choice) ? [a.choice] : []))
+  const picks = answers.flatMap((a) => (a.type === 'choice' ? [byChoice.get(a.choice) ?? ''] : [])).filter(Boolean)
   const visible = besideLead(c, picks)
   const wanted = c.label.value
   const first = wanted[0]

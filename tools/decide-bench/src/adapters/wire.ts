@@ -8,14 +8,27 @@ import { isRecord } from '../shape.ts'
 export const LEGEND = [
   'You help order and shape the cards on one person\u2019s Home in a team workspace.',
   'You are given structured signals only, never message text.',
-  'Use "order": each entry is a waiting item, keyed by its id (the id starts with its kind; the rest of the id means nothing). Its value reads',
-  'e = minutes until it expires (- for none, negative when already past), w = minutes it has waited,',
-  'b = 1 when it blocks other people, m = 1 when it is this person\u2019s own, a = events in its project in the last day.',
-  'The questions ask for the first, second, third and fourth item to show; name a different item for each.',
+  'Use "order": the lead card is already chosen. The entries c0, c1 and so on are the items waiting behind it. For each,',
+  'kind is what it is (guest: someone waiting to be let into a meeting; decision: a decision to take; permission: a permission asked for;',
+  'version-ready: a finished result to look at; approval-wanted: a version waiting for approval; mention: named in a message;',
+  'reply: an answer from Sophia; build-stage: a Build moved on; room-live: a meeting is on now), waitMin is minutes it has waited,',
+  'expiresMin is minutes until it expires (null for none, negative when already past), blocks is whether it holds other people up,',
+  'mine is whether it is this person\u2019s own, role is their role in the project and live whether its meeting is on now.',
+  'The questions ask which item goes in each place beside the lead, first to last; name a different item for each.',
   'Use "weight": a new design version is ready. hasPreview, changedElements, firstVersion, beside (other cards',
   'on screen) and phone describe it. A media card shows the preview large; a sentence card stays small.',
   'Use "followup": a version was just approved. latest (it is the newest version), openPins (unresolved comments),',
   'buildRunning, mine (this person approved it), minutesSince (the approval) and quotaLeft (percent, or null) describe it.',
+].join(' ')
+
+/**
+ * The owner's order in his own words (19 December 2026), and nothing read off his labels: the labels are what a run is
+ * held against. An adapter with it and one without are both run, so the report shows what the words are worth.
+ */
+export const GUIDANCE = [
+  'What this team prefers for "order": a meeting that is waiting comes first, then whatever needs a decision,',
+  'then approving a permission that was asked for, then showing the result of work.',
+  'This is a preference, not a rule: how long something has waited, when it expires and whom it holds up can outweigh it.',
 ].join(' ')
 
 /** The longest request text an adapter sends. With the legend it bounds the input tokens of one call. */

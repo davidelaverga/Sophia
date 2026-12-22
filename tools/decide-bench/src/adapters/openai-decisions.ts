@@ -1,19 +1,17 @@
 // OpenAI's Decisions API behind the decide port: POST /v1/decisions, model gpt-6-luna, questions of type predicate and
-// choice, answers read back by name where the reply names them and by position otherwise. Written from the public API
-// reference (developers.openai.com, Decisions, "create") as read on 2026-12-19; NOT yet run against the live service.
-// UNVERIFIED, each to be checked on the first real call: (1) a choice is sent as `{ value }` and its answer's `choice` is
-// that value; (2) usage is reported as `usage.input_tokens` and `usage.output_tokens` (if it is not, the usage reads as
-// unknown, every call is counted at its worst case and the harness stops this adapter after three); (3) `confidence` is
-// on a 0 to 1 scale (if it is not, the call fails with a message that says so, rather than every answer silently
-// falling back); (4) the API has no output limit to send, so the spend ceiling holds to "ceiling plus one call". No list
-// price is built in: the reference states none, so the harness refuses to run this adapter until one is given. It
-// guarantees a decision built only from the reply's validated fields, or it throws.
+// choice, answers read back by name where the reply names them and by position otherwise. Written from the public guide
+// and reference (developers.openai.com, Decisions), read again on 2026-12-22; NOT yet run against the live service. The
+// guide's own example shows what this relies on: a choice sent as `{ value }` and answered by that value, `confidence`
+// and `probabilities` between 0 and 1, `usage.input_tokens` and `usage.output_tokens`. If the service differs, the call
+// fails or its usage reads as unknown and the harness stops this adapter after a few calls. The API has no output limit
+// to send, but the guide charges input only ($0.10 per million tokens on 2026-12-20). No list price is built in: the
+// day's price is given on the command line, as for every paid adapter. It guarantees a decision built only from the reply's validated fields, or it throws.
 import type { Answer, Decision, DecideInput, Question } from '../../../../apps/studio/src/next/decide/port.ts'
 import type { BenchAdapter, Usage } from '../adapter.ts'
 import { isRecord, list, record } from '../shape.ts'
 import { ModelStoppedError, UnsupportedByAdapterError } from './haiku.ts'
 import type { RemoteOptions } from './haiku.ts'
-import { LEGEND, MAX_REQUEST_CHARS, postJson, signalsText, tokenCount } from './wire.ts'
+import { GUIDANCE, LEGEND, MAX_REQUEST_CHARS, postJson, signalsText, tokenCount } from './wire.ts'
 
 export const DECISIONS_MODEL = 'gpt-6-luna'
 export const OPENAI_KEY_ENV = 'OPENAI_API_KEY'
@@ -73,19 +71,21 @@ function answerOf(q: Question, raw: unknown): { answer: Answer | null; confidenc
 /** The Decisions adapter. The key stays in this closure and goes only into the request header. */
 export function openaiDecisions(key: string, options: RemoteOptions = {}): BenchAdapter {
   const send = options.fetch ?? fetch
+  const name = options.guided === false ? 'openai-decisions-unguided' : 'openai-decisions'
+  const words = options.guided === false ? LEGEND : `${LEGEND} ${GUIDANCE}`
   return {
-    name: 'openai-decisions',
+    name,
     timed: true,
     paid: {
       keyEnv: OPENAI_KEY_ENV,
       price: options.price ?? null,
-      worstCase: { inputTokens: LEGEND.length + MAX_REQUEST_CHARS + 2000, outputTokens: BUDGETED_OUTPUT_TOKENS },
+      worstCase: { inputTokens: words.length + MAX_REQUEST_CHARS + 2000, outputTokens: BUDGETED_OUTPUT_TOKENS },
       outputCapped: false,
     },
     async ask(input: DecideInput) {
       const body = {
         model: DECISIONS_MODEL,
-        input: `${LEGEND}\nSignals: ${signalsText(input.context)}`,
+        input: `${words}\nSignals: ${signalsText(input.context)}`,
         questions: input.questions.map(asked),
       }
       const reply = record(await postJson(send, URL, { authorization: `Bearer ${key}` }, body, input.signal), 'reply')
@@ -101,7 +101,7 @@ export function openaiDecisions(key: string, options: RemoteOptions = {}): Bench
       const decision: Decision = {
         answers,
         confidence,
-        adapter: 'openai-decisions',
+        adapter: name,
         elapsedMs: 0,
         inputTokens: usage?.inputTokens ?? null,
       }

@@ -244,6 +244,11 @@ test('a failed, invalid or late answer falls back to the baseline and is counted
   assert.ok(late?.calls.every((c) => !c.fellBack && c.elapsedMs === 250))
   const [later] = await runBench([slow.adapter], some, { now: () => (clock += 500) })
   assert.ok(later?.calls.every((c) => c.fellBack && c.reason === 'timeout'))
+  // A run from far away may let an answer take longer; the report says so, and the bar does not move.
+  const [far] = await runBench([slow.adapter], some, { now: () => (clock += 500), deadlineMs: 2000 })
+  assert.ok(far?.calls.every((c) => !c.fellBack && c.elapsedMs === 500))
+  assert.match(toMarkdown([far!], some, 2000), /longer than the product's 400 ms.*bar still holds/)
+  assert.doesNotMatch(toMarkdown([far!], some), /longer than the product's/)
 })
 
 test('stated confidence is recorded per question and reported for right and wrong cases, never used', async () => {

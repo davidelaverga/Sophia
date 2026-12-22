@@ -4,6 +4,7 @@
 // written.
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { DEADLINE_MS } from '../../../apps/studio/src/next/decide/port.ts'
 import { handRule, rules } from './adapter.ts'
 import type { BenchAdapter, Price } from './adapter.ts'
 import { HAIKU_KEY_ENV, haiku } from './adapters/haiku.ts'
@@ -12,15 +13,16 @@ import { PaidRunRefused } from './budget.ts'
 import { loadCases } from './cases.ts'
 import { toJson, toMarkdown } from './output.ts'
 import { parsePrice } from './prices.ts'
-import { runBench } from './run.ts'
+import { CALL_TIMEOUT_MS, runBench } from './run.ts'
 import { Secrets, safeMessage, writeClean } from './secrets.ts'
 
 const HERE = import.meta.dirname
-const NAMES = ['rules', 'hand-rule', 'haiku', 'openai'] as const
+const NAMES = ['rules', 'hand-rule', 'haiku', 'openai', 'openai-unguided'] as const
 
 const USAGE = `Usage: node tools/decide-bench/src/cli.ts [options]
-  --adapters LIST                 of rules,hand-rule,haiku,openai, in order (default: rules,hand-rule)
+  --adapters LIST                 of ${NAMES.join(',')}, in order (default: rules,hand-rule)
   --ceiling-usd N                 the most this run may spend; required for haiku and openai
+  --deadline-ms N                 how late an answer may be and still count (default 400, the product's); 400 to 20000
   --price NAME=IN:OUT             the day's list price in US dollars per million tokens, for haiku and for openai
   --price-date YYYY-MM-DD         the day those prices were read, within the last 30 days (required with --price)
   --cases DIR                     default: tools/decide-bench/cases
@@ -43,14 +45,15 @@ function prices(given: readonly string[], asOf: string | undefined): Map<string,
 function build(name: string, given: Map<string, Price>, secrets: Secrets): BenchAdapter {
   if (name === 'rules') return rules
   if (name === 'hand-rule') return handRule
-  if (name !== 'haiku' && name !== 'openai')
+  const openai = name === 'openai' || name === 'openai-unguided'
+  if (name !== 'haiku' && !openai)
     throw new UsageError(`unknown adapter "${name.slice(0, 20)}"; known: ${NAMES.join(', ')}`)
   const env = name === 'haiku' ? HAIKU_KEY_ENV : OPENAI_KEY_ENV
   const key = process.env[env] ?? ''
   secrets.add(key)
-  const price = given.get(name)
+  const price = given.get(openai ? 'openai' : name)
   if (name === 'haiku') return haiku(key, price === undefined ? {} : { price })
-  return openaiDecisions(key, price === undefined ? {} : { price })
+  return openaiDecisions(key, { guided: name === 'openai', ...(price === undefined ? {} : { price }) })
 }
 
 async function main(secrets: Secrets): Promise<void> {
@@ -58,6 +61,7 @@ async function main(secrets: Secrets): Promise<void> {
     options: {
       adapters: { type: 'string', default: 'rules,hand-rule' },
       'ceiling-usd': { type: 'string' },
+      'deadline-ms': { type: 'string', default: String(DEADLINE_MS) },
       price: { type: 'string', multiple: true, default: [] },
       'price-date': { type: 'string' },
       cases: { type: 'string', default: join(HERE, '..', 'cases') },
@@ -72,13 +76,17 @@ async function main(secrets: Secrets): Promise<void> {
   const given = prices(values.price, values['price-date'])
   const adapters = values.adapters.split(',').map((name) => build(name.trim(), given, secrets))
   const ceiling = values['ceiling-usd'] === undefined ? null : Number(values['ceiling-usd'])
+  const deadlineMs = Number(values['deadline-ms'])
+  if (!(deadlineMs >= DEADLINE_MS && deadlineMs <= CALL_TIMEOUT_MS))
+    throw new UsageError(`--deadline-ms is between ${String(DEADLINE_MS)} and ${String(CALL_TIMEOUT_MS)}`)
   const cases = loadCases(values.cases)
   const runs = await runBench(adapters, cases, {
     ceilingUsd: ceiling,
+    deadlineMs,
     secrets,
     hasKey: (env) => (process.env[env] ?? '') !== '',
   })
-  writeClean(join(values.out, 'results.md'), toMarkdown(runs, cases), secrets)
+  writeClean(join(values.out, 'results.md'), toMarkdown(runs, cases, deadlineMs), secrets)
   writeClean(join(values.out, 'results.json'), toJson(runs, cases), secrets)
   for (const run of runs) {
     const done = `${String(run.outcomes.length)} cases`
