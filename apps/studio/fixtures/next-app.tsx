@@ -385,6 +385,13 @@ const [{ serveStudio }, { serveBuild }, { startResearch }, { startMap }, { start
   import('./next-map.ts'),
   import('./next-personal.ts'),
 ])
+// The app's root wears the pilot's look before anything is drawn (app/App.tsx); this page starts below it.
+const [{ wearRoomLook }] = await Promise.all([
+  import('../src/next/room-look/wear.ts'),
+  import('../src/next/theme/violet.css'),
+  import('../src/next/room-look/room-look.css'),
+])
+wearRoomLook()
 await import('./app.tsx')
 if (demo) startTour()
 const serveResearch = startResearch(fx)

@@ -17,6 +17,10 @@
   width: 100%;
   height: 100%;
 }
+/* What is written on a piece is never seen before the piece. */
+:is(.vt, .ws-stage) > .map-model[data-coming] ~ * {
+  opacity: 0;
+}
 .vh-under[data-on] {
   cursor: pointer;
 }

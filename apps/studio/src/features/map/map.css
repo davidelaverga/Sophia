@@ -127,6 +127,10 @@
 .lands {
   transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
 }
+/* What is written on a piece is never seen before the piece. */
+.map-model[data-coming] ~ .lands {
+  opacity: 0;
+}
 .lands[inert] {
   opacity: 0;
 }

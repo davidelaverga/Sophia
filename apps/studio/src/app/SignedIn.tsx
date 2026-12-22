@@ -2,7 +2,18 @@
 // them together. Its own chunk: a sign-in page never downloads it; App loads it once a session is there.
 import { withoutResources } from '../api/needs.ts'
 import { useQueryClient } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { callEnded, NOTICE } from '../features/personal/notice-view.ts'
 import { Places, type Opening } from '../features/personal/Places.tsx'
 import type { InCall } from '../features/personal/PlacesBar.tsx'
@@ -43,18 +54,45 @@ const RoomLook =
     ? lazy(() => import('../next/room-look/RoomLook.tsx').catch(() => ({ default: () => null })))
     : null
 // The room behind every section (docs/plans/project-map.md, features/map/world): one drawing for the whole signed-in app,
-// only where the build turns the map on. One that can't be fetched is no room: each section keeps its own ground.
-const World =
+// only where the build turns the map on. One that can't be fetched is no room: that is said, and each section keeps its
+// own ground.
+const fetchWorld =
   import.meta.env.VITE_SOPHIA_NEXT === '1' && import.meta.env.VITE_SOPHIA_MAP === '1'
-    ? lazy(() => import('../features/map/world/World.tsx').catch(() => ({ default: () => null })))
+    ? async (): Promise<ComponentType | null> => {
+        try {
+          return (await import('../features/map/world/World.tsx')).default
+        } catch {
+          const world = await import('../features/map/world/world.ts').catch(() => null)
+          world?.setWorld('none')
+          return null
+        }
+      }
     : null
+
+/** Drawn as soon as it is here. Not a Suspense: React holds what one reveals for 300 ms, and the words wait for this. */
+function Room() {
+  const [World, setWorld] = useState<ComponentType | null>(null)
+  useEffect(() => {
+    let on = true
+    void fetchWorld?.().then((found) => {
+      if (on && found) setWorld(() => found)
+    })
+    return () => {
+      on = false
+    }
+  }, [])
+  return World && <World />
+}
+
 // Its own key: without one this boundary would take the place of the pilot Home's, and while the look's chunk loads
 // React would keep that Home hidden, alive, and show it again on Back with the words it held before they were carried.
 const roomLook = RoomLook && NEXT && (
-  <Suspense key="room-look" fallback={null}>
-    <RoomLook />
-    {World && <World />}
-  </Suspense>
+  <Fragment key="room-look">
+    <Suspense fallback={null}>
+      <RoomLook />
+    </Suspense>
+    {fetchWorld && <Room />}
+  </Fragment>
 )
 
 /** Whether the pilot's Home is the home on screen: built in, chosen by this person (app/next.ts), and the place is home. */
