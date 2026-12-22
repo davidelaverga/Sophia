@@ -492,6 +492,13 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   text-wrap: pretty;
   -webkit-line-clamp: 4;
 }
+/* What is asked in Tasks is as near as its piece, and said as large. */
+@media (min-width: 721px) {
+  .map[data-order='work']:not([data-at='piece']) .piece[data-face='side'][data-called] .piece-title {
+    font-size: clamp(18px, calc(var(--k, 1) * 18.5px), 25px);
+    -webkit-line-clamp: 3;
+  }
+}
 .piece:is([data-face='side'], [data-face='under'])[data-called] .piece-note {
   display: block;
   margin-top: 4px;

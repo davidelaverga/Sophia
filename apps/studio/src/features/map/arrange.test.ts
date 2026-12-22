@@ -635,3 +635,82 @@ describe('a project with a few goals, seen from nearer', () => {
     assert.equal(aimAt({ ...rest, found }, chart, view).k, aimAt({ ...rest, found: null }, chart, view).k)
   })
 })
+
+describe('Tasks, few or many', () => {
+  /** So many that wait on the person, under way, planned and done. */
+  const mix = ([yours, moving, planned, finished]: readonly [number, number, number, number]) =>
+    island(
+      'a',
+      (
+        [
+          ['yours', yours],
+          ['moving', moving],
+          ['planned', planned],
+          ['done', finished],
+        ] as const
+      ).flatMap(([standing, n]) => Array.from({ length: n }, (_, i) => task(`${standing}${String(i)}`, standing))),
+    )
+  /** What is said beside each piece at the most (map.css): two lines and who has it, or three of what is asked. */
+  const drawn = (counts: readonly [number, number, number, number]) => {
+    const chart = arranged('work', [mix(counts)], asked())
+    const view: View = { ...DESK, ...(chart.look && { pose: chart.look.pose }) }
+    const c = aimAt({ land: null, spot: null, with: [], found: null }, chart, view)
+    const spots = chart.lands.flatMap((l) => l.spots.filter((s) => !s.piled))
+    const words = spots.map((s) => {
+      const { x, y } = onStage(c, view, { x: s.x + s.w / 2, y: s.y })
+      const asks = s.piece.kind === 'task' && s.piece.standing === 'yours'
+      const half = (asks ? 3 * Math.min(25, Math.max(18, c.k * 18.5)) * 1.26 + 22 : 2 * 18.2 + 18) / 2
+      return { left: x, top: y - half, right: x + (s.named ?? 0) * c.k, bottom: y + half }
+    })
+    const names = chart.lands.map(({ name }) => {
+      const { x, y } = onStage(c, view, name)
+      return { left: x, top: y, right: x + 110, bottom: y + 23 }
+    })
+    const pieces = chart.lands.flatMap((l) => l.spots.map((s) => onStageAll(c, view, [boxOfSpot(s)])))
+    return { chart, c, view, words, names, pieces }
+  }
+  const MIXES = [
+    [1, 0, 0, 0],
+    [1, 2, 3, 1],
+    [2, 1, 1, 0],
+    [4, 3, 6, 9],
+    [0, 3, 3, 3],
+    [1, 8, 16, 30],
+    [7, 12, 18, 40],
+  ] as const
+
+  it('keeps what is said clear of every other word', () => {
+    for (const counts of MIXES) {
+      const { words, names } = drawn(counts)
+      const all = [...words, ...names]
+      const over = all.flatMap((a, i) => all.slice(i + 1).filter((b) => meet(a, b)))
+      assert.deepEqual(over, [], counts.join(' '))
+    }
+  })
+
+  it('fills the window when there is little of it, what waits on the person in front', () => {
+    for (const counts of MIXES.slice(0, 5)) {
+      const { chart, c, words, view } = drawn(counts)
+      assert.ok(c.k > 0.9, `${counts.join(' ')}: ${String(c.k)}`)
+      assert.ok(
+        words.every((w) => w.left > 0 && w.right < view.w),
+        counts.join(' '),
+      )
+      const [yours, ...rest] = chart.lands
+      if (counts[0] > 0 && rest.length > 0)
+        assert.ok(
+          rest.every((l) => l.box.bottom < (yours?.box.top ?? 0)),
+          counts.join(' '),
+        )
+    }
+  })
+
+  it('keeps what waits on the person in front when a stack is opened', () => {
+    const at = (open: string | null) => {
+      const { lands } = arranged('work', [mix([1, 2, 3, 6])], asked({ open }))
+      const [yours, ...rest] = lands
+      return rest.every((l) => l.box.bottom < (yours?.box.top ?? 0))
+    }
+    assert.deepEqual([at(null), at('group:complete')], [true, true])
+  })
+})
