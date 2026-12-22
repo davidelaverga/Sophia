@@ -578,3 +578,60 @@ describe('a section with nothing of its own', () => {
       }
   })
 })
+
+describe('a project with one goal', () => {
+  const one = [
+    island('a', [task('a1', 'done'), task('a2', 'moving'), task('a3', 'yours'), task('a4', 'planned')]),
+  ] as const
+  const drawnOn = (order: Order, islands: readonly Island[], n: number, narrow = false) => {
+    const chart = arranged(order, islands, asked({ narrow }))
+    const view = { ...(narrow ? HAND : DESK), ...(chart.look && { pose: chart.look.pose }) }
+    const c = aimAt({ land: null, spot: null, with: [], found: null }, chart, view)
+    const spots = chart.lands.slice(0, n).flatMap((l) => l.spots.map(boxOfSpot))
+    return onStageAll(c, view, spots)
+  }
+
+  it('stands under the section’s name on a phone, whole and in the middle', () => {
+    for (const order of ['map', 'goals'] as const) {
+      const all = drawnOn(order, one, 1, true)
+      assert.ok(Math.abs(all.left + all.right - HAND.w) < 4, `${order}: ${String(all.left)} to ${String(all.right)}`)
+      assert.ok(all.left >= HAND.clear.left - 1 && all.top >= HAND.clear.top - 1, `${order}: from ${String(all.top)}`)
+    }
+  })
+
+  it('is seen from nearer than one with many, and in the middle of the window', () => {
+    const many = ['a', 'b', 'c', 'd', 'e'].map((id) => island(id, [task(`${id}1`, 'done'), task(`${id}2`, 'moving')]))
+    for (const order of ['map', 'goals'] as const) {
+      const all = drawnOn(order, one, 1)
+      assert.ok(Math.abs(all.left + all.right - DESK.w) < 4, `${order}: ${String(all.left)} to ${String(all.right)}`)
+      const few = drawnOn(order, many, 1)
+      assert.ok(all.right - all.left > (few.right - few.left) * 1.3, order)
+    }
+  })
+})
+
+describe('a project with a few goals, seen from nearer', () => {
+  const goals = ['a', 'b', 'c'].map((id) =>
+    island(id, [task(`${id}1`, 'done'), task(`${id}2`, 'moving'), task(`${id}3`, 'yours')], [report(`${id}r`, null)]),
+  )
+
+  it('has every word clear of every piece', () => {
+    const { view, said } = WINDOWS[0] ?? { view: DESK, said: 0 }
+    const drawn = [1, 2, 3].flatMap((n) =>
+      (['map', 'goals'] as const).map((order) => onScreen(arranged(order, goals.slice(0, n), asked()), view, said)),
+    )
+    for (const { names, pieces } of drawn) {
+      const over = names.flatMap((a, i) => [...pieces, ...names.slice(i + 1)].filter((b) => meet(a, b)))
+      assert.deepEqual(over, [], `with ${String(names.length)}`)
+      assert.ok(names.every((name) => name.bottom <= view.h))
+    }
+  })
+
+  it('doesn’t step back to find what is all in sight', () => {
+    const chart = arranged('map', goals.slice(0, 1), asked())
+    const view = { ...DESK, ...(chart.look && { pose: chart.look.pose }) }
+    const rest = { land: null, spot: null, with: [] }
+    const found = chart.lands.map((l) => l.box)
+    assert.equal(aimAt({ ...rest, found }, chart, view).k, aimAt({ ...rest, found: null }, chart, view).k)
+  })
+})

@@ -45,12 +45,15 @@ const leastFound = 0.3
 
 export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
   // What the words find stands up out of the model, so it is seen from the corner.
-  if (seen.found && seen.found.length > 0)
+  if (seen.found && seen.found.length > 0) {
+    // With one goal it is all in sight already: nobody has to step back to find it.
+    if (chart.lands.length === 1 && chart.look) return onBoard(chart.lands, chart.look, view)
     return fit(
       seen.found.map((b) => grown(b, 60)),
       view,
       { least: leastFound, most: ALOFT },
     )
+  }
   // A section with nothing of its own is seen where its first piece will stand.
   if (chart.lands.length === 0) return fit([grown(chart.box, 30)], view, { most: WHOLE })
   if (chart.look?.holds) return onSection(seen, chart.lands, chart.look, view)
@@ -77,16 +80,33 @@ function underOneAnother(boxes: readonly Box[], least: number, view: View): read
   return seen.at(-1) ?? boxes.slice(0, 1)
 }
 
+/**
+ * With one goal, what stands on it is in the middle of the window, and not the floor it keeps for more. Where each piece has
+ * its name at its side, they are read as they lie.
+ */
+function amid(c: Camera, lands: readonly Land[], view: View): Camera {
+  const [only, ...rest] = lands
+  if (!only || only.spots.length === 0 || rest.length > 0 || only.spots.some((s) => s.named !== undefined)) return c
+  const all = onStageAll(
+    c,
+    view,
+    only.spots.map((s) => boxAround([s])),
+  )
+  const [y, middle] = [(all.top + all.bottom) / 2, (view.clear.left + view.w - view.clear.right) / 2]
+  return carry(c, view, { x: (all.left + all.right) / 2, y }, { x: middle, y })
+}
+
 /** A section's own look at its lands: whole where they can be read, else, as on a phone, from the first of it on. */
 function onBoard(lands: readonly Land[], { most, least, pose }: Look, view: View): Camera {
   const every = lands.map((l) => withTops(l, 1 / Math.tan(pose.up)))
   const boxes = view.w < PHONE ? underOneAnother(every, least, view) : every
   const whole = fit(boxes, view, { most })
   const held = view.w < PHONE
-  if ((whole.k >= least && !held) || boxes.length === 0) return whole
+  if ((whole.k >= least && !held) || boxes.length === 0) return amid(whole, lands, view)
   const c = fit(boxes, view, { most: held ? most : least, least })
   const all = onStageAll(c, view, boxes)
-  return carry(c, view, { x: all.left, y: all.top }, { x: Math.max(all.left, view.clear.left), y: view.clear.top })
+  const from = { x: Math.max(all.left, view.clear.left), y: view.clear.top }
+  return amid(carry(c, view, { x: all.left, y: all.top }, from), lands, view)
 }
 
 /** One goal: all of it, or as much as can be read, from its name down. */

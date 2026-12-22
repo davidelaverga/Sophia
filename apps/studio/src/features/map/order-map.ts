@@ -17,7 +17,9 @@ import {
   LEAF_IN_HAND,
   lookFrom,
   namedAt,
+  nearFor,
   rows,
+  saidBy,
   wideOf,
   type Asked,
   type Named,
@@ -30,7 +32,7 @@ const PAGE = { w: 82, h: 100, gap: 18, rows: 4 }
 /** Between its work and what came of it. */
 const BY = 40
 /** What the least of them takes. */
-const LEAST = 330
+const LEAST = 250
 
 /** A desk's map and a phone's: the room for a name before its goal, and between one goal and the next, for her light. */
 interface Ways {
@@ -234,14 +236,20 @@ export function mapOf(all: readonly Island[], { open, narrow }: Pick<Asked, 'ope
     deep[row] = Math.max(deep[row] ?? 0, kept(island, ways))
   })
   const topOf = (row: number) => deep.slice(0, row).reduce((sum, h) => sum + h + name + street.y, 0)
+  const stands = { ...ways, name: narrow ? name : saidBy(all.length, name) }
   const lands = all.map((island, i) => {
     const { col, row } = cellOf[i] ?? { col: 0, row: 0 }
-    return goalOn(island, { x: col * (wide + street.x), y: topOf(row) + (col % 2) * shift }, ways)
+    return goalOn(island, { x: col * (wide + street.x), y: topOf(row) + (col % 2) * shift }, stands)
   })
   const is = lands.find((l) => l.island.id === open)
   const chart = done(
     { lands: is ? openIn(lands, is, narrow) : lands },
-    { pose: narrow ? from(-4, 48) : from(-13, 41), most: 0.94, least: narrow ? 0.34 : 0.42, nears: true },
+    {
+      pose: narrow ? from(-4, 48) : from(-13, 41),
+      most: narrow ? 0.94 : nearFor(all.length, 0.94),
+      least: narrow ? 0.34 : 0.42,
+      nears: true,
+    },
   )
   return { ...chart, inside: inside(narrow) }
 }

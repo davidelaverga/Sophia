@@ -168,7 +168,7 @@ const STYLE = `
 .tour button[data-main]:hover:not(:disabled) { background: #7d6be0; }
 .tour[data-away] { background: #3a2c12; }
 .tour[data-away] .tour-count, .tour[data-away] .tour-say b { color: #f0c36a; }
-html body .places { top: 58px; } html body .shell[data-view='studio'] { height: calc(100dvh - 58px); min-height: 0; } html body :is(.studio, .room-stage) { height: calc(100dvh - 58px - var(--topbar)); } html body .page.mapped { --map-h: calc(100dvh - 58px); } html body .shell:has(> .page.mapped) { min-height: calc(100dvh - 58px); }
+html body .places { top: 58px; } html body .shell > .lobby { margin-top: 58px; } @media (max-width: 1000px) { html body .shell:has(> main.mapped) > .lobby { margin-top: 0; } } html body .shell[data-view='studio'] { height: calc(100dvh - 58px); min-height: 0; } html body :is(.studio, .room-stage) { height: calc(100dvh - 58px - var(--topbar)); } html body .page.mapped { --map-h: calc(100dvh - 58px); } html body .shell:has(> .page.mapped) { min-height: calc(100dvh - 58px); }
 @media (min-width: 761px) {
   html body .ws[data-section='goals'] .ws-stage { top: 58px; height: calc(100dvh - 58px - var(--topbar)); }
 }

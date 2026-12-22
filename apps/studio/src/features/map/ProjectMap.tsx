@@ -420,14 +420,22 @@ function saidOf({ changes, pointed, now, at }: OnStage, land: Land): Said | null
   return { key, title, says: note, mark: kind === 'task' ? standing : null }
 }
 
+/** What a section with nothing in it says: where what it holds will come from, as its list does. */
+const EMPTY: Readonly<Record<Order, string>> = {
+  map: 'Goals, and what Sophia makes for them, will be drawn here.',
+  updates: 'Goals, and what Sophia makes for them, will be drawn here.',
+  goals: 'No goals yet. They’ll come from your conversations with Sophia in the room.',
+  work: 'No tasks yet. They start from a goal’s plan, and goals come from your conversations with Sophia.',
+  knowledge: 'No reports here yet. Ask Sophia to research something, by voice or in the chat.',
+}
+
 function Lands({ on, listed }: { on: OnStage; listed: boolean }) {
   const { chart, at, now, homes, press, openPiece, setPointed, setOver, changes } = on
   // What is read from afar is left as it is around the piece that is open.
   const here = at.land && !at.land.reads ? at.land.island.id : null
-  if (chart.lands.length === 0)
-    return (
-      <EmptyState className="map-note map-none">Goals, and what Sophia makes for them, will be drawn here.</EmptyState>
-    )
+  // Until the tasks are here nobody can say there are none: the head says they are on their way (map-top.tsx).
+  if (chart.lands.length === 0 && on.order === 'work' && on.tasks.state !== 'here') return null
+  if (chart.lands.length === 0) return <EmptyState className="map-note map-none">{EMPTY[on.order]}</EmptyState>
   return (
     <ul className="lands" inert={listed}>
       {changes.drawn.lands.map((land, i) => (

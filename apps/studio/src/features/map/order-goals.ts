@@ -1,7 +1,7 @@
 // Goals (docs/plans/project-map.md): each goal is its work built up from the room's floor, as tall as it is far, with what
 // came of it beside that and its name before both. What waits on the person comes out of its stack towards them, and what
 // asks for them stands in front. Pure.
-import { from, along, done, type Asked } from './order.ts'
+import { along, done, from, nearFor, saidBy, type Asked } from './order.ts'
 import { type Chart, type Land, type Point, type Spot } from './map-layout.ts'
 import type { Island, MakingPiece, ReportPiece, TaskPiece } from './map-model.ts'
 import { inside, openIn } from './order-map.ts'
@@ -10,6 +10,8 @@ const BLOCK = { w: 172, h: 104 }
 const PAGE = { w: 96, h: 116 }
 const BETWEEN = 26
 const TOWER = { w: BLOCK.w + BETWEEN + PAGE.w, h: PAGE.h }
+/** The least across of one with no reports: its stack, and its name before it. */
+const ALONE = 200
 /** No stack is taller than this, however much its goal holds. */
 const TALLEST = 178
 /** How tall each stands in its goal's stack: what is done or under way is built, what isn't yet is a thin floor over it. */
@@ -74,7 +76,9 @@ const tallest = (island: Island) =>
 function towerOf(island: Island, { x, y }: Point, name: number): Land {
   const { w, h } = TOWER
   const front = y + h
-  const box = { left: x, top: y, right: x + w, bottom: front + name }
+  // Of one with nothing made yet the room for it is not looked at: it stands in the middle of the window.
+  const right = x + (island.results.length > 0 ? w : ALONE)
+  const box = { left: x, top: y, right, bottom: front + name }
   return {
     island,
     form: 'tower',
@@ -118,12 +122,15 @@ export function goalsOf(all: readonly Island[], { open, narrow }: Asked): Chart 
     y += hides(Math.max(...row.map((g) => tallest(g))), up) + clear
     const top = y
     y += TOWER.h + name
-    return row.map((g, c) => towerOf(g, { x: lefts[c] ?? 0, y: top }, name))
+    return row.map((g, c) => towerOf(g, { x: lefts[c] ?? 0, y: top }, narrow ? name : saidBy(asked.length, name)))
   })
   // The one that is open is set out to be read, as the map has it.
   const is = lands.find((l) => l.island.id === open)
   return {
-    ...done({ lands: is ? openIn(lands, is, narrow) : lands }, { pose: from(turn, up), most: 1.12, least }),
+    ...done(
+      { lands: is ? openIn(lands, is, narrow) : lands },
+      { pose: from(turn, up), most: narrow ? 1.12 : nearFor(lands.length, 1.12), least },
+    ),
     inside: inside(narrow),
   }
 }

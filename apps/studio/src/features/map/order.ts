@@ -31,6 +31,15 @@ export const done = (chart: { lands: readonly Land[] }, look: Chart['look']): Ch
   look,
 })
 
+/**
+ * The fewer they are the nearer they are seen: on a desk a project with one goal isn't a small
+ * thing in an empty room.
+ */
+const NEARER = [1.5, 1.5, 1.28, 1.12]
+export const nearFor = (lands: number, most: number) => most * (NEARER[lands] ?? 1)
+/** The floor a name takes: words are as large from near, so seen nearer the one there is takes less of it. */
+export const saidBy = (lands: number, name: number) => (lands === 1 ? name / (NEARER[1] ?? 1) : name)
+
 /** The first places of rows this wide, from a corner. */
 export function rows(n: number, size: { w: number; h: number; gap: number }, cols: number, { x, y }: Point) {
   return Array.from({ length: n }, (_, i) => ({

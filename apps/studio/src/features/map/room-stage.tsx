@@ -17,6 +17,7 @@ import { POSES, TALL } from './world/poses.ts'
 import './map-tokens.css'
 import './home-table.css'
 import './section-stage.css'
+import './door.css'
 
 /** How much of its head a section gives the model: at a desk what is beside its name, on a phone the whole width over it. */
 const PHONE = 760
