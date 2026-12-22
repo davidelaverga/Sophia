@@ -1,6 +1,9 @@
 import { X509Certificate } from 'node:crypto'
 import pg from 'pg'
-import { PRIVATE_FINCH_MEMBERSHIP_SQL } from '../../packages/persistence/src/creative-flow-private-membership.ts'
+import {
+  MANAGED_FINCH_EXTENSION_VIEW_SQL,
+  PRIVATE_FINCH_MEMBERSHIP_SQL,
+} from '../../packages/persistence/src/creative-flow-private-membership.ts'
 
 export const viewerRole = 'sophia_creative_flow_viewer'
 const sessionEndpoint = 'aws-0-us-west-1.pooler.supabase.com'
@@ -51,9 +54,10 @@ const qualifySql = `
  )
  AND NOT EXISTS (
    SELECT FROM pg_class c JOIN app_schema n ON n.oid = c.relnamespace
-   WHERE EXISTS (SELECT FROM aclexplode(c.relacl) acl WHERE acl.grantee IN (0,current_user::regrole::oid))
+   WHERE (EXISTS (SELECT FROM aclexplode(c.relacl) acl WHERE acl.grantee IN (0,current_user::regrole::oid))
       OR EXISTS (SELECT FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) acl
-        WHERE a.attrelid=c.oid AND acl.grantee IN (0,current_user::regrole::oid))
+        WHERE a.attrelid=c.oid AND acl.grantee IN (0,current_user::regrole::oid)))
+      AND NOT ${MANAGED_FINCH_EXTENSION_VIEW_SQL}
  ) AS qualified`
 
 async function qualify(client: Pick<pg.Pool, 'query'>, pooledSession: boolean) {

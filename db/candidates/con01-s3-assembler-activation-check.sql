@@ -1013,7 +1013,38 @@ WITH l AS (SELECT * FROM pg_roles WHERE rolname=:'login'),
                    WHEN c.relkind IN ('r','p','v','m','f') THEN
                      pg_catalog.has_table_privilege(q.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
                      OR pg_catalog.has_any_column_privilege(q.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
-                   ELSE false END)
+                   ELSE false END AND NOT (
+         pg_catalog.current_setting('server_version_num')='170006'
+         AND c.relkind='v' AND c.relname IN ('pg_stat_statements','pg_stat_statements_info')
+         AND EXISTS (
+           SELECT FROM pg_catalog.pg_namespace n JOIN pg_catalog.pg_extension e ON e.extnamespace=n.oid
+           JOIN pg_catalog.pg_database d ON d.datname=pg_catalog.current_database()
+           WHERE n.oid=c.relnamespace AND n.nspname='extensions'
+             AND e.extname='pg_stat_statements' AND e.extversion='1.11'
+             AND c.relowner=d.datdba AND n.nspowner=d.datdba AND e.extowner=d.datdba
+             AND (SELECT count(*) FROM pg_catalog.pg_depend x
+               WHERE x.classid='pg_catalog.pg_class'::regclass AND x.objid=c.oid AND x.deptype='e')=1
+             AND EXISTS (SELECT FROM pg_catalog.pg_depend x
+               WHERE x.classid='pg_catalog.pg_class'::regclass AND x.objid=c.oid AND x.objsubid=0
+                 AND x.refclassid='pg_catalog.pg_extension'::regclass AND x.refobjid=e.oid
+                 AND x.refobjsubid=0 AND x.deptype='e')
+             AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(n.nspacl) x
+               WHERE x.grantee=0 AND x.privilege_type IN ('CREATE','USAGE'))
+             AND NOT EXISTS (SELECT FROM pg_catalog.pg_roles q WHERE q.rolname IN (
+                 'sophia_creative_flow_ask_sender','sophia_creative_flow_finch_sender',
+                 'sophia_creative_flow_research_sender','sophia_creative_flow_viewer')
+               AND (pg_catalog.shobj_description(q.oid,'pg_authid') LIKE 'sophia:creative-flow-managed-owner:%'
+                 AND NOT pg_catalog.has_schema_privilege(q.oid,n.oid,'USAGE,CREATE')) IS DISTINCT FROM TRUE)
+         )
+         AND EXISTS (SELECT FROM pg_catalog.aclexplode(c.relacl) x
+           WHERE x.grantee=0 AND x.grantor=c.relowner AND x.privilege_type='SELECT' AND NOT x.is_grantable)
+         AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(c.relacl) x WHERE
+           (x.grantee=0 AND (x.grantor<>c.relowner OR x.privilege_type<>'SELECT' OR x.is_grantable))
+           OR x.grantee IN (SELECT q.oid FROM pg_catalog.pg_roles q WHERE q.rolname IN (
+             'sophia_creative_flow_ask_sender','sophia_creative_flow_finch_sender',
+             'sophia_creative_flow_research_sender','sophia_creative_flow_viewer')))
+         AND NOT EXISTS (SELECT FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid AND a.attacl IS NOT NULL)
+       ))
                OR EXISTS (SELECT FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
                  WHERE n.nspname !~ '^pg_' AND n.nspname<>'information_schema'
                    AND pg_catalog.has_schema_privilege(q.oid,n.oid,'USAGE') AND pg_catalog.has_function_privilege(q.oid,p.oid,'EXECUTE')
@@ -1061,9 +1092,44 @@ WITH l AS (SELECT * FROM pg_roles WHERE rolname=:'login'),
         WHERE has_schema_privilege(r.oid,s.oid,'USAGE') AND has_function_privilege(r.oid,p.oid,'EXECUTE')
          AND NOT EXISTS(SELECT FROM private_enrollment_objects e WHERE (e.login_oid,e.routine_oid)=(r.oid,p.oid)))
        AND NOT EXISTS(SELECT FROM pg_class c JOIN private_enrollment_scope s ON s.oid=c.relnamespace
-        WHERE EXISTS(SELECT FROM aclexplode(c.relacl) x WHERE x.grantee IN(0,r.oid))
+        WHERE (EXISTS(SELECT FROM aclexplode(c.relacl) x WHERE x.grantee IN(0,r.oid))
          OR EXISTS(SELECT FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x
             WHERE a.attrelid=c.oid AND x.grantee IN(0,r.oid)))
+        -- BEGIN MANAGED_FINCH_EXTENSION_VIEW_SQL
+        AND NOT (
+          pg_catalog.current_setting('server_version_num')='170006'
+          AND c.relkind='v' AND c.relname IN ('pg_stat_statements','pg_stat_statements_info')
+          AND EXISTS (
+            SELECT FROM pg_catalog.pg_namespace n JOIN pg_catalog.pg_extension e ON e.extnamespace=n.oid
+            JOIN pg_catalog.pg_database d ON d.datname=pg_catalog.current_database()
+            WHERE n.oid=c.relnamespace AND n.nspname='extensions'
+              AND e.extname='pg_stat_statements' AND e.extversion='1.11'
+              AND c.relowner=d.datdba AND n.nspowner=d.datdba AND e.extowner=d.datdba
+              AND (SELECT count(*) FROM pg_catalog.pg_depend x
+                WHERE x.classid='pg_catalog.pg_class'::regclass AND x.objid=c.oid AND x.deptype='e')=1
+              AND EXISTS (SELECT FROM pg_catalog.pg_depend x
+                WHERE x.classid='pg_catalog.pg_class'::regclass AND x.objid=c.oid AND x.objsubid=0
+                  AND x.refclassid='pg_catalog.pg_extension'::regclass AND x.refobjid=e.oid
+                  AND x.refobjsubid=0 AND x.deptype='e')
+              AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(n.nspacl) x
+                WHERE x.grantee=0 AND x.privilege_type IN ('CREATE','USAGE'))
+              AND NOT EXISTS (SELECT FROM pg_catalog.pg_roles q WHERE q.rolname IN (
+                  'sophia_creative_flow_ask_sender','sophia_creative_flow_finch_sender',
+                  'sophia_creative_flow_research_sender','sophia_creative_flow_viewer')
+                AND (pg_catalog.shobj_description(q.oid,'pg_authid') LIKE 'sophia:creative-flow-managed-owner:%'
+                  AND NOT pg_catalog.has_schema_privilege(q.oid,n.oid,'USAGE,CREATE')) IS DISTINCT FROM TRUE)
+          )
+          AND EXISTS (SELECT FROM pg_catalog.aclexplode(c.relacl) x
+            WHERE x.grantee=0 AND x.grantor=c.relowner AND x.privilege_type='SELECT' AND NOT x.is_grantable)
+          AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(c.relacl) x WHERE
+            (x.grantee=0 AND (x.grantor<>c.relowner OR x.privilege_type<>'SELECT' OR x.is_grantable))
+            OR x.grantee IN (SELECT q.oid FROM pg_catalog.pg_roles q WHERE q.rolname IN (
+              'sophia_creative_flow_ask_sender','sophia_creative_flow_finch_sender',
+              'sophia_creative_flow_research_sender','sophia_creative_flow_viewer')))
+          AND NOT EXISTS (SELECT FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid AND a.attacl IS NOT NULL)
+        )
+        -- END MANAGED_FINCH_EXTENSION_VIEW_SQL
+       )
        AND NOT EXISTS(SELECT FROM pg_largeobject_metadata x CROSS JOIN LATERAL aclexplode(x.lomacl) d WHERE d.grantee=0)
        AND NOT current_setting('lo_compat_privileges')::boolean),
      private_enrollment AS (

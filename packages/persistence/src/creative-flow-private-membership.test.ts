@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { PRIVATE_FINCH_MEMBERSHIP_SQL } from './creative-flow-private-membership.ts'
+import { MANAGED_FINCH_EXTENSION_VIEW_SQL, PRIVATE_FINCH_MEMBERSHIP_SQL } from './creative-flow-private-membership.ts'
 
 for (const mode of ['fixed-assembly', 's3-assembler']) {
   test(`private Finch membership is the same at runtime and in ${mode} activation`, () => {
@@ -13,5 +13,17 @@ for (const mode of ['fixed-assembly', 's3-assembler']) {
     assert.ok(marked)
     const predicate = marked[1].replace(/^ {7}/gmu, '').replace(/^AND /u, '')
     assert.equal(predicate, PRIVATE_FINCH_MEMBERSHIP_SQL)
+  })
+}
+
+for (const mode of ['fixed-assembly', 's3-assembler']) {
+  test(`extension-view ACL exception is the same at runtime and in ${mode} activation`, () => {
+    const file = new URL(`../../../db/candidates/con01-${mode}-activation-check.sql`, import.meta.url)
+    const sql = readFileSync(file, 'utf8')
+    const marked = sql.match(
+      /-- BEGIN MANAGED_FINCH_EXTENSION_VIEW_SQL\n([\s\S]+?)\n +-- END MANAGED_FINCH_EXTENSION_VIEW_SQL/u,
+    )
+    assert.ok(marked)
+    assert.equal(marked[1].replace(/^ {8}/gmu, '').replace(/^AND NOT /u, ''), MANAGED_FINCH_EXTENSION_VIEW_SQL)
   })
 }
