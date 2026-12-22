@@ -1,7 +1,6 @@
-// What was pressed on the map, opened beside it (docs/plans/project-map.md): a task with what it waits on, a decision
-// answered right there, a report with what it cites and the way into it, or the research Sophia is doing. The map moves
-// over to make room, so the piece stays in sight. In Tasks a task isn't opened beside itself: it grows, and this is written
-// on it (page.ts).
+// What was pressed on the map (docs/plans/project-map.md): a task with what it waits on, a decision answered right there, or
+// a report with the way into it. It is written on the piece itself, which grows for it (page.ts). The research Sophia is
+// doing is read beside the map, which moves over to make room, until it is the report.
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Icon, Tip } from '@sophia/ui'
 import type { NativeTask, ReportSource } from '@sophia/contracts'
@@ -42,8 +41,9 @@ export interface SideProps {
   inTasks: boolean
   /** Said before going to a task in Tasks. */
   onTask: () => void
-  /** Where it opened as its own page: what stands there, how high its top is, and what is told how tall it is. */
-  page?: { spot: Spot; z: number; flat: boolean; pages: Pages } | undefined
+  /** Where it opened as its own page: what stands there, how high its top is, how much of what it cites
+   * stands around it, and what is told how tall it is. */
+  page?: { spot: Spot; z: number; flat: boolean; around: number; pages: Pages } | undefined
 }
 
 /** Written on the piece itself, and gone wherever it goes. */
@@ -197,6 +197,7 @@ function ReportSide({
   from,
   projectId,
   identity,
+  page,
 }: SideProps & { piece: ReportPiece }) {
   const viewer = useDocumentViewer()
   return (
@@ -212,7 +213,7 @@ function ReportSide({
         </button>
       )}
       <dl>{from && <Answers {...{ from, projectId, identity }} />}</dl>
-      <Cites {...{ piece, sources, own, lit, onOpen }} />
+      <Cites {...{ piece, sources, own, lit, onOpen }} around={page?.around ?? 0} />
     </>
   )
 }
@@ -224,12 +225,16 @@ function Cites({
   own,
   lit,
   onOpen,
-}: Pick<SideProps, 'sources' | 'own' | 'lit' | 'onOpen'> & { piece: ReportPiece }) {
+  around,
+}: Pick<SideProps, 'sources' | 'own' | 'lit' | 'onOpen'> & { piece: ReportPiece; around: number }) {
   if (!sources) return piece.cited > 0 ? <p className="read-note">Reading what it cites…</p> : null
   if (sources.length === 0) return null
+  const rests = `Rests on ${String(sources.length)} ${sources.length === 1 ? 'source' : 'sources'}`
+  // They are all around it, each by its thread: said again they would only be a list.
+  if (around >= sources.length) return <p className="map-rests">{rests}</p>
   return (
     <section className="map-cites" aria-label="What it cites">
-      <h3>{`Rests on ${String(sources.length)} ${sources.length === 1 ? 'source' : 'sources'}`}</h3>
+      <h3>{rests}</h3>
       <ul>
         {sources.map((s) => {
           const key = own.get(s.sourceId)

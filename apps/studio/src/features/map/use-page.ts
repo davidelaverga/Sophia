@@ -1,11 +1,11 @@
 // How large the page of the piece that is open is (page.ts): as tall as what is written on it, which only the page knows,
 // so it is measured before it is seen and again whenever it says something else.
 import { useCallback, useLayoutEffect, useMemo, useState, type RefObject } from 'react'
-import { pageOf, pageRoom, type Page } from './page.ts'
+import { pageOf, pageRoom, type Page, type Paged } from './page.ts'
 
 export interface Pages {
   /** The page of this piece. */
-  of: (key: string) => Page
+  of: (piece: Paged) => Page
   /** The most of the window one takes: past that what is written on it scrolls. */
   most: number
   /** What is written on it is this tall. */
@@ -21,7 +21,7 @@ export function usePages(free: { w: number; h: number }): Pages {
     [],
   )
   return useMemo(
-    () => ({ of: (key) => pageOf(key, room, last?.key === key ? last.tall : null), most: room.most, sized }),
+    () => ({ of: (piece) => pageOf(piece, room, last?.key === piece.key ? last.tall : null), most: room.most, sized }),
     [room, last, sized],
   )
 }

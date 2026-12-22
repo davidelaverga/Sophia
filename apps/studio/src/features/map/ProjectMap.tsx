@@ -11,7 +11,7 @@ import { accountOf } from '../../app/auth-callback.ts'
 import { useCommands } from '../../app/useCommands.ts'
 import { useMedia } from '../../app/useMedia.ts'
 import type { ReadBoard } from '../work/planning/ServedWork.tsx'
-import { arranged, type Around } from './around.ts'
+import { arranged, bothSides, type Around } from './around.ts'
 import { AroundSheet, type Lit } from './around-view.tsx'
 import { hasAround, roomOf } from './aim.ts'
 import type { Camera, View } from './camera.ts'
@@ -33,6 +33,7 @@ import { useDigest } from './use-digest.ts'
 import { useChanges } from './use-changes.ts'
 import { atOf, useChart, useOrder, type At } from './use-chart.ts'
 import { freeOf, useFlights, useSize, useView, type Size } from './use-flights.ts'
+import { FACING } from './page.ts'
 import { usePages, type Pages } from './use-page.ts'
 import { useSeek } from './use-seek.ts'
 import { placed } from './words.ts'
@@ -80,7 +81,12 @@ type Work = Omit<Read, 'pages'> & { pages: readonly Around[] }
 function useArranged(read: Read, view: View): Work {
   const { pages, keeping } = read
   const { w, h } = roomOf(view)
-  const around = useMemo(() => arranged(pages, { w, h }, keeping), [pages, w, h, keeping])
+  const half = read.sheet?.page && read.sheet.w / 2
+  const around = useMemo(() => {
+    const room = { w, h, ...(half && { half }) }
+    // A page as wide as the window has them written on it.
+    return half && !bothSides(room) ? [] : arranged(pages, room, keeping)
+  }, [pages, w, h, half, keeping])
   return { ...read, pages: around }
 }
 
@@ -129,7 +135,7 @@ function useNow({ chart, land, chosen, pointed, kin, found, work }: Asked): Now 
     const all = chart.lands.flatMap((l) => l.spots)
     const stay = phase === 'over' ? NONE : own
     // Set out to be read, a goal leaves what is around its report the whole of the floor.
-    const around = chart.inside ? null : pages
+    const around = chart.inside && !sheet?.page ? null : pages
     const under = new Set(sheet && pages.length > 0 ? underPages(sheet, around, all, stay) : NONE)
     return { low: under, read: new Set([...own].filter((key) => !under.has(key))) }
   }, [chart, sheet, own, pages, phase])
@@ -170,6 +176,7 @@ interface Looking extends Charted, ReturnType<typeof useWhere> {
 
 /** From where: a page that is open from over it, what is set out to be read from before it, and all of it from its own. */
 function poseOf({ land, spot }: At, { look, inside }: Chart) {
+  if (spot?.page) return FACING
   if (!land || look?.holds) return look?.pose
   return spot && hasAround(spot) ? undefined : inside
 }
@@ -229,7 +236,8 @@ function useOrdered(props: StageProps, { where, busy, pages }: { where: Where; b
   const tasks = tasksRead(props)
   const narrow = useMedia(PHONE)
   const [year] = useState(() => new Date().getFullYear())
-  const map = useOrder('map', islands, where, { narrow, changed: NOTHING_NEW, more: 0, year })
+  const open = order === 'map' ? { pages } : {}
+  const map = useOrder('map', islands, where, { narrow, changed: NOTHING_NEW, more: 0, year, ...open })
   const changes = useChanges({
     chart: map.chart,
     projectId,
@@ -521,7 +529,15 @@ function Side({ on, projectId, identity, canAct, board, snapshot, order, onTask 
       from={piece.kind === 'report' ? snapshot.work.find((t) => t.id === piece.taskId) : undefined}
       own={records.key}
       lit={lit}
-      page={at.spot.page && { spot: at.spot, z: topOf(at.spot, now), flat: isPlace(at.spot, now), pages }}
+      page={
+        at.spot.page && {
+          spot: at.spot,
+          z: topOf(at.spot, now),
+          flat: isPlace(at.spot, now),
+          around: work.pages.length,
+          pages,
+        }
+      }
       onOpen={(key) => press({ at: 'piece', key })}
       onClose={out}
     />

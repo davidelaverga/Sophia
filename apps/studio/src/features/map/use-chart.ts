@@ -9,7 +9,8 @@ import { arranged } from './arrange.ts'
 import type { Asked } from './order.ts'
 import type { Pages } from './use-page.ts'
 import { chartOf, spotAt, type Chart, type Land, type Setting, type Spot } from './map-layout.ts'
-import { islandsOf, type Island, type Piece } from './map-model.ts'
+import { islandsOf, type Island } from './map-model.ts'
+import { isPaged } from './page.ts'
 import type { Where } from './use-where.ts'
 
 /** The project's own records by their text's id: where each is on the map, and in which goal. */
@@ -51,7 +52,7 @@ export function useOrder(
     const as = { narrow, changed, more, year }
     const closed = arranged(order, islands, { open: null, ...as })
     const { land, spot } = atOf(where, closed)
-    const page = pages && spot && opensAsPage(order, spot.piece) ? pages.of(spot.piece.key) : undefined
+    const page = pages && spot && isPaged(spot.piece) ? pages.of(spot.piece) : undefined
     return land?.enters || page
       ? arranged(order, islands, { open: land?.enters ? land.island.id : null, page, ...as })
       : closed
@@ -59,9 +60,6 @@ export function useOrder(
   const spots = useMemo(() => spotsOf(chart), [chart])
   return { chart, spots }
 }
-
-/** In Tasks a task opens where it stands; what Sophia is making keeps its pages around it, and says the rest beside them. */
-const opensAsPage = (order: Order, piece: Piece) => order === 'work' && piece.kind === 'task'
 
 export interface At {
   land: Land | null

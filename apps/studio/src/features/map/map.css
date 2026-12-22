@@ -457,11 +457,8 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   -webkit-line-clamp: 4;
 }
 /* A page is open: the rest is there to go to, and says its name when it is pointed at. */
-.map[data-order='knowledge'][data-at='piece'] .land-name,
-.map[data-around] :is(.land-name, .land-heart),
-.map:is([data-order='knowledge'][data-at='piece'], [data-around])
-  .piece[data-face]:not([data-face='sheet'], :hover, :focus-visible)
-  .piece-words {
+.map[data-around]:not([data-page]) :is(.land-name, .land-heart),
+.map[data-around]:not([data-page]) .piece[data-face]:not([data-face='sheet'], :hover, :focus-visible) .piece-words {
   opacity: 0;
 }
 /* Pointed at one, what is of another goal steps back, its name with it. */
@@ -1233,6 +1230,24 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   padding: 4px 30px 30px;
   animation: none;
 }
+/* A report is a sheet of paper, however little is said on it: its name at the top, and the way into it at its foot. */
+.map-page[data-kind='report'] {
+  min-height: 380px;
+}
+.map-page[data-kind='report'] h2 {
+  font-size: 24px;
+  line-height: 1.18;
+}
+/* Where its sources are listed on it, the way in is before them. */
+.map-page[data-kind='report'] .map-side-body:not(:has(.map-cites)) > .pill.primary {
+  order: 1;
+  margin-top: auto;
+}
+.map-rests {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
 /* It is the card: what it asks is written on it like the rest, and not in a box of its own. */
 .map-page .plan-ask {
   width: 100%;
@@ -1248,7 +1263,8 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .piece[data-page] {
   visibility: hidden;
 }
-/* What moved back goes out before it gets under what is at the head of the window: no word is read through another. */
+/* What moved over goes out before it gets under what is at the head of the window or at its foot: no word is read
+   through another. */
 @media (min-width: 721px) {
   .map[data-page] .lands {
     position: absolute;
@@ -1257,7 +1273,8 @@ button.land-name:is(:hover, :focus-visible) .land-title,
     mask-image: linear-gradient(
       to bottom,
       transparent calc(var(--topbar) + 58px),
-      var(--ink) calc(var(--topbar) + 84px)
+      var(--ink) calc(var(--topbar) + 84px) calc(100% - 96px),
+      transparent calc(100% - 66px)
     );
   }
   .map[data-page] .lands > * {

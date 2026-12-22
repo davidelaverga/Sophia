@@ -47,16 +47,9 @@ const AS_WRITTEN = 0.97
 const leastFound = 0.3
 
 export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
-  // What the words find stands up out of the model, so it is seen from the corner.
-  if (seen.found && seen.found.length > 0) {
-    // With one goal it is all in sight already: nobody has to step back to find it.
-    if (chart.lands.length === 1 && chart.look) return onBoard(chart.lands, chart.look, view)
-    return fit(
-      seen.found.map((b) => grown(b, 60)),
-      view,
-      { least: leastFound, most: ALOFT },
-    )
-  }
+  if (seen.found && seen.found.length > 0) return onFound(seen.found, chart, view)
+  // Written as large as the rest of the app: its top is a little nearer than the floor the look is measured on.
+  if (seen.spot?.page) return fit([boxAround([seen.spot])], view, { most: AS_WRITTEN })
   // A section with nothing of its own is seen where its first piece will stand.
   if (chart.lands.length === 0) return fit([grown(chart.box, 30)], view, { most: WHOLE })
   if (chart.look?.holds) return onSection(seen, chart.lands, chart.look, view)
@@ -65,10 +58,19 @@ export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
   return chart.look ? onBoard(chart.lands, chart.look, view) : fit([grown(chart.box, 30)], view, { most: WHOLE })
 }
 
+/** What the words find stands up out of the model, so it is seen from the corner. */
+function onFound(found: readonly Box[], { lands, look }: Chart, view: View): Camera {
+  // With one goal it is all in sight already: nobody has to step back to find it.
+  if (lands.length === 1 && look) return onBoard(lands, look, view)
+  return fit(
+    found.map((b) => grown(b, 60)),
+    view,
+    { least: leastFound, most: ALOFT },
+  )
+}
+
 /** A section that is read from where it is: beside what is open all of it is still there, as much smaller as that takes. */
 function onSection({ spot, land }: Seen, lands: readonly Land[], look: Look, view: View): Camera {
-  // Written as large as the rest of the app: its top is a little nearer than the floor the look is measured on.
-  if (spot?.page) return fit([boxAround([spot])], view, { most: AS_WRITTEN })
   if (spot) return onBoard(lands, { ...look, least: 0.5 }, view)
   return onBoard(land?.enters ? [land] : lands, look, view)
 }

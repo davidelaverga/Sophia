@@ -32,6 +32,8 @@ export interface Around extends Page, Point {
 export interface Room {
   w: number
   h: number
+  /** Half of a sheet that is open as its own page (page.ts). */
+  half?: number
 }
 
 /** Half a sheet as near as it is looked at, the thread, and the label it goes to. */
@@ -46,12 +48,12 @@ export const MOST = SIDE * 2
 const within = (n: number, least: number, most: number) => Math.min(most, Math.max(least, n))
 
 /** A column at each side of the sheet where they fit; on a phone one, at its right. */
-const bothSides = (room: Room) => room.w >= 2 * (HALF.desk + THREAD.least + LABEL.least)
+export const bothSides = ({ w, half = HALF.desk }: Room) => w >= 2 * (half + THREAD.least + LABEL.least)
 
 /** How wide the threads and the labels are here, and how far a column's middle is from the sheet's. */
 function columns(room: Room) {
   const both = bothSides(room)
-  const half = both ? HALF.desk : HALF.phone
+  const half = room.half ?? (both ? HALF.desk : HALF.phone)
   const free = both ? room.w / 2 - half : room.w - 2 * half
   const thread = within(free * THREAD.share, THREAD.least, THREAD.most)
   const w = Math.round(within(free - thread, LABEL.least, LABEL.most))

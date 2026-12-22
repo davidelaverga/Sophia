@@ -11,8 +11,9 @@ import { aimAt } from './aim.ts'
 import { arranged } from './arrange.ts'
 import type { Asked } from './order.ts'
 import { onStage, onStageAll, type View } from './camera.ts'
-import type { Box, Chart, Land } from './map-layout.ts'
+import type { Box, Chart, Land, Spot } from './map-layout.ts'
 import { piecesOf, type Island, type ReportPiece, type TaskPiece } from './map-model.ts'
+import { FACING } from './page.ts'
 import { crossed, sizeAt, wayFrom, type Words } from './scene/way.ts'
 import { leanOf, sendTo, valueAt, still, type Going } from './scene/tween.ts'
 import { shelfOf, smaller } from './shelf.ts'
@@ -720,83 +721,100 @@ describe('Tasks, few or many', () => {
 
 const spotsIn = ({ lands }: Chart) => lands.flatMap((l) => l.spots)
 const landOf = (key: string, { lands }: Chart) => lands.find((l) => l.spots.some((s) => s.piece.key === key))
+const boxOn = ({ x, y, w, h }: Spot): Box => ({ left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2 })
 
-describe('A task open as its own page', () => {
-  const PAGE = { w: 440, h: 380 }
+interface Opened {
+  order: Order
+  key: string
+  shut: Chart
+  open: Chart
+  narrow: boolean
+}
+/** The section, or one of its goals or stacks, with every piece that can be read there open in turn. */
+const openedIn = (order: Order, islands: readonly Island[], at: Asked): Opened[] => {
+  const { open: inside, narrow } = at
+  const shut = arranged(order, islands, at)
+  return shut.lands
+    .filter((l) => (inside === null ? l.reads : l.island.id === inside))
+    .flatMap((l) => l.spots)
+    .map(({ piece: { key, kind } }) => {
+      const page = { key, h: 380, w: narrow ? 349 : kind === 'task' ? 440 : 340 }
+      return { order, key, shut, narrow, open: arranged(order, islands, { ...at, page }) }
+    })
+}
+
+describe('A piece open as its own page', () => {
+  const changed = new Map([
+    ['task:b1', 'Waits on you'],
+    [spotsIn(arranged('knowledge', PROJECT, asked()))[0]?.piece.key ?? '', 'New'],
+  ])
   const MIXES = [
     [1, 2, 3, 1],
     [0, 4, 2, 0],
     [3, 3, 9, 14],
     [1, 0, 0, 0],
   ] as const
-  const each = (check: (key: string, as: { shut: Chart; open: Chart; narrow: boolean }) => void) => {
-    for (const counts of MIXES)
-      for (const narrow of [false, true]) {
-        const shut = arranged('work', [mix(counts)], asked({ narrow }))
-        const pieces = shut.lands.filter((l) => l.reads).flatMap((l) => l.spots)
-        for (const { piece } of pieces) {
-          const page = { key: piece.key, ...PAGE, w: narrow ? 349 : PAGE.w }
-          check(piece.key, { shut, open: arranged('work', [mix(counts)], asked({ narrow, page })), narrow })
-        }
-      }
+  /** Each section of a whole project, and Tasks with few and with many. */
+  const GIVEN: readonly { order: Order; islands: readonly Island[] }[] = [
+    ...ORDERS.map((order) => ({ order, islands: PROJECT })),
+    ...MIXES.map((counts) => ({ order: 'work' as const, islands: [mix(counts)] })),
+  ]
+  const ALL = GIVEN.flatMap(({ order, islands }) =>
+    [false, true].flatMap((narrow) => {
+      const at = asked({ narrow, changed })
+      const ways = arranged(order, islands, at).lands.flatMap((l) => (l.enters ? [l.island.id] : []))
+      return [null, ...ways].flatMap((open) => openedIn(order, islands, { ...at, open }))
+    }),
+  )
+  const each = (check: (as: Opened) => void) => {
+    // So a change that leaves nothing to look at isn't taken for a pass.
+    assert.ok(ALL.length > 100 && new Set(ALL.map((o) => o.order)).size === ORDERS.length, String(ALL.length))
+    ALL.forEach(check)
   }
 
   it('loses nothing, and covers no other piece, nor the name of one or of a group', () => {
-    each((key, { shut, open }) => {
+    each(({ order, key, shut, open }) => {
       assert.deepEqual(keysOn(open).toSorted(), keysOn(shut).toSorted())
       const page = spotsIn(open).find((s) => s.piece.key === key)
       assert.ok(page?.page, key)
-      const box = {
-        left: page.x - page.w / 2,
-        right: page.x + page.w / 2,
-        top: page.y - page.h / 2,
-        bottom: page.y + page.h / 2,
-      }
+      const box = boxOn(page)
       for (const s of spotsIn(open)) {
         if (s === page) continue
-        const right = s.x + s.w / 2 + (s.named ?? 0)
-        const apart =
-          s.x - s.w / 2 >= box.right || right <= box.left || s.y - s.h / 2 >= box.bottom || s.y + s.h / 2 <= box.top
-        assert.ok(apart, `${key} is over ${s.piece.key}`)
+        const own = boxOn(s)
+        const right = s.under ? own.left + Math.max(s.w, s.named ?? 0) : own.right + (s.named ?? 0)
+        assert.ok(!meet(box, { ...own, right }), `${order}: ${key} is over ${s.piece.key}`)
       }
       for (const {
         name,
         island: { title },
-      } of open.lands) {
-        const apart = name.x >= box.right || name.x + 120 <= box.left || name.y >= box.bottom || name.y + 20 <= box.top
-        assert.ok(apart, `${key} is over the name of ${title}`)
-      }
+      } of open.lands)
+        assert.ok(
+          !meet(box, { left: name.x, top: name.y, right: name.x + 120, bottom: name.y + 20 }),
+          `${order}: ${key} is over the name of ${title}`,
+        )
     })
   })
 
   it('grows from the corner it stood on, with its group’s name where it was', () => {
-    each((key, { shut, open, narrow }) => {
+    each(({ key, shut, open, narrow }) => {
       const [was, is] = [shut, open].map((c) => spotsIn(c).find((s) => s.piece.key === key))
       assert.ok(was && is)
-      const corner = ({ x, y, w, h }: typeof was) => [x - w / 2, narrow ? y - h / 2 : y + h / 2]
+      const corner = (s: Spot) => [boxOn(s).left, narrow ? boxOn(s).top : boxOn(s).bottom].map(Math.round)
       assert.deepEqual(corner(is), corner(was))
       assert.deepEqual(landOf(key, open)?.name, landOf(key, shut)?.name)
     })
   })
 
   it('is looked at whole, as large as it is written, in the middle of what is free', () => {
-    const view: View = { w: 1440, h: 850, clear: { left: 0, top: 116, right: 0, bottom: 74 } }
-    each((key, { open, narrow }) => {
+    const view: View = { w: 1440, h: 850, clear: { left: 0, top: 116, right: 0, bottom: 74 }, pose: FACING }
+    each(({ order, key, open, narrow }) => {
       if (narrow) return
       const land = landOf(key, open) ?? null
       const spot = land?.spots.find((s) => s.piece.key === key) ?? null
-      const seen: View = { ...view, ...(open.look && { pose: open.look.pose }) }
-      const c = aimAt({ land, spot, with: [], found: null }, open, seen)
-      assert.ok(spot && c.k > 0.9, `${key} ${String(c.k)}`)
-      const at = onStageAll(c, seen, [
-        {
-          left: spot.x - spot.w / 2,
-          right: spot.x + spot.w / 2,
-          top: spot.y - spot.h / 2,
-          bottom: spot.y + spot.h / 2,
-        },
-      ])
-      assert.ok(at.top >= 115 && at.bottom <= 777 && Math.abs(at.left + at.right - 1440) < 2, key)
+      const c = aimAt({ land, spot, with: [], found: null }, open, view)
+      assert.ok(spot && c.k > 0.9, `${order}: ${key} ${String(c.k)}`)
+      const at = onStageAll(c, view, [boxOn(spot)])
+      assert.ok(at.top >= 115 && at.bottom <= 777 && Math.abs(at.left + at.right - 1440) < 2, `${order}: ${key}`)
     })
   })
 })

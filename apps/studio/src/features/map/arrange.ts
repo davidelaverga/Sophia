@@ -25,6 +25,7 @@ import {
   type Asked,
   type Named,
 } from './order.ts'
+import { withPage } from './page.ts'
 import { smaller } from './shelf.ts'
 
 // ── Updates ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -124,8 +125,13 @@ function updatesOf(all: readonly Island[], asked: Asked): Chart {
   )
 }
 
-/** Where everything stands in this order. */
+/** Where everything stands in this order, with the piece that is open as its own page. */
 export function arranged(order: Order, islands: readonly Island[], asked: Asked): Chart {
+  const chart = inOrder(order, islands, asked)
+  return asked.page ? withPage(chart, asked.page, asked.narrow) : chart
+}
+
+function inOrder(order: Order, islands: readonly Island[], asked: Asked): Chart {
   if (islands.length === 0) return chartOf(islands)
   if (order === 'map') return mapOf(islands, asked)
   if (order === 'goals') return goalsOf(islands, asked)
