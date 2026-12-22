@@ -1,11 +1,11 @@
 // OpenAI's Decisions API behind the decide port: POST /v1/decisions, model gpt-6-luna, questions of type predicate and
 // choice, answers read back by name where the reply names them and by position otherwise. Written from the public guide
-// and reference (developers.openai.com, Decisions), read again on 2026-12-22; NOT yet run against the live service. The
-// guide's own example shows what this relies on: a choice sent as `{ value }` and answered by that value, `confidence`
-// and `probabilities` between 0 and 1, `usage.input_tokens` and `usage.output_tokens`. If the service differs, the call
-// fails or its usage reads as unknown and the harness stops this adapter after a few calls. The API has no output limit
-// to send, but the guide charges input only ($0.10 per million tokens on 2026-12-20). No list price is built in: the
-// day's price is given on the command line, as for every paid adapter. It guarantees a decision built only from the reply's validated fields, or it throws.
+// and reference (developers.openai.com, Decisions) and run against the live service on 2026-12-22, which answered as
+// they say: a choice sent as `{ value }` and answered by that value, `confidence` between 0 and 1, `usage.input_tokens`
+// and `usage.output_tokens`. If the service changes, the call fails or its usage reads as unknown and the harness stops
+// this adapter after a few calls. The API has no output limit to send, but the guide charges input only ($0.10 per
+// million tokens on 2026-12-20). No list price is built in: the day's price is given on the command line, as for every
+// paid adapter. It guarantees a decision built only from the reply's validated fields, or it throws.
 import type { Answer, Decision, DecideInput, Question } from '../../../../apps/studio/src/next/decide/port.ts'
 import type { BenchAdapter, Usage } from '../adapter.ts'
 import { isRecord, list, record } from '../shape.ts'

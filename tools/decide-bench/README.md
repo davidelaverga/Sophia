@@ -90,6 +90,6 @@ Stated confidence is recorded per question and reported as a mean for right and 
 | `rules` | The pilot's rules for the order; constants elsewhere | Run; deterministic |
 | `hand-rule` | The plain hand rule for weight and follow-up | Run; deterministic |
 | `haiku` | Claude Haiku 5.5, Messages API, JSON-schema output, thinking off, effort low, output limited | Written from the API reference; not yet run against the service |
-| `openai`, `openai-unguided` | OpenAI Decisions, `POST /v1/decisions`, `gpt-6-luna` | Written from the public guide and reference, read again on 2026-12-22, whose example shows the choice format, the confidence scale and the usage names it relies on; not yet run. The guide lists $0.10 per million input tokens and no charge for output (copy of 2026-12-20) |
+| `openai`, `openai-unguided` | OpenAI Decisions, `POST /v1/decisions`, `gpt-6-luna` | Written from the public guide and reference, read again on 2026-12-22, whose example shows the choice format, the confidence scale and the usage names it relies on; run on 2026-12-22, all three as assumed. The guide lists $0.10 per million input tokens and no charge for output (copy of 2026-12-20) |
 
 A local open-weight decider is optional in the goal and is not built.
