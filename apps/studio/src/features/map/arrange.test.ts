@@ -245,23 +245,26 @@ describe('a person’s projects on the canvas', () => {
     islands: i === 3 ? [] : PROJECT.map((l) => ({ ...l, id: l.goal ? `${l.id}${String(i)}` : l.id })),
   }))
   const chart = shelfOf(projects)
-  const plates = chart.lands.filter((l) => l.form === 'plate')
+  const grounds = chart.lands.filter((l) => l.form === 'ground')
 
-  it('has a plate for each, in the list’s order, even before its goals are read', () => {
+  it('has a ground for each, in the list’s order, even before its goals are read', () => {
     assert.deepEqual(
-      plates.map((l) => l.of),
+      grounds.map((l) => l.of),
       projects.map((p) => p.id),
     )
-    assert.ok(plates.every((a, i) => plates.slice(i + 1).every((b) => !meet(a.box, b.box))))
+    assert.ok(grounds.every((a, i) => grounds.slice(i + 1).every((b) => !meet(a.box, b.box))))
   })
 
-  it('has each project’s goals on its own plate, clear of its name', () => {
-    for (const land of chart.lands.filter((l) => l.form !== 'plate')) {
-      const plate = plates.find((l) => l.of === land.of)
-      assert.ok(plate)
-      assert.ok(land.box.left >= plate.box.left && land.box.right <= plate.box.right)
-      assert.ok(land.box.top >= plate.box.top && land.box.bottom <= plate.name.y)
-      assert.equal(land.lift, floorOf(plate))
+  it('has each project’s goals on its own ground, clear of its name and in line with it', () => {
+    for (const land of chart.lands.filter((l) => l.form !== 'ground')) {
+      const ground = grounds.find((l) => l.of === land.of)
+      assert.ok(ground)
+      assert.ok(land.box.left >= ground.box.left && land.box.right <= ground.box.right)
+      assert.ok(land.box.top >= ground.box.top && land.box.bottom <= ground.name.y)
+    }
+    for (const { of, name } of grounds.filter((l) => l.of !== 'p3')) {
+      const own = chart.lands.filter((l) => l.of === of && l.form !== 'ground')
+      assert.equal(Math.round(Math.min(...own.map((l) => l.box.left))), name.x)
     }
   })
 

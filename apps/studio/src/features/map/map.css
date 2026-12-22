@@ -820,10 +820,10 @@
 :root[data-world] .map-title {
   display: block;
   margin: 0 6px 0 4px;
-  font-size: clamp(27px, 2.75vw, 39px);
+  font-size: var(--room-title);
   line-height: 1.2;
-  font-weight: var(--vn-font-weight-emphasis);
-  letter-spacing: -0.022em;
+  font-weight: 500;
+  letter-spacing: -0.014em;
   /* Another section's name comes up as its pieces set out. */
   animation: title-in var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) backwards;
 }

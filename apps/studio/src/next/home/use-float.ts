@@ -420,9 +420,8 @@ function handOn(world: RefObject<World | null>): Hand {
   }
 }
 
-/** A ref for Home's field of cards, and the hand on it: while it is mounted, the cards in it float. */
-export function useFloat<T extends HTMLElement>(air: Air) {
-  const field = useRef<T>(null)
+/** While `on`, the cards in Home's field float; and the hand on them. */
+export function useFloat(field: RefObject<HTMLElement | null>, air: Air, on = true): RefObject<Hand> {
   const known = useRef(air)
   const world = useRef<World | null>(null)
   const hand = useRef<Hand>(null)
@@ -432,14 +431,15 @@ export function useFloat<T extends HTMLElement>(air: Air) {
     if (world.current) placeAll(world.current)
   }, [air])
   useLayoutEffect(() => {
-    if (!field.current || typeof ResizeObserver === 'undefined') return undefined
+    if (!on || !field.current || typeof ResizeObserver === 'undefined') return undefined
     const here = worldOn(field.current, known)
     world.current = here
     const stop = floating(here)
     return () => {
       stop()
+      clearAll(here, [...here.field.querySelectorAll<HTMLElement>(CARDS)])
       world.current = null
     }
-  }, [])
-  return { field, hand: hand as RefObject<Hand> } // oxlint-disable-line typescript/no-unsafe-type-assertion
+  }, [on, field])
+  return hand as RefObject<Hand> // oxlint-disable-line typescript/no-unsafe-type-assertion
 }

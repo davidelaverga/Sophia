@@ -20,6 +20,10 @@
 :root[data-world] .map {
   background: none;
 }
+/* Two sizes in the room: what stands in it, and the rest. A section's name is no headline over it. */
+:root[data-world] {
+  --room-title: 21px;
+}
 /* What she says of the day is the first thing seen, and her light beside it is hers in the whole app. */
 :root[data-world] [data-next] .vh-say {
   gap: 16px;
@@ -30,8 +34,8 @@
   height: 52px;
 }
 :root[data-world] [data-next] .vh-say-words {
-  font-size: clamp(27px, 2.75vw, 39px);
-  font-weight: var(--vn-font-weight-emphasis);
+  font-size: var(--room-title);
+  font-weight: 500;
 }
 @media (max-width: 760px) {
   :root[data-world] [data-next] .vh-say .vn-light {

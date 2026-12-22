@@ -146,12 +146,22 @@ export function raisedBy(key: string, now: Now): number {
 }
 
 /** From how high a piece stands: its base's floor, or what it is piled on, which is as low as that when all is blank. */
-const footOf = ({ piece, foot = TOP }: Pick<Spot, 'piece' | 'foot'>, now: Now): number =>
+export const footOf = ({ piece, foot = TOP }: Pick<Spot, 'piece' | 'foot'>, now: Now): number =>
   blank(piece.key, now) && foot > TOP ? TOP + (foot - TOP) * BLANK : foot
 
 /** The height of a piece's top over the ground: where its words lie. */
 export const topOf = (spot: Pick<Spot, 'piece' | 'foot' | 'tall' | 'size'>, now: Now): number =>
   footOf(spot, now) + tallOf(spot, now) + raisedBy(spot.piece.key, now)
+
+/** How far the other projects step back for the one that is pointed at. */
+const AWAY = 0.78
+
+/** What steps forward together: a goal, or, among a person's projects, all of one of them. */
+export const wholeOf = ({ of, island }: Land): string => of ?? island.id
+
+/** How far what stands on one that isn't pointed at goes back, and its base, for the one that is. */
+const stepsBack = (land: Land, now: Now, by: number): number =>
+  now.land === null || now.land === wholeOf(land) ? 0 : land.of ? AWAY : by
 
 /** How far a piece steps back: 0 not at all, 1 into the base. */
 function dimOf(key: string, land: Land, now: Now): number {
@@ -159,7 +169,7 @@ function dimOf(key: string, land: Land, now: Now): number {
   if (now.read.has(key) || now.chosen === key || now.making?.key === key) return 0
   if (now.low.has(key)) return 0.9
   if (now.making || now.chosen) return 0.5
-  return now.land !== null && now.land !== land.island.id ? 0.5 : 0
+  return stepsBack(land, now, 0.5)
 }
 
 /** A report keeps the solid of the research that made it, so its stack settles instead of being swapped. */
@@ -218,16 +228,16 @@ function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Pale
 }
 
 /** How much of a goal is done, along the front edge of its base; what isn't a goal has no such edge. */
-const EDGELESS: ReadonlySet<Land['form']> = new Set(['zone', 'step', 'plate'])
+const EDGELESS: ReadonlySet<Land['form']> = new Set(['zone', 'step'])
 function edgeOf({ form, island }: Land, holds: boolean): number {
   if (EDGELESS.has(form)) return -1
   return holds && island.total > 0 ? island.done / island.total : 0
 }
 
 /** How far a base steps back: behind what is looked for, or beside the goal the person is in. */
-function backOf(id: string, holds: boolean, { found, land }: Now): number {
-  if (found) return holds ? 0 : 0.8
-  return land !== null && land !== id ? 0.45 : 0
+function backOf(land: Land, holds: boolean, now: Now): number {
+  if (now.found) return holds ? 0 : 0.8
+  return stepsBack(land, now, 0.45)
 }
 
 function baseSolid(land: Land, order: number, now: Now, palette: Palette): Solid {
@@ -248,7 +258,7 @@ function baseSolid(land: Land, order: number, now: Now, palette: Palette): Solid
       OFF * size,
       floorOf(land) - OFF * size,
       1,
-      backOf(island.id, holds, now),
+      backOf(land, holds, now),
       ...top,
       ...side,
       ...palette.sophia,
@@ -285,6 +295,7 @@ function plotSolids(palette: Palette): Solid[] {
 export function solidsOf(chart: Chart, now: Now, palette: Palette): Solid[] {
   if (chart.lands.length === 0) return now.bare ? [] : plotSolids(palette)
   return chart.lands.flatMap((land, i) => {
+    if (land.form === 'ground') return []
     const base = baseSolid(land, i * 2, now, palette)
     return [
       base,

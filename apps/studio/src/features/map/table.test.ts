@@ -5,7 +5,7 @@ import { onStage } from './camera.ts'
 import { chartOf } from './map-layout.ts'
 import type { Island, TaskPiece } from './map-model.ts'
 import { lyingOf, PHONE, pieceOf, tableAim, tableView, underPoint } from './table.ts'
-import type { Now } from './scene/solids.ts'
+import { footOf, topOf, type Now } from './scene/solids.ts'
 
 const task = (id: string): TaskPiece => ({
   kind: 'task',
@@ -41,6 +41,8 @@ const NOW: Now = {
 }
 const chart = chartOf(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(island))
 const view = tableView(1440, 900, { top: 560, bottom: 820 })
+/** The same goal with all of its work waiting on the person. */
+const yours = (l: Island): Island => ({ ...l, tasks: l.tasks.map((t) => ({ ...t, standing: 'yours' })) })
 
 describe('the project’s model on Home', () => {
   it('finds the piece a card is about, and only in its own project', () => {
@@ -71,7 +73,7 @@ describe('the project’s model on Home', () => {
     assert.ok(land)
     const whole = tableAim(chart, view, land)
     assert.deepEqual(whole, tableAim(chart, view, null), 'at rest on a desk the table is seen whole')
-    assert.ok(tableAim(chart, view, land, true).k > whole.k)
+    assert.ok(tableAim(chart, view, land, { open: true }).k > whole.k)
     const phone = tableView(PHONE, 812, { top: 560, bottom: 700 })
     assert.ok(tableAim(chart, phone, land).k > tableAim(chart, phone, null).k)
   })
@@ -84,5 +86,26 @@ describe('the project’s model on Home', () => {
     assert.ok(along[0] > 0 && down[1] > 0, 'its top runs to the right and its side comes to the person')
     const middle = { x: x + along[0] / 2 + down[0] / 2, y: y + along[1] / 2 + down[1] / 2 }
     assert.equal(underPoint(c, view, middle, chart, NOW)?.spot?.piece.key, spot.piece.key)
+  })
+
+  it('takes the front of a piece for the piece, from the table’s edge', () => {
+    // One that waits stands up from its base; what nobody has begun is a place cut there, with no front.
+    const stood = chartOf(['a', 'b', 'c'].map(island).map(yours))
+    const c = tableAim(stood, view, null)
+    // The front of one behind another is hidden by it, and is not looked for.
+    const first = stood.lands.flatMap(({ spots }) => spots.filter((s) => !spots.some((o) => o.x === s.x && o.y > s.y)))
+    assert.ok(first.length > 0)
+    for (const spot of first) {
+      const front = { x: spot.x, y: spot.y + spot.h / 2 }
+      const [foot, top] = [footOf(spot, NOW), topOf(spot, NOW)].map((z) => onStage(c, view, front, z))
+      assert.ok(foot && top && foot.y > top.y)
+      for (const part of [0.15, 0.5, 0.85]) {
+        const at: { x: number; y: number } = {
+          x: foot.x + (top.x - foot.x) * part,
+          y: foot.y + (top.y - foot.y) * part,
+        }
+        assert.equal(underPoint(c, view, at, stood, NOW)?.spot?.piece.key, spot.piece.key)
+      }
+    }
   })
 })

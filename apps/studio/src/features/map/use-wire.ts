@@ -31,12 +31,30 @@ function othersOf(slot: Element | null | undefined, stage: DOMRect): Box[] {
   return [...all].flatMap((el) => (slot?.contains(el) ? [] : (resting(el, stage) ?? [])))
 }
 
+/** How wide the last line of the words that stand is taken to be, each way: the press they end in. */
+const LEAVES = 56
+
+/** Words have no edge to leave from: their thread comes out of the middle of their last line, and goes round nothing. */
+function wordsOf(card: Element, stage: HTMLElement): Standing {
+  const [r, under] = [card.getBoundingClientRect(), stage.getBoundingClientRect()]
+  const middle = r.left - under.left + r.width / 2
+  return {
+    left: middle - LEAVES,
+    right: middle + LEAVES,
+    top: r.top - under.top,
+    bottom: r.bottom - under.top,
+    open: false,
+    others: [],
+  }
+}
+
 /** Where the card the thread leaves stands on the stage now, or its larger view while that is open; null when it is not there. */
 function standing(stage: HTMLElement, id: string): Standing | null {
   const slot = stage.closest('[data-next]')?.querySelector(`[data-slot="${CSS.escape(id)}"]`)
   const large = slot?.querySelector('[data-focus]') ?? null
   const card = large ?? slot?.querySelector(CARD)
   if (!card) return null
+  if (!large && slot?.hasAttribute('data-stands')) return wordsOf(card, stage)
   const under = stage.getBoundingClientRect()
   const { left, top } = under
   const r = card.getBoundingClientRect()

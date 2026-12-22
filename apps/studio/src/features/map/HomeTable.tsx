@@ -13,7 +13,7 @@ import type { Identity } from '../../app/dev-identity.ts'
 import type { BoardView } from '../work/planning/board-view.ts'
 import type { Camera, View } from './camera.ts'
 import { changesOf, changesWords, recall } from './map-changes.ts'
-import { LONGER, type Chart, type Spot } from './map-layout.ts'
+import { LONGER, type Chart, type Land, type Spot } from './map-layout.ts'
 import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
 import { topOf, type Now } from './scene/solids.ts'
 import {
@@ -44,6 +44,10 @@ interface Looked {
   pointed: boolean
   /** Its larger view is open. */
   open: boolean
+  /** It stands in words over the model, and the others are tags on their pieces (next/home/use-stand.ts). */
+  stands: boolean
+  /** The card under the pointer. */
+  over: string | null
 }
 
 export interface HomeTableProps {
@@ -53,6 +57,10 @@ export interface HomeTableProps {
   looked: Looked
   /** Given where each card's piece is on the screen, once the model is drawn. */
   origin: RefObject<((card: string) => Lying | null) | null>
+  /** Called with every look of the camera: what is fixed to the model goes with it. */
+  moved: RefObject<(() => void) | null>
+  /** The piece of a card was pressed. */
+  onPick: (card: string) => void
   /** Where the way to the map stands, in the dock. */
   door: HTMLElement | null
   /** Opens the map, at a place of it when one is named. */
@@ -132,7 +140,7 @@ function useTableLook(
   stage: RefObject<HTMLElement | null>,
   chart: Chart,
   view: View | null,
-  { spot, open }: { spot: Spot | null; open: boolean },
+  { spot, open, others }: { spot: Spot | null; open: boolean; others: readonly Land[] | null },
   seen: See,
 ) {
   const page = useRef<HTMLElement | null>(null)
@@ -142,10 +150,11 @@ function useTableLook(
   const before = useCallback(() => lookBefore(stage.current), [stage])
   const gaze = useGaze(stage, page, { view: view ?? NO_VIEW, seen, before })
   const land = (spot && chart.lands.find((l) => l.spots.includes(spot))) ?? null
-  const near = land !== null && (open || (view?.w ?? 0) <= PHONE)
+  const near = land !== null && (open || others !== null || (view?.w ?? 0) <= PHONE)
+  const words = useMemo(() => (spot && others ? { at: spot, others } : null), [spot, others])
   const aim = useMemo(
-    () => (view ? tableAim(chart, view, near ? land : null, open) : null),
-    [chart, view, near, land, open],
+    () => (view ? tableAim(chart, view, near ? land : null, { open, words }) : null),
+    [chart, view, near, land, open, words],
   )
   const last = useRef<{ on: string; since: number } | null>(null)
   useEffect(() => {
@@ -171,23 +180,26 @@ const NONE: ReadonlySet<string> = new Set()
 /** Nothing crosses the model and her light is beside her words: only what stands on it is drawn. */
 const STILL = { arcs: [], light: null, busy: false, named: false }
 
-/** What is asked of the model: the pieces that are held up leave their plates; the rest steps back for the one looked at. */
-function useAsked(up: ReadonlySet<string>, spot: Spot | null, pointed: boolean, under: Under | null): Now {
+/**
+ * What is asked of the model: the pieces that are held up leave their plates; the rest steps back for the one looked at.
+ * Where that one stands in words, none leaves its plate: what waits is lit where it is, and the rest steps back for it.
+ */
+function useAsked(waits: ReadonlySet<string>, spot: Spot | null, looked: Looked, on: string | null): Now {
   const key = spot?.piece.key ?? null
-  const over = under?.spot?.piece.key ?? null
+  const { pointed, stands } = looked
   return useMemo(
     () => ({
       land: null,
-      chosen: pointed ? key : null,
-      pointed: over,
+      chosen: pointed || stands ? key : null,
+      pointed: on,
       found: null,
-      read: key === null || !pointed ? NONE : new Set([key]),
+      read: stands ? waits : key === null || !pointed ? NONE : new Set([key]),
       making: null,
       low: NONE,
-      up,
+      up: stands ? NONE : waits,
       tall: TALL,
     }),
-    [up, key, over, pointed],
+    [waits, key, on, pointed, stands],
   )
 }
 
@@ -197,7 +209,7 @@ function useModel({ snapshot, board, boardAt, identity: { token } }: TableProps)
 }
 
 /** What the pointer is over, on the table as it was last drawn. */
-function useUnder(refs: Refs, chart: Chart, onOpen: (hash: string) => void) {
+function useUnder(refs: Refs, chart: Chart, press: (u: Under) => void) {
   const { stage, room, sight, drawn } = refs
   const find = (px: { x: number; y: number }): Over | null => {
     const [look, box] = [sight.current.last, stage.current?.getBoundingClientRect()]
@@ -206,9 +218,7 @@ function useUnder(refs: Refs, chart: Chart, onOpen: (hash: string) => void) {
     const on = underPoint(look.c, look.view, { x: px.x - box.left, y: px.y - box.top }, chart, now)
     return on && { ...on, stem: stemOf(look.c, look.view, on, now) }
   }
-  const open = ({ land, spot }: Under) =>
-    onOpen(hashOf(spot ? { at: 'piece', key: spot.piece.key } : { at: 'island', id: land.island.id }))
-  return useHover(room, find, open)
+  return useHover(room, find, press)
 }
 
 interface Refs {
@@ -233,7 +243,13 @@ function useRefs(): Refs {
 }
 
 /** The table drawn for this look of the camera, and the thread with it. */
-function useTable(refs: Refs, chart: Chart, asks: Asks | null, asked: Now, { open, pointed }: Looked) {
+function useTable(
+  refs: Refs,
+  chart: Chart,
+  asks: Asks | null,
+  asked: Now,
+  { looked: { open, pointed, stands }, moved }: Pick<TableProps, 'looked' | 'moved'>,
+) {
   const { stage, room, svg, says, sight, drawn } = refs
   useEffect(() => {
     drawn.current = asked
@@ -253,10 +269,15 @@ function useTable(refs: Refs, chart: Chart, asks: Asks | null, asked: Now, { ope
       sight.current.last = { c, view: v }
       sight.current.scene?.look(c, v)
       look(c, v)
+      moved.current?.()
     },
-    [look, sight],
+    [look, sight, moved],
   )
-  useTableLook(stage, chart, view, { spot, open }, seen)
+  const others = useMemo(
+    () => (stands ? chart.lands.filter((l) => l.spots.some((s) => asked.read.has(s.piece.key))) : null),
+    [stands, chart, asked.read],
+  )
+  useTableLook(stage, chart, view, { spot, open, others }, seen)
 }
 
 /** The card looked at and its piece, where it has one here. */
@@ -271,8 +292,8 @@ function asksOf({ front, looked }: Looked, projectId: string, chart: Chart): Ask
   return card && spot ? { card: card.id, spot } : null
 }
 
-/** The pieces that are held up: those of the cards in front, the same set while they are the same. */
-function useUp({ front }: Looked, projectId: string, chart: Chart): ReadonlySet<string> {
+/** The pieces of the cards in front, the same set while they are the same. */
+function useWaits({ front }: Looked, projectId: string, chart: Chart): ReadonlySet<string> {
   const keys = front.flatMap((card) => pieceOf(card, projectId, chart)?.piece.key ?? [])
   const all = keys.join(' ')
   return useMemo(() => new Set(all === '' ? [] : all.split(' ')), [all])
@@ -300,6 +321,24 @@ function useOrigin({ origin, looked, projectId }: TableProps, refs: Refs, chart:
   }, [origin, front, projectId, chart, stage, sight, drawn])
 }
 
+/** What the pointer is over, what a press there does, and the piece that answers it: under the pointer, or by its tag. */
+function usePointer({ projectId, looked, onOpen, onPick }: TableProps, refs: Refs, chart: Chart) {
+  const pieceAt = (id: string | null) =>
+    pieceOf(
+      looked.front.find((c) => c.id === id),
+      projectId,
+      chart,
+    )?.piece.key ?? null
+  // A piece that waits is the thing itself: a press on it brings its words. Any other opens the map there.
+  const press = ({ land, spot }: Under) => {
+    const card = looked.stands && spot && looked.front.find((c) => pieceAt(c.id) === spot.piece.key)
+    if (card) onPick(card.id)
+    else onOpen(hashOf(spot ? { at: 'piece', key: spot.piece.key } : { at: 'island', id: land.island.id }))
+  }
+  const under = useUnder(refs, chart, press)
+  return { under, on: under?.spot?.piece.key ?? pieceAt(looked.stands ? looked.over : null) }
+}
+
 function Table(props: TableProps) {
   const { projectId, identity, looked, door, onOpen } = props
   const refs = useRefs()
@@ -307,21 +346,21 @@ function Table(props: TableProps) {
   const onFlat = useCallback(() => setFlat(true), [])
   const chart = useModel(props)
   const asks = asksOf(looked, projectId, chart)
-  const under = useUnder(refs, chart, onOpen)
-  const asked = useAsked(useUp(looked, projectId, chart), asks?.spot ?? null, looked.pointed, under)
-  useTable(refs, chart, asks, asked, looked)
+  const { under, on } = usePointer(props, refs, chart)
+  const asked = useAsked(useWaits(looked, projectId, chart), asks?.spot ?? null, looked, on)
+  useTable(refs, chart, asks, asked, props)
   useLampOf(HER_PLACE)
   useOrigin(props, refs, chart)
   const changed = useChanged(chart, accountOf(identity), projectId)
   const drawn = !flat && chart.lands.length > 0
   return (
     <>
-      <div ref={refs.stage} className="vt" aria-hidden>
+      <div ref={refs.stage} className="vt" data-stands={looked.stands || undefined} aria-hidden>
         {drawn && (
           <>
             <ModelView sight={refs.sight} chart={chart} now={asked} over={STILL} onFlat={onFlat} />
-            <Goals chart={chart} lit={under?.land.island.id ?? null} />
-            <Words {...{ refs, chart, asks, under }} told={looked.pointed || window.innerWidth <= PHONE} />
+            <Goals chart={chart} lit={litOf(chart, looked, asks, under)} />
+            <Words {...{ refs, chart, asks, under }} told={toldOf(looked)} />
           </>
         )}
       </div>
@@ -330,6 +369,15 @@ function Table(props: TableProps) {
     </>
   )
 }
+
+/** The goal whose name is lit: the one under the pointer, else that of what stands in words. */
+function litOf({ lands }: Chart, { stands }: Looked, asks: Asks | null, under: Under | null): string | null {
+  const land = under?.land ?? (stands && asks ? lands.find((l) => l.spots.includes(asks.spot)) : null)
+  return land?.island.id ?? null
+}
+
+/** Whether the thread says where it goes: what stands in words has said it. */
+const toldOf = ({ stands, pointed }: Looked) => !stands && (pointed || window.innerWidth <= PHONE)
 
 interface WordsProps {
   refs: Refs

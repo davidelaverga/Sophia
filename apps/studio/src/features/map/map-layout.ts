@@ -83,7 +83,7 @@ export interface Land {
   beyond: number
   box: Box
   /** What it is, where it isn't a goal as the map has it (arrange.ts). */
-  form?: 'tower' | 'zone' | 'step' | 'far' | 'plate'
+  form?: 'tower' | 'zone' | 'step' | 'far' | 'ground'
   /** Whose it is, among a person's projects (shelf.ts). */
   of?: string
   /** Whether a press on it goes in. */

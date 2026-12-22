@@ -4,7 +4,7 @@
 // SignedIn's own functions to NextHome; it decides nothing about a press itself.
 import { useQuery } from '@tanstack/react-query'
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
-import type { ComponentType, ReactNode, RefObject } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import type { NeedAt } from '../../api/needs.ts'
 import { decideLobbyEntry } from '../../api/access.ts'
 import { listNeeds, markNeedSeen } from '../../api/needs.ts'
@@ -38,8 +38,7 @@ import { combineReads } from './needs-read.ts'
 import type { ProjectsRead } from './needs-read.ts'
 import { moveFor } from './navigation.ts'
 import { NextHome } from './NextHome.tsx'
-import type { Looked } from './NextHome.tsx'
-import type { Origin } from './use-float.ts'
+import type { Ground, Looked } from './NextHome.tsx'
 import { RoomEntrance } from './RoomEntrance.tsx'
 import { entranceFor, leadProjectId } from './room-entrance-view.ts'
 import type { Entrance } from './room-entrance-view.ts'
@@ -322,9 +321,9 @@ function useTable(
     [openAt, projectId],
   )
   if (!HomeTable || projectId === undefined) return { under: null, onDoor: null }
-  const under = (looked: Looked, origin: RefObject<Origin | null>) => (
+  const under = (looked: Looked, ground: Ground) => (
     <Suspense fallback={<div className="vh-under" />}>
-      <HomeTable key={projectId} {...{ identity, projectId, looked, origin, door, onOpen }} />
+      <HomeTable key={projectId} {...{ identity, projectId, looked, door, onOpen }} {...ground} />
     </Suspense>
   )
   return { under, onDoor: setDoor }

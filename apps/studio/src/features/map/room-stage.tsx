@@ -8,7 +8,7 @@ import type { Chart, Land } from './map-layout.ts'
 import { Goals, Name, useHover, type Over } from './table-name.tsx'
 import { stemOf, underPoint, type Under } from './table.ts'
 import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
-import type { Now } from './scene/solids.ts'
+import { wholeOf, type Now } from './scene/solids.ts'
 import { useGaze } from './use-camera.ts'
 import { hashOf } from './use-where.ts'
 import { pointedBy, standsIn, type Section } from './world/sections.ts'
@@ -159,7 +159,9 @@ function usePointed(chart: Chart): Under | null {
 /** What stands on the model in this section, and which of it steps forward. */
 function useStands(section: Section, chart: Chart, on: Under | null, under: Under | null): Now {
   const low = useMemo(() => standsIn(section, chart), [section, chart])
-  const [land, chosen] = [on?.land.island.id ?? null, on?.spot?.piece.key ?? null]
+  // Among a person's projects, the one under the pointer steps forward whole.
+  const forth = on ?? (under?.land.of ? under : null)
+  const [land, chosen] = [forth ? wholeOf(forth.land) : null, on?.spot?.piece.key ?? null]
   const pointed = under?.spot?.piece.key ?? null
   return useMemo(
     () => ({
@@ -216,14 +218,14 @@ export function RoomStage({ section, chart, open, told, over }: RoomStageProps) 
   )
 }
 
-/** What the model says of itself: its goals' names, and that of what is under the pointer; a plate's is printed on it. */
+/** What the model says of itself: its goals' names, and that of what is under the pointer; a project says only its own. */
 function Names(props: { section: Section; chart: Chart; under: Over | null; lit: string | null }) {
   const { section, chart, under, lit } = props
   const named = section !== 'studio' && !chart.look
   return (
     <>
       {named && <Goals chart={chart} lit={lit} right={POSES[section].turn > 0} />}
-      {under && under.land.form !== 'plate' && <Name key={under.spot?.piece.key ?? under.land.island.id} {...under} />}
+      {under && under.land.of === undefined && <Name key={under.spot?.piece.key ?? under.land.island.id} {...under} />}
     </>
   )
 }

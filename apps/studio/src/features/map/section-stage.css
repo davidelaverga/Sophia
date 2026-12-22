@@ -5,8 +5,8 @@
 :root[data-world] :is(.shell, .places) {
   --ws-h: 252px;
   /* Her light, and how far from it the name of the section begins (world.css has Home's). */
-  --her: 52px;
-  --ws-name: calc(var(--her) + 16px);
+  --her: 40px;
+  --ws-name: calc(var(--her) + 14px);
   /* The page's own edges are Home's, and the bar's are the page's. */
   --ws-side: max(clamp(24px, 3vw, 44px), (100vw - 1420px) / 2 + 44px);
 }
@@ -89,10 +89,10 @@
   border-bottom: 0;
 }
 :root[data-world] .shell > main.page :is(.view-head h2, .updates > h2) {
-  font-size: clamp(27px, 2.75vw, 39px);
+  font-size: var(--room-title);
   line-height: 1.2;
-  font-weight: var(--vn-font-weight-emphasis);
-  letter-spacing: -0.022em;
+  font-weight: 500;
+  letter-spacing: -0.014em;
 }
 
 :root[data-world] .shell:has(.ws-as) {
@@ -357,18 +357,18 @@
 :root[data-world] .places .c3-space .c3-head h1 {
   color: var(--vn-color-ink-primary);
   font-family: inherit;
-  font-size: clamp(27px, 2.75vw, 39px);
+  font-size: var(--room-title);
   line-height: 1.2;
-  font-weight: var(--vn-font-weight-emphasis);
-  letter-spacing: -0.022em;
+  font-weight: 500;
+  letter-spacing: -0.014em;
   text-transform: none;
 }
 /* Your projects: a list beside the model of the one that is pointed at, which is a press too. */
 :root[data-world] .places .c3-space.job {
   pointer-events: none;
 }
-/* Where its projects are the canvas, a row is printed on the front of its plate and lies as the plate does (shelf.ts): its
-   name, who is in it, and what it does once the plate is pointed at. What the list says besides stands in the head's corner. */
+/* Where its projects are the canvas, a row is the name before its project (shelf.ts): what it is called, who is in it, and
+   what it does once the project is pointed at. What the list says besides stands in the head's corner. */
 :root[data-world] .places .c3-space.job .c3-find {
   z-index: 2;
 }
@@ -423,39 +423,44 @@
   position: absolute;
   top: 0;
   left: 0;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px 32px;
-  width: calc(var(--wide) * 1px);
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 1px 14px;
+  width: max-content;
+  max-width: 320px;
   padding: 0;
   border: 0;
   background: none;
   box-shadow: none;
-  translate: none;
-  transform-origin: 0 0;
   transition: none;
+  pointer-events: none;
 }
-/* Until its plate is there it has no place to be. */
+/* Until its project has its place, it has none to be in. */
 .places:has(.ws[data-shelf]) .c3-space.job .c3-proj:not([data-placed]) {
   visibility: hidden;
 }
 :root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj h3 {
   overflow: hidden;
-  font-size: 58px;
-  line-height: 1.12;
-  letter-spacing: -0.02em;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   text-overflow: ellipsis;
+  transition: color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj:is([data-on], :focus-within) h3 {
+  color: var(--vn-color-violet-text);
 }
 :root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj .meta {
-  gap: 12px;
   color: var(--vn-color-ink-secondary);
-  font-size: 32px;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
 }
 :root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj > .pill {
-  height: 88px;
-  padding-inline: 44px;
-  border-radius: 44px;
-  font-size: 32px;
+  height: 32px;
+  padding-inline: 14px;
+  font-size: var(--vn-type-meta-size);
   pointer-events: auto;
 }
 @media (hover: hover) {
@@ -626,5 +631,24 @@
   }
   :root[data-world] .places .c3-space.job .c3-projects {
     width: calc(100% + 32px);
+  }
+}
+
+/* On a phone the list is the names and their presses, on the room as everything else is. */
+@media (max-width: 760px) {
+  :root[data-world][data-next-room][data-theme='light'] .places .c3-space.job .c3-proj {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 16px;
+    padding: 10px 4px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  :root[data-world] .places .c3-space.job .c3-proj h3 {
+    font-weight: 500;
+  }
+  :root[data-world] .places .c3-space.job .c3-proj > .pill {
+    grid-row: 1 / span 2;
+    grid-column: 2;
   }
 }

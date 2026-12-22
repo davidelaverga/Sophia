@@ -1,6 +1,6 @@
 // The two places outside a project in the one room (docs/plans/project-map.md, room-stage.tsx). A person's projects are the
-// canvas there too: each a plate with its model on it (shelf.ts), and the list's own rows are printed in front of them, so
-// what a row says and does is said and done there. Its order is the list's, and what the list finds is what stands there.
+// canvas there too: each is its goals on the floor (shelf.ts), and the list's own rows are the names before them, so what a
+// row says and does is said and done there. Its order is the list's, and what the list finds is what stands there.
 // Where there is no room for that, on a phone or with very many, the list stands beside the model of the one it points at.
 // In a person's own space nothing of a team's stands: only the room, and her light.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -12,13 +12,13 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { snapshotKey } from '../studio/useProjectFeed.ts'
 import { boardKey, projectBoard } from '../work/planning/project-board.ts'
 import type { Camera, View } from './camera.ts'
-import { BARE, DEEP, floorOf, type Chart, type Land } from './map-layout.ts'
+import { BARE, DEEP, type Chart, type Land } from './map-layout.ts'
 import { islandsOf } from './map-model.ts'
 import { Lamp, RoomStage } from './room-stage.tsx'
 import { MOST, shelfOf } from './shelf.ts'
 import { useMedia } from '../../app/useMedia.ts'
 import { useProjectModel } from './use-project.ts'
-import { lying, wordsOn, type Words } from './words.ts'
+import { placed, wordsOn, type Words } from './words.ts'
 
 export interface PlaceStageProps {
   place: 'personal' | 'work'
@@ -103,18 +103,17 @@ function useShelf(projects: PlaceStageProps['projects'], { name, token }: Identi
 const listed = <T,>(all: readonly { data: T | undefined; dataUpdatedAt: number }[]) =>
   all.map(({ data, dataUpdatedAt: at }) => ({ data, at }))
 
-/** The list's rows, printed on their plates: each goes with its plate, and lies as it does. */
+/** The list's rows, each the name before its project: it goes with it. */
 function useRows({ lands }: Chart) {
   const words = useRef<Words | null>(null)
   useLayoutEffect(() => {
     const list = document.querySelector<HTMLElement>('.c3-space.job .c3-projects')
     if (!list) return
     for (const land of lands) {
-      const row = land.form === 'plate' && land.of ? rowOf(land.of) : null
+      const row = land.form === 'ground' && land.of ? rowOf(land.of) : null
       if (!row) continue
-      row.style.setProperty('--wide', String(land.name.w))
       row.dataset.key = land.island.id
-      for (const [name, value] of Object.entries(lying(land.name, floorOf(land)))) row.setAttribute(name, value)
+      for (const [name, value] of Object.entries(placed(land.name))) row.setAttribute(name, value)
     }
     words.current ??= wordsOn(list)
     words.current.follow()
@@ -131,7 +130,7 @@ function useRows({ lands }: Chart) {
 const rowOf = (projectId: string) =>
   document.querySelector<HTMLElement>(`.c3-space.job .c3-proj[data-project="${CSS.escape(projectId)}"]`)
 
-/** The row of the plate under the pointer offers what it does. */
+/** The name of the project under the pointer offers what it does. */
 function pointAt(land: Land | null) {
   for (const row of document.querySelectorAll('.c3-proj[data-on]')) row.removeAttribute('data-on')
   if (land?.of) rowOf(land.of)?.setAttribute('data-on', '')
@@ -144,7 +143,7 @@ function Shelf({ identity, projects, onMap }: PlaceStageProps) {
     <RoomStage
       section="projects"
       chart={chart}
-      open={(hash, { of, form }) => of !== undefined && onMap(of, form === 'plate' ? '' : hash)}
+      open={(hash, { of, form }) => of !== undefined && onMap(of, form === 'ground' ? '' : hash)}
       told={told}
       over={pointAt}
     />

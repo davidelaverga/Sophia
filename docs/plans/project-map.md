@@ -65,6 +65,18 @@ Reports with no goal stand on a base of their own.
 
 ## Home, on the same model
 
+**Since 2026-12-22 Home has no cards at a desk** (Luis: "Recuerda Truffle, que se ve todo clean, immersivo, un UI. Ahora mismo todo es tiles y ya"). What waits is the lit piece of the model; the rest of this section says how it was before that, and how it still is on a phone and without WebGL.
+
+- **One thing at a time stands in words**, with nothing around it, under her light: what is asked, whose it is, and one press. A thread goes from there to its piece.
+- **The others are small tags on their own pieces.** A guest and a mention, which are about no piece, are over the way into the room; her private reply is beside her light.
+- A press on a tag or on its piece, the keyboard, or carrying it up brings it forward: its words rise from its piece, those that stood sink into theirs, and the eye goes toward it with the other lit pieces still in sight. Thrown away, what stands gives its place to the next.
+- The answer is given as before: the press opens the larger card over its piece, and while it is open the dock steps aside.
+- The dock is words until it is pointed at or typed in.
+- A card can no longer be left anywhere in the air: carrying means bringing forward.
+- `next/home/use-stand.ts` moves them, `stand.ts` is where each tag goes (pure, `stand.test.ts`), `stand.css` how they look.
+
+**Two sizes of type in the room**: what stands, and the rest. A section's name is 21 px beside her light, where it was a headline of up to 39 px over the model.
+
 > 2026-12-21 · Luis, of a first try with equal white cards in columns: "se siente aburrido… aprecio y respeto que está unido al task, pero no me gusta cómo se ve, no hay nada fluido, nada nuevo diseño" · That try is gone; the tie to the task stayed.
 
 Under the map flag, Home stands on the project's model. **Each thing that needs you is a piece lifted off it and held up**: it comes up from the place it is about, leaves a lit socket there, and goes back down to it once it is settled.
@@ -104,11 +116,11 @@ Under the map flag there is one room, one model and one light of Sophia's in the
 | Tasks | the work of every goal on plates: Up next, Active, For you, Complete, Closed | what waits on you is in front and is read whole; what is done is a stack out of the way |
 | Knowledge | the reports on a stair of months | the last month in front, how thick each report is |
 | Updates | what changed on a tray, in front | the rest of the project, small, behind it |
-| Projects | each project a plate, with its whole model on it, small | which has work under way, which waits on you, how much there is |
+| Projects | each project's goals together on the floor, small, with its name before them | which has work under way, which waits on you, how much there is |
 | Studio | the model under her light | |
 | Personal | the room with no model: nothing of a project is there | |
 
-**Nothing is swapped for something else.** A piece is one thing everywhere: from one section to the next each task and report leaves where it is, goes up and over, and comes down where the next one has it, one after another. What a section has no use for goes down through the table, and what it adds comes up. Pressing a project brings its goals from its plate to the whole table. With reduced motion they are at once where they go.
+**Nothing is swapped for something else.** A piece is one thing everywhere: from one section to the next each task and report leaves where it is, goes up and over, and comes down where the next one has it, one after another. What a section has no use for goes down through the table, and what it adds comes up. Pressing a project brings its goals to the whole table. With reduced motion they are at once where they go.
 
 **It moves as something with weight, and never makes one wait** (Luis, 2026-12-22: "mejorar la fluidez, rapidez… lo líquido, las interacciones, los estados dinámicos").
 
@@ -131,11 +143,11 @@ These are the curves' own numbers, with the mean wait of a piece in them; they d
 
 **The list is one press away.** "As a list" turns a section into the page it had, and "As a map" back. A task's own page is reached from any section with "Open in Tasks". Without WebGL each section is its page.
 
-- `src/features/map/arrange.ts` is the orders, `shelf.ts` the projects on their plates; both are pure, and `arrange.test.ts` holds them to it: nothing stands on something else, no piece is lost or twice, what waits on the person is nearest, all of it fits a desk, and a phone begins at its top with the first plate whole across.
+- `src/features/map/arrange.ts` is the orders, `shelf.ts` the projects on the floor; both are pure, and `arrange.test.ts` holds them to it: nothing stands on something else, no piece is lost or twice, what waits on the person is nearest, all of it fits a desk, and a phone begins at its top with the first plate whole across.
 - `ProjectMap` stays mounted from one section to the next: a section is an order (`app/map.ts`), a camera and which words are said.
 - Updates joins what this device saw change with the project's own digest (`use-digest.ts`); what of it is no piece is counted, and is in the list, where "Mark as seen" stays.
 - With more than twelve projects, or on a phone, Projects is its list beside the model of the one pointed at.
-- A project's plate reads that project's board and snapshot: two reads for each, kept for a minute.
+- Each project there reads its board and snapshot: two reads for each, kept for a minute.
 
 **The room has no colour of its own.** Its walls, its floor and the model's shaded sides are near white, a little warmer in the evening. Violet is Sophia and what is under way, warm is what waits on the person, and nothing else has a colour (Luis, 2026-12-21: "Le metiste demasiado morado"). Before, the air, the floor and every shadow were lilac, so violet said nothing.
 
@@ -166,6 +178,7 @@ These are the curves' own numbers, with the mean wait of a piece in them; they d
 
 - The pilot's design direction leaves out "any spatial zoom or pan" (`docs/missions/2026-12-16-violet-pilot/02_DESIGN_DIRECTION.md`). This is that. **It needs Davide's yes** before it is more than a prototype.
 - Home's own part of that file (§5.1) asks for one leading card and four beside it, a plain list, whose each thing is, and nothing that moves only to look busy. All of it holds. What changes is that the cards are no longer the same surface, they stand loose, and a decision is answered on Home.
+- With no cards, §5.1's leading card and the four beside it are words and tags. **This needs Davide's yes.**
 - That file also keeps the pilot to Home and the room. One canvas for every section reaches all of them, and Projects. **It needs Davide's yes too.**
 - Personal's talk had no bubbles, on purpose. Over a lit floor its words need a ground: each is a slab now, still from one edge, as a transcript.
 - The bars say "Projects" where they said "Work", which was the same place under two names, and Home's bar has Home in it like the others.

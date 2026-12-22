@@ -51,6 +51,8 @@ import { settle, useCardDrag } from './use-card-drag.ts'
 import { useDesk } from './use-desk.ts'
 import { useFloat } from './use-float.ts'
 import type { Origin } from './use-float.ts'
+import { useStaged, useStand } from './use-stand.ts'
+import type { Stage } from './use-stand.ts'
 import { useCarousel } from './use-carousel.ts'
 import { useHeld } from './use-held.ts'
 import { useLook } from './use-look.ts'
@@ -77,6 +79,20 @@ export interface Looked {
   /** Whether a person points at it, rather than it only standing first; and whether its larger view is open. */
   pointed: boolean
   open: boolean
+  /** One of them stands in words and the others are tags on their pieces (use-stand.ts): it is the one looked at. */
+  stands: boolean
+  /** The one under the pointer or with the focus. */
+  over: string | null
+}
+
+/** What the ground under the cards answers with. */
+export interface Ground {
+  /** Given where each card's own piece is on the screen: the card comes up from it, and goes back to it. */
+  origin: RefObject<Origin | null>
+  /** To be called with every look of its camera. */
+  moved: RefObject<(() => void) | null>
+  /** The piece of a card was pressed. */
+  onPick: (id: string) => void
 }
 
 export interface NextHomeProps {
@@ -107,10 +123,9 @@ export interface NextHomeProps {
   /** The places beside Home and a call that is still going: above everything, where a person looks first. */
   top?: ReactNode
   /**
-   * What stands between the cards and the foot of the page (the project's model, features/map/HomeTable.tsx). It gives
-   * `origin` where each card's own piece is on the screen: the card comes up from it, and goes back to it.
+   * What stands between the cards and the foot of the page (the project's model, features/map/HomeTable.tsx).
    */
-  under?: (looked: Looked, origin: RefObject<Origin | null>) => ReactNode
+  under?: (looked: Looked, ground: Ground) => ReactNode
   /** The Room entrance and the composer, docked at the foot of the page. */
   footer?: ReactNode
 }
@@ -242,15 +257,23 @@ interface FieldProps {
   /** Where the person left each card, and told where they leave one. */
   spots: Readonly<Record<string, Spot>>
   onLeave: (id: string, at: Spot) => void
-  origin: RefObject<Origin | null>
+  stage: Stage
+  staged: boolean
   /** Told which card is looked at, where something answers to it. */
   onLook: OnLook | undefined
 }
 
-function Field({ children, onFront, onSwap, spots, onLeave, origin, onLook }: FieldProps) {
+function Field({ children, onFront, onSwap, spots, onLeave, stage, staged, onLook }: FieldProps) {
+  const field = useRef<HTMLDivElement>(null)
+  const { origin } = stage
   const awaits = onLook !== undefined
-  const { field, hand } = useFloat<HTMLDivElement>(useMemo(() => ({ origin, awaits, spots }), [origin, awaits, spots]))
-  useCardDrag(field, hand, onLeave)
+  const floats = useFloat(
+    field,
+    useMemo(() => ({ origin, awaits, spots }), [origin, awaits, spots]),
+    !staged,
+  )
+  const stands = useStand(field, stage, staged)
+  useCardDrag(field, staged ? stands : floats, onLeave)
   useLook(field, onLook)
   const keys = useCardKeys(onSwap)
   const row = useCarousel(field)
@@ -351,7 +374,7 @@ function useKeptPlace(account: string, front: readonly Candidate[]) {
 }
 
 /** The card looked at: the one under the pointer or with the focus, else the one in front, which on a desk leads. */
-function useLooked(front: readonly Candidate[], onFront: (at: number) => void) {
+function useLooked(front: readonly Candidate[], stands: string | null, onFront: (at: number) => void) {
   const [on, setOn] = useState<{ id: string | null; open: boolean }>({ id: null, open: false })
   const onLook = useCallback<OnLook>((id, open) => setOn({ id, open }), [])
   const [at, setAt] = useState(0)
@@ -365,11 +388,25 @@ function useLooked(front: readonly Candidate[], onFront: (at: number) => void) {
   const is = front.find((c) => c.id === on.id)
   const looked: Looked = {
     front,
-    looked: (is ?? front[at] ?? front[0])?.id ?? null,
-    pointed: is !== undefined,
+    looked: stands ?? (is ?? front[at] ?? front[0])?.id ?? null,
+    pointed: stands === null && is !== undefined,
     open: is !== undefined && on.open,
+    stands: stands !== null,
+    over: is?.id ?? null,
   }
   return { looked, onLook, inFront }
+}
+
+/** The one that stands in words, where there is a room to stand in: the one chosen, else the first. */
+function useStands(front: readonly Candidate[], under: boolean) {
+  const staged = useStaged() && under
+  const [chosen, onStand] = useState<string | null>(null)
+  const stands = staged ? ((front.find((c) => c.id === chosen) ?? front[0])?.id ?? null) : null
+  const origin = useRef<Origin>(null)
+  const moved = useRef<() => void>(null)
+  const stage = useMemo<Stage>(() => ({ stands, onStand, origin, moved }), [stands])
+  const ground = useMemo<Ground>(() => ({ origin, moved, onPick: onStand }), [])
+  return { staged, stands, stage, ground }
 }
 
 interface ReadyProps {
@@ -396,13 +433,13 @@ function Cards({ props, needs, now, home, fresh, rows, news, onProblem }: CardsP
   const { view, handlers, front, specs, leave, desk } = home
   const more = useMore(props.decisions, now, leave)
   const { place, onFront, onToggle } = useKeptPlace(props.account, front)
-  const { looked, onLook, inFront } = useLooked(front, onFront)
+  const { staged, stands, stage, ground } = useStands(front, props.under !== undefined)
+  const { looked, onLook, inFront } = useLooked(front, stands, onFront)
   const lefts = useMemo(() => timesLeft(needs, now), [needs, now])
   const left = useCallback((c: Candidate) => lefts.get(c.id) ?? null, [lefts])
   const { under, decisions } = props
   const art = useCallback((c: Candidate) => thingOf(c, decisions), [decisions])
-  const origin = useRef<Origin>(null)
-  const hold = { spots: desk.spots, onLeave: desk.leave, origin }
+  const hold = { spots: desk.spots, onLeave: desk.leave, stage, staged }
   return (
     <>
       {front.length + view.waiting.length > 0 && (
@@ -423,7 +460,7 @@ function Cards({ props, needs, now, home, fresh, rows, news, onProblem }: CardsP
           </div>
         </>
       )}
-      {under?.(looked, origin)}
+      {under?.(looked, ground)}
     </>
   )
 }
