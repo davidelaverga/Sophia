@@ -118,7 +118,7 @@ function Places({ onGo, account, inCall, onLock }: Top) {
           </span>
         )}
         {(ONE_ROOM ? (['personal', 'work'] as const) : (['work', 'personal'] as const)).map((place) => (
-          <button key={place} type="button" className="vp-link" onClick={() => onGo(place)}>
+          <button key={place} type="button" className="vp-link" data-place={place} onClick={() => onGo(place)}>
             {place === 'work' ? PROJECTS_LABEL : PERSONAL_LABEL}
           </button>
         ))}
@@ -302,6 +302,7 @@ function useAnswers(token: string) {
 function useTable(
   { identity, openAt }: Pick<NextHomeMountProps, 'identity' | 'openAt'>,
   projectId: string | undefined,
+  onProjects: () => void,
 ) {
   const [door, setDoor] = useState<HTMLElement | null>(null)
   const onOpen = useCallback(
@@ -323,7 +324,7 @@ function useTable(
   if (!HomeTable || projectId === undefined) return { under: null, onDoor: null }
   const under = (looked: Looked, ground: Ground) => (
     <Suspense fallback={<div className="vh-under" />}>
-      <HomeTable key={projectId} {...{ identity, projectId, looked, door, onOpen }} {...ground} />
+      <HomeTable key={projectId} {...{ identity, projectId, looked, door, onOpen, onProjects }} {...ground} />
     </Suspense>
   )
   return { under, onDoor: setDoor }
@@ -347,7 +348,8 @@ function Open(props: NextHomeMountProps) {
   )
   const { markSeen, letIn } = useAnswers(identity.token)
   const decisions = useDecisions(identity)
-  const { under, onDoor } = useTable(props, entrance?.main.projectId)
+  const onProjects = useCallback(() => onGo('work'), [onGo])
+  const { under, onDoor } = useTable(props, entrance?.main.projectId, onProjects)
   const top = (
     <>
       <Places onGo={onGo} account={account} inCall={call !== null} onLock={onLock} />

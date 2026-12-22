@@ -39,6 +39,7 @@ import {
 } from './table.ts'
 import { Goals, Name, useHover, type Over } from './table-name.tsx'
 import { useGaze } from './use-camera.ts'
+import { useTurns } from './use-turns.ts'
 import { chartFrom, useProjectReads } from './use-project.ts'
 import { hashOf } from './use-where.ts'
 import { useLampOf } from './world/lamp.ts'
@@ -74,6 +75,8 @@ export interface HomeTableProps {
   door: HTMLElement | null
   /** Opens the map, at a place of it when one is named. */
   onOpen: (hash: string) => void
+  /** To where all the projects are, this one among them. */
+  onProjects: () => void
 }
 
 const SEE_MAP = 'See the whole map'
@@ -150,7 +153,7 @@ function useTableLook(
   chart: Chart,
   view: View | null,
   { spot, open, others }: { spot: Spot | null; open: boolean; others: readonly Land[] | null },
-  seen: See,
+  { seen, onProjects }: { seen: See; onProjects: () => void },
 ) {
   const page = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
@@ -165,6 +168,12 @@ function useTableLook(
     () => (view ? tableAim(chart, view, near ? land : null, { open, words }) : null),
     [chart, view, near, land, open, words],
   )
+  // Home is the farthest one sees it from: from here one only comes nearer. What is open is not left by a turn.
+  const ways = useMemo(
+    () => (open ? null : { way: (farther: boolean) => (farther ? null : { to: 'work' as const, go: onProjects }) }),
+    [open, onProjects],
+  )
+  useTurns(ways, gaze, aim)
   const last = useRef<{ on: string; since: number } | null>(null)
   useEffect(() => {
     if (!view || !aim) return
@@ -275,7 +284,7 @@ function useTable(
   chart: Chart,
   asks: Asks | null,
   asked: Now,
-  { looked: { open, pointed, stands }, moved }: Pick<TableProps, 'looked' | 'moved'>,
+  { looked: { open, pointed, stands }, moved, onProjects }: Pick<TableProps, 'looked' | 'moved' | 'onProjects'>,
 ) {
   const { stage, room, svg, says, sight, drawn } = refs
   useEffect(() => {
@@ -304,7 +313,7 @@ function useTable(
     () => (stands ? chart.lands.filter((l) => l.spots.some((s) => asked.read.has(s.piece.key))) : null),
     [stands, chart, asked.read],
   )
-  useTableLook(stage, chart, view, { spot, open, others }, seen)
+  useTableLook(stage, chart, view, { spot, open, others }, { seen, onProjects })
 }
 
 /** The card looked at and its piece, where it has one here. */

@@ -5,6 +5,7 @@
 // every move is where it ends, and the eye keeps still.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { ease, held, onMap, pathOf, timeOf, viewBetween, type Camera, type Path, type View } from './camera.ts'
+import { crossing, type Way } from './cross.ts'
 import type { Box, Point } from './map-layout.ts'
 import { carried, isPast, partOf } from './momentum.ts'
 import { handAt } from './touch.ts'
@@ -44,6 +45,8 @@ interface Bounds {
   seen: (c: Camera, view: View) => void
   /** The look the section before this one left the room at, in this stage's own terms (world/). */
   before?: (() => Look | null) | undefined
+  /** Where one comes to who goes on going farther than that. */
+  beyond?: Way | null | undefined
 }
 
 /** What only a hand asks of a look: how far it may go. */
@@ -306,6 +309,31 @@ export function useGaze(
   return useMemo(() => ({ to, open, now: () => at.current }), [to, open, at])
 }
 
+/** How much farther it gives before it crosses to what is around it. */
+const GIVES = 0.12
+
+/** The hand past the farthest look: the map gives, and comes back to where it was unless it crosses. */
+function useBeyond({ at, draw, to, halt }: Flight, known: RefObject<Bounds>) {
+  const beyond = useMemo(() => {
+    let from: Camera | null = null
+    return crossing({
+      way: (farther) => (farther ? (known.current.beyond ?? null) : null),
+      pulled: (part) => {
+        from ??= at.current
+        if (part === null) {
+          to(from, BACK)
+          from = null
+        } else if (!calm()) {
+          halt()
+          draw({ ...from, k: from.k * (1 - GIVES * part) })
+        }
+      },
+    })
+  }, [at, draw, to, halt, known])
+  useEffect(() => beyond.stop, [beyond])
+  return beyond
+}
+
 /** `onRest` is told where a move by hand left the camera. */
 export function useCamera(stage: RefObject<HTMLElement | null>, bounds: Bounds, onRest: (c: Camera) => void): Flying {
   const known = useRef(bounds)
@@ -313,6 +341,7 @@ export function useCamera(stage: RefObject<HTMLElement | null>, bounds: Bounds, 
   const flight = useFlight(stage, known)
   const { at, draw, to, open, halt } = flight
   useLean(stage, stage, flight)
+  const beyond = useBeyond(flight, known)
   useEffect(() => {
     known.current = bounds
     rested.current = onRest
@@ -335,8 +364,9 @@ export function useCamera(stage: RefObject<HTMLElement | null>, bounds: Bounds, 
         if (isPast(c, box)) to(is, BACK)
         timer.current = setTimeout(() => rested.current(is), REST)
       },
+      beyond,
     }),
-    [at, draw, halt, to],
+    [at, draw, halt, to, beyond],
   )
   useHand(stage, hand, settles)
   useEffect(() => () => clearTimeout(timer.current), [])

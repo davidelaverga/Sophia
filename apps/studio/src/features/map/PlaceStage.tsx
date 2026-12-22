@@ -27,6 +27,7 @@ export interface PlaceStageProps {
   projects: readonly { projectId: string; title: string }[]
   /** Opens a project's map, at a place of it when one is named. */
   onMap: (projectId: string, hash: string) => void
+  onHome: () => void
 }
 
 /** How long a project is pointed at before the model is its own: passing over the list changes nothing. */
@@ -136,7 +137,7 @@ function pointAt(land: Land | null) {
   if (land?.of) rowOf(land.of)?.setAttribute('data-on', '')
 }
 
-function Shelf({ identity, projects, onMap }: PlaceStageProps) {
+function Shelf({ identity, projects, onMap, onHome }: PlaceStageProps) {
   const chart = useShelf(projects, identity)
   const told = useRows(chart)
   return (
@@ -146,6 +147,7 @@ function Shelf({ identity, projects, onMap }: PlaceStageProps) {
       open={(hash, { of, form }) => of !== undefined && onMap(of, form === 'ground' ? '' : hash)}
       told={told}
       over={pointAt}
+      around={{ out: { to: 'home', go: onHome }, into: ({ of }) => of !== undefined && onMap(of, '') }}
     />
   )
 }

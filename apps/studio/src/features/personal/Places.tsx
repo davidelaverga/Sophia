@@ -643,7 +643,7 @@ function Behind({ v }: { v: View }) {
   }
   return (
     <Suspense fallback={null}>
-      <PlaceStage {...{ place, identity, onMap }} projects={shown} />
+      <PlaceStage {...{ place, identity, onMap }} onHome={() => v.nav.enter('home')} projects={shown} />
     </Suspense>
   )
 }

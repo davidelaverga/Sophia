@@ -730,11 +730,10 @@ export function ProjectShell(props: Props) {
         ) : (
           <CameWhileAway.Provider value={whileAway}>
             <ProjectBody
-              {...{ view, projectId, identity, room, membership }}
+              {...{ view, projectId, identity, room, membership, onShow, onWork }}
               elsewhere={props.elsewhere ?? null}
               snapshot={snapshot.data}
               pulse={<WorkPulse feed={feed} connection={connection} />}
-              onShow={onShow}
               onOpenProject={props.onOpenProject}
               exploreResult={props.exploreResult}
               onOpenExploreResult={props.onOpenExploreResult}
@@ -815,7 +814,7 @@ function ProjectHeader({ title, connection: feed, nav, dock, share, account, onL
       <span className="crumb-sep" aria-hidden>
         /
       </span>
-      <button type="button" className="crumb has-tip" onClick={onWork}>
+      <button type="button" className="crumb has-tip" data-place="work" onClick={onWork}>
         {WORK_PLACE}
         <Tip label="Your projects" keys="W" side="bottom" />
       </button>
@@ -853,6 +852,8 @@ interface BodyProps {
   snapshot: Snapshot | undefined
   pulse: React.ReactNode
   onShow: (view: View) => void
+  /** Out of the project, to where all of them are. */
+  onWork: () => void
   onOpenProject?: ((at: InStudio) => void) | undefined
   exploreResult?: ExploreResultAddress | null | undefined
   onOpenExploreResult?: ((address: ExploreResultAddress) => void) | undefined
@@ -1239,6 +1240,7 @@ function OnCanvas(props: BodyProps & Canvas & { order: Order }) {
         key={projectId}
         onList={order === 'map' ? undefined : toPage}
         onTask={tasksAsPage}
+        onProjects={props.onWork}
         board={board}
         boardReading={props.boardReading === true}
         boardFailed={props.boardFailed === true}

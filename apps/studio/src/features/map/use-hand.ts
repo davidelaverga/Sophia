@@ -4,6 +4,8 @@
 import { useEffect, type RefObject } from 'react'
 import { carry, onMap, zoomAt, type Camera, type View } from './camera.ts'
 import type { Box, Point } from './map-layout.ts'
+import { stepOf, type Crossing } from './cross.ts'
+import { pinchOf } from './crossing.ts'
 import { gives, isPast, speedOf, throwStep, zoomOn, zoomStep, type Trace, type Zooming } from './momentum.ts'
 import { strike } from './touch.ts'
 
@@ -22,6 +24,8 @@ export interface Hand {
   move: (to: Camera) => void
   /** It is left where it is. */
   rest: () => void
+  /** Past the farthest there is what is around it. */
+  beyond: Crossing
 }
 
 interface Finger extends Point {
@@ -122,11 +126,15 @@ const within = (stage: HTMLElement, p: Point): Point => {
   return { x: p.x - box.left, y: p.y - box.top }
 }
 
-/** The wheel over the map: closer or further, around the pointer. */
-function onWheel(stage: HTMLElement, glide: Glide) {
+/** Whether it is seen from as far as it is from here. */
+const atEdge = (hand: Hand) => hand.look().k <= hand.reach().least * 1.01
+
+/** The wheel over the map: closer or further, around the pointer; and from the farthest on, to what is around it. */
+function onWheel(stage: HTMLElement, hand: Hand, glide: Glide) {
   return (e: WheelEvent) => {
     if (e.target instanceof Element && e.target.closest(OWN)) return
     e.preventDefault()
+    if (hand.beyond.turn(stepOf(e), e.deltaY > 0 && atEdge(hand))) return
     const by = Math.exp(-Math.max(-160, Math.min(160, e.deltaY)) * (e.ctrlKey ? 0.009 : 0.0021))
     glide.zoom(within(stage, { x: e.clientX, y: e.clientY }), by)
   }
@@ -138,12 +146,15 @@ function dragging(stage: HTMLElement, hand: Hand, glide: Glide) {
   let trail: Trace[] = []
   let moved = 0
   let caught = false
+  // Two fingers that began to close where there is no farther to go: how far apart they were.
+  let pinched: number | null = null
   const down = (e: PointerEvent) => {
     if (e.button !== 0 || (e.target instanceof Element && e.target.closest(OWN))) return
     caught = glide.stop() || caught
     fingers = [...fingers.filter((f) => f.id !== e.pointerId), { id: e.pointerId, x: e.clientX, y: e.clientY }]
     trail = []
     moved = 0
+    pinched = fingers.length === 2 && atEdge(hand) ? spread(fingers) : null
   }
   const move = (e: PointerEvent) => {
     if (!fingers.some((f) => f.id === e.pointerId)) return
@@ -155,6 +166,8 @@ function dragging(stage: HTMLElement, hand: Hand, glide: Glide) {
     if (moved < 5) return
     if (!stage.hasPointerCapture(e.pointerId)) stage.setPointerCapture(e.pointerId)
     stage.dataset.held = ''
+    const closes = pinched === null ? 0 : pinchOf(pinched, spread(fingers))
+    if (closes > 0) return hand.beyond.pinch(closes)
     const [was, at] = [within(stage, a), within(stage, b)]
     across(hand, was, at)
     if (fingers.length > 1) nearer(hand, at, spread(fingers) / Math.max(1, spread(before)))
@@ -163,6 +176,8 @@ function dragging(stage: HTMLElement, hand: Hand, glide: Glide) {
     const wasDown = fingers.find((f) => f.id === e.pointerId)
     fingers = fingers.filter((f) => f.id !== e.pointerId)
     if (!wasDown) return
+    if (pinched !== null) hand.beyond.letGo()
+    pinched = null
     // One finger of two let go: the other goes on from where it is, and what the two did is no throw.
     if (fingers.length > 0) {
       trail = []
@@ -195,7 +210,7 @@ export function useHand(stage: RefObject<HTMLElement | null>, hand: Hand, stop: 
     const el = stage.current
     if (!el) return undefined
     const glide = gliding(hand)
-    const wheel = onWheel(el, glide)
+    const wheel = onWheel(el, hand, glide)
     const drag = dragging(el, hand, glide)
     stop.current = glide.stop
     el.addEventListener('wheel', wheel, { passive: false })

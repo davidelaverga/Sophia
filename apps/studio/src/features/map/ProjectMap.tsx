@@ -15,6 +15,7 @@ import { arranged, bothSides, type Around } from './around.ts'
 import { AroundSheet, type Lit } from './around-view.tsx'
 import { hasAround, roomOf } from './aim.ts'
 import type { Camera, View } from './camera.ts'
+import type { Way } from './cross.ts'
 import type { Found } from './find.ts'
 import { LandView, type Said } from './land-view.tsx'
 import { newOf, type Change } from './map-changes.ts'
@@ -49,6 +50,8 @@ export interface ProjectMapProps {
   onList?: (() => void) | undefined
   /** A task is about to be gone to in Tasks, where its own page has all of it. */
   onTask: () => void
+  /** Out of the project, to where all of them are. */
+  onProjects: () => void
   /** The model can't be drawn here: only the map has a plan of it, and every other section its page. */
   onFlat: () => void
   projectId: string
@@ -172,6 +175,8 @@ interface Looking extends Charted, ReturnType<typeof useWhere> {
   shown: readonly Found[] | null
   /** How many rows the field's words offer; null while nothing is typed. */
   rows: number | null
+  /** Where one comes to who goes on going farther. */
+  beyond: Way | null
 }
 
 /** From where: a page that is open from over it, what is set out to be read from before it, and all of it from its own. */
@@ -183,7 +188,7 @@ function poseOf({ land, spot }: At, { look, inside }: Chart) {
 
 /** How the map is looked at: what is at work or open on it, with what is around that, and the flights there. */
 function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) {
-  const { order, stage, size, chart, spots, records, where, go, at, rows, shown: found } = on
+  const { order, stage, size, chart, spots, records, where, go, at, rows, beyond, shown: found } = on
   const model = useSight()
   const { flat, seen } = model
   const page = at.spot?.page === true
@@ -207,6 +212,7 @@ function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) 
     flat,
     seen,
     before,
+    beyond,
   }
   return { model, ...useAround(read, view), ...useFlights(flight) }
 }
@@ -262,6 +268,13 @@ function useOrdered(props: StageProps, { where, busy, pages }: { where: Where; b
   return { islands, records, chart, spots, tasks, changes: { ...changes, drawn }, news }
 }
 
+/** Out of a piece to its goal, where that is a place of its own; else to all of it. */
+const outOf = ({ land, spot }: At): Where => (spot && land && !land.reads ? { at: 'island', id: land.island.id } : ALL)
+
+/** Going on going farther steps out of what is open, and out of the project where nothing is. */
+const beyondOf = (at: At, press: (to: Where) => void, onProjects: () => void): Way =>
+  at.land ? { to: null, go: () => press(outOf(at)) } : { to: 'work', go: onProjects }
+
 /** Where the person is on the map, what is with it, and how they move. */
 function useStage(props: StageProps) {
   const { order, snapshot, canAct } = props
@@ -278,11 +291,6 @@ function useStage(props: StageProps) {
   const { seek, setWords, pointed, goal, setPointed, shown } = useSeek(islands, chart, spots, canAct)
   const rows = seek.words.trim() === '' ? null : seek.choices.length
   const pressed = useFollowFocus(stage, where)
-  const { strayed, whole, ...looked } = useLooking(
-    { ...charted, order, stage, size, where, go, at, rows, shown },
-    props,
-  )
-  const { work } = looked
   const press = useCallback(
     (to: Where) => {
       pressed.current = true
@@ -293,13 +301,19 @@ function useStage(props: StageProps) {
     },
     [go, pressed, setPointed, setWords],
   )
+  const beyond = beyondOf(at, press, props.onProjects)
+  const { strayed, whole, ...looked } = useLooking(
+    { ...charted, order, stage, size, where, go, at, rows, shown, beyond },
+    props,
+  )
+  const { work } = looked
   const openPiece = useCallback((piece: Piece) => press({ at: 'piece', key: piece.key }), [press])
   const isBusy = rows !== null || work.light !== null
   if (busy !== isBusy) setBusy(isBusy)
   const out = () => {
     if (changes.now) return changes.end()
     if (strayed) whole()
-    else press(at.spot && at.land && !at.land.reads ? { at: 'island', id: at.land.island.id } : ALL)
+    else press(outOf(at))
     return undefined
   }
   // Esc is the map's only where there is somewhere to step out to.

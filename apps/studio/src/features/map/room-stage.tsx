@@ -3,13 +3,15 @@
 // steps forward on the model, and a press on the model opens the map there. Seen only: each section says all of it in its
 // own words, and the way to the map is in the bar. SectionStage.tsx has a project's sections, PlaceStage.tsx the two places.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { fit, type Camera, type Pose, type View } from './camera.ts'
-import type { Chart, Land } from './map-layout.ts'
+import { fit, onMap, type Camera, type Pose, type View } from './camera.ts'
+import type { Way } from './cross.ts'
+import type { Chart, Land, Point } from './map-layout.ts'
 import { Goals, Name, useHover, type Over } from './table-name.tsx'
 import { stemOf, underPoint, type Under } from './table.ts'
 import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
 import { wholeOf, type Now } from './scene/solids.ts'
 import { useGaze } from './use-camera.ts'
+import { useTurns, type Ways } from './use-turns.ts'
 import { hashOf } from './use-where.ts'
 import { pointedBy, standsIn, type Section } from './world/sections.ts'
 import { useLampOf } from './world/lamp.ts'
@@ -97,7 +99,7 @@ function useStageLook(
   stage: RefObject<HTMLElement | null>,
   chart: Chart,
   view: View | null,
-  { section, told }: Pick<RoomStageProps, 'section' | 'told'>,
+  { section, told, around, over }: Pick<RoomStageProps, 'section' | 'told' | 'around' | 'over'>,
 ) {
   const page = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
@@ -123,6 +125,7 @@ function useStageLook(
       }),
     [chart, view, section],
   )
+  useTurns(useWays(stage, chart, view, { sight, around, over }), gaze, aim)
   const last = useRef<{ section: Section; since: number } | null>(null)
   // Told what it shows by the person, it goes there; made larger or smaller by the page, it is there.
   const moves = chart.look !== undefined
@@ -136,6 +139,44 @@ function useStageLook(
     else gaze.to(aim, moves || now - was.since < TURNS ? undefined : 0)
   }, [gaze, aim, section, moves])
   return sight
+}
+
+/** The project nearest to a point of the floor: over any part of the room there is one to come nearer to. */
+function nearestTo({ lands }: Chart, { x, y }: Point): Land | null {
+  const away = ({ box }: Land) =>
+    Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom))
+  return lands.filter((l) => l.form === 'ground').toSorted((a, b) => away(a) - away(b))[0] ?? null
+}
+
+/** Where a turn of the wheel leads from here: out to what is around it, or into the project under the pointer. */
+function useWays(
+  stage: RefObject<HTMLElement | null>,
+  chart: Chart,
+  view: View | null,
+  { sight, around, over }: Pick<RoomStageProps, 'around' | 'over'> & { sight: RefObject<Sight> },
+): Ways | null {
+  // The one it began to come nearer to stays the one, whatever comes under the pointer on the way.
+  const into = useRef<Land | null>(null)
+  if (!around || !view) return null
+  const landAt = (at: Point) => {
+    const [look, box] = [sight.current.last, stage.current?.getBoundingClientRect()]
+    return look && box ? nearestTo(chart, onMap(look.c, look.view, { x: at.x - box.left, y: at.y - box.top })) : null
+  }
+  return {
+    way: (farther, at) => {
+      if (farther) return around.out
+      const land = (into.current ??= landAt(at))
+      return land && { to: null, go: () => around.into(land) }
+    },
+    nearer: () => {
+      over?.(into.current)
+      return into.current && fit([into.current.box], view, { most: 1 })
+    },
+    back: () => {
+      into.current = null
+      over?.(null)
+    },
+  }
 }
 
 /** What the person points at in the section's own list, on the model. */
@@ -188,14 +229,16 @@ export interface RoomStageProps {
   open: (hash: string, land: Land) => void
   /** Told of every look, for what of the page is written on the model. */
   told?: ((c: Camera, view: View) => void) | undefined
+  /** Where one comes to from here who goes on going farther, and who comes nearer to one of what stands here. */
+  around?: { out: Way; into: (land: Land) => void } | undefined
   /** Told what the pointer is over. */
   over?: ((land: Land | null) => void) | undefined
 }
 
-export function RoomStage({ section, chart, open, told, over }: RoomStageProps) {
+export function RoomStage({ section, chart, open, told, over, around }: RoomStageProps) {
   const stage = useRef<HTMLDivElement>(null)
   const view = useStageView(stage, section, chart.look?.pose)
-  const sight = useStageLook(stage, chart, view, { section, told })
+  const sight = useStageLook(stage, chart, view, { section, told, around, over })
   const drawn = useRef<Now | null>(null)
   const find = (px: { x: number; y: number }): Over | null => {
     const [look, box] = [sight.current.last, stage.current?.getBoundingClientRect()]

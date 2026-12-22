@@ -652,3 +652,12 @@
     grid-column: 2;
   }
 }
+
+/* The way a hand is going (cross.ts): the place it leads to fills in the bar as it is pulled, and is there once it is full. */
+button[data-pulled] {
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--vn-color-map-sophia) 24%, transparent) calc(var(--pulled) * 100%),
+    transparent 0
+  );
+}

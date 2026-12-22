@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { aimAt, inShot, PHONE, viewOf } from './aim.ts'
 import { landInSight, type Camera, type Pose, type View } from './camera.ts'
+import type { Way } from './cross.ts'
 import type { Found } from './find.ts'
 import { boxAround, type Box, type Chart, type Spot } from './map-layout.ts'
 import { useCamera, type Look } from './use-camera.ts'
@@ -41,6 +42,8 @@ const boxesOf = (found: readonly Found[], chart: Chart, spots: ReadonlyMap<strin
 
 /** How long the words rest before the map moves to show what they found: it lights at once, and moves once they settle. */
 const WORDS_REST = 320
+/** How much farther a page is seen from before going on puts it back. */
+const LETS_GO = 0.8
 const OPENING = 950
 
 export interface Flight {
@@ -63,6 +66,8 @@ export interface Flight {
   /** Told of every look, to draw it; and the one the room was last seen by. */
   seen: (c: Camera, view: View) => void
   before: () => Look | null
+  /** Where one comes to who goes on going farther than all of it. */
+  beyond: Way | null
 }
 
 /** The whole map moved by hand, and the way back to seeing all of it. */
@@ -122,8 +127,10 @@ function useStayWhole({ box: { left, top, right, bottom } }: Chart, seenWhole: (
 
 /** Flies to where the person is, whenever that changes, or what is with it does; a move by hand is left where it is. */
 export function useFlights(flight: Flight): Strayed {
-  const { order, stage, chart, spots, where, at, work, found, seeking, size, view, go, flat, seen, before } = flight
+  const { order, stage, chart, spots, where, at, work, found, seeking, size, view, go, flat, seen, before, beyond } =
+    flight
   const all = useMemo(() => aimAt({ land: null, spot: null, with: [], found: null }, chart, view), [chart, view])
+  const near = useMemo(() => aimAt({ ...at, with: [], found: null }, chart, view), [at, chart, view])
   // Where the person took the camera in their own hand beside a piece: it is theirs until they go somewhere else.
   const theirs = useRef<string | null>(null)
   const [strayed, setStrayed] = useState(false)
@@ -141,7 +148,9 @@ export function useFlights(flight: Flight): Strayed {
     if (!enters || placeKey(next) === placeKey(where)) return
     go(next, 'hand')
   }
-  const camera = useCamera(stage, { view, box: chart.box, least: all.k * 0.8, seen, before }, onRest)
+  // A page is let go of from near; anything else, from where all of it is seen.
+  const least = at.spot?.page ? near.k * LETS_GO : all.k * (beyond ? 1 : 0.8)
+  const camera = useCamera(stage, { view, box: chart.box, least, seen, before, beyond }, onRest)
   const shot = inShot(work)
   const own = shot.keys.filter((k) => k !== at.spot?.piece.key)
   const lookingFor = found && found.length > 0 ? found.map((f) => f.key).join(',') : ''
