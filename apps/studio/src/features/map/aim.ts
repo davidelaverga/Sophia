@@ -1,7 +1,7 @@
 // What the camera should show for where a person is (docs/plans/project-map.md): all of the map, one goal, one piece with
 // what surrounds it, or everything the field's words find. Pure.
 import type { LightAt } from './around.ts'
-import { fit, onStage, panBy, READABLE, WHOLE, type Camera, type View } from './camera.ts'
+import { carry, fit, onStageAll, READABLE, WHOLE, type Camera, type View } from './camera.ts'
 import { boxAround, NAME, union, type Box, type Chart, type Land, type Spot } from './map-layout.ts'
 
 const PHONE = 720
@@ -30,8 +30,8 @@ const grown = (b: Box, by: number): Box => ({
 /** A goal is always near enough to be read: what of a long one doesn't fit is a drag away. */
 const leastFor = (view: View) => (view.w < PHONE ? 0.78 : 0.84)
 
-/** From afar on a phone the goals' names can still be read: what doesn't fit is a drag away. */
-const leastAll = (view: View) => (view.w < PHONE ? 0.27 : 0.05)
+/** From afar on a phone the goals' names can still be read; and it comes no nearer than leaves one of them whole across. */
+const PHONE_ALL = { least: 0.27, most: 0.4 }
 
 /** As near as the whole model is still seen from its corner. */
 const ALOFT = 0.5
@@ -48,24 +48,35 @@ const acrossPhone = (land: Land): Box => ({
 export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
   // What the words find stands up out of the model, so it is seen from the corner.
   if (seen.found && seen.found.length > 0)
-    return fit(grown(union(seen.found), 60), view, { least: leastFound, most: ALOFT })
+    return fit(
+      seen.found.map((b) => grown(b, 60)),
+      view,
+      { least: leastFound, most: ALOFT },
+    )
   if (seen.spot) return onPiece(seen.spot, seen, view)
   if (seen.land) return onLand(seen.land, view)
   return onAll(chart, view)
 }
 
-/** All of it. Where it is wider than the window its left edge is what shows, for that is where names begin. */
+/**
+ * All of it. A phone is too narrow for that: there it fills the height, from its first goal on, and what is beside that
+ * one looks in from the edge, a drag away.
+ */
 function onAll(chart: Chart, view: View): Camera {
-  const box = grown(chart.box, 36)
-  const c = fit(box, view, { least: leastAll(view), most: WHOLE })
-  const cut = view.clear.left - onStage(c, view, { x: box.left, y: box.top }).x
-  return cut > 0 ? panBy(c, view, { x: cut, y: 0 }) : c
+  const boxes = (chart.lands.length > 0 ? chart.lands.map((l) => l.box) : [chart.box]).map((b) => grown(b, 30))
+  const whole = fit(boxes, view, { most: WHOLE })
+  const [first] = chart.lands
+  if (!first || view.w >= PHONE || whole.k >= PHONE_ALL.least) return whole
+  const c = fit(boxes, view, { ...PHONE_ALL, tall: true })
+  const [all, one] = [onStageAll(c, view, boxes), onStageAll(c, view, [first.box])]
+  const down = Math.max(0, view.clear.top - all.top)
+  return carry(c, view, { x: one.left, y: one.top }, { x: view.clear.left, y: one.top + down })
 }
 
 /** One goal: all of it, or as much as can be read, from its name down. */
 function onLand(land: Land, view: View): Camera {
   const box = grown(view.w < PHONE ? acrossPhone(land) : land.box, view.w < PHONE ? 0 : 22)
-  const c = fit(box, view, { least: leastFor(view), most: 1.12 })
+  const c = fit([box], view, { least: leastFor(view), most: 1.12 })
   const seen = (view.h - view.clear.top - view.clear.bottom) / c.k
   return { ...c, y: Math.min(c.y, box.top + seen / 2) }
 }
@@ -81,14 +92,14 @@ function near(spot: Spot, land: Land | null, view: View): Camera {
   const size = spot.piece.kind === 'task' ? { w: 420, h: 260 } : view.w < PHONE ? { w: 330, h: 300 } : AROUND
   const alone = boxAround([{ ...spot, ...size }])
   const around = spot.piece.kind === 'task' ? boxAround([spot]) : alone
-  const whole = land && fit(grown(union([land.box, around]), 14), view, { most: 1.12 })
-  return whole && whole.k >= leastFor(view) ? whole : fit(alone, view, { most: 1.16 })
+  const whole = land && fit([grown(union([land.box, around]), 14)], view, { most: 1.12 })
+  return whole && whole.k >= leastFor(view) ? whole : fit([alone], view, { most: 1.16 })
 }
 
 function onPiece(spot: Spot, { land, with: others, must }: Seen, view: View): Camera {
   const close = near(spot, land, view)
   if (others.length === 0) return close
-  const both = grown(boxAround([{ ...spot, ...SHEET_ROOM }, ...others]), 20)
+  const both = [{ ...spot, ...SHEET_ROOM }, ...others].map((s) => grown(boxAround([s]), 20))
   const together = fit(both, view)
   if (together.k >= READABLE) return together
   // Too far apart to be read together: from the corner then, with her light crossing the model, never half turned.

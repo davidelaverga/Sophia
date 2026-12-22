@@ -2,7 +2,9 @@
 // their sources of the project in next-map-data.ts, and a research task that begins when the map asks (proposed:
 // BACKEND_REQUESTS.md, request 13) and answers its steps by the clock (request 12). `map=refuse` refuses the first
 // question, `map=lost` loses the first answer after taking it, `map=empty` serves a project with nothing in it, `map=slow`
-// takes six seconds to bring the board, and `map=unread` refuses it. Simulated.
+// takes six seconds to bring the board, and `map=unread` refuses it. `map=away` is a person back after some days: the
+// device remembers the map as it stood on their last visit (map-changes.ts). `map=at-19` opens it at that hour of the day.
+// Simulated.
 import type { ArtifactVersion, NativeTask, NativeTaskDetail, ReportSource } from '@sophia/contracts'
 import type { BoardDecision, GoalView, ItemView, PlanItem } from '../src/features/work/planning/board-view.ts'
 import { PROJECT } from './data.ts'
@@ -23,6 +25,8 @@ import {
   type ReportMade,
   type TaskMade,
 } from './next-map-data.ts'
+import { remember, type Stood } from '../src/features/map/map-changes.ts'
+import type { Standing } from '../src/features/map/map-model.ts'
 import { clockFrom, sourceIdOf, stepNow, type Clock, type Planned } from './next-research.ts'
 
 /** The page's own person (next-app.tsx). */
@@ -567,6 +571,37 @@ async function read(pathname: string, passOn: () => Promise<Response>, fx: Reado
 
 const READS = /\/(?:snapshot|plans|versions|sources|content|steps)$|\/native-tasks\/[0-9a-f-]{36}$/
 
+/** How a task stands on the map, as its record says. */
+const standingOf = (t: TaskMade): Standing =>
+  t.decide || t.waits?.yours
+    ? 'yours'
+    : t.state === 'complete'
+      ? 'done'
+      : t.state === 'running'
+        ? 'moving'
+        : t.state === 'planned'
+          ? 'planned'
+          : 'waiting'
+
+/** The map as this person last had it: what changed since then stands otherwise, or isn't there. */
+function lastVisit(): Stood {
+  const now: Record<string, string> = {}
+  for (const [g, goal] of GOALS.entries()) {
+    now[`goal:${goalId(g)}`] = ''
+    for (const [i, t] of goal.tasks.entries()) now[`task:${taskId(g, i)}`] = standingOf(t)
+  }
+  now['goal:loose'] = ''
+  for (const r of ALL_REPORTS) now[`report:${reportId(r.key)}`] = 'v1'
+  const since: Stood = {
+    [`task:${taskId(0, 1)}`]: 'moving',
+    [`task:${taskId(0, 3)}`]: 'planned',
+    [`task:${taskId(1, 1)}`]: 'moving',
+    [`task:${taskId(4, 1)}`]: 'moving',
+  }
+  delete now[`report:${reportId('53')}`]
+  return { ...now, ...since }
+}
+
 type Serve = (
   pathname: string,
   method: string,
@@ -577,6 +612,9 @@ type Serve = (
 /** Answers the map's project when the page asks for it (`fx=map…`), else nothing. */
 export function startMap(fx: ReadonlySet<string>): Serve {
   if (![...fx].some((f) => f === 'map' || f.startsWith('map='))) return () => null
+  const hour = [...fx].find((f) => f.startsWith('map=at-'))?.slice('map=at-'.length)
+  if (hour) Reflect.defineProperty(Date.prototype, 'getHours', { value: () => Number(hour) })
+  if (fx.has('map=away')) remember(PERSON, PROJECT, lastVisit())
   return (pathname, method, init, passOn) => {
     const body = typeof init?.body === 'string' ? init.body : '{}'
     if (method === 'POST' && pathname === `${BASE}/research`) return takeQuestion(body, fx)

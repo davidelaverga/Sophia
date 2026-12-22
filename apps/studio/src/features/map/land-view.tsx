@@ -2,16 +2,10 @@
 // lying on the solids that scene/ draws. From afar a piece is its shape and its mark, and says its name under the pointer;
 // from near it can be read. Every one is a press, in the order a person reads them: the goal, its work, what came of it.
 import type { CSSProperties } from 'react'
-import type { Land, Point, Spot } from './map-layout.ts'
+import type { Land, Spot } from './map-layout.ts'
 import { doneOf, islandNote, type Piece, type Standing } from './map-model.ts'
 import { TOP, topOf, type Now } from './scene/solids.ts'
-
-/** Where something stands, in the map's own units and how high over its ground: map.css places it by the camera. */
-export const placeAt = ({ x, y }: Point, z = 0): CSSProperties => ({
-  ['--x' as string]: x,
-  ['--y' as string]: y,
-  ['--z' as string]: z,
-})
+import { lying } from './words.ts'
 
 const STANDING_WORDS: Readonly<Record<Standing, string>> = {
   done: 'Done',
@@ -74,7 +68,8 @@ function PieceMark({ spot, order, near, now, onOpen, onPoint }: PieceProps) {
     <button
       type="button"
       className="piece"
-      style={{ ...placeAt(spot, topOf(piece, now)), ['--n' as string]: order }}
+      {...lying(spot, topOf(piece, now), 'middle')}
+      style={{ ['--n' as string]: order }}
       data-kind={piece.kind}
       data-standing={piece.standing}
       data-key={piece.key}
@@ -108,7 +103,7 @@ function Name({ land, on, onEnter }: { land: Land; on: boolean; onEnter: () => v
       <button
         type="button"
         className="land-name"
-        style={placeAt(land.name, TOP)}
+        {...lying(land.name, TOP, 'name')}
         data-island={island.id}
         aria-label={said}
         tabIndex={on ? -1 : 0}
@@ -117,11 +112,11 @@ function Name({ land, on, onEnter }: { land: Land; on: boolean; onEnter: () => v
       >
         <span className="land-title">{island.title}</span>
       </button>
-      <span className="land-note" style={placeAt(land.aim, TOP)} aria-hidden>
+      <span className="land-note" {...lying(land.aim, TOP)} aria-hidden>
         {far}
         {yours > 0 && <b>{`${String(yours)} for you`}</b>}
       </span>
-      <div className="land-heart" style={placeAt(land.aim, TOP)} data-heart={island.id} tabIndex={-1} aria-hidden={!on}>
+      <div className="land-heart" {...lying(land.aim, TOP)} data-heart={island.id} tabIndex={-1} aria-hidden={!on}>
         <h2 className="sr-only">{island.title}</h2>
         {island.outcome && <p>{island.outcome}</p>}
         <Progress done={island.done} total={island.total} />
@@ -169,7 +164,7 @@ export function LandView({ land, order, on, aside, now, onEnter, onOpen, onPoint
       data-named={isNamed(land, now) || undefined}
       style={{ ['--l' as string]: order }}
     >
-      <div className="land-base" style={{ ...placeAt(land, TOP), ...sizeOf(land) }} aria-hidden onClick={onEnter} />
+      <div className="land-base" {...lying(land, TOP, 'middle')} style={sizeOf(land)} aria-hidden onClick={onEnter} />
       <Name land={land} on={on} onEnter={onEnter} />
       <ul className="land-pieces" aria-label={land.island.title}>
         {land.spots.map((spot, i) => (

@@ -1,11 +1,13 @@
 // How the model is looked at (docs/plans/project-map.md): a point of it in the middle of the free part of the window, and
-// how close. From afar it is seen from a corner and from above, as a model on a table is; going in straightens it, until
-// up close its tops face the reader and read as a page. The angle follows from the zoom alone, and the drawing stays
-// linear at every angle, so what the pointer is on is always known. Pure; use-camera.ts moves it and writes it out.
-import type { Box, Chart, Land, Point } from './map-layout.ts'
+// how close. It is seen through a lens, as a model on a table is by an eye over it: what is nearer is larger. From afar the
+// eye is at its corner; going in it rises, until up close it is nearly over the pieces and they read as a page. Where the
+// eye is follows from the zoom, so what the pointer is on is always known. Pure; use-camera.ts moves it and writes it out.
+import { union, type Box, type Chart, type Land, type Point } from './map-layout.ts'
 
 export interface Camera extends Point {
   k: number
+  /** How far the head has leaned with the pointer, -1…1 each way. It moves the eye, never the place looked at. */
+  lean?: Point
 }
 
 /** The stage, and the part of it nothing covers: the path over it, the field under it, the panel beside it. */
@@ -18,27 +20,34 @@ export interface View {
 }
 
 export const CLOSEST = 1.7
-/** From here in the model faces the reader, its pieces can be read, and the nearest goal is the one looked at. */
+/** From here in the pieces can be read, and the nearest goal is the one looked at. */
 export const READABLE = 0.72
 /** From here out it is seen whole, from its corner. */
 export const WHOLE = 0.42
 
-/** The corner it is seen from, and how far down the eye is. */
-const TURN = (-25 * Math.PI) / 180
-const SQUASH = 0.64
-/** How much of a height shows: from the corner as an eye would see it, and up close only enough for an edge. */
-const LIFT = { far: Math.sqrt(1 - SQUASH ** 2), near: 0.3 }
+const rad = (degrees: number) => (degrees * Math.PI) / 180
+
+/** Where the eye is: how far round, and how far up from the table. */
+const EYE = { far: { turn: rad(-25), up: rad(39) }, near: { turn: 0, up: rad(78) } }
+/** How far the head leans with the pointer, at each end. */
+const LEAN = { far: { turn: rad(2.6), up: rad(1.8) }, near: { turn: rad(0.7), up: rad(0.9) } }
+/** The lens: how far off the eye is, in window heights. Up close it is longer, so that words stay square. */
+const LENS = { far: 1.62, near: 2.5 }
 
 const between = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n))
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
-/** 1 seen from its corner, 0 facing the reader. */
+/** 1 seen from its corner, 0 from over it. */
 export function tiltOf(k: number, view: View): number {
   if (view.flat) return 0
   const t = between((READABLE - k) / (READABLE - WHOLE), 0, 1)
   return t * t * (3 - 2 * t)
 }
 
-/** The ground as the screen has it: right along x is (a, b), down along y is (c, d), and up is `lift`. */
+/**
+ * The ground as the screen has it, for a unit at zoom 1: right along x is (a, b), down along y is (c, d), and up is `lift`.
+ * `toEye` is the way to the eye, and `far` how many pixels off it is: what is a tenth of that nearer is a ninth larger.
+ */
 export interface Plane {
   a: number
   b: number
@@ -46,19 +55,27 @@ export interface Plane {
   d: number
   lift: number
   tilt: number
+  toEye: readonly [number, number, number]
+  far: number
 }
 
-export function planeOf(k: number, view: View): Plane {
+const FLAT: Plane = { a: 1, b: 0, c: 0, d: 1, lift: 0, tilt: 0, toEye: [0, 0, 1], far: Infinity }
+
+export function planeOf({ k, lean = { x: 0, y: 0 } }: Pick<Camera, 'k' | 'lean'>, view: View): Plane {
+  if (view.flat) return FLAT
   const tilt = tiltOf(k, view)
-  const turn = TURN * tilt
-  const squash = 1 - (1 - SQUASH) * tilt
+  const turn = mix(EYE.near.turn, EYE.far.turn, tilt) - lean.x * mix(LEAN.near.turn, LEAN.far.turn, tilt)
+  const up = mix(EYE.near.up, EYE.far.up, tilt) + lean.y * mix(LEAN.near.up, LEAN.far.up, tilt)
+  const [sin, cos] = [Math.sin(up), Math.cos(up)]
   return {
     a: Math.cos(turn),
-    b: Math.sin(turn) * squash,
+    b: Math.sin(turn) * sin,
     c: -Math.sin(turn),
-    d: Math.cos(turn) * squash,
-    lift: LIFT.near + (LIFT.far - LIFT.near) * tilt,
+    d: Math.cos(turn) * sin,
+    lift: cos,
     tilt,
+    toEye: [Math.sin(turn) * cos, Math.cos(turn) * cos, sin],
+    far: Math.max(view.h, view.w * 0.6) * mix(LENS.near, LENS.far, tilt),
   }
 }
 
@@ -67,55 +84,118 @@ export const middle = (v: View): Point => ({
   y: v.clear.top + Math.max(0, v.h - v.clear.top - v.clear.bottom) / 2,
 })
 
+/** Nothing is ever as near as the eye. */
+const NEAREST = 0.12
+
+/** How far a point is from the eye, as a part of how far the place looked at is: it is drawn that much smaller. */
+export function awayOf(p: Plane, k: number, x: number, y: number, z: number): number {
+  const [ex, ey, ez] = p.toEye
+  return Math.max(NEAREST, 1 - (k / p.far) * (ex * x + ey * y + ez * z))
+}
+
 /** Where a point of the ground, or one over it, falls on the stage. */
 export function onStage(c: Camera, view: View, at: Point, z = 0): Point {
-  const p = planeOf(c.k, view)
+  const p = planeOf(c, view)
   const m = middle(view)
   const [x, y] = [at.x - c.x, at.y - c.y]
-  return { x: m.x + c.k * (p.a * x + p.c * y), y: m.y + c.k * (p.b * x + p.d * y - p.lift * z) }
+  const size = c.k / awayOf(p, c.k, x, y, z)
+  return { x: m.x + size * (p.a * x + p.c * y), y: m.y + size * (p.b * x + p.d * y - p.lift * z) }
 }
 
-/** The step on the ground that a step on the screen is. */
-function onGround(k: number, view: View, px: Point): Point {
-  const p = planeOf(k, view)
-  const size = (p.a * p.d - p.b * p.c) * k
-  return { x: (p.d * px.x - p.c * px.y) / size, y: (p.a * px.y - p.b * px.x) / size }
+/**
+ * Where a place falls for this look, and how what is written there lies: as the ground does at that very place, which
+ * through a lens is a little different at each. The four are a matrix's own, for the page.
+ */
+export function lieOf(c: Camera, view: View) {
+  const p = planeOf(c, view)
+  const m = middle(view)
+  const [wx, wy] = [(-p.toEye[0] * c.k) / p.far, (-p.toEye[1] * c.k) / p.far]
+  return (x: number, y: number, z = 0): { at: Point; lies: readonly [number, number, number, number] } => {
+    const at = onStage(c, view, { x, y }, z)
+    const w = awayOf(p, c.k, x - c.x, y - c.y, z)
+    const [sx, sy] = [at.x - m.x, at.y - m.y]
+    const lies = [p.a * c.k - sx * wx, p.b * c.k - sy * wx, p.c * c.k - sx * wy, p.d * c.k - sy * wy] as const
+    return { at, lies: [lies[0] / w, lies[1] / w, lies[2] / w, lies[3] / w] }
+  }
 }
 
-/** Where the map's origin falls on the stage. */
-export const origin = (c: Camera, view: View): Point => onStage(c, view, { x: 0, y: 0 })
+/** What of the ground, or of a floor over it, is under a point of the stage: from the place looked at. */
+function under(c: Camera, view: View, px: Point, z = 0): Point {
+  const p = planeOf(c, view)
+  const m = middle(view)
+  const [sx, sy] = [px.x - m.x, px.y - m.y]
+  const [ex, ey, ez] = p.toEye
+  const [a, b] = [p.a + (sx * ex) / p.far, p.c + (sx * ey) / p.far]
+  const [e, d] = [p.b + (sy * ex) / p.far, p.d + (sy * ey) / p.far]
+  const [u, v] = [sx * (1 / c.k - (ez * z) / p.far), sy * (1 / c.k - (ez * z) / p.far) + p.lift * z]
+  const size = a * d - b * e
+  return { x: (d * u - b * v) / size, y: (a * v - e * u) / size }
+}
 
-/** The camera that shows a whole box, no closer than `most` nor further than `least`. */
-export function fit(box: Box, view: View, { least = 0.05, most = 1 }: { least?: number; most?: number } = {}): Camera {
+/** The place on the map, at a height, that a point of the stage is over. */
+export function onMap(c: Camera, view: View, px: Point, z = 0): Point {
+  const at = under(c, view, px, z)
+  return { x: c.x + at.x, y: c.y + at.y }
+}
+
+/** Where boxes on the map fall on the stage, all together: through a lens that is less than the box around them does. */
+export function onStageAll(c: Camera, view: View, boxes: readonly Box[]): Box {
+  const at = boxes.flatMap((b) =>
+    [b.left, b.right].flatMap((x) => [b.top, b.bottom].map((y) => onStage(c, view, { x, y }))),
+  )
+  const [xs, ys] = [at.map((p) => p.x), at.map((p) => p.y)]
+  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) }
+}
+
+/** The camera at this zoom with the boxes in the middle as the screen has them, which through a lens is not their own. */
+function centred(boxes: readonly Box[], view: View, k: number): { c: Camera; at: Box } {
+  const m = middle(view)
+  const box = union(boxes)
+  let c: Camera = { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2, k }
+  let at = onStageAll(c, view, boxes)
+  for (let i = 0; i < 4; i += 1) {
+    c = { ...onMap(c, view, { x: (at.left + at.right) / 2, y: (at.top + at.bottom) / 2 }), k }
+    at = onStageAll(c, view, boxes)
+    if (Math.abs(at.left + at.right - 2 * m.x) + Math.abs(at.top + at.bottom - 2 * m.y) < 0.5) break
+  }
+  return { c, at }
+}
+
+/** The camera that shows the whole of some boxes, or all their height, no closer than `most` nor further than `least`. */
+export function fit(
+  boxes: readonly Box[],
+  view: View,
+  { least = 0.05, most = 1, tall = false }: { least?: number; most?: number; tall?: boolean } = {},
+): Camera {
   const w = Math.max(120, view.w - view.clear.left - view.clear.right)
   const h = Math.max(120, view.h - view.clear.top - view.clear.bottom)
-  const [bw, bh] = [box.right - box.left, box.bottom - box.top]
   const fits = (k: number) => {
-    const p = planeOf(k, view)
-    return (
-      k * (Math.abs(p.a) * bw + Math.abs(p.c) * bh) <= w + 0.5 &&
-      k * (Math.abs(p.b) * bw + Math.abs(p.d) * bh) <= h + 0.5
-    )
+    const { at } = centred(boxes, view, k)
+    return (tall || at.right - at.left <= w + 0.5) && at.bottom - at.top <= h + 0.5
   }
-  // The box's own size on the screen changes as it turns, so the closest look that holds it is searched for from near.
-  let k = most
-  while (k > least && !fits(k)) k *= 0.995
-  return { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2, k: between(k, least, most) }
+  // Their size on the screen changes as the eye goes round them, so the closest look that holds them is searched
+  // for from near, by steps and then between the last two.
+  let [k, near] = [most, most]
+  while (k > least && !fits(k)) [near, k] = [k, k * 0.97]
+  for (let i = 0; i < 6 && k > least && near > k; i += 1) {
+    const half = (k + near) / 2
+    if (fits(half)) k = half
+    else near = half
+  }
+  return centred(boxes, view, between(k, least, most)).c
 }
 
 /** Closer or further, with what is under the pointer staying under it. */
 export function zoomAt(c: Camera, view: View, at: Point, by: number, least: number): Camera {
-  const k = between(c.k * by, least, CLOSEST)
-  const m = middle(view)
-  const px = { x: at.x - m.x, y: at.y - m.y }
-  const before = onGround(c.k, view, px)
-  const after = onGround(k, view, px)
-  return { x: c.x + before.x - after.x, y: c.y + before.y - after.y, k }
+  const next = { ...c, k: between(c.k * by, least, CLOSEST) }
+  const [before, after] = [under(c, view, at), under(next, view, at)]
+  return { ...next, x: c.x + before.x - after.x, y: c.y + before.y - after.y }
 }
 
-export function panBy(c: Camera, view: View, px: Point): Camera {
-  const by = onGround(c.k, view, px)
-  return { ...c, x: c.x - by.x, y: c.y - by.y }
+/** The map taken by one point of the stage and carried to another. */
+export function carry(c: Camera, view: View, from: Point, to: Point): Camera {
+  const [before, after] = [under(c, view, from), under(c, view, to)]
+  return { ...c, x: c.x + before.x - after.x, y: c.y + before.y - after.y }
 }
 
 /** Never further than the edge of the map: there is always some of it in sight. */
@@ -125,19 +205,50 @@ export const held = (c: Camera, box: Box): Camera => ({
   y: between(c.y, box.top, box.bottom),
 })
 
-const settle = (t: number) => 1 - (1 - t) ** 4
+/** Off gently, and most of the way there soon: the last of it is spent settling. */
+const ease = (t: number) => mix(t * t * (3 - 2 * t), 1 - (1 - t) ** 3.4, 0.62)
+
+/** How much of the map a window holds at zoom 1, for the arc of a flight; and how readily one rises. */
+const SPAN = 1300
+const RISE = 1.22
+
+export interface Path {
+  /** How long it is, as the eye takes it: twice as close is as far as a window across. */
+  length: number
+  at: (t: number) => Camera
+}
 
 /**
- * On the way from one look to another. The zoom goes by ratio, and the place by what the zoom has uncovered, so going in
- * heads straight for one point, as leaning in does, with no swing sideways.
+ * The way from one look to another. A place far off is flown to: up until both are in sight, across, and down again,
+ * by the shortest path the eye can follow (van Wijk and Nuij, «Smooth and efficient zooming and panning», 2003).
  */
-export function onTheWay(from: Camera, to: Camera, t: number): Camera {
-  if (t >= 1) return to
-  const e = settle(Math.max(0, t))
-  const k = from.k * (to.k / from.k) ** e
-  const u = Math.abs(to.k / from.k - 1) < 0.02 ? e : (1 / k - 1 / from.k) / (1 / to.k - 1 / from.k)
-  return { x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u, k }
+export function pathOf(from: Camera, to: Camera): Path {
+  const [dx, dy] = [to.x - from.x, to.y - from.y]
+  const far = Math.hypot(dx, dy)
+  const [w0, w1] = [SPAN / from.k, SPAN / to.k]
+  const by = RISE ** 2
+  const at = (t: number, u: number, w: number): Camera =>
+    t >= 1 ? to : { x: from.x + dx * u, y: from.y + dy * u, k: SPAN / w }
+  if (far < 1) {
+    const grows = Math.log(w1 / w0)
+    return { length: Math.abs(grows) / RISE, at: (t) => at(t, ease(t), w0 * Math.exp(grows * ease(t))) }
+  }
+  const start = (w1 ** 2 - w0 ** 2 + by ** 2 * far ** 2) / (2 * w0 * by * far)
+  const end = (w1 ** 2 - w0 ** 2 - by ** 2 * far ** 2) / (2 * w1 * by * far)
+  const [r0, r1] = [-Math.asinh(start), -Math.asinh(end)]
+  const length = (r1 - r0) / RISE
+  return {
+    length,
+    at: (t) => {
+      const r = r0 + RISE * length * ease(Math.max(0, t))
+      const u = (w0 / (by * far)) * (Math.cosh(r0) * Math.tanh(r) - Math.sinh(r0))
+      return at(t, u, (w0 * Math.cosh(r0)) / Math.cosh(r))
+    },
+  }
 }
+
+/** How long a flight takes: longer the further, never long. */
+export const timeOf = ({ length }: Path): number => between(560 + 520 * length, 700, 1700)
 
 const away = (box: Box, p: Point) =>
   Math.hypot(Math.max(box.left - p.x, 0, p.x - box.right), Math.max(box.top - p.y, 0, p.y - box.bottom))

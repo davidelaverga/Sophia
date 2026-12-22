@@ -1,6 +1,6 @@
 # The project as a map
 
-> 2026-12-21 · Luis · prototype · "Sigue mejorando y llevando más a ese UI de Truffle, que sea así bien clean y dinámico… sea ambicioso, no te limites por reglas del repo" · Then: "que se vea más estético, más premium, menos como una mancha" · Then, of looking for something: "no me gusta… el background como con letras y la barra de chat ahí también en el medio"
+> 2026-12-21 · Luis · prototype · "Sigue mejorando y llevando más a ese UI de Truffle, que sea así bien clean y dinámico… sea ambicioso, no te limites por reglas del repo" · Then: "que se vea más estético, más premium, menos como una mancha" · Then, of looking for something: "no me gusta… el background como con letras y la barra de chat ahí también en el medio" · Then: "que la UI sea inmersiva, sea una experiencia, sea revolucionario y funcionar"
 
 ## The gap
 
@@ -23,7 +23,11 @@ Under the map flag (`VITE_SOPHIA_MAP=1`, off everywhere but the pilot's fixture 
 
 Reports with no goal stand on a base of their own.
 
-**From far it is seen from a corner; near, it turns to face the reader.** How far it leans depends only on how close one is, so words always end up straight before they have to be read.
+**From far it is seen from a corner; near, it turns to face the reader.** How far it leans depends only on how close one is, so words always end up straight before they have to be read. It is seen through a lens, so what is near is larger; the pointer leans it a little; and a place far off is flown to in one arc, up until both are in sight and down again.
+
+**It stands in a room, at the person's own hour.** The light comes through a window: white at noon, low and warm in the evening, and at night the pieces under way and those that wait give the light. The hour is the one the map was opened at. At any hour every word keeps its contrast (4.5:1, tested).
+
+**Coming back, one sees what happened.** The map opens as it was left. Sophia's light goes to each thing that changed since, one by one, at most seven, and there it happens: the task becomes done, the report comes out, the goal's line grows. "5 changes since you were here · Skip"; afterwards, "Show me again". A press anywhere ends it. What changes while one is looking is told the same way.
 
 **A piece never moves.** Each takes its place from its order and its goal, so a new one takes the next place and the others stay. The base grows under it.
 
@@ -45,7 +49,7 @@ Reports with no goal stand on a base of their own.
 
 **Her research happens on the map** (it needs the live steps of `research-live-sources.md`):
 
-1. The daylight goes down, and a sheet appears where the report will stand. She is the light on the model.
+1. The room falls back into violet, and a sheet appears where the report will stand. She is the light on the model: a ball of glass with light turning in it, and what stands near it casts its shadow.
 2. The project's own reports she reads rise where they are as she gets to them, and a thread runs from each to the sheet.
 3. Each page she opens takes a place around the sheet, and what is under it makes room; one that didn't open says so. The sheet gets a page thicker.
 4. While she writes, the camera steps back to show what she used.
@@ -60,7 +64,10 @@ Reports with no goal stand on a base of their own.
 ## How it is drawn
 
 - The solids are one canvas (WebGL2, `src/features/map/scene/`, our own code, no library). Words and presses are the page's own elements over it, placed by the same numbers, so they are read, focused and pressed as anything else is.
-- It draws only while something moves or Sophia is at work: at rest, no draw call in 2.5 s. Its resolution is capped at twice the screen's.
+- **The light is worked out, not painted** (`scene/light.ts`): the model is drawn once from above as heights, and every place on it is asked what it sees of the window, of the sky and of what shines. The answers are kept as a picture and refined for about a second and a half; then looking around costs nothing. The goal one is in has a finer picture of its own.
+- **Words are put where their solid is by `words.ts`**, each on its own. By variables every word inherits, one look took 14 to 17 ms; this way it takes 2.5 ms to drag and 5 ms to come nearer (medians, development build, 1977 × 1695, a game open beside it; up to 8 ms at a busier moment).
+- It draws only while something moves, the light is being refined or Sophia is at work: at rest it draws nothing. Its resolution is capped at twice the screen's.
+- **What it remembers** (`map-changes.ts`): for each account, the ids and the standing of what was on the map, of the last twelve projects, in this browser (`sophia.map.stood.v1.<account>`). No titles, no words.
 - Where the canvas can't be had, or the system takes it back three times, the map is the same as a flat plan.
 
 ## What it touches of what was decided
@@ -76,8 +83,8 @@ Requests 12 and 13 in `docs/coordination/VIOLET-PILOT/BACKEND_REQUESTS.md`. With
 
 Approved by Luis, 2026-12-21: "Find, or ask Sophia", "Ask Sophia about …", "2 wait on you", "Next one for you", "See the whole map", "As a list", "As a map", "Outside any goal", "Waits on you", "Answers", "Rests on 5 sources", "From the project", "Sophia is researching", "Nothing was asked.", "Sophia didn't answer, so it isn't known whether she took it.", "The tasks couldn't be read, so they're not on the map.", "Goals, and what Sophia makes for them, will be drawn here." ("Go to it" was approved too, and is gone: the row is what one presses.)
 
-In use elsewhere in the product, and now here: "Nothing matches “…”", "Reading tasks…". New, to be approved: "Clear" (the name a screen reader gives the field's ×) and "Asking Sophia…".
+In use elsewhere in the product, and now here: "Nothing matches “…”", "Reading tasks…". New, to be approved: "Clear" (the name a screen reader gives the field's ×) and "Asking Sophia…"; and, of coming back: "5 changes since you were here", "A change since you were here", "Skip", "Show me again", "New report", "New version", "New task", "New goal".
 
 ## Not checked
 
-A screen reader, a phone in the hand, a slow graphics card, a real API, reduced motion by eye (the rule is in the sheet, the camera and the canvas), Playwright.
+A screen reader, a phone in the hand, a slow graphics card, frames per second in a window one is looking at, a real API, reduced motion by eye (the rule is in the sheet, the camera, the words and the canvas), Playwright.

@@ -27,6 +27,15 @@ function lightOver(sheet: Spot, work: AtWork, spots: ReadonlyMap<string, Spot>, 
   return { x: spot.x - spot.w / 2, y: spot.y - spot.h / 2, z: topOf(spot.piece, now) + OVER, dx: 0, dy: 0 }
 }
 
+/** Where her light is while it tells of a change: over the far edge of the piece, so its face is lit and can be read. */
+export const lightTelling = (at: { x: number; y: number }, h: number, z: number): LightOver => ({
+  x: at.x + 26,
+  y: at.y - h / 2,
+  z: z + 34,
+  dx: 0,
+  dy: 0,
+})
+
 /** How far from a sheet its pages reach, in the map's own units at the zoom it is read at. */
 const PAGES = { x: 370, y: 190 }
 

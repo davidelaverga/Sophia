@@ -3,7 +3,7 @@
 // and the rest drift off. Around a finished report, what it cites. Words and places are from the records (around.ts).
 import type { CSSProperties } from 'react'
 import type { Around } from './around.ts'
-import { placeAt } from './land-view.tsx'
+import { placed } from './words.ts'
 import type { Point, Spot } from './map-layout.ts'
 
 const offset = ({ x, y }: Point): CSSProperties => ({
@@ -56,7 +56,7 @@ export function AroundSheet({
   label: string
 }) {
   return (
-    <ul className="around" style={placeAt(spot, z)} data-gathering={gathering || undefined} data-own aria-label={label}>
+    <ul className="around" {...placed(spot, z)} data-gathering={gathering || undefined} data-own aria-label={label}>
       {pages.map((page, i) => (
         <Page key={page.id} page={page} order={i} />
       ))}

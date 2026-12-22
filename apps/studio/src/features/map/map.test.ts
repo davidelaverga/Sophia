@@ -11,13 +11,16 @@ import { citedSources, lightAt, MOST, openedPages, ownRead, workingWords } from 
 import {
   fit,
   landInSight,
+  lieOf,
   nextThatWay,
   onStage,
-  onTheWay,
-  panBy,
+  carry,
+  onMap,
+  pathOf,
   planeOf,
   READABLE,
   tiltOf,
+  timeOf,
   WHOLE,
   zoomAt,
   type Camera,
@@ -33,6 +36,10 @@ import { headFor, moving, settle, still, valueAt } from './scene/tween.ts'
 import { failureOf, newest, type AskState } from './use-ask.ts'
 import { choicesOf, rowOf } from './use-seek.ts'
 import { hashOf, whereIn } from './use-where.ts'
+
+/** The farthest the camera steps back on its way. */
+const lowest = (from: Camera, to: Camera) =>
+  Math.min(...Array.from({ length: 21 }, (_, i) => pathOf(from, to).at(i / 20).k))
 
 // ── What is given ────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -539,13 +546,42 @@ const cornersOf = (b: Box) => [b.left, b.right].flatMap((x) => [b.top, b.bottom]
 describe('the camera', () => {
   it('sees the model from its corner while it is whole, and faces it once it can be read', () => {
     assert.deepEqual([tiltOf(0.1, VIEW), tiltOf(WHOLE, VIEW), tiltOf(READABLE, VIEW), tiltOf(1.7, VIEW)], [1, 1, 0, 0])
-    const up = planeOf(1, VIEW)
-    assert.deepEqual([up.a, up.d], [1, 1])
+    const up = planeOf({ k: 1 }, VIEW)
+    assert.ok(up.a === 1 && up.d > 0.97, 'nearly from over it')
     assert.ok(Math.abs(up.b) + Math.abs(up.c) < 1e-9, 'its words are level')
-    const [high, low] = [planeOf(WHOLE, VIEW), planeOf(READABLE, VIEW)]
+    const [high, low] = [planeOf({ k: WHOLE }, VIEW), planeOf({ k: READABLE }, VIEW)]
     assert.ok(high.b < 0 && high.c > 0 && high.d < 1, 'its rows rise to the right, away from the reader')
     assert.ok(high.lift > low.lift && low.lift > 0, 'an edge still shows up close')
     assert.equal(tiltOf(0.1, { ...VIEW, flat: true }), 0)
+  })
+
+  it('draws what is nearer larger, and knows what of the map any point of the stage is over', () => {
+    for (const c of [
+      { x: 300, y: -80, k: 0.35 },
+      { x: 300, y: -80, k: 0.6, lean: { x: 0.7, y: -1 } },
+      { x: 300, y: -80, k: 1.2 },
+    ]) {
+      const wide = (y: number) => onStage(c, VIEW, { x: 400, y }).x - onStage(c, VIEW, { x: 200, y }).x
+      assert.ok(wide(200) > wide(-400), String(c.k))
+      for (const z of [0, 72]) {
+        const p = { x: 520, y: 130 }
+        const back = onMap(c, VIEW, onStage(c, VIEW, p, z), z)
+        assert.ok(Math.hypot(back.x - p.x, back.y - p.y) < 1e-6, `${String(c.k)} at ${String(z)}`)
+      }
+    }
+    const plan = { ...VIEW, flat: true }
+    const c = { x: 0, y: 0, k: 0.5 }
+    const steps = [0, 100, 200].map((y) => onStage(c, plan, { x: 0, y }).y)
+    assert.ok(Math.abs((steps[2] ?? 0) - 2 * (steps[1] ?? 0) + (steps[0] ?? 0)) < 1e-9, 'the plan has no lens')
+  })
+
+  it('leans with the pointer without losing the place looked at', () => {
+    for (const k of [0.3, 0.6, 1]) {
+      const seen = [-1, 0, 1].map((x) => onStage({ x: 40, y: 90, k, lean: { x, y: x } }, VIEW, { x: 40, y: 90 }))
+      assert.ok(seen.every((p) => Math.hypot(p.x - (seen[1]?.x ?? 0), p.y - (seen[1]?.y ?? 0)) < 1e-9))
+      const near = [-1, 1].map((x) => onStage({ x: 40, y: 90, k, lean: { x, y: 0 } }, VIEW, { x: 40, y: 700 }).x)
+      assert.ok(Math.abs((near[0] ?? 0) - (near[1] ?? 0)) > 2, 'what is nearer moves')
+    }
   })
 
   it('shows a whole box in the part nothing covers, at every angle', () => {
@@ -553,7 +589,7 @@ describe('the camera', () => {
     for (const view of [VIEW, narrow])
       for (const size of [400, 900, 1300, 1900, 4400]) {
         const box: Box = { left: -size / 2, top: -size / 4, right: size / 2, bottom: size / 4 }
-        const c = fit(box, view)
+        const c = fit([box], view)
         const inside = cornersOf(box).every((p) => free(onStage(c, view, p), view))
         assert.ok(inside, `${String(size)} in ${String(view.w)}`)
       }
@@ -571,22 +607,55 @@ describe('the camera', () => {
     assert.equal(zoomAt(c, VIEW, at, 0.01, 0.2).k, 0.2)
   })
 
-  it('moves under the hand by as much as the hand does, whatever the angle', () => {
+  it('stays in the hand: what was taken is under it where it is let go, whatever the angle', () => {
     for (const k of [0.2, 0.55, 1.1]) {
       const c = { x: 10, y: 20, k }
-      const before = onStage(c, VIEW, { x: 0, y: 0 })
-      const after = onStage(panBy(c, VIEW, { x: 60, y: -35 }), VIEW, { x: 0, y: 0 })
-      assert.ok(Math.hypot(after.x - before.x - 60, after.y - before.y + 35) < 1e-6, String(k))
+      const [from, to] = [
+        { x: 700, y: 300 },
+        { x: 480, y: 420 },
+      ]
+      const taken = onMap(c, VIEW, from)
+      const after = onStage(carry(c, VIEW, from, to), VIEW, taken)
+      assert.ok(Math.hypot(after.x - to.x, after.y - to.y) < 1e-6, String(k))
     }
   })
 
   it('flies from one look to another and ends exactly there', () => {
     const from = { x: 0, y: 0, k: 0.3 }
     const to = { x: 900, y: 200, k: 1 }
-    assert.deepEqual(onTheWay(from, to, 1), to)
-    const steps = [0, 0.1, 0.3, 0.6, 0.9].map((t) => onTheWay(from, to, t))
-    assert.deepEqual(steps[0], from)
-    assert.ok(steps.every((s, i) => i === 0 || (s.k > (steps[i - 1]?.k ?? 0) && s.x > (steps[i - 1]?.x ?? 0))))
+    const way = pathOf(from, to)
+    assert.deepEqual(way.at(1), to)
+    const start = way.at(0)
+    assert.ok(Math.hypot(start.x - from.x, start.y - from.y) < 1e-6 && Math.abs(start.k - from.k) < 1e-9)
+    const steps = [0, 0.1, 0.3, 0.6, 0.9].map((t) => way.at(t))
+    assert.ok(steps.every((s, i) => i === 0 || s.x > (steps[i - 1]?.x ?? 0)))
+    assert.ok(Math.abs(way.at(0.999).k - to.k) < 0.02, 'no jump at the end')
+  })
+
+  it('lays what is written somewhere as the ground lies there, through the lens and on the plan', () => {
+    const c: Camera = { x: 300, y: 500, k: 0.45, lean: { x: 0.4, y: -0.3 } }
+    for (const view of [VIEW, { ...VIEW, flat: true }])
+      for (const [x, y] of [
+        [0, 0],
+        [900, 1500],
+        [300, 500],
+      ] as const) {
+        const { at, lies } = lieOf(c, view)(x, y, 46)
+        const by = (dx: number, dy: number) => onStage(c, view, { x: x + dx, y: y + dy }, 46)
+        assert.deepEqual(at, by(0, 0))
+        const [right, down] = [by(0.01, 0), by(0, 0.01)]
+        const slope = [right.x - at.x, right.y - at.y, down.x - at.x, down.y - at.y].map((n) => n / 0.01)
+        for (const [i, n] of slope.entries())
+          assert.ok(Math.abs(n - (lies[i] ?? 0)) < 1e-3, `${String(i)}: ${String(n)}`)
+      }
+  })
+
+  it('rises to see both on its way between two far places, and not at all where it only leans in', () => {
+    assert.ok(lowest({ x: 0, y: 0, k: 1 }, { x: 2200, y: 900, k: 1 }) < 0.75)
+    assert.ok(lowest({ x: 0, y: 0, k: 1 }, { x: 120, y: 0, k: 1 }) > 0.97)
+    assert.equal(lowest({ x: 50, y: 0, k: 0.4 }, { x: 50, y: 0, k: 1 }), 0.4)
+    const [near, far] = [120, 2200].map((x) => timeOf(pathOf({ x: 0, y: 0, k: 1 }, { x, y: 0, k: 1 })))
+    assert.ok((near ?? 0) < (far ?? 0) && (far ?? 0) <= 1700)
   })
 
   it('takes a move by hand for being on a goal only from where it can be read', () => {

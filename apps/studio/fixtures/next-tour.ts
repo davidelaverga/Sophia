@@ -118,6 +118,13 @@ const SCENES: readonly Scene[] = [
       'Each goal is built as it gets done: solid is done, violet is under way, an outline is still to do, amber waits on you.',
   },
   {
+    title: 'Back at the map, some days later',
+    fx: 'map,map=away',
+    path: `/p/${PROJECT}/map`,
+    press: 'Watch for ten seconds. Then “Show me again” at the top, or go into a goal.',
+    watch: 'The model is as you left it. Sophia’s light goes to each thing that changed, and it happens under it.',
+  },
+  {
     title: 'A question, asked on the map',
     fx: 'map',
     path: `/p/${PROJECT}/map`,
@@ -135,6 +142,7 @@ const LET_GO = [
   'sophia.viewer.',
   'sophia.next.build.',
   'sophia.next.desk.',
+  'sophia.map.stood.',
 ]
 const ELSEWHERE = 'This screen is today’s Studio: the pilot has not redrawn it.'
 const MOVED = 'You moved on from this scene, to another of the pilot’s screens.'
