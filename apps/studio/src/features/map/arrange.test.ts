@@ -672,6 +672,7 @@ describe('Tasks, few or many', () => {
   const MIXES = [
     [1, 0, 0, 0],
     [1, 2, 3, 1],
+    [1, 0, 0, 3],
     [2, 1, 1, 0],
     [4, 3, 6, 9],
     [0, 3, 3, 3],
@@ -689,7 +690,7 @@ describe('Tasks, few or many', () => {
   })
 
   it('fills the window when there is little of it, what waits on the person in front', () => {
-    for (const counts of MIXES.slice(0, 5)) {
+    for (const counts of MIXES.slice(0, 6)) {
       const { chart, c, words, view } = drawn(counts)
       assert.ok(c.k > 0.9, `${counts.join(' ')}: ${String(c.k)}`)
       assert.ok(
@@ -705,12 +706,13 @@ describe('Tasks, few or many', () => {
     }
   })
 
-  it('keeps what waits on the person in front when a stack is opened', () => {
-    const at = (open: string | null) => {
-      const { lands } = arranged('work', [mix([1, 2, 3, 6])], asked({ open }))
-      const [yours, ...rest] = lands
+  it('has the person’s own in front, or beside the rest, whatever is open', () => {
+    const inFront = (counts: (typeof MIXES)[number], open: string | null) => {
+      const [yours, ...rest] = arranged('work', [mix(counts)], asked({ open })).lands
       return rest.every((l) => l.box.bottom < (yours?.box.top ?? 0))
     }
-    assert.deepEqual([at(null), at('group:complete')], [true, true])
+    for (const counts of MIXES.filter(([yours, , , finished]) => yours > 0 && finished > 0))
+      for (const open of ['group:complete', 'group:active', 'group:yours'])
+        assert.equal(inFront(counts, open), inFront(counts, null), `${counts.join(' ')}, ${open}`)
   })
 })
