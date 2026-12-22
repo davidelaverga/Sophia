@@ -31,7 +31,8 @@ const PACE = 60_000
 
 /** Set out for the room each section gives it: one table, whose goals make way as the eye goes round it. */
 const SETTINGS: Partial<Record<Section, Setting>> = {
-  work: LONGER,
+  goals: { ...DEEP, goals: true },
+  work: { ...LONGER, goals: true },
   knowledge: LONGER,
   resources: LONGER,
   conversations: LONGER,

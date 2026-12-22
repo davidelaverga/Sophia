@@ -110,7 +110,7 @@ vec3 her(vec3 p, vec3 n, float reaches) {
   return mix(lin(u_sophia), vec3(1.0), 0.66) * u_her.w * near * reaches * (0.12 + 0.88 * max(dot(n, normalize(d)), 0.0)) * 2.1;
 }
 // While she works the room falls back into violet, so that where her light is is the brightest place in it.
-vec3 room() { return mix(vec3(1.0), vec3(0.56, 0.515, 0.74), u_dusk); }
+vec3 room() { return mix(vec3(1.0), vec3(0.72, 0.69, 0.73), u_dusk); }
 vec3 lightOn(vec4 seen, vec3 n, vec3 p) {
   float sun = seen.y * max(dot(n, u_sun), 0.0) * mix(1.0, 0.16 + 1.12 * panes(p), u_panes);
   return room() * (u_sky * seen.x + u_window * sun) + glows(seen.zw);
@@ -451,14 +451,14 @@ void main() {
     vec2 px = fwidth(cell);
     vec2 d = abs(fract(cell + 0.5) - 0.5);
     vec2 lines = (1.0 - smoothstep(0.4 * px, 1.2 * px, d)) * (1.0 - smoothstep(0.08, 0.3, px));
-    ground = mix(ground, u_sophia, max(lines.x, lines.y) * 0.09 * (1.0 - smoothstep(0.16, 0.5, from)));
+    ground = mix(ground, u_shade, max(lines.x, lines.y) * 0.06 * (1.0 - smoothstep(0.16, 0.5, from)));
     // The window on the floor, and what of the room the floor gives back: more, the flatter it is looked along.
     ground = mix(ground, u_sunlit, panes(vec3(at, 0.0)) * u_panes * 0.92);
     ground = mix(ground, col, 0.1 + 0.62 * pow(1.0 - abs(to.z), 5.0));
     vec3 off = vec3(at, 0.0) - u_her.xyz;
     float pool = u_her.w * 1.0 / (1.0 + dot(off, off) / (u_reach * u_reach)) * (0.2 + 0.8 * clamp(u_her.z / length(off), 0.0, 1.0));
-    ground = mix(ground, u_shade, u_dusk * 0.24 * (1.0 - clamp(pool * 2.4, 0.0, 1.0)));
-    ground = mix(ground, mix(u_sophia, vec3(1.0), 0.62), clamp(pool, 0.0, 1.0) * 0.55);
+    ground = mix(ground, u_shade, u_dusk * 0.16 * (1.0 - clamp(pool * 2.4, 0.0, 1.0)));
+    ground = mix(ground, mix(u_sophia, vec3(1.0), 0.7), clamp(pool, 0.0, 1.0) * 0.4);
     col = mix(ground, col, 1.0 - exp(-max(t - 1.15, 0.0) * 0.72));
   }
   colour = vec4(clamp(col + grain(gl_FragCoord.xy) / 200.0, 0.0, 1.0), 1.0);

@@ -135,6 +135,8 @@ const SHAPE = 1.45
 export interface Setting {
   shape: number
   street: number
+  /** Only the goals: the section isn't about the reports outside them. */
+  goals?: true
 }
 
 const OWN: Setting = { shape: SHAPE, street: STREET }
@@ -162,7 +164,8 @@ export function cells(n: number, shape = OWN.shape): { col: number; row: number 
   return taken.slice(0, n)
 }
 
-export function chartOf(islands: readonly Island[], { shape, street } = OWN): Chart {
+export function chartOf(all: readonly Island[], { shape, street, goals }: Setting = OWN): Chart {
+  const islands = goals ? all.filter((i) => i.goal !== null) : all
   const at = cells(islands.length, shape)
   const deep: number[] = []
   islands.forEach((island, i) => {

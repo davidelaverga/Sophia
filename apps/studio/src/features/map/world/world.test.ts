@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { fit, onStage, viewBetween, viewMoved, type View } from '../camera.ts'
-import { chartOf, DEEP, LONG, LONGER, type Chart } from '../map-layout.ts'
+import { chartOf, DEEP, LONG, LONGER, type Chart, type Setting } from '../map-layout.ts'
 import type { Island, ReportPiece, TaskPiece } from '../map-model.ts'
 import { POSES } from './poses.ts'
 import { pointedBy, standsIn, type On } from './sections.ts'
@@ -50,7 +50,7 @@ const ISLANDS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(island)
 const chart = chartOf(ISLANDS, LONG)
 
 const HOME: View = { w: 1440, h: 900, clear: { left: 24, top: 560, right: 24, bottom: 90 }, pose: POSES.home }
-const GOALS: View = { w: 1440, h: 348, clear: { left: 547, top: 26, right: 26, bottom: 24 }, pose: POSES.goals }
+const GOALS: View = { w: 1440, h: 842, clear: { left: 648, top: 135, right: 26, bottom: 60 }, pose: POSES.goals }
 
 describe('a look on its way to the next section', () => {
   it('begins as the last one was and ends as this one is', () => {
@@ -102,6 +102,12 @@ describe('the model set out for the room a section has', () => {
 
   it('holds the same goals and pieces however it is set out', () => {
     assert.deepEqual(keys(chartOf(ISLANDS, LONGER)), keys(chartOf(ISLANDS, DEEP)))
+  })
+  it('leaves out what is outside any goal where the section is about the goals', () => {
+    const loose: Island = { ...island('loose'), goal: null, tasks: [] }
+    const lands = (setting: Setting) => chartOf([...ISLANDS, loose], setting).lands.map((l) => l.island.goal !== null)
+    assert.ok(lands(DEEP).includes(false), 'the project has reports outside its goals')
+    assert.deepEqual(new Set(lands({ ...DEEP, goals: true })), new Set([true]))
   })
 })
 

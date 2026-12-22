@@ -26,15 +26,15 @@ interface Key {
   evening: number
 }
 
-const NIGHT = { window: [0.43, 0.385, 0.47], sky: [0.485, 0.445, 0.7], lamps: 1.5, evening: 1 } as const
+const NIGHT = { window: [0.45, 0.41, 0.42], sky: [0.48, 0.47, 0.59], lamps: 1.5, evening: 1 } as const
 const KEYS: readonly Key[] = [
   { at: 0, turn: 40, up: 50, ...NIGHT },
   { at: 5.5, turn: 14, up: 34, ...NIGHT },
-  { at: 7.5, turn: 18, up: 33, window: [0.9, 0.72, 0.56], sky: [0.45, 0.43, 0.63], lamps: 1.15, evening: 0.2 },
-  { at: 10, turn: 32, up: 41, window: [0.83, 0.75, 0.65], sky: [0.47, 0.44, 0.64], lamps: 1, evening: 0 },
-  { at: 13, turn: 40, up: 45, window: [0.8, 0.745, 0.66], sky: [0.47, 0.44, 0.64], lamps: 1, evening: 0 },
-  { at: 16.5, turn: 52, up: 38, window: [0.88, 0.74, 0.58], sky: [0.46, 0.43, 0.63], lamps: 1.05, evening: 0.1 },
-  { at: 18.5, turn: 60, up: 31, window: [0.86, 0.63, 0.52], sky: [0.44, 0.4, 0.64], lamps: 1.3, evening: 0.6 },
+  { at: 7.5, turn: 18, up: 33, window: [0.9, 0.72, 0.56], sky: [0.44, 0.46, 0.55], lamps: 1.15, evening: 0.2 },
+  { at: 10, turn: 32, up: 41, window: [0.83, 0.75, 0.65], sky: [0.46, 0.47, 0.55], lamps: 1, evening: 0 },
+  { at: 13, turn: 40, up: 45, window: [0.8, 0.745, 0.66], sky: [0.46, 0.47, 0.55], lamps: 1, evening: 0 },
+  { at: 16.5, turn: 52, up: 38, window: [0.88, 0.74, 0.58], sky: [0.45, 0.46, 0.55], lamps: 1.05, evening: 0.1 },
+  { at: 18.5, turn: 60, up: 31, window: [0.86, 0.63, 0.52], sky: [0.44, 0.43, 0.55], lamps: 1.3, evening: 0.6 },
   { at: 20.5, turn: 50, up: 44, ...NIGHT },
   { at: 24, turn: 40, up: 50, ...NIGHT },
 ]

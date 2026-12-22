@@ -99,13 +99,15 @@ Under the map flag there is one room, one model and one light of Sophia's in the
 |---|---|
 | Home | from low, long and wide, under what needs you |
 | Map | from over it, whole; nearer, what a goal or a report is made of |
-| Goals | from its left, everything on it |
-| Tasks | from its right, only the work |
+| Goals | from its left and from higher, beside the list and as high as the window: it stays there as the list goes by. Only the goals, not the reports outside them |
+| Tasks | from its right, only the goals and their work |
 | Knowledge | from its left, only the reports |
 | Updates | from its right, as high as the window |
 | Projects | the model of the project one points at, beside the list |
 | Studio | from the front, under her light |
 | Personal | the room with no model: nothing of a project is there |
+
+**The room has no colour of its own.** Its walls, its floor and the model's shaded sides are near white, a little warmer in the evening. Violet is Sophia and what is under way, warm is what waits on the person, and nothing else has a colour (Luis, 2026-12-21: "Le metiste demasiado morado"). Before, the air, the floor and every shadow were lilac, so violet said nothing.
 
 **Every section begins the same**: her light and the section's name, in the same corner and at the same size. What it holds is in the model's own material: slabs with a front, filled along it by how far a goal is, warm where it waits on the person, violet where someone is at work, sunk where nobody has taken it; a report is some sheets thick. A slab's front is its state, never a decoration.
 
@@ -113,7 +115,7 @@ Under the map flag there is one room, one model and one light of Sophia's in the
 
 **Leaving Home, each card lies down on its piece** (260 ms), and then the room turns. Coming back, they stand up from there.
 
-**The words follow the hour.** The room goes darker in the evening, so what is written straight on it does too (`--room-evening`, `map-tokens.css`). Measured on Goals, at 11:00 and at 22:00: 5.25:1 or more in all five kinds of words, where before some were at 3.1:1.
+**The words follow the hour.** The room goes darker in the evening, so what is written straight on it does too (`--room-evening`, `map-tokens.css`). Measured on Goals in four kinds of words: 5.38:1 or more at 11:00 and 6.26:1 or more at 22:00, where before some were at 3.1:1.
 
 **On a phone** the model has a strip of its own under the section's name, and what the section holds goes on under it at the full width.
 

@@ -10,9 +10,6 @@
   /* The page's own edges are Home's, and the bar's are the page's. */
   --ws-side: max(clamp(24px, 3vw, 44px), (100vw - 1420px) / 2 + 44px);
 }
-:root[data-world] .shell[data-view='goals'] {
-  --ws-h: 348px;
-}
 :root[data-world] .shell[data-view='updates'] {
   --ws-h: max(480px, 100dvh - var(--topbar) - 40px);
 }
@@ -148,31 +145,52 @@
   translate: 0 3px;
 }
 
-/* Goals. What waits on the person stands beside the model, warm as its piece on it; the goals are its bases seen from over
-   them, each front filled as far as its goal is. */
+/* Goals keeps its model in the window while the list goes by; her light goes with the name it is beside. */
+@media (min-width: 761px) {
+  :root[data-world] .shell[data-view='goals'] {
+    position: relative;
+  }
+  .ws[data-section='goals'] {
+    position: absolute;
+    z-index: 0;
+    inset: var(--topbar) 0 0;
+    height: auto;
+    margin: 0;
+  }
+  .ws[data-section='goals'] .ws-stage {
+    position: sticky;
+    top: var(--topbar);
+    height: calc(100dvh - var(--topbar));
+  }
+}
+/* Goals. The list stands beside the model, which has the height of the window and stays there as the list goes by: what
+   waits on the person first, warm as its piece is, then the goals, each front filled as far as its goal is. */
+:root[data-world] .shell[data-view='goals'] > main.page {
+  pointer-events: none;
+}
+:root[data-world] .shell[data-view='goals'] > main.page .goals {
+  position: relative;
+  z-index: 2;
+  max-width: min(42%, 560px);
+  pointer-events: auto;
+}
 :root[data-world] .shell[data-view='goals'] > main.page .view-head {
   flex-direction: row;
   align-items: baseline;
+  width: 100%;
   min-height: 0;
 }
 :root[data-world] .goals-briefing {
-  gap: 20px;
+  gap: 18px;
   margin-top: 0;
 }
 :root[data-world] .goals-brief {
-  position: relative;
-  z-index: 2;
-  max-width: min(37%, 480px);
   margin-top: 4px;
   padding-left: var(--ws-name);
 }
 :root[data-world] .goal-asks {
-  position: relative;
-  z-index: 2;
   display: grid;
   gap: 16px;
-  width: min(37%, 480px);
-  min-height: 150px;
 }
 :root[data-world] .goal-asks li {
   --front: var(--vn-color-map-yours-side) !important;
@@ -184,8 +202,7 @@
 }
 :root[data-world] .goal-rows {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px 24px;
+  gap: 18px;
   margin-top: 8px;
 }
 :root[data-world] .goal-rows > .goal {
@@ -429,12 +446,6 @@
   }
 }
 
-@media (max-width: 1000px) {
-  :root[data-world] .goal-rows {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* On a phone there is no beside: the model has a strip of its own under the section's name and what is asked there
    (`--ws-from`, read by room-stage.tsx too), and what the section holds goes on under it, as wide as the screen. */
 @media (max-width: 760px) {
@@ -465,9 +476,10 @@
     margin-left: calc(-1 * var(--ws-name));
     width: calc(100% + var(--ws-name));
   }
-  :root[data-world] :is(.goals-brief, .goal-asks) {
-    width: 100%;
+  :root[data-world] .shell[data-view='goals'] > main.page .goals {
     max-width: none;
+  }
+  :root[data-world] .goals-brief {
     padding-left: 0;
   }
   :root[data-world] .shell[data-view='knowledge'] > main.page .view-head {

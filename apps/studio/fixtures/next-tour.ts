@@ -169,6 +169,9 @@ const STYLE = `
 .tour[data-away] { background: #3a2c12; }
 .tour[data-away] .tour-count, .tour[data-away] .tour-say b { color: #f0c36a; }
 html body .places { top: 58px; } html body .shell[data-view='studio'] { height: calc(100dvh - 58px); min-height: 0; } html body :is(.studio, .room-stage) { height: calc(100dvh - 58px - var(--topbar)); } html body .page.mapped { --map-h: calc(100dvh - 58px); } html body .shell:has(> .page.mapped) { min-height: calc(100dvh - 58px); }
+@media (min-width: 761px) {
+  html body .ws[data-section='goals'] .ws-stage { top: 58px; height: calc(100dvh - 58px - var(--topbar)); }
+}
 html body main[data-next].vh-home, html body [data-next] .vh-page { min-height: calc(100vh - 58px); }
 @media (max-width: 760px) { .tour { gap: 8px; } .tour-at { flex: 1; min-width: 0; } .tour-say { display: none; } }
 `

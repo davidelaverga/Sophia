@@ -9,12 +9,13 @@ export const POSES = {
   home: from(-6, 17),
   /** The room itself: straight on, lower still, her light over the table. */
   studio: from(0, 12),
-  goals: from(-17, 21),
-  work: from(10, 23),
-  knowledge: from(-13, 23),
+  /** Beside their list, from high enough to see all of each: how far it is, and what stands on it. */
+  goals: from(-16, 37),
+  work: from(10, 30),
+  knowledge: from(-13, 30),
   updates: from(15, 29),
   conversations: from(26, 20),
-  resources: from(-13, 23),
+  resources: from(-13, 30),
   /** Your projects: from higher, as things one chooses among. */
   projects: from(-15, 30),
   /** Nothing of a team's stands there: only the floor and her light. */

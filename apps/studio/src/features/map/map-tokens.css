@@ -6,62 +6,63 @@
 .vw,
 :root[data-world] {
   /* The model's own colours, a top and its side in the shade; scene/palette.ts reads them, so each is a plain #rrggbb. */
-  --vn-color-map-base: #fbfaff;
-  --vn-color-map-base-side: #a99dcb;
+  --vn-color-map-base: #fdfcfb;
+  --vn-color-map-base-side: #bab6c4;
   --vn-color-map-built: #ffffff;
-  --vn-color-map-built-side: #9c8fc4;
+  --vn-color-map-built-side: #aeaabb;
   --vn-color-map-under-way: #f3efff;
   --vn-color-map-under-way-side: #8b78dc;
-  --vn-color-map-waiting: #ebe8f1;
-  --vn-color-map-waiting-side: #a29bb5;
+  --vn-color-map-waiting: #eeecf0;
+  --vn-color-map-waiting-side: #aba7b5;
   --vn-color-map-yours: #fff4e6;
   --vn-color-map-yours-side: #cf8f58;
-  --vn-color-map-stopped: #dcd8e4;
-  --vn-color-map-stopped-side: #a39cb3;
+  --vn-color-map-stopped: #dfdde3;
+  --vn-color-map-stopped-side: #aaa6b3;
   --vn-color-map-sheet: #ffffff;
-  --vn-color-map-sheet-side: #a79bc9;
+  --vn-color-map-sheet-side: #b8b4c1;
   --vn-color-map-making: #eee8ff;
   --vn-color-map-making-side: #7f69dd;
   --vn-color-map-sophia: #6d5bd0;
   --vn-color-map-you: #f0a052;
-  --vn-color-map-shade: #2a1c5a;
-  /* The room (world/): the air over it and at its far end, its floor, and what the window gives; by day, and at night. */
-  --vn-color-map-day-high: #bcb0f2;
-  --vn-color-map-day-low: #f6f0f9;
-  --vn-color-map-day-floor: #d3caf2;
-  --vn-color-map-day-sunlit: #fff6ea;
-  --vn-color-map-night-high: #8f82cf;
-  --vn-color-map-night-low: #cdbdea;
-  --vn-color-map-night-floor: #a79bd6;
-  --vn-color-map-night-sunlit: #d9ccf6;
+  --vn-color-map-shade: #2b2738;
+  /* The room (world/): the air over it and at its far end, its floor, and what the window gives; by day, and at night. It
+     has no colour of its own: violet is Sophia and what is under way, and warm is what waits on the person. */
+  --vn-color-map-day-high: #e3e2e6;
+  --vn-color-map-day-low: #fcfbf9;
+  --vn-color-map-day-floor: #edecee;
+  --vn-color-map-day-sunlit: #fffdf8;
+  --vn-color-map-night-high: #b9b6be;
+  --vn-color-map-night-low: #ebe6e3;
+  --vn-color-map-night-floor: #d0ccd1;
+  --vn-color-map-night-sunlit: #f6ede1;
   /* What a section holds, in the model's material (section-stage.css): a report, some sheets thick; and what isn't built
      yet, sunk into the floor. */
   --vn-shadow-sheets:
-    0 2px 0 -1px #a79bc9, 0 4px 0 -1px #ffffff, 0 5px 0 -1px #a79bc9, 0 7px 0 -2px #ffffff, 0 8px 0 -2px #a79bc9,
-    0 24px 36px -18px rgb(60 40 110 / 0.36);
+    0 2px 0 -1px #b8b4c1, 0 4px 0 -1px #ffffff, 0 5px 0 -1px #b8b4c1, 0 7px 0 -2px #ffffff, 0 8px 0 -2px #b8b4c1,
+    0 24px 36px -18px rgb(43 38 60 / 0.36);
   --vn-shadow-sheets-up:
-    0 3px 0 -1px #a79bc9, 0 6px 0 -1px #ffffff, 0 7px 0 -1px #a79bc9, 0 10px 0 -2px #ffffff, 0 11px 0 -2px #a79bc9,
-    0 34px 46px -18px rgb(60 40 110 / 0.42);
-  --vn-shadow-sunk: inset 0 2px 5px -1px rgb(60 40 110 / 0.26), inset 0 0 0 1px rgb(60 40 110 / 0.06);
+    0 3px 0 -1px #b8b4c1, 0 6px 0 -1px #ffffff, 0 7px 0 -1px #b8b4c1, 0 10px 0 -2px #ffffff, 0 11px 0 -2px #b8b4c1,
+    0 34px 46px -18px rgb(43 38 60 / 0.42);
+  --vn-shadow-sunk: inset 0 2px 5px -1px rgb(43 38 60 / 0.26), inset 0 0 0 1px rgb(43 38 60 / 0.06);
   /* Where the model can't be drawn, its plan: what stands on the ground is only just off it. */
-  --vn-shadow-map-plan: 0 0 0 1px var(--hair), 0 18px 40px -22px rgb(60 40 110 / 0.3);
-  --vn-shadow-map-plan-piece: 0 0 0 1px var(--hair), 0 4px 12px -5px rgb(60 40 110 / 0.24);
+  --vn-shadow-map-plan: 0 0 0 1px var(--hair), 0 18px 40px -22px rgb(43 38 60 / 0.3);
+  --vn-shadow-map-plan-piece: 0 0 0 1px var(--hair), 0 4px 12px -5px rgb(43 38 60 / 0.24);
   /* The mark of what waits on this person calls once and again. */
   --vn-shadow-map-call: 0 0 0 0 color-mix(in srgb, var(--you) 50%, transparent);
   --vn-shadow-map-called: 0 0 0 10px transparent;
-  --vn-shadow-map-page: 0 0 0 1px var(--hair), 0 8px 22px -8px rgb(60 40 110 / 0.26);
+  --vn-shadow-map-page: 0 0 0 1px var(--hair), 0 8px 22px -8px rgb(43 38 60 / 0.26);
   --vn-shadow-map-page-reading:
     0 0 0 1.5px color-mix(in srgb, var(--sophia) 60%, transparent),
     0 0 0 8px color-mix(in srgb, var(--sophia) 10%, transparent);
-  --vn-shadow-map-page-lit: 0 0 0 1.75px var(--sophia), 0 14px 30px -10px rgb(60 40 110 / 0.34);
-  --vn-shadow-map-bar: 0 6px 20px -8px rgb(60 40 110 / 0.22);
+  --vn-shadow-map-page-lit: 0 0 0 1.75px var(--sophia), 0 14px 30px -10px rgb(43 38 60 / 0.34);
+  --vn-shadow-map-bar: 0 6px 20px -8px rgb(43 38 60 / 0.22);
   --vn-shadow-map-bar-lift: 0 10px 26px -8px rgb(150 83 40 / 0.4);
-  --vn-shadow-map-field: 0 0 0 1px var(--hair), 0 14px 38px -12px rgb(60 40 110 / 0.3);
+  --vn-shadow-map-field: 0 0 0 1px var(--hair), 0 14px 38px -12px rgb(43 38 60 / 0.3);
   --vn-shadow-map-field-asking:
     0 0 0 1.5px color-mix(in srgb, var(--sophia) 52%, transparent),
-    0 0 0 7px color-mix(in srgb, var(--sophia) 10%, transparent), 0 20px 48px -12px rgb(60 40 110 / 0.34);
-  --vn-shadow-map-menu: 0 0 0 1px var(--hair), 0 24px 60px -16px rgb(60 40 110 / 0.34);
-  --vn-shadow-map-panel: 0 0 0 1px var(--hair), 0 30px 80px -24px rgb(60 40 110 / 0.36);
+    0 0 0 7px color-mix(in srgb, var(--sophia) 10%, transparent), 0 20px 48px -12px rgb(43 38 60 / 0.34);
+  --vn-shadow-map-menu: 0 0 0 1px var(--hair), 0 24px 60px -16px rgb(43 38 60 / 0.34);
+  --vn-shadow-map-panel: 0 0 0 1px var(--hair), 0 30px 80px -24px rgb(43 38 60 / 0.36);
   --vn-shadow-map-refused: 0 0 0 1px color-mix(in srgb, var(--vn-color-state-stop, var(--danger)) 40%, transparent);
   --vn-blur-map-bar: 14px;
   --vn-blur-map-menu: 22px;
@@ -79,19 +80,26 @@
 :root[data-world] :is([data-next], .shell, .places) {
   --text-2: rgb(29 27 34 / calc(0.78 + 0.12 * var(--room-evening, 0)));
   --text-3: rgb(29 27 34 / calc(0.72 + 0.16 * var(--room-evening, 0)));
-  --vn-color-ink-secondary: color-mix(in srgb, #1d1b22 calc(20% + 50% * var(--room-evening, 0)), #575168);
+  --vn-color-ink-secondary: color-mix(in srgb, #1d1b22 calc(20% + 50% * var(--room-evening, 0)), #55525e);
   /* The air near the top of the room, for what has to be veiled there. */
-  --vn-color-map-air: color-mix(in srgb, #a79bd6 calc(100% * var(--room-evening, 0)), #d6cdf4);
+  --vn-color-map-air: color-mix(in srgb, #d0ccd1 calc(100% * var(--room-evening, 0)), #edecee);
   --vn-color-map-word-yours: color-mix(in srgb, #1d1b22 calc(12% + 44% * var(--room-evening, 0)), #8a4318);
+  /* Home's things stand in this room, so what is white in them has its front in the same shade as the model's. */
+  --vn-color-atmosphere-base: #f4f3f5;
+  --vn-color-piece-edge: #cfccd6;
+  --vn-shadow-piece:
+    0 2px 0 0 #d2cfd8, 0 3px 0 0 #b5b1be, 0 18px 34px -10px rgb(43 38 60 / 0.14), 0 44px 70px -18px rgb(43 38 60 / 0.12);
+  --vn-shadow-piece-lift:
+    0 3px 0 0 #d2cfd8, 0 5px 0 0 #b5b1be, 0 34px 54px -14px rgb(43 38 60 / 0.18), 0 70px 96px -24px rgb(43 38 60 / 0.14);
+  --vn-shadow-piece-key: 0 1.5px 0 0 #cfccd6, 0 5px 10px -4px rgb(43 38 60 / 0.12);
 }
 
 /* A slab lit from over it, with its front in the shade, and one held up under the pointer or pressed down. They are said
    where they are worn: on the root they would take the root's front, and every slab would have the same one. */
 :root[data-world] :is(.goal-asks li, .goal, .goal-chip, .card, .msg .body, .c3-proj) {
   --vn-shadow-slab:
-    0 5px 0 -0.5px var(--front, #a99dcb), 0 6px 10px -4px rgb(60 40 110 / 0.24), 0 22px 34px -18px rgb(60 40 110 / 0.34);
+    0 5px 0 -0.5px var(--front, #bab6c4), 0 6px 10px -4px rgb(43 38 60 / 0.24), 0 22px 34px -18px rgb(43 38 60 / 0.34);
   --vn-shadow-slab-up:
-    0 7px 0 -0.5px var(--front, #a99dcb), 0 10px 14px -5px rgb(60 40 110 / 0.24),
-    0 32px 44px -18px rgb(60 40 110 / 0.42);
-  --vn-shadow-slab-down: 0 2px 0 -0.5px var(--front, #a99dcb), 0 4px 8px -4px rgb(60 40 110 / 0.24);
+    0 7px 0 -0.5px var(--front, #bab6c4), 0 10px 14px -5px rgb(43 38 60 / 0.24), 0 32px 44px -18px rgb(43 38 60 / 0.42);
+  --vn-shadow-slab-down: 0 2px 0 -0.5px var(--front, #bab6c4), 0 4px 8px -4px rgb(43 38 60 / 0.24);
 }

@@ -21,6 +21,8 @@ import './section-stage.css'
 /** How much of its head a section gives the model: at a desk what is beside its name, on a phone the whole width over it. */
 const PHONE = 760
 const ROOM = { from: 0.38, side: 26, top: 26, bottom: 24 }
+/** Where the model has the height of the window beside a list, from where across it: section-stage.css has the list's. */
+const BESIDE: Partial<Record<Section, number>> = { goals: 0.45, projects: ROOM.from, personal: ROOM.from }
 
 interface Size {
   w: number
@@ -38,12 +40,13 @@ function viewOf(section: Section, { from, ...stage }: Size): View {
     return { ...stage, tall, pose, clear }
   }
   const phone = stage.w <= PHONE
-  if (section === 'projects' || section === 'personal') {
-    // Beside the list, as high as the window; the whole width under it on a phone.
+  const beside = BESIDE[section]
+  // On a phone Goals has the strip the other sections have; the two places, the whole width under their list.
+  if (beside !== undefined && !(phone && section === 'goals')) {
     const clear = {
-      left: phone ? 16 : stage.w * ROOM.from,
+      left: phone ? 16 : stage.w * beside,
       right: ROOM.side,
-      top: stage.h * (phone ? 0.5 : 0.24),
+      top: stage.h * (phone ? 0.5 : section === 'goals' ? 0.16 : 0.24),
       bottom: 60,
     }
     return { ...stage, tall, pose, clear }
