@@ -10,6 +10,7 @@ import type { Place } from '../../app/route.ts'
 import { CallPill, CallPillSwitches, type InCall } from '../voice/CallPill.tsx'
 import { LOCK_TIP, WHO_SEES } from './places-view.ts'
 import { Mark } from '../../app/Mark.tsx'
+import { WORK_PLACE } from '../../app/place-names.ts'
 import { CallInReach } from '../../app/call-in-reach.tsx'
 
 export type { InCall } from '../voice/CallPill.tsx'
@@ -28,7 +29,7 @@ interface Props {
 const SWITCH: ReadonlyArray<{ place: Place; name: string; key: string }> = [
   { place: 'home', name: 'Home', key: 'H' },
   { place: 'personal', name: 'Personal', key: 'P' },
-  { place: 'work', name: 'Work', key: 'W' },
+  { place: 'work', name: WORK_PLACE, key: 'W' },
 ]
 
 function Switch({

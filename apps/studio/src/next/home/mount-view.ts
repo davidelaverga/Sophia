@@ -3,6 +3,8 @@
 export const PLACES_NAME = 'Places'
 export const PROJECTS_LABEL = 'Projects'
 export const PERSONAL_LABEL = 'Personal'
+/** Home by its name in the bar, said as where one is (with the map on, where every bar is the same one). */
+export const HOME_LABEL = 'Home'
 export const TODAYS_HOME = 'Back to today’s Home'
 export const LOCKED_TITLE = 'Personal is locked'
 export const LOCKED_BODY = 'What needs you includes Sophia’s replies, so it is not read while Personal is locked.'

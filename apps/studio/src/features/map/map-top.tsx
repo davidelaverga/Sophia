@@ -6,6 +6,7 @@ import { yoursOn, type Island, type TaskPiece } from './map-model.ts'
 import type { Changes } from './use-changes.ts'
 import type { At } from './use-chart.ts'
 import { ALL, type Where } from './use-where.ts'
+import { useLampOf } from './world/lamp.ts'
 
 export interface TasksRead {
   state: 'here' | 'reading' | 'failed'
@@ -22,11 +23,22 @@ interface TopProps {
   changes: Changes
 }
 
+/** As the bar has it. */
+const NAME = 'Map'
+
 export function MapTop({ at, islands, press, whole, tasks, changes }: TopProps) {
   const yours = yoursOn(islands)
   const { land, spot } = at
+  useLampOf('.map-lamp')
   return (
     <div className="map-top" data-own>
+      <span className="map-lamp" />
+      {/* Its name where every section's is; further in, the path is there. */}
+      {!land && !whole && (
+        <p className="map-title" aria-hidden>
+          {NAME}
+        </p>
+      )}
       {whole && (
         <div className="map-path">
           <button type="button" onClick={whole}>

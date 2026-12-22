@@ -131,14 +131,25 @@ function landOf(island: Island, { x, y }: Point): Land {
 const CELL = { w: WIDE + STREET, h: 470 }
 const SHAPE = 1.45
 
-/** On Home it stands in a room as wide as the cards over it and not as deep (HomeTable.tsx). */
-export const LONG = 4.4
+/** How the goals are set out: for a window that is so wide for its height, with so much floor before each row. */
+export interface Setting {
+  shape: number
+  street: number
+}
+
+const OWN: Setting = { shape: SHAPE, street: STREET }
+/** Seen from low, in the room behind every section but the map (world/): wide, and with a goal's name before it. */
+export const LONG: Setting = { shape: 2.7, street: 340 }
+/** Under Home's cards there is the whole width of the window and little of its height: two rows, side by side. */
+export const LONGER: Setting = { shape: 4.4, street: 300 }
+/** Among a person's projects it has the height of the window: as deep as it is wide. */
+export const DEEP: Setting = { shape: 1.5, street: 330 }
 
 /** How far a lattice is from a shape, either way. */
 const off = (cols: number, rows: number, shape: number) => Math.abs(Math.log((cols * CELL.w) / (rows * CELL.h) / shape))
 
 /** The lattice's cells in the order they are taken, the same however many follow: each goal keeps the one it took. */
-export function cells(n: number, shape = SHAPE): { col: number; row: number }[] {
+export function cells(n: number, shape = OWN.shape): { col: number; row: number }[] {
   const taken = [{ col: 0, row: 0 }]
   let [cols, rows] = [1, 1]
   while (taken.length < n) {
@@ -151,14 +162,14 @@ export function cells(n: number, shape = SHAPE): { col: number; row: number }[] 
   return taken.slice(0, n)
 }
 
-export function chartOf(islands: readonly Island[], shape?: number): Chart {
+export function chartOf(islands: readonly Island[], { shape, street } = OWN): Chart {
   const at = cells(islands.length, shape)
   const deep: number[] = []
   islands.forEach((island, i) => {
     const row = at[i]?.row ?? 0
     deep[row] = Math.max(deep[row] ?? 0, kept(island))
   })
-  const topOf = (row: number) => deep.slice(0, row).reduce((sum, h) => sum + h + STREET, 0)
+  const topOf = (row: number) => deep.slice(0, row).reduce((sum, h) => sum + h + street, 0)
   const lands = islands.map((island, i) => {
     const { col, row } = at[i] ?? { col: 0, row: 0 }
     return landOf(island, { x: col * (WIDE + STREET), y: topOf(row) })
@@ -190,3 +201,6 @@ export function spotAt(chart: Chart, key: string): Spot | null {
   const made = (p: Piece) => task !== null && p.kind === 'report' && p.taskId === task
   return spots.find((s) => s.piece.key === key) ?? spots.find((s) => made(s.piece)) ?? null
 }
+
+/** The table with nothing on it. */
+export const BARE: Chart = chartOf([], LONG)

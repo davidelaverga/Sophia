@@ -27,6 +27,7 @@ import {
   BACK_TO_ROOM,
   inCallWords,
   LOCK_NOW,
+  HOME_LABEL,
   PERSONAL_LABEL,
   PLACES_NAME,
   PROJECTS_LABEL,
@@ -43,7 +44,7 @@ import { RoomEntrance } from './RoomEntrance.tsx'
 import { entranceFor, leadProjectId } from './room-entrance-view.ts'
 import type { Entrance } from './room-entrance-view.ts'
 import { CARRY_NOTE, carryDraft, showChat, wouldCarry } from '../room-entry/carry-draft.ts'
-import { cardOf, travel } from './travel.ts'
+import { cardOf, leave, travel } from './travel.ts'
 import { answerDecision, readBoard } from '../../api/work.ts'
 import { tokenSubject } from '../../app/auth-callback.ts'
 import type { DecisionDeps } from './use-need-board.ts'
@@ -55,6 +56,7 @@ import './dock.css'
 // The project's model under the cards (docs/plans/project-map.md): its own chunk, asked for only where the build turns the
 // map on. One that can't be fetched is no model: Home is whole without it.
 const NO_TABLE: { default: ComponentType<HomeTableProps> } = { default: () => null }
+const ONE_ROOM = import.meta.env.VITE_SOPHIA_MAP === '1'
 const HomeTable =
   import.meta.env.VITE_SOPHIA_MAP === '1'
     ? lazy(() =>
@@ -111,12 +113,16 @@ function Places({ onGo, account, inCall, onLock }: Top) {
         <span className="vp-brand-word">{BRAND_WORD}</span>
       </span>
       <nav className="vp-places" aria-label={PLACES_NAME}>
-        <button type="button" className="vp-link" onClick={() => onGo('work')}>
-          {PROJECTS_LABEL}
-        </button>
-        <button type="button" className="vp-link" onClick={() => onGo('personal')}>
-          {PERSONAL_LABEL}
-        </button>
+        {ONE_ROOM && (
+          <span className="vp-link" aria-current="page">
+            {HOME_LABEL}
+          </span>
+        )}
+        {(ONE_ROOM ? (['personal', 'work'] as const) : (['work', 'personal'] as const)).map((place) => (
+          <button key={place} type="button" className="vp-link" onClick={() => onGo(place)}>
+            {place === 'work' ? PROJECTS_LABEL : PERSONAL_LABEL}
+          </button>
+        ))}
         {home.kind === 'button' ? (
           <button type="button" className="vp-link" onClick={leaveNext}>
             {home.label}
@@ -302,10 +308,16 @@ function useTable(
   const onOpen = useCallback(
     (hash: string) => {
       if (projectId === undefined) return
-      openAt(projectId, 'map', {})
-      // The map reads its place from the address as it mounts (use-where.ts): it opens where the press was.
-      if (hash !== '')
-        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + hash)
+      leave(() => {
+        openAt(projectId, 'map', {})
+        // The map reads its place from the address as it mounts (use-where.ts): it opens where the press was.
+        if (hash !== '')
+          window.history.replaceState(
+            window.history.state,
+            '',
+            window.location.pathname + window.location.search + hash,
+          )
+      })
     },
     [openAt, projectId],
   )
@@ -319,18 +331,20 @@ function useTable(
 }
 
 function Open(props: NextHomeMountProps) {
-  const { identity, openAt, onOpenProject, onGo, onSignIn, call, account, onLock } = props
+  const { identity, openAt, onOpenProject, onSignIn, call, account, onLock } = props
+  const goes = props.onGo
+  const onGo = useCallback((place: Place) => leave(() => goes(place)), [goes])
   const { reading, state, list, entrance, epoch, failed, again } = useReads(identity, props.locked)
   const navigate = useCallback(
     (destination: Destination, from?: string) => {
       const move = moveFor(destination)
       // The card that was pressed grows into the page it opens (travel.ts); with no card, the move is simply made.
       travel(from === undefined ? null : cardOf(from), () => {
-        if (move.kind === 'place') onGo(move.place)
+        if (move.kind === 'place') goes(move.place)
         else openAt(move.projectId, move.view, move.at)
       })
     },
-    [onGo, openAt],
+    [goes, openAt],
   )
   const { markSeen, letIn } = useAnswers(identity.token)
   const decisions = useDecisions(identity)
@@ -347,7 +361,7 @@ function Open(props: NextHomeMountProps) {
       <Dock
         {...{ identity, entrance, epoch, failed, again, onDoor }}
         inCall={call !== null}
-        onEnter={(id) => onOpenProject(id, false)}
+        onEnter={(id) => leave(() => onOpenProject(id, false))}
         onOpenPersonal={() => onGo('personal')}
       />
     </>

@@ -2,7 +2,9 @@
    place one travels through. The only sheet of the map that holds values: src/next/theme/guards.test.ts keeps the rest
    to these names and the pilot's. */
 .map,
-.vt {
+.vt,
+.vw,
+:root[data-world] {
   /* The model's own colours, a top and its side in the shade; scene/palette.ts reads them, so each is a plain #rrggbb. */
   --vn-color-map-base: #fbfaff;
   --vn-color-map-base-side: #a99dcb;
@@ -23,6 +25,24 @@
   --vn-color-map-sophia: #6d5bd0;
   --vn-color-map-you: #f0a052;
   --vn-color-map-shade: #2a1c5a;
+  /* The room (world/): the air over it and at its far end, its floor, and what the window gives; by day, and at night. */
+  --vn-color-map-day-high: #bcb0f2;
+  --vn-color-map-day-low: #f6f0f9;
+  --vn-color-map-day-floor: #d3caf2;
+  --vn-color-map-day-sunlit: #fff6ea;
+  --vn-color-map-night-high: #8f82cf;
+  --vn-color-map-night-low: #cdbdea;
+  --vn-color-map-night-floor: #a79bd6;
+  --vn-color-map-night-sunlit: #d9ccf6;
+  /* What a section holds, in the model's material (section-stage.css): a report, some sheets thick; and what isn't built
+     yet, sunk into the floor. */
+  --vn-shadow-sheets:
+    0 2px 0 -1px #a79bc9, 0 4px 0 -1px #ffffff, 0 5px 0 -1px #a79bc9, 0 7px 0 -2px #ffffff, 0 8px 0 -2px #a79bc9,
+    0 24px 36px -18px rgb(60 40 110 / 0.36);
+  --vn-shadow-sheets-up:
+    0 3px 0 -1px #a79bc9, 0 6px 0 -1px #ffffff, 0 7px 0 -1px #a79bc9, 0 10px 0 -2px #ffffff, 0 11px 0 -2px #a79bc9,
+    0 34px 46px -18px rgb(60 40 110 / 0.42);
+  --vn-shadow-sunk: inset 0 2px 5px -1px rgb(60 40 110 / 0.26), inset 0 0 0 1px rgb(60 40 110 / 0.06);
   /* Where the model can't be drawn, its plan: what stands on the ground is only just off it. */
   --vn-shadow-map-plan: 0 0 0 1px var(--hair), 0 18px 40px -22px rgb(60 40 110 / 0.3);
   --vn-shadow-map-plan-piece: 0 0 0 1px var(--hair), 0 4px 12px -5px rgb(60 40 110 / 0.24);
@@ -52,4 +72,26 @@
   --vn-motion-duration-map-drift: 1000ms;
   --vn-motion-duration-map-flow: 800ms;
   --vn-motion-duration-map-turn: 1500ms;
+}
+
+/* What is written on the room itself, on no slab: the second ink and the warm one, darker as the room is in the evening. */
+:root[data-world],
+:root[data-world] :is([data-next], .shell, .places) {
+  --text-2: rgb(29 27 34 / calc(0.78 + 0.12 * var(--room-evening, 0)));
+  --text-3: rgb(29 27 34 / calc(0.72 + 0.16 * var(--room-evening, 0)));
+  --vn-color-ink-secondary: color-mix(in srgb, #1d1b22 calc(20% + 50% * var(--room-evening, 0)), #575168);
+  /* The air near the top of the room, for what has to be veiled there. */
+  --vn-color-map-air: color-mix(in srgb, #a79bd6 calc(100% * var(--room-evening, 0)), #d6cdf4);
+  --vn-color-map-word-yours: color-mix(in srgb, #1d1b22 calc(12% + 44% * var(--room-evening, 0)), #8a4318);
+}
+
+/* A slab lit from over it, with its front in the shade, and one held up under the pointer or pressed down. They are said
+   where they are worn: on the root they would take the root's front, and every slab would have the same one. */
+:root[data-world] :is(.goal-asks li, .goal, .goal-chip, .card, .msg .body, .c3-proj) {
+  --vn-shadow-slab:
+    0 5px 0 -0.5px var(--front, #a99dcb), 0 6px 10px -4px rgb(60 40 110 / 0.24), 0 22px 34px -18px rgb(60 40 110 / 0.34);
+  --vn-shadow-slab-up:
+    0 7px 0 -0.5px var(--front, #a99dcb), 0 10px 14px -5px rgb(60 40 110 / 0.24),
+    0 32px 44px -18px rgb(60 40 110 / 0.42);
+  --vn-shadow-slab-down: 0 2px 0 -0.5px var(--front, #a99dcb), 0 4px 8px -4px rgb(60 40 110 / 0.24);
 }

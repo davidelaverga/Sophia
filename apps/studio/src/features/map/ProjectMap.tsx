@@ -24,7 +24,7 @@ import { islandNote, type Piece } from './map-model.ts'
 import { MapSide } from './map-side.tsx'
 import { MapTop, type TasksRead } from './map-top.tsx'
 import { lightTelling, overOf, underPages } from './scene/asked.ts'
-import { ModelView, type Sight } from './scene/ModelView.tsx'
+import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
 import { TOP, topOf, type Now } from './scene/solids.ts'
 import { useAsk } from './use-ask.ts'
 import { useChanges } from './use-changes.ts'
@@ -151,6 +151,7 @@ function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) 
   const model = useSight()
   const { flat, seen } = model
   const { size, view } = useView(stage, at.spot !== null, rows, flat)
+  const before = useCallback(() => lookBefore(stage.current), [stage])
   const read = useWork({ snapshot, chart, chosen: at.spot?.piece ?? null, records, projectId, identity })
   const flight = {
     stage,
@@ -166,6 +167,7 @@ function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) 
     go,
     flat,
     seen,
+    before,
   }
   return { model, ...useAround(read, view, at), ...useFlights(flight) }
 }

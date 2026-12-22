@@ -64,7 +64,15 @@
   background: var(--vn-color-card-tile);
   color: var(--vn-color-ink-primary);
 }
-[data-next] .vp-link:active {
+/* Where one is: said, not pressed. */
+[data-next] .vp-link[aria-current] {
+  display: inline-flex;
+  align-items: center;
+  background: var(--vn-color-card-tile);
+  color: var(--vn-color-ink-primary);
+  cursor: default;
+}
+[data-next] .vp-link:not([aria-current]):active {
   background: var(--vn-color-mark-work);
 }
 /* The account mark answers too: a warm wash behind the initial under the pointer or the focus, deeper while its menu
@@ -551,6 +559,10 @@
     order: 2;
     flex: 0 0 100%;
     justify-content: center;
+  }
+  /* There is room for the ways out of here, and it is plain where one is. */
+  [data-next] .vp-link[aria-current] {
+    display: none;
   }
   [data-next] .vr-menu-wrap {
     left: 50%;

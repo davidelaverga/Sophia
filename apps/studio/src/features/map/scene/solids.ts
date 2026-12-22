@@ -18,7 +18,13 @@ export interface Palette {
   sophia: Colour
   you: Colour
   shade: Colour
+  /** The room it all stands in, by day and in the evening. */
+  room: Readonly<Record<'day' | 'night', Room>>
 }
+
+/** The air over the room, the air at its far end, its floor, and what the window gives. */
+export const ROOM = ['high', 'low', 'floor', 'sunlit'] as const
+export type Room = Readonly<Record<(typeof ROOM)[number], Colour>>
 
 /** Over the ground, so the base casts its shadow on it. */
 const OFF = 16
@@ -51,6 +57,10 @@ export interface Now {
   low: ReadonlySet<string>
   /** What was lifted off the model and is held up to the person (Home): a lit plate is left in its place. */
   up?: ReadonlySet<string>
+  /** An empty table offers nothing: a first goal is placed on the map alone. */
+  bare?: boolean
+  /** How much taller than on the map everything stands: seen from low, a model is told by its heights. */
+  tall?: number
 }
 
 /** How little of a piece is left standing while something else is looked for; under the pages, nothing of it. */
@@ -74,7 +84,7 @@ const isLow = (key: string, now: Now) => now.found === null && now.low.has(key)
 
 /** How tall a piece stands. A report being made grows by a sheet for every page she has opened for it. */
 export const tallOf = (piece: Piece, now: Now): number =>
-  fullOf(piece, now) * (blank(piece.key, now) ? BLANK : isLow(piece.key, now) ? 0 : 1)
+  fullOf(piece, now) * (now.tall ?? 1) * (blank(piece.key, now) ? BLANK : isLow(piece.key, now) ? 0 : 1)
 
 const TASK_STUFF: Readonly<Record<Standing, Stuff>> = {
   done: 'built',
@@ -255,7 +265,7 @@ function plotSolids(palette: Palette): Solid[] {
 
 /** The whole model, each base before what stands on it. */
 export function solidsOf(chart: Chart, now: Now, palette: Palette): Solid[] {
-  if (chart.lands.length === 0) return plotSolids(palette)
+  if (chart.lands.length === 0) return now.bare ? [] : plotSolids(palette)
   return chart.lands.flatMap((land, i) => {
     const base = baseSolid(land, i * 2, now, palette)
     return [

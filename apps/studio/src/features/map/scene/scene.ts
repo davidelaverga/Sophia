@@ -2,9 +2,9 @@
 // it, Sophia's light travels to what she reads, and it is drawn only while something is on its way or she is at work;
 // still, it costs nothing. Outside React: the camera tells it every look, and ModelView.tsx everything else.
 import type { Camera, View } from '../camera.ts'
-import { onMap, onStage, tiltOf } from '../camera.ts'
+import { middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
 import type { Lit, Region } from './light.ts'
-import { painter, type Frame } from './painter.ts'
+import { painter, type Frame, type Painter } from './painter.ts'
 import { AT, KINDS, TOP, type Palette, type Solid } from './solids.ts'
 import { headFor, moving, settle, still, valueAt, type Going } from './tween.ts'
 
@@ -26,6 +26,13 @@ export interface LightOver {
   dy: number
 }
 
+/** Where her light is while she is not at work: on the page, in the window's pixels, and how large. */
+export interface Lamp {
+  x: number
+  y: number
+  r: number
+}
+
 export interface Shown {
   solids: readonly Solid[]
   arcs: readonly Arc[]
@@ -37,14 +44,32 @@ export interface Shown {
 }
 
 /** `move` is the page's own --vn-motion-duration-map-settle: a solid and the words on it go together. */
-const TIMES = { move: 420, travel: 1000, dusk: 900, arc: 900, rise: 900, each: 34 }
+const TIMES = { move: 420, travel: 1000, dusk: 900, arc: 900, rise: 900, sink: 700, each: 34 }
 const PX = 2
+
+/** From how far her light gives half of what it does: at work, over what she reads; and from the page, over the room. */
+const REACH = { works: 126, room: 640 }
+/** How far off the model her light stands at most, as it lights it, and never lower than this. */
+const OFF = { most: 900, low: 280 }
+/** And how far to this side of it: what faces the person is what she lights. */
+const NEARER = 620
+/** How much it gives from there. */
+const GIVES = 0.8
+/** How clearly the window falls on the room: from a section's own place, and over the map, where words lie on the model. */
+const PANES = { room: 0.92, map: 0.42 }
+/** How far under the floor a goal waits before it comes up, and goes back to. */
+const UNDER = 48
 
 /** How far the room falls back while she works, and while she only shows what changed. */
 const DUSK = { works: 0.85, shows: 0.45 }
 
-/** What a solid is before it has come up. */
-const flatOf = (to: readonly number[]) => to.map((n, i) => (i === AT.tall ? 0 : i === AT.grown ? 0.9 : n))
+/** What a solid is before it has come up: a goal is whole, under the floor, and what stands on it has no height yet. */
+const flatOf = ({ kind, on, to }: Solid) =>
+  kind === KINDS.base || !on
+    ? to.map((n, i) => (i === AT.z ? -UNDER : n))
+    : to.map((n, i) => (i === AT.tall ? 0 : i === AT.grown ? 0.9 : n))
+/** And where it goes when it isn't there any more: down, with all that stands with it. */
+const sunkOf = (v: readonly number[]) => v.map((n, i) => (i === AT.z ? n - UNDER * 2.6 : n))
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -115,7 +140,7 @@ function floorFours(s: Solid, v: readonly number[], drawn: number): number[] {
   const line = s.outline ? 1 : 0
   return [
     [at(v, AT.x), at(v, AT.y), (at(v, AT.w) / 2) * grown, (at(v, AT.h) / 2) * grown],
-    [0.05, z, z + tall, 0.5 * (1 - dim * 0.4) * Math.min(1, tall / 6)],
+    [0.05, Math.max(0, z), Math.max(0, z + tall), 0.62 * (1 - dim * 0.4) * Math.max(0, Math.min(1, (z + tall) / 40))],
     [s.round, line, line * drawn * 0.8, 0],
   ].flat()
 }
@@ -124,10 +149,10 @@ function floorFours(s: Solid, v: readonly number[], drawn: number): number[] {
 const CUT = 9
 
 const cutOf = (v: readonly number[]) => CUT * Math.max(0, Math.min(1, (at(v, AT.grown) - 0.9) * 10))
-const placeFours = (s: Solid, v: readonly number[]): number[] =>
+const placeFours = (s: Solid, v: readonly number[], base: readonly number[]): number[] =>
   [
     [at(v, AT.x), at(v, AT.y), at(v, AT.w) / 2, at(v, AT.h) / 2],
-    [TOP, cutOf(v), s.round, at(v, AT.dim)],
+    [at(base, AT.z) + at(base, AT.tall), at(base, AT.z) < 0 ? 0 : cutOf(v), s.round, at(v, AT.dim)],
   ].flat()
 
 /** The model as light meets it: floors with the places cut in them, and every piece from its foot to its top. */
@@ -186,9 +211,30 @@ function lit(light: readonly number[], look: Camera, view: View) {
   return { ...onMap(look, view, { x: over.x + at(light, 3), y: over.y + at(light, 4) }, z), z }
 }
 
+/** A place of the page as one in the room: as far off as what is looked at, so it is drawn as large as it is there. */
+function inRoom(look: Camera, view: View, px: { x: number; y: number }) {
+  const [p, m] = [planeOf(look, view), middle(view)]
+  const [sx, sy] = [(px.x - m.x) / look.k, (px.y - m.y) / look.k]
+  return { x: look.x + p.a * sx + p.b * sy, y: look.y + p.c * sx + p.d * sy, z: -p.lift * sy }
+}
+
+/** From where her light on the page lights the model: the same way off, near enough to be told on it. */
+function lamplight(look: Camera, view: View, from: { x: number; y: number; z: number }) {
+  const [ex, ey] = planeOf(look, view).toEye
+  const [dx, dy, dz] = [from.x - look.x, from.y - look.y, from.z]
+  const by = Math.min(1, OFF.most / Math.max(1, Math.hypot(dx, dy, dz)))
+  return {
+    x: look.x + dx * by + ex * NEARER,
+    y: look.y + dy * by + ey * NEARER,
+    z: Math.max(OFF.low, dz * by),
+  }
+}
+
 export interface Scene {
   look: (c: Camera, view: View) => void
   show: (shown: Shown) => void
+  /** Where her light is on the page: it goes there from wherever it was, or, the page having moved, is there. */
+  lamp: (to: Lamp | null, how: 'goes' | 'is') => void
   stop: () => void
 }
 
@@ -198,6 +244,10 @@ function goings() {
   return {
     value: (id: string, now: number) => valueAt(all.get(id) ?? still([]), now),
     any: (now: number) => [...all.values()].some((g) => moving(g, now) || g.began > now),
+    busy: (id: string, now: number) => {
+      const g = all.get(id)
+      return g !== undefined && moving(g, now)
+    },
     has: (id: string) => all.has(id),
     set: (id: string, g: Going) => all.set(id, g),
     head: (id: string, to: readonly number[], now: number, ms: number) =>
@@ -210,18 +260,35 @@ function goings() {
 
 type Goings = ReturnType<typeof goings>
 
-/** Heads every solid for what it should be; the ones not seen before come up, in their order when the map opens. */
+/** Whether the goals themselves have other places than they had: then it all goes at the pace of the eye. */
+const rearranged = (solids: readonly Solid[], on: Goings, now: number) =>
+  solids.some((s) => {
+    const v = on.value(s.id, now)
+    return s.kind === KINDS.base && v.length > 0 && (v[AT.x] !== s.to[AT.x] || v[AT.y] !== s.to[AT.y])
+  })
+
+/** Heads every solid for what it should be; the ones not seen before come up, in their order when the room is empty. */
 function build(solids: readonly Solid[], on: Goings, now: number, opening: boolean) {
   const quick = calm()
+  const ms = quick ? 0 : rearranged(solids, on, now) ? TIMES.travel : TIMES.move
   for (const s of solids) {
     if (!on.has(s.id)) {
       const wait = opening ? 260 + s.order * TIMES.each : 0
-      on.set(s.id, quick ? still(s.to) : { from: flatOf(s.to), to: s.to, began: now + wait, ms: TIMES.rise })
+      on.set(s.id, quick ? still(s.to) : { from: flatOf(s), to: s.to, began: now + wait, ms: TIMES.rise })
       continue
     }
-    on.head(s.id, s.to, now, quick ? 0 : TIMES.move)
+    on.head(s.id, s.to, now, ms)
   }
-  on.keep(new Set(solids.map((s) => s.id)))
+}
+
+/** What stood there and is asked for no more goes down, with what was going down already and isn't wanted back. */
+function sink(was: readonly Solid[], going: readonly Solid[], next: readonly Solid[], on: Goings, now: number) {
+  const stays = new Set(next.map((s) => s.id))
+  const newly = calm() ? [] : was.filter((s) => !stays.has(s.id)).map((s) => ({ ...s, to: sunkOf(s.to) }))
+  for (const s of newly) on.head(s.id, s.to, now, TIMES.sink)
+  const leaves = [...going.filter((s) => !stays.has(s.id)), ...newly]
+  on.keep(new Set([...stays, ...leaves.map((s) => s.id)]))
+  return leaves
 }
 
 /** The light and the threads: where they head, and how the room darkens around them. */
@@ -229,7 +296,7 @@ function follow(shown: Shown, on: Goings, now: number) {
   const ms = (n: number) => (calm() ? 0 : n)
   const { light, arcs, busy } = shown
   if (light) on.head('light', [light.x, light.y, light.z, light.dx, light.dy], now, ms(TIMES.travel))
-  const room = { there: light ? 1 : 0, dusk: light ? (busy ? DUSK.works : DUSK.shows) : 0 }
+  const room = { works: light ? 1 : 0, dusk: light ? (busy ? DUSK.works : DUSK.shows) : 0 }
   for (const [id, to] of Object.entries(room)) {
     if (!on.has(id)) on.set(id, still([0]))
     on.head(id, [to], now, ms(TIMES.dusk))
@@ -238,8 +305,11 @@ function follow(shown: Shown, on: Goings, now: number) {
     if (!on.has(a.id)) on.set(a.id, still([0]))
     on.head(a.id, [a.drawn ? 1 : 0], now, ms(TIMES.arc))
   }
-  on.keep(new Set(['light', 'there', 'dusk', ...arcs.map((a) => a.id)]))
+  on.keep(new Set(['light', 'works', 'dusk', ...HERS, ...arcs.map((a) => a.id)]))
 }
+
+/** What of her light on the page is on its way: how far it still is from its place, how much of it is there, and the room's middle. */
+const HERS = ['off', 'there', 'centre']
 
 const arcFours = (a: Arc, drawn: number): number[] => {
   const far = Math.hypot(a.to.x - a.from.x, a.to.y - a.from.y)
@@ -250,6 +320,9 @@ interface Moment {
   look: Camera
   view: View
   shown: Shown
+  /** All that stands there, and what is on its way out. */
+  standing: readonly Solid[]
+  lamp: Lamp | null
   solids: Goings
   lights: Goings
   /** Whether anything stands otherwise than when it was last drawn. */
@@ -258,18 +331,54 @@ interface Moment {
   now: number
 }
 
-/** All that is drawn at one moment. */
-function frameAt({ look, view, shown, solids, lights, moved, near, now }: Moment): Frame {
-  const values = new Map(shown.solids.map((s) => [s.id, solids.value(s.id, now)]))
-  const of = (s: Solid) => values.get(s.id) ?? s.to
-  const bases = shown.solids.filter((s) => s.kind === KINDS.base)
-  const pieces = shown.solids.filter((s) => s.kind !== KINDS.base && !s.outline && at(of(s), AT.tall) > 0.4)
-  const leaves = pieces.filter((s) => s.kind === KINDS.sheets).length <= MOST_LEAVES
-  const onTable = shown.solids.filter((s) => s.kind === KINDS.base || !s.on)
-  const there = lights.value('there', now)[0] ?? 0
+/** Where on the page her light is, or is heading for: over the model while she is at work, else at its own place. */
+function aimOf({ look, view, shown, lamp, lights, now }: Moment): Lamp | null {
   const place = lights.value('light', now)
-  const light = place.length > 0 && there > 0 ? lit(place, look, view) : null
+  if (!shown.light || place.length === 0) return lamp
+  const over = onStage(look, view, { x: at(place, 0), y: at(place, 1) }, at(place, 2))
   const breath = shown.busy ? 1 + 0.05 * Math.sin(now / 520) : 1
+  return { x: over.x + at(place, 3), y: over.y + at(place, 4), r: (13 + 6 * Math.min(1, look.k)) * breath }
+}
+
+/** Where it is now, on its way there. */
+function orbAt(m: Moment): Lamp | null {
+  const aim = aimOf(m)
+  const off = m.lights.value('off', m.now)
+  return aim && { x: aim.x + at(off, 0), y: aim.y + at(off, 1), r: Math.max(4, aim.r + at(off, 2)) }
+}
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+
+/** Her light as it is seen and as it lights: the two part only as she goes to work on the model, and comes back. */
+function herOf(m: Moment): Pick<Frame, 'orb' | 'her'> {
+  const { look, view, lights, now } = m
+  const seen = orbAt(m)
+  const there = at(lights.value('there', now), 0)
+  if (!seen) return { orb: { x: 0, y: 0, z: 0, round: 1, there: 0 }, her: { x: 0, y: 0, z: 1, gives: 0, reach: 1 } }
+  const works = at(lights.value('works', now), 0)
+  const orb = inRoom(look, view, seen)
+  const [page, place] = [lamplight(look, view, orb), lights.value('light', now)]
+  const over = place.length > 0 ? lit(place, look, view) : page
+  const her = { x: mix(page.x, over.x, works), y: mix(page.y, over.y, works), z: mix(page.z, over.z, works) }
+  return {
+    orb: { ...orb, round: seen.r, there: settle(there) },
+    her: { ...her, gives: there * mix(GIVES, 1, works), reach: mix(REACH.room, REACH.works, works) },
+  }
+}
+
+const panesOf = (look: Camera, view: View) => mix(PANES.map * tiltOf(look.k, view), PANES.room, view.pose?.held ?? 0)
+
+/** All that is drawn at one moment. */
+function frameAt(m: Moment): Frame {
+  const { look, view, shown, standing, solids, lights, moved, near, now } = m
+  const values = new Map(standing.map((s) => [s.id, solids.value(s.id, now)]))
+  const of = (s: Solid) => values.get(s.id) ?? s.to
+  const bases = standing.filter((s) => s.kind === KINDS.base)
+  const pieces = standing.filter((s) => s.kind !== KINDS.base && !s.outline && at(of(s), AT.tall) > 0.4)
+  const leaves = pieces.filter((s) => s.kind === KINDS.sheets).length <= MOST_LEAVES
+  const onTable = standing.filter((s) => s.kind === KINDS.base || !s.on)
+  const { orb, her } = herOf(m)
+  const centre = lights.value('centre', now)
   return {
     look,
     view,
@@ -278,74 +387,158 @@ function frameAt({ look, view, shown, solids, lights, moved, near, now }: Moment
     bases: bases.flatMap((s) => solidFours(s, of(s), wholeOf(of(s)))),
     pieces: pieces.flatMap((s) => pieceFours(s, of(s), leaves)),
     under: onTable.flatMap((s) => floorFours(s, of(s), (at(of(s), AT.grown) - 0.9) * 10)),
-    places: shown.solids.filter((s) => s.on && s.outline).flatMap((s) => placeFours(s, of(s))),
+    places: standing.filter((s) => s.on && s.outline).flatMap((s) => placeFours(s, of(s), s.on ? of(s.on) : [])),
     lit: {
-      ...(bases.length > 0 ? litBy(shown.solids, of) : { region: [0, 0, 1, 1], floors: [], pieces: [], high: 0 }),
+      ...(bases.length > 0 ? litBy(standing, of) : { region: [0, 0, 1, 1], floors: [], pieces: [], high: 0 }),
       moved,
       near,
-      hers: light && [light.x, light.y, light.z],
+      hers: orb.there > 0 ? [her.x, her.y, her.z] : null,
     },
     arcs: shown.arcs.flatMap((a) => arcFours(a, lights.value(a.id, now)[0] ?? 0)),
     flow: shown.busy ? 1 : 0,
     threads: shown.named ? tiltOf(look.k, view) : 1,
-    orb: light && { ...light, round: (13 + 6 * Math.min(1, look.k)) * breath, there: settle(there) },
+    orb,
+    her,
+    panes: panesOf(look, view),
+    centre: { x: at(centre, 0), y: at(centre, 1) },
   }
+}
+
+/** The middle of what stands there; null while nothing does. */
+function centreOf(solids: readonly Solid[]): [number, number] | null {
+  const bases = solids.filter((s) => s.kind === KINDS.base)
+  if (bases.length === 0) return null
+  const [xs, ys] = [bases.map((s) => at(s.to, AT.x)), bases.map((s) => at(s.to, AT.y))]
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
+}
+
+/** The room while it is drawn: what stands there, from where it is looked at, and what of it is on its way. */
+interface Run {
+  paint: Painter
+  solids: Goings
+  lights: Goings
+  shown: Shown
+  /** What is going under the table. */
+  leaves: Solid[]
+  lamp: Lamp | null
+  look: Camera | null
+  view: View | null
+  near: Region | null
+  frame: number
+  drawn: number
+  /** Whether the light has still to follow what moved, and whether it is not yet worked out in full. */
+  moved: boolean
+  more: boolean
+}
+
+function momentOf(run: Run, now: number): Moment | null {
+  const { look, view, shown, leaves, lamp, solids, lights, moved, near } = run
+  if (!look || !view) return null
+  return { look, view, shown, standing: [...shown.solids, ...leaves], lamp, solids, lights, moved, near, now }
+}
+
+function drawIt(run: Run) {
+  const now = performance.now()
+  run.leaves = run.leaves.filter((s) => run.solids.busy(s.id, now))
+  const going = run.solids.any(now)
+  if (run.look) run.near = nearOf(run.shown.solids, run.look, run.near)
+  const m = momentOf(run, now)
+  if (!m) return
+  run.more = run.paint.draw(frameAt({ ...m, moved: run.moved || going }))
+  // One more after the last step: where it came to rest.
+  run.moved = going
+  run.drawn = now
+}
+
+function wake(run: Run) {
+  if (run.frame !== 0) return
+  const step = () => {
+    // The camera has drawn this frame already.
+    if (performance.now() - run.drawn > 5) drawIt(run)
+    const now = performance.now()
+    const { more, moved, shown, solids, lights } = run
+    const on = more || moved || (shown.busy && !calm()) || solids.any(now) || lights.any(now)
+    run.frame = on ? requestAnimationFrame(step) : 0
+  }
+  run.frame = requestAnimationFrame(step)
+}
+
+/** Makes a change to where her light should be; it sets out for it from where it is seen now. */
+function sendHer(run: Run, change: () => void) {
+  const now = performance.now()
+  const { lights } = run
+  const [was, before] = [momentOf(run, now), at(lights.value('there', now), 0)]
+  const from = was && before > 0 ? orbAt(was) : null
+  change()
+  const is = momentOf(run, now)
+  const to = is && aimOf(is)
+  const ms = calm() ? 0 : TIMES.travel
+  const off = from && to ? [from.x - to.x, from.y - to.y, from.r - to.r] : [0, 0, 0]
+  lights.set('off', { from: off, to: [0, 0, 0], began: now, ms })
+  if (!lights.has('there')) lights.set('there', still([0]))
+  lights.head('there', [run.lamp || run.shown.light ? 1 : 0], now, ms)
+}
+
+function showIt(run: Run, next: Shown) {
+  const now = performance.now()
+  const { solids, lights, shown } = run
+  build(next.solids, solids, now, shown.solids.length === 0)
+  run.leaves = sink(shown.solids, run.leaves, next.solids, solids, now)
+  const centre = centreOf(next.solids)
+  if (centre) lights.head('centre', centre, now, calm() ? 0 : TIMES.travel)
+  const take = () => {
+    follow(next, lights, now)
+    run.shown = next
+  }
+  if ((next.light === null) === (shown.light === null)) take()
+  else sendHer(run, take)
+  run.moved = true
+  wake(run)
+}
+
+/** Drawn with the page's own move, not a frame after it: the words stay on their solids. */
+function lookAt(run: Run, c: Camera, v: View) {
+  if (v.w !== run.view?.w || v.h !== run.view.h) run.paint.size(v, Math.min(PX, window.devicePixelRatio || 1))
+  run.look = c
+  run.view = v
+  drawIt(run)
+  if (run.more) wake(run)
+}
+
+function lampTo(run: Run, to: Lamp | null, how: 'is' | 'goes') {
+  const take = () => {
+    run.lamp = to
+  }
+  if (how === 'goes' || (run.lamp === null) !== (to === null)) sendHer(run, take)
+  else take()
+  wake(run)
 }
 
 /** Null where it can't be drawn. */
 export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | null {
   const paint = painter(canvas, palette)
   if (!paint) return null
-  const solids = goings()
-  const lights = goings()
-  let shown: Shown = { solids: [], arcs: [], light: null, busy: false, named: false }
-  let look: Camera | null = null
-  let view: View | null = null
-  let frame = 0
-  // Whether the light has still to follow what moved, and whether it is not yet worked out in full.
-  let moved = true
-  let more = false
-  let drawn = 0
-  let near: Region | null = null
-  const draw = () => {
-    if (!look || !view || shown.solids.length === 0) return
-    const now = performance.now()
-    const going = solids.any(now)
-    near = nearOf(shown.solids, look, near)
-    more = paint.draw(frameAt({ look, view, shown, solids, lights, moved: moved || going, near, now }))
-    // One more after the last step: where it came to rest.
-    moved = going
-    drawn = now
-  }
-  const step = () => {
-    // The camera has drawn this frame already.
-    if (performance.now() - drawn > 5) draw()
-    const now = performance.now()
-    const on = more || moved || (shown.busy && !calm()) || solids.any(now) || lights.any(now)
-    frame = on ? requestAnimationFrame(step) : 0
-  }
-  const wake = () => {
-    if (frame === 0) frame = requestAnimationFrame(step)
+  const run: Run = {
+    paint,
+    solids: goings(),
+    lights: goings(),
+    shown: { solids: [], arcs: [], light: null, busy: false, named: false },
+    leaves: [],
+    lamp: null,
+    look: null,
+    view: null,
+    near: null,
+    frame: 0,
+    drawn: 0,
+    moved: true,
+    more: false,
   }
   return {
-    // Drawn with the page's own move, not a frame after it: the words stay on their solids.
-    look: (c, v) => {
-      if (v !== view) paint.size(v, Math.min(PX, window.devicePixelRatio || 1))
-      look = c
-      view = v
-      draw()
-      if (more) wake()
-    },
-    show: (next) => {
-      const now = performance.now()
-      build(next.solids, solids, now, shown.solids.length === 0)
-      follow(next, lights, now)
-      shown = next
-      moved = true
-      wake()
-    },
+    look: (c, v) => lookAt(run, c, v),
+    show: (next) => showIt(run, next),
+    lamp: (to, how) => lampTo(run, to, how),
     stop: () => {
-      cancelAnimationFrame(frame)
+      cancelAnimationFrame(run.frame)
       paint.release()
     },
   }

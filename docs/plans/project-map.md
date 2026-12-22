@@ -89,6 +89,38 @@ Under the map flag, Home stands on the project's model. **Each thing that needs 
 
 **One line says what is new**, under how many things need you. That line has its place kept, so news never covers a thing or pushes one down.
 
+## One room for every section
+
+> 2026-12-21 · Luis: "seguimos con básicamente 2 apps distintas, no hay coherencia visual con las demás secciones"
+
+Under the map flag there is one room, one model and one light of Sophia's in the whole signed-in app. **Every section is another point of view on the same place**, and going from one to the next is a move in it, not a new page.
+
+| Section | From where the model is seen, and what stands on it |
+|---|---|
+| Home | from low, long and wide, under what needs you |
+| Map | from over it, whole; nearer, what a goal or a report is made of |
+| Goals | from its left, everything on it |
+| Tasks | from its right, only the work |
+| Knowledge | from its left, only the reports |
+| Updates | from its right, as high as the window |
+| Projects | the model of the project one points at, beside the list |
+| Studio | from the front, under her light |
+| Personal | the room with no model: nothing of a project is there |
+
+**Every section begins the same**: her light and the section's name, in the same corner and at the same size. What it holds is in the model's own material: slabs with a front, filled along it by how far a goal is, warm where it waits on the person, violet where someone is at work, sunk where nobody has taken it; a report is some sheets thick. A slab's front is its state, never a decoration.
+
+**A part of the page and its piece are the same thing.** Pointing at a row, a tile or a report lights its goal's name and its piece; pointing at the piece does the same, and a press on it opens the map there.
+
+**Leaving Home, each card lies down on its piece** (260 ms), and then the room turns. Coming back, they stand up from there.
+
+**The words follow the hour.** The room goes darker in the evening, so what is written straight on it does too (`--room-evening`, `map-tokens.css`). Measured on Goals, at 11:00 and at 22:00: 5.25:1 or more in all five kinds of words, where before some were at 3.1:1.
+
+**On a phone** the model has a strip of its own under the section's name, and what the section holds goes on under it at the full width.
+
+- One canvas for the whole app (`src/features/map/world/`), mounted once behind everything; a section only says what stands on the table, from where it is seen and where her light is.
+- The root is marked (`data-world`) while the room is drawn, and every rule of `section-stage.css` answers to that mark. Without WebGL, or once the system took the drawing back three times, each section has the ground it had.
+- The ordinary build has none of it.
+
 ## How it is drawn
 
 - The solids are one canvas (WebGL2, `src/features/map/scene/`, our own code, no library). Words and presses are the page's own elements over it, placed by the same numbers, so they are read, focused and pressed as anything else is.
@@ -102,6 +134,9 @@ Under the map flag, Home stands on the project's model. **Each thing that needs 
 
 - The pilot's design direction leaves out "any spatial zoom or pan" (`docs/missions/2026-12-16-violet-pilot/02_DESIGN_DIRECTION.md`). This is that. **It needs Davide's yes** before it is more than a prototype.
 - Home's own part of that file (§5.1) asks for one leading card and four beside it, a plain list, whose each thing is, and nothing that moves only to look busy. All of it holds. What changes is that the cards are no longer the same surface, they stand loose, and a decision is answered on Home.
+- That file also keeps the pilot to Home and the room. One room for every section reaches all of them. **It needs Davide's yes too.**
+- Personal's talk had no bubbles, on purpose. Over a lit floor its words need a ground: each is a slab now, still from one edge, as a transcript.
+- The bars say "Projects" where they said "Work", which was the same place under two names, and Home's bar has Home in it like the others.
 - `src/next/home/arrange.ts`, its test and `use-arrange.ts`, which slid cards along columns, are gone from this branch: `scatter.ts`, `float.ts` and `use-float.ts` do that work.
 - `next-boundary.test.ts` lists `features/map/HomeTable.tsx` as the one piece of the map Home may reach. It is its own chunk, and the ordinary build has none of it.
 - It lives in `src/features/map/`, outside `src/next/`, whose size limit is already passed. Its sheet reads the pilot's tokens and `map-tokens.css`, and `src/next/theme/guards.test.ts` holds it to the same rule.
@@ -116,8 +151,8 @@ Approved by Luis, 2026-12-21: "Find, or ask Sophia", "Ask Sophia about …", "2 
 
 Approved by Luis, 2026-12-21, of coming back: "5 changes since you were here", "A change since you were here", "Skip", "Show me again", "New report", "New version", "New task", "New goal".
 
-In use elsewhere in the product, and now here: "Nothing matches “…”", "Reading tasks…". On Home every word is one that was already in use. New, to be approved: "Clear" (the name a screen reader gives the field's ×) and "Asking Sophia…".
+In use elsewhere in the product, and now here: "Nothing matches “…”", "Reading tasks…". On Home every word is one that was already in use. New, to be approved: "Clear" (the name a screen reader gives the field's ×) and "Asking Sophia…". Of the one room: "Projects" in place of "Work", "Map" as the map's title and "Home" in Home's bar.
 
 ## Not checked
 
-A screen reader, a phone in the hand (Home was looked at in a 375 px window), a slow graphics card, frames per second in a window one is looking at, a real API, reduced motion by eye (the rule is in the sheet, the camera, the words and the canvas), Playwright.
+A screen reader, a phone in the hand (Home, Goals, Tasks, Knowledge and Projects were looked at in a 390 px window), a slow graphics card, frames per second in a window one is looking at, a real API, reduced motion by eye (the rule is in the sheet, the camera, the words and the canvas), Playwright.

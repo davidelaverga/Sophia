@@ -221,7 +221,7 @@ function Card({ project, props, now }: { project: ProjectSummary; props: Props; 
     open: () => actions.open(project.projectId),
   }
   return (
-    <article className="c3-proj">
+    <article className="c3-proj" data-project={project.projectId}>
       <h3>{project.title}</h3>
       <button className={`pill${card.action === 'join' ? ' primary' : ''}`} type="button" onClick={run[card.action]}>
         {CARD_ACTION[card.action]}

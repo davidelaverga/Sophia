@@ -4,6 +4,7 @@ import type { NeedAt } from '../../api/needs.ts'
 import { fit, onMap, onStage, planeOf, type Camera, type View } from './camera.ts'
 import type { Box, Chart, Land, Point, Spot } from './map-layout.ts'
 import { TOP, topOf, type Now } from './scene/solids.ts'
+import { POSES } from './world/poses.ts'
 
 /** A card on Home, by what it names. */
 export interface Asking {
@@ -37,7 +38,7 @@ export function tableView(w: number, h: number, room: { top: number; bottom: num
     w,
     h,
     clear: { left: AIR.side, right: AIR.side, top, bottom: h - room.bottom + AIR.under },
-    low: true,
+    pose: POSES.home,
   }
 }
 

@@ -5,7 +5,7 @@ import { aimAt, inShot, viewOf } from './aim.ts'
 import { landInSight, type Camera, type View } from './camera.ts'
 import type { Found } from './find.ts'
 import { boxAround, type Box, type Chart, type Spot } from './map-layout.ts'
-import { useCamera } from './use-camera.ts'
+import { useCamera, type Look } from './use-camera.ts'
 import type { At } from './use-chart.ts'
 import { ALL, placeKey, type Where } from './use-where.ts'
 import type { Work } from './use-work.ts'
@@ -34,7 +34,7 @@ const boxesOf = (found: readonly Found[], chart: Chart, spots: ReadonlyMap<strin
 
 /** How long the words rest before the map moves to show what they found: it lights at once, and moves once they settle. */
 const WORDS_REST = 320
-const OPENING = 1500
+const OPENING = 1300
 
 export interface Flight {
   stage: RefObject<HTMLElement | null>
@@ -51,8 +51,9 @@ export interface Flight {
   go: (to: Where, how?: 'press' | 'hand') => void
   /** The model can't be drawn here, so the map is its flat plan. */
   flat: boolean
-  /** Told of every look, to draw it. */
+  /** Told of every look, to draw it; and the one the room was last seen by. */
   seen: (c: Camera, view: View) => void
+  before: () => Look | null
 }
 
 /** The whole map moved by hand, and the way back to seeing all of it. */
@@ -84,7 +85,7 @@ function useStayWhole({ box: { left, top, right, bottom } }: Chart, seenWhole: (
 
 /** Flies to where the person is, whenever that changes, or what is with it does; a move by hand is left where it is. */
 export function useFlights(flight: Flight): Strayed {
-  const { stage, chart, spots, where, at, work, found, seeking, size, view, go, flat, seen } = flight
+  const { stage, chart, spots, where, at, work, found, seeking, size, view, go, flat, seen, before } = flight
   const all = useMemo(() => aimAt({ land: null, spot: null, with: [], found: null }, chart, view), [chart, view])
   const byHand = useRef<string | null>(null)
   // Where the person took the camera in their own hand beside a piece: it is theirs until they go somewhere else.
@@ -103,7 +104,7 @@ export function useFlights(flight: Flight): Strayed {
     byHand.current = placeKey(next)
     go(next, 'hand')
   }
-  const camera = useCamera(stage, { view, box: chart.box, least: all.k * 0.8, seen }, onRest)
+  const camera = useCamera(stage, { view, box: chart.box, least: all.k * 0.8, seen, before }, onRest)
   const shot = inShot(work)
   const own = shot.keys.filter((k) => k !== at.spot?.piece.key)
   const lookingFor = found && found.length > 0 ? found.map((f) => f.key).join(',') : ''
@@ -126,8 +127,7 @@ export function useFlights(flight: Flight): Strayed {
     setStrayed(false)
     if (!opened.current) {
       opened.current = true
-      camera.to({ ...target.current, k: target.current.k * 0.8 }, 0)
-      camera.to(target.current, OPENING)
+      camera.open(target.current, OPENING)
       return undefined
     }
     const timer = setTimeout(() => camera.to(target.current), seeking ? WORDS_REST : 0)

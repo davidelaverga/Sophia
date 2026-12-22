@@ -3,7 +3,7 @@
 // drag or two fingers move it by hand, and where that leaves it is told once it rests. The eye leans a little with the pointer, as a head does
 // over a model. With reduced motion every move is where it ends, and the eye keeps still.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
-import { carry, held, pathOf, timeOf, zoomAt, type Camera, type View } from './camera.ts'
+import { carry, ease, held, pathOf, timeOf, viewBetween, zoomAt, type Camera, type View } from './camera.ts'
 import type { Box, Point } from './map-layout.ts'
 import { wordsOn, type Words } from './words.ts'
 
@@ -15,8 +15,19 @@ const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 export interface Flying {
   /** Goes there, in the time that far takes, or in `ms`; at once when that is 0. */
   to: (camera: Camera, ms?: number) => void
+  /** Comes to its first look: from the one the room was seen by until now, or from a little farther off. */
+  open: (camera: Camera, ms: number) => void
   now: () => Camera
 }
+
+/** A look the room is seen by. */
+export interface Look {
+  c: Camera
+  view: View
+}
+
+/** From where the first look of all comes, as a part of how near it ends. */
+const AFAR = 0.82
 
 interface Bounds {
   view: View
@@ -25,49 +36,16 @@ interface Bounds {
   least: number
   /** Told of every look, to draw it. */
   seen: (c: Camera, view: View) => void
+  /** The look the section before this one left the room at, in this stage's own terms (world/). */
+  before?: (() => Look | null) | undefined
 }
 
 /** What only a hand asks of a look: how far it may go. */
 const NOWHERE = { box: { left: 0, top: 0, right: 0, bottom: 0 }, least: 0 }
 
-/** The flight itself: one at a time, each from wherever the last one had got to. */
-function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bounds>) {
-  const at = useRef<Camera>({ x: 0, y: 0, k: 0.3 })
-  const lean = useRef<Point>({ x: 0, y: 0 })
-  const frame = useRef(0)
+/** The words on the stage, each kept on its place through every look and whatever the page draws anew. */
+function useWords(stage: RefObject<HTMLElement | null>) {
   const words = useRef<Words | null>(null)
-  const draw = useCallback(
-    (to: Camera) => {
-      const c = { ...to, lean: lean.current }
-      at.current = c
-      if (stage.current) (words.current ??= wordsOn(stage.current)).look(c, bounds.current.view)
-      bounds.current.seen(c, bounds.current.view)
-    },
-    [stage, bounds],
-  )
-  const to = useCallback(
-    (target: Camera, ms?: number) => {
-      cancelAnimationFrame(frame.current)
-      frame.current = 0
-      if (ms === 0 || calm()) return draw(target)
-      const path = pathOf(at.current, target)
-      const began = performance.now()
-      const takes = ms ?? timeOf(path)
-      const step = () => {
-        const t = (performance.now() - began) / takes
-        draw(path.at(t))
-        frame.current = t < 1 ? requestAnimationFrame(step) : 0
-      }
-      frame.current = requestAnimationFrame(step)
-      return undefined
-    },
-    [draw],
-  )
-  const halt = useCallback(() => {
-    cancelAnimationFrame(frame.current)
-    frame.current = 0
-  }, [])
-  useEffect(() => halt, [halt])
   // Whatever the page has drawn anew, or given another place, is put there before it is seen.
   useLayoutEffect(() => words.current?.follow())
   useEffect(
@@ -77,7 +55,76 @@ function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bound
     },
     [],
   )
-  return { at, lean, draw, to, halt, flying: () => frame.current !== 0 }
+  return useCallback(
+    (c: Camera, view: View) => {
+      if (stage.current) (words.current ??= wordsOn(stage.current)).look(c, view)
+    },
+    [stage],
+  )
+}
+
+/** The flight itself: one at a time, each from wherever the last one had got to. */
+function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bounds>) {
+  const at = useRef<Camera>({ x: 0, y: 0, k: 0.3 })
+  const lean = useRef<Point>({ x: 0, y: 0 })
+  const frame = useRef(0)
+  const place = useWords(stage)
+  // The view another section left, while it is on its way to being this one's; and the last one drawn.
+  const leaving = useRef<View | null>(null)
+  const drawn = useRef<View | null>(null)
+  const draw = useCallback(
+    (to: Camera, t = 1) => {
+      const c = { ...to, lean: lean.current }
+      const own = bounds.current.view
+      const view = leaving.current && t < 1 ? viewBetween(leaving.current, own, ease(t)) : own
+      at.current = c
+      drawn.current = view
+      place(c, view)
+      bounds.current.seen(c, view)
+    },
+    [place, bounds],
+  )
+  const halt = useCallback(() => {
+    cancelAnimationFrame(frame.current)
+    frame.current = 0
+  }, [])
+  const to = useCallback(
+    (target: Camera, ms?: number) => {
+      halt()
+      if (ms === 0 || calm()) {
+        leaving.current = null
+        return draw(target)
+      }
+      // Turned to another place before it is there: it goes on from the view it had got to.
+      if (leaving.current) leaving.current = drawn.current
+      const path = pathOf(at.current, target)
+      const began = performance.now()
+      const takes = ms ?? timeOf(path)
+      const step = () => {
+        const t = (performance.now() - began) / takes
+        draw(path.at(t), t)
+        if (t >= 1) leaving.current = null
+        frame.current = t < 1 ? requestAnimationFrame(step) : 0
+      }
+      frame.current = requestAnimationFrame(step)
+      return undefined
+    },
+    [draw, halt],
+  )
+  const open = useCallback(
+    (target: Camera, ms: number) => {
+      const before = calm() ? null : (bounds.current.before?.() ?? null)
+      if (before) {
+        at.current = before.c
+        leaving.current = before.view
+        drawn.current = before.view
+      } else draw({ ...target, k: target.k * AFAR })
+      to(target, ms)
+    },
+    [bounds, draw, to],
+  )
+  useEffect(() => halt, [halt])
+  return { at, lean, draw, to, open, halt, flying: () => frame.current !== 0 }
 }
 
 type Flight = ReturnType<typeof useFlight>
@@ -232,16 +279,16 @@ function useHand(stage: RefObject<HTMLElement | null>, hand: Hand) {
 export function useGaze(
   stage: RefObject<HTMLElement | null>,
   page: RefObject<HTMLElement | null>,
-  bounds: Pick<Bounds, 'view' | 'seen'>,
+  bounds: Pick<Bounds, 'view' | 'seen' | 'before'>,
 ): Flying {
   const known = useRef<Bounds>({ ...bounds, ...NOWHERE })
   const flight = useFlight(stage, known)
-  const { at, to } = flight
+  const { at, to, open } = flight
   useLean(page, flight)
   useLayoutEffect(() => {
     known.current = { ...bounds, ...NOWHERE }
   })
-  return useMemo(() => ({ to, now: () => at.current }), [to, at])
+  return useMemo(() => ({ to, open, now: () => at.current }), [to, open, at])
 }
 
 /** `onRest` is told where a move by hand left the camera. */
@@ -249,7 +296,7 @@ export function useCamera(stage: RefObject<HTMLElement | null>, bounds: Bounds, 
   const known = useRef(bounds)
   const rested = useRef(onRest)
   const flight = useFlight(stage, known)
-  const { at, draw, to, halt } = flight
+  const { at, draw, to, open, halt } = flight
   useLean(stage, flight)
   useEffect(() => {
     known.current = bounds
@@ -271,5 +318,5 @@ export function useCamera(stage: RefObject<HTMLElement | null>, bounds: Bounds, 
   )
   useHand(stage, hand)
   useEffect(() => () => clearTimeout(timer.current), [])
-  return useMemo(() => ({ to, now: () => at.current }), [to, at])
+  return useMemo(() => ({ to, open, now: () => at.current }), [to, open, at])
 }

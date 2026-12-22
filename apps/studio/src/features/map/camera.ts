@@ -17,8 +17,17 @@ export interface View {
   clear: { left: number; top: number; right: number; bottom: number }
   /** Always from straight above: the model's heights can't be drawn here (no WebGL). */
   flat?: boolean
-  /** Always from its corner and lower down, as a model at the back of a table is seen: Home's (HomeTable.tsx). */
-  low?: boolean
+  /** Always from there, however near: as a section of the app looks at it (world/poses.ts). */
+  pose?: Pose
+  /** How tall the lens takes the stage to be, where the stage is not the whole of what is drawn. */
+  tall?: number
+}
+
+/** Where the eye is, how far round and how far up from the table; and how much of that holds against the zoom's own, 0…1. */
+export interface Pose {
+  turn: number
+  up: number
+  held: number
 }
 
 export const CLOSEST = 1.7
@@ -27,13 +36,12 @@ export const READABLE = 0.72
 /** From here out it is seen whole, from its corner. */
 export const WHOLE = 0.42
 
-const rad = (degrees: number) => (degrees * Math.PI) / 180
+export const rad = (degrees: number) => (degrees * Math.PI) / 180
 
 /** Where the eye is: how far round, and how far up from the table. */
 const EYE = {
   far: { turn: rad(-25), up: rad(39) },
   near: { turn: 0, up: rad(78) },
-  low: { turn: rad(-7), up: rad(25) },
 }
 /** How far the head leans with the pointer, at each end. */
 const LEAN = { far: { turn: rad(2.6), up: rad(1.8) }, near: { turn: rad(0.7), up: rad(0.9) } }
@@ -46,9 +54,8 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t
 /** 1 seen from its corner, 0 from over it. */
 export function tiltOf(k: number, view: View): number {
   if (view.flat) return 0
-  if (view.low) return 1
   const t = between((READABLE - k) / (READABLE - WHOLE), 0, 1)
-  return t * t * (3 - 2 * t)
+  return mix(t * t * (3 - 2 * t), 1, view.pose?.held ?? 0)
 }
 
 /**
@@ -71,9 +78,11 @@ const FLAT: Plane = { a: 1, b: 0, c: 0, d: 1, lift: 0, tilt: 0, toEye: [0, 0, 1]
 export function planeOf({ k, lean = { x: 0, y: 0 } }: Pick<Camera, 'k' | 'lean'>, view: View): Plane {
   if (view.flat) return FLAT
   const tilt = tiltOf(k, view)
-  const far = view.low ? EYE.low : EYE.far
-  const turn = mix(EYE.near.turn, far.turn, tilt) - lean.x * mix(LEAN.near.turn, LEAN.far.turn, tilt)
-  const up = mix(EYE.near.up, far.up, tilt) + lean.y * mix(LEAN.near.up, LEAN.far.up, tilt)
+  const pose = view.pose ?? { ...EYE.far, held: 0 }
+  const turn =
+    mix(mix(EYE.near.turn, EYE.far.turn, tilt), pose.turn, pose.held) -
+    lean.x * mix(LEAN.near.turn, LEAN.far.turn, tilt)
+  const up = mix(mix(EYE.near.up, EYE.far.up, tilt), pose.up, pose.held) + lean.y * mix(LEAN.near.up, LEAN.far.up, tilt)
   const [sin, cos] = [Math.sin(up), Math.cos(up)]
   return {
     a: Math.cos(turn),
@@ -83,7 +92,40 @@ export function planeOf({ k, lean = { x: 0, y: 0 } }: Pick<Camera, 'k' | 'lean'>
     lift: cos,
     tilt,
     toEye: [Math.sin(turn) * cos, Math.cos(turn) * cos, sin],
-    far: Math.max(view.h, view.w * 0.6) * mix(LENS.near, LENS.far, tilt),
+    far: tallOf(view) * mix(LENS.near, LENS.far, tilt),
+  }
+}
+
+const tallOf = (view: View) => view.tall ?? Math.max(view.h, view.w * 0.6)
+
+/** One look on its way to being another: the free part of the window, the lens and the eye go together. */
+export function viewBetween(a: View, b: View, t: number): View {
+  if (t >= 1 || a.flat || b.flat) return b
+  const side = (at: keyof View['clear']) => mix(a.clear[at], b.clear[at], t)
+  // The zoom's own eye is no pose of its own: it lets go of the other's, from wherever that is.
+  const [from, to] = [a.pose ?? { ...EYE.far, ...b.pose, held: 0 }, b.pose ?? { ...EYE.far, ...a.pose, held: 0 }]
+  return {
+    w: b.w,
+    h: b.h,
+    tall: mix(tallOf(a), tallOf(b), t),
+    clear: { left: side('left'), top: side('top'), right: side('right'), bottom: side('bottom') },
+    pose: { turn: mix(from.turn, to.turn, t), up: mix(from.up, to.up, t), held: mix(from.held, to.held, t) },
+  }
+}
+
+/** A stage's look, for a drawing that fills the window the stage stands in; or, by the other way, back. */
+export function viewMoved(view: View, by: Point, size: { w: number; h: number }): View {
+  const { clear } = view
+  return {
+    ...view,
+    ...size,
+    tall: tallOf(view),
+    clear: {
+      left: clear.left + by.x,
+      top: clear.top + by.y,
+      right: size.w - (view.w - clear.right + by.x),
+      bottom: size.h - (view.h - clear.bottom + by.y),
+    },
   }
 }
 
@@ -214,7 +256,7 @@ export const held = (c: Camera, box: Box): Camera => ({
 })
 
 /** Off gently, and most of the way there soon: the last of it is spent settling. */
-const ease = (t: number) => mix(t * t * (3 - 2 * t), 1 - (1 - t) ** 3.4, 0.62)
+export const ease = (t: number) => mix(t * t * (3 - 2 * t), 1 - (1 - t) ** 3.4, 0.62)
 
 /** How much of the map a window holds at zoom 1, for the arc of a flight; and how readily one rises. */
 const SPAN = 1300

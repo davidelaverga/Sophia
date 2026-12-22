@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { bodyOf, drawBody, restBody, stepBody } from './bodies.ts'
 import type { Body, Heading } from './bodies.ts'
+import { LIES_MS } from './travel.ts'
 
 const PLACE = { left: 40, top: 60, right: 340, bottom: 260 }
 const HOME: Heading = { x: 0, y: 0, size: 1, away: 0, held: false }
@@ -41,6 +42,16 @@ describe('one thing on Home', () => {
     body.going = true
     assert.equal(run(body, HOME, 4), false)
     assert.ok(body.up.at < 0.01)
+  })
+
+  it('lies down on its piece as Home is left, in the time the room gives it, and comes back up if it stays', () => {
+    const body = bodyOf('a', element().el, PLACE, null)
+    body.leaves = true
+    run(body, HOME, LIES_MS / 1000)
+    assert.ok(body.up.at < 0.12, String(body.up.at))
+    body.leaves = false
+    run(body, HOME, 4)
+    assert.ok(Math.abs(body.up.at - 1) < 0.01)
   })
 
   it('leans into the way it is carried, and never far', () => {

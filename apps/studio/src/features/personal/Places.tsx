@@ -4,9 +4,20 @@
 // notes, the sheets, the small menus) and wires the keys; the places render; the words come from the view modules. The
 // toast is the app's (SignedIn), so a result is said the same way in a project and here.
 import { InvitedBand } from '../access/InvitedBand.tsx'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react'
 import type { ProjectRelease, ProjectSummary } from '@sophia/contracts'
 import { isControlled, type SpaceRead as Space } from '../../api/personal.ts'
+import { WORK_PLACE } from '../../app/place-names.ts'
 import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useShownIdentity } from '../../app/useMyProfile.ts'
@@ -62,6 +73,7 @@ import {
 } from './usePersonal.ts'
 import { usePlaceMotion } from './usePlaceMotion.ts'
 import type { Handed } from './handed.ts'
+import type { PlaceStageProps } from '../map/PlaceStage.tsx'
 import { Welcome } from './Welcome.tsx'
 import { useSeenBefore, welcomes } from './home-seen.ts'
 import { FirstRun, FirstRunHeld, useFirstRun } from './FirstRun.tsx'
@@ -70,6 +82,22 @@ import { useArchivedWork } from '../studio/Archive.tsx'
 import { personalFailure } from './write-words.ts'
 import { useNow } from '../../app/use-now.ts'
 import './personal.css'
+
+interface Lazily<P> {
+  default: ComponentType<P>
+}
+
+// The one room behind both spaces (features/map/world): the map's own flag, and its own chunk. One that can't be fetched is
+// none, and the spaces stand on their own ground.
+const PlaceStage =
+  import.meta.env.VITE_SOPHIA_MAP === '1'
+    ? lazy(() =>
+        import('../map/PlaceStage.tsx').then(
+          (m): Lazily<PlaceStageProps> => ({ default: m.PlaceStage }),
+          (): Lazily<PlaceStageProps> => ({ default: () => null }),
+        ),
+      )
+    : null
 
 /** A sheet asked for from outside the places (a project's account menu): it opens once the person is home. */
 export type Opening = 'data' | 'privacy'
@@ -100,7 +128,7 @@ export interface PlacesProps {
 const ANNOUNCE: Record<Place, string> = {
   home: 'Home',
   personal: 'Personal space. Only you can see it.',
-  work: 'Work. Shared with your team.',
+  work: `${WORK_PLACE}. Shared with your team.`,
 }
 
 /** Per-device convenience keyed by account (the token's subject, stable across email changes). */
@@ -594,6 +622,24 @@ function Work({ v }: { v: View }) {
   )
 }
 
+/** What stands behind the two spaces: the room, and on its table the project a person points at in the list. */
+function Behind({ v }: { v: View }) {
+  const { place, identity, onOpenView } = v.props
+  const projects = v.projects.data?.projects
+  const ids = useMemo(() => (projects ?? []).map((p) => p.projectId), [projects])
+  if (!PlaceStage || place === 'home') return null
+  const onMap = (projectId: string, hash: string) => {
+    onOpenView(projectId, 'map', {})
+    // The map reads its place from the address as it mounts (use-where.ts): it opens where the press was.
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + hash)
+  }
+  return (
+    <Suspense fallback={null}>
+      <PlaceStage {...{ place, identity, onMap }} projects={ids} />
+    </Suspense>
+  )
+}
+
 function Bar({ v }: { v: View }) {
   const { props, layers, nav } = v
   return (
@@ -742,6 +788,7 @@ export function Places(props: PlacesProps) {
   return (
     <div ref={root} className={`places${props.call ? ' in-room' : ''}`} data-place={place}>
       <Bar v={v} />
+      <Behind v={v} />
       <Home v={v} />
       <p className="sr-only" aria-live="polite">
         {ANNOUNCE[place]}

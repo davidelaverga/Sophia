@@ -129,8 +129,50 @@
 :is(.vt-name, .vt-says) span {
   color: var(--vn-color-ink-secondary);
 }
-.vt-name span:empty {
+.vt-name span:empty,
+.vt-name[data-goal] {
   display: none;
+}
+
+/* The names on the floor before each goal, and what is under the pointer over it (table-name.tsx). */
+.vt-goal {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 6px;
+  max-width: calc(var(--wide) * var(--k) * 1.12px);
+  margin: 0;
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  white-space: nowrap;
+  transition: color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+  /* The model comes to its place first; then it says what each is. */
+  animation: vt-named var(--vn-motion-duration-focus) var(--vn-motion-easing-settle) var(--vn-motion-duration-piece)
+    backwards;
+}
+@keyframes vt-named {
+  from {
+    opacity: 0;
+  }
+}
+.vt-goal[data-right] {
+  transform: translateX(-100%);
+}
+.vt-goal strong {
+  overflow: hidden;
+  font-weight: var(--vn-font-weight-emphasis);
+  text-overflow: ellipsis;
+}
+.vt-goal span {
+  flex: none;
+}
+.vt-goal[data-lit] {
+  color: var(--vn-color-violet-text);
+}
+.vt-goal[data-yours] span {
+  color: var(--vn-color-map-word-yours, var(--vn-color-warm-you));
 }
 
 /* The way to the map, in the dock's corner: words, and what is new there over them. */

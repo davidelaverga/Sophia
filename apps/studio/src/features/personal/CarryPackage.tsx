@@ -4,6 +4,7 @@
 // order: one that fails stops the package, says how many went (and why), and Try again carries the rest. What goes is
 // fixed as Carry is pressed: a carried note leaves the notes, so the package counts from that batch, not the list.
 // Served: each write is POST /personal/notes/{id}/carry or POST /personal/releases/{id}/take-back (carry-package-served.md).
+import { WORK_PLACE } from '../../app/place-names.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { PersonalNote, ProjectSummary } from '@sophia/contracts'
 import { ApiError } from '../../api/client.ts'
@@ -158,7 +159,7 @@ function said(pack: Pack): string {
   const to = pack.project?.title ?? 'the project'
   const why = pack.why ? ` ${pack.why.reason}` : ''
   const unsure = pack.gone.unsure.length
-  const maybe = unsure > 0 ? ` ${noun(unsure)} may already be there: see Work.` : ''
+  const maybe = unsure > 0 ? ` ${noun(unsure)} may already be there: see ${WORK_PLACE}.` : ''
   if (pack.phase === 'carried')
     return `Carried ${noun(pack.gone.noteIds.length)} to ${to}. Your team sees them as yours, exactly as written.${maybe}`
   if (pack.phase === 'partial') {
@@ -166,7 +167,7 @@ function said(pack: Pack): string {
     return `Carried ${String(pack.gone.noteIds.length)} of ${String(pack.picked.length)} to ${to}.${maybe}${rest}${why}`
   }
   if (pack.phase === 'taken')
-    return `Taken back from ${to}.${unsure > 0 ? ` ${noun(unsure)} may still be there: see Work.` : ''}`
+    return `Taken back from ${to}.${unsure > 0 ? ` ${noun(unsure)} may still be there: see ${WORK_PLACE}.` : ''}`
   if (pack.phase === 'took-part') return `Not all taken back: ${noun(pack.gone.releases.length)} still in ${to}.${why}`
   return ''
 }

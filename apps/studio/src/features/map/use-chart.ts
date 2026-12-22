@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import type { Snapshot } from '@sophia/contracts'
 import type { ReadBoard } from '../work/planning/ServedWork.tsx'
 import type { Records } from './around.ts'
-import { chartOf, spotAt, type Chart, type Land, type Spot } from './map-layout.ts'
+import { chartOf, spotAt, type Chart, type Land, type Setting, type Spot } from './map-layout.ts'
 import { islandsOf, type Island } from './map-model.ts'
 import type { Where } from './use-where.ts'
 
@@ -16,11 +16,11 @@ function recordsOf(islands: readonly Island[]): Records {
   return { key: new Map(all.map((r) => [r.id, r.key])), goal: new Map(all.map((r) => [r.id, r.goal])) }
 }
 
-/** The project's islands, each piece's place by its key, and the project's own records; longer or deeper by `shape`. */
+/** The project's islands, each piece's place by its key, and the project's own records; set out as `setting` says. */
 export function useChart(
   snapshot: Snapshot,
   board: Pick<ReadBoard, 'goals' | 'viewerId' | 'now'> | undefined,
-  shape?: number,
+  setting?: Setting,
 ) {
   const [opened] = useState(() => Date.now())
   const now = board?.now.getTime() ?? opened
@@ -28,10 +28,10 @@ export function useChart(
   const viewer = board?.viewerId ?? null
   return useMemo(() => {
     const islands = islandsOf(snapshot, goals ?? [], viewer, now)
-    const chart = chartOf(islands, shape)
+    const chart = chartOf(islands, setting)
     const spots = new Map(chart.lands.flatMap((l) => l.spots.map((s) => [s.piece.key, s])))
     return { islands, chart, spots, records: recordsOf(islands) }
-  }, [snapshot, goals, viewer, now, shape])
+  }, [snapshot, goals, viewer, now, setting])
 }
 
 export interface At {

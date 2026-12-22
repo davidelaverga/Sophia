@@ -1,5 +1,5 @@
 // The model's colours, read from the map's own tokens (../map-tokens.css) so the drawing and the page can't part.
-import { STUFFS, type Colour, type Palette, type Stuff } from './solids.ts'
+import { ROOM, STUFFS, type Colour, type Palette, type Room, type Stuff } from './solids.ts'
 
 /** `#rgb` or `#rrggbb` as the drawing takes it; null for anything else. */
 export function colourOf(hex: string): Colour | null {
@@ -10,10 +10,17 @@ export function colourOf(hex: string): Colour | null {
   return [part(0), part(2), part(4)]
 }
 
+type Read = (name: string) => Colour | null
+
+function roomOf(read: Read, when: 'day' | 'night'): Room | null {
+  const parts = ROOM.map((part) => [part, read(`${when}-${part}`)] as const)
+  return parts.every(([, c]) => c !== null) ? (Object.fromEntries(parts) as Room) : null // oxlint-disable-line typescript/no-unsafe-type-assertion
+}
+
 /** Null when a token is missing, or isn't a colour the drawing can take. */
 export function paletteOf(el: Element): Palette | null {
   const style = getComputedStyle(el)
-  const read = (name: string) => colourOf(style.getPropertyValue(`--vn-color-map-${name}`))
+  const read: Read = (name) => colourOf(style.getPropertyValue(`--vn-color-map-${name}`))
   const [sophia, you, shade] = [read('sophia'), read('you'), read('shade')]
   const stuffs: Partial<Record<Stuff, { top: Colour; side: Colour }>> = {}
   for (const s of STUFFS) {
@@ -21,5 +28,7 @@ export function paletteOf(el: Element): Palette | null {
     if (!top || !side) return null
     stuffs[s] = { top, side }
   }
-  return sophia && you && shade ? { sophia, you, shade, stuffs: stuffs as Palette['stuffs'] } : null // oxlint-disable-line typescript/no-unsafe-type-assertion
+  const [day, night] = [roomOf(read, 'day'), roomOf(read, 'night')]
+  if (!sophia || !you || !shade || !day || !night) return null
+  return { sophia, you, shade, room: { day, night }, stuffs: stuffs as Palette['stuffs'] } // oxlint-disable-line typescript/no-unsafe-type-assertion
 }

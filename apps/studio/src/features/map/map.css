@@ -724,6 +724,34 @@
   max-width: calc(100% - 440px);
   cursor: default;
 }
+/* In the room (world/) the map has its name and her light where every section has them. */
+.map-lamp,
+.map-title {
+  display: none;
+}
+:root[data-world] .map-top {
+  top: calc(var(--topbar) + 18px);
+  left: var(--ws-side);
+  gap: 12px;
+  height: var(--her);
+}
+:root[data-world] .map-lamp {
+  display: block;
+  flex: none;
+  width: var(--her);
+  height: var(--her);
+}
+:root[data-world] .map-title {
+  display: block;
+  margin: 0 6px 0 4px;
+  font-size: clamp(27px, 2.75vw, 39px);
+  line-height: 1.2;
+  font-weight: var(--vn-font-weight-emphasis);
+  letter-spacing: -0.022em;
+}
+:root[data-world] .map-as {
+  left: var(--ws-side);
+}
 .map-path,
 .map-yours {
   display: flex;

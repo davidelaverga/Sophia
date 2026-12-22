@@ -22,6 +22,8 @@ export interface Body {
   waits: number | null
   /** Its press settled it: it goes back to its piece. */
   going: boolean
+  /** Home is being left: it lies down on its piece whole, at once. */
+  leaves: boolean
 }
 
 export const bodyOf = (id: string, el: HTMLElement, place: Box, waits: number | null): Body => ({
@@ -36,6 +38,7 @@ export const bodyOf = (id: string, el: HTMLElement, place: Box, waits: number | 
   up: still(waits === null ? 1 : 0),
   waits,
   going: false,
+  leaves: false,
 })
 
 /** Where one heads now. */
@@ -53,9 +56,25 @@ const SOFT: Stuff = { pull: 130, drag: 17 }
 const HAND: Stuff = { pull: 620, drag: 38 }
 const LIFT: Stuff = { pull: 78, drag: 13.5 }
 const FALL: Stuff = { pull: 150, drag: 21 }
+const DOWN: Stuff = { pull: 330, drag: 35 }
 const TURN: Stuff = { pull: 150, drag: 12 }
 
 const clamp = (n: number, most: number) => Math.max(-most, Math.min(most, n))
+
+/** Whether it is up or down as it should be, on its place, and turned no more. */
+const settled = (body: Body, to: Heading, up: number, [turn, lean]: readonly [number, number]): boolean =>
+  body.waits === null &&
+  atRest(body.up, up, 0.002) &&
+  atRest(body.x, to.x) &&
+  atRest(body.y, to.y) &&
+  atRest(body.size, to.size, 0.0006) &&
+  atRest(body.tilt, turn, 0.02) &&
+  atRest(body.lean, lean, 0.02)
+
+const fallOf = ({ going, leaves }: Body): Stuff => {
+  if (leaves) return DOWN
+  return going ? FALL : LIFT
+}
 
 /** Everything about it a step later; true while any of it is still on its way. */
 export function stepBody(body: Body, to: Heading, dt: number): boolean {
@@ -63,20 +82,12 @@ export function stepBody(body: Body, to: Heading, dt: number): boolean {
   body.x = sprung(body.x, to.x, dt, stuff)
   body.y = sprung(body.y, to.y, dt, stuff)
   body.size = sprung(body.size, to.size, dt, SOFT)
-  const up = body.going ? 0 : 1
-  if (body.waits === null) body.up = sprung(body.up, up, dt, body.going ? FALL : LIFT)
+  const up = body.going || body.leaves ? 0 : 1
+  if (body.waits === null) body.up = sprung(body.up, up, dt, fallOf(body))
   const [turn, lean] = to.held ? [clamp(body.x.v * 0.006, 7), clamp(-body.y.v * 0.006, 9)] : [0, 0]
   body.tilt = sprung(body.tilt, turn, dt, TURN)
   body.lean = sprung(body.lean, lean, dt, TURN)
-  return !(
-    body.waits === null &&
-    atRest(body.up, up, 0.002) &&
-    atRest(body.x, to.x) &&
-    atRest(body.y, to.y) &&
-    atRest(body.size, to.size, 0.0006) &&
-    atRest(body.tilt, turn, 0.02) &&
-    atRest(body.lean, lean, 0.02)
-  )
+  return !settled(body, to, up, [turn, lean])
 }
 
 /** Where it ends, at once. */
@@ -87,7 +98,7 @@ export function restBody(body: Body, to: Heading) {
   body.size = still(to.size)
   body.tilt = still(0)
   body.lean = still(0)
-  body.up = still(body.going ? 0 : 1)
+  body.up = still(body.going || body.leaves ? 0 : 1)
 }
 
 /** What is left of it once a press settled it: the pill that says so, in its middle. */

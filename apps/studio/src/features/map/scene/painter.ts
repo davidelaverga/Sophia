@@ -29,7 +29,20 @@ export interface Frame {
   flow: number
   /** How much the threads over the model are there: 0 not at all. */
   threads: number
-  orb: { x: number; y: number; z: number; round: number; there: number } | null
+  /** Sophia's light as it is seen: where, how large, and how much of it is there. */
+  orb: Place3 & { round: number; there: number }
+  /** And as it lights: from where, how strongly, and how far it reaches. */
+  her: Place3 & { gives: number; reach: number }
+  /** How clearly the window falls on what is in the room, 0…1. */
+  panes: number
+  /** The middle of what stands there. */
+  centre: { x: number; y: number }
+}
+
+interface Place3 {
+  x: number
+  y: number
+  z: number
 }
 
 export const SOLID_FOURS = 6
@@ -40,7 +53,7 @@ export const ARC_FOURS = 2
 type Gl = WebGL2RenderingContext
 
 function shared({ gl, f, px, on }: Drawing, p: Program) {
-  const { look, view, orb } = f
+  const { look, view, her } = f
   const plane = planeOf(look, view)
   const mid = middle(view)
   p.use()
@@ -55,8 +68,11 @@ function shared({ gl, f, px, on }: Drawing, p: Program) {
   gl.uniform1f(p.at('u_px'), px)
   gl.uniform1f(p.at('u_dusk'), f.dusk)
   gl.uniform1f(p.at('u_time'), f.time)
-  gl.uniform4f(p.at('u_her'), orb?.x ?? 0, orb?.y ?? 0, orb?.z ?? 0, orb?.there ?? 0)
+  gl.uniform4f(p.at('u_her'), her.x, her.y, her.z, her.gives)
+  gl.uniform1f(p.at('u_reach'), her.reach)
   gl.uniform3f(p.at('u_sun'), ...on.hour.sun)
+  gl.uniform2f(p.at('u_centre'), f.centre.x, f.centre.y)
+  gl.uniform1f(p.at('u_panes'), f.panes)
 }
 
 function parts(gl: Gl) {
@@ -66,7 +82,7 @@ function parts(gl: Gl) {
   return {
     hour,
     light: lightOn(gl, hour),
-    table: program(gl, shaders.TABLE_VERTEX, shaders.TABLE_FRAGMENT),
+    room: program(gl, shaders.ROOM_VERTEX, shaders.ROOM_FRAGMENT),
     solid: program(gl, shaders.SOLID_VERTEX, shaders.SOLID_FRAGMENT),
     floor: program(gl, shaders.FLOOR_VERTEX, shaders.FLOOR_FRAGMENT),
     place: program(gl, shaders.PLACE_VERTEX, shaders.PLACE_FRAGMENT),
@@ -105,15 +121,30 @@ function inLight(d: Drawing, p: Program) {
   colour(gl, p, 'u_you', palette.you)
 }
 
-/** The table, then the bases on it: nothing is behind a base, so what is on the table needs no depth. */
+const mixed = (a: Colour, b: Colour, u: number): Colour => [
+  a[0] + (b[0] - a[0]) * u,
+  a[1] + (b[1] - a[1]) * u,
+  a[2] + (b[2] - a[2]) * u,
+]
+
+/** The room at this hour: the day's colours, or the evening's, or between them. */
+function drawRoom(d: Drawing) {
+  const { gl, on, palette } = d
+  shared(d, on.room)
+  const { day, night } = palette.room
+  for (const part of ['high', 'low', 'floor', 'sunlit'] as const)
+    colour(gl, on.room, `u_${part}`, mixed(day[part], night[part], on.hour.evening))
+  colour(gl, on.room, 'u_shade', palette.shade)
+  colour(gl, on.room, 'u_sophia', palette.sophia)
+  on.square([0, 0, 0, 0])
+}
+
+/** The room, then the bases on its floor: nothing is behind a base, so what is on the floor needs no depth. */
 function drawBases(d: Drawing) {
   const { gl, on, f, palette } = d
   gl.disable(gl.DEPTH_TEST)
-  shared(d, on.table)
-  gl.uniform1f(on.table.at('u_evening'), on.hour.evening)
-  colour(gl, on.table, 'u_shade', palette.shade)
-  colour(gl, on.table, 'u_line', palette.sophia)
-  on.square([0, 0, 0, 0])
+  drawRoom(d)
+  if (f.bases.length === 0 && f.under.length === 0) return
   inLight(d, on.solid)
   gl.uniform1f(on.solid.at('u_under'), 1)
   gl.enable(gl.CULL_FACE)
@@ -153,8 +184,9 @@ function drawLight(d: Drawing) {
     gl.uniform1f(on.arc.at('u_there'), f.threads)
     on.arcs(f.arcs)
   }
-  if (!f.orb || f.orb.there <= 0) return
+  if (f.orb.there <= 0) return
   shared(d, on.orb)
+  gl.uniform3f(on.orb.at('u_orb'), f.orb.x, f.orb.y, f.orb.z)
   colour(gl, on.orb, 'u_sophia', palette.sophia)
   gl.uniform1f(on.orb.at('u_round'), f.orb.round)
   gl.uniform1f(on.orb.at('u_there'), f.orb.there)
@@ -169,25 +201,28 @@ export interface Painter {
   release: () => void
 }
 
-/** Null where the model can't be drawn: the map then shows its flat plan (map.css). */
+/** Null where the room can't be drawn: the map then shows its flat plan (map.css). */
 export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | null {
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true })
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power' })
   if (!gl) return null
   const release = () => gl.getExtension('WEBGL_lose_context')?.loseContext()
   let on: Parts
   try {
     on = parts(gl)
   } catch (err: unknown) {
-    console.warn('The map’s model: WebGL unavailable, showing its plan.', err)
+    console.warn('The room can’t be drawn here: every section keeps its own ground.', err)
     release()
     return null
   }
   let px = 1
   return {
     size: (view, ratio) => {
+      const [w, h] = [view.w, view.h].map((n) => Math.max(1, Math.round(n * ratio))) as [number, number] // oxlint-disable-line typescript/no-unsafe-type-assertion
       px = ratio
-      canvas.width = Math.max(1, Math.round(view.w * px))
-      canvas.height = Math.max(1, Math.round(view.h * px))
+      // Given a size again a canvas is wiped: only another one is given.
+      if (canvas.width === w && canvas.height === h) return
+      canvas.width = w
+      canvas.height = h
     },
     draw: (f) => {
       if (gl.isContextLost()) return false

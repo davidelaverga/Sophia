@@ -316,6 +316,8 @@ const NOTHING: Now = {
   making: null,
   low: new Set(),
 }
+/** The room's own colours, which no solid takes. */
+const AIR: Palette['room']['day'] = { high: [0, 0, 0], low: [0, 0, 0], floor: [0, 0, 0], sunlit: [0, 0, 0] }
 /** Each colour told apart by its first number, the top and its side alike. */
 const PALETTE: Palette = {
   stuffs: Object.fromEntries(
@@ -324,6 +326,7 @@ const PALETTE: Palette = {
   sophia: [0.4, 0.3, 0.8],
   you: [0.9, 0.6, 0.3],
   shade: [0, 0, 0],
+  room: { day: AIR, night: AIR },
 }
 const built = (chart: Chart, now: Partial<Now> = {}) =>
   new Map(solidsOf(chart, { ...NOTHING, ...now }, PALETTE).map((s) => [s.id, s]))

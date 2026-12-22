@@ -377,16 +377,18 @@ async function takeMessage(init: RequestInit | undefined, headers: Headers): Pro
 
 const demo = seedDemo()
 // What this page answers itself is read before the app starts: a first read that went by it stayed on screen.
-const [{ serveStudio }, { serveBuild }, { startResearch }, { startMap }] = await Promise.all([
+const [{ serveStudio }, { serveBuild }, { startResearch }, { startMap }, { startPersonal }] = await Promise.all([
   import('./next-studio.ts'),
   import('./next-build.ts'),
   import('./next-research.ts'),
   import('./next-map.ts'),
+  import('./next-personal.ts'),
 ])
 await import('./app.tsx')
 if (demo) startTour()
 const serveResearch = startResearch(fx)
 const serveMap = startMap(fx)
+const servePersonal = startPersonal(fx)
 const inner = window.fetch.bind(window)
 const SEEN = /^\/api\/v1\/me\/needs\/([^/]+)\/seen$/
 
@@ -425,6 +427,7 @@ const servePilot = (
   passOn: () => Promise<Response>,
 ) =>
   serveMap(pathname, method, init, passOn) ??
+  servePersonal(pathname, method) ??
   serveResearch(pathname, method, passOn) ??
   serveBuild(pathname + search, method, init, fx) ??
   serveStudio(pathname, method, init, fx)

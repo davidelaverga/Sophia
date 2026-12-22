@@ -42,11 +42,18 @@ const RoomLook =
   import.meta.env.VITE_SOPHIA_NEXT === '1'
     ? lazy(() => import('../next/room-look/RoomLook.tsx').catch(() => ({ default: () => null })))
     : null
+// The room behind every section (docs/plans/project-map.md, features/map/world): one drawing for the whole signed-in app,
+// only where the build turns the map on. One that can't be fetched is no room: each section keeps its own ground.
+const World =
+  import.meta.env.VITE_SOPHIA_NEXT === '1' && import.meta.env.VITE_SOPHIA_MAP === '1'
+    ? lazy(() => import('../features/map/world/World.tsx').catch(() => ({ default: () => null })))
+    : null
 // Its own key: without one this boundary would take the place of the pilot Home's, and while the look's chunk loads
 // React would keep that Home hidden, alive, and show it again on Back with the words it held before they were carried.
 const roomLook = RoomLook && NEXT && (
   <Suspense key="room-look" fallback={null}>
     <RoomLook />
+    {World && <World />}
   </Suspense>
 )
 

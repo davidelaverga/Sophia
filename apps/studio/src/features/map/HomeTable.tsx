@@ -4,23 +4,17 @@
 // goal it is about comes close under it. The model leans with the pointer, says what is under it, and a press opens the
 // map there. For a screen reader and the keyboard there is one press, the way to the map: every card says its own
 // sentence, and the map every name on it. Where it can't be drawn (no WebGL), Home stands without it.
-import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { Snapshot } from '@sophia/contracts'
 import { Icon } from '@sophia/ui'
-import { getSnapshot } from '../../api/client.ts'
-import { readBoard } from '../../api/work.ts'
-import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
+import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
-import { snapshotKey } from '../studio/useProjectFeed.ts'
-import { boardKey, projectBoard } from '../work/planning/project-board.ts'
 import type { BoardView } from '../work/planning/board-view.ts'
 import type { Camera, View } from './camera.ts'
 import { changesOf, changesWords, recall } from './map-changes.ts'
-import { LONG, type Chart, type Spot } from './map-layout.ts'
-import { doneOf } from './map-model.ts'
-import { ModelView, type Sight } from './scene/ModelView.tsx'
+import { LONGER, type Chart, type Spot } from './map-layout.ts'
+import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
 import { topOf, type Now } from './scene/solids.ts'
 import {
   lyingOf,
@@ -32,12 +26,14 @@ import {
   underPoint,
   type Asking,
   type Lying,
-  type Stem,
   type Under,
 } from './table.ts'
+import { Goals, Name, useHover, type Over } from './table-name.tsx'
 import { useGaze } from './use-camera.ts'
-import { useChart } from './use-chart.ts'
+import { chartFrom, useProjectReads } from './use-project.ts'
 import { hashOf } from './use-where.ts'
+import { useLampOf } from './world/lamp.ts'
+import { POSES, TALL } from './world/poses.ts'
 import { useWire, type Seat } from './use-wire.ts'
 import './map-tokens.css'
 import './home-table.css'
@@ -64,29 +60,18 @@ export interface HomeTableProps {
 }
 
 const SEE_MAP = 'See the whole map'
-const PACE = 60_000
-
-/** The project as its own screen reads it, from the same place in the cache: opening it later is instant. */
-function useProject(projectId: string, { name, token }: Identity, asked: string) {
-  const snapshot = useQuery({
-    queryKey: snapshotKey(projectId, name),
-    queryFn: ({ signal }) => getSnapshot(token, projectId, signal),
-    refetchInterval: PACE,
-  })
-  const board = useQuery({
-    queryKey: boardKey(projectId, name),
-    queryFn: ({ signal }) => readBoard(token, projectId, projectBoard(projectId), signal),
-    refetchInterval: PACE,
-  })
-  // A card that came or left was a record that changed: what it is about is read again, and stands as it is now.
-  const again = board.refetch
+/** Where Home keeps her light: beside what she says of the day. */
+const HER_PLACE = '.vh-say .vn-light'
+/** The project as its own screen reads it; what a card is about is read again when one came or left. */
+function useProject(projectId: string, identity: Identity, asked: string) {
+  const { again, ...read } = useProjectReads(projectId, identity)
   const seen = useRef(asked)
   useEffect(() => {
     if (seen.current === asked) return
     seen.current = asked
     void again()
   }, [asked, again])
-  return { snapshot: snapshot.data, board: board.data, boardAt: board.dataUpdatedAt }
+  return read
 }
 
 export function HomeTable(props: HomeTableProps) {
@@ -140,7 +125,7 @@ function useRoom(
 /** How long the model takes to come up to its place as Home opens. */
 const OPENS = 1100
 /** How long after another card is looked at the table may still be given another room by it. */
-const FLIES = 700
+const FLIES = 1200
 
 /** Looks at the table as it stands; on a phone, or under an open card, at the goal that card is about. */
 function useTableLook(
@@ -154,7 +139,8 @@ function useTableLook(
   useLayoutEffect(() => {
     page.current = stage.current?.closest<HTMLElement>('[data-next]') ?? null
   }, [stage])
-  const gaze = useGaze(stage, page, { view: view ?? NO_VIEW, seen })
+  const before = useCallback(() => lookBefore(stage.current), [stage])
+  const gaze = useGaze(stage, page, { view: view ?? NO_VIEW, seen, before })
   const land = (spot && chart.lands.find((l) => l.spots.includes(spot))) ?? null
   const near = land !== null && (open || (view?.w ?? 0) <= PHONE)
   const aim = useMemo(
@@ -169,8 +155,7 @@ function useTableLook(
     const now = performance.now()
     last.current = { on, since: was?.on === on ? was.since : now }
     if (!was) {
-      gaze.to({ ...aim, k: aim.k * 0.82 }, 0)
-      gaze.to(aim, OPENS)
+      gaze.open(aim, OPENS)
       return
     }
     // The page moved: the table goes with it, at once. Another card: it is flown to.
@@ -180,49 +165,7 @@ function useTableLook(
 }
 
 type See = (c: Camera, view: View) => void
-const NO_VIEW: View = { w: 1, h: 1, clear: { left: 0, top: 0, right: 0, bottom: 0 }, low: true }
-
-/** What the pointer is over, and where its name stands. */
-interface Over extends Under {
-  stem: Stem
-}
-
-/** What is under the pointer in the table's own room, and the press on it. */
-function useHover(
-  room: RefObject<HTMLElement | null>,
-  find: (at: { x: number; y: number }) => Over | null,
-  open: (u: Under) => void,
-) {
-  const [under, setUnder] = useState<Over | null>(null)
-  const latest = useRef({ find, open })
-  useEffect(() => {
-    latest.current = { find, open }
-  })
-  useEffect(() => {
-    const el = room.current
-    if (!el) return undefined
-    const at = (e: MouseEvent) => latest.current.find({ x: e.clientX, y: e.clientY })
-    const move = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return
-      const next = at(e)
-      setUnder((was) => (was?.spot === next?.spot && was?.land === next?.land ? was : next))
-    }
-    const away = () => setUnder(null)
-    const press = (e: MouseEvent) => {
-      const on = at(e)
-      if (on) latest.current.open(on)
-    }
-    el.addEventListener('pointermove', move)
-    el.addEventListener('pointerleave', away)
-    el.addEventListener('click', press)
-    return () => {
-      el.removeEventListener('pointermove', move)
-      el.removeEventListener('pointerleave', away)
-      el.removeEventListener('click', press)
-    }
-  }, [room])
-  return under
-}
+const NO_VIEW: View = { w: 1, h: 1, clear: { left: 0, top: 0, right: 0, bottom: 0 }, pose: POSES.home }
 
 const NONE: ReadonlySet<string> = new Set()
 /** Nothing crosses the model and her light is beside her words: only what stands on it is drawn. */
@@ -242,21 +185,15 @@ function useAsked(up: ReadonlySet<string>, spot: Spot | null, pointed: boolean, 
       making: null,
       low: NONE,
       up,
+      tall: TALL,
     }),
     [up, key, over, pointed],
   )
 }
 
 /** The project as the map lays it, from the same records. */
-function useModel({
-  snapshot,
-  board,
-  boardAt,
-  identity,
-}: Pick<TableProps, 'snapshot' | 'board' | 'boardAt' | 'identity'>) {
-  const viewerId = tokenSubject(identity.token)
-  const read = useMemo(() => ({ goals: board.goals, viewerId, now: new Date(boardAt) }), [board, viewerId, boardAt])
-  return useChart(snapshot, read, LONG).chart
+function useModel({ snapshot, board, boardAt, identity: { token } }: TableProps): Chart {
+  return useMemo(() => chartFrom({ snapshot, board, boardAt }, token, LONGER), [snapshot, board, boardAt, token])
 }
 
 /** What the pointer is over, on the table as it was last drawn. */
@@ -373,6 +310,7 @@ function Table(props: TableProps) {
   const under = useUnder(refs, chart, onOpen)
   const asked = useAsked(useUp(looked, projectId, chart), asks?.spot ?? null, looked.pointed, under)
   useTable(refs, chart, asks, asked, looked)
+  useLampOf(HER_PLACE)
   useOrigin(props, refs, chart)
   const changed = useChanged(chart, accountOf(identity), projectId)
   const drawn = !flat && chart.lands.length > 0
@@ -382,6 +320,7 @@ function Table(props: TableProps) {
         {drawn && (
           <>
             <ModelView sight={refs.sight} chart={chart} now={asked} over={STILL} onFlat={onFlat} />
+            <Goals chart={chart} lit={under?.land.island.id ?? null} />
             <Words {...{ refs, chart, asks, under }} told={looked.pointed || window.innerWidth <= PHONE} />
           </>
         )}
@@ -457,16 +396,5 @@ function Door({ changed, onPress }: { changed: number; onPress: () => void }) {
         <Icon name="forward" size={14} />
       </span>
     </button>
-  )
-}
-
-/** What is under the pointer, said over it: a piece by its name and its goal's, or a goal by its own and how far it is. */
-function Name({ land: { island }, spot, stem }: Over) {
-  const side = stem.x > window.innerWidth / 2 ? 'left' : 'right'
-  return (
-    <p className="vt-name" data-side={side} style={{ left: stem.x, top: stem.top, height: stem.height }}>
-      <strong>{spot ? spot.piece.title : island.title}</strong>
-      <span>{spot ? island.title : island.total > 0 ? doneOf(island) : ''}</span>
-    </p>
   )
 }

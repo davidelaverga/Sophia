@@ -13,6 +13,7 @@ import { giveWay } from './float.ts'
 import type { Lie } from './float.ts'
 import { scatter } from './scatter.ts'
 import type { Box, Sized, Spot } from './scatter.ts'
+import { LEAVING } from './travel.ts'
 
 export const DESK = '(min-width: 761px)'
 const CARDS = '.vs-stays > .vs-card, .vs-cards > .vs-fallback'
@@ -144,7 +145,7 @@ function draw(world: World, now: number): boolean {
     if (still) restBody(body, to)
     const moves = !still && stepBody(body, to, dt)
     on = moves || on
-    const flies = body.going || body.waits !== null || Math.abs(body.up.at - 1) > 0.0005
+    const flies = body.going || body.leaves || body.waits !== null || Math.abs(body.up.at - 1) > 0.0005
     drawBody(body, to, flies ? lieFor(world, body) : null, world.air, !moves)
   }
   return on
@@ -272,7 +273,11 @@ function read(world: World) {
   // The opened one stands at the top of the air, under the bar.
   if (world.open !== null)
     field.style.setProperty('--vo-top', `${String(Math.round(Math.max(AIRY, field.getBoundingClientRect().top)))}px`)
-  for (const body of bodies.values()) body.going = slotOf(body.el)?.dataset['going'] !== undefined
+  const leaves = field.closest('[data-next]')?.hasAttribute(LEAVING) ?? false
+  for (const body of bodies.values()) {
+    body.going = slotOf(body.el)?.dataset['going'] !== undefined
+    body.leaves = leaves
+  }
   wake(world)
 }
 
@@ -339,6 +344,8 @@ function watch(world: World, field: HTMLElement) {
     attributes: true,
     attributeFilter: ['data-open', 'data-going'],
   })
+  const page = field.closest('[data-next]')
+  if (page) changes.observe(page, { attributes: true, attributeFilter: [LEAVING] })
   observe()
   return () => {
     cancelAnimationFrame(queued)

@@ -1,0 +1,51 @@
+// The room every signed-in section stands in (docs/plans/project-map.md): one drawing behind them all, kept from one to the
+// next. A section never has a picture of its own: it says what stands on the table, from where that is looked at and where
+// Sophia's light is, and the room goes there from however the section before left it. So a change of section is a move in
+// one place, and there is one model, one floor and one light of hers in the whole app. Outside React; World.tsx mounts it.
+import { useSyncExternalStore } from 'react'
+import type { Camera, View } from '../camera.ts'
+import type { Scene } from '../scene/scene.ts'
+import type { Palette } from '../scene/solids.ts'
+
+export interface World {
+  scene: Scene
+  palette: Palette
+}
+
+/** Being asked for, there, or not to be had here (no WebGL): each section then stands as it did without it. */
+export type Standing = World | 'none' | null
+
+let world: Standing = null
+/** The last look the room was drawn by, in the window's own pixels. */
+let last: { c: Camera; view: View } | null = null
+const told = new Set<() => void>()
+
+export function setWorld(next: Standing): void {
+  world = next
+  if (next === null || next === 'none') last = null
+  for (const tell of told) tell()
+}
+
+const listen = (tell: () => void) => {
+  told.add(tell)
+  return () => {
+    told.delete(tell)
+  }
+}
+
+export const useWorld = (): Standing =>
+  useSyncExternalStore(
+    listen,
+    () => world,
+    () => null,
+  )
+
+export const roomNow = () => (world === 'none' ? null : world)
+
+/** Draws the room by this look, and keeps it for the section that comes next. */
+export function lookBy(c: Camera, view: View): void {
+  last = { c, view }
+  roomNow()?.scene.look(c, view)
+}
+
+export const lastLook = () => last

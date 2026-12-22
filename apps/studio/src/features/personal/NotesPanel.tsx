@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { PersonalNote, ProjectSummary } from '@sophia/contracts'
 import { ConfirmButton, EmptyState, Field, Icon, Search, Segmented, Tip } from '@sophia/ui'
 import { saveBlob } from '../artifacts/download.ts'
+import { WORK_PLACE } from '../../app/place-names.ts'
 import { dayOf } from '../../app/time-words.ts'
 import { notesFile, notesFileName, orderNotes, type NotesOrder } from './notes-export.ts'
 import type { Memory as Remembered } from './extras.ts'
@@ -113,7 +114,7 @@ function Where({
       </small>
     )
   }
-  return <small>Your team sees it as yours, exactly as written. You can take it back from Work.</small>
+  return <small>Your team sees it as yours, exactly as written. You can take it back from {WORK_PLACE}.</small>
 }
 
 function CarryTo(props: {

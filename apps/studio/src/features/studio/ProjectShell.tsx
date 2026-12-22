@@ -4,7 +4,7 @@
 // project for home or the personal space: the shell stays mounted out of sight (`background`), takes no keys,
 // and reports the call upward (`onCall`) so the places' bar shows it with Leave one tap away.
 import { taskPeople } from '../artifacts/task-view.ts'
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import type { Membership, Snapshot } from '@sophia/contracts'
 import { Icon, SwapLabel, Tip } from '@sophia/ui'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -12,6 +12,7 @@ import { projectTitle, useDocumentTitle } from '../../app/document-title.ts'
 import { exploreResultPath, routePath, type ExploreResultAddress, type View, viewsShown } from '../../app/route.ts'
 import { CommandsHost } from '../../app/CommandsHost.tsx'
 import { NEXT } from '../../app/next.ts'
+import { WORK_PLACE } from '../../app/place-names.ts'
 import { useCommands, useOffered } from '../../app/useCommands.ts'
 import { ATTENTION } from '../../app/attention.ts'
 import { CONVERSATIONS, KNOWLEDGE_WORK, VISION } from '../../app/vision.ts'
@@ -26,6 +27,7 @@ import { ArchivedLine } from './Archive.tsx'
 import { canInvite, useProjectMembership, type SheetContext } from '../access/useAccess.ts'
 import { WorkPassageDestination } from '../conversations/WorkPassageDestination.tsx'
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
+import type { SectionStageProps } from '../map/SectionStage.tsx'
 import { DocumentViewerProvider } from '../artifacts/DocumentViewer.tsx'
 import { InPlaceLinks } from './InPlaceLinks.tsx'
 import type { InStudio } from '../../app/in-place.ts'
@@ -99,6 +101,22 @@ const NextStudio =
 const ProjectMap =
   import.meta.env.VITE_SOPHIA_MAP === '1'
     ? lazy(() => import('../map/ProjectMap.tsx').then((m) => ({ default: m.ProjectMap })))
+    : null
+
+interface Lazily<P> {
+  default: ComponentType<P>
+}
+
+// The project's one model behind every other view of it (features/map/world): the map's own flag, and its own chunk. One that
+// can't be fetched is none: the view stands on its own ground.
+const SectionStage =
+  import.meta.env.VITE_SOPHIA_MAP === '1'
+    ? lazy(() =>
+        import('../map/SectionStage.tsx').then(
+          (m): Lazily<SectionStageProps> => ({ default: m.SectionStage }),
+          (): Lazily<SectionStageProps> => ({ default: () => null }),
+        ),
+      )
     : null
 
 // The Invite sheet (and its QR encoder) loads the first time someone opens it.
@@ -797,7 +815,7 @@ function ProjectHeader({ title, connection: feed, nav, dock, share, account, onL
         /
       </span>
       <button type="button" className="crumb has-tip" onClick={onWork}>
-        Work
+        {WORK_PLACE}
         <Tip label="Your projects" keys="W" side="bottom" />
       </button>
       <span className="crumb-sep" aria-hidden>
@@ -933,7 +951,7 @@ function ProjectBody(props: BodyProps) {
       </WithViewer>
     </ProjectGoProvider>
   )
-  const lobby = <ProjectDoor projectId={projectId} identity={identity} membership={membership} snapshot={snapshot} />
+  const lobby = <Around {...props} />
   if (view === 'studio') {
     return withViewer(
       <>
@@ -1135,6 +1153,29 @@ function PageBody(props: BodyProps) {
 /** The room is drawn elsewhere (StudioShell); any other view says what it will be. */
 const Pending = ({ view, onShow }: { view: PendingViewName | 'studio'; onShow: BodyProps['onShow'] }) =>
   view === 'studio' ? null : <PendingView view={view} onShow={onShow} />
+
+/** What is there on every view: the door, for whoever waits at it, and the room behind the view while it is in sight. */
+const Around = (props: BodyProps) => (
+  <>
+    <ProjectDoor {...props} />
+    {!props.background && <Behind {...props} />}
+  </>
+)
+
+/** What stands behind every other view: the same model, from that view's side of it. A press on it opens the map there. */
+function Behind({ view, projectId, identity, room, snapshot, board, onShow }: BodyProps) {
+  if (!SectionStage) return null
+  const onMap = (hash: string) => {
+    onShow('map')
+    // The view is in the address by now; the place on it goes there too, before the map reads it.
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + hash)
+  }
+  return (
+    <Suspense fallback={null}>
+      <SectionStage {...{ view, projectId, identity, snapshot, board, onMap }} inCall={callOn(room, false)} />
+    </Suspense>
+  )
+}
 
 /** The Map (docs/plans/project-map.md): a prototype behind its own flag, and its own chunk. */
 function MapOfProject(props: BodyProps) {

@@ -16,6 +16,7 @@ import {
 import type { PersonalNote, PersonalSuggestion, ProjectSummary } from '@sophia/contracts'
 import { isControlled, type ShownTurn, type SpaceRead as Space } from '../../api/personal.ts'
 import { Icon, Tip } from '@sophia/ui'
+import { WORK_PLACE } from '../../app/place-names.ts'
 import type { ShowToast } from '../../app/Toast.tsx'
 import { Conversation, Who, type ConversationActions } from './Conversation.tsx'
 import { conversationRows, heard, opensWithIntro, welcomeDue, withReadBack, type Row } from './conversation-view.ts'
@@ -275,7 +276,7 @@ function Edge({ edge, onCross }: { edge: Props['edge']; onCross: () => void }) {
       key={edge.pulse}
       className={`c3-edge right has-tip${edge.pulse ? ' pulse' : ''}`}
       type="button"
-      aria-label="Cross to Work"
+      aria-label={`Cross to ${WORK_PLACE}`}
       onClick={onCross}
     >
       <span className="c2-lock" aria-hidden>
@@ -286,9 +287,9 @@ function Edge({ edge, onCross }: { edge: Props['edge']; onCross: () => void }) {
           <Icon name="lock" />
         </span>
       </span>
-      <span className="c3-edge-label">Work</span>
+      <span className="c3-edge-label">{WORK_PLACE}</span>
       {edge.badge > 0 && <span className="c3-badge">{edge.badge} new</span>}
-      <Tip label="Cross to Work. Nothing from here goes with you." keys="W" side="top" align="end" />
+      <Tip label={`Cross to ${WORK_PLACE}. Nothing from here goes with you.`} keys="W" side="top" align="end" />
     </button>
   )
 }

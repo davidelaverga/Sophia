@@ -1,17 +1,19 @@
-// The project's model under its words (docs/plans/project-map.md): a canvas of its own, given what stands on it and what
-// is asked of it, and told every look by the camera. Seen only: everything on it is said by the names and pieces over it
-// (land-view.tsx). Where it can't be drawn the map is its plan instead.
-import { useEffect, useRef, useState, type RefObject } from 'react'
+// What a section puts on the table of the room behind it (docs/plans/project-map.md, world/world.ts): it draws nothing
+// itself, it says what stands there and what is asked of it, and passes every look of its camera on. Seen only: everything
+// on the model is said by the names and pieces over it. Where the room can't be drawn, the map is its plan instead.
+import { useEffect, useRef, type RefObject } from 'react'
 import type { Camera, View } from '../camera.ts'
+import { viewMoved } from '../camera.ts'
 import type { Chart } from '../map-layout.ts'
-import { paletteOf } from './palette.ts'
-import { sceneOn, type Scene, type Shown } from './scene.ts'
-import { solidsOf, type Now, type Palette } from './solids.ts'
+import type { Look } from '../use-camera.ts'
+import { lastLook, lookBy, useWorld } from '../world/world.ts'
+import type { Shown } from './scene.ts'
+import { solidsOf, type Now } from './solids.ts'
 
-/** The last look, kept for a model that is drawn after the camera has settled. */
+/** How this stage draws the room; and the last look, kept for a room that is there only after the camera has settled. */
 export interface Sight {
-  scene: Scene | null
-  last: { c: Camera; view: View } | null
+  scene: { look: (c: Camera, view: View) => void } | null
+  last: Look | null
 }
 
 interface Props {
@@ -21,52 +23,62 @@ interface Props {
   over: Omit<Shown, 'solids'>
   /** Told that the model can't be drawn here. */
   onFlat: () => void
+  /** The stage is part of a page that scrolls: the model goes with it, until this much of it is out of sight. */
+  goes?: number
+  /** Which section's stage it is now: each stands elsewhere on the page. */
+  of?: string
 }
 
-/** A system that takes the drawing back this many times can't keep one: the plan is steadier. */
-const MOST_LOST = 3
+const windowSize = () => ({ w: window.innerWidth, h: window.innerHeight })
 
-interface Drawn {
-  scene: Scene
-  palette: Palette
+/** Where a stage begins in the window: its look is the room's, moved there. */
+const cornerOf = (el: Element) => {
+  const { left, top } = el.getBoundingClientRect()
+  return { x: left, y: top }
 }
 
-export function ModelView({ sight, chart, now, over, onFlat }: Props) {
+/** The look the room was left at, as this stage would say it; null where there is none, or no room. */
+export function lookBefore(stage: Element | null): Look | null {
+  const last = lastLook()
+  if (!last || !stage) return null
+  const { x, y } = cornerOf(stage)
+  return { c: last.c, view: viewMoved(last.view, { x: -x, y: -y }, { w: stage.clientWidth, h: stage.clientHeight }) }
+}
+
+export function ModelView({ sight, chart, now, over, onFlat, goes, of }: Props) {
   const place = useRef<HTMLDivElement>(null)
-  const [drawn, setDrawn] = useState<Drawn | null>(null)
-  // A context the system took back is asked for again, on a new canvas: the old one can't be drawn on.
-  const [turn, setTurn] = useState(0)
+  const world = useWorld()
   const flat = useRef(onFlat)
   useEffect(() => {
     flat.current = onFlat
   })
   useEffect(() => {
     const el = place.current
-    if (!el) return undefined
-    const canvas = document.createElement('canvas')
-    el.append(canvas)
-    const palette = turn < MOST_LOST ? paletteOf(el) : null
-    const scene = palette && sceneOn(canvas, palette)
-    if (!scene) {
-      canvas.remove()
-      flat.current()
-      return undefined
-    }
+    if (world === 'none') flat.current()
+    if (!el || !world || world === 'none') return undefined
     const seen = sight.current
-    const lost = () => setTurn((n) => n + 1)
-    canvas.addEventListener('webglcontextlost', lost)
-    seen.scene = scene
-    if (seen.last) scene.look(seen.last.c, seen.last.view)
-    setDrawn({ scene, palette })
-    return () => {
-      canvas.removeEventListener('webglcontextlost', lost)
-      seen.scene = null
-      scene.stop()
-      canvas.remove()
+    let corner = cornerOf(el)
+    const look = (c: Camera, view: View) => lookBy(c, viewMoved(view, corner, windowSize()))
+    seen.scene = { look }
+    if (seen.last) look(seen.last.c, seen.last.view)
+    const again = () => {
+      const is = cornerOf(el)
+      const next = goes === undefined ? is : { x: is.x, y: Math.max(is.y, -goes) }
+      if (next.x === corner.x && next.y === corner.y && seen.last) return
+      corner = next
+      if (seen.last) look(seen.last.c, seen.last.view)
     }
-  }, [sight, turn])
+    const sizes = new ResizeObserver(again)
+    sizes.observe(el)
+    if (goes !== undefined) window.addEventListener('scroll', again, { passive: true })
+    return () => {
+      sizes.disconnect()
+      window.removeEventListener('scroll', again)
+      seen.scene = null
+    }
+  }, [sight, world, goes, of])
   useEffect(() => {
-    drawn?.scene.show({ solids: solidsOf(chart, now, drawn.palette), ...over })
-  }, [drawn, chart, now, over])
+    if (world && world !== 'none') world.scene.show({ solids: solidsOf(chart, now, world.palette), ...over })
+  }, [world, chart, now, over])
   return <div ref={place} className="map-model" aria-hidden />
 }

@@ -34,12 +34,6 @@ vec4 place(vec3 p) {
   vec2 s = u_mid * w + flat2(p);
   return vec4(s.x / u_size.x * 2.0 - w, w - s.y / u_size.y * 2.0, ((FAR + NEAR) * w - 2.0 * FAR * NEAR) / (FAR - NEAR), w);
 }
-// What of a floor at a height is under a point of the screen, from the middle of it.
-vec2 floorAt(vec2 s, float z) {
-  vec2 e = u_eye.xy * u_lens;
-  mat2 m = mat2(u_k * u_plane[0] + s * e.x, u_k * u_plane[1] + s * e.y);
-  return u_look + inverse(m) * (s * (1.0 - u_lens * u_eye.z * z) + vec2(0.0, u_k * u_up * z));
-}
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) - 0.5; }
 float rounded(vec2 p, vec2 size, float r) {
   vec2 q = abs(p) - size + r;
@@ -47,8 +41,27 @@ float rounded(vec2 p, vec2 size, float r) {
 }
 `
 
+/** The window of the room as it falls on what is in it: three tall panes and the wall between, their edges a little soft. */
+const PANES = `
+uniform vec2 u_centre;
+uniform float u_panes;
+float bar(float x, float at, float half_, float soft) { return smoothstep(half_, half_ + soft, abs(x - at)); }
+float panes(vec3 p) {
+  vec2 way = normalize(u_sun.xy);
+  vec2 q = p.xy - u_sun.xy * (p.z / u_sun.z) - u_centre;
+  float u = dot(q, vec2(-way.y, way.x)), v = dot(q, way);
+  // Two windows, each as tall as the room: what falls through them crosses the floor in two long slants.
+  float x = abs(abs(u - 190.0) - 1010.0);
+  float soft = 9.0 + 0.012 * abs(v) + 0.05 * max(p.z, 0.0);
+  float open = 1.0 - smoothstep(560.0, 560.0 + 2.0 * soft, x);
+  open *= smoothstep(9.0, 9.0 + soft, x);
+  open *= smoothstep(13.0, 13.0 + soft, (0.5 - abs(fract(v / 1130.0 + 0.36) - 0.5)) * 1130.0);
+  return open * (1.0 - smoothstep(1650.0, 1650.0 + 3.0 * soft, abs(v)));
+}
+`
+
 /** The light on a point, and the room it is in. */
-const LIGHT = `${SUN}
+const LIGHT = `${SUN}${PANES}
 uniform sampler2D u_floors;
 uniform sampler2D u_tops;
 uniform sampler2D u_hers;
@@ -61,8 +74,9 @@ uniform vec4 u_near;
 uniform float u_sure;
 uniform vec3 u_sophia;
 uniform vec3 u_you;
-/** Sophia's light: where it is, and how strong. */
+/** Sophia's light: where it is, and how strong; and from how far it still gives half of that. */
 uniform vec4 u_her;
+uniform float u_reach;
 
 vec3 lin(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }
 // What is brighter than paper goes to white softly.
@@ -91,14 +105,15 @@ vec3 glows(vec2 violetWarm) {
 }
 vec3 her(vec3 p, vec3 n, float reaches) {
   vec3 d = u_her.xyz - p;
-  float q = dot(d, d);
-  float near = 1.0 / (1.0 + q / 16000.0) * clamp(1.0 - q / 490000.0, 0.0, 1.0);
+  float q = dot(d, d) / (u_reach * u_reach);
+  float near = 1.0 / (1.0 + q) * clamp(1.0 - q / 30.0, 0.0, 1.0);
   return mix(lin(u_sophia), vec3(1.0), 0.66) * u_her.w * near * reaches * (0.12 + 0.88 * max(dot(n, normalize(d)), 0.0)) * 2.1;
 }
 // While she works the room falls back into violet, so that where her light is is the brightest place in it.
 vec3 room() { return mix(vec3(1.0), vec3(0.56, 0.515, 0.74), u_dusk); }
-vec3 lightOn(vec4 seen, vec3 n) {
-  return room() * (u_sky * seen.x + u_window * seen.y * max(dot(n, u_sun), 0.0)) + glows(seen.zw);
+vec3 lightOn(vec4 seen, vec3 n, vec3 p) {
+  float sun = seen.y * max(dot(n, u_sun), 0.0) * mix(1.0, 0.16 + 1.12 * panes(p), u_panes);
+  return room() * (u_sky * seen.x + u_window * sun) + glows(seen.zw);
 }
 
 // What a polished surface sees of the room: the window with its bars, wide and high at the far side of the table, and a
@@ -243,11 +258,13 @@ vec3 resin(vec3 n, vec3 to, float h, vec3 light) {
 }
 
 void main() {
+  // What comes up out of the floor, or goes back into it, is seen only over it.
+  if (v_at.z < 0.0) discard;
   vec3 n = normalize(v_n);
   float h = clamp((v_at.z - v_state.x) / max(v_state.y, 0.01), 0.0, 1.0);
   vec3 to = normalize(eyeAt() - v_at);
   Here at = here(n, h);
-  vec3 light = lightOn(at.seen, n) + her(v_at, n, at.reaches);
+  vec3 light = lightOn(at.seen, n, v_at) + her(v_at, n, at.reaches);
   bool base = v_side.a < 0.5, paper = v_side.a > 1.5;
   float wall = 1.0 - smoothstep(0.0, 0.5, n.z);
   vec3 stuff = lin(mix(v_top.rgb, v_side.rgb, wall * (paper ? 0.1 : 0.3))) * (base ? 0.93 : paper ? 1.0 : 0.96);
@@ -268,7 +285,7 @@ void main() {
   vec3 clay = lin(vec3(0.955, 0.945, 0.98)) * 0.93 * light;
   col = mix(col, clay, v_state.w * 0.66 * (base ? 0.4 : 1.0));
   if (u_under > 0.5) {
-    float a = 0.2 * exp(-v_at.z / 15.0);
+    float a = 0.3 * exp(-v_at.z / 26.0);
     colour = vec4(shown(col) * a, a);
     return;
   }
@@ -386,40 +403,65 @@ void main() {
   vec4 seen = floorsAt(seenAt);
   float fall = 1.0 - down / deep;
   if (!floored) seen = vec4(mix(seen.x * 0.7, 0.72, fall), mix(seen.y, 1.0, fall), seen.zw * 0.7);
-  vec3 col = lin(u_clay) * 0.9 * (lightOn(seen, n) + her(vec3(v_box.xy + q, v_at.z - down), n, hersAt(seenAt).x));
+  vec3 col = lin(u_clay) * 0.9 * (lightOn(seen, n, vec3(v_box.xy + q, v_at.z - down)) + her(vec3(v_box.xy + q, v_at.z - down), n, hersAt(seenAt).x));
   // The lip nearest the eye catches the window.
   float lip = smoothstep(-2.6 * max(px, 0.6), 0.0, d) * smoothstep(0.1, 0.9, dot(normalize(p / v_box.zw + 1e-4), vec2(0.4, 0.92)));
   col += vec3(0.16) * lip * room();
-  col = mix(col, lin(u_clay) * 0.93 * lightOn(floorsAt(v_at.xy), vec3(0.0, 0.0, 1.0)), v_cut.w * 0.4);
+  col = mix(col, lin(u_clay) * 0.93 * lightOn(floorsAt(v_at.xy), vec3(0.0, 0.0, 1.0), v_at), v_cut.w * 0.4);
   colour = vec4(shown(col) * a, a);
 }`
 
-/** The table under it all: a fine survey grid, and Sophia's light where it falls. */
-export const TABLE_VERTEX = `${HEAD}
+/** The room itself: its floor, the window's light on that, and the air at the far end of it, where floor and wall are one. */
+export const ROOM_VERTEX = `${HEAD}
 layout(location = 0) in vec2 a_unit;
 void main() { gl_Position = vec4(a_unit, 0.0, 1.0); }`
 
-export const TABLE_FRAGMENT = `${HEAD}${SEEN}
+export const ROOM_FRAGMENT = `${HEAD}${SEEN}${SUN}${PANES}
 uniform vec4 u_her;
+uniform float u_reach;
+uniform vec3 u_sophia;
 uniform vec3 u_shade;
-uniform vec3 u_line;
-uniform float u_evening;
+/** The air over the room and at its far end, its floor, and what the window gives. */
+uniform vec3 u_high;
+uniform vec3 u_low;
+uniform vec3 u_floor;
+uniform vec3 u_sunlit;
 out vec4 colour;
+
+vec3 air(vec3 way) {
+  float up = clamp(way.z / 0.5, 0.0, 1.0);
+  vec3 col = mix(u_low, u_high, 1.0 - pow(1.0 - up, 1.7));
+  float towards = max(dot(normalize(way.xy), normalize(u_sun.xy)), 0.0);
+  return mix(col, u_sunlit, pow(towards, 5.0) * exp(-up * 2.6) * 0.62);
+}
 void main() {
-  vec2 s = vec2(gl_FragCoord.x, u_size.y * u_px - gl_FragCoord.y) / u_px;
-  vec2 at = floorAt(s - u_mid, 0.0);
-  vec2 cell = at / 160.0;
-  vec2 px = fwidth(cell);
-  vec2 d = abs(fract(cell + 0.5) - 0.5);
-  vec2 lines = (1.0 - smoothstep(0.4 * px, 1.2 * px, d)) * (1.0 - smoothstep(0.08, 0.3, px));
-  float open = 1.0 - smoothstep(0.2, 0.62, length((s - u_mid) / u_size));
-  float mark = max(lines.x, lines.y) * 0.075 * open;
-  float far = dot(u_her.xy - at, u_her.xy - at);
-  float pool = u_her.w * 0.5 / (1.0 + far / 26000.0) * clamp(1.0 - far / 420000.0, 0.0, 1.0);
-  float dark = max(u_dusk * 0.24, u_evening * 0.13) * (1.0 - clamp(pool * 2.4, 0.0, 1.0));
-  vec3 col = u_line * mark + mix(u_line, u_shade, 0.3) * dark + mix(u_line, vec3(1.0), 0.5) * pool;
-  float a = clamp(mark + dark + pool, 0.0, 1.0);
-  colour = vec4(min(col, vec3(a)) + grain(gl_FragCoord.xy) / 255.0 * a, a);
+  vec2 s = vec2(gl_FragCoord.x, u_size.y * u_px - gl_FragCoord.y) / u_px - u_mid;
+  vec3 right = vec3(u_plane[0].x, u_plane[1].x, 0.0), up = vec3(-u_plane[0].y, -u_plane[1].y, u_up);
+  vec3 eye = u_eye / u_lens;
+  vec3 way = (right * s.x - up * s.y) / u_k - eye;
+  vec3 to = normalize(way);
+  vec3 col = air(vec3(to.xy, abs(to.z)));
+  if (way.z < -1e-3) {
+    float t = eye.z / -way.z;
+    vec2 at = u_look + eye.xy + way.xy * t;
+    // Toward the person the floor goes into the light of the day: what they read stands on it.
+    float from = length(s) / u_size.y, near = s.y / u_size.y;
+    vec3 ground = mix(u_floor, u_low, 0.72 * smoothstep(0.08, 0.62, near));
+    vec2 cell = at / 160.0;
+    vec2 px = fwidth(cell);
+    vec2 d = abs(fract(cell + 0.5) - 0.5);
+    vec2 lines = (1.0 - smoothstep(0.4 * px, 1.2 * px, d)) * (1.0 - smoothstep(0.08, 0.3, px));
+    ground = mix(ground, u_sophia, max(lines.x, lines.y) * 0.09 * (1.0 - smoothstep(0.16, 0.5, from)));
+    // The window on the floor, and what of the room the floor gives back: more, the flatter it is looked along.
+    ground = mix(ground, u_sunlit, panes(vec3(at, 0.0)) * u_panes * 0.92);
+    ground = mix(ground, col, 0.1 + 0.62 * pow(1.0 - abs(to.z), 5.0));
+    vec3 off = vec3(at, 0.0) - u_her.xyz;
+    float pool = u_her.w * 1.0 / (1.0 + dot(off, off) / (u_reach * u_reach)) * (0.2 + 0.8 * clamp(u_her.z / length(off), 0.0, 1.0));
+    ground = mix(ground, u_shade, u_dusk * 0.24 * (1.0 - clamp(pool * 2.4, 0.0, 1.0)));
+    ground = mix(ground, mix(u_sophia, vec3(1.0), 0.62), clamp(pool, 0.0, 1.0) * 0.55);
+    col = mix(ground, col, 1.0 - exp(-max(t - 1.15, 0.0) * 0.72));
+  }
+  colour = vec4(clamp(col + grain(gl_FragCoord.xy) / 200.0, 0.0, 1.0), 1.0);
 }`
 
 /** A line of light over the model, from one place to another. */
@@ -474,12 +516,12 @@ void main() {
 /** Sophia's light itself: a small ball of glass with light turning in it, and the window of the room on it. */
 export const ORB_VERTEX = `${HEAD}${SEEN}
 layout(location = 0) in vec2 a_unit;
-uniform vec4 u_her;
+uniform vec3 u_orb;
 uniform float u_round;
 out vec2 v_unit;
 void main() {
   v_unit = a_unit * 5.0;
-  vec4 p = place(u_her.xyz);
+  vec4 p = place(u_orb);
   p.xy += a_unit * 5.0 * u_round / u_size * 2.0 * p.w;
   gl_Position = p;
 }`
@@ -491,23 +533,19 @@ uniform float u_there;
 in vec2 v_unit;
 out vec4 colour;
 
-// What a place in the glass gives off: three bands of light wound round an axis that leans, and the threads and the heart
-// that are brighter than they are.
-vec2 inside(vec3 q) {
-  const mat3 LEAN = mat3(0.96, 0.12, 0.25, -0.02, 0.93, -0.37, -0.28, 0.35, 0.90);
-  q = LEAN * q;
-  float r = length(q.xz), turn = 3.0 * atan(q.z, q.x) + q.y * 3.4 - u_time * 1.7;
-  float held = exp(-pow((r - 0.52) / 0.2, 2.0)) * smoothstep(0.98, 0.3, abs(q.y));
-  float threads = pow(0.5 + 0.5 * cos(turn - 1.6), 30.0) * held * 1.6;
-  return vec2(pow(0.5 + 0.5 * cos(turn), 6.0) * held, threads + exp(-dot(q, q) * 26.0) * 1.5);
+// What a place in the glass gives off: the clouds she has at heart, which drift, thicker toward the light they gather.
+float cloud(vec3 q) {
+  float t = u_time * 0.55;
+  vec3 w = q * 2.3 + vec3(0.0, t * 0.6, -t * 0.4);
+  w += 0.9 * sin(w.yzx * 1.3 + t) + 0.45 * sin(w.zxy * 2.6 - t * 1.4);
+  float thick = smoothstep(-0.15, 0.95, sin(w.x) * 0.5 + sin(w.y + 0.8) * 0.35 + sin(w.z * 1.2) * 0.3);
+  vec3 off = q - vec3(0.16, -0.16, 0.0);
+  return thick * exp(-dot(off, off) * 2.6);
 }
-// The window of the room, as a ball shows it: small, bowed, with its bar.
-float window(vec3 n) {
-  vec3 way = reflect(vec3(0.0, 0.0, -1.0), n);
-  vec2 at = vec2(way.x + 0.54, way.y - 0.68) * mat2(0.94, 0.34, -0.34, 0.94);
-  float soft = 0.05 + 1.2 / (u_round * u_px);
-  float pane = (1.0 - smoothstep(0.19, 0.19 + soft, abs(at.x))) * (1.0 - smoothstep(0.13, 0.13 + soft, abs(at.y)));
-  return pane * (0.55 + 0.45 * smoothstep(0.0, soft, abs(at.x)));
+// The window, as so small a ball shows it: one soft light where she is turned to it.
+float shine(vec3 n) {
+  vec2 at = (n.xy - vec2(-0.40, 0.50)) * mat2(0.88, 0.47, -0.47, 0.88);
+  return exp(-pow(length(at / vec2(0.21, 0.11)), 2.6));
 }
 void main() {
   float d = length(v_unit);
@@ -517,15 +555,18 @@ void main() {
   vec3 n = vec3(v_unit, sqrt(max(0.0, 1.0 - d * d)));
   vec3 way = refract(vec3(0.0, 0.0, -1.0), n, 0.8);
   float far = -2.0 * dot(n, way);
-  vec2 seen = vec2(0.0);
-  const int STEPS = 14;
-  for (int i = 0; i < STEPS; i++) seen += inside(n + way * far * (float(i) + 0.5) / float(STEPS)) * far / float(STEPS);
-  vec3 deep = u_sophia * vec3(0.72, 0.55, 1.02), bright = mix(u_sophia, vec3(0.80, 0.70, 1.0), 0.75);
-  float day = smoothstep(-1.0, 1.1, n.y * 0.75 - n.x * 0.5) * 0.45;
+  float seen = 0.0;
+  const int STEPS = 10;
+  for (int i = 0; i < STEPS; i++) seen += cloud(n + way * far * (float(i) + 0.5) / float(STEPS)) * far / float(STEPS);
+  vec3 deep = u_sophia * vec3(0.84, 0.60, 0.96), bright = vec3(0.92, 0.87, 1.0);
+  float day = smoothstep(-1.0, 1.2, n.y * 0.6 - n.x * 0.4) * 0.22;
   // Light gathers at the side away from the window, as it does in a ball of glass.
-  float gathers = pow(max(dot(n, normalize(vec3(0.55, -0.7, 0.3))), 0.0), 4.0) * 0.5;
-  vec3 col = mix(deep, bright, clamp(day + gathers + seen.x * 1.5, 0.0, 1.0));
-  col = mix(col, vec3(1.0), clamp(seen.y * 1.1 + pow(1.0 - n.z, 3.0) * 0.45 + window(n) * 0.92, 0.0, 1.0));
+  float gathers = pow(max(dot(n, normalize(vec3(0.5, -0.72, 0.35))), 0.0), 3.0) * 0.42;
+  vec3 col = mix(deep, bright, clamp(day + gathers + seen * 2.1, 0.0, 0.96));
+  float edge = 1.0 - n.z;
+  col = mix(col, deep, smoothstep(0.35, 0.8, edge) * 0.7);
+  col = mix(col, vec3(0.93, 0.90, 1.0), smoothstep(0.80, 0.97, edge) * 0.62);
+  col = mix(col, vec3(1.0), clamp(shine(n), 0.0, 1.0) * 0.96);
   // What it gives the air around it is light: it takes less of what is behind than it adds.
   vec4 air = vec4(mix(u_sophia, vec3(1.0), 0.45) * 0.85, 0.7) * halo;
   colour = mix(air, vec4(col, 1.0), ball) * u_there;
