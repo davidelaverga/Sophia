@@ -4,7 +4,8 @@
 // took the browser three times as long. A word whose solid rises or sinks goes with it, in the same time and on the same
 // curve as scene/ takes. Outside React: the camera tells it every look, and a render that something may stand elsewhere.
 import { lieOf, type Camera, type View } from './camera.ts'
-import { moving, sendTo, still, valueAt, type Going } from './scene/tween.ts'
+import { leanOf, moving, sendTo, still, valueAt, type Going } from './scene/tween.ts'
+import { onStrike, stirred, swellAt } from './touch.ts'
 
 /** Where in what a word says its place is. */
 const AT = { x: 0, y: 1, z: 2 }
@@ -74,8 +75,13 @@ const OWN: Readonly<Record<string, (k: number) => string>> = {
 
 type Lie = ReturnType<typeof lieOf>
 
-function write(el: HTMLElement, [x = 0, y = 0, z = 0, dx = 0, dy = 0]: readonly number[], lie: Lie, k: number) {
-  const { at, lies } = lie(x, y, z)
+/** Written as it lies: where, and, in the air, how it leans. */
+function write(
+  el: HTMLElement,
+  [x = 0, y = 0, z = 0, dx = 0, dy = 0]: readonly number[],
+  { lie, k, lean }: { lie: Lie; k: number; lean?: readonly [number, number] | undefined },
+) {
+  const { at, lies } = lie(x, y, z, lean)
   const p = besideOf(k)
   el.style.translate = `${short(at.x + dx * p)}px ${short(at.y + dy * p)}px`
   const how = el.dataset.lies
@@ -93,34 +99,53 @@ function draw(el: Element, on: readonly number[], lie: Lie, k: number) {
   el.setAttribute('d', `M${short(from.x)} ${short(from.y)}C${by}`)
 }
 
-export function wordsOn(stage: HTMLElement): Words {
+const pointOf = ([x = 0, y = 0]: readonly number[]) => ({ x, y })
+const risen = (at: readonly number[], by: number) => (by === 0 ? at : at.map((n, i) => (i === AT.z ? n + by : n)))
+
+/** Whether what is written here is on a piece, which can leave its base, and not in a place cut there. */
+const isPiece = (el: Element) => el instanceof HTMLElement && 'key' in el.dataset && !('place' in el.dataset)
+
+/** Where every word is on its way to, by what it says of its place. */
+function goings() {
   const known = new WeakMap<Element, { said: string; going: Going }>()
   // A piece that goes to another part of the table is written anew there, and comes from where it was.
   const pieces = new Map<string, Going>()
-  let last: { c: Camera; view: View } | null = null
-  let k = 0
-  let frame = 0
-
-  const goingOf = (el: Element, said: string, now: number): Going => {
+  return (el: Element, said: string, now: number): Going => {
     const word = known.get(el)
     if (word?.said === said) return word.going
     const to = said.split(' ').map(Number)
     const key = el instanceof HTMLElement ? el.dataset.key : undefined
     const was = word?.going ?? (key === undefined ? undefined : pieces.get(key))
-    const going = was && !calm() ? sendTo(was, to, now, AT, key !== undefined) : still(to)
+    const going = was && !calm() ? sendTo(was, to, now, AT, isPiece(el)) : still(to)
     known.set(el, { said, going })
     if (key !== undefined) pieces.set(key, going)
     return going
   }
+}
+
+/** A piece's words go with the hand over it, and lean as it flies; what is on a base, or in a place cut there, stays. */
+function writeOn(el: HTMLElement, going: Going, { lie, k, now }: { lie: Lie; k: number; now: number }) {
+  const at = valueAt(going, now)
+  if (!isPiece(el)) return write(el, at, { lie, k })
+  const swell = swellAt(pointOf(at), Number.parseFloat(el.style.width) || 0, now)
+  return write(el, risen(at, swell), { lie, k, lean: leanOf(going, now, AT) })
+}
+
+export function wordsOn(stage: HTMLElement): Words {
+  const goingOf = goings()
+  let last: { c: Camera; view: View } | null = null
+  let k = 0
+  let frame = 0
+
   /** Writes them all, and says whether any is still on its way. */
   const put = (): boolean => {
     if (!last) return false
     const now = performance.now()
     const lie = lieOf(last.c, last.view)
-    let on = false
+    let on = stirred(now)
     for (const el of stage.querySelectorAll<HTMLElement>('[data-placed]')) {
       const going = goingOf(el, el.dataset.placed ?? '', now)
-      write(el, valueAt(going, now), lie, last.c.k)
+      writeOn(el, going, { lie, k, now })
       on ||= moving(going, now)
     }
     for (const el of stage.querySelectorAll('[data-thread]')) {
@@ -133,6 +158,10 @@ export function wordsOn(stage: HTMLElement): Words {
   const step = () => {
     frame = put() ? requestAnimationFrame(step) : 0
   }
+  const wake = () => {
+    if (frame === 0) frame = requestAnimationFrame(step)
+  }
+  const quiet = onStrike(wake)
   return {
     look: (c, view) => {
       last = { c, view }
@@ -142,12 +171,15 @@ export function wordsOn(stage: HTMLElement): Words {
         stage.toggleAttribute('data-afar', c.k < UNREAD)
       }
       k = c.k
-      if (put() && frame === 0) frame = requestAnimationFrame(step)
+      if (put()) wake()
     },
     follow: () => {
       cancelAnimationFrame(frame)
       step()
     },
-    stop: () => cancelAnimationFrame(frame),
+    stop: () => {
+      quiet()
+      cancelAnimationFrame(frame)
+    },
   }
 }

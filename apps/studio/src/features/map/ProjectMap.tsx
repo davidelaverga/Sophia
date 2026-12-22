@@ -293,7 +293,7 @@ function useStage(props: StageProps) {
 type OnStage = ReturnType<typeof useStage>
 
 /** How long all of it takes to come up the first time. */
-const OPENS = 2600
+const OPENS = 1500
 
 /** While it opens its words wait for what they are written on; from one section to the next they go with it. */
 function useOpening(): boolean {

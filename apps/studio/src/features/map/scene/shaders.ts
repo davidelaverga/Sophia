@@ -148,6 +148,8 @@ layout(location = 4) in vec4 i_state;
 layout(location = 5) in vec4 i_top;
 layout(location = 6) in vec4 i_side;
 layout(location = 7) in vec4 i_seam;
+// How it leans in the air: how much higher it is a step to the right and a step nearer, each from its middle.
+layout(location = 8) in vec4 i_lean;
 uniform float u_under;
 out vec3 v_at;
 out vec3 v_n;
@@ -173,7 +175,8 @@ void main() {
   v_top = i_top;
   v_side = i_side;
   v_seam = i_seam;
-  gl_Position = place(u_under > 0.5 ? vec3(v_at.xy, -v_at.z) : v_at);
+  vec3 at = vec3(v_at.xy, v_at.z + dot(v_at.xy - i_box.xy, i_lean.xy));
+  gl_Position = place(u_under > 0.5 ? vec3(at.xy, -at.z) : at);
 }`
 
 export const SOLID_FRAGMENT = `${HEAD}${SEEN}${LIGHT}

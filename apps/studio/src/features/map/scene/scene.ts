@@ -6,8 +6,10 @@ import { middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
 import type { Lit, Region } from './light.ts'
 import { painter, type Frame, type Painter } from './painter.ts'
 import { TOP } from '../map-layout.ts'
+import { paced, partOf, SHARP, type Sharp } from './sharp.ts'
 import { AT, KINDS, type Palette, type Solid } from './solids.ts'
-import { headFor, moving, sendTo, settle, still, valueAt, type Going } from './tween.ts'
+import { onStrike, stirred, strike, swellAt } from '../touch.ts'
+import { leanOf, headFor, moving, sendTo, settle, still, valueAt, type Going } from './tween.ts'
 
 /** A thread over the model, from a record to the sheet that rests on it. */
 export interface Arc {
@@ -45,7 +47,7 @@ export interface Shown {
 }
 
 /** A solid that changes, or goes elsewhere, takes the time the words on it take (tween.ts). */
-const TIMES = { travel: 1000, dusk: 900, arc: 900, rise: 900, sink: 700, each: 34 }
+const TIMES = { travel: 1150, dusk: 900, arc: 900, rise: 940, sink: 700, first: 60, each: 15 }
 const PX = 2
 
 /** From how far her light gives half of what it does: at work, over what she reads; and from the page, over the room. */
@@ -84,11 +86,13 @@ interface Part {
   z: number
   tall: number
   turn: number
+  /** How it leans in the air (tween.ts). */
+  lean: readonly [number, number]
   /** The first page of a report is printed. */
   printed: boolean
 }
 
-/** Six vectors for the drawing of a solid (shaders.ts names them). */
+/** Seven vectors for the drawing of a solid (shaders.ts names them). */
 function solidFours(s: Solid, v: readonly number[], p: Part): number[] {
   const [t, d, e] = [AT.top, AT.side, AT.seam]
   return [
@@ -98,15 +102,33 @@ function solidFours(s: Solid, v: readonly number[], p: Part): number[] {
     [at(v, t), at(v, t + 1), at(v, t + 2), 1],
     [at(v, d), at(v, d + 1), at(v, d + 2), s.kind],
     [at(v, e), at(v, e + 1), at(v, e + 2), at(v, AT.glow)],
+    [...p.lean, 0, 0],
   ].flat()
 }
 
-const wholeOf = (v: readonly number[]): Part => ({
+/** What the air and a hand do to a piece now: how much higher its foot and its top are, and how it leans. */
+interface Borne {
+  foot: number
+  up: number
+  lean: readonly [number, number]
+}
+const LYING: Borne = { foot: 0, up: 0, lean: [0, 0] }
+/** What is this far over its base is off it; under that, less of it is. */
+const OFF_IT = 10
+
+/** What lies on its base keeps its foot there and grows, so no gap opens under it; what lies on that goes up with it. */
+function borneOf(v: readonly number[], floor: number, swell: number, lean: Borne['lean']): Borne {
+  const up = Math.max(swell, at(v, AT.tall) * -0.5)
+  return { up, lean, foot: up * Math.max(0, Math.min(1, (at(v, AT.z) - floor) / OFF_IT)) }
+}
+
+const wholeOf = (v: readonly number[], { foot, up, lean }: Borne = LYING): Part => ({
   x: at(v, AT.x),
   y: at(v, AT.y),
-  z: at(v, AT.z),
-  tall: at(v, AT.tall),
+  z: at(v, AT.z) + foot,
+  tall: at(v, AT.tall) + up - foot,
   turn: 0,
+  lean,
   printed: true,
 })
 
@@ -121,20 +143,20 @@ const loose = (n: number) => {
 }
 
 /** A report is its sheets, none quite on the one under it; the one on top lies straight, for it is read. */
-function leavesOf(s: Solid, v: readonly number[]): number[] {
-  const whole = wholeOf(v)
+function leavesOf(s: Solid, v: readonly number[], borne: Borne): number[] {
+  const whole = wholeOf(v, borne)
   const n = Math.max(1, Math.round(whole.tall / SHEET_TALL))
   const each = whole.tall / n
   return Array.from({ length: n }, (_, i) => {
     const top = i === n - 1
     const off = (part: number) => (top ? 0 : loose(at(v, AT.x) * 0.37 + at(v, AT.y) + i * 7.3 + part))
     const leaf = { x: whole.x + off(1) * 1.5, y: whole.y + off(2) * 1.5, z: whole.z + i * each, tall: each * 0.8 }
-    return solidFours(s, v, { ...leaf, turn: off(3) * 0.016, printed: top })
+    return solidFours(s, v, { ...leaf, lean: whole.lean, turn: off(3) * 0.016, printed: top })
   }).flat()
 }
 
-const pieceFours = (s: Solid, v: readonly number[], leaves: boolean): number[] =>
-  s.kind === KINDS.sheets && leaves ? leavesOf(s, v) : solidFours(s, v, wholeOf(v))
+const pieceFours = (s: Solid, v: readonly number[], leaves: boolean, borne: Borne): number[] =>
+  s.kind === KINDS.sheets && leaves ? leavesOf(s, v, borne) : solidFours(s, v, wholeOf(v, borne))
 
 /** The shadow of a base on the table, or the outline of what will stand there. */
 function floorFours(s: Solid, v: readonly number[], drawn: number): number[] {
@@ -248,6 +270,7 @@ function goings() {
   const all = new Map<string, Going>()
   return {
     value: (id: string, now: number) => valueAt(all.get(id) ?? still([]), now),
+    lean: (id: string, now: number) => leanOf(all.get(id) ?? still([]), now, AT),
     any: (now: number) => [...all.values()].some((g) => moving(g, now) || g.began > now),
     busy: (id: string, now: number) => {
       const g = all.get(id)
@@ -273,12 +296,13 @@ function build(solids: readonly Solid[], on: Goings, now: number, opening: boole
   const quick = calm()
   for (const s of solids) {
     if (!on.has(s.id)) {
-      const wait = opening ? 260 + s.order * TIMES.each : 0
+      const wait = opening ? TIMES.first + s.order * TIMES.each : 0
       on.set(s.id, quick ? still(s.to) : { from: flatOf(s), to: s.to, began: now + wait, ms: TIMES.rise })
       continue
     }
     if (quick) on.set(s.id, still(s.to))
-    else on.send(s.id, s.to, now, s.kind !== KINDS.base)
+    // A place is cut in its base, so it goes along it as the base does.
+    else on.send(s.id, s.to, now, s.kind !== KINDS.base && !s.outline)
   }
 }
 
@@ -378,6 +402,11 @@ function frameAt(m: Moment): Frame {
   const pieces = standing.filter((s) => s.kind !== KINDS.base && !s.outline && at(of(s), AT.tall) > 0.4)
   const leaves = pieces.filter((s) => s.kind === KINDS.sheets).length <= MOST_LEAVES
   const onTable = standing.filter((s) => s.kind === KINDS.base || !s.on)
+  const borne = (s: Solid): Borne => {
+    const [x, y] = [at(of(s), AT.x), at(of(s), AT.y)]
+    const floor = s.on ? at(of(s.on), AT.z) + at(of(s.on), AT.tall) : at(of(s), AT.z)
+    return borneOf(of(s), floor, swellAt({ x, y }, at(of(s), AT.w), now), solids.lean(s.id, now))
+  }
   const { orb, her } = herOf(m)
   const centre = lights.value('centre', now)
   return {
@@ -386,7 +415,7 @@ function frameAt(m: Moment): Frame {
     time: (now / 1000) % 1000,
     dusk: lights.value('dusk', now)[0] ?? 0,
     bases: bases.flatMap((s) => solidFours(s, of(s), wholeOf(of(s)))),
-    pieces: pieces.flatMap((s) => pieceFours(s, of(s), leaves)),
+    pieces: pieces.flatMap((s) => pieceFours(s, of(s), leaves, borne(s))),
     under: onTable.flatMap((s) => floorFours(s, of(s), (at(of(s), AT.grown) - 0.9) * 10)),
     places: standing.filter((s) => s.on && s.outline).flatMap((s) => placeFours(s, of(s), s.on ? of(s.on) : [])),
     lit: {
@@ -427,6 +456,10 @@ interface Run {
   near: Region | null
   frame: number
   drawn: number
+  /** When it was last looked at from elsewhere, how finely it is drawn in a move, and how finely it is now. */
+  looked: number
+  sharp: Sharp
+  part: number
   /** Whether the light has still to follow what moved, and whether it is not yet worked out in full. */
   moved: boolean
   more: boolean
@@ -438,8 +471,30 @@ function momentOf(run: Run, now: number): Moment | null {
   return { look, view, shown, standing: [...shown.solids, ...leaves], lamp, solids, lights, moved, near, now }
 }
 
+/** Never fewer than this for a pixel of the page: under it an edge is a stair. */
+const LEAST_PX = 0.9
+const dotsOf = (part: number) => Math.max(LEAST_PX, Math.min(PX, window.devicePixelRatio || 1) * part)
+
+/** Drawn this finely from now on: what it had drawn is gone, so it is drawn again at once. */
+function fine(run: Run, part: number) {
+  if (run.part === part || !run.view) return
+  run.part = part
+  run.paint.size(run.view, dotsOf(part))
+}
+
+/** A look this long ago is where the camera stands. */
+const STANDS = 130
+
+/** Whether anything goes from one place to another; light that is still being worked out, or flows, stands. */
+const goes = ({ looked, solids, lights }: Run, now: number) =>
+  now - looked < STANDS || solids.any(now) || lights.any(now) || stirred(now)
+
 function drawIt(run: Run) {
   const now = performance.now()
+  const moves = goes(run, now)
+  if (moves && run.drawn > 0 && now - run.drawn > 5) run.sharp = paced(run.sharp, now - run.drawn)
+  // As soon as nothing moves, every dot of it.
+  fine(run, moves ? partOf(run.sharp) : 1)
   run.leaves = run.leaves.filter((s) => run.solids.busy(s.id, now))
   const going = run.solids.any(now)
   if (run.look) run.near = nearOf(run.shown.solids, run.look, run.near)
@@ -458,8 +513,8 @@ function wake(run: Run) {
     if (performance.now() - run.drawn > 5) drawIt(run)
     const now = performance.now()
     const { more, moved, shown, solids, lights } = run
-    const on = more || moved || (shown.busy && !calm()) || solids.any(now) || lights.any(now)
-    run.frame = on ? requestAnimationFrame(step) : 0
+    const on = more || moved || (shown.busy && !calm()) || solids.any(now) || lights.any(now) || stirred(now)
+    run.frame = on || run.part < 1 ? requestAnimationFrame(step) : 0
   }
   run.frame = requestAnimationFrame(step)
 }
@@ -480,9 +535,24 @@ function sendHer(run: Run, change: () => void) {
   lights.head('there', [run.lamp || run.shown.light ? 1 : 0], now, ms)
 }
 
+/** How high the wave goes that a piece sends out as it becomes something else; and past how many it is the whole map's. */
+const TOLD = { high: 22, most: 3 }
+
+/** A task that starts, waits or is done is told where it lies: its colour changes, and a wave goes out from it. */
+function tell(was: readonly Solid[], next: readonly Solid[]) {
+  const before = new Map(was.map((s) => [s.id, s]))
+  const other = next.filter((s) => {
+    const old = before.get(s.id)
+    return s.kind !== KINDS.base && old && [0, 1, 2].some((i) => at(old.to, AT.top + i) !== at(s.to, AT.top + i))
+  })
+  if (other.length > TOLD.most) return
+  for (const s of other) strike({ x: at(s.to, AT.x), y: at(s.to, AT.y) }, TOLD.high)
+}
+
 function showIt(run: Run, next: Shown) {
   const now = performance.now()
   const { solids, lights, shown } = run
+  tell(shown.solids, next.solids)
   build(next.solids, solids, now, shown.solids.length === 0)
   run.leaves = sink(shown.solids, run.leaves, next.solids, solids, now)
   const centre = centreOf(next.solids)
@@ -499,11 +569,12 @@ function showIt(run: Run, next: Shown) {
 
 /** Drawn with the page's own move, not a frame after it: the words stay on their solids. */
 function lookAt(run: Run, c: Camera, v: View) {
-  if (v.w !== run.view?.w || v.h !== run.view.h) run.paint.size(v, Math.min(PX, window.devicePixelRatio || 1))
+  if (v.w !== run.view?.w || v.h !== run.view.h) run.paint.size(v, dotsOf(run.part))
   run.look = c
   run.view = v
+  run.looked = performance.now()
   drawIt(run)
-  if (run.more) wake(run)
+  if (run.more || run.part < 1) wake(run)
 }
 
 function lampTo(run: Run, to: Lamp | null, how: 'is' | 'goes') {
@@ -531,14 +602,19 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     near: null,
     frame: 0,
     drawn: 0,
+    looked: 0,
+    sharp: SHARP,
+    part: 1,
     moved: true,
     more: false,
   }
+  const quiet = onStrike(() => wake(run))
   return {
     look: (c, v) => lookAt(run, c, v),
     show: (next) => showIt(run, next),
     lamp: (to, how) => lampTo(run, to, how),
     stop: () => {
+      quiet()
       cancelAnimationFrame(run.frame)
       paint.release()
     },

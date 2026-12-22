@@ -11,7 +11,7 @@ import { arranged, type Asked } from './arrange.ts'
 import { onStageAll, type View } from './camera.ts'
 import { floorOf, type Box, type Chart, type Land } from './map-layout.ts'
 import { piecesOf, type Island, type ReportPiece, type TaskPiece } from './map-model.ts'
-import { sendTo, valueAt, still } from './scene/tween.ts'
+import { leanOf, sendTo, valueAt, still, type Going } from './scene/tween.ts'
 import { shelfOf, smaller } from './shelf.ts'
 import { toldOn } from './use-digest.ts'
 
@@ -109,6 +109,9 @@ const clashes = (chart: Chart) =>
   })
 
 // ── The orders ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** How far something goes along the table in the next millisecond. */
+const goes = (g: Going, t: number) => (valueAt(g, t + 1)[0] ?? 0) - (valueAt(g, t)[0] ?? 0)
 
 describe('the orders of the canvas', () => {
   const changed = new Map([
@@ -321,20 +324,49 @@ describe('a piece on its way to another order', () => {
   const axes = { x: 0, y: 1, z: 2 }
   const sent = sendTo(still([0, 0, 10]), [600, 200, 10], 0, axes, true)
 
+  const at = (t: number) => valueAt(sent, sent.began + sent.ms * t)
+  const way = Array.from({ length: 101 }, (_, i) => at(i / 100))
+
   it('goes up and over, and lands where it should', () => {
-    const at = (t: number) => valueAt(sent, sent.began + sent.ms * t)
-    assert.ok((at(0.5)[2] ?? 0) > 60)
+    const highest = Math.max(...way.map(([, , z = 0]) => z))
+    assert.ok(highest > 100 && highest < 180, String(highest))
     assert.deepEqual(at(1), [600, 200, 10])
+    assert.ok(Math.abs((at(0.98)[0] ?? 0) - 600) < 0.5, 'it doesn’t jump into place')
+    assert.ok(
+      way.every(([, , z = 0]) => z > 9.9),
+      'and never goes through the floor',
+    )
+  })
+
+  it('answers at once: a tenth of the way in a tenth of a second, most of it in little more than half', () => {
+    const after = (ms: number) => (valueAt(sent, sent.began + ms)[0] ?? 0) / 600
+    assert.ok(after(100) > 0.1 && after(560) > 0.88, `${String(after(100))} ${String(after(560))}`)
+    assert.ok(sent.began <= 120)
   })
 
   it('stays on the table where it only changes how it looks', () => {
     const [stays] = [sendTo(still([0, 0, 10]), [0, 0, 24], 0, axes, true)]
-    assert.equal(stays.hop, undefined)
+    assert.deepEqual([stays.loose, stays.began], [undefined, 0])
   })
 
   it('and turned back half way leaves from where it is', () => {
     const half = sent.began + sent.ms / 2
     const back = sendTo(sent, [0, 0, 10], half, axes, true)
     assert.deepEqual(valueAt(back, half), valueAt(sent, half))
+  })
+
+  it('and with the speed it had: sent elsewhere in the air it turns, and never stops first', () => {
+    const now = sent.began + 180
+    const turned = sendTo(sent, [600, 700, 10], now, axes, true)
+    assert.equal(turned.began, now, 'it doesn’t wait its turn again')
+    assert.ok(goes(sent, now - 1) > 0.5)
+    assert.ok(Math.abs(goes(turned, now) - goes(sent, now - 1)) < 0.05)
+  })
+
+  it('leans into where it goes, up in the air only', () => {
+    const [x, y] = leanOf(sent, sent.began + 160, axes)
+    assert.ok(x > 0.05 && x <= 0.26 && y > 0, `${String(x)} ${String(y)}`)
+    assert.deepEqual(leanOf(sent, sent.began + sent.ms, axes), [0, 0])
+    assert.deepEqual(leanOf(still([0, 0, 0]), 10, axes), [0, 0])
   })
 })

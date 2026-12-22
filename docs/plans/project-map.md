@@ -108,7 +108,24 @@ Under the map flag there is one room, one model and one light of Sophia's in the
 | Studio | the model under her light | |
 | Personal | the room with no model: nothing of a project is there | |
 
-**Nothing is swapped for something else.** A piece is one thing everywhere: from one section to the next each task and report leaves where it is, goes up and over, and comes down where the next one has it, one after another within 1.3 s. What a section has no use for goes down through the table, and what it adds comes up. Pressing a project brings its goals from its plate to the whole table. With reduced motion they are at once where they go.
+**Nothing is swapped for something else.** A piece is one thing everywhere: from one section to the next each task and report leaves where it is, goes up and over, and comes down where the next one has it, one after another. What a section has no use for goes down through the table, and what it adds comes up. Pressing a project brings its goals from its plate to the whole table. With reduced motion they are at once where they go.
+
+**It moves as something with weight, and never makes one wait** (Luis, 2026-12-22: "mejorar la fluidez, rapidez… lo líquido, las interacciones, los estados dinámicos").
+
+- Everything that goes from one place to another is on a spring (`scene/tween.ts`). A piece sets out at once, leans into where it goes, and lies flat as it lands. Asked for another section on its way, it turns with the speed it has; so does the camera.
+- The wheel's turns are one move that ends softly; a map that is thrown goes on and slows; past its edge it gives, and comes back; a press catches it (`momentum.ts`, `use-hand.ts`).
+- What stands under the pointer rises a little and gives way under a press, and a press sends a wave out through the pieces. A task that starts, waits or is done sends one from where it lies, so the change is seen from anywhere on the canvas (`touch.ts`). It is only height: nothing is somewhere else for it.
+- A card that can't keep up draws fewer dots while things move, never under nine for ten of the page's own, and all of them as soon as nothing does (`scene/sharp.ts`).
+- With reduced motion there is none of it: everything is at once where it goes.
+
+| Measured, a piece that crosses 600 units | Before | Now |
+|---|---|---|
+| a tenth of the way, from the press | 325 ms | 113 ms |
+| nine tenths of it | 832 ms | 378 ms |
+| standing still when turned back on its way | 183 ms | 2 ms |
+| the camera's flight there | 790 ms | 610 ms |
+
+These are the curves' own numbers, with the mean wait of a piece in them; they don't say how many frames a card draws.
 
 **A section is read from where it is.** In Tasks and Updates opening a piece puts it beside the canvas, which steps back whole; in Goals and Knowledge one goes in. Words in the field stand up what they find, in any order.
 

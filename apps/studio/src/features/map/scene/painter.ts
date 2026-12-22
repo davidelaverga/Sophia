@@ -45,7 +45,7 @@ interface Place3 {
   z: number
 }
 
-export const SOLID_FOURS = 6
+export const SOLID_FOURS = 7
 export const FLOOR_FOURS = 3
 export const PLACE_FOURS = 2
 export const ARC_FOURS = 2

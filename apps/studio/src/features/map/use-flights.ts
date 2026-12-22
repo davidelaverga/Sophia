@@ -34,7 +34,7 @@ const boxesOf = (found: readonly Found[], chart: Chart, spots: ReadonlyMap<strin
 
 /** How long the words rest before the map moves to show what they found: it lights at once, and moves once they settle. */
 const WORDS_REST = 320
-const OPENING = 1300
+const OPENING = 950
 
 export interface Flight {
   /** Which section it is: another has its own look. */

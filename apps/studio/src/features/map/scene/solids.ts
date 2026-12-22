@@ -74,6 +74,10 @@ function fullOf(piece: Piece, now: Now): number {
   return SHEETS.least + Math.min(piece.kind === 'report' ? piece.cited : opened, SHEETS.most) * SHEETS.each
 }
 
+/** Work not started has no height yet: it is a place cut in its base. */
+export const isPlace = ({ piece, tall }: Pick<Spot, 'piece' | 'tall'>, now: Now): boolean =>
+  tall === undefined && fullOf(piece, now) === 0
+
 /** What the pages around a sheet are over is in the base, unless something is looked for. */
 const isLow = (key: string, now: Now) => now.found === null && now.low.has(key)
 
@@ -208,7 +212,7 @@ function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Pale
       w,
       h,
     ],
-    outline: spot.tall === undefined && fullOf(piece, now) === 0,
+    outline: isPlace(spot, now),
     warm,
   }
 }

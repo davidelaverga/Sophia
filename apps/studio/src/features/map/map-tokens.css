@@ -69,6 +69,9 @@
   --vn-blur-map-away: 3px;
   /* A change of place or size, a piece arriving, a page finding its way to the sheet; then the loops. */
   --vn-motion-duration-map-settle: 420ms;
+  /* What flew is down, and then what it says is read. */
+  --vn-motion-duration-map-lands: 360ms;
+  --vn-motion-duration-map-read: 240ms;
   --vn-motion-duration-map-arrive: 640ms;
   --vn-motion-duration-map-drift: 1000ms;
   --vn-motion-duration-map-flow: 800ms;

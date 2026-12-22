@@ -4,7 +4,7 @@
 import type { CSSProperties } from 'react'
 import { floorOf, SHEET, type Land, type Spot } from './map-layout.ts'
 import { doneOf, islandNote, type Piece, type Standing } from './map-model.ts'
-import { topOf, type Now } from './scene/solids.ts'
+import { isPlace, topOf, type Now } from './scene/solids.ts'
 import { lying } from './words.ts'
 
 const STANDING_WORDS: Readonly<Record<Standing, string>> = {
@@ -68,6 +68,14 @@ interface PieceProps {
   onPoint: (spot: Spot | null) => void
 }
 
+/** What it is for now: a place cut in its base, found, read, or gone down to make room. */
+const nowOf = (spot: Spot, now: Now) => ({
+  'data-place': isPlace(spot, now) || undefined,
+  'data-found': now.found?.has(spot.piece.key) ?? undefined,
+  'data-read': now.read.has(spot.piece.key) || undefined,
+  'data-low': now.low.has(spot.piece.key) || undefined,
+})
+
 function PieceMark({ spot, order, near, now, onOpen, onPoint }: PieceProps) {
   const { piece } = spot
   const chosen = now.chosen === piece.key
@@ -90,9 +98,7 @@ function PieceMark({ spot, order, near, now, onOpen, onPoint }: PieceProps) {
       data-standing={piece.standing}
       data-key={piece.key}
       data-chosen={chosen || undefined}
-      data-found={now.found?.has(piece.key) ?? undefined}
-      data-read={now.read.has(piece.key) || undefined}
-      data-low={low || undefined}
+      {...nowOf(spot, now)}
       aria-label={pieceName(piece)}
       aria-pressed={chosen}
       // From afar only the goals are stops for the keyboard; inside one, its pieces, but for those that made room.

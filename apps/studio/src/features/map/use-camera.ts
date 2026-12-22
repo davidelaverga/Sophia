@@ -1,14 +1,20 @@
 // Moves the map's camera and tells the words on the stage of every look (words.ts), so a move redraws the page without
-// React; the drawing under them (scene/) is told in the same breath, so the two never part. A press flies there; the wheel, a
-// drag or two fingers move it by hand, and where that leaves it is told once it rests. The eye leans a little with the pointer, as a head does
-// over a model. With reduced motion every move is where it ends, and the eye keeps still.
+// React; the drawing under them (scene/) is told in the same breath, so the two never part. A press flies there, with the
+// speed it had if it was on its way elsewhere; the wheel, a drag or two fingers move it by hand (use-hand.ts), and where that
+// leaves it is told once it rests. The eye leans a little with the pointer, as a head does over a model. With reduced motion
+// every move is where it ends, and the eye keeps still.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
-import { carry, ease, held, pathOf, timeOf, viewBetween, zoomAt, type Camera, type View } from './camera.ts'
-import type { Box, Point } from './map-layout.ts'
+import { ease, held, onMap, pathOf, timeOf, viewBetween, type Camera, type Path, type View } from './camera.ts'
+import { TOP, type Box, type Point } from './map-layout.ts'
+import { carried, isPast, partOf } from './momentum.ts'
+import { handAt } from './touch.ts'
+import { useHand, type Hand } from './use-hand.ts'
 import { wordsOn, type Words } from './words.ts'
 
 /** How long after the last move by hand it is at rest. */
 const REST = 170
+/** How long it takes to come back from past its edge. */
+const BACK = 520
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -63,11 +69,43 @@ function useWords(stage: RefObject<HTMLElement | null>) {
   )
 }
 
-/** The flight itself: one at a time, each from wherever the last one had got to. */
-function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bounds>) {
+/** How fast a look goes: over the map, and nearer. */
+interface Pace extends Point {
+  k: number
+}
+const STILL: Pace = { x: 0, y: 0, k: 0 }
+/** Drawn longer ago than this, it is standing. */
+const STANDS = 70
+
+const paceOf = (a: Camera, b: Camera, ms: number): Pace => ({
+  x: (b.x - a.x) / ms,
+  y: (b.y - a.y) / ms,
+  k: Math.log(b.k / a.k) / ms,
+})
+
+/** A flight that begins as fast as the camera was going, and not at its own pace: it turns, and never jerks. */
+function turning(path: Path, takes: number, had: Pace): (t: number) => Camera {
+  const own = paceOf(path.at(0), path.at(0.001), 0.001 * takes)
+  const [x, y, k] = [had.x - own.x, had.y - own.y, had.k - own.k]
+  return (t) => {
+    const c = path.at(t)
+    if (t >= 1) return c
+    const ms = t * takes
+    return { ...c, x: c.x + carried(x, ms), y: c.y + carried(y, ms), k: c.k * Math.exp(carried(k, ms)) }
+  }
+}
+
+/** Where on the stage the pointer is, as the model feels it: it follows a little behind, and comes and goes softly. */
+interface Touch extends Point {
+  there: number
+}
+
+/** Where the camera is, and how it is told to the page and the drawing: every look goes through here. */
+function useLook(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bounds>) {
   const at = useRef<Camera>({ x: 0, y: 0, k: 0.3 })
   const lean = useRef<Point>({ x: 0, y: 0 })
-  const frame = useRef(0)
+  const touch = useRef<Touch>({ x: 0, y: 0, there: 0 })
+  const pace = useRef<Pace & { at: number }>({ ...STILL, at: 0 })
   const place = useWords(stage)
   // The view another section left, while it is on its way to being this one's; and the last one drawn.
   const leaving = useRef<View | null>(null)
@@ -77,13 +115,25 @@ function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bound
       const c = { ...to, lean: lean.current }
       const own = bounds.current.view
       const view = leaving.current && t < 1 ? viewBetween(leaving.current, own, ease(t)) : own
+      const now = performance.now()
+      const since = now - pace.current.at
+      if (since > 2) pace.current = { ...(since < STANDS ? paceOf(at.current, c, since) : STILL), at: now }
       at.current = c
+      handAt(onMap(c, view, touch.current, TOP), touch.current.there)
       drawn.current = view
       place(c, view)
       bounds.current.seen(c, view)
     },
     [place, bounds],
   )
+  const had = useCallback((now: number): Pace => (now - pace.current.at < STANDS ? pace.current : STILL), [])
+  return { at, lean, touch, leaving, drawn, draw, had }
+}
+
+/** The flight itself: one at a time, each from wherever the last one had got to. */
+function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bounds>) {
+  const { at, lean, touch, leaving, drawn, draw, had } = useLook(stage, bounds)
+  const frame = useRef(0)
   const halt = useCallback(() => {
     cancelAnimationFrame(frame.current)
     frame.current = 0
@@ -100,16 +150,17 @@ function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bound
       const path = pathOf(at.current, target)
       const began = performance.now()
       const takes = ms ?? timeOf(path)
+      const way = turning(path, takes, had(began))
       const step = () => {
         const t = (performance.now() - began) / takes
-        draw(path.at(t), t)
+        draw(way(t), t)
         if (t >= 1) leaving.current = null
         frame.current = t < 1 ? requestAnimationFrame(step) : 0
       }
       frame.current = requestAnimationFrame(step)
       return undefined
     },
-    [draw, halt, bounds],
+    [draw, halt, had, bounds, at, leaving, drawn],
   )
   const open = useCallback(
     (target: Camera, ms: number) => {
@@ -121,158 +172,118 @@ function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bound
       } else draw({ ...target, k: target.k * AFAR })
       to(target, ms)
     },
-    [bounds, draw, to],
+    [bounds, draw, to, at, leaving, drawn],
   )
   useEffect(() => halt, [halt])
-  return { at, lean, draw, to, open, halt, flying: () => frame.current !== 0 }
+  return { at, lean, touch, draw, to, open, halt, flying: () => frame.current !== 0 }
 }
 
 type Flight = ReturnType<typeof useFlight>
 
-/** How soon the eye is most of the way to where the pointer leans it, in ms. */
-const LEANS = 190
+/** How soon the eye is most of the way to where the pointer leans it, in ms; and the model under a hand, sooner. */
+const LEANS = { eye: 190, hand: 70, comes: 120 }
+/** How far what is under a press gives way, against how far it had risen. */
+const PRESSED = -0.75
 
-/** The eye leans with a pointer that hovers, a little: what is nearer moves more, and the model is seen to be there. */
-function useLean(stage: RefObject<HTMLElement | null>, { at, lean, draw, flying }: Flight) {
-  const drawn = useRef({ draw, flying })
+const towards = (from: Point, to: Point, by: number) => ({
+  x: from.x + (to.x - from.x) * by,
+  y: from.y + (to.y - from.y) * by,
+})
+const near = (a: Point, b: Point, least: number) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < least
+
+/** What a pointer does to the look, until it has come to where the pointer has it. */
+function leaning({ lean, touch }: Flight, again: () => void) {
+  let to: Point = { x: 0, y: 0 }
+  let hand: Touch = { x: 0, y: 0, there: 0 }
+  let frame = 0
+  let last = 0
+  const step = (now: number) => {
+    const dt = Math.min(60, Math.max(1, now - last))
+    last = now
+    const [eye, felt] = [towards(lean.current, to, partOf(dt, LEANS.eye)), touch.current]
+    const next = {
+      ...towards(felt, hand, partOf(dt, LEANS.hand)),
+      there: felt.there + (hand.there - felt.there) * partOf(dt, LEANS.comes),
+    }
+    const there = near(to, eye, 0.004) && near(hand, next, 0.4) && Math.abs(hand.there - next.there) < 0.01
+    lean.current = there ? to : eye
+    touch.current = there ? hand : next
+    again()
+    frame = there ? 0 : requestAnimationFrame(step)
+  }
+  const wake = () => {
+    if (frame !== 0) return
+    last = performance.now()
+    frame = requestAnimationFrame(step)
+  }
+  return {
+    lean: (p: Point) => {
+      to = p
+      wake()
+    },
+    /** Felt here; from nowhere it comes up where the pointer is, and never from where the last one left. */
+    feel: (p: Point, there: number) => {
+      hand = { ...p, there }
+      if (Math.abs(touch.current.there) < 0.05) touch.current = { ...p, there: touch.current.there }
+      wake()
+    },
+    gone: () => {
+      to = { x: 0, y: 0 }
+      hand = { ...hand, there: 0 }
+      wake()
+    },
+    stop: () => {
+      cancelAnimationFrame(frame)
+      touch.current = { x: 0, y: 0, there: 0 }
+      handAt(touch.current, 0)
+    },
+  }
+}
+
+/**
+ * The eye leans with a pointer that hovers over `page`, a little: what is nearer moves more, and the model is seen to be
+ * there. What stands under the pointer rises to it, and gives way under a press (touch.ts).
+ */
+function useLean(page: RefObject<HTMLElement | null>, stage: RefObject<HTMLElement | null>, flight: Flight) {
+  const now = useRef(flight)
   useEffect(() => {
-    drawn.current = { draw, flying }
+    now.current = flight
   })
   useEffect(() => {
-    const el = stage.current
+    const el = page.current
     if (!el || calm()) return undefined
-    let to: Point = { x: 0, y: 0 }
-    let frame = 0
-    let last = 0
-    const step = (now: number) => {
-      const by = 1 - Math.exp(-Math.min(60, now - last) / LEANS)
-      last = now
-      const next = {
-        x: lean.current.x + (to.x - lean.current.x) * by,
-        y: lean.current.y + (to.y - lean.current.y) * by,
-      }
-      const there = Math.abs(to.x - next.x) + Math.abs(to.y - next.y) < 0.004
-      lean.current = there ? to : next
-      // A flight draws every frame itself, and takes the lean with it.
-      if (!drawn.current.flying()) drawn.current.draw(at.current)
-      frame = there ? 0 : requestAnimationFrame(step)
-    }
-    const head = (p: Point) => {
-      to = p
-      if (frame !== 0) return
-      last = performance.now()
-      frame = requestAnimationFrame(step)
+    // A flight draws every frame itself, and takes the lean with it.
+    const leans = leaning(now.current, () => {
+      const { flying, draw, at } = now.current
+      if (!flying()) draw(at.current)
+    })
+    const on = (e: PointerEvent): Point => {
+      const box = stage.current?.getBoundingClientRect()
+      return { x: e.clientX - (box?.left ?? 0), y: e.clientY - (box?.top ?? 0) }
     }
     const move = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' || e.buttons !== 0) return
-      head({ x: (e.clientX / window.innerWidth) * 2 - 1, y: (e.clientY / window.innerHeight) * 2 - 1 })
+      leans.lean({ x: (e.clientX / window.innerWidth) * 2 - 1, y: (e.clientY / window.innerHeight) * 2 - 1 })
+      leans.feel(on(e), 1)
     }
-    const leave = () => head({ x: 0, y: 0 })
+    const press = (e: PointerEvent) => {
+      if (e.button === 0) leans.feel(on(e), PRESSED)
+    }
+    const letGo = (e: PointerEvent) => leans.feel(on(e), e.pointerType === 'mouse' ? 1 : 0)
     el.addEventListener('pointermove', move)
-    el.addEventListener('pointerleave', leave)
+    el.addEventListener('pointerdown', press)
+    el.addEventListener('pointerup', letGo)
+    el.addEventListener('pointercancel', leans.gone)
+    el.addEventListener('pointerleave', leans.gone)
     return () => {
-      cancelAnimationFrame(frame)
+      leans.stop()
       el.removeEventListener('pointermove', move)
-      el.removeEventListener('pointerleave', leave)
+      el.removeEventListener('pointerdown', press)
+      el.removeEventListener('pointerup', letGo)
+      el.removeEventListener('pointercancel', leans.gone)
+      el.removeEventListener('pointerleave', leans.gone)
     }
-  }, [stage, at, lean])
-}
-
-interface Finger extends Point {
-  id: number
-}
-
-const spread = (f: readonly Finger[]) => Math.hypot((f[0]?.x ?? 0) - (f[1]?.x ?? 0), (f[0]?.y ?? 0) - (f[1]?.y ?? 0))
-const centre = (f: readonly Finger[]): Point => ({
-  x: f.reduce((n, p) => n + p.x, 0) / f.length,
-  y: f.reduce((n, p) => n + p.y, 0) / f.length,
-})
-
-/** What on the stage takes its own presses and its own scroll. */
-const OWN = '[data-own]'
-
-interface Hand {
-  move: (change: (c: Camera, b: Bounds) => Camera) => void
-  rest: () => void
-}
-
-/** The wheel over the map: closer or further, around the pointer. */
-function onWheel(stage: HTMLElement, hand: Hand) {
-  return (e: WheelEvent) => {
-    if (e.target instanceof Element && e.target.closest(OWN)) return
-    e.preventDefault()
-    const box = stage.getBoundingClientRect()
-    const by = Math.exp(-Math.max(-160, Math.min(160, e.deltaY)) * (e.ctrlKey ? 0.009 : 0.0021))
-    const at = { x: e.clientX - box.left, y: e.clientY - box.top }
-    hand.move((c, b) => zoomAt(c, b.view, at, by, b.least))
-    hand.rest()
-  }
-}
-
-/** A drag, or two fingers. A press that moved is not a press: the click that ends it is swallowed. */
-function dragging(stage: HTMLElement, hand: Hand) {
-  let fingers: Finger[] = []
-  let moved = 0
-  const down = (e: PointerEvent) => {
-    if (e.button !== 0 || (e.target instanceof Element && e.target.closest(OWN))) return
-    fingers = [...fingers.filter((f) => f.id !== e.pointerId), { id: e.pointerId, x: e.clientX, y: e.clientY }]
-    moved = 0
-  }
-  const move = (e: PointerEvent) => {
-    if (!fingers.some((f) => f.id === e.pointerId)) return
-    const before = fingers
-    fingers = fingers.map((f) => (f.id === e.pointerId ? { id: f.id, x: e.clientX, y: e.clientY } : f))
-    const [a, b] = [centre(before), centre(fingers)]
-    moved += Math.hypot(b.x - a.x, b.y - a.y) + (fingers.length > 1 ? 4 : 0)
-    if (moved < 5) return
-    if (!stage.hasPointerCapture(e.pointerId)) stage.setPointerCapture(e.pointerId)
-    stage.dataset.held = ''
-    const box = stage.getBoundingClientRect()
-    const by = fingers.length > 1 ? spread(fingers) / Math.max(1, spread(before)) : 1
-    const [was, at] = [a, b].map((p) => ({ x: p.x - box.left, y: p.y - box.top })) as [Point, Point] // oxlint-disable-line typescript/no-unsafe-type-assertion
-    hand.move((c, bounds) => {
-      const dragged = carry(c, bounds.view, was, at)
-      return zoomAt(dragged, bounds.view, at, by, bounds.least)
-    })
-  }
-  const up = (e: PointerEvent) => {
-    const wasDown = fingers.some((f) => f.id === e.pointerId)
-    fingers = fingers.filter((f) => f.id !== e.pointerId)
-    if (!wasDown || fingers.length > 0) return
-    delete stage.dataset.held
-    if (moved >= 5) hand.rest()
-  }
-  const click = (e: MouseEvent) => {
-    if (moved < 5) return
-    moved = 0
-    e.preventDefault()
-    e.stopPropagation()
-  }
-  return { down, move, up, click }
-}
-
-/** Listens to the hand on the stage while it is on the page. */
-function useHand(stage: RefObject<HTMLElement | null>, hand: Hand) {
-  useEffect(() => {
-    const el = stage.current
-    if (!el) return undefined
-    const wheel = onWheel(el, hand)
-    const drag = dragging(el, hand)
-    el.addEventListener('wheel', wheel, { passive: false })
-    el.addEventListener('pointerdown', drag.down)
-    el.addEventListener('pointermove', drag.move)
-    el.addEventListener('pointerup', drag.up)
-    el.addEventListener('pointercancel', drag.up)
-    el.addEventListener('click', drag.click, true)
-    return () => {
-      el.removeEventListener('wheel', wheel)
-      el.removeEventListener('pointerdown', drag.down)
-      el.removeEventListener('pointermove', drag.move)
-      el.removeEventListener('pointerup', drag.up)
-      el.removeEventListener('pointercancel', drag.up)
-      el.removeEventListener('click', drag.click, true)
-    }
-  }, [stage, hand])
+  }, [page, stage])
 }
 
 /** A look that no hand moves: it flies where it is told, and leans with the pointer over `page` (Home's table). */
@@ -284,7 +295,7 @@ export function useGaze(
   const known = useRef<Bounds>({ ...bounds, ...NOWHERE })
   const flight = useFlight(stage, known)
   const { at, to, open } = flight
-  useLean(page, flight)
+  useLean(page, stage, flight)
   useLayoutEffect(() => {
     known.current = { ...bounds, ...NOWHERE }
   })
@@ -297,26 +308,42 @@ export function useCamera(stage: RefObject<HTMLElement | null>, bounds: Bounds, 
   const rested = useRef(onRest)
   const flight = useFlight(stage, known)
   const { at, draw, to, open, halt } = flight
-  useLean(stage, flight)
+  useLean(stage, stage, flight)
   useEffect(() => {
     known.current = bounds
     rested.current = onRest
   })
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const settles = useRef<() => void>(() => {})
   const hand = useMemo<Hand>(
     () => ({
-      move: (change) => {
+      look: () => at.current,
+      reach: () => known.current,
+      move: (next) => {
         halt()
-        draw(held(change(at.current, known.current), known.current.box))
+        draw(next)
       },
       rest: () => {
         clearTimeout(timer.current)
-        timer.current = setTimeout(() => rested.current(at.current), REST)
+        // Pulled past the edge it comes back, and that is where it is left.
+        const [c, { box }] = [at.current, known.current]
+        const is = held(c, box)
+        if (isPast(c, box)) to(is, BACK)
+        timer.current = setTimeout(() => rested.current(is), REST)
       },
     }),
-    [at, draw, halt],
+    [at, draw, halt, to],
   )
-  useHand(stage, hand)
+  useHand(stage, hand, settles)
   useEffect(() => () => clearTimeout(timer.current), [])
-  return useMemo(() => ({ to, open, now: () => at.current }), [to, open, at])
+  // Sent somewhere, it stops doing what a hand left it doing.
+  return useMemo(() => {
+    const sent =
+      <A extends unknown[]>(go: (...how: A) => void) =>
+      (...how: A) => {
+        settles.current()
+        go(...how)
+      }
+    return { to: sent(to), open: sent(open), now: () => at.current }
+  }, [to, open, at])
 }

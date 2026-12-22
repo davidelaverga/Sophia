@@ -152,19 +152,35 @@ export function onStage(c: Camera, view: View, at: Point, z = 0): Point {
   return { x: m.x + size * (p.a * x + p.c * y), y: m.y + size * (p.b * x + p.d * y - p.lift * z) }
 }
 
+const LEVEL: readonly [number, number] = [0, 0]
+
 /**
  * Where a place falls for this look, and how what is written there lies: as the ground does at that very place, which
- * through a lens is a little different at each. The four are a matrix's own, for the page.
+ * through a lens is a little different at each. The four are a matrix's own, for the page. `lean` is how much higher it is
+ * for each step to the right and towards the person, where it isn't level (scene/tween.ts).
  */
 export function lieOf(c: Camera, view: View) {
   const p = planeOf(c, view)
   const m = middle(view)
   const [wx, wy] = [(-p.toEye[0] * c.k) / p.far, (-p.toEye[1] * c.k) / p.far]
-  return (x: number, y: number, z = 0): { at: Point; lies: readonly [number, number, number, number] } => {
+  const wz = (-p.toEye[2] * c.k) / p.far
+  return (
+    x: number,
+    y: number,
+    z = 0,
+    [ux, uy]: readonly [number, number] = LEVEL,
+  ): { at: Point; lies: readonly [number, number, number, number] } => {
     const at = onStage(c, view, { x, y }, z)
     const w = awayOf(p, c.k, x - c.x, y - c.y, z)
     const [sx, sy] = [at.x - m.x, at.y - m.y]
-    const lies = [p.a * c.k - sx * wx, p.b * c.k - sy * wx, p.c * c.k - sx * wy, p.d * c.k - sy * wy] as const
+    // What a step up is on the stage, of which a step along what leans has a part.
+    const [zx, zy] = [-sx * wz, -p.lift * c.k - sy * wz]
+    const lies = [
+      p.a * c.k - sx * wx + ux * zx,
+      p.b * c.k - sy * wx + ux * zy,
+      p.c * c.k - sx * wy + uy * zx,
+      p.d * c.k - sy * wy + uy * zy,
+    ] as const
     return { at, lies: [lies[0] / w, lies[1] / w, lies[2] / w, lies[3] / w] }
   }
 }
@@ -298,7 +314,7 @@ export function pathOf(from: Camera, to: Camera): Path {
 }
 
 /** How long a flight takes: longer the further, never long. */
-export const timeOf = ({ length }: Path): number => between(560 + 520 * length, 700, 1700)
+export const timeOf = ({ length }: Path): number => between(420 + 430 * length, 520, 1300)
 
 const away = (box: Box, p: Point) =>
   Math.hypot(Math.max(box.left - p.x, 0, p.x - box.right), Math.max(box.top - p.y, 0, p.y - box.bottom))

@@ -161,8 +161,8 @@
   text-align: left;
   cursor: pointer;
   /* Printed large on its base while the base is far, and at a heading's size once inside. */
-  animation: land-in var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) backwards;
-  animation-delay: calc(480ms + var(--l) * 40ms);
+  animation: land-in var(--vn-motion-duration-map-read) var(--vn-motion-easing-settle) backwards;
+  animation-delay: calc(240ms + var(--l) * 24ms);
   transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
 }
 .land-title {
@@ -298,12 +298,12 @@
 /* The words and the mark on top of a solid; the solid itself is the model's, and rises on the same curve. While all of it
    comes up the first time, they wait for it. */
 .map[data-opening] .land-name {
-  animation-duration: var(--vn-motion-duration-map-arrive);
-  animation-delay: calc(520ms + var(--l) * 68ms);
+  animation-duration: var(--vn-motion-duration-map-settle);
+  animation-delay: calc(200ms + var(--l) * 32ms);
 }
 .map[data-opening] .piece {
-  animation-duration: var(--vn-motion-duration-map-arrive);
-  animation-delay: calc(900ms + var(--l) * 68ms + var(--n) * 24ms);
+  animation-duration: var(--vn-motion-duration-map-settle);
+  animation-delay: calc(330ms + var(--l) * 32ms + var(--n) * 10ms);
 }
 .piece {
   z-index: 1;
@@ -318,8 +318,8 @@
   text-align: left;
   cursor: pointer;
   /* A piece goes to its place as a shape, and says what it is once there. */
-  animation: piece-in var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle)
-    var(--vn-motion-duration-map-settle) backwards;
+  animation: piece-in var(--vn-motion-duration-map-read) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-map-lands) backwards;
   transition: opacity var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
 }
 .piece[data-face='row'] {
@@ -824,6 +824,8 @@
   line-height: 1.2;
   font-weight: var(--vn-font-weight-emphasis);
   letter-spacing: -0.022em;
+  /* Another section's name comes up as its pieces set out. */
+  animation: title-in var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) backwards;
 }
 :root[data-world] .map-as {
   left: var(--ws-side);
@@ -1510,6 +1512,12 @@
 @keyframes land-in {
   from {
     opacity: 0;
+  }
+}
+@keyframes title-in {
+  from {
+    opacity: 0;
+    translate: 0 0.3em;
   }
 }
 @keyframes piece-in {

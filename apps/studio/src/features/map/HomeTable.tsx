@@ -123,7 +123,7 @@ function useRoom(
 }
 
 /** How long the model takes to come up to its place as Home opens. */
-const OPENS = 1100
+const OPENS = 950
 /** How long after another card is looked at the table may still be given another room by it. */
 const FLIES = 1200
 
