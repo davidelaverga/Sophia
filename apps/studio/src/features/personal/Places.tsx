@@ -407,6 +407,9 @@ interface View {
   handed: Handed | null
   hand: (words: string) => void
   taken: () => void
+  /** The projects Work's list shows, in its order; null until it has said so. */
+  listed: readonly string[] | null
+  list: (projectIds: readonly string[]) => void
 }
 
 /** Words said to Sophia from Home wait here for Personal's composer to take them; each handing is its own. */
@@ -605,6 +608,7 @@ function Work({ v }: { v: View }) {
       projects={v.projects.data?.projects}
       invited={<InvitedBand identity={props.identity} onOpen={(id) => props.onOpenProject(id, false)} />}
       archived={archived}
+      onList={v.list}
       read={projectsRead(v)}
       fresh={v.carried.fresh}
       inCallProject={props.call?.projectId ?? null}
@@ -626,7 +630,11 @@ function Work({ v }: { v: View }) {
 function Behind({ v }: { v: View }) {
   const { place, identity, onOpenView } = v.props
   const projects = v.projects.data?.projects
-  const ids = useMemo(() => (projects ?? []).map((p) => p.projectId), [projects])
+  const { listed } = v
+  const shown = useMemo(
+    () => (listed ? listed.flatMap((id) => projects?.find((p) => p.projectId === id) ?? []) : (projects ?? [])),
+    [projects, listed],
+  )
   if (!PlaceStage || place === 'home') return null
   const onMap = (projectId: string, hash: string) => {
     onOpenView(projectId, 'map', {})
@@ -635,7 +643,7 @@ function Behind({ v }: { v: View }) {
   }
   return (
     <Suspense fallback={null}>
-      <PlaceStage {...{ place, identity, onMap }} projects={ids} />
+      <PlaceStage {...{ place, identity, onMap }} projects={shown} />
     </Suspense>
   )
 }
@@ -763,6 +771,7 @@ export function Places(props: PlacesProps) {
   const projects = useProjects(identity)
   useReadAgainOnErasure(identity, lock.locked ? undefined : space.data, projects.data)
   const hand = useHand()
+  const [listed, list] = useState<readonly string[] | null>(null)
   const v: View = {
     props,
     now: useNowDate(),
@@ -777,6 +786,8 @@ export function Places(props: PlacesProps) {
     nav,
     carried: useCarried(place),
     ...hand,
+    listed,
+    list,
   }
   useArrival(place)
   usePlaceKeys(props, layers, nav)

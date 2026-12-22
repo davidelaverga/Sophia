@@ -93,31 +93,44 @@ Under the map flag, Home stands on the project's model. **Each thing that needs 
 
 > 2026-12-21 · Luis: "seguimos con básicamente 2 apps distintas, no hay coherencia visual con las demás secciones"
 
-Under the map flag there is one room, one model and one light of Sophia's in the whole signed-in app. **Every section is another point of view on the same place**, and going from one to the next is a move in it, not a new page.
+Under the map flag there is one room, one model and one light of Sophia's in the whole signed-in app. Home and the Studio are points of view on it. **A project's other sections, and a person's projects, are the canvas itself, which sets itself out again** for what each is asked.
 
-| Section | From where the model is seen, and what stands on it |
-|---|---|
-| Home | from low, long and wide, under what needs you |
-| Map | from over it, whole; nearer, what a goal or a report is made of |
-| Goals | from its left and from higher, beside the list and as high as the window: it stays there as the list goes by. Only the goals, not the reports outside them |
-| Tasks | from its right, only the goals and their work |
-| Knowledge | from its left, only the reports |
-| Updates | from its right, as high as the window |
-| Projects | the model of the project one points at, beside the list |
-| Studio | from the front, under her light |
-| Personal | the room with no model: nothing of a project is there |
+> 2026-12-22 · Luis: "todo debe vivir en un Canvas. No hacer páginas aparte", "algo dinámico que el canvas se reorganice, algo clean. Recuerda show more say less"
+
+| Section | How the same pieces are set out | What it says by itself |
+|---|---|---|
+| Map | each goal with its work and what came of it | where everything is |
+| Goals | each goal's work in a stack, its reports in a pile beside it | how tall it stands is how far it is; the row in front is what asks for you |
+| Tasks | the work of every goal on plates: Up next, Active, For you, Complete, Closed | what waits on you is in front and is read whole; what is done is a stack out of the way |
+| Knowledge | the reports on a stair of months | the last month in front, how thick each report is |
+| Updates | what changed on a tray, in front | the rest of the project, small, behind it |
+| Projects | each project a plate, with its whole model on it, small | which has work under way, which waits on you, how much there is |
+| Studio | the model under her light | |
+| Personal | the room with no model: nothing of a project is there | |
+
+**Nothing is swapped for something else.** A piece is one thing everywhere: from one section to the next each task and report leaves where it is, goes up and over, and comes down where the next one has it, one after another within 1.3 s. What a section has no use for goes down through the table, and what it adds comes up. Pressing a project brings its goals from its plate to the whole table. With reduced motion they are at once where they go.
+
+**A section is read from where it is.** In Tasks and Updates opening a piece puts it beside the canvas, which steps back whole; in Goals and Knowledge one goes in. Words in the field stand up what they find, in any order.
+
+**The list is one press away.** "As a list" turns a section into the page it had, and "As a map" back. A task's own page is reached from any section with "Open in Tasks". Without WebGL each section is its page.
+
+- `src/features/map/arrange.ts` is the orders, `shelf.ts` the projects on their plates; both are pure, and `arrange.test.ts` holds them to it: nothing stands on something else, no piece is lost or twice, what waits on the person is nearest, all of it fits a desk, and a phone begins at its top with the first plate whole across.
+- `ProjectMap` stays mounted from one section to the next: a section is an order (`app/map.ts`), a camera and which words are said.
+- Updates joins what this device saw change with the project's own digest (`use-digest.ts`); what of it is no piece is counted, and is in the list, where "Mark as seen" stays.
+- With more than twelve projects, or on a phone, Projects is its list beside the model of the one pointed at.
+- A project's plate reads that project's board and snapshot: two reads for each, kept for a minute.
 
 **The room has no colour of its own.** Its walls, its floor and the model's shaded sides are near white, a little warmer in the evening. Violet is Sophia and what is under way, warm is what waits on the person, and nothing else has a colour (Luis, 2026-12-21: "Le metiste demasiado morado"). Before, the air, the floor and every shadow were lilac, so violet said nothing.
 
 **Every section begins the same**: her light and the section's name, in the same corner and at the same size. What it holds is in the model's own material: slabs with a front, filled along it by how far a goal is, warm where it waits on the person, violet where someone is at work, sunk where nobody has taken it; a report is some sheets thick. A slab's front is its state, never a decoration.
 
-**A part of the page and its piece are the same thing.** Pointing at a row, a tile or a report lights its goal's name and its piece; pointing at the piece does the same, and a press on it opens the map there.
+**A part of a page and its piece are the same thing.** Where a section is a list, pointing at a row, a tile or a report lights its goal's name and its piece; pointing at the piece does the same, and a press on it opens the map there.
 
 **Leaving Home, each card lies down on its piece** (260 ms), and then the room turns. Coming back, they stand up from there.
 
 **The words follow the hour.** The room goes darker in the evening, so what is written straight on it does too (`--room-evening`, `map-tokens.css`). Measured on Goals in four kinds of words: 5.38:1 or more at 11:00 and 6.26:1 or more at 22:00, where before some were at 3.1:1.
 
-**On a phone** the model has a strip of its own under the section's name, and what the section holds goes on under it at the full width.
+**On a phone** a section is one plate under another, seen almost from above, so each is as wide as the window. As a list, the model has a strip of its own under the section's name.
 
 - One canvas for the whole app (`src/features/map/world/`), mounted once behind everything; a section only says what stands on the table, from where it is seen and where her light is.
 - The root is marked (`data-world`) while the room is drawn, and every rule of `section-stage.css` answers to that mark. Without WebGL, or once the system took the drawing back three times, each section has the ground it had.
@@ -136,7 +149,7 @@ Under the map flag there is one room, one model and one light of Sophia's in the
 
 - The pilot's design direction leaves out "any spatial zoom or pan" (`docs/missions/2026-12-16-violet-pilot/02_DESIGN_DIRECTION.md`). This is that. **It needs Davide's yes** before it is more than a prototype.
 - Home's own part of that file (§5.1) asks for one leading card and four beside it, a plain list, whose each thing is, and nothing that moves only to look busy. All of it holds. What changes is that the cards are no longer the same surface, they stand loose, and a decision is answered on Home.
-- That file also keeps the pilot to Home and the room. One room for every section reaches all of them. **It needs Davide's yes too.**
+- That file also keeps the pilot to Home and the room. One canvas for every section reaches all of them, and Projects. **It needs Davide's yes too.**
 - Personal's talk had no bubbles, on purpose. Over a lit floor its words need a ground: each is a slab now, still from one edge, as a transcript.
 - The bars say "Projects" where they said "Work", which was the same place under two names, and Home's bar has Home in it like the others.
 - `src/next/home/arrange.ts`, its test and `use-arrange.ts`, which slid cards along columns, are gone from this branch: `scatter.ts`, `float.ts` and `use-float.ts` do that work.
@@ -153,8 +166,8 @@ Approved by Luis, 2026-12-21: "Find, or ask Sophia", "Ask Sophia about …", "2 
 
 Approved by Luis, 2026-12-21, of coming back: "5 changes since you were here", "A change since you were here", "Skip", "Show me again", "New report", "New version", "New task", "New goal".
 
-In use elsewhere in the product, and now here: "Nothing matches “…”", "Reading tasks…". On Home every word is one that was already in use. New, to be approved: "Clear" (the name a screen reader gives the field's ×) and "Asking Sophia…". Of the one room: "Projects" in place of "Work", "Map" as the map's title and "Home" in Home's bar.
+In use elsewhere in the product, and now here: "Nothing matches “…”", "Reading tasks…". On Home every word is one that was already in use. New, to be approved: "Clear" (the name a screen reader gives the field's ×) and "Asking Sophia…". Of the one room: "Projects" in place of "Work", "Map" as the map's title and "Home" in Home's bar. Of the one canvas: "All" (the way back out), "1 for you" on a goal, "2 more in the list", "Open in the list" and "Review it in the list" in Tasks, "Decided" on what changed, and "Under way" and "Earlier" among Knowledge's months.
 
 ## Not checked
 
-A screen reader, a phone in the hand (Home, Goals, Tasks, Knowledge and Projects were looked at in a 390 px window), a slow graphics card, frames per second in a window one is looking at, a real API, reduced motion by eye (the rule is in the sheet, the camera, the words and the canvas), Playwright.
+A screen reader, a phone in the hand (every section was looked at in a 390 px window), a slow graphics card, frames per second in a window one is looking at, a real API (Projects makes two reads for each project), reduced motion by eye (the rule is in the sheet, the camera, the words and the canvas), Playwright.

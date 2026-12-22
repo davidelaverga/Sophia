@@ -3,8 +3,8 @@
 // steps forward on the model, and a press on the model opens the map there. Seen only: each section says all of it in its
 // own words, and the way to the map is in the bar. SectionStage.tsx has a project's sections, PlaceStage.tsx the two places.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { fit, type Camera, type View } from './camera.ts'
-import type { Chart } from './map-layout.ts'
+import { fit, type Camera, type Pose, type View } from './camera.ts'
+import type { Chart, Land } from './map-layout.ts'
 import { Goals, Name, useHover, type Over } from './table-name.tsx'
 import { stemOf, underPoint, type Under } from './table.ts'
 import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
@@ -31,37 +31,43 @@ interface Size {
   from: number
 }
 
-function viewOf(section: Section, { from, ...stage }: Size): View {
-  const tall = Math.max(window.innerHeight, window.innerWidth * 0.6)
-  const pose = POSES[section]
-  if (section === 'studio') {
-    // Under her light and the words beneath it, over the dock.
-    const clear = { left: 40, right: 40, top: stage.h * 0.75, bottom: 72 }
-    return { ...stage, tall, pose, clear }
-  }
+/** Where a person's projects are the canvas: under the head, all across. */
+const SPREAD = { side: 44, top: 76, bottom: 52 }
+
+type Clear = View['clear']
+
+/** Beside a list, or, on a phone, under it. */
+const besideOf = (beside: number, stage: { w: number; h: number }, phone: boolean, over: number): Clear => ({
+  left: phone ? 16 : stage.w * beside,
+  right: ROOM.side,
+  top: stage.h * (phone ? 0.5 : over),
+  bottom: 60,
+})
+
+function clearOf(section: Section, { from, ...stage }: Size): Clear {
+  // Under her light and the words beneath it, over the dock.
+  if (section === 'studio') return { left: 40, right: 40, top: stage.h * 0.75, bottom: 72 }
   const phone = stage.w <= PHONE
   const beside = BESIDE[section]
   // On a phone Goals has the strip the other sections have; the two places, the whole width under their list.
-  if (beside !== undefined && !(phone && section === 'goals')) {
-    const clear = {
-      left: phone ? 16 : stage.w * beside,
-      right: ROOM.side,
-      top: stage.h * (phone ? 0.5 : section === 'goals' ? 0.16 : 0.24),
-      bottom: 60,
-    }
-    return { ...stage, tall, pose, clear }
-  }
-  const clear = {
-    left: phone ? 16 : stage.w * ROOM.from,
-    right: phone ? 16 : ROOM.side,
-    top: phone ? from : ROOM.top,
-    bottom: ROOM.bottom,
-  }
-  return { ...stage, tall, pose, clear }
+  if (beside !== undefined && !(phone && section === 'goals'))
+    return besideOf(beside, stage, phone, section === 'goals' ? 0.16 : 0.24)
+  const { top, bottom, side } = ROOM
+  if (phone) return { left: 16, right: 16, top: from, bottom }
+  return { left: stage.w * ROOM.from, right: side, top, bottom }
+}
+
+function viewOf(section: Section, size: Size, own?: Pose): View {
+  const { w, h } = size
+  const tall = Math.max(window.innerHeight, window.innerWidth * 0.6)
+  if (!own) return { w, h, tall, pose: POSES[section], clear: clearOf(section, size) }
+  const bar = document.querySelector('.places-bar')?.clientHeight ?? 0
+  const { side, top, bottom } = SPREAD
+  return { w, h, tall, pose: own, clear: { left: side, right: side, top: bar + top, bottom } }
 }
 
 /** The head's size, followed as it changes. */
-function useStageView(stage: RefObject<HTMLElement | null>, section: Section): View | null {
+function useStageView(stage: RefObject<HTMLElement | null>, section: Section, own?: Pose): View | null {
   const [size, setSize] = useState<Size | null>(null)
   useLayoutEffect(() => {
     const el = stage.current
@@ -76,7 +82,7 @@ function useStageView(stage: RefObject<HTMLElement | null>, section: Section): V
     sizes.observe(el)
     return () => sizes.disconnect()
   }, [stage])
-  return useMemo(() => size && viewOf(section, size), [section, size])
+  return useMemo(() => size && viewOf(section, size, own), [section, size, own])
 }
 
 const NONE: ReadonlySet<string> = new Set()
@@ -86,15 +92,25 @@ const NO_VIEW: View = { w: 1, h: 1, clear: { left: 0, top: 0, right: 0, bottom: 
 const TURNS = 1150
 
 /** The eye goes to this section's side of the table, from wherever the last one left it. */
-function useStageLook(stage: RefObject<HTMLElement | null>, chart: Chart, view: View | null, section: Section) {
+function useStageLook(
+  stage: RefObject<HTMLElement | null>,
+  chart: Chart,
+  view: View | null,
+  { section, told }: Pick<RoomStageProps, 'section' | 'told'>,
+) {
   const page = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
     page.current = document.body
   }, [])
   const sight = useRef<Sight>({ scene: null, last: null })
+  const tell = useRef(told)
+  useLayoutEffect(() => {
+    tell.current = told
+  })
   const seen = useCallback((c: Camera, v: View) => {
     sight.current.last = { c, view: v }
     sight.current.scene?.look(c, v)
+    tell.current?.(c, v)
   }, [])
   const before = useCallback(() => lookBefore(stage.current), [stage])
   const gaze = useGaze(stage, page, { view: view ?? NO_VIEW, seen, before })
@@ -102,11 +118,13 @@ function useStageLook(stage: RefObject<HTMLElement | null>, chart: Chart, view: 
     () =>
       view &&
       fit(chart.lands.length > 0 ? chart.lands.map((l) => l.box) : [chart.box], view, {
-        most: section === 'studio' ? 0.34 : 0.46,
+        most: chart.look?.most ?? (section === 'studio' ? 0.34 : 0.46),
       }),
     [chart, view, section],
   )
   const last = useRef<{ section: Section; since: number } | null>(null)
+  // Told what it shows by the person, it goes there; made larger or smaller by the page, it is there.
+  const moves = chart.look !== undefined
   useEffect(() => {
     if (!aim) return
     const now = performance.now()
@@ -114,8 +132,8 @@ function useStageLook(stage: RefObject<HTMLElement | null>, chart: Chart, view: 
     last.current = was?.section === section ? was : { section, since: now }
     if (was?.section !== section) gaze.open(aim, TURNS)
     // The page took another shape while the eye was on its way: it goes on to there.
-    else gaze.to(aim, now - was.since < TURNS ? undefined : 0)
-  }, [gaze, aim, section])
+    else gaze.to(aim, moves || now - was.since < TURNS ? undefined : 0)
+  }, [gaze, aim, section, moves])
   return sight
 }
 
@@ -163,14 +181,18 @@ function useStands(section: Section, chart: Chart, on: Under | null, under: Unde
 export interface RoomStageProps {
   section: Section
   chart: Chart
-  /** Told of a press on the model: the map's address there. */
-  open: (hash: string) => void
+  /** Told of a press on the model: the map's address there, and what was pressed. */
+  open: (hash: string, land: Land) => void
+  /** Told of every look, for what of the page is written on the model. */
+  told?: ((c: Camera, view: View) => void) | undefined
+  /** Told what the pointer is over. */
+  over?: ((land: Land | null) => void) | undefined
 }
 
-export function RoomStage({ section, chart, open }: RoomStageProps) {
+export function RoomStage({ section, chart, open, told, over }: RoomStageProps) {
   const stage = useRef<HTMLDivElement>(null)
-  const view = useStageView(stage, section)
-  const sight = useStageLook(stage, chart, view, section)
+  const view = useStageView(stage, section, chart.look?.pose)
+  const sight = useStageLook(stage, chart, view, { section, told })
   const drawn = useRef<Now | null>(null)
   const find = (px: { x: number; y: number }): Over | null => {
     const [look, box] = [sight.current.last, stage.current?.getBoundingClientRect()]
@@ -178,19 +200,31 @@ export function RoomStage({ section, chart, open }: RoomStageProps) {
     const on = underPoint(look.c, look.view, { x: px.x - box.left, y: px.y - box.top }, chart, drawn.current)
     return on && { ...on, stem: stemOf(look.c, look.view, on, drawn.current) }
   }
-  const under = useHover(stage, find, (u) => open(placeOf(u)))
+  const under = useHover(stage, find, (u) => open(placeOf(u), u.land))
+  const land = under?.land ?? null
+  useEffect(() => over?.(land), [over, land])
   const on = usePointed(chart)
   const now = useStands(section, chart, on, under)
   useEffect(() => {
     drawn.current = now
   })
-  const lit = (under ?? on)?.land.island.id ?? null
   return (
     <div ref={stage} className="ws-stage" data-on={under !== null || undefined}>
       <ModelView sight={sight} chart={chart} now={now} over={STILL} onFlat={nothing} goes={GOES} of={section} />
-      {section !== 'studio' && <Goals chart={chart} lit={lit} right={POSES[section].turn > 0} />}
-      {under && <Name key={under.spot?.piece.key ?? under.land.island.id} {...under} />}
+      <Names {...{ section, chart, under }} lit={(under ?? on)?.land.island.id ?? null} />
     </div>
+  )
+}
+
+/** What the model says of itself: its goals' names, and that of what is under the pointer; a plate's is printed on it. */
+function Names(props: { section: Section; chart: Chart; under: Over | null; lit: string | null }) {
+  const { section, chart, under, lit } = props
+  const named = section !== 'studio' && !chart.look
+  return (
+    <>
+      {named && <Goals chart={chart} lit={lit} right={POSES[section].turn > 0} />}
+      {under && under.land.form !== 'plate' && <Name key={under.spot?.piece.key ?? under.land.island.id} {...under} />}
+    </>
   )
 }
 

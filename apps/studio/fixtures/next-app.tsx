@@ -21,6 +21,7 @@
 //   reread-fail the first needs re-read (10 s or more after opening) is refused (503) after 1.2 s; later ones answer after 1.2 s
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
+import { othersListed } from './next-map-many.ts'
 import { flagsOf, answerFor } from './next-home-data.ts'
 import type { HomeFlags } from './next-home-data.ts'
 import { arriving, startTour } from './next-tour.ts'
@@ -415,7 +416,7 @@ async function namedAsTheCards(answer: Response): Promise<Response> {
   const projects = listed.map((p: unknown) =>
     typeof p === 'object' && p !== null && Reflect.get(p, 'projectId') === PROJECT ? { ...p, title: PROJECT_NAME } : p,
   )
-  return json({ ...body, projects }, answer.status)
+  return json({ ...body, projects: fx.has('map=many') ? [...projects, ...othersListed()] : projects }, answer.status)
 }
 
 /** The research at work, then Approval and Build (it reads the query), then the Studio loop; null for anything else. */

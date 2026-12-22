@@ -5,8 +5,9 @@ import type { Camera, View } from '../camera.ts'
 import { middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
 import type { Lit, Region } from './light.ts'
 import { painter, type Frame, type Painter } from './painter.ts'
-import { AT, KINDS, TOP, type Palette, type Solid } from './solids.ts'
-import { headFor, moving, settle, still, valueAt, type Going } from './tween.ts'
+import { TOP } from '../map-layout.ts'
+import { AT, KINDS, type Palette, type Solid } from './solids.ts'
+import { headFor, moving, sendTo, settle, still, valueAt, type Going } from './tween.ts'
 
 /** A thread over the model, from a record to the sheet that rests on it. */
 export interface Arc {
@@ -43,8 +44,8 @@ export interface Shown {
   named: boolean
 }
 
-/** `move` is the page's own --vn-motion-duration-map-settle: a solid and the words on it go together. */
-const TIMES = { move: 420, travel: 1000, dusk: 900, arc: 900, rise: 900, sink: 700, each: 34 }
+/** A solid that changes, or goes elsewhere, takes the time the words on it take (tween.ts). */
+const TIMES = { travel: 1000, dusk: 900, arc: 900, rise: 900, sink: 700, each: 34 }
 const PX = 2
 
 /** From how far her light gives half of what it does: at work, over what she reads; and from the page, over the room. */
@@ -68,8 +69,9 @@ const flatOf = ({ kind, on, to }: Solid) =>
   kind === KINDS.base || !on
     ? to.map((n, i) => (i === AT.z ? -UNDER : n))
     : to.map((n, i) => (i === AT.tall ? 0 : i === AT.grown ? 0.9 : n))
-/** And where it goes when it isn't there any more: down, with all that stands with it. */
-const sunkOf = (v: readonly number[]) => v.map((n, i) => (i === AT.z ? n - UNDER * 2.6 : n))
+/** And where it goes when it isn't there any more: down, with all that stands with it, until none of it shows. */
+const sunkOf = (v: readonly number[]) =>
+  v.map((n, i) => (i === AT.z ? Math.min(n - UNDER * 2.6, -UNDER - (v[AT.tall] ?? 0)) : n))
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -161,11 +163,14 @@ function litBy(solids: readonly Solid[], of: (s: Solid) => readonly number[]): O
     const grown = at(v, AT.grown)
     return [at(v, AT.x), at(v, AT.y), (at(v, AT.w) / 2) * grown - less, (at(v, AT.h) / 2) * grown - less]
   }
-  const bases = solids.filter((s) => s.kind === KINDS.base)
+  const topAt = (s: Solid) => at(of(s), AT.z) + at(of(s), AT.tall)
+  // Where one goes down under another the light falls on the higher, which is read last.
+  const bases = solids.filter((s) => s.kind === KINDS.base).toSorted((a, b) => topAt(a) - topAt(b))
   const cuts = solids.filter((s) => s.on && s.outline)
   const standing = solids.filter((s) => s.on && !s.outline && at(of(s), AT.tall) > 0.4)
-  const tops = standing.map((s) => at(of(s), AT.z) + at(of(s), AT.tall))
+  const tops = standing.map(topAt)
   const boxes = bases.map((s) => box(s.to))
+  const floorUnder = (s: Solid) => (s.on ? at(of(s.on), AT.z) + at(of(s.on), AT.tall) : TOP)
   const [left, up] = [
     Math.min(...boxes.map((b) => at(b, 0) - at(b, 2))),
     Math.min(...boxes.map((b) => at(b, 1) - at(b, 3))),
@@ -175,15 +180,15 @@ function litBy(solids: readonly Solid[], of: (s: Solid) => readonly number[]): O
   return {
     region: [left - 8, up - 8, right - left + 16, down - up + 16],
     floors: [
-      ...bases.flatMap((s) => [...box(of(s)), at(of(s), AT.z) + at(of(s), AT.tall), 0, s.round, 0]),
-      ...cuts.flatMap((s) => [...box(of(s)), TOP - cutOf(of(s)), 0, s.round, 0]),
+      ...bases.flatMap((s) => [...box(of(s)), topAt(s), 0, s.round, 0]),
+      ...cuts.flatMap((s) => [...box(of(s)), floorUnder(s) - cutOf(of(s)), 0, s.round, 0]),
     ],
     pieces: standing.flatMap((s, i) => {
       const v = of(s)
       const gives = at(v, AT.glow) * (1 - at(v, AT.dim) * 0.8) * (s.kind === KINDS.sheets ? 0.5 : 1)
       return [...box(v), tops[i] ?? 0, at(v, AT.z), s.round, s.warm ? -gives : gives]
     }),
-    high: Math.max(TOP, ...tops) + 1,
+    high: Math.max(TOP, ...bases.map(topAt), ...tops) + 1,
   }
 }
 
@@ -252,6 +257,9 @@ function goings() {
     set: (id: string, g: Going) => all.set(id, g),
     head: (id: string, to: readonly number[], now: number, ms: number) =>
       all.set(id, headFor(all.get(id) ?? still(to), to, now, ms)),
+    /** To where it stands now: a piece flies there, a base goes along the table. */
+    send: (id: string, to: readonly number[], now: number, flies: boolean) =>
+      all.set(id, sendTo(all.get(id) ?? still(to), to, now, AT, flies)),
     keep: (ids: ReadonlySet<string>) => {
       for (const id of all.keys()) if (!ids.has(id)) all.delete(id)
     },
@@ -260,24 +268,17 @@ function goings() {
 
 type Goings = ReturnType<typeof goings>
 
-/** Whether the goals themselves have other places than they had: then it all goes at the pace of the eye. */
-const rearranged = (solids: readonly Solid[], on: Goings, now: number) =>
-  solids.some((s) => {
-    const v = on.value(s.id, now)
-    return s.kind === KINDS.base && v.length > 0 && (v[AT.x] !== s.to[AT.x] || v[AT.y] !== s.to[AT.y])
-  })
-
 /** Heads every solid for what it should be; the ones not seen before come up, in their order when the room is empty. */
 function build(solids: readonly Solid[], on: Goings, now: number, opening: boolean) {
   const quick = calm()
-  const ms = quick ? 0 : rearranged(solids, on, now) ? TIMES.travel : TIMES.move
   for (const s of solids) {
     if (!on.has(s.id)) {
       const wait = opening ? 260 + s.order * TIMES.each : 0
       on.set(s.id, quick ? still(s.to) : { from: flatOf(s), to: s.to, began: now + wait, ms: TIMES.rise })
       continue
     }
-    on.head(s.id, s.to, now, ms)
+    if (quick) on.set(s.id, still(s.to))
+    else on.send(s.id, s.to, now, s.kind !== KINDS.base)
   }
 }
 

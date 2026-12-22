@@ -44,8 +44,10 @@ interface Stop extends Point {
 
 /** What an arrow can reach: inside a goal its pieces, from afar the goals. */
 const stopsOf = (chart: Chart, at: At): Stop[] =>
-  at.land
-    ? at.land.spots.map((s) => ({ x: s.x, y: s.y, id: s.piece.key, to: element('data-key', s.piece.key) }))
+  at.land || chart.lands.some((l) => l.reads)
+    ? (at.land && !at.land.reads ? [at.land] : chart.lands.filter((l) => l.reads || l === at.land))
+        .flatMap((l) => l.spots)
+        .map((s) => ({ x: s.x, y: s.y, id: s.piece.key, to: element('data-key', s.piece.key) }))
     : chart.lands.map((l) => ({ x: l.x, y: l.y, id: l.island.id, to: element('data-island', l.island.id) }))
 
 function nextStop(on: HTMLElement, chart: Chart, at: At, way: Way): Stop | null {

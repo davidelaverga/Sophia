@@ -6,3 +6,9 @@
 const env = (import.meta as { env?: Partial<ImportMetaEnv> }).env
 
 export const MAP = env?.VITE_SOPHIA_MAP === '1'
+
+/** The sections of a project that are orders of its one canvas (features/map/arrange.ts). */
+const ORDERS = ['map', 'goals', 'work', 'knowledge', 'updates'] as const
+export type Order = (typeof ORDERS)[number]
+
+export const isOrder = (view: string): view is Order => (ORDERS as readonly string[]).includes(view)

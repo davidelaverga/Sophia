@@ -2,7 +2,7 @@
 // what the records say and nothing else. Work that is done is a block; work not started is only its outline on the base;
 // what is under way is low, with Sophia's violet or its own light at its foot; what waits on this person is lit warm; a
 // report is a stack of sheets, thicker the more sources it cites. Pure: heights and colours, no drawing.
-import { PLOT, SHEET, type Chart, type Land, type Spot } from '../map-layout.ts'
+import { floorOf, OFF, PLOT, SHEET, TOP, type Chart, type Land, type Spot } from '../map-layout.ts'
 import type { Piece, Standing } from '../map-model.ts'
 
 /** A colour as the drawing takes it: 0…1 for each of red, green and blue. */
@@ -25,11 +25,6 @@ export interface Palette {
 /** The air over the room, the air at its far end, its floor, and what the window gives. */
 export const ROOM = ['high', 'low', 'floor', 'sunlit'] as const
 export type Room = Readonly<Record<(typeof ROOM)[number], Colour>>
-
-/** Over the ground, so the base casts its shadow on it. */
-const OFF = 16
-const BASE = 30
-export const TOP = OFF + BASE
 
 const TASK_TALL: Readonly<Record<Standing, number>> = {
   done: 26,
@@ -83,8 +78,10 @@ function fullOf(piece: Piece, now: Now): number {
 const isLow = (key: string, now: Now) => now.found === null && now.low.has(key)
 
 /** How tall a piece stands. A report being made grows by a sheet for every page she has opened for it. */
-export const tallOf = (piece: Piece, now: Now): number =>
-  fullOf(piece, now) * (now.tall ?? 1) * (blank(piece.key, now) ? BLANK : isLow(piece.key, now) ? 0 : 1)
+export const tallOf = ({ piece, tall, size = 1 }: Pick<Spot, 'piece' | 'tall' | 'size'>, now: Now): number =>
+  (tall ?? fullOf(piece, now) * size) *
+  (now.tall ?? 1) *
+  (blank(piece.key, now) ? BLANK : isLow(piece.key, now) ? 0 : 1)
 
 const TASK_STUFF: Readonly<Record<Standing, Stuff>> = {
   done: 'built',
@@ -144,8 +141,13 @@ export function raisedBy(key: string, now: Now): number {
   )
 }
 
+/** From how high a piece stands: its base's floor, or what it is piled on, which is as low as that when all is blank. */
+const footOf = ({ piece, foot = TOP }: Pick<Spot, 'piece' | 'foot'>, now: Now): number =>
+  blank(piece.key, now) && foot > TOP ? TOP + (foot - TOP) * BLANK : foot
+
 /** The height of a piece's top over the ground: where its words lie. */
-export const topOf = (piece: Piece, now: Now): number => TOP + tallOf(piece, now) + raisedBy(piece.key, now)
+export const topOf = (spot: Pick<Spot, 'piece' | 'foot' | 'tall' | 'size'>, now: Now): number =>
+  footOf(spot, now) + tallOf(spot, now) + raisedBy(spot.piece.key, now)
 
 /** How far a piece steps back: 0 not at all, 1 into the base. */
 function dimOf(key: string, land: Land, now: Now): number {
@@ -183,16 +185,16 @@ function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Pale
   const { top, side } = palette.stuffs[blank(piece.key, now) ? 'base' : stuff]
   const warm = stuff === 'yours'
   const sheets = piece.kind !== 'task'
-  const tall = tallOf(piece, now)
+  const tall = tallOf(spot, now)
   return {
     id: idOf(piece),
     kind: sheets ? KINDS.sheets : KINDS.block,
-    round: sheets ? 8 : 13,
+    round: (sheets ? 8 : 13) * (spot.size ?? 1),
     bevel: sheets ? 1 : 2.4,
     on: base,
     order,
     to: [
-      TOP + raisedBy(piece.key, now),
+      footOf(spot, now) + raisedBy(piece.key, now),
       tall,
       // What is into the base leaves no place cut in it either.
       isLow(piece.key, now) ? 0.9 : 1,
@@ -206,9 +208,22 @@ function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Pale
       w,
       h,
     ],
-    outline: fullOf(piece, now) === 0,
+    outline: spot.tall === undefined && fullOf(piece, now) === 0,
     warm,
   }
+}
+
+/** How much of a goal is done, along the front edge of its base; what isn't a goal has no such edge. */
+const EDGELESS: ReadonlySet<Land['form']> = new Set(['zone', 'step', 'plate'])
+function edgeOf({ form, island }: Land, holds: boolean): number {
+  if (EDGELESS.has(form)) return -1
+  return holds && island.total > 0 ? island.done / island.total : 0
+}
+
+/** How far a base steps back: behind what is looked for, or beside the goal the person is in. */
+function backOf(id: string, holds: boolean, { found, land }: Now): number {
+  if (found) return holds ? 0 : 0.8
+  return land !== null && land !== id ? 0.45 : 0
 }
 
 function baseSolid(land: Land, order: number, now: Now, palette: Palette): Solid {
@@ -217,24 +232,23 @@ function baseSolid(land: Land, order: number, now: Now, palette: Palette): Solid
   // While something is looked for, only the goals that hold some of it are lit.
   const { found } = now
   const holds = !found || found.has(island.id) || land.spots.some((s) => found.has(s.piece.key))
-  const aside = found ? !holds : now.land !== null && now.land !== island.id
+  const size = land.size ?? 1
   return {
     id: `base:${island.id}`,
     kind: KINDS.base,
-    round: 30,
+    round: 30 * size,
     bevel: 3.4,
     on: null,
     order,
-    // A base's light is how much of its goal is done, along its front edge.
     to: [
-      OFF,
-      BASE,
+      OFF * size,
+      floorOf(land) - OFF * size,
       1,
-      aside ? (found ? 0.8 : 0.45) : 0,
+      backOf(island.id, holds, now),
       ...top,
       ...side,
       ...palette.sophia,
-      island.total > 0 && holds ? island.done / island.total : 0,
+      edgeOf(land, holds),
       land.x,
       land.y,
       box.right - box.left,

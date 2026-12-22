@@ -1,7 +1,9 @@
 // Over the map, all in one place: the way back out, step by step; what waits on this person, one press at a time; and,
 // while the tasks aren't on the map, that they are on their way or could not be read.
+import type { Order } from '../../app/map.ts'
 import { Icon } from '@sophia/ui'
 import { changesWords } from './map-changes.ts'
+import type { Land } from './map-layout.ts'
 import { yoursOn, type Island, type TaskPiece } from './map-model.ts'
 import type { Changes } from './use-changes.ts'
 import type { At } from './use-chart.ts'
@@ -14,6 +16,7 @@ export interface TasksRead {
 }
 
 interface TopProps {
+  order: Order
   at: At
   islands: readonly Island[]
   press: (to: Where) => void
@@ -21,28 +24,63 @@ interface TopProps {
   whole: (() => void) | null
   tasks: TasksRead
   changes: Changes
+  /** What Updates has: how many pieces changed, and how much more that is no piece. */
+  news: { count: number; more: number }
+  onList: () => void
 }
 
-/** As the bar has it. */
-const NAME = 'Map'
+/** As the bar has them. */
+export const NAMES: Readonly<Record<Order, string>> = {
+  map: 'Map',
+  goals: 'Goals',
+  work: 'Tasks',
+  knowledge: 'Knowledge',
+  updates: 'Updates',
+}
 
-export function MapTop({ at, islands, press, whole, tasks, changes }: TopProps) {
-  const yours = yoursOn(islands)
-  const { land, spot } = at
+/**
+ * The goal or the group the person is in, to come out of. A piece of a group that is read from afar is looked at where it
+ * is, and there is nothing to come out of; a report is gone to, and its month is.
+ */
+const inOf = ({ land, spot }: At, order: Order) =>
+  land && (land.enters || !land.form || (spot && order === 'knowledge')) ? land : null
+
+export function MapTop({ order, at, islands, press, whole, tasks, changes, news, onList }: TopProps) {
+  const land = inOf(at, order)
   useLampOf('.map-lamp')
   return (
     <div className="map-top" data-own>
       <span className="map-lamp" />
-      {/* Its name where every section's is; further in, the path is there. */}
-      {!land && !whole && (
-        <p className="map-title" aria-hidden>
-          {NAME}
-        </p>
-      )}
+      <Path {...{ order, land, whole, press }} open={at.spot !== null} />
+      {/* The other sections have what waits on them in front of them already, or are about something else. */}
+      {order === 'map' && <Yours yours={yoursOn(islands)} at={at.spot?.piece.key ?? null} press={press} />}
+      <TasksSaid {...tasks} />
+      {order === 'map' && !land && !whole && <Changed {...changes} />}
+      {order === 'updates' && news.count === 0 && <News more={news.more} onList={onList} />}
+    </div>
+  )
+}
+
+interface PathProps extends Pick<TopProps, 'order' | 'whole' | 'press'> {
+  land: Land | null
+  /** Whether a piece is open beside the map. */
+  open: boolean
+}
+
+/** The section's name where every section's is; further in, the way back out. */
+function Path({ order, land, whole, press, open }: PathProps) {
+  if (!land && !whole)
+    return (
+      <h2 key={order} className="map-title">
+        {NAMES[order]}
+      </h2>
+    )
+  return (
+    <>
       {whole && (
         <div className="map-path">
           <button type="button" onClick={whole}>
-            See the whole map
+            {order === 'map' ? 'See the whole map' : 'All'}
           </button>
         </div>
       )}
@@ -55,17 +93,24 @@ export function MapTop({ at, islands, press, whole, tasks, changes }: TopProps) 
           <button
             type="button"
             // What is open beside the map says its own name: the path is only the way out of it.
-            aria-current={spot ? undefined : 'location'}
+            aria-current={open ? undefined : 'location'}
             onClick={() => press({ at: 'island', id: land.island.id })}
           >
             {land.island.title}
           </button>
         </nav>
       )}
-      <Yours yours={yours} at={spot?.piece.key ?? null} press={press} />
-      <TasksSaid {...tasks} />
-      {!land && !whole && <Changed {...changes} />}
-    </div>
+    </>
+  )
+}
+
+/** With no piece to bring forward: that there is nothing, or that the list has what there is. */
+function News({ more, onList }: { more: number; onList: () => void }) {
+  if (more === 0) return <p className="map-tasks">Nothing new since you last looked.</p>
+  return (
+    <button type="button" className="map-since" onClick={onList}>
+      {`${String(more)} more in the list`}
+    </button>
   )
 }
 

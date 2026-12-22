@@ -23,7 +23,9 @@ export interface Changes {
   drawn: Chart
   /** What her light is going to, or is over. */
   now: { change: Change; shown: boolean } | null
-  /** How many had changed when they came back, and which of them is being told. */
+  /** What had changed when they came back; none until that is known. */
+  list: readonly Change[]
+  /** How many that is, and which of them is being told. */
   back: { count: number; at: number | null }
   again: () => void
   end: () => void
@@ -37,6 +39,8 @@ interface Asked {
   tasks: 'here' | 'reading' | 'failed'
   /** All of the map is in sight, and nothing else goes on. */
   free: boolean
+  /** The section shows what changed: elsewhere it is kept for when one that does is open. */
+  shows: boolean
 }
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -73,12 +77,15 @@ const saidNow = (t: Telling): Changes['now'] => {
   return t.stage === 'telling' && change ? { change, shown: t.shown } : null
 }
 
+const NO_CHANGES: readonly Change[] = []
+const listOf = (t: Telling) => (t.stage === 'opening' ? NO_CHANGES : t.back)
+
 const saidBack = (t: Telling): Changes['back'] => {
-  const back = t.stage === 'opening' ? [] : t.back
+  const back = listOf(t)
   return { count: back.length, at: t.stage === 'telling' && t.list === back ? t.at : null }
 }
 
-export function useChanges({ chart, account, projectId, tasks, free }: Asked): Changes {
+export function useChanges({ chart, account, projectId, tasks, free, shows }: Asked): Changes {
   const [before] = useState(() => recall(account, projectId))
   const [telling, setTelling] = useState<Telling>({ stage: 'opening' })
   const open = free && !calm()
@@ -95,14 +102,14 @@ export function useChanges({ chart, account, projectId, tasks, free }: Asked): C
   if (telling.stage === 'telling' && !open) setTelling(ended)
 
   useEffect(() => {
-    if (telling.stage !== 'opening' || tasks !== 'here') return undefined
+    if (telling.stage !== 'opening' || tasks !== 'here' || !shows) return undefined
     const list = before ? changesOf(before, chart) : []
     const to = stoodOf(chart)
     const start = () =>
       setTelling(open && list.length > 0 ? began(list, to, list) : { stage: 'over', seen: to, back: list })
     const timer = setTimeout(start, open && list.length > 0 ? TIMES.opens : 0)
     return () => clearTimeout(timer)
-  }, [telling, tasks, open, before, chart])
+  }, [telling, tasks, open, before, chart, shows])
   useEffect(() => {
     if (telling.stage === 'over') remember(account, projectId, telling.seen)
   }, [telling, account, projectId])
@@ -117,7 +124,7 @@ export function useChanges({ chart, account, projectId, tasks, free }: Asked): C
     [],
   )
   const end = useCallback(() => setTelling(ended), [])
-  return { drawn, now: saidNow(telling), back: saidBack(telling), again, end }
+  return { drawn, now: saidNow(telling), list: listOf(telling), back: saidBack(telling), again, end }
 }
 
 /** One change after another, each for as long as it takes to read. */

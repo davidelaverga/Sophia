@@ -3,6 +3,7 @@
 // grid, so a new one joins at the end and moves none. Bases stand on a lattice that grows by the row or the column that
 // keeps it nearest to the window's shape. The same project always draws the same model, for everyone in it. Pure; one
 // unit is a pixel at zoom 1.
+import type { Pose } from './camera.ts'
 import type { Island, Piece } from './map-model.ts'
 
 export interface Point {
@@ -46,12 +47,26 @@ const WIDE = RESULTS + across(SHEET) + PAD
 /** The street between two bases. */
 const STREET = 92
 
+/** How high over the ground a base's own floor is: OFF it, so it casts its shadow, and as thick as it is. */
+export const OFF = 16
+export const BASE = 30
+export const TOP = OFF + BASE
+
 export interface Spot {
   piece: Piece
   x: number
   y: number
   w: number
   h: number
+  /** From how high it begins, where that isn't its base's floor; and how tall it stands, where that isn't its own. */
+  foot?: number
+  tall?: number
+  /** One of a pile, or too small to be read: its words are not there. */
+  piled?: true
+  /** What is said of it here, in place of where it stands. */
+  says?: string
+  /** How large all of it is, where it stands small behind something else. */
+  size?: number
 }
 
 export interface Land {
@@ -60,19 +75,45 @@ export interface Land {
   x: number
   y: number
   /** Where its name begins, and what it is for: the corners of their text. */
-  name: Point
+  name: Point & { w?: number }
   aim: Point & { w: number }
   /** Its pieces, each at its place on the map. */
   spots: readonly Spot[]
   /** Pieces that found no place: they are in the list, and the base says how many. */
   beyond: number
   box: Box
+  /** What it is, where it isn't a goal as the map has it (arrange.ts). */
+  form?: 'tower' | 'zone' | 'step' | 'far' | 'plate'
+  /** Whose it is, among a person's projects (shelf.ts). */
+  of?: string
+  /** Whether a press on it goes in. */
+  enters?: boolean
+  /** Whether what stands on it is read from where all of it is seen. */
+  reads?: true
+  /** How much taller than a goal's its base is, and how large all of it is drawn. */
+  lift?: number
+  size?: number
 }
 
 export interface Chart {
   lands: readonly Land[]
   box: Box
+  /** From where all of it is looked at, and how near, when that isn't from the map's own corner. */
+  look?: Look | undefined
 }
+
+export interface Look {
+  pose: Pose
+  most: number
+  least: number
+  /** The same from near: a piece that is open is looked at as the rest are. */
+  holds?: true
+}
+
+/** The height of a base's floor over the ground. */
+export const floorOf = ({ lift = 0, size = 1 }: Pick<Land, 'lift' | 'size'>) => TOP * size + lift
+
+export const boxOf = ({ box }: Pick<Land, 'box'>) => ({ w: box.right - box.left, h: box.bottom - box.top })
 
 const reach = (points: readonly { x: number; y: number; w: number; h: number }[]): Box => ({
   left: Math.min(...points.map((p) => p.x - p.w / 2)),
@@ -109,7 +150,7 @@ const tall = (tasks: number, results: number, sheets: Grid) =>
 /** What a base keeps clear under it: itself with one more of each, so one that joins seldom moves its neighbours. */
 const kept = (island: Island) => tall(island.tasks.length + 1, island.results.length + 1, sheetsOf(island))
 
-function landOf(island: Island, { x, y }: Point): Land {
+export function landOf(island: Island, { x, y }: Point): Land {
   const sheets = sheetsOf(island)
   const work = seat(island.tasks, TASK, { x: x + PAD, y: y + HEAD })
   const made = seat(island.results, sheets, { x: x + (island.goal ? RESULTS : PAD), y: y + HEAD })
@@ -196,13 +237,17 @@ export const union = (boxes: readonly Box[]): Box => ({
 export const boxAround = reach
 
 const MAKING = 'making:'
+/** A task named by the decision it waits on (use-where.ts). */
+const DECIDES = 'decision:'
 
 /** The piece an address names. A report that was still being made then is found by the task it came from. */
 export function spotAt(chart: Chart, key: string): Spot | null {
   const spots = chart.lands.flatMap((l) => l.spots)
   const task = key.startsWith(MAKING) ? key.slice(MAKING.length) : null
   const made = (p: Piece) => task !== null && p.kind === 'report' && p.taskId === task
-  return spots.find((s) => s.piece.key === key) ?? spots.find((s) => made(s.piece)) ?? null
+  const decision = key.startsWith(DECIDES) ? key.slice(DECIDES.length) : null
+  const waits = (p: Piece) => decision !== null && p.kind === 'task' && p.decisionId === decision
+  return spots.find((s) => s.piece.key === key) ?? spots.find((s) => made(s.piece) || waits(s.piece)) ?? null
 }
 
 /** The table with nothing on it. */

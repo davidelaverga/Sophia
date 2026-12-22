@@ -2,8 +2,8 @@
 // table is looked at, and what of it is under the pointer. Pure.
 import type { NeedAt } from '../../api/needs.ts'
 import { fit, onMap, onStage, planeOf, type Camera, type View } from './camera.ts'
-import type { Box, Chart, Land, Point, Spot } from './map-layout.ts'
-import { TOP, topOf, type Now } from './scene/solids.ts'
+import { floorOf, type Box, type Chart, type Land, type Point, type Spot } from './map-layout.ts'
+import { topOf, type Now } from './scene/solids.ts'
 import { POSES } from './world/poses.ts'
 
 /** A card on Home, by what it names. */
@@ -61,8 +61,8 @@ export interface Stem {
 
 export function stemOf(c: Camera, view: View, { land, spot }: Under, now: Now): Stem {
   const at = spot
-    ? onStage(c, view, spot, topOf(spot.piece, now))
-    : onStage(c, view, { x: land.x, y: land.box.top }, TOP)
+    ? onStage(c, view, spot, topOf(spot, now))
+    : onStage(c, view, { x: land.x, y: land.box.top }, floorOf(land))
   const top = view.clear.top - AIR.over + 10
   return { x: at.x, top, height: Math.max(0, at.y - top) }
 }
@@ -82,10 +82,10 @@ export function underPoint(c: Camera, view: View, px: Point, { lands }: Chart, n
   const near = ({ x, y }: Point) => x * ex + y * ey
   const found = lands
     .flatMap((land) => land.spots.map((spot) => ({ land, spot })))
-    .filter(({ spot }) => inside(boxOf(spot), onMap(c, view, px, topOf(spot.piece, now))))
+    .filter(({ spot }) => inside(boxOf(spot), onMap(c, view, px, topOf(spot, now))))
     .toSorted((a, b) => near(b.spot) - near(a.spot))[0]
   if (found) return found
-  const land = lands.find((l) => inside(l.box, onMap(c, view, px, TOP)))
+  const land = lands.find((l) => inside(l.box, onMap(c, view, px, floorOf(l))))
   return land ? { land, spot: null } : null
 }
 
@@ -100,7 +100,7 @@ export interface Lying {
 /** How the top of a piece lies for this look: a card comes up from it, and goes back to it. */
 export function lyingOf(c: Camera, view: View, spot: Spot, now: Now): Lying {
   const { left, top, right, bottom } = boxOf(spot)
-  const z = topOf(spot.piece, now)
+  const z = topOf(spot, now)
   const corner = onStage(c, view, { x: left, y: top }, z)
   const along = onStage(c, view, { x: right, y: top }, z)
   const down = onStage(c, view, { x: left, y: bottom }, z)

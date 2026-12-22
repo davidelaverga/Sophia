@@ -217,7 +217,7 @@ vec3 progress(vec3 col, vec3 n, float h) {
   float soft = fwidth(h) * 0.8;
   float slot = smoothstep(0.32 - soft, 0.32 + soft, h) * (1.0 - smoothstep(0.64 - soft, 0.64 + soft, h));
   float front = step(0.95, n.y);
-  slot *= front * step(0.0, u) * step(u, 1.0);
+  slot *= front * step(0.0, u) * step(u, 1.0) * smoothstep(-1.0, 0.0, v_seam.a);
   float lit = v_seam.a > 0.0 ? 1.0 - smoothstep(v_seam.a - fwidth(u), v_seam.a, u) : 0.0;
   vec3 light = lin(v_seam.rgb);
   float deep = 0.42 + 0.3 * smoothstep(0.64, 0.34, h);

@@ -4,7 +4,7 @@
 // project for home or the personal space: the shell stays mounted out of sight (`background`), takes no keys,
 // and reports the call upward (`onCall`) so the places' bar shows it with Leave one tap away.
 import { taskPeople } from '../artifacts/task-view.ts'
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import type { Membership, Snapshot } from '@sophia/contracts'
 import { Icon, SwapLabel, Tip } from '@sophia/ui'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -27,6 +27,7 @@ import { ArchivedLine } from './Archive.tsx'
 import { canInvite, useProjectMembership, type SheetContext } from '../access/useAccess.ts'
 import { WorkPassageDestination } from '../conversations/WorkPassageDestination.tsx'
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
+import { isOrder, type Order } from '../../app/map.ts'
 import type { SectionStageProps } from '../map/SectionStage.tsx'
 import { DocumentViewerProvider } from '../artifacts/DocumentViewer.tsx'
 import { InPlaceLinks } from './InPlaceLinks.tsx'
@@ -925,6 +926,43 @@ function PilotLoop({ projectId, identity, membership, background, routed, explor
   )
 }
 
+/** Where a view is drawn: on the project's one canvas, as an order of it, or on its own page. */
+interface Canvas {
+  /** The order of the canvas on screen; null where the view has its page. */
+  order: Order | null
+  /** Turns to its page; Tasks to its own, for a task gone to from anywhere; from its page, back to the canvas. */
+  toPage: () => void
+  tasksAsPage: () => void
+  toCanvas: (() => void) | null
+  onFlat: () => void
+}
+
+const NO_PAGES: ReadonlySet<View> = new Set()
+
+/** The sections of the project's canvas (docs/plans/project-map.md), each as this person last had it: drawn, or as its page. */
+function useCanvas(view: View): Canvas {
+  const [pages, setPages] = useState(NO_PAGES)
+  const [flat, setFlat] = useState(false)
+  const onFlat = useCallback(() => setFlat(true), [])
+  const order = ProjectMap && isOrder(view) ? view : null
+  const paged = order !== null && (pages.has(view) || (flat && order !== 'map'))
+  return {
+    order: paged ? null : order,
+    toPage: () => setPages(new Set([...pages, view])),
+    tasksAsPage: () => setPages(new Set([...pages, 'work'])),
+    toCanvas: paged && !flat ? () => setPages(new Set([...pages].filter((v) => v !== view))) : null,
+    onFlat,
+  }
+}
+
+/** From a section's page back to the canvas, from where the canvas turns to it. */
+const AsMap = ({ turn }: { turn: (() => void) | null }) =>
+  turn && (
+    <button type="button" className="ws-as pill" onClick={turn}>
+      As a map
+    </button>
+  )
+
 /**
  * Studio is the room itself; every other view is a page, with the room one click away in the mini dock.
  * The lobby shows on every view: someone waiting at the door should never depend on which page you read.
@@ -951,7 +989,8 @@ function ProjectBody(props: BodyProps) {
       </WithViewer>
     </ProjectGoProvider>
   )
-  const lobby = <Around {...props} />
+  const canvas = useCanvas(view)
+  const lobby = <Around {...props} drawn={canvas.order !== null} />
   if (view === 'studio') {
     return withViewer(
       <>
@@ -984,11 +1023,11 @@ function ProjectBody(props: BodyProps) {
   return withViewer(
     <>
       {lobby}
-      <main className={pageClass(view, legacyWork, props.plans)} data-content>
+      <main className={pageClass(view, legacyWork, props.plans, canvas)} data-content>
         {/* A view that fails to draw says so in its place, its pulse too; the shell and the call stay (view-boundary.md). */}
         <ViewFailed view={view}>
-          {resources ?? <PageBody {...props} />}
-          {legacyWork && pulse}
+          {resources ?? <PageBody {...props} canvas={canvas} />}
+          {legacyWork && !canvas.order && pulse}
         </ViewFailed>
       </main>
       {pageDock(props.floating, resources)}
@@ -1121,11 +1160,11 @@ function useWorkPassageEntry({
 }
 
 /** Tasks beside its pulse; with a plan, Tasks takes the page's width and its pulse goes under. */
-function pageClass(view: View, work: boolean, plans: BodyProps['plans']): string {
+function pageClass(view: View, work: boolean, plans: BodyProps['plans'], { order }: Canvas): string {
   // Conversations fill the window under the bar, in panes that scroll on their own (docs/plans/conversations-panes.md).
   if (view === 'conversations' && CONVERSATIONS) return 'page panes'
-  // The Map fills it whole, the bar over it (docs/plans/project-map.md).
-  if (view === 'map') return 'page mapped'
+  // The canvas fills it whole, the bar over it (docs/plans/project-map.md).
+  if (order) return 'page mapped'
   if (!work) return 'page'
   return Object.keys(plans ?? {}).length > 0 ? 'page planned' : 'page split'
 }
@@ -1134,11 +1173,23 @@ function pageClass(view: View, work: boolean, plans: BodyProps['plans']): string
  * A page other than the room: Goals and Work list the goals (Tasks with each goal's plan), Knowledge its reports; the
  * views still to come say so.
  */
-function PageBody(props: BodyProps) {
+function PageBody({ canvas, ...props }: BodyProps & { canvas: Canvas }) {
+  // One canvas from section to section: it stays, and its pieces take each one's order.
+  if (canvas.order) return <OnCanvas {...props} {...canvas} order={canvas.order} />
+  return (
+    <>
+      <PageOf {...props} />
+      <AsMap turn={canvas.toCanvas} />
+    </>
+  )
+}
+
+function PageOf(props: BodyProps) {
   const { view, projectId, identity, membership, snapshot, onShow } = props
   if (view === 'knowledge') return <Knowledge {...{ projectId, identity, membership, snapshot }} />
   if (view === 'goals' || view === 'work') return <Goals {...props} />
-  if (view === 'map') return <MapOfProject {...props} />
+  // Its own flag's page, and never without its canvas.
+  if (view === 'map') return null
   if (view === 'conversations' && CONVERSATIONS) {
     return <ConversationsView {...{ projectId, identity, membership }} cursor={snapshot?.cursor} />
   }
@@ -1155,7 +1206,7 @@ const Pending = ({ view, onShow }: { view: PendingViewName | 'studio'; onShow: B
   view === 'studio' ? null : <PendingView view={view} onShow={onShow} />
 
 /** What is there on every view: the door, for whoever waits at it, and the room behind the view while it is in sight. */
-const Around = (props: BodyProps) => (
+const Around = (props: BodyProps & { drawn: boolean }) => (
   <>
     <ProjectDoor {...props} />
     {!props.background && <Behind {...props} />}
@@ -1163,7 +1214,7 @@ const Around = (props: BodyProps) => (
 )
 
 /** What stands behind every other view: the same model, from that view's side of it. A press on it opens the map there. */
-function Behind({ view, projectId, identity, room, snapshot, board, onShow }: BodyProps) {
+function Behind({ drawn, view, projectId, identity, room, snapshot, board, onShow }: BodyProps & { drawn: boolean }) {
   if (!SectionStage) return null
   const onMap = (hash: string) => {
     onShow('map')
@@ -1172,20 +1223,22 @@ function Behind({ view, projectId, identity, room, snapshot, board, onShow }: Bo
   }
   return (
     <Suspense fallback={null}>
-      <SectionStage {...{ view, projectId, identity, snapshot, board, onMap }} inCall={callOn(room, false)} />
+      <SectionStage {...{ drawn, view, projectId, identity, snapshot, board, onMap }} inCall={callOn(room, false)} />
     </Suspense>
   )
 }
 
-/** The Map (docs/plans/project-map.md): a prototype behind its own flag, and its own chunk. */
-function MapOfProject(props: BodyProps) {
+/** The project's canvas (docs/plans/project-map.md), in this section's order: a prototype behind its flag, and its own chunk. */
+function OnCanvas(props: BodyProps & Canvas & { order: Order }) {
   if (!ProjectMap) return null
-  const { projectId, identity, snapshot, membership, board } = props
+  const { order, toPage, tasksAsPage, onFlat, projectId, identity, snapshot, membership, board } = props
   return (
     <Suspense fallback={null}>
       <ProjectMap
-        {...{ projectId, identity, snapshot }}
+        {...{ order, projectId, identity, snapshot, onFlat }}
         key={projectId}
+        onList={order === 'map' ? undefined : toPage}
+        onTask={tasksAsPage}
         board={board}
         boardReading={props.boardReading === true}
         boardFailed={props.boardFailed === true}

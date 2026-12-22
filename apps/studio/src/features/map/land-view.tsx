@@ -2,9 +2,9 @@
 // lying on the solids that scene/ draws. From afar a piece is its shape and its mark, and says its name under the pointer;
 // from near it can be read. Every one is a press, in the order a person reads them: the goal, its work, what came of it.
 import type { CSSProperties } from 'react'
-import type { Land, Spot } from './map-layout.ts'
+import { floorOf, SHEET, type Land, type Spot } from './map-layout.ts'
 import { doneOf, islandNote, type Piece, type Standing } from './map-model.ts'
-import { TOP, topOf, type Now } from './scene/solids.ts'
+import { topOf, type Now } from './scene/solids.ts'
 import { lying } from './words.ts'
 
 const STANDING_WORDS: Readonly<Record<Standing, string>> = {
@@ -22,14 +22,21 @@ const KIND_WORDS: Readonly<Record<Piece['kind'], string>> = { task: 'Task', repo
 export const pieceName = (piece: Piece): string =>
   `${KIND_WORDS[piece.kind]}: ${piece.title}. ${piece.kind === 'report' ? piece.note : STANDING_WORDS[piece.standing]}`
 
-function PieceFace({ piece }: { piece: Piece }) {
-  if (piece.kind === 'task') {
+/** What is said under its name in this section: what changed, or, where it is asked of them, the question itself. */
+const underOf = ({ piece, says, h }: Spot) =>
+  says ?? (piece.kind === 'task' && h > 80 && piece.asks ? piece.asks : piece.note)
+
+const lies = ({ piece, w, h }: Spot) => piece.kind === 'task' || w > h
+
+function PieceFace({ spot }: { spot: Spot }) {
+  const { piece } = spot
+  if (lies(spot)) {
     return (
       <>
         <span className="piece-mark" data-standing={piece.standing} />
         <span className="piece-words">
           <span className="piece-title">{piece.title}</span>
-          <span className="piece-note">{piece.note}</span>
+          <span className="piece-note">{underOf(spot)}</span>
         </span>
       </>
     )
@@ -46,7 +53,7 @@ function PieceFace({ piece }: { piece: Piece }) {
           <i />
         </span>
       ) : (
-        <span className="piece-note">{piece.note}</span>
+        <span className="piece-note">{underOf(spot)}</span>
       )}
     </>
   )
@@ -69,9 +76,17 @@ function PieceMark({ spot, order, near, now, onOpen, onPoint }: PieceProps) {
     <button
       type="button"
       className="piece"
-      {...lying(spot, topOf(piece, now), 'middle')}
-      style={{ ['--n' as string]: order }}
+      {...lying(spot, topOf(spot, now), 'middle')}
+      style={{
+        width: spot.w,
+        height: spot.h,
+        ['--n' as string]: order,
+        ['--z' as string]: lies(spot) ? 1 : spot.w / SHEET.w,
+      }}
       data-kind={piece.kind}
+      data-face={lies(spot) ? 'row' : 'sheet'}
+      data-piled={spot.piled}
+      data-called={(lies(spot) && spot.h > 80) || undefined}
       data-standing={piece.standing}
       data-key={piece.key}
       data-chosen={chosen || undefined}
@@ -87,14 +102,16 @@ function PieceMark({ spot, order, near, now, onOpen, onPoint }: PieceProps) {
       onPointerEnter={() => onPoint(spot)}
       onPointerLeave={() => onPoint(null)}
     >
-      <PieceFace piece={piece} />
+      <PieceFace spot={spot} />
     </button>
   )
 }
 
 /** The goal's name, printed on its base: large from afar, where it is the way in, and its heading once inside. */
-function Name({ land, on, onEnter }: { land: Land; on: boolean; onEnter: () => void }) {
+function Name(props: { land: Land; on: boolean; onEnter: () => void }) {
+  const { land, on, onEnter } = props
   const { island } = land
+  if (land.form) return <Named {...props} />
   const note = islandNote(island)
   // From afar what came of it is there to be seen beside its work, so the base says how far it is.
   const far = island.total > 0 ? doneOf(island) : note
@@ -105,7 +122,7 @@ function Name({ land, on, onEnter }: { land: Land; on: boolean; onEnter: () => v
       <button
         type="button"
         className="land-name"
-        {...lying(land.name, TOP, 'name')}
+        {...lying(land.name, floorOf(land), 'name')}
         data-island={island.id}
         aria-label={said}
         tabIndex={on ? -1 : 0}
@@ -114,17 +131,59 @@ function Name({ land, on, onEnter }: { land: Land; on: boolean; onEnter: () => v
       >
         <span className="land-title">{island.title}</span>
       </button>
-      <span className="land-note" {...lying(land.aim, TOP)} aria-hidden>
+      <span className="land-note" {...lying(land.aim, floorOf(land))} aria-hidden>
         {far}
         {yours > 0 && <b>{`${String(yours)} for you`}</b>}
       </span>
-      <div className="land-heart" {...lying(land.aim, TOP)} data-heart={island.id} tabIndex={-1} aria-hidden={!on}>
+      <div
+        className="land-heart"
+        {...lying(land.aim, floorOf(land))}
+        data-heart={island.id}
+        tabIndex={-1}
+        aria-hidden={!on}
+      >
         <h2 className="sr-only">{island.title}</h2>
         {island.outcome && <p>{island.outcome}</p>}
         <Progress done={island.done} total={island.total} />
         {land.beyond > 0 && <span className="land-beyond">{`${String(land.beyond)} more in the list`}</span>}
       </div>
     </>
+  )
+}
+
+/** How many stand in a group; for a goal that is stacked, how far it is and what of it waits on this person. */
+function Count({ land: { island, form, spots, beyond } }: { land: Land }) {
+  if (form !== 'tower') return <span className="land-count">{spots.length + beyond}</span>
+  const yours = island.tasks.filter((t) => t.standing === 'yours').length
+  return (
+    <span className="land-count">
+      {island.total > 0 ? doneOf(island) : islandNote(island)}
+      {yours > 0 && <b>{`${String(yours)} for you`}</b>}
+    </span>
+  )
+}
+
+/** The name of what isn't a goal laid out: a stack one goes into, a group of pieces, a month. */
+function Named({ land, on, onEnter }: { land: Land; on: boolean; onEnter: () => void }) {
+  const { island, form, name, beyond } = land
+  const place = { ...lying(name, floorOf(land)), style: { width: name.w } }
+  const words = (
+    <>
+      <span className="land-title">{island.title}</span>
+      {form !== 'far' && <Count land={land} />}
+    </>
+  )
+  if (!land.enters)
+    return (
+      <h2 className="land-name" {...place} aria-hidden={form === 'far'}>
+        {words}
+        {beyond > 0 && <span className="land-beyond">{`${String(beyond)} more in the list`}</span>}
+      </h2>
+    )
+  return (
+    <button type="button" className="land-name" {...place} data-island={island.id} aria-expanded={on} onClick={onEnter}>
+      {words}
+    </button>
   )
 }
 
@@ -164,14 +223,22 @@ export function LandView({ land, order, on, aside, now, onEnter, onOpen, onPoint
       data-on={on || undefined}
       data-aside={aside || undefined}
       data-named={isNamed(land, now) || undefined}
+      data-form={land.form}
+      data-enters={land.enters}
       style={{ ['--l' as string]: order }}
     >
-      <div className="land-base" {...lying(land, TOP, 'middle')} style={sizeOf(land)} aria-hidden onClick={onEnter} />
+      <div
+        className="land-base"
+        {...lying(land, floorOf(land), 'middle')}
+        style={sizeOf(land)}
+        aria-hidden
+        onClick={land.form && !land.enters ? undefined : onEnter}
+      />
       <Name land={land} on={on} onEnter={onEnter} />
       <ul className="land-pieces" aria-label={land.island.title}>
         {land.spots.map((spot, i) => (
           <li key={spot.piece.key}>
-            <PieceMark spot={spot} order={i} near={on} {...{ now, onOpen, onPoint }} />
+            <PieceMark spot={spot} order={i} near={on || land.reads === true} {...{ now, onOpen, onPoint }} />
           </li>
         ))}
       </ul>

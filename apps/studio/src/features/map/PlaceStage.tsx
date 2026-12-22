@@ -1,17 +1,30 @@
-// The two places outside a project in the one room (docs/plans/project-map.md, room-stage.tsx). Among a person's projects the
-// model is the one they point at in the list, the first until then, and pressing it opens that project's map there. In their
-// own space nothing of a team's stands: only the room, and her light.
-import { useEffect, useState } from 'react'
+// The two places outside a project in the one room (docs/plans/project-map.md, room-stage.tsx). A person's projects are the
+// canvas there too: each a plate with its model on it (shelf.ts), and the list's own rows are printed in front of them, so
+// what a row says and does is said and done there. Its order is the list's, and what the list finds is what stands there.
+// Where there is no room for that, on a phone or with very many, the list stands beside the model of the one it points at.
+// In a person's own space nothing of a team's stands: only the room, and her light.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useQueries } from '@tanstack/react-query'
+import { getSnapshot } from '../../api/client.ts'
+import { readBoard } from '../../api/work.ts'
+import { tokenSubject } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
-import { BARE, DEEP } from './map-layout.ts'
+import { snapshotKey } from '../studio/useProjectFeed.ts'
+import { boardKey, projectBoard } from '../work/planning/project-board.ts'
+import type { Camera, View } from './camera.ts'
+import { BARE, DEEP, floorOf, type Chart, type Land } from './map-layout.ts'
+import { islandsOf } from './map-model.ts'
 import { Lamp, RoomStage } from './room-stage.tsx'
+import { MOST, shelfOf } from './shelf.ts'
+import { useMedia } from '../../app/useMedia.ts'
 import { useProjectModel } from './use-project.ts'
+import { lying, wordsOn, type Words } from './words.ts'
 
 export interface PlaceStageProps {
   place: 'personal' | 'work'
   identity: Identity
   /** The projects in the list, in its order. */
-  projects: readonly string[]
+  projects: readonly { projectId: string; title: string }[]
   /** Opens a project's map, at a place of it when one is named. */
   onMap: (projectId: string, hash: string) => void
 }
@@ -40,9 +53,9 @@ function usePointedProject(): string | null {
   return on
 }
 
-function Projects({ identity, projects, onMap }: PlaceStageProps) {
+function Beside({ identity, projects, onMap }: PlaceStageProps) {
   const pointed = usePointedProject()
-  const projectId = pointed !== null && projects.includes(pointed) ? pointed : projects[0]
+  const projectId = projects.find((p) => p.projectId === pointed)?.projectId ?? projects[0]?.projectId
   const chart = useProjectModel(projectId, identity, DEEP)
   return (
     <RoomStage
@@ -53,15 +66,106 @@ function Projects({ identity, projects, onMap }: PlaceStageProps) {
   )
 }
 
+/** As fresh as they were when the person came: each is read from where its own screen reads it, and that one follows it. */
+const FRESH = 60_000
+
+/** Every project's goals, by its place in the list; none for one that isn't read yet. */
+function useShelf(projects: PlaceStageProps['projects'], { name, token }: Identity): Chart {
+  const goals = useQueries({
+    queries: projects.map(({ projectId: id }) => ({
+      queryKey: boardKey(id, name),
+      queryFn: ({ signal }: { signal: AbortSignal }) => readBoard(token, id, projectBoard(id), signal),
+      staleTime: FRESH,
+    })),
+    combine: listed,
+  })
+  const snapshots = useQueries({
+    queries: projects.map(({ projectId: id }) => ({
+      queryKey: snapshotKey(id, name),
+      queryFn: ({ signal }: { signal: AbortSignal }) => getSnapshot(token, id, signal),
+      staleTime: FRESH,
+    })),
+    combine: listed,
+  })
+  return useMemo(
+    () =>
+      shelfOf(
+        projects.map(({ projectId, title }, i) => {
+          const [snapshot, board] = [snapshots[i]?.data, goals[i]]
+          const islands =
+            snapshot && board?.data ? islandsOf(snapshot, board.data.goals, tokenSubject(token), board.at) : []
+          return { id: projectId, title, islands }
+        }),
+      ),
+    [projects, snapshots, goals, token],
+  )
+}
+const listed = <T,>(all: readonly { data: T | undefined; dataUpdatedAt: number }[]) =>
+  all.map(({ data, dataUpdatedAt: at }) => ({ data, at }))
+
+/** The list's rows, printed on their plates: each goes with its plate, and lies as it does. */
+function useRows({ lands }: Chart) {
+  const words = useRef<Words | null>(null)
+  useLayoutEffect(() => {
+    const list = document.querySelector<HTMLElement>('.c3-space.job .c3-projects')
+    if (!list) return
+    for (const land of lands) {
+      const row = land.form === 'plate' && land.of ? rowOf(land.of) : null
+      if (!row) continue
+      row.style.setProperty('--wide', String(land.name.w))
+      row.dataset.key = land.island.id
+      for (const [name, value] of Object.entries(lying(land.name, floorOf(land)))) row.setAttribute(name, value)
+    }
+    words.current ??= wordsOn(list)
+    words.current.follow()
+  })
+  useEffect(
+    () => () => {
+      words.current?.stop()
+      words.current = null
+    },
+    [],
+  )
+  return useCallback((c: Camera, view: View) => words.current?.look(c, view), [])
+}
+const rowOf = (projectId: string) =>
+  document.querySelector<HTMLElement>(`.c3-space.job .c3-proj[data-project="${CSS.escape(projectId)}"]`)
+
+/** The row of the plate under the pointer offers what it does. */
+function pointAt(land: Land | null) {
+  for (const row of document.querySelectorAll('.c3-proj[data-on]')) row.removeAttribute('data-on')
+  if (land?.of) rowOf(land.of)?.setAttribute('data-on', '')
+}
+
+function Shelf({ identity, projects, onMap }: PlaceStageProps) {
+  const chart = useShelf(projects, identity)
+  const told = useRows(chart)
+  return (
+    <RoomStage
+      section="projects"
+      chart={chart}
+      open={(hash, { of, form }) => of !== undefined && onMap(of, form === 'plate' ? '' : hash)}
+      told={told}
+      over={pointAt}
+    />
+  )
+}
+
+const PHONE = '(max-width: 760px)'
+
 export function PlaceStage(props: PlaceStageProps) {
   const section = props.place === 'work' ? 'projects' : 'personal'
+  const narrow = useMedia(PHONE)
+  const shelf = section === 'projects' && !narrow && props.projects.length <= MOST
   return (
-    <div className="ws" data-section={section} aria-hidden>
+    <div className="ws" data-section={section} data-shelf={shelf || undefined} aria-hidden>
       <Lamp key={section} section={section} />
-      {section === 'projects' ? (
-        <Projects {...props} />
-      ) : (
+      {section === 'personal' ? (
         <RoomStage section="personal" chart={BARE} open={() => undefined} />
+      ) : shelf ? (
+        <Shelf {...props} />
+      ) : (
+        <Beside {...props} />
       )}
     </div>
   )

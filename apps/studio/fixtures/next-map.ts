@@ -4,8 +4,9 @@
 // question, `map=lost` loses the first answer after taking it, `map=empty` serves a project with nothing in it, `map=slow`
 // takes six seconds to bring the board, and `map=unread` refuses it. `map=away` is a person back after some days: the
 // device remembers the map as it stood on their last visit (map-changes.ts). `map=at-19` opens it at that hour of the day.
+// `map=many` gives the person three projects more (next-map-many.ts).
 // Simulated.
-import type { ArtifactVersion, NativeTask, NativeTaskDetail, ReportSource } from '@sophia/contracts'
+import type { ArtifactVersion, NativeTask, NativeTaskDetail, ProjectUpdates, ReportSource } from '@sophia/contracts'
 import type { BoardDecision, GoalView, ItemView, PlanItem } from '../src/features/work/planning/board-view.ts'
 import { PROJECT } from './data.ts'
 import {
@@ -27,6 +28,7 @@ import {
   type TaskMade,
 } from './next-map-data.ts'
 import { DECISION, answered, askedNow, reworded } from './next-map-needs.ts'
+import { OTHERS, type OtherProject } from './next-map-many.ts'
 import { remember, type Stood } from '../src/features/map/map-changes.ts'
 import type { Standing } from '../src/features/map/map-model.ts'
 import { clockFrom, sourceIdOf, stepNow, type Clock, type Planned } from './next-research.ts'
@@ -175,14 +177,17 @@ const goalView = (g: GoalMade, n: number): GoalView => ({
   decisions: g.tasks.flatMap((t, i) => decisionOf(n, t, i)),
 })
 
-const board = (goals: readonly GoalMade[]) =>
+const board = (goals: readonly GoalMade[], from = 0, projectId = PROJECT) =>
   json({
     schema_version: 'sophia.work.board.v1',
-    project_id: PROJECT,
+    project_id: projectId,
     snapshot_cursor: '1',
     observed_at: new Date().toISOString(),
     coverage: 'complete',
-    goals: goals.map(goalView),
+    goals: goals.map((g, i) => {
+      const view = goalView(g, from + i)
+      return { ...view, current_plan: view.current_plan && { ...view.current_plan, project_id: projectId } }
+    }),
   })
 
 /** Why an answer isn't taken, by `fx`; a conflict refuses the first, and serves the decision's next revision. */
@@ -226,7 +231,11 @@ async function answerDecision(body: string, fx: ReadonlySet<string>): Promise<Re
 // ── The reports ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const ALL_REPORTS: readonly ReportMade[] = [...GOALS.flatMap((g) => g.reports), ...LOOSE_REPORTS]
-const ofGoal = (r: ReportMade) => GOALS.findIndex((g) => g.reports.includes(r))
+function ofGoal(r: ReportMade): number {
+  const has = (g: GoalMade) => g.reports.includes(r)
+  const other = OTHERS.find((p) => p.goals.some(has))
+  return other ? other.from + other.goals.findIndex(has) : GOALS.findIndex(has)
+}
 
 async function versionOf(r: ReportMade): Promise<ArtifactVersion> {
   const cited = r.pages + (r.rests?.length ?? 0)
@@ -577,13 +586,31 @@ async function plans(fx: ReadonlySet<string>): Promise<Response> {
 async function read(pathname: string, passOn: () => Promise<Response>, fx: ReadonlySet<string>): Promise<Response> {
   if (pathname === `${BASE}/snapshot`) return snapshotNow(passOn, fx.has('map=empty'))
   if (pathname === `${BASE}/plans`) return plans(fx)
+  if (pathname === `${BASE}/since` && fx.has('map=away')) return json(sinceAway())
   const [, artifact, sources] = REPORT_READ.exec(pathname) ?? []
   const [, source] = CONTENT.exec(pathname) ?? []
   const answer = artifact ? await reportRead(artifact, !!sources) : source ? await textRead(source) : null
   return answer ?? (await researchRead(pathname)) ?? passOn()
 }
 
-const READS = /\/(?:snapshot|plans|versions|sources|content|steps)$|\/native-tasks\/[0-9a-f-]{36}$/
+/** Another project of the person's: its own goals and what came of them, and all else as this one has it. */
+async function otherRead({ projectId, title, from, goals }: OtherProject, pathname: string): Promise<Response> {
+  if (pathname.endsWith('/plans')) return board(goals, from, projectId)
+  const answer = await window.fetch(pathname.replace(projectId, PROJECT))
+  const body: unknown = pathname.endsWith('/snapshot') && answer.ok ? await answer.json() : null
+  if (typeof body !== 'object' || body === null) return answer
+  const reports = goals.flatMap((g) => g.reports)
+  return json({
+    ...body,
+    projectId,
+    title,
+    goals: goals.map((g, i) => ({ ...goalRecord(g, from + i), projectId })),
+    work: reports.map(workOf),
+    artifacts: (await Promise.all(reports.map(versionOf))).map((v) => ({ ...v, projectId })),
+  })
+}
+
+const READS = /\/(?:snapshot|plans|since|versions|sources|content|steps)$|\/native-tasks\/[0-9a-f-]{36}$/
 
 /** How a task stands on the map, as its record says. */
 const standingOf = (t: TaskMade): Standing =>
@@ -616,6 +643,42 @@ function lastVisit(): Stood {
   return { ...now, ...since }
 }
 
+/** The same by the project's own record of it (A34): the report that came, and a note that is no piece of the map. */
+function sinceAway(): ProjectUpdates {
+  const report = ALL_REPORTS.find((r) => r.key === '53')
+  const lucia = id('a0a2')
+  return {
+    fromSequence: '40',
+    toSequence: '52',
+    more: false,
+    decided: [],
+    made: report
+      ? [
+          {
+            artifactId: reportId(report.key),
+            artifactVersionId: versionId(report.key),
+            title: report.title,
+            versionNumber: 1,
+            askedBy: lucia,
+          },
+        ]
+      : [],
+    noted: [
+      {
+        entryId: id('c0a1'),
+        kind: 'observation',
+        text: 'Admins open the checklist twice before they start it.',
+        authoredBy: 'member',
+        actorId: lucia,
+        at: `${new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)}T15:00:00.000Z`,
+      },
+    ],
+    open: [],
+    work: [],
+    names: { [lucia]: 'Lucía' },
+  }
+}
+
 type Serve = (
   pathname: string,
   method: string,
@@ -630,6 +693,8 @@ export function startMap(fx: ReadonlySet<string>): Serve {
   if (hour) Reflect.defineProperty(Date.prototype, 'getHours', { value: () => Number(hour) })
   if (fx.has('map=away')) remember(PERSON, PROJECT, lastVisit())
   return (pathname, method, init, passOn) => {
+    const other = method === 'GET' ? OTHERS.find((p) => pathname.startsWith(`/api/v1/projects/${p.projectId}/`)) : null
+    if (other) return otherRead(other, pathname)
     const body = typeof init?.body === 'string' ? init.body : '{}'
     if (method === 'POST' && pathname === `${BASE}/research`) return takeQuestion(body, fx)
     if (method === 'POST' && pathname === `${BASE}/decisions/${DECISION}/answer`) return answerDecision(body, fx)

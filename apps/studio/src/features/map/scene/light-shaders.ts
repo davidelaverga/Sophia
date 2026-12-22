@@ -55,6 +55,8 @@ uniform float u_high;
 uniform float u_turn;
 vec4 fieldAt(vec2 p) { return textureLod(u_field, (p - u_region.xy) / u_region.zw, 0.0); }
 bool inside(vec3 q, vec4 f) { return q.z < f.b || (q.z > f.g && q.z < f.r); }
+// What stands on a floor hides it; what goes by under that floor doesn't.
+bool coveredBy(vec4 f) { return f.r > f.b && f.r > 0.0 && f.g <= f.b + 1.0; }
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 // Points spread evenly however many are taken, a different set for every place.
 vec2 spread(vec2 at, float n) {
@@ -116,11 +118,11 @@ vec4 gather(vec3 at) {
 void main() {
   vec2 p = u_region.xy + gl_FragCoord.xy / vec2(textureSize(u_field, 0)) * u_region.zw;
   vec4 f = fieldAt(p);
-  bool covered = f.r > 0.0 && f.g <= f.b + 1.0;
-  // Where nothing stands yet it is open: what comes up there comes up in the light.
+  bool covered = coveredBy(f);
+  // Where nothing stands yet, or what does is still under its floor, it is open: it comes up in the light.
   const vec4 OPEN = vec4(0.95, 1.0, 0.0, 0.0);
   o_floor = f.b <= 0.0 ? OPEN : covered ? vec4(0.0) : gather(vec3(p, f.b + 0.4));
-  o_tops = f.r <= 0.0 ? OPEN : gather(vec3(p, f.r + 0.4));
+  o_tops = f.r <= max(f.b, 0.0) ? OPEN : gather(vec3(p, f.r + 0.4));
 }`
 
 /** Which places on the bases, and on the pieces, Sophia's light reaches from where it is. */
@@ -144,7 +146,7 @@ void main() {
   vec2 all = vec2(0.0);
   for (int i = 0; i < 2; i++) {
     float n = u_turn * 2.0 + float(i);
-    bool covered = f.r > 0.0 && f.g <= f.b + 1.0;
+    bool covered = coveredBy(f);
     if (f.b > 0.0 && !covered) all.x += 0.5 * sees(vec3(p, f.b + 0.5), n);
     if (f.r > 0.0) all.y += 0.5 * sees(vec3(p, f.r + 0.5), n);
   }

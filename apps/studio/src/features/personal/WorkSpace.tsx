@@ -54,6 +54,8 @@ interface Props {
   }
   /** The invitations waiting for the person (InvitedBand, A16): at the head of the list; nothing when none waits. */
   invited?: ReactNode
+  /** Told which projects the list shows, in its order: what stands behind it follows (map/PlaceStage.tsx). */
+  onList?: (projectIds: readonly string[]) => void
   /** The person's archived projects (A30), folded after the list, and how an admin brings one back (useArchivedWork). */
   archived?: ArchivedWork
 }
@@ -392,6 +394,9 @@ export function WorkSpace(props: Props) {
   const now = useNow(20_000)
   const finder = useFinder(projects, now)
   const list = finder.list
+  const listed = list.map((p) => p.projectId).join(' ')
+  const { onList } = props
+  useEffect(() => onList?.(listed === '' ? [] : listed.split(' ')), [listed, onList])
   const empty = newProject.open ? null : emptyLine(projects, props.archived)
   // In the header whenever the first run's Start a project isn't said, the archived list still coming too: making a
   // project is never out of reach while it loads, retries or waits offline.

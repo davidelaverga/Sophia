@@ -95,8 +95,8 @@ function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bound
         leaving.current = null
         return draw(target)
       }
-      // Turned to another place before it is there: it goes on from the view it had got to.
-      if (leaving.current) leaving.current = drawn.current
+      // From the view it is seen by now, which another section, a panel or a turn on the way may have left otherwise.
+      leaving.current = drawn.current === bounds.current.view ? null : drawn.current
       const path = pathOf(at.current, target)
       const began = performance.now()
       const takes = ms ?? timeOf(path)
@@ -109,7 +109,7 @@ function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bound
       frame.current = requestAnimationFrame(step)
       return undefined
     },
-    [draw, halt],
+    [draw, halt, bounds],
   )
   const open = useCallback(
     (target: Camera, ms: number) => {

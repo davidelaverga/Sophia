@@ -2,7 +2,7 @@
 // they most look like first. The row that is picked and the piece it names are one thing: picking either shows both.
 import { useMemo, useState } from 'react'
 import { asks, find, type Found } from './find.ts'
-import type { Spot } from './map-layout.ts'
+import type { Chart, Spot } from './map-layout.ts'
 import type { Island } from './map-model.ts'
 
 export type Choice = { kind: 'found'; found: Found } | { kind: 'ask' }
@@ -36,12 +36,19 @@ export interface Seek {
   pick: (index: number) => void
 }
 
-export function useSeek(islands: readonly Island[], spots: ReadonlyMap<string, Spot>, canAsk: boolean) {
+/** What the words find of what stands here: another section's pieces aren't in this one. */
+const here = (found: readonly Found[], { lands }: Chart, spots: ReadonlyMap<string, Spot>) =>
+  found.filter((f) => (f.piece ? spots.has(f.key) : lands.some((l) => l.island.id === f.island.id)))
+
+export function useSeek(islands: readonly Island[], chart: Chart, spots: ReadonlyMap<string, Spot>, canAsk: boolean) {
   const [words, setWords] = useState('')
   const [pointed, setPointed] = useState<Spot | null>(null)
   // Other words are other rows: the pick goes back to the first.
   const [left, setLeft] = useState({ words: '', index: 0 })
-  const found = useMemo(() => (words.trim().length > 1 ? find(words, islands) : []), [words, islands])
+  const found = useMemo(
+    () => (words.trim().length > 1 ? here(find(words, islands), chart, spots) : []),
+    [words, islands, chart, spots],
+  )
   const choices = useMemo(() => choicesOf(words, found, canAsk), [words, found, canAsk])
   const index = rowOf(choices, pointed?.piece.key ?? null, left.words === words ? left.index : 0)
   const pick = (i: number) => {

@@ -1,0 +1,340 @@
+// The orders of the one canvas (docs/plans/project-map.md): the same pieces, set out for what each section is asked. What
+// is checked is what a person counts on: nothing is lost from one order to the next, nothing stands on something else, and
+// what waits on them is nearest.
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import type { Since } from '../../api/vision.ts'
+import type { Goal } from '@sophia/contracts'
+import type { Order } from '../../app/map.ts'
+import { aimAt } from './aim.ts'
+import { arranged, type Asked } from './arrange.ts'
+import { onStageAll, type View } from './camera.ts'
+import { floorOf, type Box, type Chart, type Land } from './map-layout.ts'
+import { piecesOf, type Island, type ReportPiece, type TaskPiece } from './map-model.ts'
+import { sendTo, valueAt, still } from './scene/tween.ts'
+import { shelfOf, smaller } from './shelf.ts'
+import { toldOn } from './use-digest.ts'
+
+// ── What is given ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const task = (id: string, standing: TaskPiece['standing'], over: Partial<TaskPiece> = {}): TaskPiece => ({
+  kind: 'task',
+  key: `task:${id}`,
+  id,
+  title: `Task ${id}`,
+  standing,
+  note: 'Said of it',
+  doer: null,
+  asks: null,
+  decisionId: null,
+  waits: null,
+  said: null,
+  ...over,
+})
+const report = (id: string, createdAt: string | null, over: Partial<ReportPiece> = {}): ReportPiece => ({
+  kind: 'report',
+  key: `report:${id}`,
+  id,
+  title: `Report ${id}`,
+  standing: 'done',
+  note: 'Said of it',
+  artifactId: id,
+  versionId: `v-${id}`,
+  versionNumber: 1,
+  createdAt,
+  sourceId: `text-${id}`,
+  cited: 0,
+  taskId: null,
+  ...over,
+})
+const island = (id: string, tasks: TaskPiece[], results: ReportPiece[] = [], loose = false): Island => ({
+  id,
+  goal: loose ? null : ({ id, title: `Goal ${id}` } as Goal),
+  title: `Goal ${id}`,
+  outcome: null,
+  done: tasks.filter((t) => t.standing === 'done').length,
+  total: tasks.length,
+  tasks,
+  results,
+})
+
+const PROJECT: readonly Island[] = [
+  island(
+    'a',
+    [task('a1', 'done'), task('a2', 'moving'), task('a3', 'planned')],
+    [report('r1', '2026-10-04T00:00:00Z')],
+  ),
+  island('b', [task('b1', 'yours'), task('b2', 'done')], [report('r2', '2026-12-11T00:00:00Z')]),
+  island('c', [task('c1', 'done'), task('c2', 'done')], [report('r3', '2026-12-02T00:00:00Z'), report('r4', null)]),
+  island('d', [task('d1', 'planned'), task('d2', 'stopped')]),
+  island('loose', [], [report('r5', '2025-12-30T00:00:00Z')], true),
+]
+const asked = (over: Partial<Asked> = {}): Asked => ({
+  open: null,
+  narrow: false,
+  changed: new Map(),
+  more: 0,
+  year: 2026,
+  ...over,
+})
+const ORDERS: readonly Order[] = ['map', 'goals', 'work', 'knowledge', 'updates']
+const DESK: View = { w: 1440, h: 840, clear: { left: 28, top: 116, right: 28, bottom: 74 } }
+const HAND: View = { w: 390, h: 786, clear: { left: 10, top: 164, right: 10, bottom: 148 } }
+
+const keysOn = ({ lands }: Chart) => lands.flatMap((l) => l.spots.map((s) => s.piece.key)).toSorted()
+const landNamed = ({ lands }: Chart, title: string): Land => {
+  const land = lands.find((l) => l.island.title === title)
+  assert.ok(land, `${title} is there`)
+  return land
+}
+const meet = (a: Box, b: Box) =>
+  Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+  Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+const boxOfSpot = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }): Box => ({
+  left: x - w / 2,
+  top: y - h / 2,
+  right: x + w / 2,
+  bottom: y + h / 2,
+})
+/** Two that stand on the same place: those of a pile do, one over the other. */
+const clashes = (chart: Chart) =>
+  chart.lands.flatMap((land) => {
+    const spots = land.spots.filter((s) => !s.piled)
+    return spots.flatMap((a, i) =>
+      spots
+        .slice(i + 1)
+        .filter((b) => meet(boxOfSpot(a), boxOfSpot(b)))
+        .map(() => land.island.id),
+    )
+  })
+
+// ── The orders ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+describe('the orders of the canvas', () => {
+  const changed = new Map([
+    ['task:b1', 'Waits on you'],
+    ['report:r2', 'New report'],
+    ['task:a1', 'Done'],
+  ])
+
+  it('keeps what stands apart apart, on a desk and on a phone', () => {
+    for (const narrow of [false, true])
+      for (const order of ORDERS) {
+        const chart = arranged(order, PROJECT, asked({ narrow, changed }))
+        const boxes = chart.lands.map((l) => l.box)
+        const over = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => meet(a, b)))
+        assert.equal(over.length, 0, `${order}, narrow: ${String(narrow)}`)
+        assert.deepEqual(clashes(chart), [], `${order}, narrow: ${String(narrow)}`)
+      }
+  })
+
+  it('has every piece no more than once', () => {
+    for (const order of ORDERS) {
+      const keys = keysOn(arranged(order, PROJECT, asked({ changed })))
+      assert.equal(new Set(keys).size, keys.length, order)
+    }
+  })
+
+  it('Tasks has every task and Knowledge every report', () => {
+    const all = PROJECT.flatMap(piecesOf)
+    const of = (kind: string) =>
+      all
+        .filter((p) => p.kind === kind)
+        .map((p) => p.key)
+        .toSorted()
+    assert.deepEqual(keysOn(arranged('work', PROJECT, asked())), of('task'))
+    assert.deepEqual(keysOn(arranged('knowledge', PROJECT, asked())), of('report'))
+  })
+
+  it('Goals has the goals, and not what belongs to none', () => {
+    const { lands } = arranged('goals', PROJECT, asked())
+    assert.deepEqual(lands.map((l) => l.island.id).toSorted(), ['a', 'b', 'c', 'd'])
+  })
+
+  it('puts what waits on the person nearest: in front on a desk, first on a phone', () => {
+    const goals = arranged('goals', PROJECT, asked())
+    const nearest = Math.max(...goals.lands.map((l) => l.box.bottom))
+    assert.equal(landNamed(goals, 'Goal b').box.bottom, nearest)
+    const tasks = arranged('work', PROJECT, asked())
+    const yours = landNamed(tasks, 'For you')
+    assert.ok(yours.box.top > landNamed(tasks, 'Active').box.top)
+    assert.equal(arranged('work', PROJECT, asked({ narrow: true })).lands[0]?.island.title, 'For you')
+  })
+
+  it('stacks what is done, and lays it out when it is opened', () => {
+    const heap = landNamed(arranged('work', PROJECT, asked()), 'Complete')
+    assert.ok(heap.spots.every((s) => s.piled))
+    const open = landNamed(arranged('work', PROJECT, asked({ open: heap.island.id })), 'Complete')
+    assert.ok(open.spots.every((s) => !s.piled))
+    assert.equal(open.spots.length, heap.spots.length)
+  })
+
+  it('has the last month in front, another year’s said with its year, and what has no date apart', () => {
+    const { lands } = arranged('knowledge', PROJECT, asked())
+    const front = lands.toSorted((a, b) => b.box.bottom - a.box.bottom).map((l) => l.island.title)
+    assert.deepEqual(front, ['December', 'October', 'December 2025', 'Earlier'])
+    // Each a step over the one before it.
+    const floors = lands.toSorted((a, b) => b.box.bottom - a.box.bottom).map(floorOf)
+    assert.deepEqual(
+      floors,
+      floors.toSorted((a, b) => a - b),
+    )
+  })
+
+  it('Updates brings forward what changed, the person’s own first, and says what else the list has', () => {
+    const chart = arranged('updates', PROJECT, asked({ changed, more: 2 }))
+    const tray = landNamed(chart, 'Since you last looked')
+    assert.equal(tray.spots[0]?.piece.key, 'task:b1')
+    assert.deepEqual(tray.spots.map((s) => s.says ?? '').toSorted(), ['Done', 'New report', 'Waits on you'])
+    assert.equal(tray.beyond, 2)
+  })
+
+  it('and with nothing new shows the project as it is', () => {
+    const chart = arranged('updates', PROJECT, asked())
+    assert.deepEqual(keysOn(chart), keysOn(arranged('map', PROJECT, asked())))
+    assert.ok(chart.look)
+  })
+
+  it('has nothing to set out in an empty project', () => {
+    for (const order of ORDERS) assert.equal(arranged(order, [], asked()).lands.length, 0, order)
+  })
+})
+
+describe('where a section is seen from', () => {
+  const seen = { land: null, spot: null, with: [], found: null }
+  const sections = ORDERS.filter((o): o is Exclude<Order, 'map'> => o !== 'map')
+  const changed = new Map([['task:b1', 'Waits on you']])
+
+  it('is whole within what is free of the window on a desk', () => {
+    for (const order of sections) {
+      const chart = arranged(order, PROJECT, asked({ changed }))
+      const view = { ...DESK, ...(chart.look && { pose: chart.look.pose }) }
+      const all = onStageAll(
+        aimAt(seen, chart, view),
+        view,
+        chart.lands.map((l) => l.box),
+      )
+      assert.ok(all.left >= 27 && all.right <= DESK.w - 27, `${order}: ${String(all.left)} to ${String(all.right)}`)
+      assert.ok(all.top >= DESK.clear.top - 1 && all.bottom <= DESK.h - DESK.clear.bottom + 1, `${order}: down`)
+    }
+  })
+
+  it('begins at the top of a phone, its first land whole across', () => {
+    for (const order of sections) {
+      const chart = arranged(order, PROJECT, asked({ narrow: true, changed }))
+      const view = { ...HAND, ...(chart.look && { pose: chart.look.pose }) }
+      const [first] = chart.lands
+      assert.ok(first, order)
+      const at = onStageAll(aimAt(seen, chart, view), view, [first.box])
+      assert.ok(at.left >= 0 && at.right <= HAND.w, `${order}: ${String(at.left)} to ${String(at.right)}`)
+      assert.ok(at.top >= HAND.clear.top - 1 && at.top < HAND.clear.top + 120, `${order}: from ${String(at.top)}`)
+    }
+  })
+})
+
+// ── Projects ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+describe('a person’s projects on the canvas', () => {
+  const projects = Array.from({ length: 5 }, (_, i) => ({
+    id: `p${String(i)}`,
+    title: `Project ${String(i)}`,
+    // One of them isn't read yet.
+    islands: i === 3 ? [] : PROJECT.map((l) => ({ ...l, id: l.goal ? `${l.id}${String(i)}` : l.id })),
+  }))
+  const chart = shelfOf(projects)
+  const plates = chart.lands.filter((l) => l.form === 'plate')
+
+  it('has a plate for each, in the list’s order, even before its goals are read', () => {
+    assert.deepEqual(
+      plates.map((l) => l.of),
+      projects.map((p) => p.id),
+    )
+    assert.ok(plates.every((a, i) => plates.slice(i + 1).every((b) => !meet(a.box, b.box))))
+  })
+
+  it('has each project’s goals on its own plate, clear of its name', () => {
+    for (const land of chart.lands.filter((l) => l.form !== 'plate')) {
+      const plate = plates.find((l) => l.of === land.of)
+      assert.ok(plate)
+      assert.ok(land.box.left >= plate.box.left && land.box.right <= plate.box.right)
+      assert.ok(land.box.top >= plate.box.top && land.box.bottom <= plate.name.y)
+      assert.equal(land.lift, floorOf(plate))
+    }
+  })
+
+  it('tells apart what belongs to no goal in each', () => {
+    const ids = chart.lands.map((l) => l.island.id)
+    assert.equal(new Set(ids).size, ids.length)
+  })
+
+  it('makes a goal smaller without changing what is on it', () => {
+    const [land] = arranged('map', PROJECT, asked()).lands
+    assert.ok(land)
+    const small = smaller(land, 0.5, { x: 100, y: 200 })
+    assert.equal(small.box.right - small.box.left, (land.box.right - land.box.left) * 0.5)
+    assert.deepEqual(
+      small.spots.map((s) => s.piece.key),
+      land.spots.map((s) => s.piece.key),
+    )
+    assert.ok(small.spots.every((s) => meet(boxOfSpot(s), small.box)))
+  })
+})
+
+// ── What the project says changed ────────────────────────────────────────────────────────────────────────────────────
+
+const digest = (over: Partial<Since>): Since =>
+  ({ noted: [], open: [], made: [], decided: [], ...over }) as unknown as Since
+
+describe('the project’s own word of what changed', () => {
+  const decided = island('x', [task('x1', 'moving', { decisionId: 'd1' })], [report('r9', null)])
+
+  it('is said of the piece it is about, and counted where it is about none', () => {
+    const made = [
+      { artifactId: 'r9', versionNumber: 1 },
+      { artifactId: 'gone', versionNumber: 1 },
+    ]
+    const told = toldOn(
+      digest({ made, decided: [{ decisionId: 'd1' }, { decisionId: 'd2' }], noted: [{}] } as unknown as Partial<Since>),
+      [decided],
+    )
+    assert.deepEqual(
+      [...told.changed],
+      [
+        ['report:r9', 'New report'],
+        ['task:x1', 'Decided'],
+      ],
+    )
+    assert.equal(told.more, 3)
+  })
+
+  it('says a later version is one', () => {
+    const told = toldOn(digest({ made: [{ artifactId: 'r9', versionNumber: 3 }] } as unknown as Partial<Since>), [
+      decided,
+    ])
+    assert.equal(told.changed.get('report:r9'), 'New version')
+  })
+})
+
+// ── On the way ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+describe('a piece on its way to another order', () => {
+  const axes = { x: 0, y: 1, z: 2 }
+  const sent = sendTo(still([0, 0, 10]), [600, 200, 10], 0, axes, true)
+
+  it('goes up and over, and lands where it should', () => {
+    const at = (t: number) => valueAt(sent, sent.began + sent.ms * t)
+    assert.ok((at(0.5)[2] ?? 0) > 60)
+    assert.deepEqual(at(1), [600, 200, 10])
+  })
+
+  it('stays on the table where it only changes how it looks', () => {
+    const [stays] = [sendTo(still([0, 0, 10]), [0, 0, 24], 0, axes, true)]
+    assert.equal(stays.hop, undefined)
+  })
+
+  it('and turned back half way leaves from where it is', () => {
+    const half = sent.began + sent.ms / 2
+    const back = sendTo(sent, [0, 0, 10], half, axes, true)
+    assert.deepEqual(valueAt(back, half), valueAt(sent, half))
+  })
+})

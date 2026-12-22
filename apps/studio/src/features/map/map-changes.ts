@@ -34,7 +34,7 @@ export interface Change {
   mark: Standing | null
 }
 
-const newOf = (piece: Piece) => (piece.kind === 'report' ? 'New report' : 'New task')
+export const newOf = (piece: Piece) => (piece.kind === 'report' ? 'New report' : 'New task')
 
 function changeOf(land: Land, spot: Spot, before: Stood): Change[] {
   const { piece } = spot

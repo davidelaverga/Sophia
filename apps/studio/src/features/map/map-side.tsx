@@ -34,6 +34,10 @@ export interface SideProps {
   lit: Lit
   onOpen: (key: string) => void
   onClose: () => void
+  /** Tasks is the section it is open in, whose list then has the rest of it. */
+  inTasks: boolean
+  /** Said before going to a task in Tasks. */
+  onTask: () => void
 }
 
 export function MapSide(props: SideProps) {
@@ -93,7 +97,7 @@ function decisionAbout(piece: TaskPiece, board: ReadBoard | undefined) {
   return about.find((d) => d.decision_id === piece.decisionId) ?? about.find((d) => d.state === 'accepted')
 }
 
-function TaskSide({ piece, board }: SideProps & { piece: TaskPiece }) {
+function TaskSide({ piece, board, inTasks, onTask }: SideProps & { piece: TaskPiece }) {
   const decision = decisionAbout(piece, board)
   // What a tool of theirs asks to run: it is reviewed whole in Tasks, never allowed from here.
   const request = decision ? null : piece.asks
@@ -114,7 +118,7 @@ function TaskSide({ piece, board }: SideProps & { piece: TaskPiece }) {
       )}
       {request && <p className="map-side-ask">{request}</p>}
       <TaskFacts piece={piece} />
-      <InTasks id={piece.id} request={request !== null} />
+      <InTasks id={piece.id} request={request !== null} {...{ inTasks, onTask }} />
     </>
   )
 }
@@ -127,16 +131,24 @@ const TaskFacts = ({ piece }: { piece: TaskPiece }) => (
   </dl>
 )
 
-function InTasks({ id, request }: { id: string; request: boolean }) {
+function InTasks({
+  id,
+  request,
+  inTasks,
+  onTask,
+}: { id: string; request: boolean } & Pick<SideProps, 'inTasks' | 'onTask'>) {
   const go = useProjectGo()
   if (!go) return null
   return (
     <button
       type="button"
       className={request ? 'pill primary' : 'pill'}
-      onClick={() => go({ view: 'work', taskId: id })}
+      onClick={() => {
+        onTask()
+        go({ view: 'work', taskId: id })
+      }}
     >
-      {request ? 'Review it in Tasks' : 'Open in Tasks'}
+      {`${request ? 'Review it' : 'Open'} in ${inTasks ? 'the list' : 'Tasks'}`}
     </button>
   )
 }

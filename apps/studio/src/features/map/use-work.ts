@@ -53,7 +53,7 @@ const isOf = (piece: Piece, kept: { id: string; key: string }) =>
   piece.key === kept.key || (piece.kind === 'report' && piece.taskId === kept.id)
 
 /** The research followed: kept by its task from the moment it is seen until something else is pressed. */
-function useFollowed(chosen: Piece | null, chart: Chart) {
+function useFollowed(chosen: Piece | null, chart: Chart, follows: boolean) {
   const first = useMemo(
     () =>
       chart.lands.flatMap((l) =>
@@ -61,7 +61,7 @@ function useFollowed(chosen: Piece | null, chart: Chart) {
       )[0],
     [chart],
   )
-  const making = chosen ? (chosen.kind === 'making' ? chosen : undefined) : first
+  const making = chosen ? (chosen.kind === 'making' ? chosen : undefined) : follows ? first : undefined
   const [kept, setKept] = useState<{ id: string; key: string } | null>(null)
   if (making && kept?.id !== making.task.id) setKept({ id: making.task.id, key: making.key })
   else if (kept && chosen && !isOf(chosen, kept)) setKept(null)
@@ -113,10 +113,12 @@ interface Given {
   records: Records
   projectId: string
   identity: Identity
+  /** Whether she is followed as she works though nothing is open: on the map, and nowhere else. */
+  follows: boolean
 }
 
-export function useWork({ snapshot, chart, chosen, records, projectId, identity }: Given): Work {
-  const kept = useFollowed(chosen, chart)
+export function useWork({ snapshot, chart, chosen, records, projectId, identity, follows }: Given): Work {
+  const kept = useFollowed(chosen, chart, follows)
   const task = kept ? snapshot.work.find((t) => t.id === kept.id) : undefined
   const sheet = useMemo(() => {
     const key = kept?.key ?? (chosen?.kind === 'report' ? chosen.key : null)

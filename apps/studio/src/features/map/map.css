@@ -18,7 +18,7 @@
 .shell:has(> .report-pane[data-size='side']) > main.page.mapped {
   padding-inline: 0;
 }
-:root .shell.shell[data-view='map'] .topbar {
+:root .shell.shell:has(> main.mapped) .topbar {
   border-bottom-color: transparent;
   background: transparent;
   -webkit-backdrop-filter: none;
@@ -157,8 +157,8 @@
   text-align: left;
   cursor: pointer;
   /* Printed large on its base while the base is far, and at a heading's size once inside. */
-  animation: land-in var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) backwards;
-  animation-delay: calc(520ms + var(--l) * 68ms);
+  animation: land-in var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) backwards;
+  animation-delay: calc(480ms + var(--l) * 40ms);
   transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
 }
 .land-title {
@@ -168,6 +168,45 @@
   line-height: 1.12;
   letter-spacing: -0.028em;
   text-wrap: balance;
+}
+/* What isn't a goal laid out says its name, and how many there are or how far it is, on one or two lines. */
+.land[data-form] .land-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+}
+.land[data-form] .land-title {
+  font-size: 23px;
+}
+.land-count {
+  color: var(--ink-2);
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+}
+.land-count b {
+  margin-left: 14px;
+  color: color-mix(in srgb, var(--you) 82%, var(--ink));
+  font-weight: 600;
+}
+.land[data-form='tower'] .land-name {
+  flex-direction: column;
+}
+.land[data-form='tower'] .land-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 24px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.land[data-form='far'] .land-name {
+  opacity: 0;
+}
+.land:is([data-form='zone'], [data-form='step']):not([data-enters]) :is(.land-name, .land-base) {
+  cursor: inherit;
 }
 /* How far it is, from afar: up close the same corner says what the goal is for. */
 .land-note {
@@ -252,7 +291,16 @@
 }
 
 /* ── Pieces ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
-/* The words and the mark on top of a solid; the solid itself is the model's, and rises on the same curve. */
+/* The words and the mark on top of a solid; the solid itself is the model's, and rises on the same curve. While all of it
+   comes up the first time, they wait for it. */
+.map[data-opening] .land-name {
+  animation-duration: var(--vn-motion-duration-map-arrive);
+  animation-delay: calc(520ms + var(--l) * 68ms);
+}
+.map[data-opening] .piece {
+  animation-duration: var(--vn-motion-duration-map-arrive);
+  animation-delay: calc(900ms + var(--l) * 68ms + var(--n) * 24ms);
+}
 .piece {
   z-index: 1;
   box-sizing: border-box;
@@ -265,25 +313,41 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  animation: piece-in var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) backwards;
-  animation-delay: calc(900ms + var(--l) * 68ms + var(--n) * 24ms);
+  /* A piece goes to its place as a shape, and says what it is once there. */
+  animation: piece-in var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-map-settle) backwards;
   transition: opacity var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
 }
-.piece[data-kind='task'] {
+.piece[data-face='row'] {
   align-items: center;
   gap: 12px;
-  width: 204px;
-  height: 64px;
   padding: 0 14px 0 15px;
   border-radius: 13px;
 }
-.piece:is([data-kind='report'], [data-kind='making']) {
+.piece[data-face='sheet'] {
   flex-direction: column;
   justify-content: space-between;
-  width: 122px;
-  height: 146px;
-  padding: 14px 12px 12px;
+  padding: calc(14px * var(--z)) calc(12px * var(--z)) calc(12px * var(--z));
   border-radius: 8px;
+}
+/* In a pile, or on a model that stands small behind: a shape, and nothing to press but what it is part of. */
+.map .lands .land .piece[data-piled] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* What is asked of them, in full. */
+.piece[data-called] .piece-title {
+  font-size: 15px;
+  -webkit-line-clamp: 1;
+}
+.piece[data-called] .piece-note {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.4;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 .piece-words {
   display: grid;
@@ -306,18 +370,26 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.piece[data-kind='task']:not([data-standing='yours']) .piece-note {
+.map[data-order='map'] .piece[data-kind='task']:not([data-standing='yours']) .piece-note {
   display: none;
 }
-.piece:not([data-kind='task']) .piece-title {
+.piece[data-face='sheet'] .piece-title {
   -webkit-line-clamp: 6;
-  font-size: 13px;
+  font-size: calc(13px * var(--z));
   font-weight: 600;
+}
+.map:not([data-order='map']) .piece[data-face='row']:not([data-called]) .piece-title {
+  font-size: 14.5px;
+}
+.map:not([data-order='map']) .piece[data-face='row']:not([data-called]) .piece-note {
+  font-size: 12.5px;
 }
 .piece-note {
   color: var(--ink-2);
+  overflow: hidden;
   font-size: 11.5px;
   line-height: 1.3;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .piece[data-standing='yours'] .piece-note {

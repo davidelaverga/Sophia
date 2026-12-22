@@ -22,12 +22,12 @@ function lightOver(sheet: Spot, work: AtWork, spots: ReadonlyMap<string, Spot>, 
   const { light, pages } = work
   const page = light?.on === 'page' ? pages.find((p) => p.id === light.id) : undefined
   if (page) {
-    const z = topOf(sheet.piece, now)
+    const z = topOf(sheet, now)
     const out = Math.sign(page.x) * (page.w / 2 - CORNER.in)
     return { x: sheet.x, y: sheet.y, z, dx: page.x + out, dy: page.y - CORNER.up }
   }
   const spot = (light?.on === 'piece' ? spots.get(light.key) : undefined) ?? sheet
-  return { x: spot.x - spot.w / 2, y: spot.y - spot.h / 2, z: topOf(spot.piece, now) + OVER, dx: 0, dy: 0 }
+  return { x: spot.x - spot.w / 2, y: spot.y - spot.h / 2, z: topOf(spot, now) + OVER, dx: 0, dy: 0 }
 }
 
 /** Where her light is while it tells of a change: over the far edge of the piece, so its face is lit and can be read. */
@@ -60,7 +60,7 @@ export function underPages(
 }
 
 /** Where a thread meets a sheet: at its top edge, clear of its words. */
-const edgeOf = (s: Spot, now: Now) => ({ x: s.x, y: s.y - s.h / 2 + 5, z: topOf(s.piece, now) })
+const edgeOf = (s: Spot, now: Now) => ({ x: s.x, y: s.y - s.h / 2 + 5, z: topOf(s, now) })
 
 /**
  * Everything over the solids. A thread crosses the model from a record of the project while she reads it, and from each as

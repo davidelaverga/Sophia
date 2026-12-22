@@ -33,6 +33,7 @@ describe('the attention flag (A15, A34)', () => {
   it('is read only where Home’s needs, the Updates view and Home’s word of it are shown', () => {
     assert.deepEqual(readers(src).toSorted(), [
       'app/SignedIn.tsx',
+      'features/map/use-digest.ts',
       'features/personal/useNeeds.ts',
       'features/personal/useSinceNews.ts',
       'features/studio/ProjectShell.tsx',
@@ -53,6 +54,10 @@ describe('the attention flag (A15, A34)', () => {
     assert.match(since, /useCallSeen\(identity: Account, call: string \| null, enabled = SINCE_SHOWN\)/)
     // And a project's own window as the person arrives in it, under the same flags (project-arrival-since.md).
     assert.match(since, /\{ drawn, inCall, atUpdates, welcomed, enabled = SINCE_SHOWN \}: ArrivalOptions/)
+  })
+
+  it('reads what changed for Updates on the project’s canvas, only while that section is open, under the same flags', () => {
+    assert.deepEqual(uses('features/map/use-digest.ts'), ['enabled: shows && (VISION || ATTENTION),'])
   })
 
   it('opens the Updates view, in the nav, the commands and the address, and nothing else of the project', () => {

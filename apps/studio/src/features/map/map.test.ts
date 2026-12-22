@@ -38,11 +38,11 @@ import {
   type View,
 } from './camera.ts'
 import { asks, find, telling } from './find.ts'
-import { cells, chartOf, NAME, PLOT, spotAt, type Box, type Chart, type Point } from './map-layout.ts'
+import { cells, chartOf, NAME, PLOT, spotAt, TOP, type Box, type Chart, type Point } from './map-layout.ts'
 import { islandNote, islandsOf, LOOSE, yoursOn, type Island, type ReportPiece, type TaskPiece } from './map-model.ts'
 import { overOf, underPages } from './scene/asked.ts'
 import { colourOf } from './scene/palette.ts'
-import { AT, KINDS, solidsOf, STUFFS, TOP, topOf, type Now, type Palette, type Solid } from './scene/solids.ts'
+import { AT, KINDS, solidsOf, STUFFS, topOf, type Now, type Palette, type Solid } from './scene/solids.ts'
 import { headFor, moving, settle, still, valueAt } from './scene/tween.ts'
 import { failureOf, newest, type AskState } from './use-ask.ts'
 import { choicesOf, rowOf } from './use-seek.ts'
@@ -426,9 +426,9 @@ describe('what is built', () => {
       const solid: Solid | undefined = solidsOf(chartOf([withTasks(spot.piece as TaskPiece)]), now, PALETTE).find(
         (s) => s.id === 'task:yes',
       )
-      assert.equal(topOf(spot.piece, now), read(solid, 'z') + read(solid, 'tall'))
+      assert.equal(topOf(spot, now), read(solid, 'z') + read(solid, 'tall'))
     }
-    assert.equal(topOf(spot.piece, { ...NOTHING, low: new Set(['task:yes']) }), TOP, 'what makes room is into the base')
+    assert.equal(topOf(spot, { ...NOTHING, low: new Set(['task:yes']) }), TOP, 'what makes room is into the base')
   })
 
   it('draws where a first goal will stand while there is none, and builds nothing', () => {

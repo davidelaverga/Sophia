@@ -2,9 +2,20 @@
 // what surrounds it, or everything the field's words find. Pure.
 import { spanOf, type LightAt, type Room } from './around.ts'
 import { carry, fit, onStageAll, READABLE, WHOLE, type Camera, type View } from './camera.ts'
-import { boxAround, NAME, union, type Box, type Chart, type Land, type Spot } from './map-layout.ts'
+import {
+  boxAround,
+  floorOf,
+  NAME,
+  TOP,
+  union,
+  type Box,
+  type Chart,
+  type Land,
+  type Look,
+  type Spot,
+} from './map-layout.ts'
 
-const PHONE = 720
+export const PHONE = 720
 
 /** What of the stage nothing covers, for a sheet and what stands around it. */
 export const roomOf = ({ w, h, clear }: View): Room => ({
@@ -60,9 +71,40 @@ export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
       view,
       { least: leastFound, most: ALOFT },
     )
+  if (chart.look?.holds) return onSection(seen, chart.lands, chart.look, view)
   if (seen.spot) return onPiece(seen.spot, seen, view)
   if (seen.land) return onLand(seen.land, view)
-  return onAll(chart, view)
+  return chart.look ? onBoard(chart.lands, chart.look, view) : onAll(chart, view)
+}
+
+/** A section that is read from where it is: beside what is open all of it is still there, as much smaller as that takes. */
+function onSection({ spot, land }: Seen, lands: readonly Land[], look: Look, view: View): Camera {
+  if (spot) return onBoard(lands, { ...look, least: 0.5 }, view)
+  return onBoard(land?.enters ? [land] : lands, look, view)
+}
+
+/** A land with what stands on it: seen from this high, what is taller reaches further back over the table. */
+const withTops = (land: Land, reach: number): Box => {
+  const tops = land.spots.map((s) => s.y - s.h / 2 - ((s.foot ?? TOP) + (s.tall ?? 20)) * reach)
+  return { ...land.box, top: Math.min(land.box.top - floorOf(land) * reach, ...tops) - 14 }
+}
+
+/** Of a column of lands, as many as a phone can show whole and be read: the rest is a drag away. */
+function underOneAnother(boxes: readonly Box[], least: number, view: View): readonly Box[] {
+  const seen = boxes.map((_, i) => boxes.slice(0, i + 1)).filter((some) => fit(some, view).k >= least)
+  return seen.at(-1) ?? boxes.slice(0, 1)
+}
+
+/** A section's own look at its lands: whole where they can be read, else, as on a phone, from the first of it on. */
+function onBoard(lands: readonly Land[], { most, least, pose }: Look, view: View): Camera {
+  const every = lands.map((l) => withTops(l, 1 / Math.tan(pose.up)))
+  const boxes = view.w < PHONE ? underOneAnother(every, least, view) : every
+  const whole = fit(boxes, view, { most })
+  const held = view.w < PHONE
+  if ((whole.k >= least && !held) || boxes.length === 0) return whole
+  const c = fit(boxes, view, { most: held ? most : least, least })
+  const all = onStageAll(c, view, boxes)
+  return carry(c, view, { x: all.left, y: all.top }, { x: Math.max(all.left, view.clear.left), y: view.clear.top })
 }
 
 /**

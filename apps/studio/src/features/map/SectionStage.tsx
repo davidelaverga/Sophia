@@ -15,6 +15,8 @@ import { useChart } from './use-chart.ts'
 import type { Section } from './world/sections.ts'
 
 export interface SectionStageProps {
+  /** The view is the canvas itself (ProjectMap.tsx), which stands in the room by itself. */
+  drawn: boolean
   view: ProjectView
   projectId: string
   identity: Identity
@@ -39,7 +41,7 @@ const SETTINGS: Partial<Record<Section, Setting>> = {
   updates: DEEP,
 }
 
-type StageProps = Omit<SectionStageProps, 'view' | 'snapshot'> & { section: Section; snapshot: Snapshot }
+type StageProps = Omit<SectionStageProps, 'view' | 'drawn' | 'snapshot'> & { section: Section; snapshot: Snapshot }
 
 /** The project as the map lays it, whichever view is open; nothing of it in the Studio while people are there. */
 function useModel({ section, snapshot, board, inCall, projectId, identity }: StageProps): Chart {
@@ -62,9 +64,8 @@ function Stage(props: StageProps) {
   return <RoomStage section={props.section} chart={useModel(props)} open={props.onMap} />
 }
 
-export function SectionStage({ view, snapshot, ...rest }: SectionStageProps) {
-  // The map stands in the room by itself (ProjectMap.tsx).
-  if (view === 'map') return null
+export function SectionStage({ drawn, view, snapshot, ...rest }: SectionStageProps) {
+  if (drawn || view === 'map') return null
   return (
     <div className="ws" data-section={view} aria-hidden>
       <Lamp section={view} />

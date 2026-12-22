@@ -4,10 +4,10 @@
 // took the browser three times as long. A word whose solid rises or sinks goes with it, in the same time and on the same
 // curve as scene/ takes. Outside React: the camera tells it every look, and a render that something may stand elsewhere.
 import { lieOf, type Camera, type View } from './camera.ts'
-import { headFor, moving, still, valueAt, type Going } from './scene/tween.ts'
+import { moving, sendTo, still, valueAt, type Going } from './scene/tween.ts'
 
-/** As long as a solid takes (scene/scene.ts). */
-const MOVE = 420
+/** Where in what a word says its place is. */
+const AT = { x: 0, y: 1, z: 2 }
 
 /** Something by its corner, by its middle, or a goal's name, which is printed larger the farther it is. */
 type Lies = 'corner' | 'middle' | 'name'
@@ -95,6 +95,8 @@ function draw(el: Element, on: readonly number[], lie: Lie, k: number) {
 
 export function wordsOn(stage: HTMLElement): Words {
   const known = new WeakMap<Element, { said: string; going: Going }>()
+  // A piece that goes to another part of the table is written anew there, and comes from where it was.
+  const pieces = new Map<string, Going>()
   let last: { c: Camera; view: View } | null = null
   let k = 0
   let frame = 0
@@ -103,8 +105,11 @@ export function wordsOn(stage: HTMLElement): Words {
     const word = known.get(el)
     if (word?.said === said) return word.going
     const to = said.split(' ').map(Number)
-    const going = word && !calm() ? headFor(word.going, to, now, MOVE) : still(to)
+    const key = el instanceof HTMLElement ? el.dataset.key : undefined
+    const was = word?.going ?? (key === undefined ? undefined : pieces.get(key))
+    const going = was && !calm() ? sendTo(was, to, now, AT, key !== undefined) : still(to)
     known.set(el, { said, going })
+    if (key !== undefined) pieces.set(key, going)
     return going
   }
   /** Writes them all, and says whether any is still on its way. */

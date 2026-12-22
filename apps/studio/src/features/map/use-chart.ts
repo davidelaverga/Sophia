@@ -1,9 +1,11 @@
 // The map as it is drawn now: the project's records laid out, and where on it the address points. Read again only when the
 // project or its board moves.
+import type { Order } from '../../app/map.ts'
 import { useMemo, useState } from 'react'
 import type { Snapshot } from '@sophia/contracts'
 import type { ReadBoard } from '../work/planning/ServedWork.tsx'
 import type { Records } from './around.ts'
+import { arranged, type Asked } from './arrange.ts'
 import { chartOf, spotAt, type Chart, type Land, type Setting, type Spot } from './map-layout.ts'
 import { islandsOf, type Island } from './map-model.ts'
 import type { Where } from './use-where.ts'
@@ -29,9 +31,28 @@ export function useChart(
   return useMemo(() => {
     const islands = islandsOf(snapshot, goals ?? [], viewer, now)
     const chart = chartOf(islands, setting)
-    const spots = new Map(chart.lands.flatMap((l) => l.spots.map((s) => [s.piece.key, s])))
-    return { islands, chart, spots, records: recordsOf(islands) }
+    return { islands, chart, spots: spotsOf(chart), records: recordsOf(islands) }
   }, [snapshot, goals, viewer, now, setting])
+}
+
+const spotsOf = (chart: Chart) => new Map(chart.lands.flatMap((l) => l.spots.map((s) => [s.piece.key, s])))
+
+/** The same pieces as this section sets them out. What is open is looked for in the last chart: groups are its own. */
+export function useOrder(
+  order: Order,
+  { islands, chart: map, spots: onMap }: { islands: readonly Island[]; chart: Chart; spots: ReadonlyMap<string, Spot> },
+  where: Where,
+  asked: Omit<Asked, 'open'>,
+) {
+  const { narrow, changed, more, year } = asked
+  const chart = useMemo(() => {
+    if (order === 'map') return map
+    const closed = arranged(order, islands, { open: null, narrow, changed, more, year })
+    const { land } = atOf(where, closed)
+    return land?.enters ? arranged(order, islands, { open: land.island.id, narrow, changed, more, year }) : closed
+  }, [order, map, islands, where, narrow, changed, more, year])
+  const spots = useMemo(() => (chart === map ? onMap : spotsOf(chart)), [chart, map, onMap])
+  return { chart, spots }
 }
 
 export interface At {

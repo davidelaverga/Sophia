@@ -95,6 +95,17 @@
   letter-spacing: -0.022em;
 }
 
+:root[data-world] .shell:has(.ws-as) {
+  position: relative;
+}
+/* Back to the canvas: at the head of the page, across from its name, where nothing of it goes. */
+.ws-as {
+  position: absolute;
+  z-index: 8;
+  top: calc(var(--topbar) + 24px);
+  right: var(--ws-side, 24px);
+}
+
 /* A section's words come up from the floor while the eye goes round to it. */
 :root[data-world] :is(.shell > main.page:not(.mapped), .places .c3-space) > * {
   animation: ws-rise var(--vn-motion-duration-piece) var(--vn-motion-easing-settle) var(--vn-motion-duration-press)
@@ -355,6 +366,107 @@
 /* Your projects: a list beside the model of the one that is pointed at, which is a press too. */
 :root[data-world] .places .c3-space.job {
   pointer-events: none;
+}
+/* Where its projects are the canvas, a row is printed on the front of its plate and lies as the plate does (shelf.ts): its
+   name, who is in it, and what it does once the plate is pointed at. What the list says besides stands in the head's corner. */
+:root[data-world] .places .c3-space.job .c3-find {
+  z-index: 2;
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job {
+  position: static;
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-head {
+  position: absolute;
+  z-index: 5;
+  top: var(--topbar);
+  right: var(--ws-side);
+  left: var(--ws-side);
+  width: auto;
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-find {
+  position: absolute;
+  top: calc(var(--topbar) + 20px);
+  right: calc(var(--ws-side) + 120px);
+  width: 380px;
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-projects {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  align-content: start;
+  width: auto;
+  margin: 0;
+  padding: calc(var(--topbar) + 84px) var(--ws-side) 0;
+  overflow: visible;
+  pointer-events: none;
+  animation: none;
+}
+.places:has(.ws[data-shelf]) .c3-space.job .c3-projects > :not(.c3-proj) {
+  width: min(440px, 100%);
+  pointer-events: auto;
+}
+.places:has(.ws[data-shelf]) .c3-space.job .c3-newproj {
+  position: absolute;
+  top: calc(var(--topbar) + 16px);
+  left: calc(var(--ws-side) + 352px);
+  padding: 8px 12px;
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-map-sheet);
+  box-shadow: var(--vn-shadow-sheets);
+}
+.places:has(.ws[data-shelf]) .c3-space.job .c3-archived {
+  position: absolute;
+  bottom: 26px;
+  left: var(--ws-side);
+}
+:root[data-world][data-next-room][data-theme='light'] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj {
+  position: absolute;
+  top: 0;
+  left: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 32px;
+  width: calc(var(--wide) * 1px);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  translate: none;
+  transform-origin: 0 0;
+  transition: none;
+}
+/* Until its plate is there it has no place to be. */
+.places:has(.ws[data-shelf]) .c3-space.job .c3-proj:not([data-placed]) {
+  visibility: hidden;
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj h3 {
+  overflow: hidden;
+  font-size: 58px;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj .meta {
+  gap: 12px;
+  color: var(--vn-color-ink-secondary);
+  font-size: 32px;
+}
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj > .pill {
+  height: 88px;
+  padding-inline: 44px;
+  border-radius: 44px;
+  font-size: 32px;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .places:has(.ws[data-shelf]) .c3-space.job .c3-proj > .pill:not(.primary) {
+    opacity: 0;
+    transition: opacity var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+  }
+  .places:has(.ws[data-shelf]) .c3-space.job .c3-proj:is([data-on], :focus-within) > .pill,
+  .places:has(.ws[data-shelf]) .c3-space.job .c3-proj > .pill:hover {
+    opacity: 1;
+  }
 }
 :root[data-world] .places .c3-space.job > * {
   pointer-events: auto;

@@ -1,5 +1,6 @@
 // Whether the project can be shown, from how its snapshot answers. Pure, so the rules are unit-tested; the shell
 // only renders the result.
+import { isOrder, MAP } from '../../app/map.ts'
 import { ApiError } from '../../api/client.ts'
 import type { View } from '../../app/route.ts'
 import type { Connection } from './feed-loop.ts'
@@ -47,7 +48,9 @@ export function staleRetry(error: Error | null, loaded: boolean): number | false
  */
 export function readsServedBoard(view: View, blocked: Blocked | null, ownPlans: boolean, searching = false): boolean {
   // The project's search reads it too, from any view: it finds tasks by their words (search-goals.md).
-  return (view === 'work' || view === 'goals' || view === 'map' || searching) && !blocked && !ownPlans
+  // So does every section that is drawn on the project's canvas (app/map.ts): its pieces are the same in all of them.
+  const reads = view === 'work' || view === 'goals' || view === 'map' || (MAP && isOrder(view))
+  return (reads || searching) && !blocked && !ownPlans
 }
 
 /** What the No access notice adds when a call here ended with the removal (removed-and-stopped-said.md). */

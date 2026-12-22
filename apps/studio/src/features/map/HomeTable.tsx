@@ -239,7 +239,7 @@ function useTable(refs: Refs, chart: Chart, asks: Asks | null, asked: Now, { ope
     drawn.current = asked
   })
   const [card, spot] = [asks?.card, asks?.spot ?? null]
-  const top = spot ? topOf(spot.piece, asked) : 0
+  const top = spot ? topOf(spot, asked) : 0
   const seat = useMemo<Seat | null>(
     () => (spot && card !== undefined ? { card, x: spot.x, y: spot.y, z: top } : null),
     [spot, card, top],
