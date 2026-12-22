@@ -268,6 +268,8 @@ void main() {
   vec3 to = normalize(eyeAt() * vec3(1.0, 1.0, u_back > 0.5 ? -1.0 : 1.0) - v_at);
   Here at = here(n, h);
   vec3 light = lightOn(at.seen, n, v_at) + her(v_at, n, at.reaches);
+  // One that is open is read: it is never as dark as the shade it is in.
+  light = mix(light, max(light, vec3(1.0)), 0.6 * smoothstep(90.0, 150.0, v_box.z) * step(0.99, n.z));
   bool paper = v_side.a > 1.5;
   float wall = 1.0 - smoothstep(0.0, 0.5, n.z);
   vec3 stuff = lin(mix(v_top.rgb, v_side.rgb, wall * (paper ? 0.1 : 0.3))) * (paper ? 1.0 : 0.96);
