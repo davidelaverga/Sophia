@@ -2,15 +2,18 @@
 // on it as far as they are built. A press goes in and the model turns to face the reader, Esc or the path comes out, the
 // wheel or a drag moves by hand; the field finds things where they stand, or asks Sophia, and her reading happens on the
 // model, by her own light. A prototype behind the map flag (app/map.ts): the Studio's other views are as they were.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { EmptyState, ReadNote } from '@sophia/ui'
 import type { Snapshot } from '@sophia/contracts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import { useCommands } from '../../app/useCommands.ts'
 import type { ReadBoard } from '../work/planning/ServedWork.tsx'
-import { AroundSheet } from './around-view.tsx'
+import { arranged, type Around } from './around.ts'
+import { AroundSheet, type Lit } from './around-view.tsx'
+import { roomOf, wholeWith } from './aim.ts'
 import type { Camera, View } from './camera.ts'
+import type { Found } from './find.ts'
 import { LandView } from './land-view.tsx'
 import type { Change } from './map-changes.ts'
 import { MapField } from './map-field.tsx'
@@ -26,11 +29,11 @@ import { TOP, topOf, type Now } from './scene/solids.ts'
 import { useAsk } from './use-ask.ts'
 import { useChanges } from './use-changes.ts'
 import { atOf, useChart, type At } from './use-chart.ts'
-import { useFlights } from './use-flights.ts'
+import { useFlights, useView } from './use-flights.ts'
 import { useSeek } from './use-seek.ts'
 import { placed } from './words.ts'
 import { ALL, useWhere, type Where } from './use-where.ts'
-import { useWork, type Work } from './use-work.ts'
+import { useWork, type Work as Read } from './use-work.ts'
 import './map-tokens.css'
 import './map.css'
 
@@ -59,6 +62,26 @@ export function ProjectMap({ snapshot, ...rest }: ProjectMapProps) {
 
 type StageProps = ProjectMapProps & { snapshot: Snapshot }
 
+/** What she is at, or what a finished report rests on, with each page at its place on this stage. */
+type Work = Omit<Read, 'pages'> & { pages: readonly Around[] }
+
+function useArranged(read: Read, view: View): Work {
+  const { pages, keeping } = read
+  const { w, h } = roomOf(view)
+  const around = useMemo(() => arranged(pages, { w, h }, keeping), [pages, w, h, keeping])
+  return { ...read, pages: around }
+}
+
+/** What is around the piece that is open, and which of it is pointed at. */
+function useAround(read: Read, view: View, at: At) {
+  const work = useArranged(read, view)
+  const [id, set] = useState<string | null>(null)
+  const lit: Lit = { id, set }
+  // Its goal's own words are there to be read only where all of its base is in sight.
+  const withBase = useMemo(() => at.spot !== null && wholeWith(at.spot, at.land, view) !== null, [at, view])
+  return { work, lit, withBase }
+}
+
 /** The model's canvas, told every look; or that it can't be drawn here. */
 function useSight() {
   const sight = useRef<Sight>({ scene: null, last: null })
@@ -84,27 +107,67 @@ interface Asked extends ReturnType<typeof named> {
   work: Work
 }
 
+const NONE: ReadonlySet<string> = new Set()
+
 /** What is asked of the model now: a new answer only when one of its parts changes. */
 function useNow({ chart, land, chosen, pointed, found, work }: Asked): Now {
-  const { sheet, own } = work
+  const { sheet, own, pages, phase } = work
   const making = work.light && sheet ? sheet.piece.key : null
-  const opened = work.pages.length
-  const low = useMemo(() => {
-    const base = sheet && opened > 0 ? chart.lands.find((l) => l.spots.includes(sheet)) : undefined
-    return new Set(sheet && base ? underPages(sheet, base.spots, own) : [])
-  }, [chart, sheet, own, opened])
+  const opened = pages.length
+  const { low, read } = useMemo(() => {
+    const all = chart.lands.flatMap((l) => l.spots)
+    const stay = phase === 'over' ? NONE : own
+    const under = new Set(sheet && pages.length > 0 ? underPages(sheet, pages, all, stay) : NONE)
+    return { low: under, read: new Set([...own].filter((key) => !under.has(key))) }
+  }, [chart, sheet, own, pages, phase])
   return useMemo(
     () => ({
       land,
       chosen,
       pointed,
       found: found && new Set(found.map((f) => f.key)),
-      read: own,
+      read,
       making: making === null ? null : { key: making, opened },
       low,
     }),
-    [land, chosen, pointed, found, own, making, opened, low],
+    [land, chosen, pointed, found, read, making, opened, low],
   )
+}
+
+type Charted = ReturnType<typeof useChart>
+
+interface Looking extends Charted, ReturnType<typeof useWhere> {
+  stage: RefObject<HTMLElement | null>
+  at: At
+  /** What the field's words find; null while they find nothing in particular. */
+  shown: readonly Found[] | null
+  /** How many rows the field's words offer; null while nothing is typed. */
+  rows: number | null
+}
+
+/** How the map is looked at: what is at work or open on it, with what is around that, and the flights there. */
+function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) {
+  const { stage, chart, spots, records, where, go, at, rows, shown: found } = on
+  const model = useSight()
+  const { flat, seen } = model
+  const { size, view } = useView(stage, at.spot !== null, rows, flat)
+  const read = useWork({ snapshot, chart, chosen: at.spot?.piece ?? null, records, projectId, identity })
+  const flight = {
+    stage,
+    chart,
+    spots,
+    where,
+    at,
+    work: read,
+    found,
+    seeking: rows !== null,
+    size,
+    view,
+    go,
+    flat,
+    seen,
+  }
+  return { model, ...useAround(read, view, at), ...useFlights(flight) }
 }
 
 /** Where the person is on the map, what is with it, and how they move. */
@@ -112,17 +175,15 @@ function useStage(props: StageProps) {
   const { snapshot, board, projectId, identity, canAct } = props
   const stage = useRef<HTMLElement>(null)
   const [listed, setListed] = useState(false)
-  const { islands, chart, spots, records } = useChart(snapshot, board)
+  const charted = useChart(snapshot, board)
+  const { islands, chart, spots } = charted
   const { where, go } = useWhere()
   const at = useMemo(() => atOf(where, chart), [where, chart])
   const { seek, setWords, pointed, goal, setPointed, shown } = useSeek(islands, spots, canAct)
-  const seeking = seek.words.trim() === '' ? null : seek.choices.length
-  const work = useWork({ snapshot, chart, chosen: at.spot?.piece ?? null, records, projectId, identity })
+  const rows = seek.words.trim() === '' ? null : seek.choices.length
   const pressed = useFollowFocus(stage, where)
-  const model = useSight()
-  const { flat, seen: onLook } = model
-  const flight = { stage, chart, spots, where, at, work, found: shown, seeking, go, flat, seen: onLook }
-  const { strayed, whole } = useFlights(flight)
+  const { strayed, whole, ...looked } = useLooking({ ...charted, stage, where, go, at, rows, shown }, props)
+  const { work } = looked
   const press = useCallback(
     (to: Where) => {
       pressed.current = true
@@ -135,7 +196,7 @@ function useStage(props: StageProps) {
   )
   const openPiece = useCallback((piece: Piece) => press({ at: 'piece', key: piece.key }), [press])
   const tasks = tasksRead(props)
-  const free = where.at === 'all' && seeking === null && !work.light && !listed
+  const free = where.at === 'all' && rows === null && !work.light && !listed
   const changes = useChanges({ chart, projectId, account: accountOf(identity), tasks: tasks.state, free })
   const out = () => {
     if (changes.now) return changes.end()
@@ -146,19 +207,15 @@ function useStage(props: StageProps) {
   // Esc is the map's only where there is somewhere to step out to.
   const leave = changes.now || strayed || at.land || at.spot ? out : null
   const now = useNow({ ...named(at, pointed), chart, found: shown, work })
-  const seen = { islands, chart, spots, records, where, at, work, now, model }
+  const seen = { ...charted, ...looked, stage, where, at, now }
+  const field = { seek, seeking: rows !== null, pointed, goal, setPointed }
   return {
     ...seen,
-    stage,
+    ...field,
     listed,
     setListed,
     tasks,
     changes,
-    seek,
-    seeking: seeking !== null,
-    pointed,
-    goal,
-    setPointed,
     press,
     openPiece,
     out,
@@ -189,11 +246,13 @@ function Stage(props: StageProps) {
       data-seeking={on.seeking || undefined}
       data-finding={on.now.found ? '' : undefined}
       data-working={work.light ? '' : undefined}
+      data-around={at.spot && work.pages.length > 0 ? '' : undefined}
+      data-whole={on.withBase || undefined}
       onKeyDown={keys}
     >
       <Model on={on} />
       <Lands on={on} listed={listed} />
-      <OnTheMap work={work} now={on.now} />
+      <OnTheMap on={on} />
       <span className="sr-only" role="status">
         {heard(work) || told(on.changes)}
       </span>
@@ -212,20 +271,16 @@ const tasksRead = ({ boardReading, boardFailed, retryBoard }: ProjectMapProps): 
   retry: retryBoard,
 })
 
-/** How much of a page's place around a sheet a phone has room for: map.css's own `--reach`. */
-const REACH = { desk: 1, phone: 0.56 }
-
 function Model({ on }: { on: OnStage }) {
   const { spots, work, now, model, changes } = on
-  const { sheet, pages, own, light } = work
+  const { sheet, pages, own, light, phase } = work
   const change = changes.now?.change
   const over = useMemo(() => {
-    const phone = window.matchMedia('(max-width: 720px)').matches
-    const asked = overOf({ sheet, pages, own, light }, spots, now, phone ? REACH.phone : REACH.desk)
+    const asked = overOf({ sheet, pages, own, light, gathering: phase === 'gathering' }, spots, now)
     if (light || !change) return asked
     const at = change.spot ?? byName(change.land)
     return { ...asked, light: lightTelling(at, change.spot?.h ?? 0, change.spot ? topOf(change.spot.piece, now) : TOP) }
-  }, [sheet, pages, own, light, spots, now, change])
+  }, [sheet, pages, own, light, phase, spots, now, change])
   if (model.flat) return null
   return <ModelView sight={model.sight} onFlat={model.onFlat} chart={changes.drawn} {...{ now, over }} />
 }
@@ -288,7 +343,7 @@ function Field({ on, asking, onAsk }: FieldProps) {
 }
 
 function Side({ on, projectId, identity, canAct, board, snapshot }: StageProps & { on: OnStage }) {
-  const { at, work, records, press, out } = on
+  const { at, work, records, press, out, lit } = on
   if (!at.spot || !at.land) return null
   const { piece } = at.spot
   return (
@@ -298,7 +353,8 @@ function Side({ on, projectId, identity, canAct, board, snapshot }: StageProps &
       sources={work.sources}
       task={work.phase === 'over' ? undefined : work.task}
       from={piece.kind === 'report' ? snapshot.work.find((t) => t.id === piece.taskId) : undefined}
-      own={records}
+      own={records.key}
+      lit={lit}
       onOpen={(key) => press({ at: 'piece', key })}
       onClose={out}
     />
@@ -306,7 +362,7 @@ function Side({ on, projectId, identity, canAct, board, snapshot }: StageProps &
 }
 
 /** What a screen reader hears of her work: that it began, and that the report is out. */
-function heard(work: Work): string {
+function heard(work: Pick<Work, 'task' | 'sheet' | 'phase'>): string {
   if (!work.task || !work.sheet) return ''
   return work.phase === 'reading' ? 'Sophia is researching' : `The report is ready: ${work.sheet.piece.title}`
 }
@@ -315,7 +371,8 @@ function heard(work: Work): string {
 const told = ({ now }: OnStage['changes']): string => (now?.shown ? `${now.change.title}: ${now.change.says}` : '')
 
 /** Sophia at work on the map, or what a finished report rests on: the pages, and her words. */
-function OnTheMap({ work, now }: { work: Work; now: Now }) {
+function OnTheMap({ on }: { on: OnStage }) {
+  const { work, now, lit, press } = on
   const { sheet, pages, phase, says } = work
   if (!sheet) return null
   const z = topOf(sheet.piece, now)
@@ -327,6 +384,8 @@ function OnTheMap({ work, now }: { work: Work; now: Now }) {
         pages={pages}
         gathering={phase === 'gathering'}
         label={phase === 'over' ? 'What it cites' : 'What Sophia is reading'}
+        lit={lit}
+        onOpen={(key) => press({ at: 'piece', key })}
       />
       {says && (
         <p className="map-says" {...placed(sheet, z)}>

@@ -1,13 +1,20 @@
 // What the camera should show for where a person is (docs/plans/project-map.md): all of the map, one goal, one piece with
 // what surrounds it, or everything the field's words find. Pure.
-import type { LightAt } from './around.ts'
+import { spanOf, type LightAt, type Room } from './around.ts'
 import { carry, fit, onStageAll, READABLE, WHOLE, type Camera, type View } from './camera.ts'
 import { boxAround, NAME, union, type Box, type Chart, type Land, type Spot } from './map-layout.ts'
 
 const PHONE = 720
 
-/** The room a report's pages take around it, on the screen. */
-const AROUND = { w: 600, h: 330 }
+/** What of the stage nothing covers, for a sheet and what stands around it. */
+export const roomOf = ({ w, h, clear }: View): Room => ({
+  w: w - clear.left - clear.right,
+  h: h - clear.top - clear.bottom,
+})
+
+/** How much of its goal is seen over and under a sheet that is looked at. */
+const AROUND = 330
+const CLOSE = 1.16
 
 export interface Seen {
   land: Land | null
@@ -84,16 +91,30 @@ function onLand(land: Land, view: View): Camera {
 /** The room a sheet keeps when it is shown with others from further: itself and the line under it. */
 const SHEET_ROOM = { w: 280, h: 330 }
 
-/**
- * A piece with its own base, whole, when both can still be read: going from one piece to the next then moves nothing.
- * On a long base, or on a phone, the piece alone.
- */
-function near(spot: Spot, land: Land | null, view: View): Camera {
-  const size = spot.piece.kind === 'task' ? { w: 420, h: 260 } : view.w < PHONE ? { w: 330, h: 300 } : AROUND
-  const alone = boxAround([{ ...spot, ...size }])
-  const around = spot.piece.kind === 'task' ? boxAround([spot]) : alone
+/** Whether anything stands around a piece: what a report cites, or what she opens for the one she is making. */
+const hasAround = ({ piece }: Spot) => piece.kind === 'making' || (piece.kind === 'report' && piece.cited > 0)
+
+/** A sheet with what stands around it, at this zoom: its columns are on the screen, so from farther they reach more of the map. */
+function withAround(spot: Spot, view: View, k: number): Box {
+  const { left, right } = hasAround(spot) ? spanOf(roomOf(view)) : { left: 140, right: 140 }
+  const h = view.w < PHONE ? 270 : AROUND
+  return { left: spot.x - left / k, right: spot.x + right / k, top: spot.y - h / 2, bottom: spot.y + h / 2 }
+}
+
+/** A piece with its own base, whole, where both can still be read; null where they can't. */
+export function wholeWith(spot: Spot, land: Land | null, view: View): Camera | null {
+  const around = spot.piece.kind === 'task' ? boxAround([spot]) : withAround(spot, view, leastFor(view))
   const whole = land && fit([grown(union([land.box, around]), 14)], view, { most: 1.12 })
-  return whole && whole.k >= leastFor(view) ? whole : fit([alone], view, { most: 1.16 })
+  return whole && whole.k >= leastFor(view) ? whole : null
+}
+
+/** Its base with it where that fits, so going from one piece to the next moves nothing; else, as on a phone, it alone. */
+function near(spot: Spot, land: Land | null, view: View): Camera {
+  const whole = wholeWith(spot, land, view)
+  if (whole) return whole
+  const task = spot.piece.kind === 'task'
+  const alone = task ? boxAround([{ ...spot, w: 420, h: 260 }]) : withAround(spot, view, view.w < PHONE ? 0.9 : CLOSE)
+  return fit([alone], view, { most: CLOSE })
 }
 
 function onPiece(spot: Spot, { land, with: others, must }: Seen, view: View): Camera {
@@ -108,11 +129,11 @@ function onPiece(spot: Spot, { land, with: others, must }: Seen, view: View): Ca
 
 /**
  * What the camera keeps with the sheet it follows: the record she is reading, while she reads it; every one of them
- * for the moment in which the report comes out; then only those at hand.
+ * for the moment in which the report comes out; then none, for each is named beside the report.
  */
 export function inShot(work: { phase: string; light: LightAt | null; own: ReadonlySet<string> }) {
   if (work.phase === 'reading') return { keys: work.light?.on === 'piece' ? [work.light.key] : [], must: true }
-  return { keys: [...work.own], must: work.phase === 'gathering' }
+  return work.phase === 'gathering' ? { keys: [...work.own], must: true } : { keys: [], must: false }
 }
 
 /** One row of what the field's words offer, and the most of a phone they take. */

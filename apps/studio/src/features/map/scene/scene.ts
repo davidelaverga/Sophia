@@ -2,7 +2,7 @@
 // it, Sophia's light travels to what she reads, and it is drawn only while something is on its way or she is at work;
 // still, it costs nothing. Outside React: the camera tells it every look, and ModelView.tsx everything else.
 import type { Camera, View } from '../camera.ts'
-import { onMap, onStage } from '../camera.ts'
+import { onMap, onStage, tiltOf } from '../camera.ts'
 import type { Lit, Region } from './light.ts'
 import { painter, type Frame } from './painter.ts'
 import { AT, KINDS, TOP, type Palette, type Solid } from './solids.ts'
@@ -13,6 +13,8 @@ export interface Arc {
   id: string
   from: { x: number; y: number; z: number }
   to: { x: number; y: number; z: number }
+  /** Whether it is drawn all the way, or back into the record it comes from. */
+  drawn: boolean
 }
 
 /** Where Sophia's light is: over a place on the model, and off it by so much of the screen. */
@@ -30,6 +32,8 @@ export interface Shown {
   light: LightOver | null
   /** Whether she is at work: what flows, flows. */
   busy: boolean
+  /** What the threads go to is named where they begin, so from near they aren't drawn. */
+  named: boolean
 }
 
 /** `move` is the page's own --vn-motion-duration-map-settle: a solid and the words on it go together. */
@@ -232,7 +236,7 @@ function follow(shown: Shown, on: Goings, now: number) {
   }
   for (const a of arcs) {
     if (!on.has(a.id)) on.set(a.id, still([0]))
-    on.head(a.id, [1], now, ms(TIMES.arc))
+    on.head(a.id, [a.drawn ? 1 : 0], now, ms(TIMES.arc))
   }
   on.keep(new Set(['light', 'there', 'dusk', ...arcs.map((a) => a.id)]))
 }
@@ -283,6 +287,7 @@ function frameAt({ look, view, shown, solids, lights, moved, near, now }: Moment
     },
     arcs: shown.arcs.flatMap((a) => arcFours(a, lights.value(a.id, now)[0] ?? 0)),
     flow: shown.busy ? 1 : 0,
+    threads: shown.named ? tiltOf(look.k, view) : 1,
     orb: light && { ...light, round: (13 + 6 * Math.min(1, look.k)) * breath, there: settle(there) },
   }
 }
@@ -293,7 +298,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
   if (!paint) return null
   const solids = goings()
   const lights = goings()
-  let shown: Shown = { solids: [], arcs: [], light: null, busy: false }
+  let shown: Shown = { solids: [], arcs: [], light: null, busy: false, named: false }
   let look: Camera | null = null
   let view: View | null = null
   let frame = 0

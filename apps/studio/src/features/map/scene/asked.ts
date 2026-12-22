@@ -10,18 +10,21 @@ interface AtWork {
   pages: readonly Around[]
   own: ReadonlySet<string>
   light: LightAt | null
+  /** The report is coming out: what it rests on goes to it. */
+  gathering: boolean
 }
 
-/** Beside what she reads, not over its words: up and to the left of a page, in the screen's pixels. */
-const BESIDE = { x: -78, y: -22 }
+/** At a page's far corner, clear of its words and of its thread, in the screen's pixels. */
+const CORNER = { in: 10, up: 34 }
 const OVER = 30
 
-function lightOver(sheet: Spot, work: AtWork, spots: ReadonlyMap<string, Spot>, now: Now, reach: number): LightOver {
+function lightOver(sheet: Spot, work: AtWork, spots: ReadonlyMap<string, Spot>, now: Now): LightOver {
   const { light, pages } = work
   const page = light?.on === 'page' ? pages.find((p) => p.id === light.id) : undefined
   if (page) {
     const z = topOf(sheet.piece, now)
-    return { x: sheet.x, y: sheet.y, z, dx: page.x * reach + BESIDE.x, dy: page.y * reach + BESIDE.y }
+    const out = Math.sign(page.x) * (page.w / 2 - CORNER.in)
+    return { x: sheet.x, y: sheet.y, z, dx: page.x + out, dy: page.y - CORNER.up }
   }
   const spot = (light?.on === 'piece' ? spots.get(light.key) : undefined) ?? sheet
   return { x: spot.x - spot.w / 2, y: spot.y - spot.h / 2, z: topOf(spot.piece, now) + OVER, dx: 0, dy: 0 }
@@ -36,12 +39,22 @@ export const lightTelling = (at: { x: number; y: number }, h: number, z: number)
   dy: 0,
 })
 
-/** How far from a sheet its pages reach, in the map's own units at the zoom it is read at. */
-const PAGES = { x: 370, y: 190 }
+/** How far from a sheet its pages reach, in the map's own units: to the ends of its columns, and to a row over the sheet. */
+const PAGES = { x: 370, y: 110 }
+const ROW = 74
 
-/** What the pages around a sheet are over, by name: it makes room, except for the project's own records she rests on. */
-export function underPages(sheet: Spot, spots: readonly Spot[], own: ReadonlySet<string>): string[] {
-  const under = (s: Spot) => Math.abs(s.x - sheet.x) < PAGES.x + s.w / 2 && Math.abs(s.y - sheet.y) < PAGES.y + s.h / 2
+/**
+ * What the pages around a sheet are over, by name: it goes into the base to make room, whole, so none is half covered. While
+ * she works, the project's own records she reads stay up, for her light goes to them.
+ */
+export function underPages(
+  sheet: Spot,
+  pages: readonly Pick<Around, 'row'>[],
+  spots: readonly Spot[],
+  own: ReadonlySet<string>,
+): string[] {
+  const tall = Math.max(PAGES.y, ...pages.map((p) => (Math.abs(p.row) + 0.5) * ROW + 8))
+  const under = (s: Spot) => Math.abs(s.x - sheet.x) < PAGES.x + s.w / 2 && Math.abs(s.y - sheet.y) < tall + s.h / 2
   const others = spots.filter((s) => s.piece.key !== sheet.piece.key && !own.has(s.piece.key))
   return others.filter(under).map((s) => s.piece.key)
 }
@@ -49,15 +62,25 @@ export function underPages(sheet: Spot, spots: readonly Spot[], own: ReadonlySet
 /** Where a thread meets a sheet: at its top edge, clear of its words. */
 const edgeOf = (s: Spot, now: Now) => ({ x: s.x, y: s.y - s.h / 2 + 5, z: topOf(s.piece, now) })
 
-/** Everything over the solids. `reach` is how much of a page's place around the sheet this screen has room for. */
-export function overOf(work: AtWork, spots: ReadonlyMap<string, Spot>, now: Now, reach: number): Omit<Shown, 'solids'> {
-  const { sheet, own, light } = work
-  if (!sheet) return { arcs: [], light: null, busy: false }
+/**
+ * Everything over the solids. A thread crosses the model from a record of the project while she reads it, and from each as
+ * the report comes out. The rest of the time they are named beside the sheet, and their threads cross the model only once
+ * it is seen from too far to read that.
+ */
+export function overOf(work: AtWork, spots: ReadonlyMap<string, Spot>, now: Now): Omit<Shown, 'solids'> {
+  const { sheet, own, light, gathering } = work
+  const reading = light?.on === 'piece' ? light.key : null
+  if (!sheet) return { arcs: [], light: null, busy: false, named: false }
   const to = edgeOf(sheet, now)
   const arcs = [...own].flatMap((key) => {
     const from = spots.get(key)
     if (!from || key === sheet.piece.key) return []
-    return [{ id: `${key}>`, from: edgeOf(from, now), to }]
+    return [{ id: `${key}>`, from: edgeOf(from, now), to, drawn: reading === null || reading === key }]
   })
-  return { arcs, light: light && lightOver(sheet, work, spots, now, reach), busy: light !== null }
+  return {
+    arcs,
+    light: light && lightOver(sheet, work, spots, now),
+    busy: light !== null,
+    named: !gathering && reading === null,
+  }
 }

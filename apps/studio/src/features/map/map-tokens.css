@@ -29,13 +29,10 @@
   --vn-shadow-map-call: 0 0 0 0 color-mix(in srgb, var(--you) 50%, transparent);
   --vn-shadow-map-called: 0 0 0 10px transparent;
   --vn-shadow-map-page: 0 0 0 1px var(--hair), 0 8px 22px -8px rgb(60 40 110 / 0.26);
-  --vn-shadow-map-page-lift:
-    0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent), 0 14px 30px -8px rgb(60 40 110 / 0.32);
   --vn-shadow-map-page-reading:
     0 0 0 1.5px color-mix(in srgb, var(--sophia) 60%, transparent),
     0 0 0 8px color-mix(in srgb, var(--sophia) 10%, transparent);
-  --vn-shadow-map-page-cited:
-    0 0 0 1px color-mix(in srgb, var(--sophia) 44%, transparent), 0 8px 22px -8px rgb(60 40 110 / 0.26);
+  --vn-shadow-map-page-lit: 0 0 0 1.75px var(--sophia), 0 14px 30px -10px rgb(60 40 110 / 0.34);
   --vn-shadow-map-bar: 0 6px 20px -8px rgb(60 40 110 / 0.22);
   --vn-shadow-map-bar-lift: 0 10px 26px -8px rgb(150 83 40 / 0.4);
   --vn-shadow-map-field: 0 0 0 1px var(--hair), 0 14px 38px -12px rgb(60 40 110 / 0.3);

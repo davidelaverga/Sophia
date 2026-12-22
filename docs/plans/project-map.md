@@ -50,8 +50,8 @@ Reports with no goal stand on a base of their own.
 **Her research happens on the map** (it needs the live steps of `research-live-sources.md`):
 
 1. The room falls back into violet, and a sheet appears where the report will stand. She is the light on the model: a ball of glass with light turning in it, and what stands near it casts its shadow.
-2. The project's own reports she reads rise where they are as she gets to them, and a thread runs from each to the sheet.
-3. Each page she opens takes a place around the sheet, and what is under it makes room; one that didn't open says so. The sheet gets a page thicker.
+2. The project's own reports she reads light up where they are as she gets to them, and a thread runs from the one she is on to the sheet.
+3. Each thing she opens, a page or a report of the project, takes a place beside the sheet, in two columns, and keeps it. What is under them sinks into the base, words and all; a page that didn't open says so. The sheet gets a page thicker.
 4. While she writes, the camera steps back to show what she used.
 5. Daylight comes back and the sheet becomes the report, in place. What it cites stays; the rest leaves. The panel turns into the report.
 
@@ -60,6 +60,8 @@ Reports with no goal stand on a base of their own.
 **A question that doesn't go** keeps its words in the field and says why, with "Try again". After no reply the same key goes again, so it is never asked twice; and if the project's records come to show her on that same question, the map goes to it instead of saying it isn't known.
 
 **No invented progress.** Every piece, thread and page is a record, and so is every height. Pages have no place on the map of their own: they stand around the report they belong to.
+
+**A thread says where it goes.** From near, what a report rests on is named beside it: the thread leaves a ring on the sheet's edge and ends in a dot on the edge of a label that carries the source's name and its site, or the goal it is in. A source that is a report of the project is a press that goes to it. Pointing at a label, or at its row in the panel, lights that one thread and lets the rest fall back. From too far to read a label, the threads cross the model to the reports themselves instead, and the goals they join carry their names. Never both at once.
 
 ## How it is drawn
 

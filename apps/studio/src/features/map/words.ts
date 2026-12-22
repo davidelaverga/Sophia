@@ -23,6 +23,31 @@ export const lying = (at: { x: number; y: number }, z: number, how: Lies = 'corn
   'data-lies': how,
 })
 
+/** What stands off a place by so much of the screen, whatever the look: as large as --p in map.css has it. */
+interface Off {
+  x: number
+  y: number
+  w: number
+}
+
+/** Something that stands beside a place of the model. */
+export const beside = (at: { x: number; y: number }, z: number, off: Off) => ({
+  'data-placed': [at.x, at.y, z, off.x, off.y].join(' '),
+})
+
+/** A point on the edge of a solid, and which side of it that is. */
+export interface Edge {
+  x: number
+  y: number
+  z: number
+  side: 1 | -1
+}
+
+/** A thread from the edge of a solid to the edge of what stands beside a place at the same height. */
+export const threadTo = (from: Edge, at: { x: number; y: number }, off: Off) => ({
+  'data-thread': [from.x, from.y, from.z, at.x, at.y, off.x - (from.side * off.w) / 2, off.y, from.side].join(' '),
+})
+
 export interface Words {
   /** The camera is here now. */
   look: (c: Camera, view: View) => void
@@ -37,26 +62,44 @@ const short = (n: number) => String(Math.round(n * 1e5) / 1e5)
 /** 1 while pieces are too far to be read, 0 once they can be: as --afar in map.css. */
 const afarOf = (k: number) => Math.max(0, Math.min(1, (0.7 - k) * 4))
 
+/** How large what stands beside a sheet is drawn: as --p in map.css. */
+const besideOf = (k: number) => Math.max(0.5, Math.min(1, k * 1.3))
+/** From here out what a report cites can't be read, so it isn't drawn: its threads cross the model instead (scene/). */
+const UNREAD = 0.52
+
 const OWN: Readonly<Record<string, (k: number) => string>> = {
   middle: () => ' translate(-50%, -50%)',
   name: (k) => ` scale(${short(1 + 0.54 * afarOf(k))})`,
 }
 
-function write(el: HTMLElement, { at, lies }: ReturnType<ReturnType<typeof lieOf>>, k: number) {
-  el.style.translate = `${short(at.x)}px ${short(at.y)}px`
+type Lie = ReturnType<typeof lieOf>
+
+function write(el: HTMLElement, [x = 0, y = 0, z = 0, dx = 0, dy = 0]: readonly number[], lie: Lie, k: number) {
+  const { at, lies } = lie(x, y, z)
+  const p = besideOf(k)
+  el.style.translate = `${short(at.x + dx * p)}px ${short(at.y + dy * p)}px`
   const how = el.dataset.lies
   if (how) el.style.transform = `matrix(${lies.map(short).join(',')},0,0)${OWN[how]?.(k) ?? ''}`
   else el.style.setProperty('--at', `${short(at.x)}px`)
 }
 
+/** It leaves one edge straight and meets the other straight, however they lie: never a line that only comes near. */
+function draw(el: Element, on: readonly number[], lie: Lie, k: number) {
+  const [fx = 0, fy = 0, z = 0, x = 0, y = 0, dx = 0, dy = 0, side = 1] = on
+  const [from, at, p] = [lie(fx, fy, z).at, lie(x, y, z).at, besideOf(k)]
+  const to = { x: at.x + dx * p, y: at.y + dy * p }
+  const bend = side * Math.max(10, Math.abs(to.x - from.x) * 0.52)
+  const by = [from.x + bend, from.y, to.x - bend, to.y, to.x, to.y].map(short).join(' ')
+  el.setAttribute('d', `M${short(from.x)} ${short(from.y)}C${by}`)
+}
+
 export function wordsOn(stage: HTMLElement): Words {
-  const known = new WeakMap<HTMLElement, { said: string; going: Going }>()
+  const known = new WeakMap<Element, { said: string; going: Going }>()
   let last: { c: Camera; view: View } | null = null
   let k = 0
   let frame = 0
 
-  const goingOf = (el: HTMLElement, now: number): Going => {
-    const said = el.dataset.placed ?? ''
+  const goingOf = (el: Element, said: string, now: number): Going => {
     const word = known.get(el)
     if (word?.said === said) return word.going
     const to = said.split(' ').map(Number)
@@ -71,9 +114,13 @@ export function wordsOn(stage: HTMLElement): Words {
     const lie = lieOf(last.c, last.view)
     let on = false
     for (const el of stage.querySelectorAll<HTMLElement>('[data-placed]')) {
-      const going = goingOf(el, now)
-      const [x = 0, y = 0, z = 0] = valueAt(going, now)
-      write(el, lie(x, y, z), last.c.k)
+      const going = goingOf(el, el.dataset.placed ?? '', now)
+      write(el, valueAt(going, now), lie, last.c.k)
+      on ||= moving(going, now)
+    }
+    for (const el of stage.querySelectorAll('[data-thread]')) {
+      const going = goingOf(el, el.getAttribute('data-thread') ?? '', now)
+      draw(el, valueAt(going, now), lie, last.c.k)
       on ||= moving(going, now)
     }
     return on
@@ -85,7 +132,10 @@ export function wordsOn(stage: HTMLElement): Words {
     look: (c, view) => {
       last = { c, view }
       // What fades or grows with nearness reads this; a move that comes no nearer leaves it.
-      if (c.k !== k) stage.style.setProperty('--k', short(c.k))
+      if (c.k !== k) {
+        stage.style.setProperty('--k', short(c.k))
+        stage.toggleAttribute('data-afar', c.k < UNREAD)
+      }
       k = c.k
       if (put() && frame === 0) frame = requestAnimationFrame(step)
     },

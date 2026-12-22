@@ -1,66 +1,135 @@
-// What stands around a report (docs/plans/project-map.md): the pages Sophia opens for it while she works, and the ones
-// it cites once it is out. Each takes its own place around the sheet as it comes and keeps it; at the end the cited ones
-// go into the report and the rest drift off. A record of the project she reads lights up where it already stands. Pure.
+// What stands around a report (docs/plans/project-map.md): the pages Sophia opens for it while she works, and what it cites
+// once it is out, in columns beside the sheet. Each takes its own place as it comes and keeps it; at the end the cited ones
+// go into the report and the rest drift off. A record of the project also lights up where it already stands, and is named
+// beside the sheet like the rest, for that may be a goal away. Pure.
 import type { ReportSource } from '@sophia/contracts'
 import type { ResearchStep } from '../../api/research-steps.ts'
 import { trailRows, type TrailMode } from '../artifacts/read-trail-view.ts'
 import { hostOf, sourceTitle } from '../artifacts/report-view.ts'
 import type { Point } from './map-layout.ts'
 
-export interface Around extends Point {
+/** A page or a record that a report has to do with, in the order it came. */
+export interface Page {
   id: string
   state: 'under_way' | 'done' | 'failed'
   title: string
   note: string | null
   href: string | null
   cited: boolean | null
+  /** The project's own record this is, by its place on the map: it is gone to there. */
+  record: string | null
+  /** Which place around the sheet is its own: the first there was when it came. */
+  nth: number
 }
 
-/** The places around a sheet, in screen pixels from its middle: a side, then the other, so few of them stand balanced. */
-const PLACES: readonly Point[] = [
-  { x: 190, y: -58 },
-  { x: -192, y: -22 },
-  { x: 202, y: 2 },
-  { x: -186, y: 38 },
-  { x: 184, y: 62 },
-  { x: -164, y: -84 },
-  { x: 62, y: 124 },
-  { x: -126, y: 104 },
-  { x: 64, y: -124 },
-  { x: 170, y: 126 },
-]
-export const MOST = PLACES.length
+/** Where a page stands, in the screen's pixels from the middle of its sheet to its own; its row there, and how wide it is. */
+export interface Around extends Page, Point {
+  w: number
+  row: number
+}
 
-const placed = (i: number): Point => PLACES[i] ?? { x: 0, y: 0 }
+/** What of the stage is free for a sheet and what stands around it, in the screen's pixels. */
+export interface Room {
+  w: number
+  h: number
+}
 
-/** The pages she has opened, each at the place it took when it began. */
+/** Half a sheet as near as it is looked at, the thread, and the label it goes to. */
+const HALF = { desk: 76, phone: 56 }
+const THREAD = { share: 0.2, least: 32, most: 54 }
+const LABEL = { least: 118, most: 192 }
+/** A label and the air under it; and the most of them there are on a side. */
+const ROW = { desk: 74, phone: 60 }
+const SIDE = 5
+export const MOST = SIDE * 2
+
+const within = (n: number, least: number, most: number) => Math.min(most, Math.max(least, n))
+
+/** A column at each side of the sheet where they fit; on a phone one, at its right. */
+const bothSides = (room: Room) => room.w >= 2 * (HALF.desk + THREAD.least + LABEL.least)
+
+/** How wide the threads and the labels are here, and how far a column's middle is from the sheet's. */
+function columns(room: Room) {
+  const both = bothSides(room)
+  const half = both ? HALF.desk : HALF.phone
+  const free = both ? room.w / 2 - half : room.w - 2 * half
+  const thread = within(free * THREAD.share, THREAD.least, THREAD.most)
+  const w = Math.round(within(free - thread, LABEL.least, LABEL.most))
+  return { both, half, w, x: half + thread + w / 2, row: both ? ROW.desk : ROW.phone }
+}
+
+/** How far a sheet with what stands around it reaches to each side of its middle, in the screen's pixels. */
+export function spanOf(room: Room): { left: number; right: number } {
+  const { both, half, w, x } = columns(room)
+  return { left: both ? x + w / 2 : half, right: x + w / 2 }
+}
+
+/** From the middle outwards, so one that comes moves none of those there are. */
+const outward = (n: number) => (n % 2 === 1 ? (n + 1) / 2 : -n / 2)
+
+/**
+ * The pages at their places, in columns beside the sheet. While she opens them each takes the next place, a side and then
+ * the other, and keeps it; what a finished report cites is read down one column and then the other, as its list is.
+ */
+export function arranged(pages: readonly Page[], room: Room, keeping: boolean): Around[] {
+  const { both, w, x, row } = columns(room)
+  const most = within(Math.floor(room.h / row), 2, SIDE) * (both ? 2 : 1)
+  const shown = keeping ? pages.filter((p) => p.nth < most) : pages.slice(0, most)
+  const left = both ? Math.floor(shown.length / 2) : 0
+  return shown.map((page, i) => {
+    const kept = both
+      ? { right: page.nth % 2 === 0, row: outward(Math.floor(page.nth / 2)) }
+      : { right: true, row: outward(page.nth) }
+    const n = i < left ? left : shown.length - left
+    const at = keeping ? kept : { right: i >= left, row: (i < left ? i : i - left) - (n - 1) / 2 }
+    return { ...page, x: at.right ? x : -x, y: at.row * row, w, row: at.row }
+  })
+}
+
+/** Where the project's own records are: each by its text's id, with its place on the map and the goal it is in. */
+export interface Records {
+  key: ReadonlyMap<string, string>
+  goal: ReadonlyMap<string, string>
+}
+
+const recordOf = (id: string | null, { key, goal }: Records) => ({
+  record: (id === null ? undefined : key.get(id)) ?? null,
+  goal: (id === null ? undefined : goal.get(id)) ?? null,
+})
+
+/** What she has opened, a page or a record of the project, each with the place it took when it began. */
 export function openedPages(
   steps: readonly ResearchStep[],
   mode: TrailMode,
   cited: ReadonlySet<string> | null,
-  own: ReadonlyMap<string, string>,
-): Around[] {
-  const pages = steps.filter((s) => s.kind === 'read' && !(s.sourceId && own.has(s.sourceId)))
+  records: Records,
+): Page[] {
+  const pages = steps.filter((s) => s.kind === 'read')
   const rows = new Map(trailRows(pages, mode, cited).map((r) => [r.id, r]))
-  return pages.slice(0, MOST).flatMap((s, i) => {
+  return pages.slice(0, MOST).flatMap((s, nth) => {
     const row = rows.get(s.id)
     if (!row) return []
     const state = row.state === 'unfinished' ? 'failed' : row.state
-    return [{ id: s.id, state, title: row.title, note: row.meta, href: row.href, cited: row.cited, ...placed(i) }]
+    const { record, goal } = recordOf(s.sourceId, records)
+    const { title, meta, href, cited: isCited } = row
+    return [{ id: s.id, state, title, note: goal ?? meta, href: record ? null : href, cited: isCited, record, nth }]
   })
 }
 
-/** The sources a finished report cites. */
-export const citedSources = (sources: readonly ReportSource[]): Around[] =>
-  sources.slice(0, MOST).map((s, i) => ({
-    id: s.sourceId,
-    state: 'done',
-    title: sourceTitle(s),
-    note: s.url ? hostOf(s.url) : 'From the project',
-    href: s.url,
-    cited: true,
-    ...placed(i),
-  }))
+/** The sources a finished report cites: a page of the web by its address, a record of the project by the goal it is in. */
+export const citedSources = (sources: readonly ReportSource[], records: Records): Page[] =>
+  sources.slice(0, MOST).map((s, nth) => {
+    const { record, goal } = recordOf(s.sourceId, records)
+    const note = goal ?? (s.url ? hostOf(s.url) : 'From the project')
+    return { id: s.sourceId, state: 'done', title: sourceTitle(s), note, href: s.url, cited: true, record, nth }
+  })
+
+/** The same pages with more after them, at the first places that are free. */
+export function joined(pages: readonly Page[], more: readonly Page[]): Page[] {
+  const taken = new Set(pages.map((p) => p.nth))
+  const free = Array.from({ length: MOST }, (_, n) => n).filter((n) => !taken.has(n))
+  return [...pages, ...more.flatMap((p, i) => (free[i] === undefined ? [] : [{ ...p, nth: free[i] }]))]
+}
 
 /** Where Sophia's light is: over a page she is opening, over the project's own record she is reading, or on the sheet. */
 export type LightAt = { on: 'page'; id: string } | { on: 'piece'; key: string } | { on: 'sheet' }

@@ -64,6 +64,7 @@ interface PieceProps {
 function PieceMark({ spot, order, near, now, onOpen, onPoint }: PieceProps) {
   const { piece } = spot
   const chosen = now.chosen === piece.key
+  const low = now.low.has(piece.key)
   return (
     <button
       type="button"
@@ -76,11 +77,12 @@ function PieceMark({ spot, order, near, now, onOpen, onPoint }: PieceProps) {
       data-chosen={chosen || undefined}
       data-found={now.found?.has(piece.key) ?? undefined}
       data-read={now.read.has(piece.key) || undefined}
-      data-low={now.low.has(piece.key) || undefined}
+      data-low={low || undefined}
       aria-label={pieceName(piece)}
       aria-pressed={chosen}
-      // From afar only the goals are stops for the keyboard; inside one, its pieces.
-      tabIndex={near ? 0 : -1}
+      // From afar only the goals are stops for the keyboard; inside one, its pieces, but for those that made room.
+      tabIndex={near && !low ? 0 : -1}
+      aria-hidden={low}
       onClick={() => onOpen(piece)}
       onPointerEnter={() => onPoint(spot)}
       onPointerLeave={() => onPoint(null)}

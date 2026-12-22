@@ -6,8 +6,19 @@ import type { ArtifactVersion, Goal, NativeTask, ReportSource, Snapshot } from '
 import { ApiError } from '../../api/client.ts'
 import type { ResearchStep } from '../../api/research-steps.ts'
 import type { GoalView } from '../work/planning/board-view.ts'
-import { aimAt, inShot, viewOf } from './aim.ts'
-import { citedSources, lightAt, MOST, openedPages, ownRead, workingWords } from './around.ts'
+import { aimAt, inShot, roomOf, viewOf } from './aim.ts'
+import {
+  arranged,
+  citedSources,
+  joined,
+  lightAt,
+  MOST,
+  openedPages,
+  ownRead,
+  spanOf,
+  workingWords,
+  type Page,
+} from './around.ts'
 import {
   fit,
   landInSight,
@@ -27,7 +38,7 @@ import {
   type View,
 } from './camera.ts'
 import { asks, find, telling } from './find.ts'
-import { cells, chartOf, NAME, PLOT, spotAt, type Box, type Chart } from './map-layout.ts'
+import { cells, chartOf, NAME, PLOT, spotAt, type Box, type Chart, type Point } from './map-layout.ts'
 import { islandNote, islandsOf, LOOSE, yoursOn, type Island, type ReportPiece, type TaskPiece } from './map-model.ts'
 import { overOf, underPages } from './scene/asked.ts'
 import { colourOf } from './scene/palette.ts'
@@ -414,8 +425,7 @@ describe('what is built', () => {
       )
       assert.equal(topOf(spot.piece, now), read(solid, 'z') + read(solid, 'tall'))
     }
-    assert.ok(topOf(spot.piece, { ...NOTHING, low: new Set(['task:yes']) }) > TOP)
-    assert.ok(topOf(spot.piece, { ...NOTHING, low: new Set(['task:yes']) }) < topOf(spot.piece, NOTHING))
+    assert.equal(topOf(spot.piece, { ...NOTHING, low: new Set(['task:yes']) }), TOP, 'what makes room is into the base')
   })
 
   it('draws where a first goal will stand while there is none, and builds nothing', () => {
@@ -454,9 +464,9 @@ describe('Sophia on the model', () => {
   const spots = new Map(chart.lands.flatMap((l) => l.spots.map((s) => [s.piece.key, s] as const)))
   const on = spots.get('report:a-0') ?? null
   const far = spots.get('report:b-0')
-  const page = { id: 'p1', x: 120, y: -40 } as unknown as Parameters<typeof overOf>[0]['pages'][number]
-  const at = (over: Partial<Parameters<typeof overOf>[0]>, reach = 1) =>
-    overOf({ sheet: on, pages: [page], own: new Set(), light: null, ...over }, spots, NOTHING, reach)
+  const page = { id: 'p1', x: 220, y: -40, w: 180, row: 0 } as unknown as Parameters<typeof overOf>[0]['pages'][number]
+  const at = (over: Partial<Parameters<typeof overOf>[0]>) =>
+    overOf({ sheet: on, pages: [page], own: new Set(), light: null, gathering: false, ...over }, spots, NOTHING)
 
   it('joins the sheet to each record of the project it rests on, and to nothing that isn’t on the map', () => {
     const { arcs } = at({ own: new Set(['report:b-0', 'report:gone', 'report:a-0']) })
@@ -468,23 +478,45 @@ describe('Sophia on the model', () => {
     assert.deepEqual([arcs[0]?.from.y, arcs[0]?.to.y], [far.y - far.h / 2 + 5, on.y - on.h / 2 + 5])
   })
 
+  it('draws the thread of the one she is reading, and from near none of those that are named beside the sheet', () => {
+    const own = new Set(['report:b-0', 'report:a-1'])
+    const drawn = (over: Parameters<typeof at>[0]) => {
+      const { arcs, named } = at({ own, ...over })
+      return [arcs.filter((a) => a.drawn).map((a) => a.id), named]
+    }
+    const both = ['report:b-0>', 'report:a-1>']
+    assert.deepEqual(drawn({ light: { on: 'piece', key: 'report:b-0' } }), [['report:b-0>'], false])
+    assert.deepEqual(drawn({ light: { on: 'page', id: 'p1' } }), [both, true])
+    assert.deepEqual(drawn({ gathering: true }), [both, false], 'they all go to the report as it comes out')
+    assert.deepEqual(drawn({}), [both, true])
+  })
+
   it('takes her light to what she reads: over the record, or beside the page', () => {
     const record = at({ light: { on: 'piece', key: 'report:b-0' } }).light
     assert.ok(record && far && record.y === far.y - far.h / 2 && record.dx === 0)
-    const [near, phone] = [
-      at({ light: { on: 'page', id: 'p1' } }).light,
-      at({ light: { on: 'page', id: 'p1' } }, 0.5).light,
-    ]
-    assert.equal(near?.x, on?.x)
-    assert.equal((near?.dx ?? 0) - (phone?.dx ?? 0), 60, 'a phone keeps the pages closer')
+    const beside = (x: number) => at({ pages: [{ ...page, x }], light: { on: 'page', id: 'p1' } }).light
+    assert.equal(beside(220)?.x, on?.x)
+    assert.ok((beside(220)?.dx ?? 0) > 220 && (beside(-220)?.dx ?? 0) < -220, 'at its far corner, off its thread')
   })
 
-  it('clears what her pages are over, and nothing else: not the work beside it, nor a record she rests on', () => {
+  it('clears what the pages are over, whole, and nothing else: not a record she is reading', () => {
     const [land] = chartOf([island('a', 4, 3)]).lands
     const last = land?.spots.at(-1)
     assert.ok(land && last)
-    assert.deepEqual(underPages(last, land.spots, new Set()), ['report:a-0', 'report:a-1'])
-    assert.deepEqual(underPages(last, land.spots, new Set(['report:a-1'])), ['report:a-0'])
+    const under = (rows: readonly number[], own: readonly string[] = []) =>
+      underPages(
+        last,
+        rows.map((row) => ({ row })),
+        land.spots,
+        new Set(own),
+      )
+    assert.deepEqual(under([0]), ['report:a-0', 'report:a-1'])
+    assert.deepEqual(under([0], ['report:a-1']), ['report:a-0'])
+    const [long] = chartOf([island('a', 16, 1)]).lands
+    const only = long?.spots.at(-1)
+    assert.ok(long && only)
+    const cleared = (row: number) => underPages(only, [{ row }], long.spots, new Set()).length
+    assert.ok(cleared(2) > cleared(0), 'as far down as its columns go')
   })
 
   it('has no light, and nothing flowing, once she is done', () => {
@@ -763,7 +795,11 @@ describe('what the camera shows by itself', () => {
     assert.deepEqual(inShot({ phase: 'reading', light: { on: 'piece', key: 'report:y' }, own }).keys, ['report:y'])
     assert.deepEqual(inShot({ phase: 'reading', light: { on: 'page', id: '1' }, own }).keys, [])
     assert.deepEqual(inShot({ phase: 'gathering', light: null, own }), { keys: [...own], must: true })
-    assert.equal(inShot({ phase: 'over', light: null, own }).must, false)
+    assert.deepEqual(
+      inShot({ phase: 'over', light: null, own }),
+      { keys: [], must: false },
+      'then each is named beside it',
+    )
   })
 })
 
@@ -843,6 +879,23 @@ const step = (id: string, over: Partial<ResearchStep> = {}): ResearchStep => ({
   ...over,
 })
 const OWN = new Map([['text-1', 'report:1']])
+const RECORDS = { key: OWN, goal: new Map([['text-1', 'Run the pilot']]) }
+const sourceOf = (sourceId: string) => ({ sourceId, kind: 'input', title: 'Notes', url: null }) as ReportSource
+const page = (nth: number): Page => ({
+  id: String(nth),
+  state: 'done',
+  title: 'A page',
+  note: null,
+  href: null,
+  cited: true,
+  record: null,
+  nth,
+})
+const roomAt = (w: number, h: number) => roomOf(viewOf({ w, h }, { panel: true, rows: null }))
+const [DESK, NARROW, PHONE] = [roomAt(1440, 840), roomAt(984, 800), roomAt(375, 700)]
+
+/** Whether two labels, in one column, would be one over the other. */
+const over = (a: Point, b: Point) => a.x === b.x && Math.abs(a.y - b.y) < 46
 
 describe('what stands around a report', () => {
   const steps = [
@@ -852,33 +905,36 @@ describe('what stands around a report', () => {
     step('4', { state: 'under_way', sourceId: null, title: null }),
   ]
 
-  it('gives each page its place as it comes, and leaves the project’s own records where they stand', () => {
-    const now = openedPages(steps, 'running', null, OWN)
+  it('gives what she opens its place as it comes, a record of the project by its goal and its place on the map', () => {
+    const now = openedPages(steps, 'running', null, RECORDS)
     assert.deepEqual(
-      now.map((p) => p.id),
-      ['2', '4'],
+      now.map((p) => [p.id, p.record]),
+      [
+        ['1', 'report:1'],
+        ['2', null],
+        ['4', null],
+      ],
     )
-    const later = openedPages([...steps, step('5')], 'running', null, OWN)
-    assert.deepEqual(
-      later.slice(0, 2).map((p) => [p.x, p.y]),
-      now.map((p) => [p.x, p.y]),
-    )
+    assert.equal(now[0]?.note, 'Run the pilot')
+    const later = openedPages([...steps, step('5')], 'running', null, RECORDS)
+    const at = (pages: readonly Page[]) => arranged(pages, DESK, true).map((p) => [p.x, p.y])
+    assert.deepEqual(at(later).slice(0, 3), at(now))
     assert.deepEqual([...ownRead(steps, OWN)], ['report:1'])
   })
 
   it('knows which pages the report cites once it is out', () => {
-    const over = openedPages(steps.slice(0, 2), 'ended', new Set(['s-2']), OWN)
+    const ended = openedPages(steps.slice(0, 2), 'ended', new Set(['s-2']), RECORDS)
     assert.deepEqual(
-      over.map((p) => p.cited),
-      [true],
+      ended.map((p) => p.cited),
+      [false, true],
     )
   })
 
   it('never draws more pages than it has places for', () => {
     const many = Array.from({ length: 30 }, (_, i) => step(String(i)))
-    const drawn = openedPages(many, 'running', null, OWN)
+    const drawn = openedPages(many, 'running', null, RECORDS)
     assert.equal(drawn.length, MOST)
-    assert.equal(new Set(drawn.map((p) => `${p.x},${p.y}`)).size, MOST)
+    assert.equal(new Set(arranged(drawn, DESK, true).map((p) => `${p.x},${p.y}`)).size, MOST)
   })
 
   it('puts her light on what she reads, or on the sheet while she reads nothing', () => {
@@ -900,11 +956,55 @@ describe('what stands around a report', () => {
     assert.equal(workingWords([step('2')], true), 'Working through what she read')
   })
 
-  it('names a source with no address as the project’s own', () => {
-    const source = { sourceId: 'x', kind: 'input', title: 'Notes', url: null } as ReportSource
-    const [drawn] = citedSources([source])
-    assert.equal(drawn?.note, 'From the project')
-    assert.equal(drawn.cited, true, 'a finished report draws only what it cites')
+  it('names a source with no address as the project’s own, by the goal it is in, and says where on the map that is', () => {
+    const [known, other] = citedSources([sourceOf('text-1'), sourceOf('x')], RECORDS)
+    assert.deepEqual([known?.note, known?.record], ['Run the pilot', 'report:1'])
+    assert.deepEqual([other?.note, other?.record], ['From the project', null])
+    assert.equal(other?.cited, true, 'a finished report draws only what it cites')
+  })
+
+  it('stands them in columns beside the sheet, inside what is free of the stage and none over another', () => {
+    const labels = Array.from({ length: 10 }, (_, i) => page(i))
+    const cases = [DESK, NARROW, PHONE].flatMap((room) =>
+      [true, false].flatMap((keeping) => labels.map((_, i) => ({ room, keeping, n: i + 1 }))),
+    )
+    for (const { room, keeping, n } of cases) {
+      const at = arranged(labels.slice(0, n), room, keeping)
+      const { left, right } = spanOf(room)
+      assert.ok(left + right <= room.w, `${String(room.w)}: ${String(left + right)}`)
+      assert.ok(at.length > 0)
+      assert.ok(at.every((p) => p.x + p.w / 2 <= right && p.x - p.w / 2 >= -left))
+      assert.ok(at.every((p) => Math.abs(p.y) + 23 <= room.h / 2 + 24, 'none is off the stage'))
+      assert.ok(at.every((p, i) => !at.slice(i + 1).some((other) => over(p, other))))
+    }
+  })
+
+  it('reads a finished report’s sources down one column and then the other, each in the middle of its sheet', () => {
+    const at = arranged([page(0), page(1), page(2), page(3), page(4)], DESK, false)
+    assert.deepEqual(
+      at.map((p) => [Math.sign(p.x), p.row]),
+      [
+        [-1, -0.5],
+        [-1, 0.5],
+        [1, -1],
+        [1, 0],
+        [1, 1],
+      ],
+    )
+    assert.deepEqual(
+      arranged([page(0)], PHONE, false).map((p) => Math.sign(p.x)),
+      [1],
+    )
+  })
+
+  it('names the project’s own records after her pages once the report is out, where there is room', () => {
+    const kept = [page(1), page(2)]
+    assert.deepEqual(
+      joined(kept, [page(0), page(1)]).map((p) => p.nth),
+      [1, 2, 0, 3],
+    )
+    const full = Array.from({ length: MOST }, (_, i) => page(i))
+    assert.equal(joined(full, [page(0)]).length, MOST)
   })
 })
 

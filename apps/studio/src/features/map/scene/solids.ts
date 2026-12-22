@@ -51,8 +51,7 @@ export interface Now {
   low: ReadonlySet<string>
 }
 
-/** How little of a piece is left standing under the pages, and while something else is looked for. */
-const LOW = 0.18
+/** How little of a piece is left standing while something else is looked for; under the pages, nothing of it. */
 const BLANK = 0.3
 
 /** While something is looked for, all the rest is a blank model: low, with no colour and no light of its own. */
@@ -64,9 +63,12 @@ function fullOf(piece: Piece, now: Now): number {
   return SHEETS.least + Math.min(piece.kind === 'report' ? piece.cited : opened, SHEETS.most) * SHEETS.each
 }
 
+/** What the pages around a sheet are over is in the base, unless something is looked for. */
+const isLow = (key: string, now: Now) => now.found === null && now.low.has(key)
+
 /** How tall a piece stands. A report being made grows by a sheet for every page she has opened for it. */
 export const tallOf = (piece: Piece, now: Now): number =>
-  fullOf(piece, now) * (blank(piece.key, now) ? BLANK : now.low.has(piece.key) && !now.found ? LOW : 1)
+  fullOf(piece, now) * (blank(piece.key, now) ? BLANK : isLow(piece.key, now) ? 0 : 1)
 
 const TASK_STUFF: Readonly<Record<Standing, Stuff>> = {
   done: 'built',
@@ -176,7 +178,8 @@ function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Pale
     to: [
       TOP + raisedBy(piece.key, now),
       tall,
-      1,
+      // What is into the base leaves no place cut in it either.
+      isLow(piece.key, now) ? 0.9 : 1,
       dimOf(piece.key, land, now),
       ...top,
       ...side,
@@ -187,7 +190,7 @@ function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Pale
       w,
       h,
     ],
-    outline: tall === 0,
+    outline: fullOf(piece, now) === 0,
     warm,
   }
 }

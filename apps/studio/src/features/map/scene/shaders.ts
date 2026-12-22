@@ -429,6 +429,7 @@ layout(location = 1) in vec4 i_from;
 layout(location = 2) in vec4 i_to;
 out vec2 v_along;
 flat out vec2 v_more;
+out float v_run;
 vec3 on(float u) { return mix(i_from.xyz, i_to.xyz, u) + vec3(0.0, 0.0, i_from.w * 4.0 * u * (1.0 - u)); }
 vec2 px(vec3 p) { return flat2(p) / away(p); }
 void main() {
@@ -438,6 +439,8 @@ void main() {
   vec4 p = place(on(u));
   p.xy += vec2(side.x / u_size.x, -side.y / u_size.y) * 2.0 * p.w;
   v_along = a_along;
+  // How many pixels a whole thread would be at the pace it has here: near an end, how far off that end is.
+  v_run = length(way) * 50.0;
   v_more = vec2(i_to.w, length(px(i_to.xyz) - px(i_from.xyz)));
   gl_Position = p;
 }`
@@ -445,7 +448,9 @@ void main() {
 export const ARC_FRAGMENT = `${HEAD}${SEEN}
 uniform vec3 u_sophia;
 uniform float u_flow;
+uniform float u_there;
 in vec2 v_along;
+in float v_run;
 flat in vec2 v_more;
 out vec4 colour;
 void main() {
@@ -457,8 +462,12 @@ void main() {
   float wide = 0.6 + 1.7 * near;
   float line = 1.0 - smoothstep(wide, wide + 0.9, d);
   float a = (line * (0.5 + 0.5 * near) + halo * (1.0 + 2.0 * near)) * step(v_along.x, v_more.x);
-  a *= smoothstep(0.0, 0.04, v_along.x) * smoothstep(1.0, 0.97, v_along.x);
-  a = clamp(a, 0.0, 1.0);
+  // It is joined at each end: a small ball on the edge of what it leaves, and of what it comes to once it is there.
+  vec2 from = vec2(v_along.x * v_run - 4.5, d);
+  vec2 to = vec2((1.0 - v_along.x) * v_run - 4.5, d);
+  a = max(a, 1.0 - smoothstep(3.0, 4.2, length(from)));
+  a = max(a, (1.0 - smoothstep(3.0, 4.2, length(to))) * step(0.999, v_more.x));
+  a = clamp(a, 0.0, 1.0) * u_there;
   colour = vec4(u_sophia * a, a);
 }`
 

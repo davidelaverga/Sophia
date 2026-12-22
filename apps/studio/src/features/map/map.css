@@ -97,7 +97,7 @@
 .land-note,
 .land-heart,
 .piece,
-.around,
+.around-page,
 .map-tip,
 .map-says {
   position: absolute;
@@ -198,7 +198,6 @@
 .land[data-aside] :is(.land-name, .land-note) {
   opacity: 0;
 }
-.land[data-aside][data-named] .land-name,
 .land[data-aside] .land-name:is(:hover, :focus-visible),
 .land[data-aside] .land-base:hover + .land-name {
   opacity: 1;
@@ -382,12 +381,22 @@
 .map[data-at='piece'] .land[data-on] .piece:not([data-chosen], [data-read]) {
   opacity: 0.62;
 }
-/* With pages around a sheet, what they are over is not to be read. */
-.map[data-at='piece'] .land[data-on] .piece[data-low]:not([data-chosen], [data-read]) {
+/* With pages around a sheet, what they are over is into the base, and its words with it. */
+.map .lands .land .piece[data-low][data-low]:not([data-chosen]) {
+  opacity: 0;
+  pointer-events: none;
+}
+/* A report open with what it rests on has the table to itself. Where only part of its goal is in sight that goal's words
+   would be cut, and the panel names it. From afar the goals its threads join say which they are. */
+.map[data-around]:not([data-whole]) .land[data-on] .land-heart {
   opacity: 0;
 }
-.map[data-at='piece'] .land-heart {
-  --shown: 0.6;
+.map[data-around]:not([data-whole]) .land[data-on] .land-name,
+.map[data-around] .land[data-aside][data-named] .land-name:not(:hover, :focus-visible) {
+  opacity: var(--afar);
+}
+.map[data-around] .land[data-on] .land-note {
+  opacity: 0;
 }
 .piece[data-kind='making'] .piece-title {
   color: var(--sophia-ink);
@@ -462,26 +471,18 @@
 .map[data-working] .land[data-named] .land-name {
   opacity: 1;
 }
-.map[data-working] .land-heart {
-  --shown: 0.3;
-}
 .map .lands .piece[data-read] {
   z-index: 4;
   opacity: 1;
 }
 .around {
-  z-index: 5;
-  width: 0;
-  height: 0;
   margin: 0;
   padding: 0;
   list-style: none;
   cursor: default;
 }
 .around-page {
-  --reach: 1;
-  position: absolute;
-  z-index: 1;
+  z-index: 5;
   width: 0;
   height: 0;
 }
@@ -489,98 +490,132 @@
   position: absolute;
   box-sizing: border-box;
   display: grid;
-  gap: 1px;
-  width: 172px;
-  min-height: 42px;
   align-content: center;
-  padding: 6px 12px 7px;
-  border-radius: 12px;
+  gap: 1px;
+  width: var(--w);
+  min-height: 48px;
+  padding: 7px 14px 8px;
+  border: 0;
+  border-radius: 14px;
   background: var(--paper);
   box-shadow: var(--vn-shadow-map-page);
   color: var(--ink);
+  font: inherit;
+  text-align: left;
   text-decoration: none;
-  transform: translate(
-      calc(-50% + var(--dx) * var(--reach) * var(--p) * 1px),
-      calc(-50% + var(--dy) * var(--reach) * var(--p) * 1px)
-    )
-    scale(var(--p));
+  transform: translate(-50%, -50%) scale(var(--p));
   animation: around-in var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) backwards;
   transition:
     opacity var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle),
     transform var(--vn-motion-duration-map-drift) var(--vn-motion-easing-settle),
     box-shadow var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
 }
+:is(a, button).around-face {
+  cursor: pointer;
+}
 .around-title {
+  display: -webkit-box;
   overflow: hidden;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   animation: map-words var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) backwards;
+}
+/* A record of the project says so by its mark, and by the goal it is in. */
+.around-note .piece-mark[data-kind] {
+  display: inline-block;
+  width: 8px;
+  height: 10px;
+  margin: 0 5px 0 0;
+  border-width: 1.25px;
+  border-color: var(--sophia);
+  border-radius: 2px;
+  vertical-align: -1px;
 }
 .around-note {
   overflow: hidden;
   color: var(--ink-2);
   font-size: 11px;
-  line-height: 1.3;
+  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-a.around-face:hover {
-  box-shadow: var(--vn-shadow-map-page-lift);
-}
-.around-thread {
+/* Threads: from the edge of the sheet to the edge of what each goes to, joined at both (around-view.tsx, words.ts). */
+.around-threads {
   position: absolute;
-  z-index: -1;
-  top: 0;
-  left: 0;
-  width: calc(var(--far) * var(--reach) * var(--p) * 1px);
-  height: 2px;
-  margin-top: -1px;
-  transform-origin: 0 50%;
-  transform: rotate(var(--turn));
-  background: color-mix(in srgb, var(--sophia) 26%, transparent);
-  -webkit-mask-image: linear-gradient(90deg, transparent calc(62px * var(--s)), var(--ink) calc(70px * var(--s)));
-  mask-image: linear-gradient(90deg, transparent calc(62px * var(--s)), var(--ink) calc(70px * var(--s)));
-  animation: map-draw var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) backwards;
-  transition: opacity var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle);
+  /* Over what they join: each end is a ball on an edge, not half of one behind it. */
+  z-index: 6;
+  inset: 0;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.around-threads path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--sophia) 62%, var(--water-deep));
+  stroke-width: 1.75px;
+  stroke-linecap: round;
+  animation: thread-draw var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) backwards;
+  transition:
+    stroke-width var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    stroke var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.around-threads g {
+  transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.around-threads marker circle {
+  stroke: none;
+  fill: var(--sophia);
+}
+.around-threads #thread-sheet circle {
+  fill: var(--paper);
+  stroke: var(--sophia);
+  stroke-width: 1.75px;
+}
+/* The one pointed at, here or in the list, and its thread; the others step back. */
+.around-threads g[data-lit='true'] path {
+  stroke: var(--sophia);
+  stroke-width: 2.75px;
+}
+.around-threads g[data-lit='false'] {
+  opacity: 0.32;
+}
+.around-page[data-lit='true'] .around-face {
+  box-shadow: var(--vn-shadow-map-page-lit);
 }
 /* While she reads it, what it says travels to the sheet. */
 .around-page[data-state='under_way'] .around-face {
   box-shadow: var(--vn-shadow-map-page-reading);
 }
-.around-page[data-state='under_way'] .around-thread {
-  background:
-    linear-gradient(90deg, transparent, var(--sophia), transparent) 0 0 / 60px 100% repeat-x,
-    color-mix(in srgb, var(--sophia) 24%, transparent);
-  animation:
-    map-draw var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle) both,
-    map-flow var(--vn-motion-duration-map-flow) linear infinite;
+.around-threads .around-bead {
+  stroke: var(--sophia);
+  stroke-width: 3.25px;
+  stroke-dasharray: 15 85;
+  animation: thread-flow var(--vn-motion-duration-map-flow) linear infinite;
 }
 .around-page[data-state='failed'] .around-face {
-  background: color-mix(in srgb, var(--paper) 55%, transparent);
+  background: color-mix(in srgb, var(--paper) 55%, var(--water));
   color: var(--ink-2);
 }
-.around-page[data-state='failed'] .around-thread {
-  opacity: 0.35;
-}
-.around-page[data-cited='true'] .around-face {
-  box-shadow: var(--vn-shadow-map-page-cited);
+.around-threads g[data-state='failed'] {
+  opacity: 0.4;
 }
 /* The report is out: what it cites sends its light in, and the rest drifts off. */
-.around[data-gathering] .around-page[data-cited='true'] .around-thread {
-  background:
-    linear-gradient(90deg, transparent, var(--sophia), transparent) 0 0 / 90px 100% repeat-x,
-    color-mix(in srgb, var(--sophia) 30%, transparent);
-  animation: map-flow-in var(--vn-motion-duration-map-flow) linear infinite;
-}
 .around[data-gathering] .around-page:not([data-cited='true']) .around-face {
   opacity: 0;
-  transform: translate(calc(-50% + var(--dx) * 1.5px), calc(-50% + var(--dy) * 1.5px));
+  transform: translate(calc(-50% + var(--dx) * 0.5px), calc(-50% + var(--dy) * 0.5px));
 }
-.around[data-gathering] .around-page:not([data-cited='true']) .around-thread {
+.around-threads[data-gathering] g:not([data-cited='true']) {
   opacity: 0;
+}
+/* From too far to read what a report rests on, its threads cross the model instead (scene/). */
+.map[data-afar] .map-work[data-phase='over'] {
+  visibility: hidden;
 }
 .map-says {
   z-index: 6;
@@ -1029,10 +1064,11 @@ a.around-face:hover {
   z-index: 10;
   top: calc(var(--topbar) + 62px);
   right: 16px;
-  bottom: 16px;
   display: flex;
   flex-direction: column;
   width: 384px;
+  /* As tall as what it says, and no taller than the stage. */
+  max-height: calc(100% - var(--topbar) - 78px);
   overflow: hidden;
   border-radius: 24px;
   background: linear-gradient(var(--paper), var(--paper)), var(--water);
@@ -1163,6 +1199,25 @@ a.around-face:hover {
 .map-cites li:last-child {
   border-bottom: 0;
 }
+/* The one pointed at, here or on the map. */
+.map-cites li {
+  position: relative;
+}
+.map-cites li::before {
+  content: '';
+  position: absolute;
+  inset: 3px -12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--sophia) 9%, transparent);
+  opacity: 0;
+  transition: opacity var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+.map-cites li[data-lit]::before {
+  opacity: 1;
+}
+.map-cites li > * {
+  position: relative;
+}
 .map-cites :is(a, .text-button) {
   color: var(--ink);
   text-align: left;
@@ -1271,16 +1326,12 @@ a.around-face:hover {
 
 /* ── A phone ────────────────────────────────────────────────────────────────────────────────────────────────────── */
 @media (max-width: 720px) {
-  .around-page {
-    --reach: 0.56;
-  }
   .map-says span {
     max-width: 216px;
   }
   .around-face {
-    width: 112px;
-    min-height: 0;
-    padding: 5px 9px 6px;
+    min-height: 46px;
+    padding: 5px 12px 6px;
   }
   .map:is([data-at='piece'], [data-seeking]) {
     --taken: 0px;
@@ -1325,7 +1376,7 @@ a.around-face:hover {
     left: 10px;
     max-width: calc(100% - 20px);
   }
-  .map[data-at='piece'] :is(.map-field, .map-as) {
+  .map[data-at='piece'] :is(.map-field, .map-as, .map-top) {
     display: none;
   }
   .map-side-body {
@@ -1345,6 +1396,7 @@ a.around-face:hover {
     left: 0;
     width: auto;
     height: 55%;
+    max-height: none;
     border-radius: 24px 24px 0 0;
     animation-name: side-up;
   }
@@ -1364,31 +1416,22 @@ a.around-face:hover {
 @keyframes around-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.5);
+    transform: translate(calc(-50% - var(--dx) * var(--p) * 0.6px), calc(-50% - var(--dy) * var(--p) * 0.6px))
+      scale(0.5);
   }
 }
-@keyframes map-draw {
+@keyframes thread-draw {
   from {
-    clip-path: inset(-4px 100% -4px 0);
+    stroke-dasharray: 0 1;
   }
   to {
-    clip-path: inset(-4px 0 -4px 0);
+    stroke-dasharray: 1 0;
   }
 }
-@keyframes map-flow {
-  from {
-    background-position: 0 0;
-  }
+/* Towards the sheet, where the thread begins. */
+@keyframes thread-flow {
   to {
-    background-position: -60px 0;
-  }
-}
-@keyframes map-flow-in {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: -90px 0;
+    stroke-dashoffset: 100;
   }
 }
 @keyframes map-words {

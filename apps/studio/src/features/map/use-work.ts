@@ -9,7 +9,17 @@ import { getResearchSteps, type ResearchSteps } from '../../api/research-steps.t
 import type { Identity } from '../../app/dev-identity.ts'
 import { LIVE_SOURCES } from '../../app/live-sources.ts'
 import { reportRead } from '../artifacts/report-read.ts'
-import { citedSources, lightAt, openedPages, ownRead, workingWords, type Around, type LightAt } from './around.ts'
+import {
+  citedSources,
+  joined,
+  lightAt,
+  openedPages,
+  ownRead,
+  workingWords,
+  type LightAt,
+  type Page,
+  type Records,
+} from './around.ts'
 import { spotAt, type Chart, type Spot } from './map-layout.ts'
 import type { MakingPiece, Piece, ReportPiece } from './map-model.ts'
 
@@ -24,7 +34,9 @@ export interface Work {
   task: NativeTask | undefined
   /** What it is drawn around: the sheet in the making, or a finished report that is looked at. */
   sheet: Spot | null
-  pages: readonly Around[]
+  pages: readonly Page[]
+  /** Whether each keeps the place it took as it came. */
+  keeping: boolean
   /** The project's own records it reads or rests on, by their keys on the map. */
   own: ReadonlySet<string>
   light: LightAt | null
@@ -91,15 +103,14 @@ function usePhase(id: string | undefined, atIt: boolean, citedKnown: boolean): P
   return phase
 }
 
-const NOTHING = { sheet: null, pages: [], own: new Set<string>() }
+const NOTHING = { sheet: null, pages: [], own: new Set<string>(), keeping: false }
 const NO_STEPS: ResearchSteps = { steps: [], thinking: true }
 
 interface Given {
   snapshot: Snapshot
   chart: Chart
   chosen: Piece | null
-  /** The project's own records, from their text's id to their key on the map. */
-  records: ReadonlyMap<string, string>
+  records: Records
   projectId: string
   identity: Identity
 }
@@ -125,28 +136,37 @@ export function useWork({ snapshot, chart, chosen, records, projectId, identity 
     [data, sources, records, phase, task],
   )
   const now = atIt
-    ? { light: lightAt(data.steps, records), says: workingWords(data.steps, data.thinking) }
+    ? { light: lightAt(data.steps, records.key), says: workingWords(data.steps, data.thinking) }
     : { light: null, says: null }
   // Over, and with nothing looked at, the map is left as it is.
-  const drawn = phase !== 'over' || chosen !== null ? { sheet, pages, own } : NOTHING
+  const drawn = phase !== 'over' || chosen !== null ? { sheet, pages, own, keeping: task !== undefined } : NOTHING
   return { task, phase, sources, ...now, ...drawn }
 }
 
 interface Read {
   steps: ResearchSteps
   sources: readonly ReportSource[] | undefined
-  records: ReadonlyMap<string, string>
+  records: Records
   phase: Phase
   /** Whether its research was seen here: its pages then keep the places they took. */
   followed: boolean
 }
 
+/** What is drawn around the sheet, and the project's own records it has to do with, which are lit where they stand. */
 function surroundings({ steps, sources, records, phase, followed }: Read) {
-  const rests = new Set((sources ?? []).flatMap((s) => records.get(s.sourceId) ?? []))
-  if (!followed) return { pages: citedSources((sources ?? []).filter((s) => !records.has(s.sourceId))), own: rests }
+  const cites = citedSources(sources ?? [], records)
+  const rests = new Set(cites.flatMap((p) => p.record ?? []))
+  if (!followed) return { pages: cites, own: rests }
   const cited = sources ? new Set(sources.map((s) => s.sourceId)) : null
   const pages = openedPages(steps.steps, phase === 'reading' ? 'running' : 'ended', cited, records)
-  return phase === 'over'
-    ? { pages: pages.filter((p) => p.cited), own: rests }
-    : { pages, own: ownRead(steps.steps, records) }
+  if (phase !== 'over') return { pages, own: ownRead(steps.steps, records.key) }
+  const seen = new Set(pages.map((p) => p.record))
+  const more = cites.filter((p) => p.record && !seen.has(p.record))
+  return {
+    pages: joined(
+      pages.filter((p) => p.cited),
+      more,
+    ),
+    own: rests,
+  }
 }

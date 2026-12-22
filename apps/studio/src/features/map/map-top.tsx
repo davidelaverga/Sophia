@@ -1,7 +1,6 @@
 // Over the map, all in one place: the way back out, step by step; what waits on this person, one press at a time; and,
 // while the tasks aren't on the map, that they are on their way or could not be read.
 import { Icon } from '@sophia/ui'
-import { pieceName } from './land-view.tsx'
 import { changesWords } from './map-changes.ts'
 import { yoursOn, type Island, type TaskPiece } from './map-model.ts'
 import type { Changes } from './use-changes.ts'
@@ -43,19 +42,12 @@ export function MapTop({ at, islands, press, whole, tasks, changes }: TopProps) 
           <Icon name="chevron" size={12} />
           <button
             type="button"
+            // What is open beside the map says its own name: the path is only the way out of it.
             aria-current={spot ? undefined : 'location'}
             onClick={() => press({ at: 'island', id: land.island.id })}
           >
             {land.island.title}
           </button>
-          {spot && (
-            <>
-              <Icon name="chevron" size={12} />
-              <span aria-current="location" title={pieceName(spot.piece)}>
-                {spot.piece.title}
-              </span>
-            </>
-          )}
         </nav>
       )}
       <Yours yours={yours} at={spot?.piece.key ?? null} press={press} />

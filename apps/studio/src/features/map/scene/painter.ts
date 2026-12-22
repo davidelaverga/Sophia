@@ -27,6 +27,8 @@ export interface Frame {
   lit: Lit
   arcs: readonly number[]
   flow: number
+  /** How much the threads over the model are there: 0 not at all. */
+  threads: number
   orb: { x: number; y: number; z: number; round: number; there: number } | null
 }
 
@@ -144,10 +146,11 @@ function drawPieces(d: Drawing) {
 function drawLight(d: Drawing) {
   const { gl, on, f, palette } = d
   gl.disable(gl.DEPTH_TEST)
-  if (f.arcs.length > 0) {
+  if (f.arcs.length > 0 && f.threads > 0) {
     shared(d, on.arc)
     colour(gl, on.arc, 'u_sophia', palette.sophia)
     gl.uniform1f(on.arc.at('u_flow'), f.flow)
+    gl.uniform1f(on.arc.at('u_there'), f.threads)
     on.arcs(f.arcs)
   }
   if (!f.orb || f.orb.there <= 0) return

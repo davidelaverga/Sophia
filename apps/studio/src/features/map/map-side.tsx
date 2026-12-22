@@ -12,6 +12,7 @@ import { WorkCard } from '../artifacts/WorkCard.tsx'
 import { useProjectGo } from '../studio/project-go.tsx'
 import { Decision } from '../work/planning/Decision.tsx'
 import type { ReadBoard } from '../work/planning/ServedWork.tsx'
+import type { Lit } from './around-view.tsx'
 import type { Island, Piece, ReportPiece, TaskPiece } from './map-model.ts'
 
 export interface SideProps {
@@ -29,6 +30,8 @@ export interface SideProps {
   from: NativeTask | undefined
   /** The project's own records among the sources, by their place on the map. */
   own: ReadonlyMap<string, string>
+  /** The source pointed at, in the list or on the map. */
+  lit: Lit
   onOpen: (key: string) => void
   onClose: () => void
 }
@@ -146,7 +149,16 @@ function Answers({ from, projectId, identity }: { from: NativeTask } & Pick<Side
   return question ? <Fact label="Answers">{question}</Fact> : null
 }
 
-function ReportSide({ piece, sources, own, onOpen, from, projectId, identity }: SideProps & { piece: ReportPiece }) {
+function ReportSide({
+  piece,
+  sources,
+  own,
+  lit,
+  onOpen,
+  from,
+  projectId,
+  identity,
+}: SideProps & { piece: ReportPiece }) {
   const viewer = useDocumentViewer()
   return (
     <>
@@ -161,7 +173,7 @@ function ReportSide({ piece, sources, own, onOpen, from, projectId, identity }: 
         </button>
       )}
       <dl>{from && <Answers {...{ from, projectId, identity }} />}</dl>
-      <Cites {...{ piece, sources, own, onOpen }} />
+      <Cites {...{ piece, sources, own, lit, onOpen }} />
     </>
   )
 }
@@ -171,8 +183,9 @@ function Cites({
   piece,
   sources,
   own,
+  lit,
   onOpen,
-}: Pick<SideProps, 'sources' | 'own' | 'onOpen'> & { piece: ReportPiece }) {
+}: Pick<SideProps, 'sources' | 'own' | 'lit' | 'onOpen'> & { piece: ReportPiece }) {
   if (!sources) return piece.cited > 0 ? <p className="read-note">Reading what it cites…</p> : null
   if (sources.length === 0) return null
   return (
@@ -182,7 +195,14 @@ function Cites({
         {sources.map((s) => {
           const key = own.get(s.sourceId)
           return (
-            <li key={s.sourceId}>
+            <li
+              key={s.sourceId}
+              data-lit={lit.id === s.sourceId || undefined}
+              onPointerEnter={() => lit.set(s.sourceId)}
+              onPointerLeave={() => lit.set(null)}
+              onFocus={() => lit.set(s.sourceId)}
+              onBlur={() => lit.set(null)}
+            >
               {key ? (
                 <button type="button" className="text-button" onClick={() => onOpen(key)}>
                   {sourceTitle(s)}
