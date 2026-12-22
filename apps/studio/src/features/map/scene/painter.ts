@@ -154,6 +154,7 @@ function drawBases(d: Drawing) {
   shared(d, on.floor)
   colour(gl, on.floor, 'u_shade', palette.shade)
   colour(gl, on.floor, 'u_line', palette.sophia)
+  colour(gl, on.floor, 'u_warm', palette.you)
   on.floors(f.under)
   gl.enable(gl.DEPTH_TEST)
   inLight(d, on.solid)
@@ -226,7 +227,7 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
     },
     draw: (f) => {
       if (gl.isContextLost()) return false
-      const more = f.lit.floors.length > 0 && on.light.follow(f.lit)
+      const more = f.lit.floors.length + f.lit.pieces.length > 0 && on.light.follow(f.lit)
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)

@@ -158,14 +158,29 @@ function leavesOf(s: Solid, v: readonly number[], borne: Borne): number[] {
 const pieceFours = (s: Solid, v: readonly number[], leaves: boolean, borne: Borne): number[] =>
   s.kind === KINDS.sheets && leaves ? leavesOf(s, v, borne) : solidFours(s, v, wholeOf(v, borne))
 
-/** The shadow of a base on the table, or the outline of what will stand there. */
+/** The shadow of what stands on the room's floor, or the outline of what will stand there. */
 function floorFours(s: Solid, v: readonly number[], drawn: number): number[] {
-  const [z, tall, grown, dim] = [at(v, AT.z), at(v, AT.tall), at(v, AT.grown), at(v, AT.dim)]
+  // What is piled on it goes with it, so it casts for them all.
+  const over = s.casts === undefined ? 0 : Math.max(0, s.casts - at(s.to, AT.z) - at(s.to, AT.tall))
+  const [z, tall, grown, dim] = [at(v, AT.z), at(v, AT.tall) + over, at(v, AT.grown), at(v, AT.dim)]
   const line = s.outline ? 1 : 0
   return [
     [at(v, AT.x), at(v, AT.y), (at(v, AT.w) / 2) * grown, (at(v, AT.h) / 2) * grown],
     [0.05, Math.max(0, z), Math.max(0, z + tall), 0.62 * (1 - dim * 0.4) * Math.max(0, Math.min(1, (z + tall) / 40))],
     [s.round, line, line * drawn * 0.8, 0],
+  ].flat()
+}
+
+/** How far a lit piece's own light reaches over the floor it stands on, and how much of it there is. */
+const SPILLS = { reach: 24, most: 0.3 }
+
+/** The light of a lit piece on the room's floor: warm, or Sophia's. */
+function spillFours(s: Solid, v: readonly number[]): number[] {
+  const there = Math.max(0, Math.min(1, (at(v, AT.z) + at(v, AT.tall)) / 12)) * (1 - at(v, AT.dim) * 0.8)
+  return [
+    [at(v, AT.x), at(v, AT.y), at(v, AT.w) / 2, at(v, AT.h) / 2],
+    [0.05, SPILLS.reach, 0, at(v, AT.glow) * there * SPILLS.most],
+    [s.round, s.warm ? 3 : 2, 0, 0],
   ].flat()
 }
 
@@ -189,9 +204,10 @@ function litBy(solids: readonly Solid[], of: (s: Solid) => readonly number[]): O
   // Where one goes down under another the light falls on the higher, which is read last.
   const bases = solids.filter((s) => s.kind === KINDS.base).toSorted((a, b) => topAt(a) - topAt(b))
   const cuts = solids.filter((s) => s.on && s.outline)
-  const standing = solids.filter((s) => s.on && !s.outline && at(of(s), AT.tall) > 0.4)
+  const standing = solids.filter((s) => s.kind !== KINDS.base && !s.outline && at(of(s), AT.tall) > 0.4)
   const tops = standing.map(topAt)
-  const boxes = bases.map((s) => box(s.to))
+  // What stands on the room's own floor has a part of the picture too.
+  const boxes = [...bases, ...standing.filter((s) => !s.on)].map((s) => box(s.to))
   const floorUnder = (s: Solid) => (s.on ? at(of(s.on), AT.z) + at(of(s.on), AT.tall) : TOP)
   const [left, up] = [
     Math.min(...boxes.map((b) => at(b, 0) - at(b, 2))),
@@ -401,7 +417,8 @@ function frameAt(m: Moment): Frame {
   const bases = standing.filter((s) => s.kind === KINDS.base)
   const pieces = standing.filter((s) => s.kind !== KINDS.base && !s.outline && at(of(s), AT.tall) > 0.4)
   const leaves = pieces.filter((s) => s.kind === KINDS.sheets).length <= MOST_LEAVES
-  const onTable = standing.filter((s) => s.kind === KINDS.base || !s.on)
+  const onTable = standing.filter((s) => s.kind === KINDS.base || (!s.on && s.casts !== 0))
+  const spills = pieces.filter((s) => !s.on && at(of(s), AT.glow) > 0)
   const borne = (s: Solid): Borne => {
     const [x, y] = [at(of(s), AT.x), at(of(s), AT.y)]
     const floor = s.on ? at(of(s.on), AT.z) + at(of(s.on), AT.tall) : at(of(s), AT.z)
@@ -416,10 +433,15 @@ function frameAt(m: Moment): Frame {
     dusk: lights.value('dusk', now)[0] ?? 0,
     bases: bases.flatMap((s) => solidFours(s, of(s), wholeOf(of(s)))),
     pieces: pieces.flatMap((s) => pieceFours(s, of(s), leaves, borne(s))),
-    under: onTable.flatMap((s) => floorFours(s, of(s), (at(of(s), AT.grown) - 0.9) * 10)),
+    under: [
+      ...onTable.flatMap((s) => floorFours(s, of(s), (at(of(s), AT.grown) - 0.9) * 10)),
+      ...spills.flatMap((s) => spillFours(s, of(s))),
+    ],
     places: standing.filter((s) => s.on && s.outline).flatMap((s) => placeFours(s, of(s), s.on ? of(s.on) : [])),
     lit: {
-      ...(bases.length > 0 ? litBy(standing, of) : { region: [0, 0, 1, 1], floors: [], pieces: [], high: 0 }),
+      ...(bases.length + pieces.length > 0
+        ? litBy(standing, of)
+        : { region: [0, 0, 1, 1], floors: [], pieces: [], high: 0 }),
       moved,
       near,
       hers: orb.there > 0 ? [her.x, her.y, her.z] : null,

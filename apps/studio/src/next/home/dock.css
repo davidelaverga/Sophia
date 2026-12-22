@@ -536,8 +536,13 @@
     max-width: 100%;
   }
   [data-next] .vc-dock .vr-pills {
+    gap: 0;
     min-width: 0;
     max-width: 100%;
+  }
+  [data-next] .vc-dock .vr-toggle {
+    min-width: 44px;
+    padding-inline: 8px;
   }
   [data-next] .vc-dock .vr-enter {
     display: block;

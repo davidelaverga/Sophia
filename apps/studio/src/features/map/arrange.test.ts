@@ -2,12 +2,14 @@
 // is checked is what a person counts on: nothing is lost from one order to the next, nothing stands on something else, and
 // what waits on them is nearest.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import type { Since } from '../../api/vision.ts'
 import type { Goal } from '@sophia/contracts'
 import type { Order } from '../../app/map.ts'
 import { aimAt } from './aim.ts'
-import { arranged, type Asked } from './arrange.ts'
+import { arranged } from './arrange.ts'
+import type { Asked } from './order.ts'
 import { onStageAll, type View } from './camera.ts'
 import { floorOf, type Box, type Chart, type Land } from './map-layout.ts'
 import { piecesOf, type Island, type ReportPiece, type TaskPiece } from './map-model.ts'
@@ -160,7 +162,10 @@ describe('the orders of the canvas', () => {
     assert.equal(landNamed(goals, 'Goal b').box.bottom, nearest)
     const tasks = arranged('work', PROJECT, asked())
     const yours = landNamed(tasks, 'For you')
-    assert.ok(yours.box.top > landNamed(tasks, 'Active').box.top)
+    // On the line all the groups come up to, the first of them, and larger than the rest.
+    assert.equal(yours.box.bottom, Math.max(...tasks.lands.map((l) => l.box.bottom)))
+    assert.equal(yours.box.left, Math.min(...tasks.lands.map((l) => l.box.left)))
+    assert.ok((yours.spots[0]?.w ?? 0) > (landNamed(tasks, 'Active').spots[0]?.w ?? 0))
     assert.equal(arranged('work', PROJECT, asked({ narrow: true })).lands[0]?.island.title, 'For you')
   })
 
@@ -170,6 +175,59 @@ describe('the orders of the canvas', () => {
     const open = landNamed(arranged('work', PROJECT, asked({ open: heap.island.id })), 'Complete')
     assert.ok(open.spots.every((s) => !s.piled))
     assert.equal(open.spots.length, heap.spots.length)
+  })
+
+  it('stands on the floor in Goals, Tasks and Updates, with nothing under it', () => {
+    for (const order of ['goals', 'work', 'updates'] as const) {
+      const { lands } = arranged(order, PROJECT, asked({ changed, narrow: true }))
+      assert.ok(lands.length > 0 && lands.every((l) => l.bare === true && floorOf(l) === 0), order)
+      assert.ok(
+        lands.every((l) => l.spots.every((s) => s.onFloor === true)),
+        order,
+      )
+    }
+    // The goal one is in has its base: what is on it is read there.
+    assert.equal(landNamed(arranged('goals', PROJECT, asked({ open: 'a' })), 'Goal a').bare, undefined)
+  })
+
+  it('leaves each name its own room, at the side of its piece', () => {
+    const many = [
+      island(
+        'a',
+        [...Array(11).keys()].map((i) => task(`m${String(i)}`, i < 9 ? 'planned' : 'yours')),
+      ),
+    ]
+    for (const narrow of [false, true])
+      for (const { spots } of arranged('work', many, asked({ narrow })).lands) {
+        const rooms = spots.map((s) => ({ ...boxOfSpot(s), right: s.x + s.w / 2 + (s.named ?? 0) }))
+        assert.ok(spots.every((s) => (s.named ?? 0) > 200))
+        assert.ok(rooms.every((r, i) => rooms.slice(i + 1).every((other) => !meet(r, other))))
+      }
+  })
+
+  it('has the group that is open to itself: the others are out of the window', () => {
+    for (const [narrow, view] of [
+      [false, DESK],
+      [true, HAND],
+    ] as const) {
+      const chart = arranged('work', PROJECT, asked({ open: 'group:complete', narrow }))
+      const land = landNamed(chart, 'Complete')
+      const c = aimAt({ land, spot: null, with: [], found: null }, chart, view)
+      for (const other of chart.lands.filter((l) => l !== land)) {
+        const at = onStageAll(c, view, [other.box])
+        assert.ok(at.right < 0 || at.left > view.w || at.bottom < 0 || at.top > view.h, other.island.title)
+      }
+    }
+  })
+
+  it('can be pressed in every section: no sheet turns the canvas off', () => {
+    const sheet = readFileSync(new URL('./section-stage.css', import.meta.url), 'utf8')
+    const off = [...sheet.matchAll(/([^{}]+)\{[^{}]*pointer-events: none;[^{}]*\}/g)].map((m) => (m[1] ?? '').trim())
+    assert.ok(off.length > 0)
+    assert.deepEqual(
+      off.filter((rule) => rule.endsWith('> main.page')),
+      [],
+    )
   })
 
   it('has the last month in front, another year’s said with its year, and what has no date apart', () => {

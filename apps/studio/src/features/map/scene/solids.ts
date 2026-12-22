@@ -115,6 +115,8 @@ export interface Solid {
   /** Only drawn on the base: work not started. */
   outline: boolean
   warm: boolean
+  /** Standing on the room's floor, how high what stands there is: that is its shadow. None for what lies on another. */
+  casts?: number
 }
 
 /** The order of a solid's changing values, as `to` holds them. */
@@ -146,11 +148,11 @@ export function raisedBy(key: string, now: Now): number {
 }
 
 /** From how high a piece stands: its base's floor, or what it is piled on, which is as low as that when all is blank. */
-export const footOf = ({ piece, foot = TOP }: Pick<Spot, 'piece' | 'foot'>, now: Now): number =>
-  blank(piece.key, now) && foot > TOP ? TOP + (foot - TOP) * BLANK : foot
+export const footOf = ({ piece, foot = TOP, onFloor }: Pick<Spot, 'piece' | 'foot' | 'onFloor'>, now: Now): number =>
+  !blank(piece.key, now) ? foot : foot > TOP && !onFloor ? TOP + (foot - TOP) * BLANK : onFloor ? foot * BLANK : foot
 
 /** The height of a piece's top over the ground: where its words lie. */
-export const topOf = (spot: Pick<Spot, 'piece' | 'foot' | 'tall' | 'size'>, now: Now): number =>
+export const topOf = (spot: Pick<Spot, 'piece' | 'foot' | 'tall' | 'size' | 'onFloor'>, now: Now): number =>
   footOf(spot, now) + tallOf(spot, now) + raisedBy(spot.piece.key, now)
 
 /** How far the other projects step back for the one that is pointed at. */
@@ -189,8 +191,16 @@ function glowOf(key: string, stuff: Stuff, now: Now): number {
 interface OnBase {
   spot: Spot
   land: Land
-  base: Solid
+  /** None where it stands on the room's own floor. */
+  base: Solid | null
   order: number
+}
+
+/** How high what stands on the floor here is, all of it; 0 for what lies on something else. */
+function castOf(spot: Spot, { spots }: Land, now: Now): number {
+  if (footOf(spot, now) > 1) return 0
+  const over = spots.filter((s) => Math.abs(s.x - spot.x) < spot.w / 2 && Math.abs(s.y - spot.y) < spot.h / 2)
+  return Math.max(...over.map((s) => footOf(s, now) + tallOf(s, now)))
 }
 
 function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Palette): Solid {
@@ -224,6 +234,7 @@ function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Pale
     ],
     outline: isPlace(spot, now),
     warm,
+    ...(base === null && !isPlace(spot, now) && { casts: castOf(spot, land, now) }),
   }
 }
 
@@ -296,9 +307,9 @@ export function solidsOf(chart: Chart, now: Now, palette: Palette): Solid[] {
   if (chart.lands.length === 0) return now.bare ? [] : plotSolids(palette)
   return chart.lands.flatMap((land, i) => {
     if (land.form === 'ground') return []
-    const base = baseSolid(land, i * 2, now, palette)
+    const base = land.bare ? null : baseSolid(land, i * 2, now, palette)
     return [
-      base,
+      ...(base ? [base] : []),
       ...land.spots.map((s, n) => pieceSolid({ spot: s, land, base, order: i * 2 + 5 + n * 0.7 }, now, palette)),
     ]
   })

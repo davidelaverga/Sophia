@@ -176,7 +176,7 @@
 }
 /* Goals. The list stands beside the model, which has the height of the window and stays there as the list goes by: what
    waits on the person first, warm as its piece is, then the goals, each front filled as far as its goal is. */
-:root[data-world] .shell[data-view='goals'] > main.page {
+:root[data-world] .shell[data-view='goals'] > main.page:not(.mapped) {
   pointer-events: none;
 }
 :root[data-world] .shell[data-view='goals'] > main.page .goals {

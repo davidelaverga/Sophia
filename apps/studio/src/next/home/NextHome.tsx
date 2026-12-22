@@ -51,7 +51,7 @@ import { settle, useCardDrag } from './use-card-drag.ts'
 import { useDesk } from './use-desk.ts'
 import { useFloat } from './use-float.ts'
 import type { Origin } from './use-float.ts'
-import { useStaged, useStand } from './use-stand.ts'
+import { useRoom, useStaged, useStand } from './use-stand.ts'
 import type { Stage } from './use-stand.ts'
 import { useCarousel } from './use-carousel.ts'
 import { useHeld } from './use-held.ts'
@@ -259,11 +259,13 @@ interface FieldProps {
   onLeave: (id: string, at: Spot) => void
   stage: Stage
   staged: boolean
+  /** There is a room behind them: they are said in words, and not on cards. */
+  worded: boolean
   /** Told which card is looked at, where something answers to it. */
   onLook: OnLook | undefined
 }
 
-function Field({ children, onFront, onSwap, spots, onLeave, stage, staged, onLook }: FieldProps) {
+function Field({ children, onFront, onSwap, spots, onLeave, stage, staged, worded, onLook }: FieldProps) {
   const field = useRef<HTMLDivElement>(null)
   const { origin } = stage
   const awaits = onLook !== undefined
@@ -276,14 +278,14 @@ function Field({ children, onFront, onSwap, spots, onLeave, stage, staged, onLoo
   useCardDrag(field, staged ? stands : floats, onLeave)
   useLook(field, onLook)
   const keys = useCardKeys(onSwap)
-  const row = useCarousel(field)
+  const row = useCarousel(field, worded && !staged)
   const { front } = row
   useEffect(() => {
     if (front >= 0) onFront(front)
   }, [front, onFront])
   return (
     // The keys are the cards' own (their openers are the buttons); the field only hears them on their way up.
-    <div ref={field} className="vh-field" data-field onKeyDown={keys.onKeyDown}>
+    <div ref={field} className="vh-field" data-field data-worded={worded || undefined} onKeyDown={keys.onKeyDown}>
       {children}
       <p className="vh-live" role="status" aria-live="polite" data-moved>
         {keys.said}
@@ -399,6 +401,7 @@ function useLooked(front: readonly Candidate[], stands: string | null, onFront: 
 
 /** The one that stands in words, where there is a room to stand in: the one chosen, else the first. */
 function useStands(front: readonly Candidate[], under: boolean) {
+  const worded = useRoom() && under
   const staged = useStaged() && under
   const [chosen, onStand] = useState<string | null>(null)
   const stands = staged ? ((front.find((c) => c.id === chosen) ?? front[0])?.id ?? null) : null
@@ -406,7 +409,7 @@ function useStands(front: readonly Candidate[], under: boolean) {
   const moved = useRef<() => void>(null)
   const stage = useMemo<Stage>(() => ({ stands, onStand, origin, moved }), [stands])
   const ground = useMemo<Ground>(() => ({ origin, moved, onPick: onStand }), [])
-  return { staged, stands, stage, ground }
+  return { staged, worded, stands, stage, ground }
 }
 
 interface ReadyProps {
@@ -433,13 +436,13 @@ function Cards({ props, needs, now, home, fresh, rows, news, onProblem }: CardsP
   const { view, handlers, front, specs, leave, desk } = home
   const more = useMore(props.decisions, now, leave)
   const { place, onFront, onToggle } = useKeptPlace(props.account, front)
-  const { staged, stands, stage, ground } = useStands(front, props.under !== undefined)
+  const { staged, worded, stands, stage, ground } = useStands(front, props.under !== undefined)
   const { looked, onLook, inFront } = useLooked(front, stands, onFront)
   const lefts = useMemo(() => timesLeft(needs, now), [needs, now])
   const left = useCallback((c: Candidate) => lefts.get(c.id) ?? null, [lefts])
   const { under, decisions } = props
   const art = useCallback((c: Candidate) => thingOf(c, decisions), [decisions])
-  const hold = { spots: desk.spots, onLeave: desk.leave, stage, staged }
+  const hold = { spots: desk.spots, onLeave: desk.leave, stage, staged, worded }
   return (
     <>
       {front.length + view.waiting.length > 0 && (

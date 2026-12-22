@@ -67,6 +67,10 @@ export interface Spot {
   says?: string
   /** How large all of it is, where it stands small behind something else. */
   size?: number
+  /** It stands on the room's own floor, or on what does: `foot` is from there. */
+  onFloor?: true
+  /** Its name stands upright at its side, this wide, and not on it. */
+  named?: number
 }
 
 export interface Land {
@@ -90,6 +94,8 @@ export interface Land {
   enters?: boolean
   /** Whether what stands on it is read from where all of it is seen. */
   reads?: true
+  /** Nothing is under it but the room's own floor (arrange.ts): its name stands upright on that. */
+  bare?: true
   /** How much taller than a goal's its base is, and how large all of it is drawn. */
   lift?: number
   size?: number
@@ -111,7 +117,8 @@ export interface Look {
 }
 
 /** The height of a base's floor over the ground. */
-export const floorOf = ({ lift = 0, size = 1 }: Pick<Land, 'lift' | 'size'>) => TOP * size + lift
+export const floorOf = ({ lift = 0, size = 1, bare }: Pick<Land, 'lift' | 'size' | 'bare'>) =>
+  bare ? 0 : TOP * size + lift
 
 export const boxOf = ({ box }: Pick<Land, 'box'>) => ({ w: box.right - box.left, h: box.bottom - box.top })
 

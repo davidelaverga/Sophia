@@ -4,8 +4,8 @@
 import type { CSSProperties } from 'react'
 import { floorOf, SHEET, type Land, type Spot } from './map-layout.ts'
 import { doneOf, islandNote, type Piece, type Standing } from './map-model.ts'
-import { isPlace, topOf, type Now } from './scene/solids.ts'
-import { lying } from './words.ts'
+import { isPlace, tallOf, topOf, type Now } from './scene/solids.ts'
+import { lying, placed } from './words.ts'
 
 const STANDING_WORDS: Readonly<Record<Standing, string>> = {
   done: 'Done',
@@ -63,6 +63,8 @@ interface PieceProps {
   spot: Spot
   order: number
   near: boolean
+  /** The goal it is of, said under its name while it is pointed at. */
+  of: string | null
   now: Now
   onOpen: (piece: Piece) => void
   onPoint: (spot: Spot | null) => void
@@ -76,7 +78,38 @@ const nowOf = (spot: Spot, now: Now) => ({
   'data-low': now.low.has(spot.piece.key) || undefined,
 })
 
-function PieceMark({ spot, order, near, now, onOpen, onPoint }: PieceProps) {
+/** Its name at its side: what it asks, where it waits on the person, and what it is under that. */
+function SideWords({ spot: { piece, says }, of }: { spot: Spot; of: string | null }) {
+  const asks = piece.kind === 'task' && piece.standing === 'yours' ? piece.asks : null
+  return (
+    <span className="piece-words">
+      <span className="piece-title">{asks ?? piece.title}</span>
+      <span className="piece-note">{of ?? says ?? (asks ? piece.title : piece.note)}</span>
+    </span>
+  )
+}
+
+/** Where its words are: on it, as it lies, or upright at its side, half way up. */
+function placeOf(spot: Spot, now: Now, order: number) {
+  const size = { width: spot.w, height: spot.h, ['--n' as string]: order }
+  if (spot.named === undefined)
+    return {
+      ...lying(spot, topOf(spot, now), 'middle'),
+      style: { ...size, ['--z' as string]: lies(spot) ? 1 : spot.w / SHEET.w },
+      'data-face': lies(spot) ? 'row' : 'sheet',
+      'data-called': (lies(spot) && spot.h > 80) || undefined,
+    }
+  return {
+    ...placed({ x: spot.x + spot.w / 2, y: spot.y }, topOf(spot, now) - tallOf(spot, now) / 2),
+    style: { ['--n' as string]: order, ['--w' as string]: spot.w, ['--name' as string]: spot.named },
+    'data-face': 'side',
+    'data-called': asksOn(spot),
+  }
+}
+/** What waits on the person is said in full, where it is larger than the rest. */
+const asksOn = ({ piece, w }: Spot): true | undefined => (piece.standing === 'yours' && w > 65 ? true : undefined)
+
+function PieceMark({ spot, order, near, of, now, onOpen, onPoint }: PieceProps) {
   const { piece } = spot
   const chosen = now.chosen === piece.key
   const low = now.low.has(piece.key)
@@ -84,17 +117,9 @@ function PieceMark({ spot, order, near, now, onOpen, onPoint }: PieceProps) {
     <button
       type="button"
       className="piece"
-      {...lying(spot, topOf(spot, now), 'middle')}
-      style={{
-        width: spot.w,
-        height: spot.h,
-        ['--n' as string]: order,
-        ['--z' as string]: lies(spot) ? 1 : spot.w / SHEET.w,
-      }}
+      {...placeOf(spot, now, order)}
       data-kind={piece.kind}
-      data-face={lies(spot) ? 'row' : 'sheet'}
       data-piled={spot.piled}
-      data-called={(lies(spot) && spot.h > 80) || undefined}
       data-standing={piece.standing}
       data-key={piece.key}
       data-chosen={chosen || undefined}
@@ -108,13 +133,21 @@ function PieceMark({ spot, order, near, now, onOpen, onPoint }: PieceProps) {
       onPointerEnter={() => onPoint(spot)}
       onPointerLeave={() => onPoint(null)}
     >
-      <PieceFace spot={spot} />
+      {spot.named === undefined ? <PieceFace spot={spot} /> : <SideWords {...{ spot, of }} />}
     </button>
   )
 }
 
 /** The goal's name, printed on its base: large from afar, where it is the way in, and its heading once inside. */
-function Name(props: { land: Land; on: boolean; onEnter: () => void }) {
+interface NameProps {
+  land: Land
+  on: boolean
+  onEnter: () => void
+  /** The pointer or the focus is on it, or no longer. */
+  onOver: (land: Land | null) => void
+}
+
+function Name(props: NameProps) {
   const { land, on, onEnter } = props
   const { island } = land
   if (land.form) return <Named {...props} />
@@ -169,10 +202,19 @@ function Count({ land: { island, form, spots, beyond } }: { land: Land }) {
   )
 }
 
+/** How far up the screen what stands behind its name reaches, in the map's units: a press anywhere on it is one on that. */
+const riseOf = ({ name, spots }: Land): number =>
+  Math.max(0, ...spots.map((s) => (name.y - s.y + s.h / 2) * 0.54 + ((s.foot ?? 0) + (s.tall ?? 0)) * 0.84))
+
+/** Whether its name stands upright before it: where nothing is under it, and on a month's step, which has room for it. */
+const isUpright = ({ bare, form }: Land) => bare === true || form === 'step'
+
 /** The name of what isn't a goal laid out: a stack one goes into, a group of pieces, a month. */
-function Named({ land, on, onEnter }: { land: Land; on: boolean; onEnter: () => void }) {
+function Named({ land, on, onEnter, onOver }: NameProps) {
   const { island, form, name, beyond } = land
-  const place = { ...lying(name, floorOf(land)), style: { width: name.w } }
+  const place = isUpright(land)
+    ? { ...placed(name, floorOf(land)), style: { ['--wide' as string]: name.w, ['--rise' as string]: riseOf(land) } }
+    : { ...lying(name, floorOf(land)), style: { width: name.w } }
   const words = (
     <>
       <span className="land-title">{island.title}</span>
@@ -187,7 +229,18 @@ function Named({ land, on, onEnter }: { land: Land; on: boolean; onEnter: () => 
       </h2>
     )
   return (
-    <button type="button" className="land-name" {...place} data-island={island.id} aria-expanded={on} onClick={onEnter}>
+    <button
+      type="button"
+      className="land-name"
+      {...place}
+      data-island={island.id}
+      aria-expanded={on}
+      onClick={onEnter}
+      onPointerEnter={() => onOver(land)}
+      onPointerLeave={() => onOver(null)}
+      onFocus={() => onOver(land)}
+      onBlur={() => onOver(null)}
+    >
       {words}
     </button>
   )
@@ -210,10 +263,13 @@ export interface LandProps {
   order: number
   on: boolean
   aside: boolean
+  /** The name of a piece's own goal. */
+  goalOf: (spot: Spot) => string | null
   now: Now
   onEnter: () => void
   onOpen: (piece: Piece) => void
   onPoint: (spot: Spot | null) => void
+  onOver: (land: Land | null) => void
 }
 
 /** The base's own size, for the press that goes in anywhere on it. */
@@ -222,7 +278,7 @@ const sizeOf = ({ box }: Land): CSSProperties => ({ width: box.right - box.left,
 /** Whether its name is there to be read beside the goal one is in: Sophia reads something on it. */
 const isNamed = ({ spots }: Land, { read }: Now): boolean => spots.some((s) => read.has(s.piece.key))
 
-export function LandView({ land, order, on, aside, now, onEnter, onOpen, onPoint }: LandProps) {
+export function LandView({ land, order, on, aside, goalOf, now, onEnter, onOpen, onPoint, onOver }: LandProps) {
   return (
     <li
       className="land"
@@ -231,20 +287,32 @@ export function LandView({ land, order, on, aside, now, onEnter, onOpen, onPoint
       data-named={isNamed(land, now) || undefined}
       data-form={land.form}
       data-enters={land.enters}
+      data-bare={land.bare}
+      data-upright={isUpright(land) || undefined}
       style={{ ['--l' as string]: order }}
     >
-      <div
-        className="land-base"
-        {...lying(land, floorOf(land), 'middle')}
-        style={sizeOf(land)}
-        aria-hidden
-        onClick={land.form && !land.enters ? undefined : onEnter}
-      />
-      <Name land={land} on={on} onEnter={onEnter} />
+      {!land.bare && (
+        <div
+          className="land-base"
+          {...lying(land, floorOf(land), 'middle')}
+          style={sizeOf(land)}
+          aria-hidden
+          onClick={land.form && !land.enters ? undefined : onEnter}
+        />
+      )}
+      <Name {...{ land, on, onEnter, onOver }} />
       <ul className="land-pieces" aria-label={land.island.title}>
         {land.spots.map((spot, i) => (
           <li key={spot.piece.key}>
-            <PieceMark spot={spot} order={i} near={on || land.reads === true} {...{ now, onOpen, onPoint }} />
+            {/* Named at its side it is another thing than printed on: neither keeps where the other's words were. */}
+            <PieceMark
+              key={spot.named === undefined ? 'on' : 'side'}
+              spot={spot}
+              order={i}
+              near={on || land.reads === true}
+              of={spot.named !== undefined && now.pointed === spot.piece.key ? goalOf(spot) : null}
+              {...{ now, onOpen, onPoint }}
+            />
           </li>
         ))}
       </ul>

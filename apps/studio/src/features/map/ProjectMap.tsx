@@ -105,9 +105,9 @@ function useSight() {
   return { sight, flat, seen, onFlat }
 }
 
-/** The goal and the piece looked at, and the one under the pointer, by name. */
-const named = (at: At, pointed: Spot | null) => ({
-  land: at.land?.island.id ?? null,
+/** The goal and the piece looked at, or the goal pointed at, and the piece under the pointer, by name. */
+const named = (at: At, pointed: Spot | null, over: Land | null) => ({
+  land: (at.land ?? over)?.island.id ?? null,
   chosen: at.spot?.piece.key ?? null,
   pointed: pointed?.piece.key ?? null,
 })
@@ -270,10 +270,11 @@ function useStage(props: StageProps) {
   }
   // Esc is the map's only where there is somewhere to step out to.
   const leave = changes.now || strayed || at.land || at.spot ? out : null
-  const now = useNow({ ...named(at, pointed), chart, found: shown, work })
+  const [over, setOver] = useState<Land | null>(null)
+  const now = useNow({ ...named(at, pointed, over), chart, found: shown, work })
   const homes = useMemo(() => new Map(islands.flatMap((i) => piecesOf(i).map((p) => [p.key, i]))), [islands])
   const seen = { ...charted, ...looked, order, snapshot, homes, stage, where, at, now }
-  const field = { seek, seeking: rows !== null, pointed, goal, setPointed }
+  const field = { seek, seeking: rows !== null, pointed, goal, setPointed, setOver }
   return {
     ...seen,
     ...field,
@@ -392,7 +393,7 @@ function Model({ on }: { on: OnStage }) {
 }
 
 function Lands({ on, listed }: { on: OnStage; listed: boolean }) {
-  const { chart, at, now, press, openPiece, setPointed, changes } = on
+  const { chart, at, now, homes, press, openPiece, setPointed, setOver, changes } = on
   // What is read from afar is left as it is around the piece that is open.
   const here = at.land && !at.land.reads ? at.land.island.id : null
   if (chart.lands.length === 0)
@@ -410,7 +411,9 @@ function Lands({ on, listed }: { on: OnStage; listed: boolean }) {
           aside={here !== null && here !== land.island.id}
           onEnter={() => press(land.enters && land.reads ? ALL : { at: 'island', id: land.island.id })}
           onOpen={openPiece}
+          goalOf={({ piece }) => homes.get(piece.key)?.title ?? null}
           onPoint={setPointed}
+          onOver={setOver}
         />
       ))}
     </ul>
@@ -527,6 +530,8 @@ function Planted({ on }: { on: OnStage }) {
 
 /** What is under the pointer. Where it can be read it says whose it is; inside its goal that is there too. */
 function Pointed({ on, at: spot }: { on: OnStage; at: Spot }) {
+  // Its name is at its side already, and its goal's with it.
+  if (spot.named !== undefined) return null
   const { chart, at, now, homes } = on
   const { key, title, note } = spot.piece
   const home = homes.get(key)?.title

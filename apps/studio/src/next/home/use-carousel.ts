@@ -15,7 +15,7 @@ export interface Row {
 
 const NO_ROW: Row = { count: 0, front: -1 }
 
-function mark(field: HTMLElement): Row {
+function mark(field: HTMLElement, worded: boolean): Row {
   const row = field.querySelector<HTMLElement>('.vs-cards')
   if (!row) return NO_ROW
   const cards = [...row.querySelectorAll<HTMLElement>(CARDS)]
@@ -25,11 +25,13 @@ function mark(field: HTMLElement): Row {
   )
   row.dataset.row = ''
   cards.forEach((card, place) => card.toggleAttribute('data-front', place === front))
+  // Over the room each of them is said in words, as the one that stands on a desk is (stand.css).
+  if (worded) for (const card of cards) card.closest('.vs-slot')?.toggleAttribute('data-stands', true)
   return { count: cards.length, front }
 }
 
 /** Which card of the field stands in front, kept as the row scrolls and as cards come and go. */
-export function useCarousel(field: RefObject<HTMLElement | null>): Row {
+export function useCarousel(field: RefObject<HTMLElement | null>, worded = false): Row {
   const [row, setRow] = useState<Row>(NO_ROW)
   useLayoutEffect(() => {
     const el = field.current
@@ -38,7 +40,7 @@ export function useCarousel(field: RefObject<HTMLElement | null>): Row {
     const run = () => {
       cancelAnimationFrame(queued)
       queued = requestAnimationFrame(() => {
-        const now = mark(el)
+        const now = mark(el, worded)
         setRow((was) => (was.count === now.count && was.front === now.front ? was : now))
       })
     }
@@ -53,6 +55,6 @@ export function useCarousel(field: RefObject<HTMLElement | null>): Row {
       el.removeEventListener('scroll', run, { capture: true })
       window.removeEventListener('resize', run)
     }
-  }, [field])
+  }, [field, worded])
   return row
 }

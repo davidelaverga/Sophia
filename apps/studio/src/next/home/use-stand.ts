@@ -434,9 +434,13 @@ const listenTo = (tell: () => void) => {
     wide.removeEventListener('change', tell)
   }
 }
-const isStaged = () => document.documentElement.hasAttribute(WORLD) && window.matchMedia(DESK).matches
+const isRoom = () => document.documentElement.hasAttribute(WORLD)
+const isStaged = () => isRoom() && window.matchMedia(DESK).matches
 
-/** Whether there is a room to stand in, and room for it. */
+/** Whether there is a room to stand in: what needs the person is said in words there, on a phone too. */
+export const useRoom = (): boolean => useSyncExternalStore(listenTo, isRoom, () => false)
+
+/** Whether there is one, and room for it. */
 export const useStaged = (): boolean => useSyncExternalStore(listenTo, isStaged, () => false)
 
 /** While `on`, the cards in `field` stand one at a time; and the hand on them. */

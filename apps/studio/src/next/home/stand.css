@@ -4,7 +4,7 @@
    Colours, radii, shadows, type and motion are --vn- tokens; only layout numbers live here. */
 
 /* Her light over the middle, and under it, small, how much needs the person. */
-[data-next] .vh-page:has(.vh-field[data-staged]) .vh-say {
+[data-next] .vh-page:has(.vh-field[data-worded]) .vh-say {
   top: var(--vh-head);
   left: 50%;
   flex-direction: column;
@@ -12,7 +12,7 @@
   height: auto;
   translate: -50% 0;
 }
-[data-next] .vh-page:has(.vh-field[data-staged]) .vh-say-words {
+[data-next] .vh-page:has(.vh-field[data-worded]) .vh-say-words {
   margin: 0;
   color: var(--vn-color-ink-secondary);
   font-size: var(--vn-type-meta-size);
@@ -21,7 +21,7 @@
   letter-spacing: 0;
 }
 /* The rest that waits and what is new keep the corner, out of the way of the words. */
-[data-next] .vh-page:has(.vh-field[data-staged]) .vh-beside {
+[data-next] .vh-page:has(.vh-field[data-worded]) .vh-beside {
   top: var(--vh-head);
   left: var(--vh-side);
 }
@@ -56,12 +56,12 @@
 [data-next] .vh-field[data-staged] .vs-slot[data-kind] .vs-stays > .vs-card > :not(.vs-open) {
   opacity: var(--seen, 1);
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-kind] .vs-stays .vs-card :is(.vs-mark, .vs-evidence, .vs-new) {
+[data-next] .vh-field[data-worded] .vs-slot[data-kind] .vs-stays .vs-card :is(.vs-mark, .vs-evidence, .vs-new) {
   display: none;
 }
 
 /* ── What stands ─────────────────────────────────────────────────────────────────────────────────────────────────── */
-[data-next] .vh-field[data-staged] .vs-slot[data-kind][data-stands] .vs-stays > .vs-card {
+[data-next] .vh-field[data-worded] .vs-slot[data-kind][data-stands] .vs-stays > .vs-card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -72,25 +72,25 @@
 }
 /* It has no face: only once its press is on its way is there a pill, that says so and goes down to its piece. */
 [data-next]
-  .vh-field[data-staged]
+  .vh-field[data-worded]
   .vs-slot[data-kind]
   .vs-stays
   > .vs-card:not(:has(> .vs-result[data-act]:is([data-phase='sending'], [data-phase='done'])))::before {
   content: none;
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-stands] .vs-stays > .vs-card > .vs-body {
+[data-next] .vh-field[data-worded] .vs-slot[data-stands] .vs-stays > .vs-card > .vs-body {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
   width: 100%;
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-stands] .vs-stays .vs-sentence {
+[data-next] .vh-field[data-worded] .vs-slot[data-stands] .vs-stays .vs-sentence {
   display: block;
   order: -1;
   margin: 0;
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-kind][data-stands] .vs-stays .vs-words {
+[data-next] .vh-field[data-worded] .vs-slot[data-kind][data-stands] .vs-stays .vs-words {
   display: block;
   padding: 0;
   font-size: clamp(23px, 2.1vw, 31px);
@@ -99,10 +99,10 @@
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-stands] .vs-stays .vs-words strong {
+[data-next] .vh-field[data-worded] .vs-slot[data-stands] .vs-stays .vs-words strong {
   font-weight: inherit;
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-kind][data-stands] .vs-stays .vs-scope {
+[data-next] .vh-field[data-worded] .vs-slot[data-kind][data-stands] .vs-stays .vs-scope {
   justify-content: center;
   gap: 10px;
   max-width: 100%;
@@ -110,39 +110,39 @@
   font-size: var(--vn-type-meta-size);
   line-height: var(--vn-type-meta-line);
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-kind][data-stands] .vs-stays > .vs-card > .vs-body > .vs-scope {
+[data-next] .vh-field[data-worded] .vs-slot[data-kind][data-stands] .vs-stays > .vs-card > .vs-body > .vs-scope {
   flex-direction: row;
   align-items: center;
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-kind][data-stands] .vs-stays .vs-state {
+[data-next] .vh-field[data-worded] .vs-slot[data-kind][data-stands] .vs-stays .vs-state {
   order: 1;
   color: var(--vn-color-warm-you);
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-kind][data-stands] .vs-stays .vs-state[data-state='stop'] {
+[data-next] .vh-field[data-worded] .vs-slot[data-kind][data-stands] .vs-stays .vs-state[data-state='stop'] {
   color: var(--vn-color-state-stop);
 }
 /* Of what was drawn on a card, only the words a tool would run are left: they are what is asked. */
-[data-next] .vh-field[data-staged] .vs-slot[data-kind] .vs-stays > .vs-card > .vs-art {
+[data-next] .vh-field[data-worded] .vs-slot[data-kind] .vs-stays > .vs-card > .vs-art {
   display: none;
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-kind='permission'][data-stands] .vs-stays > .vs-card > .vs-art {
+[data-next] .vh-field[data-worded] .vs-slot[data-kind='permission'][data-stands] .vs-stays > .vs-card > .vs-art {
   display: block;
   order: 1;
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-stands] .vo-screen {
+[data-next] .vh-field[data-worded] .vs-slot[data-stands] .vo-screen {
   padding: 0;
   border: 0;
   background: none;
   color: var(--vn-color-ink-primary);
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-stands] .vo-screen .vo-does {
+[data-next] .vh-field[data-worded] .vs-slot[data-stands] .vo-screen .vo-does {
   display: none;
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-stands] .vo-screen code {
+[data-next] .vh-field[data-worded] .vs-slot[data-stands] .vo-screen code {
   color: var(--vn-color-ink-primary);
   font-size: var(--vn-type-meta-size);
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-kind][data-stands] .vs-stays > .vs-card > .vs-actions {
+[data-next] .vh-field[data-worded] .vs-slot[data-kind][data-stands] .vs-stays > .vs-card > .vs-actions {
   order: 2;
   display: flex;
   justify-content: center;
@@ -150,7 +150,7 @@
   margin: 4px 0 0;
 }
 [data-next]
-  .vh-field[data-staged]
+  .vh-field[data-worded]
   .vs-slot[data-kind][data-stands]
   .vs-stays
   > .vs-card[data-card]
@@ -161,10 +161,10 @@
   background: var(--vn-pill-primary);
   color: var(--vn-color-ink-on-ink);
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-stands] .vs-stays > .vs-card > .vs-result {
+[data-next] .vh-field[data-worded] .vs-slot[data-stands] .vs-stays > .vs-card > .vs-result {
   order: 3;
 }
-[data-next] .vh-field[data-staged] .vs-slot[data-stands] .vs-open {
+[data-next] .vh-field[data-worded] .vs-slot[data-stands] .vs-open {
   border-radius: var(--vn-radius-card);
 }
 
@@ -286,21 +286,21 @@
 
 /* The foot of the page is words: what a person says to Sophia has a field once they go to it. */
 [data-next]
-  .vh-page:has(.vh-field[data-staged])
+  .vh-page:has(.vh-field[data-worded])
   .vc-pill:not(:hover, :focus-within, [data-phase='failed']):has(.vc-field:placeholder-shown) {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
 }
 [data-next]
-  .vh-page:has(.vh-field[data-staged])
+  .vh-page:has(.vh-field[data-worded])
   .vc:not(:hover, :focus-within):has(.vc-field:placeholder-shown)
   .vc-field {
   padding-inline: 34px 0;
   text-align: center;
 }
 [data-next]
-  .vh-page:has(.vh-field[data-staged])
+  .vh-page:has(.vh-field[data-worded])
   .vc:not(:hover, :focus-within):has(.vc-field:placeholder-shown)
   :is(.vc-send, .vc-head) {
   opacity: 0;
@@ -324,4 +324,90 @@
 [data-next] .vh-page:has(.vh-field[data-staged]) :is(.vh-say, .vh-under, .vs-card) {
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* A phone: the same words, and the finger goes from one to the next. Each fades as it passes, so there is one at a time
+   and nothing beside it; the dots under her light say how many there are. */
+@media (max-width: 760px) {
+  [data-next] .vh-page:has(.vh-field[data-worded]) .vh-say {
+    top: auto;
+    left: auto;
+    align-self: center;
+    gap: 6px;
+    translate: none;
+  }
+  [data-next] .vh-field[data-worded] {
+    --vh-card: calc(100vw - 40px);
+  }
+  [data-next] .vh-page:has(.vh-news, .vh-waiting, .vh-arranged) .vh-field[data-worded] {
+    margin-top: 18px;
+  }
+  [data-next] .vh-field[data-worded] .vs-cards {
+    align-items: flex-start;
+    gap: 40px;
+    margin-bottom: 0;
+    padding-block: 14px 8px;
+  }
+  [data-next] .vh-field[data-worded] .vs-cards[data-row] .vs-slot[data-kind][data-stands] .vs-stays > .vs-card,
+  [data-next] .vh-field[data-worded] .vs-cards > .vs-fallback {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--vn-color-ink-primary);
+    scale: none;
+    padding: 0 4px;
+  }
+  [data-next] .vh-field[data-worded] .vs-cards[data-row] .vs-stays .vs-card {
+    transition: opacity var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+  }
+  [data-next] .vh-field[data-worded] .vs-cards[data-row] .vs-stays .vs-card:not([data-front]) {
+    opacity: 0;
+  }
+  [data-next] .vh-page:has(.vh-field[data-worded]) .vh-dots {
+    top: calc(var(--vh-head) + 66px);
+    right: auto;
+    left: 50%;
+    translate: -50% 0;
+  }
+  @supports (animation-timeline: view(inline)) {
+    [data-next] .vh-field[data-worded] .vs-cards[data-row] .vs-slot[data-stands] .vs-stays > .vs-card {
+      opacity: 1;
+      animation: vh-passes linear both;
+      animation-timeline: view(inline);
+    }
+  }
+}
+@keyframes vh-passes {
+  0%,
+  22% {
+    opacity: 0;
+    translate: 0 14px;
+  }
+  46%,
+  54% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  78%,
+  100% {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  [data-next] .vh-field[data-worded] .vs-cards[data-row] .vs-slot[data-stands] .vs-stays > .vs-card {
+    animation-name: vh-passes-still;
+  }
+}
+@keyframes vh-passes-still {
+  0%,
+  22%,
+  78%,
+  100% {
+    opacity: 0;
+  }
+  46%,
+  54% {
+    opacity: 1;
+  }
 }

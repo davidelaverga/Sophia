@@ -4,6 +4,7 @@
 import { rad } from './camera.ts'
 import { boxOf, chartOf, TOP, union, type Box, type Chart, type Land, type Point } from './map-layout.ts'
 import type { Island } from './map-model.ts'
+import { along } from './order.ts'
 
 export interface Shelved {
   id: string
@@ -92,13 +93,6 @@ function stood(id: string, { chart, box }: Model, size: number, near: Point): La
     // What no goal of a project holds has the same name in all of them.
     ...(land.island.goal === null && { island: { ...land.island, id: `${id}:${land.island.id}` } }),
   }))
-}
-
-/** Where each of these begins, one after another with so much between them; and where the last one ends. */
-function along(sizes: readonly number[], between: number): number[] {
-  const at = [0]
-  for (const n of sizes) at.push((at.at(-1) ?? 0) + n + between)
-  return at
 }
 
 /** The projects in the list's order, in as many rows as the window takes them in. */

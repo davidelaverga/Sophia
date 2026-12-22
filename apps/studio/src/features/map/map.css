@@ -196,15 +196,55 @@
   color: color-mix(in srgb, var(--you) 82%, var(--ink));
   font-weight: 600;
 }
+/* What stands on the room's own floor has its name upright before it, in the page's own voice: read as a word of the
+   scene, and not as print on a thing. */
+.land[data-upright] .land-name {
+  gap: 2px 8px;
+  width: max-content;
+  max-width: calc(var(--wide) * var(--k) * 1px);
+}
+.land[data-upright] .land-title {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+}
+.land[data-upright] .land-count {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.land[data-upright] .land-count b {
+  margin-left: 8px;
+  font-weight: 500;
+}
 .land[data-form='tower'] .land-name {
   flex-direction: column;
 }
 .land[data-form='tower'] .land-title {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 24px;
+  transition: color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
+}
+.land[data-upright][data-form='tower'] .land-title {
+  font-size: 15px;
+}
+@media (max-width: 720px) {
+  .land[data-upright][data-form='tower'] .land-title {
+    font-size: 14px;
+    -webkit-line-clamp: 2;
+  }
+}
+/* A press anywhere on what stands there is one on its name. */
+.land[data-bare] button.land-name::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--wide) * var(--k) * 1px);
+  height: calc(100% + var(--rise) * var(--k) * 1px);
 }
 .land[data-form='far'] .land-name {
   opacity: 0;
@@ -402,6 +442,69 @@
 }
 .piece:is([data-standing='planned'], [data-standing='stopped']) .piece-title {
   color: var(--ink-2);
+}
+/* Named at its side: the piece and its words are one press. */
+.piece[data-face='side'] {
+  align-items: center;
+  overflow: visible;
+  width: max-content;
+  max-width: calc(var(--name) * var(--k) * 1px + 16px);
+  min-height: 36px;
+  padding-left: 14px;
+  transform: translateY(-50%);
+}
+.piece[data-face='side']::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 calc(var(--w) * var(--k) * -1.2px);
+  min-height: 44px;
+}
+.piece[data-face='side'] :is(.piece-title, .piece-note) {
+  transition: color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+/* However far it is: they are read upright, and not off its top. */
+.map .piece[data-face='side'] :is(.piece-words, .piece-title, .piece-note) {
+  opacity: 1;
+}
+.piece[data-face='side'] .piece-title {
+  font-size: 14px;
+  line-height: 1.3;
+}
+.piece[data-face='side'] .piece-note {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.piece[data-face='side'][data-called] {
+  max-width: calc(var(--name) * var(--k) * 1px + 26px);
+  padding-left: 24px;
+}
+.piece[data-face='side'][data-called] .piece-title {
+  font-size: 20px;
+  line-height: 1.26;
+  letter-spacing: -0.016em;
+  text-wrap: pretty;
+  -webkit-line-clamp: 4;
+}
+.piece[data-face='side'][data-called] .piece-note {
+  display: block;
+  margin-top: 4px;
+}
+/* With one of them open there is less room: the others say their name, and that is all. */
+.map[data-at='piece'] .piece[data-face='side']:not([data-chosen]) .piece-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map[data-at='piece'] .piece[data-face='side'][data-called] .piece-title {
+  font-size: 15px;
+}
+.map[data-at='piece'] .piece[data-face='side']:not([data-chosen]) .piece-note {
+  display: none;
+}
+.piece[data-face='side']:is(:hover, :focus-visible, [data-chosen]) .piece-title {
+  color: var(--sophia-ink);
 }
 .piece-mark {
   flex: none;

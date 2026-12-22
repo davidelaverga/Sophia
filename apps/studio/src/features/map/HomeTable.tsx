@@ -4,7 +4,16 @@
 // goal it is about comes close under it. The model leans with the pointer, says what is under it, and a press opens the
 // map there. For a screen reader and the keyboard there is one press, the way to the map: every card says its own
 // sentence, and the map every name on it. Where it can't be drawn (no WebGL), Home stands without it.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react'
 import { createPortal } from 'react-dom'
 import type { Snapshot } from '@sophia/contracts'
 import { Icon } from '@sophia/ui'
@@ -208,6 +217,24 @@ function useModel({ snapshot, board, boardAt, identity: { token } }: TableProps)
   return useMemo(() => chartFrom({ snapshot, board, boardAt }, token, LONGER), [snapshot, board, boardAt, token])
 }
 
+const NARROW = `(max-width: ${String(PHONE)}px)`
+const onNarrow = (tell: () => void) => {
+  const narrow = window.matchMedia(NARROW)
+  narrow.addEventListener('change', tell)
+  return () => narrow.removeEventListener('change', tell)
+}
+const isNarrow = () => window.matchMedia(NARROW).matches
+
+/** A phone has the goal the words are about, alone: the others go into the floor, and come up when the words are theirs. */
+function useStanding(all: Chart, asks: Asks | null): Chart {
+  const narrow = useSyncExternalStore(onNarrow, isNarrow, () => false)
+  const spot = asks?.spot
+  return useMemo(() => {
+    const land = narrow && spot ? all.lands.find((l) => l.spots.includes(spot)) : undefined
+    return land ? { ...all, lands: [land] } : all
+  }, [all, narrow, spot])
+}
+
 /** What the pointer is over, on the table as it was last drawn. */
 function useUnder(refs: Refs, chart: Chart, press: (u: Under) => void) {
   const { stage, room, sight, drawn } = refs
@@ -344,14 +371,15 @@ function Table(props: TableProps) {
   const refs = useRefs()
   const [flat, setFlat] = useState(false)
   const onFlat = useCallback(() => setFlat(true), [])
-  const chart = useModel(props)
-  const asks = asksOf(looked, projectId, chart)
+  const all = useModel(props)
+  const asks = asksOf(looked, projectId, all)
+  const chart = useStanding(all, asks)
   const { under, on } = usePointer(props, refs, chart)
-  const asked = useAsked(useWaits(looked, projectId, chart), asks?.spot ?? null, looked, on)
+  const asked = useAsked(useWaits(looked, projectId, all), asks?.spot ?? null, looked, on)
   useTable(refs, chart, asks, asked, props)
   useLampOf(HER_PLACE)
   useOrigin(props, refs, chart)
-  const changed = useChanged(chart, accountOf(identity), projectId)
+  const changed = useChanged(all, accountOf(identity), projectId)
   const drawn = !flat && chart.lands.length > 0
   return (
     <>

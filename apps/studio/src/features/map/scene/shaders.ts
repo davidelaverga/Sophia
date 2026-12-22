@@ -306,7 +306,7 @@ flat out vec4 v_box;
 flat out vec4 v_rise;
 flat out vec4 v_more;
 void main() {
-  float room = 34.0 + i_rise.z * 3.2;
+  float room = i_more.y > 1.5 ? i_rise.y * 1.8 : 34.0 + i_rise.z * 3.2;
   v_at = i_box.xy + a_unit * (i_box.zw + room) - u_sun.xy / u_sun.z * i_rise.z * 0.5;
   v_box = i_box;
   v_rise = i_rise;
@@ -317,6 +317,7 @@ void main() {
 export const FLOOR_FRAGMENT = `${HEAD}${SEEN}${SUN}
 uniform vec3 u_shade;
 uniform vec3 u_line;
+uniform vec3 u_warm;
 in vec2 v_at;
 flat in vec4 v_box;
 flat in vec4 v_rise;
@@ -349,6 +350,13 @@ float outline(vec2 p) {
 }
 void main() {
   vec2 p = v_at - v_box.xy;
+  // The light of what is lit falls on the floor around it, and is light: it adds more than it covers.
+  if (v_more.y > 1.5) {
+    float d = max(rounded(p, v_box.zw, v_more.x), 0.0) / v_rise.y;
+    float a = v_rise.w * exp(-d * d * 2.2) * (1.0 - smoothstep(1.0, 1.7, d));
+    colour = vec4((v_more.y > 2.5 ? u_warm : u_line) * a, a * 0.6);
+    return;
+  }
   bool drawn = v_more.y > 0.5;
   float a = drawn ? outline(p) : shadow(p);
   colour = vec4((drawn ? u_line : u_shade) * a, a);
