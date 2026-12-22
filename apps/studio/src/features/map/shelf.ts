@@ -2,7 +2,7 @@
 // small, with its name before them. Nothing is under them but the room, so going into one is its model coming near and
 // taking it. Pure.
 import { rad } from './camera.ts'
-import { boxOf, chartOf, TOP, union, type Box, type Chart, type Land, type Point } from './map-layout.ts'
+import { boxOf, chartOf, union, type Box, type Chart, type Land, type Point } from './map-layout.ts'
 import type { Island } from './map-model.ts'
 import { along } from './order.ts'
 
@@ -26,8 +26,8 @@ const ALIKE = 1.35
 
 const colsOf = (n: number) => (n < 4 ? Math.max(1, n) : n === 4 ? 2 : n < 7 ? 3 : 4)
 
-/** A goal smaller, somewhere else; `lift` is how high over the ground what it stands on is. */
-export function smaller(land: Land, size: number, by: Point, lift = 0): Land {
+/** A goal smaller, somewhere else. */
+export function smaller(land: Land, size: number, by: Point): Land {
   const at = ({ x, y }: Point) => ({ x: x * size + by.x, y: y * size + by.y })
   const { box } = land
   const [corner, end] = [at({ x: box.left, y: box.top }), at({ x: box.right, y: box.bottom })]
@@ -36,7 +36,6 @@ export function smaller(land: Land, size: number, by: Point, lift = 0): Land {
     ...at(land),
     form: 'far',
     size,
-    lift,
     name: { ...at(land.name), w: 280 },
     aim: { ...at(land.aim), w: land.aim.w * size },
     spots: land.spots.map((s) => ({
@@ -44,7 +43,6 @@ export function smaller(land: Land, size: number, by: Point, lift = 0): Land {
       ...at(s),
       w: s.w * size,
       h: s.h * size,
-      foot: TOP * size + lift,
       size,
       piled: true,
     })),

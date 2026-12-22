@@ -1,5 +1,6 @@
 // Where the camera goes by itself (docs/plans/project-map.md): to where the person is, to what the field's words find, and
-// with Sophia to what she is reading. A move by hand is left where it is, and beside a piece it keeps the camera.
+// with Sophia to what she is reading. A move by hand is left where it is, unless it comes into a goal or out of one, which
+// sets itself out anew; and beside a piece it keeps the camera.
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { aimAt, inShot, PHONE, viewOf } from './aim.ts'
 import { landInSight, type Camera, type Pose, type View } from './camera.ts'
@@ -28,8 +29,9 @@ function useSize(stage: RefObject<HTMLElement | null>) {
 const boxesOf = (found: readonly Found[], chart: Chart, spots: ReadonlyMap<string, Spot>): Box[] =>
   found.flatMap((f) => {
     const spot = spots.get(f.key)
-    if (f.piece) return spot ? [boxAround([spot])] : []
-    return chart.lands.filter((l) => l.island.id === f.island.id).map((l) => l.box)
+    // With the name that says it: its own, or its goal's.
+    if (f.piece && spot?.named !== undefined) return [boxAround([spot])]
+    return chart.lands.filter((l) => l.island.id === f.island.id || (spot && l.spots.includes(spot))).map((l) => l.box)
   })
 
 /** How long the words rest before the map moves to show what they found: it lights at once, and moves once they settle. */
@@ -65,7 +67,7 @@ export interface Strayed {
 }
 
 const FOOT = 74
-const HEAD = 164
+const HEAD = 178
 
 /** What of the stage is free to look through, beside the column. */
 export function useView(
@@ -98,7 +100,6 @@ function useStayWhole({ box: { left, top, right, bottom } }: Chart, seenWhole: (
 export function useFlights(flight: Flight): Strayed {
   const { order, stage, chart, spots, where, at, work, found, seeking, size, view, go, flat, seen, before } = flight
   const all = useMemo(() => aimAt({ land: null, spot: null, with: [], found: null }, chart, view), [chart, view])
-  const byHand = useRef<string | null>(null)
   // Where the person took the camera in their own hand beside a piece: it is theirs until they go somewhere else.
   const theirs = useRef<string | null>(null)
   const [strayed, setStrayed] = useState(false)
@@ -107,13 +108,13 @@ export function useFlights(flight: Flight): Strayed {
       theirs.current = `${order}|${placeKey(where)}`
       return
     }
-    // Where all of it is read from its own look, coming nearer enters nothing.
-    const land = chart.look ? null : landInSight(c, chart)
+    // Only the map is gone into by coming near: elsewhere all of it is read from its own look.
+    const enters = chart.look?.nears === true
+    const land = enters ? landInSight(c, chart) : null
     const next: Where = land ? { at: 'island', id: land.island.id } : ALL
     setStrayed(!land)
     // Still looking from afar: nothing changes, so there is no change to leave unanswered.
-    if (chart.look || placeKey(next) === placeKey(where)) return
-    byHand.current = placeKey(next)
+    if (!enters || placeKey(next) === placeKey(where)) return
     go(next, 'hand')
   }
   const camera = useCamera(stage, { view, box: chart.box, least: all.k * 0.8, seen, before }, onRest)
@@ -130,10 +131,6 @@ export function useFlights(flight: Flight): Strayed {
   })
   useEffect(() => {
     if (!size) return undefined
-    if (byHand.current !== null) {
-      byHand.current = null
-      return undefined
-    }
     if (theirs.current === `${order}|${placeKey(where)}` && !seeking) return undefined
     theirs.current = null
     setStrayed(false)

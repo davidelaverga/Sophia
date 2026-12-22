@@ -1,11 +1,13 @@
 // How the same pieces are set out for what a person asks of the project (docs/plans/project-map.md). There is one canvas: a
 // section is an order of it, and the pieces go from one to the next by themselves. The map has every goal with its work and
-// what came of it; Goals, Tasks and Knowledge are order-goals.ts, order-work.ts and order-knowledge.ts. Updates brings forward what changed, with the project small behind it. Pure; the camera's part is `look`.
+// what came of it (order-map.ts); Goals, Tasks and Knowledge are order-goals.ts, order-work.ts and order-knowledge.ts.
+// Updates brings forward what changed, with the project small behind it. Pure; the camera's part is `look`.
 import type { Order } from '../../app/map.ts'
 import { chartOf, LONGER, type Chart, type Land } from './map-layout.ts'
 import type { Island, Piece } from './map-model.ts'
 import { goalsOf } from './order-goals.ts'
 import { knowledgeOf } from './order-knowledge.ts'
+import { mapOf } from './order-map.ts'
 import { workOf } from './order-work.ts'
 import {
   across,
@@ -15,7 +17,6 @@ import {
   LEAF_IN_HAND,
   deepOf,
   done,
-  from,
   acrossNamed,
   group,
   groupOn,
@@ -36,7 +37,7 @@ const NEWS: { task: Named; hand: Named } = {
   hand: { w: 46, h: 40, name: 268, row: 44, col: 0 },
 }
 /** Room for its name; between the tasks and the reports; and the most tasks in a column. */
-const TRAY = { name: 64, over: 68, between: 60, down: 4 }
+const TRAY = { name: 74, over: 68, between: 60, down: 4 }
 /** Room for a report's name, and what is said of it, before its sheets. */
 const SAID = 84
 
@@ -58,7 +59,7 @@ function onDesk({ tasks, sheets, by }: Halves) {
   const right = wide + (sheets.length > 0 ? across(sheets.length, { w: LEAF.name, gap: BESIDE }) : -by)
   return {
     box: { left: 0, top: 0, right: Math.max(300, right), bottom: deep + TRAY.name },
-    name: { x: 0, y: deep + 26 },
+    name: { x: 0, y: deep + 36 },
     spots: [
       ...namedAt(tasks, NEWS.task, cols, { x: 0, y: deep, back: true }),
       ...sheets.map(({ piece, says }, i) => ({
@@ -104,7 +105,8 @@ function updatesOf(all: readonly Island[], asked: Asked): Chart {
       const says = changed.get(piece.key)
       return says === undefined ? [] : [{ piece, says }]
     })
-  if (news.length === 0) return { ...chartOf(all), look: { pose: from(12, 38), most: 0.42, least: 0.2 } }
+  // Nothing came forward: all of it is where the map has it.
+  if (news.length === 0) return mapOf(all, asked)
   const tray = trayOf(
     news.toSorted((a, b) => Number(b.piece.standing === 'yours') - Number(a.piece.standing === 'yours')),
     asked,
@@ -124,7 +126,8 @@ function updatesOf(all: readonly Island[], asked: Asked): Chart {
 
 /** Where everything stands in this order. */
 export function arranged(order: Order, islands: readonly Island[], asked: Asked): Chart {
-  if (islands.length === 0 || order === 'map') return chartOf(islands)
+  if (islands.length === 0) return chartOf(islands)
+  if (order === 'map') return mapOf(islands, asked)
   if (order === 'goals') return goalsOf(islands, asked)
   if (order === 'work') return workOf(islands, asked)
   return order === 'knowledge' ? knowledgeOf(islands, asked) : updatesOf(islands, asked)

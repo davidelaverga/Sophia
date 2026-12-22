@@ -92,13 +92,10 @@
 }
 
 /* Everything written on the model has a place on it and a height over the ground, and falls on the screen from both. */
-.land-base,
 .land-name,
-.land-note,
 .land-heart,
 .piece,
 .around-page,
-.map-tip,
 .map-says {
   position: absolute;
   top: 0;
@@ -110,15 +107,10 @@
 }
 /* A label stands in the middle over its place, or as near it as leaves it whole on the stage; its stem stays put. The
    percents are of the label's own width, wherever this is used. */
-.map-tip,
 .map-says {
   --aside: min(100vw - var(--taken, 0px) - 10px - var(--at) - 100%, max(-50%, 10px - var(--at)));
 }
 /* What lies on it lies as its ground does where it is: through the lens that is a little different at every place. */
-.land-base,
-.land-name,
-.land-note,
-.land-heart,
 .piece {
   transform-origin: 0 0;
 }
@@ -142,17 +134,17 @@
   padding: 0;
   list-style: none;
 }
-.land-base {
-  border-radius: 30px;
-  cursor: pointer;
-}
-.land[data-on] .land-base {
-  cursor: inherit;
-}
+/* What stands together has its name upright before it, in the page's own voice: read as a word of the scene, and not as
+   print on a thing. It says its name, and how many there are or how far it is. */
 .land-name {
   z-index: 2;
-  display: block;
-  width: 300px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  width: max-content;
+  max-width: calc(var(--wide) * var(--k) * 1px);
+  margin: 0;
   padding: 0;
   border: 0;
   background: none;
@@ -160,85 +152,63 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  /* Printed large on its base while the base is far, and at a heading's size once inside. */
   animation: land-in var(--vn-motion-duration-map-read) var(--vn-motion-easing-settle) backwards;
   animation-delay: calc(240ms + var(--l) * 24ms);
   transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
 }
 .land-title {
   display: block;
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: -0.028em;
-  text-wrap: balance;
-}
-/* What isn't a goal laid out says its name, and how many there are or how far it is, on one or two lines. */
-.land[data-form] .land-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  margin: 0;
-}
-.land[data-form] .land-title {
-  font-size: 23px;
-}
-.land-count {
-  color: var(--ink-2);
-  font-size: 19px;
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  font-variant-numeric: tabular-nums;
-}
-.land-count b {
-  margin-left: 14px;
-  color: color-mix(in srgb, var(--you) 82%, var(--ink));
-  font-weight: 600;
-}
-/* What stands on the room's own floor has its name upright before it, in the page's own voice: read as a word of the
-   scene, and not as print on a thing. */
-.land[data-bare] .land-name {
-  gap: 2px 8px;
-  width: max-content;
-  max-width: calc(var(--wide) * var(--k) * 1px);
-}
-.land[data-bare] .land-title {
   font-size: 17px;
   font-weight: 500;
   line-height: 1.25;
   letter-spacing: -0.012em;
+  text-wrap: balance;
+  transition: color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
 }
-.land[data-bare] .land-count {
+.land-count {
+  color: var(--ink-2);
   font-size: 13px;
   font-weight: 400;
-  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
 }
-.land[data-bare] .land-count b {
+.land-count b {
   margin-left: 8px;
+  color: color-mix(in srgb, var(--you) 82%, var(--ink));
   font-weight: 500;
 }
-.land[data-form='tower'] .land-name {
+.land:is([data-form='tower'], [data-form='goal']) .land-name {
   flex-direction: column;
 }
-.land[data-form='tower'] .land-title {
+/* Under what stands on the map: a piece is pressed before its goal is. */
+.land[data-form='goal'] .land-name {
+  z-index: 0;
+}
+.land:is([data-form='tower'], [data-form='goal']) .land-title {
   display: -webkit-box;
   overflow: hidden;
-  transition: color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
-.land[data-bare][data-form='tower'] .land-title {
+.land[data-form='goal'] .land-title {
+  -webkit-line-clamp: 2;
+}
+.land[data-form='tower'] .land-title {
   font-size: 15px;
 }
 @media (max-width: 720px) {
-  .land[data-bare][data-form='tower'] .land-title {
+  .land:is([data-form='tower'], [data-form='goal']) .land-title {
     font-size: 14px;
+    -webkit-line-clamp: 2;
+  }
+  .land-heart p {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
 }
 /* A press anywhere on what stands there is one on its name. */
-.land[data-bare] button.land-name::before {
+button.land-name::before {
   content: '';
   position: absolute;
   bottom: 0;
@@ -249,85 +219,78 @@
 .land[data-form='far'] .land-name {
   opacity: 0;
 }
-.land[data-form='zone']:not([data-enters]) :is(.land-name, .land-base) {
+.land[data-form='zone']:not([data-enters]) .land-name {
   cursor: inherit;
 }
-/* How far it is, from afar: up close the same corner says what the goal is for. */
-.land-note {
-  z-index: 2;
-  width: 262px;
-  color: var(--ink-2);
-  font-size: 34px;
-  line-height: 1.24;
-  letter-spacing: -0.02em;
-  opacity: var(--afar);
-  pointer-events: none;
-}
-.land-note b {
-  display: block;
-  /* A little darker than elsewhere: the clay under it is dimmer in the evening (scene/hour.ts). */
-  color: color-mix(in srgb, var(--you) 82%, var(--ink));
-  font-weight: 600;
-}
-.land:not([data-on]) .land-name:hover .land-title,
-.land:not([data-on]) .land-base:hover + .land-name .land-title {
+button.land-name:is(:hover, :focus-visible) .land-title,
+.land[data-picked] .land-title {
   color: var(--sophia-ink);
 }
-.land[data-on] .land-name {
+/* A piece of it, as it is pointed at or as it changes: in the goal's own words, so nothing is laid over any other. */
+.land-said {
+  display: grid;
+  gap: 1px;
   color: var(--ink);
-  pointer-events: none;
+  font-size: 13px;
+  line-height: 1.35;
+  animation: said-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
 }
-/* Beside the goal one is in, the others are there without their words; under the pointer or the keys they say their name. */
-.land[data-aside] :is(.land-name, .land-note) {
+.land-said > span,
+.land-said b > span:not(.piece-mark) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.land-said b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sophia-ink);
+  font-weight: 500;
+}
+.land-said:is([data-standing='planned'], [data-standing='stopped'], [data-standing='waiting']) b {
+  color: var(--ink-2);
+}
+.land-said[data-standing='yours'] b {
+  color: color-mix(in srgb, var(--you) 82%, var(--ink));
+}
+.land-said .piece-mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+}
+/* Beside the goal one is in, the others are there without their words. */
+.land[data-aside] .land-name:not(:focus-visible) {
   opacity: 0;
 }
-.land[data-aside] .land-name:is(:hover, :focus-visible),
-.land[data-aside] .land-base:hover + .land-name {
-  opacity: 1;
-}
+/* The goal one is in: what it is for is said under its name. */
 .land-heart {
   z-index: 2;
   display: grid;
-  gap: 16px;
-  width: 262px;
-  opacity: 0;
-  pointer-events: none;
+  gap: 5px;
+  width: max-content;
+  max-width: min(60ch, calc(var(--wide) * var(--k) * 1px));
+  animation: land-in var(--vn-motion-duration-map-read) var(--vn-motion-easing-settle) backwards;
+  transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
 }
 .land-heart:focus {
   outline: none;
 }
-.land[data-on] .land-heart {
-  opacity: calc((1 - var(--afar)) * var(--shown, 1));
+.land-heart h2 {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1.22;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
 }
 .land-heart p {
   margin: 0;
   color: var(--ink-2);
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.45;
   text-wrap: pretty;
-}
-.land-progress {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--ink-2);
-  font-size: 12.5px;
-}
-.land-progress > span {
-  display: block;
-  width: 96px;
-  height: 3px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--hair);
-}
-.land-progress i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--sophia);
-  transform-origin: 0 50%;
-  transition: scale var(--vn-motion-duration-map-arrive) var(--vn-motion-easing-settle);
 }
 .land-beyond {
   color: var(--ink-2);
@@ -374,6 +337,11 @@
   padding: calc(14px * var(--z)) calc(12px * var(--z)) calc(12px * var(--z));
   border-radius: 8px;
 }
+/* On the map a piece is its shape: what it is, its goal says when it is pointed at. */
+.land[data-form='goal'] .piece[data-face='row'] > *,
+.land[data-form='goal'] .piece[data-face='sheet']:not([data-chosen]) > * {
+  visibility: hidden;
+}
 /* In a pile, or on a model that stands small behind: a shape, and nothing to press but what it is part of. */
 .map .lands .land .piece[data-piled] {
   opacity: 0;
@@ -414,18 +382,15 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.map[data-order='map'] .piece[data-kind='task']:not([data-standing='yours']) .piece-note {
-  display: none;
-}
 .piece[data-face='sheet'] .piece-title {
   -webkit-line-clamp: 6;
   font-size: calc(13px * var(--z));
   font-weight: 600;
 }
-.map:not([data-order='map']) .piece[data-face='row']:not([data-called]) .piece-title {
+.piece[data-face='row']:not([data-called]) .piece-title {
   font-size: 14.5px;
 }
-.map:not([data-order='map']) .piece[data-face='row']:not([data-called]) .piece-note {
+.piece[data-face='row']:not([data-called]) .piece-note {
   font-size: 12.5px;
 }
 .piece-note {
@@ -491,9 +456,10 @@
 .piece[data-face='under']:is(:hover, :focus-visible) .piece-title {
   -webkit-line-clamp: 4;
 }
-/* One is open: the rest is there to go to, and says its name when it is pointed at. */
+/* A page is open: the rest is there to go to, and says its name when it is pointed at. */
 .map[data-order='knowledge'][data-at='piece'] .land-name,
-.map[data-order='knowledge'][data-at='piece']
+.map[data-around] :is(.land-name, .land-heart),
+.map:is([data-order='knowledge'][data-at='piece'], [data-around])
   .piece[data-face]:not([data-face='sheet'], :hover, :focus-visible)
   .piece-words {
   opacity: 0;
@@ -596,26 +562,14 @@
 .land[data-aside] .piece {
   opacity: 0;
 }
-/* One piece looked at: the rest of its base steps back. */
+/* One piece looked at: the rest of its goal steps back. */
 .map[data-at='piece'] .land[data-on] .piece:not([data-chosen], [data-read]) {
   opacity: 0.62;
 }
-/* With pages around a sheet, what they are over is into the base, and its words with it. */
+/* With pages around a sheet, what they are over is into the floor, and its words with it. */
 .map .lands .land .piece[data-low][data-low]:not([data-chosen]) {
   opacity: 0;
   pointer-events: none;
-}
-/* A report open with what it rests on has the table to itself. Where only part of its goal is in sight that goal's words
-   would be cut, and the panel names it. From afar the goals its threads join say which they are. */
-.map[data-around]:not([data-whole]) .land[data-on] .land-heart {
-  opacity: 0;
-}
-.map[data-around]:not([data-whole]) .land[data-on] .land-name,
-.map[data-around] .land[data-aside][data-named] .land-name:not(:hover, :focus-visible) {
-  opacity: var(--afar);
-}
-.map[data-around] .land[data-on] .land-note {
-  opacity: 0;
 }
 .piece[data-kind='making'] .piece-title {
   color: var(--sophia-ink);
@@ -642,10 +596,6 @@
 
 /* ── The plan ───────────────────────────────────────────────────────────────────────────────────────────────────── */
 /* Where the model can't be drawn: the same places and the same colours, seen from straight above. */
-.map[data-flat] .land-base {
-  background: var(--vn-color-map-base);
-  box-shadow: var(--vn-shadow-map-plan);
-}
 .map[data-flat] .piece {
   background: var(--vn-color-map-built);
   box-shadow: var(--vn-shadow-map-plan-piece);
@@ -670,10 +620,10 @@
 
 /* ── Looking for something ──────────────────────────────────────────────────────────────────────────────────────── */
 /* A word on the model is there to be read or it isn't there. While something is looked for the model is blank, and what
-   was found stands on it with its mark; its name stands over it, upright (.map-tip). */
+   was found stands out of it, over the name of the goal it is of, which says the one that is picked. */
 .map[data-finding] .land .piece:not([data-found='true']),
-.map[data-finding] .land:not(:focus-within) .land-name,
-.map[data-finding] .land :is(.land-note, .land-heart) {
+.map[data-finding] .land:not([data-holds], :focus-within) .land-name,
+.map[data-finding] .land-heart {
   opacity: 0;
 }
 .map[data-finding] .land .piece[data-found='true'] {
@@ -683,8 +633,7 @@
 
 /* ── Sophia at work ─────────────────────────────────────────────────────────────────────────────────────────────── */
 /* While she is at it, only the goals she is working for and reading from say their names. */
-.map[data-working] .land:not([data-on], [data-named]) :is(.piece, .land-name),
-.map[data-working] .land .land-note {
+.map[data-working] .land:not([data-on], [data-named]) :is(.piece, .land-name) {
   opacity: 0;
 }
 .map[data-working] .land[data-named] .land-name {
@@ -861,77 +810,6 @@
 }
 
 /* ── Over the map: the path, the field, the panel ───────────────────────────────────────────────────────────────── */
-.map-tip {
-  z-index: 7;
-  display: grid;
-  gap: 1px;
-  width: max-content;
-  max-width: 230px;
-  padding: 7px 12px 8px;
-  border-radius: 11px;
-  background: var(--paper);
-  box-shadow: var(--vn-shadow-map-menu);
-  color: var(--ink-2);
-  font-size: 11.5px;
-  line-height: 1.35;
-  pointer-events: none;
-  transform: translate(var(--aside), calc(-100% - 78px * var(--k, 0.3) - 6px));
-  animation: map-words var(--vn-motion-duration-press) var(--vn-motion-easing-settle) backwards;
-}
-/* What was looked for has its name, and its goal's, planted on it: the only words on the model then. */
-.map[data-finding] .map-tip {
-  transform: translate(var(--aside), calc(-100% - 34px));
-}
-.map[data-finding] .map-tip::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: calc(-1 * var(--aside));
-  width: 2px;
-  height: 34px;
-  background: linear-gradient(color-mix(in srgb, var(--sophia) 24%, transparent), var(--sophia));
-  translate: -50% 0;
-}
-.map-tip b {
-  color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-/* What changed is said over where it did, by a stem like what was looked for. */
-.map-tip[data-telling] {
-  gap: 4px;
-  max-width: 250px;
-  padding: 9px 14px 10px 12px;
-  /* Up past the back of its goal, which lies away from the eye. */
-  --stem: calc(36px + var(--over) * var(--k, 0.3) * 0.62px);
-  transform: translate(var(--aside), calc(-100% - 4px - var(--stem)));
-  animation: map-words var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) backwards;
-}
-.map-tip[data-telling]::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: calc(-1 * var(--aside));
-  width: 2px;
-  height: var(--stem);
-  background: linear-gradient(color-mix(in srgb, var(--sophia) 24%, transparent), var(--sophia));
-  translate: -50% 0;
-}
-.map-told {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--sophia-ink);
-  font-weight: 500;
-}
-.map-told[data-standing='yours'] {
-  color: var(--you);
-}
-.map-told .piece-mark {
-  width: 13px;
-  height: 13px;
-  animation: none;
-}
 .map-top {
   position: absolute;
   z-index: 8;
@@ -1553,7 +1431,7 @@
 .map-offers .piece-mark[data-kind='report'] {
   margin-inline: 2px 3px;
 }
-/* A goal among what was found: its base. */
+/* A goal among what was found. */
 .piece-mark[data-kind='goal'] {
   height: 11px;
   border-radius: 4px;
@@ -1628,6 +1506,23 @@
   .map[data-at='piece'] :is(.map-field, .map-as, .map-top) {
     display: none;
   }
+  /* The panel says whose it is. */
+  .map[data-at='piece'] .land-heart {
+    opacity: 0;
+  }
+  /* What is written goes out before it gets under the field: no word is read through another. */
+  .map .lands {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mask-image: linear-gradient(to top, transparent 132px, var(--ink) 164px);
+  }
+  .map .lands > * {
+    pointer-events: auto;
+  }
+  .map:is([data-at='piece'], [data-seeking]) .lands {
+    mask-image: none;
+  }
   .map-side-body {
     padding-bottom: 88px;
   }
@@ -1655,6 +1550,12 @@
 @keyframes land-in {
   from {
     opacity: 0;
+  }
+}
+@keyframes said-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
   }
 }
 @keyframes title-in {

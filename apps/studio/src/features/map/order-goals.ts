@@ -2,8 +2,9 @@
 // came of it beside that and its name before both. What waits on the person comes out of its stack towards them, and what
 // asks for them stands in front. Pure.
 import { from, along, done, type Asked } from './order.ts'
-import { boxOf, landOf, type Chart, type Land, type Point, type Spot } from './map-layout.ts'
+import { type Chart, type Land, type Point, type Spot } from './map-layout.ts'
 import type { Island, MakingPiece, ReportPiece, TaskPiece } from './map-model.ts'
+import { inside, openIn } from './order-map.ts'
 
 const BLOCK = { w: 172, h: 104 }
 const PAGE = { w: 96, h: 116 }
@@ -40,7 +41,7 @@ function stackOf(tasks: readonly TaskPiece[], at: Point): Spot[] {
     .map((piece): Spot => {
       const tall = FLOOR[piece.standing] * squeeze
       const y = at.y + (piece.standing === 'yours' ? OUT : 0)
-      const spot: Spot = { piece, x: at.x, y, ...BLOCK, foot, tall, onFloor: true, piled: true }
+      const spot: Spot = { piece, x: at.x, y, ...BLOCK, foot, tall, piled: true }
       foot += tall + 2 * squeeze
       return spot
     })
@@ -54,7 +55,7 @@ function pileOf(results: readonly (ReportPiece | MakingPiece)[], at: Point): Spo
     const tall = thick(piece)
     // Never quite one over the other, as a hand leaves them.
     const [x, y] = [at.x + ((i * 5) % 9) - 4, at.y + ((i * 7) % 11) - 5]
-    const spot: Spot = { piece, x, y, ...PAGE, foot, tall, onFloor: true, piled: true }
+    const spot: Spot = { piece, x, y, ...PAGE, foot, tall, piled: true }
     foot += tall + 1
     return spot
   })
@@ -77,7 +78,6 @@ function towerOf(island: Island, { x, y }: Point, name: number): Land {
   return {
     island,
     form: 'tower',
-    bare: true,
     enters: true,
     x: x + w / 2,
     y: y + h / 2,
@@ -108,22 +108,22 @@ export function goalsOf(all: readonly Island[], { open, narrow }: Asked): Chart 
   const lined = Array.from({ length: Math.ceil(asked.length / cols) }, (_, r) => asked.slice(r * cols, (r + 1) * cols))
   const inRows = narrow ? lined : lined.toReversed()
   const { name, street, clear, up, turn, least } = narrow ? HAND : DESK
-  // The one that is open is laid out as the map has it, on its base.
-  const sizeOf = (g: Island) => (g.id === open ? boxOf(landOf(g, { x: 0, y: 0 })) : { w: TOWER.w, h: TOWER.h + name })
-  const wide = Array.from({ length: cols }, (_, c) =>
-    Math.max(0, ...inRows.map((row) => (row[c] ? sizeOf(row[c]).w : 0))),
+  const lefts = along(
+    Array.from({ length: cols }, () => TOWER.w),
+    street,
   )
-  const lefts = along(wide, street)
   let y = 0
   const lands = inRows.flatMap((row) => {
     // The names of the row behind are read over the tallest of this one.
-    y += hides(Math.max(...row.map((g) => (g.id === open ? 40 : tallest(g)))), up) + clear
+    y += hides(Math.max(...row.map((g) => tallest(g))), up) + clear
     const top = y
-    y += Math.max(...row.map((g) => sizeOf(g).h))
-    return row.map((g, c): Land => {
-      const corner = { x: lefts[c] ?? 0, y: top }
-      return g.id === open ? { ...landOf(g, corner), enters: true } : towerOf(g, corner, name)
-    })
+    y += TOWER.h + name
+    return row.map((g, c) => towerOf(g, { x: lefts[c] ?? 0, y: top }, name))
   })
-  return done({ lands }, { pose: from(turn, up), most: 1.12, least })
+  // The one that is open is set out to be read, as the map has it.
+  const is = lands.find((l) => l.island.id === open)
+  return {
+    ...done({ lands: is ? openIn(lands, is, narrow) : lands }, { pose: from(turn, up), most: 1.12, least }),
+    inside: inside(narrow),
+  }
 }

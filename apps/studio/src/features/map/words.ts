@@ -102,7 +102,7 @@ function draw(el: Element, on: readonly number[], lie: Lie, k: number) {
 const pointOf = ([x = 0, y = 0]: readonly number[]) => ({ x, y })
 const risen = (at: readonly number[], by: number) => (by === 0 ? at : at.map((n, i) => (i === AT.z ? n + by : n)))
 
-/** Whether what is written here is on a piece, which can leave its base, and not in a place cut there. */
+/** Whether what is written here is on a piece, which can leave the floor, and not in an outline there. */
 const isPiece = (el: Element) => el instanceof HTMLElement && 'key' in el.dataset && !('place' in el.dataset)
 
 /** Where every word is on its way to, by what it says of its place. */
@@ -123,7 +123,7 @@ function goings() {
   }
 }
 
-/** A piece's words go with the hand over it, and lean as it flies; what is on a base, or in a place cut there, stays. */
+/** A piece's words go with the hand over it, and lean as it flies; what is on the floor, or in an outline there, stays. */
 function writeOn(el: HTMLElement, going: Going, { lie, k, now }: { lie: Lie; k: number; now: number }) {
   const at = valueAt(going, now)
   if (!isPiece(el)) return write(el, at, { lie, k })

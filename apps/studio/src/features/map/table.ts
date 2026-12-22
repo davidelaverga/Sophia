@@ -2,7 +2,7 @@
 // table is looked at, and what of it is under the pointer. Pure.
 import type { NeedAt } from '../../api/needs.ts'
 import { fit, onMap, onStage, type Camera, type View } from './camera.ts'
-import { floorOf, union, type Box, type Chart, type Land, type Point, type Spot } from './map-layout.ts'
+import { union, type Box, type Chart, type Land, type Point, type Spot } from './map-layout.ts'
 import { footOf, topOf, type Now } from './scene/solids.ts'
 import { POSES } from './world/poses.ts'
 
@@ -100,9 +100,7 @@ export interface Stem {
 }
 
 export function stemOf(c: Camera, view: View, { land, spot }: Under, now: Now): Stem {
-  const at = spot
-    ? onStage(c, view, spot, topOf(spot, now))
-    : onStage(c, view, { x: land.x, y: land.box.top }, floorOf(land))
+  const at = spot ? onStage(c, view, spot, topOf(spot, now)) : onStage(c, view, { x: land.x, y: land.box.top })
   const top = view.clear.top - AIR.over + 10
   return { x: at.x, top, height: Math.max(0, at.y - top) }
 }
@@ -134,7 +132,7 @@ function meets(from: Point, to: Point, { left, right, top, bottom }: Box): numbe
 
 /**
  * What a point of the window is over: the piece the eye meets first, by its top or by its front, which from low is most of
- * it; else the base; null off the model.
+ * it; else the goal it is on the ground of; null off the model.
  */
 export function underPoint(c: Camera, view: View, px: Point, { lands }: Chart, now: Now): Under | null {
   // How high the eye's way down to there is when it comes to a piece: the first it comes to is the highest.
@@ -151,7 +149,7 @@ export function underPoint(c: Camera, view: View, px: Point, { lands }: Chart, n
       if (z !== null && (!found || z > found.z)) found = { land, spot, z }
     }
   if (found) return { land: found.land, spot: found.spot }
-  const land = lands.find((l) => inside(l.box, onMap(c, view, px, floorOf(l))))
+  const land = lands.find((l) => inside(l.box, onMap(c, view, px)))
   return land ? { land, spot: null } : null
 }
 

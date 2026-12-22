@@ -89,7 +89,7 @@ describe('the project’s model on Home', () => {
   })
 
   it('takes the front of a piece for the piece, from the table’s edge', () => {
-    // One that waits stands up from its base; what nobody has begun is a place cut there, with no front.
+    // One that waits stands up from the floor; what nobody has begun is an outline there, with no front.
     const stood = chartOf(['a', 'b', 'c'].map(island).map(yours))
     const c = tableAim(stood, view, null)
     // The front of one behind another is hidden by it, and is not looked for.

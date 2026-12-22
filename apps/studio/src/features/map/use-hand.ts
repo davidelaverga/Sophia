@@ -3,7 +3,7 @@
 // A press sends a wave through what stands there (touch.ts).
 import { useEffect, type RefObject } from 'react'
 import { carry, onMap, zoomAt, type Camera, type View } from './camera.ts'
-import { TOP, type Box, type Point } from './map-layout.ts'
+import type { Box, Point } from './map-layout.ts'
 import { gives, isPast, speedOf, throwStep, zoomOn, zoomStep, type Trace, type Zooming } from './momentum.ts'
 import { strike } from './touch.ts'
 
@@ -184,7 +184,7 @@ function dragging(stage: HTMLElement, hand: Hand, glide: Glide) {
     }
     // A key presses too, and has no place of its own.
     if (e.detail === 0 || (e.target instanceof Element && e.target.closest(OWN))) return
-    strike(onMap(hand.look(), hand.reach().view, within(stage, { x: e.clientX, y: e.clientY }), TOP), PRESS)
+    strike(onMap(hand.look(), hand.reach().view, within(stage, { x: e.clientX, y: e.clientY })), PRESS)
   }
   return { down, move, up, click }
 }

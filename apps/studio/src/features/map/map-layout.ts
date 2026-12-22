@@ -1,6 +1,6 @@
-// Where everything on the project's model stands (docs/plans/project-map.md). Each goal is a base: its name along the
-// top, its work in two columns under it and what came of the work beside them, each piece in the next free place of its
-// grid, so a new one joins at the end and moves none. Bases stand on a lattice that grows by the row or the column that
+// Where everything on the project's model stands (docs/plans/project-map.md). Each goal has a plot of the floor: its name along
+// the top, its work in two columns under it and what came of the work beside them, each piece in the next free place of its
+// grid, so a new one joins at the end and moves none. Plots lie on a lattice that grows by the row or the column that
 // keeps it nearest to the window's shape. The same project always draws the same model, for everyone in it. Pure; one
 // unit is a pixel at zoom 1.
 import type { Pose } from './camera.ts'
@@ -28,29 +28,21 @@ interface Grid {
 
 export const TASK: Grid = { w: 204, h: 64, gap: 14, cols: 2, rows: 8 }
 export const SHEET: Grid = { w: 122, h: 146, gap: 18, cols: 3, rows: 4 }
-/** The reports no goal's work made have no work beside them: they take the whole base. */
+/** The reports no goal's work made have no work beside them: they take the whole plot. */
 const LOOSE_SHEET: Grid = { ...SHEET, cols: 5, rows: 4 }
 
 const across = (g: Grid, cols = g.cols) => cols * (g.w + g.gap) - g.gap
 const down = (g: Grid, rows: number) => rows * (g.h + g.gap) - g.gap
 
-/** The base's own margins: around it, over the first row for the goal's name, and between its two grids. */
+/** The plot's own margins: around it, over the first row for the goal's name, and between its two grids. */
 const PAD = 32
 const HEAD = 172
 const GUTTER = 42
-/** A goal's name and its work are this wide: what came of it is beside them. */
-export const NAME = { w: across(TASK), h: HEAD - PAD }
-
 const RESULTS = PAD + across(TASK) + GUTTER
 const NARROW = RESULTS + across(SHEET, 2) + PAD
 const WIDE = RESULTS + across(SHEET) + PAD
-/** The street between two bases. */
+/** The street between two plots. */
 const STREET = 92
-
-/** How high over the ground a base's own floor is: OFF it, so it casts its shadow, and as thick as it is. */
-export const OFF = 16
-export const BASE = 30
-export const TOP = OFF + BASE
 
 export interface Spot {
   piece: Piece
@@ -58,7 +50,7 @@ export interface Spot {
   y: number
   w: number
   h: number
-  /** From how high it begins, where that isn't its base's floor; and how tall it stands, where that isn't its own. */
+  /** From how high it begins, where that isn't the floor; and how tall it stands, where that isn't its own. */
   foot?: number
   tall?: number
   /** One of a pile, or too small to be read: its words are not there. */
@@ -67,8 +59,6 @@ export interface Spot {
   says?: string
   /** How large all of it is, where it stands small behind something else. */
   size?: number
-  /** It stands on the room's own floor, or on what does: `foot` is from there. */
-  onFloor?: true
   /** Its name stands upright at its side, this wide, and not on it. */
   named?: number
   /** That name is before it instead, under its near edge. */
@@ -79,7 +69,7 @@ export interface Spot {
 
 export interface Land {
   island: Island
-  /** The middle of its base. */
+  /** The middle of its plot. */
   x: number
   y: number
   /** Where its name begins, and what it is for: the corners of their text. */
@@ -87,21 +77,18 @@ export interface Land {
   aim: Point & { w: number }
   /** Its pieces, each at its place on the map. */
   spots: readonly Spot[]
-  /** Pieces that found no place: they are in the list, and the base says how many. */
+  /** Pieces that found no place: they are in the list, and its name says how many. */
   beyond: number
   box: Box
   /** What it is, where it isn't a goal as the map has it (arrange.ts). */
-  form?: 'tower' | 'zone' | 'far' | 'ground'
+  form?: 'goal' | 'tower' | 'zone' | 'far' | 'ground'
   /** Whose it is, among a person's projects (shelf.ts). */
   of?: string
   /** Whether a press on it goes in. */
   enters?: boolean
   /** Whether what stands on it is read from where all of it is seen. */
   reads?: true
-  /** Nothing is under it but the room's own floor (arrange.ts): its name stands upright on that. */
-  bare?: true
-  /** How much taller than a goal's its base is, and how large all of it is drawn. */
-  lift?: number
+  /** How large all of it is drawn. */
   size?: number
 }
 
@@ -110,6 +97,8 @@ export interface Chart {
   box: Box
   /** From where all of it is looked at, and how near, when that isn't from the map's own corner. */
   look?: Look | undefined
+  /** And from where the one that is open is, while no page of it is. */
+  inside?: Pose
 }
 
 export interface Look {
@@ -118,11 +107,9 @@ export interface Look {
   least: number
   /** The same from near: a piece that is open is looked at as the rest are. */
   holds?: true
+  /** Coming near one by hand goes into it. */
+  nears?: true
 }
-
-/** The height of a base's floor over the ground. */
-export const floorOf = ({ lift = 0, size = 1, bare }: Pick<Land, 'lift' | 'size' | 'bare'>) =>
-  bare ? 0 : TOP * size + lift
 
 export const boxOf = ({ box }: Pick<Land, 'box'>) => ({ w: box.right - box.left, h: box.bottom - box.top })
 
@@ -154,11 +141,11 @@ const seat = (pieces: readonly Piece[], grid: Grid, corner: Point): Spot[] =>
 const rowsOf = (n: number, grid: Grid) => Math.min(grid.rows, Math.ceil(n / grid.cols))
 const sheetsOf = (island: Island) => (island.goal ? SHEET : LOOSE_SHEET)
 
-/** How tall a base is with this many pieces; never shorter than one row of reports. */
+/** How deep a plot is with this many pieces; never shorter than one row of reports. */
 const tall = (tasks: number, results: number, sheets: Grid) =>
   HEAD + Math.max(down(SHEET, 1), down(TASK, rowsOf(tasks, TASK)), down(sheets, rowsOf(results, sheets))) + PAD
 
-/** What a base keeps clear under it: itself with one more of each, so one that joins seldom moves its neighbours. */
+/** What a plot keeps clear under it: itself with one more of each, so one that joins seldom moves its neighbours. */
 const kept = (island: Island) => tall(island.tasks.length + 1, island.results.length + 1, sheetsOf(island))
 
 export function landOf(island: Island, { x, y }: Point): Land {
@@ -179,7 +166,7 @@ export function landOf(island: Island, { x, y }: Point): Land {
   }
 }
 
-/** A usual base with its street, and how wide for its height a lattice of them fills a window seen from its corner. */
+/** A usual plot with its street, and how wide for its height a lattice of them fills a window seen from its corner. */
 const CELL = { w: WIDE + STREET, h: 470 }
 const SHAPE = 1.45
 
@@ -200,14 +187,15 @@ export const LONGER: Setting = { shape: 4.4, street: 300 }
 export const DEEP: Setting = { shape: 1.5, street: 330 }
 
 /** How far a lattice is from a shape, either way. */
-const off = (cols: number, rows: number, shape: number) => Math.abs(Math.log((cols * CELL.w) / (rows * CELL.h) / shape))
+const off = (cols: number, rows: number, shape: number, cell: typeof CELL) =>
+  Math.abs(Math.log((cols * cell.w) / (rows * cell.h) / shape))
 
 /** The lattice's cells in the order they are taken, the same however many follow: each goal keeps the one it took. */
-export function cells(n: number, shape = OWN.shape): { col: number; row: number }[] {
+export function cells(n: number, shape = OWN.shape, cell = CELL): { col: number; row: number }[] {
   const taken = [{ col: 0, row: 0 }]
   let [cols, rows] = [1, 1]
   while (taken.length < n) {
-    const wider = off(cols + 1, rows, shape) < off(cols, rows + 1, shape)
+    const wider = off(cols + 1, rows, shape, cell) < off(cols, rows + 1, shape, cell)
     if (wider) for (let row = 0; row < rows; row += 1) taken.push({ col: cols, row })
     else for (let col = 0; col < cols; col += 1) taken.push({ col, row: rows })
     if (wider) cols += 1

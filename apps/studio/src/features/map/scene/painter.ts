@@ -1,6 +1,5 @@
-// Draws one look at the model (docs/plans/project-map.md): the table, the bases with what the table gives back of them and
-// their shadows, the places cut in them, what stands on each, and Sophia's light over it all. Everything it draws is given;
-// what moves, and when to draw again, is scene.ts's, and how light gets about is light.ts's.
+// Draws one look at the model (docs/plans/project-map.md): the room, the shadows and outlines on its floor, what stands
+// there, and Sophia's light over it all. Everything it draws is given; what moves, and when to draw again, is scene.ts's, and how light gets about is light.ts's.
 import type { Camera, View } from '../camera.ts'
 import { middle, planeOf } from '../camera.ts'
 import { copies, program, type Program } from './gl.ts'
@@ -17,12 +16,10 @@ export interface Frame {
   time: number
   /** How far the room has darkened around Sophia's light, 0…1. */
   dusk: number
-  /** Solids as SOLID_FOURS vectors each: the bases, then what stands on them. */
-  bases: readonly number[]
+  /** What stands there, as SOLID_FOURS vectors each. */
   pieces: readonly number[]
-  /** Shadows on the table and outlines there, as FLOOR_FOURS vectors each; and places cut in the bases, as PLACE_FOURS. */
+  /** Shadows on the floor and outlines there, as FLOOR_FOURS vectors each. */
   under: readonly number[]
-  places: readonly number[]
   /** The model as light meets it. */
   lit: Lit
   arcs: readonly number[]
@@ -35,8 +32,6 @@ export interface Frame {
   her: Place3 & { gives: number; reach: number }
   /** How clearly the window falls on what is in the room, 0…1. */
   panes: number
-  /** The middle of what stands there. */
-  centre: { x: number; y: number }
 }
 
 interface Place3 {
@@ -47,7 +42,6 @@ interface Place3 {
 
 export const SOLID_FOURS = 7
 export const FLOOR_FOURS = 3
-export const PLACE_FOURS = 2
 export const ARC_FOURS = 2
 
 type Gl = WebGL2RenderingContext
@@ -71,7 +65,6 @@ function shared({ gl, f, px, on }: Drawing, p: Program) {
   gl.uniform4f(p.at('u_her'), her.x, her.y, her.z, her.gives)
   gl.uniform1f(p.at('u_reach'), her.reach)
   gl.uniform3f(p.at('u_sun'), ...on.hour.sun)
-  gl.uniform2f(p.at('u_centre'), f.centre.x, f.centre.y)
   gl.uniform1f(p.at('u_panes'), f.panes)
 }
 
@@ -85,13 +78,11 @@ function parts(gl: Gl) {
     room: program(gl, shaders.ROOM_VERTEX, shaders.ROOM_FRAGMENT),
     solid: program(gl, shaders.SOLID_VERTEX, shaders.SOLID_FRAGMENT),
     floor: program(gl, shaders.FLOOR_VERTEX, shaders.FLOOR_FRAGMENT),
-    place: program(gl, shaders.PLACE_VERTEX, shaders.PLACE_FRAGMENT),
     arc: program(gl, shaders.ARC_VERTEX, shaders.ARC_FRAGMENT),
     orb: program(gl, shaders.ORB_VERTEX, shaders.ORB_FRAGMENT),
     square: copies(gl, { points: SQUARE, sizes: [2] }, 1),
     solids: copies(gl, { points, sizes: [4, 4], order }, SOLID_FOURS),
     floors: copies(gl, { points: SQUARE, sizes: [2] }, FLOOR_FOURS),
-    places: copies(gl, { points: SQUARE, sizes: [2] }, PLACE_FOURS),
     arcs: copies(gl, { points: strip(), sizes: [2] }, ARC_FOURS),
   }
 }
@@ -139,18 +130,9 @@ function drawRoom(d: Drawing) {
   on.square([0, 0, 0, 0])
 }
 
-/** The room, then the bases on its floor: nothing is behind a base, so what is on the floor needs no depth. */
-function drawBases(d: Drawing) {
+/** The shadows and outlines on the floor, which is flat and needs no depth; then what stands on it. */
+function drawPieces(d: Drawing) {
   const { gl, on, f, palette } = d
-  gl.disable(gl.DEPTH_TEST)
-  drawRoom(d)
-  if (f.bases.length === 0 && f.under.length === 0) return
-  inLight(d, on.solid)
-  gl.uniform1f(on.solid.at('u_under'), 1)
-  gl.enable(gl.CULL_FACE)
-  gl.cullFace(gl.BACK)
-  on.solids(f.bases)
-  gl.disable(gl.CULL_FACE)
   shared(d, on.floor)
   colour(gl, on.floor, 'u_shade', palette.shade)
   colour(gl, on.floor, 'u_line', palette.sophia)
@@ -158,26 +140,12 @@ function drawBases(d: Drawing) {
   on.floors(f.under)
   gl.enable(gl.DEPTH_TEST)
   inLight(d, on.solid)
-  gl.uniform1f(on.solid.at('u_under'), 0)
-  on.solids(f.bases)
-}
-
-/** What is cut in the bases, then what stands on them. */
-function drawPieces(d: Drawing) {
-  const { gl, on, f, palette } = d
-  gl.depthMask(false)
-  inLight(d, on.place)
-  colour(gl, on.place, 'u_clay', palette.stuffs.base.top)
-  on.places(f.places)
-  gl.depthMask(true)
-  inLight(d, on.solid)
-  gl.uniform1f(on.solid.at('u_under'), 0)
   on.solids(f.pieces)
+  gl.disable(gl.DEPTH_TEST)
 }
 
 function drawLight(d: Drawing) {
   const { gl, on, f, palette } = d
-  gl.disable(gl.DEPTH_TEST)
   if (f.arcs.length > 0 && f.threads > 0) {
     shared(d, on.arc)
     colour(gl, on.arc, 'u_sophia', palette.sophia)
@@ -227,7 +195,7 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
     },
     draw: (f) => {
       if (gl.isContextLost()) return false
-      const more = f.lit.floors.length + f.lit.pieces.length > 0 && on.light.follow(f.lit)
+      const more = f.lit.pieces.length > 0 && on.light.follow(f.lit)
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
@@ -235,7 +203,8 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       gl.depthFunc(gl.LEQUAL)
       const d: Drawing = { gl, on, f, px, palette }
-      drawBases(d)
+      gl.disable(gl.DEPTH_TEST)
+      drawRoom(d)
       drawPieces(d)
       drawLight(d)
       return more

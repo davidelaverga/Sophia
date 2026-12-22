@@ -6,7 +6,7 @@ import type { POSES } from './poses.ts'
 
 export type Section = Exclude<keyof typeof POSES, 'home'>
 
-/** What goes back into its goal's base while the section is about something else: reports in Tasks, work in Knowledge. */
+/** What goes into the floor while the section is about something else: reports in Tasks, work in Knowledge. */
 export function standsIn(section: Section, { lands }: Chart): ReadonlySet<string> {
   const spots = lands.flatMap((l) => l.spots)
   const gone = (is: (s: Spot) => boolean) => new Set(spots.filter(is).map((s) => s.piece.key))

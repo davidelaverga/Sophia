@@ -1,8 +1,8 @@
-// What the model is made of (docs/plans/project-map.md): a base for each goal and on it a solid for each piece, shaped by
-// what the records say and nothing else. Work that is done is a block; work not started is only its outline on the base;
+// What the model is made of (docs/plans/project-map.md): a solid for each piece, on the room's floor and shaped by what the
+// records say and nothing else. Work that is done is a block; work not started is only its outline on the floor;
 // what is under way is low, with Sophia's violet or its own light at its foot; what waits on this person is lit warm; a
 // report is a stack of sheets, thicker the more sources it cites. Pure: heights and colours, no drawing.
-import { floorOf, OFF, PLOT, SHEET, TOP, type Chart, type Land, type Spot } from '../map-layout.ts'
+import { PLOT, SHEET, type Chart, type Land, type Spot } from '../map-layout.ts'
 import type { Piece, Standing } from '../map-model.ts'
 
 /** A colour as the drawing takes it: 0…1 for each of red, green and blue. */
@@ -76,11 +76,11 @@ function fullOf(piece: Piece, now: Now): number {
   return SHEETS.least + Math.min(piece.kind === 'report' ? piece.cited : opened, SHEETS.most) * SHEETS.each
 }
 
-/** Work not started has no height yet: it is a place cut in its base. */
+/** Work not started has no height yet: it is only its outline. */
 export const isPlace = ({ piece, tall }: Pick<Spot, 'piece' | 'tall'>, now: Now): boolean =>
   tall === undefined && fullOf(piece, now) === 0
 
-/** What the pages around a sheet are over is in the base, unless something is looked for. */
+/** What the pages around a sheet are over is in the floor, unless something is looked for. */
 const isLow = (key: string, now: Now) => now.found === null && now.low.has(key)
 
 /** How tall a piece stands. A report being made grows by a sheet for every page she has opened for it. */
@@ -100,7 +100,7 @@ const TASK_STUFF: Readonly<Record<Standing, Stuff>> = {
 const stuffOf = (piece: Piece): Stuff =>
   piece.kind === 'task' ? TASK_STUFF[piece.standing] : piece.kind === 'report' ? 'sheet' : 'making'
 
-export const KINDS = { base: 0, block: 1, sheets: 2 } as const
+export const KINDS = { block: 1, sheets: 2 } as const
 
 export interface Solid {
   /** The same through what a piece becomes: a report keeps the place and the solid of the research that made it. */
@@ -108,16 +108,14 @@ export interface Solid {
   kind: (typeof KINDS)[keyof typeof KINDS]
   round: number
   bevel: number
-  /** The base it stands on: its shadow stays on it. */
-  on: Solid | null
   /** How soon after the first it comes up when the map opens. */
   order: number
   /** Everything about it that can change, in the order the drawing reads it. */
   to: readonly number[]
-  /** Only drawn on the base: work not started. */
+  /** Only drawn on the floor: work not started. */
   outline: boolean
   warm: boolean
-  /** Standing on the room's floor, how high what stands there is: that is its shadow. None for what lies on another. */
+  /** How high what stands on the floor here is: that is its shadow. None for what lies on another. */
   casts?: number
   /** Its first page has its lines from near too: its name isn't printed there. */
   lined?: true
@@ -139,9 +137,9 @@ export const AT = {
   h: 17,
 } as const
 
-const RISE = { pointed: 7, chosen: 16, found: 44, picked: 78, read: 26 }
+const RISE = { pointed: 7, chosen: 16, found: 24, picked: 46, read: 26 }
 
-/** How far a piece is raised over the base for what is asked of it now; what several ask, the most. */
+/** How far a piece is raised for what is asked of it now; what several ask, the most. */
 export function raisedBy(key: string, now: Now): number {
   if (now.found) return now.found.has(key) ? (now.pointed === key ? RISE.picked : RISE.found) : 0
   return Math.max(
@@ -151,12 +149,12 @@ export function raisedBy(key: string, now: Now): number {
   )
 }
 
-/** From how high a piece stands: its base's floor, or what it is piled on, which is as low as that when all is blank. */
-export const footOf = ({ piece, foot = TOP, onFloor }: Pick<Spot, 'piece' | 'foot' | 'onFloor'>, now: Now): number =>
-  !blank(piece.key, now) ? foot : foot > TOP && !onFloor ? TOP + (foot - TOP) * BLANK : onFloor ? foot * BLANK : foot
+/** From how high a piece stands: the floor, or what it is piled on, which is as low as that when all is blank. */
+export const footOf = ({ piece, foot = 0 }: Pick<Spot, 'piece' | 'foot'>, now: Now): number =>
+  blank(piece.key, now) ? foot * BLANK : foot
 
 /** The height of a piece's top over the ground: where its words lie. */
-export const topOf = (spot: Pick<Spot, 'piece' | 'foot' | 'tall' | 'size' | 'onFloor'>, now: Now): number =>
+export const topOf = (spot: Pick<Spot, 'piece' | 'foot' | 'tall' | 'size'>, now: Now): number =>
   footOf(spot, now) + tallOf(spot, now) + raisedBy(spot.piece.key, now)
 
 /** How far the other projects step back for the one that is pointed at. */
@@ -165,11 +163,11 @@ const AWAY = 0.78
 /** What steps forward together: a goal, or, among a person's projects, all of one of them. */
 export const wholeOf = ({ of, island }: Land): string => of ?? island.id
 
-/** How far what stands on one that isn't pointed at goes back, and its base, for the one that is. */
+/** How far what is of one that isn't pointed at goes back, for the one that is. */
 const stepsBack = (land: Land, now: Now, by: number): number =>
   now.land === null || now.land === wholeOf(land) ? 0 : land.of ? AWAY : by
 
-/** How far a piece steps back: 0 not at all, 1 into the base. */
+/** How far a piece steps back: 0 not at all, 1 into the floor. */
 function dimOf(key: string, land: Land, now: Now): number {
   if (now.found) return now.found.has(key) ? 0 : 0.86
   if (now.read.has(key) || now.chosen === key || now.making?.key === key) return 0
@@ -193,11 +191,9 @@ function glowOf(key: string, stuff: Stuff, now: Now): number {
   return now.read.has(key) || now.up?.has(key) ? 1 : (GLOW[stuff] ?? 0)
 }
 
-interface OnBase {
+interface OnFloor {
   spot: Spot
   land: Land
-  /** None where it stands on the room's own floor. */
-  base: Solid | null
   order: number
 }
 
@@ -212,7 +208,7 @@ function castOf(spot: Spot, { spots }: Land, now: Now): number {
 const linedOf = ({ piece, named }: Spot, now: Now) =>
   piece.kind !== 'task' && named !== undefined && now.chosen !== piece.key ? { lined: true as const } : {}
 
-function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Palette): Solid {
+function pieceSolid({ spot, land, order }: OnFloor, now: Now, palette: Palette): Solid {
   const { piece, x, y, w, h } = spot
   const stuff = stuffOf(piece)
   const { top, side } = palette.stuffs[blank(piece.key, now) ? 'base' : stuff]
@@ -224,12 +220,11 @@ function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Pale
     kind: sheets ? KINDS.sheets : KINDS.block,
     round: (sheets ? 8 : 13) * (spot.size ?? 1),
     bevel: sheets ? 1 : 2.4,
-    on: base,
     order,
     to: [
       footOf(spot, now) + raisedBy(piece.key, now),
       tall,
-      // What is into the base leaves no place cut in it either.
+      // What is into the floor leaves no outline on it either.
       isLow(piece.key, now) ? 0.9 : 1,
       dimOf(piece.key, land, now),
       ...top,
@@ -244,53 +239,7 @@ function pieceSolid({ spot, land, base, order }: OnBase, now: Now, palette: Pale
     outline: isPlace(spot, now),
     warm,
     ...linedOf(spot, now),
-    ...(base === null && !isPlace(spot, now) && { casts: castOf(spot, land, now) }),
-  }
-}
-
-/** How much of a goal is done, along the front edge of its base; what isn't a goal has no such edge. */
-const EDGELESS: ReadonlySet<Land['form']> = new Set(['zone'])
-function edgeOf({ form, island }: Land, holds: boolean): number {
-  if (EDGELESS.has(form)) return -1
-  return holds && island.total > 0 ? island.done / island.total : 0
-}
-
-/** How far a base steps back: behind what is looked for, or beside the goal the person is in. */
-function backOf(land: Land, holds: boolean, now: Now): number {
-  if (now.found) return holds ? 0 : 0.8
-  return stepsBack(land, now, 0.45)
-}
-
-function baseSolid(land: Land, order: number, now: Now, palette: Palette): Solid {
-  const { box, island } = land
-  const { top, side } = palette.stuffs.base
-  // While something is looked for, only the goals that hold some of it are lit.
-  const { found } = now
-  const holds = !found || found.has(island.id) || land.spots.some((s) => found.has(s.piece.key))
-  const size = land.size ?? 1
-  return {
-    id: `base:${island.id}`,
-    kind: KINDS.base,
-    round: 30 * size,
-    bevel: 3.4,
-    on: null,
-    order,
-    to: [
-      OFF * size,
-      floorOf(land) - OFF * size,
-      1,
-      backOf(land, holds, now),
-      ...top,
-      ...side,
-      ...palette.sophia,
-      edgeOf(land, holds),
-      land.x,
-      land.y,
-      box.right - box.left,
-      box.bottom - box.top,
-    ],
-    outline: false,
-    warm: false,
+    ...(!isPlace(spot, now) && { casts: castOf(spot, land, now) }),
   }
 }
 
@@ -304,7 +253,6 @@ function plotSolids(palette: Palette): Solid[] {
     kind: KINDS.block,
     round: i === 0 ? 30 : at.w === SHEET.w ? 8 : 13,
     bevel: 0,
-    on: null,
     order: i * 2,
     to: [0, 0, 1, 0, ...top, ...side, ...palette.sophia, 0, at.x, at.y, at.w, at.h],
     outline: true,
@@ -312,15 +260,12 @@ function plotSolids(palette: Palette): Solid[] {
   }))
 }
 
-/** The whole model, each base before what stands on it. */
+/** The whole model, goal by goal. */
 export function solidsOf(chart: Chart, now: Now, palette: Palette): Solid[] {
   if (chart.lands.length === 0) return now.bare ? [] : plotSolids(palette)
-  return chart.lands.flatMap((land, i) => {
-    if (land.form === 'ground') return []
-    const base = land.bare ? null : baseSolid(land, i * 2, now, palette)
-    return [
-      ...(base ? [base] : []),
-      ...land.spots.map((s, n) => pieceSolid({ spot: s, land, base, order: i * 2 + 5 + n * 0.7 }, now, palette)),
-    ]
-  })
+  return chart.lands.flatMap((land, i) =>
+    land.form === 'ground'
+      ? []
+      : land.spots.map((spot, n) => pieceSolid({ spot, land, order: i * 2 + n * 0.7 }, now, palette)),
+  )
 }

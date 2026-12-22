@@ -1,6 +1,5 @@
 // How the model is drawn (docs/plans/project-map.md): glazed porcelain for what is done, resin lit from inside for what is
-// under way or waits on this person, paper for reports, on bases of fired clay with a place cut in them for work not
-// started. The light on them is worked out beforehand (light.ts); here each point is looked at from the eye. Places are in
+// under way or waits on this person, paper for reports. The light on them is worked out beforehand (light.ts); here each point is looked at from the eye. Places are in
 // the map's units with heights over the ground; the last step to the screen is the camera's (../camera.ts), so words and
 // solids agree.
 import { SUN } from './light-shaders.ts'
@@ -43,12 +42,11 @@ float rounded(vec2 p, vec2 size, float r) {
 
 /** The window of the room as it falls on what is in it: three tall panes and the wall between, their edges a little soft. */
 const PANES = `
-uniform vec2 u_centre;
 uniform float u_panes;
 float bar(float x, float at, float half_, float soft) { return smoothstep(half_, half_ + soft, abs(x - at)); }
 float panes(vec3 p) {
   vec2 way = normalize(u_sun.xy);
-  vec2 q = p.xy - u_sun.xy * (p.z / u_sun.z) - u_centre;
+  vec2 q = p.xy - u_sun.xy * (p.z / u_sun.z);
   float u = dot(q, vec2(-way.y, way.x)), v = dot(q, way);
   // Two windows, each as tall as the room: what falls through them crosses the floor in two long slants.
   float x = abs(abs(u - 190.0) - 1010.0);
@@ -62,16 +60,9 @@ float panes(vec3 p) {
 
 /** The light on a point, and the room it is in. */
 const LIGHT = `${SUN}${PANES}
-uniform sampler2D u_floors;
 uniform sampler2D u_tops;
 uniform sampler2D u_hers;
 uniform vec4 u_region;
-/** The same, finer, of the part looked at from near: where that is, and how surely it is known. */
-uniform sampler2D u_nearFloors;
-uniform sampler2D u_nearTops;
-uniform sampler2D u_nearHers;
-uniform vec4 u_near;
-uniform float u_sure;
 uniform vec3 u_sophia;
 uniform vec3 u_you;
 /** Sophia's light: where it is, and how strong; and from how far it still gives half of that. */
@@ -89,16 +80,9 @@ uniform vec3 u_window;
 uniform vec3 u_sky;
 uniform float u_lamps;
 
-// The light at a place on the map: from the finer picture where there is one, out of the other at its edges.
-vec4 pictured(sampler2D whole, sampler2D near, vec2 p) {
-  vec4 all = textureLod(whole, (p - u_region.xy) / u_region.zw, 0.0);
-  vec2 q = p - u_near.xy, edge = min(q, u_near.zw - q);
-  float close = u_sure * smoothstep(0.0, 14.0, min(edge.x, edge.y));
-  return close > 0.0 ? mix(all, textureLod(near, q / u_near.zw, 0.0), close) : all;
-}
-vec4 floorsAt(vec2 p) { return pictured(u_floors, u_nearFloors, p); }
-vec4 topsAt(vec2 p) { return pictured(u_tops, u_nearTops, p); }
-vec2 hersAt(vec2 p) { return pictured(u_hers, u_nearHers, p).xy; }
+// The light on the tops at a place on the map, and whether hers reaches there.
+vec4 topsAt(vec2 p) { return textureLod(u_tops, (p - u_region.xy) / u_region.zw, 0.0); }
+float hersAt(vec2 p) { return textureLod(u_hers, (p - u_region.xy) / u_region.zw, 0.0).x; }
 // What the lit pieces give off, and Sophia's light where it reaches.
 vec3 glows(vec2 violetWarm) {
   return (lin(u_sophia) * violetWarm.x * 4.4 + lin(u_you) * violetWarm.y * 2.7) * (u_lamps + 0.5 * u_dusk);
@@ -118,7 +102,8 @@ vec3 lightOn(vec4 seen, vec3 n, vec3 p) {
 
 // What a polished surface sees of the room: the window with its bars, wide and high at the far side of the table, and a
 // long pale wall to the right.
-vec3 studio(vec3 way, float rough) {
+const float ROUGH = 0.07;
+vec3 studio(vec3 way) {
   float up = way.z * 0.5 + 0.5;
   vec3 col = mix(vec3(0.42, 0.40, 0.50), vec3(0.80, 0.79, 0.88), smoothstep(0.35, 1.0, up));
   const vec3 GLASS = normalize(vec3(-0.06, -0.66, 0.75));
@@ -127,10 +112,10 @@ vec3 studio(vec3 way, float rough) {
   float ahead = dot(way, GLASS);
   if (ahead > 0.05) {
     vec2 at = vec2(dot(way, across), dot(way, upright)) / ahead;
-    float soft = 0.02 + rough * 0.6;
+    float soft = 0.02 + ROUGH * 0.6;
     float pane = 1.0 - smoothstep(-soft, soft, rounded(at, vec2(0.74, 0.27), 0.02));
     float bars = smoothstep(0.012, 0.012 + soft, min(abs(fract(at.x / 0.37 + 0.5) - 0.5) * 0.37, abs(at.y)));
-    col += vec3(3.1, 2.95, 2.8) * pane * mix(1.0, bars, 1.0 - min(1.0, rough * 5.0)) * (1.0 - 0.45 * rough);
+    col += vec3(3.1, 2.95, 2.8) * pane * mix(1.0, bars, 1.0 - ROUGH * 5.0) * (1.0 - 0.45 * ROUGH);
   }
   float wall = smoothstep(0.25, 0.8, way.x) * (1.0 - smoothstep(0.2, 0.75, way.z));
   return col + vec3(0.36, 0.34, 0.46) * wall;
@@ -150,7 +135,6 @@ layout(location = 6) in vec4 i_side;
 layout(location = 7) in vec4 i_seam;
 // How it leans in the air: how much higher it is a step to the right and a step nearer, each from its middle.
 layout(location = 8) in vec4 i_lean;
-uniform float u_under;
 out vec3 v_at;
 out vec3 v_n;
 out vec2 v_in;
@@ -175,8 +159,7 @@ void main() {
   v_top = i_top;
   v_side = i_side;
   v_seam = i_seam;
-  vec3 at = vec3(v_at.xy, v_at.z + dot(v_at.xy - i_box.xy, i_lean.xy));
-  gl_Position = place(u_under > 0.5 ? vec3(at.xy, -at.z) : at);
+  gl_Position = place(vec3(v_at.xy, v_at.z + dot(v_at.xy - i_box.xy, i_lean.xy)));
 }`
 
 export const SOLID_FRAGMENT = `${HEAD}${SEEN}${LIGHT}
@@ -189,45 +172,16 @@ flat in vec4 v_state;
 flat in vec4 v_top;
 flat in vec4 v_side;
 flat in vec4 v_seam;
-uniform float u_under;
 out vec4 colour;
 
-// The light on a solid here: a top has its own, a wall what is at its foot and more of the room the higher it is.
+// The light on a solid here: a top has its own, and a wall more of the room the higher it is.
 struct Here { vec4 seen; float reaches; };
 Here here(vec3 n, float h) {
   vec2 held = v_box.xy + clamp(v_at.xy - v_box.xy, -v_box.zw + 2.0, v_box.zw - 2.0);
-  bool base = v_side.a < 0.5;
-  vec2 hers = hersAt(held);
-  Here up = Here(base ? floorsAt(held) : topsAt(held), base ? hers.x : hers.y);
-  if (n.z > 0.98) return up;
-  Here side;
-  if (base) side = Here(vec4(0.62 + 0.2 * h, 1.0, 0.0, 0.0), 0.7);
-  else {
-    vec2 foot = v_at.xy + n.xy * 4.5;
-    vec4 a = floorsAt(foot), b = floorsAt(v_at.xy + n.xy * 13.0);
-    float lifted = clamp((v_state.x - 46.0) / 24.0, 0.0, 1.0);
-    vec4 low = mix(a * vec4(0.62, 1.0, 1.1, 1.1), vec4(0.6, 1.0, 0.0, 0.0), lifted);
-    side = Here(mix(low, vec4(max(b.x, 0.7) * 0.82, max(b.y, 0.6), b.zw * 0.5), h * 0.75), mix(hersAt(foot).x, 1.0, 0.4 * h));
-  }
+  Here up = Here(topsAt(held), hersAt(held));
+  Here side = Here(vec4(mix(0.59, 0.78, h * 0.75), 1.0, 0.0, 0.0), 0.4 * h);
   float t = smoothstep(0.12, 0.92, n.z);
   return Here(mix(side.seen, up.seen, t), mix(side.reaches, up.reaches, t));
-}
-
-// The front edge of a base holds its goal's progress: a channel cut in it, with light as far as the goal is done.
-vec3 progress(vec3 col, vec3 n, float h) {
-  float x0 = -v_box.z + v_form.x, x1 = v_box.z - v_form.x;
-  float u = (v_in.x - x0) / (x1 - x0);
-  float soft = fwidth(h) * 0.8;
-  float slot = smoothstep(0.32 - soft, 0.32 + soft, h) * (1.0 - smoothstep(0.64 - soft, 0.64 + soft, h));
-  float front = step(0.95, n.y);
-  slot *= front * step(0.0, u) * step(u, 1.0) * smoothstep(-1.0, 0.0, v_seam.a);
-  float lit = v_seam.a > 0.0 ? 1.0 - smoothstep(v_seam.a - fwidth(u), v_seam.a, u) : 0.0;
-  vec3 light = lin(v_seam.rgb);
-  float deep = 0.42 + 0.3 * smoothstep(0.64, 0.34, h);
-  col = mix(col, mix(col * deep, light * 1.5 + 0.05, lit), slot);
-  // What it gives off reaches the clay beside it.
-  float past = max(u - v_seam.a, 0.0) * (x1 - x0) + abs(h - 0.48) * v_state.y;
-  return col + front * step(0.001, v_seam.a) * (1.0 - slot) * light * 0.42 * exp(-past * 0.16);
 }
 
 // The first page of a report has its lines, to be told from afar for what it is; and from near, where its name isn't on it.
@@ -270,34 +224,26 @@ void main() {
   vec3 to = normalize(eyeAt() - v_at);
   Here at = here(n, h);
   vec3 light = lightOn(at.seen, n, v_at) + her(v_at, n, at.reaches);
-  bool base = v_side.a < 0.5, paper = v_side.a > 1.5;
+  bool paper = v_side.a > 1.5;
   float wall = 1.0 - smoothstep(0.0, 0.5, n.z);
-  vec3 stuff = lin(mix(v_top.rgb, v_side.rgb, wall * (paper ? 0.1 : 0.3))) * (base ? 0.93 : paper ? 1.0 : 0.96);
+  vec3 stuff = lin(mix(v_top.rgb, v_side.rgb, wall * (paper ? 0.1 : 0.3))) * (paper ? 1.0 : 0.96);
   vec3 col = stuff * light;
-  float lit = base ? 0.0 : clamp(v_seam.a, 0.0, 1.0) * (paper ? 0.5 : 1.0);
+  float lit = clamp(v_seam.a, 0.0, 1.0) * (paper ? 0.5 : 1.0);
   if (lit > 0.0) col = mix(col, resin(n, to, h, light), lit);
-  if (base) col = progress(col, n, h);
   if (paper) col = printed(col, n);
-  // Glaze and resin are polished, clay a little, paper not at all.
-  float rough = base ? 0.5 : 0.07;
-  float polish = paper ? 0.0 : base ? 0.5 : 1.0;
-  if (polish > 0.0) {
+  // Glaze and resin are polished, paper not at all.
+  if (!paper) {
     vec3 back = reflect(-to, n);
     float open = mix(0.35, 1.0, smoothstep(0.1, 0.95, at.seen.x));
-    col += studio(back, rough) * mirror(dot(n, to)) * polish * open * room() * (1.0 - 0.6 * v_state.w);
+    col += studio(back) * mirror(dot(n, to)) * open * room() * (1.0 - 0.6 * v_state.w);
   }
-  // Stepped back, a piece is clay like the base it stands on.
+  // Stepped back, a piece is plain clay.
   vec3 clay = lin(vec3(0.955, 0.945, 0.98)) * 0.93 * light;
-  col = mix(col, clay, v_state.w * 0.66 * (base ? 0.4 : 1.0));
-  if (u_under > 0.5) {
-    float a = 0.3 * exp(-v_at.z / 26.0);
-    colour = vec4(shown(col) * a, a);
-    return;
-  }
+  col = mix(col, clay, v_state.w * 0.66);
   colour = vec4(clamp(shown(col), 0.0, 1.0), 1.0);
 }`
 
-/** The shadow of a base on the table, or, before there is any, the outline of where a goal will stand. */
+/** The shadow of what stands on the floor, the light it gives off there, or the outline of what will stand there. */
 export const FLOOR_VERTEX = `${HEAD}${SEEN}${SUN}
 layout(location = 0) in vec2 a_unit;
 layout(location = 1) in vec4 i_box;
@@ -362,66 +308,6 @@ void main() {
   bool drawn = v_more.y > 0.5;
   float a = drawn ? outline(p) : shadow(p);
   colour = vec4((drawn ? u_line : u_shade) * a, a);
-}`
-
-/** A place cut in a base for work not started: looked into from the eye, wall and floor. */
-export const PLACE_VERTEX = `${HEAD}${SEEN}
-layout(location = 0) in vec2 a_unit;
-layout(location = 1) in vec4 i_box;
-layout(location = 2) in vec4 i_cut;
-out vec3 v_at;
-flat out vec4 v_box;
-flat out vec4 v_cut;
-void main() {
-  v_box = i_box;
-  v_cut = i_cut;
-  v_at = vec3(i_box.xy + a_unit * (i_box.zw + 3.0), i_cut.x);
-  gl_Position = place(v_at + vec3(0.0, 0.0, 0.06));
-}`
-
-export const PLACE_FRAGMENT = `${HEAD}${SEEN}${LIGHT}
-uniform vec3 u_clay;
-in vec3 v_at;
-flat in vec4 v_box;
-flat in vec4 v_cut;
-out vec4 colour;
-void main() {
-  float r = v_cut.z, deep = v_cut.y;
-  vec2 p = v_at.xy - v_box.xy;
-  float d = rounded(p, v_box.zw, r);
-  float px = fwidth(d);
-  float a = 1.0 - smoothstep(-px, 0.0, d);
-  if (deep < 0.05) discard;
-  vec3 to = normalize(eyeAt() - v_at);
-  vec2 way = -to.xy / to.z;
-  // Down the line from the eye until it meets a wall, or the floor.
-  float low = 0.0, high = deep;
-  bool floored = rounded(p + way * deep, v_box.zw, r) < 0.0;
-  if (!floored)
-    for (int i = 0; i < 7; i++) {
-      float half_ = 0.5 * (low + high);
-      if (rounded(p + way * half_, v_box.zw, r) < 0.0) low = half_;
-      else high = half_;
-    }
-  float down = floored ? deep : low;
-  vec2 q = p + way * down;
-  vec3 n = vec3(0.0, 0.0, 1.0);
-  if (!floored) {
-    vec2 e = vec2(0.4, 0.0);
-    n = -normalize(vec3(
-      rounded(q + e.xy, v_box.zw, r) - rounded(q - e.xy, v_box.zw, r),
-      rounded(q + e.yx, v_box.zw, r) - rounded(q - e.yx, v_box.zw, r), 0.0));
-  }
-  vec2 seenAt = v_box.xy + clamp(q + n.xy * 3.0, -v_box.zw + 2.5, v_box.zw - 2.5);
-  vec4 seen = floorsAt(seenAt);
-  float fall = 1.0 - down / deep;
-  if (!floored) seen = vec4(mix(seen.x * 0.7, 0.72, fall), mix(seen.y, 1.0, fall), seen.zw * 0.7);
-  vec3 col = lin(u_clay) * 0.9 * (lightOn(seen, n, vec3(v_box.xy + q, v_at.z - down)) + her(vec3(v_box.xy + q, v_at.z - down), n, hersAt(seenAt).x));
-  // The lip nearest the eye catches the window.
-  float lip = smoothstep(-2.6 * max(px, 0.6), 0.0, d) * smoothstep(0.1, 0.9, dot(normalize(p / v_box.zw + 1e-4), vec2(0.4, 0.92)));
-  col += vec3(0.16) * lip * room();
-  col = mix(col, lin(u_clay) * 0.93 * lightOn(floorsAt(v_at.xy), vec3(0.0, 0.0, 1.0), v_at), v_cut.w * 0.4);
-  colour = vec4(shown(col) * a, a);
 }`
 
 /** The room itself: its floor, the window's light on that, and the air at the far end of it, where floor and wall are one. */

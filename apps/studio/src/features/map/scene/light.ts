@@ -1,8 +1,6 @@
 // The light on the model, worked out on the graphics card and kept (docs/plans/project-map.md): the model as heights, then
 // what every place on it can see, a few ways more each time it is drawn until there is nothing left to refine. While the
 // model stands still it is a picture that is only looked at; when a piece moves the light follows it within a few frames.
-// One picture holds the whole model; the goal the person is at has a finer one of its own, so its shadows are as sharp there
-// as the solids that cast them.
 import { copies, program, type Program } from './gl.ts'
 import { FIELD_FRAGMENT, FIELD_VERTEX, GATHER_FRAGMENT, HERS_FRAGMENT, PICTURE_VERTEX } from './light-shaders.ts'
 import type { Hour } from './hour.ts'
@@ -15,10 +13,7 @@ export type Region = readonly [number, number, number, number]
 
 export interface Lit {
   region: Region
-  /** The part looked at from near, once there is one. */
-  near: Region | null
-  /** Floors and pieces as HEIGHT_FOURS vectors each: where, and (top, foot, corner, what it gives off). */
-  floors: readonly number[]
+  /** What stands there as HEIGHT_FOURS vectors each: where, and (top, foot, corner, what it gives off). */
   pieces: readonly number[]
   /** The highest anything stands. */
   high: number
@@ -30,11 +25,9 @@ export interface Lit {
 
 export const HEIGHT_FOURS = 2
 
-/** How many places a picture has, at most, and how fine they are at the finest, in the map's units: of it all, and of one goal. */
+/** How many places the picture has, at most, and how fine they are at the finest, in the map's units. */
 const PLACES = 900_000
-const FINEST = { whole: 1.5, near: 0.62 }
-/** After how many answers what is seen from near is taken for good: until then the other picture still shows through. */
-const SURE = 14
+const FINEST = 1.5
 /** How many times it is refined, and the least a new answer counts. */
 const TURNS = 96
 const LEAST = 0.055
@@ -47,7 +40,6 @@ const HERS = 0.34
 
 interface Pictures {
   field: WebGLTexture
-  floor: WebGLTexture
   tops: WebGLTexture
   hers: WebGLTexture
   onField: WebGLFramebuffer
@@ -67,11 +59,10 @@ function texture(gl: Gl, w: number, h: number, { half, smooth }: { half: boolean
   return made
 }
 
-function onto(gl: Gl, pictures: readonly WebGLTexture[]): WebGLFramebuffer {
+function onto(gl: Gl, picture: WebGLTexture): WebGLFramebuffer {
   const made = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, made)
-  pictures.forEach((p, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, p, 0))
-  gl.drawBuffers(pictures.map((_, i) => gl.COLOR_ATTACHMENT0 + i))
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, picture, 0)
   if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
     throw new Error('No light on the model here')
   return made
@@ -79,22 +70,19 @@ function onto(gl: Gl, pictures: readonly WebGLTexture[]): WebGLFramebuffer {
 
 function picturesOf(gl: Gl, w: number, h: number): Pictures {
   const field = texture(gl, w, h, { half: true, smooth: false })
-  const [floor, tops] = [
-    texture(gl, w, h, { half: true, smooth: true }),
-    texture(gl, w, h, { half: true, smooth: true }),
-  ]
+  const tops = texture(gl, w, h, { half: true, smooth: true })
   const hers = texture(gl, Math.ceil(w / 2), Math.ceil(h / 2), { half: false, smooth: true })
-  const made = { field, floor, tops, hers, w, h }
-  return { ...made, onField: onto(gl, [field]), onLight: onto(gl, [floor, tops]), onHers: onto(gl, [hers]) }
+  const [onField, onLight, onHers] = [onto(gl, field), onto(gl, tops), onto(gl, hers)]
+  return { field, tops, hers, w, h, onField, onLight, onHers }
 }
 
 function drop(gl: Gl, p: Pictures) {
-  for (const t of [p.field, p.floor, p.tops, p.hers]) gl.deleteTexture(t)
+  for (const t of [p.field, p.tops, p.hers]) gl.deleteTexture(t)
   for (const f of [p.onField, p.onLight, p.onHers]) gl.deleteFramebuffer(f)
 }
 
-const sizeOf = ([, , w, h]: Region, finest: number) => {
-  const unit = Math.max(finest, Math.sqrt((w * h) / PLACES))
+const sizeOf = ([, , w, h]: Region) => {
+  const unit = Math.max(FINEST, Math.sqrt((w * h) / PLACES))
   return { w: Math.ceil(w / unit), h: Math.ceil(h / unit) }
 }
 
@@ -120,7 +108,7 @@ function tools(gl: Gl) {
 
 type Tools = ReturnType<typeof tools>
 
-/** The model as heights: its floors in one channel, what stands on them in the others. */
+/** The model as heights. */
 function shape({ gl, field, heights }: Tools, p: Pictures, lit: Lit) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, p.onField)
   gl.viewport(0, 0, p.w, p.h)
@@ -129,13 +117,7 @@ function shape({ gl, field, heights }: Tools, p: Pictures, lit: Lit) {
   gl.clear(gl.COLOR_BUFFER_BIT)
   field.use()
   gl.uniform4f(field.at('u_region'), ...lit.region)
-  gl.uniform1f(field.at('u_floor'), 1)
-  gl.colorMask(false, false, true, false)
-  heights(lit.floors)
-  gl.uniform1f(field.at('u_floor'), 0)
-  gl.colorMask(true, true, false, true)
   heights(lit.pieces)
-  gl.colorMask(true, true, true, true)
 }
 
 interface Question {
@@ -162,7 +144,7 @@ function ask({ gl, all }: Tools, on: Program, p: Pictures, { lit, sun, turn, par
 }
 
 /** The pictures for a part of the map, made again when it needs others. */
-function gallery(gl: Gl, finest: number) {
+function gallery(gl: Gl) {
   let made: Pictures | null = null
   let region: Region | null = null
   return {
@@ -172,7 +154,7 @@ function gallery(gl: Gl, finest: number) {
     turnTo: (next: Region): { pictures: Pictures; other: boolean } => {
       if (made && region && same(region, next)) return { pictures: made, other: false }
       region = next
-      const size = sizeOf(next, finest)
+      const size = sizeOf(next)
       if (made?.w !== size.w || made.h !== size.h) {
         if (made) drop(gl, made)
         made = picturesOf(gl, size.w, size.h)
@@ -182,10 +164,26 @@ function gallery(gl: Gl, finest: number) {
   }
 }
 
-/** The light on one part of the model. */
-function lightOf(kit: Tools, sun: Hour['sun'], finest: number) {
-  const { gl, gather, reach } = kit
-  const pictures = gallery(gl, finest)
+function lend(gl: Gl, p: Program, made: Pictures | null, region: Region) {
+  const lent = [
+    ['u_tops', made?.tops],
+    ['u_hers', made?.hers],
+  ] as const
+  lent.forEach(([name, picture], i) => {
+    gl.activeTexture(gl.TEXTURE1 + i)
+    gl.bindTexture(gl.TEXTURE_2D, picture ?? null)
+    gl.uniform1i(p.at(name), 1 + i)
+  })
+  gl.uniform4f(p.at('u_region'), ...region)
+}
+
+/** Throws where the graphics card can't keep light finer than a screen's: the map then shows its plan. */
+export function lightOn(gl: Gl, { sun }: Hour): Light {
+  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float'))
+    throw new Error('No light on the model here')
+  const kit = tools(gl)
+  const { gather, reach } = kit
+  const pictures = gallery(gl)
   let turns = 0
   let fresh = 0
   let hersTurns = 0
@@ -212,7 +210,8 @@ function lightOf(kit: Tools, sun: Hour['sun'], finest: number) {
     hersTurns += 1
   }
   return {
-    follow: (lit: Lit) => {
+    follow: (lit) => {
+      gl.disable(gl.DEPTH_TEST)
       const { pictures: p, other } = pictures.turnTo(lit.region)
       if (other) {
         turns = 0
@@ -225,43 +224,10 @@ function lightOf(kit: Tools, sun: Hour['sun'], finest: number) {
       }
       gathered(p, lit)
       hers(p, lit)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       return turns < TURNS
     },
-    /** What is known of it, and how surely. */
-    known: () => ({ made: pictures.now(), region: pictures.region(), sure: Math.min(1, turns / SURE) }),
-  }
-}
-
-/** Throws where the graphics card can't keep light finer than a screen's: the map then shows its plan. */
-export function lightOn(gl: Gl, { sun }: Hour): Light {
-  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float'))
-    throw new Error('No light on the model here')
-  const kit = tools(gl)
-  const whole = lightOf(kit, sun, FINEST.whole)
-  const near = lightOf(kit, sun, FINEST.near)
-  let isNear = false
-  return {
-    follow: (lit) => {
-      gl.disable(gl.DEPTH_TEST)
-      isNear = lit.near !== null
-      const more = [whole.follow(lit), lit.near !== null && near.follow({ ...lit, region: lit.near })]
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-      return more.includes(true)
-    },
-    lend: (p) => {
-      const [all, close] = [whole.known(), near.known()]
-      const at = isNear ? close : all
-      const lent = [all.made?.floor, all.made?.tops, all.made?.hers, at.made?.floor, at.made?.tops, at.made?.hers]
-      const names = ['u_floors', 'u_tops', 'u_hers', 'u_nearFloors', 'u_nearTops', 'u_nearHers']
-      names.forEach((name, i) => {
-        gl.activeTexture(gl.TEXTURE1 + i)
-        gl.bindTexture(gl.TEXTURE_2D, lent[i] ?? null)
-        gl.uniform1i(p.at(name), 1 + i)
-      })
-      gl.uniform4f(p.at('u_region'), ...all.region)
-      gl.uniform4f(p.at('u_near'), ...at.region)
-      gl.uniform1f(p.at('u_sure'), isNear ? close.sure : 0)
-    },
+    lend: (p) => lend(gl, p, pictures.now(), pictures.region()),
   }
 }
 

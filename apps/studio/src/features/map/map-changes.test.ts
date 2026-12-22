@@ -150,7 +150,7 @@ const lightness = ([r, g, b]: readonly number[]) => 0.2126 * (r ?? 0) + 0.7152 *
 describe('the light of the person’s hour', () => {
   const HOURS = Array.from({ length: 97 }, (_, i) => i / 4)
   const words = (...c: number[]) => lightness(c.map((n) => linear(n / 255)))
-  /** The clay of a base lying open under the light, as the shaders draw it. */
+  /** Clay lying open under the light, as the shaders draw it. */
   const clay = (hour: number) => {
     const { sun, window, sky } = hourOf(hour)
     const stuff = [0.984, 0.98, 1].map((c) => 0.93 * c ** 2.2)

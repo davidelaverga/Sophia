@@ -69,7 +69,7 @@ function heapOf(island: Island, { x, y }: Point, narrow: boolean): Land {
   const spots = tasks.flatMap((piece, i): Spot[] => {
     const place = at[i % heaps]
     const foot = Math.floor(i / heaps) * (DONE.tall + 2)
-    return place ? [{ piece, ...place, foot, tall: DONE.tall, onFloor: true, piled: true }] : []
+    return place ? [{ piece, ...place, foot, tall: DONE.tall, piled: true }] : []
   })
   const { reads: _reads, ...land } = groupOn(island, {
     box,

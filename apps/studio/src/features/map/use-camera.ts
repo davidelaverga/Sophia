@@ -5,7 +5,7 @@
 // every move is where it ends, and the eye keeps still.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { ease, held, onMap, pathOf, timeOf, viewBetween, type Camera, type Path, type View } from './camera.ts'
-import { TOP, type Box, type Point } from './map-layout.ts'
+import type { Box, Point } from './map-layout.ts'
 import { carried, isPast, partOf } from './momentum.ts'
 import { handAt } from './touch.ts'
 import { useHand, type Hand } from './use-hand.ts'
@@ -119,7 +119,7 @@ function useLook(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bounds>
       const since = now - pace.current.at
       if (since > 2) pace.current = { ...(since < STANDS ? paceOf(at.current, c, since) : STILL), at: now }
       at.current = c
-      handAt(onMap(c, view, touch.current, TOP), touch.current.there)
+      handAt(onMap(c, view, touch.current), touch.current.there)
       drawn.current = view
       place(c, view)
       bounds.current.seen(c, view)

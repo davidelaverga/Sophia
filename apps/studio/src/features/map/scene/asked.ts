@@ -30,11 +30,11 @@ function lightOver(sheet: Spot, work: AtWork, spots: ReadonlyMap<string, Spot>, 
   return { x: spot.x - spot.w / 2, y: spot.y - spot.h / 2, z: topOf(spot, now) + OVER, dx: 0, dy: 0 }
 }
 
-/** Where her light is while it tells of a change: over the far edge of the piece, so its face is lit and can be read. */
-export const lightTelling = (at: { x: number; y: number }, h: number, z: number): LightOver => ({
-  x: at.x + 26,
-  y: at.y - h / 2,
-  z: z + 34,
+/** Where her light is while it tells of a change: right over the piece, clear of the name before it and of the one behind. */
+export const lightTelling = (at: { x: number; y: number }, z: number): LightOver => ({
+  x: at.x,
+  y: at.y,
+  z: z + 30,
   dx: 0,
   dy: 0,
 })
@@ -42,20 +42,30 @@ export const lightTelling = (at: { x: number; y: number }, h: number, z: number)
 /** How far from a sheet its pages reach, in the map's own units: to the ends of its columns, and to a row over the sheet. */
 const PAGES = { x: 370, y: 110 }
 const ROW = 74
+/** How far a name begins from its piece, and how much floor one before it takes. */
+const BESIDE = 16
+const BEFORE = 56
 
 /**
- * What the pages around a sheet are over, by name: it goes into the base to make room, whole, so none is half covered. While
- * she works, the project's own records she reads stay up, for her light goes to them.
+ * What the pages around a sheet are over, by name, or all else where they are given the floor to themselves: it goes into it
+ * to make room, whole, so none is half covered. While she works, the project's own records she reads stay up, for her light goes to them.
  */
 export function underPages(
   sheet: Spot,
-  pages: readonly Pick<Around, 'row'>[],
+  pages: readonly Pick<Around, 'row'>[] | null,
   spots: readonly Spot[],
   own: ReadonlySet<string>,
 ): string[] {
-  const tall = Math.max(PAGES.y, ...pages.map((p) => (Math.abs(p.row) + 0.5) * ROW + 8))
-  const under = (s: Spot) => Math.abs(s.x - sheet.x) < PAGES.x + s.w / 2 && Math.abs(s.y - sheet.y) < tall + s.h / 2
   const others = spots.filter((s) => s.piece.key !== sheet.piece.key && !own.has(s.piece.key))
+  if (!pages) return others.map((s) => s.piece.key)
+  const tall = Math.max(PAGES.y, ...pages.map((p) => (Math.abs(p.row) + 0.5) * ROW + 8))
+  // A piece with its name beside it is as wide as that, and one with it before it as deep.
+  const under = ({ x, y, w, h, named = 0, under: before }: Spot) => {
+    const [left, right] = [x - w / 2, before ? x - w / 2 + named : x + w / 2 + (named && named + BESIDE)]
+    const [top, bottom] = [y - h / 2, y + h / 2 + (before ? BEFORE : 0)]
+    const across = left < sheet.x + PAGES.x && right > sheet.x - PAGES.x
+    return across && top < sheet.y + tall && bottom > sheet.y - tall
+  }
   return others.filter(under).map((s) => s.piece.key)
 }
 

@@ -10,7 +10,7 @@ A project is five lists: goals, tasks, reports, sources, updates. Nothing shows 
 
 Under the map flag (`VITE_SOPHIA_MAP=1`, off everywhere but the pilot's fixture page) a project has one more view, **Map**. The other views are as they were.
 
-**The project is a model of itself, and it gets built.** A goal is a base; its work stands on one side, what came of it on the other. How far a thing is, is how solid it is:
+**The project is a model of itself, and it gets built.** A goal is what stands together on the room's floor, its work on one side and what came of it on the other, with its name upright before them. How far a thing is, is how solid it is:
 
 | On the model | Says |
 |---|---|
@@ -19,17 +19,19 @@ Under the map flag (`VITE_SOPHIA_MAP=1`, off everywhere but the pilot's fixture 
 | a dashed outline on the ground | still to do |
 | a raised amber one, with its light | waits on you |
 | a sheet, thicker the more it cites | a report |
-| the violet line along the base's front edge | how much of the goal is done |
+| "2 of 6 done", under its name | how much of the goal is done |
 
-Reports with no goal stand on a base of their own.
+Reports with no goal stand together, apart from the goals.
 
-**From far it is seen from a corner; near, it turns to face the reader.** How far it leans depends only on how close one is, so words always end up straight before they have to be read. It is seen through a lens, so what is near is larger; the pointer leans it a little; and a place far off is flown to in one arc, up until both are in sight and down again.
+**It is seen from a little to its side, and its words stand upright.** No word lies on the model: a goal's name is before its pieces and, in a goal, a piece's is at its side. It is seen through a lens, so what is near is larger; the pointer leans it a little; and a place far off is flown to in one arc, up until both are in sight and down again.
 
 **It stands in a room, at the person's own hour.** The light comes through a window: white at noon, low and warm in the evening, and at night the pieces under way and those that wait give the light. The hour is the one the map was opened at. At any hour every word keeps its contrast (4.5:1, tested).
 
-**Coming back, one sees what happened.** The map opens as it was left. Sophia's light goes to each thing that changed since, one by one, at most seven, and there it happens: the task becomes done, the report comes out, the goal's line grows. "5 changes since you were here · Skip"; afterwards, "Show me again". A press anywhere ends it. What changes while one is looking is told the same way.
+**Coming back, one sees what happened.** The map opens as it was left. Sophia's light goes to each thing that changed since, one by one, at most seven, and there it happens: the task becomes done, the report comes out, and the goal says it in its own words, in place of how far it is. "5 changes since you were here · Skip"; afterwards, "Show me again". A press anywhere ends it. What changes while one is looking is told the same way.
 
-**A piece never moves.** Each takes its place from its order and its goal, so a new one takes the next place and the others stay. The base grows under it.
+**Her light passes over no word** (Luis, 2026-12-22: "que las animaciones nuevas no tapen palabras"). It goes from one place to the next by the straightest way that is over nothing written, round one name by one side and the next by the other if it has to, and it stops over the piece, clear of its goal's name. Where there is no way round, as between a phone's two columns, it goes out as it leaves and is lit again where it arrives.
+
+**A piece never moves.** Each takes its place from its order and its goal, so a new one takes the next place and the others stay. Gone into, a goal sets its pieces out to be read, each with its own name, and the others leave it the room; coming out, each goes back to its place.
 
 **Warm is only what waits on you.** One button goes from one to the next, and a decision is answered beside the map, where it stays with its result.
 
@@ -43,15 +45,15 @@ Reports with no goal stand on a base of their own.
 
 **One place for words: the column at the right.** The field is at its head and never moves; under it goes what its words offer, or the piece that is open. The model moves aside for the column, so nothing lies over it. On a phone the field waits under the thumb and goes to the top while it is used.
 
-**One field.** Each row it offers and the piece on the model are one thing: the picked row plants a label on its piece, and pointing at the piece picks its row. A question can be asked from it, about the goal one is in, or about the project; it is the first row when the words ask, the last when they don't.
+**One field.** Each row it offers and the piece on the model are one thing: the picked row raises its piece and is said under its goal's name, and pointing at the piece picks its row. A question can be asked from it, about the goal one is in, or about the project; it is the first row when the words ask, the last when they don't.
 
-**A word on the model is read, or it isn't there.** Nothing is ever written faintly. While something is looked for the model goes blank and low, what was found stands up lit, and one label is all it says.
+**A word on the model is read, or it isn't there.** Nothing is ever written faintly. While something is looked for the model goes blank and low, what was found stands up lit, and only the goals that hold some of it keep their names. Nothing is said in a label over the model: what is pointed at, found or changed is said in its goal's own line.
 
 **Her research happens on the map** (it needs the live steps of `research-live-sources.md`):
 
 1. The room falls back into violet, and a sheet appears where the report will stand. She is the light on the model: a ball of glass with light turning in it, and what stands near it casts its shadow.
 2. The project's own reports she reads light up where they are as she gets to them, and a thread runs from the one she is on to the sheet.
-3. Each thing she opens, a page or a report of the project, takes a place beside the sheet, in two columns, and keeps it. What is under them sinks into the base, words and all; a page that didn't open says so. The sheet gets a page thicker.
+3. Each thing she opens, a page or a report of the project, takes a place beside the sheet, in two columns, and keeps it. All else of the goal sinks into the floor, words and all; a page that didn't open says so. The sheet gets a page thicker.
 4. While she writes, the camera steps back to show what she used.
 5. Daylight comes back and the sheet becomes the report, in place. What it cites stays; the rest leaves. The panel turns into the report.
 
@@ -139,13 +141,13 @@ Under the map flag there is one room, one model and one light of Sophia's in the
 
 These are the curves' own numbers, with the mean wait of a piece in them; they don't say how many frames a card draws.
 
-**Nothing stands on a plate that isn't one** (Luis, 2026-12-22: "Ahora mismo todo es tiles y ya"). In Goals, Tasks, Knowledge and Updates the pieces stand on the room's own floor, which has their shadow and the light of what is lit, and every name is upright beside what it names. The base is left for a goal one is in. Under the pointer a task or a report says its goal, and what is of another goal steps back, so what else there is for the same one is what stays. A report's name is on its page only while it is open; until then the page has its lines.
+**Nothing stands on a plate that isn't one** (Luis, 2026-12-22: "Ahora mismo todo es tiles y ya"). Everywhere on the canvas the pieces stand on the room's own floor, which has their shadow and the light of what is lit, and every name is upright beside what it names. Under the pointer a task or a report says its goal, and what is of another goal steps back, so what else there is for the same one is what stays. A report's name is on its page only while it is open; until then the page has its lines.
 
 **A section is read from where it is.** In Tasks and Updates opening a piece puts it beside the canvas, which steps back whole; in Goals and Knowledge one goes in. Words in the field stand up what they find, in any order.
 
 **The list is one press away.** "As a list" turns a section into the page it had, and "As a map" back. A task's own page is reached from any section with "Open in Tasks". Without WebGL each section is its page.
 
-- `src/features/map/arrange.ts` is the orders (`order-goals.ts`, `order-work.ts` and `order-knowledge.ts` are three of them, `order.ts` what they share), `shelf.ts` the projects on the floor; both are pure, and `arrange.test.ts` holds them to it: nothing stands on something else, no piece is lost or twice, what waits on the person is nearest, all of it fits a desk, and a phone begins at its top with the first group whole across.
+- `src/features/map/arrange.ts` is the orders (`order-map.ts`, `order-goals.ts`, `order-work.ts` and `order-knowledge.ts` are four of them, `order.ts` what they share), `shelf.ts` the projects on the floor; both are pure, and `arrange.test.ts` holds them to it: nothing stands on something else, no piece is lost or twice, what waits on the person is nearest, all of it fits a desk, a phone begins at its top with the first group whole across, and on the map no name is over a piece or another name.
 - `ProjectMap` stays mounted from one section to the next: a section is an order (`app/map.ts`), a camera and which words are said.
 - Updates joins what this device saw change with the project's own digest (`use-digest.ts`); what of it is no piece is counted, and is in the list, where "Mark as seen" stays.
 - With more than twelve projects, or on a phone, Projects is its list beside the model of the one pointed at.
@@ -170,7 +172,8 @@ These are the curves' own numbers, with the mean wait of a piece in them; they d
 ## How it is drawn
 
 - The solids are one canvas (WebGL2, `src/features/map/scene/`, our own code, no library). Words and presses are the page's own elements over it, placed by the same numbers, so they are read, focused and pressed as anything else is.
-- **The light is worked out, not painted** (`scene/light.ts`): the model is drawn once from above as heights, and every place on it is asked what it sees of the window, of the sky and of what shines. The answers are kept as a picture and refined for about a second and a half; then looking around costs nothing. The goal one is in has a finer picture of its own.
+- **The light is worked out, not painted** (`scene/light.ts`): the model is drawn once from above as heights, and every place on it is asked what it sees of the window, of the sky and of what shines. The answers are kept as a picture and refined for about a second and a half; then looking around costs nothing.
+- **The light's way is `scene/way.ts`**: it is given where everything written is on the screen, and tries bends from the straightest on until one is over none of it. Measured on the pilot's project while five changes are told: on a desk 0 of 629 frames over a word, never nearer than 19 px; on a phone 4 of 673, as a spark of about 2 px or less.
 - **Words are put where their solid is by `words.ts`**, each on its own. By variables every word inherits, one look took 14 to 17 ms; this way it takes 2.5 ms to drag and 5 ms to come nearer (medians, development build, 1977 × 1695, a game open beside it; up to 8 ms at a busier moment).
 - It draws only while something moves, the light is being refined or Sophia is at work: at rest it draws nothing. Its resolution is capped at twice the screen's.
 - **What it remembers** (`map-changes.ts`): for each account, the ids and the standing of what was on the map, of the last twelve projects, in this browser (`sophia.map.stood.v1.<account>`). No titles, no words.

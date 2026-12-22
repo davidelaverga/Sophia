@@ -10,9 +10,10 @@ import type { Order } from '../../app/map.ts'
 import { aimAt } from './aim.ts'
 import { arranged } from './arrange.ts'
 import type { Asked } from './order.ts'
-import { onStageAll, type View } from './camera.ts'
-import { floorOf, type Box, type Chart, type Land } from './map-layout.ts'
+import { onStage, onStageAll, type View } from './camera.ts'
+import type { Box, Chart, Land } from './map-layout.ts'
 import { piecesOf, type Island, type ReportPiece, type TaskPiece } from './map-model.ts'
+import { crossed, sizeAt, wayFrom, type Words } from './scene/way.ts'
 import { leanOf, sendTo, valueAt, still, type Going } from './scene/tween.ts'
 import { shelfOf, smaller } from './shelf.ts'
 import { toldOn } from './use-digest.ts'
@@ -178,17 +179,14 @@ describe('the orders of the canvas', () => {
     assert.equal(open.spots.length, heap.spots.length)
   })
 
-  it('stands on the floor in every section, with nothing under it', () => {
-    for (const order of ['goals', 'work', 'knowledge', 'updates'] as const) {
-      const { lands } = arranged(order, PROJECT, asked({ changed, narrow: true }))
-      assert.ok(lands.length > 0 && lands.every((l) => l.bare === true && floorOf(l) === 0), order)
-      assert.ok(
-        lands.every((l) => l.spots.every((s) => s.onFloor === true)),
-        order,
-      )
-    }
-    // The goal one is in has its base: what is on it is read there.
-    assert.equal(landNamed(arranged('goals', PROJECT, asked({ open: 'a' })), 'Goal a').bare, undefined)
+  it('stands on the floor in every section, or on what does', () => {
+    for (const order of ORDERS)
+      for (const land of arranged(order, PROJECT, asked({ changed, narrow: true })).lands)
+        for (const spot of land.spots) {
+          const foot = spot.foot ?? 0
+          const under = land.spots.some((s) => meet(boxOfSpot(s), boxOfSpot(spot)) && (s.foot ?? 0) < foot)
+          assert.ok(foot === 0 || under, `${order} ${spot.piece.key}`)
+        }
   })
 
   it('leaves each name its own room, at the side of its piece', () => {
@@ -283,10 +281,9 @@ describe('the orders of the canvas', () => {
     assert.equal(tray.beyond, 2)
   })
 
-  it('and with nothing new shows the project as it is', () => {
-    const chart = arranged('updates', PROJECT, asked())
-    assert.deepEqual(keysOn(chart), keysOn(arranged('map', PROJECT, asked())))
-    assert.ok(chart.look)
+  it('and with nothing new shows the project where the map has it', () => {
+    for (const narrow of [false, true])
+      assert.deepEqual(arranged('updates', PROJECT, asked({ narrow })), arranged('map', PROJECT, asked({ narrow })))
   })
 
   it('has nothing to set out in an empty project', () => {
@@ -327,6 +324,105 @@ describe('where a section is seen from', () => {
 })
 
 // ── Projects ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+// ── The map's words ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A project as large as they come here: goals with a lot of work and many reports, and reports outside them all. */
+const FULL: readonly Island[] = [
+  ...['a', 'b', 'c', 'd', 'e'].map((g, i) =>
+    island(
+      g,
+      Array.from({ length: 2 + i * 2 }, (_, n) => task(`${g}-t${String(n)}`, n % 3 === 0 ? 'done' : 'planned')),
+      Array.from({ length: i }, (_, n) => report(`${g}-r${String(n)}`, null)),
+    ),
+  ),
+  island('loose', [], [report('x', null), report('y', null)], true),
+]
+/** How tall what is said before a goal's pieces is at the most (map.css): two lines of its name, and two of what changed. */
+const WINDOWS = [
+  { view: DESK, narrow: false, said: 2 * 21.25 + 2 + 2 * 17.55 + 1 },
+  { view: HAND, narrow: true, said: 2 * 17.5 + 2 + 2 * 17.55 + 1 },
+]
+
+/** Where each goal's words are on the screen, and each piece, as the map looks at them. */
+function onScreen(chart: Chart, view: View, said: number) {
+  const seen: View = { ...view, ...(chart.look && { pose: chart.look.pose }) }
+  const at = aimAt({ land: null, spot: null, with: [], found: null }, chart, seen)
+  const names = chart.lands.map(({ name }) => {
+    const { x, y } = onStage(at, seen, name)
+    return { left: x, top: y, right: x + (name.w ?? 0) * at.k, bottom: y + said }
+  })
+  const pieces = chart.lands.flatMap((l) => l.spots.map((s) => onStageAll(at, seen, [boxOfSpot(s)])))
+  return { names, pieces }
+}
+
+describe('the words of the map', () => {
+  it('keep clear of each other and of every piece, on a desk and in a hand', () => {
+    for (const { view, narrow, said } of WINDOWS) {
+      const { names, pieces } = onScreen(arranged('map', FULL, asked({ narrow })), view, said)
+      assert.ok(names.length === FULL.length && pieces.length > 20)
+      const over = names.flatMap((a, i) => [
+        ...names.slice(i + 1).filter((b) => meet(a, b)),
+        ...pieces.filter((b) => meet(a, b)),
+      ])
+      assert.deepEqual(over, [], narrow ? 'in a hand' : 'on a desk')
+    }
+  })
+
+  it('stay where they are when a goal is opened to be read, which leaves the others out of sight', () => {
+    for (const { view, narrow } of WINDOWS) {
+      const chart = arranged('map', FULL, asked({ narrow, open: 'c' }))
+      const land = landNamed(chart, 'Goal c')
+      const seen: View = { ...view, ...(chart.inside && { pose: chart.inside }) }
+      const at = aimAt({ land, spot: null, with: [], found: null }, chart, seen)
+      const window: Box = { left: 0, top: 0, right: view.w, bottom: view.h }
+      const others = chart.lands.filter((l) => l !== land).flatMap((l) => l.spots.map(boxOfSpot))
+      assert.ok(others.length > 0)
+      assert.deepEqual(
+        others.filter((b) => meet(onStageAll(at, seen, [b]), window)),
+        [],
+      )
+    }
+  })
+})
+
+const word = (left: number, top: number, w = 200, h = 50): Words => ({ left, top, right: left + w, bottom: top + h })
+
+describe('the way her light takes', () => {
+  const PAGE: Words = { left: 0, top: 0, right: 1440, bottom: 840 }
+  const [from, to, r] = [{ x: 200, y: 400 }, { x: 900, y: 400 }, 18] as const
+
+  it('is straight where nothing is written on it', () => {
+    const { bow, sway } = wayFrom(from, to, r, [word(400, 600)], PAGE)
+    assert.deepEqual(
+      [bow, sway].map(({ x, y }) => Math.abs(x) + Math.abs(y)),
+      [0, 0],
+    )
+  })
+
+  it('goes round what is written, and between two that a single curve can’t pass', () => {
+    const one = [word(450, 375)]
+    // Under the first, for it goes up to the page's edge, and over the second, which goes down to the other.
+    const two = [word(345, 0, 60, 430), word(695, 370, 60, 470)]
+    for (const words of [one, two]) {
+      assert.ok(crossed({ ...wayFrom(from, to, r, [], PAGE), less: 0.4 }, r, words, PAGE) > 0, 'straight is over them')
+      assert.equal(crossed(wayFrom(from, to, r, words, PAGE), r, words, PAGE), 0)
+    }
+  })
+
+  it('stays on the page', () => {
+    const high = { x: 200, y: 30 }
+    const way = wayFrom(high, { x: 900, y: 30 }, r, [word(450, 10)], PAGE)
+    assert.ok(way.bow.y > 0, 'under it, for over it there is no room')
+  })
+
+  it('goes out on its way where there is no way round, and is whole at both its ends', () => {
+    const wall = Array.from({ length: 21 }, (_, i) => word(500, i * 40, 60, 40))
+    const { less } = wayFrom(from, to, r, wall, PAGE)
+    assert.equal(sizeAt(0.5, less), 0)
+    assert.deepEqual([sizeAt(0, less), sizeAt(1, less)], [1, 1])
+  })
+})
 
 describe('a person’s projects on the canvas', () => {
   const projects = Array.from({ length: 5 }, (_, i) => ({

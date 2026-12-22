@@ -39,20 +39,14 @@ export function useChart(
 const spotsOf = (chart: Chart) => new Map(chart.lands.flatMap((l) => l.spots.map((s) => [s.piece.key, s])))
 
 /** The same pieces as this section sets them out. What is open is looked for in the last chart: groups are its own. */
-export function useOrder(
-  order: Order,
-  { islands, chart: map, spots: onMap }: { islands: readonly Island[]; chart: Chart; spots: ReadonlyMap<string, Spot> },
-  where: Where,
-  asked: Omit<Asked, 'open'>,
-) {
+export function useOrder(order: Order, islands: readonly Island[], where: Where, asked: Omit<Asked, 'open'>) {
   const { narrow, changed, more, year } = asked
   const chart = useMemo(() => {
-    if (order === 'map') return map
     const closed = arranged(order, islands, { open: null, narrow, changed, more, year })
     const { land } = atOf(where, closed)
     return land?.enters ? arranged(order, islands, { open: land.island.id, narrow, changed, more, year }) : closed
-  }, [order, map, islands, where, narrow, changed, more, year])
-  const spots = useMemo(() => (chart === map ? onMap : spotsOf(chart)), [chart, map, onMap])
+  }, [order, islands, where, narrow, changed, more, year])
+  const spots = useMemo(() => spotsOf(chart), [chart])
   return { chart, spots }
 }
 

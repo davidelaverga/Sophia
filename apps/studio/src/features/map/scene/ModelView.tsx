@@ -45,6 +45,13 @@ export function lookBefore(stage: Element | null): Look | null {
   return { c: last.c, view: viewMoved(last.view, { x: -x, y: -y }, { w: stage.clientWidth, h: stage.clientHeight }) }
 }
 
+/** What is written, or can be pressed, where her light may pass. */
+const WRITTEN = ':is(.land-name > *, .land-heart > *, .map-top > *, .map-field, .map-side, .map-as)'
+
+/** Where in the window each of those is now. */
+const writtenOn = (model: Element | null) =>
+  [...(model?.parentElement?.querySelectorAll(WRITTEN) ?? [])].map((el) => el.getBoundingClientRect())
+
 export function ModelView({ sight, chart, now, over, onFlat, goes, of }: Props) {
   const place = useRef<HTMLDivElement>(null)
   const world = useWorld()
@@ -78,7 +85,8 @@ export function ModelView({ sight, chart, now, over, onFlat, goes, of }: Props) 
     }
   }, [sight, world, goes, of])
   useEffect(() => {
-    if (world && world !== 'none') world.scene.show({ solids: solidsOf(chart, now, world.palette), ...over })
+    if (world && world !== 'none')
+      world.scene.show({ solids: solidsOf(chart, now, world.palette), ...over, words: writtenOn(place.current) })
   }, [world, chart, now, over])
   return <div ref={place} className="map-model" data-coming={world === null || undefined} aria-hidden />
 }
