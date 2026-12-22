@@ -1,7 +1,8 @@
 // "Everything waiting": the candidates that are not in front, as a collapsed list that opens, and the plain List view
 // (the same rows, open). Each row is the surface's own plain row, so its actions are the cards' actions. An expired item
 // says so and can be let go: the press is held for a few seconds, with Undo where it was (use-held.ts).
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { Tick } from '../surface/components/Tick.tsx'
 import { PlainRow } from '../surface/PlainList.tsx'
 import type { ActionHandlers } from '../surface/perform.ts'
@@ -45,6 +46,31 @@ function Expired({ held, onPress }: { held: boolean; onPress: () => void }) {
   )
 }
 
+/** The open list lies over the cards: it closes at a press anywhere else, and at Escape with the focus on its press. */
+function useAway(section: RefObject<HTMLElement | null>, opened: boolean, close: () => void) {
+  const now = useRef(close)
+  useEffect(() => {
+    now.current = close
+  })
+  useEffect(() => {
+    if (!opened) return undefined
+    const away = (e: PointerEvent) => {
+      if (e.target instanceof Node && !section.current?.contains(e.target)) now.current()
+    }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || !section.current?.contains(document.activeElement)) return
+      now.current()
+      section.current.querySelector<HTMLElement>('[aria-expanded]')?.focus()
+    }
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [section, opened])
+}
+
 export function WaitingList(props: Props) {
   const { label, candidates, handlers, letGo, now, onLetGo, held, onUndo, open = false, fresh } = props
   const { going = [], startOpen = false, onToggle } = props
@@ -54,9 +80,11 @@ export function WaitingList(props: Props) {
     setOpened(!opened)
   }
   const listId = useId()
+  const section = useRef<HTMLElement>(null)
+  useAway(section, opened && !open, toggle)
   if (candidates.length === 0) return null
   return (
-    <section className="vh-waiting" aria-label={label} data-waiting>
+    <section ref={section} className="vh-waiting" aria-label={label} data-waiting>
       {!open && (
         <button
           type="button"

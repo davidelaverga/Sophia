@@ -96,7 +96,7 @@ function focusBody(c: Candidate, prefix: string, aside: string | null): Built {
  * beside it on a narrow card broke its label over three lines, and the card's whole face already opens the larger
  * view where that press stands. A pill card shows no tiles either.
  */
-function parts(c: Candidate, prefix: string, whole: boolean) {
+function parts(c: Candidate, prefix: string, whole: boolean, here = false) {
   const elements: Record<string, SurfaceElement> = {}
   const slim = c.weight === 'pill' && !whole
   const tiles = (slim ? [] : c.evidence.slice(0, LIMITS.tiles)).map((t, i) => {
@@ -121,7 +121,8 @@ function parts(c: Candidate, prefix: string, whole: boolean) {
       elements[id] = el(
         'PillButton',
         { label: fitted(a.label, LIMITS.pillLabel, NO_LABEL), primary: a.primary, busy: busy(prefix) },
-        bind(a.name, 'press'),
+        // A decision that can be answered here opens its choices, not the page its record lives on.
+        bind(here && c.kind === 'decision' && a.name === 'openRecord' ? 'openFocus' : a.name, 'press'),
       )
       return id
     })
@@ -133,13 +134,15 @@ export interface SpecOptions {
   lead: boolean
   /** The private aside (aside-words.ts), or null. */
   aside?: string | null
+  /** Whether a decision's press opens it here (Home over the project's model). */
+  here?: boolean
 }
 
 /** The card for one candidate. */
 export function specFor(c: Candidate, options: SpecOptions): SurfaceSpec {
   const root = 'c1'
   const b = cardBody(c, root, options.aside ?? null)
-  const p = parts(c, root, false)
+  const p = parts(c, root, false, options.here)
   return {
     root,
     state: { busy: { [root]: false } },
@@ -180,16 +183,17 @@ export function focusFor(c: Candidate, aside: string | null = null): SurfaceSpec
 
 /**
  * Every spec for the candidates in front: each card, and its focus view after it. `everyone` is all the person's
- * candidates, in front or waiting: the lead's private aside is counted from it.
+ * candidates, in front or waiting: the lead's private aside is counted from it. `here`: a decision is answered here.
  */
 export function specsFor(
   candidates: readonly Candidate[],
   leadId: string | null,
   everyone: readonly Candidate[] = candidates,
+  here = false,
 ): SurfaceSpec[] {
   return candidates.flatMap((c) => {
     const lead = c.id === leadId
     const aside = lead ? asideFor(c, everyone) : null
-    return [specFor(c, { lead, aside }), focusFor(c, aside)]
+    return [specFor(c, { lead, aside, here }), focusFor(c, aside)]
   })
 }

@@ -12,6 +12,8 @@ import type { SurfaceSpec } from './validate.ts'
 /** What the host knows of one candidate; only `id` is required. Everything the plain list says comes from here. */
 export interface SurfaceCandidate {
   readonly id: string
+  /** What it is, for the sheet that dresses it. */
+  readonly kind?: string
   readonly sentence?: readonly { readonly text: string; readonly strong?: true | undefined }[]
   readonly scope?: Scope
   readonly state?: StateFacts | null

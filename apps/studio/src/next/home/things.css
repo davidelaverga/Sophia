@@ -1,0 +1,909 @@
+/* The things on Home, each made of what it is (Thing.tsx): a slab of the project's model held up to the person. A decision
+   is white, with the line that parts into its ways; a tool's request is the tool's own screen; a guest stands at a lit
+   door; someone's words are paper; what Sophia says is her own light. Where each stands and how it moves is
+   use-float.ts's. Colours, radii, shadows, type and motion are --vn- tokens; only layout numbers live here. */
+
+/* In the air each is placed by hand of the engine, and turned about its own corner. */
+[data-next] .vh-field[data-floating] :is(.vs-stays > .vs-card, .vs-cards > .vs-fallback) {
+  position: absolute;
+  width: var(--vo-w, 260px);
+  transform-origin: 0 0;
+  transition: none;
+  animation: none;
+  will-change: transform;
+}
+[data-next] .vh-field[data-floating] .vs-slot[data-going] .vs-stays > .vs-card {
+  animation: none;
+}
+[data-next] .vh-field .vs-stays > .vs-card[data-settled] {
+  animation: none;
+}
+[data-next] .vh-field .vs-stays > .vs-card:is([data-dragging], :has(> .vs-open:focus-visible)) {
+  z-index: 6;
+}
+
+/* The slab: its face is a plane of its own behind what is on it, so it can close into a pill while the words go. */
+[data-next] .vh-field .vs-stays > .vs-card:not([data-card='media']) {
+  --vo-face: var(--vn-color-media-ink);
+  --vo-round: 22px;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'art art' 'body body' 'when act';
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--vo-round);
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+[data-next] .vh-field .vs-stays > .vs-card:not([data-card='media'])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--vo-round);
+  background: var(--vo-face);
+  box-shadow: var(--vn-shadow-piece);
+  transition:
+    inset var(--vn-motion-duration-piece) var(--vn-motion-easing-spring),
+    border-radius var(--vn-motion-duration-piece) var(--vn-motion-easing-settle),
+    box-shadow var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+[data-next] .vh-field .vs-slot[data-kind='permission'] .vs-stays > .vs-card::before {
+  box-shadow: var(--vn-shadow-piece-screen);
+}
+[data-next] .vh-field .vs-slot[data-kind='reply'] .vs-stays > .vs-card::before {
+  box-shadow: var(--vn-shadow-piece-violet);
+}
+[data-next]
+  .vh-field
+  .vs-slot:not([data-kind='permission'], [data-kind='reply'])
+  .vs-stays
+  > .vs-card[data-opens]:is(:hover, [data-dragging])::before {
+  box-shadow: var(--vn-shadow-piece-lift);
+}
+/* What is written on it comes once it is up. */
+[data-next] .vh-field[data-floating] .vs-stays > .vs-card > :not(.vs-open, .vs-new) {
+  opacity: var(--seen, 1);
+}
+
+[data-next] .vh-field .vs-stays > .vs-card > .vs-art {
+  position: relative;
+  grid-area: art;
+  min-width: 0;
+  pointer-events: none;
+}
+[data-next] .vh-field .vs-stays > .vs-card:not(:has(> .vs-art), [data-card='media']) {
+  grid-template-areas: 'body body' 'when act';
+}
+[data-next] .vh-field .vs-stays > .vs-card:not([data-card='media']) > .vs-body {
+  grid-area: body;
+  gap: 6px;
+}
+[data-next] .vh-field .vs-stays > .vs-card:not([data-card='media']) > .vs-evidence {
+  grid-area: when;
+  display: flex;
+}
+[data-next] .vh-field .vs-stays > .vs-card:not([data-card='media']) > .vs-evidence:empty {
+  display: none;
+}
+[data-next] .vh-field .vs-stays > .vs-card:not([data-card='media']) > .vs-actions {
+  grid-area: act;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+}
+[data-next] .vh-field .vs-stays > .vs-card:not([data-card='media'], :has(> .vs-evidence > *)) > .vs-actions {
+  grid-column: 1 / -1;
+}
+/* Whose it is, on one quiet line: how it stands is always whole, and the name gives way. */
+[data-next] .vh-field .vs-stays > .vs-card:not([data-card='media']) .vs-scope {
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  white-space: nowrap;
+}
+[data-next] .vh-field .vs-stays > .vs-card:not([data-card='media']) .vs-scope > * {
+  flex: none;
+}
+[data-next]
+  .vh-field
+  .vs-stays
+  > .vs-card:not([data-card='media'])
+  .vs-scope
+  > span:not(.vs-state, .vs-evidence-label) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-next] .vh-field .vs-stays > .vs-card:not([data-card='media']) .vs-words {
+  padding: 0;
+}
+/* The thing says what it is: "A decision is waiting:" is for whoever can't see it. The private aside is in the larger
+   view. */
+[data-next]
+  .vh-field
+  .vs-slot:is([data-kind='decision'], [data-kind='permission'])
+  .vs-stays
+  .vs-words
+  > span:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-next] .vh-field .vs-stays > .vs-card > .vs-body > .vs-aside,
+[data-next]
+  .vh-field
+  .vs-slot:is([data-kind='permission'], [data-kind='guest'], [data-kind='mention'], [data-kind='reply'])
+  .vs-stays
+  > .vs-card:has(> .vs-art)
+  .vs-mark:not(.vo-light) {
+  display: none;
+}
+
+/* Nothing said yet: it is there for a screen reader and takes no line. */
+[data-next] .vh-field .vs-stays > .vs-card > .vs-result {
+  grid-column: 1 / -1;
+}
+[data-next] .vh-field .vs-stays > .vs-card[data-card] > .vs-result[data-phase='idle'] {
+  position: absolute;
+  margin: 0;
+}
+
+/* The presses. One is ink, the lead's: it is the one to make first. */
+[data-next] .vh-field .vs-stays .vs-pill {
+  width: auto;
+  min-width: 76px;
+  min-height: 38px;
+  padding-inline: 14px;
+  white-space: nowrap;
+}
+[data-next] .vh-field .vs-stays .vs-card[data-lead='true'] .vs-pill {
+  flex: 1;
+  min-height: 44px;
+}
+[data-next]
+  .vh-field
+  .vs-stays
+  > .vs-card:not([data-lead='true'], [data-card='media'])
+  .vs-pill.primary:not([aria-disabled='true']) {
+  background: var(--vn-color-mark-work);
+  color: var(--vn-color-ink-primary);
+}
+[data-next]
+  .vh-field
+  .vs-stays
+  > .vs-card:not([data-lead='true'], [data-card='media'])
+  .vs-pill.primary:is(:hover, :focus-visible):not([aria-disabled='true']) {
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+}
+/* When it was asked is a line to press: it opens the record it came from. */
+[data-next] .vh-field .vs-stays .vs-tile:is([data-kind='time'], [data-kind='asked']) {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  min-height: 32px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border-radius: var(--vn-radius-pill);
+  background: transparent;
+  color: var(--vn-color-ink-secondary);
+  white-space: nowrap;
+}
+[data-next] .vh-field .vs-stays .vs-tile:is([data-kind='time'], [data-kind='asked']) .vs-tile-label {
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  font-weight: var(--vn-font-weight-regular);
+}
+/* How long ago is enough beside the press; what it counts is for whoever hears it. */
+[data-next] .vh-field .vs-stays .vs-tile[data-kind='asked'] .vs-tile-sub {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-next] .vh-field .vs-stays .vs-tile:is([data-kind='time'], [data-kind='asked']) .vs-tile-go {
+  position: static;
+}
+[data-next] .vh-field .vs-stays button.vs-tile:is([data-kind='time'], [data-kind='asked']):is(:hover, :focus-visible) {
+  background: var(--vn-color-card-tile);
+  color: var(--vn-color-ink-primary);
+}
+
+/* A decision: the question, large, and the line that parts into its ways. */
+[data-next] .vh-field .vs-slot[data-kind='decision'] {
+  --vo-w: clamp(330px, 30vw, 420px);
+}
+[data-next] .vh-field .vs-slot[data-kind='decision'] .vs-stays > .vs-card {
+  grid-template-areas: 'body body' 'art art' 'when act';
+  gap: 16px 12px;
+  padding: 20px;
+}
+[data-next] .vh-field .vs-slot[data-kind='decision'] .vs-stays .vs-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 12px;
+}
+[data-next] .vh-field .vs-slot[data-kind='decision'] .vs-stays .vs-sentence {
+  display: contents;
+}
+[data-next] .vh-field .vs-slot[data-kind='decision'] .vs-stays .vs-mark {
+  grid-area: 1 / 1;
+  width: 28px;
+  height: 28px;
+}
+[data-next] .vh-field .vs-slot[data-kind='decision'] .vs-stays .vs-scope {
+  grid-area: 1 / 2;
+  align-self: center;
+  justify-content: space-between;
+}
+[data-next] .vh-field .vs-slot[data-kind='decision'] .vs-stays .vs-words {
+  position: relative;
+  grid-column: 1 / -1;
+  letter-spacing: -0.012em;
+}
+[data-next] .vh-field .vs-slot[data-kind='decision'] .vs-stays .vs-card[data-lead='true'] .vs-words {
+  font-size: 21px;
+  line-height: 28px;
+}
+.vo-fork {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.vo-lines path {
+  stroke: var(--vn-color-piece-guide);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+.vo-lines circle {
+  fill: var(--vn-color-violet-halo);
+}
+/* The way that was chosen runs out along its line. */
+.vo-lines .vo-taken {
+  stroke: var(--vn-color-violet-halo);
+  stroke-width: 3;
+  stroke-dasharray: 1;
+  animation: vo-run var(--vn-motion-duration-piece) var(--vn-motion-easing-settle) backwards;
+}
+@keyframes vo-run {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.vo-ways {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vo-way {
+  height: 38px;
+  overflow: hidden;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: linear-gradient(var(--vn-color-media-ink), var(--vn-color-atmosphere-base));
+  box-shadow: var(--vn-shadow-piece-key);
+  font-size: var(--vn-type-meta-size);
+  font-weight: var(--vn-font-weight-emphasis);
+  line-height: 38px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: translate var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+.vs-card:is(:hover, :focus-within) .vo-fork path {
+  stroke: var(--vn-color-violet-halo);
+}
+.vs-card:is(:hover, :focus-within) .vo-way:first-child {
+  translate: 0 -3px;
+}
+.vs-card:is(:hover, :focus-within) .vo-way:last-child {
+  translate: 0 3px;
+}
+.vo-fork[data-reading] .vo-way {
+  opacity: 0.5;
+}
+
+/* A tool's request: its own screen, and the words it would run standing at its prompt. */
+[data-next] .vh-field .vs-slot[data-kind='permission'] {
+  --vo-w: clamp(268px, 24vw, 330px);
+}
+[data-next] .vh-field .vs-slot[data-kind='permission'] .vs-stays > .vs-card {
+  --vo-face: linear-gradient(160deg, var(--vn-color-piece-screen-high), var(--vn-color-piece-screen) 62%);
+  --vo-round: 18px;
+  grid-template-areas: 'body body' 'art art' 'when act';
+  color: var(--vn-color-piece-screen-ink);
+}
+[data-next] .vh-field .vs-slot[data-kind='permission'] .vs-stays .vs-scope {
+  order: -1;
+  justify-content: space-between;
+  color: var(--vn-color-piece-screen-ink-soft);
+}
+[data-next] .vh-field .vs-slot[data-kind='permission'] .vs-stays .vs-state {
+  color: var(--vn-color-piece-screen-wait);
+}
+[data-next] .vh-field .vs-slot[data-kind='permission'] .vs-stays .vs-tile {
+  color: var(--vn-color-piece-screen-ink-soft);
+}
+[data-next] .vh-field .vs-slot[data-kind='permission'] .vs-stays :is(.vs-tile-go, .vs-tile-label) {
+  color: inherit;
+}
+[data-next] .vh-field .vs-slot[data-kind='permission'] .vs-stays button.vs-tile:is(:hover, :focus-visible) {
+  background: var(--vn-color-piece-screen-line);
+  color: var(--vn-color-piece-screen-ink);
+}
+[data-next]
+  .vh-field
+  .vs-slot[data-kind='permission']
+  .vs-stays
+  > .vs-card
+  .vs-pill.primary:not([aria-disabled='true']) {
+  background: var(--vn-color-media-chip);
+  color: var(--vn-color-piece-screen-ink);
+}
+[data-next]
+  .vh-field
+  .vs-slot[data-kind='permission']
+  .vs-stays
+  > .vs-card
+  .vs-pill.primary:is(:hover, :focus-visible):not([aria-disabled='true']) {
+  background: var(--vn-color-piece-screen-ink);
+  color: var(--vn-color-piece-screen);
+}
+.vo-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 34px;
+  padding-top: 10px;
+  border-top: 1px solid var(--vn-color-piece-screen-line);
+}
+.vo-does {
+  color: var(--vn-color-piece-screen-ink-soft);
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+}
+.vo-screen code {
+  position: relative;
+  padding-left: 16px;
+  font-family: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}
+.vo-screen code::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 1px;
+  width: 6px;
+  height: 6px;
+  border: solid var(--vn-color-piece-screen-wait);
+  border-width: 1.6px 1.6px 0 0;
+  rotate: 45deg;
+}
+.vo-caret {
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 5px;
+  background: var(--vn-color-piece-screen-wait);
+  vertical-align: -2px;
+}
+
+/* A guest: a door, and someone at it with the light behind them. */
+[data-next] .vh-field .vs-slot[data-kind='guest'] {
+  --vo-w: clamp(168px, 15vw, 200px);
+}
+[data-next] .vh-field .vs-slot[data-kind='guest'] .vs-stays > .vs-card {
+  padding: 8px 8px 12px;
+}
+[data-next]
+  .vh-field
+  .vs-slot[data-kind='guest']
+  .vs-stays
+  :is(.vs-body, .vs-actions, .vs-result:not([data-phase='idle'])) {
+  padding-inline: 6px;
+}
+[data-next] .vh-field .vs-slot[data-kind='guest'] .vs-stays .vs-scope {
+  flex-direction: column-reverse;
+  gap: 1px;
+}
+[data-next] .vh-field .vs-slot[data-kind='guest'] .vs-stays .vs-pill {
+  flex: 1;
+}
+.vo-door {
+  position: relative;
+  height: 104px;
+  overflow: hidden;
+  border-radius: 15px;
+  background:
+    linear-gradient(to top, var(--vn-color-piece-light-deep), transparent 34%),
+    radial-gradient(90% 100% at 58% 30%, var(--vn-color-piece-light), var(--vn-color-piece-light-deep) 140%);
+  perspective: 460px;
+}
+.vo-door-who {
+  position: absolute;
+  bottom: 18px;
+  left: 58%;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--vn-color-media-ink);
+  color: var(--vn-color-warm-you);
+  font-size: 17px;
+  font-weight: var(--vn-font-weight-emphasis);
+  translate: -50% 0;
+  transition: scale var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+.vo-door-leaf {
+  position: absolute;
+  inset: 0;
+  border-radius: 15px;
+  background: linear-gradient(100deg, var(--vn-color-piece-leaf), var(--vn-color-piece-leaf-shade));
+  transform: rotateY(-66deg);
+  transform-origin: 0 50%;
+  transition: transform var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+.vo-door-leaf::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--vn-color-warm-you);
+}
+.vs-card:is(:hover, :focus-within) .vo-door-leaf {
+  transform: rotateY(-80deg);
+}
+.vs-card:is(:hover, :focus-within) .vo-door-who {
+  scale: 1.06;
+}
+
+/* Someone's own words, on paper, at the size of a thing that is read; whoever wrote them is at its corner. */
+[data-next] .vh-field .vs-slot[data-kind='mention'] {
+  --vo-w: clamp(264px, 25vw, 316px);
+}
+[data-next] .vh-field .vs-slot[data-kind='mention'] .vs-stays > .vs-card {
+  --vo-face: var(--vn-color-piece-paper);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'when when' 'body act';
+  gap: 16px 12px;
+  padding: 24px 18px 16px;
+}
+[data-next] .vh-field .vs-slot[data-kind='mention'] .vs-stays > .vs-card > .vs-art {
+  position: absolute;
+  top: -22px;
+  left: 14px;
+}
+.vo-face {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--vn-color-piece-light);
+  border: 4px solid var(--vn-color-piece-paper);
+  color: var(--vn-color-warm-you);
+  font-size: var(--vn-type-meta-size);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vh-field .vs-slot[data-kind='mention'] .vs-stays > .vs-card > .vs-actions {
+  grid-column: auto;
+}
+[data-next] .vh-field .vs-slot[data-kind='mention'] .vs-stays .vs-tile[data-kind='quote'],
+[data-next] .vh-field .vs-slot[data-kind='mention'] .vs-stays button.vs-tile[data-kind='quote']:hover {
+  gap: 0;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+[data-next] .vh-field .vs-slot[data-kind='mention'] .vs-stays .vs-tile[data-kind='quote'] .vs-tile-label {
+  max-width: none;
+  padding: 0;
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+}
+/* How long ago stands with whose it is. */
+[data-next] .vh-field .vs-slot[data-kind='mention'] .vs-stays .vs-tile[data-kind='quote'] .vs-tile-sub {
+  position: absolute;
+  top: -20px;
+  right: 0;
+  font-size: var(--vn-type-label-size);
+}
+[data-next] .vh-field .vs-slot[data-kind='mention'] .vs-stays .vs-new {
+  right: auto;
+  left: 64px;
+}
+[data-next] .vh-field .vs-slot[data-kind='mention'] .vs-stays .vs-tile-go {
+  display: none;
+}
+[data-next] .vh-field .vs-slot[data-kind='mention'] .vs-stays .vs-sentence {
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vh-field .vs-slot[data-kind='mention'] .vs-stays .vs-body {
+  gap: 1px;
+}
+
+/* What Sophia says: her own light, and it is private. */
+[data-next] .vh-field .vs-slot[data-kind='reply'] {
+  --vo-w: clamp(226px, 21vw, 280px);
+}
+[data-next] .vh-field .vs-slot[data-kind='reply'] .vs-stays > .vs-card {
+  --vo-face:
+    radial-gradient(70% 90% at 0% 0%, var(--vn-color-media-glow), transparent 70%),
+    linear-gradient(150deg, var(--vn-color-media-mid), var(--vn-color-media-deep));
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'art body' 'act act';
+  gap: 12px;
+  color: var(--vn-color-media-ink);
+}
+[data-next] .vh-field .vs-slot[data-kind='reply'] .vs-stays .vs-scope {
+  color: var(--vn-color-media-ink-soft);
+}
+[data-next] .vh-field .vs-slot[data-kind='reply'] .vs-stays .vo-light {
+  width: 40px;
+  height: 40px;
+}
+[data-next] .vh-field .vs-slot[data-kind='reply'] .vs-stays > .vs-card .vs-pill.primary:not([aria-disabled='true']) {
+  background: var(--vn-color-media-chip);
+  color: var(--vn-color-media-ink);
+}
+[data-next]
+  .vh-field
+  .vs-slot[data-kind='reply']
+  .vs-stays
+  > .vs-card
+  .vs-pill.primary:is(:hover, :focus-visible):not([aria-disabled='true']) {
+  background: var(--vn-color-media-ink);
+  color: var(--vn-color-media-deep);
+}
+
+/* A version that is ready: its sheets. */
+.vo-sheets {
+  position: relative;
+  display: block;
+  width: 58px;
+  height: 66px;
+}
+.vo-sheets i {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: var(--vn-color-media-ink);
+  box-shadow: var(--vn-shadow-piece-key);
+  transition: rotate var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+.vo-sheets i:nth-child(1) {
+  rotate: 7deg;
+}
+.vo-sheets i:nth-child(2) {
+  rotate: -4deg;
+}
+.vs-card:is(:hover, :focus-within) .vo-sheets i:nth-child(1) {
+  rotate: 14deg;
+}
+.vs-card:is(:hover, :focus-within) .vo-sheets i:nth-child(2) {
+  rotate: -9deg;
+}
+
+/* A window that is not tall: each thing is a little closer, so the model keeps its room under them. */
+@media (min-width: 761px) and (max-height: 840px) {
+  .vo-door {
+    height: 78px;
+  }
+  .vo-door-who {
+    bottom: 12px;
+    width: 46px;
+    height: 46px;
+  }
+  [data-next] .vh-field .vs-slot[data-kind='decision'] .vs-stays > .vs-card {
+    gap: 12px;
+    padding: 16px 18px;
+  }
+  [data-next] .vh-field .vs-slot[data-kind='decision'] .vs-stays .vs-card[data-lead='true'] .vs-words {
+    font-size: 19px;
+    line-height: 25px;
+  }
+  [data-next] .vh-field .vs-stays .vs-card[data-lead='true'] .vs-pill {
+    min-height: 40px;
+  }
+}
+
+/* A press answered here: the slab closes into a pill that says how it goes, then what came of it; and the pill goes back
+   to the piece it came from (use-float.ts). A refusal opens it again, with its reason and the same press. */
+[data-next] .vh-field .vs-stays > .vs-card:has(> .vs-result[data-act]:is([data-phase='sending'], [data-phase='done'])) {
+  --vo-round: 23px;
+}
+[data-next]
+  .vh-field
+  .vs-stays
+  > .vs-card:has(> .vs-result[data-act]:is([data-phase='sending'], [data-phase='done']))::before {
+  inset: calc(50% - 23px) calc(50% - 100px);
+}
+[data-next]
+  .vh-field
+  .vs-stays
+  > .vs-card:has(> .vs-result[data-act]:is([data-phase='sending'], [data-phase='done']))
+  > :not(.vs-result, .vs-open) {
+  opacity: 0;
+  scale: 0.9;
+  pointer-events: none;
+  transition:
+    opacity var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+[data-next] .vh-field .vs-stays > .vs-card > .vs-result[data-act]:is([data-phase='sending'], [data-phase='done']) {
+  position: absolute;
+  inset: calc(50% - 23px) calc(50% - 100px);
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: inherit;
+  font-weight: var(--vn-font-weight-emphasis);
+}
+
+/* One is open: it stands at the top of the air over the piece it is about, the others have gone out of the way, and
+   nothing is drawn over the model (features/map/HomeTable.tsx flies to that piece). It is the card grown: the same
+   material, and what was drawn on it is now to be pressed. */
+[data-next] :is(.vh-say-words, .vh-news, .vh-beside) {
+  transition: opacity var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+@media (min-width: 761px) {
+  [data-next][data-opened] :is(.vh-say-words, .vh-news, .vh-beside) {
+    opacity: 0;
+  }
+  [data-next][data-opened] .vh-field .vs-veil {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  [data-next] .vh-field[data-floating] .vs-card.vs-focus {
+    --vn-motion-duration-focus: var(--vn-motion-duration-piece);
+    --vn-motion-easing-settle: var(--vn-motion-easing-spring);
+    top: var(--vo-top, 72px);
+    width: min(520px, calc(100vw - 48px));
+    max-height: max(300px, calc(100dvh - var(--vo-top, 72px) - 200px));
+    border: 0;
+    border-radius: 26px;
+    background: var(--vn-color-media-ink);
+    box-shadow: var(--vn-shadow-piece-lift);
+    translate: -50% var(--vs-drag, 0px);
+    scrollbar-width: none;
+  }
+}
+[data-next] .vh-field .vs-focus .vs-close {
+  flex: none;
+  width: auto;
+  height: 36px;
+  margin: -4px -8px 0 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-card-tile);
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-meta-size);
+}
+[data-next] .vh-field .vs-focus .vs-close:is(:hover, :focus-visible) {
+  background: var(--vn-color-mark-work);
+  color: var(--vn-color-ink-primary);
+}
+/* When it was asked is a line here too. */
+[data-next] .vh-field .vs-focus .vs-tile:is([data-kind='time'], [data-kind='asked']) {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  min-height: 32px;
+  margin: -6px 0 -6px -10px;
+  padding: 0 10px;
+  border-radius: var(--vn-radius-pill);
+  background: transparent;
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vh-field .vs-focus .vs-tile:is([data-kind='time'], [data-kind='asked']) :is(.vs-tile-label, .vs-tile-sub) {
+  color: inherit;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  font-weight: var(--vn-font-weight-regular);
+}
+[data-next] .vh-field .vs-focus .vs-tile:is([data-kind='time'], [data-kind='asked']) .vs-tile-go {
+  position: static;
+}
+[data-next] .vh-field .vs-focus button.vs-tile:is([data-kind='time'], [data-kind='asked']):is(:hover, :focus-visible) {
+  background: var(--vn-color-card-tile);
+  color: var(--vn-color-ink-primary);
+}
+[data-next] .vh-field .vs-focus .vs-evidence:has(> .vs-tile:is([data-kind='time'], [data-kind='asked'])) {
+  display: flex;
+}
+/* What only this person is told comes last, under what there is to press. */
+[data-next] .vh-field .vs-focus .vs-body {
+  display: contents;
+}
+[data-next] .vh-field .vs-focus .vs-aside {
+  order: 1;
+  padding: 0;
+  background: none;
+}
+/* The choices, each at the end of its way. */
+[data-next] .vh-field .vd-choices[data-forks] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 46px;
+}
+[data-next] .vh-field .vd-choices[data-forks] .vo-lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+[data-next] .vh-field .vd-choices[data-forks] .vd-choice {
+  justify-content: flex-start;
+  min-height: 50px;
+  padding-inline: 18px;
+  border-radius: 15px;
+  text-align: left;
+}
+[data-next] .vh-field .vd-choices[data-forks] .vd-choice:not([data-chosen], [aria-disabled='true']) {
+  background: linear-gradient(var(--vn-color-media-ink), var(--vn-color-atmosphere-base));
+  box-shadow: var(--vn-shadow-piece-key);
+}
+[data-next]
+  .vh-field
+  .vd-choices[data-forks]
+  .vd-choice:is(:hover, :focus-visible):not([data-chosen], [aria-disabled='true']) {
+  background: var(--vn-color-card-tile);
+  translate: 4px 0;
+}
+/* What was drawn on the card stands in the larger view where nothing there says it better: the door does. */
+[data-next] .vh-field .vs-focus > .vs-art {
+  display: none;
+}
+[data-next] .vh-field .vs-slot[data-kind='guest'] .vs-focus > .vs-art {
+  display: block;
+  order: -1;
+  margin: -14px -14px 0;
+}
+.vs-focus .vo-door {
+  height: 188px;
+  border-radius: 18px;
+  perspective: 760px;
+}
+.vs-focus .vo-door-who {
+  bottom: 40px;
+  width: 84px;
+  height: 84px;
+  font-size: 26px;
+}
+.vs-card.vs-focus .vo-door .vo-door-leaf {
+  border-radius: 18px;
+  transform: rotateY(-66deg);
+}
+[data-next] .vh-field .vs-focus .vs-pill:not(.primary, .vd-choice) {
+  border-color: transparent;
+  background: var(--vn-color-card-tile);
+}
+[data-next] .vh-field .vs-focus .vs-pill:not(.primary, .vd-choice):is(:hover, :focus-visible) {
+  background: var(--vn-color-mark-work);
+}
+
+/* A tool's request keeps its screen, and Sophia's words her light. */
+[data-next] .vh-field .vs-slot:is([data-kind='permission'], [data-kind='reply']) .vs-focus {
+  --vo-soft: var(--vn-color-piece-screen-ink-soft);
+  --vo-line: var(--vn-color-piece-screen-line);
+  --vo-ink: var(--vn-color-piece-screen-ink);
+  color: var(--vo-ink);
+}
+[data-next] .vh-field .vs-slot[data-kind='reply'] .vs-focus {
+  --vo-soft: var(--vn-color-media-ink-soft);
+}
+@media (min-width: 761px) {
+  [data-next] .vh-field[data-floating] .vs-slot[data-kind='permission'] .vs-card.vs-focus {
+    background: linear-gradient(160deg, var(--vn-color-piece-screen-high), var(--vn-color-piece-screen) 62%);
+    box-shadow: var(--vn-shadow-piece-screen);
+  }
+  [data-next] .vh-field[data-floating] .vs-slot[data-kind='reply'] .vs-card.vs-focus {
+    background:
+      radial-gradient(60% 90% at 0% 0%, var(--vn-color-media-glow), transparent 70%),
+      linear-gradient(150deg, var(--vn-color-media-mid), var(--vn-color-media-deep));
+    box-shadow: var(--vn-shadow-piece-violet);
+  }
+}
+@media (max-width: 760px) {
+  [data-next] .vh-field .vs-slot[data-kind='permission'] .vs-card.vs-focus {
+    background: var(--vn-color-piece-screen);
+  }
+  [data-next] .vh-field .vs-slot[data-kind='reply'] .vs-card.vs-focus {
+    background: linear-gradient(150deg, var(--vn-color-media-mid), var(--vn-color-media-deep));
+  }
+}
+[data-next]
+  .vh-field
+  .vs-slot:is([data-kind='permission'], [data-kind='reply'])
+  .vs-focus
+  :is(.vs-scope, .vs-tile:is([data-kind='time'], [data-kind='asked']), .vn-detail dt, .vn-who, .vs-result) {
+  color: var(--vo-soft);
+}
+[data-next] .vh-field .vs-slot[data-kind='permission'] .vs-focus .vs-state {
+  color: var(--vn-color-piece-screen-wait);
+}
+[data-next] .vh-field .vs-slot[data-kind='permission'] .vs-focus .vn-detail dd:not(.vn-who) {
+  color: var(--vo-ink);
+}
+[data-next] .vh-field .vs-slot[data-kind='permission'] .vs-focus .vn-detail .vn-asked {
+  background: var(--vo-line);
+}
+[data-next]
+  .vh-field
+  .vs-slot:is([data-kind='permission'], [data-kind='reply'])
+  .vs-focus
+  :is(.vs-close, .vs-pill:not(.primary)) {
+  background: var(--vo-line);
+  color: var(--vo-ink);
+}
+[data-next]
+  .vh-field
+  .vs-slot:is([data-kind='permission'], [data-kind='reply'])
+  .vs-focus
+  :is(.vs-close, .vs-pill:not(.primary), .vs-tile):is(:hover, :focus-visible) {
+  background: var(--vn-color-media-chip);
+  color: var(--vo-ink);
+}
+[data-next]
+  .vh-field
+  .vs-slot:is([data-kind='permission'], [data-kind='reply'])
+  .vs-focus
+  .vs-pill.primary:not([aria-disabled='true']) {
+  background: var(--vn-color-media-ink);
+  color: var(--vn-color-piece-screen);
+}
+
+/* What a press came to, said on the dark ones in their own light: the paper's red and green don't read there. */
+[data-next] .vh-field .vs-slot:is([data-kind='permission'], [data-kind='reply']) .vs-result[data-phase='refused'] {
+  color: var(--vn-color-piece-screen-wait);
+}
+[data-next] .vh-field .vs-slot:is([data-kind='permission'], [data-kind='reply']) .vs-result[data-phase='done'] {
+  color: var(--vn-color-piece-screen-ink);
+}
+
+/* A finger needs the whole press. */
+@media (max-width: 760px), (pointer: coarse) {
+  [data-next] .vh-field .vs-slot[data-kind] .vs-stays .vs-card .vs-pill {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-next] .vh-field .vs-stays > .vs-card::before,
+  .vo-way,
+  .vo-taken,
+  .vo-door-who,
+  .vo-door-leaf,
+  .vo-sheets i {
+    transition: none;
+    animation: none;
+  }
+}

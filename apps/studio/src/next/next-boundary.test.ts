@@ -58,6 +58,8 @@ const FEATURES = new Set([
   'features/work/planning/plan.ts',
   'features/work/planning/board-view.ts',
   'features/work/planning/project-board.ts',
+  // The project's model under Home's cards (docs/plans/project-map.md): its own chunk, and only with VITE_SOPHIA_MAP.
+  'features/map/HomeTable.tsx',
 ])
 
 /** Section 4: the Studio's own layers the pilot may read, besides features (above) and its own folder. */

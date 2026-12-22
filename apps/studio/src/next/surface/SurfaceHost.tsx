@@ -24,6 +24,10 @@ export interface SurfaceHostProps<C extends SurfaceCandidate> {
   onProblem?: ((problems: readonly HostProblem[]) => void) | undefined
   /** The candidates that arrived since the last read: their cards say so, until the next read. */
   fresh?: ReadonlySet<string> | undefined
+  /** What is left of a candidate's time, 1 to 0; null for one with no deadline. */
+  left?: ((candidate: C) => number | null) | undefined
+  /** What the host draws on a candidate's card, from its record; null for none. */
+  art?: ((candidate: C) => ReactNode) | undefined
   /** The host's own content for a candidate's larger view, drawn from its record; null for none. */
   more?: ((candidate: C) => ReactNode) | undefined
   /** A test seam: called while each card renders, so a test can make one card throw. */
@@ -36,6 +40,8 @@ export function SurfaceHost<C extends SurfaceCandidate>({
   handlers,
   onProblem,
   fresh,
+  left,
+  art,
   more,
   beforeCard,
 }: SurfaceHostProps<C>) {
@@ -60,6 +66,8 @@ export function SurfaceHost<C extends SurfaceCandidate>({
               candidates={candidates}
               handlers={handlers}
               fresh={fresh?.has(entry.candidateId) === true}
+              left={left?.(candidate) ?? null}
+              art={art?.(candidate) ?? null}
               more={more?.(candidate) ?? null}
               beforeCard={beforeCard}
             />

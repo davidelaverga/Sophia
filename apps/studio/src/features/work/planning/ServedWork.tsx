@@ -18,6 +18,7 @@ import { closedDoor } from '../../studio/project-door.ts'
 import type { GoalPlan } from '../GoalList.tsx'
 import { boardPeople, viewerOf } from './board-people.ts'
 import { readBoardView, type BoardView } from './board-view.ts'
+import { boardKey } from './project-board.ts'
 import { openDecisions } from './decision-alert.ts'
 import { Decision, type Decide } from './Decision.tsx'
 import { ExportMenu, PlanBoard } from './PlanBoard.tsx'
@@ -32,8 +33,6 @@ type Person = Resource['owner']
 
 /** No resource does Sophia's own review: who does it is "Sophia · Source reviewer", with no capacity to read. */
 const NO_RESOURCES: readonly Resource[] = []
-
-export const boardKey = (projectId: string, viewer: string) => ['work-board', projectId, viewer] as const
 
 /** The newest event the feed applied (not a cursor advance): a change of server state, the board's cue to look again. */
 const newestEvent = (feed: Feed | null) => feed?.recent.find((f) => 'eventId' in f)?.sequence ?? null

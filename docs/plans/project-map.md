@@ -63,6 +63,32 @@ Reports with no goal stand on a base of their own.
 
 **A thread says where it goes.** From near, what a report rests on is named beside it: the thread leaves a ring on the sheet's edge and ends in a dot on the edge of a label that carries the source's name and its site, or the goal it is in. A source that is a report of the project is a press that goes to it. Pointing at a label, or at its row in the panel, lights that one thread and lets the rest fall back. From too far to read a label, the threads cross the model to the reports themselves instead, and the goals they join carry their names. Never both at once.
 
+## Home, on the same model
+
+> 2026-12-21 · Luis, of a first try with equal white cards in columns: "se siente aburrido… aprecio y respeto que está unido al task, pero no me gusta cómo se ve, no hay nada fluido, nada nuevo diseño" · That try is gone; the tie to the task stayed.
+
+Under the map flag, Home stands on the project's model. **Each thing that needs you is a piece lifted off it and held up**: it comes up from the place it is about, leaves a lit socket there, and goes back down to it once it is settled.
+
+**What it is, one sees before reading.** Each kind has its own body:
+
+| Thing | Its body |
+|---|---|
+| a decision | a white slab with the question in large words, and a line that forks into its real choices |
+| a permission | a dark screen with the command that is asked for, whole |
+| someone in the lobby | a door ajar, warm light, their initials |
+| a mention | paper with their words, and who wrote them at its corner |
+| her reply | a violet slab with her light |
+
+**They stand loose, never in columns, and never over one another** (`scatter.ts`, tested at five widths and three heights). Where one stands is worked out once and kept: an arrival takes a free place, and nothing that was being read moves for it.
+
+**They are held, not laid out.** The pointer moves them a little, the near ones give way, one that is carried leans into its way and the others make room as it passes. Letting go moves nothing more; Escape puts everything back. At rest nothing moves and nothing is drawn. With reduced motion they are simply there.
+
+**A thread joins a thing to its piece** only while one is on it, and says which goal it is in. Pointing at the piece lights its thing the same way.
+
+**It is answered where it is.** "Decide" opens the choices here instead of going to Tasks; it says under way, its result in place, or why it didn't go, with "Try again". Without the map Home is as it was.
+
+**One line says what is new**, under how many things need you. That line has its place kept, so news never covers a thing or pushes one down.
+
 ## How it is drawn
 
 - The solids are one canvas (WebGL2, `src/features/map/scene/`, our own code, no library). Words and presses are the page's own elements over it, placed by the same numbers, so they are read, focused and pressed as anything else is.
@@ -75,6 +101,9 @@ Reports with no goal stand on a base of their own.
 ## What it touches of what was decided
 
 - The pilot's design direction leaves out "any spatial zoom or pan" (`docs/missions/2026-12-16-violet-pilot/02_DESIGN_DIRECTION.md`). This is that. **It needs Davide's yes** before it is more than a prototype.
+- Home's own part of that file (§5.1) asks for one leading card and four beside it, a plain list, whose each thing is, and nothing that moves only to look busy. All of it holds. What changes is that the cards are no longer the same surface, they stand loose, and a decision is answered on Home.
+- `src/next/home/arrange.ts`, its test and `use-arrange.ts`, which slid cards along columns, are gone from this branch: `scatter.ts`, `float.ts` and `use-float.ts` do that work.
+- `next-boundary.test.ts` lists `features/map/HomeTable.tsx` as the one piece of the map Home may reach. It is its own chunk, and the ordinary build has none of it.
 - It lives in `src/features/map/`, outside `src/next/`, whose size limit is already passed. Its sheet reads the pilot's tokens and `map-tokens.css`, and `src/next/theme/guards.test.ts` holds it to the same rule.
 
 ## What the API has to serve
@@ -87,8 +116,8 @@ Approved by Luis, 2026-12-21: "Find, or ask Sophia", "Ask Sophia about …", "2 
 
 Approved by Luis, 2026-12-21, of coming back: "5 changes since you were here", "A change since you were here", "Skip", "Show me again", "New report", "New version", "New task", "New goal".
 
-In use elsewhere in the product, and now here: "Nothing matches “…”", "Reading tasks…". New, to be approved: "Clear" (the name a screen reader gives the field's ×) and "Asking Sophia…".
+In use elsewhere in the product, and now here: "Nothing matches “…”", "Reading tasks…". On Home every word is one that was already in use. New, to be approved: "Clear" (the name a screen reader gives the field's ×) and "Asking Sophia…".
 
 ## Not checked
 
-A screen reader, a phone in the hand, a slow graphics card, frames per second in a window one is looking at, a real API, reduced motion by eye (the rule is in the sheet, the camera, the words and the canvas), Playwright.
+A screen reader, a phone in the hand (Home was looked at in a 375 px window), a slow graphics card, frames per second in a window one is looking at, a real API, reduced motion by eye (the rule is in the sheet, the camera, the words and the canvas), Playwright.

@@ -18,7 +18,7 @@ function showCard(candidateId: string) {
 export function usePlace(account: string): Place {
   const [start] = useState(() => placeOf(account))
   useLayoutEffect(() => {
-    // After the cards have been arranged (use-arrange.ts runs in the next frame), so the page is as tall as it will be.
+    // After the cards have been placed (use-float.ts), so the page is as tall as it will be.
     const frame = requestAnimationFrame(() => {
       if (start.front !== null) showCard(start.front)
       if (start.scrollY > 0) window.scrollTo(0, start.scrollY)

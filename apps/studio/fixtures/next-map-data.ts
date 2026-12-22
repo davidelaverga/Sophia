@@ -252,6 +252,8 @@ export const pageOf = (report: string, i: number) => {
 
 export const goalId = (i: number) => id(`a1${String(i).padStart(2, '0')}`)
 export const taskId = (goal: number, i: number) => `map-work-${String(goal)}-${String(i)}`
+/** What the tool on a task asked, by the board's name for it. */
+export const askId = (goal: number, i: number) => `map-action-${String(goal)}-${String(i)}`
 export const reportId = (key: string) => id(`b1${key}`)
 export const versionId = (key: string) => id(`b2${key}`)
 export const textId = (key: string) => id(`b3${key}`)

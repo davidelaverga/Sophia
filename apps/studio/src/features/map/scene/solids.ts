@@ -49,6 +49,8 @@ export interface Now {
   making: { key: string; opened: number } | null
   /** What the pages around a sheet are over: it is lowered, to make room for them. */
   low: ReadonlySet<string>
+  /** What was lifted off the model and is held up to the person (Home): a lit plate is left in its place. */
+  up?: ReadonlySet<string>
 }
 
 /** How little of a piece is left standing while something else is looked for; under the pages, nothing of it. */
@@ -57,7 +59,11 @@ const BLANK = 0.3
 /** While something is looked for, all the rest is a blank model: low, with no colour and no light of its own. */
 const blank = (key: string, now: Now) => now.found !== null && !now.found.has(key)
 
+/** What is left in a piece's place while it is held up. */
+const PLATE = 4
+
 function fullOf(piece: Piece, now: Now): number {
+  if (now.up?.has(piece.key)) return PLATE
   if (piece.kind === 'task') return TASK_TALL[piece.standing]
   const opened = now.making?.key === piece.key ? now.making.opened : 0
   return SHEETS.least + Math.min(piece.kind === 'report' ? piece.cited : opened, SHEETS.most) * SHEETS.each
@@ -151,7 +157,7 @@ const GLOW: Partial<Record<Stuff, number>> = { 'under-way': 0.85, yours: 1, maki
 /** The light at a piece's foot: its own, or Sophia's violet on what is read, or was looked for and found. */
 function glowOf(key: string, stuff: Stuff, now: Now): number {
   if (now.found) return now.found.has(key) ? 1 : 0
-  return now.read.has(key) ? 1 : (GLOW[stuff] ?? 0)
+  return now.read.has(key) || now.up?.has(key) ? 1 : (GLOW[stuff] ?? 0)
 }
 
 interface OnBase {

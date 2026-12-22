@@ -131,15 +131,18 @@ function landOf(island: Island, { x, y }: Point): Land {
 const CELL = { w: WIDE + STREET, h: 470 }
 const SHAPE = 1.45
 
-/** How far a lattice is from that shape, either way. */
-const off = (cols: number, rows: number) => Math.abs(Math.log((cols * CELL.w) / (rows * CELL.h) / SHAPE))
+/** On Home it stands in a room as wide as the cards over it and not as deep (HomeTable.tsx). */
+export const LONG = 4.4
+
+/** How far a lattice is from a shape, either way. */
+const off = (cols: number, rows: number, shape: number) => Math.abs(Math.log((cols * CELL.w) / (rows * CELL.h) / shape))
 
 /** The lattice's cells in the order they are taken, the same however many follow: each goal keeps the one it took. */
-export function cells(n: number): { col: number; row: number }[] {
+export function cells(n: number, shape = SHAPE): { col: number; row: number }[] {
   const taken = [{ col: 0, row: 0 }]
   let [cols, rows] = [1, 1]
   while (taken.length < n) {
-    const wider = off(cols + 1, rows) < off(cols, rows + 1)
+    const wider = off(cols + 1, rows, shape) < off(cols, rows + 1, shape)
     if (wider) for (let row = 0; row < rows; row += 1) taken.push({ col: cols, row })
     else for (let col = 0; col < cols; col += 1) taken.push({ col, row: rows })
     if (wider) cols += 1
@@ -148,8 +151,8 @@ export function cells(n: number): { col: number; row: number }[] {
   return taken.slice(0, n)
 }
 
-export function chartOf(islands: readonly Island[]): Chart {
-  const at = cells(islands.length)
+export function chartOf(islands: readonly Island[], shape?: number): Chart {
+  const at = cells(islands.length, shape)
   const deep: number[] = []
   islands.forEach((island, i) => {
     const row = at[i]?.row ?? 0

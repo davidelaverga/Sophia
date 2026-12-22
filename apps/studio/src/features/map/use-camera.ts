@@ -27,6 +27,9 @@ interface Bounds {
   seen: (c: Camera, view: View) => void
 }
 
+/** What only a hand asks of a look: how far it may go. */
+const NOWHERE = { box: { left: 0, top: 0, right: 0, bottom: 0 }, least: 0 }
+
 /** The flight itself: one at a time, each from wherever the last one had got to. */
 function useFlight(stage: RefObject<HTMLElement | null>, bounds: RefObject<Bounds>) {
   const at = useRef<Camera>({ x: 0, y: 0, k: 0.3 })
@@ -223,6 +226,22 @@ function useHand(stage: RefObject<HTMLElement | null>, hand: Hand) {
       el.removeEventListener('click', drag.click, true)
     }
   }, [stage, hand])
+}
+
+/** A look that no hand moves: it flies where it is told, and leans with the pointer over `page` (Home's table). */
+export function useGaze(
+  stage: RefObject<HTMLElement | null>,
+  page: RefObject<HTMLElement | null>,
+  bounds: Pick<Bounds, 'view' | 'seen'>,
+): Flying {
+  const known = useRef<Bounds>({ ...bounds, ...NOWHERE })
+  const flight = useFlight(stage, known)
+  const { at, to } = flight
+  useLean(page, flight)
+  useLayoutEffect(() => {
+    known.current = { ...bounds, ...NOWHERE }
+  })
+  return useMemo(() => ({ to, now: () => at.current }), [to, at])
 }
 
 /** `onRest` is told where a move by hand left the camera. */

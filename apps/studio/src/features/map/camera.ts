@@ -17,6 +17,8 @@ export interface View {
   clear: { left: number; top: number; right: number; bottom: number }
   /** Always from straight above: the model's heights can't be drawn here (no WebGL). */
   flat?: boolean
+  /** Always from its corner and lower down, as a model at the back of a table is seen: Home's (HomeTable.tsx). */
+  low?: boolean
 }
 
 export const CLOSEST = 1.7
@@ -28,7 +30,11 @@ export const WHOLE = 0.42
 const rad = (degrees: number) => (degrees * Math.PI) / 180
 
 /** Where the eye is: how far round, and how far up from the table. */
-const EYE = { far: { turn: rad(-25), up: rad(39) }, near: { turn: 0, up: rad(78) } }
+const EYE = {
+  far: { turn: rad(-25), up: rad(39) },
+  near: { turn: 0, up: rad(78) },
+  low: { turn: rad(-7), up: rad(25) },
+}
 /** How far the head leans with the pointer, at each end. */
 const LEAN = { far: { turn: rad(2.6), up: rad(1.8) }, near: { turn: rad(0.7), up: rad(0.9) } }
 /** The lens: how far off the eye is, in window heights. Up close it is longer, so that words stay square. */
@@ -40,6 +46,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t
 /** 1 seen from its corner, 0 from over it. */
 export function tiltOf(k: number, view: View): number {
   if (view.flat) return 0
+  if (view.low) return 1
   const t = between((READABLE - k) / (READABLE - WHOLE), 0, 1)
   return t * t * (3 - 2 * t)
 }
@@ -64,8 +71,9 @@ const FLAT: Plane = { a: 1, b: 0, c: 0, d: 1, lift: 0, tilt: 0, toEye: [0, 0, 1]
 export function planeOf({ k, lean = { x: 0, y: 0 } }: Pick<Camera, 'k' | 'lean'>, view: View): Plane {
   if (view.flat) return FLAT
   const tilt = tiltOf(k, view)
-  const turn = mix(EYE.near.turn, EYE.far.turn, tilt) - lean.x * mix(LEAN.near.turn, LEAN.far.turn, tilt)
-  const up = mix(EYE.near.up, EYE.far.up, tilt) + lean.y * mix(LEAN.near.up, LEAN.far.up, tilt)
+  const far = view.low ? EYE.low : EYE.far
+  const turn = mix(EYE.near.turn, far.turn, tilt) - lean.x * mix(LEAN.near.turn, LEAN.far.turn, tilt)
+  const up = mix(EYE.near.up, far.up, tilt) + lean.y * mix(LEAN.near.up, LEAN.far.up, tilt)
   const [sin, cos] = [Math.sin(up), Math.cos(up)]
   return {
     a: Math.cos(turn),

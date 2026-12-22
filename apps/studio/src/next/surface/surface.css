@@ -74,6 +74,28 @@
   background: var(--vn-color-mark-work);
   color: var(--vn-color-ink-primary);
 }
+/* What is left of its time, for a card with a deadline: the ring round the mark empties as it runs out. */
+[data-next] .vs-mark:has(> .vs-left) {
+  position: relative;
+}
+[data-next] .vs-left {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  rotate: -90deg;
+  stroke-width: 2.4;
+}
+[data-next] .vs-left circle:first-child {
+  stroke: var(--vn-color-card-tile);
+}
+[data-next] .vs-left circle:last-child {
+  stroke: var(--vn-color-state-wait);
+  stroke-linecap: round;
+}
+[data-next] .vs-card:has(.vs-state[data-state='stop']) .vs-left circle:last-child {
+  stroke: var(--vn-color-state-stop);
+}
 [data-next] .vs-mark[data-family='person'] {
   background: var(--vn-color-mark-person);
   color: var(--vn-color-warm-you);

@@ -27,6 +27,7 @@ import { arriving, startTour } from './next-tour.ts'
 import { PROJECT_NAME } from './demo.ts'
 import { waitingAtTheDoor } from './report-data.ts'
 import { firstGoal } from './work-data.ts'
+import { needsOnMap } from './next-map-needs.ts'
 
 arriving()
 
@@ -333,9 +334,11 @@ async function readNeeds(signal?: AbortSignal | null): Promise<Response> {
 /**
  * The needs as the rest of this page holds their records. The permission names the task that holds its wait on the
  * board this page serves (work-data.ts, `work-1`). In the guided demo the guest is the one who waits at the room's own
- * door (report-data.ts), so the card and the door name one person.
+ * door (report-data.ts), so the card and the door name one person. With `fx=map` the decision and the permission are
+ * the two that wait on the map (next-map.ts), so a card and its piece say the same.
  */
 function onTheBoard<T extends { needs: Record<string, unknown>[] }>(answer: T): T {
+  if (fx.has('map')) return { ...answer, needs: needsOnMap(answer.needs) }
   const needs = answer.needs.map((n) => {
     const ref = n['ref']
     if (n['kind'] === 'guest' && demo) return { ...n, title: `${waitingAtTheDoor.displayName} is in the lobby` }
@@ -373,13 +376,16 @@ async function takeMessage(init: RequestInit | undefined, headers: Headers): Pro
 }
 
 const demo = seedDemo()
+// What this page answers itself is read before the app starts: a first read that went by it stayed on screen.
+const [{ serveStudio }, { serveBuild }, { startResearch }, { startMap }] = await Promise.all([
+  import('./next-studio.ts'),
+  import('./next-build.ts'),
+  import('./next-research.ts'),
+  import('./next-map.ts'),
+])
 await import('./app.tsx')
 if (demo) startTour()
-const { serveStudio } = await import('./next-studio.ts')
-const { serveBuild } = await import('./next-build.ts')
-const { startResearch } = await import('./next-research.ts')
 const serveResearch = startResearch(fx)
-const { startMap } = await import('./next-map.ts')
 const serveMap = startMap(fx)
 const inner = window.fetch.bind(window)
 const SEEN = /^\/api\/v1\/me\/needs\/([^/]+)\/seen$/

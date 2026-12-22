@@ -1,7 +1,8 @@
 /* What the map adds to the pilot's tokens (src/next/theme/violet.css): its own shadows, its lit paper and the times of a
    place one travels through. The only sheet of the map that holds values: src/next/theme/guards.test.ts keeps the rest
    to these names and the pilot's. */
-.map {
+.map,
+.vt {
   /* The model's own colours, a top and its side in the shade; scene/palette.ts reads them, so each is a plain #rrggbb. */
   --vn-color-map-base: #fbfaff;
   --vn-color-map-base-side: #a99dcb;

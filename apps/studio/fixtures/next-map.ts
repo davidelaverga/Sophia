@@ -17,6 +17,7 @@ import {
   pageOf,
   reportId,
   researchId,
+  askId,
   taskId,
   textId,
   textOf,
@@ -25,6 +26,7 @@ import {
   type ReportMade,
   type TaskMade,
 } from './next-map-data.ts'
+import { DECISION, answered, askedNow, reworded } from './next-map-needs.ts'
 import { remember, type Stood } from '../src/features/map/map-changes.ts'
 import type { Standing } from '../src/features/map/map-model.ts'
 import { clockFrom, sourceIdOf, stepNow, type Clock, type Planned } from './next-research.ts'
@@ -95,7 +97,7 @@ const itemView = (goal: number, t: TaskMade, i: number): ItemView => ({
     ? [
         {
           kind: 'native_permission',
-          reference_id: `map-action-${String(goal)}-${String(i)}`,
+          reference_id: askId(goal, i),
           respondent_id: t.waits.yours ? PERSON : null,
           detail: t.waits.detail,
           state: 'pending',
@@ -125,19 +127,18 @@ const itemView = (goal: number, t: TaskMade, i: number): ItemView => ({
 
 /** The person's answer to the map's one decision, once given. */
 let decided: string | null = null
-const DECISION = 'map-decision'
 
 const decisionOf = (goal: number, t: TaskMade, i: number): BoardDecision[] =>
   t.decide
     ? [
         {
           decision_id: DECISION,
-          revision: 1,
+          revision: askedNow().revision,
           work_id: taskId(goal, i),
           plan_id: `map-plan-${String(goal)}`,
           plan_revision: 1,
           candidate_version_ref: null,
-          question: t.decide.question,
+          question: askedNow().question,
           decider_id: PERSON,
           choices: t.decide.choices.map((label, n) => ({ key: String(n), label })),
           expires_at: new Date(opened + 26 * 3_600_000).toISOString(),
@@ -184,11 +185,24 @@ const board = (goals: readonly GoalMade[]) =>
     goals: goals.map(goalView),
   })
 
-async function answerDecision(body: string): Promise<Response> {
+/** Why an answer isn't taken, by `fx`; a conflict refuses the first, and serves the decision's next revision. */
+function refusalOf(revision: string, fx: ReadonlySet<string>): 'expired' | 'denied' | 'conflict' | null {
+  if (fx.has('decide=expired')) return 'expired'
+  if (fx.has('decide=denied')) return 'denied'
+  if (!fx.has('decide=conflict') || revision !== '1') return null
+  reworded()
+  return 'conflict'
+}
+
+async function answerDecision(body: string, fx: ReadonlySet<string>): Promise<Response> {
   const sent: unknown = JSON.parse(body)
   const field = (name: string) => (typeof sent === 'object' && sent !== null ? String(Reflect.get(sent, name)) : '')
-  await after(900)
-  decided = field('choice')
+  await after(fx.has('decide=slow') ? 1600 : 900)
+  const rejection = refusalOf(field('revision'), fx)
+  if (!rejection) {
+    decided = field('choice')
+    answered()
+  }
   setTimeout(() => window.dispatchEvent(new Event('fixture.publish')), 60)
   return json({
     schema_version: 'sophia.work.receipt.v1',
@@ -201,10 +215,10 @@ async function answerDecision(body: string): Promise<Response> {
     kind: 'decision',
     revision: 2,
     observed_at: new Date().toISOString(),
-    admission: 'recorded',
-    delivery: 'not_applicable',
-    effect: 'choice_recorded',
-    rejection: null,
+    admission: rejection ? 'rejected' : 'recorded',
+    delivery: rejection ? 'not_sent' : 'not_applicable',
+    effect: rejection ? 'not_applicable' : 'choice_recorded',
+    rejection,
     evidence_refs: ['map-decision'],
   })
 }
@@ -618,7 +632,7 @@ export function startMap(fx: ReadonlySet<string>): Serve {
   return (pathname, method, init, passOn) => {
     const body = typeof init?.body === 'string' ? init.body : '{}'
     if (method === 'POST' && pathname === `${BASE}/research`) return takeQuestion(body, fx)
-    if (method === 'POST' && pathname === `${BASE}/decisions/${DECISION}/answer`) return answerDecision(body)
+    if (method === 'POST' && pathname === `${BASE}/decisions/${DECISION}/answer`) return answerDecision(body, fx)
     return method === 'GET' && READS.test(pathname) ? read(pathname, passOn, fx) : null
   }
 }

@@ -16,18 +16,22 @@ function recordsOf(islands: readonly Island[]): Records {
   return { key: new Map(all.map((r) => [r.id, r.key])), goal: new Map(all.map((r) => [r.id, r.goal])) }
 }
 
-/** The project's islands, each piece's place by its key, and the project's own records. */
-export function useChart(snapshot: Snapshot, board: ReadBoard | undefined) {
+/** The project's islands, each piece's place by its key, and the project's own records; longer or deeper by `shape`. */
+export function useChart(
+  snapshot: Snapshot,
+  board: Pick<ReadBoard, 'goals' | 'viewerId' | 'now'> | undefined,
+  shape?: number,
+) {
   const [opened] = useState(() => Date.now())
   const now = board?.now.getTime() ?? opened
   const goals = board?.goals
   const viewer = board?.viewerId ?? null
   return useMemo(() => {
     const islands = islandsOf(snapshot, goals ?? [], viewer, now)
-    const chart = chartOf(islands)
+    const chart = chartOf(islands, shape)
     const spots = new Map(chart.lands.flatMap((l) => l.spots.map((s) => [s.piece.key, s])))
     return { islands, chart, spots, records: recordsOf(islands) }
-  }, [snapshot, goals, viewer, now])
+  }, [snapshot, goals, viewer, now, shape])
 }
 
 export interface At {

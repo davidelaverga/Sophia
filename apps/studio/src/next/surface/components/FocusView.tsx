@@ -170,7 +170,7 @@ function useDragDown(view: RefObject<HTMLElement | null>, onClose: () => void) {
 }
 
 export function FocusView({ title, body, evidence, actions, onClose }: FocusViewProps) {
-  const { state, origin, more } = useRuntime()
+  const { state, origin, art, more } = useRuntime()
   const titleId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const view = useComeForward(origin)
@@ -203,6 +203,11 @@ export function FocusView({ title, body, evidence, actions, onClose }: FocusView
             </Button>
           </header>
         </div>
+        {art !== null && art !== undefined && (
+          <div className="vs-art" aria-hidden>
+            {art}
+          </div>
+        )}
         <div className="vs-body">{body}</div>
         <div className="vs-evidence">{evidence}</div>
         {more !== null && more !== undefined && <div className="vs-more">{more}</div>}

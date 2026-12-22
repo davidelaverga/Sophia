@@ -3,8 +3,8 @@
 // this, lazily, in place of Places' home when the flag and the person's preference are on (app/next.ts). It adapts
 // SignedIn's own functions to NextHome; it decides nothing about a press itself.
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
+import type { ComponentType, ReactNode, RefObject } from 'react'
 import type { NeedAt } from '../../api/needs.ts'
 import { decideLobbyEntry } from '../../api/access.ts'
 import { listNeeds, markNeedSeen } from '../../api/needs.ts'
@@ -15,6 +15,7 @@ import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
 import { Mark } from '../../app/Mark.tsx'
 import { leaveNext } from '../../app/next.ts'
 import type { Place, View } from '../../app/route.ts'
+import type { HomeTableProps } from '../../features/map/HomeTable.tsx'
 import { HomeBuild } from '../build/HomeBuild.tsx'
 import { Composer, ComposerHeld } from './Composer.tsx'
 import { HOME_NAME } from './home-view.ts'
@@ -36,6 +37,8 @@ import { combineReads } from './needs-read.ts'
 import type { ProjectsRead } from './needs-read.ts'
 import { moveFor } from './navigation.ts'
 import { NextHome } from './NextHome.tsx'
+import type { Looked } from './NextHome.tsx'
+import type { Origin } from './use-float.ts'
 import { RoomEntrance } from './RoomEntrance.tsx'
 import { entranceFor, leadProjectId } from './room-entrance-view.ts'
 import type { Entrance } from './room-entrance-view.ts'
@@ -43,11 +46,24 @@ import { CARRY_NOTE, carryDraft, showChat, wouldCarry } from '../room-entry/carr
 import { cardOf, travel } from './travel.ts'
 import { answerDecision, readBoard } from '../../api/work.ts'
 import { tokenSubject } from '../../app/auth-callback.ts'
-import type { DecisionDeps } from './DecisionChoices.tsx'
+import type { DecisionDeps } from './use-need-board.ts'
 import { dispositionOf } from './decision-view.ts'
 import { projectBoard } from '../../features/work/planning/project-board.ts'
 import { useNeedsRead } from './use-needs-read.ts'
 import './dock.css'
+
+// The project's model under the cards (docs/plans/project-map.md): its own chunk, asked for only where the build turns the
+// map on. One that can't be fetched is no model: Home is whole without it.
+const NO_TABLE: { default: ComponentType<HomeTableProps> } = { default: () => null }
+const HomeTable =
+  import.meta.env.VITE_SOPHIA_MAP === '1'
+    ? lazy(() =>
+        import('../../features/map/HomeTable.tsx').then(
+          (m): typeof NO_TABLE => ({ default: m.HomeTable }),
+          () => NO_TABLE,
+        ),
+      )
+    : null
 
 /** The call that is still going, wherever the person is: where, and the way back to it. */
 interface Call {
@@ -201,6 +217,8 @@ function CallRow({ call }: { call: Call }) {
 }
 
 interface DockProps {
+  /** Given the place of the way to the map, where there is one. */
+  onDoor: ((el: HTMLElement | null) => void) | null
   identity: Identity
   entrance: Entrance | null
   epoch: number | undefined
@@ -212,10 +230,11 @@ interface DockProps {
 }
 
 /**
- * The Room entrance over the composer. Entering takes the composer's unsent words into the room (carry-draft.ts) and
+ * The way to the map where there is one, the Room entrance and the composer, in one row on a desk. Entering takes the composer's unsent words into the room (carry-draft.ts) and
  * sends nothing; while there are words that would go, the entrance says so.
  */
-function Dock({ identity, entrance, epoch, failed, again, inCall, onEnter, onOpenPersonal }: DockProps) {
+function Dock(props: DockProps) {
+  const { identity, entrance, epoch, failed, again, inCall, onEnter, onOpenPersonal, onDoor } = props
   const account = accountOf(identity)
   const [typed, setTyped] = useState(false)
   // Said only when it is true of the room the pill names, as things stand now.
@@ -230,6 +249,7 @@ function Dock({ identity, entrance, epoch, failed, again, inCall, onEnter, onOpe
   }
   return (
     <div className="vn-dock vc-dock">
+      {onDoor && <div ref={onDoor} className="vc-door" />}
       {entrance && <RoomEntrance entrance={entrance} onEnter={enter} note={promised ? CARRY_NOTE : null} />}
       {epoch === undefined ? (
         <ComposerHeld failed={failed} onRetry={again} />
@@ -263,10 +283,44 @@ function useDecisions(identity: Identity): DecisionDeps {
   )
 }
 
+/** What a card's own press sends, with the person's token applied. */
+function useAnswers(token: string) {
+  const markSeen = useCallback((id: string) => markNeedSeen(token, id), [token])
+  const letIn = useCallback(
+    (entryId: string) => decideLobbyEntry(token, entryId, 'admit').then(() => undefined),
+    [token],
+  )
+  return { markSeen, letIn }
+}
+
+/** The model of the project whose room the entrance names, and the press that opens its map at a place of it. */
+function useTable(
+  { identity, openAt }: Pick<NextHomeMountProps, 'identity' | 'openAt'>,
+  projectId: string | undefined,
+) {
+  const [door, setDoor] = useState<HTMLElement | null>(null)
+  const onOpen = useCallback(
+    (hash: string) => {
+      if (projectId === undefined) return
+      openAt(projectId, 'map', {})
+      // The map reads its place from the address as it mounts (use-where.ts): it opens where the press was.
+      if (hash !== '')
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + hash)
+    },
+    [openAt, projectId],
+  )
+  if (!HomeTable || projectId === undefined) return { under: null, onDoor: null }
+  const under = (looked: Looked, origin: RefObject<Origin | null>) => (
+    <Suspense fallback={<div className="vh-under" />}>
+      <HomeTable key={projectId} {...{ identity, projectId, looked, origin, door, onOpen }} />
+    </Suspense>
+  )
+  return { under, onDoor: setDoor }
+}
+
 function Open(props: NextHomeMountProps) {
   const { identity, openAt, onOpenProject, onGo, onSignIn, call, account, onLock } = props
   const { reading, state, list, entrance, epoch, failed, again } = useReads(identity, props.locked)
-  const { token } = identity
   const navigate = useCallback(
     (destination: Destination, from?: string) => {
       const move = moveFor(destination)
@@ -278,12 +332,9 @@ function Open(props: NextHomeMountProps) {
     },
     [onGo, openAt],
   )
-  const markSeen = useCallback((id: string) => markNeedSeen(token, id), [token])
-  const letIn = useCallback(
-    (entryId: string) => decideLobbyEntry(token, entryId, 'admit').then(() => undefined),
-    [token],
-  )
+  const { markSeen, letIn } = useAnswers(identity.token)
   const decisions = useDecisions(identity)
+  const { under, onDoor } = useTable(props, entrance?.main.projectId)
   const top = (
     <>
       <Places onGo={onGo} account={account} inCall={call !== null} onLock={onLock} />
@@ -294,7 +345,7 @@ function Open(props: NextHomeMountProps) {
     <>
       <HomeBuild identity={identity} inCall={call !== null} />
       <Dock
-        {...{ identity, entrance, epoch, failed, again }}
+        {...{ identity, entrance, epoch, failed, again, onDoor }}
         inCall={call !== null}
         onEnter={(id) => onOpenProject(id, false)}
         onOpenPersonal={() => onGo('personal')}
@@ -320,6 +371,7 @@ function Open(props: NextHomeMountProps) {
       onSignIn={onSignIn}
       top={top}
       footer={footer}
+      {...(under && { under })}
     />
   )
 }
