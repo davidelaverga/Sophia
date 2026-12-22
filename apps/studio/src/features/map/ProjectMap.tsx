@@ -10,6 +10,8 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import { useCommands } from '../../app/useCommands.ts'
 import { useMedia } from '../../app/useMedia.ts'
+import type { ProjectRoom } from '../voice/useProjectRoom.ts'
+import { useRoomPresence } from '../voice/useRoomPresence.ts'
 import type { ReadBoard } from '../work/planning/ServedWork.tsx'
 import { arranged, bothSides, type Around } from './around.ts'
 import { AroundSheet, type Lit } from './around-view.tsx'
@@ -25,6 +27,8 @@ import type { Chart, Land, Spot } from './map-layout.ts'
 import { MapList } from './map-list.tsx'
 import { piecesOf, type Piece, type Island } from './map-model.ts'
 import { MapSide } from './map-side.tsx'
+import { People } from './people.tsx'
+import { seatsOf } from './people-view.ts'
 import { MapTop, NAMES, type TasksRead } from './map-top.tsx'
 import { lightTelling, overOf, underPages } from './scene/asked.ts'
 import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
@@ -52,6 +56,9 @@ export interface ProjectMapProps {
   onTask: () => void
   /** Out of the project, to where all of them are. */
   onProjects: () => void
+  /** Its room, for who is in it; and going there. */
+  room: Pick<ProjectRoom, 'participants' | 'voiceLevel'>
+  onRoom: () => void
   /** The model can't be drawn here: only the map has a plan of it, and every other section its page. */
   onFlat: () => void
   projectId: string
@@ -366,6 +373,13 @@ const stateOf = ({ at, where, model, seeking, now, work }: OnStage) => ({
   'data-around': at.spot && work.pages.length > 0 ? '' : undefined,
 })
 
+/** Who is in the project's room: in the call as it has them, and out of it as the server lists them. */
+function InTheRoom({ room, projectId, identity, onRoom }: ProjectMapProps) {
+  const { participants, voiceLevel } = room
+  const before = useRoomPresence(projectId, identity, participants.length === 0)
+  return <People {...seatsOf(participants, before)} level={voiceLevel} onRoom={onRoom} />
+}
+
 const isFloor = (at: EventTarget) =>
   at instanceof Element && !at.closest('button, a, input, [data-own], .map-field, .map-top')
 
@@ -421,6 +435,7 @@ function Stage(props: StageProps) {
       )}
       <Field on={on} asking={asking} onAsk={props.canAct ? ask : undefined} />
       <Side on={on} {...props} />
+      <InTheRoom {...props} />
     </section>
   )
 }

@@ -2,6 +2,7 @@
 // it, Sophia's light travels to what she reads, and it is drawn only while something is on its way or she is at work;
 // still, it costs nothing. Outside React: the camera tells it every look, and ModelView.tsx everything else.
 import type { Camera, View } from '../camera.ts'
+import { crowdOn, type Crowd, type Person, type Shining } from './crowd.ts'
 import { middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
 import type { Lit } from './light.ts'
 import { painter, type Frame, type Painter } from './painter.ts'
@@ -233,6 +234,10 @@ function lamplight(look: Camera, view: View, from: { x: number; y: number; z: nu
 }
 
 export interface Scene {
+  /** Who is in the room, each at their place on the page. */
+  people: (all: readonly Person[]) => void
+  /** Someone began to speak. */
+  heard: () => void
   look: (c: Camera, view: View) => void
   show: (shown: Shown) => void
   /** Where her light is on the page: it goes there from wherever it was, or, the page having moved, is there. */
@@ -331,10 +336,15 @@ interface Moment {
   now: number
   /** How long the room has been alive, in seconds. */
   time: number
+  /** Who is in the room, as they are now. */
+  people: readonly Shining[]
 }
 
+/** All of it but the people, whose voices are heard only as it is drawn. */
+type Standing = Omit<Moment, 'people'>
+
 /** Where on the page her light is, or is heading for: over the model while she is at work, else at its own place. */
-function aimOf({ look, view, shown, lamp, lights, now }: Moment): Lamp | null {
+function aimOf({ look, view, shown, lamp, lights, now }: Standing): Lamp | null {
   const place = lights.value('light', now)
   if (!shown.light || place.length === 0) return lamp
   const over = onStage(look, view, { x: at(place, 0), y: at(place, 1) }, at(place, 2))
@@ -343,30 +353,44 @@ function aimOf({ look, view, shown, lamp, lights, now }: Moment): Lamp | null {
 }
 
 /** Where it would be now if it went straight there. */
-function straightAt(m: Moment): Lamp | null {
+function straightAt(m: Standing): Lamp | null {
   const aim = aimOf(m)
   const off = m.lights.value('off', m.now)
   return aim && { x: aim.x + at(off, 0), y: aim.y + at(off, 1), r: Math.max(4, aim.r + at(off, 2)) }
 }
 
 /** How far from the straight line she is: round what is written there, and what is left of the way she was on before. */
-function bendOf(m: Moment, is: Lamp): { x: number; y: number; size: number } {
+function bendOf(m: Standing, is: Lamp): { x: number; y: number; size: number } {
   const [bent, left] = [m.way && bentAt(m.way, is), m.lights.value('bent', m.now)]
   return { x: (bent?.x ?? 0) + at(left, 0), y: (bent?.y ?? 0) + at(left, 1), size: bent?.size ?? 1 }
 }
 
 /** Where it is now, on its way there. */
-function orbAt(m: Moment): Lamp | null {
+function orbAt(m: Standing): Lamp | null {
   const is = straightAt(m)
   if (!is) return null
   const { x, y, size } = bendOf(m, is)
   return { x: is.x + x, y: is.y + y, r: Math.max(0.3, is.r * size) }
 }
 
+/** How far someone's light falls on the floor before them, and how much, silent and at their loudest. */
+const THROWS = { reach: 26, wider: 90, least: 0.05, most: 0.55 }
+
+/** The shadow of someone on the floor under them, and their light on it. */
+function seatFours({ x, y, r, there, voice }: Shining, look: Camera, view: View): number[] {
+  const on = onMap(look, view, { x, y: y + r * 1.25 })
+  const [size, wide] = [r / look.k, (THROWS.reach + THROWS.wider * voice) / look.k]
+  const box = [on.x, on.y, size * 0.7, size * 0.7]
+  return [
+    [...box, 0.05, 1 / look.k, 7 / look.k, 0.13 * there, size * 0.7, 0, 0, 0],
+    [...box, 0.05, wide, 0, (THROWS.least + THROWS.most * voice) * there, size * 0.7, 3, 0, 0],
+  ].flat()
+}
+
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
 /** Her light as it is seen and as it lights: the two part only as she goes to work on the model, and comes back. */
-function herOf(m: Moment): Pick<Frame, 'orb' | 'her'> {
+function herOf(m: Standing): Pick<Frame, 'orb' | 'her'> {
   const { look, view, lights, now } = m
   const seen = orbAt(m)
   const there = at(lights.value('there', now), 0)
@@ -410,6 +434,7 @@ function frameAt(m: Moment): Frame {
     under: [
       ...onFloor.flatMap((s) => floorFours(s, of(s), (at(of(s), AT.grown) - 0.9) * 10)),
       ...spills.flatMap((s) => spillFours(s, of(s))),
+      ...m.people.flatMap((p) => seatFours(p, look, view)),
     ],
     lit: {
       ...litBy(pieces, of),
@@ -420,6 +445,7 @@ function frameAt(m: Moment): Frame {
     flow: shown.busy ? 1 : 0,
     threads: shown.named ? tiltOf(look.k, view) : 1,
     orb,
+    people: m.people.map((p) => ({ ...inRoom(look, view, p), round: p.r, there: p.there, voice: p.voice })),
     her,
     panes: panesOf(look, view),
   }
@@ -431,6 +457,7 @@ interface Run {
   solids: Goings
   lights: Goings
   shown: Shown
+  crowd: Crowd
   /** What is going under the floor. */
   leaves: Solid[]
   lamp: Lamp | null
@@ -452,7 +479,7 @@ interface Run {
   more: boolean
 }
 
-function momentOf(run: Run, now: number): Moment | null {
+function momentOf(run: Run, now: number): Standing | null {
   const { look, view, shown, leaves, lamp, solids, lights, moved, way, time } = run
   if (!look || !view) return null
   return { look, view, shown, standing: [...shown.solids, ...leaves], lamp, solids, lights, moved, way, now, time }
@@ -478,8 +505,8 @@ const LIVES = { each: 30, until: 90_000 }
 const MOST_LATE = 50
 
 /** Light goes on in it while there is someone to see it, on a card that keeps up. */
-const lives = ({ met, sharp }: Run, now: number) =>
-  !calm() && sharp.level < LEVELS.length - 1 && now - met < LIVES.until
+const lives = ({ met, sharp, crowd }: Run, now: number) =>
+  !calm() && sharp.level < LEVELS.length - 1 && (now - met < LIVES.until || crowd.speaks())
 
 /** Whether anything goes from one place to another; light that is still being worked out, or flows, stands. */
 const goes = ({ looked, solids, lights }: Run, now: number) =>
@@ -496,15 +523,23 @@ function drawIt(run: Run) {
   const going = run.solids.any(now)
   const m = momentOf(run, now)
   if (!m) return
-  run.more = run.paint.draw(frameAt({ ...m, moved: run.moved || going }))
+  const people = run.crowd.shine(now, Math.min(MOST_LATE, now - run.drawn) / 1000)
+  run.more = run.paint.draw(frameAt({ ...m, people, moved: run.moved || going }))
   // One more after the last step: where it came to rest.
   run.moved = going
   run.drawn = now
 }
 
 /** Whether the next frame is one of a move, or of light that is still being worked out. */
-const goesOn = ({ more, moved, part, shown, solids, lights }: Run, now: number) =>
-  more || moved || part < 1 || (shown.busy && !calm()) || solids.any(now) || lights.any(now) || stirred(now)
+const goesOn = ({ more, moved, part, shown, solids, lights, crowd }: Run, now: number) =>
+  more ||
+  crowd.goes(now) ||
+  moved ||
+  part < 1 ||
+  (shown.busy && !calm()) ||
+  solids.any(now) ||
+  lights.any(now) ||
+  stirred(now)
 
 function wake(run: Run) {
   if (run.frame !== 0) return
@@ -633,6 +668,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     solids: goings(),
     lights: goings(),
     shown: { solids: [], arcs: [], light: null, busy: false, named: false },
+    crowd: crowdOn(),
     leaves: [],
     lamp: null,
     look: null,
@@ -657,6 +693,11 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     look: (c, v) => lookAt(run, c, v),
     show: (next) => showIt(run, next),
     lamp: (to, how) => lampTo(run, to, how),
+    people: (all) => {
+      run.crowd.seat(all, performance.now(), calm())
+      wake(run)
+    },
+    heard: () => wake(run),
     stop: () => {
       quiet()
       alone()

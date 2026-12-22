@@ -1241,6 +1241,8 @@ function OnCanvas(props: BodyProps & Canvas & { order: Order }) {
         onList={order === 'map' ? undefined : toPage}
         onTask={tasksAsPage}
         onProjects={props.onWork}
+        room={props.room}
+        onRoom={() => props.onShow('studio')}
         board={board}
         boardReading={props.boardReading === true}
         boardFailed={props.boardFailed === true}

@@ -19,6 +19,7 @@
 //   sources     a research task runs for its first 27 s, each search and page listed as it is opened (next-research.ts)
 //   sources=fail   the same, but what she reads can't be loaded for the first 12 s     sources=done   it had ended before
 //   reread-fail the first needs re-read (10 s or more after opening) is refused (503) after 1.2 s; later ones answer after 1.2 s
+//   talk        the others in the room take turns to speak (next-talk.ts; `people=4`, its own query, says how many)
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
 import { othersListed } from './next-map-many.ts'
@@ -29,6 +30,7 @@ import { PROJECT_NAME } from './demo.ts'
 import { waitingAtTheDoor } from './report-data.ts'
 import { firstGoal } from './work-data.ts'
 import { needsOnMap } from './next-map-needs.ts'
+import { talking } from './next-talk.ts'
 
 arriving()
 
@@ -70,6 +72,7 @@ const SEEN_KEY = 'fixture.next.seen'
 const given = new URLSearchParams(window.location.search).get('fx')
 if (given !== null) sessionStorage.setItem(KEY, given)
 const fx = new Set((sessionStorage.getItem(KEY) ?? '').split(',').filter(Boolean))
+if (fx.has('talk')) talking()
 const flags: HomeFlags = flagsOf(
   new URLSearchParams({
     slow: fx.has('slow') ? '1' : '0',

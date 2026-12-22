@@ -125,6 +125,13 @@
     top: calc(var(--topbar) + 10px);
     bottom: auto;
   }
+  /* Who is in the room is over who is at the door; over a page there is no place for both. */
+  .shell.shell:has(> .lobby) .map-people {
+    bottom: 216px;
+  }
+  .shell.shell:has(> .lobby) .map[data-page] .map-people {
+    display: none;
+  }
   /* What is written goes out before it gets under it, as it does before the field (map.css). */
   .shell.shell:has(> .lobby) .map .lands {
     mask-image: linear-gradient(to top, transparent 206px, var(--ink) 236px);

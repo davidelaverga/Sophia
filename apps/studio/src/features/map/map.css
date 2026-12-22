@@ -1208,6 +1208,84 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   user-select: text;
   animation: side-in var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle) backwards;
 }
+/* The people in the room, on this side of the table (people.tsx): the room draws their lights, and what is said of them is
+   on those and under them. */
+.map-people {
+  position: absolute;
+  z-index: 3;
+  bottom: 6px;
+  left: 50%;
+  translate: -50% 0;
+}
+.map-people ul {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.map-people li {
+  display: grid;
+  justify-items: center;
+  width: 78px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 15px;
+}
+.seat {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 5px;
+  border-radius: 50%;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* Whoever asks for a turn stands up. */
+.map-people [data-hand] .seat {
+  margin: -9px 0 14px;
+}
+.seat-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.map-people [data-speaking] .seat-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+.seat-line {
+  height: 14px;
+  font-size: 11px;
+  line-height: 14px;
+}
+.map-people .seat-more {
+  align-content: start;
+  width: auto;
+  padding-top: 9px;
+  font-size: 13px;
+}
+/* A press anywhere on them goes to the room. */
+.map-people-room {
+  position: absolute;
+  inset: -8px -10px 0;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  cursor: pointer;
+}
+.map-people-room:hover {
+  background: color-mix(in srgb, var(--paper) 34%, transparent);
+}
+.map-people-room:focus-visible {
+  outline: 2px solid var(--sophia);
+  outline-offset: -2px;
+}
 /* What is open in Tasks is the piece itself (page.ts): what is written there lies on it, its edge is the frame, and it goes
    wherever the piece goes. */
 .map-page {
@@ -1266,7 +1344,7 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 /* What moved over goes out before it gets under what is at the head of the window or at its foot: no word is read
    through another. */
 @media (min-width: 721px) {
-  .map[data-page] .lands {
+  .map:is([data-page], :has(.map-people)) .lands {
     position: absolute;
     inset: 0;
     pointer-events: none;
@@ -1277,7 +1355,7 @@ button.land-name:is(:hover, :focus-visible) .land-title,
       transparent calc(100% - 66px)
     );
   }
-  .map[data-page] .lands > * {
+  .map:is([data-page], :has(.map-people)) .lands > * {
     pointer-events: auto;
   }
 }
@@ -1599,6 +1677,41 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   }
   .map:is([data-at='piece'], [data-seeking]) .lands {
     mask-image: none;
+  }
+  /* In the hand they are small, over the field, and their names are only read out. */
+  .map-people {
+    right: 14px;
+    bottom: 134px;
+    left: auto;
+    translate: none;
+  }
+  .map-people ul {
+    gap: 8px;
+  }
+  .map-people li {
+    width: 28px;
+  }
+  .map-people .seat {
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    font-size: 11px;
+  }
+  .map-people :is(.seat-name, .seat-line) {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .map-people-room {
+    inset: -8px;
+  }
+  .map[data-page] .map-people {
+    bottom: 84px;
+  }
+  .map:not([data-page]):has(.map-people) .lands {
+    mask-image: linear-gradient(to top, transparent 170px, var(--ink) 200px);
   }
   .map-side:not(.map-page) .map-side-body {
     padding-bottom: 88px;

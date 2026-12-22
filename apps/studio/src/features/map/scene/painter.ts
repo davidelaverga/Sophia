@@ -31,6 +31,8 @@ export interface Frame {
   threads: number
   /** Sophia's light as it is seen: where, how large, and how much of it is there. */
   orb: Place3 & { round: number; there: number }
+  /** Who is in the room: where each is, how large, how much of them is there, and how much their voice lights. */
+  people: readonly (Place3 & { round: number; there: number; voice: number })[]
   /** And as it lights: from where, how strongly, and how far it reaches. */
   her: Place3 & { gives: number; reach: number }
   /** How clearly the window falls on what is in the room, 0…1. */
@@ -82,6 +84,7 @@ function parts(gl: Gl) {
     floor: program(gl, shaders.FLOOR_VERTEX, shaders.FLOOR_FRAGMENT),
     arc: program(gl, shaders.ARC_VERTEX, shaders.ARC_FRAGMENT),
     orb: program(gl, shaders.ORB_VERTEX, shaders.ORB_FRAGMENT),
+    person: program(gl, shaders.ORB_VERTEX, shaders.PERSON_FRAGMENT),
     square: copies(gl, { points: SQUARE, sizes: [2] }, 1),
     solids: copies(gl, { ...block(FINE), sizes: [4, 4] }, SOLID_FOURS),
     sheets: copies(gl, { ...block(THIN), sizes: [4, 4] }, SOLID_FOURS),
@@ -185,6 +188,21 @@ function drawLight(d: Drawing) {
   on.square([0, 0, 0, 0])
 }
 
+/** The people on this side of the table, before all that stands on it. */
+function drawPeople(d: Drawing) {
+  const { gl, on, f, palette } = d
+  if (f.people.length === 0) return
+  shared(d, on.person)
+  colour(gl, on.person, 'u_you', palette.you)
+  for (const { x, y, z, round, there, voice } of f.people) {
+    gl.uniform3f(on.person.at('u_orb'), x, y, z)
+    gl.uniform1f(on.person.at('u_round'), round)
+    gl.uniform1f(on.person.at('u_there'), there)
+    gl.uniform1f(on.person.at('u_voice'), voice)
+    on.square([0, 0, 0, 0])
+  }
+}
+
 export interface Painter {
   /** With so many dots for one of the page's; and as finely as it can be, or as quickly. */
   size: (view: View, px: number, fine: boolean) => void
@@ -234,6 +252,7 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
       drawRoom(d)
       drawBack(d)
       drawPieces(d)
+      drawPeople(d)
       drawLight(d)
       // A card that can't show it so is drawn on as it is, from the next look on.
       if (target && !target.show()) {

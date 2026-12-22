@@ -524,3 +524,34 @@ void main() {
   vec4 air = vec4(mix(u_sophia, vec3(1.0), 0.45) * 0.85, 0.7) * halo;
   colour = mix(air, vec4(col, 1.0), ball) * u_there;
 }`
+
+/** Someone in the room: a small ball of milk glass, lit from inside as they speak. It has their initial on it (people.tsx). */
+export const PERSON_FRAGMENT = `${HEAD}${SEEN}
+uniform vec3 u_you;
+uniform float u_round;
+uniform float u_there;
+uniform float u_voice;
+in vec2 v_unit;
+out vec4 colour;
+void main() {
+  float d = length(v_unit);
+  float aa = 1.0 / (u_round * u_px);
+  float ball = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d);
+  float lit = 1.0 - pow(1.0 - clamp(u_voice, 0.0, 1.0), 2.0);
+  vec3 n = vec3(v_unit, sqrt(max(0.0, 1.0 - d * d)));
+  // Milk glass: the light of the window from over the left shoulder, a little of it through to the other side.
+  float day = clamp(dot(n, normalize(vec3(-0.45, 0.62, 0.64))), 0.0, 1.0);
+  float through = pow(clamp(dot(n, normalize(vec3(0.5, -0.75, 0.4))), 0.0, 1.0), 2.0);
+  vec3 milk = mix(vec3(0.835, 0.80, 0.80), vec3(1.0, 0.995, 0.985), smoothstep(0.0, 0.85, day));
+  milk = mix(milk, mix(u_you, vec3(1.0), 0.62), through * 0.5);
+  // Their voice: from the heart out, so the edge is the last to take it.
+  vec3 glow = mix(u_you, vec3(1.0, 0.95, 0.86), 0.30 + 0.45 * n.z * n.z);
+  vec3 col = mix(milk, glow, lit * (0.35 + 0.65 * n.z));
+  float edge = 1.0 - n.z;
+  col = mix(col, vec3(1.0), smoothstep(0.62, 0.95, edge) * 0.5);
+  vec2 at = (n.xy - vec2(-0.40, 0.50)) * mat2(0.88, 0.47, -0.47, 0.88);
+  col = mix(col, vec3(1.0), exp(-pow(length(at / vec2(0.21, 0.11)), 2.6)) * 0.9);
+  float halo = exp(-max(d - 0.92, 0.0) * mix(3.2, 1.25, lit)) * (0.10 + 0.72 * lit) * (1.0 - smoothstep(3.4, 5.0, d));
+  vec4 air = vec4(mix(u_you, vec3(1.0), 0.35) * 0.9, 0.66) * halo;
+  colour = mix(air, vec4(col, 1.0), ball) * u_there;
+}`
