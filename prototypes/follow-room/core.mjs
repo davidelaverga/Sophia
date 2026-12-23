@@ -56,6 +56,9 @@ const PICTURE = `You look at a finished picture and say whether it shows what wa
 const READ = `You read up on something for a colleague who then writes an explanation for one person. Search, open the project's own documentation, its source code or the maker's own page, and read two or three well chosen pages; for software one of them is a source file. Be quick: the person is waiting. Prefer first-hand sources over articles about them.
 Then write notes of at most 380 words, in short lines, only facts you read there: exact names, numbers, protocols, file names, what is connected to what and how, in which order things happen, why it is built that way if the source says so, what happens when something fails. For a technical question say it so exactly that a correct diagram can be drawn from it: "A sends X to B over Y". End with what you looked for and did not find, and with anything where sources disagree. No advice on layout, no introduction, no links.`
 
+/** The end of an address as words. Some hold a bare % or an old escape, and then stay as they are. */
+const readable = (x) => { try { return decodeURIComponent(x) } catch { return x } }
+
 const str = { type: 'string' }
 const maybe = (description) => ({ type: ['string', 'null'], description })
 const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
@@ -83,7 +86,9 @@ const ACTIONS = {
 const choice = (name, instructions, choices) => ({ type: 'choice', name, instructions, choices: Object.entries(choices).map(([value, description]) => ({ value, description })) })
 const predicate = (name, instructions) => ({ type: 'predicate', name, instructions })
 
-export function core({ key, charge = () => {}, guard = () => {} }) {
+export function core({ key, charge = () => {}, hold = () => () => {} }) {
+  // `hold` keeps a likely amount back until the real one is known, or refuses when it no longer fits under the limit. It returns what gives it free.
+  const guard = () => hold(0)()
   const auth = { authorization: `Bearer ${key}` }
   const json = { ...auth, 'content-type': 'application/json' }
   const pay = (what, u, model) => {
@@ -95,25 +100,29 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
     charge(what, u ? ((u.prompt_tokens - cached - write) * p.in + cached * p.cached + write * p.write + u.completion_tokens * p.out) / 1e6 : 0.3)
   }
   const usage = (u) => u && { prompt_tokens: u.input_tokens, completion_tokens: u.output_tokens ?? 0, prompt_tokens_details: u.input_tokens_details }
-  const ask = (body, signal) => { guard(); return globalThis.fetch(`${API}/chat/completions`, { method: 'POST', headers: json, signal, body: JSON.stringify({ model: models.check, prompt_cache_key: 'sophia-explains', reasoning_effort: EFFORT, max_completion_tokens: 12000, ...body }) }) }
+  const ask = (body, signal) => globalThis.fetch(`${API}/chat/completions`, { method: 'POST', headers: json, signal, body: JSON.stringify({ model: models.check, prompt_cache_key: 'sophia-explains', reasoning_effort: EFFORT, max_completion_tokens: 12000, ...body }) })
   const system = (...texts) => texts.map((content) => ({ role: 'system', content }))
   const user = (text, ...images) => ({ role: 'user', content: [{ type: 'text', text }, ...images.map(([url, detail]) => ({ type: 'image_url', image_url: { url, detail } }))] })
   /** One question with an answer in a fixed shape. */
   async function shaped(what, messages, schema, extra = {}) {
     const s = performance.now()
-    const r = await ask({ messages, response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: obj(schema) } }, ...extra })
-    const j = await r.json()
-    if (!r.ok) throw new Error(`${what} ${r.status}: ${j.error?.message ?? 'refused'}`)
-    pay(what, j.usage, models.check)
-    return { ...JSON.parse(j.choices[0].message.content), ms: Math.round(performance.now() - s) }
+    const free = hold(0.03)
+    try {
+      const r = await ask({ messages, response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: obj(schema) } }, ...extra })
+      const j = await r.json()
+      if (!r.ok) throw new Error(`${what} ${r.status}: ${j.error?.message ?? 'refused'}`)
+      pay(what, j.usage, models.check)
+      return { ...JSON.parse(j.choices[0].message.content), ms: Math.round(performance.now() - s) }
+    } finally { free() }
   }
-  /** One streamed answer. The cost is only known at the end, so a likely amount is held back until then. */
+  /** One streamed answer. */
   async function stream(body, signal, on, what, extra = () => 0) {
-    guard()
-    const r = await globalThis.fetch(`${API}/responses`, { method: 'POST', headers: json, signal, body: JSON.stringify({ store: false, stream: true, prompt_cache_key: 'sophia-explains', ...body }) })
-    if (!r.ok) throw new Error(`${what} ${r.status}: ${(await r.json()).error?.message ?? 'refused'}`)
-    const held = body.model === models.write ? 0.4 : 0.1
-    charge(`hold: ${what}`, held)
+    const free = hold(body.model === models.write ? 0.4 : 0.1)
+    let r
+    try {
+      r = await globalThis.fetch(`${API}/responses`, { method: 'POST', headers: json, signal, body: JSON.stringify({ store: false, stream: true, prompt_cache_key: 'sophia-explains', ...body }) })
+      if (!r.ok) throw new Error(`${what} ${r.status}: ${(await r.json()).error?.message ?? 'refused'}`)
+    } catch (e) { free(); throw e }
     let u = null
     let heard = 0
     let buf = ''
@@ -135,20 +144,22 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
         }
       }
     } finally {
-      charge(`hold: ${what}`, -held)
+      free()
       if (extra()) charge('search the web', extra())
       // A page that was given up never says what it cost: estimate it from what had arrived, on the high side.
       pay(u ? what : `${what}, given up, estimated`, u ? usage(u) : { prompt_tokens: 14000, completion_tokens: Math.round(heard / 3) + 800 }, body.model)
     }
   }
   async function image(path, headers, body) {
-    guard()
-    const r = await globalThis.fetch(`${API}/images/${path}`, { method: 'POST', headers, body })
-    const j = await r.json()
-    if (!r.ok) throw new Error(`picture ${r.status}: ${j.error?.message ?? 'refused'}`)
-    const d = j.usage?.input_tokens_details ?? {}
-    charge('draw', ((d.text_tokens ?? 0) * 5 + (d.image_tokens ?? 0) * 8 + (j.usage?.output_tokens ?? 1600) * 30) / 1e6)
-    return Buffer.from(j.data[0].b64_json, 'base64')
+    const free = hold(0.07)
+    try {
+      const r = await globalThis.fetch(`${API}/images/${path}`, { method: 'POST', headers, body })
+      const j = await r.json()
+      if (!r.ok) throw new Error(`picture ${r.status}: ${j.error?.message ?? 'refused'}`)
+      const d = j.usage?.input_tokens_details ?? {}
+      charge('draw', ((d.text_tokens ?? 0) * 5 + (d.image_tokens ?? 0) * 8 + (j.usage?.output_tokens ?? 1600) * 30) / 1e6)
+      return Buffer.from(j.data[0].b64_json, 'base64')
+    } finally { free() }
   }
 
   return {
@@ -162,16 +173,17 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
         if (e.type !== 'response.output_item.done' || e.item.type !== 'web_search_call') return
         const act = e.item.action ?? {}
         if (act.type === 'search') searches++
-        const site = act.url && new URL(act.url).hostname.replace(/^www\./, '')
+        const site = act.url && URL.canParse(act.url) && new URL(act.url).hostname.replace(/^www\./, '')
         if (site) reading({ reading: site, sources: [{ url: act.url, title: site + new URL(act.url).pathname.replace(/\/$/, '').split('/').slice(-1).map((x) => x && ` / ${x}`).join('') }] })
         else reading({ reading: act.queries?.[0] ?? act.query ?? 'the web' })
       }, 'read the sources', () => searches * 0.01)
       // The links stand behind the facts; the page lists them, the writer does not need them.
       const cited = new Map()
       const bare = notes.replace(/\s*\(?\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)\)?/g, (_, text, link) => {
+        if (!URL.canParse(link)) return ''
         const u = new URL(link)
         u.searchParams.delete('utm_source')
-        if (!cited.has(u.href)) cited.set(u.href, { url: u.href, title: u.hostname.replace(/^www\./, '') + u.pathname.replace(/\/$/, '').split('/').slice(-1).map((x) => x && ` / ${decodeURIComponent(x)}`).join('') })
+        if (!cited.has(u.href)) cited.set(u.href, { url: u.href, title: u.hostname.replace(/^www\./, '') + u.pathname.replace(/\/$/, '').split('/').slice(-1).map((x) => x && ` / ${readable(x)}`).join('') })
         return ''
       })
       return { notes: bare, sources: [...cited.values()], ms: Math.round(performance.now() - s) }
@@ -186,14 +198,16 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
     },
     /** Photos from the open web, for things Wikimedia has none of, such as products. */
     async images(words) {
-      guard()
-      const r = await globalThis.fetch(`${API}/responses`, { method: 'POST', headers: json, body: JSON.stringify({ model: models.find, reasoning: { effort: 'low' }, store: false, max_output_tokens: 600, tools: [{ type: 'web_search', search_context_size: 'low', search_content_types: ['image', 'text'], image_settings: { max_results: 6, caption: true } }], tool_choice: 'required', max_tool_calls: 1, include: ['web_search_call.results'], input: `Find photos of: ${words}. Prefer the maker's own pictures. Then answer only: done.` }) })
-      const j = await r.json()
-      if (!r.ok) throw new Error(`photos ${r.status}: ${j.error?.message ?? 'refused'}`)
-      const u = j.usage
-      charge('search the web', 0.02)
-      pay('find photos', usage(u), models.find)
-      return j.output.filter((o) => o.type === 'web_search_call').flatMap((o) => o.results ?? []).filter((x) => x.image_url).map((x) => ({ title: x.caption ?? words, thumb: x.thumbnail_url ?? x.image_url, page: x.source_website_url, credit: x.source_website_url ? `Photo: ${new URL(x.source_website_url).hostname.replace(/^www\./, '')}` : 'Photo from the web' }))
+      const free = hold(0.05)
+      try {
+        const r = await globalThis.fetch(`${API}/responses`, { method: 'POST', headers: json, body: JSON.stringify({ model: models.find, reasoning: { effort: 'low' }, store: false, max_output_tokens: 600, tools: [{ type: 'web_search', search_context_size: 'low', search_content_types: ['image', 'text'], image_settings: { max_results: 6, caption: true } }], tool_choice: 'required', max_tool_calls: 1, include: ['web_search_call.results'], input: `Find photos of: ${words}. Prefer the maker's own pictures. Then answer only: done.` }) })
+        const j = await r.json()
+        if (!r.ok) throw new Error(`photos ${r.status}: ${j.error?.message ?? 'refused'}`)
+        const u = j.usage
+        charge('search the web', 0.02)
+        pay('find photos', usage(u), models.find)
+        return j.output.filter((o) => o.type === 'web_search_call').flatMap((o) => o.results ?? []).filter((x) => x.image_url).map((x) => ({ title: x.caption ?? words, thumb: x.thumbnail_url ?? x.image_url, page: x.source_website_url, credit: x.source_website_url ? `Photo: ${new URL(x.source_website_url).hostname.replace(/^www\./, '')}` : 'Photo from the web' }))
+      } finally { free() }
     },
     async look({ part, statements, picture, errors, question }) {
       const r = await shaped('look at a part', [...system(REPO, LOOK), user(`Question: ${question}\nPart: ${part}\nIts statements:\n${statements}${errors?.length ? `\n\nThe page reports: ${errors.join('; ')}` : ''}`, [picture, 'high'])],
@@ -215,7 +229,7 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
       const input = [
         'Sophia and one person are together in a room and talk. The room has one stage. It shows either the board, with pictures of design directions to look at, change and choose from, or a page on which Sophia explains a topic. Both stay in the room when the other one is on the stage.',
         `Conversation:\n${conversation}`,
-        `On the stage now: ${designs ? `the board${board.large ? `, picture ${board.large} large` : ', all pictures side by side'}` : page ? `the explanation “${title}”` : 'nothing yet, the room is empty'}`,
+        `On the stage now: ${designs ? `the board${board?.large ? `, picture ${board.large} large` : ', all pictures side by side'}` : page ? `the explanation “${title}”` : 'nothing yet, the room is empty'}`,
         `The board: ${letters.length ? board.pictures.map((p) => `${p.letter} “${p.title}”${p.chosen ? ' (chosen)' : ''}${p.busy ? ` (${p.busy})` : ''}`).join(', ') : 'empty'}${board?.selected?.length ? `\nSelected on it: ${board.selected.join(', ')}` : ''}`,
         page && !designs && `The page:\n${page}`,
         view && !designs && `What they are looking at on that page: ${view}`,
@@ -223,12 +237,12 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
         explained.length && `Explained: ${explained.map((e) => `“${e.title}”`).join(', ')}`,
         names.length && !designs && `Controls: ${names.map((n) => `${n} is ${JSON.stringify(controls[n].now)}, can be ${controls[n].options.map((o) => o.label).join(' | ')}`).join('; ')}`,
         left.length && `Parts not explained yet: ${left.map((p) => `“${p.title}” (${p.about})`).join(', ')}`,
-        offered && `Sophia has just offered to go deeper, next with “${left[0].title}”, and waits for an answer.`,
+        offered && left.length > 0 && `Sophia has just offered to go deeper, next with “${left[0].title}”, and waits for an answer.`,
         `Already asked and done or running: ${handled.join('; ') || 'nothing'}`,
         `Status: ${status || 'nothing is being made'}`,
         `The person's latest words: “${latest}”`,
       ].filter(Boolean).join('\n\n')
-      const can = { draw_designs: 1, change_design: letters.length, choose_design: letters.length, show_designs: letters.length, explain: 1, go_deeper: left.length, no_more: offered, change_page: page && !designs, move_control: names.length && !designs, go_back: explained.length, go_on: page && !offered, walk_through: page, pause: 1, still_coming: status, just_answer: 1, ask_back: 1, nothing: 1 }
+      const can = { draw_designs: 1, change_design: letters.length, choose_design: letters.length, show_designs: letters.length, explain: 1, go_deeper: left.length, no_more: offered && left.length, change_page: page && !designs, move_control: names.length && !designs, go_back: explained.length, go_on: page && !offered, walk_through: page, pause: 1, still_coming: status, just_answer: 1, ask_back: 1, nothing: 1 }
       const questions = [
         choice('action', `What do the person's latest words ask for? “This”, “it” and “that” mean what is on the stage.`, Object.fromEntries(Object.entries(ACTIONS).filter(([k]) => can[k]))),
         choice('depth', 'How deep should an explanation of this go?', { everyday: 'The person is curious or wants the idea; no technical words were used and no detail was asked for.', technical: 'The person asks for detail, architecture, code, a protocol, exact numbers or research, says they are a developer, or the conversation is already technical.' }),
@@ -262,7 +276,7 @@ export function core({ key, charge = () => {}, guard = () => {} }) {
       return {
         ms: Math.round(performance.now() - s), name, sure: p[name],
         depth: a.depth?.choice ?? 'everyday', sources: (a.sources?.probability ?? 0) >= 0.5,
-        picture: letters.find((l) => picture === `picture ${l}`) ?? (designs && picture !== 'all of them' ? board.large : null) ?? null, all: picture === 'all of them',
+        picture: letters.find((l) => picture === `picture ${l}`) ?? (designs && picture !== 'all of them' ? board?.large : null) ?? null, all: picture === 'all of them',
         part: a.part?.choice === 'other' ? null : (Number(a.part?.choice?.split(' ')[1]) - 1 || 0),
         back: explained.length > 1 ? Number(a.back?.choice?.split(' ')[1]) : explained[0]?.number,
         set: control && controls[control]?.options[at] ? { [control]: controls[control].options[at].value } : {},

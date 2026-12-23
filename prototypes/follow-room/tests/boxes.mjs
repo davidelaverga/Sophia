@@ -18,11 +18,17 @@ await p.waitForFunction(() => explained.notes.some((x) => /whole page is written
 await p.waitForTimeout(LIVE ? 9000 : 2500)
 const boxes = await p.evaluate(() => explained.page.boxes)
 for (const x of boxes) {
-  const at = await p.evaluate((x) => { const same = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); const all = [...document.querySelectorAll('.shown svg text')].filter((t) => t.getBoundingClientRect().width && same(x.box).includes(same(t.textContent)) && same(t.textContent)); const t = all.findLast((t) => same(t.textContent) === same(x.box)) ?? all[0]; if (!t) return null; t.scrollIntoView({ block: 'center' }); const r = t.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }, x)
-  if (!at) { console.log(PAGE ?? 'live', 'NOT IN THE DRAWING', x.part, x.box); continue }
-  const n = await p.evaluate(() => explained.notes.length); await p.mouse.click(...at); await p.waitForTimeout(450)
-  const got = await p.evaluate((n) => explained.notes.slice(n).find((y) => /^Pressed/.test(y.what)), n)
-  console.log(got?.prepared && got.part === x.part ? 'ok ' : 'MISS', PAGE ?? 'live', x.part, x.box, got?.prepared ? '' : got?.what)
+  // Two drawings can hold the same words, so every place with them is tried until the one in the right part was pressed.
+  let got = null
+  for (let i = 0; !(got?.prepared && got.part === x.part); i++) {
+    const at = await p.evaluate(([x, i]) => { const same = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); const all = [...document.querySelectorAll('.shown svg text')].filter((t) => t.getBoundingClientRect().width && same(x.box).includes(same(t.textContent)) && same(t.textContent)); const t = [...all.filter((t) => same(t.textContent) === same(x.box)).reverse(), ...all][i]; if (!t) return null; t.scrollIntoView({ block: 'center' }); const r = t.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }, [x, i])
+    if (!at) break
+    const n = await p.evaluate(() => explained.notes.length); await p.mouse.click(...at); await p.waitForTimeout(450)
+    got = await p.evaluate((n) => explained.notes.slice(n).find((y) => /^Pressed/.test(y.what)), n) ?? { what: 'nothing was pressed' }
+  }
+  const good = got?.prepared && got.part === x.part
+  if (!good) process.exitCode = 1
+  console.log(good ? 'ok ' : 'MISS', PAGE ?? 'live', x.part, x.box, good ? '' : got?.what ?? 'not in the drawing')
 }
 if (LIVE) { console.log((await p.evaluate(() => explained.notes.filter((x) => !/^(Pressed|Answer)/.test(x.what)).map((x) => `${(x.t / 1000).toFixed(1)} ${x.what.slice(0, 170)}`))).join('\n')) }
 await b.close()

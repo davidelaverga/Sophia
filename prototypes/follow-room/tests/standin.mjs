@@ -1,31 +1,65 @@
 // Stand-in calls: a fake voice that speaks word by word and recorded pages, so no model is asked. One scenario at a time:
 // node tests/standin.mjs lead | follow | press | same | free | through | ask | reread | done | research
+// and, for what went wrong once: late | older | rejoin | away | undone | whole | broken | half | once | during | areas | gone
+// Every scenario ends with an error code when something is not as it should be.
 // The server has to run on port 4754.
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 const { chromium } = createRequire(new URL('../../../apps/studio/package.json', import.meta.url))('@playwright/test')
 const open = { executablePath: process.env.CHROME, channel: process.env.CHROME ? undefined : 'chrome' }
 const which = process.argv[2]
-const CODE = readFileSync(new URL(`./pages/${process.env.PAGE ?? 'mail'}.txt`, import.meta.url), 'utf8')
+const small = ['late', 'older', 'rejoin', 'away', 'broken', 'half', 'once', 'during', 'gone'].includes(which)
+/** A small page: words, a drawing, words. */
+const page = (title) => `root = Col([intro,figure,end])
+intro = Col([Title("${title}"),Text("What it is.")])
+// SAY {"part":"intro","say":"${title}, first line, said in a few words."}
+// SAY {"part":"intro","say":"${title}, second line, said in a few words.${which === 'rejoin' ? ' And on and on it goes.'.repeat(8) : ''}"}
+figure = Col([Title("The drawing"),drawing])
+drawing = Svg([Rect(0,0,300,100,"#eeeeee")],300,100)
+// SAY {"part":"figure","say":"${title}, third line, about the drawing."}
+end = Col([Title("The end"),Text("What follows.")])
+// SAY {"part":"end","say":"${title}, fourth line, said in a few words."}
+// SAY {"part":"end","say":"${title}, last line, said in a few words."}
+// NEXT {"plan":[],"say":"Is it clear?"}`
+const CODE = small ? page('Rivers') : readFileSync(new URL(`./pages/${process.env.PAGE ?? 'mail'}.txt`, import.meta.url), 'utf8')
 const b = await chromium.launch({ ...open, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
 const p = await b.newPage({ viewport: { width: 1280, height: 860 } })
-p.on('pageerror', (e) => console.log(which, 'PAGE ERROR', String(e).slice(0, 300)))
+p.on('pageerror', (e) => ok('no fault in the page', false, String(e).slice(0, 300)))
 const pic = await p.evaluate(() => ['#cfe3f5', '#f5d9cf'].map((c) => { const n = Object.assign(document.createElement('canvas'), { width: 1200, height: 800 }); const g = n.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 1200, 800); return n.toDataURL('image/jpeg').split(',')[1] }))
+const ok = (name, good, more = '') => { if (!good) process.exitCode = 1; console.log(good ? 'ok  ' : 'FAIL', which, '|', name, more) }
 const asked = []
-const rules = [[/three tabs/, { name: 'change_design', picture: 'A' }], [/rename/, { name: 'change_design', picture: 'A' }], [/three directions/, { name: 'draw_designs', sources: /research/.test(which) }], [/what does this|explain me this/, { name: 'just_answer' }], [/go on/, { name: 'go_on' }], [/e-mail/, { name: 'explain' }]]
+const slow = (ms) => new Promise((f) => setTimeout(f, ms))
+let looks = 0
+const rules = [[/draw one poster/, { name: 'draw_designs' }], [/red boat/, { name: 'change_design', picture: 'A' }], [/night/, { name: 'change_design', picture: 'A' }], [/blue|shorter/, { name: 'change_page' }], [/go back/, { name: 'go_back', back: 1 }], [/once more/, { name: 'walk_through' }], [/lakes|rivers/, { name: 'explain' }], [/three tabs/, { name: 'change_design', picture: 'A' }], [/rename/, { name: 'change_design', picture: 'A' }], [/three directions/, { name: 'draw_designs', sources: /research/.test(which) }], [/what does this|explain me this/, { name: 'just_answer' }], [/go on/, { name: 'go_on' }], [/e-mail/, { name: 'explain' }]]
 const box = (part, x) => ({ part, x0: x, y0: .05, x1: x + .15, y1: .15, change: `${part} reads right` })
 await p.route('**/api/**', async (r) => {
   const u = new URL(r.request().url()).pathname, q = r.request().postDataJSON()
   const json = (o) => r.fulfill({ json: o })
   const nd = (l) => r.fulfill({ body: l.map((x) => JSON.stringify(x)).join('\n') + '\n', contentType: 'application/x-ndjson' })
   if (u !== '/api/look' && u !== '/api/allowed') asked.push([u, q])
-  if (u === '/api/voice') return json({ sdp: 'm=video 9' })
+  if (u === '/api/voice') return json({ sdp: 'm=video 9', call: `call ${asked.length}` })
+  if (u === '/api/allowed' && which === 'gone') return r.abort()
+  if (u === '/api/decide' && which === 'during' && /poster/.test(q.latest)) await slow(1200)
+  if (u === '/api/act' && /poster|boat|night/.test(q.latest)) return json({ ms: 9, actions: /poster/.test(q.latest) ? [{ name: 'draw_pictures', args: { pictures: [{ title: 'Poster', description: 'Poster', like: null }] } }] : /night/.test(q.latest) ? [{ name: 'change_whole_picture', args: { letter: 'A', change: 'make it night' } }] : [{ name: 'change_parts', args: { letter: 'A', changes: [box('boat', .4)] } }] })
+  if (u === '/api/check' && which === 'undone' && /boat/.test(q.asked)) { await slow(1500); return json({ ok: false, seen: 'no boat', problem: 'There is no boat.', ms: 1 }) }
+  // The first look at the drawing takes long, and its repair knows only the page before the change.
+  if (u === '/api/look' && which === 'late' && looks++ === 0) { await slow(2500); return json({ ok: false, seen: '', problem: 'too pale', fix: 'drawing = Svg([Rect(0,0,300,100,"#0000ld")],300,100)', ms: 1 }) }
+  if (u === '/api/write' && small && !q.page) {
+    const [, title = 'Rivers'] = q.question.match(/(Lakes|Rivers)/i) ?? []
+    const all = page(title[0].toUpperCase() + title.slice(1)).split('\n').map((l) => ({ word: l + '\n' }))
+    return nd(which === 'broken' ? [...all.slice(0, 5), { error: 'The spending limit is reached.' }] : [...all, { done: true }])
+  }
+  if (u === '/api/write' && small) {
+    await slow(400)
+    if (which === 'half') return nd([{ word: 'intro = Col([Title("Broken"),Text("Half")])\n' }, { word: '\n' }, { error: 'The network is gone.' }])
+    return nd([/blue/.test(q.question) ? { word: 'drawing = Svg([Rect(0,0,300,100,"#0000ff")],300,100)\n// SAY {"part":"figure","say":"The drawing is blue now."}\n' } : { word: 'intro = Col([Title("Shorter"),Text("It.")])\n// SAY {"part":"intro","say":"It is shorter now."}\n' }, { done: true }])
+  }
   if (u === '/api/decide') return json({ set: {}, depth: 'everyday', sources: false, picture: null, all: false, part: 0, ms: 5, ...(rules.find(([w]) => w.test(q.latest))?.[1] ?? { name: 'nothing' }) })
-  if (u === '/api/read') { await new Promise((f) => setTimeout(f, 1500)); return json({ notes: 'Most use blue. One stands out with print.', sources: [], ms: 1500 }) }
+  if (u === '/api/read') { await slow(1500); return json({ notes: 'Most use blue. One stands out with print.', sources: [], ms: 1500 }) }
   if (u === '/api/act') return json({ ms: 9, actions: /tabs/.test(q.latest) ? [{ name: 'change_parts', args: { letter: 'A', changes: [box('left tab', .1), box('middle tab', .4), box('right tab', .7)] } }] : /rename/.test(q.latest) ? [{ name: 'change_parts', args: { letter: 'A', changes: [box('middle tab', .4)] } }] : [{ name: 'draw_pictures', args: { pictures: ['Lantern', 'Cup', 'Tiles'].map((title) => ({ title, description: title, like: null })) } }] })
   if (u === '/api/parts') return json({ ms: 1, parts: [] })
   if (u === '/api/check') return json({ ok: true, seen: `The tab reads “${/middle/.test(q.asked) ? 'Draft' : 'Plan'}”`, problem: null, ms: 1 })
-  if (u === '/api/drawing') { await new Promise((f) => setTimeout(f, q.part ? 1800 : 300)); return nd([{ done: pic[q.part ? 1 : 0], ms: 700 }]) }
+  if (u === '/api/drawing') { await slow(q.part ? 1800 : 300); return nd([{ done: pic[q.part ? 1 : 0], ms: 700 }]) }
   if (u === '/api/write') return nd([...CODE.split('\n').map((l) => ({ word: l + '\n' })), { done: true }])
   return json({ ok: true, seen: '', problem: null, fix: null, ms: 1 })
 })
@@ -53,10 +87,9 @@ await p.addInitScript(() => {
 await p.goto('http://localhost:4754/')
 await p.click('#talk'); await p.waitForTimeout(600); await p.evaluate(() => explained.on.joined())
 const ev = (f, a) => p.evaluate(f, a)
-const until = (w, ms = 20000) => p.waitForFunction((w) => sent.some((e) => e.content?.includes(w)), w, { timeout: ms }).then(() => true, () => { console.log(which, 'NEVER SENT:', w); return false })
+const until = (w, ms = 20000) => p.waitForFunction((w) => sent.some((e) => e.content?.includes(w)), w, { timeout: ms }).then(() => true, () => { ok(`sent: ${w}`, false); return false })
 const say = async (w) => { await ev((w) => { window.lastHeard = w; hear('input', w); handOver() }, w) }
 const log = async (from = 0) => (await ev((from) => sent.filter((e) => e.t >= from).map((e) => `${(e.t / 1000).toFixed(1)} top ${e.top} ${e.type.split('.')[1]}: ${e.content?.slice(0, 150)}`), from)).join('\n')
-const ok = (name, good, more = '') => console.log(good ? 'ok  ' : 'FAIL', which, '|', name, more)
 const wheel = async (dy) => { await p.mouse.move(700, 400); for (let i = 0; i < Math.abs(dy) / 100; i++) { await p.mouse.wheel(0, Math.sign(dy) * 100); await p.waitForTimeout(16) } }
 const toPart = async (part) => { const d = await ev((part) => { const e = [...document.querySelectorAll('.shown h1,.shown h2,.shown h3,.shown [class*=title],.shown *')].find((x) => x.childElementCount === 0 && x.textContent.trim() === part); return e.getBoundingClientRect().top - document.getElementById('stage').getBoundingClientRect().top - 30 }, part); await wheel(d) }
 const titles = [...CODE.matchAll(/Title\("([^"]*)"/g)].map((m) => m[1])
@@ -121,9 +154,61 @@ const S = {
   },
   async done() {
     await say('show me three directions'); await until('Finished, checked and on the board now'); await p.waitForTimeout(1500)
-    const t = await ev(() => performance.now()); await say('put three tabs on top of A'); await p.waitForTimeout(1500); await say('rename the middle one'); await until('left tab in A, asked for', 9000); console.log(await log(t)); await p.waitForTimeout(5000); console.log('----'); console.log((await log(t)).split('\n').slice(-3).join('\n'))
-    console.log((await ev(() => sent.filter((e) => /Finished/.test(e.content)).map((e) => e.content))).slice(1).join('\n\n'))
+    const t = await ev(() => performance.now()); await say('put three tabs on top of A'); await p.waitForTimeout(1500); await say('rename the middle one'); await until('left tab in A (asked for', 9000); await until('middle tab in A (asked for', 9000)
+    const l = (await ev((t) => sent.filter((e) => e.t > t && e.type === 'session.commentary.append' && /Finished/.test(e.content)).map((e) => e.content), t))
+    ok('the change that came later is not called done with the others', l.length === 2 && !/middle tab in A \(asked/.test(l[0]) && /not there yet: middle tab/.test(l[0]), l.join('\n     '))
   },
-  async research() { await say('research and show me three directions'); await until('Finished, checked and on the board now'); console.log(await log()); console.log(asked.find(([u]) => u === '/api/act')[1].notes) },
+  async research() { await say('research and show me three directions'); await until('Finished, checked and on the board now'); ok('what was read goes along to the drawing', /Most use blue/.test(asked.find(([u]) => u === '/api/act')[1].notes)); console.log(await log()) },
+  // ---- what went wrong once
+  async late() {
+    await say('explain rivers'); await until('Rivers, first line'); await say('make the drawing blue'); await until('The drawing is blue now', 20000); await p.waitForTimeout(3500)
+    const code = await ev(() => explained.page.code); ok('a late repair does not undo the change', code.includes('#0000ff') && !code.includes('#0000ld')); ok('and the drawing was looked at again', looks > 1, looks)
+  },
+  async older() {
+    await say('explain rivers'); await until('Is it clear?', 40000); await say('now explain lakes'); await until('Lakes, second line', 40000); await say('go back to the other one'); await until('is on the stage again'); await p.waitForTimeout(900)
+    await say('make this shorter'); await until('It is shorter now'); const [a, b] = await ev(() => explained.kept.map((e) => e.code)); ok('the one on screen is changed, not the newest', a.includes('Shorter') && b.includes('Lakes') && !b.includes('Shorter'))
+    const d = asked.filter(([u]) => u === '/api/decide').at(-1)[1]; ok('and it is the one that is described', d.page.includes('Rivers') && !d.page.includes('Lakes')); await p.waitForTimeout(3000)
+    await ev(() => document.querySelectorAll('#list button')[1].click()); await p.waitForTimeout(1500); await say('go on'); ok('the half told one goes on where it stopped', await until('Lakes, third line')); ok('without what was said', (await said()).filter((x) => x.c.includes('Lakes, first line')).length === 1)
+  },
+  async rejoin() {
+    await say('explain rivers'); await until('Rivers, second line'); await p.waitForTimeout(200); await p.click('#talk'); await p.waitForFunction(() => document.getElementById('talk').textContent === 'Join the room')
+    await p.click('#talk'); await p.waitForTimeout(500); await ev(() => explained.on.joined()); await p.waitForTimeout(2500); await say('go on'); ok('goes on after coming back', await until('Rivers, third line')); await until('Is it clear?')
+    const l = (await said()).map((x) => x.c); ok('the line that was cut short comes again, the one before it does not', l.filter((x) => x.includes('second line')).length === 2 && l.filter((x) => x.includes('first line')).length === 1)
+    const ended = asked.filter(([u]) => u === '/api/ended'); ok('the server hears which call ended', ended.length === 1 && /^call/.test(ended[0][1].call))
+  },
+  async away() {
+    await say('draw one poster'); await until('Finished, checked'); await p.waitForTimeout(1500); await say('explain rivers'); await until('Rivers, first line'); await ev(() => document.querySelector('#list .boards').click()); await p.waitForTimeout(5000)
+    const n = (await said()).length; await p.waitForTimeout(2000); ok('she waits while they are at the board', (await said()).length === n); await ev(() => document.querySelectorAll('#list button')[1].click()); ok('and goes on when they come back through the list', await until('Rivers, third line'))
+  },
+  async undone() {
+    await say('draw one poster'); await until('Finished, checked'); await p.waitForTimeout(1200); const t = await ev(() => performance.now()); await say('add a red boat'); await p.waitForSelector('.chips [aria-label="Undo boat"]'); await p.click('.chips [aria-label="Undo boat"]'); await p.waitForTimeout(5000)
+    ok('what was undone is not reported', !(await ev((t) => sent.filter((e) => e.t > t && e.type === 'session.commentary.append').map((e) => e.content), t)).some((x) => /boat/.test(x))); ok('and not made again', asked.filter(([u, q]) => u === '/api/drawing' && q.part).length === 1 && (await ev(() => explained.board.pictures.get('A').layers.length)) === 0)
+  },
+  async whole() {
+    await say('draw one poster'); await until('Finished, checked'); await p.waitForTimeout(1200); await say('make it night'); await until('the change to all of A (asked'); await p.waitForTimeout(1200); await say('add a red boat'); await until('boat in A (asked')
+    const b = await ev(() => explained.board.pictures.get('A')); ok('both can be undone', b.layers.length === 1 && b.earlier.length === 1 && (await p.locator('.chips [aria-label^="Undo"]').count()) === 2)
+    await p.waitForTimeout(1200); await say('make it night again'); await until('Changing all of A'); ok('the change to all of it is known', /the whole picture: make it night/.test(JSON.stringify(asked.filter(([u]) => u === '/api/act').at(-1)[1].board)))
+    await p.waitForTimeout(2500); await p.locator('.chips [aria-label="Undo the change to the whole picture"]').click(); await p.locator('.chips [aria-label="Undo the change to the whole picture"]').click(); ok('what goes with it is named', await until('The person undid the change to the whole picture, boat'))
+  },
+  async broken() {
+    await say('explain rivers'); await until('could not be written'); await p.waitForTimeout(6000); ok('she does not say that it is there', !(await ev(() => sent.map((e) => e.content))).some((x) => /That is on the page now|Is it clear/.test(x)))
+  },
+  async half() {
+    await say('explain rivers'); await until('Rivers, second line'); await say('make this shorter'); await until('the page is as it was'); ok('the page is as it was', await ev(() => explained.page.code.includes('Rivers') && !explained.page.code.includes('Broken'))); ok('and the rest is still said', (await until('Rivers, third line')) && (await until('Rivers, last line')))
+  },
+  async once() {
+    await say('explain rivers'); await until('Is it clear?', 40000); await p.waitForTimeout(1500); await say('make this shorter'); await until('It is shorter now'); await p.waitForTimeout(3500); const t = await ev(() => performance.now()); await say('walk me through it once more'); await p.waitForFunction((t) => sent.some((e) => e.t > t && /last line/.test(e.content)), t, { timeout: 30000 })
+    const l = (await said()).filter((x) => x.t > t).map((x) => x.c); ok('all of it, in the order of the page', ['first line', 'second line', 'shorter now', 'third line', 'fourth line', 'last line'].every((w, i) => l[i]?.includes(w)), l.join(' | '))
+  },
+  async during() {
+    await ev(() => { window.lastHeard = 'draw one poster'; hear('input', 'draw one poster'); handOver() }); await p.waitForTimeout(1500); await ev(() => hear('input', ' with a red boat')); await until('Finished, checked'); await ev(() => handOver()); await until('boat in A (asked')
+    ok('words said while a request is worked out are the next request', asked.filter(([u]) => u === '/api/decide').at(-1)[1].latest === 'with a red boat', asked.filter(([u]) => u === '/api/decide').at(-1)[1].latest)
+  },
+  async areas() {
+    await say('draw one poster'); await until('Finished, checked'); const r = await p.locator('.big').boundingBox(); const names = []
+    for (const x of [.1, .6]) { await p.mouse.move(r.x + r.width * x, r.y + 40); await p.mouse.down(); await p.mouse.move(r.x + r.width * (x + .2), r.y + 140, { steps: 4 }); await p.mouse.up(); names.push(await ev(() => explained.board.selected[0]?.name)) }
+    ok('two marked areas are two places', names[0] && names[1] && names[0] !== names[1], names.join(', '))
+  },
+  async gone() { ok('without the server the call ends by itself', await p.waitForFunction(() => document.getElementById('talk').textContent === 'Join the room', null, { timeout: 16000 }).then(() => true, () => false)) },
 }
 await S[which](); await b.close()

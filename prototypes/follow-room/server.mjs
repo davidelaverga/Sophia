@@ -1,6 +1,7 @@
 // A local test page: one room where Sophia draws design directions and explains topics, by voice. Runs on your own computer only.
 //   OPENAI_API_KEY=... node server.mjs        then open http://localhost:4754
 // Stops spending at LIMIT dollars (2 by default) each time it is started. The key stays in this process.
+import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -17,20 +18,30 @@ if (!key) {
 }
 const PORT = Number(process.env.PORT ?? 4754)
 const LIMIT = Number(process.env.LIMIT ?? 2)
+if (!(LIMIT > 0 && LIMIT < Infinity)) {
+  console.error(`LIMIT has to be an amount in dollars, such as 1.50. It is “${process.env.LIMIT}”.`)
+  process.exit(1)
+}
 const VOICE_PER_MINUTE = 0.07 // with video
 let spent = 0
-let callFrom = null
-const voice = () => (callFrom ? ((Date.now() - callFrom) / 60000) * VOICE_PER_MINUTE : 0)
+let held = 0 // kept back for work that is running and has not said yet what it costs
+const calls = new Map() // the calls that are on, and since when
+const minutes = (from) => ((Date.now() - from) / 60000) * VOICE_PER_MINUTE
+const voice = () => [...calls.values()].reduce((all, from) => all + minutes(from), 0)
 const total = () => spent + voice()
 const charge = (what, usd) => {
   spent += usd
   console.log(`${what}: $${usd.toFixed(4)}, total about $${total().toFixed(3)}`)
 }
-const guard = () => {
-  if (total() >= LIMIT) throw new Error('The spending limit is reached. Start again with a higher LIMIT to go on.')
+/** Keeps a likely amount back, so that several things at once cannot go over the limit together. Returns what gives it free. */
+const hold = (usd) => {
+  if (total() + held + usd >= LIMIT) throw new Error('The spending limit is reached. Start again with a higher LIMIT to go on.')
+  held += usd
+  let on = true
+  return () => { if (on) held -= usd; on = false }
 }
-const c = core({ key, charge, guard })
-const d = designs({ key, charge, guard })
+const c = core({ key, charge, hold })
+const d = designs({ key, charge, hold })
 const picture = photos({ core: c, dir: join(here, 'pictures'), ...(globalThis.findPhotos && { find: globalThis.findPhotos }) })
 
 async function body(req) {
@@ -91,16 +102,17 @@ async function answer(path, b, res) {
   if (path === '/api/picture') return json(await picture({ query: String(b.query), line: String(b.line), question: String(b.question) }))
   if (path === '/api/voice') {
     const r = await c.voice(b.sdp)
-    callFrom = Date.now()
-    return json({ sdp: r.transport.sdp })
+    const call = randomUUID()
+    calls.set(call, Date.now())
+    return json({ sdp: r.transport.sdp, call })
   }
   if (path === '/api/ended') {
-    const v = voice()
-    callFrom = null
-    if (v) charge('voice', v)
+    const from = calls.get(b.call)
+    calls.delete(b.call)
+    if (from) charge('voice', minutes(from))
     return json({})
   }
-  if (path === '/api/allowed') return json({ ok: total() < LIMIT })
+  if (path === '/api/allowed') return json({ ok: total() + held < LIMIT })
   if (path === '/api/notes') {
     const name = `sessions/${new Date().toISOString().replace(/[:.]/g, '-')}`
     mkdirSync(join(here, name), { recursive: true })
@@ -114,9 +126,10 @@ async function answer(path, b, res) {
 }
 
 createServer(async (req, res) => {
-  const path = new URL(req.url, 'http://x').pathname
   // Only this page may spend: a request from any other site open in the browser is refused.
   if (!own.includes(req.headers.host)) return res.writeHead(403).end()
+  if (!URL.canParse(req.url, 'http://x')) return res.writeHead(400).end()
+  const path = new URL(req.url, 'http://x').pathname
   if (req.method === 'GET') {
     const p = path.match(/^\/pictures\/([0-9a-f]{16}\.jpg)$/)
     const file = p ? join(here, 'pictures', p[1]) : files[path] && join(here, files[path][0])

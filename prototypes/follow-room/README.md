@@ -20,7 +20,7 @@ Then, in this folder:
 3. Run `node server.mjs`.
 4. Open http://localhost:4754 in Chrome and press **Join the room**.
 
-Spending stops at $2.00 each time it is started. For another limit, run `LIMIT=1 node server.mjs`. The running total shows in the terminal.
+Spending stops at $2.00 each time it is started, so a restart begins at zero again. For another limit, run `LIMIT=1.50 node server.mjs`. The running total shows in the terminal. A likely amount is kept back for everything that is running, $0.40 for a page, so near the limit a new page may be refused a little early.
 
 ## Things to try
 
@@ -48,7 +48,8 @@ You can type instead of talking.
 - One stage, two things that can stand on it: the board with the pictures, and the explanations. The list on the left goes to either.
 - Before anything happens, a small model reads your words together with what is on the stage and picks what you want: draw, change, choose, show, explain, go deeper, go back, go on, or ask back when it is still open what you want to have. It takes about a quarter of a second.
 - Changes to a picture go on while Sophia explains. She does not interrupt herself for them; she tells you the news before her next question.
-- When you leave an explanation in the middle, it waits. When you come back, Sophia says where you were and asks whether to go on.
+- When you leave an explanation in the middle, it waits, also when a call ends. When you come back, Sophia says where you were and asks whether to go on.
+- What you say about a page is about the one you went to, not about the newest one.
 - Pictures are always landscape. Each result is looked at before Sophia says it is done, and a change is tried once more if it is not right.
 - Click a part of a picture, or drag a box around it, and say what should change. Changes can be undone one by one.
 
@@ -88,12 +89,16 @@ When a call ends, the words, the times and the page are saved in `sessions/` in 
 With the server running (`LIMIT=0.01 OPENAI_API_KEY=none node server.mjs`) and the repository installed (`pnpm install`, for Playwright):
 
 - `node tests/standin.mjs follow` plays a whole call with a fake voice and a recorded page, without a model. The other scenarios are listed in the file. Set `CHROME` if Chrome is not where Playwright looks for it.
+- `node tests/standin.mjs late` and the other scenarios in the second list play what went wrong once.
+- `node --test tests/offline.mjs` tests the server, the choice of actions and the photos. It needs no running server.
 - `PAGE=mail node tests/boxes.mjs` presses every named thing in the drawings.
 - `node tests/wordings.mjs` asks the real decision model and needs a key.
 
 ## Tested so far
 
 With the stand-in voice: following to another section, coming back to what was skipped, waiting while something is read again, quick presses, boxes, marked words, two changes to the same place, and reading before drawing.
+
+An independent review of the code on the same day found about 25 faults, among them changes that went to the wrong page or were overwritten, an explanation that did not go on after a visit to the board, and a spending limit that several pictures at once could pass. They are repaired and tested with the stand-in voice, not in a real call.
 
 In a real call of four minutes on 23 December 2026: the open welcome, reading sources first, following the section the person was on, and one press. She ended the sentence she was in, stayed on the right section, and the page never moved against the person. Two repetitions came up and are repaired since: a step was explained twice when it was pressed just as she began it, and a section she had explained in an answer of her own was started again. The repairs are only tested with the stand-in voice.
 
@@ -103,4 +108,4 @@ Known and open:
 - She still sometimes hands over a line as if it were a request. It is ignored, but it costs a moment.
 - Checking and repairing a technical diagram can take 40 seconds, and the person sees it change meanwhile.
 - What is written after a call has ended is not saved.
-- Photos from the open web are untested.
+- Photos from the open web are untested. The server only follows public `https` addresses, but does not check what a name resolves to.

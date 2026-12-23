@@ -1,5 +1,5 @@
 // The board on the stage: pictures to look at, point at, change and choose from. Says what happened through `io`; knows nothing about topics.
-import { H, W, board, canvas, changePart, changeWhole, changed, check, describe, draw, onChange, small, takeBack, under } from './board.js'
+import { H, W, WHOLE, board, canvas, changePart, changeWhole, changed, check, describe, draw, onChange, small, takeBack, under } from './board.js'
 
 /** Filled in by the page: settled() once no request is being worked out, note(text), tell(text, id), report(text, id) for results that may be spoken, talking(), post(path, body), choose(letter). */
 export const io = {}
@@ -54,7 +54,8 @@ function changes(p) {
   const row = el('div', { className: 'chips' })
   if (p.base) row.append(el('button', { className: 'choose', ariaPressed: String(board.chosen === p.letter), onclick: () => io.choose(p.letter) }, board.chosen === p.letter ? 'Chosen' : 'Choose this one'))
   for (const l of p.layers) row.append(el('button', { title: l.change, ariaLabel: `Undo ${l.part}`, onclick: () => undo(p, [l.part]) }, `${l.part}`, el('i', {}, 'Undo')))
-  if (p.layers.length) {
+  if (p.earlier.length) row.append(el('button', { title: p.whole, ariaLabel: `Undo the change to ${WHOLE}`, onclick: () => undo(p, [WHOLE]) }, WHOLE, el('i', {}, 'Undo')))
+  if (p.layers.length || p.earlier.length) {
     const b = el('button', { className: 'hold' }, 'Hold to see the original')
     b.onpointerdown = () => big.classList.add('before')
     b.onpointerup = b.onpointerleave = () => big.classList.remove('before')
@@ -86,6 +87,7 @@ function undo(p, names) {
 
 // ---- pointing: resting on a part, tapping it, or dragging a box around anything
 let down = null
+let areas = 0 // each gets a name of its own, so that a change to one does not stop the change to another
 let rest = { name: null, since: 0 }
 const at = (e) => {
   const r = big.getBoundingClientRect()
@@ -103,7 +105,7 @@ big.onpointerup = (e) => {
   const p = board.pictures.get(board.large)
   const box = span(down ?? at(e), at(e))
   const dragged = box.x1 - box.x0 > 0.02 && box.y1 - box.y0 > 0.02
-  const q = dragged ? { name: `the area marked on ${p.letter}`, ...box } : under(p, at(e))
+  const q = dragged ? { name: `marked area ${++areas} on ${p.letter}`, ...box } : under(p, at(e))
   down = null
   drag.hidden = true
   if (!q) board.selected = []
@@ -138,6 +140,7 @@ async function looked({ go, picture, wish, part, again }) {
     const p = picture()
     if (!p || !board.pictures.has(p.letter)) return { stopped: true }
     const r = await check(p, wish, part, io.note).catch((e) => { io.note(`Could not look at the result: ${e.message}`); return null })
+    if (x?.there?.() === false) return { stopped: true } // undone while it was looked at
     if (!r) return { unsure: true }
     if (r.ok) return { seen: r.seen }
     if (left <= 0) return { problem: r.problem ?? r.seen }

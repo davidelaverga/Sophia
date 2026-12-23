@@ -15,7 +15,7 @@ type Picture = { src?: string; made?: boolean; credit?: string; page?: string; n
 type Slot = { asked: Promise<Picture>; got?: Picture }
 export const slots = new Map<string, Slot>()
 /** Which explanation a slot belongs to: several stay on screen. */
-export type Place = { question: string; code: string }
+export type Place = { question: string; code: string; writing?: boolean }
 const Where = createContext<Place>({ question: '', code: '' })
 export const about = { note: (_: string, _more?: { ms?: number }) => {} }
 
@@ -24,9 +24,10 @@ function slotFor(query: string, at: Place): Slot | null {
   const key = `${at.question}\n${query}`
   const line = lineWith(at.code, query)
   if (!slots.has(key)) {
-    if (!line) return null
+    // In a list the words come from its data, so no line has them. Once the page is written it is certain that none will come.
+    if (!line && at.writing) return null
     const slot: Slot = {
-      asked: post<Picture>('/api/picture', { query, line, question: at.question }).catch((e) => ({ none: true, ms: 0, notes: [{ what: `${query}: ${e.message}` }] })).then((p) => {
+      asked: post<Picture>('/api/picture', { query, line: line || `A list with a picture of “${query}”`, question: at.question }).catch((e) => ({ none: true, ms: 0, notes: [{ what: `${query}: ${e.message}` }] })).then((p) => {
         slot.got = p
         for (const n of p.notes ?? []) about.note(n.what, n.ms ? { ms: n.ms } : {})
         about.note(p.none ? `No fitting picture for “${query}”, its place is left out` : `Picture for “${query}” is ${p.made ? 'drawn' : 'found'}`, { ms: p.ms })
@@ -72,7 +73,7 @@ export const library = blocks.extend({ components: { add: [SearchImage] }, actio
 export type State = Record<string, unknown>
 export function Page(p: { question: string; code: string; writing: boolean; start?: State; onState?: (s: State) => void; ask?: (text: string) => void }) {
   return (
-    <Where.Provider value={{ question: p.question, code: p.code }}><ThemeProvider mode="light">
+    <Where.Provider value={{ question: p.question, code: p.code, writing: p.writing }}><ThemeProvider mode="light">
       <Renderer response={p.code} library={library} isStreaming={p.writing} initialState={p.start as Record<string, any>} onStateUpdate={p.onState}
         onAction={(e) => { if (!runLibraryAction(e) && e.humanFriendlyMessage) p.ask?.(e.humanFriendlyMessage) }} />
     </ThemeProvider></Where.Provider>

@@ -4,7 +4,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const AGENT = 'explain-test/1.0 (small local test page)'
-const SKIP = /\.svg|\.tiff?|\.pdf|icon|logo|map|flag|seal|coat_of_arms|signature|diagram/i
+// Whole words only: a harbor seal, a maple and a silicon wafer are photos like any other.
+const SKIP = /\.(svg|tiff?|pdf)\b|(?<![a-z])((icon|logo|map|flag|signature|diagram)s?|seal of|coat of arms)(?![a-z])/i
+export const skipped = (title) => SKIP.test(title.replaceAll('_', ' '))
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const plain = (html) => String(html ?? '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 80)
 
@@ -31,7 +33,7 @@ async function query(host, params) {
 const INFO = { prop: 'imageinfo', iiprop: 'url|mime|extmetadata', iiextmetadatafilter: 'Artist|LicenseShortName|ImageDescription', iiurlwidth: '500' }
 const asFound = (p) => {
   const i = p.imageinfo?.[0]
-  if (!i?.mime?.startsWith('image/') || SKIP.test(p.title)) return []
+  if (!i?.mime?.startsWith('image/') || skipped(p.title)) return []
   const m = i.extmetadata ?? {}
   return [{ title: `${p.title.replace(/^File:/, '')}. ${plain(m.ImageDescription?.value)}`, thumb: i.thumburl ?? i.url, page: i.descriptionurl, credit: [plain(m.Artist?.value), plain(m.LicenseShortName?.value)].filter(Boolean).join(', ') }]
 }
@@ -39,7 +41,7 @@ const asFound = (p) => {
 async function search(words) {
   const [articles, commons] = await Promise.all([
     query('en.wikipedia.org', { generator: 'search', gsrsearch: words, gsrlimit: '4', prop: 'pageimages', piprop: 'name' }).then((pages) => {
-      const names = pages.flatMap((p) => (p.pageimage && !SKIP.test(p.pageimage) ? [`File:${p.pageimage}`] : []))
+      const names = pages.flatMap((p) => (p.pageimage && !skipped(p.pageimage) ? [`File:${p.pageimage}`] : []))
       return names.length ? query('commons.wikimedia.org', { titles: names.join('|'), ...INFO }) : []
     }).catch((e) => e),
     query('commons.wikimedia.org', { generator: 'search', gsrsearch: `${words} filetype:bitmap`, gsrnamespace: '6', gsrlimit: '8', ...INFO }).catch((e) => e),
@@ -50,8 +52,11 @@ async function search(words) {
 }
 async function withPictures(found) {
   const got = await Promise.all(found.map(async (f) => {
-    const r = await gently(f.thumb).catch(() => null)
-    return r ? { ...f, bytes: Buffer.from(await r.arrayBuffer()), type: r.headers.get('content-type') ?? 'image/jpeg' } : null
+    // One that does not arrive is left out; the others are still worth a look.
+    try {
+      const r = await gently(f.thumb)
+      return r ? { ...f, bytes: Buffer.from(await r.arrayBuffer()), type: r.headers.get('content-type') ?? 'image/jpeg' } : null
+    } catch { return null }
   }))
   return got.filter(Boolean).map((f) => ({ ...f, data: `data:${f.type};base64,${f.bytes.toString('base64')}` }))
 }
@@ -64,7 +69,7 @@ async function fromWeb(found) {
       if (u.protocol !== 'https:' || u.port || !/\.[a-z]{2,}$/i.test(u.hostname) || /\.(local|internal|lan|home|localhost)$/i.test(u.hostname)) return null
       const r = await globalThis.fetch(u, { headers: { 'user-agent': AGENT }, redirect: 'error', signal: AbortSignal.timeout(8000) })
       const type = r.headers.get('content-type')?.split(';')[0] ?? ''
-      if (!r.ok || !/^image\/(jpeg|png|webp)$/.test(type)) return null
+      if (!r.ok || !/^image\/(jpeg|png|webp)$/.test(type) || Number(r.headers.get('content-length')) > 6e6) return null
       const bytes = Buffer.from(await r.arrayBuffer())
       return bytes.length > 2000 && bytes.length < 6e6 ? { ...f, bytes, type } : null
     } catch { return null }

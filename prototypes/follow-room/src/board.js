@@ -4,6 +4,7 @@ import { patch, reach } from './join.js'
 export const W = 1536
 export const H = 1024
 const PAD = 28
+export const WHOLE = 'the whole picture' // the name of a change to all of it
 
 export const board = {
   pictures: new Map(), // letter -> picture
@@ -162,7 +163,9 @@ export async function changePart(p, { change, ...asked }, note, instead = null) 
     const bytes = patch(was, is, rect)
     const c = canvas(x1 - x0, y1 - y0)
     c.getContext('2d').putImageData(new ImageData(bytes, x1 - x0, y1 - y0), 0, 0)
-    p.layers = [...p.layers.filter((l) => l !== instead), { part: part.part, change, rect, patch: c }]
+    const layer = { part: part.part, change, rect, patch: c }
+    p.layers = [...p.layers.filter((l) => l !== instead), layer]
+    job.there = () => [p, ...p.earlier].some((x) => x.layers.includes(layer))
     // The next change to this part starts from the room it takes now, not from the room it had before.
     const box = { x0: Math.min(part.x0, (x0 + PAD) / W), y0: Math.min(part.y0, (y0 + PAD) / H), x1: Math.max(part.x1, (x1 - PAD) / W), y1: Math.max(part.y1, (y1 - PAD) / H) }
     p.parts = [...p.parts.filter((q) => q.name !== part.part), { name: part.part, ...box }]
@@ -172,7 +175,7 @@ export async function changePart(p, { change, ...asked }, note, instead = null) 
 
 /** Redraws the whole picture in place, after the changes that are still running. */
 export function changeWhole(p, change, note) {
-  const job = { part: 'the whole picture', change, x0: 0, y0: 0, x1: 1, y1: 1, rect: [0, 0, W, H], look: null, stopped: false, waiting: p.jobs.length > 0 }
+  const job = { part: WHOLE, change, x0: 0, y0: 0, x1: 1, y1: 1, rect: [0, 0, W, H], look: null, stopped: false, waiting: p.jobs.length > 0 }
   return work(p, job, [...p.jobs], async () => {
     const x = await make({ from: jpeg(p.now), whole: true, words: change }, (look, ms) => {
       if (job.stopped) return
@@ -181,13 +184,15 @@ export function changeWhole(p, change, note) {
       changed()
     })
     if (job.stopped) return
-    p.earlier.push({ base: p.base, layers: p.layers, parts: p.parts })
-    Object.assign(p, { base: x.picture, layers: [] })
+    p.earlier.push({ base: p.base, layers: p.layers, parts: p.parts, change: p.whole })
+    Object.assign(p, { base: x.picture, layers: [], whole: change })
+    job.there = () => [p, ...p.earlier].some((y) => y.base === x.picture)
     note(`Changed all of ${p.letter}`, { ms: x.ms, change })
     findParts(p, note)
   })
 }
 
+/** Runs a change. Returns false if it was stopped, or else `there()`, which says whether it is still in the picture. */
 async function work(p, job, ahead, go) {
   p.jobs.push(job)
   changed()
@@ -202,26 +207,32 @@ async function work(p, job, ahead, go) {
     p.jobs = p.jobs.filter((j) => j !== job)
     compose(p)
   }
-  return !job.stopped
+  return job.stopped ? false : { there: job.there }
 }
 
 /** Undoes finished changes and stops running ones. No names: the latest. Returns the names it took back. */
 export function takeBack(p, names) {
   const latest = p.jobs.at(-1) ?? p.layers.at(-1)
-  const wanted = names.length ? names : latest ? [latest.part] : ['the whole picture']
+  const wanted = names.length ? names : latest ? [latest.part] : [WHOLE]
   const done = []
   for (const name of wanted) {
     const job = p.jobs.find((j) => j.part === name)
     const layer = p.layers.findLast((l) => l.part === name)
     if (job) job.stopped = true
     else if (layer) p.layers = p.layers.filter((l) => l !== layer)
-    else if (name === 'the whole picture' && p.earlier.length) Object.assign(p, p.earlier.pop())
-    else continue
+    else if (name === WHOLE && p.earlier.length) {
+      // What was changed in a part after that was drawn on the new picture, so it goes too, and is named.
+      done.push(name, ...p.layers.map((l) => l.part))
+      for (const j of p.jobs) { j.stopped = true; done.push(j.part) }
+      const { base, layers, parts, change } = p.earlier.pop()
+      Object.assign(p, { base, layers, parts, whole: change })
+      continue
+    } else continue
     done.push(name)
   }
   p.jobs = p.jobs.filter((j) => !j.stopped)
   if (p.base) compose(p)
-  return done
+  return [...new Set(done)]
 }
 
 /** What the deciding step gets to know, in words. */
@@ -234,7 +245,7 @@ export function describe(handled) {
       letter: p.letter, title: p.title, status: p.status,
       parts: p.parts.map((q) => ({ name: q.name, box: [q.x0, q.y0, q.x1, q.y1].map((v) => +v.toFixed(3)) })),
       beingChanged: p.jobs.map((j) => `${j.part}: ${j.change}`),
-      changesMade: p.layers.map((l) => `${l.part}: ${l.change}`),
+      changesMade: [...p.earlier.slice(1).map((e) => e.change), ...(p.earlier.length ? [p.whole] : [])].map((c) => `${WHOLE}: ${c}`).concat(p.layers.map((l) => `${l.part}: ${l.change}`)),
     })),
     selected: board.selected.map((q) => ({ name: q.name, box: [q.x0, q.y0, q.x1, q.y1].map((v) => +v.toFixed(3)) })),
     pointedAt: board.trail.filter((t) => now - t.at < 12000).map((t) => t.name),
