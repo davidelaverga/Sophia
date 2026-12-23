@@ -1,6 +1,7 @@
 // A local test page: one room where Sophia draws design directions and explains topics, by voice. Runs on your own computer only.
 //   OPENAI_API_KEY=... node server.mjs        then open http://localhost:4754
 // Stops spending at LIMIT dollars (2 by default) each time it is started. The key stays in this process.
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -23,23 +24,33 @@ if (!(LIMIT > 0 && LIMIT < Infinity)) {
   process.exit(1)
 }
 const VOICE_PER_MINUTE = 0.07 // with video
+const SILENT = Number(process.env.SILENT ?? 60) * 1000 // so long without a sign, and the page of a call is gone; it gives one every five seconds
 let spent = 0
 let held = 0 // kept back for work that is running and has not said yet what it costs
-const calls = new Map() // the calls that are on, and since when
-const minutes = (from) => ((Date.now() - from) / 60000) * VOICE_PER_MINUTE
-const voice = () => [...calls.values()].reduce((all, from) => all + minutes(from), 0)
+const calls = new Map() // the calls that are on: since when, and when their page was last heard
+const minutes = (c, to = Date.now()) => ((to - c.from) / 60000) * VOICE_PER_MINUTE
+const voice = () => [...calls.values()].reduce((all, c) => all + minutes(c), 0)
 const total = () => spent + voice()
 const charge = (what, usd) => {
   spent += usd
   console.log(`${what}: $${usd.toFixed(4)}, total about $${total().toFixed(3)}`)
 }
 /** Keeps a likely amount back, so that several things at once cannot go over the limit together. Returns what gives it free. */
+const asking = new AsyncLocalStorage() // the answer that a request waits for
 const hold = (usd) => {
-  if (total() + held + usd >= LIMIT) throw new Error('The spending limit is reached. Start again with a higher LIMIT to go on.')
+  if (asking.getStore()?.destroyed) throw new Error('The page was closed, so nothing more is made for it.')
+  if (total() + (usd && held + usd) >= LIMIT) throw new Error('The spending limit is reached. Start again with a higher LIMIT to go on.')
   held += usd
   let on = true
   return () => { if (on) held -= usd; on = false }
 }
+/** A page that was closed or crashed does not say that its call is over. */
+setInterval(() => {
+  for (const [id, call] of calls) if (Date.now() - call.heard > SILENT) {
+    calls.delete(id)
+    charge('voice, the page is gone', minutes(call, call.heard))
+  }
+}, 1000).unref()
 const c = core({ key, charge, hold })
 const d = designs({ key, charge, hold })
 const picture = photos({ core: c, dir: join(here, 'pictures'), ...(globalThis.findPhotos && { find: globalThis.findPhotos }) })
@@ -103,16 +114,21 @@ async function answer(path, b, res) {
   if (path === '/api/voice') {
     const r = await c.voice(b.sdp)
     const call = randomUUID()
-    calls.set(call, Date.now())
+    if (!res.destroyed) calls.set(call, { from: Date.now(), heard: Date.now() })
     return json({ sdp: r.transport.sdp, call })
   }
   if (path === '/api/ended') {
-    const from = calls.get(b.call)
+    const on = calls.get(b.call)
     calls.delete(b.call)
-    if (from) charge('voice', minutes(from))
+    if (on) charge('voice', minutes(on))
     return json({})
   }
-  if (path === '/api/allowed') return json({ ok: total() + held < LIMIT })
+  if (path === '/api/allowed') {
+    // A call this server does not know began before it was started again, so nobody would count it.
+    const call = calls.get(b.call)
+    if (call) call.heard = Date.now()
+    return json({ ok: Boolean(call) && total() < LIMIT, known: Boolean(call) })
+  }
   if (path === '/api/notes') {
     const name = `sessions/${new Date().toISOString().replace(/[:.]/g, '-')}`
     mkdirSync(join(here, name), { recursive: true })
@@ -134,11 +150,12 @@ createServer(async (req, res) => {
     const p = path.match(/^\/pictures\/([0-9a-f]{16}\.jpg)$/)
     const file = p ? join(here, 'pictures', p[1]) : files[path] && join(here, files[path][0])
     if (!file || !existsSync(file)) return res.writeHead(404).end()
-    return res.writeHead(200, { 'content-type': p ? 'image/jpeg' : `${files[path][1]}; charset=utf-8`, 'cache-control': 'no-store' }).end(readFileSync(file))
+    return res.writeHead(200, { 'content-type': p ? 'image/jpeg' : `${files[path][1]}; charset=utf-8`, 'cache-control': 'no-store', 'content-security-policy': "frame-ancestors 'none'" }).end(readFileSync(file))
   }
   if (req.method !== 'POST' || !own.includes((req.headers.origin ?? '').replace('http://', ''))) return res.writeHead(403).end()
   try {
-    await answer(path, await body(req), res)
+    const b = await body(req)
+    await asking.run(res, () => answer(path, b, res))
   } catch (e) {
     if (res.headersSent) res.end()
     else res.writeHead(500, { 'content-type': 'application/json' }).end(JSON.stringify({ error: e.message }))

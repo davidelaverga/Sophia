@@ -85,7 +85,13 @@ export function photos({ core, dir, find = async (words) => withPictures(await s
   async function get(o) {
     const id = name(o)
     const kept = join(dir, `${id}.json`)
-    if (existsSync(kept)) return { ...JSON.parse(readFileSync(kept, 'utf8')), kept: true }
+    if (!usedIn.has(o.question)) usedIn.set(o.question, new Set())
+    const used = usedIn.get(o.question)
+    if (existsSync(kept)) {
+      const was = JSON.parse(readFileSync(kept, 'utf8'))
+      if (was.page) used.add(was.page)
+      return { ...was, kept: true }
+    }
     const s = performance.now()
     const save = (bytes, about) => {
       writeFileSync(join(dir, `${id}.jpg`), bytes)
@@ -95,19 +101,23 @@ export function photos({ core, dir, find = async (words) => withPictures(await s
     }
     const notes = []
     const note = (what, ms) => { notes.push({ what, ms }); console.log(what) }
-    if (!usedIn.has(o.question)) usedIn.set(o.question, new Set())
-    const used = usedIn.get(o.question)
     let words = o.query
     let last = null
     let busy = false
     for (const round of [1, 2]) {
       // The second search goes to the open web: products and new things are rarely on Wikimedia.
       const found = await (round === 1 ? find : web)(words).catch((e) => { note(`${o.query}: ${e.message}`); busy = true; return [] })
-      const fresh = found.filter((f) => !used.has(f.page))
-      last = await core.choose({ ...o, found: fresh })
-      const f = last.choice ? fresh[last.choice - 1] : null
-      note(`${o.query}: ${f ? `chose ${f.title.slice(0, 60)}` : 'none fits'} of ${fresh.length}. ${last.seen}`, last.ms)
-      if (f && !used.has(f.page)) { used.add(f.page); return save(f.bytes, { made: false, credit: f.credit, page: f.page }) }
+      for (;;) {
+        const fresh = found.filter((f) => !used.has(f.page))
+        last = await core.choose({ ...o, found: fresh })
+        const f = last.choice ? fresh[last.choice - 1] : null
+        note(`${o.query}: ${f ? `chose ${f.title.slice(0, 60)}` : 'none fits'} of ${fresh.length}. ${last.seen}`, last.ms)
+        if (!f) break
+        // Another place on the page may have taken it meanwhile; then one of the others is chosen.
+        if (used.has(f.page)) continue
+        used.add(f.page)
+        return save(f.bytes, { made: false, credit: f.credit, page: f.page })
+      }
       // A scene is drawn right away; only for a real thing is a second search worth the wait.
       if (last.kind === 'scene' ) break
       words = last.again || words

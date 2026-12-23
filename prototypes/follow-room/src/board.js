@@ -90,15 +90,33 @@ async function findParts(p, note) {
   }
 }
 
+const given = new Set()
+/** The picture is still on the board, and not another one with its letter. */
+export const on = (p) => board.pictures.get(p.letter) === p
+/** Takes a picture off the board. What is being made for it is given up. */
+export function remove(p) {
+  board.pictures.delete(p.letter)
+  for (const j of p.jobs) j.stopped = true
+  p.jobs = []
+}
+
 /** Draws one new picture, or a variation of one on the board. */
 export async function draw({ title, description, like }, note) {
-  const letter = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((l) => !board.pictures.has(l))
+  // A letter that was taken off is only given again when no other is left: they may still talk about the old one.
+  const free = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter((l) => !board.pictures.has(l))
+  const letter = free.find((l) => !given.has(l)) ?? free[0]
   if (!letter) throw new Error('The board is full.')
+  given.add(letter)
   const p = { letter, title, status: 'being drawn', base: null, now: canvas(), layers: [], jobs: [], parts: [], earlier: [] }
   const source = board.pictures.get(like)
   board.pictures.set(letter, p)
   changed()
+  let ended
+  p.ended = new Promise((f) => { ended = f })
   try {
+    if (source && !source.base) await source.ended
+    if (source && !source.base) throw new Error(`the picture ${like} that it builds on is not there`)
+    if (!on(p)) return p
     const x = await make({ words: description, from: source?.base ? jpeg(source.now) : null }, (look, ms) => {
       p.now.getContext('2d').drawImage(look, 0, 0)
       p.status = 'first look'
@@ -110,12 +128,12 @@ export async function draw({ title, description, like }, note) {
     p.status = 'ready'
     compose(p)
     note(`Picture ${letter} finished (${title})`, { ms: x.ms })
-    findParts(p, note)
+    if (on(p)) findParts(p, note)
   } catch (e) {
     p.status = 'failed'
     changed()
     throw e
-  }
+  } finally { ended() }
   return p
 }
 
@@ -142,7 +160,7 @@ export async function changePart(p, { change, ...asked }, note, instead = null) 
   p.jobs = p.jobs.filter((j) => !j.stopped)
   const ahead = p.jobs.filter((j) => shared(j, part) > 0.25 * Math.min(area(j), area(part)))
   const start = [part.x0 * W - PAD, part.y0 * H - PAD, part.x1 * W + PAD, part.y1 * H + PAD].map((v, i) => Math.round(Math.min(i % 2 ? H : W, Math.max(0, v))))
-  const job = { ...part, change, rect: start, look: null, stopped: false, waiting: ahead.length > 0 }
+  const job = { ...part, change, instead, rect: start, look: null, stopped: false, waiting: ahead.length > 0 }
   return work(p, job, ahead, async () => {
     const before = canvas()
     lay(before, p, instead)
@@ -210,6 +228,14 @@ async function work(p, job, ahead, go) {
   return job.stopped ? false : { there: job.there }
 }
 
+/** Undoes one finished change. A second try at it that is running is given up too. */
+export function undoLayer(p, layer) {
+  for (const j of p.jobs) if (j.instead === layer) j.stopped = true
+  p.jobs = p.jobs.filter((j) => !j.stopped)
+  p.layers = p.layers.filter((l) => l !== layer)
+  compose(p)
+  return [layer.part]
+}
 /** Undoes finished changes and stops running ones. No names: the latest. Returns the names it took back. */
 export function takeBack(p, names) {
   const latest = p.jobs.at(-1) ?? p.layers.at(-1)
@@ -218,7 +244,10 @@ export function takeBack(p, names) {
   for (const name of wanted) {
     const job = p.jobs.find((j) => j.part === name)
     const layer = p.layers.findLast((l) => l.part === name)
-    if (job) job.stopped = true
+    if (job) {
+      job.stopped = true
+      if (job.instead) p.layers = p.layers.filter((l) => l !== job.instead) // the first try goes with the second
+    }
     else if (layer) p.layers = p.layers.filter((l) => l !== layer)
     else if (name === WHOLE && p.earlier.length) {
       // What was changed in a part after that was drawn on the new picture, so it goes too, and is named.

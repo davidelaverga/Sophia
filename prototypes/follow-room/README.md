@@ -20,7 +20,7 @@ Then, in this folder:
 3. Run `node server.mjs`.
 4. Open http://localhost:4754 in Chrome and press **Join the room**.
 
-Spending stops at $2.00 each time it is started, so a restart begins at zero again. For another limit, run `LIMIT=1.50 node server.mjs`. The running total shows in the terminal. A likely amount is kept back for everything that is running, $0.40 for a page, so near the limit a new page may be refused a little early.
+Spending stops at $2.00 each time it is started, so a restart begins at zero again. For another limit, run `LIMIT=1.50 node server.mjs`. The running total shows in the terminal. The most that a running piece of work can cost is kept back until it is done, between $0.44 and $0.76 for a page, so near the limit a new page may be refused early. A real page costs $0.11 to $0.28.
 
 ## Things to try
 
@@ -33,7 +33,7 @@ Spending stops at $2.00 each time it is started, so a restart begins at zero aga
 - **Research before a design.** "Look up how the best habit trackers do it, then show me two directions."
 - Interrupt her in the middle of a line. Say "wait", and later "go on".
 
-You can type instead of talking.
+You can type instead of talking. Then she writes and draws, but questions in between are only answered in a call.
 
 ## How she follows you
 
@@ -48,9 +48,9 @@ You can type instead of talking.
 - One stage, two things that can stand on it: the board with the pictures, and the explanations. The list on the left goes to either.
 - Before anything happens, a small model reads your words together with what is on the stage and picks what you want: draw, change, choose, show, explain, go deeper, go back, go on, or ask back when it is still open what you want to have. It takes about a quarter of a second.
 - Changes to a picture go on while Sophia explains. She does not interrupt herself for them; she tells you the news before her next question.
-- When you leave an explanation in the middle, it waits, also when a call ends. When you come back, Sophia says where you were and asks whether to go on.
+- When you leave an explanation in the middle, it waits, also when a call ends. When you ask to go back, or join again, Sophia says where you were and asks whether to go on. When you press it in the list, she goes on.
 - What you say about a page is about the one you went to, not about the newest one.
-- Pictures are always landscape. Each result is looked at before Sophia says it is done, and a change is tried once more if it is not right.
+- Pictures are always landscape. Each result is looked at before Sophia says it is done, and a change to a part is tried once more if it is not right.
 - Click a part of a picture, or drag a box around it, and say what should change. Changes can be undone one by one.
 
 ## How an explanation is made
@@ -60,7 +60,7 @@ You can type instead of talking.
 - For each photo, up to eight are found on Wikipedia and Wikimedia Commons, then on the open web, and one is chosen by looking at them. If none fits, an everyday scene is drawn and marked "Drawn by Sophia". A real place, person or work is never drawn; its place is left out.
 - Sophia sees only the part of the page that is on your screen, with your pointer. Never your screen or camera. **What Sophia sees** shows it.
 
-When a call ends, the words, the times and the page are saved in `sessions/` in this folder. The sound is not saved. Photos and drawings are kept in `pictures/`.
+When a call ends, the words, the times and the page are saved in `sessions/` in this folder. The sound is not saved. If you close the tab during a call, nothing is saved. Photos and drawings are kept in `pictures/`.
 
 ## Which model does what
 
@@ -78,7 +78,7 @@ When a call ends, the words, the times and the page are saved in `sessions/` in 
 
 - The first answer is an overview of the whole topic. Then Sophia offers to go deeper and names the part she would start with. Each yes adds one part, on a page of its own with the same mix of words and visuals, and ends with the next offer. The person can pick another part, name one of their own, ask something in between, or say no.
 - The parts stand under the overview in the list on the left; those not explained yet are pale and can be pressed. Nothing is written before the yes, so a part nobody wants costs nothing.
-- Every explanation stays. A new subject is added below, small wishes change the one they belong to, and the list on the left goes back to any of them.
+- Every explanation stays. A new subject stops a page that is still being written, and is added below. Small wishes change the page they belong to, also while another one is written, and the list on the left goes back to any of them.
 - Words and visuals take turns: a short text, a diagram, a short text, an interactive figure, a short text. At most one diagram for each answer, and one or two figures the person can play with. Everyday questions start with the figure.
 - For products, projects and recent things the sources are read first and listed under the explanation. The diagram rules follow [diagram-design](https://github.com/cathrynlavery/diagram-design) (MIT).
 - Photos that Wikimedia does not have are searched on the open web, looked at in the same way and shown with their source.
@@ -89,7 +89,7 @@ When a call ends, the words, the times and the page are saved in `sessions/` in 
 With the server running (`LIMIT=0.01 OPENAI_API_KEY=none node server.mjs`) and the repository installed (`pnpm install`, for Playwright):
 
 - `node tests/standin.mjs follow` plays a whole call with a fake voice and a recorded page, without a model. The other scenarios are listed in the file. Set `CHROME` if Chrome is not where Playwright looks for it.
-- `node tests/standin.mjs late` and the other scenarios in the second list play what went wrong once.
+- `node tests/standin.mjs late` and the other scenarios in the second and third list play what went wrong once.
 - `node --test tests/offline.mjs` tests the server, the choice of actions and the photos. It needs no running server.
 - `PAGE=mail node tests/boxes.mjs` presses every named thing in the drawings.
 - `node tests/wordings.mjs` asks the real decision model and needs a key.
@@ -98,7 +98,7 @@ With the server running (`LIMIT=0.01 OPENAI_API_KEY=none node server.mjs`) and t
 
 With the stand-in voice: following to another section, coming back to what was skipped, waiting while something is read again, quick presses, boxes, marked words, two changes to the same place, and reading before drawing.
 
-An independent review of the code on the same day found about 25 faults, among them changes that went to the wrong page or were overwritten, an explanation that did not go on after a visit to the board, and a spending limit that several pictures at once could pass. They are repaired and tested with the stand-in voice, not in a real call.
+Two rounds of independent review of the code on the same day found about 60 faults, among them changes that went to the wrong page or were overwritten, an explanation that did not go on after a visit to the board, answers that broke off and counted as finished, and a spending limit that could be passed. They are repaired and tested with the stand-in voice, not in a real call.
 
 In a real call of four minutes on 23 December 2026: the open welcome, reading sources first, following the section the person was on, and one press. She ended the sentence she was in, stayed on the right section, and the page never moved against the person. Two repetitions came up and are repaired since: a step was explained twice when it was pressed just as she began it, and a section she had explained in an answer of her own was started again. The repairs are only tested with the stand-in voice.
 

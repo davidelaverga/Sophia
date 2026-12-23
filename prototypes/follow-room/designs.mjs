@@ -1,5 +1,7 @@
 // The board: understand what should happen to the pictures, draw, find the parts of a picture, change parts, look at the result.
 // The key is read by the caller and passed in; it never reaches the browser.
+import { answerOf } from './core.mjs'
+
 const API = 'https://api.openai.com/v1'
 const models = { draw: 'gpt-image-2.6-flare', act: 'gpt-6.2-sol', see: 'gpt-6.2-sol' }
 
@@ -56,10 +58,16 @@ export function designs({ key, charge = () => {}, hold = () => () => {} }) {
     const free = hold(0.03) // kept back until the real cost is known
     try {
       const r = await globalThis.fetch(`${API}/${path}`, { method: 'POST', headers: json, body: JSON.stringify(body) })
-      const j = await r.json()
+      const j = await answerOf(r)
       if (!r.ok) throw new Error(`${path} ${r.status}: ${j.error?.message ?? 'refused'}`)
       return j
     } finally { free() }
+  }
+  /** The words of an answer. A refusal has none, and then nobody has checked anything. */
+  const words = (j) => {
+    const text = j.output?.flatMap((o) => o.content ?? []).find((c) => c.type === 'output_text')?.text
+    if (!text) throw new Error('the model gave no answer')
+    return JSON.parse(text)
   }
   /** Dollars for a GPT-6.2 Sol answer, counting everything read as newly stored, the dearest case. */
   const textUsd = (u) => (u.input_tokens * 2.5 + u.output_tokens * 10) / 1e6
@@ -67,10 +75,12 @@ export function designs({ key, charge = () => {}, hold = () => () => {} }) {
   /** One picture, streamed. `look` is called with each early look. */
   async function picture(path, body, headers, look) {
     const free = hold(0.07)
+    let usd = 0 // what it costs as far as is known: a picture that breaks off says nothing, so then it is what one usually costs
     try {
       const s = performance.now()
       const r = await globalThis.fetch(`${API}/images/${path}`, { method: 'POST', headers, body })
       if (!r.ok) throw new Error(`images ${r.status}: ${(await r.text()).slice(0, 300)}`)
+      usd = 0.055
       let buf = ''
       let done = null
       const dec = new TextDecoder()
@@ -89,10 +99,13 @@ export function designs({ key, charge = () => {}, hold = () => () => {} }) {
         }
       }
       if (!done) throw new Error('images: no finished picture came back')
-      const d = done.usage.input_tokens_details ?? {}
-      charge(`picture ${path}`, ((d.text_tokens ?? 0) * 5 + (d.image_tokens ?? 0) * 8 + done.usage.output_tokens * 30) / 1e6)
+      const d = done.usage?.input_tokens_details ?? {}
+      if (done.usage) usd = ((d.text_tokens ?? 0) * 5 + (d.image_tokens ?? 0) * 8 + done.usage.output_tokens * 30) / 1e6
       return done
-    } finally { free() }
+    } finally {
+      free()
+      if (usd) charge(`picture ${path}`, usd)
+    }
   }
   // JPEG keeps both directions about ten times smaller than PNG, which matters with several at once on a home network.
   const out = { size: '1536x1024', quality: 'medium', complexity: 'low', output_format: 'jpeg', output_compression: 95, stream: true, partial_images: 1 }
@@ -134,8 +147,7 @@ export function designs({ key, charge = () => {}, hold = () => () => {} }) {
         text: { format: { type: 'json_schema', name: 'parts', strict: true, schema: obj({ parts: list(part) }) } },
       })
       charge('find parts', textUsd(j.usage))
-      const text = j.output.flatMap((o) => o.content ?? []).find((c) => c.type === 'output_text').text
-      return { ms: Math.round(performance.now() - s), parts: JSON.parse(text).parts }
+      return { ms: Math.round(performance.now() - s), parts: words(j).parts }
     },
     /** Looks at a finished picture, so nobody is told it is right when it is not. */
     async check({ picture, asked, at }) {
@@ -149,8 +161,7 @@ export function designs({ key, charge = () => {}, hold = () => () => {} }) {
         text: { format: { type: 'json_schema', name: 'check', strict: true, schema: obj({ seen: { type: 'string', description: 'what is really there, in one short sentence, with every word that stands in the changed place' }, ok: { type: 'boolean' }, problem: { type: ['string', 'null'], description: 'what is wrong, in one short sentence, or null' } }) } },
       })
       charge('check', textUsd(j.usage))
-      const text = j.output.flatMap((o) => o.content ?? []).find((c) => c.type === 'output_text').text
-      return { ms: Math.round(performance.now() - s), ...JSON.parse(text) }
+      return { ms: Math.round(performance.now() - s), ...words(j) }
     },
   }
 }

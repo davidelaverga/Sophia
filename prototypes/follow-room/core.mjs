@@ -58,7 +58,10 @@ Then write notes of at most 380 words, in short lines, only facts you read there
 
 /** The end of an address as words. Some hold a bare % or an old escape, and then stay as they are. */
 const readable = (x) => { try { return decodeURIComponent(x) } catch { return x } }
+/** What a model service answered. An error page is no JSON, and then only the status counts. */
+export const answerOf = async (r) => { try { return JSON.parse(await r.text()) } catch { return {} } }
 
+const LONGEST = 16000 // tokens of one page or change, with the thinking
 const str = { type: 'string' }
 const maybe = (description) => ({ type: ['string', 'null'], description })
 const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
@@ -109,21 +112,29 @@ export function core({ key, charge = () => {}, hold = () => () => {} }) {
     const free = hold(0.03)
     try {
       const r = await ask({ messages, response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: obj(schema) } }, ...extra })
-      const j = await r.json()
+      const j = await answerOf(r)
       if (!r.ok) throw new Error(`${what} ${r.status}: ${j.error?.message ?? 'refused'}`)
       pay(what, j.usage, models.check)
-      return { ...JSON.parse(j.choices[0].message.content), ms: Math.round(performance.now() - s) }
+      const said = j.choices?.[0]?.message?.content
+      if (!said) throw new Error(`${what}: the model gave no answer`)
+      return { ...JSON.parse(said), ms: Math.round(performance.now() - s) }
     } finally { free() }
   }
   /** One streamed answer. */
   async function stream(body, signal, on, what, extra = () => 0) {
-    const free = hold(body.model === models.write ? 0.4 : 0.1)
+    let free
+    if (body.model === models.write) {
+      // A page may be as long as what is left pays for. An ordinary one needs about 6,000 tokens with the thinking.
+      const most = (tokens) => 0.12 + (tokens * PRICE[body.model].out) / 1e6
+      try { free = hold(most(LONGEST)) } catch { free = hold(most(LONGEST / 2)); body.max_output_tokens = LONGEST / 2 }
+    } else free = hold(0.1)
     let r
     try {
       r = await globalThis.fetch(`${API}/responses`, { method: 'POST', headers: json, signal, body: JSON.stringify({ store: false, stream: true, prompt_cache_key: 'sophia-explains', ...body }) })
-      if (!r.ok) throw new Error(`${what} ${r.status}: ${(await r.json()).error?.message ?? 'refused'}`)
+      if (!r.ok) throw new Error(`${what} ${r.status}: ${(await answerOf(r)).error?.message ?? 'refused'}`)
     } catch (e) { free(); throw e }
     let u = null
+    let whole = false
     let heard = 0
     let buf = ''
     const dec = new TextDecoder()
@@ -135,7 +146,7 @@ export function core({ key, charge = () => {}, hold = () => () => {} }) {
         for (const l of lines) {
           if (!l.startsWith('data: {')) continue
           const e = JSON.parse(l.slice(6))
-          if (['response.completed', 'response.incomplete'].includes(e.type)) u = e.response.usage
+          if (['response.completed', 'response.incomplete'].includes(e.type)) { u = e.response.usage; whole = e.type === 'response.completed' }
           else if (e.type === 'response.failed' || e.type === 'error') throw new Error(`${what}: ${e.response?.error?.message ?? e.message ?? 'failed'}`)
           else {
             heard += e.delta?.length ?? 0
@@ -149,12 +160,13 @@ export function core({ key, charge = () => {}, hold = () => () => {} }) {
       // A page that was given up never says what it cost: estimate it from what had arrived, on the high side.
       pay(u ? what : `${what}, given up, estimated`, u ? usage(u) : { prompt_tokens: 14000, completion_tokens: Math.round(heard / 3) + 800 }, body.model)
     }
+    if (!whole) throw new Error(`${what}: the answer broke off in the middle`)
   }
   async function image(path, headers, body) {
     const free = hold(0.07)
     try {
       const r = await globalThis.fetch(`${API}/images/${path}`, { method: 'POST', headers, body })
-      const j = await r.json()
+      const j = await answerOf(r)
       if (!r.ok) throw new Error(`picture ${r.status}: ${j.error?.message ?? 'refused'}`)
       const d = j.usage?.input_tokens_details ?? {}
       charge('draw', ((d.text_tokens ?? 0) * 5 + (d.image_tokens ?? 0) * 8 + (j.usage?.output_tokens ?? 1600) * 30) / 1e6)
@@ -194,19 +206,19 @@ export function core({ key, charge = () => {}, hold = () => () => {} }) {
       // The long instructions never change, so they are stored after the first question and reread for a twentieth of the price.
       const fixed = { role: 'developer', content: [{ type: 'input_text', text: `${REPO}\n\n${SPEAK}`, prompt_cache_breakpoint: { mode: 'explicit' } }] }
       const input = [fixed, ...(page ? [{ role: 'developer', content: CHANGE }] : []), { role: 'user', content: [{ type: 'input_text', text: `${conversation ? `What was said so far:\n${conversation}\n\n` : ''}${notes ? `Notes from the sources:\n${notes}\n\n` : ''}${page ? `The page on screen:\n${page}\n\n${view ? `${view} When the wish does not say where, it is about that section.\n\n` : ''}The wish: ${question}` : `${what}\nDepth: ${depth === 'technical' ? 'Technical' : 'Everyday'}`}${room ? `\n\nAlso in the room is a board with design directions: ${room}. ${picture ? 'The picture they were looking at is attached. If the question is about it or about design work like it, explain with what can really be seen there; otherwise leave it out.' : ''} If the topic came up out of that work, the offer in NEXT may name going back to the board as the other choice.` : ''}` }, ...(picture ? [{ type: 'input_image', image_url: picture, detail: 'low' }] : [])] }]
-      await stream({ model: models.write, reasoning: { effort: EFFORT }, max_output_tokens: 24000, prompt_cache_options: { mode: 'explicit' }, input }, signal, (e) => { if (e.type === 'response.output_text.delta') word(e.delta) }, page ? 'change the page' : 'write the page')
+      await stream({ model: models.write, reasoning: { effort: EFFORT }, max_output_tokens: LONGEST, prompt_cache_options: { mode: 'explicit' }, input }, signal, (e) => { if (e.type === 'response.output_text.delta') word(e.delta) }, page ? 'change the page' : 'write the page')
     },
     /** Photos from the open web, for things Wikimedia has none of, such as products. */
     async images(words) {
       const free = hold(0.05)
       try {
         const r = await globalThis.fetch(`${API}/responses`, { method: 'POST', headers: json, body: JSON.stringify({ model: models.find, reasoning: { effort: 'low' }, store: false, max_output_tokens: 600, tools: [{ type: 'web_search', search_context_size: 'low', search_content_types: ['image', 'text'], image_settings: { max_results: 6, caption: true } }], tool_choice: 'required', max_tool_calls: 1, include: ['web_search_call.results'], input: `Find photos of: ${words}. Prefer the maker's own pictures. Then answer only: done.` }) })
-        const j = await r.json()
+        const j = await answerOf(r)
         if (!r.ok) throw new Error(`photos ${r.status}: ${j.error?.message ?? 'refused'}`)
         const u = j.usage
         charge('search the web', 0.02)
         pay('find photos', usage(u), models.find)
-        return j.output.filter((o) => o.type === 'web_search_call').flatMap((o) => o.results ?? []).filter((x) => x.image_url).map((x) => ({ title: x.caption ?? words, thumb: x.thumbnail_url ?? x.image_url, page: x.source_website_url, credit: x.source_website_url ? `Photo: ${new URL(x.source_website_url).hostname.replace(/^www\./, '')}` : 'Photo from the web' }))
+        return j.output.filter((o) => o.type === 'web_search_call').flatMap((o) => o.results ?? []).filter((x) => x.image_url).map((x) => ({ title: x.caption ?? words, thumb: x.thumbnail_url ?? x.image_url, page: x.source_website_url, credit: URL.canParse(x.source_website_url) ? `Photo: ${new URL(x.source_website_url).hostname.replace(/^www\./, '')}` : 'Photo from the web' }))
       } finally { free() }
     },
     async look({ part, statements, picture, errors, question }) {
@@ -254,7 +266,7 @@ export function core({ key, charge = () => {}, hold = () => () => {} }) {
         ...(designs ? [] : names.map((n) => choice(`to ${n}`, `If ${n} is moved for what they ask, where to?`, Object.fromEntries(controls[n].options.map((o, i) => [`option ${i + 1}`, String(o.label)]))))),
       ]
       const r = await globalThis.fetch(`${API}/decisions`, { method: 'POST', headers: json, body: JSON.stringify({ model: models.decide, input, questions }) })
-      const j = await r.json()
+      const j = await answerOf(r)
       if (!r.ok) throw new Error(`decide ${r.status}: ${j.error?.message ?? 'refused'}`)
       pay('decide', usage(j.usage), models.decide)
       const a = Object.fromEntries(j.answers.map((x) => [x.name, x]))
@@ -286,7 +298,7 @@ export function core({ key, charge = () => {}, hold = () => () => {} }) {
     async voice(sdp) {
       guard()
       const r = await globalThis.fetch(`${API}/live/sessions`, { method: 'POST', headers: json, body: JSON.stringify({ session, transport: { type: 'webrtc', sdp } }) })
-      const j = await r.json()
+      const j = await answerOf(r)
       if (!r.ok) throw new Error(`voice ${r.status}: ${j.error?.message ?? 'refused'}`)
       return j
     },

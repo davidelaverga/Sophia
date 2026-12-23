@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { core } from '../core.mjs'
+import { designs } from '../designs.mjs'
 import { photos, skipped } from '../photos.mjs'
 
 const PORT = 4799
@@ -26,6 +27,9 @@ function server(env) {
   return p
 }
 const up = async (p) => { while (!p.text.includes('Open http')) { assert.equal(p.exitCode, null, p.text); await new Promise((f) => setTimeout(f, 30)) } }
+const url = `http://localhost:${PORT}`
+const ask = (path, body, more) => fetch(url + path, { method: 'POST', headers: { origin: url }, body: JSON.stringify(body), ...more })
+const total = (p) => Number(p.text.match(/total about \$([\d.]+)(?![\s\S]*total about)/)?.[1] ?? 0)
 const get = (path) => new Promise((done, bad) => request({ port: PORT, path, host: '127.0.0.1', headers: { host: `localhost:${PORT}` } }, (r) => { r.resume(); done(r.statusCode) }).on('error', bad).end())
 
 test('a request is understood while the board is empty, and after an offer with nothing left', async () => {
@@ -65,7 +69,7 @@ test('photos are only left out for whole words, and one that stalls does not tak
 test('a limit that is no amount stops the start', async () => {
   for (const LIMIT of ['1,50', '0', '-1', 'two']) {
     const p = server({ LIMIT })
-    const [code] = await once(p, 'exit')
+    const [code] = await once(p, 'close')
     assert.equal(code, 1, LIMIT)
     assert.match(p.text, /LIMIT has to be an amount/)
   }
@@ -77,12 +81,74 @@ test('a broken address does not stop the server, and pictures at once stay under
     await up(p)
     assert.equal(await get('//'), 400)
     assert.equal(await get('/'), 200)
-    const url = `http://localhost:${PORT}`
-    const all = await Promise.all(Array.from({ length: 30 }, () => fetch(`${url}/api/drawing`, { method: 'POST', headers: { origin: url }, body: '{"words":"a cup"}' }).then((r) => r.text())))
+    const all = await Promise.all(Array.from({ length: 30 }, () => ask('/api/drawing', { words: 'a cup' }).then((r) => r.text())))
     const drawn = all.filter((t) => t.includes('"done"')).length
-    assert.ok(drawn > 0 && drawn * 0.0485 < 0.5, `${drawn} drawn`)
+    assert.ok(drawn > 0 && Math.abs(total(p) - drawn * 0.0485) < 0.001, `${drawn} drawn, ${total(p)}`)
+    assert.ok(total(p) < 0.5)
     assert.ok(all.some((t) => t.includes('spending limit')))
     // What was kept back is free again, so the rest of the money can still be used.
-    assert.match(await fetch(`${url}/api/drawing`, { method: 'POST', headers: { origin: url }, body: '{"words":"a cup"}' }).then((r) => r.text()), /"done"/)
-  } finally { p.kill() }
+    assert.match(await ask('/api/drawing', { words: 'a cup' }).then((r) => r.text()), /"done"/)
+  } finally { p.kill(); await once(p, 'close') }
+})
+
+test('what breaks off is paid for and is no success', async () => {
+  const p = server({ LIMIT: '2' })
+  try {
+    await up(p)
+    assert.match(await ask('/api/drawing', { words: 'this breaks off' }).then((r) => r.text()), /"look".*\n.*"error"/)
+    assert.ok(total(p) > 0.04, p.text)
+    const page = await ask('/api/write', { question: 'too long', conversation: '' }).then((r) => r.text())
+    assert.match(page, /broke off/)
+    assert.doesNotMatch(page, /"done"/)
+  } finally { p.kill(); await once(p, 'close') }
+})
+
+test('a call is counted for as long as its page is there, and only known calls are allowed', async () => {
+  const p = server({ LIMIT: '2', SILENT: '1' })
+  try {
+    await up(p)
+    const { call } = await ask('/api/voice', { sdp: 'x' }).then((r) => r.json())
+    assert.deepEqual(await ask('/api/allowed', { call }).then((r) => r.json()), { ok: true, known: true })
+    assert.equal((await ask('/api/allowed', { call: 'from before' }).then((r) => r.json())).ok, false)
+    await new Promise((f) => setTimeout(f, 2500))
+    assert.match(p.text, /the page is gone/)
+    assert.equal((await ask('/api/allowed', { call }).then((r) => r.json())).known, false)
+    // No other site may lay the room under its own buttons.
+    assert.match((await fetch(url)).headers.get('content-security-policy'), /frame-ancestors 'none'/)
+  } finally { p.kill(); await once(p, 'close') }
+})
+
+test('money that is only kept back does not end a call', async () => {
+  const p = server({ LIMIT: '0.1' })
+  try {
+    await up(p)
+    const { call } = await ask('/api/voice', { sdp: 'x' }).then((r) => r.json())
+    const drawing = ask('/api/drawing', { words: 'a cup' }).then((r) => r.text())
+    await new Promise((f) => setTimeout(f, 80))
+    assert.equal((await ask('/api/allowed', { call }).then((r) => r.json())).ok, true)
+    assert.match(await ask('/api/drawing', { words: 'a cup' }).then((r) => r.text()), /spending limit/)
+    await drawing
+  } finally { p.kill(); await once(p, 'close') }
+})
+
+test('two places that like the same photo get two photos, also after a restart', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'photos-'))
+  const found = ['one', 'two'].map((page) => ({ page, title: page, bytes: Buffer.from(page), credit: '' }))
+  const make = () => photos({ dir, find: async () => found, web: async () => [], core: { choose: async ({ found }) => { await new Promise((f) => setTimeout(f, 20)); return { choice: found.length ? 1 : null, seen: '', kind: 'real', ms: 1 } } } })
+  const at = (query) => ({ query, line: query, question: 'q' })
+  const get = make()
+  const got = await Promise.all([get(at('a')), get(at('b'))])
+  assert.deepEqual(got.map((g) => g.page).sort(), ['one', 'two'])
+  const again = make()
+  await again(at('a')); await again(at('b'))
+  assert.equal((await again(at('c'))).none, true)
+})
+
+test('an answer without words is not taken for a judgement', async () => {
+  const refused = async () => Response.json({ output: [{ content: [{ type: 'refusal', refusal: 'no' }] }], choices: [{ message: { content: null, refusal: 'no' } }], usage: { input_tokens: 1, output_tokens: 1, prompt_tokens: 1, completion_tokens: 1 } })
+  await answered(refused, async () => {
+    await assert.rejects(core({ key: 'none' }).right({ words: 'x', line: 'x', picture: 'data:' }), /gave no answer/)
+    await assert.rejects(designs({ key: 'none' }).check({ picture: 'data:', asked: 'x' }), /gave no answer/)
+  })
+  await answered(async () => new Response('<html>Bad gateway</html>', { status: 502 }), () => assert.rejects(core({ key: 'none' }).right({ words: 'x', line: 'x', picture: 'data:' }), /502/))
 })

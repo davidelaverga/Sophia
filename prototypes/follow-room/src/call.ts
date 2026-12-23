@@ -39,11 +39,11 @@ export async function start(on: On, eye: HTMLCanvasElement) {
     // The voice runs between the page and OpenAI. When nobody can say any more what it costs, it ends too.
     let unanswered = 0
     timers.push(setInterval(async () => {
-      const r = await post('/api/allowed', {}).catch(() => null)
+      const r = await post('/api/allowed', { call }).catch(() => null)
       if (peer !== p) return
       unanswered = r ? 0 : unanswered + 1
       if (r?.ok || (!r && unanswered < 2)) return
-      on.note(r ? 'The spending limit was reached' : 'The local server does not answer, so the call ends')
+      on.note(r?.known ? 'The spending limit was reached' : r ? 'The local server was started again, so the call ends' : 'The local server does not answer, so the call ends')
       end(on)
     }, 5000))
   } catch (e) {

@@ -61,6 +61,12 @@ function statements(code: string): Map<string, string> {
   return out
 }
 
+/** The statements of `to` that `from` does not have in the same words. */
+export function altered(from: string, to: string): string {
+  const [a, b] = [statements(from), statements(to)]
+  return [...b].filter(([name, text]) => a.get(name)?.trim() !== text.trim()).map(([, text]) => text).join('\n')
+}
+
 /** A part with everything it uses. */
 export function closure(code: string, part: string): string {
   const all = statements(code)

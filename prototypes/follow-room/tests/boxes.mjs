@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 const { chromium } = createRequire(new URL('../../../apps/studio/package.json', import.meta.url))('@playwright/test')
 const open = { executablePath: process.env.CHROME, channel: process.env.CHROME ? undefined : 'chrome' }
 const { PAGE, LIVE } = process.env
+if (!PAGE && !LIVE) { console.error('Set PAGE=mail or PAGE=heart, or LIVE="a question", which costs money.'); process.exit(1) }
 const b = await chromium.launch(open)
 const p = await b.newPage({ viewport: { width: 1280, height: 860 } }); p.on('pageerror', (e) => console.log('ERR', String(e).slice(0, 300)))
 if (PAGE) {
@@ -17,6 +18,7 @@ await p.goto('http://localhost:4754/'); await p.fill('#words', LIVE ?? 'go'); aw
 await p.waitForFunction(() => explained.notes.some((x) => /whole page is written|failed/.test(x.what)), null, { timeout: 110000 })
 await p.waitForTimeout(LIVE ? 9000 : 2500)
 const boxes = await p.evaluate(() => explained.page.boxes)
+if (!boxes?.length) { console.log('MISS nothing on the page can be pressed'); process.exitCode = 1 }
 for (const x of boxes) {
   // Two drawings can hold the same words, so every place with them is tried until the one in the right part was pressed.
   let got = null

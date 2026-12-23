@@ -1,5 +1,5 @@
 // The board on the stage: pictures to look at, point at, change and choose from. Says what happened through `io`; knows nothing about topics.
-import { H, W, WHOLE, board, canvas, changePart, changeWhole, changed, check, describe, draw, onChange, small, takeBack, under } from './board.js'
+import { H, W, WHOLE, board, canvas, changePart, changeWhole, changed, check, describe, draw, onChange, small, on, remove, takeBack, under, undoLayer } from './board.js'
 
 /** Filled in by the page: settled() once no request is being worked out, note(text), tell(text, id), report(text, id) for results that may be spoken, talking(), post(path, body), choose(letter). */
 export const io = {}
@@ -53,8 +53,8 @@ function thumb(p) {
 function changes(p) {
   const row = el('div', { className: 'chips' })
   if (p.base) row.append(el('button', { className: 'choose', ariaPressed: String(board.chosen === p.letter), onclick: () => io.choose(p.letter) }, board.chosen === p.letter ? 'Chosen' : 'Choose this one'))
-  for (const l of p.layers) row.append(el('button', { title: l.change, ariaLabel: `Undo ${l.part}`, onclick: () => undo(p, [l.part]) }, `${l.part}`, el('i', {}, 'Undo')))
-  if (p.earlier.length) row.append(el('button', { title: p.whole, ariaLabel: `Undo the change to ${WHOLE}`, onclick: () => undo(p, [WHOLE]) }, WHOLE, el('i', {}, 'Undo')))
+  for (const l of p.layers) row.append(el('button', { title: l.change, ariaLabel: `Undo ${l.part}`, onclick: () => undone(p, undoLayer(p, l)) }, `${l.part}`, el('i', {}, 'Undo')))
+  if (p.earlier.length) row.append(el('button', { title: p.whole, ariaLabel: `Undo the change to ${WHOLE}`, onclick: () => undone(p, takeBack(p, [WHOLE])) }, WHOLE, el('i', {}, 'Undo')))
   if (p.layers.length || p.earlier.length) {
     const b = el('button', { className: 'hold' }, 'Hold to see the original')
     b.onpointerdown = () => big.classList.add('before')
@@ -79,8 +79,8 @@ export function show(letter) {
   if (board.large !== letter) Object.assign(board, { large: letter, selected: [], pointer: null, trail: [] })
   changed()
 }
-function undo(p, names) {
-  const done = takeBack(p, names)
+function undone(p, done) {
+  handled.length = 0 // what was undone may be asked for again
   io.note(`Undone in ${p.letter}: ${done.join(', ') || 'nothing'}`)
   io.tell(`The person undid the change to ${done.join(', ')} in ${p.letter}.`)
 }
@@ -128,9 +128,19 @@ setInterval(() => {
 export async function act({ conversation, latest, view, notes }, id) {
   const large = board.pictures.get(board.large)
   const d = await io.post('/api/act', { conversation, latest, notes, board: describe(handled), views: [view, ...(large?.base ? [small(large.now)] : [])] })
+  if (!d.actions.length) return io.report(io.talking() ? 'It is not clear what should change on the board, so nothing was changed. Ask them in a few words.' : 'I am not sure what to change. Say it another way?', id)
   io.note(`On the board: ${d.actions.map((a) => a.name.replaceAll('_', ' ')).join(', ')}`, { ms: d.ms, actions: d.actions })
-  for (const a of d.actions) if (a.name !== 'nothing_to_do') handled.push(`${a.name} ${JSON.stringify(a.args)}`.slice(0, 400))
-  for (const a of d.actions) Promise.resolve(run(a, id)).catch((e) => { io.note(`Something failed on the board: ${e.message}`); io.report(`That did not work: ${e.message}`, id) })
+  for (const a of d.actions) {
+    const what = `${a.name} ${JSON.stringify(a.args)}`.slice(0, 400)
+    if (a.name !== 'nothing_to_do') handled.push(what)
+    // Only what is done or running is not done again. What did not work may be tried once more.
+    const forget = () => { const i = handled.lastIndexOf(what); if (i >= 0) handled.splice(i, 1) }
+    run(a, id).then((ok) => { if (ok === false) forget() }, (e) => {
+      forget()
+      io.note(`Something failed on the board: ${e.message}`)
+      io.report(`That did not work: ${e.message}`, id)
+    })
+  }
 }
 /** Looks at a result before anyone hears about it, and tries a change once more if it is not right. */
 async function looked({ go, picture, wish, part, again }) {
@@ -138,18 +148,19 @@ async function looked({ go, picture, wish, part, again }) {
   if (x === false) return { stopped: true }
   for (let left = again ? 1 : 0; ; left--) {
     const p = picture()
-    if (!p || !board.pictures.has(p.letter)) return { stopped: true }
+    if (!p || !on(p)) return { stopped: true }
     const r = await check(p, wish, part, io.note).catch((e) => { io.note(`Could not look at the result: ${e.message}`); return null })
-    if (x?.there?.() === false) return { stopped: true } // undone while it was looked at
+    if (!on(p) || x?.there?.() === false) return { stopped: true } // undone or taken off while it was looked at
     if (!r) return { unsure: true }
     if (r.ok) return { seen: r.seen }
     if (left <= 0) return { problem: r.problem ?? r.seen }
     if (p.jobs.some((j) => j.part === part)) return { stopped: true } // the person already asked for something else there
     io.note('Trying once more')
-    x = await again(r.problem ?? r.seen)
+    try { x = await again(r.problem ?? r.seen) } catch (e) { return { problem: `${r.problem ?? r.seen} A second try did not work: ${e.message}` } }
     if (x === false) return { stopped: true }
   }
 }
+const short = (text) => (text.length > 160 ? `${text.slice(0, 157)}…` : text)
 /** Follows a group of jobs: quiet word as each ends, one result when all have. */
 async function together(jobs, id) {
   const results = [] // one place for each job, so that they are told in the order of the board
@@ -161,10 +172,10 @@ async function together(jobs, id) {
       const r = await looked(job)
       if (r.stopped) return
       if (r.problem) is('wrong', `${what}: ${r.problem}`)
-      else is(r.unsure ? 'unsure' : 'done', r.seen ? `${what} (asked for: “${job.wish}” Really there now: “${r.seen}”)` : what)
+      else is(r.unsure ? 'unsure' : 'done', r.seen ? `${what} (asked for: “${short(job.wish)}” Really there now: “${short(r.seen)}”)` : what)
       if (!r.problem && !r.unsure && ended < jobs.length) io.tell(`Finished, checked and on the board: ${what}. The rest is still being worked on.`, id)
     } catch (e) {
-      is('failed')
+      is('failed', `${what}: ${e.message}`)
       io.note(`Failed: ${what}: ${e.message}`)
     }
   }))
@@ -177,7 +188,7 @@ async function together(jobs, id) {
     return
   }
   const [done, wrong, unsure, failed] = ['done', 'wrong', 'unsure', 'failed'].map((k) => results.filter((r) => r?.kind === k).map((r) => r.text))
-  if (!results.some(Boolean)) return
+  if (!results.some(Boolean)) return false
   if (!io.talking()) {
     // Read on screen, not spoken: the pictures say the rest.
     const names = (k) => results.filter((r) => k.includes(r?.kind)).map((r) => r.title)
@@ -185,8 +196,10 @@ async function together(jobs, id) {
     const and = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0])
     return io.report([good.length && `On the board now: ${and(good)}.`, odd.length && `I would look at this again, it is not quite what you asked for: ${and(odd)}.`, bad.length && `This did not work: ${and(bad)}. Shall I try again?`].filter(Boolean).join(' '), id)
   }
-  const parts = [done.length && `Finished, checked and on the board now: ${done.join('; ')}. Call only this done, and nothing else that was asked for.`, wrong.length && `On the board but not right: ${wrong.join('; ')} Do not call it done. Tell the person and offer another try.`, unsure.length && `On the board, but nobody has checked it: ${unsure.join('; ')}. Look at it yourself before you say anything about it.`, failed.length && `This did not work: ${failed.join('; ')}.`].filter(Boolean)
-  if (parts.length) io.report(parts.join(' ') + still, id)
+  // What went wrong comes first, so that it is not lost when a message is long.
+  const parts = [wrong.length && `On the board but not right: ${wrong.join('; ')} Do not call it done. Tell the person and offer another try.`, unsure.length && `On the board, but nobody has checked it: ${unsure.join('; ')}. Look at it yourself before you say anything about it.`, failed.length && `This did not work: ${failed.join('; ')}.`, still.trim(), done.length && `Finished, checked and on the board now: ${done.join('; ')}. Call only this done, and nothing else that was asked for.`].filter(Boolean)
+  if (parts.length) io.report(parts.join(' '), id)
+  return results.some((r) => r && r.kind !== 'failed')
 }
 /** A new picture has no letter until its drawing starts. */
 function drawn(x) {
@@ -204,16 +217,17 @@ async function run({ name, args }, id) {
   }
   if (name === 'show') { show(p ? args.letter : null); return io.tell(p ? `Picture ${args.letter} is shown large.` : 'All pictures are shown.', id) }
   if (name === 'remove_pictures') {
-    for (const l of args.letters) board.pictures.delete(l)
+    for (const l of args.letters) if (board.pictures.has(l)) remove(board.pictures.get(l))
     if (!board.pictures.has(board.chosen)) board.chosen = null
     show(board.pictures.has(board.large) ? board.large : null)
     return io.report(`Taken off the board: ${args.letters.join(', ')}.`, id)
   }
   if (name === 'nothing_to_do') return io.report(`Nothing was changed. ${args.why}`, id)
-  if (!p?.base) return io.report(`Picture ${args.letter} is not finished, so nothing was changed yet.`, id)
+  if (!p?.base) { io.report(`Picture ${args.letter} is not finished, so nothing was changed yet.`, id); return false }
   show(args.letter)
   if (name === 'take_back') {
     const done = takeBack(p, args.parts)
+    handled.length = 0
     io.note(`Taken back in ${p.letter}: ${done.join(', ') || 'nothing'}`)
     return io.report(done.length ? `Taken back in ${p.letter}: ${done.join(', ')}.` : 'There was nothing to take back.', id)
   }
