@@ -1,4 +1,4 @@
-// Forgetting a private note with its words (migration 0210, amendment A115), level: sql-run. Every call runs on the
+// Forgetting a private note with its words (migration 0211, amendment A115), level: sql-run. Every call runs on the
 // non-owner sophia_api login with a transaction-local actor, as the API does; the migration owner only inspects. What
 // matters here: after it, the words are in no row of the database that names this person, the companion is no longer
 // given them, nothing goes that was not shown first, and undoing a keep is what it was. Every word is synthetic.
@@ -130,7 +130,7 @@ async function told() {
   return { ana, source, sendKey, keepKey, noteId, suggestionId }
 }
 
-describe('forgetting a private note with its words (0210)', () => {
+describe('forgetting a private note with its words (0211)', () => {
   it('leaves the words nowhere: not in the conversation, not in what the companion is given, in no table', async () => {
     const { ana, source, noteId } = await told()
     const beside = await keep(ana, { text: 'Ask about the Lisbon insurance', fromTurnId: source })

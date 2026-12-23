@@ -109,9 +109,9 @@ const addedFunctions = [
   ],
 ] as const
 
-// What 0210 (forgetting a private note with its words) adds after 0209, by its authority. It replaces nothing, so once
+// What 0211 (forgetting a private note with its words) adds after 0209, by its authority. It replaces nothing, so once
 // each is checked it is set aside and everything else is still compared with 0208 and 0209 exactly.
-const addedBy0210 = [
+const addedBy0211 = [
   ['sophia.forget_personal_words(text,uuid,text)', 'v', true],
   ['sophia.personal_forget_copies(uuid,uuid[])', 's', false],
   ['sophia.personal_forget_reach(uuid)', 's', false],
@@ -171,10 +171,10 @@ export async function assertFinch0209Routines(prior: Awaited<ReturnType<typeof s
     })
   }
   const now = await sophiaRoutines(current)
-  for (const [signature, volatility, api] of addedBy0210) {
-    assert.equal(expected.has(signature), false, `${signature} must be new in 0210`)
+  for (const [signature, volatility, api] of addedBy0211) {
+    assert.equal(expected.has(signature), false, `${signature} must be new in 0211`)
     const added = now.get(signature)
-    assert.ok(added, `${signature} must exist after 0210`)
+    assert.ok(added, `${signature} must exist after 0211`)
     assert.deepEqual(
       { owner: added.owner, volatility: added.volatility, config: added.config, acl: added.acl },
       {

@@ -401,7 +401,7 @@ function noteRoutes(app: FastifyInstance, { pool }: Deps): void {
 }
 
 /**
- * Forgetting a note with its words in the conversation (A115, 0210): what would go, read by the rule the write uses,
+ * Forgetting a note with its words in the conversation (A115, 0211): what would go, read by the rule the write uses,
  * then the write, which names that list and is refused if another would go. The route above stays the undo of a keep.
  */
 function forgetRoutes(app: FastifyInstance, { pool }: Deps): void {

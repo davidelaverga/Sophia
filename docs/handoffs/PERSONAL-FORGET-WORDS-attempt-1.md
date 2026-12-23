@@ -12,7 +12,7 @@ Existing authority: Davide's choice to open a pull request that Davide reviews b
 
 ## Outcome
 
-- `0210_personal_forget_words.sql`: `preview_personal_forget` (what goes, and its digest) and `forget_personal_words`
+- `0211_personal_forget_words.sql`: `preview_personal_forget` (what goes, and its digest) and `forget_personal_words`
   (the write). `forget_personal_note` is not edited and stays the Undo of keeping a note.
 - A115: `GET` and `POST /api/v1/personal/notes/{noteId}/forget-words`.
 - `NotesPanel.tsx`: Forget lists every message that goes, then «Keep it» or «Forget it». It can't be pressed while
@@ -30,7 +30,7 @@ Existing authority: Davide's choice to open a pull request that Davide reviews b
   `personal-notes-write` and `personal-carry`.
 - `pnpm test`: one failure, `local Finch supervisor rejects unqualified boot before serving`. That code refuses to
   start where a proxy variable is set, and this container sets one. This change does not touch it.
-- `0209`'s catalogue test compares the whole list of functions, so its fixture now sets 0210's own aside, after checking
+- `0209`'s catalogue test compares the whole list of functions, so its fixture now sets 0211's own aside, after checking
   their owner, their search path and who may run them.
 
 ## Independent review (2026-12-23)
@@ -38,7 +38,7 @@ Existing authority: Davide's choice to open a pull request that Davide reviews b
 Davide asked for one. Two reviewers who had not written the change read it and tried to break it, one on the database and
 one on the app. Each finding was checked again before it was fixed.
 
-- Fixed in 0210 (not merged, so rewritten): messages past the hundredth were deleted without being shown; short notes,
+- Fixed in 0211 (not merged, so rewritten): messages past the hundredth were deleted without being shown; short notes,
   accents and scripts without spaces were never looked for, while the page said nothing repeated the note; an answer or a
   greeting that had stalled could land after the Forget; answers kept but never published stayed; suggestions and answers
   kept aside went without being listed; 4,000 of 20,000 messages took 31 s, now about 3 s.
@@ -55,6 +55,6 @@ one on the app. Each finding was checked again before it was fixed.
 ## Remaining obligations
 
 - Davide's approval of the words in the confirmation, and of whole exchanges going together.
-- 0210 has to be applied before Forget works. Without it, Forget says it couldn't check what goes with the note, and
+- 0211 has to be applied before Forget works. Without it, Forget says it couldn't check what goes with the note, and
   Undo works as before.
 - Codex and Luis's review.

@@ -287,7 +287,7 @@ describe('A3 context and owner reads of a withdrawn input', () => {
   })
 })
 
-describe('forgetting a note kept from a controlled input (0210)', () => {
+describe('forgetting a note kept from a controlled input (0211)', () => {
   it('takes the original, its replacement and every answer to either, withheld ones too, and only those', async () => {
     const p = await person()
     const x = await automatic(p, 'My blood group is AB negative')

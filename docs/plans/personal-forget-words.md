@@ -13,7 +13,7 @@
 
 ## What changes
 
-- **Forget has its own operation** (0210, A115). `forget_personal_note` is not edited and stays the Undo.
+- **Forget has its own operation** (0211, A115). `forget_personal_note` is not edited and stays the Undo.
 - **What goes** is decided by one function, `sophia.personal_forget_reach`, read by the preview and by the write:
   - the message the note was kept from, and the reply that suggested it;
   - every message, hers or the person's, that repeats the note: six words in a row, or the whole of a shorter note, one
@@ -38,7 +38,7 @@
 
 - The space's epoch doesn't move, as it does in an erasure: the decisions on the inputs that stay are bound to it
   (0101 to 0103).
-- `/ready` doesn't require 0210. On a database without it Forget answers 503 and deletes nothing, and Undo works.
+- `/ready` doesn't require 0211. On a database without it Forget answers 503 and deletes nothing, and Undo works.
 
 ## Checks
 

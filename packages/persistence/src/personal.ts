@@ -390,7 +390,7 @@ export const keepPersonalNote = (
 export const forgetPersonalNote = (c: pg.PoolClient, key: string, noteId: string) =>
   receipt(c, 'forget_personal_note', 'SELECT sophia.forget_personal_note($1, $2) AS receipt', [key, noteId])
 
-/** What forgetting a note's words would delete (0210), for the person to see first. Call inside withActor(…, "read"). */
+/** What forgetting a note's words would delete (0211), for the person to see first. Call inside withActor(…, "read"). */
 export async function previewPersonalForget(c: pg.PoolClient, noteId: string): Promise<PersonalForgetPreview> {
   const { rows } = await c.query<{ preview: PersonalForgetPreview }>(
     'SELECT sophia.preview_personal_forget($1) AS preview',

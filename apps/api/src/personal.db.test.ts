@@ -259,7 +259,7 @@ describe('personal routes', () => {
     assert.equal(JSON.stringify(exported).includes('landlord'), false)
   })
 
-  it('say a note can’t be checked on a database 0210 hasn’t reached; the undo of a keep still works there', async () => {
+  it('say a note can’t be checked on a database 0211 hasn’t reached; the undo of a keep still works there', async () => {
     const GIL = randomUUID()
     const note = await write('/api/v1/personal/notes', GIL, { text: 'Call the bank' })
     const path = `/api/v1/personal/notes/${note.noteId ?? ''}`
