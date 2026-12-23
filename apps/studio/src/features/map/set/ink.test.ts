@@ -1,25 +1,41 @@
 // Where what is written on the board goes (ink.ts): on it, nothing over anything else, and what doesn't fit is said to be more.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { lined, pageOf, type Measure, type Word, type Written } from './ink.ts'
+import { between, lined, moves, pageOf, type Measure, type Page, type Word, type Written } from './ink.ts'
+import type { Known } from './knows.ts'
+import { BOARD } from './place.ts'
+import { onPage, rowAt } from './pressing.ts'
 
 /** As if every letter were as wide as half its height. */
 const measure: Measure = (text, size) => text.length * size * 0.5
 const SIZE = { w: 505, h: 208 }
-const SAID = { text: 'The floor is open', note: null, session: null }
-const QUIET: Written = { said: SAID, asked: [], doing: [], moving: 0, coming: [] }
-const doing = (n: number) =>
+const SAID = { text: 'The floor is open', note: null, session: null, soon: null }
+const QUIET: Written = { said: SAID, head: null, news: 0, asked: [], knows: [], coming: [], asking: null, over: null }
+const knows = (n: number): Known[] =>
   Array.from({ length: n }, (_, i) => ({
     key: String(i),
-    title: `Check the translations with a local team ${String(i)}`,
-    who: 'Lucía',
-    standing: 'moving' as const,
+    text: `Check the translations with a local team before the second region opens ${String(i)}`,
+    says: i === 0 ? 'You decide' : 'Lucía',
+    why: i === 0 ? 'yours' : 'moving',
+    about: false,
+    taskId: String(i),
+    artifactId: null,
+    decisionId: null,
   }))
+const ASKING = {
+  question: 'Should the checklist go to a new admin by itself, or wait for the old one to pass it on?',
+  choices: [
+    { key: 'send', label: 'Send it by itself' },
+    { key: 'wait', label: 'Wait for the old admin' },
+  ],
+  chosen: null,
+  says: '',
+}
 const asked = (id: string, text: string) => ({ id, text, who: 'Inés', by: 'ines', toSophia: false })
 
-const boxOf = ({ text, x, y, size, weight, middle }: Word) => {
+const boxOf = ({ text, x, y, size, weight, from }: Word) => {
   const w = measure(text, size, weight)
-  const left = middle ? x - w / 2 : x
+  const left = from === 'middle' ? x - w / 2 : from === 'end' ? x - w : x
   return { left, right: left + w, top: y - size * 0.8, bottom: y + size * 0.15 }
 }
 const isWhole = (written: Written) => {
@@ -37,12 +53,13 @@ describe('what is written on the board', () => {
   it('is on it, and none of it over the rest', () => {
     isWhole(QUIET)
     isWhole({ ...QUIET, said: { ...SAID, note: 'Working on 1 task in the background', session: 'Weekly, 10:00' } })
-    isWhole({ ...QUIET, doing: doing(4), moving: 4 })
+    isWhole({ ...QUIET, head: '2 things wait on you', knows: knows(3) })
+    isWhole({ ...QUIET, said: { ...SAID, soon: 'Weekly review starts in 37 min' }, news: 12, knows: knows(3) })
+    isWhole({ ...QUIET, asking: ASKING })
     isWhole({
       ...QUIET,
       asked: [asked('a', 'Which region has the most new teams this month?')],
-      doing: doing(2),
-      moving: 4,
+      knows: knows(2),
     })
   })
 
@@ -50,7 +67,7 @@ describe('what is written on the board', () => {
     const words = isWhole({
       ...QUIET,
       said: { ...SAID, text: 'Alexandra has the floor but isn’t here' },
-      doing: doing(2),
+      knows: knows(2),
     })
     for (const word of words.filter((w) => w.y < 60)) assert.ok(boxOf(word).right <= SIZE.w / 2 - 70)
   })
@@ -59,6 +76,52 @@ describe('what is written on the board', () => {
     const { words } = pageOf({ ...QUIET, asked: [asked('a', 'And now?')], coming: ['a'] }, SIZE, measure)
     const line = words.find((w) => w.of === 'a')
     assert.ok(line?.comes)
+  })
+})
+
+const yOf = (page: Page, id: string) => page.words.find((w) => w.id === id)?.y ?? 0
+
+describe('the board from one page to the next', () => {
+  const one = pageOf({ ...QUIET, knows: knows(3) }, SIZE, measure)
+  const other = pageOf({ ...QUIET, knows: knows(3).toReversed() }, SIZE, measure)
+
+  it('takes a line that stays to its new place', () => {
+    const half = yOf(between(one, other, 0.5), '0 text')
+    assert.ok(half > yOf(one, '0 text') && half < yOf(other, '0 text'))
+    assert.deepEqual(
+      between(one, other, 1).words.map((w) => w.y),
+      other.words.map((w) => w.y),
+    )
+  })
+
+  it('has what goes gone before what comes is there', () => {
+    const quiet = pageOf(QUIET, SIZE, measure)
+    const early = between(one, quiet, 0.1).words
+    assert.ok(early.some((w) => w.id === '0 text' && (w.there ?? 1) < 1))
+    assert.ok(!between(one, quiet, 0.6).words.some((w) => w.id === '0 text'))
+  })
+
+  it('doesn’t go anywhere for what is only pointed at', () => {
+    assert.equal(moves(one, pageOf({ ...QUIET, knows: knows(3), over: '1' }, SIZE, measure)), false)
+    assert.equal(moves(one, other), true)
+  })
+})
+
+const eye = (x: number, z: number) => ({ from: [0, 0, 2.03] as const, way: [x, BOARD.y, z] as const })
+
+describe('what of the board is pressed', () => {
+  it('is the line under the way from the eye', () => {
+    const page = pageOf({ ...QUIET, knows: knows(3) }, SIZE, measure)
+    const middle = onPage(eye(0, 0), SIZE)
+    assert.deepEqual(middle && [middle.x, middle.y], [SIZE.w / 2, SIZE.h / 2])
+    const second = page.rows[1]
+    assert.ok(second)
+    assert.equal(rowAt(page.rows, { x: second.x + 5, y: second.y + 5 })?.key, '1')
+    assert.equal(rowAt(page.rows, { x: 4, y: 4 }), undefined)
+  })
+
+  it('is nothing for an eye that looks away from it', () => {
+    assert.equal(onPage({ from: [0, 0, 2], way: [0, -1, 0] }, SIZE), null)
   })
 })
 

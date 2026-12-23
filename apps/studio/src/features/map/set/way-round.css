@@ -1,0 +1,63 @@
+/* The section beside this one, at the edge of the room it is behind (WayRound.tsx): all of the edge is pressed. */
+.way-round {
+  position: fixed;
+  top: 16%;
+  bottom: 16%;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  width: 150px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text, var(--vn-color-ink-primary));
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.way-round[data-side='-1'] {
+  left: 0;
+}
+.way-round[data-side='1'] {
+  right: 0;
+  flex-direction: row-reverse;
+}
+.way-round svg {
+  box-sizing: border-box;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0 10px;
+  padding: 13px;
+  border-radius: 50%;
+  background: var(--vn-color-media-ink);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  box-shadow: var(--vn-shadow-map-bar);
+  animation: way-round-comes var(--vn-motion-duration-enter) var(--vn-motion-easing-spring);
+}
+.way-round span {
+  padding: 6px 13px 7px;
+  border-radius: 17px;
+  background: var(--vn-color-media-ink);
+  box-shadow: var(--vn-shadow-map-bar);
+  animation: way-round-comes var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+@keyframes way-round-comes {
+  from {
+    opacity: 0;
+    translate: var(--from, -14px) 0;
+  }
+}
+.way-round[data-side='1'] {
+  --from: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .way-round :is(svg, span) {
+    animation: none;
+  }
+}

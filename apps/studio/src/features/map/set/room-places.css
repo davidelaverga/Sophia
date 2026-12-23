@@ -23,7 +23,7 @@
     scale: 0.94;
   }
 }
-:is(.room-stage, .map)[data-place-on] {
+:is(.room-stage, .map):is([data-place-on], [data-line-on]) {
   cursor: pointer;
 }
 @media (prefers-reduced-motion: reduce) {

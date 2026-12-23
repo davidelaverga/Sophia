@@ -45,6 +45,11 @@ export const SEATS: Record<Which, readonly number[]> = {
   wide: [26, 45.5, 65, 85].map(rad),
   tall: [26, 65, 85, 111].map(rad),
 }
+/** Where round the table each chair stands (tools/room-set/meeting.py), as a way from its middle: one for every seat of
+ * either way of looking at it. */
+export const CHAIR_WAYS = [26, 45.5, 65, 85, 111].flatMap((turn) =>
+  [-1, 1].map((side) => ({ x: Math.sin(rad(turn)) * side, y: Math.cos(rad(turn)) })),
+)
 /** How far from the table's edge someone sits. */
 const SITS = 0.36
 

@@ -11,6 +11,8 @@ export type Part = (typeof PARTS)[number]
 export interface Solid3 extends Shape {
   building: Building
   pictures: Record<Part, ImageBitmap>
+  /** Its wall, three times as fine: what it is made of, and the day on it. */
+  wall: readonly ImageBitmap[]
 }
 /** Each by its name, as the build has it: never inlined in the code. */
 const URLS = import.meta.glob<string>('./solid/*/*.webp', { eager: true, query: '?url&no-inline', import: 'default' })
@@ -18,7 +20,9 @@ const URLS = import.meta.glob<string>('./solid/*/*.webp', { eager: true, query: 
 /** Its shape, asked for by itself. */
 const SHAPES = import.meta.glob<string>('./solid/*/shape.txt', { query: '?raw', import: 'default' })
 
-async function picture(building: Building, part: Part): Promise<ImageBitmap> {
+const WALL = ['wall-made', 'wall-day'] as const
+
+async function picture(building: Building, part: Part | (typeof WALL)[number]): Promise<ImageBitmap> {
   const is = new Image()
   is.src = URLS[`./solid/${building}/${part}.webp`] ?? ''
   await is.decode()
@@ -29,13 +33,15 @@ async function picture(building: Building, part: Part): Promise<ImageBitmap> {
 async function read(building: Building): Promise<Solid3> {
   const shape = SHAPES[`./solid/${building}/shape.txt`]
   if (!shape) throw new Error(`There is no room called ${building}`)
-  const [text, ...pictures] = await Promise.all([
+  const [text, wall, ...pictures] = await Promise.all([
     shape(),
+    Promise.all(WALL.map((part) => picture(building, part))),
     ...PARTS.map(async (part) => [part, await picture(building, part)] as const),
   ])
   return {
     building,
     ...shapeOf(text),
+    wall,
     pictures: Object.fromEntries(pictures) as Solid3['pictures'], // oxlint-disable-line typescript/no-unsafe-type-assertion
   }
 }

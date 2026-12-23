@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { aboutIt, topicsOf } from '../../app/about.ts'
 import type { Meets } from '../map/day.ts'
 import type { Waits } from './given.ts'
-import { aboutIt, broughtBy, columnsOf, meetsAs, ranked, topicsOf, type Piece } from './moment.ts'
+import { broughtBy, columnsOf, meetsAs, ranked, type Piece } from './moment.ts'
 
 const NOW = new Date('2026-12-23T10:00:00Z')
 const inMinutes = (n: number) => new Date(NOW.getTime() + n * 60_000).toISOString()

@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { roomNow } from '../world/world.ts'
 import { NAMED, placeAt, type PlaceIn } from './places-in.ts'
+import { pressedBy } from './pressing.ts'
 import './room-places.css'
 
 /** Each by its section's address; and what it is called there. */
@@ -58,9 +59,12 @@ function usePlaceUnder({ stage, isRoom, busy }: Props) {
     let began: { x: number; y: number } | null = null
     const see = (e: PointerEvent) => {
       const free = e.pointerType !== 'touch' && e.buttons === 0 && !asks.current.busy && asks.current.isRoom(e)
-      const next = free ? under(e) : null
+      // A line of the board is before the board itself.
+      const line = pressedBy(free ? (roomNow()?.scene.ray({ x: e.clientX, y: e.clientY }) ?? null) : null)
+      el.toggleAttribute('data-line-on', line !== null)
+      const next = free && !line ? under(e) : null
       setOn((was) => (was?.place === next?.place ? was : next))
-      return next
+      return line ? line.press : next ? () => linkTo(next.place)?.click() : null
     }
     const down = (e: PointerEvent) => {
       began = { x: e.clientX, y: e.clientY }
@@ -68,10 +72,13 @@ function usePlaceUnder({ stage, isRoom, busy }: Props) {
     const up = (e: PointerEvent) => {
       const still = began && Math.hypot(e.clientX - began.x, e.clientY - began.y) < PRESS
       began = null
-      const pressed = still && e.button === 0 && e.type === 'pointerup' ? see(e) : null
-      if (pressed) linkTo(pressed.place)?.click()
+      const press = still && e.button === 0 && e.type === 'pointerup' ? see(e) : null
+      press?.()
     }
-    const out = () => setOn(null)
+    const out = () => {
+      pressedBy(null)
+      setOn(null)
+    }
     el.addEventListener('pointermove', see)
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointerup', up)

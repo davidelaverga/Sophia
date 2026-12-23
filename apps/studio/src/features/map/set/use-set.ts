@@ -25,6 +25,9 @@ const statesOf = (el: Element) => ({
   behind: el.getAttribute('data-mode') !== 'light' || el.querySelector(':scope > .vt-root') !== null,
 })
 
+/** By its picture, from Home. */
+const cameBy = () => document.querySelector('.hb-goes-in') !== null
+
 /** Told to the page: what lies on the stage goes round it (set.css). */
 const AIR = 20
 function say(el: Element, place: SetPlace | null): void {
@@ -55,7 +58,15 @@ function follow(el: Element, box: () => Box): Follows {
         if (!live || !scene || !is) return
         for (const one of all) scene.furnish(one)
         const lay = layFor(box())
-        haveRoom(STAGE, { room, office, which: is.which, lie: onTable(lay), own: true, ...statesOf(el) })
+        haveRoom(STAGE, {
+          room,
+          office,
+          which: is.which,
+          lie: onTable(lay),
+          own: true,
+          seen: cameBy(),
+          ...statesOf(el),
+        })
         setSet(is)
         say(el, is)
         if (el instanceof HTMLElement) lookFrom(el, is, lay)

@@ -1,24 +1,42 @@
-// What is written on the board of the Studio's room (docs/plans/studio-room.md), as ink on the board itself: where each word
-// is on it, and the picture of that, which the room draws as part of its own wall (scene/hall-shader.ts). So whoever and
-// whatever is before the board hides it, and it is in its place from any side. In the board's own pixels, as many as it has
-// for someone at their seat. The page says the same words to whoever can't see it.
-import type { Asked, Doing } from './board.ts'
+// What is written on the board of the Studio's room (docs/plans/studio-room.md, room-knows.md), as ink on the board itself: where
+// each word is on it, and the picture of that, which the room draws as part of its own wall (scene/hall-shader.ts). So whoever
+// and whatever is before the board hides it, and it is in its place from any side. In the board's own pixels, as many as it
+// has for someone at their seat. What it says next is drawn out of what it said: a line that is still there goes to its new
+// place. The page says the same words to whoever can't see it, and has the same presses for whoever has no pointer.
+import type { Asked } from './board.ts'
+import { ROW } from './board.ts'
+import type { Known, Why } from './knows.ts'
 
 export interface Said {
   text: string
   note: string | null
-  /** When the next session is. */
+  /** When the next session is; and the same in few words. */
   session: string | null
+  soon: string | null
+}
+
+/** A decision that is answered on the board. */
+export interface Asking {
+  question: string
+  choices: readonly { key: string; label: string }[]
+  /** The one that was pressed, while that stands; and what came of it. */
+  chosen: string | null
+  says: string
 }
 
 export interface Written {
   said: Said
+  /** What matters most, before all the room knows; null while one talks: how the room is is said there. */
+  head: string | null
+  /** Of what is new, how many: said at the other corner, where more of it is than there is room for. */
+  news: number
   asked: readonly Asked[]
-  doing: readonly Doing[]
-  /** How many are under way, those there is no room for with them. */
-  moving: number
+  knows: readonly Known[]
   /** The questions that are still on their way: their lines are kept for them, with nothing in them. */
   coming: readonly string[]
+  asking: Asking | null
+  /** What the pointer is over, or the keyboard is at. */
+  over: string | null
 }
 
 export interface Size {
@@ -26,28 +44,44 @@ export interface Size {
   h: number
 }
 
-type Ink = 'ink' | 'soft'
-/** One line of it, from its left or about its middle, by the line it stands on. */
+export type Ink = 'ink' | 'soft' | 'you' | 'on'
+/** One line of it, from its left, about its middle or to its right end, by the line it stands on. */
 export interface Word {
+  /** The same from one page to the next for as long as it is the same word of the same thing. */
+  id: string
   text: string
   x: number
   y: number
   size: number
   weight: 500 | 600
   ink: Ink
-  middle?: boolean
+  from?: 'middle' | 'end'
   /** The question it is a line of; and it isn't there yet. */
   of?: string
   comes?: boolean
+  there?: number
 }
 export interface Mark {
+  id: string
   x: number
   y: number
-  standing: Doing['standing']
+  why: Why
+  there?: number
+}
+/** What of it is pressed: a line, or a choice. */
+export interface Row {
+  key: string
+  x: number
+  y: number
+  w: number
+  h: number
+  kind: 'line' | 'choice'
+  look: 'rests' | 'over' | 'chosen' | 'about'
 }
 export interface Page {
   words: readonly Word[]
   marks: readonly Mark[]
+  rows: readonly Row[]
 }
 
 /** How wide some words are, in pixels. */
@@ -55,11 +89,17 @@ export type Measure = (text: string, size: number, weight: Word['weight']) => nu
 
 const SIDE = 26
 const HEAD = { y: 80, size: 12 }
-const LIST = { from: 91, words: 18, who: 16, gap: 8, between: 28, mark: 22 }
+const LIST = { from: 91, words: 18, who: 16, gap: 8, between: 28, mark: 24 }
+/** With nothing asked: where the lines begin, and how much of a line is for what is said of it. */
+const ALL = { from: 72, says: 0.34 }
 /** The lens bar is on the middle of the board's head: how the room is has what is beside it. */
 const BAR = 76
 /** How far under the line's top its letters stand, as parts of their size. */
 const STANDS = 0.96
+/** The way back from a decision, by the name its press has. */
+export const BACK = 'back'
+/** And to all that is new. */
+export const NEWS = 'news'
 
 /** In as many lines as it takes, and no more than `most`: what doesn't fit is said to be more. */
 export function lined(text: string, width: number, most: number, wide: (text: string) => number): string[] {
@@ -80,141 +120,273 @@ export function lined(text: string, width: number, most: number, wide: (text: st
   return [...kept.slice(0, most - 1), `${last}…`]
 }
 
-/** How the room is: in the middle of the board while nothing else is there, and else at its upper corner. */
-function stateOf({ text, note, session }: Said, { w, h }: Size, alone: boolean, measure: Measure): Word[] {
-  if (!alone) {
-    const wide = (t: string) => measure(t, 15, 600)
-    return lined(text, w / 2 - BAR - SIDE, 2, wide).map((line, i) => ({
-      text: line,
-      x: SIDE,
-      y: 22 + 15 * STANDS + i * 18,
-      size: 15,
-      weight: 600,
-      ink: 'ink',
-    }))
-  }
+/** Nothing else is on it: how the room is has the middle of the board. */
+function aloneOn({ text, note, session }: Said, { w, h }: Size, measure: Measure): Page {
   const words: Word[] = []
   let y = h * 0.4
   const say = (what: string | null, size: number, ink: Ink, most: number) => {
     if (!what) return
-    for (const line of lined(what, w - SIDE * 4, most, (t) => measure(t, size, 500))) {
-      words.push({ text: line, x: w / 2, y: y + size * STANDS, size, weight: 500, ink, middle: true })
+    lined(what, w - SIDE * 4, most, (t) => measure(t, size, 500)).forEach((line, i) => {
+      words.push({
+        id: `alone ${what} ${String(i)}`,
+        text: line,
+        x: w / 2,
+        y: y + size * STANDS,
+        size,
+        weight: 500,
+        ink,
+        from: 'middle',
+      })
       y += size * 1.3
-    }
+    })
     y += 7
   }
   say(text, 22, 'ink', 2)
   say(note, 14, 'soft', 2)
   say(session, 13, 'soft', 1)
+  return { words, marks: [], rows: [] }
+}
+
+/** What stands at the board's upper corner, beside the lens bar: what matters most, or how the room is. */
+function headed(text: string, large: boolean, { w }: Size, measure: Measure): Word[] {
+  const size = large ? 19 : 15
+  return lined(text, w / 2 - BAR - SIDE, 2, (t) => measure(t, size, 600)).map((line, i) => ({
+    id: `head ${text} ${String(i)}`,
+    text: line,
+    x: SIDE,
+    y: 22 + size * STANDS + i * size * 1.2,
+    size,
+    weight: 600,
+    ink: 'ink',
+  }))
+}
+
+/** What stands at the other corner: when they meet next, and how much is new. */
+function aside({ said, news, over }: Written, { w }: Size, measure: Measure): Pick<Page, 'words' | 'rows'> {
+  const [x, size] = [w - SIDE, 13]
+  const all = [
+    { text: said.soon, key: 'soon' },
+    { text: news > 0 ? `${String(news)} new since you were here` : null, key: NEWS },
+  ].filter((one): one is { text: string; key: string } => one.text !== null)
+  const lines = all.map(({ text, key }, i): Word => {
+    const [line = ''] = lined(text, w / 2 - BAR - SIDE, 1, (t) => measure(t, size, 500))
+    const ink = key === NEWS && over === NEWS ? 'ink' : 'soft'
+    return { id: `${key} ${line}`, text: line, x, y: 26 + size * STANDS + i * 20, size, weight: 500, ink, from: 'end' }
+  })
+  const rows = lines.flatMap(({ text, y }, i): Row[] => {
+    if (all[i]?.key !== NEWS) return []
+    const wide = measure(text, size, 500)
+    return [{ key: NEWS, x: x - wide - 10, y: y - 17, w: wide + 20, h: 25, kind: 'line', look: lookOf(NEWS, over) }]
+  })
+  return { words: lines, rows }
+}
+
+const OUT = 12
+const lookOf = (key: string, over: string | null, about = false): Row['look'] =>
+  key === over ? 'over' : about ? 'about' : 'rests'
+
+/** All the room knows, a line each across the board. */
+function listed({ knows, over }: Written, { w }: Size, measure: Measure): Page {
+  const words: Word[] = []
+  const [marks, rows]: [Mark[], Row[]] = [[], []]
+  const right = w - SIDE
+  knows.forEach(({ key, text, says, why, about }, i) => {
+    const top = ALL.from + i * ROW
+    const [said = ''] = lined(says, (w - SIDE * 2) * ALL.says, 1, (t) => measure(t, 13, 500))
+    const room = right - SIDE - LIST.mark - measure(said, 13, 500) - 18
+    const [line = ''] = lined(text, room, 1, (t) => measure(t, 15, 500))
+    const y = top + ROW / 2 + 5
+    rows.push({
+      key,
+      x: SIDE - OUT,
+      y: top,
+      w: right - SIDE + OUT * 2,
+      h: ROW,
+      kind: 'line',
+      look: lookOf(key, over, about),
+    })
+    marks.push({ id: `${key} mark ${why}`, x: SIDE + 7, y: top + ROW / 2, why })
+    words.push(
+      { id: `${key} text`, text: line, x: SIDE + LIST.mark, y, size: 15, weight: 500, ink: 'ink' },
+      {
+        id: `${key} says ${said}`,
+        text: said,
+        x: right,
+        y,
+        size: 13,
+        weight: 500,
+        ink: why === 'yours' ? 'you' : 'soft',
+        from: 'end',
+      },
+    )
+  })
+  return { words, marks, rows }
+}
+
+interface Column {
+  x: number
+  w: number
+}
+const headAt = (text: string, x: number): Word => ({
+  id: `head ${text}`,
+  text,
+  x,
+  y: HEAD.y,
+  size: HEAD.size,
+  weight: 500,
+  ink: 'soft',
+})
+/** Under a line: of whom it is, or how it stands. */
+function under(id: string, text: string, at: { x: number; y: number; w: number; ink?: Ink }, measure: Measure): Word {
+  const [line = ''] = lined(text, at.w, 1, (t) => measure(t, 12, 500))
+  const { x, y, ink = 'soft' } = at
+  return { id: `${id} ${line}`, text: line, x, y: y + 12 * STANDS, size: 12, weight: 500, ink }
+}
+
+function questions({ asked, coming }: Written, { x, w }: Column, measure: Measure): Word[] {
+  const words: Word[] = []
+  let y = LIST.from
+  for (const one of asked) {
+    const comes = coming.includes(one.id)
+    lined(one.text, w, 2, (t) => measure(t, 14, 500)).forEach((text, i) => {
+      const id = `asked ${one.id} ${String(i)}`
+      words.push({ id, text, x, y: y + 14 * STANDS, size: 14, weight: 500, ink: 'ink', of: one.id, comes })
+      y += LIST.words
+    })
+    words.push(under(`asked ${one.id} who`, one.toSophia ? `${one.who}, to Sophia` : one.who, { x, y, w }, measure))
+    y += LIST.who + LIST.gap
+  }
   return words
 }
 
-/** Where all of it goes. */
-export function pageOf({ said, asked, doing, moving, coming }: Written, size: Size, measure: Measure): Page {
-  const alone = asked.length + doing.length === 0
-  const words = stateOf(said, size, alone, measure)
-  const marks: Mark[] = []
-  if (alone) return { words, marks }
+/** What the room knows, in half of the board: how each stands is under it. */
+function beside({ knows, over }: Written, { x, w }: Column, measure: Measure): Page {
+  const words: Word[] = []
+  const [marks, rows]: [Mark[], Row[]] = [[], []]
+  const tall = LIST.words + LIST.who + LIST.gap
+  knows.forEach(({ key, text, says, why, about }, i) => {
+    const top = LIST.from + i * tall
+    const at = {
+      x: x + LIST.mark,
+      y: top + LIST.words,
+      w: w - LIST.mark,
+      ink: why === 'yours' ? 'you' : 'soft',
+    } as const
+    const [line = ''] = lined(text, at.w, 1, (t) => measure(t, 14, 500))
+    const look = lookOf(key, over, about)
+    rows.push({ key, x: x - OUT + 2, y: top - 5, w: w + OUT, h: tall - 1, kind: 'line', look })
+    marks.push({ id: `${key} mark ${why}`, x: x + 7, y: top + 9, why })
+    words.push(
+      { id: `${key} text`, text: line, x: at.x, y: top + 14 * STANDS, size: 14, weight: 500, ink: 'ink' },
+      under(`${key} says`, says, at, measure),
+    )
+  })
+  return { words, marks, rows }
+}
+
+/** What was asked at the left, and what the room knows beside it. */
+function talked(written: Written, size: Size, measure: Measure): Page {
   const all = size.w - SIDE * 2 - LIST.between
   // What is asked has the shorter lines, and the work the longer names.
-  const left = asked.length > 0 ? (all * 5) / 11 : all / 2
-  const second = { x: SIDE + left + LIST.between, w: all - left }
-  const head = (text: string, x: number) =>
-    words.push({ text, x, y: HEAD.y, size: HEAD.size, weight: 500, ink: 'soft' })
-  const who = (text: string, x: number, y: number, w: number) => {
-    const [line = ''] = lined(text, w, 1, (t) => measure(t, 12, 500))
-    words.push({ text: line, x, y: y + 12 * STANDS, size: 12, weight: 500, ink: 'soft' })
-  }
-  if (asked.length > 0) head('Asked', SIDE)
-  const isComing = new Set(coming)
-  let y = LIST.from
-  for (const one of asked) {
-    lined(one.text, left, 2, (t) => measure(t, 14, 500)).forEach((text) => {
-      const line: Word = {
-        text,
-        x: SIDE,
-        y: y + 14 * STANDS,
-        size: 14,
-        weight: 500,
-        ink: 'ink',
-        of: one.id,
-        comes: isComing.has(one.id),
-      }
-      words.push(line)
-      y += LIST.words
-    })
-    who(one.toSophia ? `${one.who}, to Sophia` : one.who, SIDE, y, left)
-    y += LIST.who + LIST.gap
-  }
-  if (doing.length > 0) head(`Under way  ${String(moving)}`, asked.length > 0 ? second.x : SIDE)
-  doing.forEach(({ title, who: by, standing }, i) => {
-    const [col, row] = asked.length > 0 ? [1, i] : [i % 2, Math.floor(i / 2)]
-    const [x, w] = col === 1 ? [second.x, second.w] : [SIDE, left]
-    const top = LIST.from + row * (LIST.words + LIST.who + LIST.gap)
-    marks.push({ x: x + 7, y: top + 9, standing })
-    const [text = ''] = lined(title, w - LIST.mark, 1, (t) => measure(t, 14, 500))
-    words.push({ text, x: x + LIST.mark, y: top + 14 * STANDS, size: 14, weight: 500, ink: 'ink' })
-    const line = standing === 'done' ? ['Done', by].filter(Boolean).join(' · ') : (by ?? '')
-    who(line, x + LIST.mark, top + LIST.words, w - LIST.mark)
+  const left = { x: SIDE, w: (all * 5) / 11 }
+  const right = { x: SIDE + left.w + LIST.between, w: all - left.w }
+  const known = beside(written, right, measure)
+  const heads = [headAt('Asked', left.x), ...(written.knows.length > 0 ? [headAt('In the project', right.x)] : [])]
+  return { ...known, words: [...heads, ...questions(written, left, measure), ...known.words] }
+}
+
+const CHOICE = { h: 40, gap: 10 }
+/** Where each choice is: beside each other where each is said whole on its own, else one under the other. */
+function choicesAt({ choices, chosen }: Asking, over: string | null, top: number, w: number, measure: Measure): Row[] {
+  const all = w - SIDE * 2
+  const half = (all - CHOICE.gap) / 2
+  const across = choices.length > 1 && choices.every(({ label }) => measure(label, 15, 500) < half - 32) ? 2 : 1
+  return choices.map(({ key }, i) => ({
+    key,
+    x: SIDE + (i % across) * (half + CHOICE.gap),
+    y: top + Math.floor(i / across) * (CHOICE.h + CHOICE.gap),
+    w: across === 2 ? half : all,
+    h: CHOICE.h,
+    kind: 'choice',
+    look: key === chosen ? 'chosen' : chosen === null ? lookOf(key, over) : 'rests',
+  }))
+}
+
+function choiceWord({ key, x, y, w, h, look }: Row, label: string, measure: Measure): Word {
+  const [text = ''] = lined(label, w - 24, 1, (t) => measure(t, 15, 500))
+  const ink = look === 'rests' ? 'ink' : 'on'
+  const at = { x: x + w / 2, y: y + h / 2 + 5 }
+  return { id: `choice ${key} ${look}`, text, ...at, size: 15, weight: 500, ink, from: 'middle' }
+}
+
+/** The decision has the board: its question, its choices under it, and what came of one. */
+function decided(asking: Asking, over: string | null, { w, h }: Size, measure: Measure): Page {
+  const large = h < 230 ? 17 : 21
+  const lines = lined(asking.question, w - SIDE * 2, 3, (t) => measure(t, large, 600))
+  const question = lines.map((text, i): Word => {
+    const y = 64 + i * large * 1.24 + large * STANDS
+    return { id: `question ${String(i)}`, text, x: SIDE, y, size: large, weight: 600, ink: 'ink' }
   })
-  return { words, marks }
+  const rows = choicesAt(asking, over, 64 + lines.length * large * 1.24 + 14, w, measure)
+  const choices = rows.map((row, i) => choiceWord(row, asking.choices[i]?.label ?? '', measure))
+  const [says = ''] = lined(asking.says, w - SIDE * 2, 1, (t) => measure(t, 13, 500))
+  const y = (rows.at(-1)?.y ?? 0) + CHOICE.h + 20
+  const came: Word[] = says ? [{ id: `came ${says}`, text: says, x: SIDE, y, size: 13, weight: 500, ink: 'soft' }] : []
+  const ink = over === BACK ? 'ink' : 'soft'
+  const back: Word = { id: 'back', text: 'Back', x: SIDE, y: 22 + 14 * STANDS, size: 14, weight: 500, ink }
+  const way: Row = { key: BACK, x: SIDE - OUT, y: 14, w: 58, h: 30, kind: 'line', look: lookOf(BACK, over) }
+  return { words: [back, ...question, ...choices, ...came], marks: [], rows: [way, ...rows] }
 }
 
-export interface Inks extends Record<Ink, string> {
-  mark: string
-  family: string
-}
-
-const fontOf = ({ size, weight }: Pick<Word, 'size' | 'weight'>, { family }: Inks) =>
-  `${String(weight)} ${String(size)}px ${family}`
-
-export function measureBy(on: CanvasRenderingContext2D, inks: Inks): Measure {
-  return (text, size, weight) => {
-    on.font = fontOf({ size, weight }, inks)
-    return on.measureText(text).width
+/** Where all of it goes. */
+export function pageOf(written: Written, size: Size, measure: Measure): Page {
+  const { said, head, asked, knows, asking, over } = written
+  if (asking) return decided(asking, over, size, measure)
+  if (asked.length + knows.length === 0) return aloneOn(said, size, measure)
+  const page = asked.length > 0 ? talked(written, size, measure) : listed(written, size, measure)
+  const other = aside(written, size, measure)
+  return {
+    ...page,
+    words: [...headed(head ?? said.text, head !== null, size, measure), ...other.words, ...page.words],
+    rows: [...other.rows, ...page.rows],
   }
 }
 
-function drawMark(on: CanvasRenderingContext2D, { x, y, standing }: Mark, { mark }: Inks) {
-  on.lineWidth = 1.6
-  on.lineCap = 'round'
-  on.strokeStyle = on.fillStyle = mark
-  if (standing === 'moving') {
-    on.globalAlpha = 0.28
-    on.beginPath()
-    on.arc(x, y, 6.2, 0, Math.PI * 2)
-    on.stroke()
-    on.globalAlpha = 1
-    on.beginPath()
-    on.arc(x, y, 6.2, -Math.PI * 0.75, -Math.PI * 0.15)
-    on.stroke()
-    return
-  }
-  on.beginPath()
-  on.arc(x, y, 7, 0, Math.PI * 2)
-  on.fill()
-  on.strokeStyle = '#fff'
-  on.beginPath()
-  on.moveTo(x - 2.8, y + 0.3)
-  on.lineTo(x - 0.8, y + 2.2)
-  on.lineTo(x + 3, y - 2.2)
-  on.stroke()
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+/** How far down from its place what is new comes, in pixels; and what goes is gone by this part of the way. */
+const COMES = 9
+const GOES = 0.4
+
+type Placed = Pick<Word, 'id' | 'x' | 'y' | 'there'>
+/** What stays goes to where it is next, what is new comes a little after, and what isn't there any more goes first. */
+function going<T extends Placed>(was: readonly T[], is: readonly T[], t: number): T[] {
+  const had = new Map(was.map((one) => [one.id, one]))
+  const has = new Set(is.map((one) => one.id))
+  const fades = Math.max(0, 1 - t / GOES)
+  const comes = Math.min(1, Math.max(0, (t - GOES * 0.5) / (1 - GOES * 0.5)))
+  return [
+    ...was.filter((one) => !has.has(one.id) && fades > 0).map((one) => ({ ...one, there: (one.there ?? 1) * fades })),
+    ...is.map((one) => {
+      const from = had.get(one.id)
+      if (!from) return { ...one, y: one.y + (1 - comes) * COMES, there: comes }
+      return { ...one, x: mix(from.x, one.x, t), y: mix(from.y, one.y, t), there: mix(from.there ?? 1, 1, t) }
+    }),
+  ]
 }
 
-/** The picture of it, so many times as fine as the page. */
-export function drawn({ words, marks }: Page, { w, h }: Size, fine: number, inks: Inks): HTMLCanvasElement {
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(w * fine)
-  canvas.height = Math.round(h * fine)
-  const on = canvas.getContext('2d')
-  if (!on) return canvas
-  on.scale(canvas.width / w, canvas.height / h)
-  for (const word of words.filter((one) => !one.comes)) {
-    on.font = fontOf(word, inks)
-    on.fillStyle = inks[word.ink]
-    on.textAlign = word.middle ? 'center' : 'left'
-    on.fillText(word.text, word.x, word.y)
-  }
-  for (const mark of marks) drawMark(on, mark, inks)
-  return canvas
+/** The board on its way from one page to the next, 0…1. What is pressed is where it is going from the first. */
+export const between = (was: Page, is: Page, t: number): Page => ({
+  words: going(was.words, is.words, t),
+  marks: going(was.marks, is.marks, t),
+  rows: is.rows,
+})
+
+/** Whether anything of it is elsewhere than it was: what the pointer is over isn't gone to, it is there. */
+export const moves = (was: Page, is: Page): boolean => {
+  const at = new Map([...was.words, ...was.marks].map(({ id, x, y }) => [id, `${String(x)} ${String(y)}`]))
+  const now = [...is.words, ...is.marks].filter(({ id }) => !id.startsWith('choice '))
+  return (
+    now.some(({ id, x, y }) => at.get(id) !== `${String(x)} ${String(y)}`) ||
+    was.words.length + was.marks.length !== is.words.length + is.marks.length
+  )
 }

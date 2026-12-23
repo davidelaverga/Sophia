@@ -75,6 +75,12 @@ function sessionNote(snapshot: Snapshot | undefined, now: number): string | null
   return next ? `${next.title} · ${sessionLabel(next, now)} · ${countdown(next, now)}` : null
 }
 
+/** The same, for where there is little room to say it. */
+function soonNote(snapshot: Snapshot | undefined, now: number): string | null {
+  const next = nextSession(snapshot?.sessions ?? [], now)
+  return next ? `${next.title} ${countdown(next, now)}` : null
+}
+
 /**
  * Measured whenever the layout can have moved: the stage resized, or who is where changed (`layout`
  * names the people and videos on the stage). State changes only when something actually moved.
@@ -417,8 +423,9 @@ function OnTheBoard(props: Props & RoomParts) {
   const onWork = useWorkGo(snapshot)
   const line = props.line ?? conversationLine(room, snapshot, floor, work, sophia)
   // The time, again every half minute: enough for "starts in 12 min".
-  const session = sessionNote(snapshot, useNow(30_000))
-  const said = { text: line.text, note: line.note, session }
+  const now = useNow(30_000)
+  const session = sessionNote(snapshot, now)
+  const said = { text: line.text, note: line.note, session, soon: soonNote(snapshot, now) }
   return (
     <>
       <SophiaLine {...{ line, session, onWork }} />
@@ -427,15 +434,11 @@ function OnTheBoard(props: Props & RoomParts) {
           <parts.MeetingBoard
             {...{ stage, said }}
             pressed={line.presses !== undefined}
-            meeting={
-              meetingIn(room, identity) && snapshot
-                ? { projectId, identity, snapshot, people, since: room.liveSince ?? 0 }
-                : null
-            }
+            project={snapshot && identity.role !== 'guest' ? { projectId, identity, snapshot } : null}
+            call={inCall(room) ? { people, since: room.liveSince ?? 0 } : null}
           />
           <parts.RoomPlaces stage={stage} isRoom={parts.onRoom} busy={false} />
-          <parts.ViewTurn />
-          <parts.Furnish room={projectId} onJoin={joins(room) ? () => void room.join() : null} />
+          <parts.RoomTools room={projectId} onJoin={joins(room) ? () => void room.join() : null} />
         </>
       )}
     </>
@@ -444,9 +447,8 @@ function OnTheBoard(props: Props & RoomParts) {
 const joins = (room: ProjectRoom) =>
   room.ready && (room.status === 'idle' || room.status === 'failed') && !partGone(room)
 
-/** Whether this person is in a call whose project they can read. */
-const meetingIn = ({ status, liveSince }: ProjectRoom, { role }: Identity) =>
-  (status === 'live' || status === 'reconnecting') && liveSince !== null && role !== 'guest'
+const inCall = ({ status, liveSince }: ProjectRoom) =>
+  (status === 'live' || status === 'reconnecting') && liveSince !== null
 
 interface RoomParts {
   stage: RefObject<HTMLElement | null>

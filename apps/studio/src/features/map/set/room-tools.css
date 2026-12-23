@@ -1,0 +1,24 @@
+/* What is changed of the room itself (RoomTools.tsx): at the lower corner across from the panels, and dressed as they are. */
+.room-tools {
+  position: absolute;
+  bottom: var(--floor, 20px);
+  left: var(--gutter, 44px);
+  z-index: 6;
+}
+.room-tools svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.room-tools > button[aria-expanded='true'] {
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+}
+/* A narrow stage has its dock from side to side: there they are over it. */
+@media (max-width: 1100px) {
+  .room-tools {
+    bottom: calc(var(--floor, 20px) + 62px);
+  }
+}

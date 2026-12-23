@@ -3,7 +3,7 @@
 // whatever something is about as it is written to Sophia. It is marked on the page itself, by its project and its own words: nothing is asked of anyone, and nothing of what is written leaves.
 import { useEffect, type RefObject } from 'react'
 import type { ProjectSummary } from '@sophia/contracts'
-import { aboutIt } from './moment.ts'
+import { aboutIt } from '../../app/about.ts'
 
 const PIECES = '[data-about]'
 /** Where one points to ask what there is of a project; over what waits one is reading it. */

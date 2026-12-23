@@ -10,7 +10,7 @@ import { BARE, DEEP, type Chart, type Land } from './map-layout.ts'
 import { Lamp, RoomStage } from './room-stage.tsx'
 import { useClear } from './room-view.ts'
 import { METRE, PITCH, roomsOf } from './rooms.ts'
-import { ViewTurn } from './set/ViewTurn.tsx'
+import { RoomTools } from './set/RoomTools.tsx'
 import { MOST, shelfOf } from './shelf.ts'
 import { useRooms, useRoomsHere, type Lived } from './use-rooms.ts'
 import { useShelved } from './use-shelved.ts'
@@ -164,7 +164,7 @@ export function PlaceStage(props: PlaceStageProps) {
     return (
       <>
         <Shelf {...props} />
-        <ViewTurn />
+        <RoomTools room={null} onJoin={null} />
       </>
     )
   return (

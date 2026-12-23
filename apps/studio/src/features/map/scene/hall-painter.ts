@@ -3,10 +3,11 @@
 // say, so the table and a chair hide of someone what they would.
 import { tintOf, type Building, type Office, type Tint } from '../set/office.ts'
 import { beside, matrixOf, type Lie } from '../set/lie.ts'
-import { HERS, TABLE, type Place3 } from '../set/place.ts'
+import { CHAIR_WAYS, HERS, SEATED, TABLE, type Place3 } from '../set/place.ts'
 import type { Part, Solid3 } from '../set/solid.ts'
 import type { Program } from './gl.ts'
 import { VOICES, type HallShown, type Seated3 } from './hall.ts'
+import { CHAIRS_AT } from './hall-shader.ts'
 import { shellOn } from './shell.ts'
 
 type Gl = WebGL2RenderingContext
@@ -26,9 +27,22 @@ function pictureOn(gl: Gl, from: ImageBitmap): WebGLTexture {
   return made
 }
 
+/** Its wall is seen along itself as the eye turns: it is kept sharp there too. */
+function wallsOn(gl: Gl, { wall }: Solid3): WebGLTexture[] {
+  if (wall.some(({ width }) => width > Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)))) return []
+  const sharp = gl.getExtension('EXT_texture_filter_anisotropic')
+  return wall.map((picture) => {
+    const on = pictureOn(gl, picture)
+    if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4)
+    return on
+  })
+}
+
 type Layer = 'building' | 'table' | 'chairs' | 'ceiling'
 interface Made {
   pictures: readonly WebGLTexture[]
+  /** The wall's own, finer: what it is made of and the day on it; none where the card can't have one so wide. */
+  wall: readonly WebGLTexture[]
   draw: (part: Layer) => void
 }
 
@@ -169,10 +183,10 @@ function asSeen({ office, lie, there, hers, voices, reads, rooms }: HallShown, e
   })
 }
 
-const far = (a: Place3, b: Place3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
-
 /** Where its ceiling begins. */
 const CEILING = 4.2
+/** From under this height one sees who sits there in the table. */
+const GIVES_BACK = 2.8
 
 /** Before they come up onto their seat they are this far under it, in parts of their size. */
 const DOWN = 0.7
@@ -182,6 +196,41 @@ export interface HallNow {
   evening: number
   /** Where the eye is, in metres. */
   eye: Place3
+}
+
+/** After the room's own pictures and the page on its board. */
+const WALLS = ['u_wall_made', 'u_wall_day'] as const
+function lendWall(gl: Gl, room: Program, wall: readonly WebGLTexture[], is: boolean) {
+  const first = FIRST + PARTS.length + 1
+  WALLS.forEach((name, i) => {
+    gl.uniform1i(room.at(name), first + i)
+    gl.activeTexture(gl.TEXTURE0 + first + i)
+    gl.bindTexture(gl.TEXTURE_2D, wall[i] ?? null)
+  })
+  gl.uniform1f(room.at('u_fine'), is && wall.length > 0 ? 1 : 0)
+}
+
+const far = (a: Place3, b: Place3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+
+/** From one's own seat the two chairs beside it are only in the way: they aren't there until one looks from elsewhere. */
+const BESIDE = { first: 8, near: 0.5, far: 1.5 }
+function awayFrom(eye: Place3): number {
+  const t = (far(eye, SEATED.wide) - BESIDE.near) / (BESIDE.far - BESIDE.near)
+  const by = Math.min(1, Math.max(0, t))
+  return 1 - by * by * (3 - 2 * by)
+}
+
+/** Where each chair is, and how far in to the table: all the way with nobody on it, and out before they are up on it. */
+function chairsOf(seats: HallShown['seats'], away: number): Float32Array {
+  const all = new Float32Array(CHAIRS_AT * 4)
+  CHAIR_WAYS.forEach(({ x, y }, i) => {
+    const on = seats.reduce((n, { at, there }) => {
+      const off = Math.hypot(at.x, at.y)
+      return (at.x * x + at.y * y) / off > 0.995 ? Math.max(n, Math.min(1, there * 2.2)) : n
+    }, 0)
+    all.set([x, y, 1 - on * on * (3 - 2 * on), i >= BESIDE.first && on === 0 ? away : 0], i * 4)
+  })
+  return all
 }
 
 /** What a part of it is made of, and the light on that. */
@@ -207,10 +256,11 @@ function partsOf(office: Office, roofed: boolean): readonly { of: Building; part
 }
 
 /** What every room there is to draw has alike: her place in it, and how it is seen. */
-function dress(gl: Gl, room: Program, { soft, open, rooms, points, mist }: HallShown) {
+function dress(gl: Gl, room: Program, { soft, open, rooms, points, mist, reads }: HallShown) {
   gl.uniform1f(room.at('u_mist'), mist)
   gl.uniform3f(room.at('u_her3'), HERS.x, HERS.y, HERS.z)
   gl.uniform1f(room.at('u_table'), TABLE.z)
+  gl.uniform1f(room.at('u_reads'), rooms ? 0 : reads)
   gl.uniform1f(room.at('u_soft'), soft)
   gl.uniform1f(room.at('u_open'), open)
   gl.uniform1f(room.at('u_cut'), rooms?.cut ?? 0)
@@ -227,7 +277,11 @@ function seatsOn(gl: Gl, seat: Program, square: (given: readonly number[]) => vo
     gl.uniform1i(seat.at('u_face'), FIRST)
     gl.uniform3f(seat.at('u_eye3'), eye.x, eye.y, eye.z)
     gl.depthMask(false)
-    for (const who of shown.seats.toSorted((a, b) => far(b.at, eye) - far(a.at, eye))) {
+    const all = shown.seats.toSorted((a, b) => far(b.at, eye) - far(a.at, eye))
+    // The table gives them back first; not to an eye that is as high over it as the map's.
+    const given = eye.z < GIVES_BACK && shown.open === 0 ? [TABLE.z, -1] : [-1]
+    for (const [back, who] of given.flatMap((b) => all.map((one) => [b, one] as const))) {
+      gl.uniform1f(seat.at('u_back'), back)
       const { up, tall } = who.is()
       show(who)
       gl.uniform3f(seat.at('u_foot'), who.at.x, who.at.y, who.at.z)
@@ -254,6 +308,7 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
       if (all.has(from.building)) return
       all.set(from.building, {
         pictures: PARTS.map((part) => pictureOn(gl, from.pictures[part])),
+        wall: wallsOn(gl, from),
         draw: shapeOn(gl, from),
       })
     },
@@ -282,11 +337,17 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
         gl.uniform1f(room.at('u_ink'), page.is() ? inkOn(one, shown) : 0)
         gl.uniform4f(room.at('u_gives'), one.day, one.lamps, one.hers, one.there)
         gl.uniform3f(room.at('u_eye3'), eye.x - one.x, eye.y - one.y, eye.z)
+        gl.uniform4fv(
+          room.at('u_chairs'),
+          one.x === 0 && one.y === 0 ? chairsOf(shown.seats, shown.rooms ? 0 : awayFrom(eye)) : chairsOf([], 0),
+        )
         gl.uniform4fv(room.at('u_voices'), [...one.voices, ...Array<number>(VOICES * 4 - one.voices.length).fill(0)])
         for (const { of, part, tint } of partsOf(one.office, roofed)) {
           const made = all.get(of)
           if (!made) continue
           lend(gl, room, made.pictures)
+          lendWall(gl, room, made.wall, part === 'building')
+          gl.uniform1f(room.at('u_seats'), part === 'chairs' ? 1 : 0)
           gl.uniform4f(room.at('u_tint'), ...tint, part === 'building' ? 1 : 0)
           made.draw(part)
         }

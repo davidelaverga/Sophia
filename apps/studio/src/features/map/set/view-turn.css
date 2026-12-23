@@ -1,7 +1,0 @@
-/* The way to the clear view, and from it, where the sections that are a map have it (ViewTurn.tsx). */
-.stage-view {
-  position: absolute;
-  bottom: calc(var(--floor, 20px) + 4px);
-  left: var(--gutter, 44px);
-  z-index: 6;
-}

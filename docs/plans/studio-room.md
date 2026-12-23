@@ -58,6 +58,8 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 - Everyone turns to the board because the section is there: it doesn't say what each of them looks at.
 - As a list and on a phone there is no room: that is the plain view.
 
+**What the board says, and how one goes about the room now**: [room-knows.md](room-knows.md). The figure everyone sits there as is made in [your-figure.md](your-figure.md).
+
 **Home is not in the room** (Luis, 2026-12-23: the office is for when one is in a meeting). It is a board of the person's day, and one comes into the room from it: [home-board.md](home-board.md).
 
 **Three buildings, and a person's own way with them** (Luis, 2026-12-23; `map/set/office.ts`, `Furnish.tsx`, `tools/room-set/{meeting,looks,study}.py`). A project meets in the gallery (fluted plaster and ash), the garden (limewash, clay and arches onto green) or the library (green panels, walnut and leather). The table, the seats, the board, the shelves and the windows are in the same place in all three, so everything the app has in the room is where it was.

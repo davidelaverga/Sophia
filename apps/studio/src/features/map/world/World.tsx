@@ -6,6 +6,7 @@ import type { Camera, View } from '../camera.ts'
 import { hourNow } from '../scene/hour.ts'
 import { paletteOf } from '../scene/palette.ts'
 import { sceneOn } from '../scene/scene.ts'
+import { WayRound } from '../set/WayRound.tsx'
 import { POSES } from './poses.ts'
 import { lastLook, lookBy, setWorld } from './world.ts'
 import '../map-tokens.css'
@@ -59,5 +60,10 @@ export default function World(): ReactNode {
       canvas.remove()
     }
   }, [turn])
-  return <div ref={place} className="vw" aria-hidden />
+  return (
+    <>
+      <div ref={place} className="vw" aria-hidden />
+      <WayRound />
+    </>
+  )
 }

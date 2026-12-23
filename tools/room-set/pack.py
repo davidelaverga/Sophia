@@ -1,4 +1,5 @@
-# The solid room as the app loads it: python tools/room-set/pack.py <dir> <dest> <look>. Four pictures: what each thing is made of,
+# The solid room as the app loads it: python tools/room-set/pack.py <dir> <dest> <look> [wall].  `wall`: only its wall, in a
+# picture of its own three times as fine, from what solid.py made of it with `wall`. Four pictures: what each thing is made of,
 # the day, the lamps and Sophia's light, as light and to a gamma of 2.2; and its shape, twelve bytes for each point, in text
 # a build can carry: first the building, then its table, then its chairs, and last its ceiling, so that one can have the table
 # of one room and the chairs of another.
@@ -26,6 +27,10 @@ def lit(name):
     """What is written on the board is read on it at any hour: it is as light as paper."""
     a = load(name).copy(); a[256:382, 1792:] *= {'day': 1.3, 'night': 1.45}.get(name, 1); return a
 enc = lambda c, m: (np.clip(c / m, 0, 1) ** (1 / 2.2) * 255 + rng.random(c.shape[:2] + (1,)) - 0.5).clip(0, 255).round().astype(np.uint8)
+if 'wall' in sys.argv[4:]:
+    Image.fromarray(enc(spread(made), 1)).save(f'{DEST}/wall-made.webp', quality=84, method=6)
+    Image.fromarray(enc(spread(calm(load('day') * DAY, 1.6)), 3.2)).save(f'{DEST}/wall-day.webp', quality=84, method=6)
+    print({f: os.path.getsize(f'{DEST}/{f}') // 1024 for f in sorted(os.listdir(DEST))}); sys.exit(0)
 half = lambda a: Image.fromarray(a).resize((1024, 1024), Image.BOX)
 grey = lambda a: a @ np.array([0.3, 0.55, 0.15], np.float32)[:, None]
 Image.fromarray(enc(spread(made), 1)).save(f'{DEST}/made.webp', quality=88, method=6)

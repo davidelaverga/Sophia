@@ -7,7 +7,7 @@ const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 /** Goes a little past where it stops, and comes back. */
 const SPRING =
   'linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1)'
-const TAKES = { grows: 720, room: 640, stays: 1700, fades: 380 }
+const TAKES = { grows: 720, room: 640, stays: 1700, fades: 260 }
 
 /** As large, but for a line more or less. */
 const alike = (a: DOMRect, b: DOMRect) => Math.abs(a.width - b.width) < 2 && Math.abs(a.height / b.height - 1) < 0.35
@@ -52,7 +52,8 @@ export function useMoves(board: RefObject<HTMLElement | null>, when: unknown): v
   })
 }
 
-const isIn = () => document.querySelector('.room-stage[data-set]:not([data-coming])') !== null
+/** The room is drawn under its picture, from where that was taken: from there one walks in (map/scene/hall.ts). */
+const isIn = () => document.querySelector('.room-stage[data-set]') !== null
 
 /** Into a room: it grows out of what was pressed until it is all there is, the page changes under it, and one is there. */
 export function goIn(from: HTMLElement, picture: string, go: () => void): void {
@@ -66,6 +67,8 @@ export function goIn(from: HTMLElement, picture: string, go: () => void): void {
   copy.className = 'hb-goes-in'
   copy.alt = ''
   copy.src = picture
+  // It was taken by day: in the evening the room is as the lamps have it.
+  if (from.closest('[data-evening]')) copy.style.filter = 'brightness(0.86) sepia(0.14)'
   const to = { x: page.x, y: Math.max(0, page.y), w: page.width, h: window.innerHeight - Math.max(0, page.y) }
   Object.assign(copy.style, { left: px(to.x), top: px(to.y), width: px(to.w), height: px(to.h) })
   document.body.append(copy)

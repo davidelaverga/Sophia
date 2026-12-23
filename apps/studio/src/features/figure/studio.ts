@@ -17,6 +17,8 @@ type Gl = WebGL2RenderingContext
 /** What was drawn is kept, and shown again when someone looks the same: who speaks goes through a few faces, over and
  * over, and one more of them costs nothing. As many as this, the last ones; and in how many steps a face changes. */
 const KEPT = 200
+/** Larger than this, across, it is one's own while it is made: it is drawn each time, for so many of those would be the page's. */
+const KEEPS = 420
 const STEPS = {
   yaw: 18,
   pitch: 22,
@@ -187,7 +189,7 @@ async function open(): Promise<Studio | null> {
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       drawn += 1
       if (drawn <= TIMED.first || drawn % TIMED.each === 0) time(began)
-      show(canvas, kept.room(name, width))
+      if (width <= KEEPS) show(canvas, kept.room(name, width))
       show(canvas, to)
     },
   }

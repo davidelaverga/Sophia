@@ -1,8 +1,9 @@
 // Which one stands first on Home (moment.ts): what is written to Sophia brings it, or the person chose it; and with neither, the
 // moment does. While they are at it, it isn't changed under their hand: what comes first comes once they let go.
 import { useDeferredValue, useMemo, useState } from 'react'
+import { topicsOf } from '../../app/about.ts'
 import type { Waits } from './given.ts'
-import { broughtBy, topicsOf } from './moment.ts'
+import { broughtBy } from './moment.ts'
 
 export function useLead(order: readonly Waits[], typed: string) {
   const [chosen, setChosen] = useState<string | null>(null)

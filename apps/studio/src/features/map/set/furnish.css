@@ -1,21 +1,16 @@
-/* What a room is furnished from (Furnish.tsx): on paper at its side, over the press that opens it. */
-.furnish-press {
-  position: absolute;
-  bottom: calc(var(--floor, 20px) + 4px);
-  left: calc(var(--gutter, 44px) + 98px);
-  z-index: 6;
-}
+/* What a room is furnished from (Furnish.tsx): on paper at its side, over the press that opens it (RoomTools.tsx). */
 .furnish {
   position: absolute;
-  bottom: calc(var(--floor, 20px) + 46px);
-  left: var(--gutter, 44px);
+  bottom: calc(100% + 10px);
+  left: 0;
   z-index: 7;
   display: grid;
   gap: 14px;
   box-sizing: border-box;
   width: 292px;
-  max-height: calc(100% - var(--floor, 20px) - 60px);
+  max-height: calc(100vh - 190px);
   overflow: auto;
+  scrollbar-width: thin;
   padding: 16px 18px;
   border-radius: 16px;
   background: var(--surface-raised, var(--vn-color-media-ink));
@@ -60,7 +55,7 @@
 .furnish-pick {
   display: grid;
   gap: 4px;
-  width: 80px;
+  width: calc((100% - 16px) / 3);
   padding: 0;
   border: 0;
   background: none;
@@ -70,8 +65,8 @@
 }
 .furnish-pick img {
   display: block;
-  width: 80px;
-  height: 52px;
+  width: 100%;
+  aspect-ratio: 80 / 52;
   border-radius: 9px;
   object-fit: cover;
 }
@@ -120,17 +115,6 @@
 .furnish-acts .furnish-done {
   background: var(--vn-pill-primary);
   color: var(--vn-color-ink-on-ink);
-}
-/* The dock comes as far as that: there it is over the way to the clear view. */
-@media (max-width: 1180px) {
-  .furnish-press {
-    bottom: calc(var(--floor, 20px) + 44px);
-    left: var(--gutter, 44px);
-  }
-  .furnish {
-    bottom: calc(var(--floor, 20px) + 86px);
-    max-height: calc(100% - var(--floor, 20px) - 100px);
-  }
 }
 @media (pointer: coarse) {
   .furnish-colour {

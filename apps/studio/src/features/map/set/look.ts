@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from 'react'
 import { lampAgain } from '../world/lamp.ts'
 import { lastLook, lookOwn, roomNow } from '../world/world.ts'
-import { before, kept, leaning, nearer, sameEye, step as stepped, withThem, type How } from './eye.ts'
+import { before, glancing, kept, leaning, nearer, sameEye, step as stepped, withThem, type How } from './eye.ts'
 import {
   BOARD,
   boardOn,
@@ -158,11 +158,13 @@ function take(own: boolean) {
   for (const tell of told) tell()
 }
 
+/** Where the pointer is on the stage, from its middle, -1…1: the head goes a little with it. */
+let glance = { x: 0, y: 0 }
 function rest(): Eye {
   if (!on) return is
   const { which } = on.place
   if (calm()) return SEATED[which]
-  return leaning(which, heard.at && sitsAt(which, heard.at.side, heard.at.seat), heard.she)
+  return glancing(leaning(which, heard.at && sitsAt(which, heard.at.side, heard.at.seat), heard.she), glance)
 }
 
 /** Back to one's own seat. */
@@ -223,6 +225,12 @@ function byHand(el: HTMLElement): () => void {
     if (e.button === 0 && isRoom(e.target) && el.hasAttribute('data-live'))
       held = { id: e.pointerId, x: e.clientX, y: e.clientY, from: to, far: false }
   }
+  const look = (e: PointerEvent) => {
+    if (!on || mine || held || comes !== 0 || e.pointerType !== 'mouse') return
+    const { left, top, width, height } = el.getBoundingClientRect()
+    glance = { x: ((e.clientX - left) / width) * 2 - 1, y: ((e.clientY - top) / height) * 2 - 1 }
+    go(rest(), 'leans')
+  }
   const move = (e: PointerEvent) => {
     if (!on || held?.id !== e.pointerId) return
     const [dx, dy] = [e.clientX - held.x, e.clientY - held.y]
@@ -254,6 +262,7 @@ function byHand(el: HTMLElement): () => void {
   }
   el.addEventListener('pointerdown', down)
   el.addEventListener('pointermove', move)
+  el.addEventListener('pointermove', look, { passive: true })
   el.addEventListener('pointerup', up)
   el.addEventListener('pointercancel', up)
   el.addEventListener('wheel', wheel, { passive: false })
@@ -261,6 +270,7 @@ function byHand(el: HTMLElement): () => void {
   return () => {
     el.removeEventListener('pointerdown', down)
     el.removeEventListener('pointermove', move)
+    el.removeEventListener('pointermove', look)
     el.removeEventListener('pointerup', up)
     el.removeEventListener('pointercancel', up)
     el.removeEventListener('wheel', wheel)
@@ -295,6 +305,7 @@ export function looking(el: HTMLElement): () => void {
     cancelAnimationFrame(comes)
     clearTimeout(quiet)
     frame = comes = setOut = 0
+    glance = { x: 0, y: 0 }
     take(false)
     el.removeAttribute('data-coming')
     for (const name of WRITES) el.style.removeProperty(name)

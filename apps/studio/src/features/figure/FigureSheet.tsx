@@ -1,126 +1,209 @@
-// «Your figure» (docs/plans/table-figures.md): a person makes the figure they sit at the table as, from a few choices, each
-// shown on themselves as they are so far. It begins as someone by chance, so nobody is told what they look like, and
-// nothing is kept until they say so. It stays on this device until the profile has a place for it, and says so.
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Button } from '@sophia/ui'
-import { Sheet } from '../../app/Sheet.tsx'
-import { AT_REST } from './alive.ts'
-import { Living } from './Living.tsx'
+// «Your figure» (docs/plans/your-figure.md): a person makes the figure they sit at the table as. They stand in the middle, large
+// and alive, and beside them is who they would be with each other thing there is of one part: a hand goes along that line and
+// they are each of them in turn. It begins as someone by chance, so nobody is told what they look like, and nothing is kept
+// until they say so. It stays on this device until the profile has a place for it, and says so.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { SheetCall } from '../../app/call-in-reach.tsx'
+import { isEvening } from '../../app/time-words.ts'
+import { useDialog } from '../../app/useDialog.ts'
+import type { Gesture } from './gestures.ts'
 import { figureOf, keepFigure, useFigures } from './kept.ts'
-import { anyLook, GLASSES, HAIRS, headColours, SKINS, TOP_COLOURS, TOPS, type Look } from './look.ts'
-import { sized } from './sitting.ts'
-import { figuresComing, figureStudio } from './studio.ts'
+import { oneAt } from './lineup.ts'
+import { lining, type Line } from './lining.ts'
+import { anyLook, TOP_COLOURS, type Look } from './look.ts'
+import { coloursOf, onOf, optionsOf, PART_NAMES, PARTS, type Part } from './parts.ts'
+import { figuresComing, figureStudio, type Studio } from './studio.ts'
 import './figure.css'
 
-const HAIR_NAMES: Record<Look['hair'], string> = {
-  none: 'No hair',
-  crop: 'Short',
-  part: 'Side part',
-  bob: 'Bob',
-  curls: 'Curls',
-  bun: 'Bun',
-  long: 'Long',
-  scarf: 'Headscarf',
-}
-const TOP_NAMES: Record<Look['top'], string> = { crew: 'T-shirt', roll: 'Roll neck', hood: 'Hoodie', blazer: 'Blazer' }
-const GLASSES_NAMES: Record<Look['glasses'], string> = { none: 'No glasses', round: 'Round', square: 'Square' }
+/** How long one sees that it was kept. */
+const SAVES = 1050
+const OPENS = 460
 
-/** A choice, shown on the person as they are so far. */
-function Shown({ look }: { look: Look }) {
-  const place = useRef<HTMLCanvasElement>(null)
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** It opens out of what was pressed, where that is one of the page's pieces, and goes back to it. */
+function useOpens(panel: RefObject<HTMLElement | null>) {
+  const from = useRef<Element | null>(null)
+  const cut = () => {
+    const [el, at] = [panel.current, from.current?.isConnected ? from.current.getBoundingClientRect() : null]
+    if (!el || !at || at.width === 0) return null
+    const { innerWidth: w, innerHeight: h } = window
+    return `inset(${String(at.top)}px ${String(w - at.right)}px ${String(h - at.bottom)}px ${String(at.left)}px round 34px)`
+  }
+  const moves = (back: boolean) => {
+    const small = cut()
+    const ways = small
+      ? [{ clipPath: small }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }]
+      : [{ opacity: 0 }, { opacity: 1 }]
+    return panel.current?.animate(back ? ways.toReversed() : ways, {
+      duration: back ? OPENS * 0.7 : OPENS,
+      easing: 'cubic-bezier(0.3, 0.8, 0.2, 1)',
+      fill: back ? 'both' : 'none',
+    })
+  }
   useLayoutEffect(() => {
-    if (!place.current) return
-    sized(place.current)
-    figureStudio()?.draw(place.current, look, AT_REST)
-  }, [look])
-  return <canvas ref={place} aria-hidden />
+    from.current = document.activeElement?.closest('[data-opens]') ?? null
+    if (!calm()) moves(false)
+    // It opens once.
+  }, []) // oxlint-disable-line react-hooks/exhaustive-deps
+  return (then: () => void) => {
+    const goes = calm() ? undefined : moves(true)
+    if (goes) goes.onfinish = then
+    else then()
+  }
 }
 
-const Group = ({ name, children }: { name: string; children: ReactNode }) => (
-  <fieldset className="figure-group">
-    <legend>{name}</legend>
-    <div>{children}</div>
-  </fieldset>
-)
-
-interface PicksProps {
+interface LineProps {
+  studio: Studio
+  part: Part
   look: Look
-  choose: (part: Partial<Look>) => void
+  wear: (part: Partial<Look>) => void
+  line: RefObject<Line | null>
 }
 
-function Swatches(
-  props: PicksProps & { name: string; part: 'skin' | 'hairColour' | 'colour'; all: readonly string[] },
-) {
-  const { look, choose, name, part, all } = props
+const STEPS: Readonly<Record<string, number>> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
+
+/** Everyone they could be by this part of them. */
+function Everyone({ studio, part, look, wear, line }: LineProps) {
+  const box = useRef<HTMLDivElement>(null)
+  const options = optionsOf(part)
+  const at = onOf(part, look)
+  const looks = useMemo(() => options.map(({ wears }) => ({ ...look, ...wears })), [options, look])
+  const now = useRef({ looks, at, wear, options })
+  useLayoutEffect(() => {
+    now.current = { looks, at, wear, options }
+    line.current?.be(looks, at)
+  })
+  useLayoutEffect(() => {
+    if (!box.current) return undefined
+    const is = lining(box.current, now.current, {
+      studio,
+      onNear: (i) => now.current.wear(now.current.options[i]?.wears ?? {}),
+    })
+    line.current = is
+    return () => {
+      is.stop()
+      line.current = null
+    }
+  }, [studio, line])
+  const key = (e: KeyboardEvent) => {
+    const step = STEPS[e.key]
+    if (step === undefined) return
+    e.preventDefault()
+    const next = oneAt(at + step, options.length)
+    wear(options[next]?.wears ?? {})
+    box.current?.querySelectorAll<HTMLElement>('[data-one]')[next]?.focus()
+  }
   return (
-    <Group name={name}>
-      {all.map((colour, i) => (
+    <div ref={box} className="fit-line" role="radiogroup" aria-label={PART_NAMES[part]} onKeyDown={key}>
+      {options.map(({ key: one, name, wears }, i) => (
         <button
-          key={colour}
+          key={one}
           type="button"
-          className="figure-swatch"
-          style={{ ['--swatch' as string]: colour }}
-          aria-label={`${name} ${String(i + 1)} of ${String(all.length)}`}
-          aria-pressed={look[part] === i}
-          onClick={() => choose({ [part]: i })}
-        />
+          role="radio"
+          data-one
+          aria-checked={i === at}
+          aria-label={name}
+          tabIndex={i === at ? 0 : -1}
+          onClick={() => wear(wears)}
+        >
+          <canvas aria-hidden />
+        </button>
       ))}
-    </Group>
+    </div>
   )
 }
 
-/** Each of these as the person would be with it: a new look only when they are someone else besides. */
-function useEach<T extends string>(look: Look, all: readonly T[], wearing: (one: T) => Partial<Look>) {
-  // The list and what it changes are the same for as long as the sheet is open.
-  return useMemo(() => all.map((one) => ({ one, as: { ...look, ...wearing(one) } })), [look]) // oxlint-disable-line react-hooks/exhaustive-deps
-}
-
-function Pick({ name, on, as, onPick }: { name: string; on: boolean; as: Look; onPick: () => void }) {
+/** What they have of it, by its name; and the colours that comes in. */
+function Colouring({ part, look, wear }: Pick<LineProps, 'part' | 'look' | 'wear'>) {
+  const colours = coloursOf(part, look)
+  const has = optionsOf(part)[onOf(part, look)]
   return (
-    <button type="button" className="figure-pick" aria-label={name} aria-pressed={on} onClick={onPick}>
-      <Shown look={as} />
-    </button>
+    <div className="fit-has">
+      <p key={has?.key}>{has?.said ? has.name : ''}</p>
+      {colours && (
+        <div className="fit-colours" role="group" aria-label={colours.name}>
+          {colours.all.map((colour, i) => (
+            <button
+              key={colour}
+              type="button"
+              style={{ ['--swatch' as string]: colour }}
+              aria-label={`${colours.name} ${String(i + 1)} of ${String(colours.all.length)}`}
+              aria-pressed={look[colours.of] === i}
+              onClick={() => wear({ [colours.of]: i })}
+            />
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
-function Picks({ look, choose }: PicksProps) {
-  const hairs = useEach(look, HAIRS, (hair) => ({ hair }))
-  const tops = useEach(look, TOPS, (top) => ({ top }))
-  const glasses = useEach(look, GLASSES, (one) => ({ glasses: one }))
+function Tabs({ part, onPart }: { part: Part; onPart: (part: Part) => void }) {
+  return (
+    <div
+      className="fit-parts"
+      role="group"
+      aria-label="What to change"
+      style={{ ['--on' as string]: PARTS.indexOf(part) }}
+    >
+      {PARTS.map((one) => (
+        <button key={one} type="button" aria-pressed={one === part} onClick={() => onPart(one)}>
+          {PART_NAMES[one]}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+interface FittingProps {
+  studio: Studio
+  had: Look | null
+  look: Look
+  setLook: (change: (was: Look) => Look) => void
+  /** Kept as they are, or put away; and then it goes. */
+  onKeep: (look: Look | null, after: number) => void
+}
+
+function Fitting({ studio, had, look, setLook, onKeep }: FittingProps) {
+  const [part, setPart] = useState<Part>('hair')
+  const line = useRef<Line | null>(null)
+  const wear = (what: Partial<Look>) => setLook((was) => ({ ...was, ...what }))
+  const does = (gesture: Gesture) => line.current?.does(gesture)
   return (
     <>
-      <Swatches name="Skin" part="skin" all={SKINS} {...{ look, choose }} />
-      <Group name="Hair">
-        {hairs.map(({ one, as }) => (
-          <Pick key={one} name={HAIR_NAMES[one]} on={look.hair === one} as={as} onPick={() => choose({ hair: one })} />
-        ))}
-      </Group>
-      <Swatches
-        name={look.hair === 'scarf' ? 'Headscarf color' : 'Hair color'}
-        part="hairColour"
-        all={headColours(look.hair)}
-        {...{ look, choose }}
-      />
-      <Group name="Clothes">
-        {tops.map(({ one, as }) => (
-          <Pick key={one} name={TOP_NAMES[one]} on={look.top === one} as={as} onPick={() => choose({ top: one })} />
-        ))}
-      </Group>
-      <Swatches name="Clothes color" part="colour" all={TOP_COLOURS} {...{ look, choose }} />
-      <Group name="Glasses and beard">
-        {glasses.map(({ one, as }) => (
-          <Pick
-            key={one}
-            name={GLASSES_NAMES[one]}
-            on={look.glasses === one}
-            as={as}
-            onPick={() => choose({ glasses: one })}
-          />
-        ))}
-        <Button aria-pressed={look.beard} onClick={() => choose({ beard: !look.beard })}>
-          Beard
-        </Button>
-      </Group>
+      <Everyone key={part} {...{ studio, part, look, wear, line }} />
+      <div className="fit-foot">
+        <Colouring {...{ part, look, wear }} />
+        <Tabs part={part} onPart={setPart} />
+        <div className="fit-acts">
+          <button
+            type="button"
+            onClick={() => {
+              setLook(() => anyLook(Math.random))
+              does('leap')
+            }}
+          >
+            Surprise me
+          </button>
+          {had && (
+            <button type="button" onClick={() => onKeep(null, 0)}>
+              Be a light again
+            </button>
+          )}
+          <button
+            type="button"
+            className="fit-save"
+            onClick={() => {
+              does('hello')
+              onKeep(look, SAVES)
+            }}
+          >
+            Save
+          </button>
+        </div>
+      </div>
     </>
   )
 }
@@ -129,33 +212,50 @@ function Picks({ look, choose }: PicksProps) {
 export function FigureSheet({ person, onClose }: { person: string; onClose: () => void }) {
   const [had] = useState(() => figureOf(person))
   const [look, setLook] = useState<Look>(() => had ?? anyLook(Math.random))
-  const keep = (next: Look | null) => {
-    keepFigure(person, next)
-    onClose()
+  const panel = useRef<HTMLDivElement>(null)
+  const leave = useOpens(panel)
+  const goes = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const close = () => {
+    clearTimeout(goes.current)
+    leave(onClose)
   }
+  useDialog(panel, close)
+  useEffect(() => () => clearTimeout(goes.current), [])
   useFigures()
-  if (!figureStudio())
-    return (
-      <Sheet id="figure-title" title="Your figure" onClose={onClose}>
-        <p className="role-note" role="status">
+  const studio = figureStudio()
+  const keep = (next: Look | null, after: number) => {
+    keepFigure(person, next)
+    goes.current = setTimeout(close, calm() ? 0 : after)
+  }
+  return createPortal(
+    <div
+      ref={panel}
+      className="fit"
+      role="dialog"
+      aria-modal
+      aria-labelledby="figure-title"
+      tabIndex={-1}
+      data-evening={isEvening(new Date()) || undefined}
+      style={{ ['--of' as string]: TOP_COLOURS[look.colour] }}
+    >
+      <header>
+        <h2 id="figure-title">Your figure</h2>
+        <p>Kept on this device for now: others still see your light.</p>
+        <button type="button" aria-label="Close" onClick={close}>
+          <svg viewBox="0 0 16 16" aria-hidden>
+            <path d="m4 4 8 8M12 4l-8 8" />
+          </svg>
+        </button>
+        <SheetCall />
+      </header>
+      {studio ? (
+        <Fitting {...{ studio, had, look, setLook }} onKeep={keep} />
+      ) : (
+        <p className="fit-none" role="status">
           {figuresComing() ? 'Getting the figures ready…' : 'Figures can’t be drawn on this device.'}
         </p>
-      </Sheet>
-    )
-  return (
-    <Sheet id="figure-title" title="Your figure" className="figure-sheet" onClose={onClose}>
-      <Living look={look} className="figure-hero" name="Your figure so far" />
-      <p className="role-note">
-        You sit at the table as this. Kept on this device for now: others still see your light.
-      </p>
-      <Picks look={look} choose={(part) => setLook((was) => ({ ...was, ...part }))} />
-      <div className="figure-acts">
-        <Button onClick={() => setLook(anyLook(Math.random))}>Someone else</Button>
-        {had && <Button onClick={() => keep(null)}>Be a light again</Button>}
-        <Button kind="primary" onClick={() => keep(look)}>
-          Save
-        </Button>
-      </div>
-    </Sheet>
+      )}
+    </div>,
+    document.body,
   )
 }

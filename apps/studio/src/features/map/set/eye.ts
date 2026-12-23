@@ -70,6 +70,18 @@ export function leaning(which: Which, speaks: Place3 | null, she: boolean): Eye 
   return she ? nearer(seat, LEANS.her) : seat
 }
 
+/** The head goes so far with what one looks at, in metres, and turns to stay on what is that far before it: what is near moves
+ * against what is far, and the room is felt to be deep. */
+const GLANCE = { across: 0.17, up: 0.07, on: 6 }
+export const glancing = (eye: Eye, { x, y }: { x: number; y: number }): Eye =>
+  kept({
+    ...eye,
+    x: eye.x + x * GLANCE.across,
+    z: eye.z - y * GLANCE.up,
+    turn: eye.turn - (x * GLANCE.across) / GLANCE.on,
+    down: eye.down - (y * GLANCE.up) / GLANCE.on,
+  })
+
 /** Whether a place is before the eye, and not behind it or in it. */
 export const before = (eye: Eye, at: Place3) => seen(eye, at).far > 0.35
 

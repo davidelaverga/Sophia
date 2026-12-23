@@ -3,11 +3,12 @@
 # lamps of the evening, and Sophia's. A board, shelves and a ledge are places other sections stand at.
 #   blender -b --factory-startup -P tools/room-set/solid.py -- <dir> [samples] [board]   (`board`: only it, over what is there)
 #   blender -b --factory-startup -P tools/room-set/solid.py -- <dir> [samples] <look> [still]   (looks.py: garden, library)
+#   blender -b --factory-startup -P tools/room-set/solid.py -- <dir> [samples] <look> wall   (only the wall, three times as fine)
 #   python tools/room-set/pack.py <dir> apps/studio/src/features/map/set
 import sys, os, math
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, SAMPLES_ = argv[0], int(argv[1]) if len(argv) > 1 else 128; BOARD_ONLY = argv[2:3] == ['board']
-LOOK = argv[2] if len(argv) > 2 and not BOARD_ONLY else 'ash'; STILL = 'still' in argv[3:]  # `still`: only a picture of it, to look at
+LOOK = argv[2] if len(argv) > 2 and not BOARD_ONLY else 'ash'; STILL = 'still' in argv[3:]; WALL_ONLY = 'wall' in argv[3:]  # `still`: only a picture of it, to look at
 here = os.path.dirname(os.path.abspath(__file__)); os.makedirs(OUT, exist_ok=True)
 src = open(os.path.join(here, 'room.py'), encoding='utf-8').read()
 sys.argv = ['x', '--', 'still', OUT, str(SAMPLES_), 'wide']
@@ -74,18 +75,24 @@ if STILL:
     sys.exit(0)
 S.cycles.samples = SAMPLES_; S.render.bake.margin = 6; S.render.bake.use_clear = False; S.cycles.bake_type = 'DIFFUSE'
 ONLY = PARTS[on_board:on_board + 2] if BOARD_ONLY else None
+WIDE, TALL = SIZE, SIZE
+if WALL_ONLY:
+    # The wall is 36 metres round, and has the first 250 rows of the picture: here it has one of its own.
+    ONLY = [(wall, False)]; WIDE, TALL = SIZE * 3, 750; at_ = wall.data.uv_layers[0].data
+    for q in at_: q.uv = (q.uv[0], 1 - (1 - q.uv[1]) * SIZE / 250)
 def bake(name, light):
-    im = bpy.data.images.new(name, SIZE, SIZE, float_buffer=True, is_data=True)
+    im = bpy.data.images.new(name, WIDE, TALL, float_buffer=True, is_data=True)
     for m in bpy.data.materials:
         n = m.node_tree.nodes.get('to') or m.node_tree.nodes.new('ShaderNodeTexImage'); n.name = 'to'; n.image = im; m.node_tree.nodes.active = n
     B = S.render.bake; B.use_pass_direct = B.use_pass_indirect = light; B.use_pass_color = not light
     bpy.ops.object.select_all(action='DESELECT')
-    those = PARTS if name == 'made' or not ONLY else ONLY
+    those = PARTS if (name == 'made' and not WALL_ONLY) or not ONLY else ONLY
     for o, _ in those: o.select_set(True)
     bpy.context.view_layer.objects.active = those[0][0]
-    bpy.ops.object.bake(type='DIFFUSE'); a = np.empty(SIZE * SIZE * 4, np.float32); im.pixels.foreach_get(a)
-    np.save(os.path.join(OUT, name + '.npy'), a.reshape(SIZE, SIZE, 4)[::-1, :, :3].astype(np.float16)); bpy.data.images.remove(im); print('BAKED', name, flush=True)
+    bpy.ops.object.bake(type='DIFFUSE'); a = np.empty(WIDE * TALL * 4, np.float32); im.pixels.foreach_get(a)
+    np.save(os.path.join(OUT, name + '.npy'), a.reshape(TALL, WIDE, 4)[::-1, :, :3].astype(np.float16)); bpy.data.images.remove(im); print('BAKED', name, flush=True)
 only('day'); S.cycles.samples = 8; bake('made', False); S.cycles.samples = SAMPLES_
+if WALL_ONLY: only('day'); bake('day', True); print('WALL done', flush=True); sys.exit(0)  # all else is what it was
 def again(name, light):
     """Only the board, in what was baked of all before."""
     was = np.load(os.path.join(OUT, name + '.npy')); bake(name, light); is_ = np.load(os.path.join(OUT, name + '.npy'))

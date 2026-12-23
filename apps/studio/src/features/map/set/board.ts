@@ -66,14 +66,17 @@ export function doingIn(islands: readonly Island[], seen: ReadonlySet<string>): 
   return [...done.map(said('done')), ...all.filter(isMoving).map(said('moving'))]
 }
 
-/** How tall a line of words is, who it is of under it, and what is between two of them; and what fits across half of it. */
+/** How tall a line of words is, who it is of under it, and what is between two of them; what fits across half of the board, and
+ * how tall one is that has all of it. */
 const LINE = { words: 18, who: 16, gap: 8, chars: 34 }
+export const ROW = 32
 const tallOf = ({ text }: Asked) => (text.length > LINE.chars ? 2 : 1) * LINE.words + LINE.who + LINE.gap
 
-/** As much as there is room for down the board, in pixels: the last questions, and with none yet the work has both halves. */
-export function onBoard(asked: readonly Asked[], doing: readonly Doing[], room: number) {
+/** As much as there is room for down the board, in pixels: the last questions, and beside them what the room knows; with
+ * none asked that has all of the board. */
+export function onBoard<T>(asked: readonly Asked[], knows: readonly T[], room: number) {
   let left = room + LINE.gap
   const last = asked.toReversed().filter((one, i) => (left -= tallOf(one)) >= 0 || i === 0)
-  const rows = Math.max(1, Math.floor((room + LINE.gap) / (LINE.words + LINE.who + LINE.gap)))
-  return { asked: last.toReversed(), doing: doing.slice(0, rows * (last.length > 0 ? 1 : 2)) }
+  const tall = last.length > 0 ? LINE.words + LINE.who + LINE.gap : ROW
+  return { asked: last.toReversed(), knows: knows.slice(0, Math.max(1, Math.floor((room + LINE.gap) / tall))) }
 }

@@ -35,6 +35,13 @@
   --vn-color-map-night-low: #ebe6e3;
   --vn-color-map-night-floor: #d0ccd1;
   --vn-color-map-night-sunlit: #f6ede1;
+  /* What is on the board of the room (set/use-ink.ts): what waits on the person, what is on a choice that is pressed, and
+     under a line that is pointed at, one that is being talked of, and a choice. */
+  --vn-color-board-yours: #a9561c;
+  --vn-color-board-on: #ffffff;
+  --vn-color-board-wash: rgb(29 27 36 / 0.07);
+  --vn-color-board-about: rgb(109 91 208 / 0.13);
+  --vn-color-board-choice: rgb(29 27 36 / 0.09);
   /* What a section holds, in the model's material (section-stage.css): a report, some sheets thick; and what isn't built
      yet, sunk into the floor. */
   --vn-shadow-sheets:

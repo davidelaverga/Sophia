@@ -82,8 +82,8 @@ describe('what is being done', () => {
       both.asked.map((a) => a.id),
       ['2', '3', '4'],
     )
-    assert.equal(both.doing.length, 3)
-    assert.equal(onBoard([], doing, 120).doing.length, 6)
+    assert.equal(both.knows.length, 3)
+    assert.equal(onBoard([], doing, 120).knows.length, 4)
     // A long one takes the lines of two, and the last is always there.
     const long = asked([wrote('1', 'And now?'), wrote('2', `${'Which of all the regions '.repeat(3)}goes first?`)])
     assert.deepEqual(

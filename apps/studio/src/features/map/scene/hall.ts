@@ -19,6 +19,8 @@ export interface Hall {
   own: boolean
   /** The person is in the room, and she with them. */
   awake: boolean
+  /** It was there already, as the picture one came in by (features/home/moves.ts): it doesn't come up again. */
+  seen?: boolean | undefined
   /** Something stands before it, as faces on video do: it is out of focus, as behind a camera's. */
   behind: boolean
   /** It is one of those that are seen from outside (rooming.ts), and it lies as the one the eye goes into does. */
@@ -98,6 +100,8 @@ const TIMES = {
 }
 /** From one of the rooms into another: this one goes, and then that one is there, seen from a step behind one's seat. */
 const THROUGH = { goes: 240, comes: 620, behind: 0.9 }
+/** One comes into the Studio from a few steps behind one's seat, and a little higher: the room is walked into. */
+const FROM_BEHIND: Eye3 = atSeat({ ...SEATED.wide, y: SEATED.wide.y - 1.15, z: SEATED.wide.z + 0.22 })
 /** It opens as it is seen from high over it: the eye goes up while the walls lie down, and only then is it gone. */
 const HIGH: Eye3 = atSeat({ x: 0, y: -0.7, z: 27, turn: 0, down: 1.54 })
 const OPENED = 1000
@@ -163,7 +167,7 @@ function lying() {
     /** It isn't there: one comes in at the seat, and from there to wherever the next has them; never by the floor. */
     gone: (next: Lie, quick: boolean, opened: boolean) => {
       to = next
-      last = quick ? null : { eye: opened ? HIGH : atSeat(SEATED.wide), metre: next.metre }
+      last = quick ? null : { eye: opened ? HIGH : FROM_BEHIND, metre: next.metre }
       waits = !quick
       opens = null
     },
@@ -254,12 +258,12 @@ function coming() {
     go: (now: number, quick: boolean, held: number) => {
       is = { ...is, there: headFor(is.there, [0], now, quick ? 0 : TIMES.goes, quick ? 0 : held) }
     },
-    come: ({ behind, own, awake }: Hall, now: number, quick: boolean) => {
+    come: ({ behind, own, awake, seen = false }: Hall, now: number, quick: boolean) => {
       const ms = (n: number) => (quick ? 0 : n)
       const opens = whole(is.there, now) < 0.01
       const reads = [own ? 0 : 1]
       is = {
-        there: is.there.to[0] === 1 && !quick ? is.there : headFor(is.there, [1], now, ms(TIMES.comes)),
+        there: is.there.to[0] === 1 && !quick ? is.there : headFor(is.there, [1], now, seen ? 0 : ms(TIMES.comes)),
         clears: headFor(is.clears, [own ? 1 : 0], now, ms(TIMES.clears)),
         open: headFor(is.open, [0], now, ms(TIMES.opens)),
         soft: headFor(is.soft, [behind ? 1 : 0], now, ms(TIMES.soft)),
