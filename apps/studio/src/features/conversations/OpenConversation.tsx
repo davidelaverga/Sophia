@@ -84,6 +84,7 @@ interface Props {
   writer: boolean | undefined
   recoverHeld: boolean
   readiness: WorkspaceActionReadinessV1
+  mayAskFinch?: (() => boolean) | undefined
   checking: boolean
   passageAccessVerified: boolean
   onCheck: () => void
@@ -353,6 +354,7 @@ export function OpenConversation(props: Props) {
           context={reply.context}
           askSophia={reply.context.slot === null && props.askSophia}
           onAskSophia={props.onAskSophia}
+          mayAskFinch={props.mayAskFinch}
           canSend={read.isSuccess}
           {...{ readiness, checking, passageAccessVerified, onCheck }}
           notice={props.notice}

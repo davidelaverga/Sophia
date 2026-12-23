@@ -35,7 +35,7 @@ DO $$ DECLARE f record; pickers text[]:=ARRAY['admit_research_task','admit_nativ
   'source_review_availability','register_runtime'];
  -- Pinned byte-for-byte by existing invariant suites, so not replaced: they filter by the conversation role, and the
  -- 0094 trigger guarantees a contribution runtime never holds that role.
- role_pinned text[]:=ARRAY['conversation_ask','conversation_ask_capability'];
+ role_pinned text[]:=ARRAY['conversation_ask','conversation_reply_capability_for'];
  -- Selectors scoped to a binding, a token, a known resource or a runtime already chosen: they choose no runtime for new work.
  scoped text[]:=ARRAY['conversation_dispatch','conversation_execution_claim','conversation_execution_go','dispatch_runtime_outbox',
   'runtime_authenticate','runtime_conversation_acknowledged','runtime_conversation_claim','runtime_conversation_go',

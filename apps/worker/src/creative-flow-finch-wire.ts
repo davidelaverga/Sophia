@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto'
-import { isDeepStrictEqual } from 'node:util'
+import { finchPilotResponses } from './creative-flow-finch-pilot-responses.ts'
+import { priceResponsesUsage, type ResponsesPrice } from './creative-flow-responses-pricing.ts'
 
 export const finchCutoff = Date.parse('2027-01-09T23:00:00.000Z')
 export const finchModel = 'gpt-6.1-sol'
+const incumbentPrice = Object.freeze({
+  inputMicrosPerMillion: 2_000_000,
+  cachedMicrosPerMillion: 100_000,
+  cacheWriteMicrosPerMillion: 2_500_000,
+  outputMicrosPerMillion: 10_000_000,
+})
 export const finchProvider = 'openai-creative-flow-finch'
 export const finchWireLimit = 262_144
 export const finchPhase = {
@@ -148,10 +155,44 @@ function historyMessage(value: Record<string, unknown>) {
   )
 }
 
-export function assertFinchBody(
-  request: FundedFinchDispatchRequest,
-  limits: { maxInputBytes: number; toolSchemaSha256: string },
-) {
+interface FinchBodyLimits {
+  readonly maxInputBytes: number
+  readonly toolSchemaSha256: string
+}
+
+/** A pure serializer for an explicitly selected pilot. It does not create a funded Finch dispatch request. */
+export function finchPilotPrototypeResponsesBody(
+  phase: FinchPhase,
+  input: readonly unknown[],
+  tools: readonly unknown[],
+  maxOutputTokens: number,
+  limits: FinchBodyLimits,
+): string {
+  const body = JSON.stringify({
+    model: finchPilotResponses.model,
+    input,
+    tools,
+    reasoning: { effort: finchPilotResponses.reasoningEffort },
+    store: false,
+    stream: false,
+    parallel_tool_calls: false,
+    service_tier: finchPilotResponses.serviceTier,
+    max_output_tokens: maxOutputTokens,
+  })
+  if (
+    !finchCount(maxOutputTokens) ||
+    maxOutputTokens === 0 ||
+    !finchCount(limits.maxInputBytes) ||
+    !body.isWellFormed() ||
+    Buffer.byteLength(body) > limits.maxInputBytes ||
+    !approvedFinchEnvelope(JSON.parse(body), finchPilotResponses.model, maxOutputTokens, phase, limits)
+  ) {
+    throw new Error('Private Finch pilot request refused')
+  }
+  return body
+}
+
+export function assertFinchBody(request: FundedFinchDispatchRequest, limits: FinchBodyLimits) {
   const { body, requestSha256, phase, maxOutputTokens } = request
   if (
     typeof body !== 'string' ||
@@ -161,10 +202,20 @@ export function assertFinchBody(
   )
     throw new Error('Private Finch request refused')
   const value: unknown = JSON.parse(body)
-  if (
-    !finchRecord(value) ||
-    JSON.stringify(value) !== body ||
-    !exactFinchKeys(value, [
+  if (JSON.stringify(value) !== body || !approvedFinchEnvelope(value, finchModel, maxOutputTokens, phase, limits))
+    throw new Error('Private Finch request refused')
+}
+
+function approvedFinchEnvelope(
+  value: unknown,
+  model: string,
+  maxOutputTokens: number,
+  phase: FinchPhase,
+  limits: FinchBodyLimits,
+) {
+  return (
+    finchRecord(value) &&
+    exactFinchKeys(value, [
       'model',
       'input',
       'tools',
@@ -174,18 +225,17 @@ export function assertFinchBody(
       'parallel_tool_calls',
       'service_tier',
       'max_output_tokens',
-    ]) ||
-    !validEnvelope(value, maxOutputTokens) ||
-    !approvedTools(value.tools, phase, limits.toolSchemaSha256) ||
-    !approvedHistory(value.input, phase)
+    ]) &&
+    validEnvelope(value, model, maxOutputTokens) &&
+    approvedTools(value.tools, phase, limits.toolSchemaSha256) &&
+    approvedHistory(value.input, phase)
   )
-    throw new Error('Private Finch request refused')
 }
 
-function validEnvelope(value: Record<string, unknown>, output: number) {
+function validEnvelope(value: Record<string, unknown>, model: string, output: number) {
   const { reasoning } = value
   return (
-    value.model === finchModel &&
+    value.model === model &&
     value.service_tier === 'default' &&
     value.max_output_tokens === output &&
     value.store === false &&
@@ -207,9 +257,9 @@ export interface FinchObservedMeter {
   readonly outputTokens: number | null
   readonly totalTokens: number | null
 }
-export interface FinchReceiptEvidence extends FinchObservedMeter {
+export interface FinchReceiptEvidence<Model extends string = typeof finchModel> extends FinchObservedMeter {
   readonly responseId: string
-  readonly model: typeof finchModel
+  readonly model: Model
   readonly serviceTier: 'default'
   readonly inputTokens: number
   readonly cachedTokens: number
@@ -220,13 +270,17 @@ export interface FinchReceiptEvidence extends FinchObservedMeter {
 }
 
 export function observeFinchMeter(value: unknown): FinchObservedMeter {
+  return observeMeter(value, finchModel)
+}
+
+function observeMeter(value: unknown, model: string): FinchObservedMeter {
   const row = finchRecord(value) ? value : {}
   const usage = finchRecord(row.usage) ? row.usage : {}
   const cache = finchRecord(usage.input_tokens_details) ? usage.input_tokens_details : {}
   const count = (counter: unknown) => (finchCount(counter) ? counter : null)
   return {
     responseId: typeof row.id === 'string' && responseId.exec(row.id)?.[0] === row.id ? row.id : null,
-    model: row.model === finchModel ? row.model : null,
+    model: row.model === model ? model : null,
     serviceTier: row.service_tier === 'default' ? row.service_tier : null,
     inputTokens: count(usage.input_tokens),
     cachedTokens: count(cache.cached_tokens),
@@ -236,32 +290,53 @@ export function observeFinchMeter(value: unknown): FinchObservedMeter {
   }
 }
 
+type FinchMeterLimits = Pick<FundedFinchCallBinding, 'phase' | 'inputBound' | 'maxOutputTokens' | 'boundMicros'>
+
 export function finchReceipt(
   value: unknown,
   meter: FinchObservedMeter,
   binding: FundedFinchCallBinding,
 ): FinchReceiptEvidence {
+  return receipt(value, meter, binding, finchModel, incumbentPrice)
+}
+
+export function readFinchPilotPrototypeReceipt(value: unknown, limits: FinchMeterLimits) {
+  return receipt(
+    value,
+    observeMeter(value, finchPilotResponses.model),
+    limits,
+    finchPilotResponses.model,
+    finchPilotResponses.price,
+  )
+}
+
+function receipt<Model extends string>(
+  value: unknown,
+  meter: FinchObservedMeter,
+  binding: FinchMeterLimits,
+  model: Model,
+  price: ResponsesPrice,
+): FinchReceiptEvidence<Model> {
   if (
     !finchRecord(value) ||
     value.status !== 'completed' ||
     !Array.isArray(value.output) ||
     !approvedOutput(value.output, binding.phase) ||
-    !approvedMeter(meter, binding)
+    !approvedMeter(meter, binding, model)
   ) {
     throw new Error('Private Finch response evidence unavailable')
   }
-  const uncached = meter.inputTokens - meter.cachedTokens - meter.cacheWriteTokens
-  const costMicros = Math.ceil(
-    (20 * uncached + meter.cachedTokens + 25 * meter.cacheWriteTokens + 100 * meter.outputTokens) / 10,
-  )
+  const { inputTokens, cachedTokens, cacheWriteTokens, outputTokens } = meter
+  const costMicros = priceResponsesUsage(price, inputTokens, cachedTokens, cacheWriteTokens, outputTokens)
   if (costMicros > binding.boundMicros) throw new Error('Private Finch response evidence unavailable')
   return { ...meter, costMicros }
 }
 
-function approvedMeter(
+function approvedMeter<Model extends string>(
   meter: FinchObservedMeter,
-  binding: FundedFinchCallBinding,
-): meter is Omit<FinchReceiptEvidence, 'costMicros'> {
+  binding: FinchMeterLimits,
+  expectedModel: Model,
+): meter is Omit<FinchReceiptEvidence<Model>, 'costMicros'> {
   const {
     responseId: id,
     model,
@@ -274,18 +349,19 @@ function approvedMeter(
   } = meter
   return (
     id !== null &&
-    isDeepStrictEqual([model, serviceTier], [finchModel, 'default']) &&
-    inputTokens !== null &&
-    inputTokens >= 1 &&
-    inputTokens <= binding.inputBound &&
-    outputTokens !== null &&
-    outputTokens >= 1 &&
-    outputTokens <= binding.maxOutputTokens &&
+    model === expectedModel &&
+    serviceTier === 'default' &&
+    positiveWithin(inputTokens, binding.inputBound) &&
+    positiveWithin(outputTokens, binding.maxOutputTokens) &&
     totalTokens === inputTokens + outputTokens &&
     cachedTokens !== null &&
     cacheWriteTokens !== null &&
     cachedTokens + cacheWriteTokens <= inputTokens
   )
+}
+
+function positiveWithin(value: number | null, limit: number): value is number {
+  return value !== null && value >= 1 && value <= limit
 }
 
 function approvedOutput(output: readonly unknown[], phase: FinchPhase) {

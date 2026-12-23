@@ -15,6 +15,7 @@ import { usesAddressedInput } from '../../app/vision.ts'
 import { artifactWords, useConversationArtifact, visibleArtifact } from './conversation-artifact.ts'
 import { useOnline } from '../personal/online.ts'
 import { WorkRecipient, workDestination } from './WorkRecipient.tsx'
+import { finchReplyTeamOnly } from './finch-work-reply.ts'
 import { writeFailure } from './ConversationComposer.tsx'
 import { HeldConversationRetry } from './HeldConversationRetry.tsx'
 import { useComposerMentions } from './composer-mentions.tsx'
@@ -216,7 +217,7 @@ export function NewConversation(props: Props) {
       <WorkRecipient
         destination={workDestination(write.shown.askSophia)}
         readiness={props.readiness}
-        teamOnly={addressed}
+        teamOnly={addressed || finchReplyTeamOnly(props.readiness)}
         fixed={write.fixed}
         online={write.online}
         checking={props.checking}

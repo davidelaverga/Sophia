@@ -293,6 +293,7 @@ export function checkModelRoutes(rows, unit) {
       fail(`route ${id}: llm-pi-ai must declare the "${route.provider}" provider in ${BUNDLE}`)
       continue
     }
+    if (route.api !== undefined && profile.api !== route.api) fail(`route ${id}: provider "${route.provider}" must use ${route.api}`)
     if (profile.apiKeyEnv !== route.credential_ref) fail(`route ${id} must reference ${route.credential_ref} through apiKeyEnv, found ${JSON.stringify(profile.apiKeyEnv)}`)
     if ((profile.baseURL ?? null) !== (route.baseURL ?? null)) fail(`route ${id} must send to ${route.baseURL}, found ${JSON.stringify(profile.baseURL)}`)
     if ((profile.cacheRetention ?? null) !== (route.cacheRetention ?? null)) fail(`route ${id} sets cacheRetention ${JSON.stringify(profile.cacheRetention)}, the unit records ${JSON.stringify(route.cacheRetention)}`)

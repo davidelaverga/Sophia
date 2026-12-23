@@ -14,6 +14,7 @@ import type {
   ConversationStart,
   ConversationStarted,
   ConversationWithdrawal,
+  CreativeFlowPilotScope,
 } from '@sophia/contracts'
 import {
   eraseConversation,
@@ -31,6 +32,7 @@ import {
   type ConversationReceipt,
 } from '@sophia/persistence'
 import { savedWorkSend } from '../creative-flow-ask.ts'
+import { finchReplyList, refuseFinchReply, requireFinchReplyAddress, sendFinchWorkReply } from '../finch-work-reply.ts'
 import { sourceBoundWorkReadRoute } from '../source-bound-work-reply.ts'
 import type { ProjectGitHubContents } from '../project-github-contents.ts'
 import { namesOf } from './profile.ts'
@@ -93,33 +95,45 @@ async function written(c: pg.PoolClient, r: ConversationReceipt): Promise<Conver
   return { message, sophia: r.sophia, reply }
 }
 
-export function projectConversationRoutes(
-  app: FastifyInstance,
-  deps: {
-    pool: pg.Pool
-    sourceBoundWork?: boolean
-    projectGitHubContents?: ProjectGitHubContents | undefined
-    simulateAsk?: boolean
-  },
-): void {
-  readRoutes(app, deps)
+interface ConversationRouteOptions {
+  pool: pg.Pool
+  sourceBoundWork?: boolean
+  projectGitHubContents?: ProjectGitHubContents | undefined
+  simulateAsk?: boolean
+  finchReply?: CreativeFlowPilotScope | undefined
+}
+
+export function projectConversationRoutes(app: FastifyInstance, deps: ConversationRouteOptions): void {
+  listRoute(app, deps)
+  pageRoutes(app, deps)
   if (deps.sourceBoundWork) sourceBoundWorkReadRoute(app, deps.pool, deps.projectGitHubContents)
-  writeRoutes(app, deps)
+  startRoute(app, deps)
+  sendRoute(app, deps)
   removalRoutes(app, deps)
 }
 
-/** The list and a conversation's pages: members, viewers included. */
-function readRoutes(
-  app: FastifyInstance,
-  { pool, sourceBoundWork }: { pool: pg.Pool; sourceBoundWork?: boolean },
-): void {
+/** The project list describes advisory reply availability under the reader. */
+function listRoute(app: FastifyInstance, { pool, sourceBoundWork, finchReply }: ConversationRouteOptions): void {
   app.get<{ Params: { projectId: string } }>(
     '/api/v1/projects/:projectId/conversations',
     { schema: { params: projectParams, response: { 200: { $ref: 'ConversationList#' } } } },
-    async (req) =>
-      withActor(pool, req.actorId, 'read', (c) => readConversationList(c, req.params.projectId, sourceBoundWork)),
+    async (req, reply) => {
+      if (finchReply?.projectId === req.params.projectId) void reply.header('cache-control', 'private, no-store')
+      return withActor(pool, req.actorId, 'read', async (c) =>
+        finchReplyList(
+          c,
+          await readConversationList(c, req.params.projectId, sourceBoundWork),
+          finchReply,
+          req.actorId,
+          req.actorAnonymous,
+        ),
+      )
+    },
   )
+}
 
+/** A conversation's pages: members, viewers included. */
+function pageRoutes(app: FastifyInstance, { pool, sourceBoundWork }: ConversationRouteOptions): void {
   app.get<{ Params: { conversationId: string }; Querystring: { before?: string } }>(
     '/api/v1/conversations/:conversationId/messages',
     {
@@ -159,11 +173,8 @@ function readRoutes(
   )
 }
 
-/** Start and continue: writers, once per key, read back under the writer in the same transaction. */
-function writeRoutes(
-  app: FastifyInstance,
-  { pool, simulateAsk = false }: { pool: pg.Pool; simulateAsk?: boolean },
-): void {
+/** Start a conversation as a writer and read the receipt in the same transaction. */
+function startRoute(app: FastifyInstance, { pool, simulateAsk = false, finchReply }: ConversationRouteOptions): void {
   app.post<{ Params: { projectId: string }; Headers: { 'idempotency-key': string }; Body: ConversationStart }>(
     '/api/v1/projects/:projectId/conversations',
     {
@@ -175,6 +186,7 @@ function writeRoutes(
       },
     },
     async (req, reply) => {
+      if (finchReply?.projectId === req.params.projectId && req.body.askSophia) refuseFinchReply()
       if (req.headers['x-sophia-simulation-selection'] !== undefined || (simulateAsk && req.body.askSophia))
         throw new DomainError('invalid_state', 'Open a saved conversation to ask with a simulated binding')
       const started = await withActor(pool, req.actorId, 'write', async (c): Promise<ConversationStarted> => {
@@ -193,7 +205,10 @@ function writeRoutes(
       return reply.status(202).send(started)
     },
   )
+}
 
+/** Continue a conversation as a writer and read the receipt in the same transaction. */
+function sendRoute(app: FastifyInstance, { pool, simulateAsk = false, finchReply }: ConversationRouteOptions): void {
   app.post<{ Params: { conversationId: string }; Headers: { 'idempotency-key': string }; Body: ConversationSend }>(
     '/api/v1/conversations/:conversationId/messages',
     {
@@ -205,9 +220,20 @@ function writeRoutes(
       },
     },
     async (req, reply) => {
-      const sent = await withActor(pool, req.actorId, 'write', async (c) =>
-        written(c, await savedWorkSend(c, req, await nameActor(c, namesOf(req)), simulateAsk)),
-      )
+      const sent = await withActor(pool, req.actorId, 'write', async (c) => {
+        const { conversationId } = req.params
+        const scoped =
+          finchReply &&
+          req.body.askSophia &&
+          (await requireFinchReplyAddress(c, finchReply, req.actorId, req.actorAnonymous, conversationId))
+        if (scoped && req.headers['x-sophia-simulation-selection'] !== undefined)
+          throw new DomainError('invalid_state', 'The simulated Ask is unavailable here')
+        const name = await nameActor(c, namesOf(req))
+        const receipt = scoped
+          ? await sendFinchWorkReply(c, conversationId, req.headers['idempotency-key'], req.body.text, name)
+          : await savedWorkSend(c, req, name, simulateAsk)
+        return written(c, receipt)
+      })
       return reply.status(202).send(sent)
     },
   )

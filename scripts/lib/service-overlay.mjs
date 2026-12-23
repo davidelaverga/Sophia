@@ -1,9 +1,9 @@
 /**
  * The operator's service overlay, admitted against the recorded bundle (FND-B114, 4325334689 and 4325334698).
  *
- * The initial normal opt-in is the recorded bridge row, whole and unchanged, plus its service replies on the one
- * recorded conversation route. The only other row admitted is the recorded `llm-pi-ai` row restated exactly with that
- * route's provider pointed at a numeric loopback endpoint: the same-host fake provider of the shipped-entry tests.
+ * The initial normal opt-in is the recorded bridge row, whole and unchanged, plus one of its recorded
+ * conversation reply routes. The only other row admitted is the recorded `llm-pi-ai` row restated exactly with the
+ * selected route's provider pointed at a numeric loopback endpoint: the same-host fake provider of the shipped-entry tests.
  * A provider, credential, route, price, cap or row the recorded unit does not declare is refused, and the bridge is
  * parsed by the bundle's own parseConfig, so nothing the bridge would refuse at start is printed or launched.
  */
@@ -19,9 +19,13 @@ import { tarballFiles } from './profile.mjs'
 
 const BRIDGE = 'sophia-control-bridge'
 const PROVIDERS = 'llm-pi-ai'
-/** The recorded conversation route (config/runtime-unit.json) and its provider alias in the bundle patch. */
+/** The only reply routes permitted by the runtime host, with their recorded provider aliases. */
 export const SERVICE_ROUTE = 'conversation-service-luna-high-v1'
-const SERVICE_PROVIDER = 'openai-conversation'
+export const FINCH_SERVICE_ROUTE = 'conversation-service-finch-sol-medium-v1'
+const SERVICE_PROVIDERS = new Map([
+  [SERVICE_ROUTE, 'openai-conversation'],
+  [FINCH_SERVICE_ROUTE, 'openai-finch-reply'],
+])
 const LOOPBACK = /^http:\/\/127\.0\.0\.1:([1-9][0-9]{0,4})(\/v1)?$/
 const BUNDLE_DIR = join(REPO_ROOT, 'packages', 'dsh-bundle')
 
@@ -90,15 +94,19 @@ export function assertRecordedComposition(overlay, recorded) {
     throw new Error(`the service overlay's bridge configuration is invalid: ${error.message}`)
   }
   const { replies, ...rest } = overlay.bridge
-  if (replies.routeId !== SERVICE_ROUTE) throw new Error(`replies.routeId must be ${SERVICE_ROUTE}, the recorded conversation route`)
+  const provider = SERVICE_PROVIDERS.get(replies.routeId)
+  if (provider === undefined) throw new Error(`replies.routeId must be ${SERVICE_ROUTE} or ${FINCH_SERVICE_ROUTE}, the recorded conversation routes`)
   if (!isDeepStrictEqual(rest, recorded.bridge)) throw new Error(`the service overlay's ${BRIDGE} differs from the recorded bundle's beyond its service replies`)
+  const declared = recorded.providers.providers[provider]
+  if (!declared || recorded.bridge.routes?.[replies.routeId]?.provider !== provider) {
+    throw new Error(`replies.routeId ${replies.routeId} must bind the recorded provider ${provider}`)
+  }
   if (overlay.providers === undefined) return
-  const declared = recorded.providers.providers[SERVICE_PROVIDER]
-  const baseURL = overlay.providers?.providers?.[SERVICE_PROVIDER]?.baseURL
-  const expected = { ...recorded.providers, providers: { ...recorded.providers.providers, [SERVICE_PROVIDER]: { ...declared, baseURL } } }
+  const baseURL = overlay.providers?.providers?.[provider]?.baseURL
+  const expected = { ...recorded.providers, providers: { ...recorded.providers.providers, [provider]: { ...declared, baseURL } } }
   const port = typeof baseURL === 'string' ? LOOPBACK.exec(baseURL)?.[1] : undefined
   if (port === undefined || Number(port) > 65535 || !isDeepStrictEqual(overlay.providers, expected)) {
-    throw new Error(`${PROVIDERS} may only restate the recorded providers with ${SERVICE_PROVIDER} pointed at a numeric loopback test endpoint`)
+    throw new Error(`${PROVIDERS} may only restate the recorded providers with ${provider} pointed at a numeric loopback test endpoint`)
   }
 }
 

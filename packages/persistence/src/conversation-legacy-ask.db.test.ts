@@ -37,8 +37,8 @@ interface World {
   api: pg.Pool
 }
 
-async function open(migrations?: string): Promise<World> {
-  const db = await createTestDatabase(migrations, { assembler: true })
+async function open(migrations?: string, throughMigration?: string): Promise<World> {
+  const db = await createTestDatabase(migrations, { assembler: true, ...(throughMigration && { throughMigration }) })
   return {
     db,
     owner: new pg.Pool({ connectionString: db.ownerUrl, max: 3 }),
@@ -130,14 +130,14 @@ function sqlstate(err: unknown): string | undefined {
 }
 
 /** Definition, ACL and settings of each legacy function. */
-async function fingerprints(w: World): Promise<Record<string, string>> {
-  const { rows } = await w.owner.query<{ sig: string; fp: string }>(
+async function fingerprints(w: World) {
+  const { rows } = await w.owner.query<{ sig: string; definition: string; acl: string | null; config: string | null }>(
     `SELECT p.oid::regprocedure::text AS sig,
-            md5(pg_get_functiondef(p.oid) || '|' || coalesce(p.proacl::text,'') || '|' || coalesce(p.proconfig::text,'')) AS fp
+            md5(pg_get_functiondef(p.oid)) AS definition, p.proacl::text AS acl, p.proconfig::text AS config
        FROM pg_proc p WHERE p.oid = ANY($1::regprocedure[]) ORDER BY 1`,
     [LEGACY_FUNCTIONS],
   )
-  return Object.fromEntries(rows.map((r) => [r.sig, r.fp]))
+  return Object.fromEntries(rows.map(({ sig, ...fingerprint }) => [sig, fingerprint]))
 }
 
 describe('legacy explicit Ask, on the funded path', () => {
@@ -239,8 +239,8 @@ describe('legacy explicit Ask, on the funded path', () => {
 })
 
 /** Fingerprints on a fresh database with these migrations, dropped again (0070's role allows one installation at a time). */
-async function fingerprintsOf(migrations?: string): Promise<Record<string, string>> {
-  const w = await open(migrations)
+async function fingerprintsOf(migrations?: string, throughMigration?: string) {
+  const w = await open(migrations, throughMigration)
   try {
     return await fingerprints(w)
   } finally {
@@ -254,11 +254,28 @@ describe('the legacy functions are what they were without 0095', () => {
     try {
       for (const file of readdirSync(MIGRATIONS))
         if (file.endsWith('.sql') && file < '0095') copyFileSync(join(MIGRATIONS, file), join(dir, file))
-      const withAll = await fingerprintsOf()
-      assert.equal(Object.keys(withAll).length, LEGACY_FUNCTIONS.length)
-      assert.deepEqual(withAll, await fingerprintsOf(dir))
+      const historical = await fingerprintsOf(undefined, '0208')
+      assert.equal(Object.keys(historical).length, LEGACY_FUNCTIONS.length)
+      assert.deepEqual(historical, await fingerprintsOf(dir))
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+})
+
+it('0209 changes only the two Finch-aware definitions among the legacy functions and preserves their grants and settings', async () => {
+  const predecessor = await fingerprintsOf(undefined, '0208')
+  const scoped = await fingerprintsOf(undefined, '0209')
+  assert.equal(Object.keys(predecessor).length, LEGACY_FUNCTIONS.length)
+  assert.deepEqual(Object.keys(scoped), Object.keys(predecessor))
+  const changed: string[] = []
+  for (const [sig, original] of Object.entries(predecessor)) {
+    const updated = scoped[sig]!
+    assert.deepEqual({ acl: updated.acl, config: updated.config }, { acl: original.acl, config: original.config }, sig)
+    if (original.definition !== updated.definition) changed.push(sig)
+  }
+  assert.deepEqual(changed.toSorted(), [
+    'sophia.conversation_ask(uuid,uuid,sophia.conversation_messages)',
+    'sophia.conversation_ask_capability(uuid)',
+  ])
 })

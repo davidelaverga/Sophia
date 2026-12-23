@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { addAbortListener } from 'node:events'
 import type { ServiceControl } from '@sophia/persistence'
 import type pg from 'pg'
+import { finchPilotResponses } from './creative-flow-finch-pilot-responses.ts'
 import { openAIRequestExpiry, type PrivateOpenAIRequestInit } from './creative-flow-openai-http.ts'
 import {
   RESEARCH_ROUTE,
@@ -223,7 +224,15 @@ async function bounded<T>(signal: AbortSignal, operation: () => Promise<T>): Pro
   }
 }
 
-function approvedBody(body: string, policy: CreativeFlowResearchPolicy) {
+export function matchesFinchPilotResearchBody(body: string, maxOutputTokens: number): boolean {
+  return approvedBody(body, finchPilotResponses.model, maxOutputTokens, true)
+}
+
+export function matchesIncumbentResearchBody(body: string, model: string, maxOutputTokens: number): boolean {
+  return approvedBody(body, model, maxOutputTokens, false)
+}
+
+function approvedBody(body: string, model: string, maxOutputTokens: number, pilot: boolean) {
   let payload: unknown
   try {
     payload = JSON.parse(body)
@@ -232,15 +241,34 @@ function approvedBody(body: string, policy: CreativeFlowResearchPolicy) {
   }
   return (
     record(payload) &&
-    Object.keys(payload).length === 8 &&
-    payload.model === policy.model &&
+    approvedBodyShape(payload, body, maxOutputTokens, pilot) &&
+    payload.model === model &&
     payload.service_tier === 'default' &&
-    payload.max_output_tokens === policy.maxOutputTokens &&
+    payload.max_output_tokens === maxOutputTokens &&
     payload.store === false &&
     payload.stream === false &&
     payload.parallel_tool_calls === false &&
     Array.isArray(payload.input) &&
     approvedTools(payload.tools)
+  )
+}
+
+function approvedBodyShape(
+  payload: Record<string, unknown>,
+  body: string,
+  maxOutputTokens: number,
+  pilot: boolean,
+): boolean {
+  if (Object.keys(payload).length !== (pilot ? 9 : 8)) return false
+  if (!pilot) return true
+  return (
+    Number.isSafeInteger(maxOutputTokens) &&
+    maxOutputTokens > 0 &&
+    body.isWellFormed() &&
+    JSON.stringify(payload) === body &&
+    record(payload.reasoning) &&
+    Object.keys(payload.reasoning).length === 1 &&
+    payload.reasoning.effort === finchPilotResponses.reasoningEffort
   )
 }
 
@@ -274,7 +302,7 @@ function providerRequest(
     headers.get('content-type') !== 'application/json' ||
     typeof init.body !== 'string' ||
     !matchesResearchRequest(init.body, authorization.evidence) ||
-    !approvedBody(init.body, policy)
+    !matchesIncumbentResearchBody(init.body, policy.model, policy.maxOutputTokens)
   ) {
     throw new Error('Research request exceeds its qualification')
   }

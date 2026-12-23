@@ -12,10 +12,9 @@
  *   <DIGEST_VAR>=<that digest> SOPHIA_SERVICE_URL=... SOPHIA_RUNTIME_TOKEN=... <credential>=... \
  *     node scripts/runtime-host.mjs --root <dir> --service-overlay <overlay.json>
  * The overlay is a strict JSON patch list of config-only rows (executor-identity.ts): the recorded bundle's whole
- * sophia-control-bridge row, unchanged, plus `replies: { mode: 'service', routeId: 'conversation-service-luna-high-v1',
- * executorDigestEnv }` (lib/service-overlay.mjs; the bundle's parseConfig must accept it). No other row, provider,
- * credential, route, cap or price is admitted, except the recorded llm-pi-ai row restated exactly with the
- * openai-conversation endpoint on numeric loopback, port 1-65535 (the same-host fake provider of the tests). The host
+ * sophia-control-bridge row, unchanged, plus `replies: { mode: 'service', routeId, executorDigestEnv }`. Select
+ * conversation-service-luna-high-v1 or conversation-service-finch-sol-medium-v1. The only provider override is the
+ * recorded llm-pi-ai row with the chosen route's endpoint on numeric loopback, port 1-65535, for fixture tests. The host
  * stages the admitted bytes in its own <root>/service-overlay.admitted.<pid>.<id>.json (owner-only, removed only by
  * this invocation at exit, after its runtime is gone) and passes that copy,
  * never the operator's file, as dsh's --patch for the launch and every restart; it passes

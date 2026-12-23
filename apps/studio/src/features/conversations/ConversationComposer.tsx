@@ -30,6 +30,7 @@ import { passageWriteFailure } from './WorkPassageQuestion.tsx'
 import { useSimulatedAskBinding } from './useSimulatedAskBinding.ts'
 import { LiveWorkAskControl, useLiveAskAction, usePrepareLiveAsk } from './LiveWorkAsk.tsx'
 import { WorkRecipient, workDestination } from './WorkRecipient.tsx'
+import { finchReplyTeamOnly } from './finch-work-reply.ts'
 import { LOCAL_WORK_RESEARCH, WorkResearch } from './WorkResearch.tsx'
 import { currentGeneration } from './talk-store.ts'
 import { setListsData } from './list-data.ts'
@@ -55,6 +56,7 @@ interface Props {
   /** The conversation has been read: until then, nothing is sent into it (its receipt would have no page to join). */
   canSend: boolean
   readiness: WorkspaceActionReadinessV1
+  mayAskFinch?: (() => boolean) | undefined
   checking: boolean
   passageAccessVerified: boolean
   onCheck: () => void
@@ -148,7 +150,9 @@ function messageAdmission(props: Props, addressed: boolean, online: boolean, men
   const unavailable = reply?.label === null || !visibleArtifact(artifact)
   return {
     unavailable,
-    canAsk: (!addressed || simulatedWork(props.identity)) && props.readiness.state === 'available',
+    canAsk:
+      (!addressed || simulatedWork(props.identity) || props.mayAskFinch !== undefined) &&
+      props.readiness.state === 'available',
     admitted: online && props.canSend && !unavailable && artifact.ready && mentionsReady,
   }
 }
@@ -303,7 +307,12 @@ function useWorkAdmission(props: Props, addressed: boolean, asks: boolean) {
   const { write, send } = useSaveMessage(props, addressed, mentions, simulation.refresh)
   const online = useOnline()
   const message = messageAdmission(props, addressed, online, mentions.ready)
-  const ordinary = ordinaryAskContext(addressed, simulated && asks, slot, mentions.ids.length)
+  const ordinary = ordinaryAskContext(
+    addressed,
+    (simulated || props.mayAskFinch !== undefined) && asks,
+    slot,
+    mentions.ids.length,
+  )
   const liveAllowed = LIVE_WORK_ASK && pilotConversation(pilot?.grant, projectId, me, conversationId)
   const live = useLiveAskAction(
     liveScope(props),
@@ -343,7 +352,7 @@ function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
   const allowed = ordinarySendAllowed(props, write, { asks, canAsk, admitted, passage })
   const ready = allowed && (write.unknown?.text ?? draft).trim() !== ''
   const go = async () => {
-    if (write.busy || !ready) return
+    if (write.busy || !ready || (asks && props.mayAskFinch && !props.mayAskFinch())) return
     const original = write.unknown
     if (passage && !original?.knowledgePassage) return
     const intent = draftAsk(draft.trim(), asks, addressedDraft, props.context, mentions.ids)
@@ -351,7 +360,7 @@ function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
   }
   /** A quick ask: whether it is in, or went unanswered or refused (null when it wasn't sent at all). */
   const quick = async (words: string) =>
-    admitted && canAsk && !write.busy && !write.unknown
+    admitted && canAsk && !write.busy && !write.unknown && (!props.mayAskFinch || props.mayAskFinch())
       ? await send(withSimulationSelection({ text: words, askSophia: true }, simulation.observed), false)
       : null
   const offline = !online
@@ -384,8 +393,8 @@ function hideHeldTarget(unavailable: boolean, held: MessageAsk | null, liveAllow
   return unavailable || (!!held?.liveSelection && !liveAllowed)
 }
 
-function ordinaryAskContext(addressed: boolean, simulatedAsk: boolean, slot: string | null, mentions: number) {
-  const ordinaryAsk = addressed && simulatedAsk
+function ordinaryAskContext(addressed: boolean, explicitAsk: boolean, slot: string | null, mentions: number) {
+  const ordinaryAsk = addressed && explicitAsk
   return {
     addressedDraft: addressed && !ordinaryAsk,
     contextConflict: ordinaryAsk && (slot !== null || mentions > 0),
@@ -580,7 +589,8 @@ export function ConversationComposer(props: Props) {
   const addressed = usesAddressedInput(props.held)
   const asks =
     props.held?.ask.askSophia ??
-    (props.askSophia && (!addressed || simulatedWork(props.identity) || props.draft.trim() !== ''))
+    (props.askSophia &&
+      (!addressed || simulatedWork(props.identity) || props.mayAskFinch !== undefined || props.draft.trim() !== ''))
   const write = useMessageWrite(props, addressed, asks)
   const slow = useSlow(write.busy)
   return (
@@ -695,7 +705,10 @@ function ComposerRecipient({
     <WorkRecipient
       destination={workDestination(asks)}
       readiness={props.readiness}
-      teamOnly={addressed && (!simulatedWork(props.identity) || props.context.slot !== null)}
+      teamOnly={
+        finchReplyTeamOnly(props.readiness) ||
+        (addressed && ((!simulatedWork(props.identity) && !props.mayAskFinch) || props.context.slot !== null))
+      }
       fixed={props.held !== null}
       online={!offline}
       checking={props.checking}
@@ -740,7 +753,7 @@ function MessageSurface({
         separateDraft={passage ? `${passageId}-draft` : undefined}
         next={next}
         onDraft={(text) => {
-          if (addressed && !simulatedWork(props.identity) && draft.trim() === '' && !props.held)
+          if (addressed && !simulatedWork(props.identity) && !props.mayAskFinch && draft.trim() === '' && !props.held)
             props.onAskSophia(false)
           onDraft(text)
         }}

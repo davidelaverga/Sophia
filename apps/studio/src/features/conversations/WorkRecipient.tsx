@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { Mark } from '../../app/Mark.tsx'
 import type { WorkspaceActionReadinessV1, WorkspaceMessageDestinationV1 } from '@sophia/contracts'
+import { finchReplyTeamOnly } from './finch-work-reply.ts'
 
 export type WorkDestination = Extract<WorkspaceMessageDestinationV1, { surface: 'saved_work' }>
 
@@ -63,6 +64,10 @@ export function WorkRecipient({
     <div className="conv-destination">
       {teamOnly && !sophia ? (
         <strong>Message team</strong>
+      ) : teamOnly && finchReplyTeamOnly(readiness) ? (
+        <button type="button" className="text-button" disabled={fixed} onClick={() => onChoose(false)}>
+          Choose Message team
+        </button>
       ) : (
         <div role="radiogroup" aria-label="Message recipient" aria-describedby={note} className="conv-recipients">
           <Recipient name={name} marked checked={sophia} disabled={fixed || teamOnly} choose={() => onChoose(true)}>
