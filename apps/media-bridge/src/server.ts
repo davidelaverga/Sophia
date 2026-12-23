@@ -4,7 +4,8 @@
 //   SOPHIA_SERVICE_URL          the API, e.g. http://127.0.0.1:8787
 //   SOPHIA_MEDIA_BRIDGE_TOKEN   the media-bridge capability (the API holds only its SHA-256)
 //   GEMINI_API_KEY              Gemini API (never Vertex); only on an authorized execution host
-//   SOPHIA_LIVE_MODEL           default gemini-3.8-live
+//   SOPHIA_LIVE_MODEL           default gemini-live-1 (gemini-3.8-live until 18 Dec 2026; set it back to roll back)
+//   SOPHIA_LIVE_VOICE           Sophia's prebuilt voice name, pinned across models; unset names none (model default)
 //   SOPHIA_LIVE_MODE            `rehearse` for local development: no Google call, no key, never live evidence
 //   SOPHIA_GUIDE_VERSION        the guide to run: v1.2 (default; adds research) or v1.1 (M01's six operations). The
 //                               API must serve the same version's surface; roll the bridge back before the API
@@ -68,7 +69,9 @@ if (!captions.understood) {
 const voiceEvidence = voiceEvidenceSetting(process.env.SOPHIA_VOICE_EVIDENCE)
 
 const rehearse = process.env.SOPHIA_LIVE_MODE === 'rehearse'
-const model = rehearse ? 'rehearsal' : (process.env.SOPHIA_LIVE_MODEL ?? 'gemini-3.8-live')
+const model = rehearse ? 'rehearsal' : (process.env.SOPHIA_LIVE_MODEL ?? 'gemini-live-1')
+// Sophia's prebuilt voice, pinned across model changes. Unset or blank: none is named and the model's default speaks.
+const voiceName = process.env.SOPHIA_LIVE_VOICE?.trim() || undefined
 
 const bridge = new MediaBridge({
   service: httpMediaService(required('SOPHIA_SERVICE_URL'), required('SOPHIA_MEDIA_BRIDGE_TOKEN')),
@@ -76,6 +79,7 @@ const bridge = new MediaBridge({
   connectLive: rehearse ? connectRehearsal : connectGeminiLive,
   apiKey: rehearse ? '' : required('GEMINI_API_KEY'),
   model,
+  ...(voiceName === undefined ? {} : { voiceName }),
   guide,
   bridgeInstanceId: instance,
   liveCaptions: captions.on,
@@ -99,6 +103,7 @@ console.log(
     event: 'bridge.start',
     instance,
     model,
+    voice: voiceName ?? 'model default',
     liveCaptions: captions.on,
     voiceEvidence,
     ...(rehearse ? { banner: REHEARSAL_BANNER } : {}),
