@@ -433,7 +433,7 @@ async function namedAsTheCards(answer: Response): Promise<Response> {
   const projects = listed.map((p: unknown) =>
     typeof p === 'object' && p !== null && Reflect.get(p, 'projectId') === PROJECT ? { ...p, title: PROJECT_NAME } : p,
   )
-  return json({ ...body, projects: fx.has('map=many') ? [...projects, ...othersListed()] : projects }, answer.status)
+  return json({ ...body, projects: fx.has('map=many') ? [...projects, ...othersListed(fx)] : projects }, answer.status)
 }
 
 /** The research at work, then Approval and Build (it reads the query), then the Studio loop; null for anything else. */

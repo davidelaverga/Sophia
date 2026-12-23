@@ -1,8 +1,9 @@
 // The Studio's room in the world (docs/plans/studio-room.md): how much of it is there, how it lies about the map, how far
 // Sophia has woken in it, who sits there, and whose light is on the table. Pure but for the time it is given.
 import { ease, type Camera, type View } from '../camera.ts'
-import { atSeat, eye3In, eyeBetween, lieBetween, sameLie, type Eye3, type Left, type Lie } from '../set/lie.ts'
+import { atSeat, eyeBetween, leftBy, lieBetween, sameLie, type Eye3, type Left, type Lie } from '../set/lie.ts'
 import { lightOf, SEATED, type Place3, type Which } from '../set/place.ts'
+import { rooming, type Rooms3, type RoomsShown } from './rooming.ts'
 import { headFor, moving, still, valueAt, type Going } from './tween.ts'
 
 export interface Hall {
@@ -15,6 +16,8 @@ export interface Hall {
   awake: boolean
   /** Something stands before it, as faces on video do: it is out of focus, as behind a camera's. */
   behind: boolean
+  /** It is one of those that are seen from outside (rooming.ts), and it lies as the one the eye goes into does. */
+  rooms?: Rooms3 | undefined
 }
 
 /** Someone on a seat who is heard, or has the floor. */
@@ -56,6 +59,10 @@ export interface HallShown {
   /** Of each light on the table: where, in metres from its middle, how much, and how far its wave has gone, 0…1. */
   voices: readonly number[]
   seats: readonly Sat3[]
+  /** How much of what is on the map is seen, 0…1: between inside and outside it isn't yet where the tables are. */
+  pieces: number
+  /** The rooms as they are seen from outside, it among them; null in the room. */
+  rooms: RoomsShown | null
 }
 
 /** How much of them has come up, 0…1. */
@@ -74,6 +81,8 @@ const OPENED = 1000
 /** One section leaves it a moment before the next has it: so long it waits to be asked for, unless it is known that nobody
  * will (`gone`). */
 const HELD = 700
+/** From outside one goes into a project that has still to be read. */
+const READS = 2600
 /** After the room she is in: her light comes up last. */
 const AFTER = 420
 /** Her light over the table: asleep, with people, and how much more at her loudest. */
@@ -85,6 +94,14 @@ const BETWEEN = 0.5
 
 const whole = (g: Going | undefined, now: number) => Math.min(1, Math.max(0, valueAt(g ?? still([0]), now)[0] ?? 0))
 const nameOf = ({ side, seat }: Voice) => side * (seat + 1)
+
+/** Left by who had it, it is seen from where it was; or, as it opens, from ever higher. */
+function waiting(last: Left, to: Lie, opened: number, look: { c: Camera; view: View }): Lie {
+  const up = 1 - (1 - Math.min(1, opened)) ** 2.4
+  return lieBetween({ ...last, eye: eyeBetween(last.eye, HIGH, up) }, to, 0, look)
+}
+
+const cameFromOut = (from: { left: Left } | null) => from?.left.out === true
 
 /** The room on its way to lying otherwise: one eye in it goes from where the last look had it to where the next has it. */
 function lying() {
@@ -114,19 +131,28 @@ function lying() {
       waits = !quick
       opens = null
     },
+    /** The eye is over another of the rooms, so far from the one it was over: it is where it was, and so is all it sees. */
+    over: (next: Lie, { x, y }: { x: number; y: number }) => {
+      const seen = (was: Left): Left => ({
+        ...was,
+        eye: { ...was.eye, at: [was.eye.at[0] - x, was.eye.at[1] - y, was.eye.at[2]] },
+      })
+      if (last) last = seen(last)
+      if (from) from = { ...from, left: seen(from.left) }
+      to = next
+    },
     goes: (now: number) => from !== null && now - from.began < TIMES.swings,
+    /** How far it is on its way, 0…1. */
+    part: (now: number) => (from ? Math.min(1, Math.max(0, (now - from.began) / TIMES.swings)) : 1),
     /** What is on the map isn't where the room has its table or its board: it is before all of the room. */
     apart: (now: number) => waits || (from !== null && now - from.began < TIMES.swings),
-    is: (now: number, look: { c: Camera; view: View }): Lie | null => {
-      if (waits && to && last) {
-        const left = opens === null ? 1 : 1 - Math.min(1, (now - opens) / TIMES.opens)
-        const up = 1 - left ** 2.4
-        return lieBetween({ ...last, eye: eyeBetween(last.eye, HIGH, up) }, to, 0, look)
-      }
+    is: (now: number, look: { c: Camera; view: View; out: boolean }): Lie | null => {
+      if (waits && to && last) return waiting(last, to, opens === null ? 0 : (now - opens) / TIMES.opens, look)
       const t = from ? (now - from.began) / TIMES.swings : 1
       if (t >= 1) from = null
       const lie = to && from ? lieBetween(from.left, to, ease(Math.max(0, t)), look) : to
-      last = lie && { eye: eye3In(lie, look.c, look.view), metre: lie.metre }
+      // On its way it is still outside, for whoever turns it back.
+      last = lie && leftBy(lie, { ...look, out: look.out || cameFromOut(from) })
       return lie
     },
   }
@@ -194,11 +220,35 @@ function coming() {
   }
 }
 
+/** The light of each who is heard, or has the floor, as HallShown has them. */
+function lightsOf(
+  voices: ReadonlyMap<number, Going>,
+  louds: ReadonlyMap<number, () => number>,
+  which: Which,
+  now: number,
+): readonly number[] {
+  const lights = [...voices].flatMap(([name, g]) => {
+    const { x, y } = lightOf(which, name < 0 ? -1 : 1, Math.abs(name) - 1)
+    const says = louds.get(name)
+    const lit = says ? BETWEEN + (1.35 - BETWEEN) * Math.min(1, says()) : 1
+    return [x, y, whole(g, now) * lit, says ? ((now + name * 370) % WAVES) / WAVES : 0]
+  })
+  return lights.slice(0, VOICES * 4)
+}
+
+/** Gone as one sets out, and there again as one arrives. */
+const piecesAt = (part: number) => Math.min(1, Math.max(0, 1 - part * 7, (part - 0.62) / 0.3))
+
+/** How long it waits for whoever is next. */
+function heldFor(next: null | 'gone' | 'opens', at: Hall | null): number {
+  if (next === null) return at?.rooms ? READS : HELD
+  return next === 'opens' ? OPENED : 0
+}
+
 export function hallOn() {
   let at: Hall | null = null
-  const [lies, comes] = [lying(), coming()]
+  const [lies, comes, crowd, rooms] = [lying(), coming(), seating(), rooming()]
   let voices = new Map<number, Going>()
-  const crowd = seating()
   let louds = new Map<number, () => number>()
   return {
     /** Nobody asks for it: it goes from where it is; at once, when nobody is about to. */
@@ -207,11 +257,14 @@ export function hallOn() {
         voices = new Map()
         lies.left(quick, now, next === 'opens')
         if (next === 'opens') comes.opens(now, quick)
-        comes.go(now, quick, next === null ? HELD : next === 'opens' ? OPENED : 0)
+        comes.go(now, quick, heldFor(next, at))
         return
       }
       at = next
-      if (comes.gone(now)) lies.gone(next.lie, quick, comes.opened(now))
+      const moved = rooms.be(next.rooms, now, quick || comes.gone(now))
+      if (moved) lies.over(next.lie, moved)
+      // Seen from outside it is there at once: one doesn't come out of a room one wasn't in.
+      if (comes.gone(now)) lies.gone(next.lie, quick || next.rooms !== undefined, comes.opened(now))
       lies.be(next.lie, now, quick)
       comes.come(next, now, quick)
     },
@@ -226,6 +279,7 @@ export function hallOn() {
     speaks: () => louds.size > 0,
     goes: (now: number) =>
       lies.goes(now) ||
+      rooms.goes(now) ||
       crowd.goes(now) ||
       [...Object.values(comes.now()), ...voices.values()].some((g) => moving(g, now) || g.began > now),
     /** It covers the room behind it. */
@@ -236,13 +290,8 @@ export function hallOn() {
       const is = whole(there, now)
       if (!at || is <= 0.001) return null
       const { which, own } = at
-      const lie = lies.is(now, look) ?? at.lie
-      const lights = [...voices].flatMap(([name, g]) => {
-        const { x, y } = lightOf(which, name < 0 ? -1 : 1, Math.abs(name) - 1)
-        const says = louds.get(name)
-        const lit = says ? BETWEEN + (1.35 - BETWEEN) * Math.min(1, says()) : 1
-        return [x, y, whole(g, now) * lit, says ? ((now + name * 370) % WAVES) / WAVES : 0]
-      })
+      const outside = rooms.shows(now)
+      const lie = lies.is(now, { ...look, out: at.rooms !== undefined }) ?? at.lie
       return {
         lie,
         swings: lies.apart(now),
@@ -252,8 +301,10 @@ export function hallOn() {
         reads: whole(reads, now),
         open: whole(open, now),
         hers: (valueAt(hers, now)[0] ?? 0) + HERS.voice * loud * is,
-        voices: lights.slice(0, VOICES * 4),
+        voices: lightsOf(voices, louds, which, now),
         seats: crowd.sit(now),
+        rooms: outside,
+        pieces: outside ? piecesAt(lies.part(now)) : 1,
       }
     },
   }

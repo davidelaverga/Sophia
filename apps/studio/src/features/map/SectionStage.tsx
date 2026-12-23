@@ -13,6 +13,7 @@ import { BARE, DEEP, LONG, LONGER, type Chart, type Setting } from './map-layout
 import { Lamp, RoomStage } from './room-stage.tsx'
 import { useClear } from './room-view.ts'
 import { useChart } from './use-chart.ts'
+import { useIn } from './set/now-in.ts'
 import { useSetPlace } from './set/now.ts'
 import { useSetAhead } from './set/use-set.ts'
 import type { Section } from './world/sections.ts'
@@ -70,6 +71,7 @@ function useModel({ section, snapshot, board, inCall, projectId, identity }: Sta
 
 function Stage(props: StageProps) {
   useSetAhead(props.section !== 'studio')
+  useIn(props.projectId)
   return <RoomStage section={props.section} chart={useModel(props)} open={props.onMap} />
 }
 

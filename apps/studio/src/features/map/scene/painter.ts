@@ -3,7 +3,7 @@
 import type { Camera, View } from '../camera.ts'
 import { middle, planeOf } from '../camera.ts'
 import { copies, program, type Program } from './gl.ts'
-import { HALL_FRAGMENT, HALL_VERTEX, SEAT_FRAGMENT, SEAT_VERTEX } from './hall-shader.ts'
+import { HALL_FRAGMENT, HALL_VERTEX, SEAT_FRAGMENT, SEAT_VERTEX, SHELL_FRAGMENT, SHELL_VERTEX } from './hall-shader.ts'
 import { hallPainter } from './hall-painter.ts'
 import type { HallShown } from './hall.ts'
 import { hourNow } from './hour.ts'
@@ -94,6 +94,7 @@ function parts(gl: Gl) {
   return {
     hall,
     seat,
+    shell: program(gl, SHELL_VERTEX, SHELL_FRAGMENT),
     set: hallPainter(gl, hall, seat, square),
     hour,
     light: lightOn(gl, hour),
@@ -162,6 +163,10 @@ function drawHall(d: Drawing, shown: HallShown) {
   const { gl, on, f, palette } = d
   const now = { shown, evening: on.hour.evening, eye: eyeIn(shown.lie, f.look, f.view) }
   gl.enable(gl.DEPTH_TEST)
+  if (shown.rooms) {
+    shared(d, on.shell)
+    on.set.shells(on.shell, now)
+  }
   shared(d, on.hall)
   colour(gl, on.hall, 'u_sophia', palette.sophia)
   colour(gl, on.hall, 'u_you', palette.you)
@@ -190,9 +195,10 @@ function drawBack(d: Drawing) {
   gl.disable(gl.DEPTH_TEST)
 }
 
-/** The shadows and outlines on the floor, which is flat and needs no depth; then what stands on it. */
-function drawPieces(d: Drawing) {
+/** The shadows and outlines on the floor, which is flat and needs no depth; then what stands on it, as much of it as is there. */
+function drawPieces(d: Drawing, there: number) {
   const { gl, on, f, palette } = d
+  if (there <= 0) return
   shared(d, on.floor)
   colour(gl, on.floor, 'u_shade', palette.shade)
   colour(gl, on.floor, 'u_line', palette.sophia)
@@ -205,13 +211,18 @@ function drawPieces(d: Drawing) {
     // One shadow lies over another, and hides nothing of it.
     gl.depthMask(false)
   }
-  on.floors(f.under)
+  if (there === 1) on.floors(f.under)
   gl.depthMask(true)
   gl.disable(gl.POLYGON_OFFSET_FILL)
   gl.enable(gl.DEPTH_TEST)
   inLight(d, on.solid)
   gl.uniform1f(on.solid.at('u_back'), 0)
+  if (there < 1) {
+    gl.blendColor(0, 0, 0, there)
+    gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA)
+  }
   drawSolids(d)
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   gl.disable(gl.DEPTH_TEST)
 }
 
@@ -284,14 +295,17 @@ export interface Painter {
   release: () => void
 }
 
+/** The floor every section has is seen by it, or through it. */
+const overFloor = ({ there, open, rooms }: HallShown) => there < 1 || open > 0 || rooms !== null
+
 /** All of it, on what it is shown from; false when the card can't show it so. */
 function paint(d: Drawing, target: Target | null): boolean {
   const { hall } = d.f
-  if (!hall || hall.there < 1 || hall.open > 0) drawRoom(d)
+  if (!hall || overFloor(hall)) drawRoom(d)
   if (hall) drawHall(d, hall)
   else drawBack(d)
   if (hall?.swings) d.gl.clear(d.gl.DEPTH_BUFFER_BIT)
-  drawPieces(d)
+  drawPieces(d, hall?.pieces ?? 1)
   drawPeople(d)
   if (!d.f.paged) drawLight(d)
   return target?.show() ?? true
@@ -341,7 +355,7 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
       const more = f.lit.pieces.length > 0 && on.light.follow(f.lit)
       target?.open()
       const through = mixed(OUTSIDE.day, OUTSIDE.night, on.hour.evening)
-      begin(gl, canvas, f.hall?.there === 1 ? through : null)
+      begin(gl, canvas, f.hall?.there === 1 && !f.hall.rooms ? through : null)
       const whole = timed.around(() => paint({ gl, on, f, px, palette }, target))
       // A card that can't show it so is drawn on as it is, from the next look on.
       if (!whole) target = null

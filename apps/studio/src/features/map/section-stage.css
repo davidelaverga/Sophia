@@ -435,6 +435,11 @@
   transition: none;
   pointer-events: none;
 }
+/* What is behind a name is a room or the floor: neither is smeared for it. */
+:root[data-world] .places:has(.ws[data-shelf]) .c3-space.job .c3-proj {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 /* Until its project has its place, it has none to be in. */
 .places:has(.ws[data-shelf]) .c3-space.job .c3-proj:not([data-placed]) {
   visibility: hidden;
@@ -462,6 +467,60 @@
   padding-inline: 14px;
   font-size: var(--vn-type-meta-size);
   pointer-events: auto;
+}
+/* Before its room (rooms.ts) a name is in the middle of it, and what it does is under that. */
+:root[data-world][data-next-room][data-theme='light'] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  width: var(--room-w, 300px);
+  margin-left: calc(var(--room-w, 300px) / -2);
+  text-align: center;
+}
+:root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj:is([data-on], :focus-within) {
+  z-index: 1;
+}
+@media (hover: hover) {
+  .places:has(.ws[data-rooms])
+    .c3-space.job
+    .c3-projects[data-narrow]
+    .c3-proj:not([data-on], :focus-within)
+    > .pill:not(:hover) {
+    opacity: 0;
+  }
+}
+:root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj h3 {
+  max-width: 100%;
+}
+:root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj > .pill {
+  grid-row: 3;
+  grid-column: 1;
+  margin-top: 6px;
+}
+/* It is said once its room is all but there. */
+:root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj {
+  animation: room-named var(--vn-motion-duration-enter) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-map-turn) backwards;
+}
+@keyframes room-named {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj {
+    animation: none;
+  }
+}
+/* Who is in it is a light at its table: the words say who, and nothing else does. */
+:root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj .meta {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+:root[data-world] .places:has(.ws[data-rooms]) .c3-space.job .c3-proj .meta > :is(.pdot, .sdot) {
+  display: none;
 }
 @media (hover: hover) {
   .places:has(.ws[data-shelf]) .c3-space.job .c3-proj > .pill:not(.primary) {
@@ -542,6 +601,10 @@
   box-shadow: var(--vn-shadow-map-field-asking);
 }
 
+/* On the way into a project's room (world/world.ts) her light is the room's own, and nothing is written there yet. */
+:root[data-goes-in] .room-stage > :is(.light, .sophia-line, .meeting-board) {
+  opacity: 0 !important;
+}
 /* The Studio. The room's light comes to her place in it, and is hers from there: she listens, thinks and speaks as ever. */
 :root[data-world] .room-stage > .light {
   animation: ws-her var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle)

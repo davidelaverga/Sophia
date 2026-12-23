@@ -18,6 +18,48 @@ vec4 spot(vec3 p) {
 }
 `
 
+/** Seen from outside, how high the wall is at each part of the way round: whole behind, a kerb before. */
+const CUT = `
+float topAt(float y, float cut) { return mix(4.6, mix(0.34, 3.6, smoothstep(-0.7, 0.46, y / 5.7)), cut); }
+`
+
+/** The wall's thickness, its face and its shade (shell.ts). */
+export const SHELL_VERTEX = `${HEAD}${SEEN}${LAY}${CUT}
+layout(location = 0) in vec2 a_ring;
+uniform float u_cut;
+out float v_edge;
+out vec3 v_out;
+out float v_high;
+const float OUT[6] = float[](5.67, 6.0, 6.0, 6.0, 5.96, 7.3);
+void main() {
+  int edge = int(a_ring.y + 0.5);
+  float round = a_ring.x * 6.2831853;
+  v_out = vec3(cos(round), sin(round), 0.0);
+  float top = topAt(v_out.y * 5.7, u_cut);
+  v_high = edge < 3 ? top : 0.0;
+  v_edge = a_ring.y;
+  gl_Position = spot(laid(vec3(v_out.xy * OUT[edge], v_high)));
+}`
+
+export const SHELL_FRAGMENT = `${HEAD}
+in float v_edge;
+in vec3 v_out;
+in float v_high;
+uniform vec3 u_wall;
+/** How much of it is there, and how much of the evening. */
+uniform vec2 u_is;
+out vec4 colour;
+void main() {
+  if (v_edge > 3.5) {
+    float off = clamp(v_edge - 4.0, 0.0, 1.0);
+    colour = vec4(vec3(0.16, 0.15, 0.22), 1.0) * pow(1.0 - off, 2.2) * mix(0.26, 0.4, u_is.y) * u_is.x;
+    return;
+  }
+  // The cut is what the light falls on; the face is turned from it.
+  float lit = v_edge < 1.5 ? 1.0 : 0.79 + 0.09 * dot(v_out.xy, vec2(0.5, -0.86)) - 0.05 * exp(-v_high * 3.0);
+  colour = vec4(u_wall * lit, 1.0) * u_is.x;
+}`
+
 export const HALL_VERTEX = `${HEAD}${SEEN}${LAY}
 layout(location = 0) in vec3 a_at;
 layout(location = 1) in vec2 a_in;
@@ -56,7 +98,7 @@ void main() {
   gl_Position = spot(laid(u_open > 0.0 ? opened(v_at) : v_at));
 }`
 
-export const HALL_FRAGMENT = `${HEAD}
+export const HALL_FRAGMENT = `${HEAD}${CUT}
 in vec3 v_at;
 in vec2 v_in;
 in float v_wall;
@@ -69,6 +111,8 @@ uniform vec4 u_gives;
 /** How far out of focus it is: what stands before it is what is looked at. */
 uniform float u_soft;
 uniform float u_open;
+/** Seen from outside, how far its front wall is down. */
+uniform float u_cut;
 uniform vec3 u_sophia;
 uniform vec3 u_you;
 /** The eye, and her light, in the room's own metres. */
@@ -88,6 +132,10 @@ const vec3 LAMPS = vec3(1.0, 0.86, 0.71);
 void main() {
   // Between one part of the wall and the next there is nothing.
   if (abs(v_wall - round(v_wall)) > 0.004) discard;
+  // From outside one looks in over its front: the wall is whole behind, and goes down on both sides to a kerb.
+  if (u_cut > 0.0 && dot(v_at.xy, v_at.xy) > 21.0) {
+    if (v_at.z > topAt(v_at.y, u_cut)) discard;
+  }
   float away = u_soft * 2.6;
   vec3 hue = lin(u_sophia) / max(max(lin(u_sophia).r, lin(u_sophia).g), lin(u_sophia).b);
   vec3 her = mix(vec3(1.0), hue, 0.3 + 0.35 * u_gives.z) * u_gives.z;

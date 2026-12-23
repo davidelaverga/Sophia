@@ -11,11 +11,15 @@ import { tokenSubject } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { snapshotKey } from '../studio/useProjectFeed.ts'
 import { boardKey, projectBoard } from '../work/planning/project-board.ts'
-import type { Camera, View } from './camera.ts'
+import { onStage, type Camera, type View } from './camera.ts'
 import { BARE, DEEP, type Chart, type Land } from './map-layout.ts'
 import { islandsOf } from './map-model.ts'
 import { Lamp, RoomStage } from './room-stage.tsx'
-import { MOST, shelfOf } from './shelf.ts'
+import { useClear } from './room-view.ts'
+import { METRE, PITCH, roomsOf } from './rooms.ts'
+import { ViewTurn } from './set/ViewTurn.tsx'
+import { MOST, shelfOf, type Shelved } from './shelf.ts'
+import { useRooms, useRoomsHere, type Lived } from './use-rooms.ts'
 import { useMedia } from '../../app/useMedia.ts'
 import { useProjectModel } from './use-project.ts'
 import { placed, wordsOn, type Words } from './words.ts'
@@ -25,7 +29,7 @@ export interface PlaceStageProps {
   place: 'personal' | 'work'
   identity: Identity
   /** The projects in the list, in its order. */
-  projects: readonly { projectId: string; title: string }[]
+  projects: readonly (Lived & { title: string })[]
   /** Opens a project's map, at a place of it when one is named. */
   onMap: (projectId: string, hash: string) => void
   onHome: () => void
@@ -72,7 +76,7 @@ function Beside({ identity, projects, onMap }: PlaceStageProps) {
 const FRESH = 60_000
 
 /** Every project's goals, by its place in the list; none for one that isn't read yet. */
-function useShelf(projects: PlaceStageProps['projects'], { name, token }: Identity): Chart {
+function useShelved(projects: PlaceStageProps['projects'], { name, token }: Identity): readonly Shelved[] {
   const goals = useQueries({
     queries: projects.map(({ projectId: id }) => ({
       queryKey: boardKey(id, name),
@@ -91,14 +95,12 @@ function useShelf(projects: PlaceStageProps['projects'], { name, token }: Identi
   })
   return useMemo(
     () =>
-      shelfOf(
-        projects.map(({ projectId, title }, i) => {
-          const [snapshot, board] = [snapshots[i]?.data, goals[i]]
-          const islands =
-            snapshot && board?.data ? islandsOf(snapshot, board.data.goals, tokenSubject(token), board.at) : []
-          return { id: projectId, title, islands }
-        }),
-      ),
+      projects.map(({ projectId, title }, i) => {
+        const [snapshot, board] = [snapshots[i]?.data, goals[i]]
+        const islands =
+          snapshot && board?.data ? islandsOf(snapshot, board.data.goals, tokenSubject(token), board.at) : []
+        return { id: projectId, title, islands }
+      }),
     [projects, snapshots, goals, token],
   )
 }
@@ -127,7 +129,21 @@ function useRows({ lands }: Chart) {
     },
     [],
   )
-  return useCallback((c: Camera, view: View) => words.current?.look(c, view), [])
+  return useCallback((c: Camera, view: View) => {
+    words.current?.look(c, view)
+    fitNames(c, view)
+  }, [])
+}
+
+/** Before a room its name is no wider than that is; and small rooms say only that until they are pointed at. */
+const NARROW = 230
+function fitNames(c: Camera, view: View) {
+  const list = document.querySelector<HTMLElement>('.places:has(.ws[data-rooms]) .c3-space.job .c3-projects')
+  if (!list) return
+  const [from, to] = [onStage(c, view, c), onStage(c, view, { x: c.x + PITCH.x * METRE, y: c.y })]
+  const wide = Math.round(to.x - from.x) - 12
+  list.style.setProperty('--room-w', `${String(Math.min(300, wide))}px`)
+  list.toggleAttribute('data-narrow', wide < NARROW)
 }
 const rowOf = (projectId: string) =>
   document.querySelector<HTMLElement>(`.c3-space.job .c3-proj[data-project="${CSS.escape(projectId)}"]`)
@@ -138,39 +154,62 @@ function pointAt(land: Land | null) {
   if (land?.of) rowOf(land.of)?.setAttribute('data-on', '')
 }
 
+/** Each in its room; or, with those open and clear, on the floor. */
+function useSetOut(projects: PlaceStageProps['projects'], identity: Identity, on: string | null) {
+  const shelved = useShelved(projects, identity)
+  const here = useRoomsHere(!useClear())
+  const rooms = useMemo(() => roomsOf(shelved), [shelved])
+  const shelf = useMemo(() => shelfOf(shelved), [shelved])
+  useRooms(here, rooms.rooms, projects, on)
+  return { chart: here ? rooms.chart : shelf, here }
+}
+
 function Shelf({ identity, projects, onMap, onHome }: PlaceStageProps) {
-  const chart = useShelf(projects, identity)
+  const [on, setOn] = useState<string | null>(null)
+  const { chart, here } = useSetOut(projects, identity, on)
   const told = useRows(chart)
+  const over = useCallback((land: Land | null) => {
+    pointAt(land)
+    setOn(land?.of ?? null)
+  }, [])
   return (
-    <RoomStage
-      section="projects"
-      chart={chart}
-      open={(hash, { of, form }) => of !== undefined && onMap(of, form === 'ground' ? '' : hash)}
-      told={told}
-      over={pointAt}
-      around={{ out: { to: 'home', go: onHome }, into: ({ of }) => of !== undefined && onMap(of, '') }}
-    />
+    <div className="ws" data-section="projects" data-shelf data-rooms={here || undefined} aria-hidden>
+      <Lamp section="projects" />
+      <RoomStage
+        section="projects"
+        chart={chart}
+        open={(hash, { of, form }) => of !== undefined && onMap(of, form === 'ground' ? '' : hash)}
+        told={told}
+        over={over}
+        around={{ out: { to: 'home', go: onHome }, into: ({ of }) => of !== undefined && onMap(of, '') }}
+      />
+    </div>
   )
 }
 
 const PHONE = '(max-width: 760px)'
 
 export function PlaceStage(props: PlaceStageProps) {
-  const world = useWorld()
-  // Projects and Personal have nothing in the Studio's room.
-  useEffect(() => {
-    if (world) noRoom()
-  }, [world])
   const section = props.place === 'work' ? 'projects' : 'personal'
   const narrow = useMedia(PHONE)
   const shelf = section === 'projects' && !narrow && props.projects.length <= MOST
+  const world = useWorld()
+  // Personal, and a list too long to stand there, have nothing in the Studio's room.
+  useEffect(() => {
+    if (world && !shelf) noRoom()
+  }, [world, shelf])
+  if (shelf)
+    return (
+      <>
+        <Shelf {...props} />
+        <ViewTurn />
+      </>
+    )
   return (
-    <div className="ws" data-section={section} data-shelf={shelf || undefined} aria-hidden>
+    <div className="ws" data-section={section} aria-hidden>
       <Lamp key={section} section={section} />
       {section === 'personal' ? (
         <RoomStage section="personal" chart={BARE} open={() => undefined} />
-      ) : shelf ? (
-        <Shelf {...props} />
       ) : (
         <Beside {...props} />
       )}

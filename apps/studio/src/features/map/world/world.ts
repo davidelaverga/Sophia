@@ -8,6 +8,7 @@ import type { Camera, View } from '../camera.ts'
 import type { Hall } from '../scene/hall.ts'
 import type { Scene } from '../scene/scene.ts'
 import type { Palette } from '../scene/solids.ts'
+import { comesTo, lands, setsOut } from './goes-in.ts'
 
 export interface World {
   scene: Scene
@@ -46,8 +47,13 @@ export const roomNow = () => (world === 'none' ? null : world)
 
 /** Who has the Studio's room round what they set out: the last to ask for it, however late the one before leaves. */
 let holds: string | null = null
+let outside = false
 export function haveRoom(who: string, hall: Hall | null): void {
   if (!hall && holds !== who) return
+  const out = hall?.rooms !== undefined
+  if (outside && !hall) setsOut()
+  else if (hall) comesTo(out)
+  outside = out
   holds = hall ? who : null
   roomNow()?.scene.hall(hall)
 }
@@ -57,6 +63,8 @@ export function haveRoom(who: string, hall: Hall | null): void {
 export function noRoom(): void {
   const had = holds !== null || roomNow()?.scene.room() !== null
   holds = null
+  outside = false
+  lands()
   roomNow()?.scene.hall(had && isClear() && justTurned() ? 'opens' : 'gone')
 }
 

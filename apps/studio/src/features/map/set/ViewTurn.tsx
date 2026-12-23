@@ -3,6 +3,7 @@
 import { useMedia } from '../../../app/useMedia.ts'
 import { turnRoom, useClear } from '../room-view.ts'
 import { useWorld } from '../world/world.ts'
+import './view-turn.css'
 
 const PHONE = '(max-width: 760px)'
 

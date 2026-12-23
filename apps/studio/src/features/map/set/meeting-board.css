@@ -143,13 +143,6 @@
 .room-stage[data-set][data-said-away] > .meeting-board {
   visibility: hidden;
 }
-/* The way to the clear view, where the other sections have it. */
-.stage-view {
-  position: absolute;
-  bottom: calc(var(--floor) + 4px);
-  left: var(--gutter);
-  z-index: 3;
-}
 @media (prefers-reduced-motion: reduce) {
   .meeting-board :is(li, .mb-mark) {
     animation: none;

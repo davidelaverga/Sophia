@@ -4,7 +4,8 @@
 // question, `map=lost` loses the first answer after taking it, `map=empty` serves a project with nothing in it, `map=slow`
 // takes six seconds to bring the board, and `map=unread` refuses it. `map=away` is a person back after some days: the
 // device remembers the map as it stood on their last visit (map-changes.ts). `map=at-19` opens it at that hour of the day.
-// `map=many` gives the person three projects more (next-map-many.ts).
+// `map=many` gives the person three projects more (next-map-many.ts); with `map=inside` there are people in one of their
+// rooms, and with `map=twelve` there are eight more.
 // Simulated.
 import { personId } from './fake-people.ts'
 import type {

@@ -73,14 +73,27 @@ export const OTHERS: readonly OtherProject[] = [
   ]),
 ]
 
-/** As the person's list has them. */
-export const othersListed = (): ProjectSummary[] =>
-  OTHERS.map(({ projectId, title, members }) => ({
+/** Only listed, with nothing read of them yet: for how many there can be (`map=twelve`). */
+const LISTED = [
+  'Pricing',
+  'Help centre',
+  'Partners',
+  'Winter report',
+  'Hiring',
+  'Brand',
+  'Data moves',
+  'Next year',
+].map((title, i) => ({ projectId: `00000000-0000-4000-8000-0000000000e${String(i)}`, title, members: 2 + (i % 4) }))
+const INSIDE = { people: ['Lucía', 'Tomás', 'Noor'], sophia: true }
+
+/** As the person's list has them; with `map=inside` there are people in the first one's room now. */
+export const othersListed = (fx: ReadonlySet<string>): ProjectSummary[] =>
+  [...OTHERS, ...(fx.has('map=twelve') ? LISTED : [])].map(({ projectId, title, members }, i) => ({
     projectId,
     title,
     members,
     role: 'editor',
-    room: null,
+    room: i === 0 && fx.has('map=inside') ? INSIDE : null,
     nextSession: null,
     releases: [],
   }))

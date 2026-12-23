@@ -42,6 +42,7 @@ import { useGaze, type Look } from './use-camera.ts'
 import { useHomeRoom } from './use-home-room.ts'
 import { useTurns } from './use-turns.ts'
 import { chartFrom, useProjectReads } from './use-project.ts'
+import { useIn } from './set/now-in.ts'
 import { hashOf } from './use-where.ts'
 import { useLampOf } from './world/lamp.ts'
 import { POSES, TALL } from './world/poses.ts'
@@ -96,6 +97,7 @@ function useProject(projectId: string, identity: Identity, asked: string) {
 }
 
 export function HomeTable(props: HomeTableProps) {
+  useIn(props.projectId)
   const { snapshot, board, boardAt } = useProject(
     props.projectId,
     props.identity,

@@ -37,6 +37,7 @@ import { SHELVED } from './order-shelf.ts'
 import { People } from './people.tsx'
 import { asFigure, seatsOf, type Seated } from './people-view.ts'
 import { turnRoom, useClear, useTurning } from './room-view.ts'
+import { useIn } from './set/now-in.ts'
 import { threadsOf, useLit } from './threads.ts'
 import { useWorld } from './world/world.ts'
 import { MapTop, NAMES, type TasksRead } from './map-top.tsx'
@@ -88,6 +89,7 @@ export interface ProjectMapProps {
 }
 
 export function ProjectMap({ snapshot, ...rest }: ProjectMapProps) {
+  useIn(rest.projectId)
   if (!snapshot)
     return (
       <section className="map" data-waiting>

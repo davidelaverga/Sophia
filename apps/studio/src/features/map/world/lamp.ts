@@ -2,6 +2,7 @@
 // so when a person goes from one to the next it is seen to go there too. The page having scrolled or been given another
 // size, it is simply where its place is now. The room draws it (scene/); the place itself is empty.
 import { useEffect } from 'react'
+import { goesIn, onLanded } from './goes-in.ts'
 import { roomNow, useWorld } from './world.ts'
 import type { Lamp } from '../scene/scene.ts'
 
@@ -36,7 +37,7 @@ function lampAt(el: HTMLElement): Lamp | null | undefined {
       r: r * grown * OF_STAGE * Math.min(1.2, by || 1),
       loud: loudOf(by || 1),
       // Its own fades in over the room's, which goes only then.
-      whole: !el.getAnimations().some(comes),
+      whole: !goesIn() && !el.getAnimations().some(comes),
     }
   // The Studio's says so a moment after it is there: until then it is only its stage, and she is nowhere on it yet.
   if (el.matches('.light')) return undefined
@@ -76,12 +77,14 @@ function hold(el: HTMLElement): () => void {
   window.addEventListener('scroll', again, { passive: true })
   window.addEventListener('resize', again)
   el.addEventListener('animationend', again)
+  const left = onLanded(again)
   return () => {
     says.disconnect()
     sizes.disconnect()
     window.removeEventListener('scroll', again)
     window.removeEventListener('resize', again)
     el.removeEventListener('animationend', again)
+    left()
     if (place !== el) return
     place = null
     // The page's own orb went with its section: the room's is seen again, from there.

@@ -3,7 +3,7 @@
 // steps forward on the model, and a press on the model opens the map there. Seen only: each section says all of it in its
 // own words, and the way to the map is in the bar. SectionStage.tsx has a project's sections, PlaceStage.tsx the two places.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { fit, onMap, type Camera, type Pose, type View } from './camera.ts'
+import { fit, onMap, type Camera, type View } from './camera.ts'
 import type { Way } from './cross.ts'
 import type { Chart, Land, Point } from './map-layout.ts'
 import { Goals, Name, useHover, type Over } from './table-name.tsx'
@@ -63,17 +63,23 @@ function clearOf(section: Section, { from, ...stage }: Size): Clear {
   return { left: stage.w * ROOM.from, right: side, top, bottom }
 }
 
-function viewOf(section: Section, size: Size, own?: Pose): View {
+function viewOf(section: Section, size: Size, look?: Chart['look']): View {
   const { w, h } = size
   const tall = Math.max(window.innerHeight, window.innerWidth * 0.6)
-  if (!own) return { w, h, tall, pose: POSES[section], clear: clearOf(section, size) }
+  if (!look) return { w, h, tall, pose: POSES[section], clear: clearOf(section, size) }
   const bar = document.querySelector('.places-bar')?.clientHeight ?? 0
   const { side, top, bottom } = SPREAD
-  return { w, h, tall, pose: own, clear: { left: side, right: side, top: bar + top, bottom } }
+  return {
+    w,
+    h,
+    tall: tall * (look.lens ?? 1),
+    pose: look.pose,
+    clear: { left: side, right: side, top: bar + top, bottom },
+  }
 }
 
 /** The head's size, followed as it changes. */
-function useStageView(stage: RefObject<HTMLElement | null>, section: Section, own?: Pose): View | null {
+function useStageView(stage: RefObject<HTMLElement | null>, section: Section, look: Chart['look']): View | null {
   const [size, setSize] = useState<Size | null>(null)
   useLayoutEffect(() => {
     const el = stage.current
@@ -88,7 +94,7 @@ function useStageView(stage: RefObject<HTMLElement | null>, section: Section, ow
     sizes.observe(el)
     return () => sizes.disconnect()
   }, [stage])
-  return useMemo(() => size && viewOf(section, size, own), [section, size, own])
+  return useMemo(() => size && viewOf(section, size, look), [section, size, look])
 }
 
 const NONE: ReadonlySet<string> = new Set()
@@ -261,7 +267,7 @@ function useTable(section: Section, chart: Chart, size: View | null): Look | nul
 
 export function RoomStage({ section, chart, open, told, over, around }: RoomStageProps) {
   const stage = useRef<HTMLDivElement>(null)
-  const own = useStageView(stage, section, chart.look?.pose)
+  const own = useStageView(stage, section, chart.look)
   const table = useTable(section, chart, own)
   const view = table?.view ?? own
   const sight = useStageLook(stage, chart, view, { section, told, around, over, on: table })

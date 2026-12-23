@@ -67,14 +67,14 @@ function groundOf({ id, title }: Shelved, { left, top, right, bottom }: Box): La
   }
 }
 
-interface Model {
+export interface Model {
   chart: Chart
   box: Box
   /** The largest it can be drawn on its ground. */
   most: number
 }
 
-function modelOf({ islands }: Shelved): Model | null {
+export function modelOf({ islands }: Shelved): Model | null {
   if (islands.length === 0) return null
   const chart = chartOf(islands, TIGHT)
   const box = union(chart.lands.map((l) => l.box))
@@ -83,7 +83,7 @@ function modelOf({ islands }: Shelved): Model | null {
 }
 
 /** Its goals from its near left corner, where its name begins: names and goals are in line all along a row. */
-function stood(id: string, { chart, box }: Model, size: number, near: Point): Land[] {
+export function stood(id: string, { chart, box }: Model, size: number, near: Point): Land[] {
   const by = { x: near.x - box.left * size, y: near.y - box.bottom * size }
   return chart.lands.map((land) => ({
     ...smaller(land, size, by),
@@ -126,6 +126,6 @@ export function shelfOf(projects: readonly Shelved[]): Chart {
     // What stands on a ground is under the pointer before the ground is.
     lands: [...lands, ...grounds],
     box: union(grounds.map((l) => l.box)),
-    look: { pose: { turn: rad(-7), up: rad(31), held: 1 }, most: 0.9, least: 0.12 },
+    look: { pose: { turn: 0, up: rad(44), held: 1, leans: 0.08 }, most: 0.9, least: 0.12 },
   }
 }

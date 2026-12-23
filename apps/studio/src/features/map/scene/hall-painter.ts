@@ -1,11 +1,12 @@
 // Draws the room and who sits in it (docs/plans/studio-room.md): its shape once with its four pictures, by the map's camera,
 // and each person as a picture of them on their seat, from the farthest to the nearest. What is before what is the card's to
 // say, so the table and a chair hide of someone what they would.
-import { matrixOf, type Lie } from '../set/lie.ts'
+import { beside, matrixOf, type Lie } from '../set/lie.ts'
 import { HERS, TABLE, type Place3 } from '../set/place.ts'
 import type { Part, Solid3 } from '../set/solid.ts'
 import type { Program } from './gl.ts'
 import { VOICES, type HallShown, type Seated3 } from './hall.ts'
+import { shellOn } from './shell.ts'
 
 type Gl = WebGL2RenderingContext
 const PARTS: readonly Part[] = ['made', 'day', 'night', 'hers']
@@ -73,6 +74,51 @@ function facesOn(gl: Gl) {
 const DAY = { noon: 0.93, dusk: 0.05 }
 const LAMPS = { talks: 4.6, reads: 7.2 }
 
+/** Seen from outside: where nobody is there is a little less of the day; and with someone in it its lamps are on, more so as
+ * the evening comes, when the others have little of theirs. */
+const OUT = { day: { rests: 0.8, lit: 0.98 }, lamps: { rests: 1.7, lit: 7.4, noon: 0.12 } }
+
+interface OneSeen extends Pick<HallShown, 'lie' | 'there' | 'hers' | 'voices'> {
+  x: number
+  y: number
+  day: number
+  lamps: number
+}
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+
+/** The plaster of the walls where they are cut, by day and in the evening. */
+const WALL = { day: [0.965, 0.958, 0.95], night: [0.78, 0.735, 0.7] } as const
+const wallAt = (evening: number): [number, number, number] => [
+  mix(WALL.day[0], WALL.night[0], evening),
+  mix(WALL.day[1], WALL.night[1], evening),
+  mix(WALL.day[2], WALL.night[2], evening),
+]
+
+/** Each room there is to draw: the one one is in; or all of them, that one as it would be from inside by as much as one is. */
+function asSeen({ lie, there, hers, voices, reads, rooms }: HallShown, evening: number): readonly OneSeen[] {
+  const day = mix(DAY.noon, DAY.dusk, evening)
+  const lamps = mix(LAMPS.talks, LAMPS.reads, reads) * evening
+  const inside = { lie, x: 0, y: 0, there, day, lamps, hers, voices }
+  if (!rooms) return [inside]
+  const { apart } = rooms
+  return rooms.all.map((one): OneSeen => {
+    const main = one.x === 0 && one.y === 0
+    const from = main ? inside : { ...inside, there: 0 }
+    const turned = mix(OUT.lamps.rests, OUT.lamps.lit, one.lit) * Math.max(evening, one.lit * OUT.lamps.noon)
+    return {
+      x: one.x,
+      y: one.y,
+      lie: main ? lie : beside(lie, one),
+      there: mix(from.there, there, apart),
+      day: mix(from.day, day * mix(OUT.day.rests, OUT.day.lit, one.lit), apart),
+      lamps: mix(from.lamps, turned, apart),
+      hers: mix(from.hers, one.hers, apart),
+      voices: apart > 0.5 ? one.voices.map((n, i) => (i % 4 === 2 ? n * (apart * 2 - 1) : n)) : main ? voices : [],
+    }
+  })
+}
+
 const far = (a: Place3, b: Place3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
 /** Where its ceiling begins. */
@@ -88,36 +134,55 @@ export interface HallNow {
   eye: Place3
 }
 
+/** What every room there is to draw has alike: its four pictures, her place in it, and how it is seen. */
+function dress(gl: Gl, room: Program, pictures: readonly WebGLTexture[], { soft, open, rooms }: HallShown) {
+  pictures.forEach((picture, i) => {
+    gl.activeTexture(gl.TEXTURE0 + FIRST + i)
+    gl.bindTexture(gl.TEXTURE_2D, picture)
+    gl.uniform1i(room.at(`u_${PARTS[i] ?? ''}`), FIRST + i)
+  })
+  gl.uniform3f(room.at('u_her3'), HERS.x, HERS.y, HERS.z)
+  gl.uniform1f(room.at('u_table'), TABLE.z)
+  gl.uniform1f(room.at('u_soft'), soft)
+  gl.uniform1f(room.at('u_open'), open)
+  gl.uniform1f(room.at('u_cut'), rooms?.cut ?? 0)
+}
+
 export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given: readonly number[]) => void) {
   let made: { from: Solid3; pictures: readonly WebGLTexture[]; draw: (whole: boolean) => void } | null = null
   const show = facesOn(gl)
+  const shell = shellOn(gl)
   const lay = (p: Program, lie: Lie) => gl.uniformMatrix4fv(p.at('u_lay'), false, matrixOf(lie))
   return {
     furnish: (from: Solid3) => {
       if (made?.from === from) return
       made = { from, pictures: PARTS.map((part) => pictureOn(gl, from.pictures[part])), draw: shapeOn(gl, from) }
     },
+    /** The walls of the rooms that are seen from outside; the program is in use. */
+    shells: (p: Program, { shown, evening }: HallNow) => {
+      if (!made || !shown.rooms) return
+      gl.uniform1f(p.at('u_cut'), shown.rooms.cut)
+      gl.uniform3f(p.at('u_wall'), ...wallAt(evening))
+      const all = asSeen(shown, evening)
+      for (const part of ['shade', 'wall'] as const)
+        for (const one of all) {
+          lay(p, one.lie)
+          gl.uniform2f(p.at('u_is'), one.there, evening)
+          shell(part)
+        }
+    },
     /** The program is in use, and knows the camera and Sophia's colours. */
     room: ({ shown, evening, eye }: HallNow) => {
       if (!made) return
-      made.pictures.forEach((picture, i) => {
-        gl.activeTexture(gl.TEXTURE0 + FIRST + i)
-        gl.bindTexture(gl.TEXTURE_2D, picture)
-        gl.uniform1i(room.at(`u_${PARTS[i] ?? ''}`), FIRST + i)
-      })
-      const { there, soft, hers, voices, reads } = shown
-      lay(room, shown.lie)
-      const day = DAY.noon + (DAY.dusk - DAY.noon) * evening
-      const lamps = (LAMPS.talks + (LAMPS.reads - LAMPS.talks) * reads) * evening
-      gl.uniform4f(room.at('u_gives'), day, lamps, hers, there)
-      gl.uniform1f(room.at('u_soft'), soft)
-      gl.uniform3f(room.at('u_eye3'), eye.x, eye.y, eye.z)
-      gl.uniform3f(room.at('u_her3'), HERS.x, HERS.y, HERS.z)
-      gl.uniform1f(room.at('u_table'), TABLE.z)
-      gl.uniform4fv(room.at('u_voices'), [...voices, ...Array<number>(VOICES * 4 - voices.length).fill(0)])
-      gl.uniform1f(room.at('u_open'), shown.open)
-      // From over its walls, and with them down, it has no ceiling.
-      made.draw(shown.open === 0 && eye.z < CEILING)
+      dress(gl, room, made.pictures, shown)
+      for (const one of asSeen(shown, evening)) {
+        lay(room, one.lie)
+        gl.uniform4f(room.at('u_gives'), one.day, one.lamps, one.hers, one.there)
+        gl.uniform3f(room.at('u_eye3'), eye.x - one.x, eye.y - one.y, eye.z)
+        gl.uniform4fv(room.at('u_voices'), [...one.voices, ...Array<number>(VOICES * 4 - one.voices.length).fill(0)])
+        // From over its walls, and with them down, it has no ceiling.
+        made.draw(shown.open === 0 && !shown.rooms && eye.z < CEILING)
+      }
     },
     /** The same, for who sits there. */
     seats: ({ shown, eye }: HallNow) => {

@@ -148,6 +148,37 @@ export function eyeBetween(a: Eye3, b: Eye3, t: number): Eye3 {
 export interface Left {
   eye: Eye3
   metre: number
+  /** Its lens, in pixels, where it is known; and that it was outside, over the walls. */
+  focal?: number | undefined
+  out?: boolean | undefined
+}
+
+/** Where the eye was in a room that lies so, for the next to set out from. */
+export const leftBy = (lie: Lie, { c, view, out }: { c: Camera; view: View; out: boolean }): Left => ({
+  eye: eye3In(lie, c, view),
+  metre: lie.metre,
+  focal: planeOf(c, view).far,
+  out,
+})
+
+/** What an eye has before it, no farther off than across the room: it goes round that. */
+const BEFORE = { z: 1, far: 6 }
+function beforeEye({ at, ways }: Eye3, out: boolean): { place: Three; off: number } {
+  const down = ways[2][2]
+  const off = Math.min(down > 0.02 ? (at[2] - BEFORE.z) / down : BEFORE.far, out ? Infinity : BEFORE.far)
+  return { place: sum(at, ways[2], -Math.max(1, off)), off: Math.max(1, off) }
+}
+
+/** Between inside and outside: with what is before it always in sight, as much larger or smaller in each part of the way, and
+ * so from as far off as its lens has that. */
+function outOrIn(was: Left, will: Eye3, t: number, { focal, out }: { focal: number; out: boolean }): Eye3 {
+  const { ways } = eyeBetween(was.eye, will, t)
+  const [a, b] = [beforeEye(was.eye, was.out === true), beforeEye(will, out)]
+  const [near, far] = [(was.focal ?? focal) / a.off, focal / b.off]
+  const large = Math.exp(mix(Math.log(near), Math.log(far), t))
+  // From one place to the other as fast as it grows small: the room one comes out of stays where it is.
+  const goes = Math.abs(near - far) < 1e-6 ? t : (1 / large - 1 / near) / (1 / far - 1 / near)
+  return { at: sum(between3(a.place, b.place, goes), ways[2], focal / large), ways }
 }
 
 /** On its way it stays over the table, as someone who gets up from it does. */
@@ -169,13 +200,21 @@ const within = (at: Three, t: number): Three => {
   return [x ?? 0, y ?? 0, z ?? OVER]
 }
 
-/** Part of the way from there to where this look at the map is in the room that lies so. */
-export function lieBetween(was: Left, to: Lie, t: number, { c, view }: { c: Camera; view: View }): Lie {
+/** Part of the way from there to where this look at the map is in the room that lies so. `out`: that is outside of it, over
+ * its walls, and they keep nobody in. */
+export function lieBetween(
+  was: Left,
+  to: Lie,
+  t: number,
+  { c, view, out = false }: { c: Camera; view: View; out?: boolean },
+): Lie {
   if (t >= 1) return to
   const eye = eyeOf(c, view)
-  const will = inRoom(to, eye)
+  const seen = inRoom(to, eye)
+  const will = out ? seen : { ...seen, at: within(seen.at, t) }
+  const round = out || was.out ? outOrIn(was, will, t, { focal: planeOf(c, view).far, out }) : null
   // The way it looks goes straight over, and its right stays level with that.
-  const { ways } = eyeBetween(was.eye, will, t)
+  const { ways } = round ?? eyeBetween(was.eye, will, t)
   const metre = Math.exp(mix(Math.log(was.metre), Math.log(to.metre), t))
   // What turns the eye it is in the room into the eye the map has.
   const turned: Ways = [
@@ -183,9 +222,15 @@ export function lieBetween(was: Left, to: Lie, t: number, { c, view }: { c: Came
     made(eye.ways, told(ways, [0, 1, 0])),
     made(eye.ways, told(ways, [0, 0, 1])),
   ]
-  const at = over(between3(was.eye.at, within(will.at, t), t), Math.min(1, t * 6, (1 - t) * 6))
+  const at = over(round?.at ?? between3(was.eye.at, will.at, t), Math.min(1, t * 6, (1 - t) * 6))
   return { metre, turned, at: sum(eye.at, made(turned, at), -metre) }
 }
+
+/** Another room as this one is, so many metres from it. */
+export const beside = (lie: Lie, { x, y }: { x: number; y: number }): Lie => ({
+  ...lie,
+  at: sum(lie.at, made(lie.turned, [x, y, 0]), lie.metre),
+})
 
 /** Where a place of the room is on the map, and how high over it. */
 export function onMapFrom({ metre, turned, at }: Lie, { x, y, z }: Place3) {
