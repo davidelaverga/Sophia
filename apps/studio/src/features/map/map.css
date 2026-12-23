@@ -568,6 +568,10 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .piece[data-other]:is([data-face='side'], [data-face='under']) :is(.piece-title, .piece-note) {
   color: color-mix(in srgb, var(--ink-2) 62%, transparent);
 }
+/* On the table of the map what isn't of it has its words step back with it. */
+.map[data-holds] .piece[data-other] > * {
+  opacity: 0.45;
+}
 /* However far it is: they are read upright, and not off its top. */
 .map .piece:is([data-face='side'], [data-face='under']) :is(.piece-words, .piece-title, .piece-note) {
   opacity: 1;
@@ -1468,6 +1472,51 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   inset: auto auto 12px 50%;
   width: 64px;
   height: 44px;
+}
+/* The room opens, or is there again: what is written comes once that is done. */
+.map[data-turning] :is(.lands, .map-holds, .map-people .seat-name) {
+  opacity: 0;
+  transition: none;
+}
+/* Open and clear (order-clear.ts), each name is on the line of its goal. */
+.map[data-clear][data-at='all'] .land-title {
+  font-size: 16px;
+  -webkit-line-clamp: 2;
+}
+/* The map on the table (order-round.ts): the goals in a row are named small, and whoever has something under it. */
+.map[data-holds] .land-name {
+  z-index: 0;
+}
+.map[data-holds] .land-title {
+  font-size: 13.5px;
+  line-height: 1.22;
+  -webkit-line-clamp: 3;
+}
+.map[data-holds] .land-count {
+  font-size: 12px;
+}
+/* What waits on the person lies before them: it isn't said a second time. */
+.map[data-holds] .land-count b {
+  display: none;
+}
+/* They are far apart and small: they come once each is where it goes. */
+.map[data-holds] :is(.land-name, .map-hold) {
+  animation-delay: calc(var(--vn-motion-duration-map-settle) * 2);
+}
+.map-people[data-round='table'] li[data-side] > .seat-name {
+  pointer-events: auto;
+}
+.map-hold {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  animation: said-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) var(--vn-motion-duration-map-settle)
+    backwards;
 }
 /* On wood what waits on the person is said darker than on the floor. */
 .map[data-table] .land-count b {

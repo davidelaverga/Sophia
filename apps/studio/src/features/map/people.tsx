@@ -20,6 +20,8 @@ interface PeopleProps {
   /** The room is round them (use-round.ts): they sit in it. */
   round: Round | undefined
   onRoom: () => void
+  /** The pointer is on someone, by their account, or on nobody any more. */
+  onWho?: ((id: string | null) => void) | undefined
 }
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -72,7 +74,7 @@ function useLights(list: RefObject<HTMLUListElement | null>, seats: readonly Sea
 const seatIn = (s: Seated, round: Round | undefined) =>
   round && s.at && asFigure(s) ? { 'data-side': s.at.side, 'data-seat': s.at.seat, 'data-actor': s.voice ?? s.id } : {}
 
-export function People({ seats, more, level, sophia, round, onRoom }: PeopleProps) {
+export function People({ seats, more, level, sophia, round, onRoom, onWho }: PeopleProps) {
   const list = useRef<HTMLUListElement>(null)
   useFigures()
   useLights(list, seats, level)
@@ -91,7 +93,11 @@ export function People({ seats, more, level, sophia, round, onRoom }: PeopleProp
                 {s.name.charAt(0)}
               </span>
             )}
-            <span className="seat-name">
+            <span
+              className="seat-name"
+              onPointerEnter={onWho && (() => onWho(s.figure))}
+              onPointerLeave={onWho && (() => onWho(null))}
+            >
               {s.you ? `${s.name} · you` : s.name}
               {s.muted && (
                 <>

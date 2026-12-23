@@ -108,6 +108,13 @@ export function atSeat({ x, y, z, turn, down }: Eye): Eye3 {
   return { at: [x, y, z], ways: [right, cross(back, right), back] }
 }
 
+/** Part of the way from one to another, turning straight over. */
+export function eyeBetween(a: Eye3, b: Eye3, t: number): Eye3 {
+  const back = unit(between3(a.ways[2], b.ways[2], t))
+  const right = unit(cross(between3(a.ways[1], b.ways[1], t), back))
+  return { at: between3(a.at, b.at, t), ways: [right, cross(back, right), back] }
+}
+
 /** From where the eye was as it set out, and how large the room was about the map. */
 export interface Left {
   eye: Eye3
@@ -139,9 +146,7 @@ export function lieBetween(was: Left, to: Lie, t: number, { c, view }: { c: Came
   const eye = eyeOf(c, view)
   const will = inRoom(to, eye)
   // The way it looks goes straight over, and its right stays level with that.
-  const back = unit(between3(was.eye.ways[2], will.ways[2], t))
-  const right = unit(cross(between3(was.eye.ways[1], will.ways[1], t), back))
-  const ways: Ways = [right, cross(back, right), back]
+  const { ways } = eyeBetween(was.eye, will, t)
   const metre = Math.exp(mix(Math.log(was.metre), Math.log(to.metre), t))
   // What turns the eye it is in the room into the eye the map has.
   const turned: Ways = [

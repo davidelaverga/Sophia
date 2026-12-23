@@ -25,7 +25,7 @@ function pictureOn(gl: Gl, from: ImageBitmap): WebGLTexture {
 }
 
 /** Its points and faces on the card; and drawn. */
-function shapeOn(gl: Gl, { points, faces }: Solid3): () => void {
+function shapeOn(gl: Gl, { points, faces, open }: Solid3): (whole: boolean) => void {
   const shape = gl.createVertexArray()
   gl.bindVertexArray(shape)
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
@@ -40,9 +40,9 @@ function shapeOn(gl: Gl, { points, faces }: Solid3): () => void {
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer())
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, faces, gl.STATIC_DRAW)
   gl.bindVertexArray(null)
-  return () => {
+  return (whole) => {
     gl.bindVertexArray(shape)
-    gl.drawElements(gl.TRIANGLES, faces.length, gl.UNSIGNED_SHORT, 0)
+    gl.drawElements(gl.TRIANGLES, whole ? faces.length : open, gl.UNSIGNED_SHORT, 0)
     gl.bindVertexArray(null)
   }
 }
@@ -75,6 +75,9 @@ const LAMPS = { talks: 4.6, reads: 7.2 }
 
 const far = (a: Place3, b: Place3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
+/** Where its ceiling begins. */
+const CEILING = 4.2
+
 /** Before they come up onto their seat they are this far under it, in parts of their size. */
 const DOWN = 0.7
 
@@ -86,7 +89,7 @@ export interface HallNow {
 }
 
 export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given: readonly number[]) => void) {
-  let made: { from: Solid3; pictures: readonly WebGLTexture[]; draw: () => void } | null = null
+  let made: { from: Solid3; pictures: readonly WebGLTexture[]; draw: (whole: boolean) => void } | null = null
   const show = facesOn(gl)
   const lay = (p: Program, lie: Lie) => gl.uniformMatrix4fv(p.at('u_lay'), false, matrixOf(lie))
   return {
@@ -112,7 +115,9 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
       gl.uniform3f(room.at('u_her3'), HERS.x, HERS.y, HERS.z)
       gl.uniform1f(room.at('u_table'), TABLE.z)
       gl.uniform4fv(room.at('u_voices'), [...voices, ...Array<number>(VOICES * 4 - voices.length).fill(0)])
-      made.draw()
+      gl.uniform1f(room.at('u_open'), shown.open)
+      // From over its walls, and with them down, it has no ceiling.
+      made.draw(shown.open === 0 && eye.z < CEILING)
     },
     /** The same, for who sits there. */
     seats: ({ shown, eye }: HallNow) => {

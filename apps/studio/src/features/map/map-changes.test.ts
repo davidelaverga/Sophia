@@ -15,6 +15,7 @@ const task = (id: string, standing: Standing): TaskPiece => ({
   standing,
   note: standing === 'yours' ? 'Waits on you' : standing,
   doer: null,
+  by: null,
   asks: null,
   decisionId: null,
   waits: null,

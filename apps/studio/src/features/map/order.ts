@@ -7,6 +7,15 @@ import type { Rows } from './order-rows.ts'
 import type { Page } from './page.ts'
 import type { Line } from './use-digest.ts'
 
+/** Someone in the room, by their account, and their seat; `figure`: they are seen there. */
+export interface AtTable {
+  id: string
+  name: string
+  side: -1 | 1
+  seat: number
+  figure: boolean
+}
+
 /** What an order is asked besides the pieces. */
 export interface Asked {
   /** The goal or the group that is open: its pieces are laid out to be read. */
@@ -24,6 +33,10 @@ export interface Asked {
   keeps?: ReadonlySet<string> | null | undefined
   /** The room is round it: Goals is on its table, and Tasks on its board. */
   room?: boolean
+  /** The person has the room open and clear: every goal is a row, read from its left. */
+  clear?: boolean
+  /** Who is at the table, and where. */
+  seats?: readonly AtTable[]
   /** This year, so a month of another says which. */
   year: number
 }

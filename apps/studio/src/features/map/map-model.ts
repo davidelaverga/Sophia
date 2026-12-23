@@ -2,7 +2,7 @@
 // by relations the records carry (a task's goal, a report's task), never by likeness. The reports no goal's work
 // made stand together. Pure: the snapshot and the board as served, read into pieces.
 import type { ArtifactVersion, Goal, NativeTask, Snapshot } from '@sophia/contracts'
-import type { BoardDecision, GoalView, ItemView, Lifecycle } from '../work/planning/board-view.ts'
+import type { BoardDecision, GoalView, ItemView, Lifecycle, PlanItem } from '../work/planning/board-view.ts'
 import { goalReports } from '../work/goal-reports.ts'
 
 /** Where a piece stands, as its mark draws it. */
@@ -18,12 +18,21 @@ interface Placed {
   note: string
 }
 
+/** Who has a task in their hands. */
+export interface Hand {
+  kind: 'person' | 'sophia'
+  id: string | null
+  name: string
+}
+
 export interface TaskPiece extends Placed {
   kind: 'task'
   /** Where it stands, in the board's own words. */
   state: string
   /** Who does it, as the board names them. */
   doer: string | null
+  /** And whose it is: a person's own work, or their tool's, by their account where the board has it; or Sophia's. */
+  by: Hand | null
   /** What waits on the viewer here: a decision's question, or what a tool asks to run. */
   asks: string | null
   decisionId: string | null
@@ -110,6 +119,14 @@ function askOf(item: ItemView | undefined, decisions: readonly BoardDecision[], 
   return { asks: wait?.detail ?? null, decisionId: null }
 }
 
+/** Whose it is: who runs it, else the person the plan names; nobody's while no one has it. */
+function handOf(item: PlanItem, view: ItemView | undefined): Hand | null {
+  const executor = view?.assignment?.executor
+  if (executor?.kind === 'sophia_native') return { kind: 'sophia', id: null, name: executor.display_name }
+  if (executor) return { kind: 'person', id: executor.owner_id, name: executor.display_name }
+  return item.assignee_kind === 'human' ? { kind: 'person', id: item.assignee_id, name: 'Someone on the team' } : null
+}
+
 /** What was observed of a planned item; before anything is, it is only planned. */
 const seenOf = (view: ItemView | undefined) => ({
   state: view?.lifecycle ?? 'planned',
@@ -133,6 +150,7 @@ function taskPieces(goal: GoalView | undefined, viewer: string | null, now: numb
       state: SAYS[state],
       note: asks ? 'Waits on you' : [SAYS[state], doer].filter(Boolean).join(' · '),
       doer,
+      by: handOf(item, view),
       asks,
       decisionId,
       waits: asks ? null : waits,

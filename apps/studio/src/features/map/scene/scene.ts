@@ -9,6 +9,7 @@ import type { Lit } from './light.ts'
 import { painter, type Frame, type Painter } from './painter.ts'
 import { LEVELS, paced, partOf, SHARP, type Sharp } from './sharp.ts'
 import { AT, KINDS, type Palette, type Solid } from './solids.ts'
+import { isClear } from '../room-view.ts'
 import { onStrike, stirred, strike, swellAt } from '../touch.ts'
 import { eyeIn, onMapFrom } from '../set/lie.ts'
 import { HERS as OVER_TABLE, type Place3 } from '../set/place.ts'
@@ -23,6 +24,8 @@ export interface Arc {
   to: { x: number; y: number; z: number }
   /** Whether it is drawn all the way, or back into the record it comes from. */
   drawn: boolean
+  /** It lies low: what it goes by is read. */
+  low?: true
 }
 
 /** Where Sophia's light is: over a place on the model, and off it by so much of the screen. */
@@ -259,7 +262,7 @@ export interface Scene {
   /** The Studio's room: its shape and pictures once they are read, how it lies, or that it isn't there, who at its table is
    * heard, and who sits there; and that a face of theirs is another. */
   furnish: (room: Solid3) => void
-  hall: (to: Hall | null | 'gone') => void
+  hall: (to: Hall | null | 'gone' | 'opens') => void
   voices: (all: readonly Voice[]) => void
   seats: (all: readonly Seated3[]) => void
   stirs: () => void
@@ -354,7 +357,7 @@ const HERS = ['off', 'there', 'bent']
 
 const arcFours = (a: Arc, drawn: number): number[] => {
   const far = Math.hypot(a.to.x - a.from.x, a.to.y - a.from.y)
-  return [a.from.x, a.from.y, a.from.z, 40 + Math.min(230, far * 0.24), a.to.x, a.to.y, a.to.z, drawn]
+  return [a.from.x, a.from.y, a.from.z, a.low ? 12 : 40 + Math.min(230, far * 0.24), a.to.x, a.to.y, a.to.z, drawn]
 }
 
 interface Moment {
@@ -483,7 +486,10 @@ function frameAt(m: Moment): Frame {
       moved,
       hers: orb.there > 0 ? [her.x, her.y, her.z] : null,
     },
-    arcs: shown.arcs.flatMap((a) => arcFours(a, lights.value(a.id, now)[0] ?? 0)),
+    arcs: shown.arcs.flatMap((a) => {
+      const drawn = lights.value(a.id, now)[0] ?? 0
+      return drawn > 0.002 ? arcFours(a, drawn) : []
+    }),
     flow: shown.busy ? 1 : 0,
     threads: shown.named ? tiltOf(look.k, view) : 1,
     orb,
@@ -565,6 +571,8 @@ function lives({ met, sharp, crowd, hall, slow }: Run, now: number): boolean {
   if (calm()) return false
   if (hall.speaks()) return true
   if (slow || hall.whole(now)) return false
+  // Open and clear, it rests: that is also the way out for a machine all this is too much for.
+  if (isClear() && !crowd.speaks()) return false
   return sharp.level < LEVELS.length - 1 && (now - met < LIVES.until || crowd.speaks())
 }
 

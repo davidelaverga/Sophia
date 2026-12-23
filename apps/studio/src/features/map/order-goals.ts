@@ -131,7 +131,7 @@ export function tabled(chart: Chart): Chart {
 }
 
 /** In the room the one that is open has the table to itself. */
-const alone = (island: Island): Land[] => [setOut(island, { x: 0, y: 0 }, false)]
+export const alone = (island: Island): Land[] => [setOut(island, { x: 0, y: 0 }, false)]
 
 export function goalsOf(all: readonly Island[], { open, narrow, room }: Asked): Chart {
   const asked = all.filter((i) => i.goal !== null).toSorted((a, b) => rank(a) - rank(b))

@@ -2,6 +2,7 @@
 // next. A section never has a picture of its own: it says what stands on the table, from where that is looked at and where
 // Sophia's light is, and the room goes there from however the section before left it. So a change of section is a move in
 // one place, and there is one model, one floor and one light of hers in the whole app. Outside React; World.tsx mounts it.
+import { isClear, justTurned } from '../room-view.ts'
 import { useSyncExternalStore } from 'react'
 import type { Camera, View } from '../camera.ts'
 import type { Hall } from '../scene/hall.ts'
@@ -51,10 +52,12 @@ export function haveRoom(who: string, hall: Hall | null): void {
   roomNow()?.scene.hall(hall)
 }
 
-/** The section that comes has nothing in it: it goes at once, and isn't kept for whoever is next. */
+/** The section that comes has nothing in it: it goes at once, and isn't kept for whoever is next. Where the person has just
+ * asked for it to be clear, it is seen to open. */
 export function noRoom(): void {
+  const had = holds !== null || roomNow()?.scene.room() !== null
   holds = null
-  roomNow()?.scene.hall('gone')
+  roomNow()?.scene.hall(had && isClear() && justTurned() ? 'opens' : 'gone')
 }
 
 /** Whether the person's own eye in the Studio's room (set/look.ts) has the look: a section's camera then lets it be. */

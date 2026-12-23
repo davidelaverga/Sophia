@@ -30,6 +30,7 @@ const task = (id: string, standing: TaskPiece['standing'], over: Partial<TaskPie
   standing,
   note: 'Said of it',
   doer: null,
+  by: null,
   asks: null,
   decisionId: null,
   waits: null,

@@ -6,6 +6,7 @@
 // device remembers the map as it stood on their last visit (map-changes.ts). `map=at-19` opens it at that hour of the day.
 // `map=many` gives the person three projects more (next-map-many.ts).
 // Simulated.
+import { personId } from './fake-people.ts'
 import type {
   ArtifactVersion,
   Goal,
@@ -45,6 +46,13 @@ import { clockFrom, sourceIdOf, stepNow, type Clock, type Planned } from './next
 /** The page's own person (next-app.tsx). */
 const PERSON = '00000000-0000-4000-8000-00000000a0a1'
 const BASE = `/api/v1/projects/${PROJECT}`
+/** Whose each hand is, as the people in the call are known (fake-people.ts). */
+const OWNERS: Readonly<Record<string, string>> = {
+  'Marco’s Claude Code': personId(1),
+  Lucía: personId(2),
+  Tomás: personId(4),
+  Rafa: PERSON.replace('a0a1', 'a0b7'),
+}
 
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } })
@@ -94,7 +102,7 @@ const assignmentOf = (goal: number, t: TaskMade, i: number): ItemView['assignmen
           kind: t.doer === 'Sophia' ? 'sophia_native' : t.doer.includes('Claude') ? 'owner_native' : 'human',
           display_name: t.doer,
           role: 'author',
-          owner_id: null,
+          owner_id: OWNERS[t.doer] ?? null,
           resource_id: null,
         },
         observation_state: 'observed',

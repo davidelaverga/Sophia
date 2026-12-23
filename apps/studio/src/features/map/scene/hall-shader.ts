@@ -21,17 +21,45 @@ vec4 spot(vec3 p) {
 export const HALL_VERTEX = `${HEAD}${SEEN}${LAY}
 layout(location = 0) in vec3 a_at;
 layout(location = 1) in vec2 a_in;
+uniform float u_open;
 out vec3 v_at;
 out vec2 v_in;
+out float v_wall;
+// The wall is in seven parts, with the board, the shelves and the windows each whole on one: from where round to where.
+const float ENDS[8] = float[](63.0, 117.0, 150.0, 207.0, 258.0, 313.0, 368.0, 423.0);
+const float ROUND = 5.02, FOOT = 5.7;
+vec3 opened(vec3 p) {
+  float r = length(p.xy);
+  v_wall = 0.0;
+  if (r < ROUND - 0.4 || p.z < 0.012) {
+    // What stands in it goes down into its floor.
+    float down = smoothstep(0.42, 0.95, u_open) * 1.15;
+    return p.z < 0.012 ? p : vec3(p.xy, p.z - down);
+  }
+  float round = degrees(atan(p.y, p.x));
+  if (round < ENDS[0]) round += 360.0;
+  for (int i = 0; i < 7; i++) if (round >= ENDS[i]) v_wall = float(i + 1);
+  int part = int(v_wall);
+  float middle = radians((ENDS[part - 1] + ENDS[part]) / 2.0);
+  vec2 out2 = vec2(cos(middle), sin(middle));
+  // Each lies down outwards from its foot, one a little after another.
+  float t = clamp(u_open * 1.35 - 0.05 * mod(v_wall * 3.0, 7.0), 0.0, 1.0);
+  float by = 1.5708 * t * t * (3.0 - 2.0 * t);
+  float off = dot(p.xy, out2) - FOOT * cos(radians((ENDS[part] - ENDS[part - 1]) / 2.0));
+  float along = off * cos(by) + p.z * sin(by), up = p.z * cos(by) - off * sin(by);
+  return vec3(p.xy + out2 * (along - off), max(up, 0.02));
+}
 void main() {
   v_at = (a_at * 2.0 - 1.0) * float(${String(REACH)});
   v_in = a_in;
-  gl_Position = spot(laid(v_at));
+  v_wall = 0.0;
+  gl_Position = spot(laid(u_open > 0.0 ? opened(v_at) : v_at));
 }`
 
 export const HALL_FRAGMENT = `${HEAD}
 in vec3 v_at;
 in vec2 v_in;
+in float v_wall;
 uniform sampler2D u_made;
 uniform sampler2D u_day;
 uniform sampler2D u_night;
@@ -40,6 +68,7 @@ uniform sampler2D u_hers;
 uniform vec4 u_gives;
 /** How far out of focus it is: what stands before it is what is looked at. */
 uniform float u_soft;
+uniform float u_open;
 uniform vec3 u_sophia;
 uniform vec3 u_you;
 /** The eye, and her light, in the room's own metres. */
@@ -57,6 +86,8 @@ vec3 shown(vec3 c) {
 }
 const vec3 LAMPS = vec3(1.0, 0.86, 0.71);
 void main() {
+  // Between one part of the wall and the next there is nothing.
+  if (abs(v_wall - round(v_wall)) > 0.004) discard;
   float away = u_soft * 2.6;
   vec3 hue = lin(u_sophia) / max(max(lin(u_sophia).r, lin(u_sophia).g), lin(u_sophia).b);
   vec3 her = mix(vec3(1.0), hue, 0.3 + 0.35 * u_gives.z) * u_gives.z;
@@ -68,6 +99,8 @@ void main() {
   // Under the ceiling there is always some more of it: the page's own bar is read against that wall.
   light *= 1.0 + 0.5 * smoothstep(2.7, 3.5, v_at.z);
   vec3 c = lin(texture(u_made, v_in, away).rgb) * light;
+  // What stood on the floor leaves no shadow there as it goes down.
+  if (v_at.z < 0.012 && u_open > 0.0) c = mix(c, vec3(0.80, 0.79, 0.85) * (0.4 + 0.6 * u_gives.x), smoothstep(0.3, 0.75, u_open));
   if (abs(v_at.z - u_table) < 0.004 && dot(v_at.xy, v_at.xy) < 3.3) {
     // The wood gives her light back, softly, along the way to the eye.
     vec3 to = normalize(v_at - u_eye3), back = vec3(to.xy, -to.z), way = u_her3 - v_at;

@@ -46,11 +46,18 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 - Going from one to the other the eye gets up from the table and the layers of each pile fly to the board as cards. It never goes under the table.
 - A column with more than fits says how many ("+6"), and a press has all of them on the board. A task that is open grows beside its column, and the board keeps still.
 - Everyone turns to the board because the section is there: it doesn't say what each of them looks at.
-- As a list, on a phone and on the map there is no room: that is the plain view.
+- As a list and on a phone there is no room: that is the plain view.
 
 **Home, your own place at it.** On a desk Home is the same room before anyone is there (`map/use-home-room.ts`, `next/home/home-room.css`): what needs you is written on the board, the project lies on the table, and Sophia's light is over it, with the thread to the piece it is about. It is seen from a little nearer than the Studio, so going in there is a step back while people come to sit down. The eye turns to the piece of what is said, and comes nearer once it is open. With nothing waiting, while it is read, or with Personal locked, the board says that over the same table.
 
-**From one place to another.** The room is kept still for whoever has it next, and where no section has it (Map, Knowledge, Updates, Projects, Personal) it goes as it was last seen, while the pieces leave the table. One comes into it at one's seat, over the table, whatever way the map's camera travels. Her light goes from place to place and never goes out: the page's own orb takes over only once all of it is there. Words and names wait until the eye is all but there.
+**Map, all of the table from over it.** On a desk (`map/order-round.ts`) every goal is in one row across the table, and what someone has under way lies before them, as cards do. Whose it is comes from the records: who runs the assignment (`executor.owner_id`), else the person the plan names, matched with who is in the call by their account. What waits on you is on your own side; what Sophia has is hers. Who has something and isn't here has a free chair with their name and nobody on it: that says it is theirs, not that they came. What nobody has, isn't begun or is done stays with its goal. More than fits is one pile that says how many are under it.
+
+- At rest there are no lines. Point at a goal, a card or a name and only its own threads are drawn, end to end, and the rest steps back.
+- With more than eight goals there is no room for them on the table, and the map is the clear one.
+
+**Clear view.** A press in Map, Goals or Tasks opens the room: the eye goes up, the walls lie down, people and table go down, and the same pieces are left on a clean floor. In Map (`map/order-clear.ts`) each goal is then a line read from its left: what it is for, what is done, what is under way, what is left, each with who has it, and what came of it. It holds for the whole app, Home and the Studio too, and is kept on the device (`map/room-view.ts`); "Room view" has the walls up again. Nobody leaves the call by it. It is also the way out for a machine the room is too much for.
+
+**From one place to another.** The room is kept still for whoever has it next, and where no section has it (Knowledge, Updates, Projects, Personal) it goes as it was last seen, while the pieces leave the table. One comes into it at one's seat, over the table, whatever way the map's camera travels. Her light goes from place to place and never goes out: the page's own orb takes over only once all of it is there. Words and names wait until the eye is all but there.
 
 **People do what their person does.** Someone who joins comes up onto their seat, one after another, and says hello; who leaves goes down from it. A raised hand is their own arm, the one that hung at their side, up for as long as they ask, with a wave now and then; they sit up for it and, while nobody speaks, the rest look at them. Reactions have hands too: a clap, both arms up, hands to the chest.
 
@@ -65,6 +72,7 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 | | Drawn | The room, each time |
 |---|---|---|
 | Studio, people speaking in turns | 36 times a second | 0.05 ms |
+| Map, on the table or clear, nobody speaking and nothing moving | not at all | |
 | Goals and Tasks, nothing moving | less than once a second | 0.05 to 0.12 ms |
 | Between Tasks and Goals | every frame, for 1.3 s | 0.08 ms, and 0.44 ms with all that flies |
 
@@ -77,4 +85,4 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 
 **Not measured yet.** A modest laptop, a real phone and a slow network.
 
-**For Davide.** Whether the Studio has a place of its own in the one room, where every other section is the same floor. New words, to be approved: "Getting the figures ready…", "Back to your seat", and for the keyboard and a screen reader "Look at Marco" and "All of Complete".
+**For Davide.** Whether the Studio has a place of its own in the one room, where every other section is the same floor. New words, to be approved: "Clear view", "Room view", "2 more under it", "Getting the figures ready…", "Back to your seat", and for the keyboard and a screen reader "Look at Marco" and "All of Complete".

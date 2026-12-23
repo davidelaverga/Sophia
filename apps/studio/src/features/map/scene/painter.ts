@@ -287,7 +287,7 @@ export interface Painter {
 /** All of it, on what it is shown from; false when the card can't show it so. */
 function paint(d: Drawing, target: Target | null): boolean {
   const { hall } = d.f
-  if (!hall || hall.there < 1) drawRoom(d)
+  if (!hall || hall.there < 1 || hall.open > 0) drawRoom(d)
   if (hall) drawHall(d, hall)
   else drawBack(d)
   if (hall?.swings) d.gl.clear(d.gl.DEPTH_BUFFER_BIT)

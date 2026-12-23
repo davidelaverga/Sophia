@@ -140,3 +140,28 @@ describe('the Studio’s room', () => {
     assert.equal(hall.goes(2 * LATER), false)
   })
 })
+
+describe('the room as it opens', () => {
+  it('is seen from ever higher while its walls lie down, and then is gone', () => {
+    const hall = hallOn()
+    hall.be({ ...room, awake: true, behind: false }, 0, false)
+    hall.shows(LATER, 0, LOOK)
+    hall.be('opens', LATER, false)
+    const seen = [100, 500, 900].map((t) => hall.shows(LATER + t, 0, LOOK))
+    const high = seen.map((s) => (s ? eyeIn(s.lie, LOOK.c, LOOK.view).z : 0))
+    assert.ok((high[0] ?? 0) < (high[1] ?? 0) && (high[1] ?? 0) < (high[2] ?? 0), String(high))
+    assert.ok(seen.every((s, i) => s && s.there === 1 && s.open > (seen[i - 1]?.open ?? 0)))
+    assert.equal(hall.shows(2 * LATER, 0, LOOK), null)
+    assert.equal(hall.goes(2 * LATER), false, 'and nothing is drawn for it any more')
+  })
+
+  it('is there again with its walls up', () => {
+    const hall = hallOn()
+    hall.be({ ...room, awake: true, behind: false }, 0, false)
+    hall.be('opens', LATER, false)
+    hall.be({ ...room, awake: true, behind: false }, 2 * LATER, false)
+    assert.ok((hall.shows(2 * LATER + 200, 0, LOOK)?.open ?? 0) > 0.3)
+    const there = hall.shows(3 * LATER, 0, LOOK)
+    assert.ok(there?.there === 1 && there.open === 0)
+  })
+})

@@ -72,6 +72,8 @@ export interface Spot {
   called?: true
   /** It is open, and all of it is written on it (page.ts). */
   page?: true
+  /** It lies before whoever has it, and a thread goes to it from its goal (order-round.ts). */
+  away?: true
 }
 
 export interface Land {
@@ -105,6 +107,17 @@ export interface Land {
   size?: number
 }
 
+/** Someone's place at the table: what they have lies before them. */
+export interface Hold extends Point {
+  /** Their account where the board has it, else their name. */
+  id: string
+  name: string
+  /** The keys of all that they have. */
+  keys: ReadonlySet<string>
+  /** They are seen on their seat, and it says who they are. */
+  seated: boolean
+}
+
 export interface Chart {
   lands: readonly Land[]
   box: Box
@@ -114,6 +127,10 @@ export interface Chart {
   inside?: Pose
   /** Where the room round it has it (docs/plans/studio-room.md): on its table, or on its board; left out, there is none. */
   lies?: { on: 'table' | 'board'; lie: Lie }
+  /** Who has what, by where it lies. */
+  holds?: readonly Hold[]
+  /** The room is open and clear: its goals are rows (order-clear.ts). */
+  clear?: true
 }
 
 export interface Look {

@@ -20,6 +20,7 @@ const task = (id: string, standing: TaskPiece['standing']): TaskPiece => ({
   standing,
   note: 'Said of it',
   doer: null,
+  by: null,
   asks: null,
   decisionId: null,
   waits: null,

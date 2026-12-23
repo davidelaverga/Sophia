@@ -10,6 +10,9 @@ export const id = (tail: string) => `00000000-0000-4000-8000-${tail.padStart(12,
 const SOPHIA = 'Sophia'
 const MARCO = 'Marco’s Claude Code'
 const LUCIA = 'Lucía'
+const TOMAS = 'Tomás'
+/** Has work here, and isn't in the call. */
+const RAFA = 'Rafa'
 
 export interface TaskMade {
   title: string
@@ -96,7 +99,7 @@ export const GOALS: readonly GoalMade[] = [
           choices: ['Send it by itself', 'Wait for the old admin'],
         },
       },
-      { title: 'Answer setup questions within a day', state: 'running', doer: LUCIA },
+      { title: 'Answer setup questions within a day', state: 'running', doer: TOMAS },
       { title: 'Test the handover with two teams', state: 'planned', doer: null },
     ],
     reports: [
@@ -152,7 +155,7 @@ export const GOALS: readonly GoalMade[] = [
     status: 'running',
     tasks: [
       done('Group the tickets by theme'),
-      { title: 'Answer the top three in the product', state: 'running', doer: MARCO, said: 'Writing the third answer' },
+      { title: 'Answer the top three in the product', state: 'running', doer: RAFA, said: 'Writing the third answer' },
       {
         title: 'Try the new help panel',
         state: 'waiting',

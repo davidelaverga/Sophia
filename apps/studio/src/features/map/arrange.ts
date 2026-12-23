@@ -7,7 +7,9 @@ import { chartOf, LONGER, type Chart, type Land } from './map-layout.ts'
 import type { Island, Piece } from './map-model.ts'
 import { goalsOf, tabled } from './order-goals.ts'
 import { knowledgeOf } from './order-knowledge.ts'
+import { clearOf } from './order-clear.ts'
 import { mapOf } from './order-map.ts'
+import { roundOf } from './order-round.ts'
 import { LINES, rowsOf } from './order-rows.ts'
 import { boardOf } from './order-board.ts'
 import { workOf } from './order-work.ts'
@@ -143,12 +145,14 @@ export function arranged(order: Order, islands: readonly Island[], asked: Asked)
   const chart = rows ? rowsOf(order, islands, rows, asked) : inOrder(order, islands, asked)
   // In a list, as on a phone, what is under it goes down for it.
   const read = page && chart.lies?.on !== 'board' ? withPage(chart, page, narrow || rows !== undefined) : chart
-  return chart.lies?.on === 'table' ? tabled(read) : read
+  // The map's own table keeps its size: only what is open on it takes all of it.
+  return chart.lies?.on === 'table' && !(chart.holds && !page) ? tabled(read) : read
 }
 
 function inOrder(order: Order, islands: readonly Island[], asked: Asked): Chart {
   if (islands.length === 0) return chartOf(islands)
-  if (order === 'map') return mapOf(islands, asked)
+  if (order === 'map')
+    return asked.room ? roundOf(islands, asked) : asked.clear ? clearOf(islands, asked) : mapOf(islands, asked)
   if (order === 'goals') return goalsOf(islands, asked)
   if (order === 'work') return asked.room ? boardOf(islands, asked) : workOf(islands, asked)
   return order === 'knowledge' ? knowledgeOf(islands, asked) : updatesOf(islands, asked)

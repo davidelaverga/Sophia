@@ -112,6 +112,7 @@ const piece = (id: string, over: Partial<TaskPiece> = {}): TaskPiece => ({
   standing: 'planned',
   note: 'Not started',
   doer: null,
+  by: null,
   asks: null,
   decisionId: null,
   waits: null,

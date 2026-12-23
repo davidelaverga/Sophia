@@ -16,6 +16,7 @@ const task = (id: string): TaskPiece => ({
   standing: 'planned',
   note: 'Not started',
   doer: null,
+  by: null,
   asks: null,
   decisionId: null,
   waits: null,

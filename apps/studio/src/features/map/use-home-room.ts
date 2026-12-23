@@ -7,6 +7,7 @@ import { someFigure } from '../figure/kept.ts'
 import { figureStudio } from '../figure/studio.ts'
 import { onStage, type Camera, type View } from './camera.ts'
 import type { Box, Chart, Spot } from './map-layout.ts'
+import { useClear } from './room-view.ts'
 import { nearer } from './set/eye.ts'
 import { BOARD, onMapFrom, onTable, type Lie } from './set/lie.ts'
 import { HERS, layFor, lookOf, onSet, placeIn, SEATED, type Eye, type Lay, type SetPlace } from './set/place.ts'
@@ -97,7 +98,8 @@ export function useHomeRoom(
   { spot, open }: { spot: Spot | null; open: boolean },
 ): { look: Look | null; sways: (c: Camera, view: View) => void } {
   const [w, h] = [view?.w ?? 0, view?.h ?? 0]
-  const here = useHere(w > PHONE && !view?.flat)
+  const clear = useClear()
+  const here = useHere(w > PHONE && !view?.flat && !clear)
   const box: Box = chart.lands.length > 0 ? chart.box : NOTHING
   const lay = useMemo(() => layFor(box), [box])
   const [bar, setBar] = useState(64)
