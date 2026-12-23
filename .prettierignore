@@ -20,5 +20,7 @@ packages/contracts/src/generated/
 deploy/supabase/*.crt
 supabase/.temp/
 **/dist/
+# Kept for reference, not part of the product (prototypes/*/README.md).
+prototypes/
 # Prose is written by hand (tables and line breaks are deliberate).
 **/*.md
