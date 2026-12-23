@@ -380,9 +380,12 @@ SELECT ${CREATIVE_FLOW_SOL_CATALOG} AND to_regprocedure('sophia.read_native_sour
     FROM routine_acl a WHERE a.sender AND a.grantee<>a.proowner
   ) AS sender_grants`
 
+// Catalog fingerprints include rendered timestamptz constraints.
+const catalogSession = "SET LOCAL search_path=pg_catalog; SET LOCAL TIME ZONE 'UTC'; SET LOCAL DateStyle TO 'ISO, YMD'"
+
 async function passesMeteredResearchCatalog(pool: pg.Pool): Promise<boolean> {
   return withoutActor(pool, async (client) => {
-    await client.query('SET LOCAL search_path=pg_catalog')
+    await client.query(catalogSession)
     const { rows } = await client.query<{ present: boolean }>(meteredResearchFootprint)
     if (rows[0]?.present === false) return true
     return (await client.query<{ ok: boolean }>(meteredResearchCatalog)).rows[0]?.ok === true
@@ -391,7 +394,7 @@ async function passesMeteredResearchCatalog(pool: pg.Pool): Promise<boolean> {
 
 async function passesSourcedCatalog(pool: pg.Pool): Promise<boolean> {
   return withoutActor(pool, async (client) => {
-    await client.query('SET LOCAL search_path=pg_catalog')
+    await client.query(catalogSession)
     return (await client.query<{ ok: boolean }>(sourcedCatalog)).rows[0]?.ok === true
   })
 }
