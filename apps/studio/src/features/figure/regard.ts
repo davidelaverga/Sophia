@@ -2,6 +2,7 @@
 // glance now and then at what lies on the table or at someone else, and a nod; who speaks looks round at the others. With
 // nobody speaking they look at what is on the table and at each other. It is how people sit at a table, the same for all of
 // them, and says nothing of what the person themself looks at. Pure: the time is given, and chance is each one's own.
+import { ON_LEDGE } from '../map/set/lie.ts'
 import { HERS, TABLE, type Place3 } from '../map/set/place.ts'
 import type { Attends } from './alive.ts'
 
@@ -20,8 +21,8 @@ export interface Sight3 {
   laid: boolean
   /** Her light is over the table, as in the Studio; elsewhere it is at the head of the page. */
   hers: boolean
-  /** They are before the board, or the shelves, and what there is to look at is there. */
-  wall: 'board' | 'shelf' | null
+  /** They are before the board, the shelves or the window, and what there is to look at is there. */
+  wall: 'board' | 'shelf' | 'ledge' | null
   /** From where the room is seen: a figure is drawn as it is from there. */
   eye: Place3
 }
@@ -69,12 +70,14 @@ function turnOf(id: string, now: number, [least, more]: readonly [number, number
 type Turn = ReturnType<typeof turnOf>
 
 /** Somewhere in what is on the table, or on the board. */
-const thingFor = ({ of }: Turn, { wall }: Sight3): Place3 =>
-  wall === 'shelf'
-    ? { x: SHELVES.x, y: SHELVES.y + (of('across') * 2 - 1) * SHELVES.wide, z: SHELVES.low + SHELVES.tall * of('up') }
-    : wall === 'board'
-      ? { x: (of('across') * 2 - 1) * BOARD.x, y: BOARD.y, z: BOARD.low + (BOARD.high - BOARD.low) * of('up') }
-      : { x: (of('across') * 2 - 1) * LAID.x, y: LAID.y + (of('up') - 0.5) * LAID.deep, z: LAID.z }
+const thingFor = ({ of }: Turn, { wall }: Sight3): Place3 => {
+  const [across, up] = [of('across') * 2 - 1, of('up')]
+  if (wall === 'shelf')
+    return { x: SHELVES.x, y: SHELVES.y + across * SHELVES.wide, z: SHELVES.low + SHELVES.tall * up }
+  if (wall === 'board') return { x: across * BOARD.x, y: BOARD.y, z: BOARD.low + (BOARD.high - BOARD.low) * up }
+  if (wall === 'ledge') return { ...ON_LEDGE, z: ON_LEDGE.z + 0.3 * up }
+  return { x: across * LAID.x, y: LAID.y + (up - 0.5) * LAID.deep, z: LAID.z }
+}
 
 const headOf = ({ at }: Sat): Place3 => ({ ...at, z: at.z + HEAD })
 const herPlace = ({ hers }: Sight3) => (hers ? HERS : HER_PLACE)
@@ -132,6 +135,7 @@ const BEFORE = {
   table: { x: 0, y: 0, z: 0 },
   board: { x: 0, y: BOARD.y, z: 0 },
   shelf: { x: SHELVES.x, y: SHELVES.y, z: 0 },
+  ledge: ON_LEDGE,
 }
 /** How much of what is left the body takes, and the most a head turns on it. */
 const BODY = 0.34

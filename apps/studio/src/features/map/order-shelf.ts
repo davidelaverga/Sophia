@@ -64,7 +64,7 @@ export function shelvesOf(all: readonly Island[], { page, room, year }: Asked): 
     lands: [land],
     box: room ? WHOLE : BARE,
     look: { pose: POSE, most: 1.12, least: 0.5, whole: room ? WHOLE : BARE, lens: LENS, holds: true },
-    ...(room && { lies: { on: 'shelf' as const, lie: onShelf({ metre: METRE, x: WIDE / 2, y: 0 }) } }),
+    ...(room ? { lies: { on: 'shelf' as const, lie: onShelf({ metre: METRE, x: WIDE / 2, y: 0 }) } } : { clear: true }),
   }
 }
 

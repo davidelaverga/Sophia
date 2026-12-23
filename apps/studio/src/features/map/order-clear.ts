@@ -4,8 +4,8 @@
 // row. Pressed, a goal is set out alone. Pure.
 import type { Chart, Land, Spot } from './map-layout.ts'
 import type { Island, TaskPiece } from './map-model.ts'
-import { alone } from './order-goals.ts'
-import { inside } from './order-map.ts'
+import { aloneStraight } from './order-goals.ts'
+import { STRAIGHT } from './order-map.ts'
 import { whoOf } from './order-work.ts'
 import { done, from, nearFor, type Asked } from './order.ts'
 import { pileOf, type Card } from './pile.ts'
@@ -70,8 +70,8 @@ function rowOf(island: Island, y: number): Land {
 
 export function clearOf(all: readonly Island[], { open }: Asked): Chart {
   const is = all.find((i) => i.id === open)
-  const lands = is ? alone(is) : all.map((island, i) => rowOf(island, i * ROW))
+  const lands = is ? aloneStraight(is) : all.map((island, i) => rowOf(island, i * ROW))
   // From straight over them, and from farther through a longer lens: a column is a column.
   const look = { pose: { ...from(0, 90), leans: 0.3 }, most: nearFor(lands.length, 1), least: 0.62, lens: 1.75 }
-  return { ...done({ lands }, look), inside: inside(false), clear: true }
+  return { ...done({ lands }, look), inside: STRAIGHT, clear: true }
 }

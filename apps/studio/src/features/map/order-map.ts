@@ -2,6 +2,7 @@
 // name upright before them. Nothing is under them: what is of one goal is what stands together. Each piece takes the next
 // free place of its goal and each goal the next of the map, so one that joins moves none. Gone into, a goal sets its pieces
 // out to be read, each with its own name, and the others leave it the room. Pure.
+import type { Pose } from './camera.ts'
 import { boxOf, cells, type Box, type Chart, type Land, type Point, type Spot } from './map-layout.ts'
 import type { Island, Piece } from './map-model.ts'
 import {
@@ -122,6 +123,8 @@ const TASK: { desk: Named; hand: Named } = {
 }
 /** The most of its tasks in a column, and columns; the most reports side by side. */
 const SET = { down: 4, cols: 3, pages: 3 }
+/** From straight over them a column is as long on the screen as on the floor: fewer to each, and closer. */
+const FLAT = { down: 3, task: { ...TASK.desk, row: 54 } }
 /** Room for a report's name before its sheets, and between them and the row behind. */
 const SAID = 78
 const BEHIND = 22
@@ -129,17 +132,18 @@ const BEHIND = 22
 const ROOM = { by: 56, name: 196, over: 330, under: 44 }
 
 /** Its work goes back from the line its name is on, and what came of it stands beside that. */
-function setOnDesk({ tasks, results }: Island) {
-  const cols = Math.min(SET.cols, Math.ceil(tasks.length / SET.down))
-  const by = tasks.length > 0 ? acrossNamed(cols, TASK.desk) + ROOM.by : 0
+function setOnDesk({ tasks, results }: Island, straight: boolean) {
+  const { down: most, task } = straight ? FLAT : { down: SET.down, task: TASK.desk }
+  const cols = Math.min(SET.cols, Math.ceil(tasks.length / most))
+  const by = tasks.length > 0 ? acrossNamed(cols, task) + ROOM.by : 0
   const made = results.map((piece, i) =>
     captioned(piece, LEAF, {
       x: by + (i % SET.pages) * (LEAF.name + BESIDE),
       line: -SAID - Math.floor(i / SET.pages) * (LEAF.h + SAID + BEHIND),
     }),
   )
-  const spots = [...namedAt(said(tasks), TASK.desk, cols, { x: 0, y: -14, back: true }), ...made]
-  const right = Math.max(wideOf(TASK.desk) * 2, ...spots.map((s) => reachOf(s)))
+  const spots = [...namedAt(said(tasks), task, cols, { x: 0, y: -14, back: true }), ...made]
+  const right = Math.max(wideOf(task) * 2, ...spots.map((s) => reachOf(s)))
   const top = Math.min(-LEAF.h, ...spots.map((s) => s.y - s.h / 2))
   return { spots, box: { left: 0, top, right, bottom: ROOM.name }, name: { x: 0, y: 26 } }
 }
@@ -174,8 +178,8 @@ const moved = ({ left, top, right, bottom }: Box, by: Point): Box => ({
 })
 
 /** A goal with all that is of it set out to be read, from its far left corner: the map's and Goals' own. */
-export function setOut(island: Island, corner: Point, narrow: boolean): Land {
-  const { spots, box, name } = narrow ? setInHand(island) : setOnDesk(island)
+export function setOut(island: Island, corner: Point, narrow: boolean, straight = false): Land {
+  const { spots, box, name } = narrow ? setInHand(island) : setOnDesk(island, straight)
   const by = { x: corner.x - box.left, y: corner.y - box.top }
   const at = moved(box, by)
   return {
@@ -188,6 +192,8 @@ export function setOut(island: Island, corner: Point, narrow: boolean): Land {
 }
 /** From where it is read: as near to straight on as leaves everything standing. */
 export const inside = (narrow: boolean) => lookFrom(-3, 52, narrow)
+/** With the room open and clear nothing is at an angle, one goal no more than all of them. */
+export const STRAIGHT: Pose = { ...lookFrom(0, 90, false), leans: 0.3 }
 
 // ── All of them ─────────────────────────────────────────────────────────────────────────────────────────────────────
 

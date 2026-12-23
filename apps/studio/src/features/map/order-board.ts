@@ -138,7 +138,10 @@ function openedIn(land: Land, page: NonNullable<Asked['page']>, left: number): L
 
 const LIES = onBoard({ metre: METRE, x: WIDE / 2, y: HIGH / 2 })
 
-export function boardOf(all: readonly Island[], { open, page }: Asked): Chart {
+/** With nothing round it, only the columns. */
+const BARE: Box = { left: 0, top: 0, right: WIDE, bottom: HIGH }
+
+export function boardOf(all: readonly Island[], { open, page, room }: Asked): Chart {
   const groups = Object.values(groupsOf(all)).filter(has)
   // A task that is open is read among the others, from wherever it was pressed.
   const alone = page ? undefined : groups.find((g) => g.id === open)
@@ -147,8 +150,8 @@ export function boardOf(all: readonly Island[], { open, page }: Asked): Chart {
     : columnsOf(groups, FREE)
   return {
     lands: (page && withOpen(columns, page)) ?? inARow(columns),
-    box: WHOLE,
-    look: { pose: POSE, most: 1.12, least: 0.55, holds: true, whole: WHOLE, lens: LENS },
-    lies: { on: 'board', lie: LIES },
+    box: room ? WHOLE : BARE,
+    look: { pose: POSE, most: 1.12, least: 0.55, holds: true, whole: room ? WHOLE : BARE, lens: LENS },
+    ...(room ? { lies: { on: 'board' as const, lie: LIES } } : { clear: true }),
   }
 }

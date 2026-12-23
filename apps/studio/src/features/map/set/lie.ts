@@ -74,6 +74,24 @@ export const onShelf = ({ metre, x, y }: Lay): Lie => ({
   at: [x - SHELF.y * metre, -y - SHELF.z * metre, -SHELF.x * metre],
 })
 
+/** The ledge under the windows: how far from the middle of the room what stands on it is, how far round, how high, and how
+ * much of it is straight enough for things to stand in a line. */
+export const LEDGE = { away: 5.12, round: (232.5 * Math.PI) / 180, z: 0.824, w: 3.75 }
+const OUT = { x: Math.cos(LEDGE.round), y: Math.sin(LEDGE.round) }
+/** The middle of what stands there. */
+export const ON_LEDGE = { x: OUT.x * LEDGE.away, y: OUT.y * LEDGE.away, z: LEDGE.z }
+
+/** The map is upright on it, seen from the table towards the window. */
+export const onLedge = ({ metre, x, y }: Lay): Lie => ({
+  metre,
+  turned: [
+    [OUT.y, 0, -OUT.x],
+    [-OUT.x, 0, -OUT.y],
+    [0, 1, 0],
+  ],
+  at: [x, -y - LEDGE.z * metre, LEDGE.away * metre],
+})
+
 export const sameLie = (a: Lie, b: Lie) =>
   a.metre === b.metre &&
   a.at.every((n, i) => n === b.at[i]) &&

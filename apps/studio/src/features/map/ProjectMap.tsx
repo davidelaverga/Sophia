@@ -31,6 +31,7 @@ import { piecesOf, type Piece, type Island } from './map-model.ts'
 import { MapSide } from './map-side.tsx'
 import { Holds } from './holds.tsx'
 import type { AtTable } from './order.ts'
+import { LEDGED } from './order-ledge.ts'
 import { ACROSS } from './order-round.ts'
 import { SHELVED } from './order-shelf.ts'
 import { People } from './people.tsx'
@@ -311,8 +312,7 @@ interface Ordering {
 }
 
 /** Whether a section has the room round it, so that it can be open and clear: the map, while its goals fit on the table. */
-const hasRoom = (order: Order, goals: number) =>
-  order === 'goals' || order === 'work' || order === 'knowledge' || (order === 'map' && goals > 0 && goals <= ACROSS)
+const hasRoom = (order: Order, goals: number) => order !== 'map' || (goals > 0 && goals <= ACROSS)
 
 /** The room is round it where there is one, and this person hasn't it open and clear. */
 function useRoomy(order: Order, goals: number, plain: boolean) {
@@ -320,8 +320,8 @@ function useRoomy(order: Order, goals: number, plain: boolean) {
   const clear = useClear()
   const can = !plain && world !== 'none'
   const fits = hasRoom(order, goals)
-  const rows = order === 'map' ? goals > 0 && (clear || !fits) : order === 'knowledge' && clear
-  return { room: can && !clear && fits, clear: can && rows }
+  // Without room for it on the table the map is the clear one.
+  return { room: can && !clear && fits, clear: can && (clear || !fits) && (order !== 'map' || goals > 0) }
 }
 
 function useOrdered(props: StageProps, { where, busy, pages, list, seats: who }: Ordering) {
@@ -519,6 +519,7 @@ function useWaits() {
 /** And whether it is on the table with whoever has what, or has the room open and clear. */
 const layOf = ({ holds, clear, lands }: Chart) => ({
   'data-shelf': lands[0]?.island.id === SHELVED ? '' : undefined,
+  'data-ledge': lands[0]?.island.id === LEDGED ? (lands[0].spots.length > 0 ? 'new' : '') : undefined,
   'data-holds': holds ? '' : undefined,
   'data-clear': clear ? '' : undefined,
 })

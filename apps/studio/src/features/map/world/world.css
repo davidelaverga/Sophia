@@ -67,6 +67,10 @@
 :root[data-world] .map[data-at='all']::before {
   opacity: 0;
 }
+/* But for the window: by night what is behind the bar is dark, and its words are too. */
+:root[data-world] .map[data-at='all'][data-ledge]:not([data-clear])::before {
+  opacity: var(--room-evening, 0);
+}
 /* In the room the middle of the foot is the table: a notice is at its corner, over the ways out of the section. */
 @media (min-width: 791px) {
   :root[data-world]:not(:has(.sheet-backdrop:not(.palette-veil))) .toast {

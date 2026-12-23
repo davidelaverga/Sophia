@@ -12,6 +12,7 @@ import { mapOf } from './order-map.ts'
 import { roundOf } from './order-round.ts'
 import { LINES, rowsOf } from './order-rows.ts'
 import { boardOf } from './order-board.ts'
+import { ledgeOf } from './order-ledge.ts'
 import { shelvesOf } from './order-shelf.ts'
 import { workOf } from './order-work.ts'
 import {
@@ -113,6 +114,10 @@ function trayOf(pieces: Told, { narrow, lines }: Asked): Land {
   return { ...land, lines: told }
 }
 
+/** What waits on the person first. */
+const byWait = (news: Told) =>
+  news.toSorted((a, b) => Number(b.piece.standing === 'yours') - Number(a.piece.standing === 'yours'))
+
 function updatesOf(all: readonly Island[], asked: Asked): Chart {
   const { changed, narrow } = asked
   const news = all
@@ -121,12 +126,11 @@ function updatesOf(all: readonly Island[], asked: Asked): Chart {
       const says = changed.get(piece.key)
       return says === undefined ? [] : [{ piece, says }]
     })
+  // By the window of the room, or the same with it open and clear; all of them on the floor once there are more than fit.
+  if ((asked.room || asked.clear) && asked.open === null) return ledgeOf(byWait(news), asked)
   // Nothing came forward: all of it is where the map has it.
   if (news.length === 0 && asked.lines.length === 0) return mapOf(all, asked)
-  const tray = trayOf(
-    news.toSorted((a, b) => Number(b.piece.standing === 'yours') - Number(a.piece.standing === 'yours')),
-    asked,
-  )
+  const tray = trayOf(byWait(news), asked)
   const gone = new Set(news.map((n) => n.piece.key))
   const whole = chartOf(all, LONGER)
   const by = { x: tray.x - ((whole.box.left + whole.box.right) / 2) * SMALL, y: -96 - whole.box.bottom * SMALL }
@@ -170,6 +174,6 @@ function inOrder(order: Order, islands: readonly Island[], asked: Asked): Chart 
   if (islands.length === 0) return chartOf(islands)
   if (order === 'map') return goalsOn(islands, asked)
   if (order === 'goals') return goalsOf(islands, asked)
-  if (order === 'work') return asked.room ? boardOf(islands, asked) : workOf(islands, asked)
+  if (order === 'work') return asked.room || asked.clear ? boardOf(islands, asked) : workOf(islands, asked)
   return order === 'knowledge' ? reportsOf(islands, asked) : updatesOf(islands, asked)
 }

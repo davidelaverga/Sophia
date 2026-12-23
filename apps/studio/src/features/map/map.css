@@ -1450,7 +1450,7 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 /* Come nearer to what is on the table, who sits there is out of sight. */
 .map:not([data-at='all']) .map-people[data-round='table'] li[data-side] > .seat-name,
 .map-people[data-round] li[data-side] > .seat-line,
-.map-people:is([data-round='board'], [data-round='shelf']) li:not([data-speaking]) > .seat-name {
+.map-people:is([data-round='board'], [data-round='shelf'], [data-round='ledge']) li:not([data-speaking]) > .seat-name {
   position: absolute;
   clip-path: inset(50%);
 }
@@ -1500,6 +1500,37 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   font-size: calc(12.5px * var(--read));
 }
 .map[data-shelf] :is(.piece-words, .piece > .piece-note) {
+  opacity: 1;
+}
+/* On the ledge (order-ledge.ts) each says what it is and what became of it; the note over them is on paper, for behind it is
+   the window. With nothing new there is nothing to say of it. */
+.map[data-ledge] .land-name {
+  padding: 11px 15px 12px;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--vn-shadow-map-bar);
+}
+.map[data-ledge=''] .land-name:not(:has(.land-lines)) {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.map[data-ledge] .piece:is([data-face='row'], [data-face='sheet']) {
+  --read: clamp(1, calc(0.86 / var(--k, 1)), 1.4);
+  align-items: flex-start;
+  padding: 14px 13px 11px;
+}
+.map[data-ledge] .piece[data-face] .piece-title {
+  font-size: calc(14px * var(--read));
+  -webkit-line-clamp: 4;
+}
+.map[data-ledge] .piece[data-face] .piece-note {
+  font-size: calc(12px * var(--read));
+  white-space: normal;
+}
+.map[data-ledge] .piece[data-face='row'] .piece-mark {
+  margin-top: 3px;
+}
+.map[data-ledge] :is(.piece-words, .piece > .piece-note) {
   opacity: 1;
 }
 /* However small the window, what is on a card is as large as it can be read: it is written larger on it, and what its colour

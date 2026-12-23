@@ -4,7 +4,7 @@
 import { along, done, from, nearFor, saidBy, type Asked } from './order.ts'
 import { type Box, type Chart, type Land, type Point, type Spot } from './map-layout.ts'
 import type { Island, MakingPiece, ReportPiece, TaskPiece } from './map-model.ts'
-import { inside, openIn, setOut } from './order-map.ts'
+import { inside, openIn, setOut, STRAIGHT } from './order-map.ts'
 import { onTable } from './set/lie.ts'
 import { TABLE } from './set/place.ts'
 
@@ -132,9 +132,75 @@ export function tabled(chart: Chart): Chart {
 
 /** In the room the one that is open has the table to itself. */
 export const alone = (island: Island): Land[] => [setOut(island, { x: 0, y: 0 }, false)]
+/** The same from straight over it, where its name and what can be done with it take the floor under them. */
+export const aloneStraight = (island: Island): Land[] =>
+  [setOut(island, { x: 0, y: 0 }, false, true)].map((l) => ({
+    ...l,
+    box: { ...l.box, top: l.box.top - 20, bottom: l.box.bottom + 24 },
+  }))
 
-export function goalsOf(all: readonly Island[], { open, narrow, room }: Asked): Chart {
+/** With the room open and clear a goal is its name and, under it, one strip of all its work, as long as every other's: how far
+ * it is, is how much of that is built. What came of it is under that. From straight over them. */
+const STRIP = { w: 372, h: 54, gap: 5, most: 96, name: 76, under: 20, tall: 10 }
+const LEAF = { w: 44, h: 54, gap: 12, most: 6, tall: 9 }
+const CELL = { x: 72, y: 58, cols: 3 }
+const STANDS: readonly TaskPiece['standing'][] = ['done', 'stopped', 'waiting', 'moving', 'yours', 'planned']
+
+function stripAt(island: Island, { x, y }: Point): Land {
+  const n = Math.max(1, island.tasks.length)
+  const w = Math.min(STRIP.most, (STRIP.w - (n - 1) * STRIP.gap) / n)
+  const line = y + STRIP.name + STRIP.h / 2
+  const work = island.tasks
+    .toSorted((a, b) => STANDS.indexOf(a.standing) - STANDS.indexOf(b.standing))
+    .map((piece, i): Spot => ({
+      piece,
+      x: x + i * (w + STRIP.gap) + w / 2,
+      y: line,
+      w,
+      h: STRIP.h,
+      ...(piece.standing !== 'planned' && { tall: STRIP.tall }),
+    }))
+  const under = line + STRIP.h / 2 + STRIP.under
+  const made = island.results.slice(0, LEAF.most).map((piece, i): Spot => ({
+    piece,
+    x: x + i * (LEAF.w + LEAF.gap) + LEAF.w / 2,
+    y: under + LEAF.h / 2,
+    w: LEAF.w,
+    h: LEAF.h,
+    tall: LEAF.tall,
+  }))
+  const box = { left: x, top: y, right: x + STRIP.w, bottom: under + LEAF.h }
+  return {
+    island,
+    form: 'goal',
+    enters: true,
+    x: (box.left + box.right) / 2,
+    y: (box.top + box.bottom) / 2,
+    name: { x, y, w: STRIP.w },
+    aim: { x, y, w: STRIP.w },
+    spots: [...work, ...made],
+    beyond: island.results.length - made.length,
+    box,
+  }
+}
+
+function stripsOf(goals: readonly Island[], open: string | null): Chart {
+  const cols = goals.length < CELL.cols + 1 ? Math.max(1, goals.length) : CELL.cols
+  const tall = STRIP.name + STRIP.h + STRIP.under + LEAF.h
+  const is = goals.find((g) => g.id === open)
+  const lands = is
+    ? aloneStraight(is)
+    : goals.map((g, i) => stripAt(g, { x: (i % cols) * (STRIP.w + CELL.x), y: Math.floor(i / cols) * (tall + CELL.y) }))
+  return {
+    ...done({ lands }, { pose: STRAIGHT, most: nearFor(lands.length, 1.12), least: 0.5, lens: 2.6 }),
+    inside: STRAIGHT,
+    clear: true,
+  }
+}
+
+export function goalsOf(all: readonly Island[], { open, narrow, room, clear: straight }: Asked): Chart {
   const asked = all.filter((i) => i.goal !== null).toSorted((a, b) => rank(a) - rank(b))
+  if (straight) return stripsOf(asked, open)
   const cols = narrow ? 2 : colsOf(asked.length)
   // What comes first stands nearest: the row in front, from its left. A phone goes down from the top.
   const lined = Array.from({ length: Math.ceil(asked.length / cols) }, (_, r) => asked.slice(r * cols, (r + 1) * cols))

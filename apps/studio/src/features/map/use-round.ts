@@ -41,7 +41,7 @@ export function useRound(lies: Lies, reads: boolean): void {
 }
 
 /** Someone's name is under them, on their seat; before the board it is over them, and only while they are heard. */
-const NAMED = { table: -0.06, board: FIGURE * 0.88, shelf: FIGURE * 0.88 }
+const NAMED = { table: -0.06, board: FIGURE * 0.88, shelf: FIGURE * 0.88, ledge: FIGURE * 0.88 }
 
 function placeOf(li: HTMLElement, see: See, on: Round) {
   const sits = sitsAt('wide', li.dataset.side === '-1' ? -1 : 1, Number(li.dataset.seat))

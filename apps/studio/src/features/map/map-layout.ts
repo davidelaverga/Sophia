@@ -127,8 +127,8 @@ export interface Chart {
   look?: Look | undefined
   /** And from where the one that is open is, while no page of it is. */
   inside?: Pose
-  /** Where the room round it has it (docs/plans/studio-room.md): on its table, its board or its shelves; left out, there is none. */
-  lies?: { on: 'table' | 'board' | 'shelf'; lie: Lie }
+  /** Where the room round it has it (docs/plans/studio-room.md): on its table, its board, its shelves or its ledge; left out, there is none. */
+  lies?: { on: 'table' | 'board' | 'shelf' | 'ledge'; lie: Lie }
   /** Who has what, by where it lies. */
   holds?: readonly Hold[]
   /** The room is open and clear: its goals are rows (order-clear.ts). */
