@@ -257,8 +257,13 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   height: 10px;
 }
 /* Over a column there is one line before its first piece, and the column says how it is: what changed is named, and marked. */
+.land[data-form='zone'] .land-name:has(> .land-said) {
+  flex-wrap: nowrap;
+}
 .land[data-form='zone'] .land-said:has(> span) {
   display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
   flex-direction: row-reverse;
   justify-content: flex-end;
   align-items: center;
