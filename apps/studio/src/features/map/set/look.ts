@@ -5,21 +5,7 @@ import { useSyncExternalStore } from 'react'
 import { lampAgain } from '../world/lamp.ts'
 import { lastLook, lookOwn, roomNow } from '../world/world.ts'
 import { before, kept, leaning, nearer, sameEye, step as stepped, withThem, type How } from './eye.ts'
-import {
-  BOARD,
-  boardFor,
-  boardOn,
-  HERS,
-  SAID,
-  lookOf,
-  onSet,
-  SEATED,
-  seatOn,
-  sitsAt,
-  type Eye,
-  type Lay,
-  type SetPlace,
-} from './place.ts'
+import { BOARD, HERS, SAID, lookOf, onSet, SEATED, seatOn, sitsAt, type Eye, type Lay, type SetPlace } from './place.ts'
 
 interface Looking {
   el: HTMLElement
@@ -84,7 +70,6 @@ function show() {
   el.toggleAttribute('data-said-away', !readable)
   // What is over the board leans with it; once the person looks around it stays where a hand finds it.
   el.style.setProperty('--bar-x', `${(mine ? 0 : said.x - onSet(place, SAID).x).toFixed(1)}px`)
-  if (readable) writeOnBoard(on)
   showPeople(on)
   lampAgain()
 }
@@ -93,14 +78,6 @@ function show() {
 const readsBoard = (eye: Eye) =>
   [-1, 0, 1].every((side) => before(eye, { x: (side * BOARD.w) / 2, y: BOARD.y, z: BOARD.z })) &&
   Math.abs(eye.turn) < 1.05
-
-/** The board itself, for what is written on it (meeting-board.css). */
-function writeOnBoard({ el, place }: Looking) {
-  const { x, y, w, h } = boardOn(place)
-  for (const [name, n] of Object.entries({ x, y, w, h })) el.style.setProperty(`--board-${name}`, `${n.toFixed(1)}px`)
-  const own = sameEye(is, SEATED[place.which])
-  el.style.setProperty('--board-m', own ? 'none' : boardFor(place, is))
-}
 
 const inWindow = () => ({ w: window.innerWidth, h: window.innerHeight })
 
@@ -158,6 +135,7 @@ function go(next: Eye, by: How) {
 }
 
 function take(own: boolean) {
+  on?.el.toggleAttribute('data-moved', own)
   if (mine === own) return
   mine = own
   for (const tell of told) tell()
@@ -289,19 +267,7 @@ export const seatedAgain = (): void => {
   if (on) showPeople(on)
 }
 
-const WRITES = [
-  'her-x',
-  'her-y',
-  'her-k',
-  'said-x',
-  'said-y',
-  'bar-x',
-  'board-x',
-  'board-y',
-  'board-w',
-  'board-h',
-  'board-m',
-].map((name) => `--${name}`)
+const WRITES = ['her-x', 'her-y', 'her-k', 'said-x', 'said-y', 'bar-x'].map((name) => `--${name}`)
 
 /** The hand moves it until told to stop; then it is back at its seat, at once: the next stage begins there. */
 export function looking(el: HTMLElement): () => void {

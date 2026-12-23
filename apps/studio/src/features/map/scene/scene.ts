@@ -271,9 +271,11 @@ export interface Scene {
   room: () => { eye: Place3; laid: boolean } | null
   /** From the eye through a place of the window, in the room; and where in the window a place of the room is. */
   ray: (px: { x: number; y: number }) => Ray | null
-  where: (at: Place3) => { x: number; y: number } | null
+  where: (at: Place3) => { x: number; y: number; metre: number } | null
   /** The eye is on its way from one place of the room to another. */
   swings: () => boolean
+  /** What is written on its board (set/ink.ts), until it is something else or nothing; and how far down the app's bar goes. */
+  writes: (page: HTMLCanvasElement | null, bar?: number) => void
   /** What of it is pointed at: the light is on that. */
   points: (place: PlaceIn | null) => void
   /** Told, each time the room is drawn, where on the page a place of it is; null once it isn't there. */
@@ -768,7 +770,18 @@ const inRoom3 = (
   run: Run,
 ): Pick<
   Scene,
-  'furnish' | 'hall' | 'voices' | 'seats' | 'stirs' | 'tells' | 'room' | 'ray' | 'where' | 'swings' | 'points'
+  | 'furnish'
+  | 'hall'
+  | 'voices'
+  | 'seats'
+  | 'stirs'
+  | 'tells'
+  | 'room'
+  | 'ray'
+  | 'where'
+  | 'swings'
+  | 'writes'
+  | 'points'
 > => ({
   furnish: (room) => run.paint.furnish(room),
   hall: (to) => {
@@ -788,8 +801,14 @@ const inRoom3 = (
   ray: (px) => run.seen && rayIn(run.seen.hall.lie, run.seen.look, run.seen.view, px),
   where: (place) => run.seen && seeing(run.seen.hall, run.seen.look, run.seen.view)(place),
   swings: () => run.swings,
+  writes: (page, bar = 0) => {
+    if (page) run.paint.writes(page, bar)
+    run.hall.marks.writes(page !== null, performance.now(), calm())
+    run.moved = true
+    wake(run)
+  },
   points: (place) => {
-    run.hall.points(place, performance.now(), calm())
+    run.hall.marks.points(place, performance.now(), calm())
     wake(run)
   },
   tells: (whom) => {

@@ -291,6 +291,8 @@ export interface Painter {
   draw: (f: Frame) => boolean
   /** The room's shape and pictures, once they are read. */
   furnish: (room: Solid3) => void
+  /** What is written on the room's board; it is read from under the app's bar on. */
+  writes: (page: HTMLCanvasElement, bar: number) => void
   /** Gives the context back: the model is never drawn again. */
   release: () => void
 }
@@ -362,6 +364,7 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
       return more || !whole
     },
     furnish: (room) => on.set.furnish(room),
+    writes: (page, bar) => on.set.writes(page, bar),
     release,
   }
 }

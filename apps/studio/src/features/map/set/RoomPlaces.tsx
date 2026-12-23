@@ -40,7 +40,7 @@ function under(e: PointerEvent): On | null {
   if (!scene || !place || !linkTo(place)) return null
   const at = scene.where(NAMED[place])
   if (!at) return null
-  return { place, x: within(at.x, innerWidth, 70), y: within(at.y, innerHeight, 120) }
+  return { place, x: within(at.x, innerWidth, 70), y: within(at.y, innerHeight, 140) }
 }
 
 /** A hand that moved more than this looked around. */

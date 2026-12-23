@@ -149,15 +149,13 @@ function useWorkGo(snapshot: Snapshot | undefined): (() => void) | null {
 
 function SophiaLine({
   line,
-  snapshot,
+  session,
   onWork,
 }: {
   line: RoomLine
-  snapshot: Snapshot | undefined
+  session: string | null
   onWork: (() => void) | null
 }) {
-  // The time, again every half minute: enough for "starts in 12 min".
-  const session = sessionNote(snapshot, useNow(30_000))
   return (
     <div className="sophia-line">
       <p className="line-text" aria-live="polite">
@@ -409,25 +407,49 @@ function Around(props: {
   )
 }
 
-/** On the room's board, what was asked in this call and what is being done; and the way from the room to the clear view. */
-function InRoom({ stage, people, room, snapshot, projectId, identity }: Props & RoomParts) {
+/**
+ * How the room is, as the page says it; and where there is a room, that on its board, with what was asked in this call and
+ * what is being done, and the ways about it (features/map/set).
+ */
+function OnTheBoard(props: Props & RoomParts) {
+  const { stage, people, room, snapshot, projectId, identity, floor, sophia, work } = props
   const parts = useFigureParts()
-  if (!parts) return null
-  const { liveSince: since, status } = room
-  const talks = status === 'live' || status === 'reconnecting'
+  const onWork = useWorkGo(snapshot)
+  const line = props.line ?? conversationLine(room, snapshot, floor, work, sophia)
+  // The time, again every half minute: enough for "starts in 12 min".
+  const session = sessionNote(snapshot, useNow(30_000))
+  const said = { text: line.text, note: line.note, session }
   return (
     <>
-      {snapshot && talks && since !== null && identity.role !== 'guest' && (
-        <parts.MeetingBoard {...{ stage, projectId, identity, snapshot, people, since }} />
+      <SophiaLine {...{ line, session, onWork }} />
+      {parts && (
+        <>
+          <parts.MeetingBoard
+            {...{ stage, said }}
+            pressed={line.presses !== undefined}
+            meeting={
+              meetingIn(room, identity) && snapshot
+                ? { projectId, identity, snapshot, people, since: room.liveSince ?? 0 }
+                : null
+            }
+          />
+          <parts.RoomPlaces stage={stage} isRoom={parts.onRoom} busy={false} />
+          <parts.ViewTurn />
+        </>
       )}
-      <parts.RoomPlaces stage={stage} isRoom={parts.onRoom} busy={false} />
-      <parts.ViewTurn />
     </>
   )
 }
+/** Whether this person is in a call whose project they can read. */
+const meetingIn = ({ status, liveSince }: ProjectRoom, { role }: Identity) =>
+  (status === 'live' || status === 'reconnecting') && liveSince !== null && role !== 'guest'
+
 interface RoomParts {
   stage: RefObject<HTMLElement | null>
   people: Participant[]
+  floor: FloorView
+  sophia: SophiaView
+  work: { running: number; doing: string | null }
 }
 
 /** What keeps the stage's figures alive, around her or in their tiles; nothing where they aren't offered. */
@@ -453,8 +475,7 @@ function Figures(props: {
 }
 
 export function RoomStage(props: Props) {
-  const { room, snapshot, projectId, identity, lensBar, lensBody, line, corner, captions, presented, showing } = props
-  const onWork = useWorkGo(snapshot)
+  const { room, snapshot, projectId, identity, lensBar, lensBody, corner, captions, presented, showing } = props
   const stage = useRef<HTMLElement>(null)
   const light = useRef<SophiaLightHandle>(null)
   const { people, holder, floor, mode, running, sophia, doing, layout, live } = useStageModel(props)
@@ -483,12 +504,7 @@ export function RoomStage(props: Props) {
             {/* Lenses shape what sits under the light; with video on the stage there is nothing for them to change. */}
             <div className="stage-top">{lensBar}</div>
             <Around {...{ stage, people, floor, account, room, snapshot }} revision={snapshot?.room.revision ?? 0} />
-            <SophiaLine
-              line={line ?? conversationLine(room, snapshot, floor, { running, doing }, sophia)}
-              snapshot={snapshot}
-              onWork={onWork}
-            />
-            <InRoom {...props} {...{ stage, people }} />
+            <OnTheBoard {...props} {...{ stage, people, floor, sophia, work: { running, doing } }} />
             <div className="stage-body">
               {showing}
               {lensBody}

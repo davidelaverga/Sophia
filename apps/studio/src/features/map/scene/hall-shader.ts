@@ -2,6 +2,7 @@
 // hour and as far as Sophia is awake; on the table her light is given back, and there is the light of whoever is heard. It is
 // placed by the map's own camera (shaders.ts), so what lies on its table or hangs on its board is on it. And whoever sits
 // there: a picture of them, standing on their seat.
+import { BOARD } from '../set/place.ts'
 import { REACH } from '../set/shape.ts'
 import { VOICES } from './hall.ts'
 import { HEAD, SEEN } from './shaders.ts'
@@ -115,6 +116,13 @@ uniform float u_open;
 uniform float u_cut;
 /** What of it is pointed at (set/places-in.ts), and how much. */
 uniform vec2 u_points;
+/** What is written on the board, and how much of it is there. */
+uniform sampler2D u_page;
+uniform float u_ink;
+/** How far down the window the app's own bar goes: the board is behind it too, and two texts would be one over the other. */
+uniform float u_bar;
+uniform vec2 u_size;
+uniform float u_px;
 uniform vec3 u_sophia;
 uniform vec3 u_you;
 /** The eye, and her light, in the room's own metres. */
@@ -140,6 +148,8 @@ vec3 shown(vec3 c) {
   vec3 over = 0.7 + 0.3 * (1.0 - exp(-(c - 0.7) / 0.3));
   return pow(max(mix(c, over, step(0.7, c)), 0.0), vec3(1.0 / 2.2));
 }
+/** The board's face: how far off it is, its middle's height, and how wide and tall it is. */
+const vec4 BOARD = vec4(${[BOARD.y, BOARD.z, BOARD.w, BOARD.h].map((n) => n.toFixed(3)).join(', ')});
 const vec3 LAMPS = vec3(1.0, 0.86, 0.71);
 void main() {
   // Between one part of the wall and the next there is nothing.
@@ -180,7 +190,17 @@ void main() {
   }
   // The light goes to it: it is a little brighter, and all else a little less.
   c *= 1.0 + u_points.y * mix(-0.2, 0.2, pointed());
-  colour = vec4(clamp(shown(c) + grain(gl_FragCoord.xy) / 160.0, 0.0, 1.0), 1.0) * u_gives.w;
+  vec3 seen = shown(c);
+  if (u_ink > 0.0 && abs(v_at.y - BOARD.x) < 0.004) {
+    // Ink on the board's face: it is where the board is, and behind whatever is before that.
+    vec2 on = vec2(v_at.x / BOARD.z + 0.5, 0.5 - (v_at.z - BOARD.y) / BOARD.w);
+    if (min(on.x, on.y) > 0.0 && max(on.x, on.y) < 1.0) {
+      float down = u_size.y - gl_FragCoord.y / u_px - u_bar;
+      vec4 ink = texture(u_page, on, -0.7) * u_ink * smoothstep(-4.0, 14.0, down);
+      seen = seen * (1.0 - ink.a) + ink.rgb;
+    }
+  }
+  colour = vec4(clamp(seen + grain(gl_FragCoord.xy) / 160.0, 0.0, 1.0), 1.0) * u_gives.w;
 }`
 
 /** Someone on their seat: turned to the eye, and a little up to it. `u_who`: how wide, how tall, and how far off it they are. */

@@ -256,6 +256,20 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   width: 10px;
   height: 10px;
 }
+/* Over a column there is one line before its first piece, and the column says how it is: what changed is named, and marked. */
+.land[data-form='zone'] .land-said:has(> span) {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+.land[data-form='zone'] .land-said:has(> span) b > span:not(.piece-mark) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
 /* Beside the goal one is in, the others are there without their words. */
 .land[data-aside] .land-name:not(:focus-visible) {
   opacity: 0;

@@ -4,7 +4,7 @@ import { describe, it } from 'node:test'
 import type { DiscussionEntry } from '@sophia/contracts'
 import type { Island, TaskPiece } from '../map-model.ts'
 import { askedSince, doingIn, movingIn, onBoard } from './board.ts'
-import { BOARD, boardFor, boardOn, onSet, placeIn, SEATED } from './place.ts'
+import { BOARD, boardOn, onSet, placeIn } from './place.ts'
 
 const SINCE = Date.parse('2026-12-23T10:00:00Z')
 const wrote = (id: string, text: string, over: Partial<DiscussionEntry> = {}): DiscussionEntry => ({
@@ -94,14 +94,6 @@ describe('what is being done', () => {
   })
 })
 
-const CORNERS = [
-  [0, 0],
-  [1, 0],
-  [1, 1],
-  [0, 1],
-  [0.5, 0.5],
-] as const
-
 describe('where it is written', () => {
   const place = placeIn({ x: 0, y: 50, w: 1440, h: 850 })
   it('is the board, as one at their seat has it', () => {
@@ -109,27 +101,5 @@ describe('where it is written', () => {
     const corner = onSet(place, { x: -BOARD.w / 2, y: BOARD.y, z: BOARD.z })
     assert.ok(Math.abs(corner.x - x) < 0.5)
     assert.ok(w > 400 && h > 150 && y > -h)
-  })
-
-  it('is on it from any side, corner by corner', () => {
-    const { x, y, w, h } = boardOn(place)
-    const eyes = [SEATED.wide, { ...SEATED.wide, turn: 0.5 }, { ...SEATED.wide, x: -1.4, y: 0.4, turn: 0.3 }]
-    for (const eye of eyes) {
-      const m = (
-        boardFor(place, eye)
-          .slice(9)
-          .match(/-?[\d.]+(e-?\d+)?/g) ?? []
-      ).map(Number)
-      // As the page takes a matrix: one column after another.
-      const row = (r: number, [u, v]: readonly [number, number]) =>
-        (m[r] ?? 0) * u + (m[4 + r] ?? 0) * v + (m[12 + r] ?? 0)
-      for (const [across, down] of CORNERS) {
-        const at = [across * w, down * h] as const
-        const seen = { x: x + row(0, at) / row(3, at), y: y + row(1, at) / row(3, at) }
-        const on = { x: (across - 0.5) * BOARD.w, y: BOARD.y, z: BOARD.z + (0.5 - down) * BOARD.h }
-        const is = onSet(place, on, eye)
-        assert.ok(Math.hypot(seen.x - is.x, seen.y - is.y) < 0.5, `${String(across)}, ${String(down)}`)
-      }
-    }
   })
 })

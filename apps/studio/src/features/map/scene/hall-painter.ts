@@ -48,6 +48,40 @@ function shapeOn(gl: Gl, { points, faces, open }: Solid3): (whole: boolean) => v
   }
 }
 
+/** What is written on the board, on the card: given again when it is another. */
+function pageOn(gl: Gl) {
+  const on = gl.createTexture()
+  const sharp = gl.getExtension('EXT_texture_filter_anisotropic')
+  let [given, page]: [HTMLCanvasElement | null, HTMLCanvasElement | null] = [null, null]
+  let bar = 0
+  return {
+    writes: (next: HTMLCanvasElement, from: number) => {
+      page = next
+      bar = from
+    },
+    lend: (room: Program) => {
+      gl.activeTexture(gl.TEXTURE0 + FIRST + PARTS.length)
+      gl.bindTexture(gl.TEXTURE_2D, on)
+      gl.uniform1i(room.at('u_page'), FIRST + PARTS.length)
+      gl.uniform1f(room.at('u_bar'), bar)
+      if (page === given || !page) return
+      given = page
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, page)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+      gl.generateMipmap(gl.TEXTURE_2D)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8)
+    },
+    is: () => page !== null,
+  }
+}
+
+/** Of all the rooms it is the one one is in whose board is written on. */
+const inkOn = ({ x, y }: OneSeen, { ink, soft }: HallShown) => (x === 0 && y === 0 ? ink * (1 - soft) : 0)
+
 /** Everyone's picture on the card, given again only when it changed. */
 function facesOn(gl: Gl) {
   const kept = new WeakMap<HTMLCanvasElement, { on: WebGLTexture; turn: number }>()
@@ -153,12 +187,14 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
   let made: { from: Solid3; pictures: readonly WebGLTexture[]; draw: (whole: boolean) => void } | null = null
   const show = facesOn(gl)
   const shell = shellOn(gl)
+  const page = pageOn(gl)
   const lay = (p: Program, lie: Lie) => gl.uniformMatrix4fv(p.at('u_lay'), false, matrixOf(lie))
   return {
     furnish: (from: Solid3) => {
       if (made?.from === from) return
       made = { from, pictures: PARTS.map((part) => pictureOn(gl, from.pictures[part])), draw: shapeOn(gl, from) }
     },
+    writes: page.writes,
     /** The walls of the rooms that are seen from outside; the program is in use. */
     shells: (p: Program, { shown, evening }: HallNow) => {
       if (!made || !shown.rooms) return
@@ -176,8 +212,10 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
     room: ({ shown, evening, eye }: HallNow) => {
       if (!made) return
       dress(gl, room, made.pictures, shown)
+      page.lend(room)
       for (const one of asSeen(shown, evening)) {
         lay(room, one.lie)
+        gl.uniform1f(room.at('u_ink'), page.is() ? inkOn(one, shown) : 0)
         gl.uniform4f(room.at('u_gives'), one.day, one.lamps, one.hers, one.there)
         gl.uniform3f(room.at('u_eye3'), eye.x - one.x, eye.y - one.y, eye.z)
         gl.uniform4fv(room.at('u_voices'), [...one.voices, ...Array<number>(VOICES * 4 - one.voices.length).fill(0)])

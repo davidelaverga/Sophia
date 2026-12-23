@@ -62,6 +62,8 @@ export interface HallShown {
   seats: readonly Sat3[]
   /** What of it is pointed at, as PLACES counts them, and how much the light is on that, 0…1. */
   points: readonly [number, number]
+  /** How much of what is written on its board is there, 0…1. */
+  ink: number
   /** How much of what is on the map is seen, 0…1: between inside and outside it isn't yet where the tables are. */
   pieces: number
   /** The rooms as they are seen from outside, it among them; null in the room. */
@@ -76,7 +78,7 @@ export interface Sat3 extends Seated3 {
 /** As many lights as the table has at once. */
 export const VOICES = 8
 /** How long it takes to come, to go, for her to wake and for a voice to be seen. */
-const TIMES = { opens: 1500, comes: 1500, goes: 700, wakes: 2400, voice: 620, soft: 900, swings: 1250 }
+const TIMES = { opens: 1500, comes: 1500, goes: 700, wakes: 2400, voice: 620, soft: 900, swings: 1250, ink: 360 }
 /** It opens as it is seen from high over it: the eye goes up while the walls lie down, and only then is it gone. */
 const HIGH: Eye3 = atSeat({ x: 0, y: -0.7, z: 27, turn: 0, down: 1.54 })
 const OPENED = 1000
@@ -252,17 +254,21 @@ function lightsOf(
 /** Gone as one sets out, and there again as one arrives. */
 const piecesAt = (part: number) => Math.min(1, Math.max(0, 1 - part * 7, (part - 0.62) / 0.3))
 
-/** The light goes to what is pointed at, and stays on the last of it while it goes out. */
+/** What is on it for the person: the light goes to what is pointed at, and stays on the last of it while it goes out; and
+ * what is written on the board comes and goes. */
 const POINTS = 240
-function pointing() {
-  let [at, on] = [0, still([0])]
+function marking() {
+  let [at, on, ink] = [0, still([0]), still([0])]
   return {
-    be: (place: PlaceIn | null, now: number, quick: boolean) => {
+    points: (place: PlaceIn | null, now: number, quick: boolean) => {
       if (place) at = PLACES.indexOf(place) + 1
       on = headFor(on, [place ? 1 : 0], now, quick ? 0 : POINTS)
     },
-    goes: (now: number) => moving(on, now),
-    is: (now: number): readonly [number, number] => [at, whole(on, now)],
+    writes: (is: boolean, now: number, quick: boolean) => {
+      ink = headFor(ink, [is ? 1 : 0], now, quick ? 0 : TIMES.ink)
+    },
+    goes: (now: number) => moving(on, now) || moving(ink, now),
+    is: (now: number): Pick<HallShown, 'points' | 'ink'> => ({ points: [at, whole(on, now)], ink: whole(ink, now) }),
   }
 }
 
@@ -274,7 +280,7 @@ function heldFor(next: null | 'gone' | 'opens', at: Hall | null): number {
 
 export function hallOn() {
   let at: Hall | null = null
-  const [lies, comes, crowd, rooms, pointed] = [lying(), coming(), seating(), rooming(), pointing()]
+  const [lies, comes, crowd, rooms, marks] = [lying(), coming(), seating(), rooming(), marking()]
   let voices = new Map<number, Going>()
   let louds = new Map<number, () => number>()
   return {
@@ -300,13 +306,13 @@ export function hallOn() {
       hearing(voices, all, now, quick)
     },
     seat: (all: readonly Seated3[], now: number, quick: boolean) => crowd.seat(all, now, quick),
-    points: pointed.be,
+    marks,
     /** Someone at the table is heard: their light goes on. */
     speaks: () => louds.size > 0,
     goes: (now: number) =>
       lies.goes(now) ||
       rooms.goes(now) ||
-      pointed.goes(now) ||
+      marks.goes(now) ||
       crowd.goes(now) ||
       [...Object.values(comes.now()), ...voices.values()].some((g) => moving(g, now) || g.began > now),
     /** It covers the room behind it. */
@@ -331,7 +337,7 @@ export function hallOn() {
         voices: lightsOf(voices, louds, which, now),
         seats: crowd.sit(now),
         rooms: outside,
-        points: pointed.is(now),
+        ...marks.is(now),
         pieces: outside ? piecesAt(lies.part(now)) : 1,
       }
     },

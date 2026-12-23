@@ -38,7 +38,10 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 
 - Only what the project has. It says who asked, and never that something was or wasn't answered: nothing tells that.
 - It holds what there is room for: the last questions, and with none yet the work has all of the board. How the room is goes to its upper corner.
-- It is written on the board: when the eye moves, it goes with it, along and down.
+- **It is ink on the board, and not words over the room** (Luis, 2026-12-23: from near, the words lay over Sophia's light). `map/set/ink.ts` says where each word goes and makes one picture of it, and the room draws that on the board's own face (`scene/hall-shader.ts`). So her light, a head or a chair before the board hides what is behind it, and it is in its place from any side and any distance. How the room is is written there too, before the call as well.
+- The page keeps the same line for a screen reader, and shows it once its press has the focus. A line with something to press is the page's own.
+- A question on its way goes to where its line is at each moment, also while the eye moves, and the board has it from there on.
+- Under the app's bar the ink goes out: two texts are never one over the other. Once one has moved the eye the lens bar goes out as well, and "Back to your seat" is at the upper corner, before nothing.
 - Of this call only: with the call left, the board is clean. A guest has none. A screen reader has the same in the chat and in Tasks.
 
 **Two views.** From the table's near side on a wide stage; from higher on an upright one, with the words on the floor under the table. When the chat is open or the stage is narrow the eye goes farther back, so that all eight seats are in sight.
@@ -75,7 +78,7 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 
 **The room is the way about it** (`map/set/places-in.ts`, `RoomPlaces.tsx`). What in it is a section's own place says so under the pointer: the board is Tasks, the table is the map, the shelves are Knowledge and the windows are Updates. The light goes to it, all else is a little less lit, and its name is on its edge. A press goes there: it is the bar's own link, so nothing is offered that the bar doesn't, and whoever has no pointer has the bar. Not while something is open, and not by touch, where there is nothing to point with.
 
-**The way from one place to another is the room's own.** One eye goes, and looks where it goes. No wall is ever before it: one that has gone back beyond the wall sees what is in the room. What is written on the board, and the name of who speaks, wait until it is there; what is on the board is in its perspective from any side, and isn't shown from where it can't be read.
+**The way from one place to another is the room's own.** One eye goes, and looks where it goes. No wall is ever before it: one that has gone back beyond the wall sees what is in the room. The name of who speaks waits until it is there.
 
 **Clear view.** A press in any section opens the room: the eye goes up, the walls lie down, people and table go down, and the same pieces are left on a clean floor. In Map (`map/order-clear.ts`) each goal is then a line read from its left: what it is for, what is done, what is under way, what is left, each with who has it, and what came of it. In Goals each is its name and one strip of its work, all as long, so how far it is, is how much of that is built; Tasks has its columns. All of it is seen from straight over it, one goal that is open too. In the Studio it is Sophia's light and who is there, and nothing else. It holds for the whole app, Home and the Studio too, and is kept on the device (`map/room-view.ts`); "Room view" has the walls up again. Nobody leaves the call by it. It is also the way out for a machine the room is too much for.
 

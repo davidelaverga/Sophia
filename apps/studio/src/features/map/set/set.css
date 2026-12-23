@@ -105,9 +105,6 @@
   /* On the board, and not across its frame. */
   translate: var(--bar-x, 0) 18px;
 }
-.room-stage[data-set='wide'] .set-back {
-  top: 84px;
-}
 .set-back {
   min-height: 32px;
   padding: 0 14px;
@@ -123,4 +120,18 @@
   left: 50%;
   z-index: 3;
   translate: -50% 0;
+}
+/* On a wide stage the way back is at its upper corner, and before nothing in the room. */
+.room-stage[data-set='wide'] .set-back {
+  top: 14px;
+  left: var(--gutter);
+  translate: none;
+}
+/* The lens bar is on the board as one sees it from one's seat: gone from there, it waits at the seat, or for the keyboard. */
+.room-stage[data-set='wide'] .stage-top {
+  transition: opacity var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+.room-stage[data-set='wide'][data-moved] .stage-top:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
 }
