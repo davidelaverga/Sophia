@@ -5,6 +5,7 @@
 // unit is a pixel at zoom 1.
 import type { Pose } from './camera.ts'
 import type { Island, Piece } from './map-model.ts'
+import type { Line } from './order-rows.ts'
 
 export interface Point {
   x: number
@@ -63,6 +64,8 @@ export interface Spot {
   named?: number
   /** That name is before it instead, under its near edge. */
   under?: true
+  /** It is a row of a list, with all of this on its line (order-rows.ts). */
+  line?: Line
   /** It is larger than the rest, and so is its name. */
   called?: true
   /** It is open, and all of it is written on it (page.ts). */
@@ -109,6 +112,8 @@ export interface Look {
   least: number
   /** The same from near: a piece that is open is looked at as the rest are. */
   holds?: true
+  /** It is longer than the window and goes under it, as near as it is. */
+  rolls?: true
   /** Coming near one by hand goes into it. */
   nears?: true
 }

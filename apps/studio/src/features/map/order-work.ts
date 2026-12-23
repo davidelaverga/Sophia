@@ -101,7 +101,7 @@ const YOURS = 'group:yours'
 const HEAPED = 'group:complete'
 
 /** The work of every goal, by who it waits for. */
-function groupsOf(all: readonly Island[]) {
+export function groupsOf(all: readonly Island[]) {
   const tasks = all.flatMap((i) => i.tasks)
   const making = all.flatMap((i) => i.results.filter((r) => r.kind === 'making'))
   const of = (...standing: TaskPiece['standing'][]) => tasks.filter((t) => standing.includes(t.standing))
@@ -120,7 +120,7 @@ const downOf = (island: Island) => {
   const n = Math.min(countOf(island), MOST.cards)
   return Math.ceil(n / colsFor(n))
 }
-const has = (island: Island) => countOf(island) > 0
+export const has = (island: Island) => countOf(island) > 0
 
 /** One group after another from a corner on: to the right on a desk, and down on a phone. */
 function oneByOne(groups: readonly Island[], { open, narrow }: Asked): Land[] {

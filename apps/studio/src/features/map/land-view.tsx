@@ -3,6 +3,7 @@
 // under the pointer; in its goal it can be read. Every one is a press, in the order a person reads them: the goal, its work, what came of it.
 import type { CSSProperties } from 'react'
 import { SHEET, type Land, type Spot } from './map-layout.ts'
+import { WORDS, type Line } from './order-rows.ts'
 import { doneOf, islandNote, type Piece, type Standing } from './map-model.ts'
 import { footOf, isPlace, tallOf, topOf, type Now } from './scene/solids.ts'
 import { lying, placed, sized } from './words.ts'
@@ -90,6 +91,22 @@ function SideWords({ spot: { piece, says }, of }: { spot: Spot; of: string | nul
   )
 }
 
+/** A row of a list: its name, and after it, each under the others' own, where it is from, who has it and how it stands. */
+const LineWords = ({ piece, line }: { piece: Piece; line: Line }) => (
+  <>
+    <span className="line-name">
+      <span className="piece-title">{piece.title}</span>
+      {line.asks && <span className="line-asks">{line.asks}</span>}
+    </span>
+    <span className="line-from">{line.from}</span>
+    <span className="line-who">{line.who}</span>
+    <span className="line-state">
+      <span className="piece-mark" data-standing={piece.standing} />
+      {line.state}
+    </span>
+  </>
+)
+
 /** How far up the screen something this deep and this tall reaches, in the map's units. */
 const reachOf = (deep: number, tall: number) => deep * 0.7 + tall * 0.72
 
@@ -102,6 +119,12 @@ function placeOf(spot: Spot, now: Now, order: number) {
       style: { ...size, ['--z' as string]: lies(spot) ? 1 : spot.w / SHEET.w },
       'data-face': lies(spot) ? 'row' : 'sheet',
       'data-called': (lies(spot) && spot.h > 80) || undefined,
+    }
+  if (spot.line)
+    return {
+      ...placed({ x: WORDS, y: spot.y }),
+      style: { ['--n' as string]: Math.min(order, 12), ['--name' as string]: spot.named, height: spot.line.tall },
+      'data-face': 'line',
     }
   const tall = tallOf(spot, now)
   const own = { ['--n' as string]: order, ['--w' as string]: spot.w, ['--name' as string]: spot.named }
@@ -127,6 +150,16 @@ const asksOn = ({ piece, w, called }: Spot): true | undefined =>
 const isNamedBy = ({ piece, named, page }: Spot, { chosen }: Now): boolean =>
   named !== undefined && !page && (piece.kind === 'task' || chosen !== piece.key)
 
+/** A row as a screen reader hears it: all that is on its line. */
+const heardLine = (piece: Piece, { from, who, state, asks }: Line): string =>
+  [`${KIND_WORDS[piece.kind]}: ${piece.title}`, asks, state, who, from].filter(Boolean).join('. ')
+
+/** What of it is written, and how. */
+function Written({ spot, of, now }: { spot: Spot; of: string | null; now: Now }) {
+  if (!isNamedBy(spot, now)) return <PieceFace spot={spot} />
+  return spot.line ? <LineWords piece={spot.piece} line={spot.line} /> : <SideWords {...{ spot, of }} />
+}
+
 function PieceMark({ spot, order, near, of, now, onOpen, onPoint }: PieceProps) {
   const { piece } = spot
   const chosen = now.chosen === piece.key
@@ -144,16 +177,16 @@ function PieceMark({ spot, order, near, of, now, onOpen, onPoint }: PieceProps) 
       data-key={piece.key}
       data-chosen={chosen || undefined}
       {...nowOf(spot, now)}
-      aria-label={pieceName(piece)}
+      aria-label={spot.line ? heardLine(piece, spot.line) : pieceName(piece)}
       aria-pressed={chosen}
       // From afar only the goals are stops for the keyboard; inside one, its pieces, but for those that made room.
-      tabIndex={near && !low && !spot.page ? 0 : -1}
+      tabIndex={near && !low && !spot.page && !spot.piled ? 0 : -1}
       aria-hidden={low || spot.page}
       onClick={() => onOpen(piece)}
       onPointerEnter={() => onPoint(spot)}
       onPointerLeave={() => onPoint(null)}
     >
-      {isNamedBy(spot, now) ? <SideWords {...{ spot, of }} /> : <PieceFace spot={spot} />}
+      <Written {...{ spot, of, now }} />
     </button>
   )
 }
@@ -217,7 +250,7 @@ function Name({ land, on, said, onEnter, onOver }: NameProps) {
     return (
       <h2 className="land-name" {...place} aria-hidden={form === 'far'}>
         {words}
-        {beyond > 0 && <span className="land-beyond">{`${String(beyond)} more in the list`}</span>}
+        {beyond > 0 && <span className="land-beyond">{`${String(beyond)} more in the full view`}</span>}
       </h2>
     )
   return (

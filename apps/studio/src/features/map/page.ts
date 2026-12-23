@@ -23,8 +23,9 @@ const GUESS = 250
 const AIR = 34
 
 /** The most a page takes of a window, less what else is over it. */
-export const pageRoom = (free: { w: number; h: number }) => ({
+export const pageRoom = (free: { w: number; h: number; wide?: number | undefined }) => ({
   w: free.w - EDGE,
+  wide: free.wide,
   most: Math.max(200, free.h - EDGE),
 })
 
@@ -35,7 +36,7 @@ export const isPaged = (piece: Piece): piece is Paged => piece.kind !== 'making'
 /** The page of a piece, as tall as what is written on it. */
 export const pageOf = ({ key, kind }: Paged, room: ReturnType<typeof pageRoom>, tall: number | null): Page => ({
   key,
-  w: Math.min(WIDE[kind], room.w),
+  w: Math.min(room.wide ?? WIDE[kind], room.w),
   h: Math.min(room.most, tall ?? GUESS),
 })
 
@@ -61,8 +62,10 @@ const endOf = ({ x, w, named = 0, under }: Spot) => (under ? x - w / 2 + Math.ma
 function opened(land: Land, spot: Spot, page: Page, narrow: boolean): { land: Land; by: Point } {
   const [left, right] = [spot.x - spot.w / 2, endOf(spot)]
   const by = { x: Math.max(0, left + page.w + AIR - right), y: (narrow ? 1 : -1) * Math.max(0, page.h - spot.h) }
+  // Small in a list, it is as thick and as round as any once it is open.
+  const { size: _small, ...of } = spot
   const itself: Spot = {
-    ...spot,
+    ...of,
     page: true,
     w: page.w,
     h: page.h,

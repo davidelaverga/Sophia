@@ -8,6 +8,7 @@ import type { Island, Piece } from './map-model.ts'
 import { goalsOf } from './order-goals.ts'
 import { knowledgeOf } from './order-knowledge.ts'
 import { mapOf } from './order-map.ts'
+import { rowsOf } from './order-rows.ts'
 import { workOf } from './order-work.ts'
 import {
   across,
@@ -127,8 +128,10 @@ function updatesOf(all: readonly Island[], asked: Asked): Chart {
 
 /** Where everything stands in this order, with the piece that is open as its own page. */
 export function arranged(order: Order, islands: readonly Island[], asked: Asked): Chart {
-  const chart = inOrder(order, islands, asked)
-  return asked.page ? withPage(chart, asked.page, asked.narrow) : chart
+  const { rows, page, narrow } = asked
+  const chart = rows ? rowsOf(order, islands, rows, asked) : inOrder(order, islands, asked)
+  // In a list, as on a phone, what is under it goes down for it.
+  return page ? withPage(chart, page, narrow || rows !== undefined) : chart
 }
 
 function inOrder(order: Order, islands: readonly Island[], asked: Asked): Chart {

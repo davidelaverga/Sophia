@@ -116,6 +116,7 @@ const piece = (id: string, over: Partial<TaskPiece> = {}): TaskPiece => ({
   decisionId: null,
   waits: null,
   said: null,
+  state: '',
   ...over,
 })
 const sheet = (id: string, title = `Report ${id}`): ReportPiece => ({

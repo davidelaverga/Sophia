@@ -2,7 +2,7 @@
 // the person went.
 import { useEffect, useRef, type RefObject } from 'react'
 import { nextThatWay, type Way } from './camera.ts'
-import type { Chart, Point } from './map-layout.ts'
+import type { Chart, Land, Point, Spot } from './map-layout.ts'
 import type { At } from './use-chart.ts'
 import { placeKey, type Where } from './use-where.ts'
 
@@ -43,13 +43,26 @@ interface Stop extends Point {
   to: string
 }
 
+const pieceStop = ({ x, y, piece: { key } }: Spot): Stop => ({ x, y, id: key, to: element('data-key', key) })
+/** By where its name is in a list, over its rows; else by its middle. */
+const nameStop = ({ x, y, island: { id }, reads, enters, name }: Land): Stop => ({
+  x: reads && enters ? 0 : x,
+  y: reads && enters ? name.y : y,
+  id,
+  to: element('data-island', id),
+})
+
 /** What an arrow can reach: inside a goal its pieces, from afar the goals. */
 const stopsOf = (chart: Chart, at: At): Stop[] =>
   at.land || chart.lands.some((l) => l.reads)
-    ? (at.land && !at.land.reads ? [at.land] : chart.lands.filter((l) => l.reads || l === at.land))
-        .flatMap((l) => l.spots)
-        .map((s) => ({ x: s.x, y: s.y, id: s.piece.key, to: element('data-key', s.piece.key) }))
-    : chart.lands.map((l) => ({ x: l.x, y: l.y, id: l.island.id, to: element('data-island', l.island.id) }))
+    ? (at.land && !at.land.reads
+        ? [at.land]
+        : chart.lands.filter((l) => l.reads || l === at.land || chart.look?.rolls)
+      ).flatMap((l) => [
+        ...(chart.look?.rolls && l.enters ? [nameStop(l)] : []),
+        ...(l.reads || l === at.land ? l.spots.map(pieceStop) : []),
+      ])
+    : chart.lands.map(nameStop)
 
 function nextStop(on: HTMLElement, chart: Chart, at: At, way: Way): Stop | null {
   const stops = stopsOf(chart, at)
@@ -74,7 +87,9 @@ function mapKeys(stage: RefObject<HTMLElement | null>, chart: Chart, at: At, out
     const next = nextStop(on, chart, at, way)
     if (!next) return
     e.preventDefault()
-    stage.current?.querySelector<HTMLElement>(next.to)?.focus({ preventScroll: true })
+    // A list goes under the window to where the focus is.
+    const scrolls = stage.current?.dataset.rows !== undefined
+    stage.current?.querySelector<HTMLElement>(next.to)?.focus({ preventScroll: !scrolls })
   }
 }
 

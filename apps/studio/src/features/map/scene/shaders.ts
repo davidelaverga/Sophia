@@ -42,6 +42,15 @@ float rounded(vec2 p, vec2 size, float r) {
 }
 `
 
+/** What goes under the head or the foot of the page goes out before it gets there: a list is longer than the window. */
+const SIGHT = `
+uniform vec2 u_sight;
+float sight() {
+  float y = u_size.y - gl_FragCoord.y / u_px;
+  return smoothstep(u_sight.x - 14.0, u_sight.x + 10.0, y) * (1.0 - smoothstep(u_sight.y - 10.0, u_sight.y + 14.0, y));
+}
+`
+
 /** The window of the room as it falls on what is in it: three tall panes and the wall between, their edges a little soft. */
 const PANES = `
 uniform float u_panes;
@@ -169,7 +178,7 @@ void main() {
   gl_Position = place(vec3(v_at.xy, u_back > 0.5 ? -high : high));
 }`
 
-export const SOLID_FRAGMENT = `${HEAD}${SEEN}${LIGHT}
+export const SOLID_FRAGMENT = `${HEAD}${SEEN}${SIGHT}${LIGHT}
 uniform float u_back;
 centroid in vec3 v_at;
 centroid in float v_up;
@@ -289,7 +298,7 @@ void main() {
   vec3 clay = lin(vec3(0.955, 0.945, 0.98)) * 0.93 * light;
   col = mix(col, clay, v_state.w * 0.66);
   float there = u_back > 0.5 ? GIVES_BACK.x * pow(max(0.0, 1.0 - v_at.z / GIVES_BACK.y), 2.0) : 1.0;
-  colour = vec4(clamp(shown(col), 0.0, 1.0) * there, there);
+  colour = vec4(clamp(shown(col), 0.0, 1.0) * there, there) * sight();
 }`
 
 /** The shadow of what stands on the floor, the light it gives off there, or the outline of what will stand there. */
@@ -311,7 +320,7 @@ void main() {
   gl_Position = place(vec3(v_at, i_rise.x));
 }`
 
-export const FLOOR_FRAGMENT = `${HEAD}${SEEN}${SUN}
+export const FLOOR_FRAGMENT = `${HEAD}${SEEN}${SIGHT}${SUN}
 uniform vec3 u_shade;
 uniform vec3 u_line;
 uniform vec3 u_warm;
@@ -356,12 +365,12 @@ void main() {
   if (v_more.y > 1.5) {
     float d = max(rounded(p, v_box.zw, v_more.x), 0.0) / v_rise.y;
     float a = v_rise.w * exp(-d * d * 2.2) * (1.0 - smoothstep(1.0, 1.7, d)) * (v_more.y > 2.5 ? breath(v_box.xy) : 1.0);
-    colour = vec4((v_more.y > 2.5 ? u_warm : u_line) * a, a * 0.6);
+    colour = vec4((v_more.y > 2.5 ? u_warm : u_line) * a, a * 0.6) * sight();
     return;
   }
   bool drawn = v_more.y > 0.5;
   float a = drawn ? outline(p) : shadow(p);
-  colour = vec4((drawn ? u_line : u_shade) * a, a);
+  colour = vec4((drawn ? u_line : u_shade) * a, a) * sight();
 }`
 
 /** The room itself: its floor, the window's light on that, and the air at the far end of it, where floor and wall are one. */

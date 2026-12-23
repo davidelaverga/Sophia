@@ -38,8 +38,8 @@ const centre = (f: readonly Finger[]): Point => ({
   y: f.reduce((n, p) => n + p.y, 0) / f.length,
 })
 
-/** What on the stage takes its own presses and its own scroll. */
-const OWN = '[data-own]'
+/** What on the stage takes its own presses and its own scroll; and as a list all of it does (use-roll.ts). */
+const OWN = '[data-own], .map[data-rows] *'
 /** How high the wave of a press goes. */
 const PRESS = 19
 /** The first step of a glide is drawn with the turn of the wheel that began it. */

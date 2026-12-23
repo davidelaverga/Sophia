@@ -3,7 +3,7 @@
 // wheel or a drag moves by hand; the field finds things where they stand, or asks Sophia, and her reading happens on the
 // model, by her own light. A prototype behind the map flag (app/map.ts): the Studio's other views are as they were.
 import type { Order } from '../../app/map.ts'
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { EmptyState, ReadNote } from '@sophia/ui'
 import type { Snapshot } from '@sophia/contracts'
 import { useFigures } from '../figure/kept.ts'
@@ -26,13 +26,13 @@ import { newOf, type Change } from './map-changes.ts'
 import { MapField } from './map-field.tsx'
 import { useFollowFocus, useMapKeys } from './map-keys.ts'
 import type { Chart, Land, Spot } from './map-layout.ts'
-import { MapList } from './map-list.tsx'
 import { piecesOf, type Piece, type Island } from './map-model.ts'
 import { MapSide } from './map-side.tsx'
 import { People } from './people.tsx'
 import { asFigure, seatsOf } from './people-view.ts'
 import { MapTop, NAMES, type TasksRead } from './map-top.tsx'
 import { lightTelling, overOf, underPages } from './scene/asked.ts'
+import { rowsIn, type Rows } from './order-rows.ts'
 import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
 import { isPlace, topOf, type Now } from './scene/solids.ts'
 import { useAsk } from './use-ask.ts'
@@ -42,6 +42,7 @@ import { atOf, useChart, useOrder, type At } from './use-chart.ts'
 import { freeOf, useFlights, useSize, useView, type Size } from './use-flights.ts'
 import { FACING } from './page.ts'
 import { usePages, type Pages } from './use-page.ts'
+import { hiddenOf } from './use-roll.ts'
 import { useSeek } from './use-seek.ts'
 import { placed } from './words.ts'
 import { ALL, useWhere, type Where } from './use-where.ts'
@@ -188,10 +189,17 @@ interface Looking extends Charted, ReturnType<typeof useWhere> {
   beyond: Way | null
   /** Someone sits at the table as their figure. */
   figures: boolean
+  /** It is a list, and what goes under the window with it. */
+  list: Rows | undefined
+  roll: RefObject<HTMLDivElement | null>
 }
+
+/** A list has nothing around its rows, nor her light on them: what is beside them says it. */
+const inList = (read: Read): Read => ({ ...read, sheet: null, pages: [], own: NONE, light: null, says: null })
 
 /** From where: a page that is open from over it, what is set out to be read from before it, and all of it from its own. */
 function poseOf({ land, spot }: At, { look, inside }: Chart) {
+  if (look?.rolls) return look.pose
   if (spot?.page) return FACING
   if (!land || look?.holds) return look?.pose
   return spot && hasAround(spot) ? undefined : inside
@@ -199,14 +207,40 @@ function poseOf({ land, spot }: At, { look, inside }: Chart) {
 
 /** How the map is looked at: what is at work or open on it, with what is around that, and the flights there. */
 function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) {
-  const { order, stage, size, chart, spots, records, where, go, at, rows, beyond, figures, shown: found } = on
+  const {
+    order,
+    stage,
+    size,
+    chart,
+    spots,
+    records,
+    where,
+    go,
+    at,
+    rows,
+    beyond,
+    figures,
+    list,
+    roll,
+    shown: found,
+  } = on
   const model = useSight()
   const { flat, seen } = model
   const page = at.spot?.page === true
-  const view = useView(size, { panel: at.spot !== null && !page, page, rows, flat, figures, pose: poseOf(at, chart) })
+  const view = useView(size, {
+    panel: at.spot !== null && !page,
+    page,
+    rows,
+    flat,
+    figures,
+    list,
+    pose: poseOf(at, chart),
+  })
   const before = useCallback(() => lookBefore(stage.current), [stage])
   const chosen = at.spot?.piece ?? null
-  const read = useWork({ snapshot, chart, chosen, records, projectId, identity, follows: order === 'map' })
+  const follows = order === 'map' && !list
+  const own = useWork({ snapshot, chart, chosen, records, projectId, identity, follows })
+  const read = list ? inList(own) : own
   const flight = {
     order,
     stage,
@@ -224,8 +258,9 @@ function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) 
     seen,
     before,
     beyond,
+    roll,
   }
-  return { model, ...useAround(read, view), ...useFlights(flight) }
+  return { model, view, ...useAround(read, view), ...useFlights(flight) }
 }
 
 const PHONE = '(max-width: 719px)'
@@ -247,7 +282,14 @@ const useChanged = (list: readonly Change[], told: ReadonlyMap<string, string>):
 const NOTHING_NEW: ReadonlyMap<string, string> = new Map()
 
 /** The pieces as this section sets them out, and what changed of them since they were last seen. */
-function useOrdered(props: StageProps, { where, busy, pages }: { where: Where; busy: boolean; pages: Pages }) {
+interface Ordering {
+  where: Where
+  busy: boolean
+  pages: Pages
+  list: Rows | undefined
+}
+
+function useOrdered(props: StageProps, { where, busy, pages, list }: Ordering) {
   const { order, snapshot, board, projectId, identity } = props
   const { islands, records } = useChart(snapshot, board)
   const tasks = tasksRead(props)
@@ -271,56 +313,98 @@ function useOrdered(props: StageProps, { where, busy, pages }: { where: Where; b
     shows: order === 'updates',
   })
   const changed = useChanged(changes.list, told.changed)
-  const other = useOrder(order, islands, where, { narrow, changed, more: told.more, year, pages })
-  const { chart, spots } = order === 'map' ? map : other
+  const asked = { narrow, changed, more: told.more, year, pages, rows: list }
+  const other = useOrder(order, islands, where, asked)
+  const isMap = order === 'map' && !list
+  const { chart, spots } = isMap ? map : other
   // Only the map stands as it did while it is told.
-  const drawn = order === 'map' ? changes.drawn : chart
+  const drawn = isMap ? changes.drawn : chart
   const news = { count: changed.size, more: told.more }
-  return { islands, records, chart, spots, tasks, changes: { ...changes, drawn }, news }
+  return { islands, records, chart, spots, asked, tasks, changes: { ...changes, drawn }, news }
+}
+
+/** A list keeps only what the words find, where they find something; the model shows it where it stands. */
+function useKept(ordered: ReturnType<typeof useOrdered>, order: Order, where: Where, found: readonly Found[] | null) {
+  const { islands, asked, chart, spots, changes, ...rest } = ordered
+  const listed = asked.rows !== undefined
+  const keeps = useMemo(() => (listed && found ? new Set(found.map((f) => f.key)) : null), [listed, found])
+  const kept = useOrder(order, islands, where, asked, keeps)
+  return keeps
+    ? { ...rest, islands, ...kept, changes: { ...changes, drawn: kept.chart } }
+    : { ...rest, islands, chart, spots, changes }
+}
+
+/** Going to a place by a press: what was gone to takes the column, so the words that led to it are done. */
+function usePress(pressed: RefObject<boolean>, go: (to: Where) => void, forget: () => void) {
+  const latest = useRef(forget)
+  useEffect(() => {
+    latest.current = forget
+  })
+  return useCallback(
+    (to: Where) => {
+      pressed.current = true
+      latest.current()
+      go(to)
+    },
+    [go, pressed],
+  )
 }
 
 /** Out of a piece to its goal, where that is a place of its own; else to all of it. */
-const outOf = ({ land, spot }: At): Where => (spot && land && !land.reads ? { at: 'island', id: land.island.id } : ALL)
+const outOf = ({ land, spot }: At): Where =>
+  spot && land && (land.enters || !land.reads) ? { at: 'island', id: land.island.id } : ALL
 
 /** Going on going farther steps out of what is open, and out of the project where nothing is. */
 const beyondOf = (at: At, press: (to: Where) => void, onProjects: () => void): Way =>
   at.land ? { to: null, go: () => press(outOf(at)) } : { to: 'work', go: onProjects }
 
-/** The stage's size, who is at its foot, and what they leave of it to a page. */
+/** The stage's size, whether it is a list, who is at its foot, and what all that leaves of it to a page. */
 function useFoot(stage: RefObject<HTMLElement | null>, props: StageProps) {
   const size = useSize(stage)
   const table = useTable(props)
-  return { size, table, pages: usePages(freeOf(size, table.figures)) }
+  const listing = useList(size)
+  return { size, table, ...listing, pages: usePages(freeOf(size, table.figures, listing.list !== undefined)) }
+}
+
+/** As a list, how much of the stage it has, and what goes under the window; kept from one section to the next. */
+function useList(size: Size | null) {
+  const roll = useRef<HTMLDivElement>(null)
+  const [listed, setListed] = useState(false)
+  const width = size?.w
+  const list = useMemo(() => (listed && width !== undefined ? rowsIn(width) : undefined), [listed, width])
+  return { roll, list, turn: () => setListed(!listed) }
+}
+
+/** The pieces as they are set out, and what the field's words find and leave of them. */
+function useSought(props: StageProps, ordering: Ordering) {
+  const { order, canAct } = props
+  const ordered = useOrdered(props, ordering)
+  const { shown, ...seeking } = useSeek(ordered.islands, ordered.chart, ordered.spots, canAct)
+  const { tasks, changes, news, ...charted } = useKept(ordered, order, ordering.where, shown)
+  // In a list what isn't found isn't there: nothing has to step back for it.
+  return { charted, tasks, changes, news, shown, stands: ordering.list ? null : shown, ...seeking }
 }
 
 /** Where the person is on the map, what is with it, and how they move. */
 function useStage(props: StageProps) {
-  const { order, snapshot, canAct } = props
+  const { order, snapshot } = props
   const stage = useRef<HTMLElement>(null)
-  const [listed, setListed] = useState(false)
   // Words in the field, or her at work, and nothing is told meanwhile.
   const [busy, setBusy] = useState(false)
   const { where, go } = useWhere(order)
-  const { size, table, pages } = useFoot(stage, props)
-  const { tasks, changes, news, ...charted } = useOrdered(props, { where, busy: busy || listed, pages })
-  const { islands, chart, spots } = charted
+  const { size, table, pages, list, roll, turn } = useFoot(stage, props)
+  const sought = useSought(props, { where, busy: busy || list !== undefined, pages, list })
+  const { charted, tasks, changes, news, seek, setWords, pointed, goal, setPointed, shown, stands } = sought
+  const { islands, chart } = charted
   const at = useMemo(() => atOf(where, chart), [where, chart])
-  const { seek, setWords, pointed, goal, setPointed, shown } = useSeek(islands, chart, spots, canAct)
   const rows = seek.words.trim() === '' ? null : seek.choices.length
-  const pressed = useFollowFocus(stage, where)
-  const press = useCallback(
-    (to: Where) => {
-      pressed.current = true
-      // What was gone to takes the column, so the words that led to it are done.
-      setPointed(null)
-      setWords('')
-      go(to)
-    },
-    [go, pressed, setPointed, setWords],
-  )
+  const press = usePress(useFollowFocus(stage, where), go, () => {
+    setPointed(null)
+    setWords('')
+  })
   const beyond = beyondOf(at, press, props.onProjects)
   const { strayed, whole, ...looked } = useLooking(
-    { ...charted, order, stage, size, where, go, at, rows, shown, beyond, figures: table.figures },
+    { ...charted, order, stage, size, where, go, at, rows, shown, beyond, figures: table.figures, list, roll },
     props,
   )
   const { work } = looked
@@ -338,14 +422,15 @@ function useStage(props: StageProps) {
   const [over, setOver] = useState<Land | null>(null)
   const homes = useMemo(() => new Map(islands.flatMap((i) => piecesOf(i).map((p) => [p.key, i]))), [islands])
   const kin = useKin(pointed, homes)
-  const now = useNow({ ...named(at, pointed, changes.now?.change.land ?? over), chart, kin, found: shown, work })
-  const seen = { ...charted, ...looked, order, snapshot, homes, stage, where, at, now, pages, table }
+  const now = useNow({ ...named(at, pointed, changes.now?.change.land ?? over), chart, kin, found: stands, work })
+  const seen = { ...charted, ...looked, order, size, snapshot, homes, stage, where, at, now, pages, table }
   const field = { seek, seeking: rows !== null, pointed, goal, setPointed, setOver }
   return {
     ...seen,
     ...field,
-    listed,
-    setListed,
+    list,
+    roll,
+    turn,
     tasks,
     changes,
     news,
@@ -373,13 +458,14 @@ function useOpening(): boolean {
 }
 
 /** What its sheet (map.css) is told of how it stands. */
-const stateOf = ({ at, where, model, seeking, now, work }: OnStage) => ({
+const stateOf = ({ at, where, model, seeking, now, work, list }: OnStage) => ({
   'data-at': at.spot ? 'piece' : where.at,
   'data-flat': model.flat || undefined,
   'data-seeking': seeking || undefined,
   'data-finding': now.found ? '' : undefined,
   'data-working': work.light ? '' : undefined,
   'data-page': at.spot?.page,
+  'data-rows': list && '',
   'data-around': at.spot && work.pages.length > 0 ? '' : undefined,
 })
 
@@ -409,7 +495,7 @@ const isFloor = (at: EventTarget) =>
 
 function Stage(props: StageProps) {
   const on = useStage(props)
-  const { stage, chart, spots, at, work, press, openPiece, listed, setListed } = on
+  const { stage, chart, spots, at, work, press, openPiece, list } = on
   const keys = useMapKeys(stage, chart, at, on.leave)
   const opening = useOpening()
   const { flat } = on.model
@@ -423,6 +509,9 @@ function Stage(props: StageProps) {
     taken()
     openPiece(arrived.piece)
   }, [arrived, taken, openPiece])
+  const isPageOpen = at.spot?.page === true
+  // In a list its page goes with the rows.
+  const side = <Side on={on} {...props} />
   return (
     <section
       ref={stage}
@@ -438,7 +527,10 @@ function Stage(props: StageProps) {
       }}
     >
       <Model on={on} />
-      <Lands on={on} listed={listed} />
+      <Roll on={on}>
+        <Lands on={on} />
+        {list && isPageOpen && side}
+      </Roll>
       <OnTheMap on={on} />
       <span className="sr-only" role="status">
         {heard(work) || told(on.changes)}
@@ -453,12 +545,9 @@ function Stage(props: StageProps) {
         news={on.news}
         onList={() => props.onList?.()}
       />
-      {listed && <Listed on={on} />}
-      {(chart.lands.length > 0 || props.onList) && (
-        <AsWhat listed={listed} turn={props.onList ? () => props.onList?.() : () => setListed(!listed)} />
-      )}
+      {(chart.lands.length > 0 || list) && <AsWhat listed={list !== undefined} turn={on.turn} onList={props.onList} />}
       <Field on={on} asking={asking} onAsk={props.canAct ? ask : undefined} />
-      <Side on={on} {...props} />
+      {!(list && isPageOpen) && side}
       <AtTable on={on} {...props} />
     </section>
   )
@@ -506,7 +595,24 @@ const EMPTY: Readonly<Record<Order, string>> = {
   knowledge: 'No reports here yet. Ask Sophia to research something, by voice or in the chat.',
 }
 
-function Lands({ on, listed }: { on: OnStage; listed: boolean }) {
+/** What goes under the window: of a list, all of it, by the page's own scroll; the model has nothing to scroll. */
+function Roll({ on, children }: { on: OnStage; children: ReactNode }) {
+  const { list, roll, chart, size, view } = on
+  const { from, to } = view.sight ?? { from: 0, to: 0 }
+  const way = {
+    ['--from' as string]: `${String(from)}px`,
+    ['--to' as string]: `${String((size?.h ?? 0) - to)}px`,
+    ['--wide-list' as string]: `${String(list?.wide ?? 0)}px`,
+  }
+  return (
+    <div ref={roll} className="map-roll" data-rolls={list && ''} style={list && way}>
+      <div className="map-roll-on">{children}</div>
+      {list && <div style={{ height: hiddenOf(view, chart.box) }} aria-hidden />}
+    </div>
+  )
+}
+
+function Lands({ on }: { on: OnStage }) {
   const { chart, at, now, homes, press, openPiece, setPointed, setOver, changes } = on
   // What is read from afar is left as it is around the piece that is open.
   const here = at.land && !at.land.reads ? at.land.island.id : null
@@ -514,7 +620,7 @@ function Lands({ on, listed }: { on: OnStage; listed: boolean }) {
   if (chart.lands.length === 0 && on.order === 'work' && on.tasks.state !== 'here') return null
   if (chart.lands.length === 0) return <EmptyState className="map-note map-none">{EMPTY[on.order]}</EmptyState>
   return (
-    <ul className="lands" inert={listed}>
+    <ul className="lands">
       {changes.drawn.lands.map((land, i) => (
         <LandView
           key={land.island.id}
@@ -535,14 +641,18 @@ function Lands({ on, listed }: { on: OnStage; listed: boolean }) {
   )
 }
 
-const AsWhat = ({ listed, turn }: { listed: boolean; turn: () => void }) => (
-  <button type="button" className="map-as pill" onClick={turn}>
-    {listed ? 'As a map' : 'As a list'}
-  </button>
-)
-
-const Listed = ({ on }: { on: OnStage }) => (
-  <MapList islands={on.islands} chosen={on.at.spot?.piece.key ?? null} found={on.now.found} onOpen={on.openPiece} />
+/** The same pieces as a list or as they stand; and from a list, the section's own page, with all that can be done there. */
+const AsWhat = ({ listed, turn, onList }: { listed: boolean; turn: () => void; onList: (() => void) | undefined }) => (
+  <div className="map-as">
+    <button type="button" className="pill" onClick={turn}>
+      {listed ? 'As a map' : 'As a list'}
+    </button>
+    {listed && onList && (
+      <button type="button" className="map-as-all" onClick={onList}>
+        Full view
+      </button>
+    )}
+  </div>
 )
 
 interface FieldProps {

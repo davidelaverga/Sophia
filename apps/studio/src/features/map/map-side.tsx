@@ -175,7 +175,7 @@ function InTasks({
         go({ view: 'work', taskId: id })
       }}
     >
-      {`${request ? 'Review it' : 'Open'} in ${inTasks ? 'the list' : 'Tasks'}`}
+      {`${request ? 'Review it' : 'Open'} in ${inTasks ? 'the full view' : 'Tasks'}`}
     </button>
   )
 }

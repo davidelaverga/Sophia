@@ -45,7 +45,7 @@ const monthOf = (iso: string, year: number) => {
 }
 
 /** The reports by the month they are from, the last one first; what is older than there are rows for is together. */
-function monthsOf(all: readonly Island[], year: number) {
+export function monthsOf(all: readonly Island[], year: number) {
   const results = all.flatMap((i) => i.results)
   const making = results.filter((r) => r.kind === 'making')
   const reports = results

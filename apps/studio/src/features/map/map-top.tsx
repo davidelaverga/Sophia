@@ -109,7 +109,7 @@ function News({ more, onList }: { more: number; onList: () => void }) {
   if (more === 0) return <p className="map-tasks">Nothing new since you last looked.</p>
   return (
     <button type="button" className="map-since" onClick={onList}>
-      {`${String(more)} more in the list`}
+      {`${String(more)} more in the full view`}
     </button>
   )
 }

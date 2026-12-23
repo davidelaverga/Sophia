@@ -20,6 +20,8 @@ interface Placed {
 
 export interface TaskPiece extends Placed {
   kind: 'task'
+  /** Where it stands, in the board's own words. */
+  state: string
   /** Who does it, as the board names them. */
   doer: string | null
   /** What waits on the viewer here: a decision's question, or what a tool asks to run. */
@@ -128,6 +130,7 @@ function taskPieces(goal: GoalView | undefined, viewer: string | null, now: numb
       id: item.id,
       title: item.purpose,
       standing: asks ? 'yours' : STANDING[state],
+      state: SAYS[state],
       note: asks ? 'Waits on you' : [SAYS[state], doer].filter(Boolean).join(' · '),
       doer,
       asks,

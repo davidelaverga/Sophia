@@ -19,6 +19,7 @@ const task = (id: string, standing: Standing): TaskPiece => ({
   decisionId: null,
   waits: null,
   said: null,
+  state: '',
 })
 const report = (id: string, versionNumber = 1, taskId: string | null = null): ReportPiece => ({
   kind: 'report',

@@ -49,6 +49,9 @@ export const SOLID_FOURS = 7
 export const FLOOR_FOURS = 3
 export const ARC_FOURS = 2
 
+/** Farther than any window goes. */
+const EVERYWHERE = 1e6
+
 type Gl = WebGL2RenderingContext
 
 function shared({ gl, f, px, on }: Drawing, p: Program) {
@@ -71,6 +74,7 @@ function shared({ gl, f, px, on }: Drawing, p: Program) {
   gl.uniform1f(p.at('u_reach'), her.reach)
   gl.uniform3f(p.at('u_sun'), ...on.hour.sun)
   gl.uniform1f(p.at('u_panes'), f.panes)
+  gl.uniform2f(p.at('u_sight'), view.sight?.from ?? -EVERYWHERE, view.sight?.to ?? EVERYWHERE)
 }
 
 function parts(gl: Gl) {

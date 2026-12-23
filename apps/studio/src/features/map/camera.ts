@@ -21,6 +21,8 @@ export interface View {
   pose?: Pose
   /** How tall the lens takes the stage to be, where the stage is not the whole of what is drawn. */
   tall?: number
+  /** Between how far down the stage what stands on the floor is seen; all the way where that isn't said. */
+  sight?: { from: number; to: number }
 }
 
 /** Where the eye is, how far round and how far up from the table; and how much of that holds against the zoom's own, 0…1. */
@@ -28,6 +30,8 @@ export interface Pose {
   turn: number
   up: number
   held: number
+  /** How much of the head's lean it takes; all of it where that isn't said. */
+  leans?: number
 }
 
 export const CLOSEST = 1.7
@@ -79,10 +83,12 @@ export function planeOf({ k, lean = { x: 0, y: 0 } }: Pick<Camera, 'k' | 'lean'>
   if (view.flat) return FLAT
   const tilt = tiltOf(k, view)
   const pose = view.pose ?? { ...EYE.far, held: 0 }
+  const leans = pose.leans ?? 1
   const turn =
     mix(mix(EYE.near.turn, EYE.far.turn, tilt), pose.turn, pose.held) -
-    lean.x * mix(LEAN.near.turn, LEAN.far.turn, tilt)
-  const up = mix(mix(EYE.near.up, EYE.far.up, tilt), pose.up, pose.held) + lean.y * mix(LEAN.near.up, LEAN.far.up, tilt)
+    lean.x * leans * mix(LEAN.near.turn, LEAN.far.turn, tilt)
+  const up =
+    mix(mix(EYE.near.up, EYE.far.up, tilt), pose.up, pose.held) + lean.y * leans * mix(LEAN.near.up, LEAN.far.up, tilt)
   const [sin, cos] = [Math.sin(up), Math.cos(up)]
   return {
     a: Math.cos(turn),
@@ -109,7 +115,15 @@ export function viewBetween(a: View, b: View, t: number): View {
     h: b.h,
     tall: mix(tallOf(a), tallOf(b), t),
     clear: { left: side('left'), top: side('top'), right: side('right'), bottom: side('bottom') },
-    pose: { turn: mix(from.turn, to.turn, t), up: mix(from.up, to.up, t), held: mix(from.held, to.held, t) },
+    pose: {
+      turn: mix(from.turn, to.turn, t),
+      up: mix(from.up, to.up, t),
+      held: mix(from.held, to.held, t),
+      ...((from.leans !== undefined || to.leans !== undefined) && {
+        leans: mix(from.leans ?? 1, to.leans ?? 1, t),
+      }),
+    },
+    ...(b.sight && { sight: b.sight }),
   }
 }
 
@@ -120,6 +134,7 @@ export function viewMoved(view: View, by: Point, size: { w: number; h: number })
     ...view,
     ...size,
     tall: tallOf(view),
+    ...(view.sight && { sight: { from: view.sight.from + by.y, to: view.sight.to + by.y } }),
     clear: {
       left: clear.left + by.x,
       top: clear.top + by.y,

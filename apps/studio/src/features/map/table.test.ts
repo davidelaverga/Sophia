@@ -19,6 +19,7 @@ const task = (id: string): TaskPiece => ({
   decisionId: null,
   waits: null,
   said: null,
+  state: '',
 })
 const island = (id: string): Island => ({
   id,

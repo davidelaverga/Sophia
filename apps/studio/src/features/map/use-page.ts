@@ -12,9 +12,9 @@ export interface Pages {
   sized: (key: string, tall: number) => void
 }
 
-export function usePages(free: { w: number; h: number }): Pages {
-  const { w, h } = free
-  const room = useMemo(() => pageRoom({ w, h }), [w, h])
+export function usePages(free: { w: number; h: number; wide?: number | undefined }): Pages {
+  const { w, h, wide } = free
+  const room = useMemo(() => pageRoom({ w, h, wide }), [w, h, wide])
   const [last, setLast] = useState<{ key: string; tall: number } | null>(null)
   const sized = useCallback(
     (key: string, tall: number) => setLast((was) => (was?.key === key && was.tall === tall ? was : { key, tall })),

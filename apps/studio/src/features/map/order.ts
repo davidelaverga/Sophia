@@ -3,6 +3,7 @@
 import { rad, type Pose } from './camera.ts'
 import { chartOf, union, type Box, type Chart, type Land, type Point, type Spot } from './map-layout.ts'
 import type { Island, Piece, TaskPiece } from './map-model.ts'
+import type { Rows } from './order-rows.ts'
 import type { Page } from './page.ts'
 
 /** What an order is asked besides the pieces. */
@@ -17,6 +18,9 @@ export interface Asked {
   changed: ReadonlyMap<string, string>
   /** How much more changed that is no piece: the list has it. */
   more: number
+  /** As a list, with this much of the stage; and what of it the words typed leave. */
+  rows?: Rows | undefined
+  keeps?: ReadonlySet<string> | null | undefined
   /** This year, so a month of another says which. */
   year: number
 }

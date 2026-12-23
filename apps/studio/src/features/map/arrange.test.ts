@@ -13,6 +13,7 @@ import type { Asked } from './order.ts'
 import { onStage, onStageAll, type View } from './camera.ts'
 import type { Box, Chart, Land, Spot } from './map-layout.ts'
 import { piecesOf, type Island, type ReportPiece, type TaskPiece } from './map-model.ts'
+import { rowsIn } from './order-rows.ts'
 import { FACING } from './page.ts'
 import { crossed, sizeAt, wayFrom, type Words } from './scene/way.ts'
 import { leanOf, sendTo, valueAt, still, type Going } from './scene/tween.ts'
@@ -33,6 +34,7 @@ const task = (id: string, standing: TaskPiece['standing'], over: Partial<TaskPie
   decisionId: null,
   waits: null,
   said: null,
+  state: '',
   ...over,
 })
 const report = (id: string, createdAt: string | null, over: Partial<ReportPiece> = {}): ReportPiece => ({
@@ -816,5 +818,110 @@ describe('A piece open as its own page', () => {
       const at = onStageAll(c, view, [boxOn(spot)])
       assert.ok(at.top >= 115 && at.bottom <= 777 && Math.abs(at.left + at.right - 1440) < 2, `${order}: ${key}`)
     })
+  })
+})
+
+/** Every row of a group, from under its name down, and whether each is within the list. */
+const inOrder = ({ name, spots, island: { title } }: Land, wide: number) => {
+  let last = name.y + 18
+  for (const s of spots) {
+    assert.ok(s.x - s.w / 2 >= -0.01 && s.x + s.w / 2 <= wide + 0.01, `${s.piece.key} is in the list`)
+    if (!s.line) continue
+    assert.ok(s.y - s.line.tall / 2 >= last - 0.01, `${s.piece.key} of ${title} is under what is before it`)
+    last = s.y + s.line.tall / 2
+  }
+}
+
+const at = (chart: Chart, key: string) => chart.lands.flatMap((l) => l.spots).find((s) => s.piece.key === key)
+
+describe('any section as a list', () => {
+  const WIDTHS = [360, 390, 768, 1024, 1440, 1920]
+  const changed = new Map([
+    ['task:b1', 'New: waits on you'],
+    ['report:r2', 'New report'],
+  ])
+  const list = (order: Order, w: number, over: Partial<Asked> = {}) =>
+    arranged(order, PROJECT, asked({ rows: rowsIn(w), changed: order === 'updates' ? changed : new Map(), ...over }))
+  const tasks = PROJECT.flatMap((i) => i.tasks.map((p) => p.key))
+  const reports = PROJECT.flatMap((i) => i.results.map((p) => p.key))
+  const HAS: Readonly<Record<Order, readonly string[]>> = {
+    map: [...tasks, ...reports],
+    goals: [...tasks, ...reports.filter((k) => k !== 'report:r5')],
+    work: tasks,
+    knowledge: reports,
+    updates: [...changed.keys()],
+  }
+
+  it('has all the section is about, once: nothing is in a stack, or left for another place', () => {
+    for (const w of WIDTHS)
+      for (const order of ORDERS) {
+        const chart = list(order, w)
+        assert.deepEqual(keysOn(chart), HAS[order].toSorted(), `${order} at ${String(w)}`)
+        assert.ok(chart.lands.every((l) => l.beyond === 0))
+      }
+  })
+
+  it('is one row under another, each in the list and clear of every name', () => {
+    for (const w of WIDTHS)
+      for (const order of ORDERS) {
+        const { lands, box } = list(order, w)
+        const ends = [0, ...lands.map((l) => l.box.bottom)]
+        assert.ok(
+          lands.every((l, n) => l.box.top >= (ends[n] ?? 0) - 0.01),
+          `${order} at ${String(w)}`,
+        )
+        assert.equal(box.bottom, ends.at(-1))
+        for (const land of lands) inOrder(land, rowsIn(w).wide)
+      }
+  })
+
+  it('says of each where it is from, who has it and how it stands, and what it asks', () => {
+    const some = [
+      island('a', [
+        task('a1', 'moving', { doer: 'Noor', state: 'Under way' }),
+        task('a2', 'planned', { state: 'Not started' }),
+        task('a3', 'yours', { asks: 'Which one?', state: 'Waiting' }),
+      ]),
+    ]
+    const chart = arranged('work', some, asked({ rows: rowsIn(1440) }))
+    const line = (key: string) => chart.lands.flatMap((l) => l.spots).find((s) => s.piece.key === key)?.line
+    assert.deepEqual(
+      [line('task:a1')?.from, line('task:a1')?.who, line('task:a1')?.state, line('task:a1')?.asks],
+      ['Goal a', 'Noor', 'Under way', null],
+    )
+    assert.equal(line('task:a2')?.who, 'Unassigned')
+    assert.equal(line('task:a3')?.asks, 'Which one?')
+  })
+
+  it('leaves the field’s own column free where there is room for both', () => {
+    for (const w of [1240, 1440, 1920]) {
+      const { left, wide } = rowsIn(w)
+      assert.ok(left + wide <= w - 428, String(w))
+    }
+  })
+
+  it('opens a goal into its rows, and the goals under it make room', () => {
+    const [closed, open] = [list('goals', 1440), list('goals', 1440, { open: 'a' })]
+    assert.ok(landNamed(closed, 'Goal a').spots.every((s) => s.piled))
+    assert.ok(landNamed(open, 'Goal a').spots.every((s) => s.line))
+    assert.ok(landNamed(open, 'Goal b').box.top >= landNamed(open, 'Goal a').box.bottom)
+    assert.ok(landNamed(open, 'Goal b').box.top > landNamed(closed, 'Goal b').box.top)
+  })
+
+  it('opens a row where it is: what is before it stays, and what is after it goes down', () => {
+    const [closed, open] = [list('work', 1440), list('work', 1440, { page: { key: 'task:a2', w: 560, h: 300 } })]
+    assert.equal(at(open, 'task:b1')?.y, at(closed, 'task:b1')?.y)
+    assert.ok((at(open, 'task:a3')?.y ?? 0) >= (at(closed, 'task:a3')?.y ?? 0) + 200)
+    assert.equal(at(open, 'task:a2')?.page, true)
+    assert.equal(clashes(open).length, 0)
+  })
+
+  it('keeps what the words find, and all of a goal they find', () => {
+    assert.deepEqual(keysOn(list('work', 1440, { keeps: new Set(['task:b1']) })), ['task:b1'])
+    assert.deepEqual(keysOn(list('map', 1440, { keeps: new Set(['d']) })), ['task:d1', 'task:d2'])
+  })
+
+  it('has all of the project in Updates while nothing is new, as the model does', () => {
+    assert.deepEqual(keysOn(list('updates', 1440, { changed: new Map() })), HAS.map.toSorted())
   })
 })

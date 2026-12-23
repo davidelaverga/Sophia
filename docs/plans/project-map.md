@@ -151,11 +151,27 @@ These are the curves' own numbers, with the mean wait of a piece in them; they d
 
 **Who is in the room is at the table.** On the canvas the people in the project's room are on this side of it, each a small light with their initial and name (`people-view.ts`, `scene/crowd.ts`): in the call as the call has them, before joining as the server lists them, and no one while that isn't known. As one speaks their light swells with their voice, measured in this browser, and falls on the floor; a raised hand stands up. Who has made a figure of themselves sits there as it (`table-figures.md`). A press goes to the room. It never says what anyone is looking at: nobody told it, and it would need their choice.
 
-**The list is one press away.** "As a list" turns a section into the page it had, and "As a map" back. A task's own page is reached from any section with "Open in Tasks". Without WebGL each section is its page.
+**A list is the same table, put in rows** (2026-12-22, step 4 of "un solo mundo"). "As a list" leaves the canvas where it is: each piece goes, small, to the head of a row, and its words open to all that is known of it: its name, the goal it is of, who has it, how it stands or when it was. It is seen from right over it, so a column is straight from the first row to the last (measured in Tasks: one left edge for each column in 25 rows). It stays a list from one section to the next, and "As a map" puts it back.
+
+| Section | Its rows |
+|---|---|
+| Map | each goal, and under it its tasks and reports |
+| Goals | each goal is one row, its work laid beside its name; pressed, that work becomes its rows |
+| Tasks | For you, with what is asked; Active, Up next, Complete, Closed |
+| Knowledge | each report by its month, with its goal, its sources and its day |
+| Updates | what is new; with nothing new, all of it |
+
+- It goes under the window by the page's own scroll (`use-roll.ts`), so the wheel, a finger, Tab, the arrows and a screen reader move it as any list, and the camera follows. What reaches the head or the foot goes out there, solid and words alike.
+- A row opens where it is, as every piece does, and the rows after it go down. A question of the person's is answered there.
+- What is typed in the field leaves only the rows it finds.
+- On a phone a row is two lines, and a goal's work is under its name.
+- `order-rows.ts` is where each goes (pure; `arrange.test.ts` and `use-roll.test.ts` hold it to it, each seen to fail).
+
+**The section's own page isn't gone.** Exporting, holding or stopping a goal, the filters by who has it, "Mark as seen" and the source reviews are only there still: "Full view", beside "As a map", goes to it, and so does a task's "Open in the full view". Without WebGL each section is its page, and the map's list is its rows with no solids.
 
 - `src/features/map/arrange.ts` is the orders (`order-map.ts`, `order-goals.ts`, `order-work.ts` and `order-knowledge.ts` are four of them, `order.ts` what they share), `shelf.ts` the projects on the floor; both are pure, and `arrange.test.ts` holds them to it: nothing stands on something else, no piece is lost or twice, what waits on the person is nearest, all of it fits a desk, a phone begins at its top with the first group whole across, and on the map no name is over a piece or another name.
 - `ProjectMap` stays mounted from one section to the next: a section is an order (`app/map.ts`), a camera and which words are said.
-- Updates joins what this device saw change with the project's own digest (`use-digest.ts`); what of it is no piece is counted, and is in the list, where "Mark as seen" stays.
+- Updates joins what this device saw change with the project's own digest (`use-digest.ts`); what of it is no piece is counted, and is in the full view, where "Mark as seen" stays.
 - With more than twelve projects, or on a phone, Projects is its list beside the model of the one pointed at.
 - Each project there reads its board and snapshot: two reads for each, kept for a minute.
 
@@ -169,7 +185,7 @@ These are the curves' own numbers, with the mean wait of a piece in them; they d
 
 **The words follow the hour.** The room goes darker in the evening, so what is written straight on it does too (`--room-evening`, `map-tokens.css`). Measured on Goals in four kinds of words: 5.38:1 or more at 11:00 and 6.26:1 or more at 22:00, where before some were at 3.1:1.
 
-**On a phone** a section is one group under another, and Goals two stacks side by side, seen almost from above, so each is as wide as the window. As a list, the model has a strip of its own under the section's name.
+**On a phone** a section is one group under another, and Goals two stacks side by side, seen almost from above, so each is as wide as the window. In its full view, the model has a strip of its own under the section's name.
 
 - One canvas for the whole app (`src/features/map/world/`), mounted once behind everything; a section only says what stands on the table, from where it is seen and where her light is.
 - The root is marked (`data-world`) while the room is drawn, and every rule of `section-stage.css` answers to that mark. Without WebGL, or once the system took the drawing back three times, each section has the ground it had.
@@ -207,7 +223,7 @@ Approved by Luis, 2026-12-21: "Find, or ask Sophia", "Ask Sophia about …", "2 
 
 Approved by Luis, 2026-12-21, of coming back: "5 changes since you were here", "A change since you were here", "Skip", "Show me again", "New report", "New version", "New task", "New goal".
 
-In use elsewhere in the product, and now here: "Nothing matches “…”", "Reading tasks…". On Home every word is one that was already in use. New, to be approved: "Clear" (the name a screen reader gives the field's ×) and "Asking Sophia…". Of the one room: "Projects" in place of "Work", "Map" as the map's title and "Home" in Home's bar. Of the one canvas: "All" (the way back out), "1 for you" on a goal, "2 more in the list", "Open in the list" and "Review it in the list" in Tasks, "Decided" on what changed, and "Under way" and "Earlier" among Knowledge's months.
+In use elsewhere in the product, and now here: "Nothing matches “…”", "Reading tasks…". On Home every word is one that was already in use. New, to be approved: "Clear" (the name a screen reader gives the field's ×) and "Asking Sophia…". Of the one room: "Projects" in place of "Work", "Map" as the map's title and "Home" in Home's bar. Of the one canvas: "All" (the way back out), "1 for you" on a goal, "2 more in the full view", "Open in the full view" and "Review it in the full view" in Tasks (they said "in the list" until the list was the table itself), "Full view", "You" and "Unassigned" as who has a task, "4 sources", "Decided" on what changed, and "Under way" and "Earlier" among Knowledge's months.
 
 ## Not checked
 

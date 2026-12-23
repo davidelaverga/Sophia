@@ -7,8 +7,10 @@ import { landInSight, type Camera, type Pose, type View } from './camera.ts'
 import type { Way } from './cross.ts'
 import type { Found } from './find.ts'
 import { boxAround, type Box, type Chart, type Spot } from './map-layout.ts'
-import { useCamera, type Look } from './use-camera.ts'
+import type { Rows } from './order-rows.ts'
+import { useCamera, type Flying, type Look } from './use-camera.ts'
 import type { At } from './use-chart.ts'
+import { useRoll } from './use-roll.ts'
 import { ALL, placeKey, type Where } from './use-where.ts'
 import type { Work } from './use-work.ts'
 
@@ -68,6 +70,8 @@ export interface Flight {
   before: () => Look | null
   /** Where one comes to who goes on going farther than all of it. */
   beyond: Way | null
+  /** What a list goes under the window by. */
+  roll: RefObject<HTMLElement | null>
 }
 
 /** The whole map moved by hand, and the way back to seeing all of it. */
@@ -87,6 +91,10 @@ const ROUND = {
   phone: { head: 138, foot: 158 },
 }
 const roundOf = (w: number, figures: boolean) => (w < PHONE ? ROUND.phone : figures ? ROUND.figures : ROUND.desk)
+/** A page among the rows of a list. */
+const LISTED = { wide: 560, less: 20 }
+/** Between a section's name and the first of its list: a phone has her light over it. */
+const underName = (w: number) => (w < PHONE ? 38 : 20)
 /** Before it has been measured. */
 const FIRST: Size = { w: 1200, h: 800 }
 
@@ -99,20 +107,31 @@ interface Over {
   flat: boolean
   figures: boolean
   pose: Pose | undefined
+  /** It is a list, with this much of the stage. */
+  list: Rows | undefined
+}
+
+/** A list from under the section's name to what is at the window's foot, and nothing of it seen past either. */
+function listView({ w, h }: Size, { left, wide }: Rows, figures: boolean): Pick<View, 'clear' | 'sight'> {
+  const { head, foot } = roundOf(w, figures)
+  const top = head + underName(w)
+  return { clear: { left, right: w - left - wide, top, bottom: foot }, sight: { from: top - 10, to: h - foot } }
 }
 
 /** What a page may take of the stage: all that nothing at its head or its foot is over. */
-export const freeOf = (size: Size | null, figures: boolean): Size => {
+export const freeOf = (size: Size | null, figures: boolean, listed: boolean): Size & { wide?: number } => {
   const { w, h } = size ?? FIRST
   const { head, foot } = roundOf(w, figures)
-  return { w, h: h - head - foot }
+  // Among the rows of a list it is as wide as they leave it, and goes out with them at both ends.
+  return listed ? { w, h: h - head - foot - underName(w) - LISTED.less, wide: LISTED.wide } : { w, h: h - head - foot }
 }
 
 /** What of the stage is free to look through, beside the column. */
-export function useView(size: Size | null, { panel, page, rows, flat, figures, pose }: Over) {
+export function useView(size: Size | null, { panel, page, rows, flat, figures, pose, list }: Over) {
   return useMemo((): View => {
     const free = viewOf(size ?? FIRST, { panel, rows })
     if (!pose) return { ...free, flat }
+    if (list) return { ...free, flat, pose, ...listView(size ?? FIRST, list, figures) }
     const { head, foot } = roundOf(free.w, figures)
     if (page) return { ...free, flat, pose, clear: { left: 0, top: head, right: 0, bottom: foot } }
     // What is read in a section stays clear of its name, which a phone has lower, and of what is at the window's foot.
@@ -121,7 +140,7 @@ export function useView(size: Size | null, { panel, page, rows, flat, figures, p
       Math.max(free.clear.bottom, free.w < PHONE ? FOOT : foot),
     ]
     return { ...free, flat, pose, clear: { ...free.clear, top: over, bottom: under } }
-  }, [size, panel, page, rows, flat, figures, pose])
+  }, [size, panel, page, rows, flat, figures, pose, list])
 }
 
 /** Seen whole, it stays whole: a goal that joins, or work that is read in after it, is brought into sight. */
@@ -135,10 +154,38 @@ function useStayWhole({ box: { left, top, right, bottom } }: Chart, seenWhole: (
   useEffect(() => latest.current(), [left, top, right, bottom])
 }
 
+/** What of a list is brought into sight: the page that is open, or the group. */
+function openIn({ spot, land }: At, chart: Chart, where: Where): Pick<Box, 'top' | 'bottom'> | null {
+  if (spot) return boxAround([spot])
+  return where.at === 'island' && chart.lands.length > 1 ? (land?.box ?? null) : null
+}
+
+interface Shot {
+  own: readonly string[]
+  must: boolean
+  lookingFor: string
+}
+
+/** Where the camera goes for all that is asked of it now, worked out when it goes. */
+function useTarget(flight: Flight, camera: Flying, { own, must, lookingFor }: Shot) {
+  const { order, chart, spots, where, at, found, view, roll } = flight
+  const { aim, follow } = useRoll(roll)
+  const target = useRef(() => aimAt({ land: null, spot: null, with: [], found: null }, chart, view))
+  useEffect(() => {
+    follow(camera, chart, view)
+    target.current = () => {
+      if (chart.look?.rolls) return aim(chart, view, openIn(at, chart, where), `${order}|${lookingFor}`)
+      const others = own.flatMap((k) => spots.get(k) ?? [])
+      const boxes = found && found.length > 0 ? boxesOf(found, chart, spots) : null
+      return aimAt({ ...at, with: others, must, found: boxes }, chart, view)
+    }
+  })
+  return target
+}
+
 /** Flies to where the person is, whenever that changes, or what is with it does; a move by hand is left where it is. */
 export function useFlights(flight: Flight): Strayed {
-  const { order, stage, chart, spots, where, at, work, found, seeking, size, view, go, flat, seen, before, beyond } =
-    flight
+  const { order, stage, chart, where, at, work, found, seeking, size, view, go, flat, seen, before, beyond } = flight
   const all = useMemo(() => aimAt({ land: null, spot: null, with: [], found: null }, chart, view), [chart, view])
   const near = useMemo(() => aimAt({ ...at, with: [], found: null }, chart, view), [at, chart, view])
   // Where the person took the camera in their own hand beside a piece: it is theirs until they go somewhere else.
@@ -164,14 +211,9 @@ export function useFlights(flight: Flight): Strayed {
   const shot = inShot(work)
   const own = shot.keys.filter((k) => k !== at.spot?.piece.key)
   const lookingFor = found && found.length > 0 ? found.map((f) => f.key).join(',') : ''
-  const heading = `${order}|${placeKey(where)}|${work.phase}|${own.join(',')}|${String(seeking)}|${lookingFor}|${at.spot?.page ? String(at.spot.h) : ''}|${String(size?.w)}x${String(size?.h)}|${String(flat)}`
-  const target = useRef<Camera>(all)
+  const heading = `${order}|${placeKey(where)}|${work.phase}|${own.join(',')}|${String(seeking)}|${lookingFor}|${at.spot?.page ? String(at.spot.h) : ''}|${String(size?.w)}x${String(size?.h)}|${String(flat)}|${String(chart.look?.rolls)}`
+  const target = useTarget(flight, camera, { own, must: shot.must, lookingFor })
   const opened = useRef(false)
-  useEffect(() => {
-    const others = own.flatMap((k) => spots.get(k) ?? [])
-    const boxes = found && found.length > 0 ? boxesOf(found, chart, spots) : null
-    target.current = aimAt({ ...at, with: others, must: shot.must, found: boxes }, chart, view)
-  })
   useEffect(() => {
     if (!size) return undefined
     if (theirs.current === `${order}|${placeKey(where)}` && !seeking) return undefined
@@ -179,17 +221,17 @@ export function useFlights(flight: Flight): Strayed {
     setStrayed(false)
     if (!opened.current) {
       opened.current = true
-      camera.open(target.current, OPENING)
+      camera.open(target.current(), OPENING)
       return undefined
     }
-    const timer = setTimeout(() => camera.to(target.current), seeking ? WORDS_REST : 0)
+    const timer = setTimeout(() => camera.to(target.current()), seeking ? WORDS_REST : 0)
     return () => clearTimeout(timer)
     // The heading names every reason to fly; the target is read as it is when it does.
   }, [heading, camera]) // oxlint-disable-line react-hooks/exhaustive-deps
   useStayWhole(
     chart,
     () => opened.current && where.at === 'all' && !strayed && !lookingFor,
-    () => camera.to(target.current),
+    () => camera.to(target.current()),
   )
   const whole = () => {
     setStrayed(false)
