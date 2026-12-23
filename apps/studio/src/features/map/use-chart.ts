@@ -49,16 +49,16 @@ export function useOrder(
   /** What the words leave of a list. */
   keeps: ReadonlySet<string> | null = null,
 ) {
-  const { narrow, changed, more, year, pages, rows } = asked
+  const { narrow, changed, lines, year, pages, rows } = asked
   const chart = useMemo(() => {
-    const as = { narrow, changed, more, year, rows, keeps }
+    const as = { narrow, changed, lines, year, rows, keeps }
     const closed = arranged(order, islands, { open: null, ...as })
     const { land, spot } = atOf(where, closed)
     const page = pages && spot && isPaged(spot.piece) ? pages.of(spot.piece) : undefined
     return land?.enters || page
       ? arranged(order, islands, { open: land?.enters ? land.island.id : null, page, ...as })
       : closed
-  }, [order, islands, where, narrow, changed, more, year, pages, rows, keeps])
+  }, [order, islands, where, narrow, changed, lines, year, pages, rows, keeps])
   const spots = useMemo(() => spotsOf(chart), [chart])
   return { chart, spots }
 }

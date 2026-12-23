@@ -1,12 +1,15 @@
 // Over the map, all in one place: the way back out, step by step; what waits on this person, one press at a time; and,
 // while the tasks aren't on the map, that they are on their way or could not be read.
 import type { Order } from '../../app/map.ts'
-import { Icon } from '@sophia/ui'
+import { useId } from 'react'
+import { Icon, Tip } from '@sophia/ui'
+import type { Identity } from '../../app/dev-identity.ts'
 import { changesWords } from './map-changes.ts'
 import type { Land } from './map-layout.ts'
 import { yoursOn, type Island, type TaskPiece } from './map-model.ts'
 import type { Changes } from './use-changes.ts'
 import type { At } from './use-chart.ts'
+import { SEEN_HELP, seenWords, useMarkSeen } from '../updates/mark-seen.ts'
 import { ALL, type Where } from './use-where.ts'
 import { useLampOf } from './world/lamp.ts'
 
@@ -24,9 +27,10 @@ interface TopProps {
   whole: (() => void) | null
   tasks: TasksRead
   changes: Changes
-  /** What Updates has: how many pieces changed, and how much more that is no piece. */
-  news: { count: number; more: number }
-  onList: () => void
+  /** What Updates has: how much is new, and up to where the project has it. */
+  news: { count: number; sequence: string | null }
+  projectId: string
+  identity: Identity
 }
 
 /** As the bar has them. */
@@ -45,7 +49,7 @@ export const NAMES: Readonly<Record<Order, string>> = {
 const inOf = ({ land, spot }: At, order: Order) =>
   land && (land.enters || !land.form || (spot && order === 'knowledge')) ? land : null
 
-export function MapTop({ order, at, islands, press, whole, tasks, changes, news, onList }: TopProps) {
+export function MapTop({ order, at, islands, press, whole, tasks, changes, news, ...who }: TopProps) {
   const land = inOf(at, order)
   useLampOf('.map-lamp')
   return (
@@ -56,7 +60,7 @@ export function MapTop({ order, at, islands, press, whole, tasks, changes, news,
       {order === 'map' && <Yours yours={yoursOn(islands)} at={at.spot?.piece.key ?? null} press={press} />}
       <TasksSaid {...tasks} />
       {order === 'map' && !land && !whole && <Changed {...changes} />}
-      {order === 'updates' && news.count === 0 && <News more={news.more} onList={onList} />}
+      {order === 'updates' && !land && <News {...news} {...who} onSeen={changes.seen} />}
     </div>
   )
 }
@@ -104,13 +108,39 @@ function Path({ order, land, whole, press, open }: PathProps) {
   )
 }
 
-/** With no piece to bring forward: that there is nothing, or that the list has what there is. */
-function News({ more, onList }: { more: number; onList: () => void }) {
-  if (more === 0) return <p className="map-tasks">Nothing new since you last looked.</p>
+interface NewsProps extends Pick<TopProps, 'projectId' | 'identity'> {
+  count: number
+  sequence: string | null
+  /** What this device saw change is seen too. */
+  onSeen: () => void
+}
+
+/** What is new, once it is seen, goes back to its place; and where nothing is, that is said. */
+function News({ count, sequence, projectId, identity, onSeen }: NewsProps) {
+  const seen = useMarkSeen(projectId, identity)
+  const help = useId()
+  if (count === 0) return <p className="map-tasks">Nothing new since you last looked.</p>
+  // Where the project keeps no record of it there is only what this device saw.
+  const mark = () => (sequence === null ? onSeen() : seen.mutate(sequence, { onSuccess: onSeen }))
   return (
-    <button type="button" className="map-since" onClick={onList}>
-      {`${String(more)} more in the full view`}
-    </button>
+    <>
+      <button
+        type="button"
+        className="pill has-tip"
+        aria-describedby={help}
+        aria-disabled={seen.isPending || undefined}
+        onClick={() => !seen.isPending && mark()}
+      >
+        Mark as seen
+        <Tip label={SEEN_HELP} side="bottom" align="start" />
+      </button>
+      <span id={help} className="sr-only">
+        {SEEN_HELP}
+      </span>
+      <span className="map-seen-said" role="status">
+        {seen.isError ? seenWords(seen.error) : ''}
+      </span>
+    </>
   )
 }
 

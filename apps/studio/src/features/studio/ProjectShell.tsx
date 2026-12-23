@@ -1248,6 +1248,7 @@ function OnCanvas(props: BodyProps & Canvas & { order: Order }) {
         boardFailed={props.boardFailed === true}
         retryBoard={props.retryBoard}
         canAct={canInvite(membership)}
+        admin={membership?.role === 'admin'}
       />
     </Suspense>
   )

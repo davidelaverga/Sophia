@@ -1,9 +1,11 @@
 // What is written on the model (docs/plans/project-map.md): each goal's name upright before its pieces, and a piece's own
 // at its side, or lying on it, over the solids that scene/ draws. From afar a piece is its shape, and its goal says its name
 // under the pointer; in its goal it can be read. Every one is a press, in the order a person reads them: the goal, its work, what came of it.
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { SHEET, type Land, type Spot } from './map-layout.ts'
 import { WORDS, type Line } from './order-rows.ts'
+import type { Goal } from '@sophia/contracts'
+import { GOAL_STATUS } from '../work/labels.ts'
 import { doneOf, islandNote, type Piece, type Standing } from './map-model.ts'
 import { footOf, isPlace, tallOf, topOf, type Now } from './scene/solids.ts'
 import { lying, placed, sized } from './words.ts'
@@ -203,20 +205,30 @@ export interface Said {
 interface NameProps {
   land: Land
   on: boolean
+  /** What it holds is laid out where it is, among the rest. */
+  opened: boolean
   said: Said | null
+  /** What can be done to the goal one is in. */
+  acts: ReactNode
   onEnter: () => void
   /** The pointer or the focus is on it, or no longer. */
   onOver: (land: Land | null) => void
 }
 
-/** How far a goal is and what of it waits on this person; of anything else, how many there are. */
-function Count({ land: { island, form, spots, beyond } }: { land: Land }) {
-  if (form !== 'tower' && form !== 'goal') return <span className="land-count">{spots.length + beyond}</span>
+/** What of a goal's own standing its pieces don't say: that it was held, or stopped. */
+const STANDS_APART: ReadonlySet<Goal['status']> = new Set(['holding', 'held', 'stopping', 'stopped'])
+
+/** How far a goal is and what of it waits on this person; of anything else, how many there are. `stands`: whether how the
+ * goal itself stands is said here, and not beside it with what can be done to it. */
+function Count({ land: { island, form, spots, beyond, lines = [] }, stands }: { land: Land; stands: boolean }) {
+  if (form !== 'tower' && form !== 'goal')
+    return <span className="land-count">{spots.length + lines.length + beyond}</span>
   const yours = island.tasks.filter((t) => t.standing === 'yours').length
   return (
     <span className="land-count">
       {island.total > 0 ? doneOf(island) : islandNote(island)}
       {yours > 0 && <b>{`${String(yours)} for you`}</b>}
+      {stands && island.goal && STANDS_APART.has(island.goal.status) && <i>{GOAL_STATUS[island.goal.status].label}</i>}
     </span>
   )
 }
@@ -236,21 +248,22 @@ const riseOf = ({ name, spots }: Land): number =>
   Math.max(0, ...spots.map((s) => (name.y - s.y + s.h / 2) * 0.54 + ((s.foot ?? 0) + (s.tall ?? 0)) * 0.84))
 
 /** The name of what stands together, before it: a goal, a group of pieces, a month. */
-function Name({ land, on, said, onEnter, onOver }: NameProps) {
-  const { island, form, name, beyond } = land
+function Name({ land, on, opened, said, acts, onEnter, onOver }: NameProps) {
+  const { island, form, name, beyond, lines } = land
   const place = { ...placed(name), style: { ['--wide' as string]: name.w, ['--rise' as string]: riseOf(land) } }
   const words = (
     <>
       <span className="land-title">{island.title}</span>
-      {said ? <SaidOf said={said} /> : form !== 'far' && <Count land={land} />}
+      {said ? <SaidOf said={said} /> : form !== 'far' && <Count land={land} stands={!acts} />}
     </>
   )
-  if (on && form === 'goal') return <Heart land={land} place={place} />
+  if (on && form === 'goal') return <Heart {...{ land, place, acts }} />
   if (!land.enters)
     return (
       <h2 className="land-name" {...place} aria-hidden={form === 'far'}>
         {words}
         {beyond > 0 && <span className="land-beyond">{`${String(beyond)} more in the full view`}</span>}
+        {lines && lines.length > 0 && <Lines lines={lines} />}
       </h2>
     )
   return (
@@ -259,7 +272,7 @@ function Name({ land, on, said, onEnter, onOver }: NameProps) {
       className="land-name"
       {...place}
       data-island={island.id}
-      aria-expanded={on}
+      aria-expanded={on || opened}
       aria-label={form === 'goal' ? heardOf(land) : undefined}
       onClick={onEnter}
       onPointerEnter={() => onOver(land)}
@@ -272,15 +285,45 @@ function Name({ land, on, said, onEnter, onOver }: NameProps) {
   )
 }
 
-/** The goal one is in: its name, what it is for, and how far it is. */
-function Heart({ land, place }: { land: Land; place: ReturnType<typeof placed> & { style: CSSProperties } }) {
+/** What is new and is no piece: a note, a proposal, something decided. */
+const Lines = ({ lines }: { lines: NonNullable<Land['lines']> }) => (
+  <span className="land-lines">
+    {lines.map(({ key, text, by }) => (
+      <span key={key}>
+        {text}
+        {by && <i>{by}</i>}
+      </span>
+    ))}
+  </span>
+)
+
+interface HeartProps {
+  land: Land
+  place: ReturnType<typeof placed> & { style: CSSProperties }
+  acts: ReactNode
+}
+
+/** The goal one is in: its name, what it is for, how far it is, and what can be done to it. */
+function Heart({ land, place, acts }: HeartProps) {
   const { island } = land
   return (
     <div className="land-heart" {...place} data-heart={island.id} tabIndex={-1}>
       <h2>{island.title}</h2>
       {island.outcome && <p>{island.outcome}</p>}
-      <Count land={land} />
+      <Count land={land} stands={!acts} />
+      {acts}
     </div>
+  )
+}
+
+/** The same of a goal that is open in a list: beside its name, where the work of the others is; under it on a phone. */
+function ActsBeside({ land: { acts: at }, acts }: { land: Land; acts: ReactNode }) {
+  return (
+    at && (
+      <div className="land-acts" {...placed(at)}>
+        {acts}
+      </div>
+    )
   )
 }
 
@@ -294,6 +337,7 @@ export interface LandProps {
   land: Land
   order: number
   on: boolean
+  opened: boolean
   aside: boolean
   /** The name of a piece's own goal. */
   goalOf: (spot: Spot) => string | null
@@ -303,6 +347,8 @@ export interface LandProps {
   onPoint: (spot: Spot | null) => void
   onOver: (land: Land | null) => void
   said: Said | null
+  /** What can be done to it, while one is in it. */
+  acts: ReactNode
   /** The picked row of what was found is this. */
   picked: boolean
 }
@@ -317,6 +363,7 @@ export function LandView({
   land,
   order,
   on,
+  opened,
   aside,
   goalOf,
   now,
@@ -325,6 +372,7 @@ export function LandView({
   onPoint,
   onOver,
   said,
+  acts,
   picked,
 }: LandProps) {
   // On the map a piece is of its goal: under the pointer both come forward.
@@ -344,7 +392,8 @@ export function LandView({
       data-enters={land.enters}
       style={{ ['--l' as string]: order }}
     >
-      <Name {...{ land, on, said, onEnter, onOver }} />
+      <Name {...{ land, on, opened, said, acts, onEnter, onOver }} />
+      <ActsBeside {...{ land, acts }} />
       <ul className="land-pieces" aria-label={land.island.title}>
         {land.spots.map((spot, i) => (
           <li key={spot.piece.key}>

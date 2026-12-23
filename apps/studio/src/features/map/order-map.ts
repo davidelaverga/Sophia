@@ -126,7 +126,7 @@ const SET = { down: 4, cols: 3, pages: 3 }
 const SAID = 78
 const BEHIND = 22
 /** Between its work and what came of it; and room for its name, and what it is for, before them or over them. */
-const ROOM = { by: 56, name: 150, over: 276, under: 44 }
+const ROOM = { by: 56, name: 196, over: 330, under: 44 }
 
 /** Its work goes back from the line its name is on, and what came of it stands beside that. */
 function setOnDesk({ tasks, results }: Island) {

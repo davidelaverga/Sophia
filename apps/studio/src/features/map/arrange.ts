@@ -8,7 +8,7 @@ import type { Island, Piece } from './map-model.ts'
 import { goalsOf } from './order-goals.ts'
 import { knowledgeOf } from './order-knowledge.ts'
 import { mapOf } from './order-map.ts'
-import { rowsOf } from './order-rows.ts'
+import { LINES, rowsOf } from './order-rows.ts'
 import { workOf } from './order-work.ts'
 import {
   across,
@@ -73,8 +73,9 @@ function onDesk({ tasks, sheets, by }: Halves) {
 }
 
 /** A phone goes down from its name: the tasks, and the reports under them. */
-function onPhone({ tasks, sheets, by }: Halves) {
-  const under = TRAY.over + deepOf(tasks.length, 1, NEWS.hand) + by
+function onPhone({ tasks, sheets, by }: Halves, said: number) {
+  const over = TRAY.over + said
+  const under = over + deepOf(tasks.length, 1, NEWS.hand) + by
   return {
     box: {
       left: 0,
@@ -84,19 +85,28 @@ function onPhone({ tasks, sheets, by }: Halves) {
     },
     name: { x: 0, y: 6 },
     spots: [
-      ...namedAt(tasks, NEWS.hand, 1, { x: 0, y: TRAY.over, back: false }),
+      ...namedAt(tasks, NEWS.hand, 1, { x: 0, y: over, back: false }),
       ...namedAt(sheets, LEAF_IN_HAND, 1, { x: 0, y: under, back: false }),
     ],
   }
 }
 
 /** What changed, together, nearest to the person. */
-function trayOf(pieces: Told, { narrow, more }: Asked): Land {
+function trayOf(pieces: Told, { narrow, lines }: Asked): Land {
   const tasks = pieces.filter(({ piece }) => piece.kind === 'task')
   const sheets = pieces.filter(({ piece }) => piece.kind !== 'task')
   const halves = { tasks, sheets, by: tasks.length > 0 && sheets.length > 0 ? TRAY.between : 0 }
-  const set = narrow ? onPhone(halves) : onDesk(halves)
-  return groupOn(group('new', 'Since you last looked', [], []), { ...set, beyond: more })
+  const told = lines.slice(0, LINES.most)
+  const said = told.length * (narrow ? LINES.hand : LINES.desk)
+  const set = narrow ? onPhone(halves, said) : onDesk(halves)
+  // On a desk its words are before all of it, with the floor to themselves; on a phone they are over it.
+  const box = narrow ? set.box : { ...set.box, bottom: set.box.bottom + said }
+  const land = groupOn(group('new', 'Since you last looked', [], []), {
+    ...set,
+    box,
+    beyond: lines.length - told.length,
+  })
+  return { ...land, lines: told }
 }
 
 function updatesOf(all: readonly Island[], asked: Asked): Chart {
@@ -108,7 +118,7 @@ function updatesOf(all: readonly Island[], asked: Asked): Chart {
       return says === undefined ? [] : [{ piece, says }]
     })
   // Nothing came forward: all of it is where the map has it.
-  if (news.length === 0) return mapOf(all, asked)
+  if (news.length === 0 && asked.lines.length === 0) return mapOf(all, asked)
   const tray = trayOf(
     news.toSorted((a, b) => Number(b.piece.standing === 'yours') - Number(a.piece.standing === 'yours')),
     asked,

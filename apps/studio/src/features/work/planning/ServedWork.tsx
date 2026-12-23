@@ -168,8 +168,11 @@ export interface ServedTaskBoard {
   exportPlan: (goalId: string) => React.ReactNode
 }
 
-/** The board as it was read, and what answers a decision on it: what the Map draws (docs/plans/project-map.md). */
-export type ReadBoard = Pick<ServedTaskBoard, 'goals' | 'coverage' | 'viewerId' | 'people' | 'now' | 'ports'>
+/** The board as it was read, what answers a decision on it, and a plan to take away: what the Map draws (docs/plans/project-map.md). */
+export type ReadBoard = Pick<
+  ServedTaskBoard,
+  'goals' | 'coverage' | 'viewerId' | 'people' | 'now' | 'ports' | 'exportPlan'
+>
 
 export interface ServedWork {
   /** The board as read, whichever flags are on; undefined while none can be shown. */
@@ -277,6 +280,15 @@ function reviewEntry(context: TaskBoardContext, goal: Goal, refresh: () => void)
   )
 }
 
+/** A goal's plan, to take away; nothing where the board shows none. */
+const exportFrom =
+  ({ board, people, viewerId, projectId }: TaskBoardContext) =>
+  (goalId: string): React.ReactNode => {
+    const goal = board?.goals.find((g) => g.goal_id === goalId)
+    const plan = boardOf(goal, { resources: NO_RESOURCES, people, viewerId, project: projectId })
+    return plan && plan.rows.length > 0 ? <ExportMenu rows={plan.rows} revision={plan.plan.revision} /> : null
+  }
+
 function composeTaskBoard(context: TaskBoardContext, rows: readonly WorkspaceRow[]): ServedTaskBoard {
   const { board, people, viewerId, projectId, identity, now, ports, canAct } = context
   return {
@@ -291,11 +303,7 @@ function composeTaskBoard(context: TaskBoardContext, rows: readonly WorkspaceRow
       canAct && board?.coverage !== 'unavailable' && proposalShown(board, goal.id, viewerId, now) ? (
         <ReviewProposalRecovery key={goal.id} {...{ projectId, identity, goal }} />
       ) : null,
-    exportPlan: (goalId) => {
-      const goal = board?.goals.find((g) => g.goal_id === goalId)
-      const plan = boardOf(goal, { resources: NO_RESOURCES, people, viewerId, project: projectId })
-      return plan ? <ExportMenu rows={plan.rows} revision={plan.plan.revision} /> : null
-    },
+    exportPlan: exportFrom(context),
   }
 }
 
@@ -336,7 +344,15 @@ export function useServedWork({ projectId, identity, feed, actorId, canAct, enab
   const boardFailed = read.failed && (TASKS || read.view === null)
   const { ports: answers } = context
   const seen = board
-    ? { goals: board.goals, coverage: board.coverage, viewerId, people, now, ports: answers }
+    ? {
+        goals: board.goals,
+        coverage: board.coverage,
+        viewerId,
+        people,
+        now,
+        ports: answers,
+        exportPlan: exportFrom(context),
+      }
     : undefined
   return { plans, board: seen, taskBoard, entry, boardReading: read.reading, boardFailed, retryBoard: read.retry }
 }

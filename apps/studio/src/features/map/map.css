@@ -293,6 +293,104 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   font-size: 12.5px;
 }
 
+/* What a goal's own standing says that its pieces don't: that it was held, or stopped. */
+.land-count i {
+  margin-left: 8px;
+  color: var(--ink);
+  font-style: normal;
+  font-weight: 500;
+}
+/* What can be done to the goal one is in: how it stands, its commands, and its plan to take away, on one line. */
+.goal-acts {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 14px;
+  margin-top: 6px;
+  cursor: default;
+}
+.goal-acts > .controls {
+  gap: 4px;
+  margin: 0;
+}
+.goal-acts .control-row {
+  gap: 14px;
+}
+/* What it asks before it stops, and what came of a command, are on paper of their own over what stands there: nothing makes
+   room for them, and no word is read through another. */
+.goal-acts .confirm,
+.goal-acts .outcome:not(:empty, :has(> .sr-only)) {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 8px);
+  left: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(430px, 100vw - 40px);
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: var(--vn-shadow-map-field);
+  animation: said-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
+}
+.goal-acts .confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px 8px;
+}
+.goal-acts .confirm-note {
+  flex: 1 0 100%;
+}
+/* The question has the place while it is asked. */
+.goal-acts .controls:has(.confirm) .outcome {
+  visibility: hidden;
+}
+.goal-acts > .tag {
+  margin-top: 1px;
+}
+.goal-acts .board-export {
+  margin: 0;
+}
+.goal-acts .board-export > .pill {
+  height: 26px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+/* It is answered over whatever stands there. */
+.land-heart:has(.confirm, .outcome:not(:empty), [aria-expanded='true']),
+.land-acts:has(.confirm, .outcome:not(:empty), [aria-expanded='true']) {
+  z-index: 6;
+}
+.land-acts {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  max-width: min(520px, 92vw);
+}
+/* What is new and is no piece, in words. */
+.land-lines {
+  display: grid;
+  flex: 1 0 100%;
+  gap: 5px;
+  margin-top: 4px;
+  max-width: 62ch;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.land-lines i {
+  margin-left: 8px;
+  color: var(--ink-2);
+  font-style: normal;
+}
+.map-seen-said:not(:empty) {
+  color: var(--ink);
+  font-size: 13px;
+}
+
 /* ── Pieces ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 /* The words and the mark on top of a solid; the solid itself is the model's, and rises on the same curve. While all of it
    comes up the first time, they wait for it. */
@@ -1490,6 +1588,44 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   padding: 0;
   list-style: none;
 }
+/* What can be sent to a task's session, in the page's own voice: no rule over it, no box around what came of it. */
+.map-side .task-actions {
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.map-side .task-actions h3 {
+  margin: 0;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.map-side .session-acts .ghost {
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+}
+.map-side .session-acts .ghost:hover {
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+}
+.map-side .act-steps {
+  padding: 4px 0 0;
+  border: 0;
+  background: none;
+}
+.map-side .act-steps li {
+  font-family: inherit;
+  font-size: 11.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
 /* The panel is the card here: the research's own card keeps its parts and loses its frame. */
 .map-side-work > .work-card {
   padding: 0;
@@ -1687,7 +1823,7 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   flex: none;
 }
 /* A goal in one row: how far it is, under its name; all the row is one press. */
-.map[data-rows] .land[data-form='tower'][data-enters] .land-name[aria-expanded='false'] {
+.map[data-rows] .land[data-form='tower'][data-enters] .land-name {
   flex-flow: column nowrap;
   gap: 1px;
 }
@@ -1773,6 +1909,21 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   }
   .piece[data-face='line'] .line-name {
     flex: 1 0 100%;
+  }
+  .goal-acts {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    width: max-content;
+  }
+  .goal-acts .control-row {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  /* A goal's name stands in from the edge here, and what is under it goes no farther than the window. */
+  .goal-acts .confirm,
+  .goal-acts .outcome:not(:empty, :has(> .sr-only)) {
+    max-width: calc(100vw - 84px);
   }
   .piece[data-face='line'] .line-from,
   .piece[data-face='line'] .line-name:has(.line-asks) ~ * {

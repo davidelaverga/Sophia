@@ -167,11 +167,19 @@ These are the curves' own numbers, with the mean wait of a piece in them; they d
 - On a phone a row is two lines, and a goal's work is under its name.
 - `order-rows.ts` is where each goes (pure; `arrange.test.ts` and `use-roll.test.ts` hold it to it, each seen to fail).
 
-**The section's own page isn't gone.** Exporting, holding or stopping a goal, the filters by who has it, "Mark as seen" and the source reviews are only there still: "Full view", beside "As a map", goes to it, and so does a task's "Open in the full view". Without WebGL each section is its page, and the map's list is its rows with no solids.
+**What can be done to a thing is done where it stands** (2026-12-22). The commands are the ones its own page has, by the same rules and with the same receipts (`acts.tsx` holds none of its own):
+
+- The goal one is in says how it stands under its name, or beside it in a list, with Hold, Resume and Stop, and Export for its plan. Stop asks first. Once the runtime confirms, its tasks stand as the board has them: held, the violet of what was under way goes out. A goal that was held or stopped says so from afar too. A viewer sees how it stands, and no command.
+- A task's page has "Act on it": what the board allows this person on that task's own session, and each step of what came of it. Its tips name no keys, for none are bound there.
+- Updates has "Mark as seen", and what is new goes back to its place. What is new and is no piece (a note, a proposal) is said in words under the tray's name, up to four; the rest is counted.
+- "Unassigned", or anyone's name, typed in the field finds their work.
+- What a command asks, or says of itself, is on paper of its own: on a phone it was written over the tasks at first.
+
+**The section's own page isn't gone.** A goal's criteria, what a tool asks to run, the source reviews, the conversation about a task and people's own tasks are only there still: "Full view", beside "As a map", goes to it, and so does a task's "Open in the full view". Without WebGL each section is its page, and the map's list is its rows with no solids.
 
 - `src/features/map/arrange.ts` is the orders (`order-map.ts`, `order-goals.ts`, `order-work.ts` and `order-knowledge.ts` are four of them, `order.ts` what they share), `shelf.ts` the projects on the floor; both are pure, and `arrange.test.ts` holds them to it: nothing stands on something else, no piece is lost or twice, what waits on the person is nearest, all of it fits a desk, a phone begins at its top with the first group whole across, and on the map no name is over a piece or another name.
 - `ProjectMap` stays mounted from one section to the next: a section is an order (`app/map.ts`), a camera and which words are said.
-- Updates joins what this device saw change with the project's own digest (`use-digest.ts`); what of it is no piece is counted, and is in the full view, where "Mark as seen" stays.
+- Updates joins what this device saw change with the project's own digest (`use-digest.ts`); what of it is no piece is said in words.
 - With more than twelve projects, or on a phone, Projects is its list beside the model of the one pointed at.
 - Each project there reads its board and snapshot: two reads for each, kept for a minute.
 

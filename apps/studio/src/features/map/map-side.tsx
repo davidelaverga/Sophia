@@ -12,6 +12,7 @@ import { WorkCard } from '../artifacts/WorkCard.tsx'
 import { useProjectGo } from '../studio/project-go.tsx'
 import { Decision } from '../work/planning/Decision.tsx'
 import type { ReadBoard } from '../work/planning/ServedWork.tsx'
+import { TaskActs } from './acts.tsx'
 import type { Lit } from './around-view.tsx'
 import type { Spot } from './map-layout.ts'
 import type { Island, Piece, ReportPiece, TaskPiece } from './map-model.ts'
@@ -124,7 +125,7 @@ function decisionAbout(piece: TaskPiece, board: ReadBoard | undefined) {
   return about.find((d) => d.decision_id === piece.decisionId) ?? about.find((d) => d.state === 'accepted')
 }
 
-function TaskSide({ piece, board, inTasks, onTask }: SideProps & { piece: TaskPiece }) {
+function TaskSide({ piece, island, projectId, board, inTasks, onTask }: SideProps & { piece: TaskPiece }) {
   const decision = decisionAbout(piece, board)
   // What a tool of theirs asks to run: it is reviewed whole in Tasks, never allowed from here.
   const request = decision ? null : piece.asks
@@ -145,6 +146,7 @@ function TaskSide({ piece, board, inTasks, onTask }: SideProps & { piece: TaskPi
       )}
       {request && <p className="map-side-ask">{request}</p>}
       <TaskFacts piece={piece} />
+      <TaskActs taskId={piece.id} goalId={island.id} {...{ projectId, board }} />
       <InTasks id={piece.id} request={request !== null} {...{ inTasks, onTask }} />
     </>
   )

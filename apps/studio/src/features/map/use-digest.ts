@@ -1,6 +1,6 @@
 // What the project says changed since this person last looked (A34, updates/UpdatesView.tsx), for Updates on the canvas:
-// what of it is a piece comes forward with what this device saw change, and the rest is counted, for the list has it.
-// Where it isn't served or can't be read, what this device saw is all there is, and the list says why.
+// what of it is a piece comes forward with what this device saw change, and the rest is said under that, in words.
+// Where it isn't served or can't be read, what this device saw is all there is, and its full view says why.
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getSince, type Since } from '../../api/vision.ts'
@@ -9,31 +9,44 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { VISION } from '../../app/vision.ts'
 import { piecesOf, type Island } from './map-model.ts'
 
+/** Something that changed and is no piece: in words, and whose they are. */
+export interface Line {
+  key: string
+  text: string
+  by: string | null
+}
+
 export interface Told {
   /** What is said of each piece, by its key. */
   changed: ReadonlyMap<string, string>
-  /** How many of its lines are no piece of the project. */
-  more: number
+  /** What of it is no piece of the project. */
+  lines: readonly Line[]
+  /** Up to where it is seen, once it is marked so; null where the project's own record isn't read. */
+  sequence: string | null
 }
 
-const NOTHING: Told = { changed: new Map(), more: 0 }
+const NOTHING: Told = { changed: new Map(), lines: [], sequence: null }
 
 /** Which pieces a digest is about. Pure. */
 export function toldOn(digest: Since, islands: readonly Island[]): Told {
   const pieces = islands.flatMap(piecesOf)
   const changed = new Map<string, string>()
-  let more = digest.noted.length + digest.open.length
-  for (const { artifactId, versionNumber } of digest.made) {
+  const lines: Line[] = []
+  for (const { artifactId, artifactVersionId, versionNumber, title } of digest.made) {
     const piece = pieces.find((p) => p.kind === 'report' && p.artifactId === artifactId)
     if (piece) changed.set(piece.key, versionNumber > 1 ? 'New version' : 'New report')
-    else more += 1
+    else lines.push({ key: artifactVersionId, text: title, by: null })
   }
-  for (const { decisionId } of digest.decided) {
+  for (const { decisionId, statement } of digest.decided) {
     const piece = pieces.find((p) => p.kind === 'task' && p.decisionId === decisionId)
     if (piece) changed.set(piece.key, 'Decided')
-    else more += 1
+    else lines.push({ key: decisionId, text: statement, by: null })
   }
-  return { changed, more }
+  const nameOf = (id: string) => digest.names[id] ?? null
+  for (const { entryId, text, authoredBy, actorId } of digest.noted)
+    lines.push({ key: entryId, text, by: authoredBy === 'sophia' ? 'Sophia' : nameOf(actorId) })
+  for (const { proposalId, statement } of digest.open) lines.push({ key: proposalId, text: statement, by: 'proposed' })
+  return { changed, lines, sequence: digest.toSequence }
 }
 
 interface Asked {

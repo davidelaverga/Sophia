@@ -5,6 +5,7 @@ import { chartOf, union, type Box, type Chart, type Land, type Point, type Spot 
 import type { Island, Piece, TaskPiece } from './map-model.ts'
 import type { Rows } from './order-rows.ts'
 import type { Page } from './page.ts'
+import type { Line } from './use-digest.ts'
 
 /** What an order is asked besides the pieces. */
 export interface Asked {
@@ -16,8 +17,8 @@ export interface Asked {
   narrow: boolean
   /** Updates: what changed, by the pieces' keys, and what is said of each. */
   changed: ReadonlyMap<string, string>
-  /** How much more changed that is no piece: the list has it. */
-  more: number
+  /** What else changed that is no piece, in words. */
+  lines: readonly Line[]
   /** As a list, with this much of the stage; and what of it the words typed leave. */
   rows?: Rows | undefined
   keeps?: ReadonlySet<string> | null | undefined

@@ -29,6 +29,8 @@ export interface Changes {
   back: { count: number; at: number | null }
   again: () => void
   end: () => void
+  /** They have seen it: there is nothing to tell again. */
+  seen: () => void
 }
 
 interface Asked {
@@ -124,7 +126,8 @@ export function useChanges({ chart, account, projectId, tasks, free, shows }: As
     [],
   )
   const end = useCallback(() => setTelling(ended), [])
-  return { drawn, now: saidNow(telling), list: listOf(telling), back: saidBack(telling), again, end }
+  const seen = useCallback(() => setTelling((t) => (t.stage === 'opening' ? t : { ...ended(t), back: NO_CHANGES })), [])
+  return { drawn, now: saidNow(telling), list: listOf(telling), back: saidBack(telling), again, end, seen }
 }
 
 /** One change after another, each for as long as it takes to read. */

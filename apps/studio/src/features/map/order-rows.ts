@@ -52,11 +52,16 @@ const SHEET = { w: 25, h: 31, tall: 6 }
 export const WORDS = 54
 /** A row, one that asks something or, on a phone, says the rest under its name; and one that is a goal. */
 const TALL = { row: 44, more: 62, goal: 60, held: 96 }
+/** As much as is said in words of what is new, and what each of them takes, on a desk and on a phone. */
+export const LINES = { most: 4, desk: 34, hand: 58 }
 /** A group's name over its rows, and what is between one group and the next. */
 const NAME = 32
 const BETWEEN = 34
 /** A goal's work beside its name: from what part of the row on, and each of it. */
 const STRIP = { from: 0.5, under: 58, task: { w: 40, h: 26 }, sheet: { w: 22, h: 28 }, gap: 7 }
+
+/** Over the rows of a goal that is open: its name, and on a phone what can be done to it under that. */
+const OPEN = { name: 62, acts: 56 }
 
 const asksOf = (piece: Piece) => (piece.kind === 'task' && piece.standing === 'yours' ? piece.asks : null)
 
@@ -168,6 +173,9 @@ function goalIn(island: Island, { from, how }: Place): Land {
   }
 }
 
+const NEW = 'new'
+const isNews = ({ id }: Island) => id === `group:${NEW}`
+
 /** By the goal each is of. */
 const fromOf = (all: readonly Island[]) => new Map(all.flatMap((i) => piecesOf(i).map((p) => [p.key, i.title])))
 
@@ -178,7 +186,7 @@ function groupsIn(order: Order, all: readonly Island[], { changed, year }: Asked
   if (order !== 'updates') return all.filter((i) => piecesOf(i).length > 0)
   const isNew = ({ key }: Piece) => changed.has(key)
   const [tasks, results] = [all.flatMap((i) => i.tasks.filter(isNew)), all.flatMap((i) => i.results.filter(isNew))]
-  return [group('new', 'Since you last looked', tasks, results)]
+  return [group(NEW, 'Since you last looked', tasks, results)]
 }
 
 /** What the words leave of it: all of a goal when they find the goal itself. */
@@ -189,6 +197,21 @@ function leftOf(island: Island, keeps: ReadonlySet<string> | null | undefined): 
     tasks: island.tasks.filter((p) => keeps.has(p.key)),
     results: island.results.filter((p) => keeps.has(p.key)),
   }
+}
+
+/** What is new, with what of it is no piece said under its name. */
+function newsIn(island: Island, rows: readonly Row[], { from, how }: Place, { lines }: Asked): Land {
+  const told = lines.slice(0, LINES.most)
+  const name = NAME + told.length * (how.columns ? LINES.desk : LINES.hand)
+  return listed(island, rows, { from, how, name }, { lines: told, beyond: lines.length - told.length })
+}
+
+/** A goal that is open: what can be done to it is where the others have their work, or under its name on a phone. */
+function openGoal(goal: Island, rows: readonly Row[], { from, how }: Place): Land {
+  const { columns, wide } = how
+  const acts = columns ? { x: wide * STRIP.from, y: from - 2 } : { x: 0, y: from + STRIP.under - 12 }
+  const name = columns ? OPEN.name : OPEN.name + OPEN.acts
+  return listed(goal, rows, { from, how, name }, { form: 'tower', enters: true, acts })
 }
 
 const isKept = (island: Island, keeps: Asked['keeps']) =>
@@ -213,23 +236,26 @@ function landsOf(order: Order, all: readonly Island[], how: Rows, asked: Asked):
       .filter((i) => i.goal !== null && isKept(i, asked.keeps))
       .map((goal) =>
         goal.id === asked.open
-          ? put(
-              listed(goal, rows(goal), { from: y + 8, how, name: TALL.goal - 12 }, { form: 'tower', enters: true }),
-              BETWEEN,
-            )
+          ? put(openGoal(goal, rows(goal), { from: y + 8, how }), BETWEEN)
           : put(goalIn(goal, { from: y, how }), 0),
       )
   return groupsIn(order, all, asked)
     .map((island) => leftOf(island, asked.keeps))
-    .filter(has)
-    .map((island) =>
-      put(listed(island, rows(island), { from: y, how }, own && island.goal ? { form: 'tower' } : {}), BETWEEN),
-    )
+    .filter((island) => has(island) || isNews(island))
+    .map((island) => {
+      if (isNews(island)) return put(newsIn(island, rows(island), { from: y, how }, asked), BETWEEN)
+      return put(listed(island, rows(island), { from: y, how }, own && island.goal ? { form: 'tower' } : {}), BETWEEN)
+    })
 }
 
 /** This section as a list; with nothing in it, as it is without. Where nothing is new Updates has all of it, as the map does. */
 export function rowsOf(order: Order, all: readonly Island[], how: Rows, asked: Asked): Chart {
-  const lands = landsOf(order === 'updates' && asked.changed.size === 0 ? 'map' : order, all, how, asked)
+  const lands = landsOf(
+    order === 'updates' && asked.changed.size + asked.lines.length === 0 ? 'map' : order,
+    all,
+    how,
+    asked,
+  )
   const bottom = lands.at(-1)?.box.bottom ?? 0
   if (lands.length === 0) return chartOf([])
   return {

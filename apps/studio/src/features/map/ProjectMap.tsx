@@ -15,6 +15,7 @@ import { useMedia } from '../../app/useMedia.ts'
 import type { ProjectRoom } from '../voice/useProjectRoom.ts'
 import { useRoomPresence } from '../voice/useRoomPresence.ts'
 import type { ReadBoard } from '../work/planning/ServedWork.tsx'
+import { GoalActs, type Acting } from './acts.tsx'
 import { arranged, bothSides, type Around } from './around.ts'
 import { AroundSheet, type Lit } from './around-view.tsx'
 import { hasAround, roomOf } from './aim.ts'
@@ -36,7 +37,7 @@ import { rowsIn, type Rows } from './order-rows.ts'
 import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
 import { isPlace, topOf, type Now } from './scene/solids.ts'
 import { useAsk } from './use-ask.ts'
-import { useDigest } from './use-digest.ts'
+import { useDigest, type Told } from './use-digest.ts'
 import { useChanges } from './use-changes.ts'
 import { atOf, useChart, useOrder, type At } from './use-chart.ts'
 import { freeOf, useFlights, useSize, useView, type Size } from './use-flights.ts'
@@ -74,6 +75,7 @@ export interface ProjectMapProps {
   retryBoard?: (() => void) | undefined
   /** Editors and admins ask Sophia and decide; viewers look. */
   canAct: boolean
+  admin: boolean
 }
 
 export function ProjectMap({ snapshot, ...rest }: ProjectMapProps) {
@@ -280,6 +282,7 @@ const useChanged = (list: readonly Change[], told: ReadonlyMap<string, string>):
   )
 
 const NOTHING_NEW: ReadonlyMap<string, string> = new Map()
+const NO_LINES: Told['lines'] = []
 
 /** The pieces as this section sets them out, and what changed of them since they were last seen. */
 interface Ordering {
@@ -296,7 +299,7 @@ function useOrdered(props: StageProps, { where, busy, pages, list }: Ordering) {
   const narrow = useMedia(PHONE)
   const [year] = useState(() => new Date().getFullYear())
   const open = order === 'map' ? { pages } : {}
-  const map = useOrder('map', islands, where, { narrow, changed: NOTHING_NEW, more: 0, year, ...open })
+  const map = useOrder('map', islands, where, { narrow, changed: NOTHING_NEW, lines: NO_LINES, year, ...open })
   const changes = useChanges({
     chart: map.chart,
     projectId,
@@ -313,13 +316,13 @@ function useOrdered(props: StageProps, { where, busy, pages, list }: Ordering) {
     shows: order === 'updates',
   })
   const changed = useChanged(changes.list, told.changed)
-  const asked = { narrow, changed, more: told.more, year, pages, rows: list }
+  const asked = { narrow, changed, lines: told.lines, year, pages, rows: list }
   const other = useOrder(order, islands, where, asked)
   const isMap = order === 'map' && !list
   const { chart, spots } = isMap ? map : other
   // Only the map stands as it did while it is told.
   const drawn = isMap ? changes.drawn : chart
-  const news = { count: changed.size, more: told.more }
+  const news = { count: changed.size + told.lines.length, sequence: told.sequence }
   return { islands, records, chart, spots, asked, tasks, changes: { ...changes, drawn }, news }
 }
 
@@ -509,6 +512,8 @@ function Stage(props: StageProps) {
     taken()
     openPiece(arrived.piece)
   }, [arrived, taken, openPiece])
+  const { projectId, identity, canAct, admin, board } = props
+  const acting = { projectId, identity, canAct, admin, board }
   const isPageOpen = at.spot?.page === true
   // In a list its page goes with the rows.
   const side = <Side on={on} {...props} />
@@ -528,7 +533,7 @@ function Stage(props: StageProps) {
     >
       <Model on={on} />
       <Roll on={on}>
-        <Lands on={on} />
+        <Lands on={on} acting={acting} />
         {list && isPageOpen && side}
       </Roll>
       <OnTheMap on={on} />
@@ -543,7 +548,8 @@ function Stage(props: StageProps) {
         tasks={on.tasks}
         changes={on.changes}
         news={on.news}
-        onList={() => props.onList?.()}
+        projectId={props.projectId}
+        identity={props.identity}
       />
       {(chart.lands.length > 0 || list) && <AsWhat listed={list !== undefined} turn={on.turn} onList={props.onList} />}
       <Field on={on} asking={asking} onAsk={props.canAct ? ask : undefined} />
@@ -586,6 +592,9 @@ function saidOf({ changes, pointed, now, at }: OnStage, land: Land): Said | null
   return { key, title, says: note, mark: kind === 'task' ? standing : null }
 }
 
+/** Whether it is the goal one is in, with nothing of it open: a page has the window to itself. */
+const isIn = ({ land: open, spot }: At, land: Land) => !spot && open?.island.id === land.island.id
+
 /** What a section with nothing in it says: where what it holds will come from, as its list does. */
 const EMPTY: Readonly<Record<Order, string>> = {
   map: 'Goals, and what Sophia makes for them, will be drawn here.',
@@ -612,7 +621,7 @@ function Roll({ on, children }: { on: OnStage; children: ReactNode }) {
   )
 }
 
-function Lands({ on }: { on: OnStage }) {
+function Lands({ on, acting }: { on: OnStage; acting: Acting }) {
   const { chart, at, now, homes, press, openPiece, setPointed, setOver, changes } = on
   // What is read from afar is left as it is around the piece that is open.
   const here = at.land && !at.land.reads ? at.land.island.id : null
@@ -627,6 +636,7 @@ function Lands({ on }: { on: OnStage }) {
           {...{ land, now }}
           order={i}
           on={here === land.island.id}
+          opened={at.land?.island.id === land.island.id}
           aside={here !== null && here !== land.island.id}
           onEnter={() => press(land.enters && land.reads ? ALL : { at: 'island', id: land.island.id })}
           onOpen={openPiece}
@@ -634,6 +644,7 @@ function Lands({ on }: { on: OnStage }) {
           onPoint={setPointed}
           onOver={setOver}
           said={saidOf(on, land)}
+          acts={isIn(at, land) && land.island.goal && <GoalActs goal={land.island.goal} {...acting} />}
           picked={on.goal === land.island}
         />
       ))}

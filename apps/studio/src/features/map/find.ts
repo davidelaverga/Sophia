@@ -48,7 +48,7 @@ export function find(query: string, islands: readonly Island[]): Found[] {
       piece,
       title: piece.title,
       where: island.title,
-      near: share(`${piece.title} ${piece.kind === 'task' ? (piece.doer ?? '') : ''}`, words),
+      near: share(`${piece.title} ${piece.kind === 'task' ? (piece.doer ?? 'Unassigned') : ''}`, words),
     })),
   ])
   return all.filter((f) => f.near >= 0.5).toSorted((a, b) => b.near - a.near)

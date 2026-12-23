@@ -6,6 +6,7 @@
 import type { Pose } from './camera.ts'
 import type { Island, Piece } from './map-model.ts'
 import type { Line } from './order-rows.ts'
+import type { Line as Said } from './use-digest.ts'
 
 export interface Point {
   x: number
@@ -80,10 +81,14 @@ export interface Land {
   /** Where its name begins, and what it is for: the corners of their text. */
   name: Point & { w?: number }
   aim: Point & { w: number }
+  /** Where what can be done to it goes, where that isn't under its name (order-rows.ts). */
+  acts?: Point
   /** Its pieces, each at its place on the map. */
   spots: readonly Spot[]
-  /** Pieces that found no place: they are in the list, and its name says how many. */
+  /** What of it isn't here: its name says how many, and its full view has them. */
   beyond: number
+  /** What is said under its name of what is no piece (Updates). */
+  lines?: readonly Said[]
   box: Box
   /** What it is, where it isn't a goal as the map has it (arrange.ts). */
   form?: 'goal' | 'tower' | 'zone' | 'far' | 'ground'

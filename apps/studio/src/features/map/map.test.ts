@@ -845,6 +845,15 @@ describe('the field', () => {
     assert.deepEqual(found('survey zebra giraffe'), [], 'one word of three is not what was looked for')
   })
 
+  it('finds the work nobody has by the word its row says', () => {
+    const nobodys = [{ ...island('c', 0, 0, 'Plan'), tasks: [piece('3', { title: 'Book a room' })] }]
+    assert.deepEqual(
+      find('unassigned', nobodys).map((f) => f.key),
+      ['task:3'],
+    )
+    assert.deepEqual(found('unassigned'), [])
+  })
+
   it('finds nothing by the little words alone', () => {
     assert.deepEqual(telling('what is it for'), [])
     assert.deepEqual(found('what is it for'), [])

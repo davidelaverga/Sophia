@@ -79,7 +79,7 @@ const asked = (over: Partial<Asked> = {}): Asked => ({
   open: null,
   narrow: false,
   changed: new Map(),
-  more: 0,
+  lines: [],
   year: 2026,
   ...over,
 })
@@ -119,6 +119,8 @@ const clashes = (chart: Chart) =>
 
 /** How far something goes along the table in the next millisecond. */
 const goes = (g: Going, t: number) => (valueAt(g, t + 1)[0] ?? 0) - (valueAt(g, t)[0] ?? 0)
+
+const deepOf = ({ box }: Land) => box.bottom - box.top
 
 describe('the orders of the canvas', () => {
   const changed = new Map([
@@ -277,11 +279,28 @@ describe('the orders of the canvas', () => {
   })
 
   it('Updates brings forward what changed, the person’s own first, and says what else the list has', () => {
-    const chart = arranged('updates', PROJECT, asked({ changed, more: 2 }))
+    const chart = arranged(
+      'updates',
+      PROJECT,
+      asked({ changed, lines: ['x', 'y'].map((key) => ({ key, text: key, by: null })) }),
+    )
     const tray = landNamed(chart, 'Since you last looked')
     assert.equal(tray.spots[0]?.piece.key, 'task:b1')
     assert.deepEqual(tray.spots.map((s) => s.says ?? '').toSorted(), ['Done', 'New report', 'Waits on you'])
-    assert.equal(tray.beyond, 2)
+    assert.deepEqual([tray.lines?.map((l) => l.key), tray.beyond], [['x', 'y'], 0])
+  })
+
+  it('says in words what else is new and is no piece, as much as the table takes, clear of the pieces', () => {
+    const lines = Array.from({ length: 6 }, (_, i) => ({ key: String(i), text: `Line ${String(i)}`, by: null }))
+    for (const over of [{}, { narrow: true }, { rows: rowsIn(1440) }, { rows: rowsIn(390), narrow: true }]) {
+      const said = landNamed(arranged('updates', PROJECT, asked({ changed, lines, ...over })), 'Since you last looked')
+      const alone = landNamed(arranged('updates', PROJECT, asked({ changed, ...over })), 'Since you last looked')
+      assert.deepEqual([said.lines?.length, said.beyond], [4, 2])
+      // The floor they are written on is theirs: before all of it on a desk, and between the name and the rest elsewhere.
+      assert.ok(deepOf(said) >= deepOf(alone) + 4 * 30, JSON.stringify(over))
+      const only = arranged('updates', PROJECT, asked({ lines, ...over }))
+      assert.equal(landNamed(only, 'Since you last looked').lines?.length, 4)
+    }
   })
 
   it('and with nothing new shows the project where the map has it', () => {
@@ -479,18 +498,26 @@ describe('a person’s projects on the canvas', () => {
 // ── What the project says changed ────────────────────────────────────────────────────────────────────────────────────
 
 const digest = (over: Partial<Since>): Since =>
-  ({ noted: [], open: [], made: [], decided: [], ...over }) as unknown as Since
+  ({ noted: [], open: [], made: [], decided: [], names: { l: 'Lucía' }, toSequence: '9', ...over }) as unknown as Since
 
 describe('the project’s own word of what changed', () => {
   const decided = island('x', [task('x1', 'moving', { decisionId: 'd1' })], [report('r9', null)])
 
-  it('is said of the piece it is about, and counted where it is about none', () => {
+  it('is said of the piece it is about, and in words where it is about none', () => {
     const made = [
       { artifactId: 'r9', versionNumber: 1 },
-      { artifactId: 'gone', versionNumber: 1 },
+      { artifactId: 'gone', artifactVersionId: 'v', versionNumber: 1, title: 'Gone' },
+    ]
+    const noted = [
+      { entryId: 'n1', text: 'A note', authoredBy: 'member', actorId: 'l' },
+      { entryId: 'n2', text: 'Another', authoredBy: 'sophia', actorId: 's' },
     ]
     const told = toldOn(
-      digest({ made, decided: [{ decisionId: 'd1' }, { decisionId: 'd2' }], noted: [{}] } as unknown as Partial<Since>),
+      digest({
+        made,
+        decided: [{ decisionId: 'd1' }, { decisionId: 'd2', statement: 'We wait' }],
+        noted,
+      } as unknown as Partial<Since>),
       [decided],
     )
     assert.deepEqual(
@@ -500,7 +527,16 @@ describe('the project’s own word of what changed', () => {
         ['task:x1', 'Decided'],
       ],
     )
-    assert.equal(told.more, 3)
+    assert.deepEqual(
+      told.lines.map(({ text, by }) => [text, by]),
+      [
+        ['Gone', null],
+        ['We wait', null],
+        ['A note', 'Lucía'],
+        ['Another', 'Sophia'],
+      ],
+    )
+    assert.equal(told.sequence, '9')
   })
 
   it('says a later version is one', () => {
@@ -906,6 +942,18 @@ describe('any section as a list', () => {
     assert.ok(landNamed(open, 'Goal a').spots.every((s) => s.line))
     assert.ok(landNamed(open, 'Goal b').box.top >= landNamed(open, 'Goal a').box.bottom)
     assert.ok(landNamed(open, 'Goal b').box.top > landNamed(closed, 'Goal b').box.top)
+  })
+
+  it('leaves what can be done to a goal its own place: beside its name, or under it on a phone, over the first row', () => {
+    for (const w of WIDTHS) {
+      const land = landNamed(list('goals', w, { open: 'a' }), 'Goal a')
+      const { acts, name, spots } = land
+      assert.ok(acts && spots[0]?.line)
+      const first = spots[0].y - spots[0].line.tall / 2
+      assert.ok(acts.x >= 0 && acts.x + 230 <= rowsIn(w).wide, `${String(w)}: all of it is in the list`)
+      assert.ok(acts.x > 0 || acts.y >= name.y + 40, `${String(w)}: clear of the name`)
+      assert.ok(first - acts.y >= 44, `${String(w)}: clear of the first row`)
+    }
   })
 
   it('opens a row where it is: what is before it stays, and what is after it goes down', () => {

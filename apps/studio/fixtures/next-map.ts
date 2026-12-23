@@ -6,7 +6,16 @@
 // device remembers the map as it stood on their last visit (map-changes.ts). `map=at-19` opens it at that hour of the day.
 // `map=many` gives the person three projects more (next-map-many.ts).
 // Simulated.
-import type { ArtifactVersion, NativeTask, NativeTaskDetail, ProjectUpdates, ReportSource } from '@sophia/contracts'
+import type {
+  ArtifactVersion,
+  Goal,
+  GoalCommand,
+  NativeTask,
+  NativeTaskDetail,
+  ProjectUpdates,
+  ReportSource,
+  WorkCommand,
+} from '@sophia/contracts'
 import type { BoardDecision, GoalView, ItemView, PlanItem } from '../src/features/work/planning/board-view.ts'
 import { PROJECT } from './data.ts'
 import {
@@ -91,9 +100,95 @@ const assignmentOf = (goal: number, t: TaskMade, i: number): ItemView['assignmen
         observation_state: 'observed',
       }
 
+// What the page sent to a goal or to one task's session, and what came of it. Simulated.
+const sentTo = new Map<number, Pick<Goal, 'status' | 'authorityEpoch' | 'stateRevision'>>()
+const taskSent = new Map<string, 'held' | 'stopped'>()
+const operations = new Map<string, WorkCommand>()
+/** Until the runtime confirms it, a command is on its way. */
+const CONFIRMS = 1600
+const told = () => window.dispatchEvent(new Event('fixture.publish'))
+
+/** A task stands as its record says, unless it was sent something, or its goal was. */
+function standsNow(goal: number, i: number, state: ItemView['lifecycle']): ItemView['lifecycle'] {
+  if (state !== 'running') return state
+  const of = sentTo.get(goal)?.status
+  return of === 'held' || of === 'stopped' ? of : (taskSent.get(taskId(goal, i)) ?? state)
+}
+
+const offered = (kind: 'hold' | 'resume' | 'stop', reason: string) =>
+  ({ kind, availability: 'allowed', boundary: null, reason }) as const
+const actionsNow = (held: boolean): ItemView['available_actions'] => [
+  held ? offered('resume', 'Goes on from where it was.') : offered('hold', 'Holds at its next safe point.'),
+  offered('stop', 'Stops this task; completed work is kept.'),
+]
+
+const MOVES: Partial<Record<GoalCommand['kind'], readonly [Goal['status'], Goal['status']]>> = {
+  hold: ['holding', 'held'],
+  stop: ['stopping', 'stopped'],
+  resume: ['running', 'running'],
+}
+
+/** A goal's command: it moves at once, and is confirmed a moment later, as the API and its runtime do. */
+function goalSent(body: string): Response {
+  const { kind, goalId: to } = JSON.parse(body) as GoalCommand // oxlint-disable-line typescript/no-unsafe-type-assertion
+  const n = GOALS.findIndex((_, i) => goalId(i) === to)
+  const [goal, moves] = [GOALS[n], MOVES[kind]]
+  if (!goal || !moves) return refused()
+  const was = { ...goalRecord(goal, n), ...sentTo.get(n) }
+  const move = (status: Goal['status']) => () => {
+    sentTo.set(n, { status, authorityEpoch: was.authorityEpoch + 1, stateRevision: was.stateRevision + 1 })
+    told()
+  }
+  setTimeout(move(moves[0]), 40)
+  setTimeout(move(moves[1]), CONFIRMS)
+  const at = { goalId: to, goalRevision: was.revision, authorityEpoch: was.authorityEpoch }
+  return json({ commandId: crypto.randomUUID(), projectId: PROJECT, cursor: '1', stage: 'admitted', ...at })
+}
+
+const EFFECT = { hold: 'held', stop: 'stopped', resume: 'resumed', guidance: 'not_applicable' } as const
+
+/** A command to a task's session, as its receipt says it stands: recorded first, then what came of it. */
+const receiptOf = (c: WorkCommand, revision: 1 | 2): Response =>
+  json({
+    schema_version: 'sophia.work.receipt.v1',
+    operation_id: c.operation_id,
+    receipt_id: `map-sent-${c.operation_id}`,
+    project_id: PROJECT,
+    work_id: c.work_id,
+    assignment_id: c.assignment_id,
+    assignment_generation: c.assignment_generation,
+    kind: c.kind,
+    revision,
+    observed_at: new Date().toISOString(),
+    admission: 'recorded',
+    delivery: revision > 1 ? 'delivered' : 'queued',
+    effect: revision > 1 || c.kind === 'guidance' ? EFFECT[c.kind] : 'pending',
+    rejection: null,
+    evidence_refs: ['map-operation'],
+  })
+
+function taskCommand(body: string): Response {
+  const c = JSON.parse(body) as WorkCommand // oxlint-disable-line typescript/no-unsafe-type-assertion
+  setTimeout(() => {
+    operations.set(c.operation_id, c)
+    if (c.kind === 'resume') taskSent.delete(c.work_id)
+    if (c.kind === 'hold' || c.kind === 'stop') taskSent.set(c.work_id, EFFECT[c.kind])
+    told()
+  }, CONFIRMS)
+  return receiptOf(c, 1)
+}
+
+/** What the page sends about the map's project, but for its questions and answers. */
+function commanded(pathname: string, method: string, body: string): Response | null {
+  if (method === 'POST' && pathname === `${BASE}/commands`) return goalSent(body)
+  if (method === 'POST' && pathname.startsWith(`${BASE}/assignments/`)) return taskCommand(body)
+  const operation = operations.get(pathname.split('/work/operations/')[1] ?? '')
+  return operation ? receiptOf(operation, 2) : null
+}
+
 const itemView = (goal: number, t: TaskMade, i: number): ItemView => ({
   work_id: taskId(goal, i),
-  lifecycle: t.decide && decided ? 'running' : t.state,
+  lifecycle: standsNow(goal, i, t.decide && decided ? 'running' : t.state),
   assignment: assignmentOf(goal, t, i),
   waiting_on: t.waits
     ? [
@@ -124,7 +219,7 @@ const itemView = (goal: number, t: TaskMade, i: number): ItemView => ({
     evidence_refs: t.state === 'complete' ? ['map-evidence'] : [],
   },
   closed_reason: null,
-  available_actions: [],
+  available_actions: t.state === 'running' ? actionsNow(standsNow(goal, i, t.state) === 'held') : [],
 })
 
 /** The person's answer to the map's one decision, once given. */
@@ -512,7 +607,7 @@ async function snapshotNow(passOn: () => Promise<Response>, empty: boolean): Pro
   const answer = await passOn()
   const body: unknown = answer.ok ? await answer.clone().json() : null
   if (typeof body !== 'object' || body === null) return answer
-  const goals = empty ? [] : GOALS.map(goalRecord)
+  const goals = empty ? [] : GOALS.map((g, i) => ({ ...goalRecord(g, i), ...sentTo.get(i) }))
   const reports = empty ? [] : await Promise.all(ALL_REPORTS.map(versionOf))
   const work = empty ? [] : ALL_REPORTS.filter((r) => ofGoal(r) >= 0).map(workOf)
   const out = asked && isOut(asked) ? [await askedVersion(asked)] : []
@@ -586,7 +681,7 @@ async function plans(fx: ReadonlySet<string>): Promise<Response> {
 async function read(pathname: string, passOn: () => Promise<Response>, fx: ReadonlySet<string>): Promise<Response> {
   if (pathname === `${BASE}/snapshot`) return snapshotNow(passOn, fx.has('map=empty'))
   if (pathname === `${BASE}/plans`) return plans(fx)
-  if (pathname === `${BASE}/since` && fx.has('map=away')) return json(sinceAway())
+  if (pathname === `${BASE}/since` && fx.has('map=away')) return json(sinceNow())
   const [, artifact, sources] = REPORT_READ.exec(pathname) ?? []
   const [, source] = CONTENT.exec(pathname) ?? []
   const answer = artifact ? await reportRead(artifact, !!sources) : source ? await textRead(source) : null
@@ -679,6 +774,23 @@ function sinceAway(): ProjectUpdates {
   }
 }
 
+/** Updates' window: once it is marked seen, nothing is in it. */
+let seenAll = false
+const sinceNow = () => (seenAll ? { ...sinceAway(), made: [], noted: [], names: {} } : sinceAway())
+
+function markedSeen(pathname: string, method: string): Response | null {
+  if (method !== 'PUT' || pathname !== `${BASE}/seen`) return null
+  seenAll = true
+  return new Response(null, { status: 204 })
+}
+
+/** What the page asks, answers or sends, but for what it reads. */
+function writtenTo(pathname: string, method: string, body: string, fx: ReadonlySet<string>) {
+  if (method === 'POST' && pathname === `${BASE}/research`) return takeQuestion(body, fx)
+  if (method === 'POST' && pathname === `${BASE}/decisions/${DECISION}/answer`) return answerDecision(body, fx)
+  return commanded(pathname, method, body) ?? (fx.has('map=away') ? markedSeen(pathname, method) : null)
+}
+
 type Serve = (
   pathname: string,
   method: string,
@@ -696,8 +808,8 @@ export function startMap(fx: ReadonlySet<string>): Serve {
     const other = method === 'GET' ? OTHERS.find((p) => pathname.startsWith(`/api/v1/projects/${p.projectId}/`)) : null
     if (other) return otherRead(other, pathname)
     const body = typeof init?.body === 'string' ? init.body : '{}'
-    if (method === 'POST' && pathname === `${BASE}/research`) return takeQuestion(body, fx)
-    if (method === 'POST' && pathname === `${BASE}/decisions/${DECISION}/answer`) return answerDecision(body, fx)
+    const answer = writtenTo(pathname, method, body, fx)
+    if (answer) return Promise.resolve(answer)
     return method === 'GET' && READS.test(pathname) ? read(pathname, passOn, fx) : null
   }
 }
