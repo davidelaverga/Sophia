@@ -13,6 +13,50 @@ export interface Studio {
 type Gl = WebGL2RenderingContext
 
 /** What a hood, a blazer or glasses have besides the person's own colour. */
+/** What was drawn is kept, and shown again when someone looks the same: who speaks goes through a few faces, over and
+ * over, and one more of them costs nothing. As many as this, the last ones; and in how many steps a face changes. */
+const KEPT = 200
+const STEPS = { yaw: 50, pitch: 50, roll: 60, blink: 3, mouth: 6, voice: 6, brow: 200, smile: 8 }
+const stepped = (pose: Pose): Pose => {
+  const to = (part: keyof typeof STEPS) => Math.round(pose[part] * STEPS[part]) / STEPS[part]
+  return {
+    yaw: to('yaw'),
+    pitch: to('pitch'),
+    roll: to('roll'),
+    blink: to('blink'),
+    mouth: to('mouth'),
+    brow: to('brow'),
+    smile: to('smile'),
+    voice: to('voice'),
+  }
+}
+const nameOf = (look: Look, pose: Pose, size: number) =>
+  `${String(size)} ${Object.values(look).join(' ')} ${Object.values(pose)
+    .map((n: number) => n.toFixed(3))
+    .join(' ')}`
+
+/** The last ones drawn, by what they are of. */
+function keeping() {
+  const all = new Map<string, HTMLCanvasElement>()
+  return {
+    get: (name: string) => {
+      const was = all.get(name)
+      // Shown again, it is among the last.
+      if (was && all.delete(name)) all.set(name, was)
+      return was
+    },
+    /** A canvas to keep it on: the oldest one's, once there are enough. */
+    room: (name: string, size: number) => {
+      const [oldest] = all.size >= KEPT ? all : []
+      if (oldest) all.delete(oldest[0])
+      const on = oldest?.[1] ?? document.createElement('canvas')
+      if (on.width !== size || on.height !== size) Object.assign(on, { width: size, height: size })
+      all.set(name, on)
+      return on
+    },
+  }
+}
+
 /** How much everyone smiles. */
 const SMILES = 0.7
 const PLAIN = { accent: '#f6f1e8', frame: '#3a2f3f' }
@@ -61,6 +105,12 @@ function tellFigure(gl: Gl, at: (name: string) => WebGLUniformLocation | null, l
   gl.uniform3f(at('uBody'), 0, 1, pose.voice)
 }
 
+function show(from: HTMLCanvasElement, to: HTMLCanvasElement) {
+  const on = to.getContext('2d')
+  on?.clearRect(0, 0, to.width, to.height)
+  on?.drawImage(from, 0, 0)
+}
+
 function open(): Studio | null {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' })
@@ -84,12 +134,20 @@ function open(): Studio | null {
     took.push(((performance.now() - began) * SEAT) / Math.max(SEAT, canvas.width * canvas.height))
     if (took.length === TIMED) slow = Math.min(...took.slice(1)) > SLOW
   }
+  const kept = keeping()
   return {
     slow: () => slow,
-    draw: (to, look, pose) => {
+    draw: (to, look, exact) => {
       const { width, height } = to
-      const on = to.getContext('2d')
-      if (!on || width === 0 || gl.isContextLost()) return
+      if (width === 0) return
+      const pose = stepped(exact)
+      const name = nameOf(look, pose, width)
+      const was = kept.get(name)
+      if (was) {
+        show(was, to)
+        return
+      }
+      if (gl.isContextLost()) return
       const began = performance.now()
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height })
       gl.viewport(0, 0, width, height)
@@ -100,8 +158,8 @@ function open(): Studio | null {
       gl.clear(gl.COLOR_BUFFER_BIT)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       if (took.length < TIMED) time(began)
-      on.clearRect(0, 0, width, height)
-      on.drawImage(canvas, 0, 0)
+      show(canvas, kept.room(name, width))
+      show(canvas, to)
     },
   }
 }

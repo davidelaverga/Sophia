@@ -13,7 +13,7 @@ import * as shaders from './shaders.ts'
 import type { Colour, Palette } from './solids.ts'
 import type { Which } from '../set/place.ts'
 import type { Plates } from '../set/plates.ts'
-import { targetOn } from './target.ts'
+import { targetOn, type Target } from './target.ts'
 
 export interface Frame {
   look: Camera
@@ -227,7 +227,36 @@ function drawPeople(d: Drawing) {
   }
 }
 
+/** Only the Studio's set, whole: a picture has no edges to be drawn finely, and nothing behind it is seen. */
+const onlySet = ({ hall, pieces, sheets, under, arcs, people }: Frame) =>
+  hall?.there === 1 && [pieces, sheets, under, arcs, people].every((all) => all.length === 0)
+
+/** The first few are timed, once all is compiled: at more than this, in milliseconds, it is a card to be spared. */
+const TIMED = { from: 3, to: 7 }
+const SLOW = 14
+
+/** Whether this card is slow at it. The answer waits for what was drawn, so it is asked only of those. */
+function timing(gl: Gl) {
+  const took: number[] = []
+  let [n, slow] = [0, false]
+  return {
+    slow: () => slow,
+    around: (draw: () => boolean): boolean => {
+      n += 1
+      const [began, asked] = [performance.now(), n > TIMED.from && n <= TIMED.to]
+      const whole = draw()
+      if (!asked) return whole
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+      took.push(performance.now() - began)
+      if (n === TIMED.to) slow = Math.min(...took) > SLOW
+      return whole
+    },
+  }
+}
+
 export interface Painter {
+  /** This card takes too long for all of it: fewer dots, and nothing moves for its own sake. */
+  slow: () => boolean
   /** With so many dots for one of the page's; and as finely as it can be, or as quickly. */
   size: (view: View, px: number, fine: boolean) => void
   /** Draws it, and says whether the light on it is still being worked out. */
@@ -236,6 +265,28 @@ export interface Painter {
   furnish: (which: Which, plates: Plates) => void
   /** Gives the context back: the model is never drawn again. */
   release: () => void
+}
+
+/** All of it, on what it is shown from; false when the card can't show it so. */
+function paint(d: Drawing, target: Target | null): boolean {
+  drawRoom(d)
+  if (d.f.hall) drawHall(d, d.f.hall)
+  drawBack(d)
+  drawPieces(d)
+  drawPeople(d)
+  drawLight(d)
+  return target?.show() ?? true
+}
+
+/** What is there now is wiped, on what is drawn on. */
+function begin(gl: Gl, { width, height }: HTMLCanvasElement) {
+  gl.viewport(0, 0, width, height)
+  gl.clearColor(0, 0, 0, 0)
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+  gl.enable(gl.BLEND)
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  gl.depthFunc(gl.LEQUAL)
+  gl.disable(gl.DEPTH_TEST)
 }
 
 /** Null where the room can't be drawn: the map then shows its flat plan (map.css). */
@@ -253,11 +304,13 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
     return null
   }
   let px = 1
+  const timed = timing(gl)
   return {
+    slow: timed.slow,
     size: (view, ratio, fine) => {
       const [w, h] = [view.w, view.h].map((n) => Math.max(1, Math.round(n * ratio))) as [number, number] // oxlint-disable-line typescript/no-unsafe-type-assertion
       px = ratio
-      target?.size(w, h, fine)
+      target?.size(w, h, fine && !timed.slow())
       // Given a size again a canvas is wiped: only another one is given.
       if (canvas.width === w && canvas.height === h) return
       canvas.width = w
@@ -266,27 +319,20 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
     draw: (f) => {
       if (gl.isContextLost()) return false
       const more = f.lit.pieces.length > 0 && on.light.follow(f.lit)
-      target?.open()
-      gl.viewport(0, 0, canvas.width, canvas.height)
-      gl.clearColor(0, 0, 0, 0)
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-      gl.enable(gl.BLEND)
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-      gl.depthFunc(gl.LEQUAL)
+      const alone = onlySet(f)
+      if (alone) gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      else target?.open()
+      begin(gl, canvas)
       const d: Drawing = { gl, on, f, px, palette }
-      gl.disable(gl.DEPTH_TEST)
-      drawRoom(d)
-      if (f.hall) drawHall(d, f.hall)
-      drawBack(d)
-      drawPieces(d)
-      drawPeople(d)
-      drawLight(d)
-      // A card that can't show it so is drawn on as it is, from the next look on.
-      if (target && !target.show()) {
-        target = null
+      const whole = timed.around(() => {
+        if (!alone || !f.hall) return paint(d, target)
+        // Her orb there is the page's own, over this one (world/lamp.ts): only its light on the room is drawn.
+        drawHall(d, f.hall)
         return true
-      }
-      return more
+      })
+      // A card that can't show it so is drawn on as it is, from the next look on.
+      if (!whole) target = null
+      return more || !whole
     },
     furnish: (which, plates) => on.set.furnish(which, plates),
     release,

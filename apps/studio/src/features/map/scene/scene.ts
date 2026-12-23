@@ -492,6 +492,8 @@ interface Run {
   met: number
   sharp: Sharp
   part: number
+  /** The card is slow at it, and is spared (painter.ts). */
+  slow: boolean
   /** How long the room has been alive: it stops with it, so nothing jumps when it goes on. */
   time: number
   /** Whether the light has still to follow what moved, and whether it is not yet worked out in full. */
@@ -507,26 +509,36 @@ function momentOf(run: Run, now: number): Standing | null {
 
 /** Never fewer than this for a pixel of the page: under it an edge is a stair. */
 const LEAST_PX = 0.9
-const dotsOf = (part: number) => Math.max(LEAST_PX, Math.min(PX, window.devicePixelRatio || 1) * part)
+/** On a card that is slow at it a stair is better than a page that waits; and one dot for each is enough. */
+const SPARED = { least: 0.66, most: 1 }
+function dotsOf(part: number, slow: boolean) {
+  const [least, most] = slow ? [SPARED.least, SPARED.most] : [LEAST_PX, PX]
+  return Math.max(least, Math.min(most, window.devicePixelRatio || 1) * part)
+}
 
 /** Drawn this finely from now on: what it had drawn is gone, so it is drawn again at once. */
 function fine(run: Run, part: number) {
-  if (run.part === part || !run.view) return
-  run.part = part
-  run.paint.size(run.view, dotsOf(part), part === 1)
+  const slow = run.paint.slow()
+  if ((run.part === part && run.slow === slow) || !run.view) return
+  Object.assign(run, { part, slow })
+  run.paint.size(run.view, dotsOf(part, slow), part === 1)
 }
 
 /** A look this long ago is where the camera stands. */
 const STANDS = 130
 
 /** By itself the room is drawn this often, in milliseconds, and until so long after someone last did anything. */
-const LIVES = { each: 30, until: 90_000 }
+const LIVES = { each: 30, spared: 66, until: 90_000 }
 /** After a rest it goes on from where it was, no further than this. */
 const MOST_LATE = 50
 
-/** Light goes on in it while there is someone to see it, on a card that keeps up. */
-const lives = ({ met, sharp, crowd, hall }: Run, now: number) =>
-  !calm() && sharp.level < LEVELS.length - 1 && (now - met < LIVES.until || crowd.speaks() || hall.speaks())
+/** Light goes on in it while there is someone to see it, on a card that keeps up. In the Studio's set only voices do. */
+function lives({ met, sharp, crowd, hall, slow, shown }: Run, now: number): boolean {
+  if (calm()) return false
+  if (hall.speaks()) return true
+  if (slow || (hall.whole(now) && shown.solids.length === 0)) return false
+  return sharp.level < LEVELS.length - 1 && (now - met < LIVES.until || crowd.speaks())
+}
 
 /** Whether anything goes from one place to another; light that is still being worked out, or flows, stands. */
 const goes = ({ looked, solids, lights, hall }: Run, now: number) =>
@@ -568,7 +580,7 @@ function wake(run: Run) {
   const step = () => {
     const before = performance.now()
     // The camera has drawn this frame already; and what only lives is drawn less often.
-    if (before - run.drawn > (goesOn(run, before) ? 5 : LIVES.each)) drawIt(run)
+    if (before - run.drawn > (goesOn(run, before) ? 5 : run.slow ? LIVES.spared : LIVES.each)) drawIt(run)
     const now = performance.now()
     run.frame = goesOn(run, now) || lives(run, now) ? requestAnimationFrame(step) : 0
   }
@@ -655,7 +667,7 @@ function showIt(run: Run, next: Shown) {
 
 /** Drawn with the page's own move, not a frame after it: the words stay on their solids. */
 function lookAt(run: Run, c: Camera, v: View) {
-  if (v.w !== run.view?.w || v.h !== run.view.h) run.paint.size(v, dotsOf(run.part), run.part === 1)
+  if (v.w !== run.view?.w || v.h !== run.view.h) run.paint.size(v, dotsOf(run.part, run.slow), run.part === 1)
   run.look = c
   run.view = v
   run.looked = performance.now()
@@ -681,6 +693,23 @@ function onHand(met: () => void): () => void {
   }
 }
 
+/** What the Studio's set is told (hall.ts). */
+const inSet = (run: Run): Pick<Scene, 'furnish' | 'hall' | 'eye' | 'voices'> => ({
+  furnish: (which, plates) => run.paint.furnish(which, plates),
+  hall: (to) => {
+    run.hall.be(to, performance.now(), calm())
+    wake(run)
+  },
+  eye: (from) => {
+    run.hall.look(from)
+    wake(run)
+  },
+  voices: (all) => {
+    run.hall.hear(all, performance.now(), calm())
+    wake(run)
+  },
+})
+
 /** Null where it can't be drawn. */
 export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | null {
   const paint = painter(canvas, palette)
@@ -703,6 +732,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     met: performance.now(),
     sharp: SHARP,
     part: 1,
+    slow: false,
     time: 0,
     moved: true,
     more: false,
@@ -721,19 +751,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
       wake(run)
     },
     heard: () => wake(run),
-    furnish: (which, plates) => paint.furnish(which, plates),
-    hall: (to) => {
-      run.hall.be(to, performance.now(), calm())
-      wake(run)
-    },
-    eye: (from) => {
-      run.hall.look(from)
-      wake(run)
-    },
-    voices: (all) => {
-      run.hall.hear(all, performance.now(), calm())
-      wake(run)
-    },
+    ...inSet(run),
     stop: () => {
       quiet()
       alone()

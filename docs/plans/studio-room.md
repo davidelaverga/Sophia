@@ -32,6 +32,19 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 
 **Weight.** 286 KB for the wide view and 143 KB for the tall one. One view is asked for, not both.
 
+**What it costs to draw** (Luis, 2026-12-23: a product only good machines can run is worth nothing). At 1920 x 1080, on one card and in one session, so that its own speed is the same for all:
+
+| The room, each time it is drawn | |
+|---|---|
+| as it was: over the floor nobody sees, with eight places for each dot | 0.053 ms |
+| as it is: the picture alone | 0.031 ms |
+| as a solid one, 56,000 triangles with its light baked, four places for each dot | 0.042 ms |
+
+- With nobody speaking and nothing moving, nothing is drawn.
+- A face that was drawn is kept and shown again: seven people, one always speaking, went from 153 drawings a second to between 10 and 19.
+- A card that takes over 14 ms for the first drawings is spared: one dot for each of the page's, half the places, voices at half the pace, and figures that sit still. Tried with a card made to answer late, not with a slow one.
+- These are a very fast card's times: they compare one way with another, and say nothing of how a modest one does. **Before the room is a solid one in the product it has to hold 30 a second on integrated graphics.**
+
 **Not measured yet.** A modest laptop, a real phone and a slow network.
 
 **For Davide.** Whether the Studio has a place of its own in the one room, where every other section is the same floor. New words, to be approved: "Back to your seat", and for the keyboard and a screen reader "Look at Marco".
