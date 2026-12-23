@@ -12,6 +12,7 @@ import { mapOf } from './order-map.ts'
 import { roundOf } from './order-round.ts'
 import { LINES, rowsOf } from './order-rows.ts'
 import { boardOf } from './order-board.ts'
+import { shelvesOf } from './order-shelf.ts'
 import { workOf } from './order-work.ts'
 import {
   across,
@@ -139,21 +140,36 @@ function updatesOf(all: readonly Island[], asked: Asked): Chart {
   )
 }
 
+/** What hangs on a wall, or stands on its shelves, has already what is open before it. */
+const isUpright = ({ look }: Chart) => look?.lens !== undefined && look.holds === true
+
 /** Where everything stands in this order, with the piece that is open as its own page. */
 export function arranged(order: Order, islands: readonly Island[], asked: Asked): Chart {
   const { rows, page, narrow } = asked
   const chart = rows ? rowsOf(order, islands, rows, asked) : inOrder(order, islands, asked)
   // In a list, as on a phone, what is under it goes down for it.
-  const read = page && chart.lies?.on !== 'board' ? withPage(chart, page, narrow || rows !== undefined) : chart
+  const read = page && !isUpright(chart) ? withPage(chart, page, narrow || rows !== undefined) : chart
   // The map's own table keeps its size: only what is open on it takes all of it.
   return chart.lies?.on === 'table' && !(chart.holds && !page) ? tabled(read) : read
 }
 
+/** On the shelves while there are any to stand there; all of them, once there are more than those hold, are on the floor. */
+function reportsOf(islands: readonly Island[], asked: Asked): Chart {
+  const some = islands.some((i) => i.results.length > 0)
+  const shelved = (asked.room || asked.clear) && asked.open === null && some
+  return shelved ? shelvesOf(islands, asked) : knowledgeOf(islands, asked)
+}
+
+/** On the table of the room, in lines with it open and clear, or where the map has always had them. */
+function goalsOn(islands: readonly Island[], asked: Asked): Chart {
+  if (asked.room) return roundOf(islands, asked)
+  return asked.clear ? clearOf(islands, asked) : mapOf(islands, asked)
+}
+
 function inOrder(order: Order, islands: readonly Island[], asked: Asked): Chart {
   if (islands.length === 0) return chartOf(islands)
-  if (order === 'map')
-    return asked.room ? roundOf(islands, asked) : asked.clear ? clearOf(islands, asked) : mapOf(islands, asked)
+  if (order === 'map') return goalsOn(islands, asked)
   if (order === 'goals') return goalsOf(islands, asked)
   if (order === 'work') return asked.room ? boardOf(islands, asked) : workOf(islands, asked)
-  return order === 'knowledge' ? knowledgeOf(islands, asked) : updatesOf(islands, asked)
+  return order === 'knowledge' ? reportsOf(islands, asked) : updatesOf(islands, asked)
 }

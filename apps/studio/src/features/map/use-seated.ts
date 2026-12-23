@@ -31,7 +31,7 @@ function sightOf({ seats, sophia, round }: Table, follows: ReturnType<typeof fol
     return at ? [{ id: s.id, at }] : []
   })
   const speaks = follows(seats.find((s) => s.speaking)?.id ?? null, performance.now())
-  return { all, speaks, sophia, ...room, hers: false, board: round === 'board' }
+  return { all, speaks, sophia, ...room, hers: false, wall: round === 'table' ? null : round }
 }
 
 function attends({ seats, level, sophia }: Table, id: string | undefined, sight: Sight3 | null): Attends | null {

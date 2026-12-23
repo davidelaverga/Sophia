@@ -100,7 +100,7 @@ void main() {
   light *= 1.0 + 0.5 * smoothstep(2.7, 3.5, v_at.z);
   vec3 c = lin(texture(u_made, v_in, away).rgb) * light;
   // What stood on the floor leaves no shadow there as it goes down.
-  if (v_at.z < 0.012 && u_open > 0.0) c = mix(c, vec3(0.80, 0.79, 0.85) * (0.4 + 0.6 * u_gives.x), smoothstep(0.3, 0.75, u_open));
+  if (v_at.z < 0.012 && u_open > 0.0) c = mix(c, vec3(0.80, 0.79, 0.85) * (0.72 + 0.28 * u_gives.x), smoothstep(0.3, 0.75, u_open));
   if (abs(v_at.z - u_table) < 0.004 && dot(v_at.xy, v_at.xy) < 3.3) {
     // The wood gives her light back, softly, along the way to the eye.
     vec3 to = normalize(v_at - u_eye3), back = vec3(to.xy, -to.z), way = u_her3 - v_at;

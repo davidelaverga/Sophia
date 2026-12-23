@@ -18,26 +18,26 @@ export const ACROSS = 8
 const METRE = 250
 const at = (x: number, y: number): Point => ({ x: x * METRE, y: -y * METRE })
 
-const CARD: Card = { w: 0.72 * METRE, h: 0.29 * METRE, tall: 7 }
+const CARD: Card = { w: 0.78 * METRE, h: 0.33 * METRE, tall: 7 }
 /** What waits on this person says what it asks. */
 const CALL: Card = { w: 0.86 * METRE, h: 0.36 * METRE, tall: 9 }
 /** Before each seat, from the one beside her light to the nearest. */
 const HANDS: readonly (readonly [number, number])[] = [
-  [0.56, 1.33],
-  [0.98, 0.98],
+  [0.54, 1.33],
+  [0.95, 0.98],
   [1.15, 0.62],
   [1.25, 0.26],
 ]
 const HERS = at(0, 0.98)
 /** On this person's own side: so many beside each other, and how far away. */
-const MINE = { y: -1.1, most: 3, by: 0.05 }
+const MINE = { y: -1.13, most: 3, by: 0.05 }
 /** Three of them are that much narrower, for the table is round. */
 const THREE = 0.74 * METRE
 /** The goals: where their row is, how long at the most, and how wide each may be. */
-const ROW = { y: -0.24, long: 3.2, least: 0.38, most: 0.62 }
+const ROW = { y: -0.17, long: 3.2, least: 0.38, most: 0.62 }
 const BLOCK = { w: 0.23, h: 0.17, tall: 7, high: 60 }
 const PAGE = { w: 0.12, h: 0.15, tall: 5 }
-const NAMED = { under: 0.05, deep: 0.36 }
+const NAMED = { under: 0.05, deep: 0.5 }
 /** A name on the wood, by what they have. */
 const LABEL = 0.05
 /** And over it, as high as it is. */
@@ -96,7 +96,9 @@ function laid(has: readonly Out[], who: Pick<Hold, 'id' | 'name' | 'seated'>, wh
   ).map((s) => ({ ...s, away: true as const }))
   // Between them and what they have; hers is before it, for others have theirs behind it.
   const side = who.id === 'sophia' ? CARD.h / 2 + LABEL * METRE : -CARD.h / 2 - SAID * METRE
-  const under = { x: where.x - CARD.w / 2 + 2, y: where.y + side }
+  // At the outer end of it, clear of what the one beside them has.
+  const ends = where.x > 0
+  const under = { x: where.x + (ends ? 1 : -1) * (CARD.w / 2 - 2), y: where.y + side, ends }
   return { hold: { ...who, ...under, keys: new Set(has.map((o) => o.piece.key)) }, spots }
 }
 

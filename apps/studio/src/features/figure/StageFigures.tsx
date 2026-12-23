@@ -67,7 +67,7 @@ function sightIn(stage: HTMLElement, sophia: boolean, follows: Follows): Sight3 
   const one = (state: string) => stage.querySelector<HTMLElement>(`[data-actor][${state}]`)
   const does = one('data-speaking') ?? doesNow(stage) ?? one('data-hand')
   const speaks = follows(does?.dataset.actor ?? null, performance.now())
-  return { all, speaks, sophia, ...room, hers: true, board: false }
+  return { all, speaks, sophia, ...room, hers: true, wall: null }
 }
 
 function attends(

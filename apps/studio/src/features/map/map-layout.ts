@@ -116,6 +116,8 @@ export interface Hold extends Point {
   keys: ReadonlySet<string>
   /** They are seen on their seat, and it says who they are. */
   seated: boolean
+  /** Its name ends there, and doesn't begin. */
+  ends?: boolean
 }
 
 export interface Chart {
@@ -125,8 +127,8 @@ export interface Chart {
   look?: Look | undefined
   /** And from where the one that is open is, while no page of it is. */
   inside?: Pose
-  /** Where the room round it has it (docs/plans/studio-room.md): on its table, or on its board; left out, there is none. */
-  lies?: { on: 'table' | 'board'; lie: Lie }
+  /** Where the room round it has it (docs/plans/studio-room.md): on its table, its board or its shelves; left out, there is none. */
+  lies?: { on: 'table' | 'board' | 'shelf'; lie: Lie }
   /** Who has what, by where it lies. */
   holds?: readonly Hold[]
   /** The room is open and clear: its goals are rows (order-clear.ts). */

@@ -14,6 +14,7 @@ export function Holds({ holds, onWho }: { holds: readonly Hold[] | undefined; on
             key={h.id}
             className="map-hold"
             data-who={h.id === 'you' || h.id === 'sophia' ? h.id : undefined}
+            data-ends={h.ends || undefined}
             {...placed(h, 0)}
             onPointerEnter={() => onWho(h.id)}
             onPointerLeave={() => onWho(null)}

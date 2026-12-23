@@ -19,7 +19,7 @@ const sight = (over: Partial<Sight3> = {}): Sight3 => ({
   sophia: false,
   laid: true,
   hers: true,
-  board: false,
+  wall: null,
   eye: SEATED.wide,
   ...over,
 })
@@ -88,7 +88,11 @@ describe('someone turned to a place', () => {
   const to = (s: Sat, id: string, board = false) => {
     const other = ALL.find((o) => o.id === id)
     assert.ok(other)
-    return turnedTo(s, { at: { ...other.at, z: other.at.z + 0.62 }, nods: 0 }, { eye: SEATED.wide, board })
+    return turnedTo(
+      s,
+      { at: { ...other.at, z: other.at.z + 0.62 }, nods: 0 },
+      { eye: SEATED.wide, wall: board ? 'board' : null },
+    )
   }
 
   it('is turned to the side of the page that is on', () => {
@@ -100,14 +104,14 @@ describe('someone turned to a place', () => {
   })
 
   it('looks down at the table, and level at each other', () => {
-    const down = turnedTo(me, { at: { x: 0, y: -1, z: 0.78 }, nods: 0 }, { eye: SEATED.wide, board: false })
+    const down = turnedTo(me, { at: { x: 0, y: -1, z: 0.78 }, nods: 0 }, { eye: SEATED.wide, wall: null })
     assert.ok(down.pitch > 0.1 && Math.abs(to(me, 'right2').pitch) < 0.05)
   })
 
   it('has its back to who looks at the board from behind it', () => {
     const at = { x: 0, y: 5.09, z: 2 }
     for (const s of ALL) {
-      const { body } = turnedTo(s, { at, nods: 0 }, { eye: { x: 0, y: -4, z: 2.1 }, board: true })
+      const { body } = turnedTo(s, { at, nods: 0 }, { eye: { x: 0, y: -4, z: 2.1 }, wall: 'board' })
       assert.ok(Math.abs(body) > 2, `${s.id}: ${String(body)}`)
     }
   })

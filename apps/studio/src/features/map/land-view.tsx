@@ -120,7 +120,7 @@ function placeOf(spot: Spot, now: Now, order: number) {
       ...lying(spot, topOf(spot, now), 'middle'),
       style: { ...size, ['--z' as string]: lies(spot) ? 1 : spot.w / SHEET.w },
       'data-face': lies(spot) ? 'row' : 'sheet',
-      'data-called': (lies(spot) && spot.h > 80) || undefined,
+      'data-called': (lies(spot) && spot.h > 80 && spot.piece.standing === 'yours' && !spot.says) || undefined,
     }
   if (spot.line)
     return {

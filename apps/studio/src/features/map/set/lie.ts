@@ -60,6 +60,20 @@ export const onBoard = ({ metre, x, y }: Lay): Lie => ({
   at: [x, -y - BOARD.z * metre, (BOARD.y - AIR) * metre],
 })
 
+/** The shelves on the wall at the left: what is kept for the reports, from the foot of the first of them. In metres. */
+export const SHELF = { x: -5, y: 0.125, z: 2.003, w: 3.25, step: 0.68, rows: 2 }
+
+/** The map is upright on them, as one sees them from the table: across it is along the wall, and what stands comes out of it. */
+export const onShelf = ({ metre, x, y }: Lay): Lie => ({
+  metre,
+  turned: [
+    [0, 0, 1],
+    [1, 0, 0],
+    [0, 1, 0],
+  ],
+  at: [x - SHELF.y * metre, -y - SHELF.z * metre, -SHELF.x * metre],
+})
+
 export const sameLie = (a: Lie, b: Lie) =>
   a.metre === b.metre &&
   a.at.every((n, i) => n === b.at[i]) &&

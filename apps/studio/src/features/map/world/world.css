@@ -67,3 +67,15 @@
 :root[data-world] .map[data-at='all']::before {
   opacity: 0;
 }
+/* In the room the middle of the foot is the table: a notice is at its corner, over the ways out of the section. */
+@media (min-width: 791px) {
+  :root[data-world]:not(:has(.sheet-backdrop:not(.palette-veil))) .toast {
+    bottom: 84px;
+    left: 24px;
+    max-width: min(420px, 40%);
+    transform: translate(0, 8px);
+  }
+  :root[data-world]:not(:has(.sheet-backdrop:not(.palette-veil))) .toast[data-shown] {
+    transform: none;
+  }
+}

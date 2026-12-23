@@ -79,3 +79,80 @@
   background: var(--vn-color-media-ink);
   box-shadow: var(--vn-shadow-piece-key);
 }
+
+/* A window with little height: what is on the board is closer together, so that its press is on it too. */
+[data-next][data-room][data-tight] .vh-page:has(.vh-field[data-worded]) .vh-say-words {
+  top: calc(var(--board-y) + 14px);
+}
+[data-next][data-room][data-tight] .vh-field[data-worded] .vs-slot[data-kind][data-stands] .vs-stays > .vs-card {
+  gap: 7px;
+}
+[data-next][data-room][data-tight] .vh-field[data-worded] .vs-slot[data-kind][data-stands] .vs-stays .vs-words {
+  font-size: 20px;
+  line-height: 1.25;
+}
+[data-next][data-room][data-tight] .vh-field[data-worded] .vs-slot[data-stands] .vs-stays .vs-actions .vs-pill {
+  min-height: 38px;
+}
+
+/* What is open is on the board, which one has come to (use-home-room.ts): what it is at its left, and at its right what
+   there is to press. It has no paper of its own, whatever it is. */
+[data-next][data-room] .vh-field[data-staged] .vs-slot[data-kind] .vs-card.vs-focus {
+  --vo-ink: var(--vn-color-ink-primary);
+  --vo-soft: var(--vn-color-ink-secondary);
+  --vo-line: var(--vn-color-card-hairline);
+  top: var(--open-y);
+  left: var(--open-x);
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-content: center;
+  align-items: start;
+  gap: 14px 52px;
+  width: calc(var(--full-w) - 72px);
+  height: calc(var(--full-h) - 44px);
+  max-height: none;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--vn-color-ink-primary);
+  translate: -50% -50%;
+  scale: var(--open-k, 1);
+}
+[data-next][data-room] .vh-field[data-staged] .vs-focus > * {
+  grid-column: 1;
+}
+[data-next][data-room] .vh-field[data-staged] .vs-focus > :is(.vs-more, .vs-actions, .vs-result) {
+  grid-column: 2;
+}
+[data-next][data-room] .vh-field[data-staged] .vs-focus > .vs-more,
+[data-next][data-room] .vh-field[data-staged] .vs-focus:not(:has(> .vs-more)) > .vs-actions {
+  grid-row: 1 / span 4;
+  align-self: center;
+}
+[data-next][data-room] .vh-field[data-staged] .vs-focus .vs-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+}
+[data-next][data-room] .vh-field[data-staged] .vs-focus-title {
+  font-size: clamp(20px, calc(var(--full-w) * 0.026), 28px);
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+}
+[data-next][data-room][data-opened] .vt-wire {
+  opacity: 0;
+}
+
+[data-next][data-room] .vh-field[data-staged] .vs-slot[data-kind] .vs-focus .vs-pill.primary {
+  background: var(--vn-color-ink-primary);
+  color: var(--vn-color-ink-on-ink);
+}
+[data-next][data-room] .vh-field[data-staged] .vs-slot[data-kind='permission'] .vs-focus .vs-state {
+  color: var(--vn-color-warm-you);
+}
+/* Her light goes with the room, out of the page's foot too: the page is no longer for that. */
+[data-next][data-room] .vh-page {
+  overflow-y: clip;
+}

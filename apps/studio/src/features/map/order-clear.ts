@@ -11,12 +11,12 @@ import { done, from, nearFor, type Asked } from './order.ts'
 import { pileOf, type Card } from './pile.ts'
 
 const NAME = { w: 236, by: 28 }
-const CARD: Card = { w: 178, h: 80, tall: 8 }
+const CARD: Card = { w: 178, h: 90, tall: 8 }
 const SHEET: Card = { w: 58, h: 74, tall: 9 }
 /** A report's name is beside it. */
 const SAID = 120
 const GAP = 14
-const ROW = 132
+const ROW = 112
 /** The most on a line of each: more of the work is under what is done, or counted; more reports are under the last. */
 const MOST = { tasks: 5, reports: 2 }
 
@@ -39,7 +39,8 @@ function rowOf(island: Island, y: number): Land {
   const line = y + CARD.h / 2
   const work = lineOf(island.tasks).flatMap((some, i): Spot[] => {
     const [first] = some
-    const says = first && whoOf(first).says
+    // What waits on this person says that, and what it asks once it is open.
+    const says = first && (whoOf(first).says ?? first.note)
     return pileOf(some, { x: begins + i * (CARD.w + GAP) + CARD.w / 2, y: line }, CARD, says)
   })
   const start = begins + (island.goal ? MOST.tasks * (CARD.w + GAP) + GAP : 0)

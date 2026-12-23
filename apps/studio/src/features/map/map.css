@@ -1450,7 +1450,7 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 /* Come nearer to what is on the table, who sits there is out of sight. */
 .map:not([data-at='all']) .map-people[data-round='table'] li[data-side] > .seat-name,
 .map-people[data-round] li[data-side] > .seat-line,
-.map-people[data-round='board'] li:not([data-speaking]) > .seat-name {
+.map-people:is([data-round='board'], [data-round='shelf']) li:not([data-speaking]) > .seat-name {
   position: absolute;
   clip-path: inset(50%);
 }
@@ -1483,6 +1483,56 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   font-size: 16px;
   -webkit-line-clamp: 2;
 }
+/* On the shelves (order-shelf.ts) a cover says what it is, as large as it can be read. */
+.map[data-shelf] .land-name {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.map[data-shelf] .piece[data-face='sheet'] {
+  --read: clamp(1, calc(0.82 / var(--k, 1)), 1.4);
+  padding: 13px 12px 11px;
+}
+.map[data-shelf] .piece[data-face='sheet'] .piece-title {
+  font-size: calc(14.5px * var(--read));
+  -webkit-line-clamp: 5;
+}
+.map[data-shelf] .piece[data-face='sheet'] .piece-note {
+  font-size: calc(12.5px * var(--read));
+}
+.map[data-shelf] :is(.piece-words, .piece > .piece-note) {
+  opacity: 1;
+}
+/* However small the window, what is on a card is as large as it can be read: it is written larger on it, and what its colour
+   says already is left out. */
+.map:is([data-holds], [data-clear]) {
+  --read: clamp(1, calc(0.86 / var(--k, 1)), 1.6);
+}
+.map:is([data-holds], [data-clear]) .piece[data-face='row'] .piece-title {
+  font-size: calc(13px * var(--read));
+}
+.map:is([data-holds], [data-clear]) .piece[data-face='row'] .piece-note {
+  font-size: calc(11.5px * var(--read));
+}
+.map:is([data-holds], [data-clear]) :is(.piece-words, .piece > .piece-note) {
+  opacity: 1;
+}
+.map:is([data-holds], [data-clear])[data-small] .piece[data-face='row'] {
+  padding-inline: 13px 10px;
+}
+.map:is([data-holds], [data-clear])[data-small] .piece[data-face='row'] .piece-mark,
+.map[data-holds][data-small] .piece[data-face='row'] .piece-note {
+  display: none;
+}
+.map:is([data-holds], [data-clear])[data-small] .piece[data-face='row'] .piece-title {
+  -webkit-line-clamp: 3;
+}
+.map[data-clear] .piece[data-face='side'] .piece-title {
+  font-size: 13px;
+  -webkit-line-clamp: 3;
+}
+.map[data-clear] .piece[data-face='side'] .piece-note {
+  font-size: 12px;
+}
 /* The map on the table (order-round.ts): the goals in a row are named small, and whoever has something under it. */
 .map[data-holds] .land-name {
   z-index: 0;
@@ -1490,7 +1540,7 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .map[data-holds] .land-title {
   font-size: 13.5px;
   line-height: 1.22;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 4;
 }
 .map[data-holds] .land-count {
   font-size: 12px;
@@ -1505,6 +1555,9 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 }
 .map-people[data-round='table'] li[data-side] > .seat-name {
   pointer-events: auto;
+}
+.map-hold[data-ends] {
+  transform: translateX(-100%);
 }
 .map-hold {
   position: absolute;

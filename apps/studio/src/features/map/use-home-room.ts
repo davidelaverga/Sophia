@@ -20,7 +20,9 @@ import { haveRoom, useWorld } from './world/world.ts'
 const WHO = 'home'
 /** So much nearer than one's seat in the Studio; how much it turns to a piece, and how much nearer it comes: said, or open. */
 const NEARER = 0.42
-const LEANS = { turn: 0.17, said: 0.14, open: 0.5, down: 0.015 }
+const LEANS = { turn: 0.17, said: 0.14 }
+/** How far down one looks at the board from near: hardly less than from one's seat, so that going there is one straight way. */
+const OPEN_DOWN = 0.1
 /** How far down the page her light is, so that the board is clear of the bar; and how much the head goes with the pointer. */
 const DOWN = 0.462
 const HEAD = 0.42
@@ -32,13 +34,35 @@ const NOTHING: Box = { left: 0, top: 0, right: 900, bottom: 340 }
 const barOf = (page: Element | null) =>
   page?.querySelector('.places-bar, .vh-top')?.getBoundingClientRect().bottom ?? 64
 
-const eyeFor = (lay: Lay, spot: Spot | null, open: boolean): Eye => {
+/** So much of the stage the board takes once what is on it is open, and how far down it is then. */
+const READ = { across: 0.76, down: 0.62, middle: 0.375 }
+
+/** Straight before the board, as near as it can be read from: what is open is on it. */
+function beforeBoard(place: SetPlace): Eye {
+  const { w, h } = place.stage
+  const seat = SEATED.wide
+  const want = Math.min((w * READ.across) / BOARD.w, (h * READ.down) / BOARD.h)
+  const face = { x: 0, y: BOARD.y, z: BOARD.z }
+  const is = onSet(place, face, seat)
+  let eye: Eye = { ...seat, y: BOARD.y - (is.far * is.metre) / want, down: OPEN_DOWN }
+  // Up or down until it is where it is read.
+  for (let i = 0; i < 3; i += 1) {
+    const at = onSet(place, face, eye)
+    eye = { ...eye, z: eye.z + (h * READ.middle - at.y) / at.metre }
+  }
+  return eye
+}
+
+const eyeFor = (lay: Lay, spot: Spot | null, open: SetPlace | null): Eye => {
+  if (open) return beforeBoard(open)
   const seat = nearer(SEATED.wide, NEARER)
   if (!spot) return seat
   const [x, y] = [(spot.x - lay.x) / lay.metre, (lay.y - spot.y) / lay.metre]
-  const turn = Math.atan2(x - seat.x, y - seat.y) * LEANS.turn * (open ? 1.6 : 1)
-  return nearer({ ...seat, turn, down: seat.down + (open ? LEANS.down : 0) }, open ? LEANS.open : LEANS.said)
+  return nearer({ ...seat, turn: Math.atan2(x - seat.x, y - seat.y) * LEANS.turn }, LEANS.said)
 }
+
+/** A board that is less tall than this has less room between one line and the next. */
+const TIGHT = 262
 
 /** Where on the page the board and her light are, for one's own seat: the words don't sway with the eye. */
 function sayWhere(page: HTMLElement, place: SetPlace, eye: Eye) {
@@ -47,7 +71,10 @@ function sayWhere(page: HTMLElement, place: SetPlace, eye: Eye) {
   const [corner, other, middle] = [at(-w, BOARD.z + h), at(w, BOARD.z - h), at(0, BOARD.z)]
   const her = onSet(place, HERS, eye)
   const on = page.querySelector('.vh-page')?.getBoundingClientRect()
+  const near = onSet(place, { x: 0, y: BOARD.y, z: BOARD.z }, beforeBoard(place)).metre
   const px = {
+    '--full-w': BOARD.w * near,
+    '--full-h': BOARD.h * near,
     '--board-top': place.stage.y + corner.y,
     '--board-x': middle.x - (on?.left ?? 0),
     '--board-y': place.stage.y + corner.y - (on?.top ?? 0),
@@ -58,10 +85,21 @@ function sayWhere(page: HTMLElement, place: SetPlace, eye: Eye) {
   }
   for (const [name, n] of Object.entries(px)) page.style.setProperty(name, `${n.toFixed(1)}px`)
   page.dataset['room'] = ''
+  page.toggleAttribute('data-tight', other.y - corner.y < TIGHT)
   lampAgain()
 }
 
-const VARS = ['--board-top', '--board-x', '--board-y', '--board-w', '--board-h', '--her-at-x', '--her-at-y']
+const VARS = [
+  '--full-w',
+  '--full-h',
+  '--board-top',
+  '--board-x',
+  '--board-y',
+  '--board-w',
+  '--board-h',
+  '--her-at-x',
+  '--her-at-y',
+]
 
 /** Whether the room is here to be stood in; asked for once it is `wanted`. */
 function useHere(wanted: boolean): boolean {
@@ -113,26 +151,27 @@ export function useHomeRoom(
   )
   const on = place?.which === 'wide' ? place : null
   useEffect(() => {
-    if (on) haveRoom(WHO, { which: 'wide', lie: onTable(lay), own: false, awake: true, behind: open })
+    if (on) haveRoom(WHO, { which: 'wide', lie: onTable(lay), own: false, awake: true, behind: false })
   }, [on, lay, open])
   useLayoutEffect(() => {
     const page = stage.current?.closest<HTMLElement>('[data-next]')
     if (!page || !on) return undefined
-    sayWhere(page, on, eyeFor(lay, null, false))
+    sayWhere(page, on, eyeFor(lay, null, null))
     return () => {
       delete page.dataset['room']
+      page.removeAttribute('data-tight')
       for (const name of VARS) page.style.removeProperty(name)
     }
   }, [stage, on, lay])
   const look = useMemo(() => {
     if (!on) return null
-    const { c, view: seen } = lookOf(on, eyeFor(lay, spot, open), lay, { w, h })
+    const { c, view: seen } = lookOf(on, eyeFor(lay, spot, open ? on : null), lay, { w, h })
     return { c, view: { ...seen, ...(seen.pose && { pose: { ...seen.pose, leans: HEAD } }) } }
   }, [on, lay, spot, open, w, h])
   const sways = useCallback(
     (c: Camera, seen: View) => {
       const page = on && stage.current?.closest<HTMLElement>('[data-next]')?.querySelector<HTMLElement>('.vh-page')
-      if (page) sway(page, on, onTable(lay), eyeFor(lay, null, false), { c, view: seen })
+      if (page) sway(page, on, onTable(lay), eyeFor(lay, null, null), { c, view: seen })
     },
     [stage, on, lay],
   )
@@ -151,5 +190,15 @@ function sway(page: HTMLElement, place: SetPlace, lie: Lie, eye: Eye, { c, view 
     page.style.setProperty(`--${name}-dx`, `${(is.x - own.x - left).toFixed(1)}px`)
     page.style.setProperty(`--${name}-dy`, `${(is.y - own.y - top).toFixed(1)}px`)
   }
+  // And the board as it is seen now, for what is open on it.
+  const [from, to] = [-1, 1].map((n) => {
+    const { z, ...at } = onMapFrom(lie, { x: (n * BOARD.w) / 2, y: BOARD.y, z: BOARD.z - (n * BOARD.h) / 2 })
+    return onStage(c, view, at, z)
+  })
+  if (!from || !to) return lampAgain()
+  page.style.setProperty('--open-x', `${((from.x + to.x) / 2).toFixed(1)}px`)
+  page.style.setProperty('--open-y', `${((from.y + to.y) / 2).toFixed(1)}px`)
+  const near = onSet(place, { x: 0, y: BOARD.y, z: BOARD.z }, beforeBoard(place)).metre
+  page.style.setProperty('--open-k', ((to.x - from.x) / (BOARD.w * near)).toFixed(4))
   lampAgain()
 }

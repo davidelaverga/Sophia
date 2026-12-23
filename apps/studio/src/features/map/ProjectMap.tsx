@@ -32,6 +32,7 @@ import { MapSide } from './map-side.tsx'
 import { Holds } from './holds.tsx'
 import type { AtTable } from './order.ts'
 import { ACROSS } from './order-round.ts'
+import { SHELVED } from './order-shelf.ts'
 import { People } from './people.tsx'
 import { asFigure, seatsOf, type Seated } from './people-view.ts'
 import { turnRoom, useClear, useTurning } from './room-view.ts'
@@ -207,7 +208,7 @@ interface Looking extends Charted, ReturnType<typeof useWhere> {
 const inList = (read: Read): Read => ({ ...read, sheet: null, pages: [], own: NONE, light: null, says: null })
 
 /** From where: a page that is open from over it, what is set out to be read from before it, and all of it from its own. */
-const isStraight = ({ look, lies }: Chart) => look?.rolls ?? lies?.on === 'board'
+const isStraight = ({ look }: Chart) => look?.rolls ?? (look?.holds === true && look.lens !== undefined)
 function poseOf({ land, spot }: At, chart: Chart) {
   const { look, inside } = chart
   // A list, and the board, are looked at from straight before them, whatever is open there.
@@ -244,8 +245,8 @@ function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) 
     page,
     rows,
     flat,
-    // In the room they are on their seats, and the foot of the window is free.
-    figures: figures && !chart.lies,
+    // In the room they are on their seats, and with it open they aren't there: the foot of the window is free.
+    figures: figures && !chart.lies && !chart.clear,
     list,
     pose: poseOf(at, chart),
     lens: chart.look?.lens,
@@ -311,7 +312,7 @@ interface Ordering {
 
 /** Whether a section has the room round it, so that it can be open and clear: the map, while its goals fit on the table. */
 const hasRoom = (order: Order, goals: number) =>
-  order === 'goals' || order === 'work' || (order === 'map' && goals > 0 && goals <= ACROSS)
+  order === 'goals' || order === 'work' || order === 'knowledge' || (order === 'map' && goals > 0 && goals <= ACROSS)
 
 /** The room is round it where there is one, and this person hasn't it open and clear. */
 function useRoomy(order: Order, goals: number, plain: boolean) {
@@ -319,7 +320,8 @@ function useRoomy(order: Order, goals: number, plain: boolean) {
   const clear = useClear()
   const can = !plain && world !== 'none'
   const fits = hasRoom(order, goals)
-  return { room: can && !clear && fits, clear: can && order === 'map' && goals > 0 && (clear || !fits) }
+  const rows = order === 'map' ? goals > 0 && (clear || !fits) : order === 'knowledge' && clear
+  return { room: can && !clear && fits, clear: can && rows }
 }
 
 function useOrdered(props: StageProps, { where, busy, pages, list, seats: who }: Ordering) {
@@ -356,8 +358,8 @@ function useOrdered(props: StageProps, { where, busy, pages, list, seats: who }:
     shows: order === 'updates',
   })
   const changed = useChanged(changes.list, told.changed)
-  const { room } = useRoomy(order, islands.length, narrow || list !== undefined)
-  const asked = { narrow, changed, lines: told.lines, year, pages, rows: list, room, seats }
+  const roomy = useRoomy(order, islands.length, narrow || list !== undefined)
+  const asked = { narrow, changed, lines: told.lines, year, pages, rows: list, ...roomy, seats }
   const other = useOrder(order, islands, where, asked)
   const isMap = order === 'map' && !list
   const { chart, spots } = isMap ? map : other
@@ -515,7 +517,8 @@ function useWaits() {
   return { 'data-opening': opening || undefined, 'data-turning': turning || undefined }
 }
 /** And whether it is on the table with whoever has what, or has the room open and clear. */
-const layOf = ({ holds, clear }: Chart) => ({
+const layOf = ({ holds, clear, lands }: Chart) => ({
+  'data-shelf': lands[0]?.island.id === SHELVED ? '' : undefined,
   'data-holds': holds ? '' : undefined,
   'data-clear': clear ? '' : undefined,
 })
@@ -550,16 +553,18 @@ function useTable({ room, projectId, identity }: ProjectMapProps) {
   }, [table, made])
 }
 
-const Around3 = ({ on: { table, chart, setWho }, room, onRoom }: ProjectMapProps & { on: OnStage }) => (
-  <People
-    {...table}
-    {...{ onRoom }}
-    onWho={chart.holds && setWho}
-    round={chart.lies?.on}
-    level={room.voiceLevel}
-    sophia={room.sophia?.output === 'playing'}
-  />
-)
+/** Open and clear, nobody sits there: who is in the call is in the bar over it. */
+const Around3 = ({ on: { table, chart, setWho }, room, onRoom }: ProjectMapProps & { on: OnStage }) =>
+  chart.clear ? null : (
+    <People
+      {...table}
+      {...{ onRoom }}
+      onWho={chart.holds && setWho}
+      round={chart.lies?.on}
+      level={room.voiceLevel}
+      sophia={room.sophia?.output === 'playing'}
+    />
+  )
 
 const isFloor = (at: EventTarget) =>
   at instanceof Element && !at.closest('button, a, input, [data-own], .map-field, .map-top')
