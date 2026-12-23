@@ -5,10 +5,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { Button } from '@sophia/ui'
 import { Sheet } from '../../app/Sheet.tsx'
 import { AT_REST, born, live, samePose } from './alive.ts'
-import { figureOf, keepFigure } from './kept.ts'
+import { figureOf, keepFigure, useFigures } from './kept.ts'
 import { anyLook, GLASSES, HAIRS, headColours, SKINS, TOP_COLOURS, TOPS, type Look } from './look.ts'
 import { sized } from './sitting.ts'
-import { figureStudio } from './studio.ts'
+import { figuresComing, figureStudio } from './studio.ts'
 import './figure.css'
 
 const HAIR_NAMES: Record<Look['hair'], string> = {
@@ -173,10 +173,13 @@ export function FigureSheet({ person, onClose }: { person: string; onClose: () =
     keepFigure(person, next)
     onClose()
   }
+  useFigures()
   if (!figureStudio())
     return (
       <Sheet id="figure-title" title="Your figure" onClose={onClose}>
-        <p className="role-note">Figures can’t be drawn on this device.</p>
+        <p className="role-note" role="status">
+          {figuresComing() ? 'Getting the figures ready…' : 'Figures can’t be drawn on this device.'}
+        </p>
       </Sheet>
     )
   return (

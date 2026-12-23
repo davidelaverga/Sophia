@@ -64,7 +64,8 @@ type Follows = ReturnType<typeof following>
 function sightIn(stage: HTMLElement, sophia: boolean, follows: Follows): Sight3 | null {
   const [room, all] = [roomNow()?.scene.room(), seatedIn(stage)]
   if (!room || all.length === 0) return null
-  const does = stage.querySelector<HTMLElement>('[data-actor][data-speaking]') ?? doesNow(stage)
+  const one = (state: string) => stage.querySelector<HTMLElement>(`[data-actor][${state}]`)
+  const does = one('data-speaking') ?? doesNow(stage) ?? one('data-hand')
   const speaks = follows(does?.dataset.actor ?? null, performance.now())
   return { all, speaks, sophia, ...room, hers: true, board: false }
 }
@@ -80,7 +81,9 @@ function attends(
   const { actor = '', speaking, hand } = own.dataset
   const loud = speaking === undefined ? null : heardAt(level(actor))
   const to = (at: { x: number; y: number }) => lookAcross(middle(canvas), at, stage.clientWidth)
-  const said = { loud, hand: hand !== undefined, doing: doingOf(own.dataset) }
+  // With the hand away from her: it is seen against the wall, and not against her light.
+  const side = own.dataset.side === '-1' ? -1 : 1
+  const said = { loud, hand: hand !== undefined, side, doing: doingOf(own.dataset) } as const
   const me = sight?.all.find((s) => s.id === actor)
   if (sight && me) return { ...turnedTo(me, looksAt(me, performance.now(), sight), sight), ...said }
   if (sophia) return { ...to(herAt(stage, her)), ...said }

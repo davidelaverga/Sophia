@@ -48,6 +48,12 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 - Everyone turns to the board because the section is there: it doesn't say what each of them looks at.
 - As a list, on a phone and on the map there is no room: that is the plain view.
 
+**Home, your own place at it.** On a desk Home is the same room before anyone is there (`map/use-home-room.ts`, `next/home/home-room.css`): what needs you is written on the board, the project lies on the table, and Sophia's light is over it, with the thread to the piece it is about. It is seen from a little nearer than the Studio, so going in there is a step back while people come to sit down. The eye turns to the piece of what is said, and comes nearer once it is open. With nothing waiting, while it is read, or with Personal locked, the board says that over the same table.
+
+**From one place to another.** The room is kept still for whoever has it next, and where no section has it (Map, Knowledge, Updates, Projects, Personal) it goes as it was last seen, while the pieces leave the table. One comes into it at one's seat, over the table, whatever way the map's camera travels. Her light goes from place to place and never goes out: the page's own orb takes over only once all of it is there. Words and names wait until the eye is all but there.
+
+**People do what their person does.** Someone who joins comes up onto their seat, one after another, and says hello; who leaves goes down from it. A raised hand is their own arm, the one that hung at their side, up for as long as they ask, with a wave now and then; they sit up for it and, while nobody speaks, the rest look at them. Reactions have hands too: a clap, both arms up, hands to the chest.
+
 **What stands before it.** Behind video, a shared screen or the Build lens the room goes out of focus, as behind a camera.
 
 **Where it can't be.** Without WebGL, or while the room is not here, or if it can't be read, the Studio is as it was. With less motion it is simply there. It is asked for a moment after another section of the project has opened, and not where the system asks for less data.
@@ -67,6 +73,8 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 - A card that takes over 14 ms for the first drawings is spared: one dot for each of the page's, half the places, voices at half the pace, and figures that sit still. It is judged by the quickest of the last few, for a card that rested is slow only until it wakes. Tried with a card made to answer late, not with a slow one.
 - These are a very fast card's times: they compare one way with another, and say nothing of how a modest one does. **Before it goes into the product it has to hold 30 a second on integrated graphics.**
 
+- The figures' program took 30 s to be made ready the first time on this card, and held the page meanwhile. The body is now asked for in four places instead of nine: 8 to 10 s, away from the page, which goes on with people as their light until then. Home begins it, so it is ready by the Studio; the browser keeps it for the next time.
+
 **Not measured yet.** A modest laptop, a real phone and a slow network.
 
-**For Davide.** Whether the Studio has a place of its own in the one room, where every other section is the same floor. New words, to be approved: "Back to your seat", and for the keyboard and a screen reader "Look at Marco" and "All of Complete".
+**For Davide.** Whether the Studio has a place of its own in the one room, where every other section is the same floor. New words, to be approved: "Getting the figures ready…", "Back to your seat", and for the keyboard and a screen reader "Look at Marco" and "All of Complete".

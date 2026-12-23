@@ -22,7 +22,7 @@ import type { Identity } from '../../app/dev-identity.ts'
 import type { BoardView } from '../work/planning/board-view.ts'
 import type { Camera, View } from './camera.ts'
 import { changesOf, changesWords, recall } from './map-changes.ts'
-import { LONGER, type Chart, type Land, type Spot } from './map-layout.ts'
+import { BARE, LONGER, type Chart, type Land, type Spot } from './map-layout.ts'
 import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
 import { topOf, type Now } from './scene/solids.ts'
 import {
@@ -38,7 +38,8 @@ import {
   type Under,
 } from './table.ts'
 import { Goals, Name, useHover, type Over } from './table-name.tsx'
-import { useGaze } from './use-camera.ts'
+import { useGaze, type Look } from './use-camera.ts'
+import { useHomeRoom } from './use-home-room.ts'
 import { useTurns } from './use-turns.ts'
 import { chartFrom, useProjectReads } from './use-project.ts'
 import { hashOf } from './use-where.ts'
@@ -101,7 +102,7 @@ export function HomeTable(props: HomeTableProps) {
     props.looked.front.map((card) => card.id).join(' '),
   )
   // The room is kept while it is read: what stands over it doesn't move when the model comes.
-  if (!snapshot || !board) return <div className="vh-under" />
+  if (!snapshot || !board) return <BareTable onProjects={props.onProjects} />
   return <Table {...props} {...{ snapshot, board, boardAt }} />
 }
 
@@ -153,7 +154,7 @@ function useTableLook(
   chart: Chart,
   view: View | null,
   { spot, open, others }: { spot: Spot | null; open: boolean; others: readonly Land[] | null },
-  { seen, onProjects }: { seen: See; onProjects: () => void },
+  { seen, onProjects, room }: { seen: See; onProjects: () => void; room: Look | null },
 ) {
   const page = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
@@ -164,9 +165,11 @@ function useTableLook(
   const land = (spot && chart.lands.find((l) => l.spots.includes(spot))) ?? null
   const near = land !== null && (open || others !== null || (view?.w ?? 0) <= PHONE)
   const words = useMemo(() => (spot && others ? { at: spot, others } : null), [spot, others])
+  // With nothing on it there is only the room to look at.
+  const some = chart.lands.length > 0
   const aim = useMemo(
-    () => (view ? tableAim(chart, view, near ? land : null, { open, words }) : null),
-    [chart, view, near, land, open, words],
+    () => room?.c ?? (view && some ? tableAim(chart, view, near ? land : null, { open, words }) : null),
+    [room, some, chart, view, near, land, open, words],
   )
   // Home is the farthest one sees it from: from here one only comes nearer. What is open is not left by a turn.
   const ways = useMemo(
@@ -178,7 +181,7 @@ function useTableLook(
   useEffect(() => {
     if (!view || !aim) return
     const was = last.current
-    const on = near ? `${land.island.id}:${String(open)}` : ''
+    const on = room ? `${spot?.piece.key ?? ''}:${String(open)}` : near ? `${land.island.id}:${String(open)}` : ''
     const now = performance.now()
     last.current = { on, since: was?.on === on ? was.since : now }
     if (!was) {
@@ -187,7 +190,7 @@ function useTableLook(
     }
     // The page moved: the table goes with it, at once. Another card: it is flown to.
     gaze.to(aim, now - last.current.since < FLIES ? undefined : 0)
-  }, [gaze, view, aim, land, near, open])
+  }, [gaze, view, aim, land, near, open, room, spot])
   return gaze
 }
 
@@ -216,6 +219,8 @@ function useAsked(waits: ReadonlySet<string>, spot: Spot | null, looked: Looked,
       low: NONE,
       up: stands ? NONE : waits,
       tall: TALL,
+      // Here nobody begins a goal: with none of them the table is only a table.
+      bare: true,
     }),
     [waits, key, on, pointed, stands],
   )
@@ -299,21 +304,27 @@ function useTable(
   const { look, follow } = useWire(stage, svg, says, seat)
   // What it says appears when a person looks at the card: it is put in its place at once.
   useLayoutEffect(follow, [follow, pointed])
-  const view = useRoom(stage, room, open, follow)
+  const own = useRoom(stage, room, open, follow)
+  // In the room it is seen from one's place at the table (use-home-room.ts).
+  const { look: inRoom, sways } = useHomeRoom(stage, chart, own, { spot, open })
+  const view = inRoom?.view ?? own
   const seen = useCallback<See>(
     (c, v) => {
       sight.current.last = { c, view: v }
       sight.current.scene?.look(c, v)
+      sways(c, v)
       look(c, v)
+      if (inRoom) follow()
       moved.current?.()
     },
-    [look, sight, moved],
+    [look, sight, moved, sways, inRoom, follow],
   )
   const others = useMemo(
     () => (stands ? chart.lands.filter((l) => l.spots.some((s) => asked.read.has(s.piece.key))) : null),
     [stands, chart, asked.read],
   )
-  useTableLook(stage, chart, view, { spot, open, others }, { seen, onProjects })
+  useTableLook(stage, chart, view, { spot, open, others }, { seen, onProjects, room: inRoom })
+  return inRoom !== null
 }
 
 /** The card looked at and its piece, where it has one here. */
@@ -385,11 +396,11 @@ function Table(props: TableProps) {
   const chart = useStanding(all, asks)
   const { under, on } = usePointer(props, refs, chart)
   const asked = useAsked(useWaits(looked, projectId, all), asks?.spot ?? null, looked, on)
-  useTable(refs, chart, asks, asked, props)
+  const inRoom = useTable(refs, chart, asks, asked, props)
   useLampOf(HER_PLACE)
   useOrigin(props, refs, chart)
   const changed = useChanged(all, accountOf(identity), projectId)
-  const drawn = !flat && chart.lands.length > 0
+  const drawn = !flat && (chart.lands.length > 0 || inRoom)
   return (
     <>
       <div ref={refs.stage} className="vt" data-stands={looked.stands || undefined} aria-hidden>
@@ -403,6 +414,25 @@ function Table(props: TableProps) {
       </div>
       <div ref={refs.room} className="vh-under" data-on={(drawn && under !== null) || undefined} />
       {door && createPortal(<Door changed={changed} onPress={() => onOpen('')} />, door)}
+    </>
+  )
+}
+
+const NOBODY: Looked = { front: [], looked: null, pointed: false, open: false, stands: false, over: null }
+
+/** Home's place in the room with nothing on the table: while the project is read, and where what needs one can't be. */
+export function BareTable({ onProjects }: Pick<HomeTableProps, 'onProjects'>) {
+  const refs = useRefs()
+  const moved = useRef<(() => void) | null>(null)
+  const asked = useAsked(NONE, null, NOBODY, null)
+  const inRoom = useTable(refs, BARE, null, asked, { looked: NOBODY, moved, onProjects })
+  useLampOf(HER_PLACE)
+  return (
+    <>
+      <div ref={refs.stage} className="vt" aria-hidden>
+        {inRoom && <ModelView sight={refs.sight} chart={BARE} now={asked} over={STILL} onFlat={() => undefined} />}
+      </div>
+      <div ref={refs.room} className="vh-under" />
     </>
   )
 }

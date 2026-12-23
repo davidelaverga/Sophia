@@ -11,12 +11,13 @@ import { bodyOf, drawBody, restBody, stepBody } from './bodies.ts'
 import type { Body, Heading } from './bodies.ts'
 import { laid, still } from './float.ts'
 import type { Lie } from './float.ts'
-import { standsAfter, tagsAt } from './stand.ts'
+import { standsAfter, STEM, tagsAt } from './stand.ts'
 import type { Put, Tag } from './stand.ts'
 import { LEAVING } from './travel.ts'
 import { DESK } from './use-float.ts'
 import type { Hand, Origin } from './use-float.ts'
 import './stand.css'
+import './home-room.css'
 
 export interface Stage {
   /** The one that stands. */
@@ -46,7 +47,7 @@ interface World {
   /** The one a press began on, while the pointer is down: the focus that comes with a press chooses nothing. */
   pressed: boolean
   held: Held | null
-  air: { left: number; top: number; w: number }
+  air: { left: number; top: number; w: number; stem: number }
   /** Where the words that stand end. */
   words: number
   pointer: { x: number; y: number }
@@ -139,7 +140,7 @@ function draw(world: World, now: number, rests = calm()): boolean {
   const dt = Math.max(0, (now - world.last) / 1000)
   world.last = now
   const tags = hangs(world)
-  const puts = tagsAt(tags, { w: world.air.w, top: world.words + 18 })
+  const puts = tagsAt(tags, { w: world.air.w, top: world.words + 18, stem: world.air.stem })
   let on = false
   for (const body of world.bodies.values()) {
     const put = puts.get(body.id)
@@ -153,7 +154,9 @@ function draw(world: World, now: number, rests = calm()): boolean {
     if (rests) restBody(body, to)
     const moves = !rests && stepBody(body, to, dt)
     on = moves || on
-    drawBody(body, to, flying(body) ? lieOf(world, body.id) : null, world.air, !moves)
+    // In the room the words are on the board, and go with it: only a tag goes back into its piece.
+    const onBoard = body.leaves && body.id === world.stands && world.air.stem === HIGH
+    drawBody(body, to, flying(body) && !onBoard ? lieOf(world, body.id) : null, world.air, !moves)
     hang(body, put)
   }
   return on
@@ -227,6 +230,18 @@ function mark(world: World, cards: readonly HTMLElement[], first: boolean) {
   cards.forEach((el, i) => slotOf(el)?.toggleAttribute('data-stands', idOf(el, i) === stands))
 }
 
+/** In the room they are in the middle of the board, under what is over them there (home-room.css); and a tag is clear of what
+ * lies behind its piece on the table. */
+const OVER = 44
+const HIGH = 74
+function headOf({ field }: World, top: number, h: number): number {
+  const page = field.closest<HTMLElement>('[data-next][data-room]')
+  if (!page) return HEAD
+  const said = (name: string) => parseFloat(page.style.getPropertyValue(name))
+  const [y, tall] = [said('--board-top'), said('--board-h')]
+  return Math.round(y - top + Math.max(OVER, (tall + OVER * 0.5 - h) / 2))
+}
+
 function placeAll(world: World) {
   const { field, bodies } = world
   const grid = gridOf(world)
@@ -236,13 +251,13 @@ function placeAll(world: World) {
   field.dataset['staged'] = ''
   mark(world, cards, first)
   const { left, top, width } = grid.getBoundingClientRect()
-  world.air = { left, top, w: width }
+  world.air = { left, top, w: width, stem: field.closest('[data-next][data-room]') ? HIGH : STEM }
   const ids = cards.map(idOf)
   cards.forEach((el, i) => {
     const id = ids[i] ?? ''
     const [w, h] = [el.offsetWidth, el.offsetHeight]
     const stands = id === world.stands
-    const at = stands ? { left: Math.round((width - w) / 2), top: HEAD } : { left: 0, top: 0 }
+    const at = stands ? { left: Math.round((width - w) / 2), top: headOf(world, top, h) } : { left: 0, top: 0 }
     const place = { ...at, right: at.left + w, bottom: at.top + h }
     if (stands) world.words = place.bottom
     el.style.left = `${String(at.left)}px`
@@ -343,11 +358,15 @@ function watch(world: World, field: HTMLElement) {
     attributeFilter: ['data-open', 'data-going'],
   })
   if (page) changes.observe(page, { attributes: true, attributeFilter: [LEAVING] })
+  // The room comes, or is another size: the words stand elsewhere (features/map/use-home-room.ts).
+  const room = new MutationObserver(again)
+  if (page) room.observe(page, { attributes: true, attributeFilter: ['data-room', 'style'] })
   observe()
   return () => {
     cancelAnimationFrame(queued)
     sizes.disconnect()
     changes.disconnect()
+    room.disconnect()
   }
 }
 
@@ -386,7 +405,7 @@ const worldOn = (field: HTMLElement, known: RefObject<Stage>): World => ({
   stands: null,
   pressed: false,
   held: null,
-  air: { left: 0, top: 0, w: 1 },
+  air: { left: 0, top: 0, w: 1, stem: STEM },
   words: 0,
   pointer: { x: 0, y: 0 },
   over: null,

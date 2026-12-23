@@ -3,7 +3,7 @@
 // the room: what is on the map is seen by the map's camera all the way, and the room by an eye that goes from where it has
 // been to where it will be. In the map's terms with y up, so that nothing is mirrored. Pure.
 import { planeOf, type Camera, type View } from '../camera.ts'
-import { TABLE, type Lay, type Place3 } from './place.ts'
+import { TABLE, type Eye, type Lay, type Place3 } from './place.ts'
 
 type Three = readonly [number, number, number]
 /** Three ways, one after another: where to the right, up and toward the eye are; or the room's own three. */
@@ -98,6 +98,16 @@ export function eyeIn(lie: Lie, c: Camera, view: View): Place3 {
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const between3 = (a: Three, b: Three, t: number): Three => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]
 
+/** Someone's own, as they sit or stand there. */
+export function atSeat({ x, y, z, turn, down }: Eye): Eye3 {
+  const [s, c, sd, cd] = [Math.sin(turn), Math.cos(turn), Math.sin(down), Math.cos(down)]
+  const [back, right]: [Three, Three] = [
+    [-s * cd, -c * cd, sd],
+    [c, -s, 0],
+  ]
+  return { at: [x, y, z], ways: [right, cross(back, right), back] }
+}
+
 /** From where the eye was as it set out, and how large the room was about the map. */
 export interface Left {
   eye: Eye3
@@ -107,6 +117,21 @@ export interface Left {
 /** On its way it stays over the table, as someone who gets up from it does. */
 const OVER = 1.42
 const over = ([x, y, z]: Three, by: number): Three => [x, y, z + Math.max(0, OVER - z) * by]
+/** The map's own camera is on its way too, and may be anywhere: until it is all but there, the eye keeps to these walls. */
+const WITHIN = [
+  [-3.2, 3.2],
+  [-6.6, 4.2],
+  [OVER, 6.6],
+] as const
+const NEARLY = 0.86
+const within = (at: Three, t: number): Three => {
+  const free = Math.min(1, Math.max(0, (t - NEARLY) / (1 - NEARLY)))
+  const [x, y, z] = at.map((n, i) => {
+    const [low, high] = WITHIN[i] ?? [n, n]
+    return mix(Math.min(high, Math.max(low, n)), n, free * free * (3 - 2 * free))
+  })
+  return [x ?? 0, y ?? 0, z ?? OVER]
+}
 
 /** Part of the way from there to where this look at the map is in the room that lies so. */
 export function lieBetween(was: Left, to: Lie, t: number, { c, view }: { c: Camera; view: View }): Lie {
@@ -124,7 +149,7 @@ export function lieBetween(was: Left, to: Lie, t: number, { c, view }: { c: Came
     made(eye.ways, told(ways, [0, 1, 0])),
     made(eye.ways, told(ways, [0, 0, 1])),
   ]
-  const at = over(between3(was.eye.at, will.at, t), Math.min(1, t * 6, (1 - t) * 6))
+  const at = over(between3(was.eye.at, within(will.at, t), t), Math.min(1, t * 6, (1 - t) * 6))
   return { metre, turned, at: sum(eye.at, made(turned, at), -metre) }
 }
 

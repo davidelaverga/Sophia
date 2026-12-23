@@ -18,6 +18,9 @@ uniform vec4 uFace;
 uniform vec3 uBody;
 // How far round all of it is: its cosine and its sine.
 uniform vec2 uRound;
+// Each arm, the left one as it is seen and the right: how far up it is, how far its hand has swung out, and how far it is
+// before the chest.
+uniform vec3 uArmL,uArmR;
 vec3 round3(vec3 p){ return vec3(p.x*uRound.x-p.z*uRound.y,p.y,p.x*uRound.y+p.z*uRound.x); }
 float ell(vec3 p,vec3 r){ float k=length(p/r); return k*(k-1.)/(length(p/(r*r))+1e-5); }
 float cap(vec3 p,vec3 a,vec3 b,float r,float s){ vec3 q=b-a; float t=clamp(dot(p-a,q)/dot(q,q),0.,1.); return length(p-a-q*t)-mix(r,s,t); }
@@ -40,7 +43,7 @@ float face(vec3 p,float w,float top,float low){
 }
 float curls(vec3 p,float d){
   const float S=.140; float n=1e3; vec3 q=p/S, i=floor(q);
-  for(int k=0;k<8;k++){ vec3 g=vec3(k&1,(k>>1)&1,(k>>2)&1); vec3 c=i+g; float h=hash(c);
+  for(int k=min(uAA,0);k<8;k++){ vec3 g=vec3(k&1,(k>>1)&1,(k>>2)&1); vec3 c=i+g; float h=hash(c);
     n=smin(n,length(q-c-(vec3(h,hash(c+7.),hash(c+13.))-.5)*.30)-(.43+.08*h),.24); }
   return n*S;
 }
@@ -60,11 +63,29 @@ float hair(vec3 p){
     d=smax(d,-cap(p,vec3(0,1.87,.5),vec3(0,1.85,-.10),.03,.03),.06); return smax(d,-(y-.55),.06); }
   d=ell(p-vec3(0,1.30,-.05),vec3(.475,.52,.485)); return smax(d,-smin(ell(p-vec3(0,1.22,.60),vec3(.285,.34,.42)),ell(p-vec3(0,1.08,.60),vec3(.25,.25,.42)),.1),.045);
 }
+// Each arm is one from their shoulder on: it hangs at their side, or goes up with its elbow out and its hand by their head,
+// or before the chest. In one side's own space: the other is its mirror.
+struct Arm { vec3 elbow; vec3 hand; float up; };
+Arm arm(vec3 p){
+  vec3 a=p.x<0.?uArmL:uArmR; float u=smoothstep(0.,1.,a.x);
+  vec3 e=mix(vec3(.725,.80,.08),vec3(.56,.36,.34),a.z), h=mix(vec3(.765+a.y*.17,1.68-abs(a.y)*.03,.10),vec3(.095+max(a.y,0.)*.16,.72,.60),a.z);
+  // On its way the hand goes round by the outside: an arm keeps its length.
+  vec3 by=vec3(.34,.04,.16)*u*(1.-u)*4.*(1.-a.z*.75);
+  return Arm(mix(vec3(.45,.24,.02),e,u),mix(vec3(.462,-.10,.08),h,u)+by,u);
+}
+float palm(vec3 p,Arm a){
+  vec3 y=normalize(a.hand-a.elbow), x=normalize(cross(y,vec3(0,0,1))), z=cross(x,y), q=vec3(abs(p.x),p.yz)-a.hand; q=vec3(dot(q,x),dot(q,y),dot(q,z));
+  float k=clamp(floor(q.x/.052)+.5,-1.5,1.5);
+  float d=smin(cap(q,vec3(0,-.20,0),vec3(0,-.02,0),.064,.068),ell(q-vec3(0,.055,0),vec3(.098,.105,.056)),.05);
+  d=smin(d,cap(q,vec3(k*.046,.10,0),vec3(k*.066,.215-abs(k-.25)*.018,.006),.029,.026),.022);
+  return smin(d,cap(q,vec3(-.062,.02,.01),vec3(-.148,.095,.03),.030,.027),.03);
+}
 float torso(vec3 p){
   float w=uBody.x; vec3 q=vec3(abs(p.x),p.yz);
   float d=smin(cap(p,vec3(-.27-w,.53,-.03),vec3(.27+w,.53,-.03),.20,.20),ell(p-vec3(0,.24,-.02),vec3(.40+w,.46,.29+.006*uHead.w)),.16);
   d=smin(d,cap(p,vec3(0,.60,-.04),vec3(0,.76,-.04),.20,.15),.12);
-  return smin(d,cap(q,vec3(.40+w,.50,-.02),vec3(.455+w,.10,.06),.135,.125),.07);
+  Arm a=arm(p); vec3 wrist=mix(a.elbow,a.hand,.62);
+  return smin(d,smin(cap(q,vec3(.40+w,.51,-.02),a.elbow+vec3(w,0,0),.135,mix(.130,.106,a.up)),cap(q,a.elbow+vec3(w,0,0),wrist+vec3(w,0,0),mix(.130,.106,a.up),mix(.125,.094,a.up)),.05),.07);
 }
 float cut(vec3 p,float d){ return smax(d,-(p.y-.004),.05); }
 void put(inout vec2 m,float d,float id){ if(d<m.x) m=vec2(d,id); }
@@ -87,6 +108,7 @@ vec2 map(vec3 at){
     float J=smax(T-.035,-V,.02); J=smax(J,-cap(p,vec3(0,.72,-.08),vec3(0,1.1,0),.20,.20),.02); put(m,cut(p,J),3.);
     float L=abs(T-.05)-.014; float l=smax(smax(L,-e,.012),e-(.03+.16*clamp((p.y-.26)/.42,0.,1.)*(p.y>.60?.75:1.)),.012);
     put(m,smax(smax(l,-p.z,.02),.27-p.y,.02),3.); }
+  Arm own=arm(p); if(own.up>.02){ float far=length(vec3(abs(p.x),p.yz)-own.hand)-.40; put(m,far>.16?far:max(palm(p,own),-p.y),1.1); }
   if(uHair==7){ float d=smin(hair(h),smin(cap(p,vec3(0,.72,-.05),vec3(0,1.02,-.03),.33,.28),ell(p-vec3(.02,.70,.12),vec3(.37,.15,.28)),.1),.16);
     d=smax(d,-smin(ell(h-vec3(0,1.22,.60),vec3(.285,.34,.42)),ell(h-vec3(0,1.08,.60),vec3(.25,.25,.42)),.1),.045);
     d=smin(d,tor(p-vec3(0,.80,.18),.24,.045,vec3(.12,1.,-.45)),.05); put(m,d,2.); }
@@ -108,9 +130,12 @@ vec2 map(vec3 at){
     put(m,cap(q,vec3(0,1.292,.418),vec3(.052,1.276,.41),.011,.011),7.); put(m,cap(q,vec3(.27,1.275,.385),vec3(.425,1.265,-.02),.0105,.0105),7.); }
   return m;
 }
-vec3 nor(vec3 p){ vec2 e=vec2(1,-1)*.0016; return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x); }
-float shade(vec3 p,vec3 l){ float r=1.,t=.03; for(int i=0;i<26;i++){ float d=map(p+l*t).x; r=min(r,.5+.5*d/(.13*t)); if(r<0.) break; t+=clamp(d,.018,.14); if(t>2.4) break; } r=max(r,0.); return r*r*(3.-2.*r); }
-float ao(vec3 p,vec3 n){ float a=0.,w=1.; for(int i=1;i<=5;i++){ float h=.045*float(i); a+=w*(h-map(p+n*h).x); w*=.72; } return clamp(1.-1.9*a,0.,1.); }
+// The body is asked for in four places only, in loops whose start the compiler can't know: it would write all of it out again
+// for each turn, and the first figure would take half a minute to come.
+#define FROM min(uAA,0)
+vec3 nor(vec3 p){ vec3 n=vec3(0.); for(int i=FROM;i<4;i++){ vec3 e=vec3(((i+3)>>1)&1,(i>>1)&1,i&1)*2.-1.; n+=e*map(p+e*.0016).x; } return normalize(n); }
+float shade(vec3 p,vec3 l){ float r=1.,t=.03; for(int i=FROM;i<26;i++){ float d=map(p+l*t).x; r=min(r,.5+.5*d/(.13*t)); if(r<0.) break; t+=clamp(d,.018,.14); if(t>2.4) break; } r=max(r,0.); return r*r*(3.-2.*r); }
+float ao(vec3 p,vec3 n){ float a=0.,w=1.; for(int i=FROM;i<5;i++){ float h=.045*float(i+1); a+=w*(h-map(p+n*h).x); w*=.72; } return clamp(1.-1.9*a,0.,1.); }
 vec3 lin(vec3 c){ c=pow(c,vec3(2.2)); return mix(vec3(dot(c,vec3(.3,.6,.1))),c,.86); }
 const vec3 KEY=normalize(vec3(-.62,.78,.70)), RIM=normalize(vec3(.75,.55,-.75));
 // The window, in what shines.
@@ -121,21 +146,23 @@ vec4 one(vec2 uv){
   vec3 ro=vec3(0,1.42,8.6), at=vec3(0,.985,0); vec3 f=normalize(at-ro), r=normalize(cross(f,vec3(0,1,0))), u=cross(r,f);
   vec3 rd=normalize(f*7.55+r*uv.x+u*uv.y);
   float t=7.4; vec2 m=vec2(0.); bool hit=false;
-  for(int i=0;i<90;i++){ m=map(ro+rd*t); if(m.x<.0008){ hit=true; break; } t+=m.x*.80; if(t>10.4) break; }
-  float voice=uBody.z; vec3 warm=lin(vec3(1.,.70,.40));
+  for(int i=FROM;i<90;i++){ m=map(ro+rd*t); if(m.x<.0008){ hit=true; break; } t+=m.x*.80; if(t>10.4) break; }
+  float voice=uBody.z;
+  if(!hit&&rd.y>=0.) return vec4(0.);
+  vec3 p=ro+rd*(hit?t:-ro.y/rd.y), n=hit?nor(p):vec3(0,1,0);
+  float sh=shade(p+n*(hit?.006:.01),KEY), oc=ao(p,n);
   if(!hit){
-    float tf=-ro.y/rd.y; vec3 p=ro+rd*tf; if(rd.y>=0.) return vec4(0.);
-    float s=shade(p+vec3(0,.01,0),KEY), c=1.-ao(p,vec3(0,1,0)); float a=clamp((1.-s)*.20+c*.34,0.,.6)*exp(-dot(p.xz,p.xz)*.42)*edge;
+    float s=sh, c=1.-oc; float a=clamp((1.-s)*.20+c*.34,0.,.6)*exp(-dot(p.xz,p.xz)*.42)*edge;
     float g=voice*.62*exp(-dot(p.xz,p.xz)*1.5)*edge; vec3 dark=vec3(.17,.155,.22);
     return vec4(dark*a*(1.-g)+vec3(1.,.72,.44)*g*.9,max(a*(1.-g),g*.62));
   }
-  vec3 p=ro+rd*t, n=nor(p); float id=m.y;
+  float id=m.y;
   vec3 alb=id<1.5?lin(uSkin):id<2.2?lin(uHairC):id<2.7?lin(uBrow):id<3.5?lin(uTop):id<4.5?lin(uAcc):id<5.5?vec3(.016,.014,.022):id<6.5?lin(uSkin)*vec3(.30,.16,.17):lin(uGlassC);
   vec3 h=toHead(round3(p));
-  if(id<1.5){ // A little blood in the cheeks, the nose and the ears: without it it is plastic.
+  if(id<1.05){ // A little blood in the cheeks, the nose and the ears: without it it is plastic.
     float bl=exp(-dot((vec2(abs(h.x),h.y)-vec2(.235,1.13))/vec2(.085,.06),(vec2(abs(h.x),h.y)-vec2(.235,1.13))/vec2(.085,.06)))*smoothstep(.0,.25,h.z)+.6*exp(-dot((h-vec3(0,1.18,.46))/vec3(.05,.045,.09),(h-vec3(0,1.18,.46))/vec3(.05,.045,.09)))+.5*smoothstep(.40,.45,abs(h.x));
     alb=mix(alb,alb*vec3(1.12,.70,.66),clamp(bl,0.,1.)*.42); }
-  float sh=shade(p+n*.006,KEY), oc=ao(p,n), nl=dot(n,KEY), fr=pow(1.-max(dot(n,-rd),0.),4.); vec3 rf=reflect(rd,n);
+  float nl=dot(n,KEY), fr=pow(1.-max(dot(n,-rd),0.),4.); vec3 rf=reflect(rd,n);
   bool sk=id<1.5||(id>5.5&&id<6.5);
   vec3 dif=sk?vec3(smoothstep(-.42,1.,nl),smoothstep(-.20,1.,nl),smoothstep(-.12,1.,nl)):vec3(max(nl*.86+.14,0.)); 
   vec3 shc=sk?mix(vec3(.62,.30,.24)*.45,vec3(1.),sh):vec3(mix(.10,1.,sh));

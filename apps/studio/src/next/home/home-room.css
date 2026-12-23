@@ -1,0 +1,81 @@
+/* Home in the room (features/map/use-home-room.ts): what needs the person is written on the board, how much of it over
+   that, and her light is over the table. Where the board and she are is said by variables, in the window's pixels. */
+[data-next][data-room] .vh-page:has(.vh-field[data-worded]) .vh-say {
+  position: static;
+  translate: none;
+}
+[data-next][data-room] .vh-say .vn-light {
+  position: absolute;
+  top: calc(var(--her-at-y) - 30px);
+  left: calc(var(--her-at-x) - 30px);
+  width: 60px;
+  height: 60px;
+  translate: var(--her-dx, 0) var(--her-dy, 0);
+}
+[data-next][data-room] .vh-page:has(.vh-field[data-worded]) .vh-say-words {
+  position: absolute;
+  top: calc(var(--board-y) + 24px);
+  left: var(--board-x);
+  transform: translateX(-50%);
+  translate: var(--said-dx, 0) var(--said-dy, 0);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next][data-room] .vh-field[data-worded] .vs-slot[data-kind][data-stands] .vs-stays > .vs-card {
+  width: min(720px, calc(var(--board-w) - 56px));
+  gap: 12px;
+}
+[data-next][data-room] .vh-field[data-worded] .vs-slot[data-kind][data-stands] .vs-stays .vs-words {
+  font-size: clamp(20px, calc(var(--board-w) * 0.041), 34px);
+}
+[data-next][data-room] .vh-field[data-staged] .vs-slot[data-stands] > .vs-stays > .vs-card {
+  translate: var(--said-dx, 0) var(--said-dy, 0);
+}
+/* Nothing waits, or it can't be read: that is what the board says, and nothing is under it but the table. */
+[data-next][data-room] .vh-page:not(:has(.vh-field)) :is(.vh-say, .vh-under) {
+  position: static;
+  translate: none;
+}
+[data-next][data-room] .vh-page:not(:has(.vh-field)) :is(.vh-say-words, .vh-teach, .vh-notice) {
+  position: absolute;
+  top: calc(var(--board-y) + var(--board-h) * 0.5);
+  left: var(--board-x);
+  width: calc(var(--board-w) - 96px);
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: center;
+  text-wrap: balance;
+  transform: translate(-50%, -50%);
+  translate: var(--said-dx, 0) var(--said-dy, 0);
+}
+[data-next][data-room] .vh-page:not(:has(.vh-field)) .vh-say-words {
+  font-size: clamp(20px, calc(var(--board-w) * 0.041), 34px);
+  font-weight: var(--vn-font-weight-emphasis);
+  line-height: 1.25;
+}
+[data-next][data-room] .vh-page:has(.vh-teach) .vh-say-words {
+  top: calc(var(--board-y) + var(--board-h) * 0.4);
+}
+[data-next][data-room] .vh-page:not(:has(.vh-field)) .vh-teach {
+  top: calc(var(--board-y) + var(--board-h) * 0.64);
+  max-width: 46ch;
+}
+[data-next][data-room] .vh-page:has(.vh-notice) .vh-say-words {
+  display: none;
+}
+/* One name at a time is on the table: it has the wood to itself, and is ink on it, for at night the wood is dark. */
+[data-next][data-room] .vt-goal[data-lit] {
+  max-width: none;
+  color: var(--vn-color-ink-primary);
+}
+/* The foot of the page is over the floor: what is pressed there is on paper. */
+[data-next][data-room] .vh-footer :is(.vt-see, .vr-enter),
+[data-next][data-room]
+  .vh-page:has(.vh-field[data-worded])
+  .vc-pill:not(:hover, :focus-within, [data-phase='failed']):has(.vc-field:placeholder-shown) {
+  background: var(--vn-color-media-ink);
+  box-shadow: var(--vn-shadow-piece-key);
+}

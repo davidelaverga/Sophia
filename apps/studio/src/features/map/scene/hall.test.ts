@@ -1,13 +1,21 @@
 // The room as it comes, wakes and is spoken in (hall.ts).
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { onBoard, onTable, sameLie } from '../set/lie.ts'
+import { eyeIn, onBoard, onTable, sameLie } from '../set/lie.ts'
 import { layFor } from '../set/place.ts'
-import { hallOn } from './hall.ts'
+import { hallOn, type Seated3 } from './hall.ts'
 
 const room = { which: 'wide', lie: onTable(layFor({ left: 0, top: 0, right: 900, bottom: 300 })), own: true } as const
 const LOOK = { c: { x: 450, y: 150, k: 1 }, view: { w: 1440, h: 840, clear: { left: 0, top: 0, right: 0, bottom: 0 } } }
 const LATER = 10_000
+
+const who = (id: string): Seated3 => ({
+  id,
+  from: {} as HTMLCanvasElement,
+  at: { x: 0, y: 0, z: 0 },
+  size: 1,
+  is: () => ({ turn: 0, up: 0, tall: 0 }),
+})
 
 describe('the Studio’s room', () => {
   it('isn’t there until it is asked for, and comes', () => {
@@ -39,6 +47,57 @@ describe('the Studio’s room', () => {
     assert.ok((hall.shows(LATER + 80, 0, LOOK)?.there ?? 0) > 0.3)
     assert.equal(hall.shows(2 * LATER, 0, LOOK), null)
     assert.equal(hall.goes(2 * LATER), false)
+  })
+
+  it('is kept for the section that comes next, and not where none has it', () => {
+    const hall = hallOn()
+    hall.be({ ...room, awake: true, behind: false }, 0, false)
+    hall.shows(LATER, 0, LOOK)
+    hall.be(null, LATER, false)
+    assert.equal(hall.shows(LATER + 500, 0, LOOK)?.there, 1)
+    hall.be('gone', LATER + 500, false)
+    assert.ok((hall.shows(LATER + 900, 0, LOOK)?.there ?? 1) < 0.9)
+  })
+
+  it('stays as it was seen while the map’s camera goes elsewhere', () => {
+    const hall = hallOn()
+    hall.be({ ...room, awake: true, behind: false }, 0, false)
+    const was = hall.shows(LATER, 0, LOOK)
+    hall.be('gone', LATER, false)
+    const away = { ...LOOK, c: { x: 2000, y: -900, k: 0.3 } }
+    const now = hall.shows(LATER + 200, 0, away)
+    assert.ok(was && now)
+    const [a, b] = [eyeIn(was.lie, LOOK.c, LOOK.view), eyeIn(now.lie, away.c, away.view)]
+    for (const way of ['x', 'y', 'z'] as const) assert.ok(Math.abs(a[way] - b[way]) < 0.001, way)
+  })
+
+  it('is come into over the table, never by the floor, wherever the camera was', () => {
+    const hall = hallOn()
+    const board = onBoard({ metre: 290, x: 0, y: 0 })
+    hall.be({ ...room, lie: board, awake: true, behind: false }, 0, false)
+    for (let t = 20; t < 800; t += 40) {
+      const look = { ...LOOK, c: { x: 3000 - t, y: 1500 - t, k: 0.2 + t / 1000 } }
+      const lie = hall.shows(t, 0, look)?.lie
+      const eye = lie && eyeIn(lie, look.c, look.view)
+      assert.ok(eye && eye.z > 1.2 && eye.y > -7 && eye.y < 4.4 && Math.abs(eye.x) < 3.4, JSON.stringify([t, eye]))
+    }
+  })
+
+  it('has people come up onto their seats one after another, and go down as they leave', () => {
+    const hall = hallOn()
+    hall.be({ ...room, awake: true, behind: false }, 0, true)
+    hall.seat([who('a'), who('b'), who('c')], 0, false)
+    const soon = hall.shows(400, 0, LOOK)?.seats.map((s) => s.there) ?? []
+    assert.ok((soon[0] ?? 0) > (soon[1] ?? 1) && (soon[1] ?? 0) > (soon[2] ?? 1), String(soon))
+    assert.deepEqual(
+      hall.shows(LATER, 0, LOOK)?.seats.map((s) => s.there),
+      [1, 1, 1],
+    )
+    hall.seat([who('a')], LATER, false)
+    assert.deepEqual(
+      hall.shows(2 * LATER, 0, LOOK)?.seats.map((s) => s.id),
+      ['a'],
+    )
   })
 
   it('is simply there where less motion is asked for', () => {

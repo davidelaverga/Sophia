@@ -8,7 +8,7 @@ import { FIGURE, sitsAt } from './set/place.ts'
 import { solidRoom } from './set/solid.ts'
 import type { Seated } from './people-view.ts'
 import type { See } from './scene/scene.ts'
-import { haveRoom, useWorld } from './world/world.ts'
+import { haveRoom, noRoom, useWorld } from './world/world.ts'
 
 type Lies = Chart['lies']
 export type Round = NonNullable<Lies>['on']
@@ -33,6 +33,9 @@ export function useRound(lies: Lies, reads: boolean): void {
     }
   }, [world, lies, reads])
   const isIn = lies !== undefined
+  useEffect(() => {
+    if (!isIn && world) noRoom()
+  }, [isIn, world])
   // It goes with the last section that has it, and not between one place in it and another.
   useEffect(() => (isIn ? () => haveRoom(WHO, null) : undefined), [isIn, world])
 }
@@ -59,7 +62,7 @@ export function useSeats(list: RefObject<HTMLUListElement | null>, seats: readon
       all.flatMap((li) => {
         const from = li.querySelector('canvas')
         const at = sitsAt('wide', li.dataset.side === '-1' ? -1 : 1, Number(li.dataset.seat))
-        return from && at ? [{ from, at, size: FIGURE, is: () => shownOn(from) }] : []
+        return from && at ? [{ id: li.dataset.actor ?? '', from, at, size: FIGURE, is: () => shownOn(from) }] : []
       }),
     )
     world.scene.tells((next) => {

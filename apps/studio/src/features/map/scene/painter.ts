@@ -42,6 +42,8 @@ export interface Frame {
   her: Place3 & { gives: number; reach: number }
   /** How clearly the window falls on what is in the room, 0…1. */
   panes: number
+  /** Her orb is the page's own now, over where this one was: it isn't drawn. */
+  paged: boolean
   /** The Studio's room (hall.ts); null everywhere else. */
   hall: HallShown | null
 }
@@ -291,8 +293,7 @@ function paint(d: Drawing, target: Target | null): boolean {
   if (hall?.swings) d.gl.clear(d.gl.DEPTH_BUFFER_BIT)
   drawPieces(d)
   drawPeople(d)
-  // Her orb in the Studio is the page's own, over this one (world/lamp.ts): only its light on the room is drawn.
-  if (!hall?.own || hall.there < 1) drawLight(d)
+  if (!d.f.paged) drawLight(d)
   return target?.show() ?? true
 }
 

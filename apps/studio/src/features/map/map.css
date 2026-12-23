@@ -402,6 +402,15 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   animation-duration: var(--vn-motion-duration-map-settle);
   animation-delay: calc(330ms + var(--l) * 32ms + var(--n) * 10ms);
 }
+/* In the room they come with the eye, which has farther to go: nothing is said, nor anyone named, until it is all but there. */
+.map[data-table] .land-name {
+  animation-duration: var(--vn-motion-duration-map-read);
+  animation-delay: calc(var(--vn-motion-duration-map-settle) + var(--l) * 24ms);
+}
+.map-people[data-round] li[data-side] > .seat-name {
+  animation: said-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) var(--vn-motion-duration-map-settle)
+    backwards;
+}
 .piece {
   z-index: 1;
   box-sizing: border-box;

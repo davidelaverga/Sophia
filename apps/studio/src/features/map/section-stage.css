@@ -547,6 +547,11 @@
   animation: ws-her var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle)
     var(--vn-motion-duration-map-drift) backwards;
 }
+/* What is said there waits for the room, which has a board for it (set/set.css): it is never first said over the table. */
+:root[data-world] .room-stage > .sophia-line {
+  animation: ws-her var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) var(--vn-motion-duration-map-drift)
+    backwards;
+}
 /* Not in the room yet, she is quieter there and still her own colour: it is the light the other sections have. */
 :root[data-world] .room-stage > .light[data-presence='away'] {
   --gc-sat: 0.9;
@@ -558,7 +563,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-world] .room-stage > .light {
+  :root[data-world] .room-stage > :is(.light, .sophia-line) {
     animation: none;
   }
 }

@@ -70,7 +70,7 @@ function useLights(list: RefObject<HTMLUListElement | null>, seats: readonly Sea
 
 /** On a seat of the room's, for who has a figure to sit there as. */
 const seatIn = (s: Seated, round: Round | undefined) =>
-  round && s.at && asFigure(s) ? { 'data-side': s.at.side, 'data-seat': s.at.seat } : {}
+  round && s.at && asFigure(s) ? { 'data-side': s.at.side, 'data-seat': s.at.seat, 'data-actor': s.voice ?? s.id } : {}
 
 export function People({ seats, more, level, sophia, round, onRoom }: PeopleProps) {
   const list = useRef<HTMLUListElement>(null)

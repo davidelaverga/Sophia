@@ -142,7 +142,7 @@ function useSettled(here: boolean) {
 }
 
 /** Who is heard at the table lights it before them, and who has the floor a little. */
-const LIGHTS = { speaks: 1, holds: 0.45 }
+const LIGHTS = { speaks: 1, holds: 0.45, asks: 0.55 }
 function useVoices(
   people: readonly RoomParticipant[],
   seats: ReadonlyMap<string, Seat> | null,
@@ -150,7 +150,13 @@ function useVoices(
 ) {
   const voices = people.flatMap((p) => {
     const table = seats?.get(p.identity)?.table
-    const gives = p.speaking ? LIGHTS.speaks : floor.holder?.identity === p.identity ? LIGHTS.holds : 0
+    const gives = p.speaking
+      ? LIGHTS.speaks
+      : p.handRaised
+        ? LIGHTS.asks
+        : floor.holder?.identity === p.identity
+          ? LIGHTS.holds
+          : 0
     const loud = p.speaking ? () => level(p.identity) : undefined
     return table && gives > 0 ? [{ side: table.side, seat: table.seat, gives, loud }] : []
   })
@@ -161,8 +167,9 @@ function useVoices(
   })
   useEffect(() => roomNow()?.scene.voices(latest.current), [heard])
   useEffect(() => () => roomNow()?.scene.voices([]), [])
-  // The eye leans to whoever is heard, from where they sit.
-  const speaks = people.find((p) => p.speaking && seats?.get(p.identity)?.table)
+  // The eye leans to whoever is heard, from where they sit; and while nobody is, to who asks for a turn.
+  const sits = (p: RoomParticipant) => seats?.get(p.identity)?.table !== undefined
+  const speaks = people.find((p) => p.speaking && sits(p)) ?? people.find((p) => p.handRaised && sits(p))
   const at = speaks ? seats?.get(speaks.identity)?.table : undefined
   const [side, seat] = [at?.side, at?.seat]
   useEffect(
@@ -187,13 +194,32 @@ function useSince(reactions: readonly Reaction[]) {
   return since
 }
 
-function useDoings({ reactions, notes }: Pick<Props, 'reactions' | 'notes'>) {
+/** Who joined while the others were there already: once they sit, they wave. */
+const SITS_DOWN = 620
+function useCame(people: readonly RoomParticipant[], settled: boolean): ReadonlyMap<string, number> {
+  const [known] = useState(() => new Set<string>())
+  const [came] = useState(() => new Map<string, number>())
+  for (const { identity } of people) {
+    if (settled && !known.has(identity)) came.set(identity, performance.now() + SITS_DOWN)
+    known.add(identity)
+  }
+  for (const id of known) if (!people.some((p) => p.identity === id) && known.delete(id)) came.delete(id)
+  return came
+}
+
+function useDoings({
+  reactions,
+  notes,
+  came,
+}: Pick<Props, 'reactions' | 'notes'> & { came: ReadonlyMap<string, number> }) {
   const since = useSince(reactions)
   return ({ identity, local }: RoomParticipant): Doings => {
     const reaction = reactions.findLast((r) => (local ? r.local : r.by === identity))
     const note = notes.find((n) => n.by === identity)
     const reacted = reaction ? (since.get(reaction.id) ?? 0) : 0
     if (note && note.since > reacted) return { reaction, note, doing: note.asks ? 'asks' : 'says', since: note.since }
+    const arrived = came.get(identity)
+    if (!reaction && arrived !== undefined) return { reaction, note, doing: 'hello', since: arrived }
     return { reaction, note, doing: reaction && GESTURE_OF[reaction.emoji], since: reacted }
   }
 }
@@ -232,7 +258,7 @@ function useInRoom(list: RefObject<HTMLElement | null>, set: SetPlace | null, wh
       const from = li.querySelector<HTMLCanvasElement>('canvas.face')
       const side = li.dataset.side === '-1' ? -1 : 1
       const at = sitsAt(set.which, side, Number(li.dataset.seat))
-      return from && at ? [{ from, at, size: FIGURE, is: () => shownOn(from) }] : []
+      return from && at ? [{ id: li.dataset.actor ?? '', from, at, size: FIGURE, is: () => shownOn(from) }] : []
     })
     roomNow()?.scene.seats(all)
     return onFace(() => roomNow()?.scene.stirs())
@@ -275,12 +301,20 @@ const Goes = ({ person, seat }: Pick<SeatedProps, 'person' | 'seat'>) =>
   )
 
 /** What is over their head now. */
-const Over = ({ person, seat, doings, at, over }: Pick<SeatedProps, 'person' | 'seat' | 'doings' | 'at' | 'over'>) => (
+const Over = ({
+  person,
+  seat,
+  doings,
+  at,
+  over,
+  figured,
+}: Pick<SeatedProps, 'person' | 'seat' | 'doings' | 'at' | 'over'> & { figured: boolean }) => (
   <OverHead
     reaction={doings.reaction}
     note={doings.note}
     at={at}
-    hand={!!person.handRaised}
+    // Who has a figure raises its own hand (alive.ts).
+    hand={!!person.handRaised && !figured}
     under={over ? seat.size * EMOJI : 0}
   />
 )
@@ -312,7 +346,7 @@ function Seated({ person, seat, set, holds, revision, figure, doings, at: from, 
           </Face>
         </span>
       </span>
-      {seat.table && <Over {...{ person, seat, doings, at, over }} />}
+      {seat.table && <Over {...{ person, seat, doings, at, over }} figured={hasFigure(figure)} />}
       <Said {...{ person, holds }} />
       {seat.table && <Goes {...{ person, seat }} />}
     </li>
@@ -330,8 +364,8 @@ function Gathered({ stage, people, floor, revision, figure, level, sophiaSpeaks,
   const drawn = room !== null && people.some((p) => hasFigure(figure(p)))
   const seats = drawn ? ((set && seated(sides, set, room)) ?? gather(sides, room)) : null
   useVoices(people, seats, { floor, level, sophiaSpeaks })
-  const doings = useDoings({ reactions, notes })
   const settled = useSettled(seats !== null)
+  const doings = useDoings({ reactions, notes, came: useCame(people, settled) })
   const list = useRef<HTMLUListElement>(null)
   const inRoom = isAtTable(seats)
   useInRoom(list, inRoom ? set : null, told(sides))

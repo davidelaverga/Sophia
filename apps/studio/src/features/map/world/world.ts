@@ -51,6 +51,12 @@ export function haveRoom(who: string, hall: Hall | null): void {
   roomNow()?.scene.hall(hall)
 }
 
+/** The section that comes has nothing in it: it goes at once, and isn't kept for whoever is next. */
+export function noRoom(): void {
+  holds = null
+  roomNow()?.scene.hall('gone')
+}
+
 /** Whether the person's own eye in the Studio's room (set/look.ts) has the look: a section's camera then lets it be. */
 let own = false
 

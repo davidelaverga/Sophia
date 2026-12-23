@@ -18,6 +18,35 @@ const after = (from: Living, to: Attends, ms: number, begins = 0) => {
   return is
 }
 
+describe('a figure whose person asks to speak', () => {
+  const asks: Attends = { ...QUIET, hand: true }
+
+  it('has one hand up for as long as they ask, and puts it down after', () => {
+    const up = after(
+      born(0, () => 0.5),
+      asks,
+      1500,
+    )
+    assert.ok(Math.max(up.pose.upL, up.pose.upR) > 0.95 && Math.min(up.pose.upL, up.pose.upR) < 0.05)
+    const down = after(up, QUIET, 1500, 1500)
+    assert.ok(Math.max(down.pose.upL, down.pose.upR) < 0.05)
+  })
+
+  it('waves as it goes up, and rests between one wave and the next', () => {
+    let is = born(0, () => 0.5)
+    const outs: number[] = []
+    for (let t = 38; t <= 5000; t += 38) {
+      is = live(is, asks, t, 38, () => 0.5)
+      outs.push(Math.max(Math.abs(is.pose.outL), Math.abs(is.pose.outR)))
+    }
+    assert.ok(Math.max(...outs) > 0.3, 'waves')
+    assert.ok(
+      outs.slice(-20).every((o) => o < 0.05),
+      'rests',
+    )
+  })
+})
+
 describe('what a figure is made of', () => {
   it('is read back as it was kept, whoever it is', () => {
     const chance = chances(7)

@@ -94,7 +94,7 @@ const WIDE = 0.34
 const TALLER = 1.05
 
 /** The set as a stage has it: her light where the page has hers, and no edge of it in sight. */
-export function placeIn(stage: SetPlace['stage']): SetPlace {
+export function placeIn(stage: SetPlace['stage'], down = DOWN): SetPlace {
   const which = stage.h > stage.w * TALLER ? 'tall' : 'wide'
   const [eye, lens] = [SEATED[which], LENS[which]]
   const { v } = inPicture(eye, lens, HERS)
@@ -105,7 +105,7 @@ export function placeIn(stage: SetPlace['stage']): SetPlace {
   })
   const h = Math.min(stage.h * FILLS[which], stage.w / 2 / Math.max(...sides) / lens.across)
   const w = h * lens.across
-  return { which, w, h, left: stage.w / 2 - w / 2, top: stage.h * DOWN - v * h, stage }
+  return { which, w, h, left: stage.w / 2 - w / 2, top: stage.h * down - v * h, stage }
 }
 
 /** Where on the stage a place of the room is for an eye, how many pixels a metre is there, and how far off it is. */
@@ -168,7 +168,7 @@ export const lightOf = (which: Which, side: -1 | 1, seat: number) => {
 export const underTable = (place: SetPlace) => onSet(place, { x: 0, y: -TABLE.r, z: TABLE.z - 0.09 }).y
 
 /** The part of the table before the person, where the project's model stands: its middle, and how large it can be. */
-const MODEL = { y: -1.02, w: 2.2, h: 0.86 }
+const MODEL = { y: -0.58, w: 2.84, h: 1.2 }
 
 /** How the room lies about what is on the map: how many of the map's units a metre is, and which of its places is over the
  * middle of the table. The table is the map's floor. */

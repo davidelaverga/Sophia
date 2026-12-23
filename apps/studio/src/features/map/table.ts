@@ -99,9 +99,12 @@ export interface Stem {
   height: number
 }
 
+/** In the room (use-home-room.ts) what is said of a piece is right over it: there is no air kept for it. */
+const CLOSE = 58
+
 export function stemOf(c: Camera, view: View, { land, spot }: Under, now: Now): Stem {
   const at = spot ? onStage(c, view, spot, topOf(spot, now)) : onStage(c, view, { x: land.x, y: land.box.top })
-  const top = view.clear.top - AIR.over + 10
+  const top = view.pose?.leans !== undefined ? at.y - CLOSE : view.clear.top - AIR.over + 10
   return { x: at.x, top, height: Math.max(0, at.y - top) }
 }
 

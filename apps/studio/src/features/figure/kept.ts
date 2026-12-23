@@ -26,7 +26,18 @@ export function figureOf(id: string): Look | null {
   return look
 }
 
-const tell = () => {
+/** Anyone at all has one here: it is worth getting ready to draw them before they are seen. */
+export function someFigure(): boolean {
+  for (const look of known.values()) if (look) return true
+  try {
+    return Object.keys(localStorage).some((key) => key.startsWith(KEY))
+  } catch {
+    return false
+  }
+}
+
+/** Whoever shows figures shows them again. */
+export const tellFigures = (): void => {
   turn += 1
   for (const t of told) t()
 }
@@ -40,14 +51,14 @@ export function keepFigure(id: string, look: Look | null): void {
   } catch {
     // Kept for as long as the page lives.
   }
-  tell()
+  tellFigures()
 }
 
 /** Changed in another tab. */
 function elsewhere(e: StorageEvent) {
   if (!e.key?.startsWith(KEY)) return
   known.delete(e.key.slice(KEY.length))
-  tell()
+  tellFigures()
 }
 
 function listen(t: () => void) {

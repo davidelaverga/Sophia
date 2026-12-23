@@ -19,6 +19,7 @@ import { MOST, shelfOf } from './shelf.ts'
 import { useMedia } from '../../app/useMedia.ts'
 import { useProjectModel } from './use-project.ts'
 import { placed, wordsOn, type Words } from './words.ts'
+import { noRoom, useWorld } from './world/world.ts'
 
 export interface PlaceStageProps {
   place: 'personal' | 'work'
@@ -155,6 +156,11 @@ function Shelf({ identity, projects, onMap, onHome }: PlaceStageProps) {
 const PHONE = '(max-width: 760px)'
 
 export function PlaceStage(props: PlaceStageProps) {
+  const world = useWorld()
+  // Projects and Personal have nothing in the Studio's room.
+  useEffect(() => {
+    if (world) noRoom()
+  }, [world])
   const section = props.place === 'work' ? 'projects' : 'personal'
   const narrow = useMedia(PHONE)
   const shelf = section === 'projects' && !narrow && props.projects.length <= MOST

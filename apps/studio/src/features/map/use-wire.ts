@@ -36,7 +36,9 @@ const LEAVES = 56
 
 /** Words have no edge to leave from: their thread comes out of the middle of their last line, and goes round nothing. */
 function wordsOf(card: Element, stage: HTMLElement): Standing {
-  const [r, under] = [card.getBoundingClientRect(), stage.getBoundingClientRect()]
+  // On the board of the room they are far from the table: it is her light, over it, that points to the piece.
+  const her = stage.closest('[data-next][data-room]')?.querySelector('.vh-say .vn-light')
+  const [r, under] = [(her ?? card).getBoundingClientRect(), stage.getBoundingClientRect()]
   const middle = r.left - under.left + r.width / 2
   return {
     left: middle - LEAVES,

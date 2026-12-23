@@ -102,6 +102,12 @@ export function personLeaves(name: string): void {
   changed()
 }
 
+/** Someone who had left, or wasn't there yet, comes in. */
+export function personComes(name: string): void {
+  left.delete(name)
+  changed()
+}
+
 /**
  * Who an admin muted, took out of the call, or whose camera or screen they stopped (host-controls.md, host-more.md).
  * `muted=n`: the `n`th other person came in with their microphone off.

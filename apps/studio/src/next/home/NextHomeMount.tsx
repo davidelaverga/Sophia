@@ -37,7 +37,7 @@ import {
 import { combineReads } from './needs-read.ts'
 import type { ProjectsRead } from './needs-read.ts'
 import { moveFor } from './navigation.ts'
-import { NextHome } from './NextHome.tsx'
+import { NextHome, Say } from './NextHome.tsx'
 import type { Ground, Looked } from './NextHome.tsx'
 import { RoomEntrance } from './RoomEntrance.tsx'
 import { entranceFor, leadProjectId } from './room-entrance-view.ts'
@@ -65,6 +65,22 @@ const HomeTable =
         ),
       )
     : null
+
+const NO_BARE: { default: ComponentType<Pick<HomeTableProps, 'onProjects'>> } = { default: () => null }
+const BareTable = ONE_ROOM
+  ? lazy(() =>
+      import('../../features/map/HomeTable.tsx').then(
+        (m): typeof NO_BARE => ({ default: m.BareTable }),
+        () => NO_BARE,
+      ),
+    )
+  : null
+const Bare = ({ onProjects }: { onProjects: () => void }) =>
+  BareTable && (
+    <Suspense fallback={<div className="vh-under" />}>
+      <BareTable onProjects={onProjects} />
+    </Suspense>
+  )
 
 /** The call that is still going, wherever the person is: where, and the way back to it. */
 interface Call {
@@ -150,6 +166,7 @@ function Locked({ onGo, account, call }: { onGo: (place: Place) => void; account
         <div className="vh-top">
           <Places onGo={onGo} account={account} inCall={call !== null} onLock={null} />
         </div>
+        {ONE_ROOM && <Say words={null} />}
         <section className="vh-notice" data-notice="locked" role="status">
           <h1 className="vh-notice-title">{LOCKED_TITLE}</h1>
           <p>{LOCKED_BODY}</p>
@@ -157,6 +174,7 @@ function Locked({ onGo, account, call }: { onGo: (place: Place) => void; account
             {OPEN_PERSONAL_TO_UNLOCK}
           </button>
         </section>
+        <Bare onProjects={() => onGo('work')} />
         {call && (
           <div className="vh-footer">
             <CallRow call={call} />
@@ -386,7 +404,7 @@ function Open(props: NextHomeMountProps) {
       onSignIn={onSignIn}
       top={top}
       footer={footer}
-      {...(under && { under })}
+      {...(under && { under, bare: <Bare onProjects={onProjects} /> })}
     />
   )
 }

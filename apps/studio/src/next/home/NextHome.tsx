@@ -126,6 +126,8 @@ export interface NextHomeProps {
    * What stands between the cards and the foot of the page (the project's model, features/map/HomeTable.tsx).
    */
   under?: (looked: Looked, ground: Ground) => ReactNode
+  /** The same place with nothing on it, while what needs the person isn't read. */
+  bare?: ReactNode
   /** The Room entrance and the composer, docked at the foot of the page. */
   footer?: ReactNode
 }
@@ -512,7 +514,7 @@ function Ready({ props, needs, now, onSay }: ReadyProps) {
  * Her light, and beside it what she says of the day: how much needs the person. The same words are in the live region
  * below, so here they are only seen.
  */
-function Say({ words }: { words: string | null }) {
+export function Say({ words }: { words: string | null }) {
   return (
     <div className="vh-say" aria-hidden>
       <div className="vn-light">
@@ -553,7 +555,10 @@ export function NextHome(props: NextHomeProps) {
         {shown.kind === 'ready' ? (
           <Ready props={props} needs={shown.needs} now={shown.now} onSay={onSay} />
         ) : (
-          <HomeNotice state={shown} onRetry={props.onRetry} onStop={props.onStopWaiting} onSignIn={props.onSignIn} />
+          <>
+            <HomeNotice state={shown} onRetry={props.onRetry} onStop={props.onStopWaiting} onSignIn={props.onSignIn} />
+            {props.bare}
+          </>
         )}
         {props.footer && (
           <div className="vh-footer" data-slot="footer">

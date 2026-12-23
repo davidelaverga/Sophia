@@ -39,8 +39,9 @@ export interface Lamp {
   x: number
   y: number
   r: number
-  /** In the Studio: how loud she is, 0…1. */
+  /** In the Studio: how loud she is, 0…1; and whether the page's own orb is all there, over this one. */
   loud?: number
+  whole?: boolean
 }
 
 export interface Shown {
@@ -258,7 +259,7 @@ export interface Scene {
   /** The Studio's room: its shape and pictures once they are read, how it lies, or that it isn't there, who at its table is
    * heard, and who sits there; and that a face of theirs is another. */
   furnish: (room: Solid3) => void
-  hall: (to: Hall | null) => void
+  hall: (to: Hall | null | 'gone') => void
   voices: (all: readonly Voice[]) => void
   seats: (all: readonly Seated3[]) => void
   stirs: () => void
@@ -466,6 +467,8 @@ function frameAt(m: Moment): Frame {
   return {
     look,
     view,
+    // In the Studio her orb is the page's own (world/lamp.ts), once all of it is there: only its light on the room is drawn.
+    paged: m.hall?.own === true && m.lamp?.whole === true,
     time: m.time,
     dusk: lights.value('dusk', now)[0] ?? 0,
     pieces: pieces.filter((s) => s.kind !== KINDS.sheets).flatMap((s) => pieceFours(s, of(s), leaves, borne(s))),
@@ -751,7 +754,7 @@ const inRoom3 = (run: Run): Pick<Scene, 'furnish' | 'hall' | 'voices' | 'seats' 
     wake(run)
   },
   seats: (all) => {
-    run.hall.seat(all)
+    run.hall.seat(all, performance.now(), calm())
     wake(run)
   },
   stirs: () => wake(run),

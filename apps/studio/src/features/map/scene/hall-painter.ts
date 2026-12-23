@@ -75,6 +75,9 @@ const LAMPS = { talks: 4.6, reads: 7.2 }
 
 const far = (a: Place3, b: Place3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
+/** Before they come up onto their seat they are this far under it, in parts of their size. */
+const DOWN = 0.7
+
 export interface HallNow {
   shown: HallShown
   evening: number
@@ -116,14 +119,19 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
       if (!made) return
       lay(seat, shown.lie)
       gl.uniform1i(seat.at('u_face'), FIRST)
-      gl.uniform1f(seat.at('u_there'), shown.there)
       gl.uniform3f(seat.at('u_eye3'), eye.x, eye.y, eye.z)
       gl.depthMask(false)
       for (const who of shown.seats.toSorted((a, b) => far(b.at, eye) - far(a.at, eye))) {
         const { up, tall } = who.is()
         show(who)
         gl.uniform3f(seat.at('u_foot'), who.at.x, who.at.y, who.at.z)
-        gl.uniform3f(seat.at('u_who'), who.size * (1 - tall * 0.6), who.size * (1 + tall), who.size * up)
+        gl.uniform3f(
+          seat.at('u_who'),
+          who.size * (1 - tall * 0.6),
+          who.size * (1 + tall),
+          who.size * (up - (1 - who.there) * DOWN),
+        )
+        gl.uniform1f(seat.at('u_there'), shown.there * Math.min(1, who.there * 2.5))
         square([0, 0, 0, 0])
       }
       gl.depthMask(true)

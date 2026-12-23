@@ -821,11 +821,11 @@
   --vo-soft: var(--vn-color-media-ink-soft);
 }
 @media (min-width: 761px) {
-  [data-next] .vh-field[data-floating] .vs-slot[data-kind='permission'] .vs-card.vs-focus {
+  [data-next] .vh-field:is([data-floating], [data-staged]) .vs-slot[data-kind='permission'] .vs-card.vs-focus {
     background: linear-gradient(160deg, var(--vn-color-piece-screen-high), var(--vn-color-piece-screen) 62%);
     box-shadow: var(--vn-shadow-piece-screen);
   }
-  [data-next] .vh-field[data-floating] .vs-slot[data-kind='reply'] .vs-card.vs-focus {
+  [data-next] .vh-field:is([data-floating], [data-staged]) .vs-slot[data-kind='reply'] .vs-card.vs-focus {
     background:
       radial-gradient(60% 90% at 0% 0%, var(--vn-color-media-glow), transparent 70%),
       linear-gradient(150deg, var(--vn-color-media-mid), var(--vn-color-media-deep));

@@ -94,7 +94,7 @@ describe('the project’s model', () => {
         const { c, view } = lookOf(place, eye, lay, { w: stage.w + 200, h: stage.h + stage.y })
         for (const [x, y] of spots) {
           const map = { x: (box.left + box.right) / 2 + x * lay.metre, y: (box.top + box.bottom) / 2 - y * lay.metre }
-          const [drawn, table] = [onStage(c, view, map), onSet(place, { x, y: -1.02 + y, z: TABLE.z }, eye)]
+          const [drawn, table] = [onStage(c, view, map), onSet(place, { x, y: -0.58 + y, z: TABLE.z }, eye)]
           near(drawn.x, table.x + stage.x, 0.6, `${told(stage)} across`)
           near(drawn.y, table.y + stage.y, 0.6, `${told(stage)} down`)
         }
@@ -104,6 +104,6 @@ describe('the project’s model', () => {
 
   it('is as large as it can be there, and no larger', () => {
     const { metre } = layFor(box)
-    assert.ok((box.right - box.left) / metre <= 2.2001 && (box.bottom - box.top) / metre <= 0.8601)
+    assert.ok((box.right - box.left) / metre <= 2.8401 && (box.bottom - box.top) / metre <= 1.2001)
   })
 })

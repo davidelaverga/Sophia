@@ -18,7 +18,11 @@ const OF_STAGE = 0.29
 const SWELLS = 0.24
 const loudOf = (by: number) => Math.min(1, Math.max(0, (by - 1) / SWELLS))
 
-function lampAt(el: HTMLElement): Lamp | null {
+/** The Studio's light on its way in (../section-stage.css). */
+const comes = (a: Animation) => a instanceof CSSAnimation && a.animationName === 'ws-her' && a.playState !== 'finished'
+
+/** Null where it isn't; undefined while the page doesn't say yet, and it stays where it was. */
+function lampAt(el: HTMLElement): Lamp | null | undefined {
   const { left, top, width, height } = el.getBoundingClientRect()
   // Come nearer to in the Studio, its box is larger than it says (set/look.ts).
   const grown = width / (el.offsetWidth || width)
@@ -31,23 +35,37 @@ function lampAt(el: HTMLElement): Lamp | null {
       y: top + y * grown,
       r: r * grown * OF_STAGE * Math.min(1.2, by || 1),
       loud: loudOf(by || 1),
+      // Its own fades in over the room's, which goes only then.
+      whole: !el.getAnimations().some(comes),
     }
   // The Studio's says so a moment after it is there: until then it is only its stage, and she is nowhere on it yet.
-  if (el.matches('.light')) return null
+  if (el.matches('.light')) return undefined
   return { x: left + width / 2, y: top + height / 2, r: Math.min(width, height) / 2 }
 }
 
 /** Its place moved without a word of it: it is there. */
 export function lampAgain(): void {
-  if (place) roomNow()?.scene.lamp(lampAt(place), 'is')
+  if (place) puts(place)
+}
+
+/** The first that the page says of it is somewhere to go; after that it is simply there. */
+let met = false
+let last: Lamp | null = null
+function puts(el: HTMLElement) {
+  const lamp = lampAt(el)
+  if (lamp === undefined) return
+  roomNow()?.scene.lamp(lamp, met ? 'is' : 'goes')
+  met = true
+  last = lamp
 }
 
 function hold(el: HTMLElement): () => void {
   clearTimeout(out)
   place = el
-  roomNow()?.scene.lamp(lampAt(el), 'goes')
+  met = false
+  puts(el)
   const again = () => {
-    if (place === el) roomNow()?.scene.lamp(lampAt(el), 'is')
+    if (place === el) puts(el)
   }
   const says = new MutationObserver(again)
   says.observe(el, { attributes: true, attributeFilter: ['style'] })
@@ -57,13 +75,17 @@ function hold(el: HTMLElement): () => void {
   sizes.observe(document.body)
   window.addEventListener('scroll', again, { passive: true })
   window.addEventListener('resize', again)
+  el.addEventListener('animationend', again)
   return () => {
     says.disconnect()
     sizes.disconnect()
     window.removeEventListener('scroll', again)
     window.removeEventListener('resize', again)
+    el.removeEventListener('animationend', again)
     if (place !== el) return
     place = null
+    // The page's own orb went with its section: the room's is seen again, from there.
+    if (last?.whole) roomNow()?.scene.lamp({ ...last, whole: false }, 'is')
     out = setTimeout(() => {
       if (place === null) roomNow()?.scene.lamp(null, 'goes')
     }, WAITS)

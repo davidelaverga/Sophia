@@ -81,6 +81,20 @@
   position: absolute;
   clip-path: inset(50%);
 }
+/* The card is put down once they sit. */
+.gathered-seat[data-table] .name {
+  animation: gathered-card var(--motion-slow) var(--ease) var(--motion-slower) backwards;
+}
+@keyframes gathered-card {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* Who asks for a turn has it on their card too, for who looks from far. */
+.gathered-seat[data-table][data-hand] .name {
+  outline-color: rgb(var(--warm-rgb) / 0.75);
+}
 /* From higher there is no room for more than a name; the table's light, and her line, say who is heard. */
 .gathered-seat[data-table='tall'] .role {
   position: absolute;

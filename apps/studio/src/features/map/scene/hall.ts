@@ -1,8 +1,8 @@
 // The Studio's room in the world (docs/plans/studio-room.md): how much of it is there, how it lies about the map, how far
 // Sophia has woken in it, who sits there, and whose light is on the table. Pure but for the time it is given.
 import { ease, type Camera, type View } from '../camera.ts'
-import { eye3In, lieBetween, sameLie, type Left, type Lie } from '../set/lie.ts'
-import { lightOf, type Place3, type Which } from '../set/place.ts'
+import { atSeat, eye3In, lieBetween, sameLie, type Left, type Lie } from '../set/lie.ts'
+import { lightOf, SEATED, type Place3, type Which } from '../set/place.ts'
 import { headFor, moving, still, valueAt, type Going } from './tween.ts'
 
 export interface Hall {
@@ -29,6 +29,8 @@ export interface Voice {
 
 /** Someone on their seat: where that is in the room, how large they are, in metres, and the picture of them. */
 export interface Seated3 {
+  /** Whose seat it is: who wasn't there comes up onto it, and who leaves goes down from it. */
+  id: string
   from: HTMLCanvasElement
   at: Place3
   size: number
@@ -51,15 +53,21 @@ export interface HallShown {
   hers: number
   /** Of each light on the table: where, in metres from its middle, how much, and how far its wave has gone, 0…1. */
   voices: readonly number[]
-  seats: readonly Seated3[]
+  seats: readonly Sat3[]
+}
+
+/** How much of them has come up, 0…1. */
+export interface Sat3 extends Seated3 {
+  there: number
 }
 
 /** As many lights as the table has at once. */
 export const VOICES = 8
 /** How long it takes to come, to go, for her to wake and for a voice to be seen. */
 const TIMES = { comes: 1500, goes: 700, wakes: 2400, voice: 620, soft: 900, swings: 1250 }
-/** One section leaves it a moment before the next has it. */
-const HELD = 160
+/** One section leaves it a moment before the next has it: so long it waits to be asked for, unless it is known that nobody
+ * will (`gone`). */
+const HELD = 700
 /** After the room she is in: her light comes up last. */
 const AFTER = 420
 /** Her light over the table: asleep, with people, and how much more at her loudest. */
@@ -76,24 +84,60 @@ const nameOf = ({ side, seat }: Voice) => side * (seat + 1)
 function lying() {
   let to: Lie | null = null
   let from: { left: Left; began: number } | null = null
+  /** Left by who had it: whatever the map does then, the eye stays where it was in here. */
+  let waits = false
   let last: Left | null = null
   return {
     be: (next: Lie, now: number, quick: boolean) => {
-      if (to && sameLie(to, next)) return
+      if (to && sameLie(to, next) && !waits) return
+      waits = false
       from = last && !quick ? { left: last, began: now } : null
       to = next
     },
-    /** It isn't there: the next one it lies as, it is. */
-    gone: () => {
-      last = null
+    left: (quick: boolean) => {
+      waits = last !== null && !quick
+    },
+    /** It isn't there: one comes in at the seat, and from there to wherever the next has them; never by the floor. */
+    gone: (next: Lie, quick: boolean) => {
+      to = next
+      last = quick ? null : { eye: atSeat(SEATED.wide), metre: next.metre }
+      waits = !quick
     },
     goes: (now: number) => from !== null && now - from.began < TIMES.swings,
     is: (now: number, look: { c: Camera; view: View }): Lie | null => {
+      if (waits && to && last) return lieBetween(last, to, 0, look)
       const t = from ? (now - from.began) / TIMES.swings : 1
       if (t >= 1) from = null
       const lie = to && from ? lieBetween(from.left, to, ease(Math.max(0, t)), look) : to
       last = lie && { eye: eye3In(lie, look.c, look.view), metre: lie.metre }
       return lie
+    },
+  }
+}
+
+/** Who sits there: each comes up onto their seat a little after the one before, and one who leaves goes down from it. From one
+ * section to the next they are given anew, and stay. */
+const SITS = { comes: 760, goes: 520, each: 70, stays: 420 }
+function seating() {
+  const all = new Map<string, { who: Seated3; going: Going }>()
+  return {
+    seat: (next: readonly Seated3[], now: number, quick: boolean) => {
+      const here = new Map(next.map((s) => [s.id, s]))
+      let nth = 0
+      for (const [id, who] of here) {
+        const was = all.get(id)
+        const from = was?.going ?? still([quick ? 1 : 0])
+        all.set(id, { who, going: headFor(from, [1], now, quick ? 0 : SITS.comes, was ? 0 : (nth += 1) * SITS.each) })
+      }
+      for (const [id, one] of all)
+        if (!here.has(id))
+          all.set(id, { ...one, going: headFor(one.going, [0], now, quick ? 0 : SITS.goes, quick ? 0 : SITS.stays) })
+    },
+    goes: (now: number) => [...all.values()].some(({ going }) => moving(going, now) || going.began > now),
+    sit: (now: number): Sat3[] => {
+      for (const [id, { going }] of all)
+        if (going.to[0] === 0 && !moving(going, now) && going.began <= now) all.delete(id)
+      return [...all.values()].map(({ who, going }) => ({ ...who, there: whole(going, now) }))
     },
   }
 }
@@ -104,8 +148,8 @@ function coming() {
   return {
     now: () => is,
     gone: (now: number) => whole(is.there, now) < 0.01,
-    go: (now: number, quick: boolean) => {
-      is = { ...is, there: headFor(is.there, [0], now, quick ? 0 : TIMES.goes, quick ? 0 : HELD) }
+    go: (now: number, quick: boolean, held: number) => {
+      is = { ...is, there: headFor(is.there, [0], now, quick ? 0 : TIMES.goes, quick ? 0 : held) }
     },
     come: ({ behind, own, awake }: Hall, now: number, quick: boolean) => {
       const ms = (n: number) => (quick ? 0 : n)
@@ -131,18 +175,19 @@ export function hallOn() {
   let at: Hall | null = null
   const [lies, comes] = [lying(), coming()]
   let voices = new Map<number, Going>()
-  let seats: readonly Seated3[] = []
+  const crowd = seating()
   let louds = new Map<number, () => number>()
   return {
-    /** Nobody asks for it: it goes from where it is. */
-    be: (next: Hall | null, now: number, quick: boolean) => {
-      if (!next) {
+    /** Nobody asks for it: it goes from where it is; at once, when nobody is about to. */
+    be: (next: Hall | null | 'gone', now: number, quick: boolean) => {
+      if (next === null || next === 'gone') {
         voices = new Map()
-        comes.go(now, quick)
+        lies.left(quick)
+        comes.go(now, quick, next ? 0 : HELD)
         return
       }
       at = next
-      if (comes.gone(now)) lies.gone()
+      if (comes.gone(now)) lies.gone(next.lie, quick)
       lies.be(next.lie, now, quick)
       comes.come(next, now, quick)
     },
@@ -152,13 +197,12 @@ export function hallOn() {
       for (const name of new Set([...voices.keys(), ...on.keys()]))
         voices.set(name, headFor(voices.get(name) ?? still([0]), [on.get(name) ?? 0], now, quick ? 0 : TIMES.voice))
     },
-    seat: (all: readonly Seated3[]) => {
-      seats = all
-    },
+    seat: (all: readonly Seated3[], now: number, quick: boolean) => crowd.seat(all, now, quick),
     /** Someone at the table is heard: their light goes on. */
     speaks: () => louds.size > 0,
     goes: (now: number) =>
       lies.goes(now) ||
+      crowd.goes(now) ||
       [...Object.values(comes.now()), ...voices.values()].some((g) => moving(g, now) || g.began > now),
     /** It covers the room behind it. */
     whole: (now: number) => at !== null && whole(comes.now().there, now) > 0.999,
@@ -184,7 +228,7 @@ export function hallOn() {
         reads: whole(reads, now),
         hers: (valueAt(hers, now)[0] ?? 0) + HERS.voice * loud * is,
         voices: lights.slice(0, VOICES * 4),
-        seats,
+        seats: crowd.sit(now),
       }
     },
   }

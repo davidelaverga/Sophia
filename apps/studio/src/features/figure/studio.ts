@@ -1,6 +1,7 @@
 // Draws figures (shaders.ts), all with one context, each copied to where it is shown: a page holds few of them. How long the
 // first ones take says how finely the rest are drawn, so a slow card has plainer figures and not a slow page.
 import type { Pose } from './alive.ts'
+import { tellFigures } from './kept.ts'
 import { GLASSES, HAIR_COLOURS, HAIRS, headColours, SKINS, TOP_COLOURS, TOPS, type Look } from './look.ts'
 import { FRAGMENT, VERTEX } from './shaders.ts'
 
@@ -16,20 +17,28 @@ type Gl = WebGL2RenderingContext
 /** What was drawn is kept, and shown again when someone looks the same: who speaks goes through a few faces, over and
  * over, and one more of them costs nothing. As many as this, the last ones; and in how many steps a face changes. */
 const KEPT = 200
-const STEPS = { yaw: 18, pitch: 22, roll: 60, body: 14, blink: 3, mouth: 5, voice: 4, brow: 90, smile: 8 }
+const STEPS = {
+  yaw: 18,
+  pitch: 22,
+  roll: 60,
+  body: 14,
+  blink: 3,
+  mouth: 5,
+  voice: 4,
+  brow: 90,
+  smile: 8,
+  upL: 9,
+  outL: 7,
+  inL: 7,
+  upR: 9,
+  outR: 7,
+  inR: 7,
+}
+const PARTS = Object.keys(STEPS) as (keyof typeof STEPS)[] // oxlint-disable-line typescript/no-unsafe-type-assertion
 const stepped = (pose: Pose): Pose => {
-  const to = (part: keyof typeof STEPS) => Math.round(pose[part] * STEPS[part]) / STEPS[part]
-  return {
-    yaw: to('yaw'),
-    pitch: to('pitch'),
-    roll: to('roll'),
-    body: to('body'),
-    blink: to('blink'),
-    mouth: to('mouth'),
-    brow: to('brow'),
-    smile: to('smile'),
-    voice: to('voice'),
-  }
+  const next = { ...pose }
+  for (const part of PARTS) next[part] = Math.round(pose[part] * STEPS[part]) / STEPS[part]
+  return next
 }
 const nameOf = (look: Look, pose: Pose, size: number) =>
   `${String(size)} ${Object.values(look).join(' ')} ${Object.values(pose)
@@ -69,7 +78,11 @@ const TIMED = { first: 4, each: 40, last: 4 }
 const SLOW = 4.5
 const SEAT = 208 * 208
 
-function programOn(gl: Gl): WebGLProgram | null {
+/** Between one look at whether it is ready and the next, in milliseconds. */
+const LOOKS = 60
+
+/** The first time on a computer this takes seconds: they are the card's, and the page goes on meanwhile. */
+function compiling(gl: Gl): WebGLProgram | null {
   const program = gl.createProgram()
   for (const [type, source] of [
     [gl.VERTEX_SHADER, VERTEX],
@@ -82,9 +95,17 @@ function programOn(gl: Gl): WebGLProgram | null {
     gl.attachShader(program, shader)
   }
   gl.linkProgram(program)
-  if (gl.getProgramParameter(program, gl.LINK_STATUS)) return program
+  return program
+}
+
+async function compiled(gl: Gl, program: WebGLProgram): Promise<boolean> {
+  const aside = gl.getExtension('KHR_parallel_shader_compile')
+  if (aside)
+    while (!gl.isContextLost() && !gl.getProgramParameter(program, aside.COMPLETION_STATUS_KHR))
+      await new Promise((next) => setTimeout(next, LOOKS))
+  if (gl.getProgramParameter(program, gl.LINK_STATUS)) return true
   console.warn('Figures can’t be drawn here: people keep their light.', gl.getProgramInfoLog(program))
-  return null
+  return false
 }
 
 /** What says one of them, by the names shaders.ts gives. */
@@ -104,6 +125,8 @@ function tellFigure(gl: Gl, at: (name: string) => WebGLUniformLocation | null, l
   gl.uniform4f(at('uHead'), pose.yaw, pose.pitch, pose.roll, 0)
   gl.uniform4f(at('uFace'), pose.blink, pose.mouth, pose.brow, SMILES + pose.smile)
   gl.uniform3f(at('uBody'), 0, 1, pose.voice)
+  gl.uniform3f(at('uArmL'), pose.upL, pose.outL, pose.inL)
+  gl.uniform3f(at('uArmR'), pose.upR, pose.outR, pose.inR)
   gl.uniform2f(at('uRound'), Math.cos(pose.body), Math.sin(pose.body))
 }
 
@@ -113,11 +136,11 @@ function show(from: HTMLCanvasElement, to: HTMLCanvasElement) {
   on?.drawImage(from, 0, 0)
 }
 
-function open(): Studio | null {
+async function open(): Promise<Studio | null> {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' })
-  const program = gl && programOn(gl)
-  if (!gl || !program) return null
+  const program = gl && compiling(gl)
+  if (!gl || !program || !(await compiled(gl, program))) return null
   gl.useProgram(program)
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
@@ -170,7 +193,18 @@ function open(): Studio | null {
   }
 }
 
-let one: Studio | null | undefined
+let one: Studio | null | 'coming' | undefined
 
-/** The page's one; null where figures can't be drawn, and people keep their light. */
-export const figureStudio = (): Studio | null => (one === undefined ? (one = open()) : one)
+async function begin() {
+  one = 'coming'
+  one = await open()
+  tellFigures()
+}
+
+/** The page's one; null while it gets ready, which `useFigures` tells the end of, and where figures can't be drawn: people
+ * keep their light. */
+export function figureStudio(): Studio | null {
+  if (one === undefined) void begin()
+  return one === 'coming' || one === undefined ? null : one
+}
+export const figuresComing = (): boolean => one === 'coming'

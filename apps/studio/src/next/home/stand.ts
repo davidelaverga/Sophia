@@ -26,9 +26,11 @@ export interface Air {
   readonly w: number
   /** Where the words end: no tag of a piece goes higher. */
   readonly top: number
+  /** How far over its piece a tag stands. */
+  readonly stem?: number
 }
 
-/** How far over its piece a tag stands, and the least between two. */
+/** So far, unless it is said; and the least between two. */
 export const STEM = 30
 const APART = 8
 /** How far in from the end of a tag its stem may be. */
@@ -61,7 +63,7 @@ export function tagsAt(tags: readonly Tag[], air: Air): Map<string, Put> {
   for (const tag of tags.toSorted((a, b) => Number(a.piece) - Number(b.piece) || b.y - a.y)) {
     const { id, w, h, x, y, piece } = tag
     const left = between(x - w / 2, 0, air.w - w)
-    const free = clearOf(left, y - h - (piece ? STEM : 0), tag, taken)
+    const free = clearOf(left, y - h - (piece ? (air.stem ?? STEM) : 0), tag, taken)
     const top = piece ? Math.max(air.top, free) : free
     const put = { left, top, stem: piece ? Math.max(0, y - top - h) : 0, at: between(x - left, IN, w - IN) }
     taken.push({ ...put, w, h })

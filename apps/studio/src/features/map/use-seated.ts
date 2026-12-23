@@ -42,7 +42,13 @@ function attends({ seats, level, sophia }: Table, id: string | undefined, sight:
   const speaks = seats.findIndex((s) => s.speaking)
   const { hand } = seat
   const me = sight?.all.find((s) => s.id === seat.id)
-  if (sight && me) return { ...turnedTo(me, looksAt(me, performance.now(), sight), sight), loud, hand }
+  if (sight && me)
+    return {
+      ...turnedTo(me, looksAt(me, performance.now(), sight), sight),
+      loud,
+      hand,
+      side: seat.at?.side ?? 1,
+    }
   // Her light is at the left of the head of the window: who sits farther to the right turns more.
   const part = i / Math.max(1, seats.length - 1)
   if (sophia) return { yaw: -(TO_HER.least + (TO_HER.most - TO_HER.least) * part), pitch: UP, loud, hand }

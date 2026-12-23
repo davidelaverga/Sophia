@@ -54,9 +54,12 @@ export function onFace(tell: () => void): () => void {
   return () => told.delete(tell)
 }
 
-function become(canvas: HTMLCanvasElement, does: Moved | null, drawn: boolean) {
+/** Who asks with a hand up sits up for it, by this much of their size. */
+const SITS_UP = 0.055
+
+function become(canvas: HTMLCanvasElement, does: Moved | null, { upL, upR }: Pose, drawn: boolean) {
   const was = shownOn(canvas)
-  const [up, tall] = [does?.hop ?? 0, does?.stretch ?? 0]
+  const [up, tall] = [(does?.hop ?? 0) + SITS_UP * Math.max(upL, upR), does?.stretch ?? 0]
   if (!drawn && was.up === up && was.tall === tall) return
   shown.set(canvas, { turn: was.turn + (drawn ? 1 : 0), up, tall })
   for (const tell of told) tell()
@@ -89,14 +92,14 @@ function drawnOn(studio: Studio, lives: Lives, { attends, rests = () => 0 }: Sit
     const is = still ? { ...was, pose: stillOf(to, rests(canvas)) } : live(was, to, now, dt, Math.random)
     lives.set(id, is)
     const does = to.doing && !still ? moved(to.doing.gesture, now - to.doing.since) : null
-    const pose = does ? posed(is.pose, does) : is.pose
+    const pose = does ? posed(is.pose, does, to.side) : is.pose
     const same = isDrawn(drawn.get(canvas), look, pose)
     const again = sized(canvas) || !same
     if (again) {
       studio.draw(canvas, look, pose)
       drawn.set(canvas, { look, pose })
     }
-    become(canvas, does, again)
+    become(canvas, does, is.pose, again)
   }
 }
 

@@ -10,6 +10,8 @@ import { fresh, noteOf, notesAfter, placesOf, readFor, type Head } from './said.
 const ALL = Object.keys(LASTS) as Gesture[]
 const through = (g: Gesture) => Array.from({ length: 101 }, (_, i) => moved(g, (LASTS[g] * i) / 100))
 
+const greets = (u: number, side: -1 | 1) => posed(AT_REST, moved('hello', LASTS.hello * u), side)
+
 describe('a gesture', () => {
   it('is there for every reaction, and no two do the same', () => {
     assert.equal(new Set(REACTIONS.map((r) => GESTURE_OF[r.emoji])).size, REACTIONS.length)
@@ -25,10 +27,19 @@ describe('a gesture', () => {
         g,
       )
       for (const end of [all[0], all[99]])
-        for (const [part, by] of Object.entries(end?.pose ?? {})) assert.ok(Math.abs(by) < 0.09, `${g} ${part}`)
+        for (const [part, by] of Object.entries(end?.pose ?? {}))
+          // Where a hand would be says nothing while its arm hangs.
+          assert.ok(Math.abs(by) < 0.09 || /^(in|out)[LR]$/.test(part), `${g} ${part}`)
       assert.deepEqual(moved(g, LASTS[g]), { pose: {}, hop: 0, stretch: 0 })
       assert.deepEqual(moved(g, -1), { pose: {}, hop: 0, stretch: 0 })
     }
+  })
+
+  it('has a hand up while it says hello, on the side the others see it from, and down again after', () => {
+    const [one, other] = [greets(0.5, 1), greets(0.5, -1)]
+    assert.ok(Math.max(one.upL, one.upR) > 0.9 && Math.min(one.upL, one.upR) === 0)
+    assert.deepEqual([one.upL, one.upR], [other.upR, other.upL])
+    assert.ok(Math.max(greets(0.99, 1).upL, greets(0.99, 1).upR) < 0.1)
   })
 
   it('leaves a face that can be one, whatever it was doing', () => {
