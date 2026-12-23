@@ -205,7 +205,7 @@ function useActions(
   onFailed: (err: unknown) => void,
 ): ConversationActions & {
   carry: (note: PersonalNote, project: ProjectSummary) => void
-  forget: (noteId: string) => Promise<boolean>
+  forget: (noteId: string, reach: string) => Promise<boolean>
   /** A note written straight into the notes; whether it was kept (its words stay in the field when not). */
   write: (text: string) => Promise<boolean>
   /** Where the composer puts its send for a way to start. */
@@ -221,7 +221,7 @@ function useActions(
     [onFailed],
   )
   const kept = (keeping: ReturnType<typeof writes.keep>) =>
-    keptSaid(keeping, { toast, onFailed, undo: (noteId) => attempt(() => writes.forget(noteId)) })
+    keptSaid(keeping, { toast, onFailed, undo: (noteId) => attempt(() => writes.undoKeep(noteId)) })
   return {
     starter,
     waits: presses.waits,
@@ -236,9 +236,10 @@ function useActions(
     // Whether it was kept: a refused note's words go back into its form.
     keepNote: (text, turnId, suggestion) => kept(writes.keep(text, turnId, suggestion?.id ?? null)),
     write: (text) => kept(writes.keep(text, null, null)),
-    // A note forgotten from the notes: gone for good, so the toast offers no Undo (personal-forget-note.md).
-    forget: (noteId) =>
-      writes.forget(noteId).then(
+    // A note forgotten from the notes, with its messages: gone for good, so the toast offers no Undo
+    // (personal-forget-words.md).
+    forget: (noteId, reach) =>
+      writes.forgetWords(noteId, reach).then(
         () => {
           toast(NOTICE.forgotten)
           return true
@@ -745,6 +746,7 @@ function Notes({ props, actions, under }: { props: Props; actions: ReturnType<ty
       }}
       onCarry={actions.carry}
       onForget={actions.forget}
+      onAskForget={props.writes.previewForget}
       onWrite={actions.write}
       carrying={actions.waits}
       memory={props.extras?.memory}

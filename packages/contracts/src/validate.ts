@@ -40,6 +40,7 @@ import {
   validatePersonalEarlierTurns,
   validatePersonalExport,
   validatePersonalReceipt,
+  validatePersonalForgetPreview,
   validatePersonalSpace,
   validatePersonalTurnPage,
   validateProjectCreated,
@@ -216,6 +217,7 @@ export const parsePersonalTurnPage = parser('PersonalTurnPage', validatePersonal
 export const parsePersonalEarlierTurns = parser('PersonalEarlierTurns', validatePersonalEarlierTurns)
 export const parsePersonalExport = parser('PersonalExport', validatePersonalExport)
 export const parsePersonalReceipt = parser('PersonalReceipt', validatePersonalReceipt)
+export const parsePersonalForgetPreview = parser('PersonalForgetPreview', validatePersonalForgetPreview)
 export const parseProjectList = parser('ProjectList', validateProjectList)
 export const parseNeedList = parser('NeedList', validateNeedList)
 export const parseSearchPage = parser('SearchPage', validateSearchPage)

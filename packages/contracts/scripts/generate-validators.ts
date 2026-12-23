@@ -71,6 +71,7 @@ const EXPORTS = [
   'PersonalEarlierTurns',
   'PersonalExport',
   'PersonalReceipt',
+  'PersonalForgetPreview',
   'ProjectList',
   'NeedList',
   'SearchPage',

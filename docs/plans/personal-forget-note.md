@@ -3,6 +3,8 @@
 > 2026-10-15 · Point 4 of the gaps report (`evaluacion-2026-10-15/informe-brechas-funcionales.md`): a personal note,
 > once kept, could only be removed through the «Kept» notice's Undo, for its few seconds. Luis: «Sí, hazlos en ese
 > orden».
+>
+> 2026-12-23: Forget no longer uses the Undo's call. What it says and what goes is in `personal-forget-words.md`.
 
 ## What was measured
 

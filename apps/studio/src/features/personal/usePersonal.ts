@@ -10,11 +10,13 @@ import {
   decidePersonalSuggestion,
   erasePersonalSpace,
   forgetPersonalNote,
+  forgetPersonalWords,
   getEarlierPersonalTurns,
   getPersonalTurns,
   controlledPinned,
   isControlled,
   pinControlled,
+  previewPersonalForget,
   protocolKey,
   keepPersonalNote,
   listProjects,
@@ -464,7 +466,7 @@ export function usePersonalWrites(identity: Identity, locked: boolean) {
           ...(suggestionId ? { suggestionId } : {}),
         }),
       ),
-    forget: (noteId: string) => run((k, at) => forgetPersonalNote(token, k, at, noteId)),
+    ...forgetting(client, identity, run),
     carry: (noteId: string, projectId: string) =>
       run((k, at) => carryPersonalNote(token, k, at, noteId, projectId), true),
     /** `key`: the take-back's own, when it is asked again after no answer came back (it may have come back). */
@@ -492,6 +494,44 @@ async function eraseSpace(client: QueryClient, identity: Identity, forgot: () =>
     return receipt
   } catch (err: unknown) {
     if (err instanceof ApiError && err.code === 'outcome_unknown') await forgetAll()
+    else if (readsAgain(err)) await readAfterRefusal(client, identity.name, err, false)
+    throw err
+  }
+}
+
+/**
+ * The two ways a note goes. The Kept notice's Undo (`undoKeep`) takes the note back and leaves its message. Forget, from
+ * the notes, is for good: what would go is asked for first (`previewForget`), then exactly that goes (`forgetWords`).
+ */
+const forgetting = (client: QueryClient, identity: Identity, run: ReturnType<typeof useRun>) => ({
+  undoKeep: (noteId: string) => run((k, at) => forgetPersonalNote(identity.token, k, at, noteId)),
+  /** Asked as the person presses Forget; kept nowhere but where it is shown. */
+  previewForget: (noteId: string) => previewPersonalForget(identity.token, noteId),
+  forgetWords: (noteId: string, reach: string) => forgetWords(client, identity, noteId, reach),
+})
+
+/**
+ * Forgetting a note with its messages: confirmed, or with no answer (it may have gone, as asked), everything read of
+ * the space goes at once and it is read afresh (readAfresh), since an earlier page read back may hold what was
+ * forgotten; Home's list, which shows her unseen replies, is read again too. The draft stays: nothing in it was sent.
+ */
+async function forgetWords(
+  client: QueryClient,
+  identity: Identity,
+  noteId: string,
+  reach: string,
+): Promise<PersonalReceipt> {
+  const at = epochRead(client, identity.name)
+  const afresh = async () => {
+    await readAfresh(client, identity.name)
+    void client.invalidateQueries({ queryKey: ['vision', 'needs'] })
+  }
+  try {
+    const receipt = await once((k) => forgetPersonalWords(identity.token, k, at, noteId, reach))
+    await afresh()
+    return receipt
+  } catch (err: unknown) {
+    if (err instanceof ApiError && err.code === 'outcome_unknown') await afresh()
     else if (readsAgain(err)) await readAfterRefusal(client, identity.name, err, false)
     throw err
   }

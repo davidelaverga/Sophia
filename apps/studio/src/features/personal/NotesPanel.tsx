@@ -3,13 +3,14 @@
 // so before it happens. A note can be written straight in, and from six of them Find narrows them by their words
 // (personal-notes-write-find.md).
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import type { PersonalNote, ProjectSummary } from '@sophia/contracts'
+import type { PersonalForgetPreview, PersonalNote, ProjectSummary } from '@sophia/contracts'
 import { ConfirmButton, EmptyState, Field, Icon, Search, Segmented, Tip } from '@sophia/ui'
 import { saveBlob } from '../artifacts/download.ts'
 import { dayOf } from '../../app/time-words.ts'
 import { notesFile, notesFileName, orderNotes, type NotesOrder } from './notes-export.ts'
 import type { Memory as Remembered } from './extras.ts'
 import { focusSoon } from './focus.ts'
+import { confirmable, forgetWords, type ForgetReach } from './forget-view.ts'
 import { Memory } from './Memory.tsx'
 import { FIND_FROM, findNotes, membersLabel, nextShown } from './places-view.ts'
 import type { Read } from './ReadNotes.tsx'
@@ -24,8 +25,10 @@ interface Props {
   projectsRead: Read
   onClose: () => void
   onCarry: (note: PersonalNote, project: ProjectSummary) => void
-  /** Forget a note for good; resolves once it is gone (personal-forget-note.md). */
-  onForget: (noteId: string) => Promise<boolean>
+  /** The messages that would go with a note, asked as Forget is pressed (personal-forget-words.md). */
+  onAskForget: (noteId: string) => Promise<PersonalForgetPreview>
+  /** Forget a note, and the messages `reach` stands for, for good; resolves to whether they went. */
+  onForget: (noteId: string, reach: string) => Promise<boolean>
   /** Keep a note written straight in; resolves to whether it was kept. */
   onWrite: (text: string) => Promise<boolean>
   /** Whether a note's carry is on its way: it stays crossed, out of reach, until it settles (back if it failed). */
@@ -187,9 +190,9 @@ function useForget(
   ordered: readonly PersonalNote[],
   onForget: Props['onForget'],
 ) {
-  return async (noteId: string) => {
+  return async (noteId: string, reach: string) => {
     const around = ordered.map((n) => n.id)
-    if (!(await onForget(noteId))) return
+    if (!(await onForget(noteId, reach))) return
     requestAnimationFrame(() => {
       const carries = [...(panel.current?.querySelectorAll<HTMLElement>('[data-carry]') ?? [])]
       const shown = carries.map((c) => c.dataset.carry ?? '')
@@ -241,10 +244,10 @@ export function NotesPanel(props: Props) {
               </time>
             </div>
             <NoteActs
-              noteId={note.id}
+              {...{ noteId: note.id, onAskForget: props.onAskForget }}
               open={carrying === note.id}
               onCarry={() => setCarrying(carrying === note.id ? null : note.id)}
-              onForget={() => void forget(note.id)}
+              onForget={(reach) => void forget(note.id, reach)}
             />
             {carrying === note.id && (
               <CarryTo
@@ -350,8 +353,88 @@ function FindNotes(props: { typed: string; onTyped: (typed: string) => void; fou
   )
 }
 
-/** A note's acts: Carry, and Forget, which asks first since its words go for good (personal-forget-note.md). */
-function NoteActs(props: { noteId: string; open: boolean; onCarry: () => void; onForget: () => void }) {
+/** The confirmation's words: every message that goes, whole, read before the buttons that follow them. */
+function ForgetNote({ reach, onCheck }: { reach: ForgetReach; onCheck: () => void }) {
+  const { says, messages, closing, again } = forgetWords(reach)
+  if (messages.length === 0) {
+    return (
+      <>
+        {says}
+        {again && (
+          <>
+            {' '}
+            <button type="button" className="text-button" onClick={onCheck}>
+              Check again
+            </button>
+          </>
+        )}
+      </>
+    )
+  }
+  return (
+    <span className="forget-reach">
+      <span className="forget-item">{says}</span>
+      <span className="forget-list" role="list">
+        {messages.map((m) => (
+          <span key={m.id} className="forget-item c3-forget-message" role="listitem">
+            <b>{m.who}</b>
+            {m.text}
+          </span>
+        ))}
+      </span>
+      {closing && <span className="forget-item">{closing}</span>}
+    </span>
+  )
+}
+
+/**
+ * Forget: its words go for good, from the notes and from the conversation, so it shows first which messages go. The
+ * list is what goes at that moment and the write carries it, so the server refuses if anything else would go.
+ */
+function Forget({
+  noteId,
+  onAsk,
+  onForget,
+}: {
+  noteId: string
+  onAsk: Props['onAskForget']
+  onForget: (reach: string) => void
+}) {
+  const [reach, setReach] = useState<ForgetReach>({ status: 'checking' })
+  // Asked again before the first answer came: only the last one asked counts.
+  const asked = useRef(0)
+  const ask = () => {
+    asked.current += 1
+    const mine = asked.current
+    const known = (next: ForgetReach) => mine === asked.current && setReach(next)
+    setReach({ status: 'checking' })
+    void onAsk(noteId).then(
+      (preview) => known({ status: 'ready', preview }),
+      () => known({ status: 'failed' }),
+    )
+  }
+  const sure = confirmable(reach)
+  return (
+    <ConfirmButton
+      label="Forget"
+      warning={<ForgetNote reach={reach} onCheck={ask} />}
+      confirm="Forget it"
+      keep="Keep it"
+      onAsk={ask}
+      confirmDisabled={sure === null}
+      onConfirm={() => sure !== null && onForget(sure)}
+    />
+  )
+}
+
+/** A note's acts: Carry, and Forget (personal-forget-words.md). */
+function NoteActs(props: {
+  noteId: string
+  open: boolean
+  onCarry: () => void
+  onAskForget: Props['onAskForget']
+  onForget: (reach: string) => void
+}) {
   return (
     <span className="c2-acts">
       <button
@@ -363,13 +446,7 @@ function NoteActs(props: { noteId: string; open: boolean; onCarry: () => void; o
       >
         Carry
       </button>
-      <ConfirmButton
-        label="Forget"
-        warning="Her copy of this note is erased."
-        confirm="Forget it"
-        keep="Keep it"
-        onConfirm={props.onForget}
-      />
+      <Forget noteId={props.noteId} onAsk={props.onAskForget} onForget={props.onForget} />
     </span>
   )
 }

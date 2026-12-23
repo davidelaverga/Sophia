@@ -253,6 +253,8 @@ export {
   fencePersonalWrite,
   forgetErasedCompanionCalls,
   forgetPersonalNote,
+  forgetPersonalWords,
+  previewPersonalForget,
   keepPersonalNote,
   PERSONAL_PAGE_LIMIT,
   PERSONAL_TURN_LIMIT,

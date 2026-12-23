@@ -109,6 +109,17 @@ const addedFunctions = [
   ],
 ] as const
 
+// What 0210 (forgetting a private note with its words) adds after 0209, by its authority. It replaces nothing, so once
+// each is checked it is set aside and everything else is still compared with 0208 and 0209 exactly.
+const addedBy0210 = [
+  ['sophia.forget_personal_words(text,uuid,text)', 'v', true],
+  ['sophia.personal_forget_reach(uuid)', 's', false],
+  ['sophia.personal_forgettable(uuid)', 's', false],
+  ['sophia.personal_reach_digest(uuid,uuid[])', 'i', false],
+  ['sophia.personal_sophia_writing()', 's', false],
+  ['sophia.preview_personal_forget(uuid)', 's', true],
+] as const
+
 type RoutineIdentity = {
   signature: string
   definition: string
@@ -155,5 +166,22 @@ export async function assertFinch0209Routines(prior: Awaited<ReturnType<typeof s
       acl: [`${owner}=X/${owner}`, ...(api ? [`sophia_api=X/${owner}`] : [])],
     })
   }
-  assert.deepEqual(await sophiaRoutines(current), expected)
+  const now = await sophiaRoutines(current)
+  for (const [signature, volatility, api] of addedBy0210) {
+    assert.equal(expected.has(signature), false, `${signature} must be new in 0210`)
+    const added = now.get(signature)
+    assert.ok(added, `${signature} must exist after 0210`)
+    assert.deepEqual(
+      { owner: added.owner, volatility: added.volatility, config: added.config, acl: added.acl },
+      {
+        owner,
+        volatility,
+        config: ['search_path=pg_catalog, sophia'],
+        acl: [`${owner}=X/${owner}`, ...(api ? [`sophia_api=X/${owner}`] : [])],
+      },
+      signature,
+    )
+    now.delete(signature)
+  }
+  assert.deepEqual(now, expected)
 }

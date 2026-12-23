@@ -6,6 +6,7 @@ import type pg from 'pg'
 import type {
   PersonalEarlierTurns,
   PersonalExport,
+  PersonalForgetPreview,
   PersonalNote,
   PersonalReceipt,
   PersonalRelease,
@@ -385,8 +386,26 @@ export const keepPersonalNote = (
     note.suggestionId ?? null,
   ])
 
+/** The undo of keeping a note: its message stays, and a suggestion it kept is offered again. */
 export const forgetPersonalNote = (c: pg.PoolClient, key: string, noteId: string) =>
   receipt(c, 'forget_personal_note', 'SELECT sophia.forget_personal_note($1, $2) AS receipt', [key, noteId])
+
+/** What forgetting a note's words would delete (0210), for the person to see first. Call inside withActor(…, "read"). */
+export async function previewPersonalForget(c: pg.PoolClient, noteId: string): Promise<PersonalForgetPreview> {
+  const { rows } = await c.query<{ preview: PersonalForgetPreview }>(
+    'SELECT sophia.preview_personal_forget($1) AS preview',
+    [noteId],
+  )
+  return onlyRow(rows, 'preview_personal_forget').preview
+}
+
+/** Forget a note and exactly the messages its preview listed (`reach`), for good. */
+export const forgetPersonalWords = (c: pg.PoolClient, key: string, noteId: string, reach: string) =>
+  receipt(c, 'forget_personal_words', 'SELECT sophia.forget_personal_words($1, $2, $3) AS receipt', [
+    key,
+    noteId,
+    reach,
+  ])
 
 /** `shownName` is how the note is attributed in the project: the name the person shows, never an id. */
 export const carryPersonalNote = (

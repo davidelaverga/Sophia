@@ -10,6 +10,7 @@ import { after, before, describe, it } from 'node:test'
 import {
   parsePersonalEarlierTurns,
   parsePersonalExport,
+  parsePersonalForgetPreview,
   parsePersonalReceipt,
   parsePersonalSpace,
   parsePersonalTurnPage,
@@ -222,6 +223,54 @@ describe('personal routes', () => {
     assert.equal(page.turns.at(-1)?.replyTo, lost.turnId)
     // The database reads a wait as lost after two minutes (0021): longer than any answer may take.
     assert.ok(ANSWER_LIMIT_MS < 120_000)
+  })
+
+  it('show what goes with a note, then forget exactly that: the words are in no read of hers after it', async () => {
+    const FAY = randomUUID()
+    await write('/api/v1/personal/turns', FAY, { text: 'My landlord is selling the flat in March, keep it quiet.' })
+    await settled(FAY)
+    const from = (await space(FAY)).turns[0]?.id
+    const note = await write('/api/v1/personal/notes', FAY, {
+      text: 'My landlord is selling the flat in March',
+      fromTurnId: from,
+    })
+    const path = `/api/v1/personal/notes/${note.noteId ?? ''}/forget-words`
+    assert.equal((await call(path, { as: GUEST })).status, 403)
+    assert.equal((await call(path, { as: LEAD })).status, 422, 'nobody else has that note')
+    const shown = parsePersonalForgetPreview((await call(path, { as: FAY })).json)
+    const { turns, epoch } = await space(FAY)
+    assert.deepEqual(
+      shown.messages.map((m) => m.turnId),
+      turns.map((t) => t.id),
+      'her message and the answer to it',
+    )
+    const send = (body: unknown, at = epoch) => call(path, { as: FAY, body, key: randomUUID(), epoch: at })
+    assert.equal((await send({})).status, 422)
+    assert.equal((await send({ reach: 'all' })).status, 422)
+    assert.equal((await send({ reach: '0'.repeat(64) })).status, 409, 'not the list she was shown')
+    assert.equal((await send({ reach: shown.reach }, epoch + 1)).status, 409, 'another epoch')
+    assert.equal((await space(FAY)).turns.length, 2, 'refused, nothing went')
+    const gone = await send({ reach: shown.reach })
+    assert.equal(gone.status, 202, JSON.stringify(gone.json))
+    assert.deepEqual(parsePersonalReceipt(gone.json).erased, { turns: 2, notes: 1, suggestions: 0 })
+    const left = await space(FAY)
+    assert.deepEqual([left.turns, left.notes], [[], []])
+    const exported = parsePersonalExport((await call('/api/v1/personal/export', { as: FAY, epoch })).json)
+    assert.equal(JSON.stringify(exported).includes('landlord'), false)
+  })
+
+  it('say a note can’t be checked on a database 0210 hasn’t reached; the undo of a keep still works there', async () => {
+    const GIL = randomUUID()
+    const note = await write('/api/v1/personal/notes', GIL, { text: 'Call the bank' })
+    const path = `/api/v1/personal/notes/${note.noteId ?? ''}`
+    await owner('ALTER FUNCTION sophia.preview_personal_forget(uuid) RENAME TO preview_personal_forget_absent')
+    try {
+      assert.equal((await call(`${path}/forget-words`, { as: GIL })).status, 503)
+      await write(`${path}/forget`, GIL)
+    } finally {
+      await owner('ALTER FUNCTION sophia.preview_personal_forget_absent(uuid) RENAME TO preview_personal_forget')
+    }
+    assert.deepEqual((await space(GIL)).notes, [])
   })
 
   it('answer a malformed id or cursor with 422, never 503', async () => {

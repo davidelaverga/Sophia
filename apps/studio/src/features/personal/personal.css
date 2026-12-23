@@ -1566,6 +1566,31 @@
   align-items: center;
   gap: 4px;
 }
+/* Asked to forget, a row of its own under the note's words: the messages that go read across the whole panel, and
+   Carry waits for the answer. */
+.places .c2-t .c2-acts:has(.confirm) {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+.places .c2-t .c2-acts:has(.confirm) > [data-carry] {
+  display: none;
+}
+.places .c2-t .c2-acts .confirm-note {
+  flex-basis: 100%;
+}
+.places .c2-t .forget-reach {
+  gap: 8px;
+}
+.places .c2-t .c3-forget-message {
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+  color: var(--text);
+}
+.places .c2-t .c3-forget-message b {
+  display: block;
+  color: var(--text-2);
+  font-weight: 500;
+}
 .places .c3-notes .c2-t.crossing {
   transform: translateX(120px);
   opacity: 0;
