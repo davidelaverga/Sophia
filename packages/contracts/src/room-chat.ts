@@ -20,6 +20,13 @@
  * (its room link lost) goes to the session that replaces it; Studio shows a caption cut off when its end may never
  * reach the page (Sophia leaves or joins again, its own connection reconnects), until more of it comes.
  */
+/*
+ * Grounding with Google Search (Live 1, SOPHIA_LIVE_SEARCH) adds `sources` (bridge → Studio, reply topic): the web pages
+ * an answer of Sophia's was grounded on, and what she searched for, sent once the answer is heard (or read, for a typed
+ * turn, by its sender alone) to the members present, never a guest. Titles and site names are what Google's grounding
+ * metadata gives: page text, so Studio shows them as plain text only, and links only https URLs. Nothing of it is
+ * stored or logged by the bridge; Studio keeps it in memory for the page only, as captions.
+ */
 export const CHAT_INPUT_TOPIC = 'sophia.chat.input.v1'
 export const CHAT_REPLY_TOPIC = 'sophia.chat.reply.v1'
 export type ChatInput = { kind: 'input'; id: string; exchangeId: string; inputEpoch: number; text: string }
@@ -60,7 +67,29 @@ export type ChatCaption = {
 }
 /** The most a caption packet's JSON takes, in bytes: under the 12000 every packet is read with, whatever its text. */
 export const CAPTION_PACKET_BYTES = 9000
-export type ChatPacket = ChatInput | ChatMode | ChatReply | ChatNotice | ChatCaption
+/** One web page an answer was grounded on. */
+export interface ChatSource {
+  /** https only, at most SOURCE_URL_CHARS. Google's grounding link, which redirects to the page. */
+  url: string
+  /** The page's title as Google gives it, at most SOURCE_TEXT_CHARS; plain text. */
+  title: string
+  /** The page's site (a domain), at most SOURCE_TEXT_CHARS; plain text, may be empty. */
+  site: string
+}
+export type ChatSources = {
+  kind: 'sources'
+  id: string
+  exchangeId: string
+  /** What Sophia searched Google for, at most SOURCE_QUERIES, each at most SOURCE_TEXT_CHARS; shown with the sources. */
+  queries: string[]
+  /** One to SOURCES_KEPT pages. */
+  sources: ChatSource[]
+}
+export const SOURCES_KEPT = 6
+export const SOURCE_QUERIES = 4
+export const SOURCE_URL_CHARS = 1000
+export const SOURCE_TEXT_CHARS = 200
+export type ChatPacket = ChatInput | ChatMode | ChatReply | ChatNotice | ChatCaption | ChatSources
 const KIND_NAME = /^[a-z][a-z0-9_]{0,39}$/
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const whole = (n: unknown, min = 0): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= min
@@ -125,9 +154,44 @@ function caption(p: Record<string, unknown>, fields: Fields): ChatCaption | null
   return { ...fields, kind: 'caption', ...who, sequence, state, ...(before === undefined ? {} : { before }) }
 }
 
+const plain = (v: unknown, max = SOURCE_TEXT_CHARS): v is string => typeof v === 'string' && v.length <= max
+
+/** An https URL, nothing else: no javascript:, data: or plain http link reaches a page. */
+export function isSourceUrl(v: unknown): v is string {
+  if (!plain(v, SOURCE_URL_CHARS)) return false
+  try {
+    return new URL(v).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+function source(v: unknown): ChatSource | null {
+  if (!record(v) || !isSourceUrl(v.url) || !plain(v.title) || !plain(v.site)) return null
+  return { url: v.url, title: v.title, site: v.site }
+}
+
+const isQueries = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.length <= SOURCE_QUERIES && v.every((q: unknown) => plain(q))
+
+function sources(p: Record<string, unknown>): ChatSources | null {
+  const { id, exchangeId, queries, sources: list } = p
+  if (typeof id !== 'string' || !uuid.test(id) || typeof exchangeId !== 'string' || !uuid.test(exchangeId)) return null
+  if (!isQueries(queries)) return null
+  if (!Array.isArray(list) || list.length === 0 || list.length > SOURCES_KEPT) return null
+  const read: ChatSource[] = []
+  for (const item of list) {
+    const s = source(item)
+    if (!s) return null
+    read.push(s)
+  }
+  return { kind: 'sources', id, exchangeId, queries, sources: read }
+}
+
 function packet(p: Record<string, unknown>): ChatPacket | null {
   if (p.kind === 'mode') return mode(p)
   if (p.kind === 'notice') return notice(p)
+  if (p.kind === 'sources') return sources(p)
   const fields = base(p)
   if (!fields) return null
   if (p.kind === 'caption') return caption(p, fields)

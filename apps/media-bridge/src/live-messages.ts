@@ -2,7 +2,13 @@
 // meaningful fields at once (a tool call with a transcription, audio with a resumption update); an `else if`
 // chain would drop all but one. Each present field reaches its handler, in an order that keeps generations
 // honest: an interruption is applied before any audio in the same message, and audio before turn completion.
-import type { FunctionCall, LiveServerContent, LiveServerMessage, UsageMetadata } from '@google/genai'
+import type {
+  FunctionCall,
+  GroundingMetadata,
+  LiveServerContent,
+  LiveServerMessage,
+  UsageMetadata,
+} from '@google/genai'
 
 export interface LiveHandlers {
   setupComplete: () => void
@@ -17,6 +23,8 @@ export interface LiveHandlers {
   goAway: (timeLeft: string | undefined) => void
   resumption: (handle: string | null, resumable: boolean) => void
   usage: (usage: UsageMetadata) => void
+  /** What the turn's answer was grounded on (Google Search), when the session searched (grounding.ts). */
+  grounding?: (metadata: GroundingMetadata) => void
 }
 
 /** Words, or the marker that a transcription finished, which may come without words (a caption's end, CX-0023). */
@@ -34,6 +42,7 @@ function serverContent(content: LiveServerContent | undefined, h: LiveHandlers):
     if (part.inlineData?.data) h.audio(part.inlineData.data, part.inlineData.mimeType)
   }
   transcripts(content, h)
+  if (content.groundingMetadata) h.grounding?.(content.groundingMetadata)
   if (content.generationComplete) h.generationComplete()
   if (content.turnComplete) h.turnComplete()
 }

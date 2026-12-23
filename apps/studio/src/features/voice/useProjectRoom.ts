@@ -1,8 +1,8 @@
 import type { ChatInput } from '@sophia/contracts/room-chat'
 import type { CaptionTurn } from '../conversation/captions.ts'
-import { arrivals, type ChatNoticeItem, type ChatTurn } from '../conversation/chat-view.ts'
+import { arrivals, type ChatNoticeItem, type ChatSourcesItem, type ChatTurn } from '../conversation/chat-view.ts'
 import { useCaptions } from './useCaptions.ts'
-import { arriveWithMicrophone, enterCall, switchMicrophone, useTypedChat } from './useTypedChat.ts'
+import { arriveWithMicrophone, enterCall, switchMicrophone, useSources, useTypedChat } from './useTypedChat.ts'
 // The room's state for the Studio: join (token from the API, then LiveKit), microphone, camera, screen,
 // leave. Members join their project's room; an admitted guest joins with their lobby entry. Leaving the
 // page leaves the room; nothing here touches goals or work.
@@ -47,6 +47,8 @@ export interface ProjectRoom {
   notices: ChatNoticeItem[]
   /** Live captions of what is said aloud, for this page only (CX-0023): they never mark Chat as something new. */
   captions: CaptionTurn[]
+  /** The pages Sophia's answers were grounded on (Google Search), for this page only. Absent: none. */
+  sources?: ChatSourcesItem[]
   /** When a chat line arrived, by the clock (Arrivals' timeOf): its place among the discussion (chat-one-timeline.md). */
   arrivedAt?: (at: number) => number
   textMode: boolean
@@ -383,6 +385,9 @@ function heardWhile(current: () => boolean, ports: JoinPorts): RoomCallbacks {
     onNotice: (packet) => {
       if (current()) typedChat.onNotice(packet)
     },
+    onSources: (packet) => {
+      if (current()) typedChat.onSources(packet)
+    },
     onCaption: (packet) => {
       if (current()) typedChat.onCaption(packet)
     },
@@ -509,6 +514,7 @@ function useJoin(
 function useConversation(connection: { current: RoomConnection | null }, silence: () => Promise<boolean>) {
   const [arrival] = useState(arrivals)
   const typedChat = useTypedChat(connection, silence, arrival)
+  const grounded = useSources(arrival)
   const live = useCaptions(arrival)
   const reacting = useReactions(connection)
   const muted = useMutedHint()
@@ -523,6 +529,8 @@ function useConversation(connection: { current: RoomConnection | null }, silence
   }
   return {
     ...typedChat,
+    sources: grounded.sources,
+    onSources: grounded.onSources,
     arrivedAt: arrival.timeOf,
     captions: live.captions,
     onCaption: live.onCaption,
@@ -596,6 +604,7 @@ function conversationParts(c: ReturnType<typeof useConversation>) {
   return {
     chat,
     notices,
+    sources: c.sources,
     captions,
     arrivedAt: c.arrivedAt,
     reactions,

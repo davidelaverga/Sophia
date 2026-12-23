@@ -1,4 +1,4 @@
-import type { ChatCaption, ChatNotice, ChatReply } from '@sophia/contracts/room-chat'
+import type { ChatCaption, ChatNotice, ChatReply, ChatSources } from '@sophia/contracts/room-chat'
 // RoomSession against LABELLED FAKES: FakeRoom stands in for LiveKit, FakeLive for Gemini Live, FakeService
 // for the API. This is bridge-logic evidence only (S1-05A cases A06, A09–A14 and §7 holder departure); it is not a live model or media
 // test and does not count toward A04/A05 acceptance.
@@ -98,11 +98,13 @@ class FakeRoom implements RoomLink {
   closed = false
   chat: Array<{ identity: string; packet: ChatReply }> = []
   notices: Array<{ identity: string; packet: ChatNotice }> = []
+  sources: Array<{ identity: string; packet: ChatSources }> = []
   /** Identities whose chat delivery fails (the data channel refused it). */
   unreachable = new Set<string>()
-  sendChat = async (identity: string, packet: ChatReply | ChatNotice | ChatCaption) => {
+  sendChat = async (identity: string, packet: ChatReply | ChatNotice | ChatCaption | ChatSources) => {
     if (this.unreachable.has(identity)) throw new Error('data channel closed')
     if (packet.kind === 'notice') this.notices.push({ identity, packet })
+    else if (packet.kind === 'sources') this.sources.push({ identity, packet })
     else if (packet.kind === 'caption') this.captions.push({ identity, packet })
     else this.chat.push({ identity, packet })
     await Promise.resolve()
@@ -350,6 +352,8 @@ let joinTokens: string[]
 let logs: Array<[string, Record<string, unknown>]>
 /** SOPHIA_LIVE_CAPTIONS as the next session gets it: unset unless a test says otherwise. */
 let liveCaptions: boolean | undefined
+/** SOPHIA_LIVE_SEARCH as the next session gets it: unset (off) unless a test says otherwise. */
+let liveSearch: boolean | undefined
 /** SOPHIA_VOICE_EVIDENCE as the next session gets it: unset (off) unless a test says otherwise. */
 let voiceEvidence: boolean | undefined
 /** Each reservation attempt's time limit, when a test bounds it (the close's settling is bounded by it). */
@@ -399,6 +403,7 @@ function newSession(over: Partial<MediaAssignment>, people: RoomPerson[], handov
       log: (event, fields) => logs.push([event, fields ?? {}]),
       every: () => () => undefined,
       ...(liveCaptions === undefined ? {} : { liveCaptions }),
+      ...(liveSearch === undefined ? {} : { liveSearch }),
       ...(voiceEvidence === undefined ? {} : { voiceEvidence, evidenceRetryMs: [0, 0], reserveRetryMs: [0, 0] }),
       ...(reserveTimeoutMs === undefined ? {} : { reserveTimeoutMs }),
       ...(postAttemptMs === undefined ? {} : { postAttemptMs }),
@@ -439,6 +444,7 @@ beforeEach(() => {
   joinTokens = []
   logs = []
   liveCaptions = undefined
+  liveSearch = undefined
   voiceEvidence = undefined
   reserveTimeoutMs = undefined
   postAttemptMs = undefined
@@ -2479,6 +2485,101 @@ describe('room session: a reply proactive audio holds back (Live 1)', () => {
     await flush()
     assert.ok(room.played.length > 0)
     assert.equal(session.observed().output, 'playing')
+  })
+})
+
+describe('room session: grounding with Google Search', () => {
+  const grounded = {
+    webSearchQueries: ['milan weather tomorrow'],
+    groundingChunks: [{ web: { uri: 'https://vertexaisearch.cloud.google.com/r/1', title: 'Milan forecast' } }],
+  }
+  const typedPacket = {
+    kind: 'input' as const,
+    id: '9b1d3c5e-7f2a-4b6c-8d0e-1f2a3b4c5d70',
+    exchangeId: EXCHANGE,
+    inputEpoch: 1,
+    text: 'Synthetic',
+  }
+
+  it('is off by default: the setup asks for no search', async () => {
+    const { live } = await ready()
+    assert.equal(live.options.search, undefined)
+  })
+
+  it('on, a spoken answer’s pages reach every member present once its turn ends, and are not logged', async () => {
+    liveSearch = true
+    const { room, live } = await ready()
+    assert.equal(live.options.search, true)
+    room.events.audio(LUIS, voice16k(), 16000, 1)
+    live.events.inputTranscript('what is the weather tomorrow', true)
+    live.events.audio(speech(), OUT)
+    live.events.grounding?.(grounded)
+    assert.equal(room.sources.length, 0, 'not before the turn ends')
+    live.events.turnComplete()
+    await flush()
+    assert.deepEqual(
+      room.sources.map((s) => s.identity),
+      [LUIS, DAVIDE],
+    )
+    const card = room.sources[0]?.packet
+    assert.equal(card?.exchangeId, EXCHANGE)
+    assert.deepEqual(card?.queries, ['milan weather tomorrow'])
+    assert.deepEqual(card?.sources, [{ url: grounded.groundingChunks[0]?.web.uri, title: 'Milan forecast', site: '' }])
+    assert.equal(JSON.stringify(logs).includes('Milan forecast'), false)
+    live.events.audio(speech(), OUT)
+    live.events.turnComplete()
+    await flush()
+    assert.equal(room.sources.length, 2, 'the next turn, grounded on nothing, sends no card')
+  })
+
+  it('a typed answer’s pages go to its sender alone', async () => {
+    liveSearch = true
+    const { room, live } = await ready()
+    room.events.typed?.(LUIS, typedPacket)
+    live.events.outputTranscript('Sunny', true)
+    live.events.grounding?.(grounded)
+    live.events.turnComplete()
+    await flush()
+    assert.deepEqual(
+      room.sources.map((s) => s.identity),
+      [LUIS],
+    )
+  })
+
+  it('a stopped or interrupted answer sends no card', async () => {
+    liveSearch = true
+    const { session, room, live } = await ready()
+    room.events.audio(LUIS, voice16k(), 16000, 1)
+    live.events.inputTranscript('weather?', true)
+    live.events.audio(speech(), OUT)
+    live.events.grounding?.(grounded)
+    live.events.interrupted()
+    live.events.turnComplete()
+    room.events.audio(LUIS, voice16k(), 16000, 1)
+    live.events.audio(speech(), OUT)
+    live.events.grounding?.(grounded)
+    session.update(assignment({ playbackEpoch: 2 }))
+    live.events.turnComplete()
+    await flush()
+    assert.equal(room.sources.length, 0)
+  })
+
+  it('never with a guest in the room', async () => {
+    liveSearch = true
+    const { room, live } = await ready()
+    live.events.audio(speech(), OUT)
+    live.events.grounding?.(grounded)
+    room.join([member(LUIS), { identity: 'guest-1', standing: 'guest' }])
+    live.events.turnComplete()
+    await flush()
+    assert.equal(room.sources.length, 0)
+  })
+
+  it('never under a voice qualification grant: the grant bounds tokens, not searches', async () => {
+    liveSearch = true
+    voiceEvidence = true
+    const { live } = await ready({ qualification: grant() })
+    assert.equal(live.options.search, undefined)
   })
 })
 

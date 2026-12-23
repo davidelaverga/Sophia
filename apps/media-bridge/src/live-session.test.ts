@@ -120,6 +120,7 @@ describe('the provider setup frame (T19, T21)', () => {
     resumptionHandle: string | null,
     maxOutputTokens?: number,
     voiceName?: string,
+    search?: boolean,
   ): Promise<Setup> {
     const connect = geminiLive({ baseUrl })
     const options = {
@@ -130,6 +131,7 @@ describe('the provider setup frame (T19, T21)', () => {
       resumptionHandle,
       ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
       ...(voiceName === undefined ? {} : { voiceName }),
+      ...(search === undefined ? {} : { search }),
     }
     const link = await connect(options, noEvents)
     link.close()
@@ -242,5 +244,15 @@ describe('the provider setup frame (T19, T21)', () => {
     })
     delete pinned.generationConfig.speechConfig
     assert.deepEqual(pinned, plain, 'nothing else changes')
+  })
+
+  it('with search on, the setup adds Google Search beside the declarations; off or absent it names none', async () => {
+    const plain = await setupOf('v1.2', null)
+    assert.equal(JSON.stringify(plain.tools).includes('googleSearch'), false, 'no search tool, as before')
+    assert.deepEqual(await setupOf('v1.2', null, undefined, undefined, false), plain)
+    const searching = await setupOf('v1.2', null, undefined, undefined, true)
+    const tools: unknown[] = searching.tools
+    assert.deepEqual(tools.at(-1), { googleSearch: {} })
+    assert.deepEqual(tools.slice(0, -1), plain.tools, 'the declared operations are unchanged')
   })
 })

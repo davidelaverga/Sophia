@@ -25,6 +25,7 @@ import { useMentionsSeen, useMessageAddressed, useMyMentions } from './useMentio
 import type { Earlier } from './EarlierDiscussion.tsx'
 import { actsOf, discussionItems } from './message-acts.ts'
 import { NoticeCard } from './NoticeCard.tsx'
+import { SourcesCard } from './SourcesCard.tsx'
 import { quoteOf } from './replies.ts'
 import type { Replying } from './ReplyingTo.tsx'
 import { RichText } from '../../app/RichText.tsx'
@@ -92,6 +93,7 @@ function CallLine(props: {
   const { entry, projectId, identity, me, names } = props
   if (entry.type === 'turn') return <Turn turn={entry.turn} />
   if (entry.type === 'notice') return <NoticeCard notice={entry.notice} projectId={projectId} identity={identity} />
+  if (entry.type === 'sources') return <SourcesCard sources={entry.sources} />
   return <Caption caption={entry.caption} me={me} names={names} />
 }
 
@@ -123,7 +125,7 @@ export function Conversation(props: Props) {
   const { projectId, identity, snapshot, me, names, room } = props
   const discussion = snapshot?.discussion ?? []
   const { history, following, onScroll } = useFollowing(room, snapshot?.discussion)
-  const timeline = chatTimeline(room.chat, room.notices, room.captions)
+  const timeline = chatTimeline(room.chat, room.notices, room.captions, room.sources)
   const withdrawnNow = snapshot?.discussionWithdrawn
   const empty = nothingSaid(discussion, withdrawnNow, timeline)
   const [replying, setReplying] = useState<Replying | null>(null)
@@ -369,6 +371,7 @@ function RepliesState({ failed, onRetry }: { failed: boolean; onRetry: () => voi
 
 function entryKey(entry: ChatEntryItem): string {
   if (entry.type === 'turn') return entry.turn.id
+  if (entry.type === 'sources') return `sources:${entry.sources.id}`
   return entry.type === 'notice' ? `notice:${entry.notice.key}` : `caption:${entry.caption.id}`
 }
 

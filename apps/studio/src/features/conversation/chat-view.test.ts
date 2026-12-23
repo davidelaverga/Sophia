@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SophiaPresence } from '@sophia/contracts'
-import type { ChatCaption, ChatNotice } from '@sophia/contracts/room-chat'
+import type { ChatCaption, ChatNotice, ChatSources } from '@sophia/contracts/room-chat'
 import { receiveCaption } from './captions.ts'
 import {
   chatEntry,
@@ -16,6 +16,8 @@ import {
   reachesSophia,
   receiveChat,
   receiveNotice,
+  receiveSources,
+  searchLink,
   waitsOnRoom,
   type ChatMoment,
   type ChatTurn,
@@ -194,7 +196,13 @@ const spoken = (id: string, speaker: ChatCaption['speaker']): ChatCaption => ({
 })
 
 const label = (e: ReturnType<typeof chatTimeline>[number]) =>
-  e.type === 'turn' ? e.turn.id : e.type === 'notice' ? e.notice.taskId : e.caption.id
+  e.type === 'turn'
+    ? e.turn.id
+    : e.type === 'notice'
+      ? e.notice.taskId
+      : e.type === 'sources'
+        ? e.sources.id
+        : e.caption.id
 
 it('one timeline in arrival order: spoken exchanges, typed turns and cards, each where it came (CX-0023)', () => {
   const captions = [
@@ -291,5 +299,32 @@ describe('the call’s lines in time (chat-one-timeline.md)', () => {
   it('places a typed turn by when it was sent, and a card or caption by when it arrived', () => {
     assert.equal(entryAt({ type: 'turn', turn: { ...turn, at: 3, sentAt: 42 } }, timeOf), 42)
     assert.equal(entryAt({ type: 'caption', caption: { id: 'c', at: 4 } as never }, timeOf), 4000)
+  })
+})
+
+const sourcesCard = (id: string): ChatSources => ({
+  kind: 'sources',
+  id,
+  exchangeId: 'e',
+  queries: ['milan & rain?'],
+  sources: [{ url: 'https://a.example', title: 'A', site: 'a.example' }],
+})
+describe('grounding sources (Google Search)', () => {
+  it('keeps a card once, in arrival order, and the newest twenty', () => {
+    let list = receiveSources([], sourcesCard('s1'), 1)
+    assert.equal(receiveSources(list, sourcesCard('s1'), 2), list, 'a repeat changes nothing')
+    for (let i = 2; i <= 25; i++) list = receiveSources(list, sourcesCard(`s${String(i)}`), i)
+    assert.equal(list.length, 20)
+    assert.equal(list[0]?.id, 's6')
+  })
+  it('takes its place in the one timeline', () => {
+    const sources = receiveSources([], sourcesCard('s1'), 2)
+    assert.deepEqual(
+      chatTimeline([], receiveNotice([], notice('t'), 1), [], sources).map((e) => e.type),
+      ['notice', 'sources'],
+    )
+  })
+  it('a query opens Google’s own results, its words encoded', () => {
+    assert.equal(searchLink('milan & rain?'), 'https://www.google.com/search?q=milan%20%26%20rain%3F')
   })
 })

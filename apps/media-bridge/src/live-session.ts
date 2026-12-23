@@ -55,6 +55,11 @@ export interface LiveOptions {
    * otherwise, and then the setup carries none, as before.
    */
   maxOutputTokens?: number
+  /**
+   * Grounding with Google Search (SOPHIA_LIVE_SEARCH, grounding.ts): the setup adds Google's search tool beside the
+   * guide's declarations. Absent or false, it names none, as before.
+   */
+  search?: boolean
 }
 
 export interface LiveEvents extends LiveHandlers {
@@ -88,7 +93,7 @@ export function geminiLive(opts: { baseUrl?: string } = {}): ConnectLive {
         contextWindowCompression: { triggerTokens: '25000', slidingWindow: { targetTokens: '8000' } },
         sessionResumption: options.resumptionHandle ? { handle: options.resumptionHandle } : {},
         systemInstruction: options.systemInstruction,
-        tools: [{ functionDeclarations: [...options.tools] }],
+        tools: [{ functionDeclarations: [...options.tools] }, ...(options.search ? [{ googleSearch: {} }] : [])],
         ...(options.maxOutputTokens === undefined ? {} : { maxOutputTokens: options.maxOutputTokens }),
         ...(options.voiceName === undefined
           ? {}
