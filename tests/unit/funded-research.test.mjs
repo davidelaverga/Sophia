@@ -156,6 +156,13 @@ test('stock recorded configuration cannot enable the private funded route', () =
   }
 })
 
+test('funded Finch Research requires the recorded Standard prices before it can dispatch', () => {
+  const access = { claim: assert.fail, resolveVault: assert.fail, fetch: assert.fail }
+  const pin = { ...policy(), model: 'gpt-6.2-sol' }
+  assert.throws(() => new FundedResearchSender({ ...pin, prices: { ...pin.prices, cacheWrite: 0 } }, access), /Standard tariff/)
+  assert.equal(new FundedResearchSender(pin, access).policy.model, 'gpt-6.2-sol')
+})
+
 test('funded Research rejects an envelope at or above the flat-price context threshold before it can dispatch', () => {
   const access = { claim: assert.fail, resolveVault: assert.fail, fetch: assert.fail }
   const pin = { ...policy(), maxInputBytes: 262_144, maxOutputTokens: 64 }

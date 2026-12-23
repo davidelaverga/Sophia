@@ -109,8 +109,8 @@ const addedFunctions = [
   ],
 ] as const
 
-// What 0211 (forgetting a private note with its words) adds after 0209, by its authority. It replaces nothing, so once
-// each is checked it is set aside and everything else is still compared with 0208 and 0209 exactly.
+// What 0211 (forgetting a private note with its words) adds after 0210, by its authority. It replaces nothing, so once
+// each is checked it is set aside and everything else is still compared with 0208, 0209 and 0210 exactly.
 const addedBy0211 = [
   ['sophia.forget_personal_words(text,uuid,text)', 'v', true],
   ['sophia.personal_forget_copies(uuid,uuid[])', 's', false],
@@ -122,6 +122,122 @@ const addedBy0211 = [
   ['sophia.personal_sophia_writing()', 's', false],
   ['sophia.personal_text_says(text[],text)', 'i', false],
   ['sophia.preview_personal_forget(uuid)', 's', true],
+] as const
+
+// Full 0210 fingerprints were measured on PG16.16 and PG17.6.
+const solChangedFunctions = [
+  [
+    'sophia.creative_flow_claim_core(uuid,uuid,text,boolean)',
+    'a4550ad88058a86b43095b57a77b14aff3c13623a19addcd47cf699663c7c10f',
+  ],
+  [
+    'sophia.creative_flow_finch_scope(bytea,text,text,jsonb)',
+    '9c4716408cb39e6e5ec9d2c1541d9b9f7c2452a4a42ed57aa4433a2b7170627e',
+  ],
+  [
+    'sophia.creative_flow_live_check(sophia.creative_flow_operations)',
+    'fcf1c60fb0ce00f111614224c45b44d39e4eb64d693cfa956ad3a9798b6ee14d',
+  ],
+  ['sophia.creative_flow_payer_isolated(uuid)', '4274c7fd63128a95428f848974f57aedb4c6ddf84e54e0d39c684d893d9a40a2'],
+  [
+    'sophia.creative_flow_queue_core(uuid,text,jsonb,boolean)',
+    'f648db0bb78635b6d7d689d8024483473dd83f400f611fb97f1b896bda124755',
+  ],
+  [
+    'sophia.creative_flow_research_authorized(sophia.creative_flow_research_runs,boolean)',
+    '01045e1cb02c8fcdbfbc1ac4d461edc73f15224efcdcddd78026c687b3052515',
+  ],
+  [
+    'sophia.native_interactive_qualified(sophia.native_interactive_grants,sophia.runtime_instances)',
+    '1877ab21a9b70dd7915af2d7b659066adcea283b5bd6cf614ab5345a93c5ea03',
+  ],
+  [
+    'sophia.start_qualified_work_research(uuid,uuid,text,text)',
+    'c21a5c936e88b76ae8ffa9120e3af967839147a62d77e0338f5b1865cae63d07',
+  ],
+] as const
+
+const solAddedFunctions = [
+  [
+    'sophia.creative_flow_live_funding_denial(sophia.creative_flow_resources,sophia.creative_flow_operations,boolean)',
+    '30cb3a0285fbf24e3e5f9720b4c487943c8afaee89ede5b7437ff55003af6b34',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.creative_flow_sol_finch_grant_current(sophia.native_interactive_grants)',
+    'e981a9b7fa8f11f60babfb7e8f685f8cf623d7bbd2698c10abfbabf65ef16bd0',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.creative_flow_sol_finch_policy()',
+    'bbb3adaf11f1c8db2b4cbd7fd96b132aa731c27cdd54705612b015bc9ef6937e',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.creative_flow_sol_finch_sources(sophia.native_interactive_runs,sophia.creative_flow_finch_policies,sophia.native_sourced_explore_inputs,sophia.native_interactive_revisions)',
+    '16be4cbadb55364058b67e6fb089c31145ff2a8e79436f83e24a9ca5234a23b7',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.creative_flow_sol_live_check(sophia.creative_flow_operations,sophia.creative_flow_resources)',
+    '17926690f316223d6324b9050d8e545df5d9fe6d7838baae203c84d42f478077',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.creative_flow_sol_research_current(sophia.creative_flow_research_executors,uuid)',
+    '14fe3e4bc664b836d376b501d25997caad0591aa404514e829b655c91e445f73',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.creative_flow_sol_research_policy()',
+    'a3823e988e6ff8544c8fe2f083f9c6819d412c59b2923ae2009a3dd6d6974c1f',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.creative_flow_sol_scope_current(sophia.creative_flow_sol_work,sophia.creative_flow_resources)',
+    '3cf716eb69aea2080dbd4e4a4015bd9685d58bdf156fe00c494b779c28c0ed39',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.creative_flow_sol_work_enroll()',
+    '3109d22256561f1b03d46c5a13324db0f6db4c56e2bc5010a22577672cca0b55',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
+  [
+    'sophia.creative_flow_stage_payer()',
+    '9edf27da3d89056925f127e6e3c008cc18f3dbe7d3d01f5a1b2a19543091f75f',
+    false,
+    'v',
+    'pg_catalog, sophia',
+    false,
+  ],
 ] as const
 
 type RoutineIdentity = {
@@ -147,20 +263,20 @@ export async function sophiaRoutines(c: pg.Client) {
   )
 }
 
-export async function assertFinch0209Routines(prior: Awaited<ReturnType<typeof sophiaRoutines>>, current: pg.Client) {
+export async function assertFinchRoutines(prior: Awaited<ReturnType<typeof sophiaRoutines>>, current: pg.Client) {
   const expected = new Map(prior)
-  for (const [signature, digest] of changedFunctions) {
+  for (const [signature, digest] of [...changedFunctions, ...solChangedFunctions]) {
     const predecessor = expected.get(signature)
-    assert.ok(predecessor, `${signature} must exist before 0209`)
-    assert.notEqual(digest, predecessor.digest, `${signature} must change in 0209`)
+    assert.ok(predecessor, `${signature} must exist before the Finch changes`)
+    assert.notEqual(digest, predecessor.digest, `${signature} must change at the reviewed migration`)
     expected.set(signature, { ...predecessor, digest })
   }
   const { rows: owners } = await current.query<{ name: string }>('SELECT current_user AS name')
   const sessionOwner = owners[0]
   assert.ok(sessionOwner)
   const owner = sessionOwner.name
-  for (const [signature, digest, secdef, volatility, searchPath, api] of addedFunctions) {
-    assert.equal(expected.has(signature), false, `${signature} must be new in 0209`)
+  for (const [signature, digest, secdef, volatility, searchPath, api] of [...addedFunctions, ...solAddedFunctions]) {
+    assert.equal(expected.has(signature), false, `${signature} must be new in 0209 or 0210`)
     expected.set(signature, {
       digest,
       owner,

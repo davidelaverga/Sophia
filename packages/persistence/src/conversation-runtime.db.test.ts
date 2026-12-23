@@ -18,7 +18,7 @@ import {
   type TestDatabase,
 } from '@sophia/test-support'
 import { createConversationCandidateDatabase } from './conversation-candidate-fixture.ts'
-import { assertFinch0209Routines, sophiaRoutines } from './conversation-finch-catalog-fixture.ts'
+import { assertFinchRoutines, sophiaRoutines } from './conversation-finch-catalog-fixture.ts'
 import { renderBound, recordPayload, type Binding } from './conversation-assembly.ts'
 import {
   decideMissionChange,
@@ -3417,14 +3417,14 @@ describe('CON migration preservation (real PostgreSQL)', () => {
     }
   })
 
-  it('adds exactly the 0209 Finch routines and preserves every other definition and authority', async () => {
-    await assertFinch0209Routines(preFinch.routines, owner)
+  it('adds exactly the reviewed Finch routines and preserves every other definition and authority', async () => {
+    await assertFinchRoutines(preFinch.routines, owner)
     await owner.query('BEGIN')
     try {
       await owner.query(
         'GRANT EXECUTE ON FUNCTION sophia.recover_finch_conversation_message(uuid,text,text,text) TO sophia_worker',
       )
-      await assert.rejects(assertFinch0209Routines(preFinch.routines, owner), {
+      await assert.rejects(assertFinchRoutines(preFinch.routines, owner), {
         code: 'ERR_ASSERTION',
         message: /sophia_worker/u,
       })

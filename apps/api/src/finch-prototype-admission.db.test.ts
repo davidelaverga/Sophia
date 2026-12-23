@@ -72,6 +72,13 @@ it('keeps Prototype off without exact catalog, enrolled authority, pilot and fre
   const { projectId } = await seedProject(db.ownerUrl, { admin: actor })
   await owner.query("SELECT sophia.set_conversation_settings($1,'enabled','fixture:finch-work')", [projectId])
   const conversationId = await openWork(db, actor, projectId)
+  const { rows: databaseRows } = await owner.query<{ name: string }>('SELECT quote_ident(current_database()) AS name')
+  const database = databaseRows[0]?.name
+  assert.ok(database)
+  // Catalog rendering must be stable when new API sessions inherit these database defaults.
+  await owner.query(`ALTER DATABASE ${database} SET TimeZone TO 'Europe/Rome'`)
+  await owner.query(`ALTER DATABASE ${database} SET DateStyle TO 'SQL, DMY'`)
+
   const authority = await prototypeTestAuthority()
   t.after(() => authority.close())
   const env = {

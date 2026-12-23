@@ -97,9 +97,9 @@
     "source_commit": null,
     "source_commit_note": "a commit cannot contain its own id; the release tag records it, and `pnpm artifacts` proves a checkout reproduces the recorded archive bytes",
     "archive": "sophia-dsh-bundle-0.1.0.tgz",
-    "archive_sha256": "d8f40cace7f88cfbb070473fc077367266d2418a37f7d91e0abc0f78b2cd6189",
-    "archive_integrity": "sha512-GB5JTRNYH3yZhUBoTtiqmvQ7elbQpGwVVQcCc8V4PYyjNl/cWHeBhuY1Cg1JOI6EuCQ3oHvIpaNfyrEIzDwwzg==",
-    "artifact_digest": "sha256:d8f40cace7f88cfbb070473fc077367266d2418a37f7d91e0abc0f78b2cd6189",
+    "archive_sha256": "bfc13f0f1b0119c5540d0dac99f4d19c942d5bbbddc9568edbd0c2a8f8ce79a2",
+    "archive_integrity": "sha512-j0cgvUFptV6Jm2V1eu9wRTWeqIixkCbSRw1P7y2zgaEDaeJBooL/IdxO7dQFrh9O1cGmsuu8VOmLu/oxFZnTRw==",
+    "artifact_digest": "sha256:bfc13f0f1b0119c5540d0dac99f4d19c942d5bbbddc9568edbd0c2a8f8ce79a2",
     "bridge_protocol_version": 1,
     "bridge_readiness": "ready only after hello, binding reconciliation and the service's ready acknowledgement; not_ready without a service binding (S1-03)"
   },
@@ -285,6 +285,30 @@
       },
       "model_entry_source": "Text-only Finch service reply with a local context ceiling for bounded Work.",
       "live_checklist": "Verify the signed Finch Work grant, executor closure, provider model, medium effort and effective Standard tier. The pinned adapter leaves service_tier unset."
+    }
+  },
+  "private_funded_routes": {
+    "finch_solo_pilot": {
+      "model": "gpt-6.2-sol",
+      "reasoningEffort": "medium",
+      "serviceTier": "default",
+      "research": {
+        "route": "creative-flow-research-model-v1",
+        "provider": "openai-creative-flow-research"
+      },
+      "prototype": {
+        "b1": "native-interactive-v1",
+        "b2": "native-interactive-revision-v1",
+        "provider": "openai-creative-flow-finch"
+      },
+      "prices": {
+        "input": 2,
+        "cacheRead": 0.1,
+        "cacheWrite": 2.5,
+        "output": 10
+      },
+      "authority": "A dedicated measured private executor and exact scoped approval are required.",
+      "live_verified": false
     }
   },
   "role_routes": {

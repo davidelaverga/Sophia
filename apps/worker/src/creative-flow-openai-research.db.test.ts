@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { test } from 'node:test'
+import { finchPilotResponses } from './creative-flow-finch-pilot-responses.ts'
 import { loopbackResponses } from './creative-flow-openai-fixture.ts'
 import {
   openAIRequestExpiry,
@@ -9,7 +10,7 @@ import {
 } from './creative-flow-openai-http.ts'
 import { preparePrivateResearchOpenAITransport } from './creative-flow-openai-private.ts'
 import { admitResearch, researchFixture } from './creative-flow-research-fixture.ts'
-import { RESEARCH_PROVIDER } from './creative-flow-research-ledger.ts'
+import { RESEARCH_PROVIDER, type ResearchClaimRequest } from './creative-flow-research-ledger.ts'
 import { bindResearchRequest } from './creative-flow-research-metering.ts'
 import type { PrivateResearchSession } from './creative-flow-research-private.ts'
 import { createCreativeFlowResearchAccess } from './creative-flow-research-sender.ts'
@@ -19,11 +20,15 @@ const responseId = 'resp_FictionalFinchResearch'
 const cutoff = '2027-01-09T23:00:00Z'
 
 type Policy = PrivateResearchSession['lease']['policy']
+type Fixture = Awaited<ReturnType<typeof researchFixture>>
+type ResearchRun = Awaited<ReturnType<typeof admitResearch>>
+type AdmittedPassage = { sourceId: string; text: string; question: string }
 
-function bodyFor(policy: Policy): string {
+function bodyFor(policy: Policy, admitted?: AdmittedPassage): string {
   return JSON.stringify({
     model: policy.model,
-    input: [{ role: 'user', content: 'Fictional Finch only. 🐦' }],
+    ...(policy.model === finchPilotResponses.model && { reasoning: { effort: 'medium' } }),
+    input: [{ role: 'user', content: admitted ? JSON.stringify(admitted) : 'Fictional Finch only. 🐦' }],
     tools: ['research_read_context', 'research_write_draft', 'research_submit_result', 'research_report_blocker'].map(
       (name) => ({ type: 'function', name }),
     ),
@@ -50,15 +55,140 @@ function meteredResponse(policy: Policy) {
   }
 }
 
-for (const limited of [false, true]) {
-  const title = limited
+async function readOwnerMeteredPassage(world: Fixture, run: ResearchRun): Promise<AdmittedPassage> {
+  const { taskId, attemptId, nativeSessionId } = run
+  const hold = await world.owner.query<{ amount: number; work_id: string; promotional: boolean }>(
+    `SELECT o.model_micros::int AS amount, r.conversation_id AS work_id,
+       EXISTS (SELECT FROM sophia.creative_flow_live_payer p WHERE p.resource_id=o.resource_id) AS promotional
+     FROM sophia.creative_flow_research_runs r JOIN sophia.creative_flow_operations o ON o.id=r.operation_id
+     WHERE r.task_id=$1`,
+    [taskId],
+  )
+  assert.deepEqual(hold.rows, [{ amount: 1_000_000, work_id: world.conversationId, promotional: false }])
+  const scope = { attemptId, nativeSessionId }
+  const context = await world.runtime('research/context', scope)
+  assert.equal(context.statusCode, 200, context.body)
+  const { question, inputs, allowance } = context.json<{
+    question: string
+    inputs: { sourceId: string }[]
+    allowance: { capUsd: number; headroomUsd: number }
+  }>()
+  assert.equal(allowance.capUsd, 1)
+  assert.equal(allowance.headroomUsd, 0)
+  assert.match(question, /fictional Finch handoff/)
+  for (const { sourceId } of inputs) {
+    const read = await world.runtime('research/context', { ...scope, sourceId })
+    assert.equal(read.statusCode, 200, read.body)
+    const { text } = read.json<{ text: string }>()
+    if (/shore team assigns first in option A/i.test(text)) return { sourceId, text, question }
+  }
+  throw new Error('The signed Work did not expose the reviewed passage')
+}
+
+async function publishAndReopenCitation(world: Fixture, run: ResearchRun, passage: AdmittedPassage | undefined) {
+  assert.ok(passage)
+  const { attemptId, nativeSessionId } = run
+  const { sourceId, text } = passage
+  const scope = { attemptId, nativeSessionId }
+  const report = `# Fictional Finch handoff\n\n## Findings\nThe shore team assigns first in option A [1](${sourceId}).\n\n## Limitations\nThe reviewed note covers option A.\n`
+  const draft = await world.runtime('research/draft', {
+    ...scope,
+    callId: 'owner-metered-draft',
+    expectedSha256: null,
+    text: report,
+  })
+  assert.equal(draft.statusCode, 200, draft.body)
+  const saved = await world.runtime('research/submit', {
+    ...scope,
+    callId: 'owner-metered-submit',
+    result: {
+      draftSha256: draft.json<{ sha256: string }>().sha256,
+      title: 'Fictional Finch handoff',
+      summary: 'The shore team assigns first in option A.',
+      resultSummary: 'The reviewed note identifies the shore team.',
+      limitations: ['The reviewed note covers option A.'],
+      citations: [sourceId],
+    },
+  })
+  assert.equal(saved.statusCode, 200, saved.body)
+  const published = saved.json<{ outcome: string; artifactId: string; versionId: string; sourceId: string }>()
+  assert.equal(published.outcome, 'published')
+  const reopened = await world.read(`/api/v1/sources/${published.sourceId}/content`)
+  assert.equal(reopened.statusCode, 200, reopened.body)
+  assert.equal(reopened.json<{ text: string }>().text, report)
+  const cited = await world.read(
+    `/api/v1/artifacts/${published.artifactId}/versions/${published.versionId}/sources/${sourceId}/content`,
+  )
+  assert.equal(cited.statusCode, 200, cited.body)
+  const content = cited.json<{ sourceId: string; text: string; sha256: string }>()
+  assert.equal(content.sourceId, sourceId)
+  assert.equal(content.text, text)
+  assert.equal(content.sha256, createHash('sha256').update(text).digest('hex'))
+  const settled = await world.owner.query<{ state: string; cost: number }>(
+    `SELECT o.state,o.settled_micros::int AS cost FROM sophia.creative_flow_research_runs r
+     JOIN sophia.creative_flow_operations o ON o.id=r.operation_id WHERE r.task_id=$1`,
+    [run.taskId],
+  )
+  assert.deepEqual(settled.rows, [{ state: 'settled', cost: 1023 }])
+}
+
+async function settleResponse(
+  world: Fixture,
+  request: ResearchClaimRequest['request'],
+  model: string,
+  limited: boolean,
+) {
+  const outcome = limited ? 'uncertain' : 'settled'
+  const settled = await world.runtime('research/settle', {
+    ...request,
+    outcome,
+    ...(limited
+      ? {}
+      : {
+          providerRequestId: responseId,
+          costUsd: 0.001023,
+          usage: {
+            provider: RESEARCH_PROVIDER,
+            model,
+            inputTokens: 0,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 321,
+            outputTokens: 22,
+          },
+        }),
+  })
+  assert.equal(settled.statusCode, 200, settled.body)
+  assert.equal(settled.json<{ state: string }>().state, outcome)
+  if (limited) {
+    const released = await world.runtime('research/settle', { ...request, outcome: 'released' })
+    assert.equal(released.statusCode, 403, released.body)
+  }
+}
+
+for (const { limited, pilot } of [
+  { limited: false, pilot: false },
+  { limited: true, pilot: false },
+  { limited: false, pilot: true },
+  { limited: true, pilot: true },
+]) {
+  const behavior = limited
     ? 'signed Research holds the committed exposure on a loopback 429 without retry'
     : 'signed Research commits the receipt and settles a single bounded HTTPS request'
-  test(title, { timeout: 45_000 }, async (t) => {
-    const world = await researchFixture(t)
+  const fixture = { ownerMetered: pilot }
+  const admittedPassage = pilot ? readOwnerMeteredPassage : () => undefined
+  const verifyPublication = pilot && !limited ? publishAndReopenCitation : () => undefined
+  // The installed producer's measured peak was 7,125 bytes. The approved 16,384 byte envelope with 512 framing
+  // tokens and 1,024 output tokens reserves 52,480 micro-USD per turn under the job's 1,000,000 micro-USD hold.
+  const expectedBound = pilot ? 52_480 : 42_880
+  const title = pilot ? 'Sol medium with 0210 owner terms' : 'Incumbent'
+  const publication = pilot && !limited ? ' and reopens its cited report' : ''
+  test(`${title}: ${behavior}${publication}`, { timeout: 45_000 }, async (t) => {
+    const world = await researchFixture(t, fixture)
     assert.ok(world.enrollment)
     const policy = { ...world.policy, ...world.enrollment, nativeResourceId: world.nativeResourceId }
-    const { taskId, attemptId, nativeSessionId, replay } = await admitResearch(world)
+    const run = await admitResearch(world)
+    const { taskId, attemptId, nativeSessionId, replay } = run
+    const passage = await admittedPassage(world, run)
     const control = new AbortController()
     const lease = {
       id: randomUUID(),
@@ -92,12 +222,13 @@ for (const limited of [false, true]) {
       }
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(meteredResponse(policy)))
     })
-    const body = bodyFor(policy)
+    const body = bodyFor(policy, passage)
     const evidence = bindResearchRequest(policy, {
       body,
       amountUsd: policy.boundMicros / 1e6,
       inputBound: policy.maxInputBytes + policy.framingTokens,
     })
+    assert.equal(evidence.boundMicros, expectedBound)
     const vault = t.mock.fn((locator: Parameters<PrivateResearchSession['vault']['read']>[0]) => {
       assert.equal(locator.vaultRef, policy.vaultRef)
       assert.equal(locator.leaseId, lease.id)
@@ -161,46 +292,30 @@ for (const limited of [false, true]) {
       })
     if (limited) await assert.rejects(send(), /Private Research operation unavailable/)
     else assert.deepEqual(await send(), { providerRequestId: responseId })
-    const outcome = limited ? 'uncertain' : 'settled'
-    const settled = await world.runtime('research/settle', {
-      ...request,
-      outcome,
-      ...(limited
-        ? {}
-        : {
-            providerRequestId: responseId,
-            costUsd: 0.001023,
-            usage: {
-              provider: RESEARCH_PROVIDER,
-              model: policy.model,
-              inputTokens: 0,
-              cacheReadTokens: 0,
-              cacheWriteTokens: 321,
-              outputTokens: 22,
-            },
-          }),
-    })
-    assert.equal(settled.statusCode, 200, settled.body)
-    assert.equal(settled.json<{ state: string }>().state, outcome)
-    if (limited) {
-      const released = await world.runtime('research/settle', { ...request, outcome: 'released' })
-      assert.equal(released.statusCode, 403, released.body)
-    }
+    await settleResponse(world, request, policy.model, limited)
+    await verifyPublication(world, run, passage)
     const replayed = await replay()
     assert.equal(replayed.statusCode, 202, replayed.body)
     assert.equal(replayed.json<{ task: { taskId: string } }>().task.taskId, taskId)
+    assert.equal(replayed.json<{ scope: { conversationId: string } }>().scope.conversationId, world.conversationId)
     assert.equal(vault.mock.callCount(), 1)
     assert.equal(dial.mock.callCount(), 1)
     assert.equal(observed[0]?.body, body)
     assert.equal(observed[0]?.headers.authorization, `Bearer ${key}`)
     assert.equal(observed[0]?.headers['openai-organization'], policy.providerOrg)
     assert.equal(observed[0]?.headers['openai-project'], policy.providerProject)
-    const claim = await world.owner.query<{ metered_response: object | null; metered_cost_micros: string | null }>(
-      'SELECT metered_response,metered_cost_micros FROM sophia.creative_flow_research_sends WHERE reservation_id=$1',
+    const claim = await world.owner.query<{
+      model: string | null
+      metered_cost_micros: string | null
+      unreceived: boolean
+    }>(
+      `SELECT metered_response->>'model' AS model,metered_cost_micros,metered_response IS NULL AS unreceived
+       FROM sophia.creative_flow_research_sends WHERE reservation_id=$1`,
       [reservationId],
     )
     assert.equal(claim.rowCount, 1)
     assert.equal(claim.rows[0]?.metered_cost_micros, limited ? null : '1023')
-    assert.equal(claim.rows[0]?.metered_response === null, limited)
+    assert.equal(claim.rows[0]?.model, limited ? null : policy.model)
+    assert.equal(claim.rows[0]?.unreceived, limited)
   })
 }

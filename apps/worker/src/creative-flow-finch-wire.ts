@@ -4,6 +4,9 @@ import { priceResponsesUsage, type ResponsesPrice } from './creative-flow-respon
 
 export const finchCutoff = Date.parse('2027-01-09T23:00:00.000Z')
 export const finchModel = 'gpt-6.1-sol'
+export type FundedFinchModel = typeof finchModel | typeof finchPilotResponses.model
+export const isFundedFinchModel = (value: unknown): value is FundedFinchModel =>
+  value === finchModel || value === finchPilotResponses.model
 const incumbentPrice = Object.freeze({
   inputMicrosPerMillion: 2_000_000,
   cachedMicrosPerMillion: 100_000,
@@ -36,7 +39,7 @@ export interface FundedFinchCallBinding {
   readonly routeId: (typeof finchPhase)[FinchPhase]['routeId']
   readonly revisionBindingSha256: string | null
   readonly provider: typeof finchProvider
-  readonly model: typeof finchModel
+  readonly model: FundedFinchModel
   readonly expiresAt: string
   readonly callId: string
   readonly ordinal: number
@@ -192,9 +195,14 @@ export function finchPilotPrototypeResponsesBody(
   return body
 }
 
-export function assertFinchBody(request: FundedFinchDispatchRequest, limits: FinchBodyLimits) {
+export function assertFinchBody(
+  request: FundedFinchDispatchRequest,
+  limits: FinchBodyLimits,
+  approvedModel: FundedFinchModel,
+) {
   const { body, requestSha256, phase, maxOutputTokens } = request
   if (
+    request.model !== approvedModel ||
     typeof body !== 'string' ||
     !body.isWellFormed() ||
     Buffer.byteLength(body) > limits.maxInputBytes ||
@@ -202,7 +210,7 @@ export function assertFinchBody(request: FundedFinchDispatchRequest, limits: Fin
   )
     throw new Error('Private Finch request refused')
   const value: unknown = JSON.parse(body)
-  if (JSON.stringify(value) !== body || !approvedFinchEnvelope(value, finchModel, maxOutputTokens, phase, limits))
+  if (JSON.stringify(value) !== body || !approvedFinchEnvelope(value, approvedModel, maxOutputTokens, phase, limits))
     throw new Error('Private Finch request refused')
 }
 
@@ -257,7 +265,7 @@ export interface FinchObservedMeter {
   readonly outputTokens: number | null
   readonly totalTokens: number | null
 }
-export interface FinchReceiptEvidence<Model extends string = typeof finchModel> extends FinchObservedMeter {
+export interface FinchReceiptEvidence<Model extends string = FundedFinchModel> extends FinchObservedMeter {
   readonly responseId: string
   readonly model: Model
   readonly serviceTier: 'default'
@@ -269,8 +277,8 @@ export interface FinchReceiptEvidence<Model extends string = typeof finchModel> 
   readonly costMicros: number
 }
 
-export function observeFinchMeter(value: unknown): FinchObservedMeter {
-  return observeMeter(value, finchModel)
+export function observeFinchMeter(value: unknown, model: FundedFinchModel): FinchObservedMeter {
+  return observeMeter(value, model)
 }
 
 function observeMeter(value: unknown, model: string): FinchObservedMeter {
@@ -297,7 +305,13 @@ export function finchReceipt(
   meter: FinchObservedMeter,
   binding: FundedFinchCallBinding,
 ): FinchReceiptEvidence {
-  return receipt(value, meter, binding, finchModel, incumbentPrice)
+  return receipt(
+    value,
+    meter,
+    binding,
+    binding.model,
+    binding.model === finchPilotResponses.model ? finchPilotResponses.price : incumbentPrice,
+  )
 }
 
 export function readFinchPilotPrototypeReceipt(value: unknown, limits: FinchMeterLimits) {

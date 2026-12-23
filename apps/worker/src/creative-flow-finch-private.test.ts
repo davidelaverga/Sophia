@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import type pg from 'pg'
+import { finchPilotResponses } from './creative-flow-finch-pilot-responses.ts'
 import { loopbackResponses } from './creative-flow-openai-fixture.ts'
 import { bindOpenAIResponses, openAIResponsesEndpoint } from './creative-flow-openai-http.ts'
 import {
@@ -18,6 +19,7 @@ import {
   finchToolSchemaDigest,
   type FinchPhase,
   type FundedFinchCallBinding,
+  type FundedFinchModel,
   type FundedFinchSettlement,
 } from './creative-flow-finch-wire.ts'
 
@@ -32,9 +34,9 @@ const approvalHash = {
 }
 const artifact = 'f4795fe1274f8b479387183a67f851d6aa90c5a2121e7d0a3f8c154ad80b78cd'
 
-function approvedBody(phase: FinchPhase) {
+function approvedBody(phase: FinchPhase, model: FundedFinchModel = finchModel) {
   return {
-    model: finchModel,
+    model,
     input: [{ role: 'developer', content: 'Use only released fictional Finch sources. 🐦' }],
     tools: phase === 'b1' ? b1Tools : b2Tools,
     reasoning: { effort: 'medium' },
@@ -46,10 +48,10 @@ function approvedBody(phase: FinchPhase) {
   }
 }
 
-function providerResponse(inputTokens = 321) {
+function providerResponse(inputTokens = 321, model: FundedFinchModel = finchModel) {
   return {
     id: responseId,
-    model: finchModel,
+    model,
     service_tier: 'default',
     status: 'completed',
     output: [
@@ -105,7 +107,7 @@ function approval(phase: FinchPhase, stop: AbortSignal): PrivateFinchSenderSessi
   }
 }
 
-function callBinding(phase: FinchPhase, body: string): FundedFinchCallBinding {
+function callBinding(phase: FinchPhase, body: string, model: FundedFinchModel = finchModel): FundedFinchCallBinding {
   const {
     stop: _stop,
     maxInputBytes: _bytes,
@@ -128,7 +130,7 @@ function callBinding(phase: FinchPhase, body: string): FundedFinchCallBinding {
     stage: 'prototype',
     routeId: finchPhase[phase].routeId,
     provider: finchProvider,
-    model: finchModel,
+    model,
     callId: 'llm-' + id(11),
     ordinal: 1,
     nativeReservationId: id(12),
@@ -149,7 +151,15 @@ function settlement(binding: FundedFinchCallBinding): Extract<FundedFinchSettlem
 }
 
 type Mode =
-  'normal' | 'stale' | 'used' | 'wrong login' | 'wrong payer' | 'wrong approval' | 'missing approval' | 'overage'
+  | 'normal'
+  | 'stale'
+  | 'used'
+  | 'wrong login'
+  | 'wrong payer'
+  | 'wrong approval'
+  | 'missing approval'
+  | 'overage'
+  | 'wrong model'
 function mockPool(
   binding: FundedFinchCallBinding,
   body: string,
@@ -207,7 +217,7 @@ function mockPool(
         positive
           ? {
               responseId,
-              model: finchModel,
+              model: binding.model,
               serviceTier: 'default',
               inputTokens: 321,
               cachedTokens: 0,
@@ -259,19 +269,23 @@ function mockPool(
   return { connect: () => Promise.resolve(client) } as unknown as pg.Pool
 }
 
-async function fixture(t: TestContext, phase: FinchPhase, mode: Mode = 'normal') {
+async function fixture(t: TestContext, phase: FinchPhase, mode: Mode = 'normal', model?: FundedFinchModel) {
   t.mock.timers.enable({ apis: ['Date'], now: clock })
   const stop = new AbortController()
-  const a = approval(phase, stop.signal)
-  const body = JSON.stringify(approvedBody(phase))
-  const binding = callBinding(phase, body)
+  const a = { ...approval(phase, stop.signal), ...(model && { model }) }
+  const body = JSON.stringify(approvedBody(phase, model))
+  const binding = callBinding(phase, body, model)
   const events: string[] = []
   const journal: FinchEdgeEvidence[] = []
   const { observed, dial } = await loopbackResponses(t, (res) => {
     events.push('socket')
     res
       .writeHead(200, { 'content-type': 'application/json' })
-      .end(JSON.stringify(providerResponse(mode === 'overage' ? 16_897 : 321)))
+      .end(
+        JSON.stringify(
+          providerResponse(mode === 'overage' ? 16_897 : 321, mode === 'wrong model' ? finchModel : model),
+        ),
+      )
   })
   const sender = createPrivateFinchSender({
     approval: a,
@@ -345,6 +359,47 @@ for (const phase of ['b1', 'b2'] as const) {
   })
 }
 
+for (const phase of ['b1', 'b2'] as const) {
+  test(`dispatches and settles ${phase} Sol medium only on its explicit private approval`, async (t) => {
+    const { model } = finchPilotResponses
+    const f = await fixture(t, phase, 'normal', model)
+    const { signal } = f.stop
+    const legacy = JSON.stringify(approvedBody(phase))
+    const draft = { ...f.binding, body: legacy, requestSha256: finchSha(legacy) }
+    await assert.rejects(f.sender.dispatch(draft, signal), /Private Finch sender refused/)
+    assert.deepEqual(f.events, [])
+    const sent = await f.sender.dispatch({ ...f.binding, body: f.body }, signal)
+    assert.deepEqual(sent.response, providerResponse(321, model))
+    assert.equal(f.observed[0]?.body, f.body)
+    const body = approvedBody(phase, model)
+    assert.equal(body.reasoning.effort, 'medium')
+    assert.equal(body.service_tier, 'default')
+    assert.equal((await f.sender.settle(settlement(f.binding), signal)).outcome, 'settled')
+    assert.equal(f.journal[2]?.settledClosure?.outcome.model, model)
+    await assert.rejects(f.sender.dispatch({ ...f.binding, body: f.body }, signal), /Private Finch sender refused/)
+    assert.equal(f.dial.mock.callCount(), 1)
+    assert.equal(f.events.filter((event) => event === 'record').length, 1)
+  })
+}
+
+test('does not retry or settle a Sol request when the provider reports the legacy model', async (t) => {
+  const f = await fixture(t, 'b1', 'wrong model', finchPilotResponses.model)
+  const { signal } = f.stop
+  const high = f.body.replace('"effort":"medium"', '"effort":"high"')
+  await assert.rejects(
+    f.sender.dispatch({ ...f.binding, body: high, requestSha256: finchSha(high) }, signal),
+    /Private Finch sender refused/,
+  )
+  assert.deepEqual(f.events, [])
+  const request = { ...f.binding, body: f.body }
+  await assert.rejects(f.sender.dispatch(request, signal), /Private Finch sender refused/)
+  await assert.rejects(f.sender.dispatch(request, signal), /Private Finch sender refused/)
+  await assert.rejects(f.sender.settle(settlement(f.binding), signal), /Private Finch sender refused/)
+  assert.equal((await f.sender.settle({ ...f.binding, outcome: 'uncertain' }, signal)).outcome, 'uncertain')
+  assert.equal(f.dial.mock.callCount(), 1)
+  assert.equal(f.events.filter((event) => event === 'record').length, 1)
+})
+
 test('rejects spoofed tool schemas, stored response state and generic transport before any send', async (t) => {
   const f = await fixture(t, 'b1')
   const original = approvedBody('b1')
@@ -371,7 +426,10 @@ test('rejects spoofed tool schemas, stored response state and generic transport 
     toolSchemaSha256: approvalHash.b1,
   })
   await assert.rejects(
-    f.sender.dispatch({ ...f.binding, requestSha256: finchSha(pilot), body: pilot }, f.stop.signal),
+    f.sender.dispatch(
+      { ...f.binding, model: finchPilotResponses.model, requestSha256: finchSha(pilot), body: pilot },
+      f.stop.signal,
+    ),
     /Private Finch sender refused/,
   )
   const generic = bindOpenAIResponses({

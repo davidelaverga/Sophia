@@ -1,4 +1,5 @@
 import type pg from 'pg'
+import { CREATIVE_FLOW_SOL_CATALOG, CREATIVE_FLOW_SOL_INSTALLED } from '@sophia/persistence'
 import { MANAGED_FINCH_EXTENSION_VIEW_SQL, PRIVATE_FINCH_MEMBERSHIP_SQL, withoutActor } from '@sophia/persistence'
 import { NATIVE_INTERACTIVE_REVISION_SCHEMA, NATIVE_INTERACTIVE_SCHEMA } from './routes/native-interactive.ts'
 
@@ -10,31 +11,35 @@ const catalog = `WITH routine(signature,digest,grantee) AS (VALUES
   ('sophia.creative_flow_finch_close_job()', '1452b6a5af6f89409fcbb419f19cc5f9e83077c75c5f7ebe8283340ee1e5088e', NULL),
   ('sophia.creative_flow_finch_funding_current(sophia.creative_flow_operations,sophia.creative_flow_finch_policies,sophia.creative_flow_resources,timestamp with time zone)', '64dec7762df17c1538c98d1f5fd5d8009c2271a61ecbbc9098b45d23fe73a1f8', NULL),
   ('sophia.creative_flow_finch_hold_guard()', 'bae62b3befdd365f1f0d3bcbe6c654679649f851aad314a0f16ce1b1c8911e3e', NULL),
-  ('sophia.creative_flow_finch_scope(bytea,text,text,jsonb)', '04281b298fd863b5b5a6e4cdcedaa5e3609200a3ed5daa72a6d9568eb16c5905', NULL),
+  ('sophia.creative_flow_finch_scope(bytea,text,text,jsonb)', CASE WHEN ${CREATIVE_FLOW_SOL_INSTALLED} THEN '9c4716408cb39e6e5ec9d2c1541d9b9f7c2452a4a42ed57aa4433a2b7170627e' ELSE '04281b298fd863b5b5a6e4cdcedaa5e3609200a3ed5daa72a6d9568eb16c5905' END, NULL),
   ('sophia.creative_flow_finch_send_immutable()', '24cb3bbf6a663184a3ec75f472642342abe22dcfa7c06da83116a553c5af2913', NULL),
   ('sophia.creative_flow_limit_denial(sophia.creative_flow_resources,bigint,bigint)', 'ff5bd78f09d5f408b1dad8db170becfef63c51a683b9a6774601ac239f80328c', NULL),
-  ('sophia.creative_flow_live_check(sophia.creative_flow_operations)', 'ffc7dedbb75b483387d166661e60c6a20787b77853109acf4b2dd23179a6a844', NULL),
+  ('sophia.creative_flow_live_check(sophia.creative_flow_operations)', CASE WHEN ${CREATIVE_FLOW_SOL_INSTALLED} THEN 'fcf1c60fb0ce00f111614224c45b44d39e4eb64d693cfa956ad3a9798b6ee14d' ELSE 'ffc7dedbb75b483387d166661e60c6a20787b77853109acf4b2dd23179a6a844' END, NULL),
   ('sophia.creative_flow_lock_budget()', 'bd11bed2f015fb655c9f30b1073f872c2c6e64345a04b233835c8d128c9b1a0e', NULL),
   ('sophia.creative_flow_research_meter_role(name)', '15d0c74c0d41d932688c818d99a62cf94e46655ee4a7411c43b1b37acf30ef40', NULL),
   ('sophia.creative_flow_resource_immutable()', 'b3cfc49ff6041e700dace2ebd5a73bad949ddf730d7bd729ea9aeca5dfbb8349', NULL),
   ('sophia.dispatch_native_interactive_checked(uuid,uuid,uuid)', 'fc301f94f858681ee37b58d3cb20691568c4cbd6b94b68cd6c18d9f2ddb73861', 'sophia_worker'),
   ('sophia.guard_native_interactive_command()', '945379050210fbad1ee76df83abe0cd01afa0641420d24c5fe4cb4cfa4345793', NULL),
   ('sophia.native_interactive_delivery_ineligible(sophia.outbox,sophia.execution_bindings,sophia.runtime_instances)', '942ed75c78ae54e973c602dc80dab77eefe034dd84f194d4843351a57c4d31bf', NULL),
-  ('sophia.native_interactive_qualified(sophia.native_interactive_grants,sophia.runtime_instances)', '9e29bfe2a8993fb723bc209d93b2da07ddb44249935d07c4c9d4116783ad9aab', NULL),
+  ('sophia.native_interactive_qualified(sophia.native_interactive_grants,sophia.runtime_instances)', CASE WHEN ${CREATIVE_FLOW_SOL_INSTALLED} THEN '1877ab21a9b70dd7915af2d7b659066adcea283b5bd6cf614ab5345a93c5ea03' ELSE '9e29bfe2a8993fb723bc209d93b2da07ddb44249935d07c4c9d4116783ad9aab' END, NULL),
   ('sophia.native_interactive_revision_terms(sophia.native_interactive_grants,sophia.runtime_instances,text,jsonb,jsonb,jsonb)', '4e3aeda969b4a83670f3e543a458d511046b7ca1713a7a5a5e782a11662bc6a0', NULL),
   ('sophia.native_interactive_runtime_scope(bytea,text,text,jsonb,boolean)', 'ca047e6b7dfe0643ec7871a06bc51a5440b760776f9738b4698f042d4681f43c', NULL),
   ('sophia.record_creative_flow_finch_outcome(uuid,jsonb)', 'c118f5be2fab210ccbbc01c4824fa51c4421d7c97a3892c691b9415807f82938', 'sophia_creative_flow_finch_sender'),
   ('sophia.start_native_interactive(uuid,bigint,uuid,bigint,uuid,text,text,boolean)', '662a62be12058f9269600e058b6e0859b0ad1d6227d888dcff0649554735e3e1', 'sophia_api'),
   ('sophia.start_native_interactive_revision(uuid,uuid,uuid,jsonb,text,boolean)', '795f86c339ed7083b3ae10a2b3f87038affaaf4c726da89f96c4cc4044f69f43', 'sophia_api')
-), fence(relation,name,digest) AS (VALUES
+), base_fence(relation,name,digest) AS (VALUES
   ('sophia.jobs', 'creative_flow_finch_close_job', '38f41a8954575dab622d3dd45b4119f32238f2514479b2dbb0759a34569422e4'),
   ('sophia.creative_flow_operations', 'creative_flow_finch_hold_guard', '0a23627937f9a3294f70500362b0328e0055ff23998f5b3e1fa811a70c40b1c4'),
   ('sophia.creative_flow_finch_policies', 'creative_flow_finch_policy_immutable', '754a348a15895d6e13862306edb45d8f896eb8cc6d41f3a2dfb3032641a94440'),
   ('sophia.creative_flow_finch_runs', 'creative_flow_finch_run_immutable', '89d74dc4bab0c6a6b4b307f12819d128c065f86bc423bcb04373f2e2ce428c0c'),
   ('sophia.creative_flow_finch_sends', 'creative_flow_finch_send_immutable', 'e39d9ec473e70337b2fa357c2bf4746702b699a6ed35c8e1bd90abeb8a965060'),
   ('sophia.runtime_commands', 'native_interactive_command', '3c4afaf790f2a333d497e36a549aca9273615ff93979529732c9b110b96395dc')
+), fence(relation,name,digest) AS (
+  SELECT * FROM base_fence
+  UNION ALL SELECT 'sophia.creative_flow_finch_policies','creative_flow_sol_finch_policy','4dcc7fb2d396925b4dbbe5013895e92183cc45c4e6e2985b1aa64d14ed86250a'
+    WHERE ${CREATIVE_FLOW_SOL_INSTALLED}
 ), storage(relation,digest) AS (VALUES
-  ('sophia.creative_flow_finch_policies', 'c81f4eef0d4131c0506851de89d504794b90c094ec88a5c314f96cc055d82168'),
+  ('sophia.creative_flow_finch_policies', CASE WHEN ${CREATIVE_FLOW_SOL_INSTALLED} THEN 'b52a6fdcb9bb5f69ab0399622ca965a36984f3e8e419f4e07f3e2105944a8b61' ELSE 'c81f4eef0d4131c0506851de89d504794b90c094ec88a5c314f96cc055d82168' END),
   ('sophia.creative_flow_finch_runs', 'de1bd6b6b860486a1dcff090be67df180fc206f14446963ba6b26ccab2784363'),
   ('sophia.creative_flow_finch_sends', '2713af7e75155705f066f19dbfebfcd71902d39f38d16aa40a74a70ad675f2e2')
 ), sender AS (
@@ -66,7 +71,7 @@ const catalog = `WITH routine(signature,digest,grantee) AS (VALUES
             WHERE x.attrelid=c.oid AND a.grantee IN (0,r.oid)))
         AND NOT ${MANAGED_FINCH_EXTENSION_VIEW_SQL})
 )
-SELECT EXISTS(SELECT FROM sender) AND NOT EXISTS (
+SELECT ${CREATIVE_FLOW_SOL_CATALOG} AND EXISTS(SELECT FROM sender) AND NOT EXISTS (
   SELECT FROM routine f LEFT JOIN pg_proc p ON p.oid=to_regprocedure(f.signature)
   LEFT JOIN pg_namespace n ON n.oid=p.pronamespace
   WHERE (p.proowner=n.nspowner AND encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex')=f.digest

@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { measureFundedFinchModel } from '../../apps/execution-host/src/creative-flow-finch-authoring-run.mjs'
 import { createFundedFinchAuthoringRelay } from '../../apps/execution-host/src/creative-flow-finch-authoring-relay.mjs'
 import { assertConfigOnlyPatch } from '../../packages/dsh-bundle/dist/executor-identity.js'
 import { fundedFinchClosure, fundedFinchOverlay } from '../../packages/dsh-bundle/dist/funded-finch-closure.js'
@@ -31,7 +32,7 @@ test('funded entry refuses a hostile environment before importing the private op
   assert.match(result.stderr, /authoring startup or lifecycle could not be qualified/)
 })
 
-test('funded closure measures the dedicated entry without admitting an inserted plugin to the stock closure', (t) => {
+test('the native launcher separately measures the incumbent and pilot model overlays', async (t) => {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'finch-closure-'))
   t.after(() => rmSync(root, { recursive: true }))
   const runtimeDir = join(root, 'runtime')
@@ -63,6 +64,34 @@ test('funded closure measures the dedicated entry without admitting an inserted 
   assert.throws(() => fundedFinchClosure({ ...inputs, toolchain: { ...inputs.toolchain, arch: 'arm64' } }, config), /exact isolated/)
   const altered = { ...config, finchB1: { ...config.finchB1, behaviorContract: 'altered' } }
   assert.throws(() => fundedFinchClosure(inputs, altered), /exact isolated/)
+  const pilot = { ...config, model: 'gpt-6.2-sol' }
+  const pilotOverlay = fundedFinchOverlay(bundleDir, pilot)
+  assert.equal(JSON.parse(pilotOverlay)[1].insert[0].config.model, 'gpt-6.2-sol')
+  assert.notEqual(fundedFinchClosure({ ...inputs, overlays: [Buffer.from(pilotOverlay)] }, pilot), recorded)
+  assert.throws(() => fundedFinchClosure(inputs, pilot), /exact isolated/)
+  assert.throws(() => fundedFinchOverlay(bundleDir, { ...config, model: 'gpt-6.1-sol' }), /model selection/)
+  const { finchB1, ...digests } = config
+  const { overlays: _overlays, ...identity } = inputs
+  let staged
+  const settings = { finchB1, identity, composition: { fundedFinchClosure, fundedFinchOverlay },
+    async prepare(patch) {
+      staged = patch(digests)
+      return { ...digests, selected: staged }
+    },
+  }
+  assert.deepEqual(await measureFundedFinchModel(settings), { ...digests, model: 'gpt-6.1-sol', executorDigest: recorded })
+  assert.equal(staged, overlay, 'the incumbent overlay must be byte-identical')
+  assert.equal((await measureFundedFinchModel({ ...settings, approvedModel: 'gpt-6.1-sol' })).executorDigest, recorded)
+  assert.equal(staged, overlay)
+  const expectedPilot = fundedFinchClosure({ ...inputs, overlays: [Buffer.from(pilotOverlay)] }, pilot)
+  assert.deepEqual(await measureFundedFinchModel({ ...settings, approvedModel: 'gpt-6.2-sol' }),
+    { ...digests, model: 'gpt-6.2-sol', executorDigest: expectedPilot })
+  assert.equal(staged, pilotOverlay)
+  await assert.rejects(measureFundedFinchModel({ ...settings, approvedModel: 'gpt-6.2-sol',
+    prepare: () => ({ ...digests, selected: overlay }) }), /exact isolated/)
+  for (const approvedModel of [null, '', 'gpt-6-luna']) {
+    await assert.rejects(measureFundedFinchModel({ ...settings, approvedModel, prepare: assert.fail }), /launch unavailable/)
+  }
   writeFileSync(entry, 'changed fixture entry')
   assert.notEqual(fundedFinchClosure(inputs, config), recorded)
 })

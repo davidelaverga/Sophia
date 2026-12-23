@@ -1,5 +1,6 @@
 // Explicit composition for one isolated installed Research sender. The ordinary worker never loads it.
 import type pg from 'pg'
+import { finchPilotResponses } from './creative-flow-finch-pilot-responses.ts'
 import { preparePrivateResearchOpenAITransport } from './creative-flow-openai-private.ts'
 import { requireSettledResearchTurn } from './creative-flow-research-ledger.ts'
 import type {
@@ -9,7 +10,11 @@ import type {
 } from './creative-flow-research-ledger.ts'
 import { bindResearchRequest } from './creative-flow-research-metering.ts'
 import type { OrderResearchRequest } from './creative-flow-research-readiness.ts'
-import { createCreativeFlowResearchAccess, type CreativeFlowResearchPolicy } from './creative-flow-research-sender.ts'
+import {
+  createCreativeFlowResearchAccess,
+  matchesFinchPilotResearchBody,
+  type CreativeFlowResearchPolicy,
+} from './creative-flow-research-sender.ts'
 
 type ResearchAccess = ReturnType<typeof createCreativeFlowResearchAccess>['access']
 type MeteredOutcome = { readonly providerRequestId: string }
@@ -193,6 +198,12 @@ class ResearchTurns<Prepared extends QuotedCall> {
   }
 }
 
+function qualifyPreparedResearch<Prepared extends QuotedCall>(policy: PrivateResearchPolicy, value: Prepared) {
+  if (policy.model === finchPilotResponses.model && !matchesFinchPilotResearchBody(value.body, policy.maxOutputTokens))
+    throw new Error('Private Research pilot request differs from the enrolled model')
+  return { value, evidence: bindResearchRequest(policy, value) }
+}
+
 /** Bind the measured sender to one admitted attempt. Every added turn requires settled predecessor evidence. */
 export function composePrivateResearchSender<
   Prepared extends QuotedCall,
@@ -217,10 +228,7 @@ export function composePrivateResearchSender<
   const turns = new ResearchTurns<Prepared>(target?.maxCalls ?? 1)
   const usable = () => !lease.stop.aborted && Date.now() < lease.cutoff
   const prepare: typeof sender.prepare = (options, meter) =>
-    turns.prepare(() => {
-      const value = prepareInstalled(options, meter)
-      return { value, evidence: bindResearchRequest(lease.policy, value) }
-    }, usable())
+    turns.prepare(() => qualifyPreparedResearch(lease.policy, prepareInstalled(options, meter)), usable())
   const send: typeof sender.send = (prepared, claim, signal, current, meter) => {
     const authorized =
       usable() &&
