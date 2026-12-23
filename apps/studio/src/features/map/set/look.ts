@@ -5,7 +5,20 @@ import { useSyncExternalStore } from 'react'
 import { lampAgain } from '../world/lamp.ts'
 import { lastLook, lookOwn, roomNow } from '../world/world.ts'
 import { before, kept, leaning, nearer, sameEye, step as stepped, withThem, type How } from './eye.ts'
-import { BOARD, HERS, SAID, lookOf, onSet, SEATED, seatOn, sitsAt, type Eye, type Lay, type SetPlace } from './place.ts'
+import {
+  BOARD,
+  boardOn,
+  HERS,
+  SAID,
+  lookOf,
+  onSet,
+  SEATED,
+  seatOn,
+  sitsAt,
+  type Eye,
+  type Lay,
+  type SetPlace,
+} from './place.ts'
 
 interface Looking {
   el: HTMLElement
@@ -70,9 +83,13 @@ function show() {
   el.toggleAttribute('data-said-away', !readable)
   // What is over the board leans with it; once the person looks around it stays where a hand finds it.
   el.style.setProperty('--bar-x', `${(mine ? 0 : said.x - onSet(place, SAID).x).toFixed(1)}px`)
+  // And it is on the board's head, wherever the stage has that.
+  el.style.setProperty('--bar-y', `${Math.max(0, boardOn(place).y - ON_HEAD).toFixed(1)}px`)
   showPeople(on)
   lampAgain()
 }
+/** So far from where the page has the bar to where it is on the board's edge. */
+const ON_HEAD = 2
 
 /** All of the board is before the eye, and it isn't seen along itself: there is something to read. */
 const readsBoard = (eye: Eye) =>
@@ -267,7 +284,7 @@ export const seatedAgain = (): void => {
   if (on) showPeople(on)
 }
 
-const WRITES = ['her-x', 'her-y', 'her-k', 'said-x', 'said-y', 'bar-x'].map((name) => `--${name}`)
+const WRITES = ['her-x', 'her-y', 'her-k', 'said-x', 'said-y', 'bar-x', 'bar-y'].map((name) => `--${name}`)
 
 /** The hand moves it until told to stop; then it is back at its seat, at once: the next stage begins there. */
 export function looking(el: HTMLElement): () => void {

@@ -1,5 +1,6 @@
 // A person's projects as rooms (rooms.ts), the way out of one and into another (set/lie.ts, scene/hall.ts), and what the
 // light in each says (scene/rooming.ts).
+import { officeFor } from './set/office.ts'
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { fit, onStageAll, type View } from './camera.ts'
@@ -62,6 +63,7 @@ const room = (id: string, x: number, over: Partial<Room3> = {}): Room3 => ({
   x,
   y: 0,
   people: 0,
+  office: officeFor(id),
   sophia: false,
   pointed: false,
   ...over,
@@ -98,6 +100,8 @@ describe('the way into one', () => {
   }
   const look = { c: { x: 600, y: 0, k: 0.25 }, view }
   const outside = (main: string): Hall => ({
+    room: main,
+    office: officeFor(main),
     which: 'wide',
     lie: onTable({ metre: METRE, x: main === 'a' ? 0 : 1300, y: 0 }),
     own: false,

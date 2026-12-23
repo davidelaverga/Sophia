@@ -159,7 +159,7 @@ function pointAt(land: Land | null) {
 /** Each in its room; or, with those open and clear, on the floor. */
 function useSetOut({ projects, identity, calls }: PlaceStageProps, on: string | null) {
   const shelved = useShelved(projects, identity)
-  const here = useRoomsHere(!useClear())
+  const here = useRoomsHere(!useClear(), projects)
   const rooms = useMemo(() => roomsOf(shelved), [shelved])
   const shelf = useMemo(() => shelfOf(shelved), [shelved])
   useRooms(here, rooms.rooms, projects, { on, calls })

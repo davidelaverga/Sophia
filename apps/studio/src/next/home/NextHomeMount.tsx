@@ -13,6 +13,7 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
 import { Mark } from '../../app/Mark.tsx'
+import { throughDoor } from '../../features/map/set/door.ts'
 import { leaveNext } from '../../app/next.ts'
 import type { Place, View } from '../../app/route.ts'
 import type { HomeTableProps } from '../../features/map/HomeTable.tsx'
@@ -320,7 +321,7 @@ function useAnswers(token: string) {
 function useTable(
   { identity, openAt }: Pick<NextHomeMountProps, 'identity' | 'openAt'>,
   projectId: string | undefined,
-  onProjects: () => void,
+  { onProjects, projects, onEnter }: Pick<HomeTableProps, 'onProjects' | 'projects' | 'onEnter'>,
 ) {
   const [door, setDoor] = useState<HTMLElement | null>(null)
   const onOpen = useCallback(
@@ -342,7 +343,11 @@ function useTable(
   if (!HomeTable || projectId === undefined) return { under: null, onDoor: null }
   const under = (looked: Looked, ground: Ground) => (
     <Suspense fallback={<div className="vh-under" />}>
-      <HomeTable key={projectId} {...{ identity, projectId, looked, door, onOpen, onProjects }} {...ground} />
+      <HomeTable
+        key={projectId}
+        {...{ identity, projectId, looked, door, onOpen, onProjects, projects, onEnter }}
+        {...ground}
+      />
     </Suspense>
   )
   return { under, onDoor: setDoor }
@@ -367,7 +372,9 @@ function Open(props: NextHomeMountProps) {
   const { markSeen, letIn } = useAnswers(identity.token)
   const decisions = useDecisions(identity)
   const onProjects = useCallback(() => onGo('work'), [onGo])
-  const { under, onDoor } = useTable(props, entrance?.main.projectId, onProjects)
+  // Out of the study by its door, and then the page goes.
+  const onEnter = useCallback((id: string) => throughDoor(() => leave(() => onOpenProject(id, false))), [onOpenProject])
+  const { under, onDoor } = useTable(props, entrance?.main.projectId, { onProjects, projects: list, onEnter })
   const top = (
     <>
       <Places onGo={onGo} account={account} inCall={call !== null} onLock={onLock} />
@@ -380,7 +387,7 @@ function Open(props: NextHomeMountProps) {
       <Dock
         {...{ identity, entrance, epoch, failed, again, onDoor }}
         inCall={call !== null}
-        onEnter={(id) => leave(() => onOpenProject(id, false))}
+        onEnter={onEnter}
         onOpenPersonal={() => onGo('personal')}
       />
     </>

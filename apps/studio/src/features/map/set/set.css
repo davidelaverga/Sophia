@@ -103,7 +103,7 @@
 }
 .room-stage[data-set='wide'] .lens-bar {
   /* On the board, and not across its frame. */
-  translate: var(--bar-x, 0) 18px;
+  translate: var(--bar-x, 0) var(--bar-y, 18px);
 }
 .set-back {
   min-height: 32px;

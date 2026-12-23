@@ -5,7 +5,9 @@ import { useEffect, useState } from 'react'
 import type { ProjectSummary } from '@sophia/contracts'
 import { METRE, type RoomAt } from './rooms.ts'
 import { onTable } from './set/lie.ts'
+import { neededFor, type Building } from './set/office.ts'
 import { lastIn } from './set/now-in.ts'
+import { officeOf } from './set/kept-office.ts'
 import { solidRoom } from './set/solid.ts'
 import { haveRoom, noRoom, useWorld } from './world/world.ts'
 
@@ -14,16 +16,18 @@ const WHO = 'projects'
 export type Lived = Pick<ProjectSummary, 'projectId' | 'room'>
 
 /** Whether the rooms are here to be shown. */
-export function useRoomsHere(wanted: boolean): boolean {
+export function useRoomsHere(wanted: boolean, projects: readonly Lived[]): boolean {
   const world = useWorld()
   const [here, setHere] = useState(false)
+  // Every building there is among them; while they are read there is none to show.
+  const needed = [...new Set(projects.flatMap((p) => neededFor(officeOf(p.projectId))))].toSorted().join(' ')
   useEffect(() => {
-    if (!wanted || !world || world === 'none') return undefined
+    if (!wanted || !world || world === 'none' || needed === '') return undefined
     let live = true
-    void solidRoom()
-      .then((room) => {
+    void Promise.all(needed.split(' ').map((one) => solidRoom(one as Building))) // oxlint-disable-line typescript/no-unsafe-type-assertion
+      .then((all) => {
         if (!live) return
-        world.scene.furnish(room)
+        for (const one of all) world.scene.furnish(one)
         // Who was at the table next door goes from it.
         world.scene.seats([])
         setHere(true)
@@ -33,7 +37,7 @@ export function useRoomsHere(wanted: boolean): boolean {
       live = false
       setHere(false)
     }
-  }, [world, wanted])
+  }, [world, wanted, needed])
   useEffect(() => {
     if (!wanted && world) noRoom()
   }, [wanted, world])
@@ -55,6 +59,8 @@ export function useRooms(
     const at = rooms.find((r) => r.id === own)
     if (!here || !own || !at) return
     haveRoom(WHO, {
+      room: own,
+      office: officeOf(own),
       which: 'wide',
       lie: onTable({ metre: METRE, x: at.x, y: at.y }),
       own: false,
@@ -66,6 +72,7 @@ export function useRooms(
           const room = projects.find((p) => p.projectId === id)?.room
           return {
             id,
+            office: officeOf(id),
             x: x / METRE,
             y: -y / METRE,
             // One is in it oneself before the list has read that again.

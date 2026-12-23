@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, type RefObject } from 'react'
 import { shownOn, onFace } from '../figure/sitting.ts'
 import type { Chart } from './map-layout.ts'
 import { FIGURE, sitsAt } from './set/place.ts'
-import { solidRoom } from './set/solid.ts'
+import { officeOf, roomHere, useOffices } from './set/kept-office.ts'
+import { furnitureFor } from './set/solid.ts'
 import type { Seated } from './people-view.ts'
 import type { See } from './scene/scene.ts'
 import { haveRoom, noRoom, useWorld } from './world/world.ts'
@@ -17,21 +18,22 @@ const WHO = 'section'
 
 /** `reads`: something is open to be read, and the room behind it goes out of focus. */
 export function useRound(lies: Lies, reads: boolean): void {
-  const world = useWorld()
+  const [world, furnished] = [useWorld(), useOffices()]
   useEffect(() => {
     if (!lies || !world || world === 'none') return undefined
     let live = true
-    void solidRoom()
-      .then((room) => {
+    const [room, office] = [roomHere(), officeOf(roomHere())]
+    void furnitureFor(office)
+      .then((all) => {
         if (!live) return
-        world.scene.furnish(room)
-        haveRoom(WHO, { which: 'wide', lie: lies.lie, own: false, awake: false, behind: reads })
+        for (const one of all) world.scene.furnish(one)
+        haveRoom(WHO, { room, office, which: 'wide', lie: lies.lie, own: false, awake: false, behind: reads })
       })
       .catch(() => undefined)
     return () => {
       live = false
     }
-  }, [world, lies, reads])
+  }, [world, lies, reads, furnished])
   const isIn = lies !== undefined
   useEffect(() => {
     if (!isIn && world) noRoom()

@@ -15,7 +15,7 @@ import {
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
-import type { Snapshot } from '@sophia/contracts'
+import type { ProjectSummary, Snapshot } from '@sophia/contracts'
 import { Icon } from '@sophia/ui'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -39,7 +39,10 @@ import {
 } from './table.ts'
 import { Goals, Name, useHover, type Over } from './table-name.tsx'
 import { useGaze, type Look } from './use-camera.ts'
-import { useHomeRoom } from './use-home-room.ts'
+import { Day } from './Day.tsx'
+import { Furnish } from './set/Furnish.tsx'
+import { OWN } from './set/office.ts'
+import { useHomeRoom, useStudy } from './use-home-room.ts'
 import { useTurns } from './use-turns.ts'
 import { chartFrom, useProjectReads } from './use-project.ts'
 import { useIn } from './set/now-in.ts'
@@ -79,6 +82,9 @@ export interface HomeTableProps {
   onOpen: (hash: string) => void
   /** To where all the projects are, this one among them. */
   onProjects: () => void
+  /** The person's projects, for their day; and into the room of one. */
+  projects: readonly ProjectSummary[]
+  onEnter: (projectId: string) => void
 }
 
 const SEE_MAP = 'See the whole map'
@@ -308,7 +314,7 @@ function useTable(
   useLayoutEffect(follow, [follow, pointed])
   const own = useRoom(stage, room, open, follow)
   // In the room it is seen from one's place at the table (use-home-room.ts).
-  const { look: inRoom, sways } = useHomeRoom(stage, chart, own, { spot, open })
+  const { look: inRoom, sways } = useHomeRoom(stage, own, open)
   const view = inRoom?.view ?? own
   const seen = useCallback<See>(
     (c, v) => {
@@ -388,12 +394,17 @@ function usePointer({ projectId, looked, onOpen, onPick }: TableProps, refs: Ref
   return { under, on: under?.spot?.piece.key ?? pieceAt(looked.stands ? looked.over : null) }
 }
 
+const isDrawn = (flat: boolean, chart: Chart, inRoom: boolean) => !flat && (chart.lands.length > 0 || inRoom)
+
 function Table(props: TableProps) {
   const { projectId, identity, looked, door, onOpen } = props
   const refs = useRefs()
   const [flat, setFlat] = useState(false)
   const onFlat = useCallback(() => setFlat(true), [])
-  const all = useModel(props)
+  const project = useModel(props)
+  // In the study the project isn't on the desk: it is through the door.
+  const study = useStudy()
+  const all = study ? BARE : project
   const asks = asksOf(looked, projectId, all)
   const chart = useStanding(all, asks)
   const { under, on } = usePointer(props, refs, chart)
@@ -401,8 +412,8 @@ function Table(props: TableProps) {
   const inRoom = useTable(refs, chart, asks, asked, props)
   useLampOf(HER_PLACE)
   useOrigin(props, refs, chart)
-  const changed = useChanged(all, accountOf(identity), projectId)
-  const drawn = !flat && (chart.lands.length > 0 || inRoom)
+  const changed = useChanged(project, accountOf(identity), projectId)
+  const drawn = isDrawn(flat, chart, inRoom)
   return (
     <>
       <div ref={refs.stage} className="vt" data-stands={looked.stands || undefined} aria-hidden>
@@ -415,10 +426,19 @@ function Table(props: TableProps) {
         )}
       </div>
       <div ref={refs.room} className="vh-under" data-on={(drawn && under !== null) || undefined} />
-      {door && createPortal(<Door changed={changed} onPress={() => onOpen('')} />, door)}
+      {inRoom && <Study {...props} chart={project} />}
+      {door && !study && createPortal(<Door changed={changed} onPress={() => onOpen('')} />, door)}
     </>
   )
 }
+
+/** What the study has besides what waits: the day on its wall, and what it is furnished from. */
+const Study = ({ identity, chart, projects, onEnter }: TableProps & { chart: Chart }) => (
+  <>
+    <Day {...{ identity, chart, projects, onEnter }} />
+    <Furnish room={OWN} />
+  </>
+)
 
 const NOBODY: Looked = { front: [], looked: null, pointed: false, open: false, stands: false, over: null }
 

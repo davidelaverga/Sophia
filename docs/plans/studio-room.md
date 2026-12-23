@@ -58,7 +58,23 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 - Everyone turns to the board because the section is there: it doesn't say what each of them looks at.
 - As a list and on a phone there is no room: that is the plain view.
 
-**Home, your own place at it.** On a desk Home is the same room before anyone is there (`map/use-home-room.ts`, `next/home/home-room.css`): what needs you is written on the board, the project lies on the table, and Sophia's light is over it, with the thread to the piece it is about. It is seen from a little nearer than the Studio, so going in there is a step back while people come to sit down. The eye turns to the piece of what is said, and once something is open one is before the board, and it is on that, with no sheet of its own: what it is at the left, and at the right what there is to press. With nothing waiting, while it is read, or with Personal locked, the board says that over the same table.
+**Home, your own study, before the room everybody meets in** (Luis, 2026-12-23: "a point before one comes to the room, with one's own section: today, what waits"; `map/set/desk.ts`, `map/Day.tsx`, `map/day.ts`, `next/home/home-room.css`). It is another place: a desk with Sophia's light over it, a window, a wall with one's day on it, and a door that stands open to the meeting room.
+
+- At the left of the wall is what waits on the person: the first in full with its press, and the rest a line each. A line that is pressed is the first. What is open is come nearer to, and has all of the wall.
+- At the right is the day: who is in a room right now, today's meetings of every project (with none left, the next there is), and the person's own tasks. Only what the records say (`next_session`, `room.people`, and the tasks whose executor is theirs).
+- The way in is at the door. Going in, the eye goes to the door, and through its light it is in the room (`map/set/door.ts`, `passing` in `scene/hall.ts`). The project isn't on the desk: it is through the door.
+- With the room clear, on a phone and with no WebGL, Home is as it was.
+
+**Three buildings, and a person's own way with them** (Luis, 2026-12-23; `map/set/office.ts`, `Furnish.tsx`, `tools/room-set/{meeting,looks,study}.py`). A project meets in the gallery (fluted plaster and ash), the garden (limewash, clay and arches onto green) or the library (green panels, walnut and leather). The table, the seats, the board, the shelves and the windows are in the same place in all three, so everything the app has in the room is where it was.
+
+- Which one is a project's comes from its address: always the same, for everybody in it.
+- "Your office" furnishes it, as "Your figure" makes one's figure: the building, whose table and chairs stand in it, and the colours of the chairs and of the walls. It is seen in the room as it is picked. A build carries each building in parts (building, table, chairs, ceiling), so one can have the chairs of one in another, and what isn't used isn't downloaded.
+- The walls take their colour up to a rail at 2.6 m and stay light over it: the app's bar is read against that.
+- It is kept on this device, and only that person sees it, until the project and the profile have a place for it. That is the API's to give.
+
+**Her light is on the room** (Luis, 2026-12-23: it didn't touch the world). It is a pool on the wood about her, given back along the grain toward the one who looks, and it is on the chairs, the board's foot and who sits near; it is there while she is awake, and more the louder she is (`HERS` in `scene/hall.ts`, `HALL_FRAGMENT`).
+
+**The table is clear in the Studio** (Luis, 2026-12-23: neither the slabs of the map nor trays of marbles were liked there). The map's own pieces are on the table in Goals and Map, where they have their words. What lies on it in the Studio is to be chosen.
 
 **Map, all of the table from over it.** On a desk (`map/order-round.ts`) every goal is in one row across the table, and what someone has under way lies before them, as cards do. Whose it is comes from the records: who runs the assignment (`executor.owner_id`), else the person the plan names, matched with who is in the call by their account. What waits on you is on your own side; what Sophia has is hers. Who has something and isn't here has a free chair with their name and nobody on it: that says it is theirs, not that they came. What nobody has, isn't begun or is done stays with its goal. More than fits is one pile that says how many are under it.
 
@@ -112,4 +128,4 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 
 **Not measured yet.** A modest laptop, a real phone and a slow network.
 
-**For Davide.** Whether the Studio has a place of its own in the one room, where every other section is the same floor. New words, to be approved: "Asked", "Under way" and "Marco, to Sophia" on the board, "Clear view", "Room view", "2 more under it", "Getting the figures ready…", "Back to your seat", and for the keyboard and a screen reader "Look at Marco" and "All of Complete".
+**For Davide.** Whether the Studio has a place of its own in the one room, where every other section is the same floor. New words, to be approved: "Your office", "As it came", "Only you see it like this for now. It is kept on this device.", the names of the rooms, tables, chairs and colours, "Your tasks", "Nothing planned", "In … now", "Asked", "Under way" and "Marco, to Sophia" on the board, "Clear view", "Room view", "2 more under it", "Getting the figures ready…", "Back to your seat", and for the keyboard and a screen reader "Look at Marco" and "All of Complete".

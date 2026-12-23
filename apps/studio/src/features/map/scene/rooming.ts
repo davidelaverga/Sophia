@@ -1,6 +1,7 @@
 // The rooms seen from outside (docs/plans/studio-room.md): the Studio's own, as many times as a person has projects, about
 // the one the eye would go into. How each is lit says who is in it: a light on the table for everyone there, and Sophia's.
 // Going into one its front wall is whole again, and the others go. Pure but for the time it is given.
+import type { Office } from '../set/office.ts'
 import { lightOf } from '../set/place.ts'
 import { headFor, moving, still, valueAt, type Going } from './tween.ts'
 
@@ -13,6 +14,7 @@ export interface Room3 {
   people: number
   sophia: boolean
   pointed: boolean
+  office: Office
 }
 export interface Rooms3 {
   /** The one the eye is over, and goes into. */
@@ -23,6 +25,7 @@ export interface Rooms3 {
 /** As it is drawn. */
 export interface RoomShown {
   id: string
+  office: Office
   /** From the main one, in metres. */
   x: number
   y: number
@@ -102,6 +105,7 @@ export function rooming() {
           const [lit = 0, hers = 0, gives = 0] = valueAt(lights.get(room.id) ?? still(goalOf(room)), now)
           return {
             id: room.id,
+            office: room.office,
             x: room.x - main.x,
             y: room.y - main.y,
             lit,

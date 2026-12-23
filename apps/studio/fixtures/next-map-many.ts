@@ -86,6 +86,21 @@ const LISTED = [
 ].map((title, i) => ({ projectId: `00000000-0000-4000-8000-0000000000e${String(i)}`, title, members: 2 + (i % 4) }))
 const INSIDE = { people: ['Lucía', 'Tomás', 'Noor'], sophia: true }
 
+/** One so many minutes from now, on the half hour. */
+export function sessionIn(minutes: number, title: string) {
+  const half = 30 * 60_000
+  const from = new Date(Math.ceil((Date.now() + minutes * 60_000) / half) * half)
+  const startsAt = from.toISOString()
+  const endsAt = new Date(from.getTime() + 45 * 60_000).toISOString()
+  return {
+    id: `00000000-0000-4000-8000-0000000005${String(minutes % 100).padStart(2, '0')}`,
+    title,
+    startsAt,
+    endsAt,
+    timeZone: 'UTC',
+  }
+}
+
 /** As the person's list has them; with `map=inside` there are people in the first one's room now. */
 export const othersListed = (fx: ReadonlySet<string>): ProjectSummary[] =>
   [...OTHERS, ...(fx.has('map=twelve') ? LISTED : [])].map(({ projectId, title, members }, i) => ({
@@ -94,6 +109,6 @@ export const othersListed = (fx: ReadonlySet<string>): ProjectSummary[] =>
     members,
     role: 'editor',
     room: i === 0 && fx.has('map=inside') ? INSIDE : null,
-    nextSession: null,
+    nextSession: i === 0 ? sessionIn(200, 'Rollout review') : null,
     releases: [],
   }))

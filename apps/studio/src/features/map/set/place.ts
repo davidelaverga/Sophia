@@ -27,7 +27,7 @@ export const SEATED: Record<Which, Eye> = {
   wide: { x: 0, y: -4.55, z: 1.8, turn: 0, down: rad(9.6) },
   tall: { x: 0, y: -5.15, z: 3.75, turn: 0, down: rad(33.2) },
 }
-const LENS: Record<Which, Lens> = {
+export const LENS: Record<Which, Lens> = {
   wide: { half: Math.tan(rad(24.4)), across: 2 },
   tall: { half: Math.tan(rad(41)), across: 1200 / 1920 },
 }
@@ -77,7 +77,7 @@ export function seen({ x, y, z, turn, down }: Eye, at: Place3) {
 }
 
 /** The same, as parts of the picture. */
-function inPicture(eye: Eye, { half, across }: Lens, at: Place3) {
+export function inPicture(eye: Eye, { half, across }: Lens, at: Place3) {
   const { right, up, far } = seen(eye, at)
   return { u: 0.5 + right / (2 * far * half * across), v: 0.5 - up / (2 * far * half), far }
 }

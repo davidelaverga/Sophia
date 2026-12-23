@@ -7,8 +7,11 @@ import { REACH } from '../set/shape.ts'
 import { VOICES } from './hall.ts'
 import { HEAD, SEEN } from './shaders.ts'
 
+/** How large her orb is, in metres (tools/room-set/room.py). */
+const ORB = 0.215
+
 /** From the room's metres to the map's units: how it lies about the map (set/lie.ts). */
-const LAY = `
+export const LAY = `
 uniform mat4 u_lay;
 vec3 laid(vec3 p) { return (u_lay * vec4(p, 1.0)).xyz; }
 // As place() has it, but for what is behind the eye: the room is all round it, and the card leaves that out.
@@ -107,6 +110,8 @@ uniform sampler2D u_made;
 uniform sampler2D u_day;
 uniform sampler2D u_night;
 uniform sampler2D u_hers;
+/** In what colour a person has it (set/office.ts), and what of it that is of: 0 all, 1 the walls of a room, 2 of the study. */
+uniform vec4 u_tint;
 /** The day, the lamps, hers, and how much of all of it is there. */
 uniform vec4 u_gives;
 /** How far out of focus it is: what stands before it is what is looked at. */
@@ -114,6 +119,8 @@ uniform float u_soft;
 uniform float u_open;
 /** Seen from outside, how far its front wall is down. */
 uniform float u_cut;
+/** How much of it is lost in the light one goes through, from one room into another. */
+uniform float u_mist;
 /** What of it is pointed at (set/places-in.ts), and how much. */
 uniform vec2 u_points;
 /** What is written on the board, and how much of it is there. */
@@ -142,6 +149,12 @@ float pointed() {
   float off = abs(atan(sin(atan(v_at.y, v_at.x) - 4.0579), cos(atan(v_at.y, v_at.x) - 4.0579)));
   return at == 4 ? step(4.9, r) * step(off, 0.32) * step(0.6, v_at.z) * step(v_at.z, 4.3) : 0.0;
 }
+/** The walls are painted up to a rail, and are light over it: the app's own bar is read against that. */
+float tinted() {
+  if (u_tint.a < 0.5) return 1.0;
+  if (u_tint.a < 1.5) return step(v_in.y, 0.1225) * step(v_at.z, 2.6);
+  return max(step(abs(v_at.y - 5.17), 0.012), step(abs(abs(v_at.x) - 5.4), 0.012)) * step(abs(v_at.x), 5.41) * step(v_at.y, 5.18);
+}
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) - 0.5; }
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 vec3 shown(vec3 c) {
@@ -155,10 +168,10 @@ void main() {
   // Between one part of the wall and the next there is nothing.
   if (abs(v_wall - round(v_wall)) > 0.004) discard;
   // An eye that has gone back beyond the wall sees what is in the room: the wall on its side is not before it.
-  if (dot(u_eye3.xy, u_eye3.xy) > 28.0 && dot(v_at.xy, v_at.xy) > 24.0 && dot(v_at.xy, u_eye3.xy) > 0.0 && u_cut == 0.0) discard;
+  if (dot(u_eye3.xy, u_eye3.xy) > 28.0 && dot(v_at.xy, v_at.xy) > 24.0 && dot(v_at.xy, u_eye3.xy) > 0.0 && u_cut == 0.0 && u_tint.a < 1.5) discard;
   // From outside one looks in over its front: the wall is whole behind, and goes down on both sides to a kerb.
   if (u_cut > 0.0 && dot(v_at.xy, v_at.xy) > 21.0) {
-    if (v_at.z > topAt(v_at.y, u_cut)) discard;
+    if (v_at.z > topAt(v_at.y, u_cut) || dot(v_at.xy, v_at.xy) > 36.0) discard;
   }
   float away = u_soft * 2.6;
   vec3 hue = lin(u_sophia) / max(max(lin(u_sophia).r, lin(u_sophia).g), lin(u_sophia).b);
@@ -170,14 +183,22 @@ void main() {
   light += pow(texture(u_hers, v_in, away).g, 2.2) * 1.4 * her;
   // Under the ceiling there is always some more of it: the page's own bar is read against that wall.
   light *= 1.0 + 0.5 * smoothstep(2.7, 3.5, v_at.z);
-  vec3 c = lin(texture(u_made, v_in, away).rgb) * light;
+  vec3 c = lin(texture(u_made, v_in, away).rgb) * light * mix(vec3(1.0), u_tint.rgb, tinted());
   // What stood on the floor leaves no shadow there as it goes down.
   if (v_at.z < 0.012 && u_open > 0.0) c = mix(c, vec3(0.80, 0.79, 0.85) * (0.72 + 0.28 * u_gives.x), smoothstep(0.3, 0.75, u_open));
   if (abs(v_at.z - u_table) < 0.004 && dot(v_at.xy, v_at.xy) < 3.3) {
     // The wood gives her light back, softly, along the way to the eye.
     vec3 to = normalize(v_at - u_eye3), back = vec3(to.xy, -to.z), way = u_her3 - v_at;
     float along = max(dot(way, back), 0.0), off = length(way - back * along) / (0.2 + 0.09 * along);
-    c += her * (0.10 + 0.9 * pow(1.0 - abs(to.z), 4.0)) * exp(-off * off * 1.4) * 0.95;
+    float grazes = 0.10 + 0.9 * pow(1.0 - abs(to.z), 4.0);
+    c += her * grazes * exp(-off * off * 1.4) * 0.95;
+    // And her orb itself is in it, as in waxed wood: as wide as she is, and drawn out toward the one who looks.
+    vec3 from = way - back * along;
+    float side = dot(from, normalize(vec3(-to.y, to.x, 0.0)));
+    float drawn = (side * side + max(0.0, dot(from, from) - side * side) * 0.12) / ${String(ORB * ORB)};
+    c += mix(vec3(1.0), hue, 0.62) * u_gives.z * (0.12 + grazes) * exp(-drawn * 0.85) * 0.5;
+    // A pool of it lies on the wood about her.
+    c += her * hue * 0.22 / (0.5 + dot(v_at.xy, v_at.xy) * 2.6) * (0.35 + c);
     float lit = 0.0;
     for (int i = 0; i < ${String(VOICES)}; i++) {
       vec2 by = v_at.xy - u_voices[i].xy;
@@ -200,6 +221,8 @@ void main() {
       seen = seen * (1.0 - ink.a) + ink.rgb;
     }
   }
+  // Between one room and another there is only the light of the door.
+  seen = mix(seen, mix(vec3(0.42, 0.37, 0.35), vec3(0.985, 0.975, 0.96), clamp(u_gives.x * 1.1, 0.0, 1.0)), u_mist);
   colour = vec4(clamp(seen + grain(gl_FragCoord.xy) / 160.0, 0.0, 1.0), 1.0) * u_gives.w;
 }`
 

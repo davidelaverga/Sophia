@@ -276,6 +276,7 @@ export function RoomStage({ section, chart, open, told, over, around }: RoomStag
     // In the Studio's room the person's own eye may have it (set/look.ts).
     const look = table ? lookBefore(stage.current) : sight.current.last
     const box = stage.current?.getBoundingClientRect()
+    if (table) return null
     if (!look || !box || !drawn.current) return null
     const on = underPoint(look.c, look.view, { x: px.x - box.left, y: px.y - box.top }, chart, drawn.current)
     return on && { ...on, stem: stemOf(look.c, look.view, on, drawn.current) }

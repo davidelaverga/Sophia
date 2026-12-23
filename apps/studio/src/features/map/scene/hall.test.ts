@@ -3,9 +3,16 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { eyeIn, onBoard, onTable, sameLie } from '../set/lie.ts'
 import { layFor } from '../set/place.ts'
+import { officeFor, OWN } from '../set/office.ts'
 import { hallOn, type Seated3 } from './hall.ts'
 
-const room = { which: 'wide', lie: onTable(layFor({ left: 0, top: 0, right: 900, bottom: 300 })), own: true } as const
+const room = {
+  room: 'one',
+  office: officeFor('one'),
+  which: 'wide',
+  lie: onTable(layFor({ left: 0, top: 0, right: 900, bottom: 300 })),
+  own: true,
+} as const
 const LOOK = { c: { x: 450, y: 150, k: 1 }, view: { w: 1440, h: 840, clear: { left: 0, top: 0, right: 0, bottom: 0 } } }
 const LATER = 10_000
 
@@ -163,5 +170,37 @@ describe('the room as it opens', () => {
     assert.ok((hall.shows(2 * LATER + 200, 0, LOOK)?.open ?? 0) > 0.3)
     const there = hall.shows(3 * LATER, 0, LOOK)
     assert.ok(there?.there === 1 && there.open === 0)
+  })
+})
+
+describe('from one of the rooms into another', () => {
+  const own = { ...room, room: OWN, office: officeFor(OWN), own: false, awake: true, behind: false }
+  const next = { ...room, awake: true, behind: false }
+  it('goes out of the one before the other is seen, and never has both', () => {
+    const hall = hallOn()
+    hall.be(own, 0, false)
+    hall.be(next, LATER, false)
+    const [first, then, there] = [100, 500, LATER].map((ms) => hall.shows(LATER + ms, 0, LOOK))
+    assert.equal(first?.office.building, 'study')
+    assert.ok(first && first.mist > 0 && first.there === 1)
+    assert.notEqual(then?.office.building, 'study')
+    assert.ok(then && then.mist > 0 && then.there === 1)
+    assert.deepEqual([there?.there, there?.mist], [1, 0])
+  })
+
+  it('has its table clear once one is in it: the map’s own pieces are off it', () => {
+    const hall = hallOn()
+    hall.be(own, 0, false)
+    assert.equal(hall.shows(LATER, 0, LOOK)?.pieces, 1)
+    hall.be(next, LATER, false)
+    assert.equal(hall.shows(3 * LATER, 0, LOOK)?.pieces, 0)
+  })
+
+  it('furnished otherwise, is the same room: nobody is taken out of it', () => {
+    const hall = hallOn()
+    hall.be(next, 0, false)
+    hall.be({ ...next, office: { ...next.office, chairs: 'library' } }, LATER, false)
+    assert.equal(hall.shows(LATER + 16, 0, LOOK)?.there, 1)
+    assert.equal(hall.shows(LATER + 16, 0, LOOK)?.office.chairs, 'library')
   })
 })

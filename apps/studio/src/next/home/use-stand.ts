@@ -70,8 +70,31 @@ const WAITS = 1100
 /** Under her light, and what is said under it, the words begin. */
 const HEAD = 104
 
+/** On the wall of the study what else waits is a list, under what stands: how far one is from the next, and from the edge. */
+const ROW = { most: 27, least: 19, side: 30, foot: 14, under: 10 }
+function rowOf(world: World, body: Body, w: number): Omit<Tag, 'id' | 'w' | 'h'> | null {
+  const page = world.field.closest<HTMLElement>('[data-next][data-room]')
+  if (!page) return null
+  const of = (name: string) => parseFloat(page.style.getPropertyValue(name)) || 0
+  const on = page.querySelector('.vh-page')?.getBoundingClientRect()
+  const rest = [...world.bodies.keys()].filter((id) => id !== world.stands)
+  const left = of('--board-x') - of('--board-w') / 2
+  const end = (on?.top ?? 0) - world.air.top + of('--board-y') + of('--board-h') - ROW.foot
+  // From under what stands to the foot of the wall's board, as far apart as there is room for.
+  const free = (end - world.words - ROW.under) / Math.max(1, rest.length)
+  const each = Math.min(ROW.most, Math.max(ROW.least, free))
+  return {
+    x: (on?.left ?? 0) - world.air.left + left + ROW.side + w / 2,
+    y: end - (rest.length - 1 - rest.indexOf(body.id)) * each,
+    piece: false,
+    row: true,
+  }
+}
+
 /** Where a tag with no piece on the model stands: over the way into the room; what is private, beside her light. */
 function placeOf(world: World, body: Body, w: number, h: number): Omit<Tag, 'id' | 'w' | 'h'> {
+  const row = rowOf(world, body, w)
+  if (row) return row
   const page = world.field.closest('.vh-page')
   const own = body.el.querySelector('[data-scope="private"]') !== null
   const box = page?.querySelector(own ? '.vh-say .vn-light' : '.vr-enter')?.getBoundingClientRect()
@@ -230,16 +253,19 @@ function mark(world: World, cards: readonly HTMLElement[], first: boolean) {
   cards.forEach((el, i) => slotOf(el)?.toggleAttribute('data-stands', idOf(el, i) === stands))
 }
 
-/** In the room they are in the middle of the board, under what is over them there (home-room.css); and a tag is clear of what
- * lies behind its piece on the table. */
-const OVER = 44
+/** In the room a tag is clear of what lies behind its piece on the table. */
 const HIGH = 74
-function headOf({ field }: World, top: number, h: number): number {
+/** Where what stands begins: in the middle of the air; or, on the wall of the study, at its left under who one is. */
+const ON_WALL = { side: 30, top: 74 }
+function wordsAt({ field }: World, grid: { left: number; top: number; width: number }, w: number) {
   const page = field.closest<HTMLElement>('[data-next][data-room]')
-  if (!page) return HEAD
-  const said = (name: string) => parseFloat(page.style.getPropertyValue(name))
-  const [y, tall] = [said('--board-top'), said('--board-h')]
-  return Math.round(y - top + Math.max(OVER, (tall + OVER * 0.5 - h) / 2))
+  if (!page) return { left: Math.round((grid.width - w) / 2), top: HEAD }
+  const said = (name: string) => parseFloat(page.style.getPropertyValue(name)) || 0
+  const on = page.querySelector('.vh-page')?.getBoundingClientRect().left ?? 0
+  return {
+    left: Math.round(on - grid.left + said('--board-x') - said('--board-w') / 2 + ON_WALL.side),
+    top: Math.round(said('--board-top') - grid.top + ON_WALL.top),
+  }
 }
 
 function placeAll(world: World) {
@@ -257,7 +283,7 @@ function placeAll(world: World) {
     const id = ids[i] ?? ''
     const [w, h] = [el.offsetWidth, el.offsetHeight]
     const stands = id === world.stands
-    const at = stands ? { left: Math.round((width - w) / 2), top: headOf(world, top, h) } : { left: 0, top: 0 }
+    const at = stands ? wordsAt(world, { left, top, width }, w) : { left: 0, top: 0 }
     const place = { ...at, right: at.left + w, bottom: at.top + h }
     if (stands) world.words = place.bottom
     el.style.left = `${String(at.left)}px`

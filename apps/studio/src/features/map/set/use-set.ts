@@ -5,8 +5,10 @@ import { haveRoom, roomNow, useWorld } from '../world/world.ts'
 import { lookFrom, looking } from './look.ts'
 import { onTable } from './lie.ts'
 import { setSet, useSetPlace } from './now.ts'
+import { OWN } from './office.ts'
 import { layFor, placeIn, underTable, type SetPlace } from './place.ts'
-import { solidRoom } from './solid.ts'
+import { officeOf, roomHere, useOffices } from './kept-office.ts'
+import { furnitureFor } from './solid.ts'
 import type { Box } from '../map-layout.ts'
 import './set.css'
 
@@ -46,13 +48,14 @@ interface Follows {
 function follow(el: Element, box: () => Box): Follows {
   let live = true
   const look = () => {
-    void solidRoom()
-      .then((room) => {
+    const [room, office] = [roomHere(), officeOf(roomHere())]
+    void furnitureFor(office)
+      .then((all) => {
         const [scene, is] = [roomNow()?.scene, measured(el)]
         if (!live || !scene || !is) return
-        scene.furnish(room)
+        for (const one of all) scene.furnish(one)
         const lay = layFor(box())
-        haveRoom(STAGE, { which: is.which, lie: onTable(lay), own: true, ...statesOf(el) })
+        haveRoom(STAGE, { room, office, which: is.which, lie: onTable(lay), own: true, ...statesOf(el) })
         setSet(is)
         say(el, is)
         if (el instanceof HTMLElement) lookFrom(el, is, lay)
@@ -97,7 +100,8 @@ export function useSet(on: boolean, box: Box): SetPlace | null {
       stop()
     }
   }, [on, world])
-  useEffect(() => follows.current?.again(), [box])
+  const furnished = useOffices()
+  useEffect(() => follows.current?.again(), [box, furnished])
   return on ? place : null
 }
 
@@ -107,7 +111,7 @@ export function useSetAhead(on: boolean): void {
   useEffect(() => {
     if (!on || window.matchMedia('(prefers-reduced-data: reduce)').matches) return undefined
     const timer = setTimeout(() => {
-      solidRoom().catch(() => undefined)
+      furnitureFor(officeOf(roomHere() || OWN)).catch(() => undefined)
     }, IDLE)
     return () => clearTimeout(timer)
   }, [on])

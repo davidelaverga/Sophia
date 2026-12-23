@@ -435,6 +435,7 @@ function OnTheBoard(props: Props & RoomParts) {
           />
           <parts.RoomPlaces stage={stage} isRoom={parts.onRoom} busy={false} />
           <parts.ViewTurn />
+          <parts.Furnish room={projectId} />
         </>
       )}
     </>
