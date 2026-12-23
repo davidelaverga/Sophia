@@ -238,7 +238,19 @@ function placeOf(scene: Scene): 'here' | 'moved' | 'elsewhere' {
 }
 
 /** Draws the strip for the scene and keeps its words true to the screen in view. */
+/** `clean=1`: nothing of the fixture is on the page, for showing it to people; kept for the tab as the rest is. */
+const CLEAN = 'fixture.next.clean'
+function isClean(): boolean {
+  if (new URLSearchParams(location.search).get('clean') === '1') sessionStorage.setItem(CLEAN, '1')
+  if (sessionStorage.getItem(CLEAN) !== '1') return false
+  const style = document.createElement('style')
+  style.textContent = '.vp-places > :last-child:not([data-place]), [data-simulated] { display: none !important }'
+  document.head.append(style)
+  return true
+}
+
 export function startTour(): void {
+  if (isClean()) return
   const index = sceneAt()
   const scene = SCENES[index]
   if (!scene) return

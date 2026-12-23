@@ -12,8 +12,6 @@ export interface Tag {
   readonly y: number
   /** It has a piece: it stands over it, on a stem. */
   readonly piece: boolean
-  /** It is one of a list on the wall (home-room.css): it is where it is, whatever is near. */
-  readonly row?: boolean
 }
 
 export interface Put {
@@ -63,9 +61,9 @@ export function tagsAt(tags: readonly Tag[], air: Air): Map<string, Put> {
   const taken: Taken[] = []
   const places = new Map<string, Put>()
   for (const tag of tags.toSorted((a, b) => Number(a.piece) - Number(b.piece) || b.y - a.y)) {
-    const { id, w, h, x, y, piece, row } = tag
+    const { id, w, h, x, y, piece } = tag
     const left = between(x - w / 2, 0, air.w - w)
-    const free = row ? y - h : clearOf(left, y - h - (piece ? (air.stem ?? STEM) : 0), tag, taken)
+    const free = clearOf(left, y - h - (piece ? (air.stem ?? STEM) : 0), tag, taken)
     const top = piece ? Math.max(air.top, free) : free
     const put = { left, top, stem: piece ? Math.max(0, y - top - h) : 0, at: between(x - left, IN, w - IN) }
     taken.push({ ...put, w, h })

@@ -1,10 +1,10 @@
-// The room a project meets in, and one's own study before it, as a person has furnished them (docs/plans/studio-room.md):
+// The room a project meets in, as a person has furnished it (docs/plans/studio-room.md):
 // which building, whose table and whose chairs stand in it, and the colours of the chairs and the walls. Every building has
 // the same places in it, so anything goes with anything and all the app has in the room is where it was. Until a person
 // chooses, a project's comes from its address, and is always that one. Pure.
 export const MEETING = ['ash', 'garden', 'library'] as const
 export type Meeting = (typeof MEETING)[number]
-export type Building = Meeting | 'study'
+export type Building = Meeting
 
 export interface Office {
   building: Building
@@ -15,7 +15,7 @@ export interface Office {
   walls: number | null
 }
 
-/** One's own room, by the name it is kept under. */
+/** How a person has every room they haven't furnished by itself, by the name that is kept under. */
 export const OWN = 'own'
 
 /** As they are said, and as they are picked. */
@@ -31,15 +31,15 @@ const whole = (building: Meeting): Office => ({ building, table: building, chair
 
 /** By its address: near ones, as a list of new projects has, don't all come to the same. */
 export function officeFor(room: string): Office {
-  if (room === OWN) return { ...whole('ash'), building: 'study' }
   let n = 2166136261
   for (const letter of room) n = Math.imul(n ^ (letter.codePointAt(0) ?? 0), 16777619)
   return whole(MEETING[((n ^ (n >>> 15)) >>> 0) % MEETING.length] ?? 'ash')
 }
 
 /** All that has to be here for it to be seen. */
-export const neededFor = ({ building, table, chairs }: Office): readonly Building[] =>
-  building === 'study' ? ['study'] : [...new Set([building, table, chairs])]
+export const neededFor = ({ building, table, chairs }: Office): readonly Building[] => [
+  ...new Set([building, table, chairs]),
+]
 
 const isMeeting = (n: unknown): n is Meeting => MEETING.some((m) => m === n)
 const oneOf = (n: unknown, all: readonly string[]) =>
@@ -51,7 +51,7 @@ export function readOffice(kept: unknown, room: string): Office {
   if (typeof kept !== 'object' || kept === null) return is
   const { building, table, chairs, cloth, walls } = kept as Record<keyof Office, unknown> // oxlint-disable-line typescript/no-unsafe-type-assertion
   return {
-    building: room !== OWN && isMeeting(building) ? building : is.building,
+    building: isMeeting(building) ? building : is.building,
     table: isMeeting(table) ? table : is.table,
     chairs: isMeeting(chairs) ? chairs : is.chairs,
     cloth: oneOf(cloth, CHAIRS),
@@ -62,8 +62,8 @@ export function readOffice(kept: unknown, room: string): Office {
 export type Tint = readonly [number, number, number]
 /** What the cloth and the walls of each are made of, as light. */
 const MADE: Record<'cloth' | 'walls', Record<Building, Tint>> = {
-  cloth: { ash: [0.74, 0.7, 0.65], garden: [0.29, 0.36, 0.235], library: [0.365, 0.155, 0.068], study: [1, 1, 1] },
-  walls: { ash: [0.83, 0.82, 0.8], garden: [0.8, 0.73, 0.63], library: [0.105, 0.2, 0.178], study: [0.79, 0.74, 0.67] },
+  cloth: { ash: [0.74, 0.7, 0.65], garden: [0.29, 0.36, 0.235], library: [0.365, 0.155, 0.068] },
+  walls: { ash: [0.83, 0.82, 0.8], garden: [0.8, 0.73, 0.63], library: [0.105, 0.2, 0.178] },
 }
 const asLight = (hex: string, i: number) => (parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255) ** 2.2
 

@@ -4,6 +4,7 @@
 // longer be answered: the card's own press still opens the record.
 import { Button } from '@sophia/ui'
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { WorkDecisionAnswer } from '@sophia/contracts'
 import { answerKey, operationFor, sendAnswer, useAnswer } from '../../features/work/planning/answers.ts'
 import type { BoardDecision } from '../../features/work/planning/board-view.ts'
@@ -29,7 +30,9 @@ interface Props {
   deps: DecisionDeps
   now: number
   /** Told once the service has recorded the choice, so the card can say so and go. */
-  onRecorded: (candidateId: string) => void
+  onRecorded: (candidateId: string, choice: string) => void
+  /** What there is in its place while it isn't read, and where it can't be answered here. */
+  otherwise?: ReactNode
 }
 
 /** Tells `onRecorded` once, when the answer first stands recorded. */
@@ -171,10 +174,11 @@ function Shown(props: ShownProps) {
   )
 }
 
-export function DecisionChoices({ candidate, deps, now, onRecorded }: Props) {
+export function DecisionChoices({ candidate, deps, now, onRecorded, otherwise = null }: Props) {
   const { decision, projectId, answer, changed, answerable } = useDecision(candidate, deps, now)
-  useRecorded(answer?.state === 'recorded', () => onRecorded(candidate.id))
-  if (!decision) return null
+  const chose = decision?.choices.find((c) => c.key === answer?.chosen)?.label ?? ''
+  useRecorded(answer?.state === 'recorded', () => onRecorded(candidate.id, chose))
+  if (!decision) return otherwise
   return (
     <Shown
       decision={decision}

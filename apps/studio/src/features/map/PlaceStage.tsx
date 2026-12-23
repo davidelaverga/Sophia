@@ -4,22 +4,16 @@
 // Where there is no room for that, on a phone or with very many, the list stands beside the model of the one it points at.
 // In a person's own space nothing of a team's stands: only the room, and her light.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useQueries } from '@tanstack/react-query'
-import { getSnapshot } from '../../api/client.ts'
-import { readBoard } from '../../api/work.ts'
-import { tokenSubject } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
-import { snapshotKey } from '../studio/useProjectFeed.ts'
-import { boardKey, projectBoard } from '../work/planning/project-board.ts'
 import { onStage, type Camera, type View } from './camera.ts'
 import { BARE, DEEP, type Chart, type Land } from './map-layout.ts'
-import { islandsOf } from './map-model.ts'
 import { Lamp, RoomStage } from './room-stage.tsx'
 import { useClear } from './room-view.ts'
 import { METRE, PITCH, roomsOf } from './rooms.ts'
 import { ViewTurn } from './set/ViewTurn.tsx'
-import { MOST, shelfOf, type Shelved } from './shelf.ts'
+import { MOST, shelfOf } from './shelf.ts'
 import { useRooms, useRoomsHere, type Lived } from './use-rooms.ts'
+import { useShelved } from './use-shelved.ts'
 import { useMedia } from '../../app/useMedia.ts'
 import { useProjectModel } from './use-project.ts'
 import { placed, wordsOn, type Words } from './words.ts'
@@ -73,41 +67,6 @@ function Beside({ identity, projects, onMap }: PlaceStageProps) {
     />
   )
 }
-
-/** As fresh as they were when the person came: each is read from where its own screen reads it, and that one follows it. */
-const FRESH = 60_000
-
-/** Every project's goals, by its place in the list; none for one that isn't read yet. */
-function useShelved(projects: PlaceStageProps['projects'], { name, token }: Identity): readonly Shelved[] {
-  const goals = useQueries({
-    queries: projects.map(({ projectId: id }) => ({
-      queryKey: boardKey(id, name),
-      queryFn: ({ signal }: { signal: AbortSignal }) => readBoard(token, id, projectBoard(id), signal),
-      staleTime: FRESH,
-    })),
-    combine: listed,
-  })
-  const snapshots = useQueries({
-    queries: projects.map(({ projectId: id }) => ({
-      queryKey: snapshotKey(id, name),
-      queryFn: ({ signal }: { signal: AbortSignal }) => getSnapshot(token, id, signal),
-      staleTime: FRESH,
-    })),
-    combine: listed,
-  })
-  return useMemo(
-    () =>
-      projects.map(({ projectId, title }, i) => {
-        const [snapshot, board] = [snapshots[i]?.data, goals[i]]
-        const islands =
-          snapshot && board?.data ? islandsOf(snapshot, board.data.goals, tokenSubject(token), board.at) : []
-        return { id: projectId, title, islands }
-      }),
-    [projects, snapshots, goals, token],
-  )
-}
-const listed = <T,>(all: readonly { data: T | undefined; dataUpdatedAt: number }[]) =>
-  all.map(({ data, dataUpdatedAt: at }) => ({ data, at }))
 
 /** The list's rows, each the name before its project: it goes with it. */
 function useRows({ lands }: Chart) {

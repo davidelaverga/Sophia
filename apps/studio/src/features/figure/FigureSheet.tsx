@@ -1,10 +1,11 @@
 // «Your figure» (docs/plans/table-figures.md): a person makes the figure they sit at the table as, from a few choices, each
 // shown on themselves as they are so far. It begins as someone by chance, so nobody is told what they look like, and
 // nothing is kept until they say so. It stays on this device until the profile has a place for it, and says so.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@sophia/ui'
 import { Sheet } from '../../app/Sheet.tsx'
-import { AT_REST, born, live, samePose } from './alive.ts'
+import { AT_REST } from './alive.ts'
+import { Living } from './Living.tsx'
 import { figureOf, keepFigure, useFigures } from './kept.ts'
 import { anyLook, GLASSES, HAIRS, headColours, SKINS, TOP_COLOURS, TOPS, type Look } from './look.ts'
 import { sized } from './sitting.ts'
@@ -23,47 +24,6 @@ const HAIR_NAMES: Record<Look['hair'], string> = {
 }
 const TOP_NAMES: Record<Look['top'], string> = { crew: 'T-shirt', roll: 'Roll neck', hood: 'Hoodie', blazer: 'Blazer' }
 const GLASSES_NAMES: Record<Look['glasses'], string> = { none: 'No glasses', round: 'Round', square: 'Square' }
-
-/** How far it turns after the pointer, and how far away that is felt, in its own sizes. */
-const FOLLOWS = { yaw: 0.55, pitch: 0.24 }
-const PACE = 32
-
-const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const within = (n: number) => Math.min(1, Math.max(-1, n))
-
-/** The figure so far, large: it looks at the pointer and blinks. */
-function Hero({ look }: { look: Look }) {
-  const place = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const [canvas, studio] = [place.current, figureStudio()]
-    if (!canvas || !studio) return undefined
-    sized(canvas)
-    const to = { yaw: 0, pitch: 0, loud: null, hand: false }
-    let [is, last, frame] = [born(performance.now(), Math.random), performance.now(), 0]
-    studio.draw(canvas, look, AT_REST)
-    if (calm() || studio.slow()) return undefined
-    const follow = (e: PointerEvent) => {
-      const { left, top, width } = canvas.getBoundingClientRect()
-      to.yaw = within((e.clientX - left - width / 2) / width) * FOLLOWS.yaw
-      to.pitch = within((e.clientY - top - width * 0.45) / width) * FOLLOWS.pitch
-    }
-    const step = (now: number) => {
-      frame = requestAnimationFrame(step)
-      if (now - last < PACE) return
-      const was = is
-      is = live(was, to, now, now - last, Math.random)
-      last = now
-      if (!samePose(was.pose, is.pose)) studio.draw(canvas, look, is.pose)
-    }
-    window.addEventListener('pointermove', follow)
-    frame = requestAnimationFrame(step)
-    return () => {
-      window.removeEventListener('pointermove', follow)
-      cancelAnimationFrame(frame)
-    }
-  }, [look])
-  return <canvas ref={place} className="figure-hero" role="img" aria-label="Your figure so far" />
-}
 
 /** A choice, shown on the person as they are so far. */
 function Shown({ look }: { look: Look }) {
@@ -184,7 +144,7 @@ export function FigureSheet({ person, onClose }: { person: string; onClose: () =
     )
   return (
     <Sheet id="figure-title" title="Your figure" className="figure-sheet" onClose={onClose}>
-      <Hero look={look} />
+      <Living look={look} className="figure-hero" name="Your figure so far" />
       <p className="role-note">
         You sit at the table as this. Kept on this device for now: others still see your light.
       </p>

@@ -1,7 +1,7 @@
 // Each room as this person has furnished it (office.ts), kept on this device as their figure is (figure/kept.ts), until the
 // profile and the project have a place for it. Storage may refuse: it then lasts as long as the page.
 import { useSyncExternalStore } from 'react'
-import { readOffice, type Office } from './office.ts'
+import { OWN, readOffice, type Office } from './office.ts'
 
 const KEY = 'sophia.office.v1.'
 const known = new Map<string, Office>()
@@ -19,7 +19,8 @@ function stored(room: string): unknown {
 export function officeOf(room: string): Office {
   const had = known.get(room)
   if (had) return had
-  const is = readOffice(stored(room), room)
+  const own = stored(room) ?? stored(OWN)
+  const is = readOffice(own, room)
   known.set(room, is)
   return is
 }
@@ -31,7 +32,9 @@ function tell() {
 
 /** As they have it from now on; null, as it came. */
 export function keepOffice(room: string, office: Office | null): void {
-  known.set(room, office ?? readOffice(null, room))
+  // What every other room is like may have changed with it.
+  known.clear()
+  if (office) known.set(room, office)
   try {
     if (office) localStorage.setItem(`${KEY}${room}`, JSON.stringify(office))
     else localStorage.removeItem(`${KEY}${room}`)

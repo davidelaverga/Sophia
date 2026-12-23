@@ -9,7 +9,7 @@ import { REACH, shapeOf } from './shape.ts'
 const read = (of: string) => shapeOf(readFileSync(new URL(`./solid/${of}/shape.txt`, import.meta.url), 'utf8'))
 const metres = (n = 0) => (n / 65535) * 2 * REACH - REACH
 
-for (const of of [...MEETING, 'study'])
+for (const of of MEETING)
   describe(`the room’s shape: ${of}`, () => {
     const { points, faces, ends } = read(of)
     it('is whole: every face is of points it has', () => {
@@ -24,12 +24,11 @@ for (const of of [...MEETING, 'study'])
     it('has every part of it, one after another', () => {
       assert.equal(ends[3], faces.length)
       assert.ok(ends.every((n, i) => n % 3 === 0 && n >= (ends[i - 1] ?? 1)))
-      if (of !== 'study') assert.ok(ends[1] > ends[0] && ends[2] > ends[1])
+      assert.ok(ends[1] > ends[0] && ends[2] > ends[1])
     })
 
     it('has its table where the page has it', () => {
       const top: number[] = []
-      if (of === 'study') return
       for (let i = 0; i < points.length; i += 6) {
         const out = Math.hypot(metres(points[i]), metres(points[i + 1]))
         // The backs of the chairs round it are as high.

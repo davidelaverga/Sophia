@@ -13,10 +13,9 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
 import { Mark } from '../../app/Mark.tsx'
-import { throughDoor } from '../../features/map/set/door.ts'
 import { leaveNext } from '../../app/next.ts'
 import type { Place, View } from '../../app/route.ts'
-import type { HomeTableProps } from '../../features/map/HomeTable.tsx'
+import type { Given, HomeBoardProps } from '../../features/home/HomeBoard.tsx'
 import { HomeBuild } from '../build/HomeBuild.tsx'
 import { Composer, ComposerHeld } from './Composer.tsx'
 import { HOME_NAME } from './home-view.ts'
@@ -53,35 +52,20 @@ import { projectBoard } from '../../features/work/planning/project-board.ts'
 import { useNeedsRead } from './use-needs-read.ts'
 import './dock.css'
 
-// The project's model under the cards (docs/plans/project-map.md): its own chunk, asked for only where the build turns the
-// map on. One that can't be fetched is no model: Home is whole without it.
-const NO_TABLE: { default: ComponentType<HomeTableProps> } = { default: () => null }
+/** Where the build turns the map on, Home and Projects are said as places beside each other. */
 const ONE_ROOM = import.meta.env.VITE_SOPHIA_MAP === '1'
-const HomeTable =
+// Home as a board of pieces (docs/plans/home-board.md): its own chunk, asked for only where the build turns the map on. One
+// that can't be fetched is no board: Home is whole without it, as cards.
+const NO_BOARD: { default: ComponentType<HomeBoardProps> } = { default: () => null }
+const HomeBoard =
   import.meta.env.VITE_SOPHIA_MAP === '1'
     ? lazy(() =>
-        import('../../features/map/HomeTable.tsx').then(
-          (m): typeof NO_TABLE => ({ default: m.HomeTable }),
-          () => NO_TABLE,
+        import('../../features/home/HomeBoard.tsx').then(
+          (m): typeof NO_BOARD => ({ default: m.HomeBoard }),
+          () => NO_BOARD,
         ),
       )
     : null
-
-const NO_BARE: { default: ComponentType<Pick<HomeTableProps, 'onProjects'>> } = { default: () => null }
-const BareTable = ONE_ROOM
-  ? lazy(() =>
-      import('../../features/map/HomeTable.tsx').then(
-        (m): typeof NO_BARE => ({ default: m.BareTable }),
-        () => NO_BARE,
-      ),
-    )
-  : null
-const Bare = ({ onProjects }: { onProjects: () => void }) =>
-  BareTable && (
-    <Suspense fallback={<div className="vh-under" />}>
-      <BareTable onProjects={onProjects} />
-    </Suspense>
-  )
 
 /** The call that is still going, wherever the person is: where, and the way back to it. */
 interface Call {
@@ -175,7 +159,6 @@ function Locked({ onGo, account, call }: { onGo: (place: Place) => void; account
             {OPEN_PERSONAL_TO_UNLOCK}
           </button>
         </section>
-        <Bare onProjects={() => onGo('work')} />
         {call && (
           <div className="vh-footer">
             <CallRow call={call} />
@@ -241,8 +224,6 @@ function CallRow({ call }: { call: Call }) {
 }
 
 interface DockProps {
-  /** Given the place of the way to the map, where there is one. */
-  onDoor: ((el: HTMLElement | null) => void) | null
   identity: Identity
   entrance: Entrance | null
   epoch: number | undefined
@@ -258,7 +239,7 @@ interface DockProps {
  * sends nothing; while there are words that would go, the entrance says so.
  */
 function Dock(props: DockProps) {
-  const { identity, entrance, epoch, failed, again, inCall, onEnter, onOpenPersonal, onDoor } = props
+  const { identity, entrance, epoch, failed, again, inCall, onEnter, onOpenPersonal } = props
   const account = accountOf(identity)
   const [typed, setTyped] = useState(false)
   // Said only when it is true of the room the pill names, as things stand now.
@@ -273,7 +254,6 @@ function Dock(props: DockProps) {
   }
   return (
     <div className="vn-dock vc-dock">
-      {onDoor && <div ref={onDoor} className="vc-door" />}
       {entrance && <RoomEntrance entrance={entrance} onEnter={enter} note={promised ? CARRY_NOTE : null} />}
       {epoch === undefined ? (
         <ComposerHeld failed={failed} onRetry={again} />
@@ -317,42 +297,6 @@ function useAnswers(token: string) {
   return { markSeen, letIn }
 }
 
-/** The model of the project whose room the entrance names, and the press that opens its map at a place of it. */
-function useTable(
-  { identity, openAt }: Pick<NextHomeMountProps, 'identity' | 'openAt'>,
-  projectId: string | undefined,
-  { onProjects, projects, onEnter }: Pick<HomeTableProps, 'onProjects' | 'projects' | 'onEnter'>,
-) {
-  const [door, setDoor] = useState<HTMLElement | null>(null)
-  const onOpen = useCallback(
-    (hash: string) => {
-      if (projectId === undefined) return
-      leave(() => {
-        openAt(projectId, 'map', {})
-        // The map reads its place from the address as it mounts (use-where.ts): it opens where the press was.
-        if (hash !== '')
-          window.history.replaceState(
-            window.history.state,
-            '',
-            window.location.pathname + window.location.search + hash,
-          )
-      })
-    },
-    [openAt, projectId],
-  )
-  if (!HomeTable || projectId === undefined) return { under: null, onDoor: null }
-  const under = (looked: Looked, ground: Ground) => (
-    <Suspense fallback={<div className="vh-under" />}>
-      <HomeTable
-        key={projectId}
-        {...{ identity, projectId, looked, door, onOpen, onProjects, projects, onEnter }}
-        {...ground}
-      />
-    </Suspense>
-  )
-  return { under, onDoor: setDoor }
-}
-
 function Open(props: NextHomeMountProps) {
   const { identity, openAt, onOpenProject, onSignIn, call, account, onLock } = props
   const goes = props.onGo
@@ -371,10 +315,19 @@ function Open(props: NextHomeMountProps) {
   )
   const { markSeen, letIn } = useAnswers(identity.token)
   const decisions = useDecisions(identity)
-  const onProjects = useCallback(() => onGo('work'), [onGo])
-  // Out of the study by its door, and then the page goes.
-  const onEnter = useCallback((id: string) => throughDoor(() => leave(() => onOpenProject(id, false))), [onOpenProject])
-  const { under, onDoor } = useTable(props, entrance?.main.projectId, { onProjects, projects: list, onEnter })
+  const onPersonal = useCallback(() => onGo('personal'), [onGo])
+  const board = HomeBoard
+    ? (given: Given) => (
+        <Suspense fallback={null}>
+          <HomeBoard
+            {...{ given, identity, onPersonal }}
+            projects={list}
+            // The room comes as its own picture: the page changes under that.
+            onEnter={(id) => onOpenProject(id, false)}
+          />
+        </Suspense>
+      )
+    : undefined
   const top = (
     <>
       <Places onGo={onGo} account={account} inCall={call !== null} onLock={onLock} />
@@ -385,9 +338,11 @@ function Open(props: NextHomeMountProps) {
     <>
       <HomeBuild identity={identity} inCall={call !== null} />
       <Dock
-        {...{ identity, entrance, epoch, failed, again, onDoor }}
+        {...{ identity, epoch, failed, again }}
+        // On the board a room is gone into by its picture.
+        entrance={board ? null : entrance}
         inCall={call !== null}
-        onEnter={onEnter}
+        onEnter={(id) => leave(() => onOpenProject(id, false))}
         onOpenPersonal={() => onGo('personal')}
       />
     </>
@@ -411,7 +366,7 @@ function Open(props: NextHomeMountProps) {
       onSignIn={onSignIn}
       top={top}
       footer={footer}
-      {...(under && { under, bare: <Bare onProjects={onProjects} /> })}
+      {...(board && { board })}
     />
   )
 }

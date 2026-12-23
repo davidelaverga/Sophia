@@ -2,7 +2,7 @@
 # one with its own place in one picture, and the light on it worked out beforehand: what each thing is made of, the day, the
 # lamps of the evening, and Sophia's. A board, shelves and a ledge are places other sections stand at.
 #   blender -b --factory-startup -P tools/room-set/solid.py -- <dir> [samples] [board]   (`board`: only it, over what is there)
-#   blender -b --factory-startup -P tools/room-set/solid.py -- <dir> [samples] <look> [still]   (looks.py: garden, library, study)
+#   blender -b --factory-startup -P tools/room-set/solid.py -- <dir> [samples] <look> [still]   (looks.py: garden, library)
 #   python tools/room-set/pack.py <dir> apps/studio/src/features/map/set
 import sys, os, math
 argv = sys.argv[sys.argv.index('--') + 1:]
@@ -58,7 +58,7 @@ def boxes(all_, material, box, plane, hides=None):
     for p in ob.data.polygons: p.use_smooth = False
     return ob
 
-exec(compile(open(os.path.join(here, 'study.py' if LOOK == 'study' else 'meeting.py'), encoding='utf-8').read(), LOOK, 'exec'))
+exec(compile(open(os.path.join(here, 'meeting.py'), encoding='utf-8').read(), LOOK, 'exec'))
 
 # ── The light, each by itself, worked out on all of it at once ───────────────────────────────────────────────────────
 exec(compile('# ── Light' + src.split('# ── Light')[1].split("# ── The person's eye")[0], 'room.py', 'exec'))

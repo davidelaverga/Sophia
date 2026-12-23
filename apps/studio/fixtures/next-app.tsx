@@ -26,7 +26,7 @@
 //   floor       the first of the others holds the floor as the page opens (app.tsx)
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
-import { othersListed, sessionIn } from './next-map-many.ts'
+import { INSIDE, othersListed, sessionIn } from './next-map-many.ts'
 import { flagsOf, answerFor } from './next-home-data.ts'
 import type { HomeFlags } from './next-home-data.ts'
 import { arriving, startTour } from './next-tour.ts'
@@ -432,11 +432,17 @@ async function namedAsTheCards(answer: Response): Promise<Response> {
   if (!Array.isArray(listed)) return answer
   const projects = listed.map((p: unknown) =>
     typeof p === 'object' && p !== null && Reflect.get(p, 'projectId') === PROJECT
-      ? { ...p, title: PROJECT_NAME, ...(fx.has('map=many') && { nextSession: sessionIn(25, 'Weekly sync') }) }
+      ? { ...p, title: PROJECT_NAME, ...(fx.has('map=many') && ownRoom()) }
       : p,
   )
   return json({ ...body, projects: fx.has('map=many') ? [...projects, ...othersListed(fx)] : projects }, answer.status)
 }
+
+/** Who is in the page's own project now (`map=here`), or when it meets next. */
+const ownRoom = () =>
+  fx.has('map=here')
+    ? { room: INSIDE, nextSession: sessionIn(200, 'Rollout review') }
+    : { nextSession: sessionIn(25, 'Weekly sync') }
 
 /** The research at work, then Approval and Build (it reads the query), then the Studio loop; null for anything else. */
 const servePilot = (

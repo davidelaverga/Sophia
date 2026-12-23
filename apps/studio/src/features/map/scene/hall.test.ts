@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { eyeIn, onBoard, onTable, sameLie } from '../set/lie.ts'
 import { layFor } from '../set/place.ts'
-import { officeFor, OWN } from '../set/office.ts'
+import { officeFor } from '../set/office.ts'
 import { hallOn, type Seated3 } from './hall.ts'
 
 const room = {
@@ -94,7 +94,7 @@ describe('the Studio’s room', () => {
     const hall = hallOn()
     hall.be({ ...room, awake: true, behind: false }, 0, true)
     hall.seat([who('a'), who('b'), who('c')], 0, false)
-    const soon = hall.shows(400, 0, LOOK)?.seats.map((s) => s.there) ?? []
+    const soon = hall.shows(800, 0, LOOK)?.seats.map((s) => s.there) ?? []
     assert.ok((soon[0] ?? 0) > (soon[1] ?? 1) && (soon[1] ?? 0) > (soon[2] ?? 1), String(soon))
     assert.deepEqual(
       hall.shows(LATER, 0, LOOK)?.seats.map((s) => s.there),
@@ -174,16 +174,23 @@ describe('the room as it opens', () => {
 })
 
 describe('from one of the rooms into another', () => {
-  const own = { ...room, room: OWN, office: officeFor(OWN), own: false, awake: true, behind: false }
+  const own = {
+    ...room,
+    room: 'other',
+    office: { ...officeFor('one'), building: 'garden' as const },
+    own: false,
+    awake: true,
+    behind: false,
+  }
   const next = { ...room, awake: true, behind: false }
   it('goes out of the one before the other is seen, and never has both', () => {
     const hall = hallOn()
     hall.be(own, 0, false)
     hall.be(next, LATER, false)
     const [first, then, there] = [100, 500, LATER].map((ms) => hall.shows(LATER + ms, 0, LOOK))
-    assert.equal(first?.office.building, 'study')
+    assert.equal(first?.office.building, 'garden')
     assert.ok(first && first.mist > 0 && first.there === 1)
-    assert.notEqual(then?.office.building, 'study')
+    assert.notEqual(then?.office.building, 'garden')
     assert.ok(then && then.mist > 0 && then.there === 1)
     assert.deepEqual([there?.there, there?.mist], [1, 0])
   })

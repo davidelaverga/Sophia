@@ -198,11 +198,10 @@ function partsOf(office: Office, roofed: boolean): readonly { of: Building; part
   const { building, table, chairs, cloth, walls } = office
   const own = { of: building, tint: tintOf('walls', building, walls) }
   const plain: Tint = [1, 1, 1]
-  const study = building === 'study'
   return [
     { ...own, part: 'building' },
-    { of: study ? building : table, part: 'table', tint: plain },
-    ...(study ? [] : [{ of: chairs, part: 'chairs' as const, tint: tintOf('cloth', chairs, cloth) }]),
+    { of: table, part: 'table', tint: plain },
+    { of: chairs, part: 'chairs', tint: tintOf('cloth', chairs, cloth) },
     ...(roofed ? [{ ...own, part: 'ceiling' as const, tint: plain }] : []),
   ]
 }
@@ -288,7 +287,7 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
           const made = all.get(of)
           if (!made) continue
           lend(gl, room, made.pictures)
-          gl.uniform4f(room.at('u_tint'), ...tint, part === 'building' ? (of === 'study' ? 2 : 1) : 0)
+          gl.uniform4f(room.at('u_tint'), ...tint, part === 'building' ? 1 : 0)
           made.draw(part)
         }
       }

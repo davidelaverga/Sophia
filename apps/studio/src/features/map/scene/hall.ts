@@ -196,17 +196,19 @@ function lying() {
 
 /** Who sits there: each comes up onto their seat a little after the one before, and one who leaves goes down from it. From one
  * section to the next they are given anew, and stay. */
-const SITS = { comes: 760, goes: 520, each: 70, stays: 420 }
+const SITS = { comes: 760, goes: 520, each: 70, arrive: 300, stays: 420 }
 function seating() {
   const all = new Map<string, { who: Seated3; going: Going }>()
   return {
     seat: (next: readonly Seated3[], now: number, quick: boolean) => {
       const here = new Map(next.map((s) => [s.id, s]))
+      // Into a room with nobody at the table they come one by one, and are seen to.
+      const each = all.size === 0 ? SITS.arrive : SITS.each
       let nth = 0
       for (const [id, who] of here) {
         const was = all.get(id)
         const from = was?.going ?? still([quick ? 1 : 0])
-        all.set(id, { who, going: headFor(from, [1], now, quick ? 0 : SITS.comes, was ? 0 : (nth += 1) * SITS.each) })
+        all.set(id, { who, going: headFor(from, [1], now, quick ? 0 : SITS.comes, was ? 0 : (nth += 1) * each) })
       }
       for (const [id, one] of all)
         if (!here.has(id))

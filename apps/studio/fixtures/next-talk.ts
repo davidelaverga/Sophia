@@ -51,6 +51,10 @@ const FIGURES: readonly Look[] = [
   { skin: 3, hair: 'part', hairColour: 1, top: 'blazer', colour: 0, glasses: 'none', beard: false },
 ]
 
+const MARA: Look = { skin: 1, hair: 'long', hairColour: 1, top: 'blazer', colour: 5, glasses: 'none', beard: false }
+
 export function figured(): void {
   FIGURES.slice(0, count).forEach((look, i) => keepFigure(personId(i + 1), look))
+  // And the one who looks, for their own Home (next-app.tsx signs in as them).
+  keepFigure('00000000-0000-4000-8000-00000000a0a1', MARA)
 }

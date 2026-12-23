@@ -1,4 +1,4 @@
-// A person's day, as their study's wall has it (Day.tsx, docs/plans/studio-room.md): when they meet, who is in a room right
+// A person's day, as Home has it (features/home, docs/plans/home-board.md): when they meet, who is in a room right
 // now, and what they have under way. Only what the records say: a project's next session, its room as the list has it, and
 // the tasks whose own hand is this person's. Pure.
 import type { ProjectSummary } from '@sophia/contracts'
@@ -9,8 +9,8 @@ import type { Island } from './map-model.ts'
 export interface Meets {
   id: string
   projectId: string
-  /** Its time today, or the day it is on. */
-  at: string
+  /** When: its time, the day it is on, and as the record has it. */
+  at: { clock: string; day: string; from: string }
   title: string
   project: string
   /** It is going on by the clock. */
@@ -35,10 +35,10 @@ export interface Day {
   mine: readonly Mine[]
 }
 
-export function greeting(now: Date, name: string): string {
+export function greeting(now: Date): string {
   const hour = now.getHours()
   const part = hour < 5 || hour >= 18 ? 'evening' : hour < 12 ? 'morning' : 'afternoon'
-  return `Good ${part}, ${shortName(name)}`
+  return `Good ${part}`
 }
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
@@ -55,7 +55,7 @@ function meetsOf(projects: readonly ProjectSummary[], now: Date): Pick<Day, 'mee
     meets: shown.map(({ p, s, from }) => ({
       id: s.id,
       projectId: p.projectId,
-      at: sameDay(from, now) ? clock(from) : dayLabel(from, now.getTime()),
+      at: { clock: clock(from), day: dayLabel(from, now.getTime()), from: s.startsAt },
       title: s.title,
       project: p.title,
       on: from <= now,
@@ -89,4 +89,18 @@ export function peopleWords(people: readonly string[]): string {
   const [a = '', b = ''] = people
   if (people.length < 2) return a
   return people.length === 2 ? `${a} and ${b}` : `${a}, ${b} and ${String(people.length - 2)} more`
+}
+
+const MINUTE = 60_000
+/** «In 25 min», «In 3 h»: how long until then. */
+export function inWords({ from }: Pick<Meets['at'], 'from'>, now: Date): string {
+  const minutes = Math.max(1, Math.round((new Date(from).getTime() - now.getTime()) / MINUTE))
+  return minutes < 60 ? `In ${String(minutes)} min` : `In ${String(Math.round(minutes / 60))} h`
+}
+
+/** When a project next meets, short: the time where that is today, and otherwise the day. */
+export function soonWords(startsAt: string, now: Date): string {
+  const from = new Date(startsAt)
+  if (from <= now) return 'Meeting now'
+  return sameDay(from, now) ? `Today, ${clock(from)}` : dayLabel(from, now.getTime())
 }

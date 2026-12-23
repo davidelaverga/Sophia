@@ -394,7 +394,7 @@ if (!root) throw new Error('index.html must contain #root')
 createRoot(root).render(
   <StrictMode>
     <SkipLink />
-    <p className="fixture-label" role="note">
+    <p className="fixture-label" role="note" data-simulated>
       Simulated — the Studio app, signed in by a synthetic Auth service, no account
     </p>
     <App />

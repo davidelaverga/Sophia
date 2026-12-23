@@ -51,6 +51,7 @@ const BASE = `/api/v1/projects/${PROJECT}`
 const OWNERS: Readonly<Record<string, string>> = {
   'Marco’s Claude Code': personId(1),
   Lucía: personId(2),
+  Mara: PERSON,
   Tomás: personId(4),
   Rafa: PERSON.replace('a0a1', 'a0b7'),
 }

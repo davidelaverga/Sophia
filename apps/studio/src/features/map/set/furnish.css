@@ -143,24 +143,3 @@
     animation: none;
   }
 }
-/* On the study's desk the ways to what isn't said there are at the same corner. */
-[data-next][data-room] .furnish-press {
-  left: var(--vh-side, 24px);
-  bottom: 24px;
-}
-[data-next][data-room] .furnish {
-  left: var(--vh-side, 24px);
-  bottom: 68px;
-}
-[data-next] .furnish-press {
-  min-height: 34px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--vn-radius-pill);
-  background: var(--vn-color-media-ink);
-  color: var(--vn-color-ink-primary);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}

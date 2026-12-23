@@ -21,16 +21,10 @@ def spread(a):
         n = blur(w, 1.2); f = blur(out * w, 1.2) / np.maximum(n, 1e-6); new = (w == 0) & (n > 1e-3); out = np.where(new, f, out); w = np.where(new, 1, w)
     return out
 rng = np.random.default_rng(7)
-DAY = {'study': 0.98, 'garden': 0.6}.get(sys.argv[3], 0.5)  # how much of the day comes in: the study has one window, and is written on by it
-def even(a, box, s):
-    """A flat thing no sun falls on has nothing of the grain of how its light was worked out."""
-    x, y, w, h = box; b = a[y:y + h, x:x + w]; k = np.exp(-0.5 * (np.arange(-3 * s, 3 * s + 1) / s) ** 2); k /= k.sum()
-    for ax in (0, 1): p = np.pad(b, [(3 * s, 3 * s) if i == ax else (0, 0) for i in range(3)], 'edge'); b = np.apply_along_axis(lambda q: np.convolve(q, k, 'valid'), ax, p)
-    a[y:y + h, x:x + w] = b; return a
+DAY = {'garden': 0.6}.get(sys.argv[3], 0.5)  # how much of the day comes in: the garden has more of it
 def lit(name):
     """What is written on the board is read on it at any hour: it is as light as paper."""
-    a = load(name).copy(); a[256:382, 1792:] *= {'day': 1.75 if sys.argv[3] == 'study' else 1.3, 'night': 1.45}.get(name, 1)
-    return even(a, (1796, 260, 248, 116), 9) if sys.argv[3] == 'study' else a
+    a = load(name).copy(); a[256:382, 1792:] *= {'day': 1.3, 'night': 1.45}.get(name, 1); return a
 enc = lambda c, m: (np.clip(c / m, 0, 1) ** (1 / 2.2) * 255 + rng.random(c.shape[:2] + (1,)) - 0.5).clip(0, 255).round().astype(np.uint8)
 half = lambda a: Image.fromarray(a).resize((1024, 1024), Image.BOX)
 grey = lambda a: a @ np.array([0.3, 0.55, 0.15], np.float32)[:, None]
@@ -42,14 +36,9 @@ z = np.load(f'{SRC}/shape.npz'); at, uv, index, late = z['at'], z['uv'], z['inde
 uv = np.stack([uv[:, 0], 1 - uv[:, 1]], 1)  # a page's pictures begin at the top
 FAR = 7.0; q = np.zeros((len(at), 6), np.uint16); q[:, :3] = ((at.clip(-FAR, FAR) + FAR) / (2 * FAR) * 65535).round(); q[:, 3:5] = (uv.clip(0, 1) * 65535).round()
 assert len(at) < 65536
-# Which part each face is of, by where in the picture it is: the meeting rooms share out theirs alike (meeting.py), and the
-# study says where its desk is.
-DESKS = np.load(f'{SRC}/desk.npy') if os.path.exists(f'{SRC}/desk.npy') else None
+# Which part each face is of, by where in the picture it is: the rooms share out theirs alike (meeting.py).
 mid = uv[index.reshape(-1, 3)].mean(1) * 2048; part = np.zeros(len(mid), int)
-if DESKS is None:
-    part[(mid[:, 0] < 1024) & (mid[:, 1] > 256) & (mid[:, 1] < 1536)] = 1; part[mid[:, 1] > 1536] = 2
-else:
-    for x, y, w, h in DESKS: part[(mid[:, 0] > x) & (mid[:, 0] < x + w) & (mid[:, 1] > y) & (mid[:, 1] < y + h)] = 1
+part[(mid[:, 0] < 1024) & (mid[:, 1] > 256) & (mid[:, 1] < 1536)] = 1; part[mid[:, 1] > 1536] = 2
 part[late // 3:] = 3; index = index.reshape(-1, 3)[np.argsort(part, kind='stable')].reshape(-1); ends = np.cumsum(np.bincount(part, minlength=4)) * 3
 raw = np.array([len(at), *ends], np.uint32).tobytes() + q.tobytes() + index.astype(np.uint16).tobytes()
 open(f'{DEST}/shape.txt', 'w').write(base64.b64encode(raw).decode()); print({f: os.path.getsize(f'{DEST}/{f}') // 1024 for f in sorted(os.listdir(DEST))}, len(index) // 3, 'triangles')

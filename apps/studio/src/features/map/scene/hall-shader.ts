@@ -110,7 +110,7 @@ uniform sampler2D u_made;
 uniform sampler2D u_day;
 uniform sampler2D u_night;
 uniform sampler2D u_hers;
-/** In what colour a person has it (set/office.ts), and what of it that is of: 0 all, 1 the walls of a room, 2 of the study. */
+/** In what colour a person has it (set/office.ts), and what of it that is of: 0 all, 1 the walls of a room. */
 uniform vec4 u_tint;
 /** The day, the lamps, hers, and how much of all of it is there. */
 uniform vec4 u_gives;
@@ -152,8 +152,7 @@ float pointed() {
 /** The walls are painted up to a rail, and are light over it: the app's own bar is read against that. */
 float tinted() {
   if (u_tint.a < 0.5) return 1.0;
-  if (u_tint.a < 1.5) return step(v_in.y, 0.1225) * step(v_at.z, 2.6);
-  return max(step(abs(v_at.y - 5.17), 0.012), step(abs(abs(v_at.x) - 5.4), 0.012)) * step(abs(v_at.x), 5.41) * step(v_at.y, 5.18);
+  return step(v_in.y, 0.1225) * step(v_at.z, 2.6);
 }
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) - 0.5; }
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -168,7 +167,7 @@ void main() {
   // Between one part of the wall and the next there is nothing.
   if (abs(v_wall - round(v_wall)) > 0.004) discard;
   // An eye that has gone back beyond the wall sees what is in the room: the wall on its side is not before it.
-  if (dot(u_eye3.xy, u_eye3.xy) > 28.0 && dot(v_at.xy, v_at.xy) > 24.0 && dot(v_at.xy, u_eye3.xy) > 0.0 && u_cut == 0.0 && u_tint.a < 1.5) discard;
+  if (dot(u_eye3.xy, u_eye3.xy) > 28.0 && dot(v_at.xy, v_at.xy) > 24.0 && dot(v_at.xy, u_eye3.xy) > 0.0 && u_cut == 0.0) discard;
   // From outside one looks in over its front: the wall is whole behind, and goes down on both sides to a kerb.
   if (u_cut > 0.0 && dot(v_at.xy, v_at.xy) > 21.0) {
     if (v_at.z > topAt(v_at.y, u_cut) || dot(v_at.xy, v_at.xy) > 36.0) discard;

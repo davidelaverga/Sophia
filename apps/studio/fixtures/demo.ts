@@ -18,7 +18,9 @@ export const DEMO_PROJECT = 'Onboarding pilot'
 export const PROJECT_NAME = DEMO ? DEMO_PROJECT : 'Fixture project'
 
 /** The viewer's name in the records: the demo's, or the fixture's. */
-export const VIEWER_NAME = DEMO ? 'Luis' : 'Fixture viewer'
+/** The pilot's pages (next-app.tsx) sign in as Mara, on this address or an earlier one of the tab. */
+const PILOT = new URLSearchParams(location.search).has('fx') || sessionStorage.getItem('fixture.next.fx') !== null
+export const VIEWER_NAME = DEMO ? (PILOT ? 'Mara' : 'Luis') : 'Fixture viewer'
 
 /** The label every fixture page carries: in the demo, still saying the data is simulated. */
 export const DEMO_LABEL = 'Demo · simulated data'

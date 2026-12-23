@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ProjectSummary } from '@sophia/contracts'
-import { dayOf, greeting, peopleWords } from './day.ts'
+import { dayOf, greeting, inWords, peopleWords, soonWords } from './day.ts'
 import type { Island } from './map-model.ts'
 
 const NOW = new Date(2026, 11, 23, 11, 0)
@@ -45,7 +45,7 @@ describe('a person’s day', () => {
     )
     assert.ok(day.today)
     assert.deepEqual(
-      day.meets.map((m) => [m.id, m.at, m.on]),
+      day.meets.map((m) => [m.id, m.at.clock, m.on]),
       [
         ['on', '10:00', true],
         ['late', '16:00', false],
@@ -55,7 +55,7 @@ describe('a person’s day', () => {
 
   it('with none left today, has the next there is, and says what day that is', () => {
     const day = dayOf([project('a', { nextSession: session('next', 24, 9) })], [], 'me', NOW)
-    assert.deepEqual([day.today, day.meets[0]?.at], [false, 'Tomorrow'])
+    assert.deepEqual([day.today, day.meets[0]?.at.day], [false, 'Tomorrow'])
     assert.deepEqual(dayOf([project('a')], [], 'me', NOW).meets, [])
   })
 
@@ -85,10 +85,19 @@ describe('a person’s day', () => {
     ])
   })
 
-  it('greets by the hour and by their first name', () => {
-    assert.equal(greeting(NOW, 'Luis Pérez'), 'Good morning, Luis')
-    assert.equal(greeting(new Date(2026, 11, 23, 15), 'Luis'), 'Good afternoon, Luis')
-    assert.equal(greeting(new Date(2026, 11, 23, 21), 'Luis'), 'Good evening, Luis')
+  it('greets by the hour', () => {
+    assert.equal(greeting(NOW), 'Good morning')
+    assert.equal(greeting(new Date(2026, 11, 23, 15)), 'Good afternoon')
+    assert.equal(greeting(new Date(2026, 11, 23, 21)), 'Good evening')
+  })
+
+  it('says how long there is until one meets', () => {
+    const at = (h: number, m: number) => ({ from: new Date(2026, 11, 23, h, m).toISOString() })
+    assert.equal(inWords(at(11, 25), NOW), 'In 25 min')
+    assert.equal(inWords(at(14, 10), NOW), 'In 3 h')
+    assert.equal(soonWords(at(16, 0).from, NOW), 'Today, 16:00')
+    assert.equal(soonWords(at(10, 45).from, NOW), 'Meeting now')
+    assert.equal(soonWords(new Date(2026, 11, 24, 9).toISOString(), NOW), 'Tomorrow')
   })
 
   it('names two, and counts the rest', () => {

@@ -1,7 +1,7 @@
 // How a room is furnished (office.ts): a project's own until someone chooses, and only what is still known of what was kept.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { CHAIRS, MEETING, neededFor, officeFor, OWN, readOffice, tintOf, WALLS } from './office.ts'
+import { CHAIRS, MEETING, neededFor, officeFor, readOffice, tintOf, WALLS } from './office.ts'
 
 describe('a room as it comes', () => {
   it('is always the same one for a project, and every building is used', () => {
@@ -9,7 +9,6 @@ describe('a room as it comes', () => {
     assert.deepEqual(ids.map(officeFor), ids.map(officeFor))
     for (const one of MEETING) assert.ok(ids.filter((id) => officeFor(id).building === one).length > 8, one)
   })
-  it('is one’s own study before them', () => assert.equal(officeFor(OWN).building, 'study'))
 })
 
 describe('a room as someone has it', () => {
@@ -21,9 +20,6 @@ describe('a room as someone has it', () => {
     const is = readOffice({ building: 'castle', table: 7, chairs: 'garden', cloth: 99, walls: -1 }, 'a')
     assert.deepEqual(is, { ...officeFor('a'), chairs: 'garden' })
     assert.deepEqual(readOffice('no', 'a'), officeFor('a'))
-  })
-  it('never makes a study a meeting room', () => {
-    assert.equal(readOffice({ building: 'garden' }, OWN).building, 'study')
   })
 })
 

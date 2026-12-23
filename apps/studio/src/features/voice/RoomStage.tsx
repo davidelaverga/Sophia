@@ -435,12 +435,15 @@ function OnTheBoard(props: Props & RoomParts) {
           />
           <parts.RoomPlaces stage={stage} isRoom={parts.onRoom} busy={false} />
           <parts.ViewTurn />
-          <parts.Furnish room={projectId} />
+          <parts.Furnish room={projectId} onJoin={joins(room) ? () => void room.join() : null} />
         </>
       )}
     </>
   )
 }
+const joins = (room: ProjectRoom) =>
+  room.ready && (room.status === 'idle' || room.status === 'failed') && !partGone(room)
+
 /** Whether this person is in a call whose project they can read. */
 const meetingIn = ({ status, liveSince }: ProjectRoom, { role }: Identity) =>
   (status === 'live' || status === 'reconnecting') && liveSince !== null && role !== 'guest'

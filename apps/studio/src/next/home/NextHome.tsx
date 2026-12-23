@@ -12,6 +12,8 @@ import { SurfaceHost } from '../surface/SurfaceHost.tsx'
 import { specsFor } from './build-spec.ts'
 import { cardAfter, movesCard } from './card-keys.ts'
 import type { Candidate } from './candidates.ts'
+import type { Given } from '../../features/home/HomeBoard.tsx'
+import { BoardOf } from './BoardOf.tsx'
 import { DecisionChoices } from './DecisionChoices.tsx'
 import { PermissionDetail } from './PermissionDetail.tsx'
 import { keepLetGo, letGoKey, phase, readLetGo, storeIn } from './expired.ts'
@@ -126,8 +128,8 @@ export interface NextHomeProps {
    * What stands between the cards and the foot of the page (the project's model, features/map/HomeTable.tsx).
    */
   under?: (looked: Looked, ground: Ground) => ReactNode
-  /** The same place with nothing on it, while what needs the person isn't read. */
-  bare?: ReactNode
+  /** Home as a board of pieces (features/home/HomeBoard.tsx), what waits among them; without it, as cards. */
+  board?: (given: Given) => ReactNode
   /** The Room entrance and the composer, docked at the foot of the page. */
   footer?: ReactNode
 }
@@ -500,7 +502,16 @@ function Ready({ props, needs, now, onSay }: ReadyProps) {
       </p>
       {(empty || plain) && news}
       {empty && props.teaches === true && <p className="vh-teach">{EMPTY_TEACH}</p>}
-      {plain && !empty ? (
+      {props.board && !(plain && !empty) ? (
+        <BoardOf
+          candidates={listOf(view)}
+          {...{ fresh, handlers, now }}
+          decisions={props.decisions}
+          leave={home.leave}
+          onList={() => setPlain(true)}
+          board={props.board}
+        />
+      ) : plain && !empty ? (
         <WaitingList label={HOME_LABEL} candidates={listOf(view)} {...rows} open />
       ) : (
         <Cards {...{ props, needs, now, home, fresh, rows, news, onProblem }} />
@@ -533,6 +544,11 @@ export function Say({ words }: { words: string | null }) {
 const sayOf = (state: ReadState, said: string): string | null =>
   state.kind === 'ready' ? said : state.kind === 'loading' ? LOADING : null
 
+const Notice = (props: Omit<NextHomeProps, 'state'> & { state: Exclude<ReadState, { kind: 'ready' }> }) => (
+  <HomeNotice state={props.state} onRetry={props.onRetry} onStop={props.onStopWaiting} onSignIn={props.onSignIn} />
+)
+const NOTHING: Given = { notice: null, waits: [], receipts: [], acts: () => null, onList: () => undefined }
+
 export function NextHome(props: NextHomeProps) {
   const { state } = props
   const slow = useSlow(state.kind === 'loading')
@@ -540,13 +556,13 @@ export function NextHome(props: NextHomeProps) {
   const [said, onSay] = useState('')
   return (
     <main data-next className="vh-home" aria-label={HOME_NAME} tabIndex={-1}>
-      <div className="vh-page" data-under={props.under ? '' : undefined}>
+      <div className="vh-page" data-under={props.under ? '' : undefined} data-board={props.board ? '' : undefined}>
         {props.top && (
           <div className="vh-top" data-slot="top">
             {props.top}
           </div>
         )}
-        <Say words={sayOf(shown, said)} />
+        {!props.board && <Say words={sayOf(shown, said)} />}
         {SOURCE_NOTE[props.source] !== '' && (
           <p className="vn-note" role="note">
             {SOURCE_NOTE[props.source]}
@@ -556,8 +572,11 @@ export function NextHome(props: NextHomeProps) {
           <Ready props={props} needs={shown.needs} now={shown.now} onSay={onSay} />
         ) : (
           <>
-            <HomeNotice state={shown} onRetry={props.onRetry} onStop={props.onStopWaiting} onSignIn={props.onSignIn} />
-            {props.bare}
+            {props.board ? (
+              props.board({ ...NOTHING, notice: <Notice {...props} state={shown} /> })
+            ) : (
+              <Notice {...props} state={shown} />
+            )}
           </>
         )}
         {props.footer && (

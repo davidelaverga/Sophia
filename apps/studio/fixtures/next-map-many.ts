@@ -5,7 +5,9 @@ import type { GoalMade, ReportMade, TaskMade } from './next-map-data.ts'
 
 const done = (title: string, doer = 'Sophia'): TaskMade => ({ title, state: 'complete', doer })
 const now = (title: string, doer = 'Sophia'): TaskMade => ({ title, state: 'running', doer })
-const next = (title: string): TaskMade => ({ title, state: 'planned', doer: null })
+const next = (title: string, doer: string | null = null): TaskMade => ({ title, state: 'planned', doer })
+/** The one who looks (next-app.tsx signs in as them). */
+const MARA = 'Mara'
 const report = (key: string, title: string, day: string, pages: number): ReportMade => ({ key, title, day, pages })
 const goal = (
   title: string,
@@ -33,14 +35,14 @@ export const OTHERS: readonly OtherProject[] = [
     goal(
       'Say what is new in one page',
       'running',
-      [done('Collect what changed'), done('Write the first draft', 'Lucía'), now('Try it on five customers')],
+      [done('Collect what changed'), done('Write the first draft', 'Lucía'), now('Try it on five customers', MARA)],
       [report('31', 'What five customers took from it', '2026-12-09', 4)],
     ),
     goal('A film of thirty seconds', 'running', [now('Storyboard', 'Lucía'), next('Record the room'), next('Cut it')]),
     goal(
       'Press list ready',
       'running',
-      [done('Find who wrote about it'), next('Write to each')],
+      [done('Find who wrote about it'), next('Write to each', MARA)],
       [
         report('32', 'Who wrote about shared rooms', '2026-12-04', 7),
         report('33', 'What they asked last year', '2026-11-20', 3),
@@ -55,7 +57,7 @@ export const OTHERS: readonly OtherProject[] = [
       [done('Write the guide'), done('Book the first six'), done('First six talks', 'Lucía'), now('Book the rest')],
       [report('34', 'Six talks: what they do on Mondays', '2026-12-15', 6)],
     ),
-    goal('What they pay for today', 'running', [now('Read the invoices they sent'), next('Compare by size')]),
+    goal('What they pay for today', 'running', [now('Read the invoices they sent', MARA), next('Compare by size')]),
   ]),
   project(3, 'New office', 3, [
     goal(
@@ -84,7 +86,8 @@ const LISTED = [
   'Data moves',
   'Next year',
 ].map((title, i) => ({ projectId: `00000000-0000-4000-8000-0000000000e${String(i)}`, title, members: 2 + (i % 4) }))
-const INSIDE = { people: ['Lucía', 'Tomás', 'Noor'], sophia: true }
+/** Who is in the room now: of the first of these with `map=inside`; with `map=here`, of the page's own project. */
+export const INSIDE = { people: ['Lucía', 'Tomás', 'Noor'], sophia: true }
 
 /** One so many minutes from now, on the half hour. */
 export function sessionIn(minutes: number, title: string) {
@@ -109,6 +112,7 @@ export const othersListed = (fx: ReadonlySet<string>): ProjectSummary[] =>
     members,
     role: 'editor',
     room: i === 0 && fx.has('map=inside') ? INSIDE : null,
-    nextSession: i === 0 ? sessionIn(200, 'Rollout review') : null,
+    nextSession:
+      i === 0 ? sessionIn(fx.has('map=here') ? 25 : 200, fx.has('map=here') ? 'Launch check' : 'Rollout review') : null,
     releases: [],
   }))
