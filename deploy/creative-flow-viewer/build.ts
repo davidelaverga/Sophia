@@ -46,8 +46,13 @@ const tracked = new Map(
     'packages/design/src/prototype-manifest.ts',
   ].map((file) => [file, git('show', `${revision}:${file}`)]),
 )
-for (const file of ['deploy/creative-flow-viewer/index.ts', 'deploy/creative-flow-viewer/authority.ts']) {
+const authority = 'deploy/creative-flow-viewer/authority.ts'
+for (const file of ['deploy/creative-flow-viewer/index.ts', authority]) {
   tracked.set(file, git('show', `${packaging}:${file}`))
+}
+const privateMembership = 'packages/persistence/src/creative-flow-private-membership.ts'
+if (tracked.get(authority)?.includes(`../../${privateMembership}`)) {
+  tracked.set(privateMembership, git('show', `${packaging}:${privateMembership}`))
 }
 const sessionCa = git('show', `${packaging}:deploy/supabase/prod-ca-2021.crt`)
 tracked.set(

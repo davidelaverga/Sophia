@@ -2,6 +2,7 @@
 import type pg from 'pg'
 import {
   LIVE_ASK_METERING_SCHEMA,
+  PRIVATE_FINCH_MEMBERSHIP_SQL,
   authorizeCreativeFlowLiveAskSend,
   claimCreativeFlowLiveAsk,
   readCreativeFlowLiveAskAuthorization,
@@ -37,7 +38,7 @@ export interface AskDeliveryBinding extends Omit<QueuedAskAdmission, 'operationI
 const senderCatalogQuery = `SELECT (r.rolcanlogin AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication)
           AND current_user = session_user AND r.rolname = $2
           AND (${LIVE_ASK_METERING_SCHEMA})
-          AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m WHERE r.oid IN(m.member,m.roleid))
+          AND ${PRIVATE_FINCH_MEMBERSHIP_SQL}
           AND pg_catalog.has_schema_privilege(r.oid,'sophia','USAGE')
           AND NOT pg_catalog.has_schema_privilege(r.oid,'sophia','CREATE')
           AND NOT pg_catalog.has_database_privilege(r.oid,current_database(),'CREATE')
