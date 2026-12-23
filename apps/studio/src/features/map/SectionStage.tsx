@@ -12,6 +12,7 @@ import type { ReadBoard } from '../work/planning/ServedWork.tsx'
 import { BARE, DEEP, LONG, LONGER, type Chart, type Setting } from './map-layout.ts'
 import { Lamp, RoomStage } from './room-stage.tsx'
 import { useChart } from './use-chart.ts'
+import { useSetAhead } from './set/use-set.ts'
 import type { Section } from './world/sections.ts'
 
 export interface SectionStageProps {
@@ -33,6 +34,7 @@ const PACE = 60_000
 
 /** Set out for the room each section gives it: one table, whose goals make way as the eye goes round it. */
 const SETTINGS: Partial<Record<Section, Setting>> = {
+  studio: LONGER,
   goals: { ...DEEP, goals: true },
   work: { ...LONGER, goals: true },
   knowledge: LONGER,
@@ -61,6 +63,7 @@ function useModel({ section, snapshot, board, inCall, projectId, identity }: Sta
 }
 
 function Stage(props: StageProps) {
+  useSetAhead(props.section !== 'studio')
   return <RoomStage section={props.section} chart={useModel(props)} open={props.onMap} />
 }
 

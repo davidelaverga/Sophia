@@ -2,6 +2,8 @@
 // They are around a table she is at the head of: on a wide stage at its two sides, who is nearer the middle farther away
 // from us, so what she says and what she made stay between them; on a narrow one along its near side, under her line. Pure.
 
+import { seatOn, type SetPlace } from '../map/set/place.ts'
+
 export interface Room {
   width: number
   /** What is free of the stage for them, from its top: under her words where they are under her, and over the dock. */
@@ -15,6 +17,8 @@ export interface Seat {
   foot: number
   /** Across a figure. */
   size: number
+  /** At the table of the Studio's set: on which seat, and how far over their foot the table's edge hides them. */
+  table?: { side: -1 | 1; seat: number; hides: number }
 }
 
 /** Narrower than this and there is no side to her. */
@@ -128,4 +132,27 @@ export function gather(who: Sides, room: Room): ReadonlyMap<string, Seat> | null
   const seats = room.width >= WIDE ? around(who, room) : before(ids.length, room)
   if (!seats?.every((s) => s.size >= SMALL * FAR.size)) return null
   return new Map(ids.flatMap((id, i) => (seats[i] ? [[id, seats[i]] as const] : [])))
+}
+
+/** Which seat each at one side takes, by who came first: beside nobody first, and nobody moves for who comes after. */
+const TAKEN = [1, 2, 0, 3]
+/** How much of a figure's box is under what they sit on. */
+const UNDER = 0.05
+
+function seatedAt(place: SetPlace, way: -1 | 1, i: number): Seat | null {
+  const seat = TAKEN[i]
+  const at = seat === undefined ? null : seatOn(place, way, seat)
+  if (!at || seat === undefined) return null
+  const { x, size, ends } = at
+  const foot = at.foot + size * UNDER
+  return { x, size, foot: foot + NAME, table: { side: way, seat, hides: foot - ends } }
+}
+
+/** Everyone on a seat of the table in the Studio's set; null where one of them would be out of the stage. */
+export function seated({ left, right }: Sides, place: SetPlace, { width, to }: Room): ReadonlyMap<string, Seat> | null {
+  const at = (way: -1 | 1) => (id: string, i: number) => [id, seatedAt(place, way, i)] as const
+  const all = left.map(at(-1)).concat(right.map(at(1)))
+  const fits = (s: Seat) => Math.abs(s.x - width / 2) + s.size * 0.3 <= width / 2 && s.foot - NAME <= to + s.size * 0.2
+  const seats = all.flatMap(([id, seat]) => (seat && fits(seat) ? [[id, seat] as const] : []))
+  return seats.length === all.length && all.length > 0 ? new Map(seats) : null
 }

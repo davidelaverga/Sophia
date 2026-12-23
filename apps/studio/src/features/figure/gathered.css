@@ -37,6 +37,33 @@
     transform: translateY(18px) scale(0.9);
   }
 }
+.gathered-behind {
+  display: grid;
+}
+/* At the table of the Studio's set (map/set/): the table and the chair are before them, and their name lies on it. */
+.gathered-seat[data-table] .gathered-behind {
+  -webkit-mask: var(--behind) var(--behind-at) / var(--behind-size) no-repeat;
+  mask: var(--behind) var(--behind-at) / var(--behind-size) no-repeat;
+}
+.gathered-seat[data-table] .who {
+  translate: var(--in) calc(6px - var(--hides));
+}
+/* From higher there is no room for more than a name; the table's light, and her line, say who is heard. */
+.gathered-seat[data-table='tall'] .role {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.gathered-seat[data-table='tall'] .who {
+  height: 20px;
+  font-size: 11.5px;
+}
+/* The light on the table says who has the floor: the words there are ink, to be read on wood. */
+.gathered-seat[data-table]:is(*, [data-floor], [data-hand]) .role {
+  color: var(--text-2);
+}
+.gathered-seat[data-table] .gathered-floor {
+  display: none;
+}
 .gathered .face {
   position: relative;
   width: 100%;

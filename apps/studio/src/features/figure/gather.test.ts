@@ -2,7 +2,8 @@
 // or on what is hers, at any size there is.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { gather, sided, WIDE, type Room, type Seat, type Sides } from './gather.ts'
+import { placeIn } from '../map/set/place.ts'
+import { gather, seated as atTable, sided, WIDE, type Room, type Seat, type Sides } from './gather.ts'
 
 const WIDES: readonly Room[] = [
   { width: 1024, from: 60, to: 590 },
@@ -92,5 +93,45 @@ describe('at which side of her', () => {
     assert.deepEqual(sided(before, ['you', 'z', 'a', 'b', 'c', 'd']), { left: before.left, right: ['a', 'c', 'z'] })
     assert.deepEqual(sided(before, ['you', 'b', 'c', 'd']), { left: ['you', 'b'], right: ['c', 'd'] })
     assert.deepEqual(sided(before, ['you', 'a', 'c', 'd']), { left: ['you', 'd'], right: ['a', 'c'] })
+  })
+})
+
+describe('at the table of the Studio’s set', () => {
+  const STAGES = [
+    { w: 1440, h: 748 },
+    { w: 1280, h: 640 },
+    { w: 940, h: 748 },
+    { w: 390, h: 690 },
+  ].map(({ w, h }) => ({ place: placeIn({ x: 0, y: 100, w, h }), room: { width: w, from: 60, to: h - 80 } }))
+
+  it('has a seat for eight at every size, one each, and none for a ninth', () => {
+    for (const { place, room } of STAGES) {
+      const eight = atTable(sided(NOBODY, named(8)), place, room)
+      const taken = [...(eight?.values() ?? [])].map(({ table }) => `${String(table?.side)} ${String(table?.seat)}`)
+      assert.equal(new Set(taken).size, 8, String(room.width))
+      assert.equal(atTable(sided(NOBODY, named(9)), place, room), null)
+    }
+  })
+
+  it('moves nobody when someone else sits down', () => {
+    for (const { place, room } of STAGES)
+      for (let n = 1; n < 8; n += 1) {
+        const was = sided(NOBODY, named(n))
+        const [before, after] = [atTable(was, place, room), atTable(sided(was, named(n + 1)), place, room)]
+        for (const [id, seat] of before ?? []) assert.deepEqual(after?.get(id), seat, `${id} of ${String(n)}`)
+      }
+  })
+
+  it('has every face free: nobody nearer is before it', () => {
+    for (const { place, room } of STAGES) {
+      const each = [...(atTable(sided(NOBODY, named(8)), place, room)?.values() ?? [])]
+      for (const far of each)
+        for (const near of each.filter(
+          (s) => s.foot > far.foot && Math.sign(s.x - room.width / 2) === Math.sign(far.x - room.width / 2),
+        ))
+          assert.ok(
+            Math.abs(near.x - far.x) > far.size * 0.36 || near.foot - near.size * 0.9 > far.foot - far.size * 0.45,
+          )
+    }
   })
 })

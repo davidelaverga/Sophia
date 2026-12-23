@@ -102,6 +102,9 @@ export function planeOf({ k, lean = { x: 0, y: 0 } }: Pick<Camera, 'k' | 'lean'>
   }
 }
 
+/** How tall a lens takes the stage to be that is so many pixels long, for a pose that holds. */
+export const focal = (pixels: number) => pixels / LENS.far
+
 const tallOf = (view: View) => view.tall ?? Math.max(view.h, view.w * 0.6)
 
 /** One look on its way to being another: the free part of the window, the lens and the eye go together. */

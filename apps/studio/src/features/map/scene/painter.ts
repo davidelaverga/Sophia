@@ -3,11 +3,16 @@
 import type { Camera, View } from '../camera.ts'
 import { middle, planeOf } from '../camera.ts'
 import { copies, program, type Program } from './gl.ts'
+import { HALL_FRAGMENT } from './hall-shader.ts'
+import { hallPainter } from './hall-painter.ts'
+import type { HallShown } from './hall.ts'
 import { hourNow } from './hour.ts'
 import { lightOn, type Lit } from './light.ts'
 import { block, FINE, SQUARE, strip, THIN } from './mesh.ts'
 import * as shaders from './shaders.ts'
 import type { Colour, Palette } from './solids.ts'
+import type { Which } from '../set/place.ts'
+import type { Plates } from '../set/plates.ts'
 import { targetOn } from './target.ts'
 
 export interface Frame {
@@ -37,6 +42,8 @@ export interface Frame {
   her: Place3 & { gives: number; reach: number }
   /** How clearly the window falls on what is in the room, 0…1. */
   panes: number
+  /** The Studio's set, over the room (hall.ts); null everywhere else. */
+  hall: HallShown | null
 }
 
 interface Place3 {
@@ -80,7 +87,11 @@ function shared({ gl, f, px, on }: Drawing, p: Program) {
 function parts(gl: Gl) {
   // The hour the map was opened at: the light doesn't move while it is looked at.
   const hour = hourNow()
+  const square = copies(gl, { points: SQUARE, sizes: [2] }, 1)
+  const hall = program(gl, shaders.ROOM_VERTEX, HALL_FRAGMENT)
   return {
+    hall,
+    set: hallPainter(gl, hall, square),
     hour,
     light: lightOn(gl, hour),
     room: program(gl, shaders.ROOM_VERTEX, shaders.ROOM_FRAGMENT),
@@ -89,7 +100,7 @@ function parts(gl: Gl) {
     arc: program(gl, shaders.ARC_VERTEX, shaders.ARC_FRAGMENT),
     orb: program(gl, shaders.ORB_VERTEX, shaders.ORB_FRAGMENT),
     person: program(gl, shaders.ORB_VERTEX, shaders.PERSON_FRAGMENT),
-    square: copies(gl, { points: SQUARE, sizes: [2] }, 1),
+    square,
     solids: copies(gl, { ...block(FINE), sizes: [4, 4] }, SOLID_FOURS),
     sheets: copies(gl, { ...block(THIN), sizes: [4, 4] }, SOLID_FOURS),
     floors: copies(gl, { points: SQUARE, sizes: [2] }, FLOOR_FOURS),
@@ -138,6 +149,15 @@ function drawRoom(d: Drawing) {
   colour(gl, on.room, 'u_shade', palette.shade)
   colour(gl, on.room, 'u_sophia', palette.sophia)
   on.square([0, 0, 0, 0])
+}
+
+/** The Studio's set over it: once it is there, all that is seen of the room. */
+function drawHall(d: Drawing, shown: HallShown) {
+  const { gl, on, f, palette } = d
+  shared(d, on.hall)
+  colour(gl, on.hall, 'u_sophia', palette.sophia)
+  colour(gl, on.hall, 'u_you', palette.you)
+  on.set.draw({ shown, evening: on.hour.evening, lean: f.look.lean ?? { x: 0, y: 0 } })
 }
 
 function drawSolids({ on, f }: Drawing) {
@@ -212,6 +232,8 @@ export interface Painter {
   size: (view: View, px: number, fine: boolean) => void
   /** Draws it, and says whether the light on it is still being worked out. */
   draw: (f: Frame) => boolean
+  /** The set's pictures, once they are read. */
+  furnish: (which: Which, plates: Plates) => void
   /** Gives the context back: the model is never drawn again. */
   release: () => void
 }
@@ -254,6 +276,7 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
       const d: Drawing = { gl, on, f, px, palette }
       gl.disable(gl.DEPTH_TEST)
       drawRoom(d)
+      if (f.hall) drawHall(d, f.hall)
       drawBack(d)
       drawPieces(d)
       drawPeople(d)
@@ -265,6 +288,7 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
       }
       return more
     },
+    furnish: (which, plates) => on.set.furnish(which, plates),
     release,
   }
 }

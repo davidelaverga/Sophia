@@ -14,11 +14,16 @@ let out: ReturnType<typeof setTimeout> | undefined
  * orb there is 0.6 of that across (app/theme.css), and the room's stands just inside it. */
 const OF_STAGE = 0.29
 
+/** Her orb swells by this much at her loudest (light/shape.ts): so much of it is so loud. */
+const SWELLS = 0.24
+const loudOf = (by: number) => Math.min(1, Math.max(0, (by - 1) / SWELLS))
+
 function lampAt(el: HTMLElement): Lamp | null {
   const { left, top, width, height } = el.getBoundingClientRect()
-  if (width === 0) return null
+  // Stood back for something else on its stage, it isn't there (next/studio/studio-room.css).
+  if (width === 0 || getComputedStyle(el).visibility === 'hidden') return null
   const [x, y, r, by] = ['--lx', '--ly', '--lr', '--ls'].map((name) => parseFloat(el.style.getPropertyValue(name)))
-  if (x && y && r) return { x: left + x, y: top + y, r: r * OF_STAGE * Math.min(1.2, by || 1) }
+  if (x && y && r) return { x: left + x, y: top + y, r: r * OF_STAGE * Math.min(1.2, by || 1), loud: loudOf(by || 1) }
   return { x: left + width / 2, y: top + height / 2, r: Math.min(width, height) / 2 }
 }
 
@@ -31,6 +36,7 @@ function hold(el: HTMLElement): () => void {
   }
   const says = new MutationObserver(again)
   says.observe(el, { attributes: true, attributeFilter: ['style'] })
+  if (el.parentElement) says.observe(el.parentElement, { childList: true })
   const sizes = new ResizeObserver(again)
   sizes.observe(el)
   sizes.observe(document.body)

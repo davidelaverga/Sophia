@@ -10,10 +10,12 @@ import { Goals, Name, useHover, type Over } from './table-name.tsx'
 import { stemOf, underPoint, type Under } from './table.ts'
 import { lookBefore, ModelView, type Sight } from './scene/ModelView.tsx'
 import { wholeOf, type Now } from './scene/solids.ts'
-import { useGaze } from './use-camera.ts'
+import { useGaze, type Look } from './use-camera.ts'
 import { useTurns, type Ways } from './use-turns.ts'
 import { hashOf } from './use-where.ts'
 import { pointedBy, standsIn, type Section } from './world/sections.ts'
+import { onTable } from './set/place.ts'
+import { useSet } from './set/use-set.ts'
 import { useLampOf } from './world/lamp.ts'
 import { POSES, TALL } from './world/poses.ts'
 import './map-tokens.css'
@@ -99,7 +101,13 @@ function useStageLook(
   stage: RefObject<HTMLElement | null>,
   chart: Chart,
   view: View | null,
-  { section, told, around, over }: Pick<RoomStageProps, 'section' | 'told' | 'around' | 'over'>,
+  {
+    section,
+    told,
+    around,
+    over,
+    on,
+  }: Pick<RoomStageProps, 'section' | 'told' | 'around' | 'over'> & { on: Look | null },
 ) {
   const page = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
@@ -119,11 +127,12 @@ function useStageLook(
   const gaze = useGaze(stage, page, { view: view ?? NO_VIEW, seen, before })
   const aim = useMemo(
     () =>
-      view &&
-      fit(chart.lands.length > 0 ? chart.lands.map((l) => l.box) : [chart.box], view, {
-        most: chart.look?.most ?? (section === 'studio' ? 0.34 : 0.46),
-      }),
-    [chart, view, section],
+      on?.c ??
+      (view &&
+        fit(chart.lands.length > 0 ? chart.lands.map((l) => l.box) : [chart.box], view, {
+          most: chart.look?.most ?? (section === 'studio' ? 0.34 : 0.46),
+        })),
+    [chart, view, section, on],
   )
   useTurns(useWays(stage, chart, view, { sight, around, over }), gaze, aim)
   const last = useRef<{ section: Section; since: number } | null>(null)
@@ -235,10 +244,19 @@ export interface RoomStageProps {
   over?: ((land: Land | null) => void) | undefined
 }
 
+/** In its set the Studio has the model on the table, seen by the set's own eye. */
+function useTable(section: Section, { box }: Chart, size: View | null): Look | null {
+  const place = useSet(section === 'studio')
+  const [w, h] = [size?.w ?? 0, size?.h ?? 0]
+  return useMemo(() => (place && w > 0 ? onTable(place, { w, h }, box) : null), [place, w, h, box])
+}
+
 export function RoomStage({ section, chart, open, told, over, around }: RoomStageProps) {
   const stage = useRef<HTMLDivElement>(null)
-  const view = useStageView(stage, section, chart.look?.pose)
-  const sight = useStageLook(stage, chart, view, { section, told, around, over })
+  const own = useStageView(stage, section, chart.look?.pose)
+  const table = useTable(section, chart, own)
+  const view = table?.view ?? own
+  const sight = useStageLook(stage, chart, view, { section, told, around, over, on: table })
   const drawn = useRef<Now | null>(null)
   const find = (px: { x: number; y: number }): Over | null => {
     const [look, box] = [sight.current.last, stage.current?.getBoundingClientRect()]

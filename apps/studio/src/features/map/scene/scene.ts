@@ -4,11 +4,14 @@
 import type { Camera, View } from '../camera.ts'
 import { crowdOn, type Crowd, type Person, type Shining } from './crowd.ts'
 import { middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
+import { hallOn, type Hall, type HallOn, type HallShown, type Voice } from './hall.ts'
 import type { Lit } from './light.ts'
 import { painter, type Frame, type Painter } from './painter.ts'
 import { LEVELS, paced, partOf, SHARP, type Sharp } from './sharp.ts'
 import { AT, KINDS, type Palette, type Solid } from './solids.ts'
 import { onStrike, stirred, strike, swellAt } from '../touch.ts'
+import type { Which } from '../set/place.ts'
+import type { Plates } from '../set/plates.ts'
 import { bentAt, wayFrom, type Way, type Words } from './way.ts'
 import { leanOf, headFor, moving, sendTo, settle, still, valueAt, type Going } from './tween.ts'
 
@@ -35,6 +38,8 @@ export interface Lamp {
   x: number
   y: number
   r: number
+  /** In the Studio: how loud she is, 0…1. */
+  loud?: number
 }
 
 export interface Shown {
@@ -242,6 +247,10 @@ export interface Scene {
   show: (shown: Shown) => void
   /** Where her light is on the page: it goes there from wherever it was, or, the page having moved, is there. */
   lamp: (to: Lamp | null, how: 'goes' | 'is') => void
+  /** The Studio's set: its pictures once they are read, where it is, or nowhere, and who at its table is heard. */
+  furnish: (which: Which, plates: Plates) => void
+  hall: (to: Hall | null) => void
+  voices: (all: readonly Voice[]) => void
   stop: () => void
 }
 
@@ -338,10 +347,11 @@ interface Moment {
   time: number
   /** Who is in the room, as they are now. */
   people: readonly Shining[]
+  hall: HallShown | null
 }
 
 /** All of it but the people, whose voices are heard only as it is drawn. */
-type Standing = Omit<Moment, 'people'>
+type Standing = Omit<Moment, 'people' | 'hall'>
 
 /** Where on the page her light is, or is heading for: over the model while she is at work, else at its own place. */
 function aimOf({ look, view, shown, lamp, lights, now }: Standing): Lamp | null {
@@ -448,6 +458,7 @@ function frameAt(m: Moment): Frame {
     people: m.people.map((p) => ({ ...inRoom(look, view, p), round: p.r, there: p.there, voice: p.voice })),
     her,
     panes: panesOf(look, view),
+    hall: m.hall,
   }
 }
 
@@ -458,6 +469,7 @@ interface Run {
   lights: Goings
   shown: Shown
   crowd: Crowd
+  hall: HallOn
   /** What is going under the floor. */
   leaves: Solid[]
   lamp: Lamp | null
@@ -509,8 +521,8 @@ const lives = ({ met, sharp, crowd }: Run, now: number) =>
   !calm() && sharp.level < LEVELS.length - 1 && (now - met < LIVES.until || crowd.speaks())
 
 /** Whether anything goes from one place to another; light that is still being worked out, or flows, stands. */
-const goes = ({ looked, solids, lights }: Run, now: number) =>
-  now - looked < STANDS || solids.any(now) || lights.any(now) || stirred(now)
+const goes = ({ looked, solids, lights, hall }: Run, now: number) =>
+  now - looked < STANDS || hall.goes(now) || solids.any(now) || lights.any(now) || stirred(now)
 
 function drawIt(run: Run) {
   const now = performance.now()
@@ -524,15 +536,17 @@ function drawIt(run: Run) {
   const m = momentOf(run, now)
   if (!m) return
   const people = run.crowd.shine(now, Math.min(MOST_LATE, now - run.drawn) / 1000)
-  run.more = run.paint.draw(frameAt({ ...m, people, moved: run.moved || going }))
+  const hall = run.hall.shows(now, run.lamp?.loud ?? 0)
+  run.more = run.paint.draw(frameAt({ ...m, people, hall, moved: run.moved || going }))
   // One more after the last step: where it came to rest.
   run.moved = going
   run.drawn = now
 }
 
 /** Whether the next frame is one of a move, or of light that is still being worked out. */
-const goesOn = ({ more, moved, part, shown, solids, lights, crowd }: Run, now: number) =>
+const goesOn = ({ more, moved, part, shown, solids, lights, crowd, hall }: Run, now: number) =>
   more ||
+  hall.goes(now) ||
   crowd.goes(now) ||
   moved ||
   part < 1 ||
@@ -669,6 +683,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     lights: goings(),
     shown: { solids: [], arcs: [], light: null, busy: false, named: false },
     crowd: crowdOn(),
+    hall: hallOn(),
     leaves: [],
     lamp: null,
     look: null,
@@ -698,6 +713,15 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
       wake(run)
     },
     heard: () => wake(run),
+    furnish: (which, plates) => paint.furnish(which, plates),
+    hall: (to) => {
+      run.hall.be(to, performance.now(), calm())
+      wake(run)
+    },
+    voices: (all) => {
+      run.hall.hear(all, performance.now(), calm())
+      wake(run)
+    },
     stop: () => {
       quiet()
       alone()

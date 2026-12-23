@@ -1,0 +1,26 @@
+/* The Studio in its set, seen from higher (use-set.ts): the table is what is in the middle of a phone, with its people and
+   the project on it, so what is said lies on the floor before it. */
+.room-stage[data-set='tall'] > .sophia-line {
+  top: var(--set-under);
+}
+.room-stage[data-set='tall'] > .stage-body {
+  top: calc(var(--set-under) + 56px);
+}
+.room-stage[data-set='tall'] > .stage-body:has(.stage-made) {
+  top: calc(var(--set-under) + max(56px, var(--line-h, 0px) + 12px));
+}
+/* What is said comes once the room is there, not over what is still on its way to the table. */
+.room-stage[data-set]:not([data-live]) > .sophia-line {
+  animation: set-says var(--vn-motion-duration-enter) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-map-settle) backwards;
+}
+@keyframes set-says {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-stage[data-set] > .sophia-line {
+    animation: none;
+  }
+}
