@@ -469,6 +469,24 @@ export interface ReadBackState {
   more: boolean
 }
 
+/** What the space listed: its newest turns, and every note. */
+export interface Listed {
+  turns: readonly ShownTurn[]
+  notes: readonly { id: string }[]
+}
+
+/**
+ * Whether something listed before is no longer kept: a note, or a turn as recent as those listed now. It was forgotten,
+ * here or on another device, and turns it took with it may be among those read back, which no read of the space lists.
+ */
+export function wentSince(before: Listed, now: Listed): boolean {
+  const notes = new Set(now.notes.map((n) => n.id))
+  if (before.notes.some((n) => !notes.has(n.id))) return true
+  const first = now.turns[0]?.seq ?? 0
+  const turns = new Set(now.turns.map((t) => t.id))
+  return before.turns.some((t) => t.seq >= first && !turns.has(t.id))
+}
+
 /**
  * What was read back, as the space is read again: in the same epoch, kept, with the turns that left the window
  * (keptOnReadBack); in another (an erasure), let go.

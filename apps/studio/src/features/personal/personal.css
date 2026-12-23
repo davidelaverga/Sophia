@@ -1581,10 +1581,17 @@
 .places .c2-t .forget-reach {
   gap: 8px;
 }
+/* However many go, the answer stays in reach: the list scrolls in itself. */
+.places .c2-t .forget-list {
+  max-height: min(34vh, 320px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .places .c2-t .c3-forget-message {
   padding-left: 10px;
   border-left: 2px solid var(--line);
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 .places .c2-t .c3-forget-message b {
   display: block;

@@ -17,21 +17,36 @@ Existing authority: Davide's choice to open a pull request that Davide reviews b
 - A115: `GET` and `POST /api/v1/personal/notes/{noteId}/forget-words`.
 - `NotesPanel.tsx`: Forget lists every message that goes, then «Keep it» or «Forget it». It can't be pressed while
   Sophia is writing or while the list couldn't be read.
-- `usePersonal.ts`: after it, the page drops what it had read of the space and reads it again.
+- `forget-write.ts`: with no clear answer the page reads the space and says what is true; what went leaves it at once.
 - Plan, choices and what is left: `docs/plans/personal-forget-words.md`.
 
 ## Evidence
 
-- `personal-forget-words.db.test.ts` 9/9. One of its cases scans every row of every table for the words after a forget.
+- `personal-forget-words.db.test.ts` 14/14. One of its cases scans every row of every table for the words after a forget.
 - Every `personal*.db.test.ts` of persistence (9 files) and of the API (6 files), run one at a time per cluster, and
   `readiness`: all pass.
 - `pnpm test:sql`, `format:check`, `lint`, `build`, `typecheck`, `contracts:check`, `artifacts`: clean.
-- Studio in Chromium: `personal-forget-note` 6/6, with `personal-notes-order`, `personal-notes-write` and
-  `personal-carry`.
+- Studio in Chromium: `personal-forget-note` 7/7 and `app-personal-forget` 7/7, with `personal-notes-order`,
+  `personal-notes-write` and `personal-carry`.
 - `pnpm test`: one failure, `local Finch supervisor rejects unqualified boot before serving`. That code refuses to
   start where a proxy variable is set, and this container sets one. This change does not touch it.
-- `0209`'s catalogue test compares the whole list of functions, so its fixture now sets 0210's six aside, after checking
+- `0209`'s catalogue test compares the whole list of functions, so its fixture now sets 0210's own aside, after checking
   their owner, their search path and who may run them.
+
+## Independent review (2026-12-23)
+
+Davide asked for one. Two reviewers who had not written the change read it and tried to break it, one on the database and
+one on the app. Each finding was checked again before it was fixed.
+
+- Fixed in 0210 (not merged, so rewritten): messages past the hundredth were deleted without being shown; short notes,
+  accents and scripts without spaces were never looked for, while the page said nothing repeated the note; an answer or a
+  greeting that had stalled could land after the Forget; answers kept but never published stayed; suggestions and answers
+  kept aside went without being listed; 4,000 of 20,000 messages took 31 s, now about 3 s.
+- Fixed in Studio: a second tab kept earlier days it had read back; a 502 said the note wasn't forgotten when it was; with
+  no connection the page went blank; typing was cut off; Home still showed the forgotten reply; Check again dropped the
+  focus; nothing said it was under way; an identical second note wasn't mentioned; a long list hid the two buttons.
+- Not changed, on purpose: the space's epoch and `/ready` (the plan says why).
+- Residual: a process stalled for over two minutes whose paid answer is kept in the same instant as the Forget.
 
 ## Not run here
 

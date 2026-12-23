@@ -113,10 +113,14 @@ const addedFunctions = [
 // each is checked it is set aside and everything else is still compared with 0208 and 0209 exactly.
 const addedBy0210 = [
   ['sophia.forget_personal_words(text,uuid,text)', 'v', true],
+  ['sophia.personal_forget_copies(uuid,uuid[])', 's', false],
   ['sophia.personal_forget_reach(uuid)', 's', false],
   ['sophia.personal_forgettable(uuid)', 's', false],
-  ['sophia.personal_reach_digest(uuid,uuid[])', 'i', false],
+  ['sophia.personal_note_phrases(text)', 'i', false],
+  ['sophia.personal_plain(text)', 'i', false],
+  ['sophia.personal_reach_digest(uuid,uuid[])', 's', false],
   ['sophia.personal_sophia_writing()', 's', false],
+  ['sophia.personal_text_says(text[],text)', 'i', false],
   ['sophia.preview_personal_forget(uuid)', 's', true],
 ] as const
 
@@ -176,7 +180,7 @@ export async function assertFinch0209Routines(prior: Awaited<ReturnType<typeof s
       {
         owner,
         volatility,
-        config: ['search_path=pg_catalog, sophia'],
+        config: [signature.includes('personal_plain') ? 'search_path=pg_catalog' : 'search_path=pg_catalog, sophia'],
         acl: [`${owner}=X/${owner}`, ...(api ? [`sophia_api=X/${owner}`] : [])],
       },
       signature,

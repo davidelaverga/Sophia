@@ -554,18 +554,18 @@ function forgetWritesFor(
       if (checks === 1 && query.has('forgetCheckFails')) return Promise.reject(new TypeError('Failed to fetch'))
       const messages = space.turns
         .filter((t) => goes(id, t))
-        .map((t) => ({ turnId: t.id, author: t.author, text: t.text, createdAt: t.createdAt }))
+        .map((t) => ({ id: t.id, kind: 'message' as const, author: t.author, text: t.text, createdAt: t.createdAt }))
       const writing = checks === 1 && query.has('forgetWriting')
-      return Promise.resolve({ noteId: id, reach: 'a'.repeat(64), writing, total: messages.length, messages })
+      return Promise.resolve({ noteId: id, reach: 'a'.repeat(64), writing, unseen: 0, messages })
     },
-    forgetWords: (id) => {
+    forgetWords: ({ noteId: id }) => {
       forgotten.push(id)
       setSpace((s) => ({
         ...s,
         notes: s.notes.filter((n) => n.id !== id),
         turns: s.turns.filter((t) => !goes(id, t)),
       }))
-      return Promise.resolve(receipt('forget_words'))
+      return Promise.resolve()
     },
   }
 }

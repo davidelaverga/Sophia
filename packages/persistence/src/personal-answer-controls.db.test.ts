@@ -345,8 +345,12 @@ describe('forgetting a note kept from a controlled input (0210)', () => {
     const noteId = note.noteId ?? ''
     const shown = await withActor(w.api, p.id, 'read', (c) => previewPersonalForget(c, noteId))
     assert.deepEqual(
-      shown.messages.map((m) => m.text),
-      ['My blood group is AB negative', 'AB, I think'],
+      shown.messages.map((m) => [m.kind, m.text]),
+      [
+        ['message', 'My blood group is AB negative'],
+        ['aside', 'AB negative is rare.'],
+        ['message', 'AB, I think'],
+      ],
     )
     await withActor(w.api, p.id, 'write', (c) => forgetPersonalWords(c, randomUUID(), noteId, shown.reach))
     assert.equal(await held('AB'), 0)

@@ -18,6 +18,7 @@ import {
   withReadBack,
   keptOnReadBack,
   backOnSpaceRead,
+  wentSince,
   withEarlierPage,
   controlLine,
   keptOf,
@@ -339,6 +340,18 @@ describe('a long conversation read back', () => {
     assert.equal(backOnSpaceRead(null, [], { epoch: 2, turns: [] }), null)
     const same = backOnSpaceRead(back, run(501, 1000), { epoch: 1, turns: run(511, 1010) })
     assert.deepEqual([same?.turns.length, same?.turns.at(-1)?.seq], [110, 510], 'the same epoch keeps what left')
+  })
+
+  it('knows when something was forgotten since: a note, or a turn as recent as those listed, not one that left', () => {
+    const all = run(501, 513)
+    const before = { turns: all.slice(0, 10), notes: [{ id: 'n1' }, { id: 'n2' }] }
+    const now = (turns: PersonalTurn[], notes = before.notes) => wentSince(before, { turns, notes })
+    assert.equal(now(before.turns), false, 'nothing changed')
+    assert.equal(now(all.slice(3)), false, 'new turns came, the first ones left the window')
+    assert.equal(now(before.turns, [{ id: 'n2' }, { id: 'n3' }]), true, 'a note went, whatever came')
+    assert.equal(now(before.turns.filter((t) => t.seq !== 505)), true, 'a turn went')
+    assert.equal(now([]), true, 'every turn went')
+    assert.equal(wentSince({ turns: [], notes: [] }, before), false, 'the first read')
   })
 
   it('joins a page that arrives to what was read back by then, each turn once', () => {

@@ -22,7 +22,9 @@ import {
   previewPersonalForget,
   readCompanionContext,
   readPersonalSpace,
+  recordPersonalGreeting,
   recordPersonalReply,
+  renewPersonalReply,
   sendPersonalTurn,
   takeBackPersonalRelease,
   withActor,
@@ -140,8 +142,7 @@ describe('forgetting a private note with its words (0210)', () => {
     assert.equal(await digestsOf(SOURCE), 1)
 
     const shown = await preview(ana, noteId)
-    assert.equal(shown.total, 6)
-    assert.equal(shown.writing, false)
+    assert.deepEqual([shown.messages.length, shown.unseen, shown.writing], [6, 0, false])
     assert.deepEqual(
       shown.messages.map((m) => `${m.author}: ${m.text}`),
       (await spaceOf(ana)).turns.slice(0, 6).map((t) => `${t.author}: ${t.text}`),
@@ -222,7 +223,7 @@ describe('forgetting a private note with its words (0210)', () => {
     assert.deepEqual(await said(ana), all)
     assert.equal((await spaceOf(ana)).notes.length, 1)
     const now = await preview(ana, noteId)
-    assert.equal(now.total, 8)
+    assert.equal(now.messages.length, 8)
     await forget(ana, noteId, now.reach)
     assert.equal((await said(ana)).length, 2)
   })
@@ -248,20 +249,60 @@ describe('forgetting a private note with its words (0210)', () => {
     assert.equal((await tablesHolding('brazil nuts')).length, 0)
   })
 
-  it('takes a kept answer that repeats the words, and leaves the message it was for', async () => {
+  it('takes every answer that never reached her, whatever its words, and leaves the messages they were for', async () => {
     const { ana, noteId } = await told()
     const failed = await say(ana, 'Which snack for the train?')
     const claim = await write(ana, (c) => claimPersonalReply(c, failed))
     assert.ok(claim)
     await write(ana, (c) => failPersonalReply(c, failed, claim))
+    const first = await preview(ana, noteId)
     await inspect.query(
       `INSERT INTO sophia.personal_settled_answers(owner_id, turn_id, call_id, epoch, body)
-       VALUES ($1, $2, gen_random_uuid(), 0, 'None: you are allergic to brazil nuts since the hospital in Lisbon.')`,
+       VALUES ($1, $2, gen_random_uuid(), 0, 'Fruit. You can’t eat brazil nuts.')`,
       [ana, failed],
     )
-    await forget(ana, noteId, (await preview(ana, noteId)).reach)
+    const shown = await preview(ana, noteId)
+    assert.deepEqual([first.unseen, shown.unseen], [0, 1])
+    assert.equal(JSON.stringify(shown).includes('Fruit'), false, 'its words stay off the wire')
+    assert.equal(await codeOf(forget(ana, noteId, first.reach)), 'stale_revision', 'not what she was told')
+    await forget(ana, noteId, shown.reach)
     assert.deepEqual(await tablesHolding('brazil nuts'), [])
     assert.equal((await said(ana)).at(-1), 'Which snack for the train?')
+  })
+
+  it('shows a suggestion that goes though the reply above it stays', async () => {
+    const { ana, noteId } = await told()
+    const asked = await say(ana, 'Anything to write down from today?')
+    await answer(ana, asked, 'One thing, if you like.', 'Allergic to brazil nuts since the hospital in Lisbon, 2024')
+    const shown = await preview(ana, noteId)
+    assert.deepEqual(
+      shown.messages.slice(6).map((m) => [m.kind, m.author, m.text]),
+      [['suggestion', 'sophia', 'Allergic to brazil nuts since the hospital in Lisbon, 2024']],
+    )
+    await forget(ana, noteId, shown.reach)
+    assert.deepEqual(await tablesHolding('brazil nuts'), [])
+    assert.deepEqual((await said(ana)).slice(-2), ['Anything to write down from today?', 'One thing, if you like.'])
+  })
+
+  it('shows every message that goes, however many: none is only counted', async () => {
+    const ana = randomUUID()
+    await say(ana, 'First words')
+    await inspect.query(
+      `WITH asked AS (INSERT INTO sophia.personal_turns(owner_id, seq, author, body, reply, asked_at)
+         SELECT $1, 2 * n, 'person', 'I am so tired today, day ' || n, 'answered', now() FROM generate_series(1, 130) n
+         RETURNING id, seq)
+       INSERT INTO sophia.personal_turns(owner_id, seq, author, body, reply_to)
+         SELECT $1, seq + 1, 'sophia', 'Rest, then. Answer ' || seq, id FROM asked`,
+      [ana],
+    )
+    await inspect.query('UPDATE sophia.personal_spaces SET turn_seq = 261 WHERE owner_id = $1', [ana])
+    await inspect.query(`UPDATE sophia.personal_turns SET reply = 'failed' WHERE owner_id = $1 AND seq = 1`, [ana])
+    const noteId = await keep(ana, { text: 'I am so tired today' })
+    const shown = await preview(ana, noteId)
+    assert.equal(shown.messages.length, 260)
+    const { erased } = await forget(ana, noteId, shown.reach)
+    assert.equal(erased?.turns, 260)
+    assert.deepEqual(await said(ana), ['First words'])
   })
 
   it('answers a retry with its receipt, and a late retry of what wrote the words with its refusal', async () => {
@@ -294,21 +335,94 @@ describe('forgetting a private note with its words (0210)', () => {
     assert.deepEqual(await tablesHolding('brazil nuts'), [])
   })
 
-  it('takes only the message a very short note came from, and none for a note no message says', async () => {
+  it('finds a note however short it is, however it is typed, and in scripts written without spaces', async () => {
+    const cases: [note: string, says: string, other: string][] = [
+      ['Pregnant', 'I am pregnant and nobody at work knows.', 'The pregnancy book is on the shelf.'],
+      ['PIN 4417', 'My pin: 4417, the same as the bike lock', 'The room is 44170.'],
+      ['I’m tired', "Honestly? I'm TIRED.", 'I am never tired of this song.'],
+      ['Soy alérgica al marisco', 'Recuerda: soy alergica al marisco', 'El marisco estaba bueno.'],
+      ['ピーナッツアレルギー', '私はピーナッツアレルギーです。', 'ピーナッツを買いました。'],
+      ['我对花生过敏', '医生说我对花生过敏，要小心。', '花生酱在哪里？'],
+      ['🤰', 'So… 🤰!', 'So…'],
+    ]
+    for (const [note, says, other] of cases) {
+      const ana = randomUUID()
+      const holds = await say(ana, says)
+      await answer(ana, holds, 'I understand.')
+      const kept = await say(ana, other)
+      await answer(ana, kept, 'Noted.')
+      const noteId = await keep(ana, { text: note })
+      const shown = await preview(ana, noteId)
+      assert.deepEqual(
+        shown.messages.map((m) => m.text),
+        [says, 'I understand.'],
+        note,
+      )
+      await forget(ana, noteId, shown.reach)
+      assert.deepEqual(await said(ana), [other, 'Noted.'], note)
+    }
+  })
+
+  it('shows nothing for a note no message repeats, and then only the note goes', async () => {
     const ana = randomUUID()
     const source = await say(ana, 'My sister Marta called.')
     await answer(ana, source, 'How is she?')
-    const other = await say(ana, 'Marta wants to visit in May.')
-    await answer(ana, other, 'Shall I note the date?')
-    const short = await keep(ana, { text: 'Sister Marta', fromTurnId: source })
-    assert.deepEqual(
-      (await preview(ana, short)).messages.map((m) => m.text),
-      ['My sister Marta called.', 'How is she?'],
-    )
     const alone = await keep(ana, { text: 'Water the plants every other Sunday' })
     const shown = await preview(ana, alone)
-    assert.deepEqual([shown.total, shown.messages], [0, []])
+    assert.deepEqual([shown.messages, shown.unseen], [[], 0])
     await forget(ana, alone, shown.reach)
-    assert.equal((await said(ana)).length, 4)
+    assert.equal((await said(ana)).length, 2)
+    assert.deepEqual((await spaceOf(ana)).notes, [])
+  })
+
+  it('a process that stalled past its wait writes nothing when it comes back, a reply or a welcome', async () => {
+    const { ana, noteId } = await told()
+    const stalled = await say(ana, 'What can I order here?')
+    const claim = await write(ana, (c) => claimPersonalReply(c, stalled))
+    assert.ok(claim)
+    const lapse = `now() - interval '3 minutes'`
+    await inspect.query(
+      `UPDATE sophia.personal_turns SET asked_at = ${lapse}, answering_since = ${lapse} WHERE id = $1`,
+      [stalled],
+    )
+    const greeting = randomUUID()
+    const greetKey = key()
+    await inspect.query(
+      `INSERT INTO sophia.personal_greeting_claims(owner_id, request_key, semantic, claim, claimed_at)
+       VALUES ($1, $2, sophia.personal_greeting_request(NULL), $3, ${lapse})`,
+      [ana, greetKey, greeting],
+    )
+    await forget(ana, noteId, (await preview(ana, noteId)).reach)
+    const words = 'No pesto: you are allergic to brazil nuts since the hospital in Lisbon.'
+    assert.equal(await write(ana, (c) => renewPersonalReply(c, stalled, claim)), false)
+    await write(ana, (c) => recordPersonalReply(c, stalled, claim, words, NOTE))
+    // Her last message is hours old, so a welcome is due: only the claim that went stops this one.
+    await inspect.query(
+      `UPDATE sophia.personal_turns SET created_at = now() - interval '5 hours' WHERE owner_id = $1`,
+      [ana],
+    )
+    await write(ana, (c) => recordPersonalGreeting(c, greetKey, greeting, null, words))
+    assert.deepEqual(await tablesHolding('brazil nuts'), [])
+    // She can ask again: her message stands as one that got no answer.
+    assert.equal((await spaceOf(ana)).turns.find((t) => t.id === stalled)?.reply, 'failed')
+  })
+
+  it('at once with another forget and a message: each goes whole or is refused, and nothing hangs', async () => {
+    const { ana, noteId } = await told()
+    const { reach } = await preview(ana, noteId)
+    const under = key()
+    const [one, two, sent] = await Promise.all([
+      codeOf(forget(ana, noteId, reach, under)),
+      codeOf(forget(ana, noteId, reach, under)),
+      codeOf(say(ana, 'Are you there?')),
+    ])
+    assert.equal(sent, 'resolved')
+    assert.equal(one, two, 'one key, one outcome, unless the message came between')
+    const left = await said(ana)
+    assert.equal(left.at(-1), 'Are you there?')
+    if (one === 'resolved') assert.equal(left.length, 3)
+    else assert.deepEqual([one, left.length], ['stale_revision', 9])
+    // The other tests read every row of the database for these words.
+    await write(ana, (c) => erasePersonalSpace(c, key(), 'delete'))
   })
 })

@@ -262,6 +262,8 @@ const columnExists = (table: string, column: string) =>
  * contract has none) and stays ready on either database; the bridge that sends reportSeq is deployed after this API.
  * The columns above are required too. A report's Sources open a cited project text (amendment A11's
  * getCitedReportText), which only 0090's contextual guard answers: this API requires it and this login's EXECUTE on it.
+ * Forgetting a note with its messages (A115) calls two functions of 0210, not required here on purpose: on a database
+ * without them that one act answers 503 and deletes nothing, and everything else, a kept note's Undo included, works.
  */
 const REQUIRED_SCHEMA = `SELECT to_regproc('sophia.admit_goal_command') IS NOT NULL
   AND EXISTS(SELECT 1 FROM pg_catalog.pg_attribute WHERE attrelid=to_regclass('sophia.room_bridge_reports')

@@ -21,7 +21,8 @@ test('notes · Forget shows the messages that go; confirmed, they go with the no
   await expect(talk(page)).toContainText(SAID)
   await first.getByRole('button', { name: 'Forget' }).click()
   // It asks, the focus on the safe answer, with each message that goes.
-  await expect(first).toContainText('Her copy of this note is erased, and these messages go with it, for good:')
+  await expect(first).toContainText('This note is erased for good, and so are these 2 messages:')
+  await expect(first).toContainText('Other messages that mention it may stay.')
   await expect(first.getByRole('listitem')).toHaveCount(2)
   await expect(first.getByRole('listitem').first()).toContainText(SAID)
   await expect(first.getByRole('listitem').last()).toContainText(ANSWERED)
@@ -44,7 +45,7 @@ test('notes · a note no message repeats says so', async ({ page }) => {
   await page.goto(PAGE)
   const second = note(page, 'Ask finance for the March close')
   await second.getByRole('button', { name: 'Forget' }).click()
-  await expect(second).toContainText('No message of yours or hers repeats it.')
+  await expect(second).toContainText('This note is erased for good. No message repeats it.')
   await expect(second.getByRole('listitem')).toHaveCount(0)
   await second.getByRole('button', { name: 'Forget it' }).click()
   await expect(second).toHaveCount(0)
@@ -62,10 +63,27 @@ for (const [when, param, says] of [
     await expect(first).toContainText(says)
     await expect(first.getByRole('button', { name: 'Forget it' })).toBeDisabled()
     await first.getByRole('button', { name: 'Check again' }).click()
+    // It goes as it checks: the focus is on the safe answer, never on the page.
+    await expect(first.getByRole('button', { name: 'Keep it' })).toBeFocused()
     await expect(first.getByRole('listitem')).toHaveCount(2)
     await expect(first.getByRole('button', { name: 'Forget it' })).toBeEnabled()
   })
 }
+
+test('notes · Forget takes the place of an open Carry, and another note that says the same is named', async ({
+  page,
+}) => {
+  await page.goto(PAGE)
+  const first = note(page, FIRST)
+  await panel(page).getByRole('textbox', { name: 'Write a note' }).fill(FIRST.toUpperCase())
+  await panel(page).getByRole('textbox', { name: 'Write a note' }).press('Enter')
+  await first.last().getByRole('button', { name: 'Carry' }).click()
+  await expect(page.getByRole('button', { name: 'Keep here' })).toBeVisible()
+  await first.last().getByRole('button', { name: 'Forget' }).click()
+  await expect(page.getByRole('button', { name: 'Keep here' })).toHaveCount(0)
+  await expect(first.last().getByRole('button', { name: 'Keep it' })).toBeFocused()
+  await expect(first.last()).toContainText('Your other note that says the same stays.')
+})
 
 test('notes · Undo on a note just kept takes the note back and forgets no message', async ({ page }) => {
   await page.goto(PAGE)

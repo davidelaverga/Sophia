@@ -240,7 +240,7 @@ describe('personal routes', () => {
     const shown = parsePersonalForgetPreview((await call(path, { as: FAY })).json)
     const { turns, epoch } = await space(FAY)
     assert.deepEqual(
-      shown.messages.map((m) => m.turnId),
+      shown.messages.map((m) => m.id),
       turns.map((t) => t.id),
       'her message and the answer to it',
     )
@@ -266,6 +266,11 @@ describe('personal routes', () => {
     await owner('ALTER FUNCTION sophia.preview_personal_forget(uuid) RENAME TO preview_personal_forget_absent')
     try {
       assert.equal((await call(`${path}/forget-words`, { as: GIL })).status, 503)
+      assert.equal(
+        (await call('/ready', { as: GIL })).status,
+        200,
+        'the rest of the API takes traffic: only Forget waits for the migration',
+      )
       await write(`${path}/forget`, GIL)
     } finally {
       await owner('ALTER FUNCTION sophia.preview_personal_forget_absent(uuid) RENAME TO preview_personal_forget')

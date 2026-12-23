@@ -484,11 +484,15 @@ export const keepPersonalNote = (token: string, key: string, epoch: number, note
 export const forgetPersonalNote = (token: string, key: string, epoch: number, noteId: string) =>
   write(token, `/api/v1/personal/notes/${noteId}/forget`, key, epoch)
 
-/** The messages that go with a note when it is forgotten, to be shown before it is (A115). */
-export const previewPersonalForget = (token: string, noteId: string): Promise<PersonalForgetPreview> =>
-  read(token, `/api/v1/personal/notes/${noteId}/forget-words`, parsePersonalForgetPreview)
+/** Everything that goes with a note when it is forgotten, to be shown before it is (A115). */
+export const previewPersonalForget = (
+  token: string,
+  noteId: string,
+  signal?: AbortSignal,
+): Promise<PersonalForgetPreview> =>
+  read(token, `/api/v1/personal/notes/${noteId}/forget-words`, parsePersonalForgetPreview, signal)
 
-/** Forget a note and exactly the messages its preview listed (`reach`): refused (409) if anything else would go. */
+/** Forget a note and exactly what its preview listed (`reach`): refused (409) if anything else would go. */
 export const forgetPersonalWords = (token: string, key: string, epoch: number, noteId: string, reach: string) =>
   write(token, `/api/v1/personal/notes/${noteId}/forget-words`, key, epoch, { reach })
 

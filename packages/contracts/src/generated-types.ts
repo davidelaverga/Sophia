@@ -567,8 +567,8 @@ export type SourcedExploreEligibility = { "eligible": boolean; };
 export type ManagedExploreFixedPreviewPermit = { "url": string; "expiresAt": string; "versionId": string; "manifestSha256": string; "entrySha256": string; "capability": string; };
 export type ManagedExploreFixedFeedbackPreviewPermit = { "url": string; "expiresAt": string; "versionId": string; "manifestSha256": string; "entrySha256": string; "viewId": string; "capability": string; };
 export type CreativeFlowPilotScope = { "actorId": string; "projectId": string; "conversationId": string; };
-export type PersonalForgetMessage = { "turnId": string; "author": "person" | "sophia"; "text": string; "createdAt": string; };
-export type PersonalForgetPreview = { "noteId": string; "reach": string; "writing": boolean; "total": number; "messages": ReadonlyArray<PersonalForgetMessage>; };
+export type PersonalForgetMessage = { "id": string; "kind": "message" | "suggestion" | "aside"; "author": "person" | "sophia"; "text": string; "createdAt": string; };
+export type PersonalForgetPreview = { "noteId": string; "reach": string; "writing": boolean; "messages": ReadonlyArray<PersonalForgetMessage>; "unseen": number; };
 export type PersonalForgetRequest = { "reach": string; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };

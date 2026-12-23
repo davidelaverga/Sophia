@@ -13,7 +13,7 @@ import {
   useSyncExternalStore,
   type RefObject,
 } from 'react'
-import type { PersonalNote, PersonalSuggestion, ProjectSummary } from '@sophia/contracts'
+import type { PersonalForgetPreview, PersonalNote, PersonalSuggestion, ProjectSummary } from '@sophia/contracts'
 import { isControlled, type ShownTurn, type SpaceRead as Space } from '../../api/personal.ts'
 import { Icon, Tip } from '@sophia/ui'
 import type { ShowToast } from '../../app/Toast.tsx'
@@ -205,7 +205,7 @@ function useActions(
   onFailed: (err: unknown) => void,
 ): ConversationActions & {
   carry: (note: PersonalNote, project: ProjectSummary) => void
-  forget: (noteId: string, reach: string) => Promise<boolean>
+  forget: (shown: PersonalForgetPreview) => Promise<boolean>
   /** A note written straight into the notes; whether it was kept (its words stay in the field when not). */
   write: (text: string) => Promise<boolean>
   /** Where the composer puts its send for a way to start. */
@@ -238,8 +238,8 @@ function useActions(
     write: (text) => kept(writes.keep(text, null, null)),
     // A note forgotten from the notes, with its messages: gone for good, so the toast offers no Undo
     // (personal-forget-words.md).
-    forget: (noteId, reach) =>
-      writes.forgetWords(noteId, reach).then(
+    forget: (shown) =>
+      writes.forgetWords(shown).then(
         () => {
           toast(NOTICE.forgotten)
           return true
