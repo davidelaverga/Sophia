@@ -442,16 +442,16 @@
   animation: vs-fade var(--vn-motion-duration-focus) var(--vn-motion-easing-settle) both;
 }
 [data-next] .vs-card.vs-focus {
+  /* Centred by its margins: the build's minifier drops a `translate` written beside a `transform`. */
   position: fixed;
-  top: 50%;
-  left: 50%;
+  inset: 0;
   z-index: 21;
-  translate: -50% -50%;
   width: min(540px, calc(100vw - 32px));
+  height: fit-content;
   max-height: calc(100vh - 48px);
   overflow-y: auto;
   gap: 16px;
-  margin: 0;
+  margin: auto;
   padding: 28px 28px 24px;
   background: var(--vn-color-card-lead);
   box-shadow: var(--vn-shadow-focus);

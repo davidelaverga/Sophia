@@ -38,6 +38,13 @@ function motionOk(item: string): boolean {
   )
   return times.every(byToken) && !eased
 }
+/** The selectors of the rules that set `transform` and one of the properties a minifier folds into it. */
+const mixed = (css: string) =>
+  [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(
+      (m) => /(?<![\w-])transform\s*:/.test(m[2] ?? '') && /(?<![\w-])(translate|scale|rotate)\s*:/.test(m[2] ?? ''),
+    )
+    .map((m) => (m[1] ?? '').trim())
 const valueOf = (entry: string) => entry.slice(entry.indexOf(': ') + 2)
 
 describe('the pilot’s sheets read the pilot’s tokens', () => {
@@ -70,7 +77,17 @@ describe('the pilot’s sheets read the pilot’s tokens', () => {
     assert.deepEqual(own, [])
   })
 
+  // The build's minifier (Lightning CSS) keeps only the `transform` of such a rule, so a card centred by `translate` is
+  // centred while developing and off centre once built.
+  it('no rule sets a transform beside a translate, a scale or a rotate', () => {
+    assert.deepEqual(
+      sheets().flatMap((s) => mixed(s.css).map((rule) => `${s.name}  ${rule}`)),
+      [],
+    )
+  })
+
   it('each check can fail', () => {
+    assert.deepEqual(mixed('.a { translate: -50% 0; transform: none; } .b { scale: 0.9; }'), ['.a'])
     assert.equal(shadowOk('0 0 28px color-mix(in srgb, var(--vn-color-violet-halo) 40%, transparent)'), false)
     assert.equal(shadowOk('0 12px 36px rgb(0 0 0 / 0.2)'), false)
     assert.equal(shadowOk('var(--elevation-menu)'), false)
