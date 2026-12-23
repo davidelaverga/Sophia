@@ -5,7 +5,8 @@ import type pg from 'pg'
 
 export const FINCH_WORK_REPLY_SCHEMA = `WITH required_functions(signature, result_type, volatility) AS (VALUES
   ('sophia.conversation_finch_reply_capability(uuid,uuid)', 'text'::regtype, 's'::"char"),
-  ('sophia.send_finch_conversation_message(uuid,text,text,text)', 'jsonb'::regtype, 'v'::"char")
+  ('sophia.send_finch_conversation_message(uuid,text,text,text)', 'jsonb'::regtype, 'v'::"char"),
+  ('sophia.recover_finch_conversation_message(uuid,text,text,text)', 'jsonb'::regtype, 'v'::"char")
 ), protected_relations(name) AS (VALUES
   ('sophia.conversation_finch_scope'), ('sophia.conversation_finch_admissions')
 ), required_triggers(relation, name, routine, type) AS (VALUES
@@ -77,7 +78,7 @@ export async function finchReplyList(
   }
 }
 
-export function refuseFinchReply() {
+export function refuseFinchReply(): never {
   throw new DomainError('forbidden', 'Sophia replies aren’t enabled for you here.')
 }
 
@@ -117,5 +118,21 @@ export async function sendFinchWorkReply(
   )
   const receipt = rows[0]?.receipt
   if (!receipt) throw new DomainError('unavailable', 'The Finch Work reply receipt is unavailable')
+  return receipt
+}
+
+/** Keep the original display name and other effects intact during receipt lookup. */
+export async function recoverFinchWorkReply(
+  c: pg.PoolClient,
+  conversationId: string,
+  key: string,
+  text: string,
+): Promise<ConversationReceipt> {
+  const { rows } = await c.query<{ receipt: ConversationReceipt | null }>(
+    'SELECT sophia.recover_finch_conversation_message($1, $2, $3, NULL) AS receipt',
+    [conversationId, key, text],
+  )
+  const receipt = rows[0]?.receipt
+  if (!receipt) throw new DomainError('invalid_state', 'No saved Finch message was found for this request')
   return receipt
 }

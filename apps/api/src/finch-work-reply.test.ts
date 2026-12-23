@@ -37,6 +37,8 @@ function database() {
   let installed = true
   let eligible = true
   const advisoryActors: string[] = []
+  const recoveries: { actor: string; args: unknown[] }[] = []
+  const saved = new Set<unknown>()
   const sends: { actor: string; id: string; ask: boolean; scoped: boolean }[] = []
   const connect = () => {
     let actor = ''
@@ -68,12 +70,20 @@ function database() {
     }
     const writeRows = (sql: string, args: unknown[]) => {
       if (sql.startsWith('SELECT sophia.name_actor')) return { rows: [{ shown: 'Fictional Finch' }] }
+      if (sql.startsWith('SELECT sophia.recover_finch_conversation_message')) {
+        assert.equal(read, false)
+        recoveries.push({ actor, args })
+        const [conversationId, key] = args
+        const receipt = saved.has(key) ? { conversationId, messageId, sophia: 'asked', replyId } : null
+        return { rows: [{ receipt }] }
+      }
       const scoped = sql.startsWith('SELECT sophia.send_finch_conversation_message')
       if (scoped || sql.startsWith('SELECT sophia.send_conversation_message')) {
         assert.equal(read, false)
         const id = String(args[0])
         const ask = scoped || args[3] === true
         sends.push({ actor, id, ask, scoped })
+        if (scoped) saved.add(args[1])
         return {
           rows: [
             {
@@ -139,6 +149,7 @@ function database() {
   return {
     pool: { connect } as unknown as pg.Pool,
     sends,
+    recoveries,
     advisoryActors,
     setInstalled: (value: boolean) => {
       installed = value
@@ -240,4 +251,53 @@ test('the ordinary pilot is off until explicitly selected with a complete signed
   assert.equal(result.statusCode, 200)
   assert.equal(result.json<{ capability: { ask: string } }>().capability.ask, 'available')
   assert.deepEqual(db.advisoryActors, [])
+})
+
+test('signed Finch recovery reads only the original receipt, including after availability ends', async (t) => {
+  const db = database()
+  const app = buildSignedApp({ pool: db.pool, conversations: true, verifyActor }, scope, true)
+  t.after(() => app.close())
+  const authorization = await signed(scope.actorId)
+  const key = randomUUID()
+  const payload = { text: 'Fictional Work text.', askSophia: true }
+  const headers = { authorization, 'idempotency-key': key }
+  const path = messages(scope.conversationId)
+  const sent = await app.inject({ method: 'POST', url: path, headers, payload })
+  assert.equal(sent.statusCode, 202)
+  db.setEligible(false)
+  const recover = (id: string, nextHeaders = headers, askSophia = true) =>
+    app.inject({
+      method: 'POST',
+      url: messages(id) + '/receipt',
+      headers: nextHeaders,
+      payload: { ...payload, askSophia },
+    })
+  const recovered = await recover(scope.conversationId)
+  assert.equal(recovered.statusCode, 200)
+  assert.equal(recovered.headers['cache-control'], 'private, no-store')
+  assert.equal(recovered.json<{ message: { id: string } }>().message.id, messageId)
+  assert.deepEqual(recovered.json<{ reply: { id: string; state: string } }>().reply.state, 'blocked')
+
+  db.setEligible(true)
+  const missKey = randomUUID()
+  const miss = await recover(scope.conversationId, { ...headers, 'idempotency-key': missKey })
+  assert.equal(miss.statusCode, 409)
+  assert.equal(miss.json<{ code: string }>().code, 'invalid_state')
+  assert.equal((await recover(otherWork)).statusCode, 403)
+  assert.equal((await recover(incumbentWork)).statusCode, 403)
+  assert.equal(
+    (await recover(scope.conversationId, { ...headers, authorization: await signed(otherActor) })).statusCode,
+    403,
+  )
+  assert.equal((await recover(scope.conversationId, headers, false)).statusCode, 403)
+  db.setInstalled(false)
+  assert.equal((await recover(scope.conversationId)).statusCode, 403)
+  assert.equal(db.sends.length, 1)
+  assert.deepEqual(
+    db.recoveries,
+    [key, missKey].map((id) => ({
+      actor: scope.actorId,
+      args: [scope.conversationId, id, payload.text],
+    })),
+  )
 })

@@ -34,7 +34,7 @@ import { HeldRetryRefusal } from './HeldConversationRetry.tsx'
 import { HeldStartRetry, NewConversation } from './NewConversation.tsx'
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
 import { pilotConversation, simulatedWork, useCreativeFlowPilot } from '../../app/creative-flow-pilot.ts'
-import { FINCH_WORK_REPLY_READY, isFinchReplyScope, workReplyReadiness } from './finch-work-reply.ts'
+import { FINCH_WORK_REPLY_READY, isFinchReplyScope, sameFinchWork, workReplyReadiness } from './finch-work-reply.ts'
 import { ADDRESSED_CONVERSATION_INPUTS } from '../../app/vision.ts'
 import { WorkPassageQuestion } from './WorkPassageQuestion.tsx'
 import { ContextToggle, OpenConversation } from './OpenConversation.tsx'
@@ -394,17 +394,29 @@ interface MiddleProps {
   existing: { all: readonly ConversationSummary[]; open: (id: string) => void }
 }
 
-function useFinchReplyScope({ shown, projectId, identity, reader, fenced }: MiddleProps) {
+function heldFinchWork(
+  talk: MiddleProps['talk'],
+  work: { actorId: string; projectId: string; conversationId: string },
+): boolean {
+  return sameFinchWork(talk.kept.holds[work.conversationId]?.ask.finchReplyScope, work)
+}
+
+function useFinchReplyScope({ shown, projectId, identity, reader, fenced, talk }: MiddleProps) {
   const reason = reader.capability?.askReason
   const finchScope = isFinchReplyScope(reason)
-  const ready = reader.settled && reason === FINCH_WORK_REPLY_READY
-  // Only a scoped ordinary capability read requests discovery here. Private flow flags are independent.
-  const pilot = useCreativeFlowPilot(identity, projectId, ready && !fenced, true)
-  const finchWork = shown && ready && pilotConversation(pilot.grant, projectId, reader.me, shown.id)
+  const ready = reason === FINCH_WORK_REPLY_READY
+  const work = shown?.id ?? ''
+  const recovering = heldFinchWork(talk, { actorId: reader.me, projectId, conversationId: work })
+  // Both actions require signed Work discovery. Only fresh admission requires an available reply.
+  const checking = !fenced && reader.settled && finchScope && (ready || recovering)
+  const pilot = useCreativeFlowPilot(identity, projectId, checking, true)
+  const authorized = pilotConversation(pilot.grant, projectId, reader.me, work)
+  const current = () => pilotConversation(pilot.current(), projectId, reader.me, work)
   return {
     finchScope,
-    readiness: workReplyReadiness(reader.readiness, finchScope, Boolean(finchWork)),
-    mayAskFinch: finchWork ? () => pilotConversation(pilot.current(), projectId, reader.me, shown.id) : undefined,
+    readiness: workReplyReadiness(reader.readiness, finchScope, authorized && ready),
+    mayAskFinch: authorized && ready ? current : undefined,
+    mayRecoverFinch: recovering ? current : undefined,
   }
 }
 
@@ -813,6 +825,7 @@ function Open(props: {
   readiness: WorkspaceActionReadinessV1
   finchScope: boolean
   mayAskFinch: (() => boolean) | undefined
+  mayRecoverFinch: (() => boolean) | undefined
   checking: boolean
   passageAccessVerified: boolean
   onCheck: () => void
@@ -823,18 +836,7 @@ function Open(props: {
   panes: ReturnType<typeof usePanes>
   settle: (id: string) => void
 }) {
-  const {
-    conversation: c,
-    talk,
-    start,
-    panes,
-    settle,
-    readiness,
-    checking,
-    passageAccessVerified,
-    onCheck,
-    mayAskFinch,
-  } = props
+  const { conversation: c, talk, start, panes, settle, readiness, checking, passageAccessVerified, onCheck } = props
   const readback = useThreadReadback(talk, props.projectId, props.identity, c.id, settle)
   return (
     <OpenConversation
@@ -847,7 +849,9 @@ function Open(props: {
       cursor={props.cursor}
       writer={props.writer}
       recoverHeld={props.recoverHeld}
-      {...{ readiness, checking, passageAccessVerified, onCheck, mayAskFinch }}
+      {...{ readiness, checking, passageAccessVerified, onCheck }}
+      mayAskFinch={props.mayAskFinch}
+      mayRecoverFinch={props.mayRecoverFinch}
       moderate={props.moderate}
       notice={props.notice}
       {...talk.of(c.id, props.finchScope)}

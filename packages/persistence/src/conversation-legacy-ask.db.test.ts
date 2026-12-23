@@ -263,7 +263,7 @@ describe('the legacy functions are what they were without 0095', () => {
   })
 })
 
-it('0209 changes only the two Finch-aware definitions among the legacy functions and preserves their grants and settings', async () => {
+it('0209 changes only the Finch-aware definitions among the legacy functions and preserves their grants and settings', async () => {
   const predecessor = await fingerprintsOf(undefined, '0208')
   const scoped = await fingerprintsOf(undefined, '0209')
   assert.equal(Object.keys(predecessor).length, LEGACY_FUNCTIONS.length)
@@ -277,5 +277,6 @@ it('0209 changes only the two Finch-aware definitions among the legacy functions
   assert.deepEqual(changed.toSorted(), [
     'sophia.conversation_ask(uuid,uuid,sophia.conversation_messages)',
     'sophia.conversation_ask_capability(uuid)',
+    'sophia.send_conversation_message(uuid,text,text,boolean,text)',
   ])
 })

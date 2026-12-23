@@ -261,14 +261,28 @@ test('installed Finch Work advisory, ordinary signed reply, Team and write fence
   const ordinaryList = await stock.inject({ url: listPath, headers: { authorization } })
   assert.equal(ordinaryList.json<{ capability: { ask: string } }>().capability.ask, 'unavailable')
   const considered = admitted.json<{ message: { id: string }; reply: { id: string } }>()
+  const receipt = (key = originalKey, text = 'Fictional reply check.') =>
+    signed.inject({
+      method: 'POST',
+      url: `/api/v1/conversations/${conversationId}/messages/receipt`,
+      headers: key,
+      payload: { text, askSophia: true },
+    })
   const assertOriginal = async () => {
-    const recovered = await send(conversationId, true, originalKey)
-    assert.equal(recovered.statusCode, 202, recovered.body)
+    const recovered = await receipt()
+    assert.equal(recovered.statusCode, 200, recovered.body)
+    assert.equal(recovered.headers['cache-control'], 'private, no-store')
     const result = recovered.json<{ message: { id: string }; reply: { id: string } }>()
     assert.equal(result.message.id, considered.message.id)
     assert.equal(result.reply.id, considered.reply.id)
+    const legacy = await send(conversationId, true, originalKey)
+    assert.equal(legacy.statusCode, 202, legacy.body)
+    assert.deepEqual(legacy.json(), result)
   }
+  const retired = await replyFootprint(owner, projectId)
   await assertOriginal()
+  assert.equal((await receipt(headers())).statusCode, 409)
+  assert.deepEqual(await replyFootprint(owner, projectId), retired)
 
   const replacement = 'fictional-ordinary-replacement'
   await readyReplyRuntime(db.ownerUrl, api, {
@@ -296,8 +310,21 @@ test('installed Finch Work advisory, ordinary signed reply, Team and write fence
   const replacementList = await stock.inject({ url: listPath, headers: { authorization } })
   assert.equal(replacementList.json<{ capability: { ask: string } }>().capability.ask, 'available')
   const before = await replyFootprint(owner, projectId)
+  const disabled = await stock.inject({
+    method: 'POST',
+    url: `/api/v1/conversations/${conversationId}/messages/receipt`,
+    headers: originalKey,
+    payload: { text: 'Fictional reply check.', askSophia: true },
+  })
+  assert.equal(disabled.statusCode, 403, disabled.body)
   assert.equal((await send(conversationId, true)).statusCode, 403)
   await assertOriginal()
+  const missing = await receipt(headers())
+  assert.equal(missing.statusCode, 409, missing.body)
+  assert.equal(missing.json<{ code: string }>().code, 'invalid_state')
+  const changed = await receipt(originalKey, 'Different wording.')
+  assert.equal(changed.statusCode, 409, changed.body)
+  assert.equal(changed.json<{ code: string }>().code, 'idempotency_conflict')
   assert.deepEqual(await replyFootprint(owner, projectId), before)
   const withdrawn = await signed.inject({
     method: 'POST',
@@ -306,4 +333,8 @@ test('installed Finch Work advisory, ordinary signed reply, Team and write fence
   })
   assert.equal(withdrawn.statusCode, 202, withdrawn.body)
   assert.equal(withdrawn.json<{ message: { text: string | null } }>().message.text, null)
+  const erased = await receipt()
+  assert.equal(erased.statusCode, 409, erased.body)
+  assert.equal(erased.json<{ code: string }>().code, 'request_erased')
+  assert.doesNotMatch(erased.body, /Fictional reply check/)
 })

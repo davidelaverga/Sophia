@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { it } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 import pg from 'pg'
 import { createTestDatabase, registerRuntime, seedProject } from '@sophia/test-support'
 import { assembleReply } from './conversation-assembly.ts'
@@ -38,6 +39,46 @@ const limits = {
 const nextExpiry = () => new Date(Date.now() + 300_000)
 const sqlState = (error: unknown) =>
   error instanceof Error && error.cause instanceof pg.DatabaseError ? error.cause.code : undefined
+const receiptRead = 'SELECT sophia.recover_finch_conversation_message($1,$2,$3,$4) AS receipt'
+const question = 'Fictional Work question.'
+
+/** Prove recovery waits for the original transaction before returning a receipt or reporting absence. */
+async function recoverAfterWriter(api: pg.Pool, owner: pg.Pool, work: string, outcome: 'COMMIT' | 'ROLLBACK') {
+  const [writer, reader] = await Promise.all([api.connect(), api.connect()])
+  let reading: Promise<pg.QueryResult<{ receipt: ConversationReceipt | null }>> | undefined
+  try {
+    await Promise.all([writer.query('BEGIN'), reader.query('BEGIN')])
+    for (const c of [writer, reader]) await c.query("SELECT set_config('sophia.actor_id',$1,true)", [admin])
+    const key = randomUUID()
+    const { rows: written } = await writer.query<{ receipt: ConversationReceipt }>(
+      'SELECT sophia.send_finch_conversation_message($1,$2,$3,$4) AS receipt',
+      [work, key, question, null],
+    )
+    const { rows } = await reader.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')
+    reading = reader.query<{ receipt: ConversationReceipt | null }>(receiptRead, [work, key, question, null])
+    const started = Date.now()
+    let blocked = false
+    while (!blocked && Date.now() - started < 2000) {
+      const { rows: observed } = await owner.query<{ blocked: boolean }>(
+        'SELECT cardinality(pg_blocking_pids($1))>0 AS blocked',
+        [rows[0]!.pid],
+      )
+      blocked = observed[0]!.blocked
+      if (!blocked) await delay(10)
+    }
+    assert.equal(blocked, true)
+    await writer.query(outcome)
+    const expected = outcome === 'COMMIT' ? written[0]!.receipt : null
+    assert.deepEqual((await reading).rows, [{ receipt: expected }])
+    return { key, receipt: expected }
+  } finally {
+    await writer.query('ROLLBACK')
+    await reading?.catch(() => undefined)
+    await reader.query('ROLLBACK')
+    writer.release()
+    reader.release()
+  }
+}
 
 it('scopes Finch Work from actor-bound admission through reservation and preserves stock recovery', async (t) => {
   const db = await createTestDatabase(undefined, { assembler: false, throughMigration: '0208' })
@@ -97,6 +138,13 @@ it('scopes Finch Work from actor-bound admission through reservation and preserv
       public_send: false,
     },
   ])
+
+  const recoveryAcl = await owner.query<{ api: boolean; worker: boolean; public_role: boolean }>(`SELECT
+    has_function_privilege('sophia_api',p.oid,'EXECUTE') AS api,
+    has_function_privilege('sophia_worker',p.oid,'EXECUTE') AS worker,
+    EXISTS(SELECT FROM aclexplode(p.proacl) a WHERE a.grantee=0) AS public_role
+    FROM pg_proc p WHERE p.oid='sophia.recover_finch_conversation_message(uuid,text,text,text)'::regprocedure`)
+  assert.deepEqual(recoveryAcl.rows, [{ api: true, worker: false, public_role: false }])
 
   const createProject = async () => {
     const { projectId } = await seedProject(db.ownerUrl, { admin })
@@ -232,16 +280,25 @@ it('scopes Finch Work from actor-bound admission through reservation and preserv
   }
   const send = (work: string, askSophia: boolean, key = randomUUID()) =>
     withActor(api, admin, 'write', (c) =>
-      sendConversationMessage(c, work, key, { text: 'Fictional Work question.', askSophia }, 'Fictional Owner'),
+      sendConversationMessage(c, work, key, { text: question, askSophia }, 'Fictional Owner'),
     )
   const sendFinch = (work: string, key = randomUUID()) =>
     withActor(api, admin, 'write', async (c) => {
       const { rows } = await c.query<{ receipt: ConversationReceipt }>(
         'SELECT sophia.send_finch_conversation_message($1,$2,$3,$4) AS receipt',
-        [work, key, 'Fictional Work question.', 'Fictional Owner'],
+        [work, key, question, 'Fictional Owner'],
       )
       return rows[0]!.receipt
     })
+  const recover = (work: string, key: string, text = question, actor = admin) =>
+    withActor(
+      api,
+      actor,
+      'write',
+      async (c) =>
+        (await c.query<{ receipt: ConversationReceipt | null }>(receiptRead, [work, key, text, 'Changed display name']))
+          .rows[0]!.receipt,
+    )
   const stateOf = async () =>
     (
       await owner.query<Record<string, string>>(
@@ -287,13 +344,22 @@ it('scopes Finch Work from actor-bound admission through reservation and preserv
   await readyRuntime(projectId, route)
   await activate(projectId, workId, route, nextExpiry(), false)
   assert.equal(await signedCapability(workId), 'replies_not_enabled')
-  assert.equal((await finalState((await send(workId, true)).replyId!))?.state, 'blocked')
+  const ordinaryKey = randomUUID()
+  assert.equal((await finalState((await send(workId, true, ordinaryKey)).replyId!))?.state, 'blocked')
 
   const bound = await activate(projectId, workId, route, nextExpiry(), true)
   assert.equal(await signedCapability(workId), null)
   assert.equal(await genericCapability(projectId), 'replies_not_enabled')
   assert.equal(await signedCapability(workId, outsider), 'replies_not_enabled')
   assert.equal(await signedCapability(otherWork.conversationId), 'replies_not_enabled')
+  const missingKey = randomUUID()
+  const beforeRecovery = await stateOf()
+  assert.equal(await recover(workId, missingKey), null)
+  await assert.rejects(recover(workId, ordinaryKey), (error) => sqlState(error) === '23505')
+  await assert.rejects(recover(otherWork.conversationId, missingKey), (error) => sqlState(error) === '42501')
+  await assert.rejects(recover(workId, missingKey, question, outsider), (error) => sqlState(error) === '22023')
+  await recoverAfterWriter(api, owner, workId, 'ROLLBACK')
+  assert.deepEqual(await stateOf(), beforeRecovery)
   const wrong = await send(otherWork.conversationId, true)
   assert.deepEqual(await finalState(wrong.replyId!), { state: 'blocked', reason: 'replies_not_enabled' })
   assert.equal((await send(otherWork.conversationId, false)).replyId, null)
@@ -323,8 +389,20 @@ it('scopes Finch Work from actor-bound admission through reservation and preserv
     { code: '42501' },
   )
 
-  const discardedKey = randomUUID()
-  const discarded = await sendFinch(workId, discardedKey)
+  const { key: discardedKey, receipt: discarded } = await recoverAfterWriter(api, owner, workId, 'COMMIT')
+  assert.ok(discarded)
+  assert.deepEqual(await recover(workId, discardedKey, ` ${question}\n`), discarded)
+  await assert.rejects(recover(workId, discardedKey, 'Changed fictional text.'), (error) => sqlState(error) === '23505')
+  await owner.query("UPDATE sophia.project_members SET role='viewer' WHERE (project_id,actor_id)=($1,$2)", [
+    projectId,
+    admin,
+  ])
+  await assert.rejects(recover(workId, discardedKey), (error) => sqlState(error) === '42501')
+  await owner.query("UPDATE sophia.project_members SET role='admin' WHERE (project_id,actor_id)=($1,$2)", [
+    projectId,
+    admin,
+  ])
+  assert.deepEqual(await recover(workId, discardedKey), discarded)
   await assemble(discarded.replyId!)
   await retire(projectId)
   const replacementRoute = 'ordinary-replacement-fixture'
@@ -344,6 +422,8 @@ it('scopes Finch Work from actor-bound admission through reservation and preserv
   const beforeReplacementSend = await stateOf()
   await assert.rejects(sendFinch(workId), (error) => sqlState(error) === '42501')
   assert.equal((await sendFinch(workId, discardedKey)).replyId, discarded.replyId)
+  assert.deepEqual(await recover(workId, discardedKey), discarded)
+  assert.equal(await recover(workId, missingKey), null)
   assert.deepEqual(await stateOf(), beforeReplacementSend)
   const denied = await dispatch(discarded.replyId!, 'native.create')
   assert.equal(denied.result, 'denied')
@@ -351,6 +431,9 @@ it('scopes Finch Work from actor-bound admission through reservation and preserv
 
   const runtime = await readyRuntime(projectId, route)
   await activate(projectId, workId, route, nextExpiry(), true)
+  const beforeReboundRecovery = await stateOf()
+  assert.equal(await recover(workId, missingKey), null)
+  assert.deepEqual(await stateOf(), beforeReboundRecovery)
   const key = randomUUID()
   const admitted = await sendFinch(workId, key)
   assert.deepEqual(await finalState(admitted.replyId!), { state: 'pending', reason: null })
@@ -378,6 +461,8 @@ it('scopes Finch Work from actor-bound admission through reservation and preserv
   assert.equal(await signedCapability(workId), 'calls_exhausted')
   const afterExhaustion = await stateOf()
   assert.equal((await sendFinch(workId, key)).replyId, admitted.replyId)
+  assert.deepEqual(await recover(workId, key), admitted)
+  assert.equal(await recover(workId, missingKey), null)
   assert.deepEqual(await stateOf(), afterExhaustion)
   assert.equal(
     (
@@ -390,6 +475,8 @@ it('scopes Finch Work from actor-bound admission through reservation and preserv
 
   await retire(projectId)
   assert.equal((await sendFinch(workId, key)).replyId, admitted.replyId)
+  assert.deepEqual(await recover(workId, key), admitted)
+  assert.equal(await recover(workId, missingKey), null)
   assert.deepEqual(await stateOf(), afterExhaustion)
   assert.deepEqual(await finalState((await send(otherWork.conversationId, true)).replyId!), {
     state: 'blocked',
@@ -401,6 +488,8 @@ it('scopes Finch Work from actor-bound admission through reservation and preserv
   assert.equal((await dispatch(admitted.replyId!, 'native.stop')).result, 'dispatched')
   const afterStop = await stateOf()
   await assert.rejects(sendFinch(workId, key), (error) => sqlState(error) === '40001')
+  await assert.rejects(recover(workId, key), (error) => sqlState(error) === '40001')
+  assert.equal(await recover(workId, missingKey), null)
   assert.deepEqual(await stateOf(), afterStop)
   assert.equal(
     (await owner.query('SELECT authority_epoch FROM sophia.work_attempts WHERE id=$1', [command!.attempt_id])).rows[0]

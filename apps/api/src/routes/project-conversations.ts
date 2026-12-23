@@ -32,7 +32,13 @@ import {
   type ConversationReceipt,
 } from '@sophia/persistence'
 import { savedWorkSend } from '../creative-flow-ask.ts'
-import { finchReplyList, refuseFinchReply, requireFinchReplyAddress, sendFinchWorkReply } from '../finch-work-reply.ts'
+import {
+  finchReplyList,
+  recoverFinchWorkReply,
+  refuseFinchReply,
+  requireFinchReplyAddress,
+  sendFinchWorkReply,
+} from '../finch-work-reply.ts'
 import { sourceBoundWorkReadRoute } from '../source-bound-work-reply.ts'
 import type { ProjectGitHubContents } from '../project-github-contents.ts'
 import { namesOf } from './profile.ts'
@@ -109,6 +115,7 @@ export function projectConversationRoutes(app: FastifyInstance, deps: Conversati
   if (deps.sourceBoundWork) sourceBoundWorkReadRoute(app, deps.pool, deps.projectGitHubContents)
   startRoute(app, deps)
   sendRoute(app, deps)
+  finchReceiptRoute(app, deps)
   removalRoutes(app, deps)
 }
 
@@ -235,6 +242,32 @@ function sendRoute(app: FastifyInstance, { pool, simulateAsk = false, finchReply
         return written(c, receipt)
       })
       return reply.status(202).send(sent)
+    },
+  )
+}
+
+/** Check an unanswered scoped Finch send without admitting a message on a receipt miss. */
+function finchReceiptRoute(app: FastifyInstance, { pool, finchReply }: ConversationRouteOptions): void {
+  app.post<{ Params: { conversationId: string }; Headers: { 'idempotency-key': string }; Body: ConversationSend }>(
+    '/api/v1/conversations/:conversationId/messages/receipt',
+    {
+      schema: {
+        params: conversationParams,
+        headers: idempotencyHeader,
+        body: { $ref: 'ConversationSend#' },
+        response: { 200: { $ref: 'ConversationMessageSent#' } },
+      },
+    },
+    async (req, reply) => {
+      void reply.header('cache-control', 'private, no-store')
+      const { conversationId } = req.params
+      if (!finchReply || !req.body.askSophia || req.headers['x-sophia-simulation-selection'] !== undefined)
+        refuseFinchReply()
+      return withActor(pool, req.actorId, 'write', async (c) => {
+        if (!(await requireFinchReplyAddress(c, finchReply, req.actorId, req.actorAnonymous, conversationId)))
+          refuseFinchReply()
+        return written(c, await recoverFinchWorkReply(c, conversationId, req.headers['idempotency-key'], req.body.text))
+      })
     },
   )
 }

@@ -444,6 +444,36 @@ describe('messages held with no reply, kept in the tab (reliability-held-on-relo
     }
   })
 
+  it('restores a held Finch reply with its original body, key and scope only in the same account', () => {
+    const items = inTab()
+    try {
+      forgetKept()
+      const finchReplyScope = {
+        actorId: '00000000-0000-4000-8000-000000006010',
+        projectId: '00000000-0000-4000-8000-000000006011',
+        conversationId: '00000000-0000-4000-8000-000000006012',
+      }
+      const ask = { ...ASK, askSophia: true, finchReplyScope }
+      changeKept(TAB_PLACE, (was) => ({ ...was, holds: { c1: { key: 'k1', ask, sending: true } } }))
+      forgetKept()
+      assert.deepEqual(keptAt(TAB_PLACE)?.holds.c1, { key: 'k1', ask, sending: false })
+      assert.equal(keptAt('project-tab different-account')?.holds.c1, undefined)
+
+      forgetKept()
+      items.set(
+        TAB_KEY,
+        JSON.stringify({
+          c1: { key: 'k1', ask: { ...ask, askSophia: false } },
+          c2: { key: 'k2', ask: { ...ask, finchReplyScope: { ...finchReplyScope, actorId: 'invalid' } } },
+        }),
+      )
+      assert.equal(keptAt(TAB_PLACE)?.holds.c1, undefined)
+      assert.equal(keptAt(TAB_PLACE)?.holds.c2, undefined)
+    } finally {
+      outOfTab()
+    }
+  })
+
   it('reads nothing back from an entry that isn’t a held message', () => {
     const items = inTab()
     try {

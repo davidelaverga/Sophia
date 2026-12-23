@@ -165,17 +165,53 @@ BEGIN
  RETURN answer;
 END $$;
 
+-- Distinguish a Finch send from an ordinary Ask with the same key and text. The display name, as
+-- with stock Send, is saved only for a new message and is never part of request equality.
+CREATE FUNCTION sophia.conversation_finch_send_semantic(p_conversation uuid,p_body text) RETURNS jsonb
+LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,sophia AS $$
+ SELECT jsonb_build_object('operation','send','subject','conversation_finch_work.v1','conversationId',p_conversation,
+   'textSha256',sophia.conversation_digest(p_body),'askSophia',true)
+$$;
+
+CREATE FUNCTION sophia.recover_finch_conversation_message(p_conversation uuid,p_key text,p_text text,p_name text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,sophia AS $$
+DECLARE actor uuid:=sophia.actor_id(); c sophia.conversations; answer jsonb;
+BEGIN
+ IF actor IS NULL THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
+ -- Same project and Work locks as Send. A prior writer must finish before a key can be absent.
+ c:=sophia.conversation_locked(p_conversation);
+ PERFORM sophia.conversation_writer(c.project_id);
+ IF NOT EXISTS(SELECT FROM sophia.conversation_finch_scope b
+   JOIN sophia.projects p ON (p.id,p.created_by)=(b.project_id,b.actor_id)
+   WHERE (b.project_id,b.conversation_id,b.actor_id)=(c.project_id,c.id,actor)
+     AND p.archived_at IS NULL AND c.created_by=actor AND c.policy='conversation-text-v1') THEN
+  RAISE EXCEPTION 'Finch reply authority unavailable' USING ERRCODE='42501'; END IF;
+ -- Use the stock prior lookup for conflict and withdrawal behavior, even after the grant has
+ -- expired, stopped or been replaced. A miss returns NULL and never continues into admission.
+ answer:=sophia.conversation_prior(c.project_id,p_key,'send',
+   sophia.conversation_finch_send_semantic(c.id,sophia.conversation_text(p_text,4000)));
+ IF c.state<>'open' THEN RAISE EXCEPTION 'Conversation not found' USING ERRCODE='22023'; END IF;
+ RETURN answer;
+END $$;
+
 REVOKE ALL ON FUNCTION sophia.conversation_reply_capability_for(uuid,uuid,boolean),
- sophia.conversation_finch_reply_capability(uuid,uuid),sophia.send_finch_conversation_message(uuid,text,text,text)
+ sophia.conversation_finch_reply_capability(uuid,uuid),sophia.send_finch_conversation_message(uuid,text,text,text),
+ sophia.conversation_finch_send_semantic(uuid,text),sophia.recover_finch_conversation_message(uuid,text,text,text)
  FROM PUBLIC,sophia_api,sophia_worker;
 GRANT EXECUTE ON FUNCTION sophia.conversation_finch_reply_capability(uuid,uuid),
- sophia.send_finch_conversation_message(uuid,text,text,text) TO sophia_api;
+ sophia.send_finch_conversation_message(uuid,text,text,text),sophia.recover_finch_conversation_message(uuid,text,text,text)
+ TO sophia_api;
 
 -- Patch reviewed predecessor bodies without altering their ownership, grants or unrelated branches.
 DO $$
 DECLARE v record; d text;
 BEGIN
  FOR v IN SELECT * FROM (VALUES
+  ('sophia.send_conversation_message(uuid,text,text,boolean,text)','c93792c3ae8c6af37228dfb95740a870',
+   ' prior:=sophia.conversation_prior(c.project_id,p_key,''send'',semantic);',$code$ IF p_ask AND
+    current_setting('sophia.finch_reply_work',true)=c.id::text THEN
+  semantic:=sophia.conversation_finch_send_semantic(c.id,body); END IF;
+$code$),
   ('sophia.conversation_ask(uuid,uuid,sophia.conversation_messages)','85a62a417fac2ca7199b4b46a945878e',
    ' why:=CASE WHEN NOT EXISTS(SELECT 1 FROM sophia.conversation_settings',$code$ IF nullif(current_setting('sophia.finch_reply_work',true),'') IS NOT NULL
     OR g.route_id='conversation-service-finch-sol-medium-v1' THEN

@@ -876,4 +876,5 @@ export interface Operations {
   "runtimeNativeSourcedExploreResult": { method: "POST"; path: "/v1/runtime/native-interactive/sourced-result"; request: NativeSourcedExploreResultRequest; response: NativeInteractiveResultReceipt; };
   "readSourcedExploreEligibility": { method: "POST"; path: "/api/v1/projects/{projectId}/native-interactive-runs/sourced-eligibility"; request: SourcedExploreEligibilityRequest; response: SourcedExploreEligibility; };
   "readCreativeFlowPilot": { method: "GET"; path: "/api/v1/projects/{projectId}/creative-flow-pilot"; request: undefined; response: CreativeFlowPilotScope; };
+  "recoverFinchConversationMessage": { method: "POST"; path: "/api/v1/conversations/{conversationId}/messages/receipt"; request: ConversationSend; response: ConversationMessageSent; };
 }
