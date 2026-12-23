@@ -205,6 +205,9 @@ function parseRoleRoutes(value: unknown, routes: Readonly<Record<string, RouteCo
     if (typeof route !== 'string' || (route !== 'default' && !Object.hasOwn(routes, route))) {
       throw new TypeError(`${name}: roleRoutes maps ${role} to ${JSON.stringify(route)}, which is neither default nor an allowed route`)
     }
+    if (route !== 'default' && routes[route]?.provider === 'openai-finch-reply') {
+      throw new TypeError(`${name}: the Finch conversation route is for service replies only`)
+    }
     roleRoutes[role] = route
   }
   return roleRoutes

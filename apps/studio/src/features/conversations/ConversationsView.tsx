@@ -33,7 +33,8 @@ import { isAddressedWrite, type Held } from './held-write.ts'
 import { HeldRetryRefusal } from './HeldConversationRetry.tsx'
 import { HeldStartRetry, NewConversation } from './NewConversation.tsx'
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
-import { simulatedWork } from '../../app/creative-flow-pilot.ts'
+import { pilotConversation, simulatedWork, useCreativeFlowPilot } from '../../app/creative-flow-pilot.ts'
+import { FINCH_WORK_REPLY_READY, isFinchReplyScope, sameFinchWork, workReplyReadiness } from './finch-work-reply.ts'
 import { ADDRESSED_CONVERSATION_INPUTS } from '../../app/vision.ts'
 import { WorkPassageQuestion } from './WorkPassageQuestion.tsx'
 import { ContextToggle, OpenConversation } from './OpenConversation.tsx'
@@ -377,8 +378,7 @@ function useOpenOne(
   return open
 }
 
-/** The middle pane: the form for a new conversation, or the one open. */
-function Middle(props: {
+interface MiddleProps {
   shown: ConversationSummary | undefined
   projectId: string
   identity: Identity
@@ -392,8 +392,44 @@ function Middle(props: {
   fenced: boolean
   /** The conversations shown, and the way to one, for the form's «Already asked here» (docs/plans/same-question.md). */
   existing: { all: readonly ConversationSummary[]; open: (id: string) => void }
-}) {
+}
+
+function heldFinchWork(
+  talk: MiddleProps['talk'],
+  work: { actorId: string; projectId: string; conversationId: string },
+): boolean {
+  return sameFinchWork(talk.kept.holds[work.conversationId]?.ask.finchReplyScope, work)
+}
+
+function useFinchReplyScope({ shown, projectId, identity, reader, fenced, talk }: MiddleProps) {
+  const reason = reader.capability?.askReason
+  const finchScope = isFinchReplyScope(reason)
+  const ready = reason === FINCH_WORK_REPLY_READY
+  const work = shown?.id ?? ''
+  const recovering = heldFinchWork(talk, { actorId: reader.me, projectId, conversationId: work })
+  // Both actions require signed Work discovery. Only fresh admission requires an available reply.
+  const checking = !fenced && reader.settled && finchScope && (ready || recovering)
+  const pilot = useCreativeFlowPilot(identity, projectId, checking, true)
+  const authorized = pilotConversation(pilot.grant, projectId, reader.me, work)
+  const current = () => pilotConversation(pilot.current(), projectId, reader.me, work)
+  return {
+    finchScope,
+    readiness: workReplyReadiness(reader.readiness, finchScope, authorized && ready),
+    mayAskFinch: authorized && ready ? current : undefined,
+    mayRecoverFinch: recovering ? current : undefined,
+  }
+}
+
+function startFieldsForScope(form: ReturnType<typeof useStart>['form'], finchScope: boolean) {
+  const { fields, held, artifactVersionId } = form
+  const freshTeamStart = finchScope && !held && !artifactVersionId && !fields.title.trim() && !fields.text.trim()
+  return freshTeamStart ? { ...fields, askSophia: false } : fields
+}
+
+/** The middle pane: the form for a new conversation, or the one open. */
+function Middle(props: MiddleProps) {
   const { shown, projectId, identity, cursor, reader, talk, start, panes, settle, existing } = props
+  const finch = useFinchReplyScope(props)
   if (props.fenced) return null
   if (start.starting && reader.writer) {
     return (
@@ -402,11 +438,12 @@ function Middle(props: {
         me={reader.me}
         writer={reader.writer}
         notice={reader.firstNotice}
-        readiness={reader.readiness}
+        readiness={workReplyReadiness(reader.readiness, finch.finchScope, false)}
         checking={reader.list.isFetching}
         current={reader.settled}
         onCheck={() => void reader.list.refetch()}
         {...start.form}
+        fields={startFieldsForScope(start.form, finch.finchScope)}
         conversations={existing.all}
         onOpenExisting={existing.open}
         cursor={cursor}
@@ -417,7 +454,7 @@ function Middle(props: {
   return (
     <Open
       conversation={shown}
-      readiness={reader.readiness}
+      {...finch}
       checking={reader.list.isFetching}
       passageAccessVerified={reader.settled}
       onCheck={() => void reader.list.refetch()}
@@ -786,6 +823,9 @@ function Open(props: {
   writer: boolean | undefined
   recoverHeld: boolean
   readiness: WorkspaceActionReadinessV1
+  finchScope: boolean
+  mayAskFinch: (() => boolean) | undefined
+  mayRecoverFinch: (() => boolean) | undefined
   checking: boolean
   passageAccessVerified: boolean
   onCheck: () => void
@@ -797,20 +837,7 @@ function Open(props: {
   settle: (id: string) => void
 }) {
   const { conversation: c, talk, start, panes, settle, readiness, checking, passageAccessVerified, onCheck } = props
-  const queryClient = useQueryClient()
-  const { change } = talk
-  const list = listKey(props.projectId, accountOf(props.identity))
-  const id = c.id
-  // Its own read within the project (CX-0074): refused, the reader isn't a current member: fenced (talk-store
-  // `fence`), nothing settled, and the list read again now; not found, to a current member: gone, settled; answered by a
-  // read set out after a refusal: it stands. Each the same between renders, so each is called once per answer.
-  const denied = useCallback(() => {
-    const at = orderNow()
-    change((k) => withDenied(k, id, at))
-    void queryClient.invalidateQueries({ queryKey: list })
-  }, [change, id, queryClient, list])
-  const found = useCallback((from: number) => change((k) => withFound(k, id, from)), [change, id])
-  const gone = useCallback(() => settle(id), [settle, id])
+  const readback = useThreadReadback(talk, props.projectId, props.identity, c.id, settle)
   return (
     <OpenConversation
       key={c.id}
@@ -823,19 +850,42 @@ function Open(props: {
       writer={props.writer}
       recoverHeld={props.recoverHeld}
       {...{ readiness, checking, passageAccessVerified, onCheck }}
+      mayAskFinch={props.mayAskFinch}
+      mayRecoverFinch={props.mayRecoverFinch}
       moderate={props.moderate}
       notice={props.notice}
-      {...talk.of(c.id)}
+      {...talk.of(c.id, props.finchScope)}
       arrived={start.arrived === c.id}
       onArrived={start.clearArrived}
       onBack={panes.back}
       context={{ open: panes.context, toggle: panes.toggleContext, ref: panes.toggle }}
       deniedAt={talk.kept.denied[c.id]}
-      onGone={gone}
-      onDenied={denied}
-      onFound={found}
+      {...readback}
     />
   )
+}
+
+function useThreadReadback(
+  talk: ReturnType<typeof useTalk>,
+  projectId: string,
+  identity: Identity,
+  id: string,
+  settle: (id: string) => void,
+) {
+  const queryClient = useQueryClient()
+  const { change } = talk
+  const list = listKey(projectId, accountOf(identity))
+  // Its own read within the project (CX-0074): refused, the reader isn't a current member: fenced (talk-store
+  // `fence`), nothing settled, and the list read again now; not found, to a current member: gone, settled; answered by a
+  // read set out after a refusal: it stands. Each the same between renders, so each is called once per answer.
+  const onDenied = useCallback(() => {
+    const at = orderNow()
+    change((k) => withDenied(k, id, at))
+    void queryClient.invalidateQueries({ queryKey: list })
+  }, [change, id, queryClient, list])
+  const onFound = useCallback((from: number) => change((k) => withFound(k, id, from)), [change, id])
+  const onGone = useCallback(() => settle(id), [settle, id])
+  return { onDenied, onFound, onGone }
 }
 
 /**
@@ -913,11 +963,11 @@ function useInAddress(
  */
 function useTalk(projectId: string, identity: Identity) {
   const { kept, change, latest } = useKept(projectId, accountOf(identity))
-  const of = (id: string) => ({
+  const of = (id: string, finchScope?: boolean) => ({
     /** Erased since (its reply, or a whole list without it): an answer that comes late keeps nothing of it. */
     gone: () => latest().erased[id] === true,
     draft: kept.drafts[id] ?? '',
-    askSophia: kept.asks[id] ?? !(simulatedWork(identity) && ADDRESSED_CONVERSATION_INPUTS),
+    askSophia: kept.asks[id] ?? (!finchScope && !(simulatedWork(identity) && ADDRESSED_CONVERSATION_INPUTS)),
     onAskSophia: (on: boolean) => change((k) => ({ ...k, asks: withEntry(k.asks, id, on) })),
     onDraft: (text: string) => change((k) => ({ ...k, drafts: withEntry(k.drafts, id, text) })),
     /** Clears a draft only if it still holds what was sent: words written since stay. */

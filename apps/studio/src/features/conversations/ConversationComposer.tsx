@@ -4,7 +4,12 @@ import type { WorkspaceActionReadinessV1 } from '@sophia/contracts'
 import { Icon, isQuestion, NextAskHint, nextAskKey, questionKey } from '@sophia/ui'
 import { ApiError } from '../../api/client.ts'
 import { LiveAskRecoveryScopeUnavailable, LiveAskRefusal } from '../../api/creative-flow-live.ts'
-import { sendConversationMessage, type MessageAsk, type MessageSent } from '../../api/conversations.ts'
+import {
+  recoverFinchConversationMessage,
+  sendConversationMessage,
+  type MessageAsk,
+  type MessageSent,
+} from '../../api/conversations.ts'
 import { pilotConversation, simulatedWork, usePilot } from '../../app/creative-flow-pilot.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -30,6 +35,7 @@ import { passageWriteFailure } from './WorkPassageQuestion.tsx'
 import { useSimulatedAskBinding } from './useSimulatedAskBinding.ts'
 import { LiveWorkAskControl, useLiveAskAction, usePrepareLiveAsk } from './LiveWorkAsk.tsx'
 import { WorkRecipient, workDestination } from './WorkRecipient.tsx'
+import { finchReplyTeamOnly, plainFinchAsk, sameFinchWork } from './finch-work-reply.ts'
 import { LOCAL_WORK_RESEARCH, WorkResearch } from './WorkResearch.tsx'
 import { currentGeneration } from './talk-store.ts'
 import { setListsData } from './list-data.ts'
@@ -55,6 +61,8 @@ interface Props {
   /** The conversation has been read: until then, nothing is sent into it (its receipt would have no page to join). */
   canSend: boolean
   readiness: WorkspaceActionReadinessV1
+  mayAskFinch?: (() => boolean) | undefined
+  mayRecoverFinch?: (() => boolean) | undefined
   checking: boolean
   passageAccessVerified: boolean
   onCheck: () => void
@@ -119,19 +127,69 @@ function liveScope({ identity, projectId, me }: Pick<Props, 'identity' | 'projec
   return { token: identity.token, projectId, subject: me }
 }
 
+function finchReceiptFailure(error: ApiError): string {
+  if (error.code === 'invalid_state') return 'No saved message was found. Your draft is still here.'
+  if (error.code === 'request_erased') return 'The original message was withdrawn. Your draft is still here.'
+  return writeFailure(error)
+}
+
+function finchWorkOf({ projectId, me, conversationId }: Props) {
+  return { actorId: me, projectId, conversationId }
+}
+
+function pendingFinchRecovery(props: Props): boolean {
+  const ask = props.held?.ask
+  if (!ask) return false
+  if (ask.finchReplyScope) return true
+  const scoped = props.mayAskFinch !== undefined || finchReplyTeamOnly(props.readiness)
+  return scoped && plainFinchAsk(ask)
+}
+
+function recoveringFinch(props: Props): boolean {
+  return sameFinchWork(props.held?.ask.finchReplyScope, finchWorkOf(props)) && props.mayRecoverFinch?.() === true
+}
+
+function useFinchRecoveryCheck(props: Props) {
+  const { identity, projectId, me, conversationId } = props
+  const mountedScope = useRef<symbol | null>(null)
+  useLayoutEffect(() => {
+    mountedScope.current = Symbol()
+    return () => {
+      mountedScope.current = null
+    }
+  }, [identity.token, projectId, me, conversationId])
+  return () => {
+    const scope = mountedScope.current
+    const generation = currentGeneration()
+    return () =>
+      scope !== null &&
+      scope === mountedScope.current &&
+      generation === currentGeneration() &&
+      !props.gone() &&
+      recoveringFinch(props)
+  }
+}
+
 function useMessageReceipt(props: Props, refreshBinding: (() => unknown) | null) {
   const { identity, conversationId, held, onHeld } = props
   const { artifact } = props.context
+  const heldFinch = Boolean(held?.ask.finchReplyScope)
+  const captureRecovery = useFinchRecoveryCheck(props)
   const refusal = {
     words: props.refused,
     onWords: props.onRefused,
-    say: held?.ask.knowledgePassage ? passageWriteFailure : writeFailure,
+    say: heldFinch ? finchReceiptFailure : held?.ask.knowledgePassage ? passageWriteFailure : writeFailure,
   }
   return useHeldWrite<MessageAsk, MessageSent>(
     held,
     onHeld,
     (key, ask) => {
-      return sendConversationMessage(identity.token, conversationId, key, ask).catch((error: unknown) => {
+      const current = heldFinch ? captureRecovery() : null
+      const reply = current
+        ? recoverFinchConversationMessage(identity.token, conversationId, key, ask, current)
+        : sendConversationMessage(identity.token, conversationId, key, ask)
+      return reply.catch((error: unknown) => {
+        if (current?.() === false) throw error
         if (ask.artifactVersionId) artifact.refresh()
         if (ask.askSophia || ask.knowledgePassage) props.onCheck()
         if (ask.simulationSelection) refreshBinding?.()
@@ -139,7 +197,7 @@ function useMessageReceipt(props: Props, refreshBinding: (() => unknown) | null)
       })
     },
     refusal,
-    isAddressedWrite(held) || !!held?.ask.liveSelection,
+    heldFinch || isAddressedWrite(held) || !!held?.ask.liveSelection,
   )
 }
 
@@ -148,7 +206,9 @@ function messageAdmission(props: Props, addressed: boolean, online: boolean, men
   const unavailable = reply?.label === null || !visibleArtifact(artifact)
   return {
     unavailable,
-    canAsk: (!addressed || simulatedWork(props.identity)) && props.readiness.state === 'available',
+    canAsk:
+      (!addressed || simulatedWork(props.identity) || props.mayAskFinch !== undefined) &&
+      props.readiness.state === 'available',
     admitted: online && props.canSend && !unavailable && artifact.ready && mentionsReady,
   }
 }
@@ -182,9 +242,11 @@ function draftAsk(
   }
 }
 
-function useMaySendWork({ projectId, me, conversationId, identity }: Props) {
+function useMaySendWork(props: Props) {
+  const { projectId, me, conversationId, identity } = props
   const pilot = usePilot()
   return (intent: MessageAsk) => {
+    if (intent.finchReplyScope) return props.held ? recoveringFinch(props) : props.mayAskFinch?.() === true
     if (intent.liveSelection) return pilotConversation(pilot?.current(), projectId, me, conversationId)
     if (intent.simulationSelection) return simulatedWork(identity)
     return true
@@ -237,7 +299,7 @@ function useSaveMessage(
   /** The draft, or a quick ask's words (Sophia asked, the draft left as it is). */
   const send = async (ask: MessageAsk, fromDraft: boolean) => {
     // Undefined too for an account forgotten meanwhile: its receipt never comes back into the cache.
-    const intent = props.held?.ask ?? ask
+    const intent = messageIntent(props, ask)
     if (sending.current || !maySend(intent)) return false
     sending.current = true
     const sent = await run(intent).finally(() => {
@@ -273,14 +335,20 @@ function useSaveMessage(
   return { write: { ...write, busy: write.busy || live.checking }, send }
 }
 
+function messageIntent(props: Props, ask: MessageAsk): MessageAsk {
+  if (props.held) return props.held.ask
+  if (props.mayAskFinch && plainFinchAsk(ask)) return { ...ask, finchReplyScope: finchWorkOf(props) }
+  return ask
+}
+
 function ordinarySendAllowed(
   props: Props,
   write: ReturnType<typeof useMessageReceipt>,
   state: { asks: boolean; canAsk: boolean; admitted: boolean; passage: PassageRetryReadiness | null },
 ) {
+  const held = props.held?.ask
   if (state.passage) return state.passage === 'available'
-  if (props.held?.ask.liveSelection || (props.held?.ask.simulationSelection && !simulatedWork(props.identity)))
-    return false
+  if (held?.liveSelection || (held?.simulationSelection && !simulatedWork(props.identity))) return false
   return state.admitted && (!state.asks || state.canAsk || Boolean(write.unknown?.simulationSelection))
 }
 
@@ -303,7 +371,12 @@ function useWorkAdmission(props: Props, addressed: boolean, asks: boolean) {
   const { write, send } = useSaveMessage(props, addressed, mentions, simulation.refresh)
   const online = useOnline()
   const message = messageAdmission(props, addressed, online, mentions.ready)
-  const ordinary = ordinaryAskContext(addressed, simulated && asks, slot, mentions.ids.length)
+  const ordinary = ordinaryAskContext(
+    addressed,
+    (simulated || props.mayAskFinch !== undefined) && asks,
+    slot,
+    mentions.ids.length,
+  )
   const liveAllowed = LIVE_WORK_ASK && pilotConversation(pilot?.grant, projectId, me, conversationId)
   const live = useLiveAskAction(
     liveScope(props),
@@ -340,18 +413,21 @@ function useMessageWrite(props: Props, addressed: boolean, asks: boolean) {
   const replyAvailable = admission.canAsk
   const canAsk = replyAvailable && simulation.available && !contextConflict
   const passage = passageRetryReadiness(props, online, admitted)
-  const allowed = ordinarySendAllowed(props, write, { asks, canAsk, admitted, passage })
+  const allowed = pendingFinchRecovery(props)
+    ? admitted && recoveringFinch(props)
+    : ordinarySendAllowed(props, write, { asks, canAsk, admitted, passage })
   const ready = allowed && (write.unknown?.text ?? draft).trim() !== ''
   const go = async () => {
     if (write.busy || !ready) return
     const original = write.unknown
+    if (!original && asks && props.mayAskFinch && !props.mayAskFinch()) return
     if (passage && !original?.knowledgePassage) return
     const intent = draftAsk(draft.trim(), asks, addressedDraft, props.context, mentions.ids)
     await send(original ?? withSimulationSelection(intent, simulation.observed), true)
   }
   /** A quick ask: whether it is in, or went unanswered or refused (null when it wasn't sent at all). */
   const quick = async (words: string) =>
-    admitted && canAsk && !write.busy && !write.unknown
+    admitted && canAsk && !write.busy && !write.unknown && (!props.mayAskFinch || props.mayAskFinch())
       ? await send(withSimulationSelection({ text: words, askSophia: true }, simulation.observed), false)
       : null
   const offline = !online
@@ -384,8 +460,8 @@ function hideHeldTarget(unavailable: boolean, held: MessageAsk | null, liveAllow
   return unavailable || (!!held?.liveSelection && !liveAllowed)
 }
 
-function ordinaryAskContext(addressed: boolean, simulatedAsk: boolean, slot: string | null, mentions: number) {
-  const ordinaryAsk = addressed && simulatedAsk
+function ordinaryAskContext(addressed: boolean, explicitAsk: boolean, slot: string | null, mentions: number) {
+  const ordinaryAsk = addressed && explicitAsk
   return {
     addressedDraft: addressed && !ordinaryAsk,
     contextConflict: ordinaryAsk && (slot !== null || mentions > 0),
@@ -418,6 +494,14 @@ function lineOf(
 ): { words: string | null; polite: boolean } {
   if (hideHeldWords && write.unknown) {
     return { words: 'Not confirmed. Retry when the original target is available.', polite: true }
+  }
+  if (write.unknown?.finchReplyScope) {
+    return {
+      words: allowed
+        ? 'Message not confirmed. Check whether it was saved.'
+        : 'Message not confirmed. The receipt can be checked when this Work is available.',
+      polite: true,
+    }
   }
   const held = write.unknown ? firstWords(write.unknown.text) : null
   const waits = offline ? offlineWords({ going: write.busy, held, written: draft.trim() !== '' }) : null
@@ -580,7 +664,8 @@ export function ConversationComposer(props: Props) {
   const addressed = usesAddressedInput(props.held)
   const asks =
     props.held?.ask.askSophia ??
-    (props.askSophia && (!addressed || simulatedWork(props.identity) || props.draft.trim() !== ''))
+    (props.askSophia &&
+      (!addressed || simulatedWork(props.identity) || props.mayAskFinch !== undefined || props.draft.trim() !== ''))
   const write = useMessageWrite(props, addressed, asks)
   const slow = useSlow(write.busy)
   return (
@@ -691,11 +776,15 @@ function ComposerRecipient({
 }) {
   const { passage, offline, live } = write
   if (passage) return <PassageRetryContext id={passageId} state={passage} onCheck={checkPassageAccess} />
+  if (pendingFinchRecovery(props)) return <FinchReceiptRecipient {...props} />
   return (
     <WorkRecipient
       destination={workDestination(asks)}
       readiness={props.readiness}
-      teamOnly={addressed && (!simulatedWork(props.identity) || props.context.slot !== null)}
+      teamOnly={
+        finchReplyTeamOnly(props.readiness) ||
+        (addressed && ((!simulatedWork(props.identity) && !props.mayAskFinch) || props.context.slot !== null))
+      }
       fixed={props.held !== null}
       online={!offline}
       checking={props.checking}
@@ -703,6 +792,26 @@ function ComposerRecipient({
       onChoose={props.onAskSophia}
       onCheck={props.onCheck}
     />
+  )
+}
+
+function FinchReceiptRecipient({ held, onHeld, onAskSophia, onRefused }: Props) {
+  return (
+    <div className="conv-destination">
+      <strong>Message Sophia</strong>
+      <button
+        type="button"
+        className="text-button"
+        disabled={held?.sending === true}
+        onClick={() => {
+          onHeld(null)
+          onAskSophia(false)
+          onRefused(null)
+        }}
+      >
+        Keep draft and choose Message team
+      </button>
+    </div>
   )
 }
 
@@ -740,7 +849,7 @@ function MessageSurface({
         separateDraft={passage ? `${passageId}-draft` : undefined}
         next={next}
         onDraft={(text) => {
-          if (addressed && !simulatedWork(props.identity) && draft.trim() === '' && !props.held)
+          if (addressed && !simulatedWork(props.identity) && !props.mayAskFinch && draft.trim() === '' && !props.held)
             props.onAskSophia(false)
           onDraft(text)
         }}
@@ -748,8 +857,7 @@ function MessageSurface({
         <SendButton
           ready={ready}
           busy={busy}
-          retry={held !== null}
-          asks={asks}
+          label={sendLabel(busy, held, asks)}
           hidden={!!held?.liveSelection}
           description={passage ? `${passageId}-purpose ${passageId}` : undefined}
         />
@@ -825,19 +933,24 @@ function QuickAsks(props: {
   )
 }
 
+function sendLabel(busy: boolean, held: MessageAsk | null, asks: boolean): string {
+  if (held?.finchReplyScope) return 'Check sent message'
+  if (busy) return 'Sending…'
+  if (held) return 'Send original request again'
+  return asks ? 'Send to Sophia' : 'Send to team'
+}
+
 /** Send: an arrow, lit once there is something to send; its name says when it is on its way. */
 function SendButton({
   ready,
   busy,
-  retry,
-  asks,
+  label,
   hidden,
   description,
 }: {
   ready: boolean
   busy: boolean
-  retry: boolean
-  asks: boolean
+  label: string
   hidden: boolean
   description: string | undefined
 }) {
@@ -864,9 +977,7 @@ function SendButton({
       ) : (
         <Icon name="send" />
       )}
-      <span className="sr-only">
-        {busy ? 'Sending…' : retry ? 'Send original request again' : asks ? 'Send to Sophia' : 'Send to team'}
-      </span>
+      <span className="sr-only">{label}</span>
     </button>
   )
 }

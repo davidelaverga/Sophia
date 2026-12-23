@@ -11,6 +11,7 @@ import {
 import { b1Tools, b2Tools } from './creative-flow-finch-tool-vectors.ts'
 import {
   finchModel,
+  finchPilotPrototypeResponsesBody,
   finchPhase,
   finchProvider,
   finchSha,
@@ -363,6 +364,14 @@ test('rejects spoofed tool schemas, stored response state and generic transport 
   const duplicateStore = f.body.replace('"store":false', '"store":true,"store":false')
   await assert.rejects(
     f.sender.dispatch({ ...f.binding, requestSha256: finchSha(duplicateStore), body: duplicateStore }, f.stop.signal),
+    /Private Finch sender refused/,
+  )
+  const pilot = finchPilotPrototypeResponsesBody('b1', original.input, original.tools, original.max_output_tokens, {
+    maxInputBytes: 16_384,
+    toolSchemaSha256: approvalHash.b1,
+  })
+  await assert.rejects(
+    f.sender.dispatch({ ...f.binding, requestSha256: finchSha(pilot), body: pilot }, f.stop.signal),
     /Private Finch sender refused/,
   )
   const generic = bindOpenAIResponses({

@@ -33,6 +33,7 @@ import {
   parseConversationWithdrawal,
 } from '@sophia/contracts/validate'
 import { ApiError, callApi } from './client.ts'
+import type { CreativeFlowPilotScope } from './creative-flow-pilot.ts'
 import type { LiveSelection } from './creative-flow-live.ts'
 
 export type {
@@ -58,6 +59,7 @@ export type MessageAsk = ConversationSend &
     knowledgePassage?: KnowledgePassage
     simulationSelection?: string
     liveSelection?: LiveSelection
+    finchReplyScope?: CreativeFlowPilotScope
   }
 export type ConversationStarted = LegacyConversationStarted | (ConversationInputStarted & { reply: null })
 export type MessageSent = ConversationMessageSent | (ConversationInputRecorded & { reply: ConversationReply | null })
@@ -178,6 +180,34 @@ export async function sendConversationMessage(
     `${conversation}/messages`,
     { token, key, body: { text, askSophia }, ...precondition },
     parseConversationMessageSent,
+  )
+}
+
+const unverifiedFinchReceipt = () =>
+  new ApiError(0, 'outcome_unknown', 'Finch message receipt couldn’t be checked.', 'same_admission_key')
+
+/** Check the original response with the same body and key. There is deliberately no writer fallback. */
+export function recoverFinchConversationMessage(
+  token: string,
+  conversationId: string,
+  key: string,
+  { text, askSophia }: ConversationSend,
+  current: () => boolean,
+): Promise<MessageSent> {
+  if (!current()) return Promise.reject(unverifiedFinchReceipt())
+  return callApi(
+    `/api/v1/conversations/${conversationId}/messages/receipt`,
+    { token, key, body: { text, askSophia }, mayRenew: current },
+    parseConversationMessageSent,
+  ).then(
+    (receipt) => {
+      if (!current()) throw unverifiedFinchReceipt()
+      return receipt
+    },
+    (error: unknown) => {
+      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) throw unverifiedFinchReceipt()
+      throw error
+    },
   )
 }
 

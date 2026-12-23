@@ -84,6 +84,8 @@ interface Props {
   writer: boolean | undefined
   recoverHeld: boolean
   readiness: WorkspaceActionReadinessV1
+  mayAskFinch?: (() => boolean) | undefined
+  mayRecoverFinch?: (() => boolean) | undefined
   checking: boolean
   passageAccessVerified: boolean
   onCheck: () => void
@@ -316,7 +318,7 @@ function ReadOnlyFooter({
 
 export function OpenConversation(props: Props) {
   const { conversation: c, identity, me, arrived, onArrived } = props
-  const { readiness, checking, passageAccessVerified, onCheck } = props
+  const { readiness, checking, passageAccessVerified, onCheck, mayAskFinch, mayRecoverFinch } = props
   const awaiting = useAwaiting(props.asked)
   const { read, current } = useThread(props.projectId, c.id, identity, props.cursor, props)
   const head = useRef<HTMLHeadingElement>(null)
@@ -354,7 +356,7 @@ export function OpenConversation(props: Props) {
           askSophia={reply.context.slot === null && props.askSophia}
           onAskSophia={props.onAskSophia}
           canSend={read.isSuccess}
-          {...{ readiness, checking, passageAccessVerified, onCheck }}
+          {...{ readiness, checking, passageAccessVerified, onCheck, mayAskFinch, mayRecoverFinch }}
           notice={props.notice}
           onClearIf={reply.onClearIf}
           held={props.held}

@@ -11,6 +11,7 @@ import type { ConversationAsk, ConversationStarted, ConversationSummary, Message
 import { DRAFT_MOST, keepHeld, keepTabDrafts, readHeld, readTabDrafts, type HeldAt } from '../../app/held-in-tab.ts'
 import type { DecisionAsk, ProposedMark } from './decide.ts'
 import type { Held } from './held-write.ts'
+import { plainFinchAsk } from './finch-work-reply.ts'
 import { keptMentions } from '../conversation/mention-view.ts'
 
 export interface Kept {
@@ -219,9 +220,19 @@ function restoreHeldDetails(ask: MessageAsk, value: Record<string, unknown>): Me
   return restoreHeldPassage(ask, value.knowledgePassage) &&
     restoreHeldMentions(ask, value.mentions) &&
     restoreHeldSimulation(ask, value.simulationSelection) &&
-    restoreHeldLive(ask, value.liveSelection)
+    restoreHeldLive(ask, value.liveSelection) &&
+    restoreHeldFinch(ask, value.finchReplyScope)
     ? ask
     : null
+}
+
+function restoreHeldFinch(ask: MessageAsk, stored: unknown): boolean {
+  if (stored === undefined) return true
+  if (!isRecord(stored) || !plainFinchAsk(ask)) return false
+  const { actorId, projectId, conversationId } = stored
+  if (!isUuid(actorId) || !isUuid(projectId) || !isUuid(conversationId)) return false
+  ask.finchReplyScope = { actorId, projectId, conversationId }
+  return true
 }
 
 function restoreHeldLive(ask: MessageAsk, stored: unknown): boolean {
@@ -292,7 +303,7 @@ function heldReplyTarget(version: unknown, target: unknown): string | null | und
 function heldStartFrom(value: unknown): Held<ConversationAsk> | null {
   if (!isRecord(value) || !isRecord(value.ask) || typeof value.ask.title !== 'string') return null
   const held = heldFrom(value)
-  if (!held || held.ask.knowledgePassage || held.ask.liveSelection) return null
+  if (!held || held.ask.knowledgePassage || held.ask.liveSelection || held.ask.finchReplyScope) return null
   return { ...held, ask: { ...held.ask, title: value.ask.title } }
 }
 

@@ -7,6 +7,7 @@
 // sessions and proposals here are synthetic, for accounts at sophia.test; nothing reaches an Auth service or an API
 // (`work=lost` answers the app's reads in the page, fixtures/app.tsx).
 import { expect, test, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test'
+import type { ConversationMessage, ConversationMessageSent } from '@sophia/contracts'
 import { fixtureSeed, shore, v1, vessel } from '../e2e-managed-explore/api-fixture.ts'
 import type { ExploreSession } from '../src/api/managed-explore.ts'
 import { withProbe } from './reliability/measure.ts'
@@ -100,6 +101,7 @@ interface Watch {
 declare global {
   interface Window {
     appWatch?: Watch
+    finchReceiptRace?: { requests: number; readsAfterRelease: number; release?: () => void }
     appFixture?: {
       proposals: readonly { key: string; body: unknown }[]
       asked: readonly string[]
@@ -1378,6 +1380,123 @@ test('reliability · a message held with no reply is offered again as the page l
   expect(await heldInTab(page)).toEqual({ [OTHER_PART]: '{}' })
   expect(await unexpectedOf(page)).toEqual([])
 })
+
+interface FinchReceiptFixture {
+  scope: { actorId: string; projectId: string; conversationId: string }
+  refusal: boolean
+  message: ConversationMessage
+}
+
+/** Delay only the receipt. Everything else uses the ordinary signed App fixture. */
+function installFinchReceiptFixture({ scope, refusal, message }: FinchReceiptFixture) {
+  const probe: NonNullable<Window['finchReceiptRace']> = { requests: 0, readsAfterRelease: 0 }
+  window.finchReceiptRace = probe
+  const native = window.fetch.bind(window)
+  const fetches = [native]
+  const project = `/api/v1/projects/${scope.projectId}`
+  const receiptPath = `/api/v1/conversations/${scope.conversationId}/messages/receipt`
+  const gate = Promise.withResolvers<void>()
+  let released = false
+  probe.release = () => {
+    released = true
+    gate.resolve()
+  }
+  const list = async (fallback: () => Promise<Response>) => {
+    if (released) probe.readsAfterRelease += 1
+    const base: unknown = await (await fallback()).json()
+    if (!base || typeof base !== 'object' || !('capability' in base)) throw new Error('Invalid fixture list')
+    const { capability } = base
+    if (!capability || typeof capability !== 'object') throw new Error('Invalid fixture reply capability')
+    return Response.json({
+      ...base,
+      capability: { ...capability, ask: 'unavailable', askReason: 'finch_work_reply_only' },
+    })
+  }
+  const readReceipt = async () => {
+    probe.requests += 1
+    await gate.promise
+    if (refusal)
+      return Response.json(
+        { code: 'invalid_state', message: 'No prior receipt', requestId: crypto.randomUUID(), retry: 'never' },
+        { status: 409 },
+      )
+    return Response.json({ message, sophia: 'asked', reply: null } satisfies ConversationMessageSent)
+  }
+  const routes = new Map<string, (fallback: () => Promise<Response>) => Promise<Response> | Response>([
+    [`GET ${project}/conversations`, list],
+    [
+      `GET ${project}/creative-flow-pilot`,
+      () => Response.json(scope, { headers: { 'cache-control': 'private, no-store' } }),
+    ],
+    [`POST ${receiptPath}`, readReceipt],
+  ])
+  Object.defineProperty(window, 'fetch', {
+    configurable: true,
+    get() {
+      const depth = fetches.length
+      const below = fetches.at(-1) ?? native
+      return async (input: RequestInfo | URL, init?: RequestInit) => {
+        const fallback = () => below(input, init)
+        if (depth !== fetches.length) return fallback()
+        const path = new URL(input instanceof Request ? input.url : input, location.href).pathname
+        const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
+        return routes.get(`${method} ${path}`)?.(fallback) ?? fallback()
+      }
+    },
+    set: (next: typeof window.fetch) => fetches.push(next),
+  })
+}
+
+for (const signedOut of [false, true]) {
+  const outcome = signedOut ? 'suppresses a late refresh after sign-out' : 'refreshes after a current receipt refusal'
+  test(`Finch receipt · ${outcome}`, async ({ context }) => {
+    const owner = { ...DAVIDE, id: '00000000-0000-4000-8000-0000000000a1' }
+    const scope = { actorId: owner.id, projectId: WORK_PROJECT, conversationId: READING_TALK }
+    const pending = 'Fictional Finch question in the held request'
+    const send = { key: 'finch-receipt-race', ask: { text: pending, askSophia: true, finchReplyScope: scope } }
+    await serve(context)
+    const page = await signedInTab(context, owner, {
+      [heldKeyOf(owner, 'talk', WORK_PROJECT)]: JSON.stringify({ [READING_TALK]: send }),
+    })
+    await page.addInitScript<FinchReceiptFixture>(installFinchReceiptFixture, {
+      scope,
+      refusal: !signedOut,
+      message: {
+        id: '00000000-0000-4000-8000-0000000000e0',
+        seq: 100,
+        author: 'member',
+        actorId: owner.id,
+        name: 'Fictional Finch',
+        text: pending,
+        at: '2026-10-01T00:00:00Z',
+        withdrawn: null,
+        ask: null,
+        replyTo: null,
+      },
+    })
+    await initiallyReady(page, `${APP}/p/${WORK_PROJECT}/conversations?work=lost`)
+    await rows(page).first().click()
+    await page.getByRole('button', { name: 'Check sent message' }).click()
+    await expect.poll(() => page.evaluate(() => window.finchReceiptRace?.requests)).toBe(1)
+    if (signedOut) {
+      await account(page).click()
+      await page.getByRole('menuitem', { name: 'Sign out' }).click()
+      await expect(page.locator('input[type="email"]')).toBeVisible()
+    }
+    await page.evaluate(() => window.finchReceiptRace?.release?.())
+    const reads = () => page.evaluate(() => window.finchReceiptRace?.readsAfterRelease)
+    if (signedOut) {
+      // Give the delivered body and any chained readiness refresh time to reach the observer.
+      await page.evaluate(() => new Promise<void>((done) => setTimeout(done, 300)))
+      expect(await reads()).toBe(0)
+      await expect(page.getByText(pending, { exact: true })).toHaveCount(0)
+      await expect(composer(page)).toHaveCount(0)
+    } else {
+      await expect(page.getByRole('alert')).toContainText('No saved message was found. Your draft is still here.')
+      await expect.poll(reads).toBeGreaterThan(0)
+    }
+  })
+}
 
 // --- Unsent words kept in the tab across a reload, and only for the account in (docs/plans/drafts-survive-reload.md). ---
 

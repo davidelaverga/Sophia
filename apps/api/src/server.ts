@@ -102,7 +102,10 @@ function conversationsOn(): boolean {
   return true
 }
 function conversationInputSwitch(
-  name: 'SOPHIA_CONVERSATION_INPUT_ADDRESSING' | 'SOPHIA_CONVERSATION_INPUT_OBSERVATION',
+  name:
+    | 'SOPHIA_CONVERSATION_INPUT_ADDRESSING'
+    | 'SOPHIA_CONVERSATION_INPUT_OBSERVATION'
+    | 'SOPHIA_CREATIVE_FLOW_FINCH_REPLY',
 ): boolean {
   const mode = optional(name)
   if (!mode || mode === 'off') return false
@@ -202,7 +205,11 @@ const appDeps: AppDeps = {
     secret: optional('SUPABASE_JWT_SECRET'),
   }),
 }
-const app = localCreativeFlow && !signedLocalPilot ? buildApp(appDeps) : buildSignedApp(appDeps, pilot)
+const finchWorkReplies = conversationInputSwitch('SOPHIA_CREATIVE_FLOW_FINCH_REPLY')
+if (finchWorkReplies && localCreativeFlow && !signedLocalPilot)
+  throw new Error('Finch Work replies require signed Creative Flow')
+const app =
+  localCreativeFlow && !signedLocalPilot ? buildApp(appDeps) : buildSignedApp(appDeps, pilot, finchWorkReplies)
 if (prototypeAdmission) registerPrototypeAdmission(app, prototypeAdmission)
 if (localCreativeFlow) registerLocalCreativeFlowGuards(app, pool, localCreativeFlow, signedCreativeFlow)
 

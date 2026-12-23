@@ -18,6 +18,7 @@ import {
   type TestDatabase,
 } from '@sophia/test-support'
 import { createConversationCandidateDatabase } from './conversation-candidate-fixture.ts'
+import { assertFinch0209Routines, sophiaRoutines } from './conversation-finch-catalog-fixture.ts'
 import { renderBound, recordPayload, type Binding } from './conversation-assembly.ts'
 import {
   decideMissionChange,
@@ -44,6 +45,7 @@ let ownerPool: pg.Pool
 let api: pg.Pool
 let worker: pg.Pool
 let roleLock: pg.Client
+let preFinch: Awaited<ReturnType<typeof preservationBaseline>>
 const A = randomUUID()
 const E = randomUUID()
 
@@ -52,6 +54,7 @@ before(async () => {
   roleLock = new pg.Client({ connectionString: process.env.SOPHIA_DISPOSABLE_DATABASE_URL })
   await roleLock.connect()
   await roleLock.query("SELECT pg_advisory_lock(hashtext('con01-assembler-role'))")
+  preFinch = await preservationBaseline()
   db = await createTestDatabase()
   owner = new pg.Client({ connectionString: db.ownerUrl })
   await owner.connect()
@@ -2960,7 +2963,6 @@ async function promotedRelations(c: pg.Client, withScopedWork = false) {
   const laterRelations = [...LATER_0067.relations, WORK_0145.relation].map((r) => `'${r}'`).join(',')
   const selected = `n.nspname='sophia' AND t.relname LIKE 'conversation_%'
     AND t.relname NOT IN ('conversation_executions','conversation_cancellations',${laterRelations})`
-  const result: Record<string, unknown> = {}
   const constraints = (
     await c.query<{
       relname: string
@@ -2992,9 +2994,11 @@ async function promotedRelations(c: pg.Client, withScopedWork = false) {
     )
     renderer.definition = "CHECK (renderer = 'sophia.conversation-context.v1'::text)"
   }
-  result.constraints = constraints
-  result.columns = (
-    await c.query(`SELECT t.relname,a.attname,a.attnum,a.atttypid::regtype::text AS type,
+  const columns = (
+    await c.query<{
+      relname: string
+      attname: string
+    }>(`SELECT t.relname,a.attname,a.attnum,a.atttypid::regtype::text AS type,
     a.attnotnull,pg_get_expr(d.adbin,d.adrelid) AS default FROM pg_attribute a
     JOIN pg_class t ON t.oid=a.attrelid JOIN pg_namespace n ON n.oid=t.relnamespace
     LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
@@ -3010,21 +3014,175 @@ async function promotedRelations(c: pg.Client, withScopedWork = false) {
       .filter(notLater('triggers', 'tgname'))
       .map(({ relname, tgname, enabled, definition }) => [`${relname}.${tgname}`, { enabled, definition }]),
   )
-  result.indexes = (
-    await c.query(`SELECT t.relname,i.relname AS name,pg_get_indexdef(k.indexrelid) AS definition
+  const indexes = (
+    await c.query<{
+      relname: string
+      name: string
+    }>(`SELECT t.relname,i.relname AS name,pg_get_indexdef(k.indexrelid) AS definition
     FROM pg_index k JOIN pg_class t ON t.oid=k.indrelid JOIN pg_namespace n ON n.oid=t.relnamespace
     JOIN pg_class i ON i.oid=k.indexrelid WHERE ${selected} ORDER BY t.relname,i.relname`)
   ).rows
-  result.rls = (
-    await c.query(`SELECT t.relname,t.relrowsecurity,t.relforcerowsecurity FROM pg_class t
+  const rls = (
+    await c.query<{ relname: string }>(`SELECT t.relname,t.relrowsecurity,t.relforcerowsecurity FROM pg_class t
     JOIN pg_namespace n ON n.oid=t.relnamespace WHERE ${selected} AND t.relkind='r' ORDER BY t.relname`)
   ).rows
-  return { ...result, triggers }
+  return { constraints, columns, triggers, indexes, rls }
+}
+
+const finchAdmissions = 'conversation_finch_admissions'
+const finchScope = 'conversation_finch_scope'
+const finchTables = [finchAdmissions, finchScope]
+
+async function assertFinch0209Relations(c: pg.Client, prior: Awaited<ReturnType<typeof promotedRelations>>) {
+  const { columns, constraints, indexes, rls, triggers } = await promotedRelations(c, true)
+  const finchTable = ({ relname }: { relname: string }) => finchTables.includes(relname)
+  const otherTable = ({ relname }: { relname: string }) => !finchTable({ relname })
+  assert.deepEqual(columns.filter(otherTable), prior.columns)
+  assert.deepEqual(constraints.filter(otherTable), prior.constraints)
+  assert.deepEqual(indexes.filter(otherTable), prior.indexes)
+  assert.deepEqual(rls.filter(otherTable), prior.rls)
+
+  const finchColumns = [
+    [
+      finchAdmissions,
+      [
+        ['project_id', 'uuid'],
+        ['reply_id', 'uuid'],
+        ['lineage_id', 'uuid'],
+      ],
+    ],
+    [
+      finchScope,
+      [
+        ['project_id', 'uuid'],
+        ['conversation_id', 'uuid'],
+        ['actor_id', 'uuid'],
+        ['lineage_id', 'uuid'],
+        ['grant_revision', 'bigint'],
+        ['membership_revision', 'bigint'],
+        ['settings_revision', 'bigint'],
+        ['executor_digest', 'text'],
+      ],
+    ],
+  ] as const
+  assert.deepEqual(
+    columns.filter(finchTable),
+    finchColumns.flatMap(([relname, fields]) =>
+      fields.map(([attname, type], index) => ({
+        relname,
+        attname,
+        type,
+        attnum: index + 1,
+        attnotnull: true,
+        default: null,
+      })),
+    ),
+  )
+  const finchConstraints = [
+    [finchAdmissions, `${finchAdmissions}_pkey`, 'p', 'PRIMARY KEY (project_id, reply_id)'],
+    [
+      finchAdmissions,
+      `${finchAdmissions}_project_id_lineage_id_fkey`,
+      'f',
+      `FOREIGN KEY (project_id, lineage_id) REFERENCES sophia.${finchScope}(project_id, lineage_id)`,
+    ],
+    [finchScope, `${finchScope}_executor_digest_check`, 'c', "CHECK (executor_digest ~ '^[0-9a-f]{64}$'::text)"],
+    [finchScope, `${finchScope}_pkey`, 'p', 'PRIMARY KEY (project_id, lineage_id)'],
+  ] as const
+  assert.deepEqual(
+    constraints.filter(finchTable),
+    finchConstraints.map(([relname, conname, contype, definition]) => ({
+      relname,
+      conname,
+      contype,
+      definition,
+      convalidated: true,
+    })),
+  )
+  assert.deepEqual(
+    indexes.filter(finchTable),
+    [
+      [finchAdmissions, 'reply_id'],
+      [finchScope, 'lineage_id'],
+    ].map(([relname, key]) => ({
+      relname,
+      name: `${relname}_pkey`,
+      definition: `CREATE UNIQUE INDEX ${relname}_pkey ON sophia.${relname} USING btree (project_id, ${key})`,
+    })),
+  )
+  assert.deepEqual(
+    rls.filter(finchTable),
+    finchTables.map((relname) => ({ relname, relrowsecurity: true, relforcerowsecurity: false })),
+  )
+  const finchTriggers = [
+    [
+      finchAdmissions,
+      'conversation_finch_admission_kept',
+      'DELETE OR UPDATE',
+      'ROW',
+      'conversation_finch_binding_kept',
+    ],
+    [
+      finchAdmissions,
+      'conversation_finch_admission_not_truncated',
+      'TRUNCATE',
+      'STATEMENT',
+      'conversation_finch_binding_kept',
+    ],
+    [finchScope, 'conversation_finch_scope_kept', 'DELETE OR UPDATE', 'ROW', 'conversation_finch_binding_kept'],
+    [finchScope, 'conversation_finch_scope_not_truncated', 'TRUNCATE', 'STATEMENT', 'conversation_finch_binding_kept'],
+    [
+      'conversation_reply_allowances',
+      'conversation_finch_reservation_scope',
+      'INSERT',
+      'ROW',
+      'conversation_finch_reservation_scope',
+    ],
+  ] as const
+  const expectedTriggers = new Map(prior.triggers)
+  for (const [table, name, event, level, routine] of finchTriggers) {
+    expectedTriggers.set(`${table}.${name}`, {
+      enabled: 'O',
+      definition: `CREATE TRIGGER ${name} BEFORE ${event} ON sophia.${table} FOR EACH ${level} EXECUTE FUNCTION sophia.${routine}()`,
+    })
+  }
+  assert.deepEqual(triggers, expectedTriggers)
+  return { columns, constraints, indexes, rls, triggers }
+}
+
+async function assertFinch0209TableAuthority(c: pg.Client) {
+  const { rows } = await c.query(
+    `SELECT t.relname, t.relkind, t.relowner::regrole::text AS owner,
+    t.relacl::text[] AS acl,
+    (SELECT count(*)::int FROM pg_attribute a WHERE a.attrelid=t.oid AND a.attacl IS NOT NULL) AS column_grants,
+    (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid=t.oid) AS policies
+    FROM pg_class t WHERE t.relnamespace='sophia'::regnamespace AND t.relname=ANY($1) ORDER BY t.relname`,
+    [finchTables],
+  )
+  const { rows: session } = await c.query<{ owner: string; version: number }>(
+    "SELECT current_user AS owner, current_setting('server_version_num')::int AS version",
+  )
+  const identity = session[0]
+  assert.ok(identity)
+  const { owner: tableOwner, version } = identity
+  const ownerPrivileges = version >= 170000 ? 'arwdDxtm' : 'arwdDxt'
+  assert.deepEqual(
+    rows,
+    finchTables.map((relname) => ({
+      relname,
+      relkind: 'r',
+      owner: tableOwner,
+      acl: [`${tableOwner}=${ownerPrivileges}/${tableOwner}`],
+      column_grants: 0,
+      policies: 0,
+    })),
+  )
 }
 
 async function assertPromotedTriggerDriftIsRejected(
   c: pg.Client,
   expected: Awaited<ReturnType<typeof promotedRelations>>,
+  withFinch = false,
 ) {
   const mutations = [
     [
@@ -3037,7 +3195,17 @@ async function assertPromotedTriggerDriftIsRejected(
         'FOR EACH STATEMENT EXECUTE FUNCTION sophia.conversation_ledger_kept()',
     ],
   ] as const
-  for (const [name, mutation] of mutations) {
+  const finchMutations = [
+    [
+      'conversation_finch_scope_not_truncated',
+      'ALTER TABLE sophia.conversation_finch_scope DISABLE TRIGGER conversation_finch_scope_not_truncated',
+    ],
+    [
+      'conversation_finch_reservation_scope',
+      'ALTER TABLE sophia.conversation_reply_allowances DISABLE TRIGGER conversation_finch_reservation_scope',
+    ],
+  ] as const
+  for (const [name, mutation] of withFinch ? finchMutations : mutations) {
     await c.query('BEGIN')
     try {
       await c.query(mutation)
@@ -3063,6 +3231,23 @@ async function applySealedCandidates(c: pg.Client) {
     const raw = readFileSync(new URL(`../../../db/candidates/${name}`, import.meta.url))
     assert.equal(createHash('sha256').update(raw).digest('hex'), sha, name)
     await c.query(raw.toString('utf8'))
+  }
+}
+
+async function preservationBaseline() {
+  // 0070 permits only one installation per cluster. Drop 0208 before migrating the main test database.
+  const baseline = await createTestDatabase(undefined, { throughMigration: '0208', assembler: false })
+  const c = new pg.Client({ connectionString: baseline.ownerUrl })
+  try {
+    await c.connect()
+    return {
+      relations: await promotedRelations(c, true),
+      frozen: await functionIdentities(c, Object.keys(frozenFunctions)),
+      routines: await sophiaRoutines(c),
+    }
+  } finally {
+    await c.end()
+    await baseline.drop()
   }
 }
 
@@ -3117,8 +3302,7 @@ describe('CON migration preservation (real PostgreSQL)', () => {
           await applySealedCandidates(c)
           const sealed = await promotedRelations(c)
           const expected = { ...sealed, triggers: new Map([...sealed.triggers, ...CREATIVE_FLOW_0190_TRIGGERS]) }
-          assert.deepEqual(await promotedRelations(owner, true), expected)
-          await assertPromotedTriggerDriftIsRejected(owner, expected)
+          assert.deepEqual(preFinch.relations, expected)
         } finally {
           await c.query('ROLLBACK')
         }
@@ -3126,6 +3310,20 @@ describe('CON migration preservation (real PostgreSQL)', () => {
     } finally {
       await c.end()
       await baseline.drop()
+    }
+  })
+
+  it('adds only the reviewed 0209 Finch tables, indexes, constraints and triggers to the promoted catalog', async () => {
+    const expected = await assertFinch0209Relations(owner, preFinch.relations)
+    await assertFinch0209TableAuthority(owner)
+    await assertPromotedTriggerDriftIsRejected(owner, expected)
+    await assertPromotedTriggerDriftIsRejected(owner, expected, true)
+    await owner.query('BEGIN')
+    try {
+      await owner.query('GRANT SELECT ON sophia.conversation_finch_scope TO sophia_api')
+      await assert.rejects(assertFinch0209TableAuthority(owner), { code: 'ERR_ASSERTION', message: /sophia_api/u })
+    } finally {
+      await owner.query('ROLLBACK')
     }
   })
 
@@ -3201,7 +3399,7 @@ describe('CON migration preservation (real PostgreSQL)', () => {
   }
 
   it('preserves every frozen function outside the approved cancellation updates and scoped design additions', async () => {
-    const functions = await functionIdentities(owner, Object.keys(frozenFunctions))
+    const functions = preFinch.frozen
     const currentUser = (await owner.query<{ name: string }>('SELECT current_user AS name')).rows[0]?.name
     assert.equal(functions.length, Object.keys(frozenFunctions).length)
     for (const identity of functions) {
@@ -3216,6 +3414,22 @@ describe('CON migration preservation (real PostgreSQL)', () => {
         ? [`sophia_conversation_assembler=X/${currentUser}`]
         : []
       assert.deepEqual(identity.acl, [`${currentUser}=X/${currentUser}`, ...assembler], identity.proname)
+    }
+  })
+
+  it('adds exactly the 0209 Finch routines and preserves every other definition and authority', async () => {
+    await assertFinch0209Routines(preFinch.routines, owner)
+    await owner.query('BEGIN')
+    try {
+      await owner.query(
+        'GRANT EXECUTE ON FUNCTION sophia.recover_finch_conversation_message(uuid,text,text,text) TO sophia_worker',
+      )
+      await assert.rejects(assertFinch0209Routines(preFinch.routines, owner), {
+        code: 'ERR_ASSERTION',
+        message: /sophia_worker/u,
+      })
+    } finally {
+      await owner.query('ROLLBACK')
     }
   })
 

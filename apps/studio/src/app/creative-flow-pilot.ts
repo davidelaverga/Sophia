@@ -58,11 +58,12 @@ function fresh(read: QueryState<CreativeFlowPilotScope | null> | undefined) {
     : null
 }
 
-function pilotRead(identity: Identity, projectId: string | null, active: boolean) {
+function pilotRead(identity: Identity, projectId: string | null, active: boolean, ordinaryWork?: boolean) {
   const subject = tokenSubject(identity.token)
   const member = active && identity.role !== 'guest'
   const local = member ? isolated(identity, subject) : null
-  const allowed = member && CREATOR_PILOT_SURFACES && !local && pilotUuid(subject) && pilotUuid(projectId)
+  const allowed =
+    member && (CREATOR_PILOT_SURFACES || ordinaryWork) && !local && pilotUuid(subject) && pilotUuid(projectId)
   return { local, scope: allowed ? { subject, projectId } : null }
 }
 
@@ -124,11 +125,16 @@ function usePrototypeIntent(
 }
 
 /** One memory-only receipt per active shell, subject, project and credential generation. */
-export function useCreativeFlowPilot(identity: Identity, projectId: string | null, active: boolean) {
+export function useCreativeFlowPilot(
+  identity: Identity,
+  projectId: string | null,
+  active: boolean,
+  ordinaryWork?: boolean,
+) {
   const client = useQueryClient()
   const instance = useId()
   const online = useOnline()
-  const { local, scope } = pilotRead(identity, projectId, active)
+  const { local, scope } = pilotRead(identity, projectId, active, ordinaryWork)
   const checking = scope !== null && online
   const [credential, setCredential] = useState({ token: identity.token, checking, generation: 0 })
   const sameCredential = credential.token === identity.token && credential.checking === checking
