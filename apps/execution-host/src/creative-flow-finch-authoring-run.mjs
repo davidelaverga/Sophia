@@ -11,7 +11,8 @@ import { RUNTIME_DIR, loadRuntimeUnit } from '../../../scripts/lib/common.mjs'
 import { assertRecordedArtifacts, profileDrift } from '../../../scripts/lib/profile.mjs'
 import { createFundedFinchAuthoringRelay, finchLoopbackOrigin } from './creative-flow-finch-authoring-relay.mjs'
 import { finchLinuxRelayGraceMs, makeFinchLinuxBoundary } from './creative-flow-finch-linux.mjs'
-import { finchCutoff, finchHash, finchUuid } from '../../worker/src/creative-flow-finch-wire.ts'
+import { finchPilotResponses } from '../../worker/src/creative-flow-finch-pilot-responses.ts'
+import { finchCutoff, finchHash, finchModel, finchUuid } from '../../worker/src/creative-flow-finch-wire.ts'
 
 const refused = () => new Error('Funded Finch operator launch unavailable')
 const capability = () => randomBytes(32).toString('base64url')
@@ -45,6 +46,25 @@ function launchPolicy(input, executorDigest) {
   })
 }
 
+const effectiveModel = (model) => model === undefined ? finchModel : model
+
+/** Select the approved model once for the actual staged overlay and its measurement. */
+export async function measureFundedFinchModel({ approvedModel, finchB1, composition, identity, prepare }) {
+  const model = effectiveModel(approvedModel)
+  if (model !== finchModel && model !== finchPilotResponses.model) throw refused()
+  const config = ({ sandboxDigest, egressDigest }) => ({
+    sandboxDigest,
+    egressDigest,
+    finchB1,
+    ...(model === finchPilotResponses.model ? { model } : {}),
+  })
+  const pins = await prepare((measured) => composition.fundedFinchOverlay(identity.bundleDir, config(measured)))
+  const { sandboxDigest, egressDigest, selected } = pins
+  const executorDigest = composition.fundedFinchClosure({ ...identity, overlays: [Buffer.from(selected)] }, config(pins))
+  if (!finchHash.test(executorDigest)) throw refused()
+  return { executorDigest, sandboxDigest, egressDigest, model }
+}
+
 function qualifiedRegistration(session, policy, proof) {
   if (
     !session ||
@@ -62,6 +82,7 @@ function qualifiedRegistration(session, policy, proof) {
       ({ presetDigest }) => typeof presetDigest === 'string' && /^sha256:[a-f0-9]{64}$/.test(presetDigest),
     ) ||
     !isDeepStrictEqual(session.roles.map(({ id, route }) => [id, route]).sort(), [...roleRoutes].sort()) ||
+    effectiveModel(session.model) !== effectiveModel(proof.model) ||
     session.executorDigest !== proof.executorDigest ||
     session.bundleSha256 !== proof.bundleSha256 ||
     session.sandboxDigest !== proof.sandboxDigest ||
@@ -149,24 +170,21 @@ export async function runFundedFinchAuthoring(operator, externalStop) {
     unix.listen(boundary.unixPath)
     await once(unix, 'listening', { signal })
     chmodSync(boundary.unixPath, 0o600)
-    const pins = await boundary.prepare(origin, (measured) =>
-      module.fundedFinchOverlay(bundleDir, { ...measured, finchB1 }),
-    )
-    const { sandboxDigest, egressDigest, selected } = pins
-    const closure = module.fundedFinchClosure(
-      {
+    const { executorDigest: closure, sandboxDigest, egressDigest, model } = await measureFundedFinchModel({
+      approvedModel: input.model,
+      finchB1,
+      composition: module,
+      identity: {
         runtimeDir: RUNTIME_DIR,
         dshHome: layout.dshHome,
         profileDir,
         bundleDir,
         archive: unit.sophia_bundle.archive,
-        overlays: [Buffer.from(selected)],
         profile: unit.dsh.profile,
         toolchain: { node: process.version, platform: process.platform, arch: process.arch },
       },
-      { sandboxDigest, egressDigest, finchB1 },
-    )
-    if (!finchHash.test(closure)) throw refused()
+      prepare: (patch) => boundary.prepare(origin, patch),
+    })
     const policy = launchPolicy(input, closure)
     const proof = Object.freeze({
       actorId,
@@ -177,6 +195,7 @@ export async function runFundedFinchAuthoring(operator, externalStop) {
       sandboxDigest,
       egressDigest,
       bundleSha256: unit.sophia_bundle.archive_sha256,
+      ...(model === finchPilotResponses.model ? { model } : {}),
     })
     // The operator owns exact grants, fresh runtime registration and the live restricted verifier. There is no fixture fallback.
     session = await openMeasuredRegistration(proof, signal)
@@ -210,7 +229,10 @@ export async function runFundedFinchAuthoring(operator, externalStop) {
         }
         return measured
       },
-      verifyAttempt: (witness, active) => session.verifyAttempt(witness, active),
+      async verifyAttempt(witness, active) {
+        const observed = await session.verifyAttempt(witness, active)
+        return observed && effectiveModel(observed.model) === model ? observed : null
+      },
       openAttempt: (witness, active) => session.openAttempt(witness, active),
     })
     await relay.checkSignedWork(AbortSignal.any([signal, AbortSignal.timeout(3000)]))

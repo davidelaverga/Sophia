@@ -70,7 +70,7 @@ const ownedModules = [
   plugin,
   new URL(import.meta.url),
   new URL('./creative-flow-research-gateway.ts', import.meta.url),
-  ...['openai-http', 'openai-private', 'ask-responses'].map(
+  ...['openai-http', 'openai-private', 'ask-responses', 'finch-pilot-responses', 'responses-pricing'].map(
     (name) => new URL('./creative-flow-' + name + '.ts', import.meta.url),
   ),
   ...['private', 'ledger', 'sender', 'metering', 'readiness'].map(

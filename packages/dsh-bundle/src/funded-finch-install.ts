@@ -5,7 +5,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { ControlBridge } from './control-bridge.js'
 import { loadedClosureInputs } from './executor-identity.js'
 import { fundedFinchClosure, fundedFinchConfig, fundedFinchPluginName, type FundedFinchLaunchConfig } from './funded-finch-closure.js'
-import { FundedFinchSender, fundedFinchRoute, type FundedFinchPolicy } from './funded-finch.js'
+import { FundedFinchSender, fundedFinchRoute, type FundedFinchPolicy, type FundedFinchPrivateAccess } from './funded-finch.js'
 import { BUNDLE, inject, PROTOCOL_VERSION } from './index.js'
 import { REVISION_ROUTE, interactiveSettings, parseInteractiveConfig } from './native-interactive.js'
 
@@ -64,6 +64,23 @@ function measuredPolicy(pins: FundedFinchLaunchConfig): FundedFinchPolicy {
   return policy
 }
 
+/** Attach the producer to settings after the caller has measured the private launch. */
+export function fundedFinchProducer(launch: FundedFinchLaunchConfig, policy: FundedFinchPolicy, access: FundedFinchPrivateAccess) {
+  const fundedFinch = new FundedFinchSender(policy, access, launch.model)
+  if (!fundedFinch.deliverable()) throw new Error('Funded Finch approval expired')
+  const profiles = { sandboxDigest: launch.sandboxDigest, egressDigest: launch.egressDigest,
+    executorDigestEnv: 'SOPHIA_FUNDED_FINCH_CLOSURE' }
+  const b1 = parseInteractiveConfig({ ...profiles, sourcedPair: true, finchB1: launch.finchB1 })
+  const b2 = parseInteractiveConfig(profiles, true)
+  const env = { SOPHIA_FUNDED_FINCH_CLOSURE: policy.executorDigest }
+  const closure = () => policy.executorDigest
+  return {
+    fundedFinch,
+    interactive: interactiveSettings(b1, fundedFinchRoute(policy, 'b1', fundedFinch.model), env, closure),
+    interactiveRevision: interactiveSettings(b2, fundedFinchRoute(policy, 'b2', fundedFinch.model), env, closure, REVISION_ROUTE),
+  }
+}
+
 export function apply(ctx: Context, config: unknown): void {
   const launch = fundedFinchConfig(config)
   const policy = measuredPolicy(launch)
@@ -83,23 +100,15 @@ export function apply(ctx: Context, config: unknown): void {
       body: JSON.stringify(value),
     },
   ).then(privateReceipt)
-  const sender = new FundedFinchSender(policy, {
+  const producer = fundedFinchProducer(launch, policy, {
     dispatch: (request, signal) => call('dispatch', request, signal),
     settle: (request, signal) => call('settle', request, signal),
   })
-  if (!sender.deliverable()) throw new Error('Funded Finch approval expired')
-  const profiles = { sandboxDigest: launch.sandboxDigest, egressDigest: launch.egressDigest,
-    executorDigestEnv: 'SOPHIA_FUNDED_FINCH_CLOSURE' }
-  const root = parseInteractiveConfig({ ...profiles, sourcedPair: true, finchB1: launch.finchB1 })
-  const env = { SOPHIA_FUNDED_FINCH_CLOSURE: policy.executorDigest }
   const bridge = new ControlBridge(ctx, {
     protocolVersion: PROTOCOL_VERSION, bundle: `${BUNDLE.name}@${BUNDLE.version}`, dshVersion: BUNDLE.dsh,
     runtimeUnitId: unit, service: { baseUrl: relay, token }, workspace, journalDir: join(home, 'sophia-bridge'),
     pollWaitMs: 20_000, settleTimeoutMs: 30_000, routes: {}, roleRoutes: {}, research: null,
-    interactive: interactiveSettings(root, fundedFinchRoute(policy, 'b1'), env, () => policy.executorDigest),
-    interactiveRevision: interactiveSettings(parseInteractiveConfig(profiles, true), fundedFinchRoute(policy, 'b2'), env,
-      () => policy.executorDigest, REVISION_ROUTE),
-    fundedFinch: sender, log: (message) => process.stderr.write(`[${name}] ${message}\n`),
+    ...producer, log: (message) => process.stderr.write(`[${name}] ${message}\n`),
   })
   ctx.effect(() => {
     const stop = bridge.start()

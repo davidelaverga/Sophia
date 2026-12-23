@@ -320,6 +320,18 @@ const FINCH_CATALOG_PROFILES = [
       triggers: 'c0a02cde39fd5dad2529bb4ebca5e77185a6c1e2caa7273b6e975a8610704d54',
     },
   },
+  {
+    version: '0210',
+    fingerprints: {
+      routines: 'bb102ef8d64b55854c8c65502d0f0bccc5bfa8083bccab703ca688095694971a',
+      relations: 'bb5a1466fb53d693c8c65bedfe90abf1b2d1ff50af01b9893daffb03d4cfc57f',
+      columns: 'b8aef553681a15026030603fe67bb27210301b7d063d32662cee12bbe48efc42',
+      constraints: 'a36da338d1ba5568eb76fbb2ce777056afc505814158a8330d4624d31ad4a50f',
+      indexes: '6e8c8da2410f9b4cfec7ad06ca4ec70892f7d904e62af17dc3bb4c445167cfbc',
+      policies: '02bb6e728fac3194c8efb1ef17b036f8bc5e9a734061d51928c7c865ae6483b6',
+      triggers: '9411fdc39e57c9cb0f61b812ab19d9209e45b9d11886e81fc89b7954662a6542',
+    },
+  },
 ] as const
 
 // Measured on 17.6. All six other sections match the corresponding PG16 pins.
@@ -334,6 +346,7 @@ const FINCH_PG17_6_RELATIONS: Readonly<Record<(typeof FINCH_CATALOG_PROFILES)[nu
   '0205': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
   '0206': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
   '0208': '882a6c9d334aa70f1c9026a571023b7d16be5a1c8a78dc47f3719985bc6e973a',
+  '0210': 'be77a4a174f0415833ef8b1c112fe2324fb93877d06748df480df04806161253',
 }
 const FINCH_PG16_CATALOG = FINCH_CATALOG_PROFILES.map((profile) => ({
   ...profile,
@@ -710,7 +723,7 @@ SELECT host(inet_server_addr()) AS server, host(inet_client_addr()) AS client,
   )
   AND NOT EXISTS (
     SELECT FROM required_routine r CROSS JOIN sophia_namespace n CROSS JOIN matched_profile m
-    LEFT JOIN funded_wrapper w ON m.version IN ('0200','0201','0202','0203','0204','0205','0206','0208') AND w.signature=r.signature
+    LEFT JOIN funded_wrapper w ON m.version IN ('0200','0201','0202','0203','0204','0205','0206','0208','0210') AND w.signature=r.signature
     LEFT JOIN pg_proc p ON p.oid=to_regprocedure(r.signature)
     WHERE md5(pg_get_functiondef(p.oid)) IS DISTINCT FROM coalesce(w.digest,r.digest)
       OR p.proowner IS DISTINCT FROM n.nspowner
@@ -773,7 +786,7 @@ export async function assertLocalCreativeFlowDatabase(
   if (peer.privileged) invalid('requires an API-only database login without worker or assembler authority')
   if (!peer.installed)
     invalid(
-      'requires the complete 0193 or 0200 Creative Flow catalog, exact 0201 sourced Explore profile, exact 0202 Ask metering profile, exact 0203 sourced eligibility profile, exact 0204 Research metering profile, exact 0205 Finch metering profile, exact 0206 Ask delivery profile, or exact 0208 Research recovery and runtime poll profile and API grants',
+      'requires the complete 0193 or 0200 Creative Flow catalog, exact 0201 sourced Explore profile, exact 0202 Ask metering profile, exact 0203 sourced eligibility profile, exact 0204 Research metering profile, exact 0205 Finch metering profile, exact 0206 Ask delivery profile, exact 0208 Research recovery and runtime poll profile, or exact 0210 owner-metered scope profile and API grants',
     )
 }
 

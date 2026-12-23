@@ -4,6 +4,7 @@ import type { MessageSent } from '../../api/conversations.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { stillSignedIn } from '../../app/signed-in.ts'
+import { useProjectGo } from '../studio/project-go.tsx'
 import { LISTS, messagesKey } from './conversation-list.ts'
 import { contextQuery } from './decide.ts'
 import { useWorkResearchAdmission } from './useWorkResearchAdmission.ts'
@@ -37,6 +38,7 @@ function useResearchIntent({ projectId, identity, draft }: Props) {
 
 export function WorkResearch(props: Props) {
   const client = useQueryClient()
+  const go = useProjectGo()
   const { intent, brief } = useResearchIntent(props)
   const { state, send } = useWorkResearchAdmission(props)
   const unknown = state.status === 'unknown'
@@ -58,6 +60,19 @@ export function WorkResearch(props: Props) {
         {researchButton(busy, unknown, props.funded)}
       </button>
       {props.funded && state.status === 'idle' && <FundedBriefStatus brief={brief} />}
+      {props.funded && state.status === 'idle' && go && (
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => {
+            if (!props.gone() && props.mayStart() && stillSignedIn(accountOf(props.identity))) {
+              go({ view: 'studio', brief: true })
+            }
+          }}
+        >
+          Open Brief
+        </button>
+      )}
       <ResearchStatus state={state} projectId={props.projectId} funded={props.funded} />
     </div>
   )

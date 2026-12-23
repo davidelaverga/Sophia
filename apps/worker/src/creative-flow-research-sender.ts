@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { addAbortListener } from 'node:events'
 import type { ServiceControl } from '@sophia/persistence'
 import type pg from 'pg'
-import { finchPilotResponses } from './creative-flow-finch-pilot-responses.ts'
+import { finchPilotResponses, maxFinchPilotResponsesMicros } from './creative-flow-finch-pilot-responses.ts'
 import { openAIRequestExpiry, type PrivateOpenAIRequestInit } from './creative-flow-openai-http.ts'
 import {
   RESEARCH_ROUTE,
@@ -130,6 +130,21 @@ function freezeApprovalTerms(policy: CreativeFlowResearchPolicy) {
   return Object.freeze({ ...policy, approval, prices })
 }
 
+function qualifyPilotMeter(policy: CreativeFlowResearchPolicy) {
+  const { prices, maxInputBytes, framingTokens, maxOutputTokens, boundMicros } = policy
+  const { price } = finchPilotResponses
+  if (
+    !inRange(maxInputBytes, 1, 262_144) ||
+    !inRange(maxOutputTokens, 16, 16_000) ||
+    prices.input !== price.inputMicrosPerMillion / 1_000_000 ||
+    prices.cacheRead !== price.cachedMicrosPerMillion / 1_000_000 ||
+    prices.cacheWrite !== price.cacheWriteMicrosPerMillion / 1_000_000 ||
+    prices.output !== price.outputMicrosPerMillion / 1_000_000 ||
+    boundMicros !== maxFinchPilotResponsesMicros(maxInputBytes + framingTokens, maxOutputTokens)
+  )
+    throw new Error('Invalid private Research pilot rates')
+}
+
 function copyRequest({
   tokenSha256,
   runtimeUnitId,
@@ -232,6 +247,16 @@ export function matchesIncumbentResearchBody(body: string, model: string, maxOut
   return approvedBody(body, model, maxOutputTokens, false)
 }
 
+function matchesApprovedResearchBody(
+  body: string,
+  policy: Pick<CreativeFlowResearchPolicy, 'model' | 'maxOutputTokens'>,
+) {
+  const { model, maxOutputTokens } = policy
+  return model === finchPilotResponses.model
+    ? matchesFinchPilotResearchBody(body, maxOutputTokens)
+    : matchesIncumbentResearchBody(body, model, maxOutputTokens)
+}
+
 function approvedBody(body: string, model: string, maxOutputTokens: number, pilot: boolean) {
   let payload: unknown
   try {
@@ -302,7 +327,7 @@ function providerRequest(
     headers.get('content-type') !== 'application/json' ||
     typeof init.body !== 'string' ||
     !matchesResearchRequest(init.body, authorization.evidence) ||
-    !matchesIncumbentResearchBody(init.body, policy.model, policy.maxOutputTokens)
+    !matchesApprovedResearchBody(init.body, policy)
   ) {
     throw new Error('Research request exceeds its qualification')
   }
@@ -336,6 +361,7 @@ class ResearchAccess {
     if (!validPolicy(policy) || options.privateSender === options.scopedApi) {
       throw new Error('Invalid private Research qualification')
     }
+    if (policy.model === finchPilotResponses.model) qualifyPilotMeter(policy)
     this.options = { ...options, policy }
   }
 

@@ -5,6 +5,7 @@ import https from 'node:https'
 import { Readable } from 'node:stream'
 import { test, type TestContext } from 'node:test'
 import type pg from 'pg'
+import { finchPilotResponses } from './creative-flow-finch-pilot-responses.ts'
 import type { PrivateFinchSenderSession } from './creative-flow-finch-private.ts'
 import { createPrivateFinchRouter, type FinchSupervisorObservation } from './creative-flow-finch-router.ts'
 import { b1Tools, b2Tools } from './creative-flow-finch-tool-vectors.ts'
@@ -405,4 +406,30 @@ test('failed sender construction leaves both the bridge and peer free for valid 
   )
   await router.enroll(alternatePeer, b1.enrollment, signal)
   await router.enroll(b1.peer, b2.enrollment, signal)
+})
+
+test('Sol requires an independent current model witness before enrollment and every dispatch', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: clock })
+  const f = fixture('b1')
+  const { model } = finchPilotResponses
+  const enrollment = {
+    ...f.enrollment,
+    session: {
+      ...f.enrollment.session,
+      approval: { ...f.enrollment.session.approval, model },
+    },
+  }
+  let observation = f.observation
+  const router = createPrivateFinchRouter({ verifyAttempt: () => Promise.resolve(observation) })
+  await assert.rejects(router.enroll(f.peer, enrollment, signal), denied)
+  observation = { ...observation, model }
+  await router.enroll(f.peer, enrollment, signal)
+  await assert.rejects(router.dispatch(f.peer, { ...f.binding, body: f.body }, signal), denied)
+  const body = f.body.replace(finchModel, model)
+  observation = { ...observation, model: finchModel }
+  await assert.rejects(
+    router.dispatch(f.peer, { ...f.binding, model, body, requestSha256: finchSha(body) }, signal),
+    denied,
+  )
+  assert.deepEqual(f.events, [])
 })

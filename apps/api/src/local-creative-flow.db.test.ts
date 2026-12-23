@@ -867,3 +867,54 @@ test('stock signed Finch startup and readiness require the complete 0208 Researc
     })
   }
 })
+
+test(
+  'stock local Finch qualifies exact 0210 and holds partial owner-metered scope or authority drift',
+  disposable,
+  async (t) => {
+    const db = await createTestDatabase(undefined, { throughMigration: '0209', assembler: false })
+    const owner = new pg.Client(db.ownerUrl)
+    await owner.connect()
+    t.after(async () => {
+      await owner.end()
+      await db.drop()
+    })
+
+    const env = finchSettings(db.apiUrl)
+    const solWork = 'sophia.creative_flow_sol_work'
+    const payerCheck = 'sophia.creative_flow_live_check(sophia.creative_flow_operations)'
+    const legacyBody = await routineDefinition(owner, payerCheck)
+
+    await withStockServer(env, async (base) => {
+      assert.equal((await read(base + '/ready')).status, 200)
+      await readinessHolds(base, owner, 'CREATE TABLE ' + solWork + '(resource_id uuid)', 'DROP TABLE ' + solWork)
+    })
+    await applyFinchMigration(owner, '0210_creative_flow_sol_work.sql')
+    const currentBody = await routineDefinition(owner, payerCheck)
+    assert.notEqual(currentBody, legacyBody)
+
+    await withStockServer(env, async (base) => {
+      assert.equal((await read(base + '/ready')).status, 200)
+      await readinessHolds(base, owner, legacyBody, currentBody)
+      await readinessHolds(
+        base,
+        owner,
+        'ALTER TABLE ' + solWork + ' DISABLE TRIGGER creative_flow_sol_work_enroll',
+        'ALTER TABLE ' + solWork + ' ENABLE TRIGGER creative_flow_sol_work_enroll',
+      )
+      await readinessHolds(
+        base,
+        owner,
+        'GRANT SELECT (resource_id) ON ' + solWork + ' TO sophia_api',
+        'REVOKE SELECT (resource_id) ON ' + solWork + ' FROM sophia_api',
+      )
+      const guard = 'sophia.creative_flow_sol_work_enroll()'
+      await readinessHolds(
+        base,
+        owner,
+        'GRANT EXECUTE ON FUNCTION ' + guard + ' TO sophia_worker',
+        'REVOKE EXECUTE ON FUNCTION ' + guard + ' FROM sophia_worker',
+      )
+    })
+  },
+)
