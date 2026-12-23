@@ -4,6 +4,7 @@
 import type { Camera, View } from '../camera.ts'
 import { crowdOn, type Crowd, type Person, type Shining } from './crowd.ts'
 import { awayOf, middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
+import type { PlaceIn, Ray } from '../set/places-in.ts'
 import { hallOn, type Hall, type HallOn, type HallShown, type Seated3, type Voice } from './hall.ts'
 import type { Lit } from './light.ts'
 import { painter, type Frame, type Painter } from './painter.ts'
@@ -11,7 +12,7 @@ import { LEVELS, paced, partOf, SHARP, type Sharp } from './sharp.ts'
 import { AT, KINDS, type Palette, type Solid } from './solids.ts'
 import { isClear } from '../room-view.ts'
 import { onStrike, stirred, strike, swellAt } from '../touch.ts'
-import { eyeIn, onMapFrom } from '../set/lie.ts'
+import { eyeIn, onMapFrom, rayIn } from '../set/lie.ts'
 import { HERS as OVER_TABLE, type Place3 } from '../set/place.ts'
 import type { Solid3 } from '../set/solid.ts'
 import { bentAt, wayFrom, type Way, type Words } from './way.ts'
@@ -268,6 +269,13 @@ export interface Scene {
   stirs: () => void
   /** From where the Studio's room is seen, in its own metres, and whether anything lies in it; null while it isn't there. */
   room: () => { eye: Place3; laid: boolean } | null
+  /** From the eye through a place of the window, in the room; and where in the window a place of the room is. */
+  ray: (px: { x: number; y: number }) => Ray | null
+  where: (at: Place3) => { x: number; y: number } | null
+  /** The eye is on its way from one place of the room to another. */
+  swings: () => boolean
+  /** What of it is pointed at: the light is on that. */
+  points: (place: PlaceIn | null) => void
   /** Told, each time the room is drawn, where on the page a place of it is; null once it isn't there. */
   tells: (tell: ((see: See | null) => void) | null) => void
   stop: () => void
@@ -524,6 +532,9 @@ interface Run {
   part: number
   tell: ((see: See | null) => void) | null
   eye: Place3 | null
+  /** The room as it was last drawn from inside. */
+  seen: { hall: HallShown; look: Camera; view: View } | null
+  swings: boolean
   /** This drawing was due as soon as the last one was done. */
   often: boolean
   /** The card is slow at it, and is spared (painter.ts). */
@@ -583,6 +594,8 @@ const goes = ({ looked, solids, lights, hall }: Run, now: number) =>
 /** From where the room is seen now, and where on the page what is in it is, for who asked. */
 function tellRoom(run: Run, hall: HallShown | null, { look, view }: Pick<Moment, 'look' | 'view'>) {
   run.eye = hall && eyeIn(hall.lie, look, view)
+  run.seen = hall && !hall.rooms ? { hall, look, view } : null
+  run.swings = hall?.swings === true
   run.tell?.(hall && seeing(hall, look, view))
 }
 
@@ -751,7 +764,12 @@ function onHand(met: () => void): () => void {
 }
 
 /** What the Studio's room is told (hall.ts). */
-const inRoom3 = (run: Run): Pick<Scene, 'furnish' | 'hall' | 'voices' | 'seats' | 'stirs' | 'tells' | 'room'> => ({
+const inRoom3 = (
+  run: Run,
+): Pick<
+  Scene,
+  'furnish' | 'hall' | 'voices' | 'seats' | 'stirs' | 'tells' | 'room' | 'ray' | 'where' | 'swings' | 'points'
+> => ({
   furnish: (room) => run.paint.furnish(room),
   hall: (to) => {
     run.hall.be(to, performance.now(), calm())
@@ -767,6 +785,13 @@ const inRoom3 = (run: Run): Pick<Scene, 'furnish' | 'hall' | 'voices' | 'seats' 
   },
   stirs: () => wake(run),
   room: () => run.eye && { eye: run.eye, laid: run.shown.solids.length > 0 },
+  ray: (px) => run.seen && rayIn(run.seen.hall.lie, run.seen.look, run.seen.view, px),
+  where: (place) => run.seen && seeing(run.seen.hall, run.seen.look, run.seen.view)(place),
+  swings: () => run.swings,
+  points: (place) => {
+    run.hall.points(place, performance.now(), calm())
+    wake(run)
+  },
   tells: (whom) => {
     run.tell = whom
     wake(run)
@@ -797,6 +822,8 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     part: 1,
     tell: null,
     eye: null,
+    seen: null,
+    swings: false,
     often: true,
     slow: false,
     time: 0,

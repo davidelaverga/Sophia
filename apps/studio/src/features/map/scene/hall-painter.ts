@@ -135,7 +135,7 @@ export interface HallNow {
 }
 
 /** What every room there is to draw has alike: its four pictures, her place in it, and how it is seen. */
-function dress(gl: Gl, room: Program, pictures: readonly WebGLTexture[], { soft, open, rooms }: HallShown) {
+function dress(gl: Gl, room: Program, pictures: readonly WebGLTexture[], { soft, open, rooms, points }: HallShown) {
   pictures.forEach((picture, i) => {
     gl.activeTexture(gl.TEXTURE0 + FIRST + i)
     gl.bindTexture(gl.TEXTURE_2D, picture)
@@ -146,6 +146,7 @@ function dress(gl: Gl, room: Program, pictures: readonly WebGLTexture[], { soft,
   gl.uniform1f(room.at('u_soft'), soft)
   gl.uniform1f(room.at('u_open'), open)
   gl.uniform1f(room.at('u_cut'), rooms?.cut ?? 0)
+  gl.uniform2f(room.at('u_points'), ...points)
 }
 
 export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given: readonly number[]) => void) {

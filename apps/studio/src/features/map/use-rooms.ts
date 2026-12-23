@@ -40,8 +40,13 @@ export function useRoomsHere(wanted: boolean): boolean {
   return here && wanted
 }
 
-/** `on` is the one that is pointed at. */
-export function useRooms(here: boolean, rooms: readonly RoomAt[], projects: readonly Lived[], on: string | null): void {
+/** `on` is the one that is pointed at, and `calls` the one whose call this person is in. */
+export function useRooms(
+  here: boolean,
+  rooms: readonly RoomAt[],
+  projects: readonly Lived[],
+  { on, calls }: { on: string | null; calls: string | null },
+): void {
   const [first] = useState(lastIn)
   const [main, setMain] = useState<string | null>(null)
   if (on !== null && on !== main) setMain(on)
@@ -63,13 +68,14 @@ export function useRooms(here: boolean, rooms: readonly RoomAt[], projects: read
             id,
             x: x / METRE,
             y: -y / METRE,
-            people: room?.people.length ?? 0,
+            // One is in it oneself before the list has read that again.
+            people: Math.max(room?.people.length ?? 0, id === calls ? 1 : 0),
             sophia: room?.sophia === true,
             pointed: id === on,
           }
         }),
       },
     })
-  }, [here, rooms, projects, main, first, on])
+  }, [here, rooms, projects, main, first, on, calls])
   useEffect(() => (here ? () => haveRoom(WHO, null) : undefined), [here])
 }

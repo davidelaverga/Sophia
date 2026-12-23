@@ -3,6 +3,7 @@
 import { ease, type Camera, type View } from '../camera.ts'
 import { atSeat, eyeBetween, leftBy, lieBetween, sameLie, type Eye3, type Left, type Lie } from '../set/lie.ts'
 import { lightOf, SEATED, type Place3, type Which } from '../set/place.ts'
+import { PLACES, type PlaceIn } from '../set/places-in.ts'
 import { rooming, type Rooms3, type RoomsShown } from './rooming.ts'
 import { headFor, moving, still, valueAt, type Going } from './tween.ts'
 
@@ -59,6 +60,8 @@ export interface HallShown {
   /** Of each light on the table: where, in metres from its middle, how much, and how far its wave has gone, 0…1. */
   voices: readonly number[]
   seats: readonly Sat3[]
+  /** What of it is pointed at, as PLACES counts them, and how much the light is on that, 0…1. */
+  points: readonly [number, number]
   /** How much of what is on the map is seen, 0…1: between inside and outside it isn't yet where the tables are. */
   pieces: number
   /** The rooms as they are seen from outside, it among them; null in the room. */
@@ -220,6 +223,16 @@ function coming() {
   }
 }
 
+const loudsOf = (all: readonly Voice[], quick: boolean) =>
+  new Map(all.flatMap((v) => (v.loud && !quick ? [[nameOf(v), v.loud] as const] : [])))
+
+/** Each light on its way to how much it is to be. */
+function hearing(voices: Map<number, Going>, all: readonly Voice[], now: number, quick: boolean) {
+  const on = new Map(all.map((v) => [nameOf(v), v.gives]))
+  for (const name of new Set([...voices.keys(), ...on.keys()]))
+    voices.set(name, headFor(voices.get(name) ?? still([0]), [on.get(name) ?? 0], now, quick ? 0 : TIMES.voice))
+}
+
 /** The light of each who is heard, or has the floor, as HallShown has them. */
 function lightsOf(
   voices: ReadonlyMap<number, Going>,
@@ -239,6 +252,20 @@ function lightsOf(
 /** Gone as one sets out, and there again as one arrives. */
 const piecesAt = (part: number) => Math.min(1, Math.max(0, 1 - part * 7, (part - 0.62) / 0.3))
 
+/** The light goes to what is pointed at, and stays on the last of it while it goes out. */
+const POINTS = 240
+function pointing() {
+  let [at, on] = [0, still([0])]
+  return {
+    be: (place: PlaceIn | null, now: number, quick: boolean) => {
+      if (place) at = PLACES.indexOf(place) + 1
+      on = headFor(on, [place ? 1 : 0], now, quick ? 0 : POINTS)
+    },
+    goes: (now: number) => moving(on, now),
+    is: (now: number): readonly [number, number] => [at, whole(on, now)],
+  }
+}
+
 /** How long it waits for whoever is next. */
 function heldFor(next: null | 'gone' | 'opens', at: Hall | null): number {
   if (next === null) return at?.rooms ? READS : HELD
@@ -247,7 +274,7 @@ function heldFor(next: null | 'gone' | 'opens', at: Hall | null): number {
 
 export function hallOn() {
   let at: Hall | null = null
-  const [lies, comes, crowd, rooms] = [lying(), coming(), seating(), rooming()]
+  const [lies, comes, crowd, rooms, pointed] = [lying(), coming(), seating(), rooming(), pointing()]
   let voices = new Map<number, Going>()
   let louds = new Map<number, () => number>()
   return {
@@ -269,17 +296,17 @@ export function hallOn() {
       comes.come(next, now, quick)
     },
     hear: (all: readonly Voice[], now: number, quick: boolean) => {
-      const on = new Map(all.map((v) => [nameOf(v), v.gives]))
-      louds = new Map(all.flatMap((v) => (v.loud && !quick ? [[nameOf(v), v.loud] as const] : [])))
-      for (const name of new Set([...voices.keys(), ...on.keys()]))
-        voices.set(name, headFor(voices.get(name) ?? still([0]), [on.get(name) ?? 0], now, quick ? 0 : TIMES.voice))
+      louds = loudsOf(all, quick)
+      hearing(voices, all, now, quick)
     },
     seat: (all: readonly Seated3[], now: number, quick: boolean) => crowd.seat(all, now, quick),
+    points: pointed.be,
     /** Someone at the table is heard: their light goes on. */
     speaks: () => louds.size > 0,
     goes: (now: number) =>
       lies.goes(now) ||
       rooms.goes(now) ||
+      pointed.goes(now) ||
       crowd.goes(now) ||
       [...Object.values(comes.now()), ...voices.values()].some((g) => moving(g, now) || g.began > now),
     /** It covers the room behind it. */
@@ -304,6 +331,7 @@ export function hallOn() {
         voices: lightsOf(voices, louds, which, now),
         seats: crowd.sit(now),
         rooms: outside,
+        points: pointed.is(now),
         pieces: outside ? piecesAt(lies.part(now)) : 1,
       }
     },

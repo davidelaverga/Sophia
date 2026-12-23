@@ -1447,6 +1447,16 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .map-people[data-round] li[data-side][data-speaking] > .seat-name {
   outline-color: var(--you);
 }
+/* From one place to another who speaks is named anew, once the eye is there: on the way their seat is elsewhere. */
+.map-people[data-round='board'] li[data-side] > .seat-name {
+  animation-name: said-at-board;
+}
+.map-people[data-round='shelf'] li[data-side] > .seat-name {
+  animation-name: said-at-shelf;
+}
+.map-people[data-round='ledge'] li[data-side] > .seat-name {
+  animation-name: said-at-ledge;
+}
 /* Come nearer to what is on the table, who sits there is out of sight. */
 .map:not([data-at='all']) .map-people[data-round='table'] li[data-side] > .seat-name,
 .map-people[data-round] li[data-side] > .seat-line,
@@ -1579,6 +1589,19 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 /* What waits on the person lies before them: it isn't said a second time. */
 .map[data-holds] .land-count b {
   display: none;
+}
+/* In a small window what is under a name begins sooner: it is said in fewer lines, and how far it is by its pieces. */
+.map[data-holds][data-small] .land-title {
+  -webkit-line-clamp: 3;
+}
+.map[data-holds][data-small] .land-count {
+  display: none;
+}
+.map[data-small][data-order='goals']:not([data-clear]) .land-title {
+  -webkit-line-clamp: 2;
+}
+.map[data-small][data-order='goals']:not([data-clear]) .land-count {
+  white-space: nowrap;
 }
 /* They are far apart and small: they come once each is where it goes. */
 .map[data-holds] :is(.land-name, .map-hold) {
@@ -2279,6 +2302,21 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   from {
     opacity: 0;
     translate: 0 4px;
+  }
+}
+@keyframes said-at-board {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes said-at-shelf {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes said-at-ledge {
+  from {
+    opacity: 0;
   }
 }
 @keyframes title-in {

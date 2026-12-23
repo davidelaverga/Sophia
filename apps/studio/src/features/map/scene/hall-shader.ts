@@ -113,6 +113,8 @@ uniform float u_soft;
 uniform float u_open;
 /** Seen from outside, how far its front wall is down. */
 uniform float u_cut;
+/** What of it is pointed at (set/places-in.ts), and how much. */
+uniform vec2 u_points;
 uniform vec3 u_sophia;
 uniform vec3 u_you;
 /** The eye, and her light, in the room's own metres. */
@@ -122,6 +124,16 @@ uniform float u_table;
 uniform vec4 u_voices[${String(VOICES)}];
 out vec4 colour;
 
+/** Whether this is of the place that is pointed at: the board, the table, the shelves or the windows. */
+float pointed() {
+  int at = int(u_points.x + 0.5);
+  float r = length(v_at.xy);
+  if (at == 1) return step(5.0, v_at.y) * step(abs(v_at.x), 2.42) * step(abs(v_at.z - 2.03), 1.04);
+  if (at == 2) return step(r, 1.86) * step(0.6, v_at.z) * step(v_at.z, 0.76);
+  if (at == 3) return step(v_at.x, -4.6) * step(abs(v_at.y - 0.2), 2.24) * step(0.5, v_at.z) * step(v_at.z, 3.42);
+  float off = abs(atan(sin(atan(v_at.y, v_at.x) - 4.0579), cos(atan(v_at.y, v_at.x) - 4.0579)));
+  return at == 4 ? step(4.9, r) * step(off, 0.32) * step(0.6, v_at.z) * step(v_at.z, 4.3) : 0.0;
+}
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) - 0.5; }
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 vec3 shown(vec3 c) {
@@ -132,6 +144,8 @@ const vec3 LAMPS = vec3(1.0, 0.86, 0.71);
 void main() {
   // Between one part of the wall and the next there is nothing.
   if (abs(v_wall - round(v_wall)) > 0.004) discard;
+  // An eye that has gone back beyond the wall sees what is in the room: the wall on its side is not before it.
+  if (dot(u_eye3.xy, u_eye3.xy) > 28.0 && dot(v_at.xy, v_at.xy) > 24.0 && dot(v_at.xy, u_eye3.xy) > 0.0 && u_cut == 0.0) discard;
   // From outside one looks in over its front: the wall is whole behind, and goes down on both sides to a kerb.
   if (u_cut > 0.0 && dot(v_at.xy, v_at.xy) > 21.0) {
     if (v_at.z > topAt(v_at.y, u_cut)) discard;
@@ -164,6 +178,8 @@ void main() {
     }
     c += (1.0 - u_soft) * lit * (0.25 + c) * mix(vec3(1.0), lin(u_you) / lin(u_you).r, 0.8) * 1.9;
   }
+  // The light goes to it: it is a little brighter, and all else a little less.
+  c *= 1.0 + u_points.y * mix(-0.2, 0.2, pointed());
   colour = vec4(clamp(shown(c) + grain(gl_FragCoord.xy) / 160.0, 0.0, 1.0), 1.0) * u_gives.w;
 }`
 

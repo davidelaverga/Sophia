@@ -38,6 +38,7 @@ import { People } from './people.tsx'
 import { asFigure, seatsOf, type Seated } from './people-view.ts'
 import { turnRoom, useClear, useTurning } from './room-view.ts'
 import { useIn } from './set/now-in.ts'
+import { RoomPlaces } from './set/RoomPlaces.tsx'
 import { threadsOf, useLit } from './threads.ts'
 import { useWorld } from './world/world.ts'
 import { MapTop, NAMES, type TasksRead } from './map-top.tsx'
@@ -572,6 +573,13 @@ const Around3 = ({ on: { table, chart, setWho }, room, onRoom }: ProjectMapProps
 const isFloor = (at: EventTarget) =>
   at instanceof Element && !at.closest('button, a, input, [data-own], .map-field, .map-top')
 
+/** The room round it is the way to the other sections, while nothing of this one is open. */
+const Places = ({ stage, on: { chart, at } }: { stage: RefObject<HTMLElement | null>; on: OnStage }) => (
+  <RoomPlaces stage={stage} isRoom={onFloor} busy={!chart.lies || at.land !== null || at.spot !== null} />
+)
+
+const onFloor = ({ target }: PointerEvent) => target !== null && isFloor(target)
+
 function useFlat({ flat }: OnStage['model'], onFlat: () => void) {
   useEffect(() => {
     if (flat) onFlat()
@@ -636,6 +644,7 @@ function Stage(props: StageProps) {
       <Field on={on} asking={asking} onAsk={props.canAct ? ask : undefined} />
       {!(list && isPageOpen) && side}
       <Around3 on={on} {...props} />
+      <Places stage={stage} on={on} />
     </section>
   )
 }

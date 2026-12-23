@@ -2,7 +2,7 @@
 // room is put round it so that this plane is its table, or its board. A change from one to the other is a move of the eye in
 // the room: what is on the map is seen by the map's camera all the way, and the room by an eye that goes from where it has
 // been to where it will be. In the map's terms with y up, so that nothing is mirrored. Pure.
-import { planeOf, type Camera, type View } from '../camera.ts'
+import { middle, planeOf, type Camera, type View } from '../camera.ts'
 import { BOARD, TABLE, type Eye, type Lay, type Place3 } from './place.ts'
 
 type Three = readonly [number, number, number]
@@ -117,6 +117,15 @@ const inRoom = ({ metre, turned, at }: Lie, eye: Eye3): Eye3 => {
 
 /** Where in the room the map is looked at from, and which way. */
 export const eye3In = (lie: Lie, c: Camera, view: View): Eye3 => inRoom(lie, eyeOf(c, view))
+
+/** From the eye through a place of the window, in the room: where it sets out, and which way. */
+export function rayIn(lie: Lie, c: Camera, view: View, px: { x: number; y: number }): { from: Three; way: Three } {
+  const { at, ways } = eye3In(lie, c, view)
+  const mid = middle(view)
+  const [right, up, back] = ways
+  const on = made([right, up, back], [px.x - mid.x, mid.y - px.y, -planeOf(c, view).far])
+  return { from: at, way: unit(on) }
+}
 
 /** Where in the room the map is looked at from. */
 export function eyeIn(lie: Lie, c: Camera, view: View): Place3 {

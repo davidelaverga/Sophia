@@ -94,6 +94,14 @@ describe('what is being done', () => {
   })
 })
 
+const CORNERS = [
+  [0, 0],
+  [1, 0],
+  [1, 1],
+  [0, 1],
+  [0.5, 0.5],
+] as const
+
 describe('where it is written', () => {
   const place = placeIn({ x: 0, y: 50, w: 1440, h: 850 })
   it('is the board, as one at their seat has it', () => {
@@ -103,21 +111,25 @@ describe('where it is written', () => {
     assert.ok(w > 400 && h > 150 && y > -h)
   })
 
-  it('goes with it for another eye, and nowhere for their own', () => {
-    const [a = 0, b = 1, c = 1, d = 0, e = 1, f = 1] = (boardFor(place, SEATED.wide).match(/-?[\d.]+/g) ?? []).map(
-      Number,
-    )
-    for (const [is, to] of [
-      [a, 1],
-      [b, 0],
-      [c, 0],
-      [d, 1],
-      [e, 0],
-      [f, 0],
-    ] as const)
-      assert.ok(Math.abs(is - to) < 0.01)
-    const near = { ...SEATED.wide, y: SEATED.wide.y + 1 }
-    const [k = 0] = (boardFor(place, near).match(/-?[\d.]+/g) ?? []).map(Number)
-    assert.ok(k > 1, 'nearer, it is larger')
+  it('is on it from any side, corner by corner', () => {
+    const { x, y, w, h } = boardOn(place)
+    const eyes = [SEATED.wide, { ...SEATED.wide, turn: 0.5 }, { ...SEATED.wide, x: -1.4, y: 0.4, turn: 0.3 }]
+    for (const eye of eyes) {
+      const m = (
+        boardFor(place, eye)
+          .slice(9)
+          .match(/-?[\d.]+(e-?\d+)?/g) ?? []
+      ).map(Number)
+      // As the page takes a matrix: one column after another.
+      const row = (r: number, [u, v]: readonly [number, number]) =>
+        (m[r] ?? 0) * u + (m[4 + r] ?? 0) * v + (m[12 + r] ?? 0)
+      for (const [across, down] of CORNERS) {
+        const at = [across * w, down * h] as const
+        const seen = { x: x + row(0, at) / row(3, at), y: y + row(1, at) / row(3, at) }
+        const on = { x: (across - 0.5) * BOARD.w, y: BOARD.y, z: BOARD.z + (0.5 - down) * BOARD.h }
+        const is = onSet(place, on, eye)
+        assert.ok(Math.hypot(seen.x - is.x, seen.y - is.y) < 0.5, `${String(across)}, ${String(down)}`)
+      }
+    }
   })
 })

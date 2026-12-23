@@ -3,9 +3,10 @@
 // that the page has in the room goes where that look has it: who sits there, with their name, and Sophia's own light.
 import { useSyncExternalStore } from 'react'
 import { lampAgain } from '../world/lamp.ts'
-import { lastLook, lookOwn } from '../world/world.ts'
+import { lastLook, lookOwn, roomNow } from '../world/world.ts'
 import { before, kept, leaning, nearer, sameEye, step as stepped, withThem, type How } from './eye.ts'
 import {
+  BOARD,
   boardFor,
   boardOn,
   HERS,
@@ -69,19 +70,29 @@ function show() {
   if (!on) return
   const { el, place, lay } = on
   // At its seat the section's own camera has it there, and brought it there (room-stage.tsx).
-  lookOwn(sameEye(is, SEATED[place.which]) ? null : lookOf(place, is, lay, inWindow()), how === 'leans')
+  // On the way here from another place of the room it is this eye's from the first: the way there is the room's own (lie.ts),
+  // and a second camera on its own way would only bend it.
+  const flies = comes !== 0 && roomNow()?.scene.swings() === true
+  lookOwn(!flies && sameEye(is, SEATED[place.which]) ? null : lookOf(place, is, lay, inWindow()), how === 'leans')
   const [own, her] = [onSet(place, HERS), onSet(place, HERS, is)]
   const seen = before(is, HERS)
   el.toggleAttribute('data-her-away', !seen)
   if (seen) moves(el, 'her', own, { x: her.x, y: her.y, k: her.metre / own.metre })
-  const [said, readable] = [onSet(place, SAID, is), before(is, SAID)]
+  const [said, readable] = [onSet(place, SAID, is), readsBoard(is)]
   el.style.setProperty('--said-x', `${said.x.toFixed(1)}px`)
   el.style.setProperty('--said-y', `${said.y.toFixed(1)}px`)
   el.toggleAttribute('data-said-away', !readable)
+  // What is over the board leans with it; once the person looks around it stays where a hand finds it.
+  el.style.setProperty('--bar-x', `${(mine ? 0 : said.x - onSet(place, SAID).x).toFixed(1)}px`)
   if (readable) writeOnBoard(on)
   showPeople(on)
   lampAgain()
 }
+
+/** All of the board is before the eye, and it isn't seen along itself: there is something to read. */
+const readsBoard = (eye: Eye) =>
+  [-1, 0, 1].every((side) => before(eye, { x: (side * BOARD.w) / 2, y: BOARD.y, z: BOARD.z })) &&
+  Math.abs(eye.turn) < 1.05
 
 /** The board itself, for what is written on it (meeting-board.css). */
 function writeOnBoard({ el, place }: Looking) {
@@ -102,12 +113,21 @@ function atSeat({ place, lay }: Looking): boolean {
 
 /** Until the camera is there, nobody's name is before them (set.css): it is told once it is. */
 let comes = 0
+let setOut = 0
+/** By then the room is on its way. */
+const BEGINS = 160
 function arrive() {
   comes = 0
   if (!on) return
-  const there = calm() || atSeat(on)
+  const now = performance.now()
+  if (setOut === 0) setOut = now
+  // Leaning to who speaks the eye has the look from the first: it is there once the room has come round to it.
+  const there = calm() || (now - setOut > BEGINS && atSeat(on) && !roomNow()?.scene.swings())
   on.el.toggleAttribute('data-coming', !there)
-  if (!there) comes = requestAnimationFrame(arrive)
+  if (there) {
+    setOut = 0
+    show()
+  } else comes = requestAnimationFrame(arrive)
 }
 
 /** By itself it goes slowly: it is drawn half as often, and nobody sees it. */
@@ -198,6 +218,10 @@ function whoAt(el: HTMLElement, x: number, y: number): Seat3 | null {
   return li ? seatOf(li.dataset) : null
 }
 
+/** Whether a hand is on the room itself, and on nobody in it. */
+export const onRoom = ({ target, clientX, clientY }: PointerEvent): boolean =>
+  isRoom(target) && on !== null && !whoAt(on.el, clientX, clientY)
+
 function byHand(el: HTMLElement): () => void {
   let held: { id: number; x: number; y: number; from: Eye; far: boolean } | null = null
   const down = (e: PointerEvent) => {
@@ -256,8 +280,8 @@ export function lookFrom(el: HTMLElement, place: SetPlace, lay: Lay): void {
   if (other) take(false)
   if (!mine) to = rest()
   if (other) is = to
-  go(to, how)
   if (other && comes === 0) arrive()
+  go(to, how)
 }
 
 /** The page put someone on a seat anew: they are where the eye has them. */
@@ -271,6 +295,7 @@ const WRITES = [
   'her-k',
   'said-x',
   'said-y',
+  'bar-x',
   'board-x',
   'board-y',
   'board-w',
@@ -286,7 +311,7 @@ export function looking(el: HTMLElement): () => void {
     cancelAnimationFrame(frame)
     cancelAnimationFrame(comes)
     clearTimeout(quiet)
-    frame = comes = 0
+    frame = comes = setOut = 0
     take(false)
     el.removeAttribute('data-coming')
     for (const name of WRITES) el.style.removeProperty(name)

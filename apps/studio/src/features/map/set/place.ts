@@ -125,21 +125,29 @@ export function boardOn(place: SetPlace) {
   return { x: middle.x - half, y: top.y, w: half * 2, h: foot.y - top.y }
 }
 
-/** How what is written on it as they have it goes for another eye: with the board, along it and down it. */
+/** How what is written on it as they have it goes for another eye: it stays on the board, from whatever side that is seen.
+ * As a matrix of the page's own, from where the board begins. */
 export function boardFor(place: SetPlace, eye: Eye): string {
   const { x, y, w, h } = boardOn(place)
-  const at = (dx: number, z: number) => onSet(place, { x: dx, y: BOARD.y, z }, eye)
-  const [middle, right] = [at(0, BOARD.z), at(BOARD.w / 2, BOARD.z)]
-  const [top, foot] = [at(0, BOARD.z + BOARD.h / 2), at(0, BOARD.z - BOARD.h / 2)]
+  /** A place of it, by how far across and down it is, as the picture has it before it is made smaller by how far off it is. */
+  const at = (across: number, down: number) => {
+    const on = { x: (across - 0.5) * BOARD.w, y: BOARD.y, z: BOARD.z + (0.5 - down) * BOARD.h }
+    const { x: px, y: py, far } = onSet(place, on, eye)
+    return [(px - x) * far, (py - y) * far, far] as const
+  }
+  const [from, right, foot] = [at(0, 0), at(1, 0), at(0, 1)]
+  const by = (i: 0 | 1 | 2) => [(right[i] - from[i]) / w, (foot[i] - from[i]) / h, from[i]] as const
+  const [across, down, off] = [by(0), by(1), by(2)]
   const parts = [
-    (right.x - middle.x) / (w / 2),
-    (right.y - middle.y) / (w / 2),
-    (foot.x - top.x) / h,
-    (foot.y - top.y) / h,
-    (top.x + foot.x) / 2 - (x + w / 2),
-    (top.y + foot.y) / 2 - (y + h / 2),
+    [across[0], down[0], 0, off[0]],
+    [across[1], down[1], 0, off[1]],
+    [0, 0, 1, 0],
+    [across[2], down[2], 0, off[2]],
   ]
-  return `matrix(${parts.map((n) => n.toFixed(4)).join(', ')})`
+  return `matrix3d(${parts
+    .flat()
+    .map((n) => (n / off[2]).toPrecision(7))
+    .join(', ')})`
 }
 
 /** Someone on a seat: the middle of them, where they begin over it, how tall they are, and where they end for the eye. */

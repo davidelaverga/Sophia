@@ -10,6 +10,7 @@
   box-sizing: border-box;
   translate: none;
   transform: var(--board-m, none);
+  transform-origin: 0 0;
 }
 .meeting-board {
   --sophia: var(--vn-color-violet-halo, var(--accent));
@@ -112,6 +113,15 @@
   from {
     opacity: 0;
   }
+}
+
+/* It is on the board, and that is written on once the eye is there. */
+.meeting-board {
+  transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.room-stage[data-coming] > .meeting-board {
+  opacity: 0;
+  transition: none;
 }
 
 /* How the room is, in the upper corner of it, beside the lens bar. */

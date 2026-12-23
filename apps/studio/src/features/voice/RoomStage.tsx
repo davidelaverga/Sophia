@@ -420,6 +420,7 @@ function InRoom({ stage, people, room, snapshot, projectId, identity }: Props & 
       {snapshot && talks && since !== null && identity.role !== 'guest' && (
         <parts.MeetingBoard {...{ stage, projectId, identity, snapshot, people, since }} />
       )}
+      <parts.RoomPlaces stage={stage} isRoom={parts.onRoom} busy={false} />
       <parts.ViewTurn />
     </>
   )

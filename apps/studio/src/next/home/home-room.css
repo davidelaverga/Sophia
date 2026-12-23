@@ -71,6 +71,23 @@
   max-width: none;
   color: var(--vn-color-ink-primary);
 }
+/* In the room the page doesn't go on under its foot: there is only the table, and nothing is laid over that. */
+[data-next][data-room] .vh-page.vh-page .vh-footer::before {
+  content: none;
+}
+/* On the way down into the room (features/map/world/goes-in.ts) nothing is on its board yet. */
+:root[data-goes-in] [data-next] .vh-page > :is(.vh-field, .vh-say, .vh-teach, .vh-notice),
+:root[data-goes-in] [data-next] :is(.vt-wire, .vt-goal, .vt-says) {
+  opacity: 0 !important;
+}
+/* What changed is said over the way to the map, and on paper as that is. */
+[data-next][data-room] .vt-door .vt-changed {
+  height: 24px;
+  margin: 0 0 6px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: var(--vn-color-media-ink);
+}
 /* The foot of the page is over the floor: what is pressed there is on paper. */
 [data-next][data-room] .vh-footer :is(.vt-see, .vr-enter),
 [data-next][data-room]

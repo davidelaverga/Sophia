@@ -33,6 +33,8 @@ export interface PlaceStageProps {
   /** Opens a project's map, at a place of it when one is named. */
   onMap: (projectId: string, hash: string) => void
   onHome: () => void
+  /** The project whose call this person is in. */
+  calls: string | null
 }
 
 /** How long a project is pointed at before the model is its own: passing over the list changes nothing. */
@@ -155,18 +157,19 @@ function pointAt(land: Land | null) {
 }
 
 /** Each in its room; or, with those open and clear, on the floor. */
-function useSetOut(projects: PlaceStageProps['projects'], identity: Identity, on: string | null) {
+function useSetOut({ projects, identity, calls }: PlaceStageProps, on: string | null) {
   const shelved = useShelved(projects, identity)
   const here = useRoomsHere(!useClear())
   const rooms = useMemo(() => roomsOf(shelved), [shelved])
   const shelf = useMemo(() => shelfOf(shelved), [shelved])
-  useRooms(here, rooms.rooms, projects, on)
+  useRooms(here, rooms.rooms, projects, { on, calls })
   return { chart: here ? rooms.chart : shelf, here }
 }
 
-function Shelf({ identity, projects, onMap, onHome }: PlaceStageProps) {
+function Shelf(props: PlaceStageProps) {
+  const { onMap, onHome } = props
   const [on, setOn] = useState<string | null>(null)
-  const { chart, here } = useSetOut(projects, identity, on)
+  const { chart, here } = useSetOut(props, on)
   const told = useRows(chart)
   const over = useCallback((land: Land | null) => {
     pointAt(land)
