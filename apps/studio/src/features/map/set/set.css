@@ -11,8 +11,8 @@
 }
 /* What is said comes once the room is there, not over what is still on its way to the table. */
 .room-stage[data-set]:not([data-live]) > .sophia-line {
-  animation: set-says var(--vn-motion-duration-enter) var(--vn-motion-easing-settle)
-    var(--vn-motion-duration-map-settle) backwards;
+  animation: set-says var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) var(--vn-motion-duration-map-turn)
+    backwards;
 }
 @keyframes set-says {
   from {

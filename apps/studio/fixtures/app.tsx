@@ -28,7 +28,7 @@ import '../src/app/theme.css'
 import { conversations, conversationMission, messagesOf } from './conversation-data.ts'
 import { attentionAnswer } from './attention-data.ts'
 import type { RoomAsked } from './data.ts'
-import { personId } from './fake-people.ts'
+import { personId, sophiaAsked } from './fake-people.ts'
 import { dropStream, installFixtureApi, MENTIONED_IN, publish, unexpected } from './fixture-api.ts'
 import { SOPHIAS_DESCRIPTION, TITLE } from './report-data.ts'
 import { SOURCE_REVIEW } from './source-review-data.ts'
@@ -244,7 +244,8 @@ if (pilot || sessionStorage.getItem(WORK_KEY) === 'lost') {
   const project: Parameters<typeof installFixtureApi>[0] = {
     revision: published,
     ...(pilot && { role: PILOT_MEMBER.role }),
-    exchange: false,
+    // `sophia=speaking` and the others: she is in the conversation from the start, as in room.tsx.
+    exchange: sophiaAsked,
     // The pilot's guided demo (next-tour.ts): the room's chat holds the message Home's mention names, so its «Read»
     // lands on that message. Every other page keeps the empty discussion its checks expect.
     messages:

@@ -18,7 +18,17 @@ const loud = (t: number) => {
   return syllable * word * (0.55 + 0.35 * Math.sin(t / 930))
 }
 
+/** Sophia has the word for as long as the page asks for her to speak (`sophia=speaking`): the others listen. */
+function sophiaTalks(): void {
+  let since = 0
+  setInterval(() => setVoiceLevel('sophia', loud((since += STEP))), STEP)
+}
+
 export function talking(): void {
+  if (new URLSearchParams(location.search).get('sophia') === 'speaking') {
+    sophiaTalks()
+    return
+  }
   if (count === 0) return
   let [turn, since] = [0, 0]
   setInterval(() => {
