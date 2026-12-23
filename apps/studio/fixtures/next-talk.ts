@@ -12,7 +12,7 @@ const TURNS = [3600, 2200, 5000, 2800]
 const QUIET = 900
 
 /** As loud as someone who talks is at this moment of it: syllables, some more than others, and a stop between words. */
-const loud = (t: number) => {
+export const loud = (t: number) => {
   const syllable = Math.max(0, Math.sin(t / 74)) ** 0.7
   const word = Math.sin(t / 410) > -0.55 ? 1 : 0.06
   return syllable * word * (0.55 + 0.35 * Math.sin(t / 930))

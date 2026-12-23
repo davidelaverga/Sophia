@@ -4,7 +4,7 @@
 import type { Camera, View } from '../camera.ts'
 import { crowdOn, type Crowd, type Person, type Shining } from './crowd.ts'
 import { middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
-import { hallOn, type Hall, type HallOn, type HallShown, type Voice } from './hall.ts'
+import { hallOn, type From, type Hall, type HallOn, type HallShown, type Voice } from './hall.ts'
 import type { Lit } from './light.ts'
 import { painter, type Frame, type Painter } from './painter.ts'
 import { LEVELS, paced, partOf, SHARP, type Sharp } from './sharp.ts'
@@ -257,6 +257,8 @@ export interface Scene {
   furnish: (which: Which, plates: Plates) => void
   hall: (to: Hall | null) => void
   voices: (all: readonly Voice[]) => void
+  /** From where in the set the person looks. */
+  eye: (from: From) => void
   stop: () => void
 }
 
@@ -523,8 +525,8 @@ const LIVES = { each: 30, until: 90_000 }
 const MOST_LATE = 50
 
 /** Light goes on in it while there is someone to see it, on a card that keeps up. */
-const lives = ({ met, sharp, crowd }: Run, now: number) =>
-  !calm() && sharp.level < LEVELS.length - 1 && (now - met < LIVES.until || crowd.speaks())
+const lives = ({ met, sharp, crowd, hall }: Run, now: number) =>
+  !calm() && sharp.level < LEVELS.length - 1 && (now - met < LIVES.until || crowd.speaks() || hall.speaks())
 
 /** Whether anything goes from one place to another; light that is still being worked out, or flows, stands. */
 const goes = ({ looked, solids, lights, hall }: Run, now: number) =>
@@ -722,6 +724,10 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     furnish: (which, plates) => paint.furnish(which, plates),
     hall: (to) => {
       run.hall.be(to, performance.now(), calm())
+      wake(run)
+    },
+    eye: (from) => {
+      run.hall.look(from)
       wake(run)
     },
     voices: (all) => {

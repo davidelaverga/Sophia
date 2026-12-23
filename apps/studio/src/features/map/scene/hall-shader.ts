@@ -78,8 +78,11 @@ void main() {
     for (int i = 0; i < ${String(VOICES)}; i++) {
       vec2 off = at - u_voices[i].xy;
       lit += u_voices[i].z / (1.0 + dot(off, off) / 0.13);
+      // Their voice goes out over the table, and is gone before it gets across.
+      float gone = u_voices[i].w, ring = (length(off) - 0.16 - gone * 1.15) / 0.075;
+      lit += step(0.001, gone) * u_voices[i].z * exp(-ring * ring) * (1.0 - gone) * smoothstep(0.0, 0.18, gone) * 0.8;
     }
-    c += (1.0 - u_soft) * table * lit * (0.25 + c) * mix(vec3(1.0), lin(u_you) / lin(u_you).r, 0.6) * 1.25;
+    c += (1.0 - u_soft) * table * lit * (0.25 + c) * mix(vec3(1.0), lin(u_you) / lin(u_you).r, 0.8) * 1.9;
   }
   colour = vec4(clamp(shown(c) + grain(gl_FragCoord.xy) / 160.0, 0.0, 1.0), 1.0) * u_gives.w;
 }`

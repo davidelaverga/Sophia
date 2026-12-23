@@ -50,6 +50,8 @@ export interface Said {
   me?: boolean
   /** Who wrote it, by actor id, when it is a member the page names; absent, the viewer (`me`) or the other voice. */
   by?: string
+  /** It asks Sophia. */
+  toSophia?: boolean
   /** Its entry id, kept as written (a message written on the page); absent, by its place in the discussion. */
   id?: string
   /** The entry it answers (A20's reply), by id, with who wrote that and its first words, recorded with the reply. */
@@ -89,7 +91,7 @@ export const authorOf = (message: string | Said) => {
 export const said = (message: string | Said, n: number): DiscussionEntry => ({
   id: idOf(message, n),
   actorId: authorOf(message),
-  intent: 'discuss',
+  intent: typeof message !== 'string' && message.toSophia ? 'ask_sophia' : 'discuss',
   origin: 'composer',
   text: typeof message === 'string' ? message : message.text,
   sourceId: (typeof message !== 'string' && message.sourceId) || sourceOf(n),

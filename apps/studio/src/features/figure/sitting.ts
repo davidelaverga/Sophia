@@ -1,7 +1,8 @@
 // Every figure in a box, alive (docs/plans/table-figures.md): each is drawn on its own canvas, and again only when something
 // of it changed. Where nothing should move, or a card is too slow for it, they sit still and only their light says who is
 // heard. Whoever has them says what each attends to: the table (map/use-seated.ts), and the room (StageFigures.tsx).
-import { AT_REST, born, live, samePose, type Attends, type Living } from './alive.ts'
+import { AT_REST, born, live, samePose, type Attends, type Living, type Pose } from './alive.ts'
+import { moved, posed, type Moved } from './gestures.ts'
 import { figureOf } from './kept.ts'
 import type { Look } from './look.ts'
 import { figureStudio, type Studio } from './studio.ts'
@@ -30,6 +31,15 @@ export function sized(canvas: HTMLCanvasElement): boolean {
 /** Someone who sits still: turned as they rest, whoever speaks, and lit while they are heard. */
 const stillOf = ({ loud }: Attends, yaw: number) => ({ ...AT_REST, yaw, voice: loud === null ? 0 : STEADY })
 
+/** The whole of them goes up, and gives: it is how they stand there, and what is before them stays before them. */
+function borne(canvas: HTMLCanvasElement, does: Moved | null) {
+  const { hop: up, stretch: tall } = does ?? { hop: 0, stretch: 0 }
+  const at = up === 0 && tall === 0 ? '' : `0 ${(-up * 100).toFixed(2)}%`
+  if (canvas.style.translate === at) return
+  canvas.style.translate = at
+  canvas.style.scale = at && `${(1 - tall * 0.6).toFixed(4)} ${(1 + tall).toFixed(4)}`
+}
+
 export type Lives = Map<string, Living>
 
 interface Sitting {
@@ -39,8 +49,14 @@ interface Sitting {
   rests?: (canvas: HTMLCanvasElement) => number
 }
 
+interface Drawn {
+  look: Look
+  pose: Pose
+}
+const isDrawn = (last: Drawn | undefined, look: Look, pose: Pose) => last?.look === look && samePose(last.pose, pose)
+
 function drawnOn(studio: Studio, lives: Lives, { attends, rests = () => 0 }: Sitting) {
-  const drawn = new WeakMap<HTMLCanvasElement, Look>()
+  const drawn = new WeakMap<HTMLCanvasElement, Drawn>()
   return (canvas: HTMLCanvasElement, now: number, dt: number, still: boolean) => {
     const id = canvas.dataset.figure ?? ''
     const [look, to] = [figureOf(id), attends(canvas)]
@@ -48,10 +64,13 @@ function drawnOn(studio: Studio, lives: Lives, { attends, rests = () => 0 }: Sit
     const was = lives.get(id) ?? born(now, Math.random)
     const is = still ? { ...was, pose: stillOf(to, rests(canvas)) } : live(was, to, now, dt, Math.random)
     lives.set(id, is)
-    const fresh = sized(canvas)
-    if (!fresh && drawn.get(canvas) === look && samePose(was.pose, is.pose)) return
-    studio.draw(canvas, look, is.pose)
-    drawn.set(canvas, look)
+    const does = to.doing && !still ? moved(to.doing.gesture, now - to.doing.since) : null
+    const pose = does ? posed(is.pose, does) : is.pose
+    borne(canvas, does)
+    const same = isDrawn(drawn.get(canvas), look, pose)
+    if (!sized(canvas) && same) return
+    studio.draw(canvas, look, pose)
+    drawn.set(canvas, { look, pose })
   }
 }
 

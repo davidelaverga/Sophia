@@ -29,6 +29,7 @@ import { conversations, conversationMission, messagesOf } from './conversation-d
 import { attentionAnswer } from './attention-data.ts'
 import type { RoomAsked } from './data.ts'
 import { personId, sophiaAsked } from './fake-people.ts'
+import type { Written } from './next-lively.ts'
 import { dropStream, installFixtureApi, MENTIONED_IN, publish, unexpected } from './fixture-api.ts'
 import { SOPHIAS_DESCRIPTION, TITLE } from './report-data.ts'
 import { SOURCE_REVIEW } from './source-review-data.ts'
@@ -295,6 +296,12 @@ if (pilot || sessionStorage.getItem(WORK_KEY) === 'lost') {
   installFixtureApi(project)
   // A page in front of this one says its part of the project moved (next-research.ts): the open streams hear of it.
   addEventListener('fixture.publish', () => publish(project))
+  // Someone writes in the room (next-lively.ts).
+  addEventListener('fixture.says', ({ detail }: CustomEventInit<Written>) => {
+    if (!detail) return
+    project.messages.push({ ...detail, id: crypto.randomUUID(), at: new Date().toISOString() })
+    publish(project)
+  })
   if (sessionStorage.getItem(PROJECTS_KEY) === 'two') withSecondProject()
   if (sessionStorage.getItem(FIRST_KEY) === '1') withFirstRun()
   const fixture = window.fetch

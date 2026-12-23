@@ -388,10 +388,23 @@ function Around(props: {
   floor: FloorView
   revision: number
   account: string
+  room: ProjectRoom
+  snapshot: Snapshot | undefined
 }) {
   const parts = useFigureParts()
-  const { stage, account, ...said } = props
-  return parts ? <parts.Gathered {...said} stage={stage} figure={figureIn(account)} /> : <Presences {...said} />
+  const { stage, account, room, snapshot, ...said } = props
+  if (!parts) return <Presences {...said} />
+  return (
+    <parts.InTheRoom
+      {...said}
+      stage={stage}
+      figure={figureIn(account)}
+      level={room.voiceLevel}
+      sophiaSpeaks={!room.textMode && room.sophia?.output === 'playing'}
+      reactions={room.reactions}
+      written={snapshot?.discussion}
+    />
+  )
 }
 
 /** What keeps the stage's figures alive, around her or in their tiles; nothing where they aren't offered. */
@@ -448,7 +461,7 @@ export function RoomStage(props: Props) {
           <>
             {/* Lenses shape what sits under the light; with video on the stage there is nothing for them to change. */}
             <div className="stage-top">{lensBar}</div>
-            <Around {...{ stage, people, floor, account }} revision={snapshot?.room.revision ?? 0} />
+            <Around {...{ stage, people, floor, account, room, snapshot }} revision={snapshot?.room.revision ?? 0} />
             <SophiaLine
               line={line ?? conversationLine(room, snapshot, floor, { running, doing }, sophia)}
               session={sessionNote(snapshot, now)}

@@ -20,11 +20,24 @@ const loudOf = (by: number) => Math.min(1, Math.max(0, (by - 1) / SWELLS))
 
 function lampAt(el: HTMLElement): Lamp | null {
   const { left, top, width, height } = el.getBoundingClientRect()
+  // Come nearer to in the Studio, its box is larger than it says (set/look.ts).
+  const grown = width / (el.offsetWidth || width)
   // Stood back for something else on its stage, it isn't there (next/studio/studio-room.css).
   if (width === 0 || getComputedStyle(el).visibility === 'hidden') return null
   const [x, y, r, by] = ['--lx', '--ly', '--lr', '--ls'].map((name) => parseFloat(el.style.getPropertyValue(name)))
-  if (x && y && r) return { x: left + x, y: top + y, r: r * OF_STAGE * Math.min(1.2, by || 1), loud: loudOf(by || 1) }
+  if (x && y && r)
+    return {
+      x: left + x * grown,
+      y: top + y * grown,
+      r: r * grown * OF_STAGE * Math.min(1.2, by || 1),
+      loud: loudOf(by || 1),
+    }
   return { x: left + width / 2, y: top + height / 2, r: Math.min(width, height) / 2 }
+}
+
+/** Its place moved without a word of it: it is there. */
+export function lampAgain(): void {
+  if (place) roomNow()?.scene.lamp(lampAt(place), 'is')
 }
 
 function hold(el: HTMLElement): () => void {

@@ -24,3 +24,42 @@
     animation: none;
   }
 }
+
+/* The eye (look.ts): all that is in the room moves with it, from her light outward. */
+.room-stage[data-set] > :is(.gathered, .light, .sophia-line) {
+  translate: var(--eye-x, 0) var(--eye-y, 0);
+  scale: var(--eye-z, 1);
+}
+.room-stage[data-set] > :is(.gathered, .light) {
+  transform-origin: 50% 42cqh;
+}
+.room-stage[data-set] > .sophia-line {
+  transform-origin: 0 calc(var(--lr) * -0.46);
+}
+.room-stage[data-set='tall'] > .sophia-line {
+  transform-origin: 0 calc(42cqh - var(--set-under));
+}
+.room-stage[data-set][data-live] {
+  cursor: grab;
+  touch-action: none;
+}
+.room-stage[data-set][data-turning] {
+  cursor: grabbing;
+  user-select: none;
+}
+.set-back {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  z-index: 3;
+  translate: -50% 0;
+}

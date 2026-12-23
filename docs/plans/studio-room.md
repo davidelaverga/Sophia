@@ -10,6 +10,20 @@ Coming into the Studio was coming to Sophia's light over an empty floor. Luis as
 
 **People.** Each figure (`table-figures.md`) has a seat, behind the table and before the back of their chair: what the table hides of someone is a picture too (`seat-*.webp`). Nobody moves when someone else sits down. Their name lies on the table before them. With more than eight people, or none with a figure, they are where they were before.
 
+**What people do is seen on them.** Nothing moves by itself: each is one thing that person did.
+
+| They | In the room |
+|---|---|
+| speak | their light on the table goes with their voice and sends waves toward the middle; the others look at them; the eye leans a little to them |
+| react | the figure does it (`figure/gestures.ts`): nods, sways, laughs, claps in little hops, starts, or jumps, with bits that fall on the table; the emoji comes out of their head |
+| write to the room | a note over their head for as long as it takes to read (`figure/said.ts`); a question also tilts the head and lifts the brows |
+| ask Sophia in writing | the note goes to her light |
+| raise a hand | they stand, with a hand over them until it is lowered |
+
+Sophia's orb is hers alone: nobody else has one over them. What is said aloud is not a note; it is the captions'. A screen reader has all of it where it always was: the chat, and the log of reactions, which are then not seen twice.
+
+**The eye** (`map/set/eye.ts`, `look.ts`). In the room a drag looks around, the wheel comes nearer, and a press on someone goes to them; Esc or "Back to your seat" goes back. It never passes the edge of the picture. The set is a picture, so one turns and comes nearer, and cannot walk behind the table: that needs the room as a solid one, with its light baked on it.
+
 **Two views.** From the table's near side on a wide stage; from higher on an upright one, with the words on the floor under the table. When the chat is open or the stage is narrow the eye goes farther back, so that all eight seats are in sight.
 
 **What stands before it.** Behind video, a shared screen or the Build lens the room goes out of focus, as behind a camera.
@@ -20,4 +34,4 @@ Coming into the Studio was coming to Sophia's light over an empty floor. Luis as
 
 **Not measured yet.** A modest laptop, a real phone and a slow network.
 
-**For Davide.** Whether the Studio has a place of its own in the one room, where every other section is the same floor. The room says no new words.
+**For Davide.** Whether the Studio has a place of its own in the one room, where every other section is the same floor. New words, to be approved: "Back to your seat", and for the keyboard and a screen reader "Look at Marco".

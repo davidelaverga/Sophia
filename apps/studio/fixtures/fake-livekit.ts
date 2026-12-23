@@ -14,13 +14,14 @@ import type { RoomCallbacks, RoomConnection } from '../src/features/voice/liveki
 import type { RoomParticipant } from '../src/features/voice/room-view.ts'
 import { hearsMuted } from '../src/features/voice/muted-speech.ts'
 import { listenToReactions } from '../src/features/voice/reaction-channel.ts'
-import { HAND_TOPIC, decodeHand, handSignal, type HandSignal } from '../src/features/voice/hand-signal.ts'
+import { HAND_TOPIC, decodeHand, encodeHand, handSignal, type HandSignal } from '../src/features/voice/hand-signal.ts'
 import { REACTION_TOPIC } from '../src/features/voice/reactions.ts'
 import { listenToSophia } from '../src/features/voice/sophia-channel.ts'
 import { watchQualification } from '../src/features/voice/voice-qualification.ts'
 import {
   allowSound,
   feeds,
+  nameOf,
   ownFeed,
   onPeopleChange,
   others,
@@ -243,6 +244,24 @@ export function deliverCaption(packet: Parameters<NonNullable<RoomCallbacks['onC
 export function reactFrom(name: string, emoji: string): void {
   const bytes = new TextEncoder().encode(JSON.stringify({ kind: 'reaction', emoji }))
   emit(RoomEvent.DataReceived, bytes, { identity: `person-${name}`, name, metadata: '{}' }, undefined, REACTION_TOPIC)
+}
+
+/** The `n`th other person in the room reacts, as themselves (next-lively.ts). */
+export function reactBy(n: number, emoji: string): void {
+  const bytes = new TextEncoder().encode(JSON.stringify({ kind: 'reaction', emoji }))
+  emit(
+    RoomEvent.DataReceived,
+    bytes,
+    { identity: personId(n), name: nameOf(personId(n)), metadata: '{}' },
+    undefined,
+    REACTION_TOPIC,
+  )
+}
+
+/** The `n`th other person raises their hand, or lowers it, as their own page would say it (next-lively.ts). */
+export function handBy(n: number, hand: boolean): void {
+  const member = { identity: personId(n), metadata: JSON.stringify({ role: 'editor' }) }
+  emit(RoomEvent.DataReceived, encodeHand(hand), member, undefined, HAND_TOPIC)
 }
 
 /** The last hand this page sent, as its bytes (raise-hand.md). */

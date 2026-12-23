@@ -7,6 +7,13 @@ import { Presences } from '../voice/Presences.tsx'
 import { mutedMic, presenceRole, shortName, type FloorView, type RoomParticipant } from '../voice/room-view.ts'
 import { Face, hasFigure } from './Face.tsx'
 import { arrivalOrder } from '../voice/tile-view.ts'
+import type { Reaction } from '../voice/reactions.ts'
+import { GESTURE_OF } from './gestures.ts'
+import { OverHead } from './OverHead.tsx'
+import type { DiscussionEntry } from '@sophia/contracts'
+import { placesOf, readFor, useNotes, type Head, type Note } from './said.ts'
+import { goTo, leanTo, sitBack, useAway } from '../map/set/look.ts'
+import { middleOf } from '../map/set/eye.ts'
 import { roomNow } from '../map/world/world.ts'
 import { useSetPlace } from '../map/set/now.ts'
 import type { SetPlace } from '../map/set/place.ts'
@@ -22,6 +29,12 @@ interface Props {
   revision: number
   /** By whom someone's figure is known. */
   figure: (person: RoomParticipant) => string
+  /** How loud someone is now. */
+  level: (identity: string) => number
+  sophiaSpeaks: boolean
+  reactions: readonly Reaction[]
+  /** What was just written in the room (said.ts). */
+  notes: readonly Note[]
 }
 
 /** Between them and what is over and under them. */
@@ -136,11 +149,16 @@ function useSettled(here: boolean) {
 
 /** Who is heard at the table lights it before them, and who has the floor a little. */
 const LIGHTS = { speaks: 1, holds: 0.45 }
-function useVoices(people: readonly RoomParticipant[], seats: ReadonlyMap<string, Seat> | null, floor: FloorView) {
+function useVoices(
+  people: readonly RoomParticipant[],
+  seats: ReadonlyMap<string, Seat> | null,
+  { floor, level, sophiaSpeaks }: Pick<Props, 'floor' | 'level' | 'sophiaSpeaks'>,
+) {
   const voices = people.flatMap((p) => {
     const table = seats?.get(p.identity)?.table
     const gives = p.speaking ? LIGHTS.speaks : floor.holder?.identity === p.identity ? LIGHTS.holds : 0
-    return table && gives > 0 ? [{ side: table.side, seat: table.seat, gives }] : []
+    const loud = p.speaking ? () => level(p.identity) : undefined
+    return table && gives > 0 ? [{ side: table.side, seat: table.seat, gives, loud }] : []
   })
   const heard = voices.map((v) => `${String(v.side * (v.seat + 1))}:${String(v.gives)}`).join(' ')
   const latest = useRef(voices)
@@ -149,47 +167,185 @@ function useVoices(people: readonly RoomParticipant[], seats: ReadonlyMap<string
   })
   useEffect(() => roomNow()?.scene.voices(latest.current), [heard])
   useEffect(() => () => roomNow()?.scene.voices([]), [])
+  // The eye leans to whoever is heard, from where they sit.
+  const speaks = people.find((p) => p.speaking && seats?.get(p.identity)?.table)
+  const x = speaks ? (seats?.get(speaks.identity)?.x ?? null) : null
+  useEffect(() => leanTo(x === null ? null : { x }, sophiaSpeaks), [x, sophiaSpeaks])
 }
 
-export function Gathered({ stage, people, floor, revision, figure }: Props) {
+/** What each did a moment ago: their last reaction, or what they wrote. */
+interface Doings {
+  reaction: Reaction | undefined
+  note: Note | undefined
+  doing: string | undefined
+  since: number
+}
+
+/** When each reaction was first seen here: its gesture begins then. */
+function useSince(reactions: readonly Reaction[]) {
+  const [since] = useState(() => new Map<string, number>())
+  for (const id of since.keys()) if (!reactions.some((r) => r.id === id)) since.delete(id)
+  for (const { id } of reactions) if (!since.has(id)) since.set(id, performance.now())
+  return since
+}
+
+function useDoings({ reactions, notes }: Pick<Props, 'reactions' | 'notes'>) {
+  const since = useSince(reactions)
+  return ({ identity, local }: RoomParticipant): Doings => {
+    const reaction = reactions.findLast((r) => (local ? r.local : r.by === identity))
+    const note = notes.find((n) => n.by === identity)
+    const reacted = reaction ? (since.get(reaction.id) ?? 0) : 0
+    if (note && note.since > reacted) return { reaction, note, doing: note.asks ? 'asks' : 'says', since: note.since }
+    return { reaction, note, doing: reaction && GESTURE_OF[reaction.emoji], since: reacted }
+  }
+}
+
+/** Where each head is on the stage, with what they react with over it: what is written goes over both. */
+const EMOJI = 0.3
+const headsOf = (seats: ReadonlyMap<string, Seat>, reacts: ReadonlySet<string>): ReadonlyMap<string, Head> =>
+  new Map(
+    [...seats].map(([id, s]) => [
+      id,
+      { x: s.x, top: s.foot - UNDER_FOOT - s.size * (0.92 + (reacts.has(id) ? EMOJI : 0)), wide: s.size * 0.5 },
+    ]),
+  )
+
+/** From someone's note to her light, for what is written to her. */
+function toHer(
+  seat: Seat,
+  at: { up: number; aside: number } | undefined,
+  note: Note | undefined,
+  set: SetPlace | null,
+) {
+  if (!note?.toSophia || !at || !set) return {}
+  const [her, top] = [middleOf(set), seat.foot - UNDER_FOOT - seat.size * 0.92]
+  return {
+    ['--her-x' as string]: `${(her.x - seat.x - at.aside).toFixed(0)}px`,
+    ['--her-y' as string]: `${(her.y - (top - at.up - 26)).toFixed(0)}px`,
+    ['--note-reads' as string]: `${String(Math.round(readFor(note.text) - 1000))}ms`,
+  }
+}
+
+/** The way back, once one has moved the eye. */
+function SitBack() {
+  return useAway() ? (
+    <button type="button" className="set-back arrive" onClick={sitBack}>
+      Back to your seat
+    </button>
+  ) : null
+}
+
+interface SeatedProps {
+  person: RoomParticipant
+  seat: Seat
+  set: SetPlace | null
+  holds: boolean
+  revision: number
+  figure: string
+  doings: Doings
+  at: { up: number; aside: number } | undefined
+  /** There is something over their head already: `at` is from over that. */
+  over: boolean
+}
+
+/** By the keyboard, one goes to someone as by a press on them (map/set/look.ts). */
+const Goes = ({ person, seat }: Pick<SeatedProps, 'person' | 'seat'>) =>
+  person.local ? null : (
+    <button
+      type="button"
+      className="gathered-goes"
+      aria-label={`Look at ${shortName(person.name)}`}
+      onClick={() => goTo({ x: seat.x, y: seat.foot - seat.size * 0.72 })}
+    />
+  )
+
+/** What is over their head now. */
+const Over = ({ person, seat, doings, at, over }: Pick<SeatedProps, 'person' | 'seat' | 'doings' | 'at' | 'over'>) => (
+  <OverHead
+    reaction={doings.reaction}
+    note={doings.note}
+    at={at}
+    hand={!!person.handRaised}
+    under={over ? seat.size * EMOJI : 0}
+  />
+)
+
+function Seated({ person, seat, set, holds, revision, figure, doings, at: from, over }: SeatedProps) {
+  const { note, doing, since } = doings
+  const at = from && { ...from, up: from.up + (over ? seat.size * EMOJI : 0) }
+  return (
+    <li
+      className="gathered-seat"
+      data-actor={person.identity}
+      data-floor={holds || undefined}
+      data-speaking={person.speaking || undefined}
+      data-hand={person.handRaised || undefined}
+      data-table={seat.table ? set?.which : undefined}
+      data-doing={doing}
+      data-since={doing && since}
+      style={{ ...placed(seat), ...behind(seat, set), ...toHer(seat, at, note, set) }}
+    >
+      <span className="gathered-behind">
+        <span className="gathered-body" data-anchor>
+          {holds && <span key={revision} className="gathered-floor" aria-hidden />}
+          <Face id={figure}>
+            <span className="orbit">{shortName(person.name).charAt(0)}</span>
+          </Face>
+        </span>
+      </span>
+      {seat.table && <Over {...{ person, seat, doings, at, over }} />}
+      <Said {...{ person, holds }} />
+      {seat.table && <Goes {...{ person, seat }} />}
+    </li>
+  )
+}
+
+function Gathered({ stage, people, floor, revision, figure, level, sophiaSpeaks, reactions, notes }: Props) {
   useFigures()
   const room = useFree(stage)
   const sides = useSides(people)
   const set = useSetPlace()
   const drawn = room !== null && people.some((p) => hasFigure(figure(p)))
   const seats = drawn ? ((set && seated(sides, set, room)) ?? gather(sides, room)) : null
-  useVoices(people, seats, floor)
+  useVoices(people, seats, { floor, level, sophiaSpeaks })
+  const doings = useDoings({ reactions, notes })
   const settled = useSettled(seats !== null)
   if (!seats) return <Presences {...{ people, floor, revision }} />
+  const reacts = new Set(people.filter((p) => doings(p).reaction ?? p.handRaised).map((p) => p.identity))
+  const places = placesOf(headsOf(seats, reacts), notes, room?.width ?? 0)
   return (
-    <ul className="gathered" aria-label="In the room" data-settled={settled || undefined}>
-      {people.map((person) => {
-        const [seat, holds] = [seats.get(person.identity), floor.holder?.identity === person.identity]
-        return (
-          seat && (
-            <li
-              key={person.identity}
-              className="gathered-seat"
-              data-actor={person.identity}
-              data-floor={holds || undefined}
-              data-speaking={person.speaking || undefined}
-              data-hand={person.handRaised || undefined}
-              data-table={seat.table ? set?.which : undefined}
-              style={{ ...placed(seat), ...behind(seat, set) }}
-            >
-              <span className="gathered-behind">
-                <span className="gathered-body" data-anchor>
-                  {holds && <span key={revision} className="gathered-floor" aria-hidden />}
-                  <Face id={figure(person)}>
-                    <span className="orbit">{shortName(person.name).charAt(0)}</span>
-                  </Face>
-                </span>
-              </span>
-              <Said {...{ person, holds }} />
-            </li>
+    <>
+      {[...seats.values()].some((s) => s.table) && <SitBack />}
+      <ul className="gathered" aria-label="In the room" data-settled={settled || undefined}>
+        {people.map((person) => {
+          const seat = seats.get(person.identity)
+          return (
+            seat && (
+              <Seated
+                key={person.identity}
+                {...{ person, seat, set, revision }}
+                holds={floor.holder?.identity === person.identity}
+                figure={figure(person)}
+                doings={doings(person)}
+                at={places.get(person.identity)}
+                over={reacts.has(person.identity)}
+              />
+            )
           )
-        )
-      })}
-    </ul>
+        })}
+      </ul>
+    </>
   )
+}
+
+/** The people in the room, with what is being written in it. */
+export function InTheRoom({
+  written,
+  ...room
+}: Omit<Props, 'notes'> & { written: readonly DiscussionEntry[] | undefined }) {
+  const notes = useNotes(
+    written,
+    room.people.map((p) => p.identity),
+  )
+  return <Gathered {...room} notes={notes} />
 }

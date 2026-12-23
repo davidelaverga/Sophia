@@ -128,6 +128,8 @@ const ROOM: Record<string, string[]> = {
   'src/features/conversations/conversations.css .conv-context': ['-30px 0 80px rgb(0 0 0 / 0.6)'],
   'src/features/personal/personal.css .places .popover': ['0 18px 50px rgb(0 0 0 / 0.55)'],
   'src/features/personal/personal.css .places .c3-daypill': ['0 8px 24px rgb(0 0 0 / 0.4)'],
+  // A note over someone's head in the Studio (docs/plans/studio-room.md): paper that has just come out, as a turn's.
+  'src/features/figure/over-head.css .over-note-is': ['0 6px 18px rgb(0 0 0 / 0.45)'],
   'src/features/personal/personal.css .places .c3-notes': ['-24px 0 60px rgb(0 0 0 / 0.45)'],
   'src/features/resources/resources.css .copy-link-hand': ['0 18px 50px rgb(0 0 0 / 0.55)'],
   'src/features/resources/resources.css .effort-knob': ['0 1px 4px rgb(0 0 0 / 0.45)'],

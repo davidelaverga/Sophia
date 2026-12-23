@@ -2,6 +2,7 @@
 // page it is as the stage changes. Until they are read, and wherever there is no room to draw, the Studio is as it was.
 import { useEffect } from 'react'
 import { roomNow, useWorld } from '../world/world.ts'
+import { lookFrom, looking } from './look.ts'
 import { setSet, useSetPlace } from './now.ts'
 import { placeIn, underTable, type SetPlace } from './place.ts'
 import { platesOf } from './plates.ts'
@@ -49,10 +50,12 @@ function follow(el: Element): () => void {
         scene.hall({ place: is, ...statesOf(el) })
         setSet(is)
         say(el, is)
+        if (el instanceof HTMLElement) lookFrom(el, is)
       })
       .catch(() => undefined)
   }
   look()
+  const stop = el instanceof HTMLElement ? looking(el) : null
   const sizes = new ResizeObserver(look)
   sizes.observe(el)
   sizes.observe(document.body)
@@ -62,6 +65,7 @@ function follow(el: Element): () => void {
     live = false
     sizes.disconnect()
     states.disconnect()
+    stop?.()
     setSet(null)
     say(el, null)
     roomNow()?.scene.hall(null)

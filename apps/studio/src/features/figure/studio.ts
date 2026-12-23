@@ -13,6 +13,8 @@ export interface Studio {
 type Gl = WebGL2RenderingContext
 
 /** What a hood, a blazer or glasses have besides the person's own colour. */
+/** How much everyone smiles. */
+const SMILES = 0.7
 const PLAIN = { accent: '#f6f1e8', frame: '#3a2f3f' }
 const colour = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 
@@ -54,8 +56,8 @@ function tellFigure(gl: Gl, at: (name: string) => WebGLUniformLocation | null, l
   gl.uniform1i(at('uCloth'), TOPS.indexOf(look.top))
   gl.uniform1i(at('uGlasses'), GLASSES.indexOf(look.glasses))
   gl.uniform1i(at('uBeard'), look.beard ? 1 : 0)
-  gl.uniform4f(at('uHead'), pose.yaw, pose.pitch, 0, 0)
-  gl.uniform4f(at('uFace'), pose.blink, pose.mouth, pose.brow, 0.7)
+  gl.uniform4f(at('uHead'), pose.yaw, pose.pitch, pose.roll, 0)
+  gl.uniform4f(at('uFace'), pose.blink, pose.mouth, pose.brow, SMILES + pose.smile)
   gl.uniform3f(at('uBody'), 0, 1, pose.voice)
 }
 

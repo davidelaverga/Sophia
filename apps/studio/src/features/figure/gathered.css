@@ -44,6 +44,8 @@
 .gathered-seat[data-table] .gathered-behind {
   -webkit-mask: var(--behind) var(--behind-at) / var(--behind-size) no-repeat;
   mask: var(--behind) var(--behind-at) / var(--behind-size) no-repeat;
+  /* Whoever jumps is still all there, over their own box. */
+  mask-clip: no-clip;
 }
 .gathered-seat[data-table] .who {
   translate: var(--in) calc(6px - var(--hides));
@@ -76,6 +78,16 @@
   min-width: 36px;
   min-height: 36px;
   margin-bottom: calc(var(--size) * 0.16);
+}
+/* By the keyboard one goes to someone as by a press on them (map/set/look.ts). */
+.gathered-goes {
+  position: absolute;
+  inset: 0 12% 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-4);
+  background: none;
+  pointer-events: none;
 }
 /* Whoever asks for a turn stands up. */
 .gathered-seat[data-hand] .gathered-body {

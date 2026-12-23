@@ -2,18 +2,23 @@
 // how loud its person is. It is still otherwise, so a table where nobody speaks costs nothing. Pure: time and chance are
 // given.
 import { envelope } from '../light/motion.ts'
+import type { Gesture } from './gestures.ts'
 
 export interface Pose {
   /** To its left or right, and up under 0 or down, in radians. */
   yaw: number
   pitch: number
+  /** To a shoulder. */
+  roll: number
   blink: number
   mouth: number
   brow: number
+  /** More than they always do, or less. */
+  smile: number
   voice: number
 }
 
-export const AT_REST: Pose = { yaw: 0, pitch: 0, blink: 0, mouth: 0, brow: 0, voice: 0 }
+export const AT_REST: Pose = { yaw: 0, pitch: 0, roll: 0, blink: 0, mouth: 0, brow: 0, smile: 0, voice: 0 }
 
 export interface Living {
   pose: Pose
@@ -28,6 +33,8 @@ export interface Attends {
   /** 0…1; null while they don't speak. */
   loud: number | null
   hand: boolean
+  /** What its person did a moment ago, and when. */
+  doing?: { gesture: Gesture; since: number } | null
 }
 
 const TURNS = 210
@@ -52,16 +59,18 @@ export function live({ pose, blinks }: Living, to: Attends, now: number, dt: num
     pose: {
       yaw: towards(pose.yaw, to.yaw, by),
       pitch: towards(pose.pitch, to.pitch, by),
+      roll: 0,
       blink: into > 0 && into < 1 ? Math.sin(into * Math.PI) : 0,
       mouth: Math.min(1, voice * 1.2),
       brow: towards(pose.brow, to.hand ? 0.02 : voice * 0.012, by),
+      smile: 0,
       voice,
     },
     blinks: into >= 1 ? now + BLINK.least + chance() * BLINK.more : blinks,
   }
 }
 
-const PARTS = ['yaw', 'pitch', 'blink', 'mouth', 'brow', 'voice'] as const
+const PARTS = ['yaw', 'pitch', 'roll', 'blink', 'mouth', 'brow', 'smile', 'voice'] as const
 export const samePose = (a: Pose, b: Pose) => PARTS.every((p) => a[p] === b[p])
 
 /** Turned as far as this to someone beside it, and as far again for each one farther. */

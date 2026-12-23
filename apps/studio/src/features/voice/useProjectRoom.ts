@@ -620,13 +620,13 @@ function useReactions(connection: { current: RoomConnection | null }) {
   }
   return {
     reactions,
-    onReaction: (heard: Heard) => show({ name: heard.name, emoji: heard.emoji, local: false }),
+    onReaction: (heard: Heard) => show({ by: heard.identity, name: heard.name, emoji: heard.emoji, local: false }),
     react: (emoji: ReactionEmoji) => {
       const c = connection.current
       const now = Date.now()
       if (!c || !paced(now, last.current)) return
       last.current = now
-      show({ name: 'You', emoji, local: true })
+      show({ by: null, name: 'You', emoji, local: true })
       // Best effort, as a typing signal: a reaction lost on the way is gone with its few seconds.
       c.sendReaction(emoji).catch(() => undefined)
     },
