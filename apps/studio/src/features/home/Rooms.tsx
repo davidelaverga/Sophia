@@ -4,23 +4,23 @@ import type { ProjectSummary } from '@sophia/contracts'
 import { peopleWords, soonWords } from '../map/day.ts'
 import type { Shelved } from '../map/shelf.ts'
 import { shortName } from '../voice/room-view.ts'
-import { Far } from './Marks.tsx'
+import { Faces, Far } from './Marks.tsx'
 
 type Enter = (projectId: string, from: HTMLElement) => void
-
-const FACES = 5
 
 /** People are in it now: they are who one sees. */
 export function Live({ project, onEnter }: { project: ProjectSummary; onEnter: Enter }) {
   const { projectId, title, room } = project
   const people = (room?.people ?? []).map(shortName)
   return (
-    <button type="button" className="hb-piece hb-live" onClick={(e) => onEnter(projectId, e.currentTarget)}>
-      <span className="hb-faces" aria-hidden>
-        {people.slice(0, FACES).map((name, i) => (
-          <i key={`${name}${String(i)}`}>{name.charAt(0)}</i>
-        ))}
-      </span>
+    <button
+      type="button"
+      className="hb-piece hb-live"
+      data-moves="live"
+      data-about={projectId}
+      onClick={(e) => onEnter(projectId, e.currentTarget)}
+    >
+      <Faces of={people} />
       <strong>{`${peopleWords(people)} ${people.length > 1 ? 'are' : 'is'} meeting`}</strong>
       <span>{title}</span>
       <span className="hb-go">Join</span>
@@ -51,12 +51,13 @@ function farOf({ islands }: Pick<Shelved, 'islands'>): number {
 export function Projects({ projects, shelved, now, onEnter }: ProjectsProps) {
   if (projects.length === 0) return null
   return (
-    <section className="hb-piece hb-projects" aria-label="Your projects">
+    <section className="hb-piece hb-projects" data-moves="projects" aria-label="Your projects">
       <ul>
         {projects.map((project, i) => (
           <li key={project.projectId}>
             <button
               type="button"
+              data-about={project.projectId}
               onClick={(e) => onEnter(project.projectId, e.currentTarget)}
               data-live={(project.room?.people.length ?? 0) > 0 || undefined}
             >

@@ -1,0 +1,83 @@
+/* The page Home's board stands on (features/home/HomeBoard.tsx): its ground, its bar and where one writes. It is here before
+   the board is, so the page doesn't change its ground as the board comes. */
+/* Over the ground the world takes from every page (features/map/world/world.css), whichever sheet comes last. */
+:root [data-next].vh-home[data-boards] {
+  position: relative;
+  z-index: 1;
+  color: var(--vn-color-ink-primary);
+  background: var(--hb-sky);
+}
+[data-next] .vh-page[data-board] {
+  max-width: 1360px;
+  min-height: inherit;
+  padding-bottom: 104px;
+}
+[data-next] .vh-page[data-board] > .hb {
+  margin-block: auto;
+  padding-block: 16px 20px;
+}
+[data-next] .vh-page[data-board] .vh-footer {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+[data-next] .vh-page[data-board] .vh-footer > * {
+  pointer-events: auto;
+}
+
+/* Whose ears it has is in line with what is written: an empty line under it takes no room. */
+[data-next] .vh-page[data-board] .vc-status:empty {
+  margin-top: -6px;
+}
+/* What goes on under where one writes is gone before it gets there. */
+[data-next] .vh-page[data-board] .vh-footer::before {
+  content: '';
+  position: absolute;
+  inset: -26px 0 0;
+  z-index: -1;
+  background: linear-gradient(transparent, var(--hb-ground) 34px);
+}
+@media (max-width: 760px) {
+  /* The bar in one row: her mark, where one can go, and the account. */
+  [data-next] .vh-page[data-board] {
+    --vh-head: 60px;
+    --vh-side: 14px;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+  [data-next] .vh-page[data-board] .vp-top {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  [data-next] .vh-page[data-board] .vp-brand-word {
+    display: none;
+  }
+  [data-next] .vh-page[data-board] .vp-places {
+    order: 0;
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 0;
+  }
+  [data-next] .vh-page[data-board] .vp-link {
+    padding: 0 10px;
+    white-space: nowrap;
+  }
+  [data-next] .vh-page[data-board] > .hb {
+    margin-block: 0 auto;
+    padding-block: 4px 0;
+  }
+  [data-next] .vh-page[data-board] .vh-footer {
+    padding-inline: 14px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* A wide screen shows the board larger. */
+@media (min-width: 1700px) and (min-height: 860px) {
+  [data-next] .vh-page[data-board] {
+    max-width: 1640px;
+  }
+}

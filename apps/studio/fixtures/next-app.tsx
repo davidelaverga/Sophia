@@ -438,10 +438,10 @@ async function namedAsTheCards(answer: Response): Promise<Response> {
   return json({ ...body, projects: fx.has('map=many') ? [...projects, ...othersListed(fx)] : projects }, answer.status)
 }
 
-/** Who is in the page's own project now (`map=here`), or when it meets next. */
+/** Who is in the page's own project now (`map=here`), or when it meets next: with `map=soon`, in eight minutes. */
 const ownRoom = () =>
   fx.has('map=here')
-    ? { room: INSIDE, nextSession: sessionIn(200, 'Rollout review') }
+    ? { room: INSIDE, nextSession: sessionIn(fx.has('map=soon') ? 7 : 200, 'Rollout review') }
     : { nextSession: sessionIn(25, 'Weekly sync') }
 
 /** The research at work, then Approval and Build (it reads the query), then the Studio loop; null for anything else. */

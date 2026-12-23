@@ -89,10 +89,10 @@ const LISTED = [
 /** Who is in the room now: of the first of these with `map=inside`; with `map=here`, of the page's own project. */
 export const INSIDE = { people: ['Lucía', 'Tomás', 'Noor'], sophia: true }
 
-/** One so many minutes from now, on the half hour. */
+/** One so many minutes from now, on the half hour; one that is about to begin, at that very minute. */
 export function sessionIn(minutes: number, title: string) {
-  const half = 30 * 60_000
-  const from = new Date(Math.ceil((Date.now() + minutes * 60_000) / half) * half)
+  const step = (minutes < 15 ? 1 : 30) * 60_000
+  const from = new Date(Math.ceil((Date.now() + minutes * 60_000) / step) * step)
   const startsAt = from.toISOString()
   const endsAt = new Date(from.getTime() + 45 * 60_000).toISOString()
   return {

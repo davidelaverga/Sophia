@@ -1,15 +1,15 @@
 // Studio's shadow, glow and motion guards (src/app/elevation.test.ts, glow.test.ts, motion.test.ts) leave the pilot's
 // sheets out, because the pilot speaks its own tokens. This holds those sheets to the same rule in the pilot's words:
-// a hand-written sheet under src/next/, or of the project's map, takes every shadow, every glow, every duration and
+// a hand-written sheet under src/next/, of the project's map or of Home's board, takes every shadow, every glow, every duration and
 // every easing from a --vn- token, and writes no colour of its own. Only the generated violet.css holds values, and
-// map-tokens.css those the map adds.
+// map-tokens.css and board.css those the map and Home's board add.
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 const SRC = new URL('../../', import.meta.url)
-const PILOT = ['next/', 'features/map/']
-const VALUES = ['next/theme/violet.css', 'features/map/map-tokens.css']
+const PILOT = ['next/', 'features/map/', 'features/home/']
+const VALUES = ['next/theme/violet.css', 'next/theme/board.css', 'features/map/map-tokens.css']
 
 const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '')
 const sheets = () =>

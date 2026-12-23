@@ -1,4 +1,5 @@
-// The person's day (../map/day.ts): what is next and in how long, what else there is today, and what they have under way.
+// The person's day (../map/day.ts): what is next and in how long, what else there is today, and what they have under way. A
+// meeting is pressed to see to its room, and a task to open it where it is.
 import { inWords, type Day, type Meets } from '../map/day.ts'
 import { TaskMark } from './Marks.tsx'
 
@@ -6,18 +7,29 @@ const DAY = new Intl.DateTimeFormat('en-US', { weekday: 'long' })
 const MONTH = new Intl.DateTimeFormat('en-US', { month: 'long' })
 const MOST = { meets: 3, mine: 4 }
 
-const Next = ({ meets: { title, project, at, on }, now, today }: { meets: Meets; now: Date; today: boolean }) => (
-  <p className="hb-next">
+interface Props {
+  day: Day
+  now: Date
+  onEnter: (projectId: string, from: HTMLElement) => void
+  onTask: (projectId: string, taskId: string) => void
+}
+
+interface NextProps extends Pick<Props, 'onEnter' | 'now'> {
+  meets: Meets
+  today: boolean
+}
+const Next = ({ meets: { title, project, projectId, at, on }, now, today, onEnter }: NextProps) => (
+  <button type="button" className="hb-next" data-about={projectId} onClick={(e) => onEnter(projectId, e.currentTarget)}>
     <strong>{title}</strong>
     <span>{on ? 'Now' : today ? inWords(at, now) : at.day}</span>
     <em>{project}</em>
-  </p>
+  </button>
 )
 
-export function Today({ day: { meets, today, mine }, now }: { day: Day; now: Date }) {
+export function Today({ day: { meets, today, mine }, now, onEnter, onTask }: Props) {
   const [next, ...later] = meets
   return (
-    <section className="hb-piece hb-today" aria-label="Today">
+    <section className="hb-piece hb-today" data-moves="today" aria-label="Today">
       <p className="hb-date">
         <b>{now.getDate()}</b>
         <span>
@@ -26,13 +38,15 @@ export function Today({ day: { meets, today, mine }, now }: { day: Day; now: Dat
           {MONTH.format(now)}
         </span>
       </p>
-      {next ? <Next meets={next} {...{ now, today }} /> : <p className="hb-next">Nothing planned</p>}
+      {next ? <Next meets={next} {...{ now, today, onEnter }} /> : <p className="hb-next">Nothing planned</p>}
       {later.length > 0 && (
-        <ul>
-          {later.slice(0, MOST.meets).map(({ id, at, title }) => (
+        <ul className="hb-later">
+          {later.slice(0, MOST.meets).map(({ id, at, title, projectId }) => (
             <li key={id}>
-              <time>{at.clock}</time>
-              <span>{title}</span>
+              <button type="button" data-about={projectId} onClick={(e) => onEnter(projectId, e.currentTarget)}>
+                <time>{at.clock}</time>
+                <span>{title}</span>
+              </button>
             </li>
           ))}
         </ul>
@@ -41,10 +55,12 @@ export function Today({ day: { meets, today, mine }, now }: { day: Day; now: Dat
         <>
           <h2>Your tasks</h2>
           <ul>
-            {mine.slice(0, MOST.mine).map(({ key, title, moving }) => (
-              <li key={key}>
-                <TaskMark moving={moving} />
-                <span>{title}</span>
+            {mine.slice(0, MOST.mine).map(({ id, of, title, moving }) => (
+              <li key={id}>
+                <button type="button" data-about={of} onClick={() => onTask(of, id)}>
+                  <TaskMark moving={moving} />
+                  <span>{title}</span>
+                </button>
               </li>
             ))}
           </ul>

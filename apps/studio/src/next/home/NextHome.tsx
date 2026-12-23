@@ -4,8 +4,10 @@
 import type { ProjectSummary } from '@sophia/contracts'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { ComponentProps, KeyboardEvent, ReactNode, RefObject } from 'react'
+import type { ComponentProps, KeyboardEvent, ReactNode } from 'react'
+import { useNow } from '../../app/use-now.ts'
 import { useSlow } from '../../app/useSlow.ts'
+import { isEvening } from '../../app/time-words.ts'
 import { SophiaLight } from '../../features/light/SophiaLight.tsx'
 import { GONE_MS } from '../surface/leave.ts'
 import { SurfaceHost } from '../surface/SurfaceHost.tsx'
@@ -52,13 +54,8 @@ import type { ReadState } from './needs-read.ts'
 import { settle, useCardDrag } from './use-card-drag.ts'
 import { useDesk } from './use-desk.ts'
 import { useFloat } from './use-float.ts'
-import type { Origin } from './use-float.ts'
-import { useRoom, useStaged, useStand } from './use-stand.ts'
-import type { Stage } from './use-stand.ts'
 import { useCarousel } from './use-carousel.ts'
 import { useHeld } from './use-held.ts'
-import { useLook } from './use-look.ts'
-import type { OnLook } from './use-look.ts'
 import type { DecisionDeps } from './use-need-board.ts'
 import { keepPlace } from './place.ts'
 import { usePlace } from './use-place.ts'
@@ -72,30 +69,8 @@ import '../theme/violet.css'
 import '../theme/field.css'
 import '../theme/orb.css'
 import './home.css'
-
-/** What stands under the cards is told: the cards in front, in their order, and the one looked at. */
-export interface Looked {
-  front: readonly Candidate[]
-  /** The card under the pointer or with the focus; on a phone the one in the middle; else the one that leads. */
-  looked: string | null
-  /** Whether a person points at it, rather than it only standing first; and whether its larger view is open. */
-  pointed: boolean
-  open: boolean
-  /** One of them stands in words and the others are tags on their pieces (use-stand.ts): it is the one looked at. */
-  stands: boolean
-  /** The one under the pointer or with the focus. */
-  over: string | null
-}
-
-/** What the ground under the cards answers with. */
-export interface Ground {
-  /** Given where each card's own piece is on the screen: the card comes up from it, and goes back to it. */
-  origin: RefObject<Origin | null>
-  /** To be called with every look of its camera. */
-  moved: RefObject<(() => void) | null>
-  /** The piece of a card was pressed. */
-  onPick: (id: string) => void
-}
+import '../theme/board.css'
+import './board-page.css'
 
 export interface NextHomeProps {
   state: ReadState
@@ -124,10 +99,6 @@ export interface NextHomeProps {
   letGoStore?: LetGoStore
   /** The places beside Home and a call that is still going: above everything, where a person looks first. */
   top?: ReactNode
-  /**
-   * What stands between the cards and the foot of the page (the project's model, features/map/HomeTable.tsx).
-   */
-  under?: (looked: Looked, ground: Ground) => ReactNode
   /** Home as a board of pieces (features/home/HomeBoard.tsx), what waits among them; without it, as cards. */
   board?: (given: Given) => ReactNode
   /** The Room entrance and the composer, docked at the foot of the page. */
@@ -196,10 +167,9 @@ function useHome(props: NextHomeProps, needs: Needs, now: number) {
   const sophias = useMemo(() => [...(view.lead ? [view.lead] : []), ...view.beside], [view])
   const desk = useDesk(props.account, sophias)
   const front = desk.ordered
-  const here = props.under !== undefined
   const specs = useMemo(
-    () => specsFor(front, view.lead ? (front[0]?.id ?? null) : null, phase(listOf(view), now, letGo).active, here),
-    [front, view, now, letGo, here],
+    () => specsFor(front, view.lead ? (front[0]?.id ?? null) : null, phase(listOf(view), now, letGo).active),
+    [front, view, now, letGo],
   )
   return { view, handlers, letGo, onLetGo, front, specs, leave, desk }
 }
@@ -261,35 +231,20 @@ interface FieldProps {
   /** Where the person left each card, and told where they leave one. */
   spots: Readonly<Record<string, Spot>>
   onLeave: (id: string, at: Spot) => void
-  stage: Stage
-  staged: boolean
-  /** There is a room behind them: they are said in words, and not on cards. */
-  worded: boolean
-  /** Told which card is looked at, where something answers to it. */
-  onLook: OnLook | undefined
 }
 
-function Field({ children, onFront, onSwap, spots, onLeave, stage, staged, worded, onLook }: FieldProps) {
+function Field({ children, onFront, onSwap, spots, onLeave }: FieldProps) {
   const field = useRef<HTMLDivElement>(null)
-  const { origin } = stage
-  const awaits = onLook !== undefined
-  const floats = useFloat(
-    field,
-    useMemo(() => ({ origin, awaits, spots }), [origin, awaits, spots]),
-    !staged,
-  )
-  const stands = useStand(field, stage, staged)
-  useCardDrag(field, staged ? stands : floats, onLeave)
-  useLook(field, onLook)
+  useCardDrag(field, useFloat(field, spots), onLeave)
   const keys = useCardKeys(onSwap)
-  const row = useCarousel(field, worded && !staged)
+  const row = useCarousel(field)
   const { front } = row
   useEffect(() => {
     if (front >= 0) onFront(front)
   }, [front, onFront])
   return (
     // The keys are the cards' own (their openers are the buttons); the field only hears them on their way up.
-    <div ref={field} className="vh-field" data-field data-worded={worded || undefined} onKeyDown={keys.onKeyDown}>
+    <div ref={field} className="vh-field" data-field onKeyDown={keys.onKeyDown}>
       {children}
       <p className="vh-live" role="status" aria-live="polite" data-moved>
         {keys.said}
@@ -379,43 +334,6 @@ function useKeptPlace(account: string, front: readonly Candidate[]) {
   return { place, onFront, onToggle }
 }
 
-/** The card looked at: the one under the pointer or with the focus, else the one in front, which on a desk leads. */
-function useLooked(front: readonly Candidate[], stands: string | null, onFront: (at: number) => void) {
-  const [on, setOn] = useState<{ id: string | null; open: boolean }>({ id: null, open: false })
-  const onLook = useCallback<OnLook>((id, open) => setOn({ id, open }), [])
-  const [at, setAt] = useState(0)
-  const inFront = useCallback(
-    (place: number) => {
-      setAt(place)
-      onFront(place)
-    },
-    [onFront],
-  )
-  const is = front.find((c) => c.id === on.id)
-  const looked: Looked = {
-    front,
-    looked: stands ?? (is ?? front[at] ?? front[0])?.id ?? null,
-    pointed: stands === null && is !== undefined,
-    open: is !== undefined && on.open,
-    stands: stands !== null,
-    over: is?.id ?? null,
-  }
-  return { looked, onLook, inFront }
-}
-
-/** The one that stands in words, where there is a room to stand in: the one chosen, else the first. */
-function useStands(front: readonly Candidate[], under: boolean) {
-  const worded = useRoom() && under
-  const staged = useStaged() && under
-  const [chosen, onStand] = useState<string | null>(null)
-  const stands = staged ? ((front.find((c) => c.id === chosen) ?? front[0])?.id ?? null) : null
-  const origin = useRef<Origin>(null)
-  const moved = useRef<() => void>(null)
-  const stage = useMemo<Stage>(() => ({ stands, onStand, origin, moved }), [stands])
-  const ground = useMemo<Ground>(() => ({ origin, moved, onPick: onStand }), [])
-  return { staged, worded, stands, stage, ground }
-}
-
 interface ReadyProps {
   props: NextHomeProps
   needs: Needs
@@ -435,23 +353,20 @@ interface CardsProps extends Omit<ReadyProps, 'onSay'> {
   onProblem: (problems: readonly HostProblem[]) => void
 }
 
-/** The cards in front, the rest under them, and what stands on the table below. */
+/** The cards in front, and the rest under them. */
 function Cards({ props, needs, now, home, fresh, rows, news, onProblem }: CardsProps) {
   const { view, handlers, front, specs, leave, desk } = home
   const more = useMore(props.decisions, now, leave)
   const { place, onFront, onToggle } = useKeptPlace(props.account, front)
-  const { staged, worded, stands, stage, ground } = useStands(front, props.under !== undefined)
-  const { looked, onLook, inFront } = useLooked(front, stands, onFront)
   const lefts = useMemo(() => timesLeft(needs, now), [needs, now])
   const left = useCallback((c: Candidate) => lefts.get(c.id) ?? null, [lefts])
-  const { under, decisions } = props
+  const { decisions } = props
   const art = useCallback((c: Candidate) => thingOf(c, decisions), [decisions])
-  const hold = { spots: desk.spots, onLeave: desk.leave, stage, staged, worded }
   return (
     <>
       {front.length + view.waiting.length > 0 && (
         <>
-          <Field onFront={inFront} onSwap={desk.swap} onLook={under ? onLook : undefined} {...hold}>
+          <Field onFront={onFront} onSwap={desk.swap} spots={desk.spots} onLeave={desk.leave}>
             <SurfaceHost specs={specs} candidates={front} {...{ handlers, onProblem, fresh, left, art, more }} />
           </Field>
           <div className="vh-beside">
@@ -467,7 +382,6 @@ function Cards({ props, needs, now, home, fresh, rows, news, onProblem }: CardsP
           </div>
         </>
       )}
-      {under?.(looked, ground)}
     </>
   )
 }
@@ -477,6 +391,24 @@ function Changed({ props, arrived, moved }: { props: NextHomeProps; arrived: num
   const { refreshFailed = false, rereading = false, onReread = props.onRetry } = props
   return <News items={newsOf({ refreshFailed, rereading, arrived, moved })} onReread={onReread} />
 }
+
+interface OnBoardProps extends Pick<CardsProps, 'props' | 'now' | 'home' | 'fresh' | 'news'> {
+  board: (given: Given) => ReactNode
+  onList: () => void
+}
+
+/** All of it on the board: that the last read failed is said there, and what came is marked on what it is. */
+const OnBoard = ({ props, now, home, fresh, news, board, onList }: OnBoardProps) => (
+  <BoardOf
+    candidates={listOf(home.view)}
+    {...{ fresh, now, board, onList }}
+    handlers={home.handlers}
+    decisions={props.decisions}
+    leave={home.leave}
+    stale={props.refreshFailed ? news : null}
+    teach={props.teaches ? EMPTY_TEACH : null}
+  />
+)
 
 function Ready({ props, needs, now, onSay }: ReadyProps) {
   const home = useHome(props, needs, now)
@@ -490,6 +422,7 @@ function Ready({ props, needs, now, onSay }: ReadyProps) {
   const rows = { handlers, letGo, now, onLetGo: hold, held, going, onUndo: undo, fresh }
   const says = empty ? EMPTY_LINE : countWords(view)
   const news = <Changed props={props} arrived={view.fresh.length} moved={moved} />
+  const beside = { news, rows, fresh }
   useLayoutEffect(() => onSay(says), [onSay, says])
   return (
     <>
@@ -500,21 +433,19 @@ function Ready({ props, needs, now, onSay }: ReadyProps) {
         {countWords(view)}
         {view.fresh.length > 0 && ` ${newWords(view.fresh.length)}`}
       </p>
-      {(empty || plain) && news}
-      {empty && props.teaches === true && <p className="vh-teach">{EMPTY_TEACH}</p>}
-      {props.board && !(plain && !empty) ? (
-        <BoardOf
-          candidates={listOf(view)}
-          {...{ fresh, handlers, now }}
-          decisions={props.decisions}
-          leave={home.leave}
-          onList={() => setPlain(true)}
-          board={props.board}
-        />
-      ) : plain && !empty ? (
-        <WaitingList label={HOME_LABEL} candidates={listOf(view)} {...rows} open />
+      {plain && !empty ? (
+        <>
+          {news}
+          <WaitingList label={HOME_LABEL} candidates={listOf(view)} {...rows} open />
+        </>
+      ) : props.board ? (
+        <OnBoard {...{ props, now, home }} {...beside} board={props.board} onList={() => setPlain(true)} />
       ) : (
-        <Cards {...{ props, needs, now, home, fresh, rows, news, onProblem }} />
+        <>
+          {empty && news}
+          {empty && props.teaches === true && <p className="vh-teach">{EMPTY_TEACH}</p>}
+          <Cards {...{ props, needs, now, home, onProblem }} {...beside} />
+        </>
       )}
       <Notes view={view} tally={tally} />
     </>
@@ -547,16 +478,33 @@ const sayOf = (state: ReadState, said: string): string | null =>
 const Notice = (props: Omit<NextHomeProps, 'state'> & { state: Exclude<ReadState, { kind: 'ready' }> }) => (
   <HomeNotice state={props.state} onRetry={props.onRetry} onStop={props.onStopWaiting} onSignIn={props.onSignIn} />
 )
-const NOTHING: Given = { notice: null, waits: [], receipts: [], acts: () => null, onList: () => undefined }
+const NOTHING: Given = {
+  notice: null,
+  stale: null,
+  clear: '',
+  teach: null,
+  waits: [],
+  receipts: [],
+  acts: () => null,
+  onList: () => undefined,
+}
 
 export function NextHome(props: NextHomeProps) {
   const { state } = props
   const slow = useSlow(state.kind === 'loading')
   const shown: ReadState = state.kind === 'loading' && slow ? { kind: 'slow' } : state
   const [said, onSay] = useState('')
+  const evening = isEvening(new Date(useNow(60_000)))
   return (
-    <main data-next className="vh-home" aria-label={HOME_NAME} tabIndex={-1}>
-      <div className="vh-page" data-under={props.under ? '' : undefined} data-board={props.board ? '' : undefined}>
+    <main
+      data-next
+      className="vh-home"
+      data-boards={props.board ? '' : undefined}
+      data-evening={evening ? '' : undefined}
+      aria-label={HOME_NAME}
+      tabIndex={-1}
+    >
+      <div className="vh-page" data-board={props.board ? '' : undefined}>
         {props.top && (
           <div className="vh-top" data-slot="top">
             {props.top}

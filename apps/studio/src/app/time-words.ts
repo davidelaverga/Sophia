@@ -112,3 +112,6 @@ export function dayInSentence(at: string | Date, now: number, options: { past?: 
   const label = dayLabel(at, now, options)
   return label === 'Today' || label === 'Yesterday' || label === 'Tomorrow' ? label.toLowerCase() : label
 }
+
+/** The day is over: what is read then is read by a lamp. */
+export const isEvening = (now: Date): boolean => now.getHours() >= 19 || now.getHours() < 6

@@ -38,7 +38,6 @@ import { combineReads } from './needs-read.ts'
 import type { ProjectsRead } from './needs-read.ts'
 import { moveFor } from './navigation.ts'
 import { NextHome, Say } from './NextHome.tsx'
-import type { Ground, Looked } from './NextHome.tsx'
 import { RoomEntrance } from './RoomEntrance.tsx'
 import { entranceFor, leadProjectId } from './room-entrance-view.ts'
 import type { Entrance } from './room-entrance-view.ts'
@@ -230,6 +229,9 @@ interface DockProps {
   failed: boolean
   again: () => void
   inCall: boolean
+  /** What is written so far, and where that is told. */
+  typed: string
+  onWords: (text: string) => void
   onEnter: (projectId: string) => void
   onOpenPersonal: () => void
 }
@@ -239,13 +241,14 @@ interface DockProps {
  * sends nothing; while there are words that would go, the entrance says so.
  */
 function Dock(props: DockProps) {
-  const { identity, entrance, epoch, failed, again, inCall, onEnter, onOpenPersonal } = props
+  const { identity, entrance, epoch, failed, again, inCall, typed, onWords, onEnter, onOpenPersonal } = props
   const account = accountOf(identity)
-  const [typed, setTyped] = useState(false)
   // Said only when it is true of the room the pill names, as things stand now.
   const main = entrance?.main.projectId
   const promised =
-    typed && main !== undefined && wouldCarry({ account, epoch, projectId: main, inCall }).kind === 'carry'
+    typed.trim() !== '' &&
+    main !== undefined &&
+    wouldCarry({ account, epoch, projectId: main, inCall }).kind === 'carry'
   const enter = (projectId: string) => {
     const carried = carryDraft({ account, epoch, projectId, inCall }).kind === 'carry'
     onEnter(projectId)
@@ -265,7 +268,7 @@ function Dock(props: DockProps) {
           token={identity.token}
           epoch={epoch}
           onOpenPersonal={onOpenPersonal}
-          onWords={setTyped}
+          onWords={onWords}
         />
       )}
     </div>
@@ -297,12 +300,9 @@ function useAnswers(token: string) {
   return { markSeen, letIn }
 }
 
-function Open(props: NextHomeMountProps) {
-  const { identity, openAt, onOpenProject, onSignIn, call, account, onLock } = props
-  const goes = props.onGo
-  const onGo = useCallback((place: Place) => leave(() => goes(place)), [goes])
-  const { reading, state, list, entrance, epoch, failed, again } = useReads(identity, props.locked)
-  const navigate = useCallback(
+/** Where a press on Home goes: a place, a project's view at its record. */
+function useNavigate(goes: (place: Place) => void, openAt: NextHomeMountProps['openAt']) {
+  return useCallback(
     (destination: Destination, from?: string) => {
       const move = moveFor(destination)
       // The card that was pressed grows into the page it opens (travel.ts); with no card, the move is simply made.
@@ -313,59 +313,64 @@ function Open(props: NextHomeMountProps) {
     },
     [goes, openAt],
   )
-  const { markSeen, letIn } = useAnswers(identity.token)
-  const decisions = useDecisions(identity)
-  const onPersonal = useCallback(() => onGo('personal'), [onGo])
-  const board = HomeBoard
+}
+
+type BoardProps = Omit<HomeBoardProps, 'given'>
+
+/** Home as a board, where the build has one. */
+const boardOf = (props: BoardProps) =>
+  HomeBoard
     ? (given: Given) => (
         <Suspense fallback={null}>
-          <HomeBoard
-            {...{ given, identity, onPersonal }}
-            projects={list}
-            // The room comes as its own picture: the page changes under that.
-            onEnter={(id) => onOpenProject(id, false)}
-          />
+          <HomeBoard {...props} given={given} />
         </Suspense>
       )
     : undefined
-  const top = (
-    <>
-      <Places onGo={onGo} account={account} inCall={call !== null} onLock={onLock} />
-      {call && <CallRow call={call} />}
-    </>
-  )
-  const footer = (
-    <>
-      <HomeBuild identity={identity} inCall={call !== null} />
-      <Dock
-        {...{ identity, epoch, failed, again }}
-        // On the board a room is gone into by its picture.
-        entrance={board ? null : entrance}
-        inCall={call !== null}
-        onEnter={(id) => leave(() => onOpenProject(id, false))}
-        onOpenPersonal={() => onGo('personal')}
-      />
-    </>
-  )
+
+function Open(props: NextHomeMountProps) {
+  const { identity, openAt, onOpenProject, onSignIn, call, account, onLock, onGo: goes } = props
+  const onGo = useCallback((place: Place) => leave(() => goes(place)), [goes])
+  const { reading, state, list, entrance, epoch, failed, again } = useReads(identity, props.locked)
+  const navigate = useNavigate(goes, openAt)
+  const { markSeen, letIn } = useAnswers(identity.token)
+  const decisions = useDecisions(identity)
+  const [typed, onWords] = useState('')
+  const onPersonal = useCallback(() => onGo('personal'), [onGo])
+  // The room comes as its own picture: the page changes under that.
+  const onEnter = useCallback((id: string) => onOpenProject(id, false), [onOpenProject])
+  const onTask = useCallback((id: string, taskId: string) => leave(() => openAt(id, 'work', { taskId })), [openAt])
+  const board = boardOf({ identity, projects: list, typed, onEnter, onTask, onPersonal })
+  const inCall = call !== null
   return (
     <NextHome
-      state={state}
+      {...{ state, decisions, navigate, markSeen, letIn, onSignIn }}
       account={accountOf(identity)}
       refreshFailed={reading.refreshFailed}
       rereading={reading.rereading}
       onReread={reading.reread}
       teaches={NEEDS_SHOWN}
-      decisions={decisions}
       projects={list}
       source="live"
-      navigate={navigate}
-      markSeen={markSeen}
-      letIn={letIn}
       onRetry={again}
       onStopWaiting={reading.stop}
-      onSignIn={onSignIn}
-      top={top}
-      footer={footer}
+      top={
+        <>
+          <Places {...{ onGo, account, inCall, onLock }} />
+          {call && <CallRow call={call} />}
+        </>
+      }
+      footer={
+        <>
+          <HomeBuild {...{ identity, inCall }} />
+          <Dock
+            {...{ identity, epoch, failed, again, inCall, typed, onWords }}
+            // On the board a room is gone into by its picture.
+            entrance={board ? null : entrance}
+            onEnter={(id) => leave(() => onEnter(id))}
+            onOpenPersonal={onPersonal}
+          />
+        </>
+      }
       {...(board && { board })}
     />
   )

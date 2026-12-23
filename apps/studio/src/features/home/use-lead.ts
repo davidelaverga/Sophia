@@ -1,0 +1,21 @@
+// Which one stands first on Home (moment.ts): what is written to Sophia brings it, or the person chose it; and with neither, the
+// moment does. While they are at it, it isn't changed under their hand: what comes first comes once they let go.
+import { useDeferredValue, useMemo, useState } from 'react'
+import type { Waits } from './given.ts'
+import { broughtBy, topicsOf } from './moment.ts'
+
+export function useLead(order: readonly Waits[], typed: string) {
+  const [chosen, setChosen] = useState<string | null>(null)
+  const [held, setHeld] = useState<string | null>(null)
+  const written = useDeferredValue(typed)
+  const topics = useMemo(() => topicsOf(written), [written])
+  const brought = useMemo(() => broughtBy(topics, order), [topics, order])
+  const find = (id: string | null) => order.find((w) => w.id === id)
+  const lead = brought ?? find(chosen) ?? find(held) ?? order[0]
+  const id = lead?.id ?? null
+  const hold = {
+    onPointerEnter: () => setHeld(id),
+    onPointerLeave: () => setHeld(null),
+  }
+  return { lead, topics, choose: setChosen, hold }
+}

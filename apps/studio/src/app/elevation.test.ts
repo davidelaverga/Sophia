@@ -7,9 +7,9 @@ import { describe, it } from 'node:test'
 
 const STUDIO = new URL('../../', import.meta.url)
 
-/** The Violet pilot's sheets (src/next/ and its map) speak their own tokens, held to this same rule by
+/** The Violet pilot's sheets (src/next/, its map and Home's board) speak their own tokens, held to this same rule by
     src/next/theme/guards.test.ts. */
-const PILOT = ['src/next/', 'src/features/map/']
+const PILOT = ['src/next/', 'src/features/map/', 'src/features/home/']
 /** Every sheet the Studio paints with: the app's and its features' (src/), and the opening's (public/). */
 function sheets(): { name: string; css: string }[] {
   const under = (dir: string) =>

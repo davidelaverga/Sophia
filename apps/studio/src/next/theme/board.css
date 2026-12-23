@@ -1,0 +1,164 @@
+/* What Home's board (features/home/board.css) and the page it stands on (next/home/board-page.css) take their values from, by
+   day and in the evening: the one sheet of theirs that holds any (guards.test.ts). In the evening the day goes down with the
+   hour, and what comes first is what the lamp is on: it is still paper, and warm. */
+[data-next].vh-home[data-boards] {
+  --hb-sky: linear-gradient(#f4f5f7, #e9ebef);
+  --hb-ground: #e9ebef;
+  --hb-ink: #17161c;
+  --hb-soft: #5d5b66;
+  --hb-paper: #ffffff;
+  /* What is on it under the pointer, or lit there with what belongs to it. */
+  --hb-press: #f1eff5;
+  --hb-act: #f1f0f4;
+  --hb-act-over: #e7e5ed;
+  --hb-on-ink: #ffffff;
+  --hb-hers: #6d5bd0;
+  --hb-yours: #a9561c;
+  --hb-stop: #b0325b;
+  --hb-receipt: rgb(255 255 255 / 0.62);
+  /* Sophia's corner of what comes first, and her own in their space. */
+  --hb-corner: radial-gradient(circle at 6px 6px, rgb(125 104 236 / 0.24), transparent 190px);
+  --hb-orb: radial-gradient(circle at 34% 28%, #ffffff 0 9%, #cdc1ff 26%, #7f69e6 62%, #5a45c4);
+  /* What a tool asks to run. */
+  --hb-run: #1c1a22;
+  --hb-run-ink: #f4f1fb;
+  --hb-run-soft: #a9a3b8;
+  /* The person: as much of their own colour as this over what is under it; and whoever made no figure. */
+  --hb-you-none: #d9a98a;
+  --hb-you-much: 34%;
+  --hb-you-under: #ffffff;
+  --hb-own: rgb(255 255 255 / 0.86);
+  --hb-own-over: #ffffff;
+  --hb-face: radial-gradient(circle at 36% 30%, #ffffff, #ffe5cc 46%, #f4be8d);
+  --hb-face-ink: #6f3b18;
+  /* Their day is ink. */
+  --hb-day: #1b1a20;
+  --hb-day-ink: #fbfafc;
+  --hb-day-soft: #b4b0bf;
+  --hb-day-soon: #ffc48f;
+  --hb-day-wash: rgb(255 255 255 / 0.1);
+  --hb-day-lit: rgb(255 255 255 / 0.18);
+  --hb-day-ring: #6c6878;
+  --hb-day-moves: #a994ff;
+  --hb-note: #fff6dc;
+  --hb-note-ink: #17161c;
+  --hb-note-line: rgb(120 90 20 / 0.14);
+  --hb-live: #dcebe2;
+  --hb-live-soft: #4b6257;
+  --hb-live-ring: #3f8a68;
+  --hb-live-words: #2c6e51;
+  --hb-track: #e6e4ec;
+  --vn-shadow-board: 0 1px 2px rgb(30 28 44 / 0.05), 0 14px 34px -10px rgb(30 28 44 / 0.16);
+  --vn-shadow-board-up: 0 2px 4px rgb(30 28 44 / 0.06), 0 26px 50px -14px rgb(30 28 44 / 0.26);
+  --vn-shadow-board-lead: var(--vn-shadow-board);
+  --vn-shadow-board-face: 0 0 0 3px var(--hb-live);
+  --vn-shadow-board-face-lead: 0 0 0 3px var(--hb-paper);
+  --vn-motion-duration-board-comes: 900ms;
+  --vn-motion-duration-board-goes: 720ms;
+  --vn-motion-duration-board-steps: 420ms;
+  --vn-motion-duration-board-fills: 1100ms;
+  --vn-motion-duration-board-talks: 3400ms;
+  /* A little past where it stops, and back. */
+  --vn-motion-easing-board-steps: cubic-bezier(0.3, 1.4, 0.4, 1);
+  --vn-motion-easing-board-comes: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141,
+    0.281 6.7%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.017,
+    1.077,
+    1.121,
+    1.149 24.3%,
+    1.159,
+    1.163,
+    1.161,
+    1.154 29.9%,
+    1.129 32.8%,
+    1.051 39.6%,
+    1.017 43.1%,
+    0.991,
+    0.977 51%,
+    0.974 53.8%,
+    0.975 57.1%,
+    0.997 69.8%,
+    1.003 76.9%,
+    1.004 83.8%,
+    1
+  );
+}
+
+[data-next].vh-home[data-boards][data-evening] {
+  --hb-sky: linear-gradient(#1b1d22, #26241f);
+  --hb-ground: #26241f;
+  --hb-ink: #f4f1ec;
+  --hb-soft: #aeaaa7;
+  --hb-paper: #2b2c31;
+  --hb-press: #393a41;
+  --hb-act: #393a41;
+  --hb-act-over: #45464e;
+  --hb-on-ink: #1c1b1f;
+  --hb-hers: #a594ff;
+  --hb-yours: #f0a468;
+  --hb-stop: #f39ab4;
+  --hb-receipt: rgb(255 255 255 / 0.05);
+  --hb-you-much: 24%;
+  --hb-you-under: #2a2b31;
+  --hb-own: rgb(20 19 22 / 0.62);
+  --hb-own-over: rgb(20 19 22 / 0.86);
+  --hb-day: #141518;
+  --hb-note: #3b3527;
+  --hb-note-ink: #f3e8cd;
+  --hb-note-line: rgb(255 236 190 / 0.13);
+  --hb-live: #22372e;
+  --hb-live-soft: #a5c4b5;
+  --hb-live-ring: #76cfa5;
+  --hb-live-words: #8edab4;
+  --hb-track: #47484f;
+  --vn-shadow-board: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 16px 36px -14px rgb(10 9 14 / 0.5);
+  --vn-shadow-board-up: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 26px 50px -14px rgb(10 9 14 / 0.62);
+  /* The page's own bar, and where one writes. */
+  --vn-color-ink-primary: #f4f1ec;
+  --vn-color-ink-secondary: #b9b5b2;
+  --vn-color-card-tile: #ffffff17;
+  --vn-color-card-wash: #ffffff17;
+  --vn-color-card-lead: #2f3036;
+  --vn-color-card-surface: #2f3036;
+  --vn-color-mark-work: #ffffff26;
+  --vn-color-violet-halo: #a594ff;
+  --vn-color-violet-text: #b9acff;
+  --vn-color-warm-you: #f0b98c;
+  --vn-color-logo-you: #f4f1ec;
+  --vn-color-logo-sophia: #a594ff;
+  --vn-color-state-ok: #7fd3b8;
+  --vn-color-state-wait: #f0b878;
+  --vn-color-state-stop: #f39ab4;
+  --vn-pill-primary: #f4f1ec;
+  --vn-color-ink-on-ink: #1c1b1f;
+}
+
+[data-next].vh-home[data-boards][data-evening] .hb-lead {
+  --hb-ink: #1d1a17;
+  --hb-soft: #6a6159;
+  --hb-paper: #fbf3e4;
+  --hb-press: #f1e6d2;
+  --hb-act: #f0e4cf;
+  --hb-act-over: #e8d9bf;
+  --hb-on-ink: #ffffff;
+  --hb-hers: #6d5bd0;
+  --hb-yours: #a34f16;
+  --hb-stop: #a8375a;
+  --hb-corner: radial-gradient(circle at 6px 6px, rgb(125 104 236 / 0.26), transparent 170px);
+  --vn-shadow-board-lead: 0 24px 60px -18px rgb(10 9 14 / 0.55), 0 0 110px 6px rgb(255 206 140 / 0.17);
+  --vn-shadow-board-up: var(--vn-shadow-board-lead);
+  --vn-shadow-board-face-lead: 0 0 0 3px var(--hb-paper);
+  --vn-color-ink-primary: #1d1a17;
+  --vn-color-ink-secondary: #6a6159;
+  --vn-color-violet-halo: #6d5bd0;
+  --vn-color-violet-text: #5546b8;
+  --vn-color-state-ok: #0f6b5b;
+  --vn-color-state-wait: #8f5717;
+  --vn-color-state-stop: #a8375a;
+}

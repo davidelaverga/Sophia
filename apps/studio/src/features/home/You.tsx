@@ -28,6 +28,7 @@ export function You({ identity, now, onOffice }: Props) {
   return (
     <section
       className="hb-piece hb-you"
+      data-moves="you"
       aria-label="You"
       style={{ ['--of' as string]: look ? TOP_COLOURS[look.colour] : undefined }}
     >

@@ -1,31 +1,40 @@
 // What waits on the person (given.ts): the first in full, answered where it stands; the others a line each, and a line that is
 // pressed grows into the first. What was settled here stays as its receipt.
+import type { ReactNode } from 'react'
 import type { Given, Waits } from './given.ts'
 import { Done } from './Marks.tsx'
-
-/** As many lines as there is room for under the first; the rest are in the list. */
-const LINES = 5
 
 interface Props {
   given: Given
   lead: Waits | undefined
+  /** The others, in the order of the moment. */
+  rest: readonly Waits[]
+  /** As many lines as there is room for under the first; the rest are in the list. */
+  most: number
+  /** What there is to press for the first. */
+  acts: ReactNode
   onChoose: (id: string) => void
 }
 
-function Lead({ is, given }: { is: Waits; given: Given }) {
-  return (
-    <section className="hb-piece hb-lead" data-moves={is.id} data-hers={is.hers || undefined} aria-label="First">
-      <div className="hb-lead-in">
-        <p className="hb-where">
-          {is.where}
-          {is.state && <strong data-tone={is.state.tone}>{is.state.words}</strong>}
-        </p>
-        <h2>{is.words}</h2>
-        <div className="hb-acts">{given.acts(is.id)}</div>
-      </div>
-    </section>
-  )
-}
+const Lead = ({ is, acts }: { is: Waits; acts: ReactNode }) => (
+  <section
+    className="hb-piece hb-lead"
+    tabIndex={-1}
+    data-moves={is.id}
+    data-about={is.about ?? ''}
+    data-hers={is.hers || undefined}
+    aria-label="First"
+  >
+    <div className="hb-lead-in">
+      <p className="hb-where">
+        {is.where}
+        {is.state && <strong data-tone={is.state.tone}>{is.state.words}</strong>}
+      </p>
+      <h2>{is.words}</h2>
+      <div className="hb-acts">{acts}</div>
+    </div>
+  </section>
+)
 
 const Line = ({ is, onChoose }: { is: Waits; onChoose: (id: string) => void }) => (
   <li>
@@ -33,6 +42,7 @@ const Line = ({ is, onChoose }: { is: Waits; onChoose: (id: string) => void }) =
       type="button"
       className="hb-piece hb-line"
       data-moves={is.id}
+      data-about={is.about ?? ''}
       data-hers={is.hers || undefined}
       onClick={() => onChoose(is.id)}
     >
@@ -44,22 +54,31 @@ const Line = ({ is, onChoose }: { is: Waits; onChoose: (id: string) => void }) =
   </li>
 )
 
-export function Waiting({ given, lead, onChoose }: Props) {
-  const { notice, waits, receipts, onList } = given
-  const rest = waits.filter((w) => w !== lead)
-  const more = rest.length - LINES
-  if (notice)
-    return (
-      <section className="hb-piece hb-lead" data-moves="notice">
-        <div className="hb-lead-in">{notice}</div>
-      </section>
-    )
+/** In the place of the first: that there is none, or why it isn't here. */
+const Instead = ({ children, name }: { children: ReactNode; name: string }) => (
+  <section className="hb-piece hb-lead" tabIndex={-1} data-moves={name}>
+    <div className="hb-lead-in">{children}</div>
+  </section>
+)
+
+export function Waiting({ given, lead, rest, most, acts, onChoose }: Props) {
+  const { notice, stale, clear, teach, receipts, onList } = given
+  const more = rest.length - most
+  if (notice) return <Instead name="notice">{notice}</Instead>
   return (
     <>
-      {lead && <Lead key={lead.id} is={lead} given={given} />}
+      {lead ? (
+        <Lead key={lead.id} is={lead} acts={acts} />
+      ) : (
+        <Instead name="clear">
+          <h2>{clear}</h2>
+          {teach && <p className="hb-teach">{teach}</p>}
+        </Instead>
+      )}
+      {stale}
       {(rest.length > 0 || receipts.length > 0) && (
         <ul className="hb-lines" aria-label="Also waiting">
-          {rest.slice(0, LINES).map((is) => (
+          {rest.slice(0, most).map((is) => (
             <Line key={is.id} is={is} onChoose={onChoose} />
           ))}
           {receipts.map(({ id, done, words }) => (

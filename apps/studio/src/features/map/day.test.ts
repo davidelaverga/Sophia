@@ -31,6 +31,8 @@ const task = (key: string, standing: string, id: string | null, kind = 'person')
   by: id === null ? null : { kind, id, name: 'x' },
 })
 
+const today = (h: number, m: number) => ({ from: new Date(2026, 11, 23, h, m).toISOString() })
+
 describe('a person’s day', () => {
   it('has today’s meetings in their order, and says which is on', () => {
     const day = dayOf(
@@ -61,16 +63,19 @@ describe('a person’s day', () => {
 
   it('has this person’s own tasks and nobody else’s, what is under way first', () => {
     const tasks = [
-      task('later', 'planned', 'me'),
+      task('task:later', 'planned', 'me'),
       task('hers', 'moving', 'lucia'),
       task('sophia', 'moving', null, 'sophia'),
       task('mine', 'moving', 'me'),
       task('over', 'done', 'me'),
     ]
-    const islands = [{ tasks }] as unknown as Island[]
+    const islands = [{ goal: { projectId: 'a' }, tasks }] as unknown as Island[]
     assert.deepEqual(
-      dayOf([], islands, 'me', NOW).mine.map((t) => t.key),
-      ['mine', 'later'],
+      dayOf([], islands, 'me', NOW).mine.map((t) => [t.id, t.of]),
+      [
+        ['mine', 'a'],
+        ['later', 'a'],
+      ],
     )
     assert.deepEqual(dayOf([], islands, null, NOW).mine, [])
   })
@@ -92,11 +97,10 @@ describe('a person’s day', () => {
   })
 
   it('says how long there is until one meets', () => {
-    const at = (h: number, m: number) => ({ from: new Date(2026, 11, 23, h, m).toISOString() })
-    assert.equal(inWords(at(11, 25), NOW), 'In 25 min')
-    assert.equal(inWords(at(14, 10), NOW), 'In 3 h')
-    assert.equal(soonWords(at(16, 0).from, NOW), 'Today, 16:00')
-    assert.equal(soonWords(at(10, 45).from, NOW), 'Meeting now')
+    assert.equal(inWords(today(11, 25), NOW), 'In 25 min')
+    assert.equal(inWords(today(14, 10), NOW), 'In 3 h')
+    assert.equal(soonWords(today(16, 0).from, NOW), 'Today, 16:00')
+    assert.equal(soonWords(today(10, 45).from, NOW), 'Meeting now')
     assert.equal(soonWords(new Date(2026, 11, 24, 9).toISOString(), NOW), 'Tomorrow')
   })
 

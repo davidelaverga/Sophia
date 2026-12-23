@@ -31,8 +31,8 @@ interface Props {
   token: string
   epoch: number
   onOpenPersonal: () => void
-  /** Told whether the field holds words, as that changes: the Room entrance says what entering does with them. */
-  onWords?: (has: boolean) => void
+  /** Told what the field holds, as that changes: the Room entrance says what entering does with it, and Home brings forward what it is about. */
+  onWords?: (text: string) => void
 }
 
 /** The pill before the space's epoch is known: nothing is typed or sent yet, and it says so. */
@@ -143,8 +143,7 @@ function Pill({ field, ids, text, phase, ready, onChange, onSend }: PillProps) {
 
 export function Composer({ account, name, token, epoch, onOpenPersonal, onWords }: Props) {
   const { text, phase, out, change, send } = useComposer({ account, name, token, epoch })
-  const has = text.trim() !== ''
-  useEffect(() => onWords?.(has), [has, onWords])
+  useEffect(() => onWords?.(text), [text, onWords])
   const field = useRef<HTMLTextAreaElement>(null)
   const scope = useId()
   const status = useId()

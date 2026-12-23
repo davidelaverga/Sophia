@@ -23,7 +23,9 @@ export interface Within {
   people: readonly string[]
 }
 export interface Mine {
-  key: string
+  /** Its record on its project's board, and that project. */
+  id: string
+  of: string
   title: string
   moving: boolean
 }
@@ -40,6 +42,9 @@ export function greeting(now: Date): string {
   const part = hour < 5 || hour >= 18 ? 'evening' : hour < 12 ? 'morning' : 'afternoon'
   return `Good ${part}`
 }
+
+/** A piece is named by what it is and its record: «task:…». */
+const idOf = (key: string) => key.slice(key.indexOf(':') + 1)
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
 
@@ -69,7 +74,8 @@ export function dayOf(
   me: string | null,
   now: Date,
 ): Day {
-  const tasks = islands.flatMap((i) => i.tasks)
+  // Work of no goal has no project it is opened in.
+  const tasks = islands.flatMap((i) => (i.goal ? i.tasks.map((t) => ({ ...t, of: i.goal?.projectId ?? '' })) : []))
   const mine = tasks.filter((t) => me !== null && t.by?.kind === 'person' && t.by.id === me)
   return {
     ...meetsOf(projects, now),
@@ -79,7 +85,7 @@ export function dayOf(
         : [],
     ),
     mine: [...mine.filter((t) => t.standing === 'moving'), ...mine.filter((t) => t.standing === 'planned')].map(
-      ({ key, title, standing }) => ({ key, title, moving: standing === 'moving' }),
+      ({ key, of, title, standing }) => ({ id: idOf(key), of, title, moving: standing === 'moving' }),
     ),
   }
 }

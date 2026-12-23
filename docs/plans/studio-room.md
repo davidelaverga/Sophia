@@ -58,12 +58,7 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 - Everyone turns to the board because the section is there: it doesn't say what each of them looks at.
 - As a list and on a phone there is no room: that is the plain view.
 
-**Home, your own study, before the room everybody meets in** (Luis, 2026-12-23: "a point before one comes to the room, with one's own section: today, what waits"; `map/set/desk.ts`, `map/Day.tsx`, `map/day.ts`, `next/home/home-room.css`). It is another place: a desk with Sophia's light over it, a window, a wall with one's day on it, and a door that stands open to the meeting room.
-
-- At the left of the wall is what waits on the person: the first in full with its press, and the rest a line each. A line that is pressed is the first. What is open is come nearer to, and has all of the wall.
-- At the right is the day: who is in a room right now, today's meetings of every project (with none left, the next there is), and the person's own tasks. Only what the records say (`next_session`, `room.people`, and the tasks whose executor is theirs).
-- The way in is at the door. Going in, the eye goes to the door, and through its light it is in the room (`map/set/door.ts`, `passing` in `scene/hall.ts`). The project isn't on the desk: it is through the door.
-- With the room clear, on a phone and with no WebGL, Home is as it was.
+**Home is not in the room** (Luis, 2026-12-23: the office is for when one is in a meeting). It is a board of the person's day, and one comes into the room from it: [home-board.md](home-board.md).
 
 **Three buildings, and a person's own way with them** (Luis, 2026-12-23; `map/set/office.ts`, `Furnish.tsx`, `tools/room-set/{meeting,looks,study}.py`). A project meets in the gallery (fluted plaster and ash), the garden (limewash, clay and arches onto green) or the library (green panels, walnut and leather). The table, the seats, the board, the shelves and the windows are in the same place in all three, so everything the app has in the room is where it was.
 

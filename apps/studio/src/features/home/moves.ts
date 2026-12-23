@@ -9,8 +9,24 @@ const SPRING =
   'linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1)'
 const TAKES = { grows: 720, room: 640, stays: 1700, fades: 380 }
 
+/** As large, but for a line more or less. */
+const alike = (a: DOMRect, b: DOMRect) => Math.abs(a.width - b.width) < 2 && Math.abs(a.height / b.height - 1) < 0.35
+
 type Rects = ReadonlyMap<string, DOMRect>
 const MOVES = '[data-moves]'
+
+function goes(one: HTMLElement, from: DOMRect, to: DOMRect, larger: number): void {
+  if (Math.abs(from.x - to.x) < 1 && Math.abs(from.y - to.y) < 1) return
+  const by = `translate(${String((from.x - to.x) / larger)}px, ${String((from.y - to.y) / larger)}px) scale(${String(from.width / to.width)}, ${String(from.height / to.height)})`
+  one.animate([{ transform: by }, { transform: 'none' }], { duration: TAKES.grows, easing: SPRING })
+  // What is as large as it was only goes there: it is read all the way.
+  if (alike(from, to)) return
+  for (const inside of one.children)
+    inside.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], {
+      duration: TAKES.grows * 0.7,
+      easing: 'ease-out',
+    })
+}
 
 /**
  * What has the same name before and after goes from the one place to the other, and to its size there. Whatever is in it is
@@ -29,14 +45,7 @@ export function useMoves(board: RefObject<HTMLElement | null>, when: unknown): v
     if (last.current !== when && !calm())
       for (const one of all) {
         const [from, to] = [was.current.get(one.dataset.moves ?? ''), is.get(one.dataset.moves ?? '')]
-        if (!from || !to || (Math.abs(from.x - to.x) < 1 && Math.abs(from.y - to.y) < 1)) continue
-        const by = `translate(${String((from.x - to.x) / larger)}px, ${String((from.y - to.y) / larger)}px) scale(${String(from.width / to.width)}, ${String(from.height / to.height)})`
-        one.animate([{ transform: by }, { transform: 'none' }], { duration: TAKES.grows, easing: SPRING })
-        for (const inside of one.children)
-          inside.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], {
-            duration: TAKES.grows * 0.7,
-            easing: 'ease-out',
-          })
+        if (from && to) goes(one, from, to, larger)
       }
     last.current = when
     was.current = is

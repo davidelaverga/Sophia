@@ -21,3 +21,14 @@ export const Far = ({ is }: { is: number }) => (
     <circle cx="16" cy="16" r="13" pathLength={100} style={{ strokeDasharray: `${(is * 100).toFixed(1)} 100` }} />
   </svg>
 )
+
+const FACES = 5
+
+/** Who is there, by their initials. */
+export const Faces = ({ of }: { of: readonly string[] }) => (
+  <span className="hb-faces" aria-hidden>
+    {of.slice(0, FACES).map((name, i) => (
+      <i key={`${name}${String(i)}`}>{name.charAt(0)}</i>
+    ))}
+  </span>
+)

@@ -67,16 +67,6 @@
   display: block;
   max-width: none;
 }
-/* The room the model is seen in, between the things and the dock (features/map/HomeTable.tsx). */
-[data-next] .vh-under {
-  flex: 0 0 clamp(190px, 27vh, 320px);
-  width: 100%;
-}
-
-/* Nothing needs the person: the model has the page to itself, and comes up into it. */
-[data-next] .vh-page:not(:has(.vh-field)) .vh-under {
-  flex: 1 1 auto;
-}
 /* What an empty Home is for, under its line: one sentence, at a width that reads. */
 [data-next] .vh-teach {
   align-self: flex-start;
@@ -580,10 +570,6 @@
   }
   [data-next] .vh-teach {
     margin: -12px 0 0 44px;
-  }
-  [data-next] .vh-under {
-    position: relative;
-    min-height: 168px;
   }
   [data-next] .vh-field {
     --vh-card: min(80vw, 340px);

@@ -9,6 +9,7 @@ import type { ActionHandlers } from '../surface/perform.ts'
 import { useCardActions } from '../surface/use-card-actions.ts'
 import { receiptOf, waitsOf } from './board-view.ts'
 import type { Candidate } from './candidates.ts'
+import { EMPTY_LINE } from './home-view.ts'
 import { DecisionChoices } from './DecisionChoices.tsx'
 import { PermissionDetail } from './PermissionDetail.tsx'
 import type { DecisionDeps } from './use-need-board.ts'
@@ -64,10 +65,12 @@ interface Props {
   now: number
   leave: (id: string) => void
   onList: () => void
+  stale: ReactNode
+  teach: string | null
   board: (given: Given) => ReactNode
 }
 
-export function BoardOf({ candidates, fresh, handlers, decisions, now, leave, onList, board }: Props) {
+export function BoardOf({ candidates, fresh, handlers, decisions, now, leave, onList, stale, teach, board }: Props) {
   const [kept, setKept] = useState<readonly Receipt[]>([])
   const settle = useCallback(
     (candidate: Candidate, done: string) => {
@@ -106,5 +109,5 @@ export function BoardOf({ candidates, fresh, handlers, decisions, now, leave, on
       </>
     )
   }
-  return board({ notice: null, waits, receipts, acts, onList })
+  return board({ notice: null, stale, clear: EMPTY_LINE, teach, waits, receipts, acts, onList })
 }

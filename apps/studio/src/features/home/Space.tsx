@@ -25,7 +25,7 @@ function useSpace(identity: Identity): PersonalSpace | undefined {
 export function Space({ identity, onPersonal }: Props) {
   const last = useSpace(identity)?.turns.findLast((t) => t.author === 'sophia')
   return (
-    <button type="button" className="hb-piece hb-space" onClick={onPersonal}>
+    <button type="button" className="hb-piece hb-space" data-moves="space" data-about="" onClick={onPersonal}>
       <span className="hb-orb" aria-hidden />
       <span className="hb-said">{last ? lastOf(last.text) : 'What is on your mind?'}</span>
       <span className="hb-only">You and Sophia, in private</span>
@@ -45,9 +45,11 @@ export function Notes({ identity, onPersonal }: Props) {
   const notes = useSpace(identity)?.notes ?? []
   if (notes.length === 0) return null
   return (
-    <button type="button" className="hb-piece hb-notes" onClick={onPersonal} aria-label="Your notes">
+    <button type="button" className="hb-piece hb-notes" data-moves="notes" onClick={onPersonal} aria-label="Your notes">
       {notes.slice(0, 3).map(({ id, text }) => (
-        <span key={id}>{text}</span>
+        <span key={id} data-about="">
+          {text}
+        </span>
       ))}
     </button>
   )

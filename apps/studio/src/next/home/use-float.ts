@@ -1,6 +1,5 @@
-// The air over the project's model, where the things that need a person are held up (docs/plans/project-map.md). On a desk
-// each has a place of its own there (scatter.ts), comes up to it off the piece it is about, and goes back to that piece once
-// a press settled it. They answer the hand: they drift a little with the pointer, make room for the one it is over, for
+// The air on Home, where the things that need a person are held up as cards. On a desk each has a place of its own there
+// (scatter.ts), comes up to it from the way into the room, and goes back there once a press settled it. They answer the hand: they drift a little with the pointer, make room for the one it is over, for
 // the one it carries, and leave when one is opened. All of it is on springs (float.ts), so nothing waits for a move to end.
 // It moves what is drawn and nothing else: the order in the document, and so the keyboard's and a screen reader's, is
 // Sophia's. On a phone the things are a row the finger scrolls, and none of this runs. With reduced motion each is
@@ -18,17 +17,8 @@ import { LEAVING } from './travel.ts'
 export const DESK = '(min-width: 761px)'
 const CARDS = '.vs-stays > .vs-card, .vs-cards > .vs-fallback'
 
-/** Where a thing comes from and goes back to, on the screen as it is now. */
-export type Origin = (id: string) => Lie | null
-
-export interface Air {
-  /** Given by what stands under the cards once it is drawn; null until then. */
-  origin: RefObject<Origin | null>
-  /** Whether anything will give it. */
-  awaits: boolean
-  /** Where the person left each, by its id. */
-  spots: Readonly<Record<string, Spot>>
-}
+/** Where the person left each, by its id. */
+type Spots = Readonly<Record<string, Spot>>
 
 /** What a hand does with one of them (use-card-drag.ts). */
 export interface Hand {
@@ -55,7 +45,7 @@ interface World {
   /** The air on the page: its corner on the window, and its size. */
   air: { left: number; top: number; w: number; h: number }
   /** What it was laid out for: the same width, the same first thing and the same wishes keep everything where it is. */
-  laid: { w: number; lead: string; spots: Air['spots'] } | null
+  laid: { w: number; lead: string; spots: Spots } | null
   over: string | null
   open: string | null
   held: Held | null
@@ -64,27 +54,22 @@ interface World {
   pointer: { x: number; y: number }
   frame: number
   last: number
-  known: RefObject<Air>
+  known: RefObject<Spots>
 }
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const slotOf = (el: Element) => el.closest<HTMLElement>('[data-slot]')
 
-/** How long things wait for the model to be drawn before they come up without it. */
-const WAITS = 1100
 /** Between the first thing that comes up and the next. */
 const EACH = 95
 
-/** Where something with no piece on the model comes from: the way into the room, or for what is private her own light. */
+/** Where something comes from, and goes back to: the way into the room, or for what is private her own light. */
 function doorOf(world: World, body: Body): Lie | null {
   const page = world.field.closest('.vh-page')
   const own = body.el.querySelector('[data-scope="private"]') !== null
   const box = page?.querySelector(own ? '.vh-say .vn-light' : '.vr-enter')?.getBoundingClientRect()
   return box ? { x: box.left, y: box.top, along: [box.width, 0], down: [0, box.height] } : null
 }
-
-const lieFor = (world: World, body: Body): Lie | null =>
-  world.known.current.origin.current?.(body.id) ?? doorOf(world, body)
 
 const middleOf = ({ left, top, right, bottom }: Box) => ({ x: (left + right) / 2, y: (top + bottom) / 2 })
 
@@ -125,10 +110,8 @@ function headingOf(world: World, body: Body, turn: number): Heading {
 }
 
 /** Lifts what may be lifted now. */
-function lift(world: World, body: Body, now: number) {
+function lift(body: Body, now: number) {
   if (body.waits === null || now < body.waits) return
-  const { origin, awaits } = world.known.current
-  if (awaits && origin.current === null && now < body.waits + WAITS) return
   body.waits = null
 }
 
@@ -141,12 +124,12 @@ function draw(world: World, now: number): boolean {
   for (const body of world.bodies.values()) {
     const to = headingOf(world, body, turn)
     turn += 1
-    lift(world, body, now)
+    lift(body, now)
     if (still) restBody(body, to)
     const moves = !still && stepBody(body, to, dt)
     on = moves || on
     const flies = body.going || body.leaves || body.waits !== null || Math.abs(body.up.at - 1) > 0.0005
-    drawBody(body, to, flies ? lieFor(world, body) : null, world.air, !moves)
+    drawBody(body, to, flies ? doorOf(world, body) : null, world.air, !moves)
   }
   return on
 }
@@ -197,7 +180,7 @@ const idOf = (el: HTMLElement, i: number) => slotOf(el)?.dataset['slot'] ?? `pla
 
 /** Whether what stands may stay: the window, the first thing and the person's own wishes are what they were. */
 function stays({ laid, held, known }: World, w: number, lead: string): boolean {
-  const { spots } = known.current
+  const spots = known.current
   const wished = laid !== null && Object.keys(laid.spots).every((id) => spots[id] !== undefined)
   return laid !== null && (held !== null || (laid.w === w && laid.lead === lead && wished))
 }
@@ -205,7 +188,7 @@ function stays({ laid, held, known }: World, w: number, lead: string): boolean {
 /** Each card and what the layout made of it, in the document's order. */
 function measured(world: World, cards: readonly HTMLElement[], keep: boolean): (Sized & { el: HTMLElement })[] {
   const { held, bodies } = world
-  const { spots } = world.known.current
+  const spots = world.known.current
   const stood = held?.stood ?? world.back
   return cards.map((el, i) => {
     const id = idOf(el, i)
@@ -228,7 +211,7 @@ function laidOut(world: World, grid: HTMLElement, cards: readonly HTMLElement[])
   const things = measured(world, cards, keep)
   const { places, h: tall } = scatter(things, { w, h }, standing(world, box), world.held?.id ?? null)
   world.air.h = tall
-  world.laid = { w, lead, spots: world.known.current.spots }
+  world.laid = { w, lead, spots: world.known.current }
   grid.style.height = `${String(tall)}px`
   return { things, places }
 }
@@ -375,7 +358,7 @@ function floating(world: World) {
   }
 }
 
-const worldOn = (field: HTMLElement, known: RefObject<Air>): World => ({
+const worldOn = (field: HTMLElement, known: RefObject<Spots>): World => ({
   field,
   bodies: new Map(),
   air: { left: 0, top: 0, w: 1, h: 1 },
@@ -420,18 +403,18 @@ function handOn(world: RefObject<World | null>): Hand {
   }
 }
 
-/** While `on`, the cards in Home's field float; and the hand on them. */
-export function useFloat(field: RefObject<HTMLElement | null>, air: Air, on = true): RefObject<Hand> {
-  const known = useRef(air)
+/** The cards in Home's field float; and the hand on them. */
+export function useFloat(field: RefObject<HTMLElement | null>, spots: Spots): RefObject<Hand> {
+  const known = useRef(spots)
   const world = useRef<World | null>(null)
   const hand = useRef<Hand>(null)
   hand.current ??= handOn(world)
   useLayoutEffect(() => {
-    known.current = air
+    known.current = spots
     if (world.current) placeAll(world.current)
-  }, [air])
+  }, [spots])
   useLayoutEffect(() => {
-    if (!on || !field.current || typeof ResizeObserver === 'undefined') return undefined
+    if (!field.current || typeof ResizeObserver === 'undefined') return undefined
     const here = worldOn(field.current, known)
     world.current = here
     const stop = floating(here)
@@ -440,6 +423,6 @@ export function useFloat(field: RefObject<HTMLElement | null>, air: Air, on = tr
       clearAll(here, [...here.field.querySelectorAll<HTMLElement>(CARDS)])
       world.current = null
     }
-  }, [on, field])
+  }, [field])
   return hand as RefObject<Hand> // oxlint-disable-line typescript/no-unsafe-type-assertion
 }

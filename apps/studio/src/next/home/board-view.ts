@@ -13,12 +13,14 @@ export function askedOf({ sentence }: Pick<Candidate, 'sentence'>): string {
 }
 
 export const waitsOf = (candidate: Candidate, isNew: boolean): Waits => {
-  const { id, scope, state, kind } = candidate
+  const { id, scope, state, kind, ref, signals } = candidate
   return {
     id,
     hers: kind === 'reply',
     words: askedOf(candidate),
     where: scope.kind === 'private' ? PRIVATE : scope.title,
+    about: ref.projectId,
+    until: signals.expiresAt,
     state: state && { tone: state.tone, words: state.words },
     isNew,
   }
