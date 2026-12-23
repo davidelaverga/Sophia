@@ -61,7 +61,7 @@ turn = [(r - t / 2 + math.cos(a) * t / 2, z - t / 2 + math.sin(a) * t / 2) for a
 lathe([(0.0005, z), (0.6, z), (1.25, z), turn[0]], WOOD, 128, (0, 256, 1024, 1024), planar=2 * r)
 lathe(turn + [(1.0, z - t), (0.6, z - t)], WOOD, 128, (0, 1280, 1024, 96))
 lathe([(0.72, z - t), (0.66, z - t - 0.10), (0.64, 0.34), (0.70, 0.06), (0.74, 0.0)], WOOD, 192, (0, 1376, 1024, 160), lambda rr, zz, a: rr - 0.022 * (0.5 + 0.5 * math.cos(a * 48)) ** 0.7)
-lathe([(0.001, 0), (0.8, 0), (2.4, 0), (R + 0.06, 0)], FLOOR, 96, (1024, 256, 768, 768), planar=2 * R + 0.2)
+lathe([(0.001, 0), (0.8, 0), (2.4, 0), (R + D + 0.04, 0)], FLOOR, 96, (1024, 256, 768, 768), planar=2 * R + 0.2)
 
 def seat_at(deg): a = math.radians(deg); return Vector((math.sin(a), math.cos(a), 0))
 def chair(i, deg):
@@ -86,7 +86,8 @@ for i, deg in enumerate([s * k for s in [26, 45.5, 65, 85, 111] for k in (-1, 1)
 hole = lambda a, zz: 0.35 < zz < 4.2 and any(abs(a - w) < 4.7 for w in WIN)
 cuts = [0, 0.02, 0.35, 1.6, 2.9, 4.2, TOP]
 wall = lathe([(R, q) for q in cuts], PLASTER, F * 4, (0, 0, 2048, 250), lambda rr, zz, a: rr + D * abs(math.sin(a * F / 2)) ** 0.9, skip=hole)
-cove = [(R - 1.9 * (1 - math.cos(a)), TOP + 1.3 * math.sin(a)) for a in [math.pi / 2 * i / 6 for i in range(0, 7)]] + [(1.2, TOP + 1.3), (0.001, TOP + 1.3)]
+# It begins behind the wall and under its edge: between a round and a fluted one the sky would be seen.
+cove = [(R + D + 0.04, TOP - 0.05)] + [(R - 1.9 * (1 - math.cos(a)), TOP + 1.3 * math.sin(a)) for a in [math.pi / 2 * i / 6 for i in range(0, 7)]] + [(1.2, TOP + 1.3), (0.001, TOP + 1.3)]
 ceiling = lathe(cove, PLASTER, 72, (1664, 1024, 256, 256), planar=2 * R + 0.3, late=True)
 bars = []
 for w in WIN:
@@ -105,7 +106,7 @@ add(verts, faces, uvs, FRAME, (1664, 1284, 256, 160)); verts, faces, uvs = [], [
 for n, (q, zz) in enumerate(bars): arc(math.degrees(q) - 5, math.degrees(q) + 5, R - 0.02, R + 0.06, zz - 0.035, zz + 0.035, 2, n * 0.16)
 add(verts, faces, uvs, PLASTER, (1664, 1448, 256, 80))
 
-BY, BZ, BW, BH = 5.12, 2.12, 4.7, 2.15; BACK = (2, 3, 7, 6); on_board = len(PARTS)
+BY, BZ, BW, BH = 5.12, 2.03, 4.7, 1.94; BACK = (2, 3, 7, 6); on_board = len(PARTS)
 boxes([((0, BY, BZ), (BW, 0.05, BH))], BOARD, (1792, 256, 256, 124), lambda p: (p[0] / BW + 0.5, 0.5 - (p[2] - BZ) / BH), BACK)
 e = 0.05
 boxes([((0, BY, BZ + k * (BH + e) / 2), (BW + 2 * e, 0.08, e)) for k in (-1, 1)] + [((k * (BW + e) / 2, BY, BZ), (e, 0.08, BH)) for k in (-1, 1)], FRAME, (1792, 384, 256, 124), lambda p: (p[0] / (BW + 0.2) + 0.5, 0.5 - (p[2] - BZ) / (BH + 0.2)), BACK)

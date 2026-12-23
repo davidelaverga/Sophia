@@ -68,10 +68,10 @@ function facesOn(gl: Gl) {
   }
 }
 
-/** How much of the day comes in at this hour, and of the lamps: by the end of it only the lamps are left. */
-/** Of the evening, this much is left where one reads. */
-const READS = 0.4
-const HOURS = { noon: 0.93, dusk: 0.05, lamps: 1.65 }
+/** How much of the day comes in at this hour: by the end of it only the lamps are left. They are turned up as it goes, and
+ * more where one reads than where one talks: what is written there is read at any hour. */
+const DAY = { noon: 0.93, dusk: 0.05 }
+const LAMPS = { talks: 4.6, reads: 7.2 }
 
 const far = (a: Place3, b: Place3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
@@ -92,7 +92,7 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
       made = { from, pictures: PARTS.map((part) => pictureOn(gl, from.pictures[part])), draw: shapeOn(gl, from) }
     },
     /** The program is in use, and knows the camera and Sophia's colours. */
-    room: ({ shown, evening: dark, eye }: HallNow) => {
+    room: ({ shown, evening, eye }: HallNow) => {
       if (!made) return
       made.pictures.forEach((picture, i) => {
         gl.activeTexture(gl.TEXTURE0 + FIRST + i)
@@ -100,10 +100,10 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
         gl.uniform1i(room.at(`u_${PARTS[i] ?? ''}`), FIRST + i)
       })
       const { there, soft, hers, voices, reads } = shown
-      const evening = dark * (1 - (1 - READS) * reads)
       lay(room, shown.lie)
-      const day = HOURS.noon + (HOURS.dusk - HOURS.noon) * evening
-      gl.uniform4f(room.at('u_gives'), day, HOURS.lamps * evening, hers, there)
+      const day = DAY.noon + (DAY.dusk - DAY.noon) * evening
+      const lamps = (LAMPS.talks + (LAMPS.reads - LAMPS.talks) * reads) * evening
+      gl.uniform4f(room.at('u_gives'), day, lamps, hers, there)
       gl.uniform1f(room.at('u_soft'), soft)
       gl.uniform3f(room.at('u_eye3'), eye.x, eye.y, eye.z)
       gl.uniform3f(room.at('u_her3'), HERS.x, HERS.y, HERS.z)

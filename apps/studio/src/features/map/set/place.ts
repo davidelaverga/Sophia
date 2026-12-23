@@ -35,6 +35,8 @@ export const TABLE = { r: 1.78, z: 0.74 }
 /** Her light is over the middle of the table; and how far down the stage that is (app/theme.css has it for the page). */
 export const HERS = { x: 0, y: 0, z: 1.27 }
 export const DOWN = 0.42
+/** The middle of what is said, on the board behind her. */
+export const SAID = { x: 0, y: 5.09, z: 2.2 }
 /** The seats at each side of her, from the one beside her to the nearest: how far round the table each is. From higher the
  * nearest one is in sight too, and they are farther apart. */
 export const SEATS: Record<Which, readonly number[]> = {

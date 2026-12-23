@@ -12,6 +12,7 @@ import type { ReadBoard } from '../work/planning/ServedWork.tsx'
 import { BARE, DEEP, LONG, LONGER, type Chart, type Setting } from './map-layout.ts'
 import { Lamp, RoomStage } from './room-stage.tsx'
 import { useChart } from './use-chart.ts'
+import { useSetPlace } from './set/now.ts'
 import { useSetAhead } from './set/use-set.ts'
 import type { Section } from './world/sections.ts'
 
@@ -45,7 +46,7 @@ const SETTINGS: Partial<Record<Section, Setting>> = {
 
 type StageProps = Omit<SectionStageProps, 'view' | 'drawn' | 'snapshot'> & { section: Section; snapshot: Snapshot }
 
-/** The project as the map lays it, whichever view is open; nothing of it in the Studio while people are there. */
+/** The project as the map lays it, whichever view is open; nothing of it in the Studio while people are there with no table. */
 function useModel({ section, snapshot, board, inCall, projectId, identity }: StageProps): Chart {
   const { name, token } = identity
   const { data, dataUpdatedAt } = useQuery({
@@ -59,7 +60,9 @@ function useModel({ section, snapshot, board, inCall, projectId, identity }: Sta
     [data, dataUpdatedAt, token],
   )
   const { chart } = useChart(snapshot, board ?? own, SETTINGS[section] ?? LONG)
-  return section === 'studio' && inCall ? BARE : chart
+  // Where the room is drawn round it what the project is lies on its table, and the people sit at that (set/).
+  const roomed = useSetPlace() !== null
+  return section === 'studio' && inCall && !roomed ? BARE : chart
 }
 
 function Stage(props: StageProps) {

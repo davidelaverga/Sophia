@@ -55,14 +55,18 @@ vec3 shown(vec3 c) {
   vec3 over = 0.7 + 0.3 * (1.0 - exp(-(c - 0.7) / 0.3));
   return pow(max(mix(c, over, step(0.7, c)), 0.0), vec3(1.0 / 2.2));
 }
-const vec3 LAMPS = vec3(1.0, 0.82, 0.64);
+const vec3 LAMPS = vec3(1.0, 0.86, 0.71);
 void main() {
   float away = u_soft * 2.6;
   vec3 hue = lin(u_sophia) / max(max(lin(u_sophia).r, lin(u_sophia).g), lin(u_sophia).b);
   vec3 her = mix(vec3(1.0), hue, 0.3 + 0.35 * u_gives.z) * u_gives.z;
   vec3 light = lin(texture(u_day, v_in, away).rgb) * 3.2 * u_gives.x;
-  light += pow(texture(u_night, v_in, away).g, 2.2) * 1.4 * u_gives.y * LAMPS;
+  // Turned up, the lamps light what was dark more than the wall they are at.
+  float lamps = pow(texture(u_night, v_in, away).g, 2.2) * 1.4 * u_gives.y;
+  light += lamps / (1.0 + lamps * 0.62) * 1.12 * LAMPS;
   light += pow(texture(u_hers, v_in, away).g, 2.2) * 1.4 * her;
+  // Under the ceiling there is always some more of it: the page's own bar is read against that wall.
+  light *= 1.0 + 0.5 * smoothstep(2.7, 3.5, v_at.z);
   vec3 c = lin(texture(u_made, v_in, away).rgb) * light;
   if (abs(v_at.z - u_table) < 0.004 && dot(v_at.xy, v_at.xy) < 3.3) {
     // The wood gives her light back, softly, along the way to the eye.

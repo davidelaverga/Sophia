@@ -6,7 +6,7 @@ Coming into the Studio was coming to Sophia's light over an empty floor. Luis as
 
 **A solid room with its light on it.** It has some 25,000 triangles. The light on every one of them was worked out beforehand, each light by itself: the day, the lamps of the evening, and Sophia's. The app adds them up as it draws (`scene/hall-shader.ts`), so it is the person's own hour in it, and Sophia lights the table and the wall: little before one joins, more once in the room, and more still as loud as she speaks. Whoever is heard, or has the floor, has a warm light on the table before them.
 
-**Coming in.** From any other section the room comes up while the project's pieces fly from where they stood and land on the table. Her light wakes last. Before one joins the project lies there as a model; once there are people the table is theirs.
+**Coming in.** From any other section the room comes up while the project's pieces fly from where they stood and land on the table, and they stay there during the call: they are what the people sit at. Her light wakes last.
 
 **People.** Each figure (`table-figures.md`) has a seat in the room, turned to whoever looks: the table and the chairs hide of someone what they would. The page keeps where each is, with their name before them, which is as large from near as from afar. Nobody moves when someone else sits down. With more than eight people, or none with a figure, they are where they were before.
 
@@ -14,15 +14,25 @@ Coming into the Studio was coming to Sophia's light over an empty floor. Luis as
 
 | They | In the room |
 |---|---|
-| speak | their light on the table goes with their voice and sends waves toward the middle; the others look at them; the eye leans a little to them |
+| speak | their light on the table goes with their voice and sends waves toward the middle, and their name's card is edged in it; the others turn to them; the eye leans a little to them |
 | react | the figure does it (`figure/gestures.ts`): nods, sways, laughs, claps in little hops, starts, or jumps, with bits that fall on the table; the emoji comes out of their head |
 | write to the room | a note over their head for as long as it takes to read (`figure/said.ts`); a question also tilts the head and lifts the brows |
 | ask Sophia in writing | the note goes to her light |
 | raise a hand | they stand, with a hand over them until it is lowered |
 
+**Where they look** (`figure/regard.ts`, Luis 2026-12-23). The table above is what a person did. This is not: it is how people sit at a table, the same for all of them, and it says nothing of what the person themself looks at.
+
+- Someone speaks: the others turn to them, head and body, each a moment after the other. Now and then one glances at what lies on the table, or nods.
+- Who speaks looks round at the others, and at the table.
+- Nobody speaks: they look at what lies on the table, at each other and at Sophia. With nothing on it nobody looks down.
+- Before the board they look at what hangs on it, and turn to who speaks.
+- With less motion, or on a slow card, they sit still.
+
 Sophia's orb is hers alone: nobody else has one over them. What is said aloud is not a note; it is the captions'. A screen reader has all of it where it always was: the chat, and the log of reactions, which are then not seen twice.
 
 **The eye** (`map/set/eye.ts`, `look.ts`). In the room a drag looks around, the wheel comes nearer, and a press on someone goes to them; Esc or "Back to your seat" goes back. It stays inside the walls, over the table and out of Sophia's light. Until one moves it, the section's own camera has it, so coming in is one flight.
+
+**What is read in it** (Luis, 2026-12-23: in the evening the words were lost on the wood and on the wall). How the room is, and what Sophia says of it, is written on the board behind her, so it lies over nothing on the table; on a phone it is on the floor before it. Each person has their name on a card. In the evening the lamps are turned up, more in Goals and Tasks than in the Studio, and the wall under the ceiling has more light at any hour, for the bar. Measured on captures at 21:00 and at 11:00: at least 5:1 for what is small, and 12:1 on the board; the bar is over no edge of it.
 
 **Two views.** From the table's near side on a wide stage; from higher on an upright one, with the words on the floor under the table. When the chat is open or the stage is narrow the eye goes farther back, so that all eight seats are in sight.
 
@@ -36,7 +46,6 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 - Going from one to the other the eye gets up from the table and the layers of each pile fly to the board as cards. It never goes under the table.
 - A column with more than fits says how many ("+6"), and a press has all of them on the board. A task that is open grows beside its column, and the board keeps still.
 - Everyone turns to the board because the section is there: it doesn't say what each of them looks at.
-- Where one reads, the evening is less dark than in the Studio, so that what is small keeps its contrast.
 - As a list, on a phone and on the map there is no room: that is the plain view.
 
 **What stands before it.** Behind video, a shared screen or the Build lens the room goes out of focus, as behind a camera.
@@ -49,13 +58,13 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 
 | | Drawn | The room, each time |
 |---|---|---|
-| Studio, someone always speaking | 53 times a second | 0.05 ms |
+| Studio, people speaking in turns | 36 times a second | 0.05 ms |
 | Goals and Tasks, nothing moving | less than once a second | 0.05 to 0.12 ms |
 | Between Tasks and Goals | every frame, for 1.3 s | 0.08 ms, and 0.44 ms with all that flies |
 
 - With nobody speaking and nothing moving, nothing is drawn.
-- A face that was drawn is kept and shown again: seven people, one always speaking, went from 153 drawings a second to between 10 and 19.
-- A card that takes over 14 ms for the first drawings is spared: one dot for each of the page's, half the places, voices at half the pace, and figures that sit still. Tried with a card made to answer late, not with a slow one.
+- A face that was drawn is kept and shown again: seven people, one always speaking, went from 153 drawings a second to between 10 and 19; turning to each other and to the table takes some 45 while they take turns every two or three seconds, and few once they rest. The room itself is drawn half as often as before it: the eye's slow lean is drawn 30 times a second, and waits a moment before it goes home.
+- A card that takes over 14 ms for the first drawings is spared: one dot for each of the page's, half the places, voices at half the pace, and figures that sit still. It is judged by the quickest of the last few, for a card that rested is slow only until it wakes. Tried with a card made to answer late, not with a slow one.
 - These are a very fast card's times: they compare one way with another, and say nothing of how a modest one does. **Before it goes into the product it has to hold 30 a second on integrated graphics.**
 
 **Not measured yet.** A modest laptop, a real phone and a slow network.

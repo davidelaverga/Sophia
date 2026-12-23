@@ -74,15 +74,16 @@ export function leaning(which: Which, speaks: Place3 | null, she: boolean): Eye 
 export const before = (eye: Eye, at: Place3) => seen(eye, at).far > 0.35
 
 /** On its way: how much of it is left after so long. The hand is followed closely; by itself it goes slowly. */
-const PACE = { hand: 70, goes: 300, leans: 950 }
+const PACE = { hand: 70, goes: 300, leans: 700 }
 export type How = keyof typeof PACE
-const THERE = 0.0004
+/** Nearer than this, in metres and in radians, it is there: less than one of the page's pixels, and the room can rest. */
+const THERE = { x: 0.003, y: 0.003, z: 0.003, turn: 0.0006, down: 0.0006 }
 const PARTS = ['x', 'y', 'z', 'turn', 'down'] as const
 
 export function step(is: Eye, to: Eye, dt: number, how: How): Eye {
   const by = 1 - Math.exp(-dt / PACE[how])
   const next = { ...is }
-  for (const p of PARTS) next[p] = Math.abs(to[p] - is[p]) < THERE ? to[p] : is[p] + (to[p] - is[p]) * by
+  for (const p of PARTS) next[p] = Math.abs(to[p] - is[p]) < THERE[p] ? to[p] : is[p] + (to[p] - is[p]) * by
   return next
 }
 export const sameEye = (a: Eye, b: Eye) => PARTS.every((p) => a[p] === b[p])

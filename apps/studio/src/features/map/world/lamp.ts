@@ -32,6 +32,8 @@ function lampAt(el: HTMLElement): Lamp | null {
       r: r * grown * OF_STAGE * Math.min(1.2, by || 1),
       loud: loudOf(by || 1),
     }
+  // The Studio's says so a moment after it is there: until then it is only its stage, and she is nowhere on it yet.
+  if (el.matches('.light')) return null
   return { x: left + width / 2, y: top + height / 2, r: Math.min(width, height) / 2 }
 }
 

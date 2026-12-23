@@ -9,7 +9,7 @@ import { onStageAll, type View } from './camera.ts'
 import { boxAround, type Box, type Chart, type Spot } from './map-layout.ts'
 import type { Island, TaskPiece } from './map-model.ts'
 import type { Asked } from './order.ts'
-import { onMapFrom } from './set/lie.ts'
+import { BOARD, onMapFrom } from './set/lie.ts'
 import { TABLE } from './set/place.ts'
 
 const task = (id: string, standing: TaskPiece['standing']): TaskPiece => ({
@@ -69,8 +69,8 @@ const apart = (spots: readonly Spot[]) =>
 const boardIn = (chart: Chart): Box => {
   const { lies } = chart
   assert.ok(lies)
-  const at = (x: number, z: number) => onMapFrom(lies.lie, { x, y: 5.095, z })
-  const [low, high] = [at(-2.35, 2.12 - 1.075), at(2.35, 2.12 + 1.075)]
+  const at = (x: number, z: number) => onMapFrom(lies.lie, { x, y: BOARD.y, z })
+  const [low, high] = [at(-BOARD.w / 2, BOARD.z - BOARD.h / 2), at(BOARD.w / 2, BOARD.z + BOARD.h / 2)]
   return { left: low.x, top: high.y, right: high.x, bottom: low.y }
 }
 const holds = (out: Box, box: Box) =>

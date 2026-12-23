@@ -96,6 +96,11 @@
     0 3px 0 0 #d2cfd8, 0 5px 0 0 #b5b1be, 0 34px 54px -14px rgb(43 38 60 / 0.18), 0 70px 96px -24px rgb(43 38 60 / 0.14);
   --vn-shadow-piece-key: 0 1.5px 0 0 #cfccd6, 0 5px 10px -4px rgb(43 38 60 / 0.12);
 }
+/* The bar is read against the wall of the room, at any hour. */
+:root[data-world] :is(.shell > .topbar, .places .places-bar) {
+  --text-2: rgb(29 27 34 / 0.95);
+  --text-3: rgb(29 27 34 / 0.92);
+}
 
 /* A slab lit from over it, with its front in the shade, and one held up under the pointer or pressed down. They are said
    where they are worn: on the root they would take the root's front, and every slab would have the same one. */

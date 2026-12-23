@@ -10,8 +10,8 @@ import { painter, type Frame, type Painter } from './painter.ts'
 import { LEVELS, paced, partOf, SHARP, type Sharp } from './sharp.ts'
 import { AT, KINDS, type Palette, type Solid } from './solids.ts'
 import { onStrike, stirred, strike, swellAt } from '../touch.ts'
-import { onMapFrom } from '../set/lie.ts'
-import type { Place3 } from '../set/place.ts'
+import { eyeIn, onMapFrom } from '../set/lie.ts'
+import { HERS as OVER_TABLE, type Place3 } from '../set/place.ts'
 import type { Solid3 } from '../set/solid.ts'
 import { bentAt, wayFrom, type Way, type Words } from './way.ts'
 import { leanOf, headFor, moving, sendTo, settle, still, valueAt, type Going } from './tween.ts'
@@ -250,7 +250,8 @@ export interface Scene {
   people: (all: readonly Person[]) => void
   /** Someone began to speak. */
   heard: () => void
-  look: (c: Camera, view: View) => void
+  /** `drifts`: it goes slowly by itself, and is told less often than every frame. */
+  look: (c: Camera, view: View, drifts?: boolean) => void
   show: (shown: Shown) => void
   /** Where her light is on the page: it goes there from wherever it was, or, the page having moved, is there. */
   lamp: (to: Lamp | null, how: 'goes' | 'is') => void
@@ -261,6 +262,8 @@ export interface Scene {
   voices: (all: readonly Voice[]) => void
   seats: (all: readonly Seated3[]) => void
   stirs: () => void
+  /** From where the Studio's room is seen, in its own metres, and whether anything lies in it; null while it isn't there. */
+  room: () => { eye: Place3; laid: boolean } | null
   /** Told, each time the room is drawn, where on the page a place of it is; null once it isn't there. */
   tells: (tell: ((see: See | null) => void) | null) => void
   stop: () => void
@@ -457,7 +460,9 @@ function frameAt(m: Moment): Frame {
     const [x, y] = [at(of(s), AT.x), at(of(s), AT.y)]
     return borneOf(of(s), swellAt({ x, y }, at(of(s), AT.w), now), solids.lean(s.id, now))
   }
-  const { orb, her } = herOf(m)
+  const { orb, her: shines } = herOf(m)
+  // Over the Studio's table she is where the room has her, however the eye leans: what she lights is worked out once.
+  const her = m.hall?.own ? { ...shines, ...onMapFrom(m.hall.lie, OVER_TABLE) } : shines
   return {
     look,
     view,
@@ -509,6 +514,9 @@ interface Run {
   sharp: Sharp
   part: number
   tell: ((see: See | null) => void) | null
+  eye: Place3 | null
+  /** This drawing was due as soon as the last one was done. */
+  often: boolean
   /** The card is slow at it, and is spared (painter.ts). */
   slow: boolean
   /** How long the room has been alive: it stops with it, so nothing jumps when it goes on. */
@@ -561,11 +569,18 @@ function lives({ met, sharp, crowd, hall, slow }: Run, now: number): boolean {
 const goes = ({ looked, solids, lights, hall }: Run, now: number) =>
   now - looked < STANDS || hall.goes(now) || solids.any(now) || lights.any(now) || stirred(now)
 
+/** From where the room is seen now, and where on the page what is in it is, for who asked. */
+function tellRoom(run: Run, hall: HallShown | null, { look, view }: Pick<Moment, 'look' | 'view'>) {
+  run.eye = hall && eyeIn(hall.lie, look, view)
+  run.tell?.(hall && seeing(hall, look, view))
+}
+
 function drawIt(run: Run) {
   const now = performance.now()
   if (!calm()) run.time += Math.min(MOST_LATE, now - run.drawn) / 1000
   const moves = goes(run, now)
-  if (moves && run.drawn > 0 && now - run.drawn > 5) run.sharp = paced(run.sharp, now - run.drawn)
+  // Only what is drawn as often as it can be says how fast the card is.
+  if (moves && run.often && run.drawn > 0 && now - run.drawn > 5) run.sharp = paced(run.sharp, now - run.drawn)
   // As soon as nothing moves, every dot of it.
   fine(run, moves ? partOf(run.sharp) : 1)
   run.leaves = run.leaves.filter((s) => run.solids.busy(s.id, now))
@@ -574,7 +589,7 @@ function drawIt(run: Run) {
   if (!m) return
   const people = run.crowd.shine(now, Math.min(MOST_LATE, now - run.drawn) / 1000)
   const hall = run.hall.shows(now, run.lamp?.loud ?? 0, { c: m.look, view: m.view })
-  run.tell?.(hall && seeing(hall, m.look, m.view))
+  tellRoom(run, hall, m)
   run.more = run.paint.draw(frameAt({ ...m, people, hall, moved: run.moved || going }))
   // One more after the last step: where it came to rest.
   run.moved = going
@@ -593,12 +608,24 @@ const goesOn = ({ more, moved, part, shown, solids, lights, crowd, hall }: Run, 
   lights.any(now) ||
   stirred(now)
 
+/** In every frame: one that was drawn this long ago is another. */
+const EACH = 5
+
+/** How long after the last drawing the next is due. While the camera goes it draws what lives with it: not both do. */
+function eachFor(run: Run, now: number): number {
+  if (goesOn(run, now)) return EACH
+  if (now - run.looked < LIVES.each * 2) return LIVES.each * 2
+  return run.slow ? LIVES.spared : LIVES.each
+}
+
 function wake(run: Run) {
   if (run.frame !== 0) return
   const step = () => {
     const before = performance.now()
     // The camera has drawn this frame already; and what only lives is drawn less often.
-    if (before - run.drawn > (goesOn(run, before) ? 5 : run.slow ? LIVES.spared : LIVES.each)) drawIt(run)
+    const each = eachFor(run, before)
+    run.often = each === EACH
+    if (before - run.drawn > each) drawIt(run)
     const now = performance.now()
     run.frame = goesOn(run, now) || lives(run, now) ? requestAnimationFrame(step) : 0
   }
@@ -684,7 +711,8 @@ function showIt(run: Run, next: Shown) {
 }
 
 /** Drawn with the page's own move, not a frame after it: the words stay on their solids. */
-function lookAt(run: Run, c: Camera, v: View) {
+function lookAt(run: Run, c: Camera, v: View, drifts: boolean) {
+  run.often = !drifts
   if (v.w !== run.view?.w || v.h !== run.view.h) run.paint.size(v, dotsOf(run.part, run.slow), run.part === 1)
   run.look = c
   run.view = v
@@ -712,7 +740,7 @@ function onHand(met: () => void): () => void {
 }
 
 /** What the Studio's room is told (hall.ts). */
-const inRoom3 = (run: Run): Pick<Scene, 'furnish' | 'hall' | 'voices' | 'seats' | 'stirs' | 'tells'> => ({
+const inRoom3 = (run: Run): Pick<Scene, 'furnish' | 'hall' | 'voices' | 'seats' | 'stirs' | 'tells' | 'room'> => ({
   furnish: (room) => run.paint.furnish(room),
   hall: (to) => {
     run.hall.be(to, performance.now(), calm())
@@ -727,6 +755,7 @@ const inRoom3 = (run: Run): Pick<Scene, 'furnish' | 'hall' | 'voices' | 'seats' 
     wake(run)
   },
   stirs: () => wake(run),
+  room: () => run.eye && { eye: run.eye, laid: run.shown.solids.length > 0 },
   tells: (whom) => {
     run.tell = whom
     wake(run)
@@ -756,6 +785,8 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     sharp: SHARP,
     part: 1,
     tell: null,
+    eye: null,
+    often: true,
     slow: false,
     time: 0,
     moved: true,
@@ -767,7 +798,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     if (lives(run, run.met)) wake(run)
   })
   return {
-    look: (c, v) => lookAt(run, c, v),
+    look: (c, v, drifts = false) => lookAt(run, c, v, drifts),
     show: (next) => showIt(run, next),
     lamp: (to, how) => lampTo(run, to, how),
     people: (all) => {

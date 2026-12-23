@@ -1423,7 +1423,16 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .map-people[data-round] li[data-side] > .seat-name {
   position: absolute;
   max-width: none;
+  padding: 1px 7px 2px;
+  border-radius: 6px;
+  outline: 1.5px solid transparent;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 500;
   translate: -50% -50%;
+}
+.map-people[data-round] li[data-side][data-speaking] > .seat-name {
+  outline-color: var(--you);
 }
 /* Come nearer to what is on the table, who sits there is out of sight. */
 .map:not([data-at='all']) .map-people[data-round='table'] li[data-side] > .seat-name,

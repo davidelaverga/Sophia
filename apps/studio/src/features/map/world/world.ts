@@ -60,14 +60,14 @@ export function lookBy(c: Camera, view: View): void {
 }
 
 /** The same, by the person's own eye, which has it until it says it doesn't. */
-export function lookOwn(look: { c: Camera; view: View } | null): void {
+export function lookOwn(look: { c: Camera; view: View } | null, drifts = false): void {
   own = look !== null
-  if (look) seen(look.c, look.view)
+  if (look) seen(look.c, look.view, drifts)
 }
 
-function seen(c: Camera, view: View) {
+function seen(c: Camera, view: View, drifts = false) {
   last = { c, view }
-  roomNow()?.scene.look(c, view)
+  roomNow()?.scene.look(c, view, drifts)
 }
 
 export const lastLook = () => last

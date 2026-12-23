@@ -5,7 +5,10 @@ import { lookAcross, type Attends } from './alive.ts'
 import { LASTS, type Gesture } from './gestures.ts'
 import { hasFigure } from './Face.tsx'
 import { useFigures } from './kept.ts'
+import { following, looksAt, turnedTo, type Sat, type Sight3 } from './regard.ts'
 import { heardAt, sitting, type Lives } from './sitting.ts'
+import { sitsAt } from '../map/set/place.ts'
+import { roomNow } from '../map/world/world.ts'
 
 export interface Heard {
   /** How loud someone in the call is now, 0…1. */
@@ -47,13 +50,39 @@ const doesNow = (stage: HTMLElement) =>
     .toSorted((a, b) => Number(b.dataset.since) - Number(a.dataset.since))
     .find((el) => performance.now() - Number(el.dataset.since) < LOOKED_AT)
 
-function attends(stage: HTMLElement, canvas: HTMLCanvasElement, { level, sophia, her }: Heard): Attends | null {
+/** Everyone on a seat of the room's table, by where that is in it. */
+const seatedIn = (stage: HTMLElement): Sat[] =>
+  [...stage.querySelectorAll<HTMLElement>('.gathered-seat[data-table]')].flatMap(({ dataset }) => {
+    const side = dataset.side === '-1' ? -1 : 1
+    const at = sitsAt(dataset.table === 'tall' ? 'tall' : 'wide', side, Number(dataset.seat))
+    return at ? [{ id: dataset.actor ?? '', at }] : []
+  })
+
+type Follows = ReturnType<typeof following>
+
+/** What there is to look at in the room, for those who sit in it; null where they don't. */
+function sightIn(stage: HTMLElement, sophia: boolean, follows: Follows): Sight3 | null {
+  const [room, all] = [roomNow()?.scene.room(), seatedIn(stage)]
+  if (!room || all.length === 0) return null
+  const does = stage.querySelector<HTMLElement>('[data-actor][data-speaking]') ?? doesNow(stage)
+  const speaks = follows(does?.dataset.actor ?? null, performance.now())
+  return { all, speaks, sophia, ...room, hers: true, board: false }
+}
+
+function attends(
+  stage: HTMLElement,
+  canvas: HTMLCanvasElement,
+  { level, sophia, her }: Heard,
+  sight: Sight3 | null,
+): Attends | null {
   const own = canvas.closest<HTMLElement>('[data-actor]')
   if (!own) return null
   const { actor = '', speaking, hand } = own.dataset
   const loud = speaking === undefined ? null : heardAt(level(actor))
   const to = (at: { x: number; y: number }) => lookAcross(middle(canvas), at, stage.clientWidth)
   const said = { loud, hand: hand !== undefined, doing: doingOf(own.dataset) }
+  const me = sight?.all.find((s) => s.id === actor)
+  if (sight && me) return { ...turnedTo(me, looksAt(me, performance.now(), sight), sight), ...said }
   if (sophia) return { ...to(herAt(stage, her)), ...said }
   const speaks = stage.querySelector('[data-actor][data-speaking]') ?? doesNow(stage)
   if (speaks && speaks !== own) return { ...to(middle(speaks)), ...said }
@@ -74,11 +103,16 @@ export function StageFigures({ stage, ids, ...heard }: Props): null {
     latest.current = heard
   })
   const lives = useRef<Lives>(new Map())
+  const sight = useRef<Sight3 | null>(null)
   useEffect(() => {
     const el = on ? stage.current : null
     if (!el) return undefined
+    const follows = following()
     return sitting(el, lives.current, {
-      attends: (canvas) => attends(el, canvas, latest.current),
+      before: () => {
+        sight.current = sightIn(el, latest.current.sophia, follows)
+      },
+      attends: (canvas) => attends(el, canvas, latest.current, sight.current),
       rests: (canvas) => restOf(el, canvas, latest.current.her),
     })
   }, [stage, on])

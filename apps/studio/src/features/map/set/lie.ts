@@ -47,7 +47,7 @@ export const onTable = ({ metre, x, y }: Lay): Lie => ({
 })
 
 /** The board on the wall: its face, its middle, and how large it is, in metres. */
-export const BOARD = { y: 5.095, z: 2.12, w: 4.7, h: 2.15 }
+export const BOARD = { y: 5.095, z: 2.03, w: 4.7, h: 1.94 }
 
 /** The map is the face of the board: down it is down the map, and what stands on the map stands out from it. */
 export const onBoard = ({ metre, x, y }: Lay): Lie => ({

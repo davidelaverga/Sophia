@@ -65,6 +65,8 @@ function become(canvas: HTMLCanvasElement, does: Moved | null, drawn: boolean) {
 export type Lives = Map<string, Living>
 
 interface Sitting {
+  /** Told before all of them are drawn, once each time. */
+  before?: () => void
   /** What the one drawn there attends to; null while they are not there. */
   attends: (canvas: HTMLCanvasElement) => Attends | null
   /** Which way they are turned with nobody to attend to; left out, to the front. */
@@ -109,6 +111,7 @@ export function sitting(box: HTMLElement, lives: Lives, how: Sitting): (() => vo
     if (now - last < PACE) return
     const [dt, still] = [Math.min(200, now - last), calm() || studio.slow()]
     last = now
+    how.before?.()
     for (const canvas of box.querySelectorAll<HTMLCanvasElement>('canvas[data-figure]')) draw(canvas, now, dt, still)
   }
   frame = requestAnimationFrame(step)

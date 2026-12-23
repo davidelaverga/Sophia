@@ -13,14 +13,14 @@ import { BOARD, onBoard } from './set/lie.ts'
 const WIDE = 1360
 const METRE = WIDE / BOARD.w
 const HIGH = BOARD.h * METRE
-const IN = { side: 40, top: 30, bottom: 34 }
+const IN = { side: 40, top: 26, bottom: 28 }
 const APART = 26
 /** Room for a column's name, and for how many more it holds under its last card. */
 const NAME = 44
 const MORE = 30
 /** A card, one that asks something of this person, and between one and the next; how far each stands out of the board. */
-const CARD = { h: 80, gap: 13, tall: 7 }
-const CALL = { w: 344, h: 132 }
+const CARD = { h: 77, gap: 11, tall: 7 }
+const CALL = { w: 344, h: 124 }
 /** A column is no wider than its words are read well in. */
 const WIDEST = 330
 /** Opened, a column has all of the board. */

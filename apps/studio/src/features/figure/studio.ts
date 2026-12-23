@@ -16,7 +16,7 @@ type Gl = WebGL2RenderingContext
 /** What was drawn is kept, and shown again when someone looks the same: who speaks goes through a few faces, over and
  * over, and one more of them costs nothing. As many as this, the last ones; and in how many steps a face changes. */
 const KEPT = 200
-const STEPS = { yaw: 50, pitch: 50, roll: 60, body: 24, blink: 3, mouth: 6, voice: 6, brow: 200, smile: 8 }
+const STEPS = { yaw: 18, pitch: 22, roll: 60, body: 14, blink: 3, mouth: 5, voice: 4, brow: 90, smile: 8 }
 const stepped = (pose: Pose): Pose => {
   const to = (part: keyof typeof STEPS) => Math.round(pose[part] * STEPS[part]) / STEPS[part]
   return {
@@ -63,10 +63,10 @@ const SMILES = 0.7
 const PLAIN = { accent: '#f6f1e8', frame: '#3a2f3f' }
 const colour = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 
-/** The first are timed; at more than this for one as large as at the table, in milliseconds, they are drawn plainly and sit
- * still: a full table is drawn some sixty times a second while someone speaks. */
-const TIMED = 4
-const SLOW = 2
+/** The first are timed, and one now and then after them; at more than this for one as large as at the table, in milliseconds,
+ * they are drawn plainly and sit still. By the quickest of the last few: a card that rested is slow only until it wakes. */
+const TIMED = { first: 4, each: 40, last: 4 }
+const SLOW = 4.5
 const SEAT = 208 * 208
 
 function programOn(gl: Gl): WebGLProgram | null {
@@ -128,13 +128,16 @@ function open(): Studio | null {
     if (!places.has(name)) places.set(name, gl.getUniformLocation(program, name))
     return places.get(name) ?? null
   }
-  const took: number[] = []
-  let slow = false
+  let took: number[] = []
+  let [slow, drawn] = [false, 0]
   /** The first of all compiles: it says nothing of the rest. */
   const time = (began: number) => {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
-    took.push(((performance.now() - began) * SEAT) / Math.max(SEAT, canvas.width * canvas.height))
-    if (took.length === TIMED) slow = Math.min(...took.slice(1)) > SLOW
+    if (drawn === 1) return
+    took = [...took, ((performance.now() - began) * SEAT) / Math.max(SEAT, canvas.width * canvas.height)].slice(
+      -TIMED.last,
+    )
+    slow = took.length >= TIMED.first - 1 && Math.min(...took) > SLOW
   }
   const kept = keeping()
   return {
@@ -159,7 +162,8 @@ function open(): Studio | null {
       gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
-      if (took.length < TIMED) time(began)
+      drawn += 1
+      if (drawn <= TIMED.first || drawn % TIMED.each === 0) time(began)
       show(canvas, kept.room(name, width))
       show(canvas, to)
     },

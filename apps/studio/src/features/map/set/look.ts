@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react'
 import { lampAgain } from '../world/lamp.ts'
 import { lastLook, lookOwn } from '../world/world.ts'
 import { before, kept, leaning, nearer, sameEye, step as stepped, withThem, type How } from './eye.ts'
-import { HERS, lookOf, onSet, SEATED, seatOn, sitsAt, type Eye, type Lay, type SetPlace } from './place.ts'
+import { HERS, SAID, lookOf, onSet, SEATED, seatOn, sitsAt, type Eye, type Lay, type SetPlace } from './place.ts'
 
 interface Looking {
   el: HTMLElement
@@ -56,11 +56,15 @@ function show() {
   if (!on) return
   const { el, place, lay } = on
   // At its seat the section's own camera has it there, and brought it there (room-stage.tsx).
-  lookOwn(sameEye(is, SEATED[place.which]) ? null : lookOf(place, is, lay, inWindow()))
+  lookOwn(sameEye(is, SEATED[place.which]) ? null : lookOf(place, is, lay, inWindow()), how === 'leans')
   const [own, her] = [onSet(place, HERS), onSet(place, HERS, is)]
   const seen = before(is, HERS)
   el.toggleAttribute('data-her-away', !seen)
   if (seen) moves(el, 'her', own, { x: her.x, y: her.y, k: her.metre / own.metre })
+  const [said, readable] = [onSet(place, SAID, is), before(is, SAID)]
+  el.style.setProperty('--said-x', `${said.x.toFixed(1)}px`)
+  el.style.setProperty('--said-y', `${said.y.toFixed(1)}px`)
+  el.toggleAttribute('data-said-away', !readable)
   showPeople(on)
   lampAgain()
 }
@@ -84,7 +88,14 @@ function arrive() {
   if (!there) comes = requestAnimationFrame(arrive)
 }
 
+/** By itself it goes slowly: it is drawn half as often, and nobody sees it. */
+const LEANS_EACH = 30
+
 function step(now: number) {
+  if (how === 'leans' && now - last < LEANS_EACH) {
+    frame = requestAnimationFrame(step)
+    return
+  }
   if (on && atSeat(on)) is = stepped(is, to, Math.min(60, now - last), how)
   last = now
   show()
@@ -132,6 +143,16 @@ export function goTo({ side, seat }: Seat3): void {
 
 /** Who is heard: while nobody moved it, the eye leans to them. */
 export function leanTo(at: Seat3 | null, she: boolean): void {
+  clearTimeout(quiet)
+  if (at || she || !(heard.at ?? heard.she)) turnTo(at, she)
+  else quiet = setTimeout(() => turnTo(at, she), HUSH)
+}
+
+/** Between one who speaks and the next there is a moment: the eye doesn't go home for it. */
+const HUSH = 2600
+let quiet: ReturnType<typeof setTimeout> | undefined
+
+function turnTo(at: Seat3 | null, she: boolean) {
   heard = { at, she }
   if (on && !mine) go(rest(), 'leans')
 }
@@ -229,11 +250,13 @@ export function looking(el: HTMLElement): () => void {
     stop()
     cancelAnimationFrame(frame)
     cancelAnimationFrame(comes)
+    clearTimeout(quiet)
     frame = comes = 0
     take(false)
     el.removeAttribute('data-coming')
-    for (const name of ['--her-x', '--her-y', '--her-k']) el.style.removeProperty(name)
+    for (const name of ['--her-x', '--her-y', '--her-k', '--said-x', '--said-y']) el.style.removeProperty(name)
     el.removeAttribute('data-her-away')
+    el.removeAttribute('data-said-away')
     on = null
     lookOwn(null)
   }
