@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
+import { finchPilotResponses, maxFinchPilotResponsesMicros } from './creative-flow-finch-pilot-responses.ts'
 import type pg from 'pg'
 import type { ServiceControl } from '@sophia/persistence'
 import type { FinchSettledJournalEntry } from './creative-flow-finch-reconcile.ts'
@@ -18,6 +19,7 @@ import {
   finchCutoff,
   finchHash,
   finchModel,
+  isFundedFinchModel,
   finchPhase,
   finchProvider,
   finchReceipt,
@@ -29,6 +31,7 @@ import {
   type FinchPhase,
   type FinchReceiptEvidence,
   type FundedFinchCallBinding,
+  type FundedFinchModel,
   type FundedFinchDispatchRequest,
   type FundedFinchSettlement,
 } from './creative-flow-finch-wire.ts'
@@ -71,6 +74,7 @@ const callKeys = [
 ] as const
 
 interface FinchApproval extends FinchScope, FinchPayer, FinchSenderLogin {
+  readonly model?: FundedFinchModel
   readonly approvalRef: string
   readonly bundleSha256: string
   readonly toolSchemaSha256: string
@@ -180,6 +184,7 @@ function validPhase(approval: FinchApproval, expiry: number) {
 
 function qualifyApproval(session: PrivateFinchSenderSession) {
   const approval = Object.freeze({ ...session.approval })
+  if (approval.model !== undefined && !isFundedFinchModel(approval.model)) throw denied()
   if (!validApprover(approval) || !validLimits(approval) || !validPhase(approval, Date.parse(approval.expiresAt)))
     throw denied()
   if (
@@ -229,11 +234,14 @@ function validCall(binding: FundedFinchCallBinding, approval: FinchApproval) {
     scopeKeys.every((key) => binding[key] === approval[key]) &&
     isDeepStrictEqual(
       [stage, routeId, model, provider],
-      ['prototype', finchPhase[phase].routeId, finchModel, finchProvider],
+      ['prototype', finchPhase[phase].routeId, approval.model ?? finchModel, finchProvider],
     ) &&
     validOrdinal(binding, approval.maxCalls) &&
     inputBound === approval.maxInputBytes + approval.framingTokens &&
-    boundMicros === Math.ceil((25 * inputBound + 100 * maxOutputTokens) / 10)
+    boundMicros ===
+      (model === finchPilotResponses.model
+        ? maxFinchPilotResponsesMicros(inputBound, maxOutputTokens)
+        : Math.ceil((25 * inputBound + 100 * maxOutputTokens) / 10))
   )
 }
 
@@ -317,7 +325,7 @@ async function acceptedProviderResponse(
   } catch {
     // Invalid wire data contributes a digest to the private journal, without retaining its content.
   }
-  const observed = observeFinchMeter(value)
+  const observed = observeFinchMeter(value, call.binding.model)
   await persistEdge(session, { ...edge, responseSha256: finchSha(bytes), observed })
   call.evidence = finchReceipt(value, observed, call.binding)
   return value
@@ -415,7 +423,7 @@ class FinchPrivateSender {
     const transport = bindFinchOpenAIResponses({
       providerOrg: claim.providerOrg,
       providerProject: claim.providerProject,
-      model: finchModel,
+      model: binding.model,
       maxOutputTokens: binding.maxOutputTokens,
       maxRequestBytes: approval.maxInputBytes,
       maxResponseBytes: finchWireLimit,
@@ -460,7 +468,7 @@ class FinchPrivateSender {
         !(expiry - approval.timeoutMs >= Date.now())
       )
         throw denied()
-      assertFinchBody(request, approval)
+      assertFinchBody(request, approval, approval.model ?? finchModel)
       const pending = new AbortController()
       const control = serviceControl(AbortSignal.any([signal, approval.stop, pending.signal]), approval.timeoutMs)
       const call: Call = { binding: Object.freeze(binding), pending }

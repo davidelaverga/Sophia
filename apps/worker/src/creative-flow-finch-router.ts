@@ -10,6 +10,7 @@ import {
   finchProvider,
   finchUuid,
   type FundedFinchCallBinding,
+  type FundedFinchModel,
   type FundedFinchDispatchRequest,
   type FundedFinchSettlement,
 } from './creative-flow-finch-wire.ts'
@@ -48,6 +49,7 @@ export interface PrivateFinchAttemptEnrollment {
 /** Read the delivered command from trusted host/service state. A child message is never this observation. */
 export interface FinchSupervisorObservation {
   readonly peer: FinchSupervisorPeer
+  readonly model?: FundedFinchModel
   readonly scope: AttemptScope
   readonly actorId: string
   readonly nativeGrantId: string
@@ -121,6 +123,7 @@ function exactObservation(
   return (
     observed.peer === peer &&
     exactScope(observed.scope, approval) &&
+    (observed.model ?? finchModel) === (approval.model ?? finchModel) &&
     isDeepStrictEqual(
       [
         observed.actorId,
@@ -193,7 +196,7 @@ function checkCall(attempt: Attempt, binding: FundedFinchCallBinding): void {
     !exactScope(binding, approval) ||
     !isDeepStrictEqual(
       [binding.stage, binding.routeId, binding.provider, binding.model],
-      ['prototype', finchPhase[approval.phase].routeId, finchProvider, finchModel],
+      ['prototype', finchPhase[approval.phase].routeId, finchProvider, approval.model ?? finchModel],
     ) ||
     binding.ordinal !== attempt.calls.size + 1 ||
     binding.ordinal > approval.maxCalls ||

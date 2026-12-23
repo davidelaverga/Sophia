@@ -35,6 +35,7 @@ const binding = (page: Page) => page.getByRole('combobox', { name: 'OpenAI bindi
 const catalogRow = (page: Page) => page.locator('.resource-tile').filter({ hasText: 'Fictional catalog owner' })
 const ask = (page: Page) => page.getByRole('button', { name: 'Ask Sophia with OpenAI', exact: true })
 const research = (page: Page) => page.getByRole('button', { name: 'Start funded research' })
+const openBrief = (page: Page) => page.getByRole('button', { name: 'Open Brief', exact: true })
 const draft = (page: Page) => page.getByRole('textbox', { name: 'Continue this conversation' })
 const work = (project: string, id: string) =>
   `/p/${project}/conversations?work=lost&projects=two&vision=off#conversation-${id}`
@@ -633,6 +634,33 @@ async function researchFixture(context: BrowserContext) {
   }
 }
 
+for (const width of [1440, 390]) {
+  test.describe(`Work Brief handoff at ${String(width)}px`, () => {
+    const phone = width === 390
+    test.use({ viewport: { width, height: 900 }, hasTouch: phone })
+
+    test('opens the accepted Brief and keeps the Work draft without sending', async ({ context, page }) => {
+      const { api, posts } = await researchFixture(context)
+      const accepted = mission(1).mission
+      if (!accepted) throw new Error('Expected the fictional accepted Brief')
+      await page.goto(work(primary, conversation))
+      await draft(page).fill(researchWords)
+      await expect(research(page)).toBeEnabled()
+      if (phone) await openBrief(page).tap()
+      else await openBrief(page).click()
+      await expect(page.locator('.mission').getByText(accepted.statement, { exact: true })).toBeVisible()
+      expect(posts).toEqual([])
+      expect(api.attempts).toEqual([])
+
+      await page.goBack()
+      await expect(draft(page)).toHaveValue(researchWords)
+      await expect(openBrief(page)).toBeVisible()
+      expect(posts).toEqual([])
+      expect(api.outside).toEqual([])
+    })
+  })
+}
+
 test('a pre-lookup pilot refusal keeps an accepted funded Research request for recovery', async ({ context, page }) => {
   const { api, posts, accepted, deny } = await researchFixture(context)
   await page.goto(work(primary, conversation))
@@ -992,6 +1020,7 @@ test('same subject cannot use Work Ask or Research in another conversation or pr
 async function deniedWork(page: Page) {
   await expect(ask(page)).toHaveCount(0)
   await expect(research(page)).toHaveCount(0)
+  await expect(openBrief(page)).toHaveCount(0)
 }
 
 for (const mode of ['subject', 'project', 'invalid', 'extra', 'cached', 'missing', 'failed'] as const) {

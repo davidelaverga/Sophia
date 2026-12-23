@@ -11,12 +11,12 @@ import {
 import type { InteractiveSettings } from './native-interactive.js'
 import { revisionInputSchema, revisionResultSchema } from './native-interactive-revision.js'
 import { sourcedFinchResultSchema } from './native-interactive-sourced.js'
+import { FINCH_PILOT_EFFORT as EFFORT, FINCH_PILOT_MODEL, FINCH_PILOT_PRICES as PRICES } from './finch-pilot-responses.js'
 
 export const FUNDED_FINCH_PROVIDER = 'openai-creative-flow-finch'
 export const FUNDED_FINCH_MODEL = 'gpt-6.1-sol'
-const EFFORT = 'medium'
+export type FundedFinchModel = typeof FUNDED_FINCH_MODEL | typeof FINCH_PILOT_MODEL
 const DSH_EFFORT = brandString<ReasoningEffortId>(EFFORT)
-const PRICES = Object.freeze({ input: 2, cacheRead: 0.1, cacheWrite: 2.5, output: 10 })
 const CONTEXT_CEILING = 272_000
 const OUTPUT_WIRE_BYTES = 262_144
 const CUTOFF = Date.parse('2027-01-09T23:00:00.000Z')
@@ -47,10 +47,10 @@ export interface FundedFinchPolicy {
   readonly b2: Limits
 }
 
-export function fundedFinchRoute(policy: FundedFinchPolicy, phase: Phase) {
+export function fundedFinchRoute(policy: FundedFinchPolicy, phase: Phase, model: FundedFinchModel = FUNDED_FINCH_MODEL) {
   return {
     provider: FUNDED_FINCH_PROVIDER,
-    model: FUNDED_FINCH_MODEL,
+    model,
     reasoningEffort: EFFORT,
     maxTokens: policy[phase].maxOutputTokens,
     prices: PRICES,
@@ -74,7 +74,7 @@ export interface FundedFinchCallBinding {
   readonly routeId: Route
   readonly revisionBindingSha256: string | null
   readonly provider: typeof FUNDED_FINCH_PROVIDER
-  readonly model: typeof FUNDED_FINCH_MODEL
+  readonly model: FundedFinchModel
   readonly expiresAt: string
   readonly callId: string
   readonly ordinal: number
@@ -181,7 +181,7 @@ function wireInput(options: GenerateOptions, allowed: ReadonlySet<string>) {
 
 function completedResponse(value: unknown, binding: FundedFinchCallBinding) {
   if (!record(value) || Buffer.byteLength(JSON.stringify(value)) > OUTPUT_WIRE_BYTES || value.status !== 'completed' ||
-    value.model !== FUNDED_FINCH_MODEL || value.service_tier !== 'default' || !record(value.usage) || !Array.isArray(value.output)) {
+    value.model !== binding.model || value.service_tier !== 'default' || !record(value.usage) || !Array.isArray(value.output)) {
     throw new Error('ineligible Finch response')
   }
   const providerRequestId = value.id
@@ -222,9 +222,9 @@ function completedResponse(value: unknown, binding: FundedFinchCallBinding) {
 
 /** dsh resolves the pinned model through this catalog; only the private bridge can send. */
 export class FundedFinchCatalog extends LlmAdapter {
-  constructor(private readonly policy: FundedFinchPolicy) { super() }
+  constructor(private readonly policy: FundedFinchPolicy, private readonly model: FundedFinchModel) { super() }
   override async resolveModel(provider: string, model: string) {
-    if (provider !== FUNDED_FINCH_PROVIDER || model !== FUNDED_FINCH_MODEL) throw new Error('unqualified Finch model')
+    if (provider !== FUNDED_FINCH_PROVIDER || model !== this.model) throw new Error('unqualified Finch model')
     return { provider, id: model, name: model, inputModalities: ['text'] as const,
       reasoning: { efforts: [{ id: DSH_EFFORT, name: 'Medium' }] },
       defaultMaxTokens: Math.max(this.policy.b1.maxOutputTokens, this.policy.b2.maxOutputTokens) }
@@ -240,7 +240,8 @@ export class FundedFinchSender {
   private readonly cutoff: number
   private readonly prepared = new WeakSet<PreparedFinchCall>()
 
-  constructor(policy: FundedFinchPolicy, private readonly access: FundedFinchPrivateAccess) {
+  constructor(policy: FundedFinchPolicy, private readonly access: FundedFinchPrivateAccess, readonly model: FundedFinchModel = FUNDED_FINCH_MODEL) {
+    if (model !== FUNDED_FINCH_MODEL && model !== FINCH_PILOT_MODEL) throw new Error('invalid funded Finch model')
     const cutoff = Date.parse(policy.expiresAt)
     if (![policy.projectId, policy.nativeResourceId, policy.payerResourceId].every((id) => UUID.test(id)) ||
       !HASH.test(policy.executorDigest) || !integer(policy.timeoutMs) || policy.timeoutMs < 1 || policy.timeoutMs > 120_000 ||
@@ -261,7 +262,7 @@ export class FundedFinchSender {
     const route = profile?.route
     return !!route && profile.executorDigest === this.policy.executorDigest &&
       (phase === 'b2' || (profile.sourcedPair === true && profile.finchB1?.toolDigest === FINCH_TOOL_DIGEST)) &&
-      route.provider === FUNDED_FINCH_PROVIDER && route.model === FUNDED_FINCH_MODEL && route.reasoningEffort === EFFORT &&
+      route.provider === FUNDED_FINCH_PROVIDER && route.model === this.model && route.reasoningEffort === EFFORT &&
       route.maxTokens === this.policy[phase].maxOutputTokens &&
       Object.entries(PRICES).every(([key, value]) => route.prices[key as keyof typeof PRICES] === value)
   }
@@ -270,14 +271,14 @@ export class FundedFinchSender {
     const limits = this.policy[phase]
     const tools = options.tools ?? []
     const schemas = fundedFinchToolSchemas(phase)
-    if (Date.now() >= this.cutoff || options.provider !== FUNDED_FINCH_PROVIDER || options.model !== FUNDED_FINCH_MODEL ||
+    if (Date.now() >= this.cutoff || options.provider !== FUNDED_FINCH_PROVIDER || options.model !== this.model ||
       options.reasoningEffort !== DSH_EFFORT || options.maxTokens !== limits.maxOutputTokens ||
       options.purpose !== undefined || options.stop !== undefined || options.temperature !== undefined ||
       tools.length !== schemas.length || schemas.some((schema) => !tools.some((tool) => !tool.deferLoading &&
         tool.name === schema.name && tool.description === schema.description && isDeepStrictEqual(tool.parameters, schema.parameters)))) {
       throw new Error('ineligible funded Finch request')
     }
-    const body = JSON.stringify({ model: FUNDED_FINCH_MODEL, input: wireInput(options, new Set(schemas.map(({ name }) => name))),
+    const body = JSON.stringify({ model: this.model, input: wireInput(options, new Set(schemas.map(({ name }) => name))),
       tools: schemas,
       reasoning: { effort: EFFORT }, store: false, stream: false, parallel_tool_calls: false, service_tier: 'default',
       max_output_tokens: limits.maxOutputTokens })
@@ -302,7 +303,7 @@ export class FundedFinchSender {
       throw new Error('funded Finch dispatch scope is invalid')
     }
     const binding = Object.freeze({ ...scope, executorDigest, projectId, nativeResourceId, payerResourceId, stage: 'prototype',
-      phase, routeId: phases[phase].routeId, provider: FUNDED_FINCH_PROVIDER, model: FUNDED_FINCH_MODEL, expiresAt,
+      phase, routeId: phases[phase].routeId, provider: FUNDED_FINCH_PROVIDER, model: this.model, expiresAt,
       maxCalls: limits.maxCalls, requestSha256, inputBound, maxOutputTokens: limits.maxOutputTokens, boundMicros } satisfies FundedFinchCallBinding)
     const sendSignal = AbortSignal.any([signal, AbortSignal.timeout(Math.max(0, Math.min(this.policy.timeoutMs, this.cutoff - Date.now())))])
     const settlementSignal = () => AbortSignal.timeout(Math.min(this.policy.timeoutMs, 10_000))
