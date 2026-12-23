@@ -5,7 +5,20 @@ import { useSyncExternalStore } from 'react'
 import { lampAgain } from '../world/lamp.ts'
 import { lastLook, lookOwn } from '../world/world.ts'
 import { before, kept, leaning, nearer, sameEye, step as stepped, withThem, type How } from './eye.ts'
-import { HERS, SAID, lookOf, onSet, SEATED, seatOn, sitsAt, type Eye, type Lay, type SetPlace } from './place.ts'
+import {
+  boardFor,
+  boardOn,
+  HERS,
+  SAID,
+  lookOf,
+  onSet,
+  SEATED,
+  seatOn,
+  sitsAt,
+  type Eye,
+  type Lay,
+  type SetPlace,
+} from './place.ts'
 
 interface Looking {
   el: HTMLElement
@@ -65,8 +78,17 @@ function show() {
   el.style.setProperty('--said-x', `${said.x.toFixed(1)}px`)
   el.style.setProperty('--said-y', `${said.y.toFixed(1)}px`)
   el.toggleAttribute('data-said-away', !readable)
+  if (readable) writeOnBoard(on)
   showPeople(on)
   lampAgain()
+}
+
+/** The board itself, for what is written on it (meeting-board.css). */
+function writeOnBoard({ el, place }: Looking) {
+  const { x, y, w, h } = boardOn(place)
+  for (const [name, n] of Object.entries({ x, y, w, h })) el.style.setProperty(`--board-${name}`, `${n.toFixed(1)}px`)
+  const own = sameEye(is, SEATED[place.which])
+  el.style.setProperty('--board-m', own ? 'none' : boardFor(place, is))
 }
 
 const inWindow = () => ({ w: window.innerWidth, h: window.innerHeight })
@@ -243,6 +265,19 @@ export const seatedAgain = (): void => {
   if (on) showPeople(on)
 }
 
+const WRITES = [
+  'her-x',
+  'her-y',
+  'her-k',
+  'said-x',
+  'said-y',
+  'board-x',
+  'board-y',
+  'board-w',
+  'board-h',
+  'board-m',
+].map((name) => `--${name}`)
+
 /** The hand moves it until told to stop; then it is back at its seat, at once: the next stage begins there. */
 export function looking(el: HTMLElement): () => void {
   const stop = byHand(el)
@@ -254,7 +289,7 @@ export function looking(el: HTMLElement): () => void {
     frame = comes = 0
     take(false)
     el.removeAttribute('data-coming')
-    for (const name of ['--her-x', '--her-y', '--her-k', '--said-x', '--said-y']) el.style.removeProperty(name)
+    for (const name of WRITES) el.style.removeProperty(name)
     el.removeAttribute('data-her-away')
     el.removeAttribute('data-said-away')
     on = null

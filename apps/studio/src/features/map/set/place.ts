@@ -35,6 +35,8 @@ export const TABLE = { r: 1.78, z: 0.74 }
 /** Her light is over the middle of the table; and how far down the stage that is (app/theme.css has it for the page). */
 export const HERS = { x: 0, y: 0, z: 1.27 }
 export const DOWN = 0.42
+/** The board on the wall: its face, its middle, and how large it is, in metres. */
+export const BOARD = { y: 5.095, z: 2.03, w: 4.7, h: 1.94 }
 /** The middle of what is said, on the board behind her. */
 export const SAID = { x: 0, y: 5.09, z: 2.2 }
 /** The seats at each side of her, from the one beside her to the nearest: how far round the table each is. From higher the
@@ -112,6 +114,32 @@ export function placeIn(stage: SetPlace['stage'], down = DOWN): SetPlace {
 export function onSet({ which, left, top, w, h }: SetPlace, at: Place3, eye: Eye = SEATED[which]) {
   const { u, v, far } = inPicture(eye, LENS[which], at)
   return { x: left + u * w, y: top + v * h, metre: h / (2 * LENS[which].half * far), far }
+}
+
+/** The board, as the one at their seat has it: where it begins, and how large it is. It hangs straight before them. */
+export function boardOn(place: SetPlace) {
+  const at = (x: number, z: number) => onSet(place, { x, y: BOARD.y, z })
+  const [middle, right] = [at(0, BOARD.z), at(BOARD.w / 2, BOARD.z)]
+  const [top, foot] = [at(0, BOARD.z + BOARD.h / 2), at(0, BOARD.z - BOARD.h / 2)]
+  const half = right.x - middle.x
+  return { x: middle.x - half, y: top.y, w: half * 2, h: foot.y - top.y }
+}
+
+/** How what is written on it as they have it goes for another eye: with the board, along it and down it. */
+export function boardFor(place: SetPlace, eye: Eye): string {
+  const { x, y, w, h } = boardOn(place)
+  const at = (dx: number, z: number) => onSet(place, { x: dx, y: BOARD.y, z }, eye)
+  const [middle, right] = [at(0, BOARD.z), at(BOARD.w / 2, BOARD.z)]
+  const [top, foot] = [at(0, BOARD.z + BOARD.h / 2), at(0, BOARD.z - BOARD.h / 2)]
+  const parts = [
+    (right.x - middle.x) / (w / 2),
+    (right.y - middle.y) / (w / 2),
+    (foot.x - top.x) / h,
+    (foot.y - top.y) / h,
+    (top.x + foot.x) / 2 - (x + w / 2),
+    (top.y + foot.y) / 2 - (y + h / 2),
+  ]
+  return `matrix(${parts.map((n) => n.toFixed(4)).join(', ')})`
 }
 
 /** Someone on a seat: the middle of them, where they begin over it, how tall they are, and where they end for the eye. */

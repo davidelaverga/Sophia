@@ -46,6 +46,7 @@ export function OverHead({ reaction, note, hand, at, under }: Props) {
         <span
           key={note.id}
           className="over-note"
+          data-note={note.id}
           data-asks={note.asks || undefined}
           data-to={note.toSophia ? 'sophia' : undefined}
           style={{

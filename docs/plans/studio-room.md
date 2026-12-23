@@ -34,6 +34,13 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 
 **What is read in it** (Luis, 2026-12-23: in the evening the words were lost on the wood and on the wall). How the room is, and what Sophia says of it, is written on the board behind her, so it lies over nothing on the table; on a phone it is on the floor before it. Each person has their name on a card. In the evening the lamps are turned up, more in Goals and Tasks than in the Studio, and the wall under the ceiling has more light at any hour, for the bar. Measured on captures at 21:00 and at 11:00: at least 5:1 for what is small, and 12:1 on the board; the bar is over no edge of it.
 
+**The board, while people talk** (`map/set/board.ts`, `MeetingBoard.tsx`). It said "The floor is open", and what people asked was gone with the note over their head. Now what is asked stays: once the note has been read it goes from them to the board, or from Sophia's light if it was for her. Beside it is what is under way in the project, with who has it, and what was seen under way in this call and is done.
+
+- Only what the project has. It says who asked, and never that something was or wasn't answered: nothing tells that.
+- It holds what there is room for: the last questions, and with none yet the work has all of the board. How the room is goes to its upper corner.
+- It is written on the board: when the eye moves, it goes with it, along and down.
+- Of this call only: with the call left, the board is clean. A guest has none. A screen reader has the same in the chat and in Tasks.
+
 **Two views.** From the table's near side on a wide stage; from higher on an upright one, with the words on the floor under the table. When the chat is open or the stage is narrow the eye goes farther back, so that all eight seats are in sight.
 
 **Goals on the table, Tasks on the board.** On a desk these two sections have the same room round what they set out (`map/set/lie.ts`). The map is one plane that everything stands on: the room is put round it so that this plane is the top of the table, or the face of the board. The pieces, their words, the field, the list and the keyboard are the ones there were.
@@ -59,7 +66,7 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 
 **Updates, on the ledge of the window.** On a desk (`map/order-ledge.ts`) what changed since the person last looked stands on the ledge, what waits on them first, each saying what became of it, and what is new and is no piece is on a note over it. The fewer they are the wider each is. More than it holds are counted, and a press has them all on the floor. With nothing new the ledge is empty. By night the bar over the dark glass has the room's own air behind its words.
 
-**Clear view.** A press in any section but the Studio opens the room: the eye goes up, the walls lie down, people and table go down, and the same pieces are left on a clean floor. In Map (`map/order-clear.ts`) each goal is then a line read from its left: what it is for, what is done, what is under way, what is left, each with who has it, and what came of it. In Goals each is its name and one strip of its work, all as long, so how far it is, is how much of that is built; Tasks has its columns. All of it is seen from straight over it, one goal that is open too. It holds for the whole app, Home and the Studio too, and is kept on the device (`map/room-view.ts`); "Room view" has the walls up again. Nobody leaves the call by it. It is also the way out for a machine the room is too much for.
+**Clear view.** A press in any section opens the room: the eye goes up, the walls lie down, people and table go down, and the same pieces are left on a clean floor. In Map (`map/order-clear.ts`) each goal is then a line read from its left: what it is for, what is done, what is under way, what is left, each with who has it, and what came of it. In Goals each is its name and one strip of its work, all as long, so how far it is, is how much of that is built; Tasks has its columns. All of it is seen from straight over it, one goal that is open too. In the Studio it is Sophia's light and who is there, and nothing else. It holds for the whole app, Home and the Studio too, and is kept on the device (`map/room-view.ts`); "Room view" has the walls up again. Nobody leaves the call by it. It is also the way out for a machine the room is too much for.
 
 **From one place to another.** The room is kept still for whoever has it next, and where no section has it (Projects, Personal) it goes as it was last seen, while the pieces leave the table. One comes into it at one's seat, over the table, whatever way the map's camera travels. Her light goes from place to place and never goes out: the page's own orb takes over only once all of it is there. Words and names wait until the eye is all but there.
 
@@ -91,4 +98,4 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 
 **Not measured yet.** A modest laptop, a real phone and a slow network.
 
-**For Davide.** Whether the Studio has a place of its own in the one room, where every other section is the same floor. New words, to be approved: "Clear view", "Room view", "2 more under it", "Getting the figures ready…", "Back to your seat", and for the keyboard and a screen reader "Look at Marco" and "All of Complete".
+**For Davide.** Whether the Studio has a place of its own in the one room, where every other section is the same floor. New words, to be approved: "Asked", "Under way" and "Marco, to Sophia" on the board, "Clear view", "Room view", "2 more under it", "Getting the figures ready…", "Back to your seat", and for the keyboard and a screen reader "Look at Marco" and "All of Complete".

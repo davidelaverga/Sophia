@@ -3,7 +3,7 @@
 // the room: what is on the map is seen by the map's camera all the way, and the room by an eye that goes from where it has
 // been to where it will be. In the map's terms with y up, so that nothing is mirrored. Pure.
 import { planeOf, type Camera, type View } from '../camera.ts'
-import { TABLE, type Eye, type Lay, type Place3 } from './place.ts'
+import { BOARD, TABLE, type Eye, type Lay, type Place3 } from './place.ts'
 
 type Three = readonly [number, number, number]
 /** Three ways, one after another: where to the right, up and toward the eye are; or the room's own three. */
@@ -45,9 +45,6 @@ export const onTable = ({ metre, x, y }: Lay): Lie => ({
   ],
   at: [x, -y, -(TABLE.z + AIR) * metre],
 })
-
-/** The board on the wall: its face, its middle, and how large it is, in metres. */
-export const BOARD = { y: 5.095, z: 2.03, w: 4.7, h: 1.94 }
 
 /** The map is the face of the board: down it is down the map, and what stands on the map stands out from it. */
 export const onBoard = ({ metre, x, y }: Lay): Lie => ({

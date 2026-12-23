@@ -36,8 +36,14 @@ function say(el: Element, place: SetPlace | null): void {
   el.style.setProperty('--set-under', `${(underTable(place) + AIR).toFixed(1)}px`)
 }
 
+interface Follows {
+  /** What is on the table is another model, and lies otherwise on it: the room stays. */
+  again: () => void
+  stop: () => void
+}
+
 /** Follows the stage until told to stop; what it is seen as is asked for as it is needed, and shown once it is here. */
-function follow(el: Element, box: () => Box): () => void {
+function follow(el: Element, box: () => Box): Follows {
   let live = true
   const look = () => {
     void solidRoom()
@@ -54,21 +60,22 @@ function follow(el: Element, box: () => Box): () => void {
       .catch(() => undefined)
   }
   look()
-  const stop = el instanceof HTMLElement ? looking(el) : null
+  const still = el instanceof HTMLElement ? looking(el) : null
   const sizes = new ResizeObserver(look)
   sizes.observe(el)
   sizes.observe(document.body)
   const states = new MutationObserver(look)
   states.observe(el, { attributes: true, attributeFilter: ['data-live', 'data-mode'], childList: true })
-  return () => {
+  const stop = () => {
     live = false
     sizes.disconnect()
     states.disconnect()
-    stop?.()
+    still?.()
     setSet(null)
     say(el, null)
     haveRoom(STAGE, null)
   }
+  return { again: look, stop }
 }
 
 /** The room while this is the Studio, with what is in `box` on its table. */
@@ -76,14 +83,21 @@ export function useSet(on: boolean, box: Box): SetPlace | null {
   const world = useWorld()
   const place = useSetPlace()
   const latest = useRef(box)
+  const follows = useRef<Follows | null>(null)
   useEffect(() => {
     latest.current = box
   })
   useEffect(() => {
     const el = on && world && world !== 'none' ? document.querySelector(STAGE) : null
-    return el ? follow(el, () => latest.current) : undefined
-    // Another model lies otherwise on it.
-  }, [on, world, box])
+    if (!el) return undefined
+    const { again, stop } = follow(el, () => latest.current)
+    follows.current = { again, stop }
+    return () => {
+      follows.current = null
+      stop()
+    }
+  }, [on, world])
+  useEffect(() => follows.current?.again(), [box])
   return on ? place : null
 }
 

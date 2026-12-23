@@ -1,0 +1,157 @@
+/* What is on the board while people talk (MeetingBoard.tsx): on the board itself, wherever the eye is (look.ts), beside how
+   the room is, which has its upper corner. */
+.meeting-board,
+.room-stage[data-set='wide'][data-written] > .sophia-line {
+  position: absolute;
+  top: var(--board-y);
+  left: var(--board-x);
+  width: var(--board-w);
+  height: var(--board-h);
+  box-sizing: border-box;
+  translate: none;
+  transform: var(--board-m, none);
+}
+.meeting-board {
+  --sophia: var(--vn-color-violet-halo, var(--accent));
+
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  align-content: start;
+  column-gap: 28px;
+  padding: 68px 26px 0;
+  color: var(--text);
+  pointer-events: none;
+}
+/* The work has the longer names. */
+.meeting-board[data-asked] {
+  grid-template-columns: 5fr 6fr;
+}
+.meeting-board > section {
+  min-width: 0;
+}
+.meeting-board :is(h3, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.meeting-board h3 {
+  margin-bottom: 7px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.meeting-board ul {
+  display: grid;
+  gap: 8px 28px;
+}
+/* Until something is asked, the work has all of the board. */
+.meeting-board:not([data-asked]) ul {
+  grid-template-columns: 1fr 1fr;
+}
+.meeting-board li {
+  display: grid;
+  min-width: 0;
+  transform-origin: 0 0;
+  animation: mb-comes var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.mb-work {
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: 8px;
+}
+.mb-work > .mb-who {
+  grid-column: 2;
+}
+.mb-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.006em;
+  line-height: 18px;
+  text-wrap: pretty;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.mb-asked > .mb-title {
+  -webkit-line-clamp: 2;
+}
+.mb-who {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mb-mark {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border: 1.5px solid color-mix(in srgb, var(--sophia) 26%, transparent);
+  border-top-color: var(--sophia);
+  border-radius: 50%;
+  animation: mb-turns var(--vn-motion-duration-map-turn) linear infinite;
+}
+.mb-mark[data-standing='done'] {
+  border-color: transparent;
+  background:
+    no-repeat center / 9px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.8 4.8l1.9 1.8 3.6-4'/%3E%3C/svg%3E"),
+    var(--sophia);
+  animation: none;
+}
+@keyframes mb-turns {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes mb-comes {
+  from {
+    opacity: 0;
+  }
+}
+
+/* How the room is, in the upper corner of it, beside the lens bar. */
+.room-stage[data-set='wide'][data-written] > .sophia-line {
+  align-content: start;
+  justify-items: start;
+  padding: 22px 26px 0;
+  text-align: left;
+  pointer-events: none;
+}
+.room-stage[data-set='wide'][data-written] > .sophia-line > * {
+  max-width: calc(50% - 76px);
+  margin: 0;
+  text-align: left;
+}
+.room-stage[data-set='wide'][data-written] > .sophia-line .line-text {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 18px;
+}
+.room-stage[data-set='wide'][data-written] > .sophia-line :is(button, a) {
+  pointer-events: auto;
+}
+/* The work it counts is written under it. */
+.room-stage[data-set='wide'][data-written] > .sophia-line .line-note:has(button) {
+  display: none;
+}
+.room-stage[data-set][data-said-away] > .meeting-board {
+  visibility: hidden;
+}
+/* The way to the clear view, where the other sections have it. */
+.stage-view {
+  position: absolute;
+  bottom: calc(var(--floor) + 4px);
+  left: var(--gutter);
+  z-index: 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .meeting-board :is(li, .mb-mark) {
+    animation: none;
+  }
+}

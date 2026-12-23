@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { rad, type Camera, type View } from '../camera.ts'
-import { BOARD, eye3In, eyeIn, lieBetween, matrixOf, onBoard, onMapFrom, onTable, type Lie } from './lie.ts'
-import { layFor, lookOf, placeIn, SEATED, TABLE, type Place3 } from './place.ts'
+import { eye3In, eyeIn, lieBetween, matrixOf, onBoard, onMapFrom, onTable, type Lie } from './lie.ts'
+import { BOARD, layFor, lookOf, placeIn, SEATED, TABLE, type Place3 } from './place.ts'
 
 /** What lies on it is so far over it. */
 const AIR = 0.0012

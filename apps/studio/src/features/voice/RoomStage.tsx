@@ -149,13 +149,15 @@ function useWorkGo(snapshot: Snapshot | undefined): (() => void) | null {
 
 function SophiaLine({
   line,
-  session,
+  snapshot,
   onWork,
 }: {
   line: RoomLine
-  session: string | null
+  snapshot: Snapshot | undefined
   onWork: (() => void) | null
 }) {
+  // The time, again every half minute: enough for "starts in 12 min".
+  const session = sessionNote(snapshot, useNow(30_000))
   return (
     <div className="sophia-line">
       <p className="line-text" aria-live="polite">
@@ -407,6 +409,26 @@ function Around(props: {
   )
 }
 
+/** On the room's board, what was asked in this call and what is being done; and the way from the room to the clear view. */
+function InRoom({ stage, people, room, snapshot, projectId, identity }: Props & RoomParts) {
+  const parts = useFigureParts()
+  if (!parts) return null
+  const { liveSince: since, status } = room
+  const talks = status === 'live' || status === 'reconnecting'
+  return (
+    <>
+      {snapshot && talks && since !== null && identity.role !== 'guest' && (
+        <parts.MeetingBoard {...{ stage, projectId, identity, snapshot, people, since }} />
+      )}
+      <parts.ViewTurn />
+    </>
+  )
+}
+interface RoomParts {
+  stage: RefObject<HTMLElement | null>
+  people: Participant[]
+}
+
 /** What keeps the stage's figures alive, around her or in their tiles; nothing where they aren't offered. */
 function Figures(props: {
   stage: RefObject<HTMLElement | null>
@@ -433,8 +455,6 @@ export function RoomStage(props: Props) {
   const { room, snapshot, projectId, identity, lensBar, lensBody, line, corner, captions, presented, showing } = props
   const onWork = useWorkGo(snapshot)
   const stage = useRef<HTMLElement>(null)
-  // The time, again every half minute: enough for "starts in 12 min".
-  const now = useNow(30_000)
   const light = useRef<SophiaLightHandle>(null)
   const { people, holder, floor, mode, running, sophia, doing, layout, live } = useStageModel(props)
   const geometry = useStageGeometry(stage, floor.holder?.present ? floor.holder.identity : null, mode, layout)
@@ -464,9 +484,10 @@ export function RoomStage(props: Props) {
             <Around {...{ stage, people, floor, account, room, snapshot }} revision={snapshot?.room.revision ?? 0} />
             <SophiaLine
               line={line ?? conversationLine(room, snapshot, floor, { running, doing }, sophia)}
-              session={sessionNote(snapshot, now)}
+              snapshot={snapshot}
               onWork={onWork}
             />
+            <InRoom {...props} {...{ stage, people }} />
             <div className="stage-body">
               {showing}
               {lensBody}

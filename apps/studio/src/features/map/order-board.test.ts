@@ -9,8 +9,8 @@ import { onStageAll, type View } from './camera.ts'
 import { boxAround, type Box, type Chart, type Spot } from './map-layout.ts'
 import type { Island, TaskPiece } from './map-model.ts'
 import type { Asked } from './order.ts'
-import { BOARD, onMapFrom } from './set/lie.ts'
-import { TABLE } from './set/place.ts'
+import { onMapFrom } from './set/lie.ts'
+import { BOARD, TABLE } from './set/place.ts'
 
 const task = (id: string, standing: TaskPiece['standing']): TaskPiece => ({
   kind: 'task',

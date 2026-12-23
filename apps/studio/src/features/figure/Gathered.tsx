@@ -253,7 +253,11 @@ function toHer(
 /** The room draws whoever sits in it, from the figures here (sitting.ts), each time one of them is another. */
 function useInRoom(list: RefObject<HTMLElement | null>, set: SetPlace | null, who: string) {
   useLayoutEffect(() => {
-    if (!set || !list.current) return undefined
+    // Nobody sits in it: whoever left the call, or was in it when this person left, isn't seen there.
+    if (!set || !list.current) {
+      roomNow()?.scene.seats([])
+      return undefined
+    }
     const all = [...list.current.querySelectorAll<HTMLElement>('.gathered-seat[data-table]')].flatMap((li) => {
       const from = li.querySelector<HTMLCanvasElement>('canvas.face')
       const side = li.dataset.side === '-1' ? -1 : 1

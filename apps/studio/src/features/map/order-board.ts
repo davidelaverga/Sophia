@@ -7,7 +7,8 @@ import type { Box, Chart, Land, Spot } from './map-layout.ts'
 import type { Island } from './map-model.ts'
 import { groupOn, type Asked } from './order.ts'
 import { groupsOf, has, whoOf, YOURS } from './order-work.ts'
-import { BOARD, onBoard } from './set/lie.ts'
+import { onBoard } from './set/lie.ts'
+import { BOARD } from './set/place.ts'
 
 /** The board, in the map's units; how far in from its frame it is written on, and between one column and the next. */
 const WIDE = 1360

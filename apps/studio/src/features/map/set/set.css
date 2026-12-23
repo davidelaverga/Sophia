@@ -37,7 +37,8 @@
   top: var(--said-y, 27%);
   left: var(--said-x, 50%);
   width: min(30rem, 42cqw);
-  translate: 0 -50%;
+  /* A little under its middle: the lens bar is over it. */
+  translate: 0 -36%;
 }
 .room-stage[data-set='wide'] > .sophia-line .line-text {
   font-size: 22px;
@@ -56,6 +57,22 @@
 .room-stage[data-set='tall'] > .sophia-line > * {
   scale: calc(1 / var(--her-k, 1));
   transform-origin: 50% 0;
+}
+/* With no design to build on, that is said on paper before the table, and not over who sits at it. */
+.room-stage[data-set='wide'] .vt-empty {
+  position: absolute;
+  top: auto;
+  bottom: 8px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--gutter));
+  margin: 0;
+  padding: 8px 14px 9px;
+  border-radius: var(--r-3);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: var(--type-body);
+  translate: -50% 0;
 }
 /* What people say, over whatever is on the table: on paper, as all that is read there. */
 .room-stage[data-set] .stage-caption {

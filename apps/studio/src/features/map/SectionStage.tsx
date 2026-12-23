@@ -11,6 +11,7 @@ import { boardKey, projectBoard } from '../work/planning/project-board.ts'
 import type { ReadBoard } from '../work/planning/ServedWork.tsx'
 import { BARE, DEEP, LONG, LONGER, type Chart, type Setting } from './map-layout.ts'
 import { Lamp, RoomStage } from './room-stage.tsx'
+import { useClear } from './room-view.ts'
 import { useChart } from './use-chart.ts'
 import { useSetPlace } from './set/now.ts'
 import { useSetAhead } from './set/use-set.ts'
@@ -62,7 +63,9 @@ function useModel({ section, snapshot, board, inCall, projectId, identity }: Sta
   const { chart } = useChart(snapshot, board ?? own, SETTINGS[section] ?? LONG)
   // Where the room is drawn round it what the project is lies on its table, and the people sit at that (set/).
   const roomed = useSetPlace() !== null
-  return section === 'studio' && inCall && !roomed ? BARE : chart
+  // With the room open and clear the Studio is her light and who is there, and nothing else.
+  const clear = useClear()
+  return section === 'studio' && (inCall || clear) && !roomed ? BARE : chart
 }
 
 function Stage(props: StageProps) {

@@ -19,13 +19,16 @@ const MOST = 96
 const READS = { least: 3600, each: 48, most: 8000 }
 export const readFor = (text: string) => Math.min(READS.most, READS.least + Math.min(MOST, text.length) * READS.each)
 
+/** Whether what someone wrote asks. */
+export const asksIn = (text: string): boolean => /[?？]["'»”)]*$/.test(text.trim())
+
 export function noteOf(entry: DiscussionEntry, since: number): Note {
   const words = entry.text.replace(/\s+/g, ' ').trim()
   return {
     id: entry.id,
     by: entry.actorId,
     text: words.length > MOST ? `${words.slice(0, MOST - 1).trimEnd()}…` : words,
-    asks: /[?？]["'»”)]*$/.test(words),
+    asks: asksIn(words),
     toSophia: entry.intent === 'ask_sophia',
     since,
   }
