@@ -309,12 +309,16 @@ interface Ordering {
   seats: readonly Seated[]
 }
 
+/** Whether a section has the room round it, so that it can be open and clear: the map, while its goals fit on the table. */
+const hasRoom = (order: Order, goals: number) =>
+  order === 'goals' || order === 'work' || (order === 'map' && goals > 0 && goals <= ACROSS)
+
 /** The room is round it where there is one, and this person hasn't it open and clear. */
 function useRoomy(order: Order, goals: number, plain: boolean) {
   const world = useWorld()
   const clear = useClear()
   const can = !plain && world !== 'none'
-  const fits = order !== 'map' || (goals > 0 && goals <= ACROSS)
+  const fits = hasRoom(order, goals)
   return { room: can && !clear && fits, clear: can && order === 'map' && goals > 0 && (clear || !fits) }
 }
 
@@ -620,7 +624,7 @@ function Stage(props: StageProps) {
         projectId={props.projectId}
         identity={props.identity}
       />
-      {(chart.lands.length > 0 || list) && <AsWhat listed={list !== undefined} turn={on.turn} onList={props.onList} />}
+      {(chart.lands.length > 0 || list) && <AsWhat on={on} order={props.order} onList={props.onList} />}
       <Field on={on} asking={asking} onAsk={props.canAct ? ask : undefined} />
       {!(list && isPageOpen) && side}
       <Around3 on={on} {...props} />
@@ -726,10 +730,13 @@ function Lands({ on, acting }: { on: OnStage; acting: Acting }) {
 }
 
 /** The same pieces as a list or as they stand; and from a list, the section's own page, with all that can be done there. */
-function AsWhat({ listed, turn, onList }: { listed: boolean; turn: () => void; onList: (() => void) | undefined }) {
+function AsWhat({ on, order, onList }: { on: OnStage } & Pick<StageProps, 'order' | 'onList'>) {
+  const { list, turn, islands } = on
+  const listed = list !== undefined
   const clear = useClear()
   const [phone, world] = [useMedia(PHONE), useWorld()]
-  const room = !phone && world !== 'none'
+  // Only where there is a room here to open, or to be in again.
+  const room = hasRoom(order, islands.length) && !phone && world !== 'none'
   return (
     <div className="map-as">
       <button type="button" className="pill" onClick={turn}>
