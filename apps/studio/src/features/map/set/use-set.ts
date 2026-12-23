@@ -1,11 +1,12 @@
-// Puts the Studio in its set (docs/plans/studio-room.md): reads its pictures, gives them to the room, and says where on the
-// page it is as the stage changes. Until they are read, and wherever there is no room to draw, the Studio is as it was.
-import { useEffect } from 'react'
+// Puts the Studio in its room (docs/plans/studio-room.md): reads it, gives it to the world, and says where on the page it is as
+// the stage changes. Until it is read, and wherever there is no world to draw, the Studio is as it was.
+import { useEffect, useRef } from 'react'
 import { roomNow, useWorld } from '../world/world.ts'
 import { lookFrom, looking } from './look.ts'
 import { setSet, useSetPlace } from './now.ts'
-import { placeIn, underTable, type SetPlace } from './place.ts'
-import { platesOf } from './plates.ts'
+import { layFor, placeIn, underTable, type SetPlace } from './place.ts'
+import { solidRoom } from './solid.ts'
+import type { Box } from '../map-layout.ts'
 import './set.css'
 
 const STAGE = '.room-stage'
@@ -35,22 +36,19 @@ function say(el: Element, place: SetPlace | null): void {
 }
 
 /** Follows the stage until told to stop; what it is seen as is asked for as it is needed, and shown once it is here. */
-function follow(el: Element): () => void {
+function follow(el: Element, box: () => Box): () => void {
   let live = true
   const look = () => {
-    const place = measured(el)
-    if (!place) return
-    void platesOf(place.which)
-      .then((plates) => {
-        const scene = roomNow()?.scene
-        // The stage may have changed while they were read: what is shown is what it is now.
-        const is = measured(el)
-        if (!live || !scene || is?.which !== place.which) return
-        scene.furnish(place.which, plates)
-        scene.hall({ place: is, ...statesOf(el) })
+    void solidRoom()
+      .then((room) => {
+        const [scene, is] = [roomNow()?.scene, measured(el)]
+        if (!live || !scene || !is) return
+        scene.furnish(room)
+        const lay = layFor(box())
+        scene.hall({ which: is.which, lay, ...statesOf(el) })
         setSet(is)
         say(el, is)
-        if (el instanceof HTMLElement) lookFrom(el, is)
+        if (el instanceof HTMLElement) lookFrom(el, is, lay)
       })
       .catch(() => undefined)
   }
@@ -72,25 +70,29 @@ function follow(el: Element): () => void {
   }
 }
 
-/** The set while this is the Studio. */
-export function useSet(on: boolean): SetPlace | null {
+/** The room while this is the Studio, with what is in `box` on its table. */
+export function useSet(on: boolean, box: Box): SetPlace | null {
   const world = useWorld()
   const place = useSetPlace()
+  const latest = useRef(box)
+  useEffect(() => {
+    latest.current = box
+  })
   useEffect(() => {
     const el = on && world && world !== 'none' ? document.querySelector(STAGE) : null
-    return el ? follow(el) : undefined
-  }, [on, world])
+    return el ? follow(el, () => latest.current) : undefined
+    // Another model lies otherwise on it.
+  }, [on, world, box])
   return on ? place : null
 }
 
-/** Asks for the set before it is needed, once the page has nothing better to do; not where data is spared. */
+/** Asks for the room before it is needed, once the page has nothing better to do; not where data is spared. */
 const IDLE = 2600
 export function useSetAhead(on: boolean): void {
   useEffect(() => {
     if (!on || window.matchMedia('(prefers-reduced-data: reduce)').matches) return undefined
     const timer = setTimeout(() => {
-      const { which } = placeIn({ x: 0, y: 0, w: window.innerWidth, h: window.innerHeight })
-      platesOf(which).catch(() => undefined)
+      solidRoom().catch(() => undefined)
     }, IDLE)
     return () => clearTimeout(timer)
   }, [on])

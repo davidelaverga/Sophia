@@ -135,12 +135,12 @@ export function gather(who: Sides, room: Room): ReadonlyMap<string, Seat> | null
 }
 
 /** Which seat each at one side takes, by who came first: beside nobody first, and nobody moves for who comes after. */
-const TAKEN = [1, 2, 0, 3]
+const TAKEN = { wide: [1, 2, 0, 3], tall: [1, 3, 0, 2] }
 /** How much of a figure's box is under what they sit on. */
 const UNDER = 0.05
 
 function seatedAt(place: SetPlace, way: -1 | 1, i: number): Seat | null {
-  const seat = TAKEN[i]
+  const seat = TAKEN[place.which][i]
   const at = seat === undefined ? null : seatOn(place, way, seat)
   if (!at || seat === undefined) return null
   const { x, size, ends } = at

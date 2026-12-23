@@ -42,8 +42,21 @@ export const useWorld = (): Standing =>
 
 export const roomNow = () => (world === 'none' ? null : world)
 
+/** Whether the person's own eye in the Studio's room (set/look.ts) has the look: a section's camera then lets it be. */
+let own = false
+
 /** Draws the room by this look, and keeps it for the section that comes next. */
 export function lookBy(c: Camera, view: View): void {
+  if (!own) seen(c, view)
+}
+
+/** The same, by the person's own eye, which has it until it says it doesn't. */
+export function lookOwn(look: { c: Camera; view: View } | null): void {
+  own = look !== null
+  if (look) seen(look.c, look.view)
+}
+
+function seen(c: Camera, view: View) {
   last = { c, view }
   roomNow()?.scene.look(c, view)
 }

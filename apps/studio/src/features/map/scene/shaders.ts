@@ -4,13 +4,13 @@
 // solids agree.
 import { SUN } from './light-shaders.ts'
 
-const HEAD = `#version 300 es
+export const HEAD = `#version 300 es
 precision highp float;
 precision highp int;
 `
 
 /** The camera, the same for every part. */
-const SEEN = `
+export const SEEN = `
 uniform vec2 u_size;
 uniform vec2 u_mid;
 uniform vec2 u_look;
@@ -27,7 +27,7 @@ uniform float u_time;
 // How far off a point is: 1 for the place looked at.
 float away(vec3 p) { return max(0.12, 1.0 - u_lens * dot(u_eye, vec3(p.xy - u_look, p.z))); }
 vec2 flat2(vec3 p) { vec2 g = u_plane * (p.xy - u_look); return u_k * vec2(g.x, g.y - u_up * p.z); }
-const float NEAR = 0.1, FAR = 6.0;
+const float NEAR = 0.04, FAR = 6.0;
 vec4 place(vec3 p) {
   float w = away(p);
   vec2 s = u_mid * w + flat2(p);

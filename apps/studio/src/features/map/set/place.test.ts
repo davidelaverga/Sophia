@@ -1,9 +1,10 @@
-// The Studio's set on the page (place.ts): her light where the page has hers, no edge of the picture in sight, everyone's
-// seat on the stage, and the project's model on the very table the picture has.
+// The Studio's room on the page (place.ts): her light where the page has hers, everyone's seat on the stage, and the
+// project's model on its table from wherever one looks.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { onStage } from '../camera.ts'
-import { onSet, onTable, placeIn, SEATS, seatOn, TABLE, underTable, type SetPlace } from './place.ts'
+import { kept } from './eye.ts'
+import { layFor, lookOf, onSet, placeIn, SEATED, SEATS, seatOn, TABLE, underTable, type SetPlace } from './place.ts'
 
 const at = (w: number, h: number, x = 0, y = 100) => ({ x, y, w, h })
 const DESKS = [at(1440, 748), at(1280, 640), at(1920, 960), at(1024, 640), at(940, 748), at(2560, 1000)]
@@ -14,14 +15,12 @@ const near = (a: number, b: number, by: number, why: string) => {
 }
 
 describe('the set on a stage', () => {
-  it('has her light where the page has it, and covers all of the stage but what is over it', () => {
+  it('has her light where the page has it', () => {
     for (const stage of [...DESKS, ...PHONES]) {
       const place = placeIn(stage)
       const her = onSet(place, { x: 0, y: 0, z: 1.27 })
       near(her.x, stage.w / 2, 0.5, told(stage))
       near(her.y, stage.h * 0.42, 0.5, told(stage))
-      assert.ok(place.left <= 0 && place.left + place.w >= stage.w, told(stage))
-      assert.ok(place.top <= 0 && place.top + place.h >= stage.h, told(stage))
     }
   })
 
@@ -75,23 +74,36 @@ describe('a seat', () => {
 })
 
 describe('the project’s model', () => {
-  it('lies on the table of the picture, wherever the stage is in the window', () => {
-    const box = { left: -100, top: 40, right: 1900, bottom: 640 }
+  const box = { left: -100, top: 40, right: 1900, bottom: 640 }
+  const spots = [
+    [0, 0],
+    [-0.8, -0.3],
+    [0.9, 0.35],
+  ] as const
+
+  it('is on the table of the room, wherever the stage is in the window and wherever one looks from', () => {
     for (const stage of [at(1440, 748), at(940, 748, 0, 152), at(390, 690, 0, 60)]) {
       const place = placeIn(stage)
-      const window = { w: stage.w + 200, h: stage.h + stage.y }
-      const { c, view } = onTable(place, window, box)
-      const metre = (box.right - box.left) / 2.2
-      for (const [x, y] of [
-        [0, 0],
-        [-0.8, -0.3],
-        [0.9, 0.35],
-      ] as const) {
-        const map = { x: (box.left + box.right) / 2 + x * metre, y: (box.top + box.bottom) / 2 - y * metre }
-        const [drawn, table] = [onStage(c, view, map), onSet(place, { x, y: -1.02 + y, z: TABLE.z })]
-        near(drawn.x, table.x + stage.x, 0.6, `${told(stage)} across`)
-        near(drawn.y, table.y + stage.y, 0.6, `${told(stage)} down`)
+      const lay = layFor(box)
+      const seat = SEATED[place.which]
+      for (const eye of [
+        seat,
+        kept({ ...seat, x: 1.4, y: -2.6, turn: -0.5, down: 0.4 }),
+        kept({ ...seat, turn: 0.3 }),
+      ]) {
+        const { c, view } = lookOf(place, eye, lay, { w: stage.w + 200, h: stage.h + stage.y })
+        for (const [x, y] of spots) {
+          const map = { x: (box.left + box.right) / 2 + x * lay.metre, y: (box.top + box.bottom) / 2 - y * lay.metre }
+          const [drawn, table] = [onStage(c, view, map), onSet(place, { x, y: -1.02 + y, z: TABLE.z }, eye)]
+          near(drawn.x, table.x + stage.x, 0.6, `${told(stage)} across`)
+          near(drawn.y, table.y + stage.y, 0.6, `${told(stage)} down`)
+        }
       }
     }
+  })
+
+  it('is as large as it can be there, and no larger', () => {
+    const { metre } = layFor(box)
+    assert.ok((box.right - box.left) / metre <= 2.2001 && (box.bottom - box.top) / metre <= 0.8601)
   })
 })

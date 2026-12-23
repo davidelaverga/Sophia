@@ -1,78 +1,91 @@
-// The person's own eye in the Studio's set (docs/plans/studio-room.md): it turns to one side, comes nearer, and goes back to
-// its seat. The set is a picture of a room, so turning is moving over it and coming nearer is a longer lens; it never goes
-// past the edge of what there is. Where nobody moves it, it leans a little to who speaks. Pure.
-import type { SetPlace } from './place.ts'
+// The person's own eye in the Studio's room (docs/plans/studio-room.md): it looks around, comes nearer, goes to someone, and
+// goes back to its seat. It stays over the table and inside the walls, and always looks a little down. Where nobody moves
+// it, it leans a little to who speaks. Pure.
+import { rad } from '../camera.ts'
+import { FIGURE, HERS, SEATED, seen, TABLE, type Eye, type Place3, type Which } from './place.ts'
 
-/** How far it has turned, in the stage's pixels, and how much nearer it is than one's seat. */
-export interface Eye {
-  x: number
-  y: number
-  z: number
+/** How far round one looks from one's seat, and how far down; how low the eye is at the least, and how far from the middle
+ * of the room at the most. */
+const TURNS = rad(68)
+const DOWN = { least: rad(5), most: rad(52) }
+const LOW = 1.32
+const ROOM = 5.15
+/** How near one comes to her light, and to someone; and how much one leans to who speaks, and to her. */
+const HER_AIR = 0.95
+const WITH = 1.85
+const LEANS = { turn: 0.13, nearer: 0.24, her: 0.2 }
+
+const between = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n))
+
+/** Where an eye can be: over the table, inside the room, and never in her light. */
+export function kept(eye: Eye): Eye {
+  const z = Math.max(LOW, eye.z)
+  const out = Math.max(1, Math.hypot(eye.x, eye.y) / ROOM)
+  const at = { x: eye.x / out, y: eye.y / out, z }
+  const near = Math.hypot(at.x - HERS.x, at.y - HERS.y)
+  const by = near < HER_AIR ? HER_AIR / Math.max(near, 1e-3) : 1
+  return {
+    x: at.x * by,
+    y: near < 1e-3 ? -HER_AIR : at.y * by,
+    z,
+    turn: between(eye.turn, -TURNS, TURNS),
+    down: between(eye.down, DOWN.least, DOWN.most),
+  }
 }
 
-export const AT_SEAT: Eye = { x: 0, y: 0, z: 1 }
-/** As near as the picture bears. */
-const NEAREST = 1.75
-/** With someone one went to; and by itself, to who speaks, and to Sophia. */
-const WITH = 1.55
-const LEANS = { by: 0.16, z: 1.05, her: 1.035 }
-/** Where on the stage someone one is with is, down it: over the dock, their name with them. */
-const HELD = 0.46
-
-const between = (n: number, low: number, high: number) =>
-  Math.min(Math.max(n, Math.min(low, high)), Math.max(low, high))
-
-/** Her light: what is there stays there as one comes nearer. */
-export const middleOf = ({ stage }: SetPlace) => ({ x: stage.w / 2, y: stage.h * 0.42 })
-
-/** No edge of the picture is ever in sight. */
-export function kept({ x, y, z }: Eye, place: SetPlace): Eye {
-  const near = between(z, 1, NEAREST)
-  const m = middleOf(place)
-  const ends = (from: number, size: number, at: number, all: number) =>
-    [all - (at + (from + size - at) * near), -(at + (from - at) * near)] as const
-  const [x0, x1] = ends(place.left, place.w, m.x, place.stage.w)
-  const [y0, y1] = ends(place.top, place.h, m.y, place.stage.h)
-  return { x: between(x, x0, x1), y: between(y, y0, y1), z: near }
+/** So far nearer, in metres, the way it looks. */
+export function nearer(eye: Eye, by: number): Eye {
+  const on = by * Math.cos(eye.down)
+  return kept({
+    ...eye,
+    x: eye.x + on * Math.sin(eye.turn),
+    y: eye.y + on * Math.cos(eye.turn),
+    z: eye.z - by * Math.sin(eye.down),
+  })
 }
 
-/** Nearer or farther by so many times, with what is under the pointer staying under it. */
-export function nearer(eye: Eye, by: number, at: { x: number; y: number }, place: SetPlace): Eye {
-  const z = between(eye.z * by, 1, NEAREST)
-  const m = middleOf(place)
-  const grown = z / eye.z
-  return kept({ z, x: at.x - m.x - (at.x - m.x - eye.x) * grown, y: at.y - m.y - (at.y - m.y - eye.y) * grown }, place)
+/** The way from an eye to a place. */
+function toward(from: Place3, to: Place3): Pick<Eye, 'turn' | 'down'> {
+  const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z]
+  return { turn: Math.atan2(dx, dy), down: Math.atan2(-dz, Math.hypot(dx, dy)) }
 }
 
-/** With someone: their face in the middle. `at` is where they are from one's seat. */
-export function withThem(at: { x: number; y: number }, place: SetPlace): Eye {
-  const m = middleOf(place)
-  return kept(
-    { z: WITH, x: place.stage.w / 2 - m.x - (at.x - m.x) * WITH, y: place.stage.h * HELD - m.y - (at.y - m.y) * WITH },
-    place,
-  )
+/** With someone: near them on the line from one's own seat, their face a little over the middle. */
+export function withThem(which: Which, foot: Place3): Eye {
+  const face = { ...foot, z: foot.z + FIGURE * 0.6 }
+  const seat = SEATED[which]
+  const far = Math.hypot(seat.x - face.x, seat.y - face.y)
+  const at = {
+    x: face.x + ((seat.x - face.x) / far) * WITH,
+    y: face.y + ((seat.y - face.y) / far) * WITH,
+    z: face.z + 0.34,
+  }
+  return kept({ ...at, ...toward(at, { ...face, z: face.z - 0.12 }) })
 }
 
 /** By itself: a little to who speaks, a little nearer to her while she does. */
-export function leaning(speaks: { x: number } | null, she: boolean, place: SetPlace): Eye {
-  if (speaks) return kept({ x: (middleOf(place).x - speaks.x) * LEANS.by, y: 0, z: LEANS.z }, place)
-  return she ? { x: 0, y: 0, z: LEANS.her } : AT_SEAT
+export function leaning(which: Which, speaks: Place3 | null, she: boolean): Eye {
+  const seat = SEATED[which]
+  if (speaks) return nearer({ ...seat, turn: toward(seat, speaks).turn * LEANS.turn }, LEANS.nearer)
+  return she ? nearer(seat, LEANS.her) : seat
 }
 
-/** Where a place of the stage is for an eye. */
-export const seenFrom = ({ x, y, z }: Eye, at: { x: number; y: number }, place: SetPlace) => {
-  const m = middleOf(place)
-  return { x: m.x + (at.x - m.x) * z + x, y: m.y + (at.y - m.y) * z + y }
-}
+/** Whether a place is before the eye, and not behind it or in it. */
+export const before = (eye: Eye, at: Place3) => seen(eye, at).far > 0.35
 
 /** On its way: how much of it is left after so long. The hand is followed closely; by itself it goes slowly. */
-const PACE = { hand: 70, goes: 260, leans: 900 }
+const PACE = { hand: 70, goes: 300, leans: 950 }
 export type How = keyof typeof PACE
-const THERE = { px: 0.15, z: 0.0004 }
+const THERE = 0.0004
+const PARTS = ['x', 'y', 'z', 'turn', 'down'] as const
 
-export function toward(is: Eye, to: Eye, dt: number, how: How): Eye {
+export function step(is: Eye, to: Eye, dt: number, how: How): Eye {
   const by = 1 - Math.exp(-dt / PACE[how])
-  const step = (a: number, b: number, least: number) => (Math.abs(b - a) < least ? b : a + (b - a) * by)
-  return { x: step(is.x, to.x, THERE.px), y: step(is.y, to.y, THERE.px), z: step(is.z, to.z, THERE.z) }
+  const next = { ...is }
+  for (const p of PARTS) next[p] = Math.abs(to[p] - is[p]) < THERE ? to[p] : is[p] + (to[p] - is[p]) * by
+  return next
 }
-export const sameEye = (a: Eye, b: Eye) => a.x === b.x && a.y === b.y && a.z === b.z
+export const sameEye = (a: Eye, b: Eye) => PARTS.every((p) => a[p] === b[p])
+
+/** The table's height, over which an eye is. */
+export const OVER = LOW - TABLE.z

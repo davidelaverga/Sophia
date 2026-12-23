@@ -3,7 +3,7 @@
 import type { Camera, View } from '../camera.ts'
 import { middle, planeOf } from '../camera.ts'
 import { copies, program, type Program } from './gl.ts'
-import { HALL_FRAGMENT } from './hall-shader.ts'
+import { HALL_FRAGMENT, HALL_VERTEX, SEAT_FRAGMENT, SEAT_VERTEX } from './hall-shader.ts'
 import { hallPainter } from './hall-painter.ts'
 import type { HallShown } from './hall.ts'
 import { hourNow } from './hour.ts'
@@ -11,8 +11,8 @@ import { lightOn, type Lit } from './light.ts'
 import { block, FINE, SQUARE, strip, THIN } from './mesh.ts'
 import * as shaders from './shaders.ts'
 import type { Colour, Palette } from './solids.ts'
-import type { Which } from '../set/place.ts'
-import type { Plates } from '../set/plates.ts'
+import { TABLE, type Lay } from '../set/place.ts'
+import type { Solid3 } from '../set/solid.ts'
 import { targetOn, type Target } from './target.ts'
 
 export interface Frame {
@@ -42,7 +42,7 @@ export interface Frame {
   her: Place3 & { gives: number; reach: number }
   /** How clearly the window falls on what is in the room, 0…1. */
   panes: number
-  /** The Studio's set, over the room (hall.ts); null everywhere else. */
+  /** The Studio's room (hall.ts); null everywhere else. */
   hall: HallShown | null
 }
 
@@ -88,10 +88,11 @@ function parts(gl: Gl) {
   // The hour the map was opened at: the light doesn't move while it is looked at.
   const hour = hourNow()
   const square = copies(gl, { points: SQUARE, sizes: [2] }, 1)
-  const hall = program(gl, shaders.ROOM_VERTEX, HALL_FRAGMENT)
+  const [hall, seat] = [program(gl, HALL_VERTEX, HALL_FRAGMENT), program(gl, SEAT_VERTEX, SEAT_FRAGMENT)]
   return {
     hall,
-    set: hallPainter(gl, hall, square),
+    seat,
+    set: hallPainter(gl, hall, seat, square),
     hour,
     light: lightOn(gl, hour),
     room: program(gl, shaders.ROOM_VERTEX, shaders.ROOM_FRAGMENT),
@@ -151,13 +152,32 @@ function drawRoom(d: Drawing) {
   on.square([0, 0, 0, 0])
 }
 
-/** The Studio's set over it: once it is there, all that is seen of the room. */
+/** Where the eye is, in the metres of a room that lies so. */
+function eyeIn({ look, view }: Frame, { x, y, metre }: Lay): Place3 {
+  const { toEye, far } = planeOf(look, view)
+  const off = far / look.k
+  return {
+    x: (look.x + toEye[0] * off - x) / metre,
+    y: (y - look.y - toEye[1] * off) / metre,
+    z: (toEye[2] * off) / metre + TABLE.z,
+  }
+}
+
+/** What is seen through the windows of the room, and over its walls. */
+const OUTSIDE: Record<'day' | 'night', Colour> = { day: [0.9, 0.93, 0.98], night: [0.32, 0.33, 0.44] }
+
+/** The Studio's room, and once it is there nothing of the floor under it. */
 function drawHall(d: Drawing, shown: HallShown) {
   const { gl, on, f, palette } = d
+  const now = { shown, evening: on.hour.evening, eye: eyeIn(f, shown.lay) }
+  gl.enable(gl.DEPTH_TEST)
   shared(d, on.hall)
   colour(gl, on.hall, 'u_sophia', palette.sophia)
   colour(gl, on.hall, 'u_you', palette.you)
-  on.set.draw({ shown, evening: on.hour.evening, lean: f.look.lean ?? { x: 0, y: 0 } })
+  on.set.room(now)
+  shared(d, on.seat)
+  on.set.seats(now)
+  gl.disable(gl.DEPTH_TEST)
 }
 
 function drawSolids({ on, f }: Drawing) {
@@ -186,7 +206,14 @@ function drawPieces(d: Drawing) {
   colour(gl, on.floor, 'u_shade', palette.shade)
   colour(gl, on.floor, 'u_line', palette.sophia)
   colour(gl, on.floor, 'u_warm', palette.you)
+  // In the room what is on the table is behind who and what is before it.
+  if (f.hall) {
+    gl.enable(gl.DEPTH_TEST)
+    gl.enable(gl.POLYGON_OFFSET_FILL)
+    gl.polygonOffset(-2, -4)
+  }
   on.floors(f.under)
+  gl.disable(gl.POLYGON_OFFSET_FILL)
   gl.enable(gl.DEPTH_TEST)
   inLight(d, on.solid)
   gl.uniform1f(on.solid.at('u_back'), 0)
@@ -227,10 +254,6 @@ function drawPeople(d: Drawing) {
   }
 }
 
-/** Only the Studio's set, whole: a picture has no edges to be drawn finely, and nothing behind it is seen. */
-const onlySet = ({ hall, pieces, sheets, under, arcs, people }: Frame) =>
-  hall?.there === 1 && [pieces, sheets, under, arcs, people].every((all) => all.length === 0)
-
 /** The first few are timed, once all is compiled: at more than this, in milliseconds, it is a card to be spared. */
 const TIMED = { from: 3, to: 7 }
 const SLOW = 14
@@ -261,27 +284,30 @@ export interface Painter {
   size: (view: View, px: number, fine: boolean) => void
   /** Draws it, and says whether the light on it is still being worked out. */
   draw: (f: Frame) => boolean
-  /** The set's pictures, once they are read. */
-  furnish: (which: Which, plates: Plates) => void
+  /** The room's shape and pictures, once they are read. */
+  furnish: (room: Solid3) => void
   /** Gives the context back: the model is never drawn again. */
   release: () => void
 }
 
 /** All of it, on what it is shown from; false when the card can't show it so. */
 function paint(d: Drawing, target: Target | null): boolean {
-  drawRoom(d)
-  if (d.f.hall) drawHall(d, d.f.hall)
-  drawBack(d)
+  const { hall } = d.f
+  if (!hall || hall.there < 1) drawRoom(d)
+  if (hall) drawHall(d, hall)
+  else drawBack(d)
   drawPieces(d)
   drawPeople(d)
-  drawLight(d)
+  // Her orb in the Studio is the page's own, over this one (world/lamp.ts): only its light on the room is drawn.
+  if (!hall || hall.there < 1) drawLight(d)
   return target?.show() ?? true
 }
 
 /** What is there now is wiped, on what is drawn on. */
-function begin(gl: Gl, { width, height }: HTMLCanvasElement) {
+function begin(gl: Gl, { width, height }: HTMLCanvasElement, behind: Colour | null) {
   gl.viewport(0, 0, width, height)
-  gl.clearColor(0, 0, 0, 0)
+  if (behind) gl.clearColor(...behind, 1)
+  else gl.clearColor(0, 0, 0, 0)
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
@@ -319,22 +345,15 @@ export function painter(canvas: HTMLCanvasElement, palette: Palette): Painter | 
     draw: (f) => {
       if (gl.isContextLost()) return false
       const more = f.lit.pieces.length > 0 && on.light.follow(f.lit)
-      const alone = onlySet(f)
-      if (alone) gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-      else target?.open()
-      begin(gl, canvas)
-      const d: Drawing = { gl, on, f, px, palette }
-      const whole = timed.around(() => {
-        if (!alone || !f.hall) return paint(d, target)
-        // Her orb there is the page's own, over this one (world/lamp.ts): only its light on the room is drawn.
-        drawHall(d, f.hall)
-        return true
-      })
+      target?.open()
+      const through = mixed(OUTSIDE.day, OUTSIDE.night, on.hour.evening)
+      begin(gl, canvas, f.hall?.there === 1 ? through : null)
+      const whole = timed.around(() => paint({ gl, on, f, px, palette }, target))
       // A card that can't show it so is drawn on as it is, from the next look on.
       if (!whole) target = null
       return more || !whole
     },
-    furnish: (which, plates) => on.set.furnish(which, plates),
+    furnish: (room) => on.set.furnish(room),
     release,
   }
 }

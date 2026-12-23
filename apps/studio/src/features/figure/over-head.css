@@ -144,6 +144,9 @@
   display: flex;
   justify-content: center;
   translate: -50% 0;
+  /* Read as large from anywhere, as a name is (gathered.css). */
+  scale: calc(1 / var(--go-k, 1));
+  transform-origin: 50% 100%;
 }
 .over-note-is {
   display: -webkit-box;

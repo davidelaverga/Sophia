@@ -31,13 +31,30 @@ export function sized(canvas: HTMLCanvasElement): boolean {
 /** Someone who sits still: turned as they rest, whoever speaks, and lit while they are heard. */
 const stillOf = ({ loud }: Attends, yaw: number) => ({ ...AT_REST, yaw, voice: loud === null ? 0 : STEADY })
 
-/** The whole of them goes up, and gives: it is how they stand there, and what is before them stays before them. */
-function borne(canvas: HTMLCanvasElement, does: Moved | null) {
-  const { hop: up, stretch: tall } = does ?? { hop: 0, stretch: 0 }
-  const at = up === 0 && tall === 0 ? '' : `0 ${(-up * 100).toFixed(2)}%`
-  if (canvas.style.translate === at) return
-  canvas.style.translate = at
-  canvas.style.scale = at && `${(1 - tall * 0.6).toFixed(4)} ${(1 + tall).toFixed(4)}`
+/** How a figure is now, for who shows it elsewhere than on the page: which drawing of it this is, how far up the whole of
+ * them is, and how much they give, in parts of their size. */
+export interface Shown {
+  turn: number
+  up: number
+  tall: number
+}
+const AS_THEY_SIT: Shown = { turn: 0, up: 0, tall: 0 }
+const shown = new WeakMap<HTMLCanvasElement, Shown>()
+export const shownOn = (canvas: HTMLCanvasElement): Shown => shown.get(canvas) ?? AS_THEY_SIT
+
+const told = new Set<() => void>()
+/** Told whenever a figure is another than it was. */
+export function onFace(tell: () => void): () => void {
+  told.add(tell)
+  return () => told.delete(tell)
+}
+
+function become(canvas: HTMLCanvasElement, does: Moved | null, drawn: boolean) {
+  const was = shownOn(canvas)
+  const [up, tall] = [does?.hop ?? 0, does?.stretch ?? 0]
+  if (!drawn && was.up === up && was.tall === tall) return
+  shown.set(canvas, { turn: was.turn + (drawn ? 1 : 0), up, tall })
+  for (const tell of told) tell()
 }
 
 export type Lives = Map<string, Living>
@@ -66,11 +83,13 @@ function drawnOn(studio: Studio, lives: Lives, { attends, rests = () => 0 }: Sit
     lives.set(id, is)
     const does = to.doing && !still ? moved(to.doing.gesture, now - to.doing.since) : null
     const pose = does ? posed(is.pose, does) : is.pose
-    borne(canvas, does)
     const same = isDrawn(drawn.get(canvas), look, pose)
-    if (!sized(canvas) && same) return
-    studio.draw(canvas, look, pose)
-    drawn.set(canvas, { look, pose })
+    const again = sized(canvas) || !same
+    if (again) {
+      studio.draw(canvas, look, pose)
+      drawn.set(canvas, { look, pose })
+    }
+    become(canvas, does, again)
   }
 }
 

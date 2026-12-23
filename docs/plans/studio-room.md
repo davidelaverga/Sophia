@@ -2,13 +2,13 @@
 
 Coming into the Studio was coming to Sophia's light over an empty floor. Luis asked on 2026-12-22 for the entrance to be more impressive and immersive, and for what Blender could add. It is behind the map flag, and nothing of it is served by the API.
 
-**What it is.** A meeting room: a round ash table, eight seats and two more, a fluted wall, and the light of three tall windows nobody sees. It was modelled and lit in Blender (`tools/room-set/`) and is drawn by the one room (`project-map.md`), over its floor, only in the Studio.
+**What it is.** A meeting room: a round ash table, ten seats, a fluted wall with a white board, shelves, and three tall windows. It is modelled and lit in Blender (`tools/room-set/solid.py`) and drawn by the one room (`project-map.md`) with that room's own camera, so what lies on its table is on it from wherever one looks.
 
-**It is light, not a picture of it.** Each light was rendered by itself: the day, the lamps of the evening, and Sophia's. The app adds them up as it draws (`scene/hall-shader.ts`), so it is the person's own hour in it, and Sophia lights the table and the wall: little before one joins, more once in the room, and more still as loud as she speaks. Whoever is heard, or has the floor, has a warm light on the table before them.
+**A solid room with its light on it.** It has some 25,000 triangles. The light on every one of them was worked out beforehand, each light by itself: the day, the lamps of the evening, and Sophia's. The app adds them up as it draws (`scene/hall-shader.ts`), so it is the person's own hour in it, and Sophia lights the table and the wall: little before one joins, more once in the room, and more still as loud as she speaks. Whoever is heard, or has the floor, has a warm light on the table before them.
 
-**Coming in.** From any other section the room comes up from Sophia's light outward while the project's pieces fly from where they stood and land on the table. Her light wakes last. Before one joins the project lies there as a model; once there are people the table is theirs.
+**Coming in.** From any other section the room comes up while the project's pieces fly from where they stood and land on the table. Her light wakes last. Before one joins the project lies there as a model; once there are people the table is theirs.
 
-**People.** Each figure (`table-figures.md`) has a seat, behind the table and before the back of their chair: what the table hides of someone is a picture too (`seat-*.webp`). Nobody moves when someone else sits down. Their name lies on the table before them. With more than eight people, or none with a figure, they are where they were before.
+**People.** Each figure (`table-figures.md`) has a seat in the room, turned to whoever looks: the table and the chairs hide of someone what they would. The page keeps where each is, with their name before them, which is as large from near as from afar. Nobody moves when someone else sits down. With more than eight people, or none with a figure, they are where they were before.
 
 **What people do is seen on them.** Nothing moves by itself: each is one thing that person did.
 
@@ -22,15 +22,15 @@ Coming into the Studio was coming to Sophia's light over an empty floor. Luis as
 
 Sophia's orb is hers alone: nobody else has one over them. What is said aloud is not a note; it is the captions'. A screen reader has all of it where it always was: the chat, and the log of reactions, which are then not seen twice.
 
-**The eye** (`map/set/eye.ts`, `look.ts`). In the room a drag looks around, the wheel comes nearer, and a press on someone goes to them; Esc or "Back to your seat" goes back. It never passes the edge of the picture. The set is a picture, so one turns and comes nearer, and cannot walk behind the table: that needs the room as a solid one, with its light baked on it.
+**The eye** (`map/set/eye.ts`, `look.ts`). In the room a drag looks around, the wheel comes nearer, and a press on someone goes to them; Esc or "Back to your seat" goes back. It stays inside the walls, over the table and out of Sophia's light. Until one moves it, the section's own camera has it, so coming in is one flight.
 
 **Two views.** From the table's near side on a wide stage; from higher on an upright one, with the words on the floor under the table. When the chat is open or the stage is narrow the eye goes farther back, so that all eight seats are in sight.
 
 **What stands before it.** Behind video, a shared screen or the Build lens the room goes out of focus, as behind a camera.
 
-**Where it can't be.** Without WebGL, or while its pictures are not here, or if they can't be read, the Studio is as it was. With less motion it is simply there. The pictures are asked for a moment after another section of the project has opened, and not where the system asks for less data.
+**Where it can't be.** Without WebGL, or while the room is not here, or if it can't be read, the Studio is as it was. With less motion it is simply there. It is asked for a moment after another section of the project has opened, and not where the system asks for less data.
 
-**Weight.** 286 KB for the wide view and 143 KB for the tall one. One view is asked for, not both.
+**Weight.** 293 KB of pictures and 231 KB of shape once compressed, for both views: the pictures there were before took 429 KB for the two.
 
 **What it costs to draw** (Luis, 2026-12-23: a product only good machines can run is worth nothing). At 1920 x 1080, on one card and in one session, so that its own speed is the same for all:
 

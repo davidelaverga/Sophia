@@ -14,7 +14,7 @@ import { useGaze, type Look } from './use-camera.ts'
 import { useTurns, type Ways } from './use-turns.ts'
 import { hashOf } from './use-where.ts'
 import { pointedBy, standsIn, type Section } from './world/sections.ts'
-import { onTable } from './set/place.ts'
+import { layFor, lookOf, SEATED } from './set/place.ts'
 import { useSet } from './set/use-set.ts'
 import { useLampOf } from './world/lamp.ts'
 import { POSES, TALL } from './world/poses.ts'
@@ -244,14 +244,17 @@ export interface RoomStageProps {
   over?: ((land: Land | null) => void) | undefined
 }
 
-/** In its set the Studio has the model on the table, seen by the set's own eye. */
+/** In its room the Studio has the model on the table, seen from one's own seat there. */
 function useTable(section: Section, chart: Chart, size: View | null): Look | null {
-  const place = useSet(section === 'studio')
   // The model leaves the table once there are people: it goes as large as it lay there.
   const [box, setBox] = useState(chart.box)
   if (chart.lands.length > 0 && chart.box !== box) setBox(chart.box)
+  const place = useSet(section === 'studio', box)
   const [w, h] = [size?.w ?? 0, size?.h ?? 0]
-  return useMemo(() => (place && w > 0 ? onTable(place, { w, h }, box) : null), [place, w, h, box])
+  return useMemo(
+    () => (place && w > 0 ? lookOf(place, SEATED[place.which], layFor(box), { w, h }) : null),
+    [place, w, h, box],
+  )
 }
 
 export function RoomStage({ section, chart, open, told, over, around }: RoomStageProps) {
@@ -262,7 +265,9 @@ export function RoomStage({ section, chart, open, told, over, around }: RoomStag
   const sight = useStageLook(stage, chart, view, { section, told, around, over, on: table })
   const drawn = useRef<Now | null>(null)
   const find = (px: { x: number; y: number }): Over | null => {
-    const [look, box] = [sight.current.last, stage.current?.getBoundingClientRect()]
+    // In the Studio's room the person's own eye may have it (set/look.ts).
+    const look = table ? lookBefore(stage.current) : sight.current.last
+    const box = stage.current?.getBoundingClientRect()
     if (!look || !box || !drawn.current) return null
     const on = underPoint(look.c, look.view, { x: px.x - box.left, y: px.y - box.top }, chart, drawn.current)
     return on && { ...on, stem: stemOf(look.c, look.view, on, drawn.current) }

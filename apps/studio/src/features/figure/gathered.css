@@ -40,15 +40,27 @@
 .gathered-behind {
   display: grid;
 }
-/* At the table of the Studio's set (map/set/): the table and the chair are before them, and their name lies on it. */
-.gathered-seat[data-table] .gathered-behind {
-  -webkit-mask: var(--behind) var(--behind-at) / var(--behind-size) no-repeat;
-  mask: var(--behind) var(--behind-at) / var(--behind-size) no-repeat;
-  /* Whoever jumps is still all there, over their own box. */
-  mask-clip: no-clip;
+/* At the table of the Studio's room (map/set/) they are in the room: it draws them, behind what is before them, and what is
+   here is only where they are, with their name and what is over them. */
+.gathered-seat[data-table] {
+  translate: var(--go-x, 0) var(--go-y, 0);
+  scale: var(--go-k, 1);
+  transform-origin: 0 0;
+}
+.gathered-seat[data-table] canvas.face {
+  visibility: hidden;
+}
+.gathered-seat[data-away] {
+  visibility: hidden;
+}
+.gathered[data-settled] .gathered-seat[data-table] {
+  transition: none;
 }
 .gathered-seat[data-table] .who {
   translate: var(--in) calc(6px - var(--hides));
+  /* However near they are, what is written is as large as anywhere. */
+  scale: calc(1 / var(--go-k, 1));
+  transform-origin: 50% 0;
 }
 /* From higher there is no room for more than a name; the table's light, and her line, say who is heard. */
 .gathered-seat[data-table='tall'] .role {

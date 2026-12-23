@@ -1,41 +1,81 @@
-// Moves the eye in the set by hand (docs/plans/studio-room.md): a drag turns it, the wheel brings it nearer, a press on
-// someone goes to them, and Esc or «Back to your seat» goes back. All that is of the room goes together: its picture and
-// light (scene.eye), and who and what the page has in it (set.css), by the same three numbers.
+// Moves the eye in the Studio's room by hand (docs/plans/studio-room.md): a drag looks around, the wheel comes nearer, a
+// press on someone goes to them, and Esc or «Back to your seat» goes back. The room is looked at by it (world.ts), and all
+// that the page has in the room goes where that look has it: who sits there, with their name, and Sophia's own light.
 import { useSyncExternalStore } from 'react'
 import { lampAgain } from '../world/lamp.ts'
-import { roomNow } from '../world/world.ts'
-import { AT_SEAT, kept, leaning, nearer, sameEye, toward, withThem, type Eye, type How } from './eye.ts'
-import type { SetPlace } from './place.ts'
+import { lastLook, lookOwn } from '../world/world.ts'
+import { before, kept, leaning, nearer, sameEye, step as stepped, withThem, type How } from './eye.ts'
+import { HERS, lookOf, onSet, SEATED, seatOn, sitsAt, type Eye, type Lay, type SetPlace } from './place.ts'
 
 interface Looking {
   el: HTMLElement
   place: SetPlace
+  lay: Lay
 }
 
 let on: Looking | null = null
-let [is, to]: [Eye, Eye] = [AT_SEAT, AT_SEAT]
+let [is, to]: [Eye, Eye] = [SEATED.wide, SEATED.wide]
 let how: How = 'goes'
 /** The person moved it: it stays there until they go back. */
 let mine = false
-/** Who speaks, by where they are from one's seat; and whether Sophia does. */
-let heard: { at: { x: number } | null; she: boolean } = { at: null, she: false }
+/** Who speaks, by their seat; and whether Sophia does. */
+export interface Seat3 {
+  side: -1 | 1
+  seat: number
+}
+let heard: { at: Seat3 | null; she: boolean } = { at: null, she: false }
 let [frame, last] = [0, 0]
 const told = new Set<() => void>()
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+/** So far, and so many times larger, than where the page has it for someone at their own seat. */
+function moves(el: HTMLElement, name: string, from: { x: number; y: number }, by: { x: number; y: number; k: number }) {
+  el.style.setProperty(`--${name}-x`, `${(by.x - from.x * by.k).toFixed(2)}px`)
+  el.style.setProperty(`--${name}-y`, `${(by.y - from.y * by.k).toFixed(2)}px`)
+  el.style.setProperty(`--${name}-k`, by.k.toFixed(4))
+}
+
+const seatOf = ({ side, seat }: DOMStringMap): Seat3 | null =>
+  seat === undefined ? null : { side: side === '-1' ? -1 : 1, seat: Number(seat) }
+
+/** Everyone, where this eye has them. */
+function showPeople({ el, place }: Looking) {
+  for (const li of el.querySelectorAll<HTMLElement>('.gathered-seat[data-table]')) {
+    const at = seatOf(li.dataset)
+    const [sits, own] = [at && sitsAt(place.which, at.side, at.seat), at && seatOn(place, at.side, at.seat)]
+    if (!at || !sits || !own) continue
+    const seen = before(is, sits)
+    li.toggleAttribute('data-away', !seen)
+    const now = seen ? seatOn(place, at.side, at.seat, is) : null
+    if (now) moves(li, 'go', { x: own.x, y: own.foot }, { x: now.x, y: now.foot, k: now.size / own.size })
+  }
+}
+
 function show() {
   if (!on) return
-  const { el, place } = on
-  el.style.setProperty('--eye-x', `${is.x.toFixed(2)}px`)
-  el.style.setProperty('--eye-y', `${is.y.toFixed(2)}px`)
-  el.style.setProperty('--eye-z', is.z.toFixed(4))
-  roomNow()?.scene.eye({ ...is, at: { x: place.stage.x + place.stage.w / 2, y: place.stage.y + place.stage.h * 0.42 } })
+  const { el, place, lay } = on
+  // At its seat the section's own camera has it there, and brought it there (room-stage.tsx).
+  lookOwn(sameEye(is, SEATED[place.which]) ? null : lookOf(place, is, lay, inWindow()))
+  const [own, her] = [onSet(place, HERS), onSet(place, HERS, is)]
+  const seen = before(is, HERS)
+  el.toggleAttribute('data-her-away', !seen)
+  if (seen) moves(el, 'her', own, { x: her.x, y: her.y, k: her.metre / own.metre })
+  showPeople(on)
   lampAgain()
 }
 
+const inWindow = () => ({ w: window.innerWidth, h: window.innerHeight })
+
+/** Whether the camera has come to one's seat, from wherever the section before left it: the eye moves only from there. */
+function atSeat({ place, lay }: Looking): boolean {
+  if (!sameEye(is, SEATED[place.which])) return true
+  const [now, seat] = [lastLook(), lookOf(place, is, lay, inWindow())]
+  return !!now && Math.abs(now.c.k / seat.c.k - 1) < 0.01 && Math.abs(now.view.pose?.turn ?? 1) < 0.01
+}
+
 function step(now: number) {
-  is = toward(is, to, Math.min(60, now - last), how)
+  if (on && atSeat(on)) is = stepped(is, to, Math.min(60, now - last), how)
   last = now
   show()
   frame = sameEye(is, to) ? 0 : requestAnimationFrame(step)
@@ -60,7 +100,12 @@ function take(own: boolean) {
   for (const tell of told) tell()
 }
 
-const rest = () => (on && !calm() ? leaning(heard.at, heard.she, on.place) : AT_SEAT)
+function rest(): Eye {
+  if (!on) return is
+  const { which } = on.place
+  if (calm()) return SEATED[which]
+  return leaning(which, heard.at && sitsAt(which, heard.at.side, heard.at.seat), heard.she)
+}
 
 /** Back to one's own seat. */
 export function sitBack(): void {
@@ -68,40 +113,37 @@ export function sitBack(): void {
   go(rest(), 'goes')
 }
 
-export function goTo(at: { x: number; y: number }): void {
-  if (!on) return
+export function goTo({ side, seat }: Seat3): void {
+  const at = on && sitsAt(on.place.which, side, seat)
+  if (!on || !at) return
   take(true)
-  go(withThem(at, on.place), 'goes')
+  go(withThem(on.place.which, at), 'goes')
 }
 
 /** Who is heard: while nobody moved it, the eye leans to them. */
-export function leanTo(at: { x: number } | null, she: boolean): void {
+export function leanTo(at: Seat3 | null, she: boolean): void {
   heard = { at, she }
-  if (!mine) go(rest(), 'leans')
+  if (on && !mine) go(rest(), 'leans')
 }
 
 /** What of the stage is the room itself: not what one presses or reads on it. */
 const PRESSED =
   'button, a, input, textarea, select, [role="dialog"], .dock, .stage-corner, .stage-top, .stage-body > *, .vt-root'
 const isRoom = (target: EventTarget | null) => target instanceof Element && !target.closest(PRESSED)
-/** A hand that moved less than this pressed. */
+/** A hand that moved less than this pressed; and how far one looks round for each of the page's pixels. */
 const PRESS = 5
+const ROUND = 0.0021
 
 /** Who is under a place of the window, by their figure; the nearest of them. */
-function whoAt(el: HTMLElement, x: number, y: number): HTMLElement | null {
-  const all = [...el.querySelectorAll<HTMLElement>('.gathered-seat[data-table] .gathered-body')]
+function whoAt(el: HTMLElement, x: number, y: number): Seat3 | null {
+  const all = [...el.querySelectorAll<HTMLElement>('.gathered-seat[data-table]:not([data-away]) .gathered-body')]
   const under = all.filter((body) => {
     const r = body.getBoundingClientRect()
     return x > r.left + r.width * 0.2 && x < r.right - r.width * 0.2 && y > r.top && y < r.bottom
   })
-  return under.at(-1)?.closest<HTMLElement>('.gathered-seat') ?? null
+  const li = under.at(-1)?.closest<HTMLElement>('.gathered-seat')
+  return li ? seatOf(li.dataset) : null
 }
-
-/** Where someone is from one's seat: their place says it. */
-const headOf = ({ style }: HTMLElement) => ({
-  x: parseFloat(style.getPropertyValue('--x')),
-  y: parseFloat(style.getPropertyValue('--foot')) - parseFloat(style.getPropertyValue('--size')) * 0.72,
-})
 
 function byHand(el: HTMLElement): () => void {
   let held: { id: number; x: number; y: number; from: Eye; far: boolean } | null = null
@@ -119,26 +161,21 @@ function byHand(el: HTMLElement): () => void {
       el.setAttribute('data-turning', '')
     }
     take(true)
-    go(kept({ ...held.from, x: held.from.x + dx, y: held.from.y + dy }, on.place), 'hand')
+    // The room is taken by the hand: it goes with it, and the eye the other way.
+    go(kept({ ...held.from, turn: held.from.turn - dx * ROUND, down: held.from.down + dy * ROUND }), 'hand')
   }
   const up = (e: PointerEvent) => {
     if (held?.id !== e.pointerId) return
     const who = held.far || e.type !== 'pointerup' ? null : whoAt(el, e.clientX, e.clientY)
     held = null
     el.removeAttribute('data-turning')
-    if (who) goTo(headOf(who))
+    if (who) goTo(who)
   }
   const wheel = (e: WheelEvent) => {
     if (!on || !isRoom(e.target) || !el.hasAttribute('data-live')) return
     e.preventDefault()
-    const { left, top } = el.getBoundingClientRect()
-    const next = nearer(to, Math.exp(-e.deltaY * 0.0016), { x: e.clientX - left, y: e.clientY - top }, on.place)
-    if (next.z <= 1.001 && e.deltaY > 0) {
-      sitBack()
-      return
-    }
     take(true)
-    go(next, 'goes')
+    go(nearer(to, -e.deltaY * 0.0026), 'goes')
   }
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && mine && !e.defaultPrevented) sitBack()
@@ -159,12 +196,19 @@ function byHand(el: HTMLElement): () => void {
   }
 }
 
-/** The set is on this stage now, there; the eye keeps to it. */
-export function lookFrom(el: HTMLElement, place: SetPlace): void {
-  on = { el, place }
-  to = mine ? kept(to, place) : rest()
-  is = kept(is, place)
+/** Where the room is on this stage now, and how it lies: the eye is at its seat in it, unless it was moved. */
+export function lookFrom(el: HTMLElement, place: SetPlace, lay: Lay): void {
+  const other = on?.place.which !== place.which
+  on = { el, place, lay }
+  if (other) take(false)
+  if (!mine) to = rest()
+  if (other) is = to
   go(to, how)
+}
+
+/** The page put someone on a seat anew: they are where the eye has them. */
+export const seatedAgain = (): void => {
+  if (on) showPeople(on)
 }
 
 /** The hand moves it until told to stop; then it is back at its seat, at once: the next stage begins there. */
@@ -174,11 +218,11 @@ export function looking(el: HTMLElement): () => void {
     stop()
     cancelAnimationFrame(frame)
     frame = 0
-    ;[is, to] = [AT_SEAT, AT_SEAT]
-    show()
     take(false)
-    for (const name of ['--eye-x', '--eye-y', '--eye-z']) el.style.removeProperty(name)
+    for (const name of ['--her-x', '--her-y', '--her-k']) el.style.removeProperty(name)
+    el.removeAttribute('data-her-away')
     on = null
+    lookOwn(null)
   }
 }
 

@@ -10,14 +10,13 @@ import { arrivalOrder } from '../voice/tile-view.ts'
 import type { Reaction } from '../voice/reactions.ts'
 import { GESTURE_OF } from './gestures.ts'
 import { OverHead } from './OverHead.tsx'
+import { onFace, shownOn } from './sitting.ts'
 import type { DiscussionEntry } from '@sophia/contracts'
 import { placesOf, readFor, useNotes, type Head, type Note } from './said.ts'
-import { goTo, leanTo, sitBack, useAway } from '../map/set/look.ts'
-import { middleOf } from '../map/set/eye.ts'
+import { goTo, leanTo, seatedAgain, sitBack, useAway } from '../map/set/look.ts'
 import { roomNow } from '../map/world/world.ts'
 import { useSetPlace } from '../map/set/now.ts'
-import type { SetPlace } from '../map/set/place.ts'
-import { maskOf } from '../map/set/plates.ts'
+import { DOWN, FIGURE, sitsAt, type SetPlace } from '../map/set/place.ts'
 import { gather, seated, sided, WIDE, type Room, type Seat, type Sides } from './gather.ts'
 import { useFigures } from './kept.ts'
 import './gathered.css'
@@ -90,18 +89,13 @@ function useSides(people: readonly RoomParticipant[]): Sides {
   return next
 }
 
-/** At the table, what of them is behind it isn't seen: the picture of that is the set's, laid where the set is. */
-function behind({ x, foot, size, table }: Seat, set: SetPlace | null): CSSProperties {
+/** At the table: how much of them it hides, and to which side their name goes. */
+function behind({ size, table }: Seat, set: SetPlace | null): CSSProperties {
   if (!table || !set) return {}
-  // Their box ends a little under their foot, which is over their name (gathered.css).
-  const [left, top] = [x - size / 2, foot - UNDER_FOOT - size * 0.95]
   return {
     // Seen from higher they are nearer each other: a name goes in over the table, clear of who is before them.
     ['--in' as string]: `${(set.which === 'tall' ? -table.side * size * (table.seat === 0 ? BESIDE_HER : NAMED_IN) : 0).toFixed(1)}px`,
     ['--hides' as string]: `${table.hides.toFixed(1)}px`,
-    ['--behind' as string]: `url("${maskOf(set.which, table.side, table.seat)}")`,
-    ['--behind-at' as string]: `${(set.left - left).toFixed(1)}px ${(set.top - top).toFixed(1)}px`,
-    ['--behind-size' as string]: `${set.w.toFixed(1)}px ${set.h.toFixed(1)}px`,
   }
 }
 const UNDER_FOOT = 36
@@ -169,8 +163,12 @@ function useVoices(
   useEffect(() => () => roomNow()?.scene.voices([]), [])
   // The eye leans to whoever is heard, from where they sit.
   const speaks = people.find((p) => p.speaking && seats?.get(p.identity)?.table)
-  const x = speaks ? (seats?.get(speaks.identity)?.x ?? null) : null
-  useEffect(() => leanTo(x === null ? null : { x }, sophiaSpeaks), [x, sophiaSpeaks])
+  const at = speaks ? seats?.get(speaks.identity)?.table : undefined
+  const [side, seat] = [at?.side, at?.seat]
+  useEffect(
+    () => leanTo(side === undefined || seat === undefined ? null : { side, seat }, sophiaSpeaks),
+    [side, seat, sophiaSpeaks],
+  )
 }
 
 /** What each did a moment ago: their last reaction, or what they wrote. */
@@ -218,12 +216,29 @@ function toHer(
   set: SetPlace | null,
 ) {
   if (!note?.toSophia || !at || !set) return {}
-  const [her, top] = [middleOf(set), seat.foot - UNDER_FOOT - seat.size * 0.92]
+  const [her, top] = [{ x: set.stage.w / 2, y: set.stage.h * DOWN }, seat.foot - UNDER_FOOT - seat.size * 0.92]
   return {
     ['--her-x' as string]: `${(her.x - seat.x - at.aside).toFixed(0)}px`,
     ['--her-y' as string]: `${(her.y - (top - at.up - 26)).toFixed(0)}px`,
     ['--note-reads' as string]: `${String(Math.round(readFor(note.text) - 1000))}ms`,
   }
+}
+
+/** The room draws whoever sits in it, from the figures here (sitting.ts), each time one of them is another. */
+function useInRoom(list: RefObject<HTMLElement | null>, set: SetPlace | null, who: string) {
+  useLayoutEffect(() => {
+    if (!set || !list.current) return undefined
+    const all = [...list.current.querySelectorAll<HTMLElement>('.gathered-seat[data-table]')].flatMap((li) => {
+      const from = li.querySelector<HTMLCanvasElement>('canvas.face')
+      const side = li.dataset.side === '-1' ? -1 : 1
+      const at = sitsAt(set.which, side, Number(li.dataset.seat))
+      return from && at ? [{ from, at, size: FIGURE, is: () => shownOn(from) }] : []
+    })
+    roomNow()?.scene.seats(all)
+    return onFace(() => roomNow()?.scene.stirs())
+  }, [list, set, who])
+  useLayoutEffect(seatedAgain)
+  useEffect(() => () => roomNow()?.scene.seats([]), [])
 }
 
 /** The way back, once one has moved the eye. */
@@ -255,7 +270,7 @@ const Goes = ({ person, seat }: Pick<SeatedProps, 'person' | 'seat'>) =>
       type="button"
       className="gathered-goes"
       aria-label={`Look at ${shortName(person.name)}`}
-      onClick={() => goTo({ x: seat.x, y: seat.foot - seat.size * 0.72 })}
+      onClick={() => seat.table && goTo(seat.table)}
     />
   )
 
@@ -270,6 +285,10 @@ const Over = ({ person, seat, doings, at, over }: Pick<SeatedProps, 'person' | '
   />
 )
 
+/** Which seat of the room's they are on, for the eye (map/set/look.ts) and what draws them. */
+const atTable = ({ table }: Seat, set: SetPlace | null) =>
+  table && set ? { 'data-table': set.which, 'data-side': table.side, 'data-seat': table.seat } : {}
+
 function Seated({ person, seat, set, holds, revision, figure, doings, at: from, over }: SeatedProps) {
   const { note, doing, since } = doings
   const at = from && { ...from, up: from.up + (over ? seat.size * EMOJI : 0) }
@@ -280,7 +299,7 @@ function Seated({ person, seat, set, holds, revision, figure, doings, at: from, 
       data-floor={holds || undefined}
       data-speaking={person.speaking || undefined}
       data-hand={person.handRaised || undefined}
-      data-table={seat.table ? set?.which : undefined}
+      {...atTable(seat, set)}
       data-doing={doing}
       data-since={doing && since}
       style={{ ...placed(seat), ...behind(seat, set), ...toHer(seat, at, note, set) }}
@@ -300,6 +319,9 @@ function Seated({ person, seat, set, holds, revision, figure, doings, at: from, 
   )
 }
 
+const isAtTable = (seats: ReadonlyMap<string, Seat> | null) =>
+  seats !== null && [...seats.values()].some((s) => s.table)
+
 function Gathered({ stage, people, floor, revision, figure, level, sophiaSpeaks, reactions, notes }: Props) {
   useFigures()
   const room = useFree(stage)
@@ -310,13 +332,16 @@ function Gathered({ stage, people, floor, revision, figure, level, sophiaSpeaks,
   useVoices(people, seats, { floor, level, sophiaSpeaks })
   const doings = useDoings({ reactions, notes })
   const settled = useSettled(seats !== null)
+  const list = useRef<HTMLUListElement>(null)
+  const inRoom = isAtTable(seats)
+  useInRoom(list, inRoom ? set : null, told(sides))
   if (!seats) return <Presences {...{ people, floor, revision }} />
   const reacts = new Set(people.filter((p) => doings(p).reaction ?? p.handRaised).map((p) => p.identity))
   const places = placesOf(headsOf(seats, reacts), notes, room?.width ?? 0)
   return (
     <>
-      {[...seats.values()].some((s) => s.table) && <SitBack />}
-      <ul className="gathered" aria-label="In the room" data-settled={settled || undefined}>
+      {inRoom && <SitBack />}
+      <ul ref={list} className="gathered" aria-label="In the room" data-settled={settled || undefined}>
         {people.map((person) => {
           const seat = seats.get(person.identity)
           return (

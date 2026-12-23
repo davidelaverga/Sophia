@@ -1,8 +1,8 @@
-// The person's eye in the Studio's set (eye.ts): never past the edge of the picture, and always with a way back.
+// The person's eye in the Studio's room (eye.ts): inside its walls and over its table however it is moved, and with a way back.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { AT_SEAT, kept, leaning, middleOf, nearer, sameEye, seenFrom, toward, withThem, type Eye } from './eye.ts'
-import { placeIn, SEATS, seatOn, type SetPlace } from './place.ts'
+import { before, kept, leaning, nearer, sameEye, step, withThem } from './eye.ts'
+import { HERS, onSet, placeIn, SEATED, SEATS, sitsAt, TABLE, type Eye, type Which } from './place.ts'
 
 const PLACES = [
   [1440, 748],
@@ -10,63 +10,65 @@ const PLACES = [
   [940, 748],
   [390, 690],
 ].map(([w = 0, h = 0]) => placeIn({ x: 0, y: 100, w, h }))
+const BOTH: readonly Which[] = ['wide', 'tall']
+const WALL = 5.6
 
-const covers = (eye: Eye, place: SetPlace) => {
-  const [a, b] = [
-    seenFrom(eye, { x: place.left, y: place.top }, place),
-    seenFrom(eye, { x: place.left + place.w, y: place.top + place.h }, place),
-  ]
-  const { w, h } = place.stage
-  return a.x <= 0.01 && a.y <= 0.01 && b.x >= w - 0.01 && b.y >= h - 0.01
-}
-
-describe('the eye in the set', () => {
-  it('never sees past the picture, however it is moved', () => {
-    const far = [-9000, 0, 9000]
-    const eyes = far.flatMap((x) => far.flatMap((y) => [0.2, 1, 1.3, 9].map((z) => ({ x, y, z }))))
-    for (const place of PLACES)
-      assert.ok(
-        eyes.every((eye) => covers(kept(eye, place), place)),
-        String(place.stage.w),
-      )
-  })
-
-  it('comes nearer to what is under the pointer', () => {
-    for (const place of PLACES) {
-      const at = { x: place.stage.w * 0.45, y: place.stage.h * 0.4 }
-      const eye = nearer(AT_SEAT, 1.3, at, place)
-      const is = seenFrom(eye, at, place)
-      assert.ok(Math.hypot(is.x - at.x, is.y - at.y) < 1, `${String(is.x)} ${String(at.x)}`)
-      assert.equal(eye.z, 1.3)
+describe('the eye in the room', () => {
+  it('stays inside the walls, over the table and out of her light, however it is moved', () => {
+    const far = [-90, -1, 0, 1, 90]
+    const eyes = far.flatMap((x) =>
+      far.flatMap((y) => far.flatMap((z) => far.map((turn) => ({ x, y, z, turn, down: z })))),
+    )
+    for (const eye of eyes.map(kept)) {
+      assert.ok(Math.hypot(eye.x, eye.y) < WALL, JSON.stringify(eye))
+      assert.ok(eye.z > TABLE.z + 0.3 && eye.down > 0, JSON.stringify(eye))
+      assert.ok(Math.hypot(eye.x - HERS.x, eye.y - HERS.y) > 0.9, JSON.stringify(eye))
     }
   })
 
-  it('goes to someone, and they are on the stage', () => {
+  it('is where one sits to begin with, and that is a place it can be', () => {
+    for (const which of BOTH) assert.ok(sameEye(kept(SEATED[which]), SEATED[which]), which)
+  })
+
+  it('comes nearer the way it looks, and back', () => {
+    const eye = nearer(SEATED.wide, 1)
+    assert.ok(eye.y > SEATED.wide.y + 0.9 && eye.x === 0)
+    assert.ok(Math.abs(nearer(eye, -1).y - SEATED.wide.y) < 1e-9)
+  })
+
+  it('goes to someone, and they are on the stage, whole and larger', () => {
     for (const place of PLACES)
-      for (const [i] of SEATS[place.which].entries()) {
-        const seat = seatOn(place, 1, i)
-        assert.ok(seat)
-        const head = { x: seat.x, y: seat.foot - seat.size * 0.7 }
-        const eye = withThem(head, place)
-        const is = seenFrom(eye, head, place)
-        assert.ok(eye.z > 1.4 && covers(eye, place))
-        assert.ok(is.x > 20 && is.x < place.stage.w - 20 && is.y > 60 && is.y < place.stage.h * 0.7)
-      }
+      for (const [i] of SEATS[place.which].entries())
+        for (const side of [-1, 1] as const) {
+          const foot = sitsAt(place.which, side, i)
+          assert.ok(foot)
+          const eye = withThem(place.which, foot)
+          const face = { ...foot, z: foot.z + 0.5 }
+          const [is, was] = [onSet(place, face, eye), onSet(place, face)]
+          const why = `${place.which} ${String(side)} ${String(i)}: ${JSON.stringify(is)}`
+          assert.ok(before(eye, foot) && is.metre > was.metre * 1.2, why)
+          assert.ok(is.x > place.stage.w * 0.3 && is.x < place.stage.w * 0.7, why)
+          assert.ok(is.y > place.stage.h * 0.15 && is.y < place.stage.h * 0.7, why)
+        }
   })
 
   it('by itself leans a little to who speaks, and rests when nobody does', () => {
-    const [place] = PLACES
-    assert.ok(place)
-    const right = leaning({ x: place.stage.w * 0.8 }, false, place)
-    assert.ok(right.x < 0 && Math.abs(right.x) < 90 && right.z < 1.1)
-    assert.deepEqual(leaning(null, false, place), AT_SEAT)
-    assert.ok(leaning(null, true, place).z > 1)
-    assert.ok(middleOf(place).x === place.stage.w / 2)
+    const right = sitsAt('wide', 1, 1)
+    assert.ok(right)
+    const eye = leaning('wide', right, false)
+    assert.ok(eye.turn > 0 && eye.turn < 0.15 && eye.y > SEATED.wide.y)
+    assert.ok(sameEye(leaning('wide', null, false), SEATED.wide))
+    assert.ok(leaning('wide', null, true).y > SEATED.wide.y)
+  })
+
+  it('knows what is behind it', () => {
+    const turned = { ...SEATED.wide, x: 0, y: 2, turn: 0 }
+    assert.ok(!before(turned, { x: 0, y: 0, z: 1 }) && before(turned, { x: 0, y: 4, z: 1 }))
   })
 
   it('gets there, and stops', () => {
-    let eye: Eye = { x: -400, y: 30, z: 1.5 }
-    for (let i = 0; i < 400; i += 1) eye = toward(eye, AT_SEAT, 16, 'goes')
-    assert.ok(sameEye(eye, AT_SEAT))
+    let eye: Eye = { x: -2, y: 1, z: 2.4, turn: 0.8, down: 0.3 }
+    for (let i = 0; i < 400; i += 1) eye = step(eye, SEATED.wide, 16, 'goes')
+    assert.ok(sameEye(eye, SEATED.wide))
   })
 })

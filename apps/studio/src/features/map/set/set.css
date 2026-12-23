@@ -25,19 +25,26 @@
   }
 }
 
-/* The eye (look.ts): all that is in the room moves with it, from her light outward. */
-.room-stage[data-set] > :is(.gathered, .light, .sophia-line) {
-  translate: var(--eye-x, 0) var(--eye-y, 0);
-  scale: var(--eye-z, 1);
+/* The eye (look.ts): what the page has in the room is where that look has it. */
+.room-stage[data-set] > :is(.light, .sophia-line) {
+  translate: var(--her-x, 0) var(--her-y, 0);
+  scale: var(--her-k, 1);
 }
-.room-stage[data-set] > :is(.gathered, .light) {
-  transform-origin: 50% 42cqh;
+.room-stage[data-set] > .light {
+  transform-origin: 0 0;
 }
 .room-stage[data-set] > .sophia-line {
-  transform-origin: 0 calc(var(--lr) * -0.46);
+  transform-origin: -50cqw calc((var(--ly) + var(--lr) * 0.46) * -1);
 }
 .room-stage[data-set='tall'] > .sophia-line {
-  transform-origin: 0 calc(42cqh - var(--set-under));
+  transform-origin: -50cqw calc(var(--set-under) * -1);
+}
+.room-stage[data-set] > .sophia-line > * {
+  scale: calc(1 / var(--her-k, 1));
+  transform-origin: 50% 0;
+}
+.room-stage[data-her-away] > :is(.light, .sophia-line) {
+  visibility: hidden;
 }
 .room-stage[data-set][data-live] {
   cursor: grab;

@@ -4,14 +4,13 @@
 import type { Camera, View } from '../camera.ts'
 import { crowdOn, type Crowd, type Person, type Shining } from './crowd.ts'
 import { middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
-import { hallOn, type From, type Hall, type HallOn, type HallShown, type Voice } from './hall.ts'
+import { hallOn, type Hall, type HallOn, type HallShown, type Seated3, type Voice } from './hall.ts'
 import type { Lit } from './light.ts'
 import { painter, type Frame, type Painter } from './painter.ts'
 import { LEVELS, paced, partOf, SHARP, type Sharp } from './sharp.ts'
 import { AT, KINDS, type Palette, type Solid } from './solids.ts'
 import { onStrike, stirred, strike, swellAt } from '../touch.ts'
-import type { Which } from '../set/place.ts'
-import type { Plates } from '../set/plates.ts'
+import type { Solid3 } from '../set/solid.ts'
 import { bentAt, wayFrom, type Way, type Words } from './way.ts'
 import { leanOf, headFor, moving, sendTo, settle, still, valueAt, type Going } from './tween.ts'
 
@@ -253,12 +252,13 @@ export interface Scene {
   show: (shown: Shown) => void
   /** Where her light is on the page: it goes there from wherever it was, or, the page having moved, is there. */
   lamp: (to: Lamp | null, how: 'goes' | 'is') => void
-  /** The Studio's set: its pictures once they are read, where it is, or nowhere, and who at its table is heard. */
-  furnish: (which: Which, plates: Plates) => void
+  /** The Studio's room: its shape and pictures once they are read, how it lies, or that it isn't there, who at its table is
+   * heard, and who sits there; and that a face of theirs is another. */
+  furnish: (room: Solid3) => void
   hall: (to: Hall | null) => void
   voices: (all: readonly Voice[]) => void
-  /** From where in the set the person looks. */
-  eye: (from: From) => void
+  seats: (all: readonly Seated3[]) => void
+  stirs: () => void
   stop: () => void
 }
 
@@ -693,21 +693,22 @@ function onHand(met: () => void): () => void {
   }
 }
 
-/** What the Studio's set is told (hall.ts). */
-const inSet = (run: Run): Pick<Scene, 'furnish' | 'hall' | 'eye' | 'voices'> => ({
-  furnish: (which, plates) => run.paint.furnish(which, plates),
+/** What the Studio's room is told (hall.ts). */
+const inRoom3 = (run: Run): Pick<Scene, 'furnish' | 'hall' | 'voices' | 'seats' | 'stirs'> => ({
+  furnish: (room) => run.paint.furnish(room),
   hall: (to) => {
     run.hall.be(to, performance.now(), calm())
-    wake(run)
-  },
-  eye: (from) => {
-    run.hall.look(from)
     wake(run)
   },
   voices: (all) => {
     run.hall.hear(all, performance.now(), calm())
     wake(run)
   },
+  seats: (all) => {
+    run.hall.seat(all)
+    wake(run)
+  },
+  stirs: () => wake(run),
 })
 
 /** Null where it can't be drawn. */
@@ -751,7 +752,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
       wake(run)
     },
     heard: () => wake(run),
-    ...inSet(run),
+    ...inRoom3(run),
     stop: () => {
       quiet()
       alone()
