@@ -7,44 +7,24 @@ const of = (kind: string, over: Parameters<typeof need>[0] extends infer T ? Par
   evidenceFor(need({ id: `${kind}:x`, kind, ...over }), NOW)
 
 describe('the evidence on a card', () => {
-  it('gives a decision the time left and when it was asked, both opening the record', () => {
+  it('gives a decision when it was asked, opening the record: its time left is the state line’s', () => {
     const decision = FIVE.find((n) => n.kind === 'decision')
-    assert.ok(decision)
+    assert.ok(decision?.expiresAt, 'the fixture decision expires')
     assert.deepEqual(evidenceFor(decision, NOW), [
-      { kind: 'time', label: '20 min', sub: 'left to decide', opens: 'openRecord' },
       { kind: 'asked', label: '5 min ago', sub: 'asked', opens: 'openRecord' },
     ])
   })
 
-  it('says a permission’s time as left to answer', () => {
-    const tiles = of('permission', { expiresAt: at(90) })
-    assert.deepEqual(
-      tiles.map((t) => [t.kind, t.sub]),
-      [
-        ['time', 'left to answer'],
-        ['asked', 'asked'],
-      ],
-    )
-    assert.equal(tiles[0]?.label, '2 h')
-  })
-
-  it('has no time tile when nothing expires, once it has passed, or when it cannot be read', () => {
-    assert.deepEqual(
-      of('decision').map((t) => t.kind),
-      ['asked'],
-    )
-    assert.deepEqual(
-      of('decision', { expiresAt: at(-1) }).map((t) => t.kind),
-      ['asked'],
-    )
-    assert.deepEqual(
-      of('decision', { expiresAt: 'soon' }).map((t) => t.kind),
-      ['asked'],
-    )
-  })
-
-  it('says "A moment" under a minute left', () => {
-    assert.equal(of('decision', { expiresAt: new Date(NOW + 30_000).toISOString() })[0]?.label, 'A moment')
+  it('gives no time tile, whatever the expiry: a card says its deadline once', () => {
+    for (const expiresAt of [at(90), at(20), at(-1), 'soon', null]) {
+      for (const kind of ['decision', 'permission']) {
+        assert.deepEqual(
+          of(kind, { expiresAt }).map((t) => t.kind),
+          ['asked'],
+          `${kind} ${String(expiresAt)}`,
+        )
+      }
+    }
   })
 
   it('has no asked tile when the record’s time cannot be read, and capitalises it otherwise', () => {

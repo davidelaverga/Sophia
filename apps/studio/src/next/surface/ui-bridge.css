@@ -25,6 +25,9 @@
   --focus-ring: var(--vn-color-violet-halo);
   --halo: var(--vn-color-violet-halo);
   --halo-text: var(--vn-color-violet-text);
+  /* The person's warm: the Studio's account mark and initials read it, and over the pilot's light ground they need the
+     paper warm (a dark Studio's is 1.2:1 on the field). */
+  --warm: var(--vn-color-warm-you);
   --core: var(--vn-pill-primary);
   --core-hover: var(--vn-color-ink-secondary);
   --lift: none;
@@ -93,6 +96,11 @@
   border-color: transparent;
   background: var(--vn-color-violet-text);
   color: var(--vn-color-violet-on-violet);
+}
+
+/* The account mark's ring: the kit draws it from --warm-rgb, a dark Studio's channel triple; here from the paper warm. */
+[data-next] .avatar {
+  border-color: color-mix(in srgb, var(--vn-color-warm-you) 40%, transparent);
 }
 
 /* 3. Card: the pilot's surface (hairline, blur, card shadow) over the kit's flat plane. */

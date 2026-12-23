@@ -45,16 +45,29 @@
   justify-content: flex-end;
   gap: 4px 8px;
 }
+/* A place is named, not underlined: secondary ink at rest, the ink and a tile wash under the pointer, as the Studio's own
+   view names are. Violet stays Sophia's: the Room entrance and her words. */
 [data-next] .vp-link {
-  min-height: 44px;
+  min-height: 36px;
   padding: 0 12px;
   border: 0;
+  border-radius: var(--vn-radius-pill);
   background: transparent;
-  color: var(--vn-color-violet-text);
+  color: var(--vn-color-ink-secondary);
   font: inherit;
   font-size: var(--vn-type-meta-size);
-  text-decoration: underline;
+  font-weight: var(--vn-font-weight-emphasis);
   cursor: pointer;
+  transition: background-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+}
+[data-next] .vp-link:hover {
+  background: var(--vn-color-card-tile);
+  color: var(--vn-color-ink-primary);
+}
+@media (pointer: coarse) {
+  [data-next] .vp-link {
+    min-height: 44px;
+  }
 }
 [data-next] .vp-link:focus-visible,
 [data-next] .vc-send:focus-visible,

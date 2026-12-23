@@ -125,7 +125,7 @@ describe('toCandidates', () => {
 
   it('gives needs their evidence, and a live room and a guest none', () => {
     const by = Object.fromEntries(build().candidates.map((c) => [c.kind, c.evidence.map((t) => t.kind)]))
-    assert.deepEqual(by['decision'], ['time', 'asked'])
+    assert.deepEqual(by['decision'], ['asked'])
     assert.deepEqual(by['permission'], ['asked'])
     assert.deepEqual(by['mention'], ['quote'])
     assert.deepEqual(by['guest'], [])
