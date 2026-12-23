@@ -248,6 +248,7 @@ test('while it goes it says so, and what is being typed keeps its words and its 
   held.resolve()
   await expect(noteOf(page)).toHaveCount(0)
   await (await readAgain).finished()
+  // Fixed wait kept: negative check: the Forget that ends must not move the focus; nothing marks an absence
   await page.waitForTimeout(300)
   await expect(field).toBeFocused()
   await page.keyboard.type('bread')
