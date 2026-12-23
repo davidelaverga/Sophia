@@ -184,7 +184,7 @@ function useCarry(panel: RefObject<HTMLElement | null>, onCarry: Props['onCarry'
  * A note forgotten: once it is gone the focus goes on to the next note's Carry (the one before it when it was the
  * last), or to the notes when none is left, never dropped to the page. Next in the order chosen at the press, among
  * the notes shown once it is gone (`nextShown`): one note fewer may take Find away. A focus that went elsewhere
- * meanwhile (the person writes to Sophia) stays there. `going`: the notes on their way out, said beside each.
+ * meanwhile (the person writes to Sophia, or another note) stays there. `going`: the notes on their way out, said beside each.
  */
 function useForget(
   panel: React.RefObject<HTMLElement | null>,
@@ -201,7 +201,8 @@ function useForget(
     if (!went) return
     requestAnimationFrame(() => {
       const at = document.activeElement
-      if (at && at !== document.body && !panel.current?.contains(at)) return
+      const own = at?.closest('.c2-t')?.querySelector(`[data-carry="${noteId}"]`)
+      if (at && at !== document.body && at !== panel.current && !own) return
       const carries = [...(panel.current?.querySelectorAll<HTMLElement>('[data-carry]') ?? [])]
       const next = nextShown(
         around,

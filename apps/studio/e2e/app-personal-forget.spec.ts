@@ -243,8 +243,13 @@ test('while it goes it says so, and what is being typed keeps its words and its 
   const field = page.getByRole('textbox', { name: 'Write a note' })
   await field.click()
   await page.keyboard.type('Buy ')
+  // The note leaves first, then the space is read again, and only then is the Forget over.
+  const readAgain = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/api/v1/personal'))
   held.resolve()
   await expect(noteOf(page)).toHaveCount(0)
+  await (await readAgain).finished()
+  await page.waitForTimeout(300)
+  await expect(field).toBeFocused()
   await page.keyboard.type('bread')
   await expect(field).toHaveValue('Buy bread')
 })
