@@ -20,6 +20,7 @@ import {
 } from './room-view.ts'
 import { arrivalOrder, peopleTiles, tilesFor } from './tile-view.ts'
 import { hasTopLayer } from './camera-flip.ts'
+import { InPlace } from './figures.tsx'
 import { TileMenu } from './TileMenu.tsx'
 import { useMirror } from './mirror-preference.ts'
 
@@ -138,11 +139,19 @@ function Spotlight(props: { person: RoomParticipant; camera: VideoFeed | undefin
   const figure = useRef<HTMLElement>(null)
   const name = shortName(person.name)
   return (
-    <figure ref={figure} className="screen-main spotlight-main">
+    <figure
+      ref={figure}
+      className="screen-main spotlight-main"
+      data-actor={person.identity}
+      data-speaking={person.speaking || undefined}
+      data-hand={person.handRaised || undefined}
+    >
       {camera ? (
         <VideoView feed={camera} fit="contain" />
       ) : (
-        <span className="tile-initial spotlight-initial">{name.charAt(0)}</span>
+        <InPlace person={person}>
+          <span className="tile-initial spotlight-initial">{name.charAt(0)}</span>
+        </InPlace>
       )}
       <figcaption>{person.local ? `${name} · you` : name}</figcaption>
       <span className="stage-acts">
@@ -223,7 +232,9 @@ function PersonTile({ person, camera, holds, onPin, onHide, onFlip }: TileProps)
       {camera ? (
         <VideoView feed={camera} fit="cover" />
       ) : (
-        <span className="tile-initial">{shortName(person.name).charAt(0)}</span>
+        <InPlace person={person}>
+          <span className="tile-initial">{shortName(person.name).charAt(0)}</span>
+        </InPlace>
       )}
       {/* The name, then what sets them apart: on a short tile the name is cut, never what follows it. */}
       <span className="tile-name" data-anchor>

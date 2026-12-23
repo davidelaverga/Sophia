@@ -138,7 +138,8 @@ function person(name: string, i: number): RoomParticipant {
     name,
     speaking: now.speaking.includes(i + 1),
     micOn: !muted.has(personId(i + 1)),
-    cameraOn: video === 'camera' && !cameraOff.has(personId(i + 1)),
+    // `video=some`: the first of them alone has a camera on.
+    cameraOn: (video === 'camera' || (video === 'some' && i === 0)) && !cameraOff.has(personId(i + 1)),
     // `video=screens`: the first two share at once (two-screens.md).
     screenOn:
       ((video === 'screen' && i === screenBy - 1) || (video === 'screens' && i < 2)) && !screenOff.has(personId(i + 1)),

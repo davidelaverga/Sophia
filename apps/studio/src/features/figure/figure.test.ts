@@ -1,7 +1,7 @@
 // A person's figure (look.ts, alive.ts): only a whole one is ever drawn, and it moves for a reason or not at all.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { AT_REST, born, live, lookBeside, samePose, type Attends, type Living } from './alive.ts'
+import { AT_REST, born, live, lookAcross, lookBeside, samePose, type Attends, type Living } from './alive.ts'
 import { anyLook, GLASSES, HAIR_COLOURS, HAIRS, headColours, readLook, SKINS, TOP_COLOURS, TOPS } from './look.ts'
 
 /** Always the same chances, one after another. */
@@ -106,5 +106,14 @@ describe('how a figure is alive', () => {
     assert.ok(lookBeside(-1) < 0 && lookBeside(1) > 0)
     assert.ok(lookBeside(3) > lookBeside(1))
     assert.ok(lookBeside(50) < 0.7)
+  })
+
+  it('looks across a room at who is there: to their side, up at her and never behind itself', () => {
+    const from = { x: 700, y: 600 }
+    assert.deepEqual(lookAcross(from, from, 1400), { yaw: 0, pitch: 0 })
+    const [near, far] = [lookAcross(from, { x: 560, y: 600 }, 1400), lookAcross(from, { x: 0, y: 600 }, 1400)]
+    assert.ok(far.yaw < near.yaw && near.yaw < 0 && far.yaw > -0.7)
+    assert.ok(lookAcross(from, { x: 1400, y: 300 }, 1400).pitch < 0)
+    assert.ok(lookAcross(from, { x: 900, y: -9000 }, 1400).pitch >= -0.2)
   })
 })

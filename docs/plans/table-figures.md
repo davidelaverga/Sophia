@@ -8,12 +8,14 @@ The people in a project's room are at the table on the canvas (`project-map.md`)
 
 **What it does.** It turns to who speaks, or to Sophia's light while she does; it blinks; its mouth and the light at its foot follow its person's voice, measured in this browser. Otherwise it is still, and nothing is drawn. It never says what its person looks at, does or feels: nobody told it.
 
+**In the Studio.** The people in the call are gathered around Sophia's light, each as their figure, and whoever has none as the light with their initial (`Gathered.tsx`; where each is comes from `gather.ts`). On a wide stage they are at her two sides, whoever is nearest to her farther from us, so her words and what she made stay between them; on a phone they are along the near side, under her line. Someone who comes or goes moves nobody to the other side. The floor is a ring under whoever has it; a raised hand stands up. With cameras or a screen, a tile without a picture shows the figure, head and shoulders; so do a pinned person and the small window. With nobody's figure made, or too many people for the stage to have as figures, the room is as it was (`Presences.tsx`). The parts are one chunk, asked for only behind the map flag (`voice/figures.tsx`).
+
 **Where it is made.** "Your figure" in the account's menu, each choice shown on the person as they are so far.
 
 **Where it is kept.** On this device, by account (`kept.ts`). Others see the person's light until the profile has a place for it: a field with these seven choices, checked on the server, and read with the room's people. That is the API's to decide, and Davide's.
 
-**Where it can't be drawn.** With no WebGL everyone is their light. The first drawings are timed; on a card that takes over 3 ms for one they are drawn plainly and sit still, lit while their person speaks. With reduced motion they sit still too.
+**Where it can't be drawn.** With no WebGL everyone is their light. The first drawings are timed; on a card that takes over 2 ms for one the size it has at the table they are drawn plainly and sit still, lit while their person speaks. With reduced motion they sit still too.
 
-**Not measured yet.** A modest laptop and a real phone.
+**Measured.** Five in the Studio at 1440 × 900, one always speaking: 57 drawings a second at 1.4 ms each (397 dots across), on the machine it was made on; about one a second with reduced motion. **Not measured yet.** A modest laptop and a real phone.
 
 **To be approved.** Copy: "Your figure", "You sit at the table as this. Kept on this device for now: others still see your light.", "Someone else", "Be a light again", "Figures can't be drawn on this device.", and the names of the choices.

@@ -3,7 +3,7 @@
    what she made) stands back for the loop, from here and without editing the room. The bar, the dock and the chat stay. */
 :root[data-next-studio]
   .room-stage:has(> .vt-root)
-  > :is(.light, .sophia-line, .stage-body, .gallery, .present, .stage-captions) {
+  > :is(.light, .sophia-line, .gathered, .stage-body, .gallery, .present, .stage-captions) {
   visibility: hidden;
 }
 /* The loop's own root on the stage: under the lens bar, over the floor the dock stands on. */

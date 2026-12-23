@@ -21,6 +21,7 @@
 //   reread-fail the first needs re-read (10 s or more after opening) is refused (503) after 1.2 s; later ones answer after 1.2 s
 //   figures     the others in the room made their figures, as if the profile served them (next-talk.ts)
 //   talk        the others in the room take turns to speak (next-talk.ts; `people=4`, its own query, says how many)
+//   floor       the first of the others holds the floor as the page opens (app.tsx)
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
 import { othersListed } from './next-map-many.ts'

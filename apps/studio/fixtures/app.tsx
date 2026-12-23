@@ -27,6 +27,7 @@ import { begin } from '../src/app/entry.ts'
 import '../src/app/theme.css'
 import { conversations, conversationMission, messagesOf } from './conversation-data.ts'
 import { attentionAnswer } from './attention-data.ts'
+import type { RoomAsked } from './data.ts'
 import { personId } from './fake-people.ts'
 import { dropStream, installFixtureApi, MENTIONED_IN, publish, unexpected } from './fixture-api.ts'
 import { SOPHIAS_DESCRIPTION, TITLE } from './report-data.ts'
@@ -168,6 +169,13 @@ async function listedWithSecond(answer: Response): Promise<Response> {
   })
 }
 
+/** In the guided demo the floor passes on, and `fx=floor` has the first of the others hold it as the page opens. */
+function demoFloor() {
+  const held = (sessionStorage.getItem('fixture.next.fx') ?? '').split(',').includes('floor')
+  const room: RoomAsked = { holder: held ? personId(1) : null }
+  return { room, onFloor: (to: string) => void (room.holder = to) }
+}
+
 /**
  * `projects=two`: the fixture serves one project, so the second's reads are answered as the first's, its snapshot under
  * its own id and title. Under the page's own fetch, so what the page asked names the second project.
@@ -281,6 +289,7 @@ if (pilot || sessionStorage.getItem(WORK_KEY) === 'lost') {
       receipts: new Map(),
     },
     missionPlus: conversationMission(),
+    ...(sessionStorage.getItem('fixture.next.demo') === '1' && demoFloor()),
   }
   installFixtureApi(project)
   // A page in front of this one says its part of the project moved (next-research.ts): the open streams hear of it.

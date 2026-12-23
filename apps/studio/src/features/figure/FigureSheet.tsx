@@ -7,6 +7,7 @@ import { Sheet } from '../../app/Sheet.tsx'
 import { AT_REST, born, live, samePose } from './alive.ts'
 import { figureOf, keepFigure } from './kept.ts'
 import { anyLook, GLASSES, HAIRS, headColours, SKINS, TOP_COLOURS, TOPS, type Look } from './look.ts'
+import { sized } from './sitting.ts'
 import { figureStudio } from './studio.ts'
 import './figure.css'
 
@@ -25,16 +26,10 @@ const GLASSES_NAMES: Record<Look['glasses'], string> = { none: 'No glasses', rou
 
 /** How far it turns after the pointer, and how far away that is felt, in its own sizes. */
 const FOLLOWS = { yaw: 0.55, pitch: 0.24 }
-const DOTS = 2
 const PACE = 32
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const within = (n: number) => Math.min(1, Math.max(-1, n))
-
-function sized(canvas: HTMLCanvasElement) {
-  const size = Math.round(canvas.offsetWidth * Math.min(DOTS, window.devicePixelRatio || 1))
-  if (canvas.width !== size) Object.assign(canvas, { width: size, height: size })
-}
 
 /** The figure so far, large: it looks at the pointer and blinks. */
 function Hero({ look }: { look: Look }) {

@@ -1,0 +1,137 @@
+/* The people around Sophia's light, as figures (Gathered.tsx; docs/plans/table-figures.md): where each is comes from
+   gather.ts. Nobody is under a frame: they stand on the room's floor. */
+.gathered {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  isolation: isolate;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.gathered-seat {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  transform: translate(var(--x), var(--foot)) translate(-50%, -100%);
+}
+.gathered[data-settled] .gathered-seat {
+  transition: transform var(--motion-slower) var(--ease);
+}
+.gathered-body {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: var(--size);
+  height: var(--size);
+  margin-bottom: calc(var(--size) * -0.05);
+  animation: gathered-in var(--motion-slower) var(--ease) backwards;
+  transition: translate var(--motion-slow) var(--ease);
+}
+@keyframes gathered-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.9);
+  }
+}
+.gathered .face {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+/* Who has no figure is their light, among the others. */
+.gathered .orbit {
+  width: calc(var(--size) * 0.3);
+  height: calc(var(--size) * 0.3);
+  min-width: 36px;
+  min-height: 36px;
+  margin-bottom: calc(var(--size) * 0.16);
+}
+/* Whoever asks for a turn stands up. */
+.gathered-seat[data-hand] .gathered-body {
+  translate: 0 calc(var(--size) * -0.08);
+}
+/* The floor is under whoever has it. */
+.gathered-floor {
+  position: absolute;
+  bottom: calc(var(--size) * 0.085);
+  left: 15%;
+  width: 70%;
+  height: 14%;
+  border: 1.5px solid rgb(var(--warm-rgb) / 0.62);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--warm-rgb) / 0.26), rgb(var(--warm-rgb) / 0.06));
+  animation: gathered-floor-in var(--motion-slow) var(--ease) backwards;
+}
+@keyframes gathered-floor-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.gathered .who {
+  position: relative;
+  justify-items: center;
+  width: max(72px, calc(var(--size) * 0.8));
+  height: 36px;
+  align-content: start;
+  text-align: center;
+}
+.gathered .name {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.gathered-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gathered .role {
+  line-height: 16px;
+  white-space: nowrap;
+}
+.gathered-seat:is([data-floor], [data-hand]) .role {
+  color: var(--warm);
+}
+/* What is said stays between them, on a stage with two sides. */
+@media (min-width: 960px) {
+  .room-stage:has(> .gathered) > .stage-captions {
+    width: min(27rem, calc(100% - 2 * var(--gutter)));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gathered[data-settled] .gathered-seat,
+  .gathered-body,
+  .gathered-floor {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* In a tile without a picture: head and shoulders, as in front of a camera, in the room's own light. */
+.tile > .face,
+.spotlight-main > .face,
+.pip-call > .face {
+  position: absolute;
+  bottom: -19%;
+  left: 50%;
+  height: 134%;
+  aspect-ratio: 1;
+  translate: -50% 0;
+}
+.tile:has(> .face),
+.spotlight-main:has(> .face),
+.pip-call:has(> .face) {
+  background: radial-gradient(circle at 50% 38%, var(--surface-well), var(--control-track) 130%);
+}
+/* On a phone's strip each tile's press is at its corner (theme.css): the face is beside it. */
+@media (max-width: 600px) {
+  .tile-strip .tile > .face {
+    left: 34%;
+  }
+}

@@ -69,3 +69,19 @@ const BESIDE = { first: 0.34, each: 0.09, most: 0.64 }
 /** Which way one looks at who speaks: `by` places to the right of it, or under 0 to the left. */
 export const lookBeside = (by: number) =>
   by === 0 ? 0 : Math.sign(by) * Math.min(BESIDE.most, BESIDE.first + BESIDE.each * (Math.abs(by) - 1))
+
+interface At {
+  x: number
+  y: number
+}
+
+/** Turned at least this to anyone not right before it, and no more than that, however far they are. */
+const ACROSS = { least: 0.16, by: 0.52, most: 0.66 }
+const UPWARD = { by: 0.3, up: -0.2, down: 0.12 }
+
+/** Which way one at `from` looks at `to`, in a room `wide` across: both as they are seen. */
+export function lookAcross(from: At, to: At, wide: number): Pick<Pose, 'yaw' | 'pitch'> {
+  const [dx, dy] = [(to.x - from.x) / wide, (to.y - from.y) / wide]
+  const yaw = Math.abs(dx) < 0.02 ? 0 : Math.sign(dx) * Math.min(ACROSS.most, ACROSS.least + ACROSS.by * Math.abs(dx))
+  return { yaw, pitch: Math.max(UPWARD.up, Math.min(UPWARD.down, dy * UPWARD.by)) }
+}

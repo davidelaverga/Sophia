@@ -13,6 +13,7 @@ import {
 } from 'react'
 import type { Snapshot } from '@sophia/contracts'
 import type { Identity } from '../../app/dev-identity.ts'
+import { accountOf } from '../../app/auth-callback.ts'
 import type { Command } from '../../app/commands.ts'
 import { useCommands } from '../../app/useCommands.ts'
 import { useProjectGo } from '../studio/project-go.tsx'
@@ -46,6 +47,7 @@ type Participant = ProjectRoom['participants'][number]
 import { useWorkWords } from './useWorkWords.ts'
 import { VideoStage } from './VideoStage.tsx'
 import { useCameraFlip } from './camera-flip.ts'
+import { Account, figureIn, useFigureParts } from './figures.tsx'
 import { useNow } from '../../app/use-now.ts'
 
 interface Props {
@@ -376,6 +378,44 @@ function StageLight({ light, room, sophia, geometry, working, holder }: StageLig
   )
 }
 
+/**
+ * The people around her light: gathered around it as the figures they made where those are offered (figures.tsx), or at
+ * its sides.
+ */
+function Around(props: {
+  stage: RefObject<HTMLElement | null>
+  people: Participant[]
+  floor: FloorView
+  revision: number
+  account: string
+}) {
+  const parts = useFigureParts()
+  const { stage, account, ...said } = props
+  return parts ? <parts.Gathered {...said} stage={stage} figure={figureIn(account)} /> : <Presences {...said} />
+}
+
+/** What keeps the stage's figures alive, around her or in their tiles; nothing where they aren't offered. */
+function Figures(props: {
+  stage: RefObject<HTMLElement | null>
+  room: ProjectRoom
+  people: Participant[]
+  geometry: StageGeometry
+  account: string
+}) {
+  const parts = useFigureParts()
+  const { stage, room, people, geometry, account } = props
+  if (!parts) return null
+  const sophia = !room.textMode && room.sophia?.output === 'playing'
+  return (
+    <parts.StageFigures
+      {...{ stage, sophia }}
+      ids={people.map(figureIn(account))}
+      level={room.voiceLevel}
+      her={geometry.target}
+    />
+  )
+}
+
 export function RoomStage(props: Props) {
   const { room, snapshot, projectId, identity, lensBar, lensBody, line, corner, captions, presented, showing } = props
   const onWork = useWorkGo(snapshot)
@@ -391,46 +431,51 @@ export function RoomStage(props: Props) {
   // A reload in the call: the way back, for Join, J and the palette alike (call-way-back.md).
   const back = useReloadOffer(projectId, identity, room)
   useRoomKeys(room, back)
+  // A guest has no account, nor a figure of their own.
+  const account = identity.role === 'guest' ? '' : accountOf(identity)
   return (
-    <section
-      ref={stage}
-      className="room-stage"
-      data-mode={mode}
-      data-conversation-mode={conversationMode(room)}
-      data-live={live || undefined}
-      aria-label="Project room"
-    >
-      <StageLight {...{ light, room, sophia, geometry }} working={running > 0} holder={floor.holder} />
-      {mode === 'light' ? (
-        <>
-          {/* Lenses shape what sits under the light; with video on the stage there is nothing for them to change. */}
-          <div className="stage-top">{lensBar}</div>
-          <Presences people={people} floor={floor} revision={snapshot?.room.revision ?? 0} />
-          <SophiaLine
-            line={line ?? conversationLine(room, snapshot, floor, { running, doing }, sophia)}
-            session={sessionNote(snapshot, now)}
-            onWork={onWork}
-          />
-          <div className="stage-body">
-            {showing}
-            {lensBody}
-          </div>
-        </>
-      ) : (
-        <OnVideo mode={mode} people={people} room={room} floor={floor} shown={presented} showing={showing} />
-      )}
-      {captions}
-      <RoomDock
-        room={room}
-        floor={floor}
-        projectId={projectId}
-        identity={identity}
-        snapshot={snapshot}
-        sophia={sophia}
-        onPassed={passed}
-        back={back}
-      />
-      {corner && <div className="stage-corner">{corner}</div>}
-    </section>
+    <Account.Provider value={account}>
+      <section
+        ref={stage}
+        className="room-stage"
+        data-mode={mode}
+        data-conversation-mode={conversationMode(room)}
+        data-live={live || undefined}
+        aria-label="Project room"
+      >
+        <StageLight {...{ light, room, sophia, geometry }} working={running > 0} holder={floor.holder} />
+        {mode === 'light' ? (
+          <>
+            {/* Lenses shape what sits under the light; with video on the stage there is nothing for them to change. */}
+            <div className="stage-top">{lensBar}</div>
+            <Around {...{ stage, people, floor, account }} revision={snapshot?.room.revision ?? 0} />
+            <SophiaLine
+              line={line ?? conversationLine(room, snapshot, floor, { running, doing }, sophia)}
+              session={sessionNote(snapshot, now)}
+              onWork={onWork}
+            />
+            <div className="stage-body">
+              {showing}
+              {lensBody}
+            </div>
+          </>
+        ) : (
+          <OnVideo mode={mode} people={people} room={room} floor={floor} shown={presented} showing={showing} />
+        )}
+        <Figures {...{ stage, room, people, geometry, account }} />
+        {captions}
+        <RoomDock
+          room={room}
+          floor={floor}
+          projectId={projectId}
+          identity={identity}
+          snapshot={snapshot}
+          sophia={sophia}
+          onPassed={passed}
+          back={back}
+        />
+        {corner && <div className="stage-corner">{corner}</div>}
+      </section>
+    </Account.Provider>
   )
 }

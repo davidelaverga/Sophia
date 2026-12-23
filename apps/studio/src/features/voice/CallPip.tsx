@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { createPortal } from 'react-dom'
 import { Icon, Tip } from '@sophia/ui'
 import type { VideoFeed } from './livekit-room.ts'
+import { InPlace } from './figures.tsx'
 import { pipShows, pipWay, type PipShown } from './pip-view.ts'
 import type { ProjectRoom } from './useProjectRoom.ts'
 import { VideoView } from './VideoStage.tsx'
@@ -95,7 +96,9 @@ function PipView({ shown }: { shown: PipShown<VideoFeed> | null }) {
       {shown.feed ? (
         <VideoView feed={shown.feed} fit="contain" />
       ) : (
-        <span className="tile-initial">{shown.caption.charAt(0)}</span>
+        <InPlace person={shown.person} still>
+          <span className="tile-initial">{shown.caption.charAt(0)}</span>
+        </InPlace>
       )}
       <figcaption>{shown.caption}</figcaption>
     </figure>

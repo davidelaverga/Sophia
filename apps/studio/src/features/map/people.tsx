@@ -67,10 +67,9 @@ function useLights(list: RefObject<HTMLUListElement | null>, seats: readonly Sea
 
 export function People({ seats, more, level, sophia, onRoom }: PeopleProps) {
   const list = useRef<HTMLUListElement>(null)
-  const made = useFigures()
-  const figures = seats.filter(asFigure).map((s) => s.id)
+  useFigures()
   useLights(list, seats, level)
-  useSeated(list, { seats, level, sophia }, figures.length > 0 ? `${String(made)} ${figures.join(' ')}` : '')
+  useSeated(list, { seats, level, sophia }, seats.some(asFigure))
   if (seats.length === 0) return null
   return (
     <div className="map-people" data-own>

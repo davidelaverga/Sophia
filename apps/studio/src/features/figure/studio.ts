@@ -19,7 +19,7 @@ const colour = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2
 /** The first are timed; at more than this for one as large as at the table, in milliseconds, they are drawn plainly and sit
  * still: a full table is drawn some sixty times a second while someone speaks. */
 const TIMED = 4
-const SLOW = 3
+const SLOW = 2
 const SEAT = 208 * 208
 
 function programOn(gl: Gl): WebGLProgram | null {
