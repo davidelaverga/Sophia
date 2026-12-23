@@ -47,7 +47,7 @@ const MOST = { cards: 18, piles: 4, down: 5 }
 const colsFor = (n: number) => Math.max(1, Math.ceil(n / MOST.down))
 
 /** Its group says how it stands, so it says who has it. */
-function whoOf(piece: Piece): { piece: Piece; says?: string } {
+export function whoOf(piece: Piece): { piece: Piece; says?: string } {
   if (piece.kind !== 'task' || piece.standing === 'yours' || piece.standing === 'waiting') return { piece }
   return { piece, says: piece.doer ?? (piece.standing === 'planned' ? 'Unassigned' : piece.note) }
 }
@@ -97,7 +97,7 @@ function heapOf(island: Island, { x, y }: Point, narrow: boolean): Land {
   return { ...land, enters: true }
 }
 
-const YOURS = 'group:yours'
+export const YOURS = 'group:yours'
 const HEAPED = 'group:complete'
 
 /** The work of every goal, by who it waits for. */

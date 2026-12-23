@@ -47,6 +47,8 @@ const AS_WRITTEN = 0.97
 const leastFound = 0.3
 
 export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
+  // On the board nothing moves but the card that grows: all of it is there to be read, and to be found.
+  if (chart.lies?.on === 'board') return fit([chart.box], view, chart.look)
   if (seen.found && seen.found.length > 0) return onFound(seen.found, chart, view)
   // Written as large as the rest of the app: its top is a little nearer than the floor the look is measured on.
   if (seen.spot?.page) return fit([boxAround([seen.spot])], view, { most: AS_WRITTEN })
@@ -55,8 +57,11 @@ export function aimAt(seen: Seen, chart: Chart, view: View): Camera {
   if (chart.look?.holds) return onSection(seen, chart.lands, chart.look, view)
   if (seen.spot) return onPiece(seen.spot, seen, view)
   if (seen.land) return onLand(seen.land, view)
-  return chart.look ? onBoard(chart.lands, chart.look, view) : fit([grown(chart.box, 30)], view, { most: WHOLE })
+  return ofAll(chart, view)
 }
+
+const ofAll = ({ lands, look, box }: Chart, view: View): Camera =>
+  look ? onBoard(lands, look, view) : fit([grown(box, 30)], view, { most: WHOLE })
 
 /** What the words find stands up out of the model, so it is seen from the corner. */
 function onFound(found: readonly Box[], { lands, look }: Chart, view: View): Camera {
@@ -104,7 +109,8 @@ function amid(c: Camera, lands: readonly Land[], view: View): Camera {
 }
 
 /** A section's own look at its lands: whole where they can be read, else, as on a phone, from the first of it on. */
-function onBoard(lands: readonly Land[], { most, least, pose }: Look, view: View): Camera {
+function onBoard(lands: readonly Land[], { most, least, pose, whole: round }: Look, view: View): Camera {
+  if (round) return fit([round], view, { most, least })
   const every = lands.map((l) => withTops(l, 1 / Math.tan(pose.up)))
   const boxes = view.w < PHONE ? underOneAnother(every, least, view) : every
   const whole = fit(boxes, view, { most })

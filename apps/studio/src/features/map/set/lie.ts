@@ -1,0 +1,144 @@
+// How the room lies about what is on the map (docs/plans/studio-room.md). The map is one plane that everything stands on; the
+// room is put round it so that this plane is its table, or its board. A change from one to the other is a move of the eye in
+// the room: what is on the map is seen by the map's camera all the way, and the room by an eye that goes from where it has
+// been to where it will be. In the map's terms with y up, so that nothing is mirrored. Pure.
+import { planeOf, type Camera, type View } from '../camera.ts'
+import { TABLE, type Lay, type Place3 } from './place.ts'
+
+type Three = readonly [number, number, number]
+/** Three ways, one after another: where to the right, up and toward the eye are; or the room's own three. */
+type Ways = readonly [Three, Three, Three]
+
+/** A place p of the room is at `metre` times p, turned, and off by `at`. `turned` has the room's three ways as the map has them. */
+export interface Lie {
+  metre: number
+  turned: Ways
+  at: Three
+}
+
+const dot = (a: Three, b: Three) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const cross = (a: Three, b: Three): Three => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+]
+const sum = (a: Three, b: Three, by = 1): Three => [a[0] + b[0] * by, a[1] + b[1] * by, a[2] + b[2] * by]
+const unit = (a: Three): Three => {
+  const long = Math.hypot(...a) || 1
+  return [a[0] / long, a[1] / long, a[2] / long]
+}
+/** So much of each way. */
+const made = ([x, y, z]: Ways, [a, b, c]: Three): Three => sum(sum(sum([0, 0, 0], x, a), y, b), z, c)
+/** The other way round: how much of each it is. */
+const told = ([x, y, z]: Ways, a: Three): Three => [dot(x, a), dot(y, a), dot(z, a)]
+
+/** What lies on the wood is this far over it, in metres, or a shadow would be half in it. */
+const AIR = 0.0012
+
+/** The map is the top of the table. */
+export const onTable = ({ metre, x, y }: Lay): Lie => ({
+  metre,
+  turned: [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ],
+  at: [x, -y, -(TABLE.z + AIR) * metre],
+})
+
+/** The board on the wall: its face, its middle, and how large it is, in metres. */
+export const BOARD = { y: 5.095, z: 2.12, w: 4.7, h: 2.15 }
+
+/** The map is the face of the board: down it is down the map, and what stands on the map stands out from it. */
+export const onBoard = ({ metre, x, y }: Lay): Lie => ({
+  metre,
+  turned: [
+    [1, 0, 0],
+    [0, 0, -1],
+    [0, 1, 0],
+  ],
+  at: [x, -y - BOARD.z * metre, (BOARD.y - AIR) * metre],
+})
+
+export const sameLie = (a: Lie, b: Lie) =>
+  a.metre === b.metre &&
+  a.at.every((n, i) => n === b.at[i]) &&
+  a.turned.every((w, i) => dot(w, b.turned[i] ?? w) > 0.99999)
+
+/** An eye: where it is, and its three ways. */
+export interface Eye3 {
+  at: Three
+  ways: Ways
+}
+
+function eyeOf(c: Camera, view: View): Eye3 {
+  const { a, c: down, toEye, far } = planeOf(c, view)
+  const back: Three = [toEye[0], -toEye[1], toEye[2]]
+  const right: Three = [a, -down, 0]
+  return { at: sum([c.x, -c.y, 0], back, far / c.k), ways: [right, cross(back, right), back] }
+}
+
+const inRoom = ({ metre, turned, at }: Lie, eye: Eye3): Eye3 => {
+  const [x, y, z] = told(turned, sum(eye.at, at, -1))
+  return {
+    at: [x / metre, y / metre, z / metre],
+    ways: [told(turned, eye.ways[0]), told(turned, eye.ways[1]), told(turned, eye.ways[2])],
+  }
+}
+
+/** Where in the room the map is looked at from, and which way. */
+export const eye3In = (lie: Lie, c: Camera, view: View): Eye3 => inRoom(lie, eyeOf(c, view))
+
+/** Where in the room the map is looked at from. */
+export function eyeIn(lie: Lie, c: Camera, view: View): Place3 {
+  const [x, y, z] = inRoom(lie, eyeOf(c, view)).at
+  return { x, y, z }
+}
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+const between3 = (a: Three, b: Three, t: number): Three => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]
+
+/** From where the eye was as it set out, and how large the room was about the map. */
+export interface Left {
+  eye: Eye3
+  metre: number
+}
+
+/** On its way it stays over the table, as someone who gets up from it does. */
+const OVER = 1.42
+const over = ([x, y, z]: Three, by: number): Three => [x, y, z + Math.max(0, OVER - z) * by]
+
+/** Part of the way from there to where this look at the map is in the room that lies so. */
+export function lieBetween(was: Left, to: Lie, t: number, { c, view }: { c: Camera; view: View }): Lie {
+  if (t >= 1) return to
+  const eye = eyeOf(c, view)
+  const will = inRoom(to, eye)
+  // The way it looks goes straight over, and its right stays level with that.
+  const back = unit(between3(was.eye.ways[2], will.ways[2], t))
+  const right = unit(cross(between3(was.eye.ways[1], will.ways[1], t), back))
+  const ways: Ways = [right, cross(back, right), back]
+  const metre = Math.exp(mix(Math.log(was.metre), Math.log(to.metre), t))
+  // What turns the eye it is in the room into the eye the map has.
+  const turned: Ways = [
+    made(eye.ways, told(ways, [1, 0, 0])),
+    made(eye.ways, told(ways, [0, 1, 0])),
+    made(eye.ways, told(ways, [0, 0, 1])),
+  ]
+  const at = over(between3(was.eye.at, will.at, t), Math.min(1, t * 6, (1 - t) * 6))
+  return { metre, turned, at: sum(eye.at, made(turned, at), -metre) }
+}
+
+/** Where a place of the room is on the map, and how high over it. */
+export function onMapFrom({ metre, turned, at }: Lie, { x, y, z }: Place3) {
+  const [mx, my, mz] = sum(at, made(turned, [x, y, z]), metre)
+  return { x: mx, y: -my, z: mz }
+}
+
+/** The same for the card (scene/hall-shader.ts), one column after another. */
+export const matrixOf = ({ metre, turned, at }: Lie): number[] => [
+  ...turned.flatMap(([x, y, z]) => [x * metre, -y * metre, z * metre, 0]),
+  at[0],
+  -at[1],
+  at[2],
+  1,
+]

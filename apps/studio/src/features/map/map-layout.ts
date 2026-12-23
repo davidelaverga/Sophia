@@ -6,6 +6,7 @@
 import type { Pose } from './camera.ts'
 import type { Island, Piece } from './map-model.ts'
 import type { Line } from './order-rows.ts'
+import type { Lie } from './set/lie.ts'
 import type { Line as Said } from './use-digest.ts'
 
 export interface Point {
@@ -87,6 +88,8 @@ export interface Land {
   spots: readonly Spot[]
   /** What of it isn't here: its name says how many, and its full view has them. */
   beyond: number
+  /** Where it says how many more it holds, and opens to all of them (order-board.ts). */
+  more?: Point
   /** What is said under its name of what is no piece (Updates). */
   lines?: readonly Said[]
   box: Box
@@ -109,6 +112,8 @@ export interface Chart {
   look?: Look | undefined
   /** And from where the one that is open is, while no page of it is. */
   inside?: Pose
+  /** Where the room round it has it (docs/plans/studio-room.md): on its table, or on its board; left out, there is none. */
+  lies?: { on: 'table' | 'board'; lie: Lie }
 }
 
 export interface Look {
@@ -121,6 +126,10 @@ export interface Look {
   rolls?: true
   /** Coming near one by hand goes into it. */
   nears?: true
+  /** What is looked at, where that isn't what stands there: all of the table, or the board. */
+  whole?: Box
+  /** From so many times as far, through as much longer a lens. */
+  lens?: number
 }
 
 export const boxOf = ({ box }: Pick<Land, 'box'>) => ({ w: box.right - box.left, h: box.bottom - box.top })

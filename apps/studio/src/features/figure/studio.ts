@@ -16,13 +16,14 @@ type Gl = WebGL2RenderingContext
 /** What was drawn is kept, and shown again when someone looks the same: who speaks goes through a few faces, over and
  * over, and one more of them costs nothing. As many as this, the last ones; and in how many steps a face changes. */
 const KEPT = 200
-const STEPS = { yaw: 50, pitch: 50, roll: 60, blink: 3, mouth: 6, voice: 6, brow: 200, smile: 8 }
+const STEPS = { yaw: 50, pitch: 50, roll: 60, body: 24, blink: 3, mouth: 6, voice: 6, brow: 200, smile: 8 }
 const stepped = (pose: Pose): Pose => {
   const to = (part: keyof typeof STEPS) => Math.round(pose[part] * STEPS[part]) / STEPS[part]
   return {
     yaw: to('yaw'),
     pitch: to('pitch'),
     roll: to('roll'),
+    body: to('body'),
     blink: to('blink'),
     mouth: to('mouth'),
     brow: to('brow'),
@@ -103,6 +104,7 @@ function tellFigure(gl: Gl, at: (name: string) => WebGLUniformLocation | null, l
   gl.uniform4f(at('uHead'), pose.yaw, pose.pitch, pose.roll, 0)
   gl.uniform4f(at('uFace'), pose.blink, pose.mouth, pose.brow, SMILES + pose.smile)
   gl.uniform3f(at('uBody'), 0, 1, pose.voice)
+  gl.uniform2f(at('uRound'), Math.cos(pose.body), Math.sin(pose.body))
 }
 
 function show(from: HTMLCanvasElement, to: HTMLCanvasElement) {

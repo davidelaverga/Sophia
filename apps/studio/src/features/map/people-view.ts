@@ -1,10 +1,12 @@
 // Who sits at the table (docs/plans/project-map.md): the people in the project's room, by what the Studio already says of
 // them in the call or, before joining, by what the server lists. Nothing here tells what a person looks at: no one said
 // so. Pure.
+import { takenBy } from '../figure/gather.ts'
 import { figureOf } from '../figure/kept.ts'
 import type { Attendee } from '../personal/places-view.ts'
 import { mutedMic, orderParticipants, presenceRole, shortName, type RoomParticipant } from '../voice/room-view.ts'
 import type { RoomPresence } from '../voice/room-presence.ts'
+import { arrivalOrder } from '../voice/tile-view.ts'
 
 export interface Seated {
   /** The same for someone before this person joins and after, so they are not seen to leave and come. */
@@ -21,6 +23,8 @@ export interface Seated {
   hand: boolean
   /** The one thing that sets them apart. */
   line: string | null
+  /** Where they sit at the table of the room, which is where the Studio has them. */
+  at: { side: -1 | 1; seat: number } | null
 }
 
 /** They made a figure this device knows: they sit at the table as it, and not as their light. */
@@ -41,7 +45,8 @@ function named<T extends { name: string }>(people: readonly T[]): (T & { id: str
 
 type Person = Omit<Seated, 'id'>
 
-const heard = (p: RoomParticipant, account: string): Person => ({
+const heard = (p: RoomParticipant, account: string, at: Person['at']): Person => ({
+  at,
   name: shortName(p.name),
   voice: p.identity,
   figure: p.local ? account : p.identity,
@@ -53,6 +58,7 @@ const heard = (p: RoomParticipant, account: string): Person => ({
 })
 
 const listed = ({ name, guest }: Attendee): Person => ({
+  at: null,
   name,
   voice: null,
   figure: null,
@@ -69,9 +75,14 @@ export function seatsOf(
   before: RoomPresence,
   account: string,
 ): { seats: readonly Seated[]; more: number } {
+  const came = [
+    ...inCall.filter((p) => p.local).map((p) => p.identity),
+    ...arrivalOrder(inCall.filter((p) => !p.local)),
+  ]
+  const taken = takenBy(came)
   const all =
     inCall.length > 0
-      ? orderParticipants(inCall).map((p) => heard(p, account))
+      ? orderParticipants(inCall).map((p) => heard(p, account, taken.get(p.identity) ?? null))
       : before.known
         ? before.people.map(listed)
         : []

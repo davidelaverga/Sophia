@@ -6,11 +6,10 @@ import { REACH } from '../set/shape.ts'
 import { VOICES } from './hall.ts'
 import { HEAD, SEEN } from './shaders.ts'
 
-/** From the room's metres to the map's units: which place of the map is over the middle of the table, and how many of them
- * a metre is; and how high the table is. */
+/** From the room's metres to the map's units: how it lies about the map (set/lie.ts). */
 const LAY = `
-uniform vec4 u_lay;
-vec3 laid(vec3 p) { return vec3(u_lay.x + p.x * u_lay.z, u_lay.y - p.y * u_lay.z, (p.z - u_lay.w) * u_lay.z); }
+uniform mat4 u_lay;
+vec3 laid(vec3 p) { return (u_lay * vec4(p, 1.0)).xyz; }
 // As place() has it, but for what is behind the eye: the room is all round it, and the card leaves that out.
 vec4 spot(vec3 p) {
   float w = 1.0 - u_lens * dot(u_eye, vec3(p.xy - u_look, p.z));

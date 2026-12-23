@@ -107,6 +107,8 @@ interface Over {
   flat: boolean
   figures: boolean
   pose: Pose | undefined
+  /** From how many times as far (map-layout.ts). */
+  lens: number | undefined
   /** It is a list, with this much of the stage. */
   list: Rows | undefined
 }
@@ -127,9 +129,13 @@ export const freeOf = (size: Size | null, figures: boolean, listed: boolean): Si
 }
 
 /** What of the stage is free to look through, beside the column. */
-export function useView(size: Size | null, { panel, page, rows, flat, figures, pose, list }: Over) {
+/** As tall as a lens takes a stage to be (camera.ts), and longer by so much. */
+const longer = ({ w, h }: Size, lens: number | undefined): Pick<View, 'tall'> =>
+  lens === undefined ? {} : { tall: Math.max(h, w * 0.6) * lens }
+
+export function useView(size: Size | null, { panel, page, rows, flat, figures, pose, lens, list }: Over) {
   return useMemo((): View => {
-    const free = viewOf(size ?? FIRST, { panel, rows })
+    const free = { ...viewOf(size ?? FIRST, { panel, rows }), ...longer(size ?? FIRST, lens) }
     if (!pose) return { ...free, flat }
     if (list) return { ...free, flat, pose, ...listView(size ?? FIRST, list, figures) }
     const { head, foot } = roundOf(free.w, figures)
@@ -140,7 +146,7 @@ export function useView(size: Size | null, { panel, page, rows, flat, figures, p
       Math.max(free.clear.bottom, free.w < PHONE ? FOOT : foot),
     ]
     return { ...free, flat, pose, clear: { ...free.clear, top: over, bottom: under } }
-  }, [size, panel, page, rows, flat, figures, pose, list])
+  }, [size, panel, page, rows, flat, figures, pose, lens, list])
 }
 
 /** Seen whole, it stays whole: a goal that joins, or work that is read in after it, is brought into sight. */

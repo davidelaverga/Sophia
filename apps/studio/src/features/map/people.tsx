@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { Icon, Tip } from '@sophia/ui'
 import { useFigures } from '../figure/kept.ts'
 import { asFigure, type Seated } from './people-view.ts'
+import { useSeats, type Round } from './use-round.ts'
 import { useSeated } from './use-seated.ts'
 import { useWorld } from './world/world.ts'
 
@@ -16,6 +17,8 @@ interface PeopleProps {
   level: (identity: string) => number
   /** Sophia is heard. */
   sophia: boolean
+  /** The room is round them (use-round.ts): they sit in it. */
+  round: Round | undefined
   onRoom: () => void
 }
 
@@ -42,7 +45,7 @@ function useLights(list: RefObject<HTMLUListElement | null>, seats: readonly Sea
     }
     const tell = () =>
       world.scene.people(
-        [...el.querySelectorAll<HTMLElement>('[data-seat]')].map((orb) => {
+        [...el.querySelectorAll<HTMLElement>('span[data-seat]')].map((orb) => {
           const { left, top, width } = orb.getBoundingClientRect()
           const id = orb.dataset.seat ?? ''
           return { id, x: left + width / 2, y: top + width / 2, r: width / 2, voice: () => voiceOf(id) }
@@ -65,17 +68,22 @@ function useLights(list: RefObject<HTMLUListElement | null>, seats: readonly Sea
   }, [world])
 }
 
-export function People({ seats, more, level, sophia, onRoom }: PeopleProps) {
+/** On a seat of the room's, for who has a figure to sit there as. */
+const seatIn = (s: Seated, round: Round | undefined) =>
+  round && s.at && asFigure(s) ? { 'data-side': s.at.side, 'data-seat': s.at.seat } : {}
+
+export function People({ seats, more, level, sophia, round, onRoom }: PeopleProps) {
   const list = useRef<HTMLUListElement>(null)
   useFigures()
   useLights(list, seats, level)
-  useSeated(list, { seats, level, sophia }, seats.some(asFigure))
+  useSeated(list, { seats, level, sophia, round }, seats.some(asFigure))
+  useSeats(list, seats, round)
   if (seats.length === 0) return null
   return (
-    <div className="map-people" data-own>
+    <div className="map-people" data-own data-round={round}>
       <ul ref={list} aria-label="In the room">
         {seats.map((s) => (
-          <li key={s.id} data-speaking={s.speaking || undefined} data-hand={s.hand || undefined}>
+          <li key={s.id} {...seatIn(s, round)} data-speaking={s.speaking || undefined} data-hand={s.hand || undefined}>
             {asFigure(s) ? (
               <canvas className="seat-figure" data-figure={s.figure} aria-hidden />
             ) : (

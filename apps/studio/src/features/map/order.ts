@@ -22,6 +22,8 @@ export interface Asked {
   /** As a list, with this much of the stage; and what of it the words typed leave. */
   rows?: Rows | undefined
   keeps?: ReadonlySet<string> | null | undefined
+  /** The room is round it: Goals is on its table, and Tasks on its board. */
+  room?: boolean
   /** This year, so a month of another says which. */
   year: number
 }

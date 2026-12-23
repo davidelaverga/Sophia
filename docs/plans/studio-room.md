@@ -26,25 +26,38 @@ Sophia's orb is hers alone: nobody else has one over them. What is said aloud is
 
 **Two views.** From the table's near side on a wide stage; from higher on an upright one, with the words on the floor under the table. When the chat is open or the stage is narrow the eye goes farther back, so that all eight seats are in sight.
 
+**Goals on the table, Tasks on the board.** On a desk these two sections have the same room round what they set out (`map/set/lie.ts`). The map is one plane that everything stands on: the room is put round it so that this plane is the top of the table, or the face of the board. The pieces, their words, the field, the list and the keyboard are the ones there were.
+
+| Section | In the room |
+|---|---|
+| Goals | the table from above, each goal a pile on it with its name before it, and the people round it; the goal that is open has the table to itself |
+| Tasks | the board, each group a column and each task a card with its own words (`order-board.ts`); the people have turned round to it |
+
+- Going from one to the other the eye gets up from the table and the layers of each pile fly to the board as cards. It never goes under the table.
+- A column with more than fits says how many ("+6"), and a press has all of them on the board. A task that is open grows beside its column, and the board keeps still.
+- Everyone turns to the board because the section is there: it doesn't say what each of them looks at.
+- Where one reads, the evening is less dark than in the Studio, so that what is small keeps its contrast.
+- As a list, on a phone and on the map there is no room: that is the plain view.
+
 **What stands before it.** Behind video, a shared screen or the Build lens the room goes out of focus, as behind a camera.
 
 **Where it can't be.** Without WebGL, or while the room is not here, or if it can't be read, the Studio is as it was. With less motion it is simply there. It is asked for a moment after another section of the project has opened, and not where the system asks for less data.
 
 **Weight.** 293 KB of pictures and 231 KB of shape once compressed, for both views: the pictures there were before took 429 KB for the two.
 
-**What it costs to draw** (Luis, 2026-12-23: a product only good machines can run is worth nothing). At 1920 x 1080, on one card and in one session, so that its own speed is the same for all:
+**What it costs to draw** (Luis, 2026-12-23: a product only good machines can run is worth nothing). At 1920 x 1080 on a very fast card that was mostly idle, so only good for comparing one with another:
 
-| The room, each time it is drawn | |
-|---|---|
-| as it was: over the floor nobody sees, with eight places for each dot | 0.053 ms |
-| as it is: the picture alone | 0.031 ms |
-| as a solid one, 56,000 triangles with its light baked, four places for each dot | 0.042 ms |
+| | Drawn | The room, each time |
+|---|---|---|
+| Studio, someone always speaking | 53 times a second | 0.05 ms |
+| Goals and Tasks, nothing moving | less than once a second | 0.05 to 0.12 ms |
+| Between Tasks and Goals | every frame, for 1.3 s | 0.08 ms, and 0.44 ms with all that flies |
 
 - With nobody speaking and nothing moving, nothing is drawn.
 - A face that was drawn is kept and shown again: seven people, one always speaking, went from 153 drawings a second to between 10 and 19.
 - A card that takes over 14 ms for the first drawings is spared: one dot for each of the page's, half the places, voices at half the pace, and figures that sit still. Tried with a card made to answer late, not with a slow one.
-- These are a very fast card's times: they compare one way with another, and say nothing of how a modest one does. **Before the room is a solid one in the product it has to hold 30 a second on integrated graphics.**
+- These are a very fast card's times: they compare one way with another, and say nothing of how a modest one does. **Before it goes into the product it has to hold 30 a second on integrated graphics.**
 
 **Not measured yet.** A modest laptop, a real phone and a slow network.
 
-**For Davide.** Whether the Studio has a place of its own in the one room, where every other section is the same floor. New words, to be approved: "Back to your seat", and for the keyboard and a screen reader "Look at Marco".
+**For Davide.** Whether the Studio has a place of its own in the one room, where every other section is the same floor. New words, to be approved: "Back to your seat", and for the keyboard and a screen reader "Look at Marco" and "All of Complete".

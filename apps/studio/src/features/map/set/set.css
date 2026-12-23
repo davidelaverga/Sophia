@@ -43,6 +43,14 @@
   scale: calc(1 / var(--her-k, 1));
   transform-origin: 50% 0;
 }
+/* A name comes once who it is of is there. */
+.room-stage[data-set] .gathered .who {
+  transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.room-stage[data-coming] .gathered .who {
+  opacity: 0;
+  transition: none;
+}
 .room-stage[data-her-away] > :is(.light, .sophia-line) {
   visibility: hidden;
 }

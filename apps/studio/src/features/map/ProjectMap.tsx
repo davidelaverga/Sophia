@@ -44,6 +44,7 @@ import { freeOf, useFlights, useSize, useView, type Size } from './use-flights.t
 import { FACING } from './page.ts'
 import { usePages, type Pages } from './use-page.ts'
 import { hiddenOf } from './use-roll.ts'
+import { useRound } from './use-round.ts'
 import { useSeek } from './use-seek.ts'
 import { placed } from './words.ts'
 import { ALL, useWhere, type Where } from './use-where.ts'
@@ -200,8 +201,11 @@ interface Looking extends Charted, ReturnType<typeof useWhere> {
 const inList = (read: Read): Read => ({ ...read, sheet: null, pages: [], own: NONE, light: null, says: null })
 
 /** From where: a page that is open from over it, what is set out to be read from before it, and all of it from its own. */
-function poseOf({ land, spot }: At, { look, inside }: Chart) {
-  if (look?.rolls) return look.pose
+const isStraight = ({ look, lies }: Chart) => look?.rolls ?? lies?.on === 'board'
+function poseOf({ land, spot }: At, chart: Chart) {
+  const { look, inside } = chart
+  // A list, and the board, are looked at from straight before them, whatever is open there.
+  if (isStraight(chart)) return look?.pose
   if (spot?.page) return FACING
   if (!land || look?.holds) return look?.pose
   return spot && hasAround(spot) ? undefined : inside
@@ -234,9 +238,11 @@ function useLooking(on: Looking, { snapshot, projectId, identity }: StageProps) 
     page,
     rows,
     flat,
-    figures,
+    // In the room they are on their seats, and the foot of the window is free.
+    figures: figures && !chart.lies,
     list,
     pose: poseOf(at, chart),
+    lens: chart.look?.lens,
   })
   const before = useCallback(() => lookBefore(stage.current), [stage])
   const chosen = at.spot?.piece ?? null
@@ -316,7 +322,7 @@ function useOrdered(props: StageProps, { where, busy, pages, list }: Ordering) {
     shows: order === 'updates',
   })
   const changed = useChanged(changes.list, told.changed)
-  const asked = { narrow, changed, lines: told.lines, year, pages, rows: list }
+  const asked = { narrow, changed, lines: told.lines, year, pages, rows: list, room: !narrow && !list }
   const other = useOrder(order, islands, where, asked)
   const isMap = order === 'map' && !list
   const { chart, spots } = isMap ? map : other
@@ -461,7 +467,7 @@ function useOpening(): boolean {
 }
 
 /** What its sheet (map.css) is told of how it stands. */
-const stateOf = ({ at, where, model, seeking, now, work, list }: OnStage) => ({
+const stateOf = ({ at, where, model, seeking, now, work, list, chart }: OnStage) => ({
   'data-at': at.spot ? 'piece' : where.at,
   'data-flat': model.flat || undefined,
   'data-seeking': seeking || undefined,
@@ -469,6 +475,7 @@ const stateOf = ({ at, where, model, seeking, now, work, list }: OnStage) => ({
   'data-working': work.light ? '' : undefined,
   'data-page': at.spot?.page,
   'data-rows': list && '',
+  'data-table': chart.lies?.on === 'table' || undefined,
   'data-around': at.spot && work.pages.length > 0 ? '' : undefined,
 })
 
@@ -489,23 +496,32 @@ function useTable({ room, projectId, identity }: ProjectMapProps) {
   }, [table, made])
 }
 
-const AtTable = ({ on: { table }, room, onRoom }: ProjectMapProps & { on: OnStage }) => (
-  <People {...table} {...{ onRoom }} level={room.voiceLevel} sophia={room.sophia?.output === 'playing'} />
+const AtTable = ({ on: { table, chart }, room, onRoom }: ProjectMapProps & { on: OnStage }) => (
+  <People
+    {...table}
+    {...{ onRoom }}
+    round={chart.lies?.on}
+    level={room.voiceLevel}
+    sophia={room.sophia?.output === 'playing'}
+  />
 )
 
 const isFloor = (at: EventTarget) =>
   at instanceof Element && !at.closest('button, a, input, [data-own], .map-field, .map-top')
+
+function useFlat({ flat }: OnStage['model'], onFlat: () => void) {
+  useEffect(() => {
+    if (flat) onFlat()
+  }, [flat, onFlat])
+}
 
 function Stage(props: StageProps) {
   const on = useStage(props)
   const { stage, chart, spots, at, work, press, openPiece, list } = on
   const keys = useMapKeys(stage, chart, at, on.leave)
   const opening = useOpening()
-  const { flat } = on.model
-  const { onFlat } = props
-  useEffect(() => {
-    if (flat) onFlat()
-  }, [flat, onFlat])
+  useRound(chart.lies, at.spot?.page === true)
+  useFlat(on.model, props.onFlat)
   const { asking, ask, arrived, taken } = useAsk({ projectId: props.projectId, identity: props.identity, spots })
   useEffect(() => {
     if (!arrived) return
@@ -595,6 +611,9 @@ function saidOf({ changes, pointed, now, at }: OnStage, land: Land): Said | null
 /** Whether it is the goal one is in, with nothing of it open: a page has the window to itself. */
 const isIn = ({ land: open, spot }: At, land: Land) => !spot && open?.island.id === land.island.id
 
+/** A group that is laid out to be read is put back by another press on its name. */
+const isOpen = (at: At, land: Land) => land.enters && land.reads && at.land?.island.id === land.island.id
+
 /** What a section with nothing in it says: where what it holds will come from, as its list does. */
 const EMPTY: Readonly<Record<Order, string>> = {
   map: 'Goals, and what Sophia makes for them, will be drawn here.',
@@ -638,7 +657,7 @@ function Lands({ on, acting }: { on: OnStage; acting: Acting }) {
           on={here === land.island.id}
           opened={at.land?.island.id === land.island.id}
           aside={here !== null && here !== land.island.id}
-          onEnter={() => press(land.enters && land.reads ? ALL : { at: 'island', id: land.island.id })}
+          onEnter={() => press(isOpen(at, land) ? ALL : { at: 'island', id: land.island.id })}
           onOpen={openPiece}
           goalOf={({ piece }) => homes.get(piece.key)?.title ?? null}
           onPoint={setPointed}

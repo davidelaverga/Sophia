@@ -1397,6 +1397,86 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   padding-top: 9px;
   font-size: 13px;
 }
+/* In the room (use-round.ts) they are on their seats: it draws them, and what is here is their name before them. */
+.map-people[data-round] {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  translate: none;
+  pointer-events: none;
+}
+.map-people[data-round] li[data-side] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.map-people[data-round] li[data-side] > .seat-figure {
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  margin: 0;
+  visibility: hidden;
+  animation: none;
+}
+.map-people[data-round] li[data-side] > .seat-name {
+  position: absolute;
+  max-width: none;
+  translate: -50% -50%;
+}
+/* Come nearer to what is on the table, who sits there is out of sight. */
+.map:not([data-at='all']) .map-people[data-round='table'] li[data-side] > .seat-name,
+.map-people[data-round] li[data-side] > .seat-line,
+.map-people[data-round='board'] li:not([data-speaking]) > .seat-name {
+  position: absolute;
+  clip-path: inset(50%);
+}
+/* Who has no figure is their light, at the foot as ever. */
+.map-people[data-round] ul {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  translate: -50% 0;
+}
+.map-people[data-round] ul:has(li[data-side]) {
+  position: static;
+  translate: none;
+}
+.map-people[data-round] .map-people-room:not(:focus-visible) {
+  clip-path: inset(50%);
+}
+.map-people[data-round] .map-people-room {
+  inset: auto auto 12px 50%;
+  width: 64px;
+  height: 44px;
+}
+/* On wood what waits on the person is said darker than on the floor. */
+.map[data-table] .land-count b {
+  color: color-mix(in srgb, var(--you) 44%, var(--ink));
+}
+/* How many more a column of the board holds: a press has all of them on it. */
+.land-more {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  min-width: 34px;
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.land-more:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--sophia) 14%, transparent);
+  color: var(--sophia-ink);
+}
 /* A press anywhere on them goes to the room. */
 .map-people-room {
   position: absolute;

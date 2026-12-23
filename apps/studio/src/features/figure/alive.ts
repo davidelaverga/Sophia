@@ -13,12 +13,14 @@ export interface Pose {
   blink: number
   mouth: number
   brow: number
+  /** All of them turned round, in radians: to what is behind them. */
+  body: number
   /** More than they always do, or less. */
   smile: number
   voice: number
 }
 
-export const AT_REST: Pose = { yaw: 0, pitch: 0, roll: 0, blink: 0, mouth: 0, brow: 0, smile: 0, voice: 0 }
+export const AT_REST: Pose = { yaw: 0, pitch: 0, roll: 0, body: 0, blink: 0, mouth: 0, brow: 0, smile: 0, voice: 0 }
 
 export interface Living {
   pose: Pose
@@ -33,11 +35,15 @@ export interface Attends {
   /** 0…1; null while they don't speak. */
   loud: number | null
   hand: boolean
+  /** All of them turned to what is behind them. */
+  body?: number
   /** What its person did a moment ago, and when. */
   doing?: { gesture: Gesture; since: number } | null
 }
 
 const TURNS = 210
+/** All of someone turns slower than their head. */
+const TURNS_ROUND = 330
 const BLINK = { takes: 150, least: 2400, more: 4200 }
 /** Nearer than this it is there. */
 const NEAR = 0.0015
@@ -60,6 +66,7 @@ export function live({ pose, blinks }: Living, to: Attends, now: number, dt: num
       yaw: towards(pose.yaw, to.yaw, by),
       pitch: towards(pose.pitch, to.pitch, by),
       roll: 0,
+      body: towards(pose.body, to.body ?? 0, 1 - Math.exp(-dt / TURNS_ROUND)),
       blink: into > 0 && into < 1 ? Math.sin(into * Math.PI) : 0,
       mouth: Math.min(1, voice * 1.2),
       brow: towards(pose.brow, to.hand ? 0.02 : voice * 0.012, by),
@@ -70,7 +77,7 @@ export function live({ pose, blinks }: Living, to: Attends, now: number, dt: num
   }
 }
 
-const PARTS = ['yaw', 'pitch', 'roll', 'blink', 'mouth', 'brow', 'smile', 'voice'] as const
+const PARTS = ['yaw', 'pitch', 'roll', 'body', 'blink', 'mouth', 'brow', 'smile', 'voice'] as const
 export const samePose = (a: Pose, b: Pose) => PARTS.every((p) => a[p] === b[p])
 
 /** Turned as far as this to someone beside it, and as far again for each one farther. */

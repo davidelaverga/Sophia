@@ -359,6 +359,20 @@ const isNamed = ({ spots }: Land, { read }: Now): boolean => spots.some((s) => r
 const holds = ({ island, spots }: Land, { found }: Now): boolean =>
   found !== null && (found.has(island.id) || spots.some((s) => found.has(s.piece.key)))
 
+/** How many more there are than are seen, and the way to all of them. */
+const More = ({ land: { more, beyond, island }, onEnter }: Pick<NameProps, 'land' | 'onEnter'>) =>
+  more && (
+    <button
+      type="button"
+      className="land-more"
+      {...placed(more)}
+      aria-label={`All of ${island.title}`}
+      onClick={onEnter}
+    >
+      {`+${String(beyond)}`}
+    </button>
+  )
+
 export function LandView({
   land,
   order,
@@ -410,6 +424,7 @@ export function LandView({
           </li>
         ))}
       </ul>
+      <More {...{ land, onEnter }} />
     </li>
   )
 }

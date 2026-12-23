@@ -29,7 +29,12 @@ export function sized(canvas: HTMLCanvasElement): boolean {
 }
 
 /** Someone who sits still: turned as they rest, whoever speaks, and lit while they are heard. */
-const stillOf = ({ loud }: Attends, yaw: number) => ({ ...AT_REST, yaw, voice: loud === null ? 0 : STEADY })
+const stillOf = ({ loud, body = 0 }: Attends, yaw: number) => ({
+  ...AT_REST,
+  yaw,
+  body,
+  voice: loud === null ? 0 : STEADY,
+})
 
 /** How a figure is now, for who shows it elsewhere than on the page: which drawing of it this is, how far up the whole of
  * them is, and how much they give, in parts of their size. */

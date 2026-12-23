@@ -4,6 +4,7 @@
 // one place, and there is one model, one floor and one light of hers in the whole app. Outside React; World.tsx mounts it.
 import { useSyncExternalStore } from 'react'
 import type { Camera, View } from '../camera.ts'
+import type { Hall } from '../scene/hall.ts'
 import type { Scene } from '../scene/scene.ts'
 import type { Palette } from '../scene/solids.ts'
 
@@ -41,6 +42,14 @@ export const useWorld = (): Standing =>
   )
 
 export const roomNow = () => (world === 'none' ? null : world)
+
+/** Who has the Studio's room round what they set out: the last to ask for it, however late the one before leaves. */
+let holds: string | null = null
+export function haveRoom(who: string, hall: Hall | null): void {
+  if (!hall && holds !== who) return
+  holds = hall ? who : null
+  roomNow()?.scene.hall(hall)
+}
 
 /** Whether the person's own eye in the Studio's room (set/look.ts) has the look: a section's camera then lets it be. */
 let own = false

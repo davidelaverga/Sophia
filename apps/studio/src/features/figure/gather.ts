@@ -139,6 +139,16 @@ const TAKEN = { wide: [1, 2, 0, 3], tall: [1, 3, 0, 2] }
 /** How much of a figure's box is under what they sit on. */
 const UNDER = 0.05
 
+/** At the table, on which side of her and how many from her each is, of those who came in this order. */
+export function takenBy(ids: readonly string[]): ReadonlyMap<string, { side: -1 | 1; seat: number }> {
+  const { left, right } = sided({ left: [], right: [] }, ids)
+  const at = (way: -1 | 1) => (id: string, i: number) => {
+    const seat = TAKEN.wide[i]
+    return seat === undefined ? [] : [[id, { side: way, seat }] as const]
+  }
+  return new Map([...left.flatMap(at(-1)), ...right.flatMap(at(1))])
+}
+
 function seatedAt(place: SetPlace, way: -1 | 1, i: number): Seat | null {
   const seat = TAKEN[place.which][i]
   const at = seat === undefined ? null : seatOn(place, way, seat)

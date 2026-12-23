@@ -1,7 +1,8 @@
 // Draws the room and who sits in it (docs/plans/studio-room.md): its shape once with its four pictures, by the map's camera,
 // and each person as a picture of them on their seat, from the farthest to the nearest. What is before what is the card's to
 // say, so the table and a chair hide of someone what they would.
-import { HERS, TABLE, type Lay, type Place3 } from '../set/place.ts'
+import { matrixOf, type Lie } from '../set/lie.ts'
+import { HERS, TABLE, type Place3 } from '../set/place.ts'
 import type { Part, Solid3 } from '../set/solid.ts'
 import type { Program } from './gl.ts'
 import { VOICES, type HallShown, type Seated3 } from './hall.ts'
@@ -68,7 +69,9 @@ function facesOn(gl: Gl) {
 }
 
 /** How much of the day comes in at this hour, and of the lamps: by the end of it only the lamps are left. */
-const HOURS = { noon: 0.86, dusk: 0.05, lamps: 1.5 }
+/** Of the evening, this much is left where one reads. */
+const READS = 0.4
+const HOURS = { noon: 0.93, dusk: 0.05, lamps: 1.65 }
 
 const far = (a: Place3, b: Place3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
@@ -82,22 +85,23 @@ export interface HallNow {
 export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given: readonly number[]) => void) {
   let made: { from: Solid3; pictures: readonly WebGLTexture[]; draw: () => void } | null = null
   const show = facesOn(gl)
-  const lay = (p: Program, { x, y, metre }: Lay) => gl.uniform4f(p.at('u_lay'), x, y, metre, TABLE.z)
+  const lay = (p: Program, lie: Lie) => gl.uniformMatrix4fv(p.at('u_lay'), false, matrixOf(lie))
   return {
     furnish: (from: Solid3) => {
       if (made?.from === from) return
       made = { from, pictures: PARTS.map((part) => pictureOn(gl, from.pictures[part])), draw: shapeOn(gl, from) }
     },
     /** The program is in use, and knows the camera and Sophia's colours. */
-    room: ({ shown, evening, eye }: HallNow) => {
+    room: ({ shown, evening: dark, eye }: HallNow) => {
       if (!made) return
       made.pictures.forEach((picture, i) => {
         gl.activeTexture(gl.TEXTURE0 + FIRST + i)
         gl.bindTexture(gl.TEXTURE_2D, picture)
         gl.uniform1i(room.at(`u_${PARTS[i] ?? ''}`), FIRST + i)
       })
-      const { there, soft, hers, voices } = shown
-      lay(room, shown.lay)
+      const { there, soft, hers, voices, reads } = shown
+      const evening = dark * (1 - (1 - READS) * reads)
+      lay(room, shown.lie)
       const day = HOURS.noon + (HOURS.dusk - HOURS.noon) * evening
       gl.uniform4f(room.at('u_gives'), day, HOURS.lamps * evening, hers, there)
       gl.uniform1f(room.at('u_soft'), soft)
@@ -110,7 +114,7 @@ export function hallPainter(gl: Gl, room: Program, seat: Program, square: (given
     /** The same, for who sits there. */
     seats: ({ shown, eye }: HallNow) => {
       if (!made) return
-      lay(seat, shown.lay)
+      lay(seat, shown.lie)
       gl.uniform1i(seat.at('u_face'), FIRST)
       gl.uniform1f(seat.at('u_there'), shown.there)
       gl.uniform3f(seat.at('u_eye3'), eye.x, eye.y, eye.z)

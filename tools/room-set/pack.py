@@ -20,13 +20,16 @@ def spread(a):
         n = blur(w, 1.2); f = blur(out * w, 1.2) / np.maximum(n, 1e-6); new = (w == 0) & (n > 1e-3); out = np.where(new, f, out); w = np.where(new, 1, w)
     return out
 rng = np.random.default_rng(7)
+def lit(name):
+    """What is written on the board is read on it at any hour: it is as light as paper."""
+    a = load(name).copy(); a[256:382, 1792:] *= {'day': 1.3, 'night': 1.45}.get(name, 1); return a
 enc = lambda c, m: (np.clip(c / m, 0, 1) ** (1 / 2.2) * 255 + rng.random(c.shape[:2] + (1,)) - 0.5).clip(0, 255).round().astype(np.uint8)
 half = lambda a: Image.fromarray(a).resize((1024, 1024), Image.BOX)
 grey = lambda a: a @ np.array([0.3, 0.55, 0.15], np.float32)[:, None]
 Image.fromarray(enc(spread(made), 1)).save(f'{DEST}/made.webp', quality=88, method=6)
-Image.fromarray(enc(spread(calm(load('day') * 0.5, 0.8)), 3.2)).save(f'{DEST}/day.webp', quality=88, method=6)
+Image.fromarray(enc(spread(calm(lit('day') * 0.5, 0.8)), 3.2)).save(f'{DEST}/day.webp', quality=88, method=6)
 for n, m, k in (('night', 1.4, 'night'), ('hers', 1.4, 'her')):
-    im = enc(spread(calm(grey(load(k)), 1.8)), m); half(np.repeat(im, 3, 2)).save(f'{DEST}/{n}.webp', quality=88, method=6)
+    im = enc(spread(calm(grey(lit(k)), 1.8)), m); half(np.repeat(im, 3, 2)).save(f'{DEST}/{n}.webp', quality=88, method=6)
 z = np.load(f'{SRC}/shape.npz'); at, uv, index, late = z['at'], z['uv'], z['index'], int(z['late'])
 uv = np.stack([uv[:, 0], 1 - uv[:, 1]], 1)  # a page's pictures begin at the top
 FAR = 7.0; q = np.zeros((len(at), 6), np.uint16); q[:, :3] = ((at + FAR) / (2 * FAR) * 65535).round(); q[:, 3:5] = (uv.clip(0, 1) * 65535).round()

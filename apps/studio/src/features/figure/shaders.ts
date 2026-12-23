@@ -16,6 +16,9 @@ uniform vec4 uHead;
 uniform vec4 uFace;
 // How wide it is, its nose, and its person's voice.
 uniform vec3 uBody;
+// How far round all of it is: its cosine and its sine.
+uniform vec2 uRound;
+vec3 round3(vec3 p){ return vec3(p.x*uRound.x-p.z*uRound.y,p.y,p.x*uRound.y+p.z*uRound.x); }
 float ell(vec3 p,vec3 r){ float k=length(p/r); return k*(k-1.)/(length(p/(r*r))+1e-5); }
 float cap(vec3 p,vec3 a,vec3 b,float r,float s){ vec3 q=b-a; float t=clamp(dot(p-a,q)/dot(q,q),0.,1.); return length(p-a-q*t)-mix(r,s,t); }
 float tor(vec3 p,float R,float r,vec3 n){ n=normalize(n); float h=dot(p,n); return length(vec2(length(p-n*h)-R,h))-r; }
@@ -66,7 +69,8 @@ float torso(vec3 p){
 float cut(vec3 p,float d){ return smax(d,-(p.y-.004),.05); }
 void put(inout vec2 m,float d,float id){ if(d<m.x) m=vec2(d,id); }
 vec3 toHead(vec3 p){ p-=vec3(0,.92,-.03); p.xz*=rot(uHead.x); p.yz*=rot(uHead.y); p.xy*=rot(uHead.z); return p+vec3(0,.92,-.03); }
-vec2 map(vec3 p){
+vec2 map(vec3 at){
+  vec3 p=round3(at);
   vec2 m=vec2(1e3,0.);
   vec3 h=toHead(p); float s=skinH(h);
   float neck=cap(p,vec3(0,.70,-.05),vec3(0,1.04,-.03),.148,.142);
@@ -88,7 +92,7 @@ vec2 map(vec3 p){
     d=smin(d,tor(p-vec3(0,.80,.18),.24,.045,vec3(.12,1.,-.45)),.05); put(m,d,2.); }
   else { float d=hair(h); if(d<.05&&uHair!=4){ float a=atan(h.x,h.z); d+=(uHair==3||uHair==6)?.0042*sin(a*30.+h.y*2.)*smoothstep(1.80,1.60,h.y):uHair==5?.003*sin(a*40.):.0034*sin((h.x*.9+h.z*.55+h.y*.25)*52.); } put(m,d,2.); }
   if(uBeard==1){ float ax=abs(h.x), top=1.005+.25*smoothstep(.17,.40,ax); float d=smax(cran(h)-.020-.012*smoothstep(1.1,.9,h.y),h.y-top,.035);
-    d=smax(d,-h.z-.02+.10*smoothstep(1.1,1.25,h.y),.05); float mu=smax(length(vec2(max(ax-.075,0.),h.y-1.098+ax*ax*2.2))-.021,abs(s)-.016,.014);
+    d=smax(d,-h.z-.02+.10*smoothstep(1.1,1.25,h.y),.05); float mu=smax(length(vec2(max(ax-.075,0.),h.y-1.098+ax*ax*2.2))-.021,abs(s)-.016,.014); mu=max(mu,.05-h.z);
     put(m,smin(d,mu,.03)+.0022*sin(h.x*70.+h.y*22.),2.); }
   // What is on the face is on its skin: it never floats over it, nor sinks.
   if(h.z>.1){
@@ -127,7 +131,7 @@ vec4 one(vec2 uv){
   }
   vec3 p=ro+rd*t, n=nor(p); float id=m.y;
   vec3 alb=id<1.5?lin(uSkin):id<2.2?lin(uHairC):id<2.7?lin(uBrow):id<3.5?lin(uTop):id<4.5?lin(uAcc):id<5.5?vec3(.016,.014,.022):id<6.5?lin(uSkin)*vec3(.30,.16,.17):lin(uGlassC);
-  vec3 h=toHead(p);
+  vec3 h=toHead(round3(p));
   if(id<1.5){ // A little blood in the cheeks, the nose and the ears: without it it is plastic.
     float bl=exp(-dot((vec2(abs(h.x),h.y)-vec2(.235,1.13))/vec2(.085,.06),(vec2(abs(h.x),h.y)-vec2(.235,1.13))/vec2(.085,.06)))*smoothstep(.0,.25,h.z)+.6*exp(-dot((h-vec3(0,1.18,.46))/vec3(.05,.045,.09),(h-vec3(0,1.18,.46))/vec3(.05,.045,.09)))+.5*smoothstep(.40,.45,abs(h.x));
     alb=mix(alb,alb*vec3(1.12,.70,.66),clamp(bl,0.,1.)*.42); }

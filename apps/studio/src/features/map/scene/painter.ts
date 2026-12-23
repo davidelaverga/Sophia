@@ -11,7 +11,7 @@ import { lightOn, type Lit } from './light.ts'
 import { block, FINE, SQUARE, strip, THIN } from './mesh.ts'
 import * as shaders from './shaders.ts'
 import type { Colour, Palette } from './solids.ts'
-import { TABLE, type Lay } from '../set/place.ts'
+import { eyeIn } from '../set/lie.ts'
 import type { Solid3 } from '../set/solid.ts'
 import { targetOn, type Target } from './target.ts'
 
@@ -152,24 +152,13 @@ function drawRoom(d: Drawing) {
   on.square([0, 0, 0, 0])
 }
 
-/** Where the eye is, in the metres of a room that lies so. */
-function eyeIn({ look, view }: Frame, { x, y, metre }: Lay): Place3 {
-  const { toEye, far } = planeOf(look, view)
-  const off = far / look.k
-  return {
-    x: (look.x + toEye[0] * off - x) / metre,
-    y: (y - look.y - toEye[1] * off) / metre,
-    z: (toEye[2] * off) / metre + TABLE.z,
-  }
-}
-
 /** What is seen through the windows of the room, and over its walls. */
 const OUTSIDE: Record<'day' | 'night', Colour> = { day: [0.9, 0.93, 0.98], night: [0.32, 0.33, 0.44] }
 
 /** The Studio's room, and once it is there nothing of the floor under it. */
 function drawHall(d: Drawing, shown: HallShown) {
   const { gl, on, f, palette } = d
-  const now = { shown, evening: on.hour.evening, eye: eyeIn(f, shown.lay) }
+  const now = { shown, evening: on.hour.evening, eye: eyeIn(shown.lie, f.look, f.view) }
   gl.enable(gl.DEPTH_TEST)
   shared(d, on.hall)
   colour(gl, on.hall, 'u_sophia', palette.sophia)
@@ -211,8 +200,11 @@ function drawPieces(d: Drawing) {
     gl.enable(gl.DEPTH_TEST)
     gl.enable(gl.POLYGON_OFFSET_FILL)
     gl.polygonOffset(-2, -4)
+    // One shadow lies over another, and hides nothing of it.
+    gl.depthMask(false)
   }
   on.floors(f.under)
+  gl.depthMask(true)
   gl.disable(gl.POLYGON_OFFSET_FILL)
   gl.enable(gl.DEPTH_TEST)
   inLight(d, on.solid)
@@ -296,10 +288,11 @@ function paint(d: Drawing, target: Target | null): boolean {
   if (!hall || hall.there < 1) drawRoom(d)
   if (hall) drawHall(d, hall)
   else drawBack(d)
+  if (hall?.swings) d.gl.clear(d.gl.DEPTH_BUFFER_BIT)
   drawPieces(d)
   drawPeople(d)
   // Her orb in the Studio is the page's own, over this one (world/lamp.ts): only its light on the room is drawn.
-  if (!hall || hall.there < 1) drawLight(d)
+  if (!hall?.own || hall.there < 1) drawLight(d)
   return target?.show() ?? true
 }
 

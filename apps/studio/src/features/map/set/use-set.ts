@@ -1,8 +1,9 @@
 // Puts the Studio in its room (docs/plans/studio-room.md): reads it, gives it to the world, and says where on the page it is as
 // the stage changes. Until it is read, and wherever there is no world to draw, the Studio is as it was.
 import { useEffect, useRef } from 'react'
-import { roomNow, useWorld } from '../world/world.ts'
+import { haveRoom, roomNow, useWorld } from '../world/world.ts'
 import { lookFrom, looking } from './look.ts'
+import { onTable } from './lie.ts'
 import { setSet, useSetPlace } from './now.ts'
 import { layFor, placeIn, underTable, type SetPlace } from './place.ts'
 import { solidRoom } from './solid.ts'
@@ -45,7 +46,7 @@ function follow(el: Element, box: () => Box): () => void {
         if (!live || !scene || !is) return
         scene.furnish(room)
         const lay = layFor(box())
-        scene.hall({ which: is.which, lay, ...statesOf(el) })
+        haveRoom(STAGE, { which: is.which, lie: onTable(lay), own: true, ...statesOf(el) })
         setSet(is)
         say(el, is)
         if (el instanceof HTMLElement) lookFrom(el, is, lay)
@@ -66,7 +67,7 @@ function follow(el: Element, box: () => Box): () => void {
     stop?.()
     setSet(null)
     say(el, null)
-    roomNow()?.scene.hall(null)
+    haveRoom(STAGE, null)
   }
 }
 

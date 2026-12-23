@@ -74,6 +74,16 @@ function atSeat({ place, lay }: Looking): boolean {
   return !!now && Math.abs(now.c.k / seat.c.k - 1) < 0.01 && Math.abs(now.view.pose?.turn ?? 1) < 0.01
 }
 
+/** Until the camera is there, nobody's name is before them (set.css): it is told once it is. */
+let comes = 0
+function arrive() {
+  comes = 0
+  if (!on) return
+  const there = calm() || atSeat(on)
+  on.el.toggleAttribute('data-coming', !there)
+  if (!there) comes = requestAnimationFrame(arrive)
+}
+
 function step(now: number) {
   if (on && atSeat(on)) is = stepped(is, to, Math.min(60, now - last), how)
   last = now
@@ -204,6 +214,7 @@ export function lookFrom(el: HTMLElement, place: SetPlace, lay: Lay): void {
   if (!mine) to = rest()
   if (other) is = to
   go(to, how)
+  if (other && comes === 0) arrive()
 }
 
 /** The page put someone on a seat anew: they are where the eye has them. */
@@ -217,8 +228,10 @@ export function looking(el: HTMLElement): () => void {
   return () => {
     stop()
     cancelAnimationFrame(frame)
-    frame = 0
+    cancelAnimationFrame(comes)
+    frame = comes = 0
     take(false)
+    el.removeAttribute('data-coming')
     for (const name of ['--her-x', '--her-y', '--her-k']) el.style.removeProperty(name)
     el.removeAttribute('data-her-away')
     on = null

@@ -107,6 +107,7 @@ export function posed(is: Pose, { pose }: Moved): Pose {
     yaw: add('yaw'),
     pitch: Math.max(-0.32, Math.min(0.3, add('pitch'))),
     roll: add('roll'),
+    body: is.body,
     blink: Math.min(1, add('blink')),
     mouth: Math.min(1, add('mouth')),
     brow: Math.min(0.045, add('brow')),

@@ -3,13 +3,15 @@
 // still, it costs nothing. Outside React: the camera tells it every look, and ModelView.tsx everything else.
 import type { Camera, View } from '../camera.ts'
 import { crowdOn, type Crowd, type Person, type Shining } from './crowd.ts'
-import { middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
+import { awayOf, middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
 import { hallOn, type Hall, type HallOn, type HallShown, type Seated3, type Voice } from './hall.ts'
 import type { Lit } from './light.ts'
 import { painter, type Frame, type Painter } from './painter.ts'
 import { LEVELS, paced, partOf, SHARP, type Sharp } from './sharp.ts'
 import { AT, KINDS, type Palette, type Solid } from './solids.ts'
 import { onStrike, stirred, strike, swellAt } from '../touch.ts'
+import { onMapFrom } from '../set/lie.ts'
+import type { Place3 } from '../set/place.ts'
 import type { Solid3 } from '../set/solid.ts'
 import { bentAt, wayFrom, type Way, type Words } from './way.ts'
 import { leanOf, headFor, moving, sendTo, settle, still, valueAt, type Going } from './tween.ts'
@@ -259,7 +261,21 @@ export interface Scene {
   voices: (all: readonly Voice[]) => void
   seats: (all: readonly Seated3[]) => void
   stirs: () => void
+  /** Told, each time the room is drawn, where on the page a place of it is; null once it isn't there. */
+  tells: (tell: ((see: See | null) => void) | null) => void
   stop: () => void
+}
+
+/** Where in the window a place of the Studio's room is, and how many pixels a metre is there. */
+export type See = (at: Place3) => { x: number; y: number; metre: number }
+
+function seeing({ lie }: HallShown, look: Camera, view: View): See {
+  const plane = planeOf(look, view)
+  return (place) => {
+    const { z, ...on } = onMapFrom(lie, place)
+    const away = awayOf(plane, look.k, on.x - look.x, on.y - look.y, z)
+    return { ...onStage(look, view, on, z), metre: (lie.metre * look.k) / away }
+  }
 }
 
 /** Everything on its way, by name. */
@@ -492,6 +508,7 @@ interface Run {
   met: number
   sharp: Sharp
   part: number
+  tell: ((see: See | null) => void) | null
   /** The card is slow at it, and is spared (painter.ts). */
   slow: boolean
   /** How long the room has been alive: it stops with it, so nothing jumps when it goes on. */
@@ -532,11 +549,11 @@ const LIVES = { each: 30, spared: 66, until: 90_000 }
 /** After a rest it goes on from where it was, no further than this. */
 const MOST_LATE = 50
 
-/** Light goes on in it while there is someone to see it, on a card that keeps up. In the Studio's set only voices do. */
-function lives({ met, sharp, crowd, hall, slow, shown }: Run, now: number): boolean {
+/** Light goes on in it while there is someone to see it, on a card that keeps up. In the Studio's room only people do. */
+function lives({ met, sharp, crowd, hall, slow }: Run, now: number): boolean {
   if (calm()) return false
   if (hall.speaks()) return true
-  if (slow || (hall.whole(now) && shown.solids.length === 0)) return false
+  if (slow || hall.whole(now)) return false
   return sharp.level < LEVELS.length - 1 && (now - met < LIVES.until || crowd.speaks())
 }
 
@@ -556,7 +573,8 @@ function drawIt(run: Run) {
   const m = momentOf(run, now)
   if (!m) return
   const people = run.crowd.shine(now, Math.min(MOST_LATE, now - run.drawn) / 1000)
-  const hall = run.hall.shows(now, run.lamp?.loud ?? 0)
+  const hall = run.hall.shows(now, run.lamp?.loud ?? 0, { c: m.look, view: m.view })
+  run.tell?.(hall && seeing(hall, m.look, m.view))
   run.more = run.paint.draw(frameAt({ ...m, people, hall, moved: run.moved || going }))
   // One more after the last step: where it came to rest.
   run.moved = going
@@ -694,7 +712,7 @@ function onHand(met: () => void): () => void {
 }
 
 /** What the Studio's room is told (hall.ts). */
-const inRoom3 = (run: Run): Pick<Scene, 'furnish' | 'hall' | 'voices' | 'seats' | 'stirs'> => ({
+const inRoom3 = (run: Run): Pick<Scene, 'furnish' | 'hall' | 'voices' | 'seats' | 'stirs' | 'tells'> => ({
   furnish: (room) => run.paint.furnish(room),
   hall: (to) => {
     run.hall.be(to, performance.now(), calm())
@@ -709,6 +727,10 @@ const inRoom3 = (run: Run): Pick<Scene, 'furnish' | 'hall' | 'voices' | 'seats' 
     wake(run)
   },
   stirs: () => wake(run),
+  tells: (whom) => {
+    run.tell = whom
+    wake(run)
+  },
 })
 
 /** Null where it can't be drawn. */
@@ -733,6 +755,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     met: performance.now(),
     sharp: SHARP,
     part: 1,
+    tell: null,
     slow: false,
     time: 0,
     moved: true,

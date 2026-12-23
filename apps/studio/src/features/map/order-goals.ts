@@ -2,9 +2,11 @@
 // came of it beside that and its name before both. What waits on the person comes out of its stack towards them, and what
 // asks for them stands in front. Pure.
 import { along, done, from, nearFor, saidBy, type Asked } from './order.ts'
-import { type Chart, type Land, type Point, type Spot } from './map-layout.ts'
+import { type Box, type Chart, type Land, type Point, type Spot } from './map-layout.ts'
 import type { Island, MakingPiece, ReportPiece, TaskPiece } from './map-model.ts'
-import { inside, openIn } from './order-map.ts'
+import { inside, openIn, setOut } from './order-map.ts'
+import { onTable } from './set/lie.ts'
+import { TABLE } from './set/place.ts'
 
 const BLOCK = { w: 172, h: 104 }
 const PAGE = { w: 96, h: 116 }
@@ -33,6 +35,8 @@ const hides = (tall: number, up: number) => tall / Math.tan((up * Math.PI) / 180
 
 /** A desk's goals and a phone's: from how high, the room each leaves for its name before it, and what is between them. */
 const DESK = { up: 31, name: 128, street: 104, clear: 36, turn: -8, least: 0.44 }
+/** On the table of the room: from higher, so that all of it is seen, and closer together. */
+const ON_TABLE = { up: 40, name: 148, street: 84, clear: 34, turn: 0, least: 0.4 }
 const HAND = { up: 46, name: 236, street: 62, clear: 34, turn: -3, least: 0.4 }
 
 function stackOf(tasks: readonly TaskPiece[], at: Point): Spot[] {
@@ -105,13 +109,37 @@ function rank(island: Island): number {
 
 const colsOf = (n: number) => (n < 4 ? Math.max(1, n) : Math.min(4, Math.ceil(n / 2)))
 
-export function goalsOf(all: readonly Island[], { open, narrow }: Asked): Chart {
+/** How much of the table what lies on it may take, from its middle to its edge; and who sits behind it, in metres. */
+const LAID = 0.98
+/** What is piled up is seen farther back than it lies: it is that much nearer to the person. */
+const NEARER = 0.1
+const BEHIND = { out: 0.62, up: 0.86 }
+
+/** On the table of the room, as large as it can be there; what is looked at is all of the table, and who sits behind it. */
+export function tabled(chart: Chart): Chart {
+  const { left, top, right, bottom } = chart.box
+  const metre = Math.hypot(right - left, bottom - top) / 2 / (TABLE.r * LAID)
+  const r = TABLE.r * metre
+  const [x, y] = [(left + right) / 2, (top + bottom) / 2 - r * NEARER]
+  const up = Math.tan(chart.look?.pose.up ?? 1)
+  const whole: Box = { left: x - r, top: y - r - (BEHIND.out + BEHIND.up / up) * metre, right: x + r, bottom: y + r }
+  return {
+    ...chart,
+    ...(chart.look && { look: { ...chart.look, whole } }),
+    lies: { on: 'table', lie: onTable({ metre, x, y }) },
+  }
+}
+
+/** In the room the one that is open has the table to itself. */
+const alone = (island: Island): Land[] => [setOut(island, { x: 0, y: 0 }, false)]
+
+export function goalsOf(all: readonly Island[], { open, narrow, room }: Asked): Chart {
   const asked = all.filter((i) => i.goal !== null).toSorted((a, b) => rank(a) - rank(b))
   const cols = narrow ? 2 : colsOf(asked.length)
   // What comes first stands nearest: the row in front, from its left. A phone goes down from the top.
   const lined = Array.from({ length: Math.ceil(asked.length / cols) }, (_, r) => asked.slice(r * cols, (r + 1) * cols))
   const inRows = narrow ? lined : lined.toReversed()
-  const { name, street, clear, up, turn, least } = narrow ? HAND : DESK
+  const { name, street, clear, up, turn, least } = narrow ? HAND : room ? ON_TABLE : DESK
   const lefts = along(
     Array.from({ length: cols }, () => TOWER.w),
     street,
@@ -126,11 +154,10 @@ export function goalsOf(all: readonly Island[], { open, narrow }: Asked): Chart 
   })
   // The one that is open is set out to be read, as the map has it.
   const is = lands.find((l) => l.island.id === open)
-  return {
-    ...done(
-      { lands: is ? openIn(lands, is, narrow) : lands },
-      { pose: from(turn, up), most: narrow ? 1.12 : nearFor(lands.length, 1.12), least },
-    ),
+  const laid = is ? (room ? alone(is.island) : openIn(lands, is, narrow)) : lands
+  const chart = {
+    ...done({ lands: laid }, { pose: from(turn, up), most: narrow ? 1.12 : nearFor(lands.length, 1.12), least }),
     inside: inside(narrow),
   }
+  return room ? tabled(chart) : chart
 }
