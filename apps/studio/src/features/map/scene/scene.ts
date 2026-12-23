@@ -79,6 +79,12 @@ const flatOf = ({ to }: Solid) => to.map((n, i) => (i === AT.z ? -UNDER : n))
 /** And where it goes when it isn't there any more: down, until none of it shows. */
 const sunkOf = (v: readonly number[]) =>
   v.map((n, i) => (i === AT.z ? Math.min(n - UNDER * 2.6, -UNDER - (v[AT.tall] ?? 0)) : n))
+/** The same solid on its way there: what is piled on it goes with it, and so does the shadow of them all. */
+export function sunk(s: Solid): Solid {
+  const to = sunkOf(s.to)
+  const by = at(to, AT.z) - at(s.to, AT.z)
+  return { ...s, to, ...(s.casts && { casts: s.casts + by }) }
+}
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -163,7 +169,7 @@ const pieceFours = (s: Solid, v: readonly number[], leaves: boolean, borne: Born
   s.kind === KINDS.sheets && leaves ? leavesOf(s, v, borne) : solidFours(s, v, wholeOf(v, borne))
 
 /** The shadow of what stands on the floor, or the outline of what will stand there. */
-function floorFours(s: Solid, v: readonly number[], drawn: number): number[] {
+export function floorFours(s: Solid, v: readonly number[], drawn: number): number[] {
   // What is piled on it goes with it, so it casts for them all.
   const over = s.casts === undefined ? 0 : Math.max(0, s.casts - at(s.to, AT.z) - at(s.to, AT.tall))
   const [z, tall, grown, dim] = [at(v, AT.z), at(v, AT.tall) + over, at(v, AT.grown), at(v, AT.dim)]
@@ -297,7 +303,7 @@ function build(solids: readonly Solid[], on: Goings, now: number, opening: boole
 /** What stood there and is asked for no more goes down, with what was going down already and isn't wanted back. */
 function sink(was: readonly Solid[], going: readonly Solid[], next: readonly Solid[], on: Goings, now: number) {
   const stays = new Set(next.map((s) => s.id))
-  const newly = calm() ? [] : was.filter((s) => !stays.has(s.id)).map((s) => ({ ...s, to: sunkOf(s.to) }))
+  const newly = calm() ? [] : was.filter((s) => !stays.has(s.id)).map(sunk)
   for (const s of newly) on.head(s.id, s.to, now, TIMES.sink)
   const leaves = [...going.filter((s) => !stays.has(s.id)), ...newly]
   on.keep(new Set([...stays, ...leaves.map((s) => s.id)]))

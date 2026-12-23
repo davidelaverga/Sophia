@@ -245,8 +245,11 @@ export interface RoomStageProps {
 }
 
 /** In its set the Studio has the model on the table, seen by the set's own eye. */
-function useTable(section: Section, { box }: Chart, size: View | null): Look | null {
+function useTable(section: Section, chart: Chart, size: View | null): Look | null {
   const place = useSet(section === 'studio')
+  // The model leaves the table once there are people: it goes as large as it lay there.
+  const [box, setBox] = useState(chart.box)
+  if (chart.lands.length > 0 && chart.box !== box) setBox(chart.box)
   const [w, h] = [size?.w ?? 0, size?.h ?? 0]
   return useMemo(() => (place && w > 0 ? onTable(place, { w, h }, box) : null), [place, w, h, box])
 }
