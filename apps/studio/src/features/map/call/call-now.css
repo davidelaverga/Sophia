@@ -140,6 +140,12 @@
 [data-folds~='shown'] .now > .now-shown {
   padding: 0 4px;
 }
+.now-goes {
+  color: var(--vn-color-violet-text);
+}
+.now > .now-back {
+  padding: 0 10px;
+}
 .now-screen {
   position: relative;
   display: block;
@@ -381,7 +387,8 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-[data-folds~='yours'] :is(.now-words, .stage-corner .round > .dock-state) {
+/* The board says what waits on this person, and so does Tasks over it. */
+[data-folds~='yours'] :is(.now-yours, .stage-corner .round > .dock-state) {
   display: none;
 }
 [data-folds~='yours'] .stage-corner .round:has(> .dock-state) {
@@ -487,6 +494,13 @@
     flex: 1;
     width: auto;
     min-width: 0;
+  }
+  .now-back > .now-goes {
+    font-size: 0;
+  }
+  .now-back > .now-goes::before {
+    content: attr(data-short);
+    font-size: 13px;
   }
   .map-room .now-shown > .now-line,
   .map-room .now-shown ~ .now-yours > .now-words {

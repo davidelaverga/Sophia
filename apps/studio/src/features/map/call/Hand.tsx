@@ -13,10 +13,7 @@ export function Hand({ who, mine, x, y }: Pointed) {
       <svg viewBox="-2 -2 24 24" width="24" height="24" aria-hidden>
         <path d="M0 0 18 7 10 10 7 18Z" />
       </svg>
-      <b>
-        {mine ? 'Everyone sees this' : who}
-        {!mine && <span className="sr-only"> points here</span>}
-      </b>
+      <b>{mine ? 'Everyone sees this' : `${who} points here`}</b>
     </span>
   )
 }

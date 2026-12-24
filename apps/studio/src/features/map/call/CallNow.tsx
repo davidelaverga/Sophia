@@ -118,6 +118,14 @@ function Picture({ feed }: { feed: VideoFeed }) {
   )
 }
 
+const Back = ({ onGo }: { onGo: () => void }) => (
+  <button type="button" className="now-shown now-back" aria-label="Back to the room" data-goes onClick={onGo}>
+    <span className="now-goes" data-short="Go back">
+      Back to the room
+    </span>
+  </button>
+)
+
 function Shown({ now, goes }: { now: Going; goes: Goes }) {
   const { screen, others } = now.screens
   const { tip, go } = useGoesTo(goes)
@@ -125,13 +133,15 @@ function Shown({ now, goes }: { now: Going; goes: Goes }) {
   useEffect(() => {
     if (!screen) last.screen = ''
   }, [screen])
-  if (!screen) return null
+  // From anywhere else there is always the way back, in the same place.
+  if (!screen) return goes.room && <Back onGo={goes.room} />
   const says = presents(now.people.find((p) => p.identity === screen.identity))
   const more = others.length > 0 ? ` and ${String(others.length)} more` : ''
   return (
     <Part name="now-shown" tip={tip ?? says} onGo={go}>
       <Picture key={screen.key} feed={screen} />
       <span className="now-line">{says + more}</span>
+      {goes.room && <span className="now-goes">See it</span>}
     </Part>
   )
 }

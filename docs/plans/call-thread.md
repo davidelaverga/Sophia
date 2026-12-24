@@ -21,6 +21,9 @@ lost the screen without a word.
 - **It is there in every frame of the way.** A section's chunk is here before one goes to it, and is drawn at once (`studio/at-once.tsx`): as a Suspense
   its foot was empty for a third of a second the first time. What the foot had already doesn't come in again (`data-goes-on`, and `last` in
   `CallNow.tsx`): only what changed does.
+- **Who speaks is said where they can't be seen**: before the board, and among the faces, it comes out of the foot (`Out` in `CallNow.tsx`) where that has no
+  room for it on its line; and with a window opened, whose that is and whether Sophia sees it, for the board's own words are under it.
+- **Whether she hears anyone is said in every section** (`HerHere.tsx`), beside her light at the head of it, as under her light in the room.
 - **On one line at every width** (`foot-fit.ts`): what is said twice gives way first, a step at a time, and the first step that fits is taken before
   anything is drawn. On a phone it is two lines.
 - **What comes up while one is elsewhere** comes out of the foot, once: somebody begins to share, or asks for this person. That somebody asks
@@ -36,7 +39,7 @@ lost the screen without a word.
 - **What the board had waits under it**, in a line that goes on being true, and has the board again when the screen ends (`Asks`, `set/look.ts`). What
   is being written isn't taken from under a hand: then the screen goes beside the board.
 - **Two at once**: one has the board and the other hangs beside it; a press changes them.
-- **Pointing** (`voice/point-signal.ts`): opened, a press on it points there for everyone, by their name, for nine seconds. It is a place on the picture
+- **Pointing** (`voice/point-signal.ts`): opened, a press on it points there for everyone, with an arrow whose tip is the place and their name off it, for nine seconds. It is a place on the picture
   and never what is there. Whoever shares sees it in the small window over their own (`PointsOver.tsx`).
 - **Sophia is beside it, and her light is on it only while she sees it.** The board says which.
 - **Leave for her to look outlives the screen** it was given for: it is for a person and a source, and nothing takes it back when they stop. So with
@@ -61,11 +64,11 @@ lost the screen without a word.
 | Choosing what to share | out of the foot | Choose what to share. The others see only that |
 | On its way | on the board | Marco’s window is on its way |
 | Live | beside it | Marco is presenting · Sophia can’t see it |
-| Theirs, live | beside it | You’re presenting · Everyone here sees that window, and nothing else of yours |
+| One's own, live | beside it | You’re presenting · Everyone here sees what you picked, and nothing else of yours |
 | A weak connection | beside it, and the picture is paler | Marco’s connection is weak. This may be an older picture |
 | Over | it goes back to them | Marco stopped sharing |
 | The browser asks for the camera | out of the foot | Your browser is asking for your camera. Allow it, and the others see you |
-| It comes on | on their name | camera coming on |
+| It comes on | by their name | a camera that breathes; read aloud, «camera coming on» |
 | It stopped | on the picture | Picture stopped |
 | Refused, or stopped by an admin | out of the foot | today's words (`room-view.ts`) |
 
