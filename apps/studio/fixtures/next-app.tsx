@@ -464,6 +464,7 @@ const servePilot = (
   init: RequestInit | undefined,
   passOn: () => Promise<Response>,
 ) =>
+  serveNew(pathname, method, init) ??
   serveMap(pathname, method, init, passOn) ??
   servePersonal(pathname, method) ??
   serveResearch(pathname, method, passOn) ??
@@ -484,10 +485,7 @@ function serve(
   passOn: () => Promise<Response>,
   search: string,
 ): Promise<Response> | null {
-  const studio =
-    serveNew(pathname, method, init) ??
-    servePilot(pathname, search, method, init, passOn) ??
-    decisionRoutes(pathname, method, init)
+  const studio = servePilot(pathname, search, method, init, passOn) ?? decisionRoutes(pathname, method, init)
   if (studio) return studio
   if (method === 'GET' && pathname === '/api/v1/me/needs') return readNeeds(init?.signal)
   if (method === 'GET' && pathname === '/api/v1/projects') return projectsRead(init, passOn)
