@@ -243,7 +243,7 @@ async function told(world: World, fx: ReadonlySet<string>) {
     ...timed(world, is.standing, now),
     ...(await seen(world, is.standing, since)),
     reason: REASONS[is.standing] ?? null,
-    again: fx.has('make=refused') ? { is: 'needs', what: 'a new spend approval from Ana' } : { is: 'free' },
+    again: fx.has('make=refused') ? { is: 'needs', what: 'a new spend approval', who: 'Ana' } : { is: 'free' },
     version: world.version || null,
     notes: world.notes,
     kept: keptOf(world),

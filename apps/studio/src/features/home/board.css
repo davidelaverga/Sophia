@@ -232,7 +232,7 @@ button.hb-piece:is(:hover, :focus-visible) {
   width: 100%;
   min-height: 46px;
   margin: 0;
-  padding: 0 10px;
+  padding: 6px 12px;
   border: 0;
   border-radius: 16px;
   background: var(--hb-act);
@@ -240,6 +240,8 @@ button.hb-piece:is(:hover, :focus-visible) {
   font: inherit;
   font-size: 14.5px;
   font-weight: 500;
+  line-height: 1.2;
+  text-wrap: balance;
   cursor: pointer;
   transition: background-color var(--vn-motion-duration-press);
 }

@@ -4,7 +4,17 @@ import type { Known } from '../set/knows.ts'
 import { lineOf, withMade } from './lines.ts'
 import { describe, it } from 'node:test'
 import type { NativeTaskDetail } from '@sophia/contracts'
-import { fromDesign, lasting, moreOf, pressesOf, saysOf, stepsOf, type Making, type Standing } from './making.ts'
+import {
+  askFor,
+  fromDesign,
+  lasting,
+  moreOf,
+  pressesOf,
+  saysOf,
+  stepsOf,
+  type Making,
+  type Standing,
+} from './making.ts'
 
 const MINUTE = 60_000
 const made = (over: Partial<Making> = {}): Making => ({
@@ -39,9 +49,12 @@ const offers = (m: Making) => pressesOf(m).some(({ act }) => act === 'keep')
 describe('what is said of something she makes', () => {
   it('says whether the project keeps it, and offers that only while it doesn’t', () => {
     const [ready, kept] = [made({ standing: 'ready', version: 2 }), made({ standing: 'ready', version: 2, kept: 'r' })]
-    assert.equal(saysOf(ready, 0).more, 'Version 2, not in Knowledge yet')
-    assert.equal(saysOf(kept, 0).more, 'Version 2, kept in Knowledge')
-    assert.equal(saysOf(made({ standing: 'ready', version: 1 }), 0).more, 'Not in Knowledge yet')
+    assert.equal(saysOf(ready, 0).more, 'Version 2 stays here. Keep it to find it in Knowledge')
+    assert.equal(saysOf(kept, 0).more, 'Version 2 is kept in Knowledge')
+    assert.equal(
+      saysOf(made({ standing: 'ready', version: 1 }), 0).more,
+      'It stays here. Keep it to find it in Knowledge',
+    )
     assert.deepEqual([offers(ready), offers(kept), offers(made())], [true, false, false])
   })
 
@@ -75,9 +88,15 @@ describe('what is said of something she makes', () => {
       standing: 'failed',
       again: { is: 'needs', what: 'a new spend approval from the project’s owner' },
     })
-    assert.deepEqual(pressesOf(waits), [])
+    assert.deepEqual(
+      pressesOf(waits).map((p) => p.act),
+      ['tell'],
+    )
+    assert.match(askFor(waits) ?? '', /“Time-off page” stopped, and trying again needs a new spend approval/u)
     assert.match(moreOf(waits, 0) ?? '', /is kept\. Trying again needs a new spend approval from the project’s owner$/u)
-    assert.equal(pressesOf(made({ standing: 'failed', again: { is: 'free' } }))[0]?.act, 'again')
+    const free = made({ standing: 'failed', again: { is: 'free' } })
+    assert.equal(pressesOf(free)[0]?.act, 'again')
+    assert.match(moreOf(free, 0) ?? '', /Trying again needs no new approval$/u)
   })
 
   it('has one step it is at, and none ahead of that done', () => {

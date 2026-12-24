@@ -10,7 +10,8 @@ import type { Project } from '../set/use-knows.ts'
 import { pointing } from '../../figure/points.ts'
 import { roomNow } from '../world/world.ts'
 import { lineOf, madeOf } from './lines.ts'
-import { isUnderWay, type Making } from './making.ts'
+import { offerToRoom } from '../../conversation/words-offered.ts'
+import { askFor, isUnderWay, type Making } from './making.ts'
 import { lightOn, lineOfKey, LIST, madeOn, NEW_LINE, placeOf, RESTS, type Doing, type Shown } from './make-ink.ts'
 import { openMaking, useOpenMaking } from './open.ts'
 import { useMakings, type Makings } from './use-makings.ts'
@@ -70,6 +71,13 @@ function useThere(open: Making | null, used: boolean, size: Size) {
 const TWICE = 700
 let pressed = 0
 
+/** The room's chat opens with that in its field. */
+function askInRoom(words: string | null): void {
+  if (words === null) return
+  offerToRoom(words)
+  document.querySelector<HTMLElement>('.panel-toggles [data-panel="chat"][aria-pressed="false"]')?.click()
+}
+
 /** What a press on it does; false where it was none of its own. */
 function presses(open: Making, { send }: Makings, { set, doing }: Hand) {
   const does: Partial<Record<string, () => unknown>> = {
@@ -80,6 +88,7 @@ function presses(open: Making, { send }: Makings, { set, doing }: Hand) {
     change: () => set({ ...RESTS, is: 'picks' }),
     compare: () => set({ ...RESTS, is: 'compares' }),
     keep: () => send({ does: 'keep', id: open.id }),
+    tell: () => askInRoom(askFor(open)),
     rest: () => set(RESTS),
     [LIST]: () => (doing.is === 'rests' ? openMaking(null) : set(RESTS)),
   }

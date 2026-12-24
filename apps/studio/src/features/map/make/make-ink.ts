@@ -368,28 +368,23 @@ const tagWord = (id: string, text: string, { x, y, w, h }: Rect, size: number): 
   from: 'middle',
 })
 
-/** Notes that wait for a version stand on their part, by their number. */
+/** What was asked of a part stays pinned to it, in its own words, until a version has it. */
 function notes(
   all: readonly Note[],
   places: readonly Place[],
   sheet: Rect,
-  { s }: On,
+  { s, measure }: On,
 ): { boxes: Box[]; words: Word[] } {
-  const left = all.filter((n) => n.done === null)
-  const at = left.flatMap((note, i) => {
-    const place = places.find((p) => p.id === note.place)
+  const size = 11 * s
+  const at = all.flatMap((note) => {
+    const place = note.done === null ? places.find((p) => p.id === note.place) : undefined
     if (!place) return []
     const { x, y, w } = partOn(sheet, place)
-    const box: Box = {
-      id: `note ${note.id}`,
-      x: x + w - 9 * s,
-      y: y - 9 * s,
-      w: 18 * s,
-      h: 18 * s,
-      r: 9 * s,
-      fill: 'you',
-    }
-    return [{ box, word: tagWord(`note ${note.id}`, String(i + 1), box, 11 * s) }]
+    const [line = ''] = lined(`“${note.text}”`, Math.max(w, 110 * s) - 14 * s, 1, (t) => measure(t, size, 600))
+    const wide = measure(line, size, 600) + 14 * s
+    const id = `note ${note.id}`
+    const box: Box = { id, x: x + w - wide + 5 * s, y: y - 10 * s, w: wide, h: 18 * s, r: 9 * s, fill: 'you' }
+    return [{ box, word: tagWord(id, line, box, size) }]
   })
   return { boxes: at.map((a) => a.box), words: at.map((a) => a.word) }
 }
@@ -406,9 +401,10 @@ function hands(
     const place = places.find((p) => p.id === id)
     if (!place) return []
     const { x, y, w, h } = partOn(sheet, place)
-    const wide = measure(name, size, 600) + 14 * s
+    const says = `${name} points here`
+    const wide = measure(says, size, 600) + 14 * s
     const tag = {
-      x: Math.min(x + w - wide * 0.6, sheet.x + sheet.w - wide - 4 * s),
+      x: x + w - wide + 5 * s,
       y: y + h - 6 * s,
       w: wide,
       h: 18 * s,
@@ -426,7 +422,7 @@ function hands(
     return [
       {
         boxes: [round, { id: `hand ${actor}`, ...tag, r: 9 * s, fill: 'you' as const }],
-        word: tagWord(`hand ${actor}`, name, tag, size),
+        word: tagWord(`hand ${actor}`, says, tag, size),
       },
     ]
   })

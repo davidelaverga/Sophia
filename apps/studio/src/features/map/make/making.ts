@@ -51,8 +51,8 @@ export interface Hand {
   place: string
 }
 
-/** What trying again takes: nothing more, someone's yes, or it can't be. */
-export type Again = { is: 'free' } | { is: 'needs'; what: string } | { is: 'no' }
+/** What trying again takes: nothing more, someone's yes (`who`, where it is known whose), or it can't be. */
+export type Again = { is: 'free' } | { is: 'needs'; what: string; who?: string } | { is: 'no' }
 
 export interface Making {
   id: string
@@ -124,10 +124,11 @@ const quietSince = (heard: number | null, now: number): string | null =>
   heard !== null && now - heard > SILENT ? `Last news ${lasting(now - heard)} ago` : null
 
 /** Under way: at which step, for how long, and how long the last one took, or that there has been no news. */
-function underWay({ step, began, heard, last }: Making, now: number): Says {
+function underWay({ step, began, heard, last, version }: Making, now: number): Says {
   const took = since(began, now)
   const is = step === 'check' ? 'Being checked before you see it' : 'Sophia is designing it'
-  const lasted = last === null ? null : `The last one took ${lasting(last)}`
+  const before = version === null ? 'The last one' : 'The last version'
+  const lasted = last === null ? 'You can leave: it goes on without you' : `${before} took ${lasting(last)}`
   return { is: took ? `${is}, ${took}` : is, more: quietSince(heard, now) ?? lasted, tone: 'hers' }
 }
 
@@ -140,16 +141,16 @@ const SAYS: Readonly<Record<Standing, (m: Making, now: number) => Says>> = {
   making: underWay,
   ready: (m, now) => {
     const took = tookOf(m, now)
-    return { is: took ? `Ready in ${took}` : 'Ready', more: whereOf(m), tone: 'good' }
+    return { is: took ? `Ready. It took ${took}` : 'Ready', more: whereOf(m), tone: 'good' }
   },
   failed: (m) => ({
     is: `It stopped ${WHILE[m.step]}`,
     more: `${ended(m.reason ?? 'No reason was given')} ${keptOf(m)}`,
     tone: 'warm',
   }),
-  unknown: () => ({
-    is: 'No answer yet',
-    more: 'It may still be under way. Checking, so it isn’t made twice',
+  unknown: ({ began }, now) => ({
+    is: ['No answer yet', since(began, now)].filter(Boolean).join(', '),
+    more: 'It may still be under way. A second try could be paid for twice, so it waits',
     tone: 'soft',
   }),
   stopped: (m) => ({ is: m.reason ?? 'It was stopped', more: keptOf(m), tone: 'soft' }),
@@ -161,10 +162,8 @@ export const saysOf = (m: Making, now: number): Says => SAYS[m.standing](m, now)
 const ended = (text: string): string => (/[.!?]$/u.test(text) ? text : `${text}.`)
 /** Which one it is from the second on, and whether the project keeps it. */
 function whereOf({ version, kept }: Making): string {
-  const is = kept === null ? 'not in Knowledge yet' : 'kept in Knowledge'
-  return version !== null && version > 1
-    ? `Version ${String(version)}, ${is}`
-    : `${is[0]?.toUpperCase() ?? ''}${is.slice(1)}`
+  const it = version !== null && version > 1 ? `Version ${String(version)}` : 'It'
+  return kept === null ? `${it} stays here. Keep it to find it in Knowledge` : `${it} is kept in Knowledge`
 }
 
 /** How each step stands: behind it, where it is, still to come, or where it stopped. */
@@ -182,15 +181,24 @@ export function stepsOf({ standing, step }: Making): readonly { step: Step; is: 
 }
 
 /** What can be pressed, by its name; `why`: what it takes, said beside it before it is pressed. */
-export type Act = 'make' | 'stop' | 'again' | 'open' | 'change' | 'compare' | 'keep'
+export type Act = 'make' | 'stop' | 'again' | 'open' | 'change' | 'compare' | 'keep' | 'tell'
 export interface Press {
   act: Act
   label: string
   first: boolean
 }
 const STOP: readonly Press[] = [{ act: 'stop', label: 'Stop', first: false }]
-const again = (m: Making): readonly Press[] =>
-  m.again.is === 'free' ? [{ act: 'again', label: 'Try again', first: true }] : []
+/** Where it takes somebody's yes, that is asked of them in the room: it isn't a wall. */
+const again = ({ again: takes }: Making): readonly Press[] => {
+  if (takes.is === 'free') return [{ act: 'again', label: 'Try again', first: true }]
+  if (takes.is === 'no') return []
+  return [{ act: 'tell', label: takes.who ? `Ask ${takes.who} in the chat` : 'Ask in the chat', first: true }]
+}
+/** What is put in the chat's field for that: they read it, and send it or not. */
+export const askFor = ({ title, again: takes }: Making): string | null =>
+  takes.is === 'needs'
+    ? `${takes.who ? `${takes.who}, ` : ''}“${title}” stopped, and trying again needs ${takes.what}. Can you help?`
+    : null
 const PRESSES: Partial<Record<Standing, (m: Making) => readonly Press[]>> = {
   asked: () => [{ act: 'make', label: 'Have Sophia make it', first: true }],
   waiting: () => STOP,
@@ -206,9 +214,12 @@ const PRESSES: Partial<Record<Standing, (m: Making) => readonly Press[]>> = {
 }
 /** Where nobody knows how it went there is nothing to press: it could be made, and paid for, twice. */
 export const pressesOf = (m: Making): readonly Press[] => PRESSES[m.standing]?.(m) ?? []
-/** What trying again takes, where that isn't this person's to press. */
-const needs = ({ standing, again: takes }: Making): string | null =>
-  (standing === 'failed' || standing === 'stopped') && takes.is === 'needs' ? `Trying again needs ${takes.what}` : null
+/** What trying again takes, said before it is pressed. */
+function needs({ standing, again: takes }: Making): string | null {
+  if (standing !== 'failed' && standing !== 'stopped') return null
+  if (takes.is === 'needs') return `Trying again needs ${takes.what}${takes.who ? ` from ${takes.who}` : ''}`
+  return takes.is === 'free' ? 'Trying again needs no new approval' : 'It can’t be tried again'
+}
 /** What else is said of it: why what was pressed didn't go, or how it is; and what trying again takes, with why it stopped. */
 export function moreOf(m: Making, now: number): string | null {
   const [more, takes] = [m.trouble ?? saysOf(m, now).more, needs(m)]
