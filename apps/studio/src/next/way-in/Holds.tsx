@@ -1,5 +1,5 @@
-// What the one piece holds at each step (Piece.tsx): the address, another way than it, its code, a link's question, or that what
-// they came for is opening.
+// What the one piece holds at each step (Piece.tsx): the address, another way than it, how Sophia works, its code, a link's question,
+// or that what they came for is opening.
 import { useCallback, useLayoutEffect, useState, type ReactNode } from 'react'
 import type { AuthState } from '../../app/auth.ts'
 import { PasskeyLink, usePasskeySignIn } from '../../app/PasskeySignIn.tsx'
@@ -7,6 +7,7 @@ import { ProviderButtons } from '../../app/ProviderButtons.tsx'
 import type { Remembered } from '../../app/remembered.ts'
 import { useSlow } from '../../app/useSlow.ts'
 import { Address } from './Address.tsx'
+import { Works } from './Scene.tsx'
 import { Sent } from './Sent.tsx'
 import type { Ports, useAddress } from './use-door.ts'
 import { forgotten, offers, opening, stillOpening, WORDS, type At, type Step } from './words.ts'
@@ -129,16 +130,30 @@ interface HoldsProps extends Props {
   keeps: boolean
   onKeeps: (keeps: boolean) => void
   onAt: (at: At) => void
+  /** How she works, from its beginning. */
+  onAgain: () => void
 }
 
-export function Holds({ step, said, address, who, notice, keeps, onKeeps, onAt, ...props }: HoldsProps): ReactNode {
+export function Holds({
+  step,
+  said,
+  address,
+  who,
+  notice,
+  keeps,
+  onKeeps,
+  onAt,
+  onAgain,
+  ...props
+}: HoldsProps): ReactNode {
   const { auth, home, ports, onAccept, onDecline } = props
   const { wrong } = address
   const passkey = usePasskeySignIn(useCallback((words: string) => wrong(words, false), [wrong]))
+  const onBack = useCallback(() => onAt('address'), [onAt])
   if (step === 'address') return <Address {...{ address, who, notice, keeps, onKeeps }} onWays={() => onAt('ways')} />
-  if (step === 'ways')
-    return <Ways passkey={passkey} wrong={address.trouble?.words ?? null} onMine={() => onAt('address')} />
-  if (step === 'sent') return <Sent {...ports} email={address.email} onOther={() => onAt('address')} />
+  if (step === 'works') return <Works onBack={onBack} onAgain={onAgain} />
+  if (step === 'ways') return <Ways passkey={passkey} wrong={address.trouble?.words ?? null} onMine={onBack} />
+  if (step === 'sent') return <Sent {...ports} email={address.email} onOther={onBack} />
   if (auth.status === 'link_offer')
     return <Offer account={auth.account} slow={auth.slow ?? false} {...{ onAccept, onDecline }} />
   return step === 'opening' && said ? <Opens words={opening(auth.status, home)} /> : null

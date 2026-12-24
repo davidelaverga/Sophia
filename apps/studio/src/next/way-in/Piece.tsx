@@ -8,7 +8,8 @@ import { useNow } from '../../app/use-now.ts'
 import { Person } from '../../features/home/Person.tsx'
 import { arrive, calm, SPRING } from '../../features/home/moves.ts'
 import type { Mood } from './HerLight.tsx'
-import { Scene } from './Scene.tsx'
+import { Scene, See, useShow } from './Scene.tsx'
+import { SCENE } from './scene.ts'
 import { her, seed } from './her.ts'
 import { Holds, Notice } from './Holds.tsx'
 import { useAddress, type Ports } from './use-door.ts'
@@ -159,13 +160,31 @@ const Legal = ({ first }: { first: boolean }) => (
   </p>
 )
 
-/** Around it, while there is still nobody in: what Sophia is, for whoever is new, and what continuing means. */
-function Around({ shown, known, begun }: { shown: Step; known: boolean; begun: boolean }) {
-  if (shown !== 'address' && shown !== 'ways') return null
+interface AroundProps {
+  shown: Step
+  known: boolean
+  show: ReturnType<typeof useShow>
+  /** They have been to see how she works, and are back. */
+  back: boolean
+  onSee: () => void
+}
+
+/** Around it, while there is still nobody in: what Sophia is, for whoever is new, how she works, for whoever asks, and what
+ * continuing means. */
+function Around({ shown, known, show, back, onSee }: AroundProps) {
+  if (shown !== 'address' && shown !== 'ways' && shown !== 'works') return null
   return (
     <>
-      {shown === 'address' && !known && <Scene on={!begun} />}
-      <Legal first={!known} />
+      {shown !== 'ways' && !known && (
+        <>
+          <p className="wi-is">{SCENE.is}</p>
+          <div className="wi-shows">
+            {shown === 'address' && <See {...{ back, onSee }} />}
+            <Scene beat={show.beat} />
+          </div>
+        </>
+      )}
+      {shown !== 'works' && <Legal first={!known} />}
     </>
   )
 }
@@ -175,12 +194,21 @@ export function Piece(props: Props) {
   const [at, setAt] = useState<At>('address')
   const [piece, inside] = [useRef<HTMLElement>(null), useRef<HTMLDivElement>(null)]
   const { who, forgot, forget, keeps, keep } = useWho()
-  const address = useAddress(ports, () => setAt('sent'))
+  const [back, setBack] = useState(false)
+  const address = useAddress(ports, () => {
+    setBack(false)
+    setAt('sent')
+  })
   const { wanted, said, shown } = useStep(auth, at, inside)
   // Once they are in, the sign-in begins again from its beginning.
   if (wanted === 'opening' && at !== 'address') setAt('address')
   useGrows(piece, shown)
-  useAttends(address.going || wanted === 'opening', onMood)
+  const show = useShow(shown === 'works')
+  useAttends(address.going || wanted === 'opening' || show.beat?.works === true, onMood)
+  const see = () => {
+    setBack(true)
+    setAt('works')
+  }
   if (shown === null) return null
   const greets = greeted(who, auth, shown)
   return (
@@ -197,6 +225,7 @@ export function Piece(props: Props) {
                   notice={<Notice {...{ auth, ended, forgot }} />}
                   onKeeps={keep}
                   onAt={setAt}
+                  onAgain={show.again}
                 />
               </div>
             </section>
@@ -204,7 +233,7 @@ export function Piece(props: Props) {
           </div>
         </div>
       </div>
-      <Around {...{ shown }} known={who !== null} begun={address.email !== ''} />
+      <Around {...{ shown, show, back }} known={who !== null} onSee={see} />
     </>
   )
 }

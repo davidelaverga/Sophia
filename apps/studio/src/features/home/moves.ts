@@ -133,7 +133,7 @@ function lightOf(board: HTMLElement, at: At | null): Stood {
 }
 
 /** What is there now that wasn't, each out of her light, one after another. */
-export function arrive(board: HTMLElement, came = piecesOf(board), her = herAt(), after = 0): void {
+export function arrive(board: HTMLElement, came = piecesOf(board), her = herAt()): void {
   // What is in a piece comes with it.
   const each = came.filter((one) => one.offsetWidth > 0 && !came.some((other) => other !== one && other.contains(one)))
   if (each.length === 0) return
@@ -141,7 +141,7 @@ export function arrive(board: HTMLElement, came = piecesOf(board), her = herAt()
   const from = lightOf(board, her)
   for (const [nth, one] of each.entries())
     if (calm()) one.animate([{ opacity: 0 }, { opacity: 1 }], { duration: TAKES.fades })
-    else born(one, from, stands(one, board), after + nth * APART)
+    else born(one, from, stands(one, board), nth * APART)
 }
 
 /** Back into her light, each from where it is; done once they are in it. */

@@ -9,11 +9,23 @@ to Sophia» and nothing else, and once in was asked for a project's name and tak
 
 ## Before they are in
 
-For whoever this device doesn't know, Home's own pieces play around the sign-in (`next/way-in/Scene.tsx`): two people meet, one asks
-«Do we launch on Friday?», it goes to Sophia, whoever decides has it before them, they answer, and it is on their day. One sentence is
-said with it, Luis's own: «Where your team and Sophia think together.» It is an example and says so. It is played twice and stays as it
-ends; it goes back into her light at the first letter they write, for there is one thing to do there. It is still where less motion is
-asked for, and a screen reader has the sentence alone.
+The sign-in asks for an email and says in one sentence what this is, Luis's own: «Where your team and Sophia think together.» Under it,
+for whoever this device doesn't know, «See how Sophia works» (`next/way-in/Scene.tsx`). It is asked for, and never plays by itself.
+
+At first it did: Home's pieces played around the sign-in, with «Lucía and Tomás are meeting» and «You decide». Luis asked why someone
+with no account sees who is meeting, and whether it knows who they are. It didn't, but Home's own piece says that something is
+happening now, and «you» speaks to someone it can't know. So:
+
+- The one piece holds one thing: how she works takes the place of the sign-in, and «Back to sign in», or Escape, brings that back with
+  what was written in it. The two are never seen together.
+- It says «This is an example, not a real team.» Nobody is named, nothing has a date, nothing says «you», and nothing in it looks as if
+  it could be pressed (`scene.test.ts`).
+- It tells only what she does today: she is asked for a report in a meeting and writes it, everyone in the project can read it, and what
+  they decide stays in the project. The first one had a question asked in a meeting taken to whoever decides, and its answer put on their
+  day: neither happens. A decision to be answered comes from a plan of work, and is kept with it.
+
+It is played once and stays as it ends. With less motion asked for, its pieces come in place; a screen reader has the same five sentences
+in order. On a short phone the page goes down with what comes.
 
 ## Once they are in
 

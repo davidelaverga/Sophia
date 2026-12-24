@@ -1,42 +1,41 @@
-// What someone new sees beside the sign-in (docs/plans/first-minute.md), as beats: people meet, one of them asks something, it goes
-// to Sophia, whoever decides has it before them, they answer, and it is on their day. It is played twice and then stays as it
-// ends; it stops as soon as they begin to write. Pure. It is an example, and it says so. New words, to be approved.
+// How Sophia works, for whoever asks to see it on the way in (docs/plans/first-minute.md), as beats. Each is something she does
+// today: in a meeting she is asked for a report and writes it (media-bridge/src/tools.ts, start_research), it is the project's, and
+// so is what is decided. Nobody is named, nothing has a date and there is nothing to press in it, so it is never taken for anyone's
+// own. It is played once, as it was asked for, and stays as it ends. Pure. New words, to be approved.
 
-export type Shown = 'live' | 'asks' | 'decision' | 'day'
+export type Shown = 'meets' | 'asks' | 'report' | 'decided'
 export interface Beat {
   shows: readonly Shown[]
-  /** It was answered. */
-  chosen?: true
-  /** What was asked goes to her. */
-  hears?: true
+  /** She is at what she was asked for. */
+  works?: true
   ms: number
 }
 
 export const BEATS: readonly Beat[] = [
-  { shows: [], ms: 900 },
-  { shows: ['live'], ms: 1500 },
-  { shows: ['live', 'asks'], ms: 1900 },
-  { shows: ['live'], hears: true, ms: 650 },
-  { shows: ['live', 'decision'], ms: 2300 },
-  { shows: ['live', 'decision'], chosen: true, ms: 1100 },
-  { shows: ['live', 'decision', 'day'], chosen: true, ms: 4200 },
+  { shows: [], ms: 600 },
+  { shows: ['meets'], ms: 1500 },
+  { shows: ['meets', 'asks'], ms: 2600 },
+  { shows: ['meets'], works: true, ms: 700 },
+  { shows: ['meets', 'report'], works: true, ms: 2300 },
+  { shows: ['meets', 'report'], ms: 2300 },
+  { shows: ['meets', 'report', 'decided'], ms: 0 },
 ]
 export const LAST = BEATS.length - 1
-/** On a phone there is room for one of them at a time: the last that came, and none while what was asked goes to her. */
-export const oneOf = ({ shows, hears }: Beat): readonly Shown[] => (hears ? [] : shows.slice(-1))
-
-/** The beat after this one, and the round it is in; the same one where it stays. */
-export const ROUNDS = 2
-export const after = (beat: number, round: number): { beat: number; round: number } =>
-  beat < LAST ? { beat: beat + 1, round } : round < ROUNDS ? { beat: 0, round: round + 1 } : { beat, round }
 
 export const SCENE = {
   is: 'Where your team and Sophia think together.',
-  people: ['Lucía', 'Tomás'],
-  meets: 'Lucía and Tomás are meeting',
-  project: 'Example project',
-  asks: 'Do we launch on Friday?',
-  decides: 'You decide',
-  choices: ['Yes, on Friday', 'Wait a week'],
-  day: { number: '24', name: 'Friday', what: 'Launch', where: 'Example project' },
+  see: 'See how Sophia works',
+  title: 'How Sophia works',
+  how: 'This is an example, not a real team.',
+  back: 'Back to sign in',
+  again: 'Play from the start',
+  meets: 'A team meets',
+  asks: 'Someone asks Sophia to look into something',
+  writes: 'Sophia writes a report',
+  going: 'Under way',
+  read: 'Everyone in the project can read it',
+  decided: 'What they decide stays in the project',
 } as const
+
+/** All of it in order, for whoever has it read to them. */
+export const TOLD = [SCENE.meets, SCENE.asks, SCENE.writes, SCENE.read, SCENE.decided] as const

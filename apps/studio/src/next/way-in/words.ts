@@ -48,8 +48,8 @@ export function opening(status: AuthState['status'], home: boolean): string {
 }
 export const stillOpening = (words: string) => `Still ${words.charAt(0).toLowerCase()}${words.slice(1)}`
 
-/** Where in the sign-in they are. */
-export type At = 'address' | 'ways' | 'sent'
+/** Where in the sign-in they are; `works`: they asked to see how Sophia works. */
+export type At = 'address' | 'ways' | 'works' | 'sent'
 export type Step = At | 'offer' | 'opening'
 
 /** What the one piece holds. `sent`: an email is on its way, or they chose another way. */
