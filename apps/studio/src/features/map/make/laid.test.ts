@@ -156,6 +156,16 @@ describe('what was asked, on its way to the part that answers it', () => {
   })
 })
 
+describe('a prototype whose screens come up one at a time', () => {
+  it('keeps the words of those that aren’t there yet', () => {
+    const m = made('prototype')
+    const leaves = m.leaves?.map((l, i) => (i === 0 ? { ...l, picture: 'now l0' } : l)) ?? null
+    const page = madeOn({ ...m, leaves }, on(), DESK, measure)
+    const read = m.lines.map(({ id }) => page.words.some((w) => w.id.startsWith(`asked ${id} `)))
+    assert.deepEqual(read, [false, true, true])
+  })
+})
+
 /** The words of a line that are there to be read, one after another. */
 const readOf = (page: Page, line: string) =>
   page.words.filter((w) => w.id.startsWith(`asked ${line} `) && (w.there ?? 1) > 0.9).map((w) => w.text)

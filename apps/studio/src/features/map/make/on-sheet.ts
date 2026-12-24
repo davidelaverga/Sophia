@@ -23,6 +23,10 @@ export function placed({ laid }: Pick<Sheet, 'laid'>, place: Place): Rect | null
   return on ? partOn(on.at, place) : null
 }
 
+/** Whether there is something of that leaf to look at: until then it has the words it was asked in. */
+const isShown = ({ m, laid }: Pick<Sheet, 'm' | 'laid'>, leaf: string): boolean =>
+  m.standing !== 'failed' && laid.some((l) => l.leaf.id === leaf && l.leaf.picture !== null)
+
 /** How long one line takes on its way, as a part of all of it; the last sets out in time to be there with the rest. */
 const LASTS = 0.55
 const setsOut = (nth: number, many: number) => ({
@@ -57,7 +61,7 @@ export function asked(on: Sheet): Word[] {
     if (within) {
       const place = m.places?.find((p) => p.line === line.id)
       const at = place && placed(on, place)
-      if (!at) return []
+      if (!at || isShown(on, place.leaf)) return []
       const size = SMALL[m.kind] * s
       // As many lines as the part has room for.
       const most = Math.max(1, Math.min(4, Math.floor((at.h - 6 * s) / (size * 1.28))))
@@ -74,15 +78,15 @@ export function asked(on: Sheet): Word[] {
 /** What nobody asked for is on it too: until there is a picture of that it says what it is. */
 export function named(on: Sheet): Word[] {
   const { m, s, laid } = on
-  if (!inParts(m) || isSeen(m)) return []
+  if (!inParts(m)) return []
   const size = SMALL[m.kind] * s
   const places = m.places ?? []
   const own = places.flatMap((p) => {
-    const at = p.line === null ? placed(on, p) : null
+    const at = p.line === null && !isShown(on, p.leaf) ? placed(on, p) : null
     return at ? [{ id: p.id, text: p.label, at }] : []
   })
   const rest = laid.flatMap(({ leaf, at }) =>
-    places.some((p) => p.leaf === leaf.id) ? [] : [{ id: leaf.id, text: leaf.label, at }],
+    places.some((p) => p.leaf === leaf.id) || isShown(on, leaf.id) ? [] : [{ id: leaf.id, text: leaf.label, at }],
   )
   return [...own, ...rest].flatMap(({ id, text, at }) => {
     const is = {
@@ -120,7 +124,6 @@ export function papers(on: Sheet, words: readonly Word[]): Box[] {
 }
 function parts(on: Sheet, words: readonly Word[]): Box[] {
   const { m, s } = on
-  const seen = isSeen(m) && m.standing !== 'failed'
   return (m.places ?? []).flatMap((place): Box[] => {
     const at = placed(on, place)
     if (!at) return []
@@ -133,7 +136,7 @@ function parts(on: Sheet, words: readonly Word[]): Box[] {
         ...at,
         r: 6 * s,
         line: place.line === null ? 'dash' : 'hers',
-        there: seen ? 0 : place.line === null ? 0.5 : 1,
+        there: isShown(on, place.leaf) ? 0 : place.line === null ? 0.5 : 1,
         late: Math.min(0.75, goes.late + 0.2),
         ...(from && { grows: true }),
       },

@@ -241,6 +241,10 @@
 .made-open[data-own][data-kind='prototype'] {
   background: var(--surface-raised);
 }
+/* Between one page of a report and the next there is the table, and not the room. */
+.made-open[data-own][data-kind='report'] {
+  background: color-mix(in srgb, var(--text) 9%, var(--surface-raised));
+}
 @media (prefers-reduced-motion: reduce) {
   .made-under-steps [data-is='now']::after {
     animation: none;

@@ -6,7 +6,6 @@ import { column, type On } from './column.ts'
 import { against, canAdd, canWrite, LIST, lineKey, NEW_LINE, type Doing, type Shown } from './doing.ts'
 import { isBook, isNarrow, laidOn, LEFT, partOf, scaled, sheetOn, type Rect } from './laid.ts'
 import {
-  isSeen,
   isUnderWay,
   moreOf,
   pastSays,
@@ -209,7 +208,7 @@ export function madeOn(own: Making, shown: Shown, size: Size, measure: Measure):
   const { m, doing, sheet } = on
   const was = against(m, doing)
   const at = wipes(on, was)
-  const lines = isSeen(m) && m.standing !== 'failed' ? [] : asked(on)
+  const lines = asked(on)
   // On a phone the line that is written is marked on the board: that is all there is to see beside the field.
   const { left, tops, waits } = isNarrow(size) ? { ...ALONE, left: written(on, lines) } : round(on, shown, lines)
   const calls = { words: named(on) }
