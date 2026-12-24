@@ -55,7 +55,7 @@ function Acts({ candidate, candidates, handlers, onSettled }: ActsProps) {
   )
 }
 
-interface Props extends Pick<Given, 'notice' | 'coming' | 'stale' | 'since' | 'start' | 'onAsk' | 'onList'> {
+interface Props extends Pick<Given, 'notice' | 'coming' | 'stale' | 'since' | 'start' | 'begun' | 'onAsk' | 'onList'> {
   /** In the order they are to be seen in. */
   candidates: readonly Candidate[]
   fresh: ReadonlySet<string>
@@ -68,7 +68,7 @@ interface Props extends Pick<Given, 'notice' | 'coming' | 'stale' | 'since' | 's
 
 export function BoardOf(props: Props) {
   const { candidates, fresh, handlers, decisions, now, leave, board } = props
-  const { notice, coming, stale, since, start, onAsk, onList } = props
+  const { notice, coming, stale, since, start, begun, onAsk, onList } = props
   const [kept, setKept] = useState<readonly Receipt[]>([])
   const settle = useCallback(
     (candidate: Candidate, done: string) => {
@@ -107,5 +107,5 @@ export function BoardOf(props: Props) {
       </>
     )
   }
-  return board({ notice, coming, stale, since, start, onAsk, waits, receipts, acts, onList })
+  return board({ notice, coming, stale, since, start, begun, onAsk, waits, receipts, acts, onList })
 }

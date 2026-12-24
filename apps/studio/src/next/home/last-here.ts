@@ -32,6 +32,15 @@ export function lastHere(account: string, now: number, on = store()): number | n
   return last
 }
 
+/** This device has never had them on their Home. */
+export function neverHere(account: string, on = store()): boolean {
+  try {
+    return (on?.getItem(KEY + account) ?? null) === null
+  } catch {
+    return false
+  }
+}
+
 export function hereNow(account: string, now: number, on = store()): void {
   try {
     on?.setItem(KEY + account, new Date(now).toISOString())

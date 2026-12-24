@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { AWAY, sinceWords } from './last-here.ts'
-import { openingSays } from './opening-view.ts'
+import { openingSays, OPENS, SAID_ONCE } from './opening-view.ts'
+import { READ_MS } from './readable.ts'
+import { opening } from '../way-in/words.ts'
 
 describe('what Home says before what waits is known', () => {
   it('is what is being read, and what was found', () => {
@@ -37,6 +39,13 @@ describe('what Home says before what waits is known', () => {
   it('never says how much of it is done', () => {
     for (const kind of ['loading', 'slow'] as const)
       for (const found of [null, 0, 4]) assert.doesNotMatch(JSON.stringify(openingSays({ kind }, found, true)), /%/u)
+  })
+})
+
+describe('how it is said', () => {
+  it('goes on with the very words the way in ended with, for long enough to be read', () => {
+    assert.equal(OPENS.words, opening('signed_in', true))
+    assert.ok(SAID_ONCE >= READ_MS && READ_MS >= 1000)
   })
 })
 

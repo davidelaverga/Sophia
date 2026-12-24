@@ -1,16 +1,15 @@
 // The first piece with nothing waiting (at-rest.ts): it still says what comes next, and has one thing to press for it.
 import type { ReactNode } from 'react'
 import type { ProjectSummary } from '@sophia/contracts'
-import type { Identity } from '../../app/dev-identity.ts'
 import type { Day } from '../map/day.ts'
-import { shortName } from '../voice/room-view.ts'
-import { calmOf, continues, meetsNext, NOTHING } from './at-rest.ts'
+import { calmOf, continues, meetsNext, NOTHING, tellsFor } from './at-rest.ts'
 
 interface Props {
   day: Day
-  identity: Identity
   projects: readonly ProjectSummary[]
+  empty: ProjectSummary | undefined
   start: ReactNode
+  begun: boolean
   onTask: (projectId: string, taskId: string) => void
   onEnter: (projectId: string, from: HTMLElement) => void
   onAsk: () => void
@@ -18,15 +17,17 @@ interface Props {
 
 interface SaysProps {
   where: string
+  /** That nothing waits: whoever has just begun has no need to hear it. */
+  begun: boolean
   words: string
   act: string
   onAct: (from: HTMLElement) => void
 }
-const Says = ({ where, words, act, onAct }: SaysProps) => (
+const Says = ({ where, begun, words, act, onAct }: SaysProps) => (
   <>
     <p className="hb-where">
       {where}
-      <span>{NOTHING}</span>
+      {!begun && <span>{NOTHING}</span>}
     </p>
     <h2>{words}</h2>
     <div className="hb-acts">
@@ -37,22 +38,14 @@ const Says = ({ where, words, act, onAct }: SaysProps) => (
   </>
 )
 
-export function Calm({ day, identity, projects, start, onTask, onEnter, onAsk }: Props) {
-  const is = calmOf(day, projects)
-  if (is.kind === 'first')
-    return (
-      <>
-        <p className="hb-where">{`Welcome, ${shortName(identity.name)}`}</p>
-        <h2>Create your first project</h2>
-        <p className="hb-teach">
-          A project is a room where your team and Sophia work together. You can invite people later.
-        </p>
-        {start}
-      </>
-    )
+export function Calm({ day, projects, empty, start, begun, onTask, onEnter, onAsk }: Props) {
+  // Whoever is beginning goes on from where they are, before anything else.
+  if (start) return start
+  const is = calmOf(day, projects, empty)
   if (is.kind === 'task')
     return (
       <Says
+        begun={begun}
         where={is.project}
         words={continues(is.task)}
         act="Open this task"
@@ -62,10 +55,21 @@ export function Calm({ day, identity, projects, start, onTask, onEnter, onAsk }:
   if (is.kind === 'meets')
     return (
       <Says
+        begun={begun}
         where={is.meets.project}
         words={meetsNext(is.meets, is.today)}
         act="Open the meeting room"
         onAct={(from) => onEnter(is.meets.projectId, from.closest<HTMLElement>('.hb-lead') ?? from)}
+      />
+    )
+  if (is.kind === 'fresh')
+    return (
+      <Says
+        begun={begun}
+        where={is.project.title}
+        words={tellsFor(is.project)}
+        act="Open its room"
+        onAct={(from) => onEnter(is.project.projectId, from.closest<HTMLElement>('.hb-lead') ?? from)}
       />
     )
   return (

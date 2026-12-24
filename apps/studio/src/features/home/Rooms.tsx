@@ -42,6 +42,8 @@ interface ProjectsProps {
   /** Their goals, once they are read. */
   shelved: readonly Shelved[]
   now: Date
+  /** Whoever is beginning is told what each one is. */
+  begun: boolean
   onEnter: Enter
 }
 
@@ -50,7 +52,7 @@ function farOf({ islands }: Pick<Shelved, 'islands'>): number {
   return total > 0 ? done / total : 0
 }
 
-export function Projects({ projects, shelved, now, onEnter }: ProjectsProps) {
+export function Projects({ projects, shelved, now, begun, onEnter }: ProjectsProps) {
   if (projects.length === 0) return null
   return (
     <section className="hb-piece hb-projects" data-moves="projects" aria-label="Your projects">
@@ -70,6 +72,7 @@ export function Projects({ projects, shelved, now, onEnter }: ProjectsProps) {
           </li>
         ))}
       </ul>
+      {begun && <p className="hb-for">Open a project to enter its room</p>}
     </section>
   )
 }

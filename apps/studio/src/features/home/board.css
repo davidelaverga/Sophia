@@ -182,9 +182,10 @@ button.hb-piece:is(:hover, :focus-visible) {
   /* What is here sooner than this is never said to be on its way. */
   animation-delay: 300ms;
 }
-/* It was being said already, on the way in. */
-:root[data-said] .hb-opening {
-  animation-delay: 0ms;
+/* It was being said already, on the way in: it goes on being said. */
+.hb-opening[data-said],
+.hb-opening[data-said='once'] h2 {
+  animation: none;
 }
 @keyframes hb-said {
   from {
@@ -275,11 +276,72 @@ button.hb-piece:is(:hover, :focus-visible) {
   color: var(--hb-soft);
   opacity: 1;
 }
-.hb-field:focus {
+.hb .hb-field:focus {
+  background: var(--hb-paper);
+  color: var(--hb-ink);
   box-shadow: var(--vn-shadow-board-field-on);
 }
 .hb-field[aria-invalid='true'] {
   box-shadow: var(--vn-shadow-board-field-wrong);
+}
+.hb-later {
+  display: block;
+  min-height: 36px;
+  margin: 8px 0 -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hb-soft);
+  font: inherit;
+  cursor: pointer;
+}
+.hb-later:is(:hover, :focus-visible) {
+  color: var(--hb-ink);
+}
+.hb-said-of .hb-later {
+  display: inline;
+  min-height: 0;
+  margin: 0;
+  color: var(--hb-ink);
+  text-decoration: underline;
+}
+/* Who was asked in: it was done, and it stays said. */
+.hb-lead .hb-invited {
+  position: relative;
+  margin: 12px 0 0;
+  padding-left: 26px;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.hb-invited::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 1px;
+  width: 5px;
+  height: 9px;
+  margin-left: 5px;
+  border: solid var(--hb-live-ring);
+  border-width: 0 2px 2px 0;
+  rotate: 42deg;
+}
+.hb-projects .hb-for {
+  margin: 0;
+  padding: 6px 14px 10px;
+  color: var(--hb-soft);
+  font-size: 13px;
+}
+/* Only they and what comes first: in the middle, where the way in has them, and the rest comes at their side. */
+.hb[data-shape='wide'][data-few] {
+  grid-template-columns: 243px minmax(0, 412px);
+  justify-content: center;
+}
+.hb[data-shape='wide'][data-few] .hb-col {
+  padding-top: 0;
+}
+.hb[data-few] .hb-col:empty {
+  display: none;
 }
 .hb-coming {
   display: grid;
@@ -568,6 +630,10 @@ button.hb-piece:is(:hover, :focus-visible) {
   font: inherit;
   letter-spacing: inherit;
   text-align: left;
+}
+/* Another day's says its day whole, under its name. */
+.hb-today .hb-next[data-far] {
+  grid-template-columns: minmax(0, 1fr);
 }
 .hb-next strong {
   font-size: 15px;

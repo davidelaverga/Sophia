@@ -14,6 +14,7 @@ import { SophiaLight } from '../light/SophiaLight.tsx'
 import { dayOf, type Day } from '../map/day.ts'
 import { furnishNext } from '../map/set/Furnish.tsx'
 import { seatOf } from '../map/set/seat.ts'
+import type { Shelved } from '../map/shelf.ts'
 import { useShelved } from '../map/use-shelved.ts'
 import type { Given, Waits } from './given.ts'
 import { Calm } from './Calm.tsx'
@@ -37,6 +38,8 @@ export interface HomeBoardProps {
   projects: readonly ProjectSummary[]
   /** Whether they were read: with none, there is nothing to say of them, nor of the day. */
   listed: Has
+  /** This device has never had them here: until it is known they are thought to be beginning. */
+  fresh: boolean
   /** What is written to Sophia so far: what it is about comes to the front. */
   typed: string
   /** Into a project's room. */
@@ -204,20 +207,33 @@ function useHas(
   { given, listed, identity }: HomeBoardProps,
   shelved: readonly { read?: boolean }[],
   live: boolean,
-): Record<Piece, Has> {
+  few: boolean,
+): { has: Record<Piece, Has>; day: boolean } {
   const space = useSpace(identity)
+  const said = (space.is?.turns.length ?? 0) > 0
   const late = useLate(listed === 'here')
   const day = late || shelved.every(({ read }) => read)
-  return {
+  const has: Record<Piece, Has> = {
     you: 'here',
     waits: of(given.coming !== 'first'),
     projects: listed,
     live: listed === 'here' && !live ? 'none' : listed,
-    today: listed === 'here' ? of(day) : listed,
-    space: of(space.read),
+    // The day it is today is known from the beginning, and what is on it goes under that.
+    today: few ? (listed === 'coming' ? 'coming' : 'none') : 'here',
+    // Whoever is beginning has one thing to do: their own space comes after it, unless they are in it already.
+    space: of(space.read, said || given.start === null),
     notes: of(space.read, (space.is?.notes.length ?? 0) > 0),
   }
+  return { has, day: listed === 'here' && day }
 }
+
+/** Their only project, with nothing in it yet, once that is known. */
+const emptyOf = (projects: readonly ProjectSummary[], [only, ...others]: readonly Shelved[]) =>
+  only?.read && only.islands.length === 0 && others.length === 0 ? projects[0] : undefined
+
+/** There is only them and what comes first: with nothing made yet, or while that is thought likely. */
+const isFew = ({ listed, fresh, projects }: HomeBoardProps): boolean =>
+  listed === 'here' ? projects.length === 0 : listed === 'coming' && fresh
 
 /** The day, without the meeting that comes first already. */
 const restOf = (day: Day, lead: Waits | undefined): Day => (lead?.meets ? { ...day, meets: day.meets.slice(1) } : day)
@@ -232,7 +248,9 @@ export function HomeBoard(props: HomeBoardProps) {
   const enter = useEnter(onEnter)
   const room = roomOf(projects)
   const live = liveOf(room, lead)
-  const has = useHas(props, shelved, live !== null)
+  const few = isFew(props)
+  const { has, day: known } = useHas(props, shelved, live !== null, few)
+  const empty = emptyOf(projects, shelved)
   const all = columnsOf(shape, given.notice === null && order.length === 0)
   const columns = standing(all, has)
   useMoves(board)
@@ -242,18 +260,26 @@ export function HomeBoard(props: HomeBoardProps) {
   const her = useHer(board, shape, [columns.join(), lead?.id, order.length].join(' '))
   const busy = given.coming !== null
   useEffect(() => does(busy ? 'think' : 'rest'), [busy])
-  const calm = <Calm {...{ day, identity, projects, onTask }} start={given.start} onAsk={given.onAsk} onEnter={enter} />
+  const calm = (
+    <Calm
+      {...{ day, projects, empty, onTask }}
+      start={given.start}
+      begun={given.begun}
+      onAsk={given.onAsk}
+      onEnter={enter}
+    />
+  )
   const pieces: Readonly<Record<Piece, ReactNode>> = {
     you: <You {...{ identity, now }} onOffice={room ? (from) => enter(room.projectId, from) : null} />,
     space: <Space {...{ identity, onPersonal }} />,
     waits: <First {...{ given, projects, moment, onAct, calm }} most={LINES[shape]} onEnter={enter} />,
-    today: <Today {...{ now, onTask }} day={restOf(day, lead)} onEnter={enter} />,
+    today: <Today {...{ now, onTask, known }} begun={given.begun} day={restOf(day, lead)} onEnter={enter} />,
     notes: <Notes {...{ identity, onPersonal }} />,
     live: live && <Live project={live} onEnter={enter} />,
-    projects: <Projects {...{ projects, shelved, now }} onEnter={enter} />,
+    projects: <Projects {...{ projects, shelved, now }} begun={given.begun} onEnter={enter} />,
   }
   return (
-    <div ref={board} className="hb" data-shape={shape}>
+    <div ref={board} className="hb" data-shape={shape} data-few={few || undefined}>
       {columns.map((column, i) => (
         <div key={i} className="hb-col" data-col={all[i]?.[0]}>
           {column.map((piece) => (

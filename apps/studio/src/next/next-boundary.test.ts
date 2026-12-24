@@ -62,6 +62,7 @@ const FEATURES = new Set([
   'features/home/HomeBoard.tsx',
   // The way in ends on that board, so it stands with its own pieces and moves as they do (docs/plans/one-moment.md).
   'features/home/Person.tsx',
+  'features/home/Marks.tsx',
   'features/home/moves.ts',
   'features/figure/studio.ts',
   'features/voice/room-view.ts',

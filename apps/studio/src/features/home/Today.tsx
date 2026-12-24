@@ -9,6 +9,10 @@ const MOST = { meets: 3, mine: 4 }
 
 interface Props {
   day: Day
+  /** What is on it is known. */
+  known: boolean
+  /** Whoever is beginning is told what it is for. */
+  begun: boolean
   now: Date
   onEnter: (projectId: string, from: HTMLElement) => void
   onTask: (projectId: string, taskId: string) => void
@@ -19,15 +23,21 @@ interface NextProps extends Pick<Props, 'onEnter' | 'now'> {
   today: boolean
 }
 const Next = ({ meets: { title, project, projectId, at, on }, now, today, onEnter }: NextProps) => (
-  <button type="button" className="hb-next" data-about={projectId} onClick={(e) => onEnter(projectId, e.currentTarget)}>
+  <button
+    type="button"
+    className="hb-next"
+    data-far={!today || undefined}
+    data-about={projectId}
+    onClick={(e) => onEnter(projectId, e.currentTarget)}
+  >
     <strong>{title}</strong>
-    <span>{on ? 'Now' : today ? inWords(at, now) : at.day}</span>
+    <span>{on ? 'Now' : today ? inWords(at, now) : `${at.day}, ${at.clock}`}</span>
     <em>{project}</em>
   </button>
 )
 
-export function Today({ day: { meets, today, mine }, now, onEnter, onTask }: Props) {
-  const [next, ...later] = meets
+export function Today({ day: { meets, today, mine }, known, begun, now, onEnter, onTask }: Props) {
+  const [next, ...later] = known ? meets : []
   return (
     <section className="hb-piece hb-today" data-moves="today" aria-label="Today">
       <p className="hb-date">
@@ -38,7 +48,10 @@ export function Today({ day: { meets, today, mine }, now, onEnter, onTask }: Pro
           {MONTH.format(now)}
         </span>
       </p>
-      {next ? <Next meets={next} {...{ now, today, onEnter }} /> : <p className="hb-next">No meetings planned</p>}
+      {next && <Next meets={next} {...{ now, today, onEnter }} />}
+      {known && !next && (
+        <p className="hb-next">{begun ? 'Your meetings and tasks appear here' : 'No meetings planned'}</p>
+      )}
       {later.length > 0 && (
         <ul className="hb-later">
           {later.slice(0, MOST.meets).map(({ id, at, title, projectId }) => (
@@ -51,7 +64,7 @@ export function Today({ day: { meets, today, mine }, now, onEnter, onTask }: Pro
           ))}
         </ul>
       )}
-      {mine.length > 0 && (
+      {known && mine.length > 0 && (
         <>
           <h2>Your tasks</h2>
           <ul>

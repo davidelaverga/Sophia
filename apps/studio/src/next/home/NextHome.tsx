@@ -111,6 +111,8 @@ export interface NextHomeProps {
   found?: number | null
   /** On the board with nothing at all yet: to make the first project; and to where one writes to Sophia. */
   start?: ReactNode
+  /** They began on this page: each piece says what it is for. */
+  begun?: boolean
   onAsk?: () => void
   /** The Room entrance and the composer, docked at the foot of the page. */
   footer?: ReactNode
@@ -435,6 +437,7 @@ function OnBoard({ props, needs, now, home, fresh, news, board, before, onList }
       stale={before ? null : offline || (props.refreshFailed ? news : null)}
       since={sinceWords(came, last, now)}
       start={props.start}
+      begun={props.begun ?? false}
       onAsk={props.onAsk ?? nothing}
     />
   )

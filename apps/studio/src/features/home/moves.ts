@@ -8,7 +8,7 @@ export const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').
 /** Goes a little past where it stops, and comes back. */
 export const SPRING =
   'linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1)'
-const TAKES = { grows: 720, born: 860, room: 640, stays: 1700, fades: 260 }
+const TAKES = { grows: 720, born: 860, back: 460, room: 640, stays: 1700, fades: 260 }
 /** Between one that comes and the next. */
 const APART = 80
 
@@ -36,7 +36,7 @@ function stands(one: HTMLElement, board: HTMLElement): Stood {
   return { x, y, w, h }
 }
 
-const ownMoves = (one: HTMLElement) => one.getAnimations().filter((a) => a.id === MOVES)
+const ownMoves = (one: HTMLElement) => one.getAnimations({ subtree: true }).filter((a) => a.id === MOVES)
 const moved = (one: Element, frames: Keyframe[], timing: KeyframeAnimationOptions) =>
   one.animate(frames, { ...timing, id: MOVES })
 
@@ -50,7 +50,7 @@ function goes(one: HTMLElement, was: Stood, to: Stood): void {
   const by = `translate(${px(x)}, ${px(y)}) scale(${String(wide)}, ${String(high)})`
   moved(one, [{ transform: by }, { transform: 'none' }], { duration: TAKES.grows, easing: SPRING })
   // What is about as large as it was only goes there: it is read all the way.
-  if (Math.abs(was.w - to.w) < 2 && Math.abs(was.h / to.h - 1) < 0.35) return
+  if (Math.abs(was.w / to.w - 1) < 0.2 && Math.abs(was.h / to.h - 1) < 0.35) return
   for (const inside of one.children)
     inside.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], {
       duration: TAKES.grows * 0.7,
@@ -102,9 +102,10 @@ const goesWith = (one: HTMLElement, grown: readonly HTMLElement[]): boolean =>
   )
 
 /** Out of her light and to its place. */
-function born(one: HTMLElement, from: Stood, to: Stood, nth: number): void {
+function born(one: HTMLElement, from: Stood, to: Stood, delay: number): void {
   const by = `translate(${px(from.x - to.x)}, ${px(from.y - to.y)}) scale(${String(from.w / to.w)}, ${String(from.h / to.h)})`
-  const timing = { duration: TAKES.born, delay: nth * APART, fill: 'backwards' as const }
+  const timing = { duration: TAKES.born, delay, fill: 'backwards' as const }
+  for (const old of ownMoves(one)) old.cancel()
   moved(one, [{ transform: by, opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: 'none' }], {
     ...timing,
     easing: SPRING,
@@ -132,7 +133,7 @@ function lightOf(board: HTMLElement, at: At | null): Stood {
 }
 
 /** What is there now that wasn't, each out of her light, one after another. */
-export function arrive(board: HTMLElement, came = piecesOf(board), her = herAt()): void {
+export function arrive(board: HTMLElement, came = piecesOf(board), her = herAt(), after = 0): void {
   // What is in a piece comes with it.
   const each = came.filter((one) => one.offsetWidth > 0 && !came.some((other) => other !== one && other.contains(one)))
   if (each.length === 0) return
@@ -140,7 +141,26 @@ export function arrive(board: HTMLElement, came = piecesOf(board), her = herAt()
   const from = lightOf(board, her)
   for (const [nth, one] of each.entries())
     if (calm()) one.animate([{ opacity: 0 }, { opacity: 1 }], { duration: TAKES.fades })
-    else born(one, from, stands(one, board), nth)
+    else born(one, from, stands(one, board), after + nth * APART)
+}
+
+/** Back into her light, each from where it is; done once they are in it. */
+export async function goesBack(board: HTMLElement, ones: readonly HTMLElement[], her = herAt()): Promise<void> {
+  const to = lightOf(board, her)
+  const timing = { duration: calm() ? 0 : TAKES.back, fill: 'forwards' as const }
+  const each = ones.map((one) => {
+    const at = stands(one, board)
+    const by = `translate(${px(to.x - at.x)}, ${px(to.y - at.y)}) scale(${String(to.w / at.w)}, ${String(to.h / at.h)})`
+    for (const inside of one.children)
+      moved(inside, [{ opacity: 1 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }], timing)
+    const frames = [
+      { transform: 'none', opacity: 1 },
+      { opacity: 1, offset: 0.8 },
+      { transform: by, opacity: 0 },
+    ]
+    return moved(one, frames, { ...timing, easing: 'cubic-bezier(0.5, 0, 0.75, 0.4)' }).finished
+  })
+  await Promise.allSettled(each)
 }
 
 const piecesOf = (board: HTMLElement) => [...board.querySelectorAll<HTMLElement>(MOVES)]

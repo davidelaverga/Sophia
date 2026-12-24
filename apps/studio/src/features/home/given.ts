@@ -37,8 +37,10 @@ export interface Given {
   since: string | null
   /** That what is here is from before, and the way to read it again. */
   stale: ReactNode
-  /** To make the first project; null where there is nobody to ask it of. */
+  /** What there is to do for whoever is beginning, whole; null for whoever isn't. */
   start: ReactNode
+  /** They began just now: each piece that comes says what it is for. */
+  begun: boolean
   /** To where one writes to Sophia. */
   onAsk: () => void
   waits: readonly Waits[]

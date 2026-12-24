@@ -1,0 +1,118 @@
+// How someone begins with Sophia (docs/plans/first-minute.md), pure: what they are working on, who with, and when they first meet.
+// One thing at a time, each a record of theirs, and each seen on their Home as it is made. Where they are is known from the
+// records and from one line this device keeps; whoever leaves in the middle finds it as they left it.
+import type { ProjectSummary, SessionCreate } from '@sophia/contracts'
+import { clock, dayLabel } from '../../app/time-words.ts'
+
+const KEY = 'sophia.home.begin.v1.'
+
+export interface Kept {
+  projectId: string
+  title: string
+  step: 'people' | 'meets'
+}
+export type Begin = { step: 'project' } | Kept
+
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+const store = (): Store | null => {
+  try {
+    return (globalThis as { localStorage?: Storage }).localStorage ?? null
+  } catch {
+    return null
+  }
+}
+
+export function readKept(account: string, on = store()): Kept | null {
+  try {
+    const is: unknown = JSON.parse(on?.getItem(KEY + account) ?? 'null')
+    if (typeof is !== 'object' || is === null) return null
+    const [projectId, title, step] = ['projectId', 'title', 'step'].map((k): unknown => Reflect.get(is, k))
+    if (typeof projectId !== 'string' || typeof title !== 'string') return null
+    return step === 'people' || step === 'meets' ? { projectId, title, step } : null
+  } catch {
+    return null
+  }
+}
+
+export function keep(account: string, kept: Kept | null, on = store()): void {
+  try {
+    if (kept) on?.setItem(KEY + account, JSON.stringify(kept))
+    else on?.removeItem(KEY + account)
+  } catch {
+    // It lasts as long as the page.
+  }
+}
+
+/** Where they are: with nothing yet, at the beginning; with what they made here, at what comes after it. */
+export function beginOf(projects: readonly ProjectSummary[], kept: Kept | null): Begin | null {
+  // Just made, and not in the list that was read before it.
+  if (projects.length === 0) return kept ?? { step: 'project' }
+  const project = projects.find((p) => p.projectId === kept?.projectId)
+  if (!kept || !project) return null
+  return kept.step === 'meets' && project.nextSession ? null : { ...kept, title: project.title }
+}
+
+const MINUTE = 60_000
+const HOURS = [10, 16] as const
+/** Nobody is called to meet sooner than this. */
+const AHEAD = 45 * MINUTE
+const LASTS = 45 * MINUTE
+
+export interface Slot {
+  label: string
+  session: SessionCreate
+}
+
+/** The next times people usually meet at, on days they work: a press each. */
+export function slotsFrom(now: Date, timeZone: string, title: string, most = 3): readonly Slot[] {
+  const slots: Slot[] = []
+  for (let day = 0; slots.length < most; day += 1)
+    for (const hour of HOURS) {
+      const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, hour)
+      const works = from.getDay() !== 0 && from.getDay() !== 6
+      if (!works || from.getTime() < now.getTime() + AHEAD || slots.length === most) continue
+      const endsAt = new Date(from.getTime() + LASTS).toISOString()
+      slots.push({
+        label: `${dayLabel(from, now.getTime())}, ${clock(from)}`,
+        session: { title, startsAt: from.toISOString(), endsAt, timeZone },
+      })
+    }
+  return slots
+}
+
+/** New words, to be approved. */
+export const BEGIN = {
+  project: {
+    title: 'What are you working on?',
+    more: 'Each project is a room where your team and Sophia think together.',
+    field: 'Name it, for example “Spring launch”',
+    go: 'Create this project',
+    going: 'Creating it…',
+  },
+  people: {
+    title: 'Who works on it with you?',
+    another: 'Anyone else?',
+    more: 'They’ll get an email with a link to join the project.',
+    field: 'teammate@company.com',
+    label: 'Their email',
+    go: 'Email them an invitation',
+    going: 'Sending the invitation…',
+    alone: 'I’m on my own for now',
+    all: 'That’s everyone',
+    unsent: 'The email didn’t go out. Copy the link and send it yourself.',
+    copy: 'Copy the link',
+    copied: 'Link copied',
+  },
+  meets: {
+    title: 'When do you first meet?',
+    more: 'It goes on your day, and on the day of everyone who joins.',
+    session: 'First meeting',
+    going: 'Putting it on your day…',
+    later: 'Not yet',
+  },
+  unknown: 'No reply yet, so it may have gone through. Try again: it won’t be done twice.',
+  again: 'Try again',
+} as const
+export const welcomes = (name: string) => `Welcome, ${name}`
+export const isReady = (title: string) => `“${title}” is ready`
+export const invited = (email: string) => `Invited ${email}`

@@ -5,12 +5,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
+import type { ProjectSummary } from '@sophia/contracts'
 import type { NeedAt } from '../../api/needs.ts'
 import { decideLobbyEntry } from '../../api/access.ts'
 import { listNeeds, markNeedSeen } from '../../api/needs.ts'
 import { listProjects } from '../../api/personal.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf } from '../../app/auth-callback.ts'
+import { shortName } from '../../features/voice/room-view.ts'
 import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
 import { Mark } from '../../app/Mark.tsx'
 import { Lands } from '../../app/passage.ts'
@@ -39,7 +41,9 @@ import {
 import { combineReads } from './needs-read.ts'
 import type { ProjectsRead } from './needs-read.ts'
 import { moveFor } from './navigation.ts'
-import { FirstProject } from './FirstProject.tsx'
+import { BeginStep } from './Begin.tsx'
+import { useBegin } from './use-begin.ts'
+import { neverHere } from './last-here.ts'
 import { NextHome, Say } from './NextHome.tsx'
 import { RoomEntrance } from './RoomEntrance.tsx'
 import { entranceFor, leadProjectId } from './room-entrance-view.ts'
@@ -348,6 +352,15 @@ const boardOf = (props: BoardProps) =>
       )
     : undefined
 
+/** For whoever is beginning: what there is to do now, and whether this device has had them on their Home before. */
+function useFirst(identity: Identity, projects: readonly ProjectSummary[], listed: boolean) {
+  const account = accountOf(identity)
+  const { begin, begun, ...on } = useBegin(account, identity.name, projects, listed)
+  const [fresh] = useState(() => neverHere(account))
+  const start = begin && <BeginStep {...{ begin, ...on }} token={identity.token} name={shortName(identity.name)} />
+  return { start, begun, fresh }
+}
+
 function Open(props: NextHomeMountProps) {
   const { identity, openAt, onOpenProject, onSignIn, call, account, onLock, onGo: goes } = props
   const onGo = useCallback((place: Place) => leave(() => goes(place)), [goes])
@@ -361,7 +374,8 @@ function Open(props: NextHomeMountProps) {
   const onEnter = useCallback((id: string) => onOpenProject(id, false), [onOpenProject])
   const onTask = useCallback((id: string, taskId: string) => leave(() => openAt(id, 'work', { taskId })), [openAt])
   const listed = LISTED[answered]
-  const board = boardOf({ identity, projects: list, listed, typed, onEnter, onTask, onPersonal })
+  const { fresh, ...first } = useFirst(identity, list, listed === 'here')
+  const board = boardOf({ identity, projects: list, listed, fresh, typed, onEnter, onTask, onPersonal })
   const inCall = call !== null
   return (
     <NextHome
@@ -372,7 +386,7 @@ function Open(props: NextHomeMountProps) {
       onReread={reading.reread}
       teaches={NEEDS_SHOWN}
       found={found}
-      start={<FirstProject token={identity.token} onCreated={onEnter} />}
+      {...first}
       onAsk={toComposer}
       projects={list}
       source="live"

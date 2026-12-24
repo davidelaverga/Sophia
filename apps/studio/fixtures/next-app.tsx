@@ -36,6 +36,7 @@ import { firstGoal } from './work-data.ts'
 import { needsOnMap } from './next-map-needs.ts'
 import { lively } from './next-lively.ts'
 import { figured, talking } from './next-talk.ts'
+import { startNew } from './next-new.ts'
 import { onTheWay, opensIn, startWay } from './next-way.ts'
 
 arriving()
@@ -417,6 +418,7 @@ if (demo) startTour()
 const serveResearch = startResearch(fx)
 const serveMap = startMap(fx)
 const servePersonal = startPersonal(fx)
+const serveNew = startNew(fx, (path) => window.fetch(path))
 const inner = window.fetch.bind(window)
 const SEEN = /^\/api\/v1\/me\/needs\/([^/]+)\/seen$/
 
@@ -482,7 +484,10 @@ function serve(
   passOn: () => Promise<Response>,
   search: string,
 ): Promise<Response> | null {
-  const studio = servePilot(pathname, search, method, init, passOn) ?? decisionRoutes(pathname, method, init)
+  const studio =
+    serveNew(pathname, method, init) ??
+    servePilot(pathname, search, method, init, passOn) ??
+    decisionRoutes(pathname, method, init)
   if (studio) return studio
   if (method === 'GET' && pathname === '/api/v1/me/needs') return readNeeds(init?.signal)
   if (method === 'GET' && pathname === '/api/v1/projects') return projectsRead(init, passOn)

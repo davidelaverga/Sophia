@@ -155,6 +155,9 @@
   --hb-press: #f1e6d2;
   --hb-act: #f0e4cf;
   --hb-act-over: #e8d9bf;
+  --hb-track: #d9cbb2;
+  --hb-knob: #ffffff;
+  --vn-shadow-board-field: inset 0 0 0 1.5px rgb(60 44 22 / 0.2);
   --hb-on-ink: #ffffff;
   --hb-hers: #6d5bd0;
   --hb-yours: #a34f16;

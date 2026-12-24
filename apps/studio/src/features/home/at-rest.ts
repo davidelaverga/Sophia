@@ -7,17 +7,25 @@ export type Calm =
   | { kind: 'first' }
   | { kind: 'task'; task: Mine; project: string }
   | { kind: 'meets'; meets: Meets; today: boolean }
+  | { kind: 'fresh'; project: ProjectSummary }
   | { kind: 'rest' }
 
-export function calmOf({ mine, meets, today }: Day, projects: readonly ProjectSummary[]): Calm {
+/** `empty`: a project with nothing in it yet, where that is known. */
+export function calmOf({ mine, meets, today }: Day, projects: readonly ProjectSummary[], empty?: ProjectSummary): Calm {
   if (projects.length === 0) return { kind: 'first' }
   const [task, next] = [mine[0], meets[0]]
   if (task) return { kind: 'task', task, project: projects.find((p) => p.projectId === task.of)?.title ?? '' }
-  return next ? { kind: 'meets', meets: next, today } : { kind: 'rest' }
+  if (next) return { kind: 'meets', meets: next, today }
+  return empty ? { kind: 'fresh', project: empty } : { kind: 'rest' }
 }
 
+export const tellsFor = ({ title }: Pick<ProjectSummary, 'title'>): string => `Tell Sophia what “${title}” is for`
 export const NOTHING = 'Nothing is waiting for your answer'
 /** «Continue “Try it on five customers”» for what they had begun; «Start» for what they hadn't. */
 export const continues = ({ title, moving }: Mine): string => `${moving ? 'Continue' : 'Start'} “${title}”`
-export const meetsNext = ({ title, at }: Meets, today: boolean): string =>
-  `Your next meeting is ${title}, ${today ? `at ${at.clock}` : at.day.toLowerCase() === 'tomorrow' ? 'tomorrow' : `on ${at.day}`}`
+const NEAR = ['today', 'tomorrow']
+/** «“Launch check” is tomorrow at 16:00». */
+export function meetsNext({ title, at }: Meets, today: boolean): string {
+  const day = today ? 'today' : at.day.toLowerCase()
+  return `“${title}” is ${NEAR.includes(day) ? day : `on ${at.day}`} at ${at.clock}`
+}

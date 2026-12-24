@@ -12,6 +12,10 @@ export interface Says {
   act: { does: 'again' | 'signin'; words: string } | null
 }
 
+/** What the way in ends with (next/way-in/words.ts): for this long it is all there is to say. */
+export const OPENS: Says = { where: null, words: 'Opening your Home', more: null, act: null }
+export const SAID_ONCE = 1800
+
 const AGAIN = { does: 'again', words: 'Try again' } as const
 
 export const foundWords = (projects: number): string =>

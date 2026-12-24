@@ -8,6 +8,7 @@ import { useNow } from '../../app/use-now.ts'
 import { Person } from '../../features/home/Person.tsx'
 import { arrive, calm, SPRING } from '../../features/home/moves.ts'
 import type { Mood } from './HerLight.tsx'
+import { Scene } from './Scene.tsx'
 import { her, seed } from './her.ts'
 import { Holds, Notice } from './Holds.tsx'
 import { useAddress, type Ports } from './use-door.ts'
@@ -158,6 +159,17 @@ const Legal = ({ first }: { first: boolean }) => (
   </p>
 )
 
+/** Around it, while there is still nobody in: what Sophia is, for whoever is new, and what continuing means. */
+function Around({ shown, known, begun }: { shown: Step; known: boolean; begun: boolean }) {
+  if (shown !== 'address' && shown !== 'ways') return null
+  return (
+    <>
+      {shown === 'address' && !known && <Scene on={!begun} />}
+      <Legal first={!known} />
+    </>
+  )
+}
+
 export function Piece(props: Props) {
   const { auth, ended, narrow, ports, onMood } = props
   const [at, setAt] = useState<At>('address')
@@ -192,7 +204,7 @@ export function Piece(props: Props) {
           </div>
         </div>
       </div>
-      {(shown === 'address' || shown === 'ways') && <Legal first={who === null} />}
+      <Around {...{ shown }} known={who !== null} begun={address.email !== ''} />
     </>
   )
 }

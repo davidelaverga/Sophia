@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ProjectSummary } from '@sophia/contracts'
 import type { Day } from '../map/day.ts'
-import { calmOf, continues, meetsNext } from './at-rest.ts'
+import { calmOf, continues, meetsNext, tellsFor } from './at-rest.ts'
 import { columnsOf, standing, type Has, type Piece } from './moment.ts'
 
 const project = { projectId: 'p1', title: 'Spring launch' } as ProjectSummary
@@ -30,19 +30,22 @@ describe('what Home says first with nothing waiting', () => {
     })
     assert.equal(calmOf(day({ meets: [meets], today: true }), [project]).kind, 'meets')
     assert.equal(calmOf(day(), [project]).kind, 'rest')
+    // Its room is where one begins with a project that has nothing in it.
+    assert.equal(calmOf(day(), [project], project).kind, 'fresh')
+    assert.equal(tellsFor(project), 'Tell Sophia what “Spring launch” is for')
   })
 
   it('says what of it is theirs to do, and when', () => {
     assert.equal(continues(task), 'Continue “Try it on five customers”')
     assert.equal(continues({ ...task, moving: false }), 'Start “Try it on five customers”')
-    assert.equal(meetsNext(meets, true), 'Your next meeting is Launch check, at 20:30')
+    assert.equal(meetsNext(meets, true), '“Launch check” is today at 20:30')
     assert.equal(
       meetsNext({ ...meets, at: { ...meets.at, day: 'Tomorrow' } }, false),
-      'Your next meeting is Launch check, tomorrow',
+      '“Launch check” is tomorrow at 20:30',
     )
     assert.equal(
       meetsNext({ ...meets, at: { ...meets.at, day: 'Friday' } }, false),
-      'Your next meeting is Launch check, on Friday',
+      '“Launch check” is on Friday at 20:30',
     )
   })
 })
