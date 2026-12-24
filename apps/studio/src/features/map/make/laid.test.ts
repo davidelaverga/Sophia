@@ -175,6 +175,19 @@ describe('a line on its way', () => {
   })
 })
 
+describe('what is pressed, from one moment of it to the next', () => {
+  it('is never without its words, and no words are left of what is gone', () => {
+    const [was, is] = [madeOn(made('page'), on(), DESK, measure), madeOn(seen(made('page')), on(), DESK, measure)]
+    for (const t of [0.02, 0.3, 0.7]) {
+      const said = between(was, is, t).words.filter((w) => w.id.startsWith('press '))
+      assert.deepEqual(
+        said.map((w) => [w.text, w.there ?? 1]),
+        choices(seen(made('page')), RESTS).map((c) => [c.label, 1]),
+      )
+    }
+  })
+})
+
 describe('a report that is leafed through', () => {
   const m = seen(made('report'))
   const at = (n: number) => madeOn(m, on({ leaf: n }), DESK, measure)

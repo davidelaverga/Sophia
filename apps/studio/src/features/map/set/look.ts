@@ -271,8 +271,9 @@ export function useOnBoard(part: Point2 & { w: number; h: number }): Corners | n
 }
 
 function go(next: Eye, by: How) {
+  // On its way to somewhere it isn't slowed by a glance: a hand that moves meanwhile would make it twice as long.
+  how = by === 'leans' && how === 'goes' && !sameEye(is, to) ? 'goes' : by
   to = next
-  how = by
   if (calm()) is = to
   if (sameEye(is, to)) {
     show()
