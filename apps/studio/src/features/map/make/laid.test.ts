@@ -224,17 +224,52 @@ describe('a leaf of paper on its way over', () => {
   })
 })
 
-describe('what is pressed at its left', () => {
-  it('is on the board, whatever there is to press', () => {
-    const past = [{ version: 1, leaves: [] }]
+describe('what is said at its left', () => {
+  /** Every way one can stand, with a title of two rows and what takes the most words. */
+  const needs = { is: 'needs', what: 'a new spend approval', who: 'Alexandra' } as const
+  const ways: readonly Partial<Making>[] = [
+    { standing: 'asked', step: 'brief' },
+    { standing: 'waiting' },
+    { standing: 'making', reads: Array.from({ length: 12 }, (_, i) => ({ id: String(i), name: 'Notes', leaf: null })) },
+    { standing: 'making', step: 'check' },
+    { standing: 'ready', step: 'ready', version: 2, past: [{ version: 1, leaves: [] }] },
+    { standing: 'ready', step: 'ready', version: 2, past: [{ version: 1, leaves: [] }], kept: 'k' },
+    { standing: 'failed', reason: 'It ran out of time', again: needs },
+    { standing: 'failed', reason: 'It ran out of time' },
+    { standing: 'unknown' },
+    { standing: 'stopped', reason: 'You stopped it', again: needs },
+    { standing: 'replaced' },
+  ]
+  const board = { x: 0, y: 0, ...DESK }
+
+  it('is on the board, over nothing of the steps or of what is pressed', () => {
     for (const kind of KINDS)
-      for (const doing of [RESTS, { ...RESTS, is: 'past' as const, version: 1 }]) {
-        const m = { ...seen(made(kind)), version: 2, past }
-        const acts = choices(m, doing).map((c) => c.act)
-        const rows = madeOn(m, { ...on(), doing }, DESK, measure).rows.filter((r) => acts.includes(r.key))
-        assert.equal(rows.length, acts.length)
-        for (const row of rows) assert.ok(isIn(row, { x: 0, y: 0, ...DESK }), `${kind}: ${row.key}`)
+      for (const way of ways) {
+        const m = made(kind, { ...way, title: 'Why the new admins get stuck early' })
+        const { words, boxes = [], rows } = madeOn(m, { ...on(), now: 754_000 }, DESK, measure)
+        const said = words.filter((w) => w.id.startsWith('made ') && w.from === undefined).map(boxOf)
+        const acts = choices(m, RESTS).map((c) => c.act)
+        const under = [...boxes.filter((b) => b.id.startsWith('step ')), ...rows.filter((r) => acts.includes(r.key))]
+        assert.equal(under.length, 4 + acts.length)
+        const name = `${kind} ${m.standing}`
+        assert.ok(
+          [...said, ...under].every((at) => isIn(at, board)),
+          name,
+        )
+        assert.ok(!said.some((word) => under.some((at) => touch(word, at))), name)
       }
+  })
+
+  it('has every press on the board while a version before is looked at', () => {
+    const past = [{ version: 1, leaves: [] }]
+    for (const kind of KINDS) {
+      const doing = { ...RESTS, is: 'past' as const, version: 1 }
+      const m = { ...seen(made(kind)), version: 2, past }
+      const acts = choices(m, doing).map((c) => c.act)
+      const rows = madeOn(m, { ...on(), doing }, DESK, measure).rows.filter((r) => acts.includes(r.key))
+      assert.equal(rows.length, acts.length)
+      for (const row of rows) assert.ok(isIn(row, board), `${kind}: ${row.key}`)
+    }
   })
 })
 

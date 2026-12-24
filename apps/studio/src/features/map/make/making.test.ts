@@ -62,7 +62,7 @@ describe('what is said of something she makes', () => {
 
   it('says how long it has taken, and never how much is left', () => {
     assert.equal(saysOf(made(), 80_000).is, 'Sophia is designing it, 1 min 20 s')
-    assert.equal(saysOf(made({ step: 'check' }), 5 * MINUTE).is, 'Being checked before you see it, 5 min')
+    assert.equal(saysOf(made({ step: 'check' }), 5 * MINUTE).is, 'Being checked, 5 min')
     for (const standing of ALL) {
       const { is, more } = saysOf(made({ standing }), 7 * MINUTE)
       assert.doesNotMatch(`${is} ${more ?? ''}`, /%|left|remaining|almost|soon/iu, standing)

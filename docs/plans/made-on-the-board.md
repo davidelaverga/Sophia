@@ -50,10 +50,14 @@ decoration: each thing that moves is something a record says, or is asked of one
 - **Opened, a thing has the middle of the board** and as much of the window as leaves Sophia room beside it: a report is read there, at the size
   it would be read elsewhere. What it is, where in it one is and «Done» come out of the room's foot; the arrows and Esc do the same.
 - **Every version** is a tab on the edge of the sheet. A press has that one there as it was, with what was asked of it then, and «Compare with
-  now» sets it against the one there is, where it is otherwise and there alone.
+  version 2» sets it against the one there is, where it is otherwise and there alone.
 - **The others wait in sight**: what else she makes for the project is under the sheet, with how each stands, and a press has it there instead.
-  A list with room for one line of them says how many more there are.
-- **Someone at another page** is said under the book («Tomás is on page 4»), and a press goes there.
+  A list with room for one line of them says how many more there are («Why new admins get stuck, and 1 more»).
+- **Someone at another page** is said under the book («Tomás is on page 4 ›»), and a press goes there.
+- **A line goes word by word** to the part that answers it (`together`, `set/ink.ts`): it may have other rows there, and it is all there at every moment.
+  `laid.test.ts` holds that none is missing, and that no line is over another.
+- **On a phone** the whole board is over one short card; while something is written there is only the field. A screen is tried and a report read off
+  the board, on all of the stage.
 
 ## Where it is
 

@@ -30,17 +30,20 @@ export function toldOf(m: Making, { is, version }: Doing, now: number) {
   if (is === 'past' && version !== null) return pastSays(m, version)
   return { ...saysOf(m, now), more: moreOf(m, now) }
 }
-/** What it is and how it stands. */
-function told(m: Making, { doing, now }: Shown, on: On): Word[] {
+/** What it is and how it stands; and where that ends. */
+function told(m: Making, { doing, now }: Shown, on: On): { words: Word[]; to: number } {
   const { s } = on
   const [x, w, says] = [LEFT.x * s, LEFT.w * s, toldOf(m, doing, now)]
   const called = { x, y: AT.title * s, w, size: 20 * s, weight: 600, ink: 'ink', most: 2 } as const
   const title = column('made title', m.title, called, on)
   const how = { x, y: title.to + 5 * s, w, size: 13.5 * s, ink: INKS[says.tone], most: 2 }
   const is = column('made is', says.is, how, on)
-  if (!says.more) return [...title.words, ...is.words]
-  const rest = { x, y: is.to + 3 * s, w, size: 12 * s, ink: 'soft', most: 4 } as const
-  return [...title.words, ...is.words, ...column('made more', says.more, rest, on).words]
+  if (!says.more) return { words: [...title.words, ...is.words], to: is.to }
+  // While she works her light is over the step it is at, and that is where it always is (lightOn).
+  const most = isUnderWay(m) ? 2 : 4
+  const rest = { x, y: is.to + 3 * s, w, size: 12 * s, ink: 'soft', most } as const
+  const more = column('made more', says.more, rest, on)
+  return { words: [...title.words, ...is.words, ...more.words], to: more.to }
 }
 
 const FILLS: Readonly<Record<StepIs, NonNullable<Box['fill']>>> = {
@@ -57,15 +60,18 @@ const stepBox = (i: number, s: number): Rect => {
 }
 
 /** Four steps: behind it, where it is, and to come. The one it is at isn't filled: her light goes over it (lightOn). */
-function track(m: Making, { s }: On): Layer {
+function track(m: Making, { s }: On, down: number): Layer {
   const steps = stepsOf(m)
   return {
     rows: [],
-    boxes: steps.map(({ step, is }, i): Box => ({ id: `step ${step}`, ...stepBox(i, s), r: 3 * s, fill: FILLS[is] })),
+    boxes: steps.map(({ step, is }, i): Box => {
+      const at = stepBox(i, s)
+      return { id: `step ${step}`, ...at, y: at.y + down, r: 3 * s, fill: FILLS[is] }
+    }),
     words: steps.map(({ step, is }, i): Word => {
       const { x, y } = stepBox(i, s)
       const ink = is === 'broke' ? 'you' : is === 'now' ? 'ink' : 'soft'
-      const at = { x, y: y + (TRACK.h + 14) * s, size: TRACK.label * s }
+      const at = { x, y: y + down + (TRACK.h + 14) * s, size: TRACK.label * s }
       return { id: `step ${step} name`, text: stepWord(m, step), ...at, weight: is === 'now' ? 600 : 500, ink }
     }),
   }
@@ -84,9 +90,9 @@ export function choices(m: Making, { is }: Doing): readonly { act: string; label
   ]
 }
 /** From its left; what the line has no room for is under the rest. */
-function presses(m: Making, { doing, over }: Shown, { s, measure }: On): Layer {
+function presses(m: Making, { doing, over }: Shown, { s, measure }: On, down: number): Layer {
   const size = 13.5 * s
-  let [x, y] = [LEFT.x * s, AT.presses * s]
+  let [x, y] = [LEFT.x * s, AT.presses * s + down]
   return layers(
     choices(m, doing).map(({ act, label, first }): Layer => {
       const w = measure(label, size, 500) + 26 * s
@@ -115,14 +121,18 @@ function head({ simulated }: Making, over: string | null, { s }: On): Layer {
   return { words: simulated ? [back, is] : [back], rows: [row], boxes: [] }
 }
 
-/** At the left: what it is, how it stands and what can be done. A phone has that on its page. */
-const beside = (m: Making, shown: Shown, on: On): Layer =>
-  layers([
+/** At the left: what it is, how it stands and what can be done. A phone has that on its page. Where a lot is said the steps are under it, and
+ * what is pressed under those. */
+function beside(m: Making, shown: Shown, on: On): Layer {
+  const { words, to } = told(m, shown, on)
+  const down = Math.max(0, to + 8 * on.s - AT.track * on.s)
+  return layers([
     head(m, shown.over, on),
-    { words: told(m, shown, on), rows: [], boxes: [] },
-    track(m, on),
-    presses(m, shown, on),
+    { words, rows: [], boxes: [] },
+    track(m, on, down),
+    presses(m, shown, on, down),
   ])
+}
 
 /** While they can still be changed each line is pressed for that, and one more can be said. */
 function lineRows(on: Sheet, words: readonly Word[]): Layer {

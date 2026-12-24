@@ -184,9 +184,10 @@ const quietSince = (heard: number | null, now: number): string | null =>
 function underWay(m: Making, now: number): Says {
   const { step, began, heard, last, version } = m
   const took = since(began, now)
-  const is = step === 'check' ? 'Being checked before you see it' : atWhat(m)
+  const is = atWhat(m)
   const before = version === null ? 'The last one' : 'The last version'
-  const lasted = last === null ? 'You can go elsewhere: it goes on without you' : `${before} took ${lasting(last)}`
+  const goesOn = step === 'check' ? 'You see it when that is done' : 'You can go elsewhere: it goes on without you'
+  const lasted = last === null ? goesOn : `${before} took ${lasting(last)}`
   const more = [readSoFar(m), lasted].filter((one) => one !== null).join('. ')
   return { is: took ? `${is}, ${took}` : is, more: quietSince(heard, now) ?? more, tone: 'hers' }
 }
