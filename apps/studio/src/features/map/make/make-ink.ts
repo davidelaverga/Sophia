@@ -181,7 +181,7 @@ export function sheetFor(
 ): Sheet {
   const m = asSeen(own, doing)
   const sheet = sheetOn(size, doing.is === 'uses')
-  return { m, doing, over, s: scaled(size), measure, sheet, laid: laidOn(m, doing, size) }
+  return { m, doing, over, s: scaled(size), measure, sheet, laid: laidOn(m, doing, size), narrow: isNarrow(size) }
 }
 
 /** Over the sheet: what is pointed at or picked, what waits for a version, and who is at it; or the one before, and where that ends. */

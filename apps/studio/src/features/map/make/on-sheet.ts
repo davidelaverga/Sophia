@@ -13,6 +13,8 @@ export interface Sheet extends On {
   over: string | null
   sheet: Rect
   laid: readonly Laid[]
+  /** On a phone nothing is pressed on the board itself. */
+  narrow: boolean
 }
 
 /** The place of a part on the board, where its leaf is there to be seen. */

@@ -96,7 +96,7 @@ export function hands(on: Sheet): Layer {
       if (!place || !open) return NOTHING
       const at = placed(on, place)
       const leaf = m.leaves?.findIndex((l) => l.id === place.leaf) ?? -1
-      const says = at ? `${name} points here` : `${name} is on page ${String(leaf + 1)} ›`
+      const says = at ? `${name} points here` : `${name} is on page ${String(leaf + 1)}${on.narrow ? '' : ' ›'}`
       const wide = measure(says, size, 600) + 14 * s
       const tag = at
         ? { x: at.x + at.w - wide + 5 * s, y: at.y + at.h - 6 * s, w: wide, h: 18 * s }
