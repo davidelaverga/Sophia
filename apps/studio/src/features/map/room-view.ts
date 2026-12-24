@@ -1,7 +1,7 @@
 // Office or Clear (docs/plans/one-place-two-ways.md): the same place with what furnishes it, or with only what one came for. In a
 // meeting it is an office and out of one it is clear, until the person says otherwise: what they say is kept on this device, for the
 // meeting and for the rest apart. Outside React.
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 
 const KEY = 'sophia.room.ways.v2'
 /** What was kept before there were two of them: clear everywhere. */
@@ -82,16 +82,7 @@ export const onRoomView = (tell: () => void) => {
     told.delete(tell)
   }
 }
-/** For as long as the room takes to open, or to be there again: what is written waits for it. */
-const TAKES = 1050
-export function useTurning(): boolean {
-  const is = useClear()
-  const [was, setWas] = useState(is)
-  useEffect(() => {
-    if (was === is) return undefined
-    const timer = setTimeout(() => setWas(is), TAKES)
-    return () => clearTimeout(timer)
-  }, [was, is])
-  return was !== is
-}
+/** What one came for is set out straight once it is nearer to clear than to the office, also while a hand has the switch. */
+const isStraight = (): boolean => (held ?? (isClear() ? 1 : 0)) > 0.5
+export const useStraight = (): boolean => useSyncExternalStore(onRoomView, isStraight)
 export const useClear = (): boolean => useSyncExternalStore(onRoomView, isClear)

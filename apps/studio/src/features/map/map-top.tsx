@@ -31,6 +31,8 @@ interface TopProps {
   inFront: boolean
   /** What Updates has: how much is new, and up to where the project has it. */
   news: { count: number; sequence: string | null }
+  /** That nothing is new is said where the last of it stands. */
+  last: boolean
   projectId: string
   identity: Identity
 }
@@ -51,7 +53,7 @@ export const NAMES: Readonly<Record<Order, string>> = {
 const inOf = ({ land, spot }: At, order: Order) =>
   land && (land.enters || !land.form || (spot && order === 'knowledge')) ? land : null
 
-export function MapTop({ order, at, islands, press, whole, tasks, changes, news, inFront, ...who }: TopProps) {
+export function MapTop({ order, at, islands, press, whole, tasks, changes, news, last, inFront, ...who }: TopProps) {
   const land = inOf(at, order)
   useLampOf('.map-lamp')
   return (
@@ -62,7 +64,7 @@ export function MapTop({ order, at, islands, press, whole, tasks, changes, news,
       {order === 'map' && !inFront && <Yours yours={yoursOn(islands)} at={at.spot?.piece.key ?? null} press={press} />}
       <TasksSaid {...tasks} />
       {order === 'map' && !land && !whole && <Changed {...changes} />}
-      {order === 'updates' && !land && <News {...news} {...who} onSeen={changes.seen} />}
+      {order === 'updates' && !land && !last && <News {...news} {...who} onSeen={changes.seen} />}
     </div>
   )
 }

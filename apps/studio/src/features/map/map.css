@@ -175,6 +175,33 @@
 .land:is([data-form='tower'], [data-form='goal']) .land-name {
   flex-direction: column;
 }
+/* What comes first of a goal. */
+.land-next {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 3px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.32;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.land-next b {
+  margin-right: 3px;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.land-next[data-standing='yours'] b {
+  color: color-mix(in srgb, var(--you) 82%, var(--ink));
+}
+.land-next[data-standing='moving'] b {
+  color: var(--sophia-ink);
+}
+.map[data-table]:not([data-clear]) .land-next {
+  margin-top: 1px;
+  font-size: 12.5px;
+}
 /* Under what stands on the map: a piece is pressed before its goal is. */
 .land[data-form='goal'] .land-name {
   z-index: 0;
@@ -468,6 +495,11 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .map .lands .land .piece[data-piled] {
   opacity: 0;
   pointer-events: none;
+}
+/* Out of a pile and set out straight, each says what it is once it is apart from the rest. */
+.map[data-table][data-clear] .piece:not([data-piled]) {
+  transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle)
+    var(--vn-motion-duration-map-settle);
 }
 /* What is asked of them, in full. */
 .piece[data-called] .piece-title {
@@ -1093,11 +1125,18 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .map-as {
   position: absolute;
   z-index: 8;
-  bottom: 26px;
+  bottom: calc(var(--floor) + 6px);
   left: 24px;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 4px;
+  height: 36px;
+}
+.map-as > .pill {
+  height: 32px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
 }
 .map-as-all {
   padding: 6px 0;
@@ -1136,17 +1175,89 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   padding-left: 15px;
   color: var(--ink);
 }
-/* The column at the right: the field at its head, always in the same place, and under it what its words offer or the
-   piece that is open. Nothing of it lies over the model, which moves aside for it. */
+/* The room, in the middle of the foot (Here.tsx): the shell's small dock, and who of the call isn't seen here. */
+.map-room {
+  position: absolute;
+  z-index: 8;
+  bottom: calc(var(--floor) + 6px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  translate: -50% 0;
+}
+.map-room > .mini-dock {
+  position: relative;
+  inset: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  animation: none;
+}
+.map-room .mini-dock .pill,
+.map-room .mini-dock .round {
+  height: 36px;
+}
+.map-room .mini-dock:not([data-live]) > [data-dock-key='room'] {
+  padding-inline: 16px;
+  border-color: transparent;
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+}
+.map-here {
+  order: -1;
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.map-here > li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: -5px;
+  border-radius: 50%;
+  outline: 2px solid var(--surface-raised);
+  background: color-mix(in srgb, var(--text) 9%, var(--surface-raised));
+  color: var(--text);
+  font-size: 12px;
+  /* As near as one is told by their face. */
+  --near: 2.1;
+  font-weight: 600;
+  transition:
+    outline-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    translate var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+.map-here .face {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+.map-here > li[data-speaking] {
+  z-index: 1;
+  outline-color: var(--you);
+}
+.map-here > li[data-hand] {
+  translate: 0 -7px;
+}
+/* The field at the right of the foot: over it what its words offer, and over that the piece that is open. Nothing of it lies over
+   the model, which moves aside for it. */
 .map-field {
   position: absolute;
   z-index: 11;
-  top: calc(var(--topbar) + 10px);
-  right: 16px;
-  display: grid;
-  gap: 8px;
+  right: var(--ws-side, 24px);
+  bottom: calc(var(--floor) + 6px);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 18px;
   width: 268px;
-  max-height: calc(100% - var(--topbar) - 26px);
+  max-height: calc(100% - var(--topbar) - 40px);
   cursor: default;
   transition: width var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
 }
@@ -1158,12 +1269,12 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .map-field-box {
   display: flex;
   align-items: center;
+  flex: none;
   gap: 10px;
-  height: 44px;
-  padding: 0 8px 0 16px;
-  border-radius: 22px;
-  background: var(--paper);
-  box-shadow: var(--vn-shadow-map-field);
+  height: 36px;
+  padding: 0 4px 0 14px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
   color: var(--ink-2);
   transition: box-shadow var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
 }
@@ -1235,10 +1346,6 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   min-height: 0;
   padding: 8px;
   border-radius: 24px;
-  background: var(--paper);
-  box-shadow: var(--vn-shadow-map-panel);
-  transform-origin: 50% 0;
-  animation: offers-in var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
 }
 .map-offers ul {
   margin: 0;
@@ -1335,13 +1442,13 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .map-side {
   position: absolute;
   z-index: 10;
-  top: calc(var(--topbar) + 62px);
+  top: calc(var(--topbar) + 14px);
   right: 16px;
   display: flex;
   flex-direction: column;
   width: 384px;
-  /* As tall as what it says, and no taller than the stage. */
-  max-height: calc(100% - var(--topbar) - 78px);
+  /* As tall as what it says, and no taller than what the foot leaves. */
+  max-height: calc(100% - var(--topbar) - 14px - var(--floor) - 72px);
   overflow: hidden;
   border-radius: 24px;
   background: linear-gradient(var(--paper), var(--paper)), var(--water);
@@ -1502,11 +1609,6 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   width: 64px;
   height: 44px;
 }
-/* The room opens, or is there again: what is written comes once that is done. */
-.map[data-turning] :is(.lands, .map-holds, .map-people .seat-name) {
-  opacity: 0;
-  transition: none;
-}
 /* Open and clear (order-clear.ts), each name is on the line of its goal. */
 .map[data-clear][data-at='all'] .land-title {
   font-size: 16px;
@@ -1583,7 +1685,7 @@ button.land-name:is(:hover, :focus-visible) .land-title,
 .map[data-holds][data-small] .piece[data-face='row'] .piece-note {
   display: none;
 }
-.map:is([data-holds], [data-clear])[data-small] .piece[data-face='row'] .piece-title {
+.map[data-clear][data-small] .piece[data-face='row'] .piece-title {
   -webkit-line-clamp: 3;
 }
 .map[data-clear] .piece[data-face='side'] .piece-title {
@@ -2162,9 +2264,9 @@ button.land-name:is(:hover, :focus-visible) .land-title,
      the bottom. */
   .map .map-field {
     top: auto;
-    right: 12px;
-    bottom: 78px;
-    left: 12px;
+    right: 14px;
+    bottom: calc(var(--floor) + 52px);
+    left: 14px;
     width: auto;
   }
   .map .map-field:is(:focus-within, [data-open]) {
@@ -2172,8 +2274,34 @@ button.land-name:is(:hover, :focus-visible) .land-title,
     bottom: auto;
     animation: map-words var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
   }
+  .map .map-field:is(:focus-within, [data-open]) {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .map .map-field:is(:focus-within, [data-open]) :is(.map-field-box, .map-offers) {
+    background: var(--paper);
+    box-shadow: var(--vn-shadow-map-field);
+  }
   .map-offers {
     max-height: 42svh;
+  }
+  .map-room {
+    right: 14px;
+    bottom: calc(var(--floor) + 4px);
+    left: auto;
+    translate: none;
+  }
+  .map-room .mini-dock .pill {
+    padding-inline: 12px;
+  }
+  /* By the section's name, for the foot has the call's own there. */
+  .map-as > .pill {
+    position: fixed;
+    top: calc(var(--topbar) + 16px);
+    right: 14px;
+    height: 36px;
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    box-shadow: var(--vn-shadow-map-bar);
   }
   .map-field input {
     font-size: 16px;
@@ -2219,8 +2347,8 @@ button.land-name:is(:hover, :focus-visible) .land-title,
     bottom: -44px;
   }
   .map-as {
-    bottom: 24px;
-    left: 12px;
+    bottom: calc(var(--floor) + 4px);
+    left: 14px;
   }
   .map-top {
     top: calc(var(--topbar) + 10px);

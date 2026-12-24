@@ -30,6 +30,7 @@ import { canInvite, useProjectMembership, type SheetContext } from '../access/us
 import { WorkPassageDestination } from '../conversations/WorkPassageDestination.tsx'
 import type { SelectedWorkPassage } from '../artifacts/PassageBar.tsx'
 import { isOrder, type Order } from '../../app/map.ts'
+import { useFoot } from '../map/foot.ts'
 import type { SectionStageProps } from '../map/SectionStage.tsx'
 import { DocumentViewerProvider } from '../artifacts/DocumentViewer.tsx'
 import { InPlaceLinks } from './InPlaceLinks.tsx'
@@ -58,6 +59,7 @@ import { useProjectRoom, type LeaveHow, type ProjectRoom } from '../voice/usePro
 import { CALL_END } from '../voice/call-end.ts'
 import { browserTabs } from '../voice/call-tabs.ts'
 import { useMedia, WIDE } from '../../app/useMedia.ts'
+import { createPortal } from 'react-dom'
 import { GoalList, type GoalPlan } from '../work/GoalList.tsx'
 import { useExploreAuthority } from '../explore/useStudioExplore.tsx'
 import { WorkspaceTasks } from '../work/WorkspaceTasks.tsx'
@@ -589,8 +591,9 @@ function doorOf(snapshot: ReturnType<typeof useProjectFeed>['snapshot']) {
 }
 
 /** The room from this view, for the header's end cluster (docs/plans/dock-header.md): Sophia's «looking» stays visible from every view. */
-function headerDock(room: ProjectRoom, snapshot: Snapshot | undefined, onOpen: () => void) {
-  return <MiniDock room={room} looking={lookingText(snapshot?.room.sophia, (id) => nameIn(room, id))} onOpen={onOpen} />
+function headerDock(room: ProjectRoom, snapshot: Snapshot | undefined, onOpen: () => void, who?: readonly string[]) {
+  const looking = lookingText(snapshot?.room.sophia, (id) => nameIn(room, id))
+  return <MiniDock {...{ room, looking, onOpen, who }} />
 }
 
 /** What names a dock control across its move: its key (the words of a pill change with the room's state), else its label. */
@@ -651,14 +654,17 @@ function useDockPlace(
   elsewhere: InCall | null | undefined,
 ) {
   const wide = useMedia(WIDE)
-  useDockFocus(wide)
+  const foot = useFoot()
+  useDockFocus(wide && !foot)
   if (elsewhere) {
     const pill = <CallPill call={elsewhere} />
     return wide
       ? { inHeader: pill, floating: null, afloat: null }
       : { inHeader: null, floating: null, afloat: <div className="call-afloat">{pill}</div> }
   }
-  const dock = shown ? headerDock(room, snapshot, () => onShow('studio')) : null
+  const dock = shown ? headerDock(room, snapshot, () => onShow('studio'), foot?.who) : null
+  // The section has its own place for it, where the Studio has its dock.
+  if (foot && dock) return { inHeader: null, floating: createPortal(dock, foot.el), afloat: null }
   return wide ? { inHeader: dock, floating: null, afloat: null } : { inHeader: null, floating: dock, afloat: null }
 }
 

@@ -621,7 +621,7 @@ function drawIt(run: Run) {
   const m = momentOf(run, now)
   if (!m) return
   const people = run.crowd.shine(now, Math.min(MOST_LATE, now - run.drawn) / 1000)
-  const hall = run.hall.shows(now, run.lamp?.loud ?? 0, { c: m.look, view: m.view })
+  const hall = run.hall.shows(now, run.lamp?.loud ?? 0, { c: m.look, view: m.view, lamp: orbAt(m) })
   tellRoom(run, hall, m)
   run.more = run.paint.draw(frameAt({ ...m, people, hall, moved: run.moved || going }))
   // One more after the last step: where it came to rest.

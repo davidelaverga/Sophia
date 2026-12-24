@@ -4,7 +4,7 @@
 // keeps it nearest to the window's shape. The same project always draws the same model, for everyone in it. Pure; one
 // unit is a pixel at zoom 1.
 import type { Pose } from './camera.ts'
-import type { Island, Piece } from './map-model.ts'
+import type { Island, Piece, TaskPiece } from './map-model.ts'
 import type { Line } from './order-rows.ts'
 import type { Lie } from './set/lie.ts'
 import type { Line as Said } from './use-digest.ts'
@@ -94,6 +94,10 @@ export interface Land {
   more?: Point
   /** What is said under its name of what is no piece (Updates). */
   lines?: readonly Said[]
+  /** Nothing is new: these are the last that came in (Updates). */
+  last?: boolean
+  /** What of a goal is to be done first, said under how far it is (order-goals.ts). */
+  next?: TaskPiece
   box: Box
   /** What it is, where it isn't a goal as the map has it (arrange.ts). */
   form?: 'goal' | 'tower' | 'zone' | 'far' | 'ground'

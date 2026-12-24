@@ -44,7 +44,7 @@ const LABEL = 0.05
 const SAID = 0.12
 
 /** What is looked at: the table, who sits behind it, and the chairs at its sides. */
-const SEEN: Box = { left: -2.1 * METRE, top: -2.45 * METRE, right: 2.1 * METRE, bottom: 1.5 * METRE }
+const SEEN: Box = { left: -2.1 * METRE, top: -2.74 * METRE, right: 2.1 * METRE, bottom: 1.5 * METRE }
 const UP = 62
 
 const isOut = ({ standing, by }: TaskPiece) =>

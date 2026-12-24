@@ -1,8 +1,8 @@
 // The Studio's room in the world (docs/plans/studio-room.md): how much of it is there, how it lies about the map, how far
 // Sophia has woken in it, who sits there, and whose light is on the table. Pure but for the time it is given.
-import { ease, type Camera, type View } from '../camera.ts'
-import { atSeat, eyeBetween, leftBy, lieBetween, sameLie, type Eye3, type Left, type Lie } from '../set/lie.ts'
-import { lightOf, SEATED, type Place3, type Which } from '../set/place.ts'
+import { ease, onMap, type Camera, type View } from '../camera.ts'
+import { atSeat, eyeBetween, fromMap, leftBy, lieBetween, sameLie, type Eye3, type Left, type Lie } from '../set/lie.ts'
+import { HERS as HERS_AT, lightOf, SEATED, type Place3, type Which } from '../set/place.ts'
 import type { Office } from '../set/office.ts'
 import { PLACES, type PlaceIn } from '../set/places-in.ts'
 import { rooming, type Rooms3, type RoomsShown } from './rooming.ts'
@@ -68,6 +68,9 @@ export interface HallShown {
   bare: number
   /** How far a ring of her light has gone out over it, 0…1; 0 when there is none. */
   ring: number
+  /** Both go out from where she is in it, so far as there is something of it to see, in metres. */
+  from: Place3
+  reach: number
   /** How strong her light is. */
   hers: number
   /** Of each light on the table: where, in metres from its middle, how much, and how far its wave has gone, 0…1. */
@@ -260,10 +263,13 @@ function coming() {
   return {
     now: () => is,
     /** How far each of them has come. */
-    shown: (now: number) => ({
+    shown: (now: number, loud: number) => ({
       soft: whole(is.soft, now),
       reads: whole(is.reads, now),
       open: whole(is.open, now),
+      hers: (valueAt(is.hers, now)[0] ?? 0) + HERS.voice * loud,
+      // In the Studio the table is clear: the map's own pieces are on it where they have their words.
+      pieces: 1 - whole(is.clears, now),
     }),
     gone: (now: number) => whole(is.there, now) < 0.01,
     /** Its walls lie down, and then it goes. */
@@ -365,13 +371,31 @@ function marking() {
       rang = now
     },
     goes: (now: number) => moving(on, now) || moving(ink, now) || now < bare.began + bare.ms || now - rang < RINGS,
-    is: (now: number, own: boolean): Pick<HallShown, 'points' | 'ink' | 'bare' | 'ring'> => ({
+    is: (now: number): Pick<HallShown, 'points' | 'ink' | 'bare' | 'ring'> => ({
       points: [at, whole(on, now)],
       ink: whole(ink, now),
-      bare: own ? bareAt(now) : 0,
+      bare: bareAt(now),
       ring: ringAt(now),
     }),
   }
+}
+
+/** What goes out from her light goes all through the room from over its table; where a section has her beside its name it sets out from
+ * there, over what the section lies on, and as far as the window goes. */
+const ALL_OF_IT = 8.2
+const PAST = { by: 1.3, least: 2.4 }
+interface Looked {
+  c: Camera
+  view: View
+  lamp?: { x: number; y: number } | null
+}
+function goesOut(lie: Lie, own: boolean, { c, view, lamp }: Looked) {
+  if (own || !lamp) return { from: HERS_AT, reach: ALL_OF_IT }
+  const under = (x: number, y: number) => fromMap(lie, onMap(c, view, { x, y }))
+  const from = under(lamp.x, lamp.y)
+  const corners = [under(0, 0), under(view.w, 0), under(0, view.h), under(view.w, view.h)]
+  const most = Math.max(...corners.map((at) => Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z)))
+  return { from, reach: Math.min(ALL_OF_IT, Math.max(PAST.least, most + PAST.by)) }
 }
 
 /** How long it waits for whoever is next. */
@@ -485,29 +509,26 @@ export function hallOn() {
       Object.values(comes.now()).some((g) => moving(g, now) || g.began > now),
     /** It covers the room behind it. */
     whole: (now: number) => at !== null && whole(comes.now().there, now) > 0.999,
-    /** `loud` is how loud she is, 0…1; `look`, how the map is looked at. */
-    shows: (now: number, loud: number, look: { c: Camera; view: View }): HallShown | null => {
-      const { there, hers, clears } = comes.now()
-      const is = whole(there, now)
+    /** `loud` is how loud she is, 0…1; `look`, how the map is looked at, and where in the window she is. */
+    shows: (now: number, loud: number, look: Looked): HallShown | null => {
+      const is = whole(comes.now().there, now)
       const { left, ...seen } = passes.now(now, is)
       if (!at || seen.there <= 0.001) return null
-      const { which, own } = at
-      const outside = rooms.shows(now)
       const lie = lies.is(now, { ...look, out: at.rooms !== undefined }) ?? at.lie
+      const outside = rooms.shows(now)
       return {
         ...seen,
         office: (left ?? at).office,
         lie: left ? lies.was(left.lie, look) : lie,
         swings: lies.apart(now),
-        own,
-        ...comes.shown(now),
-        hers: (valueAt(hers, now)[0] ?? 0) + HERS.voice * loud * is,
-        voices: voices.lights(which, now),
+        own: at.own,
+        ...comes.shown(now, loud * is),
+        voices: voices.lights(at.which, now),
         seats: crowd.sit(now),
         rooms: outside,
-        ...marks.is(now, own),
-        // In the Studio the table is clear: the map's own pieces are on it where they have their words.
-        pieces: outside ? piecesAt(lies.part(now)) : 1 - whole(clears, now),
+        ...marks.is(now),
+        ...goesOut(lie, at.own, look),
+        ...(outside && { pieces: piecesAt(lies.part(now)) }),
       }
     },
   }

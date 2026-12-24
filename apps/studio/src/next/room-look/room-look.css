@@ -541,7 +541,7 @@
    What stands on it (voice/Ledge.tsx) has none of its own: a press is told by its words, by what is lit, and by the light that
    goes with the hand. */
 :root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles),
-:root[data-next-room][data-theme]:has(.room-stage[data-ledge])
+:root[data-next-room][data-theme]:has(:is(.room-stage[data-ledge], .map[data-foot]))
   :is(.toast, .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-tray, .room-tools .furnish) {
   border-color: transparent;
   background: none;
@@ -586,9 +586,22 @@
   scale: 1.14;
 }
 /* It says one thing at a time. */
-:root:has(.toast[data-shown]):has(.room-stage[data-ledge]) .keys-tip,
+:root:has(.toast[data-shown]):has(:is(.room-stage[data-ledge], .map[data-foot])) .keys-tip,
 :root:has(.room-stage[data-ledge][data-live]) .keys-tip {
   display: none;
+}
+/* Every other section has the same foot (map/ProjectMap.tsx): its tip comes out at the right of it, over the field. */
+:root[data-next-room][data-theme]:has(.map[data-foot]) .keys-tip {
+  right: var(--gutter);
+  left: auto;
+}
+.map[data-foot] :is(.map-as > .pill, .map-room :is(.pill, .round)) {
+  transition:
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-spring),
+    background-color var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+.map[data-foot] :is(.map-as > .pill, .map-room :is(.pill, .round)):active:not(:disabled) {
+  scale: 0.93;
 }
 /* On a phone the ledge is two rows: what comes out of the dock comes out over both. */
 @media (max-width: 600px) {
@@ -642,6 +655,6 @@
 .ledge-goo > div {
   transition: background-color var(--vn-motion-duration-piece) var(--vn-motion-easing-settle);
 }
-.room-stage[data-set]:not([data-clear]) .ledge-goo > div {
+:is(.room-stage[data-set]:not([data-clear]), .map[data-office]) .ledge-goo > div {
   background: var(--vn-color-ledge-office);
 }

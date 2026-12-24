@@ -224,18 +224,32 @@ const STANDS_APART: ReadonlySet<Goal['status']> = new Set(['holding', 'held', 's
 
 /** How far a goal is and what of it waits on this person; of anything else, how many there are. `stands`: whether how the
  * goal itself stands is said here, and not beside it with what can be done to it. */
-function Count({ land: { island, form, spots, beyond, lines = [] }, stands }: { land: Land; stands: boolean }) {
+function Count({ land, stands }: { land: Land; stands: boolean }) {
+  const { island, form, spots, beyond, lines = [], next } = land
   if (form !== 'tower' && form !== 'goal')
     return <span className="land-count">{spots.length + lines.length + beyond}</span>
   const yours = island.tasks.filter((t) => t.standing === 'yours').length
   return (
     <span className="land-count">
       {island.total > 0 ? doneOf(island) : islandNote(island)}
-      {yours > 0 && <b>{`${String(yours)} for you`}</b>}
+      {yours > (next ? 1 : 0) && <b>{`${String(yours)} for you`}</b>}
       {stands && island.goal && STANDS_APART.has(island.goal.status) && <i>{GOAL_STATUS[island.goal.status].label}</i>}
     </span>
   )
 }
+
+/** What comes first of it, by its name: whose it is to do says whether that is this person. */
+const FIRST: Partial<Record<Standing, string>> = {
+  yours: 'For you',
+  moving: 'Under way',
+  waiting: 'Waiting',
+  planned: 'Up next',
+}
+const Next = ({ piece: { standing, title } }: { piece: Piece }) => (
+  <span className="land-next" data-standing={standing}>
+    <b>{FIRST[standing]}</b> {title}
+  </span>
+)
 
 const SaidOf = ({ said: { key, title, says, mark } }: { said: Said }) => (
   <span key={key} className="land-said" data-standing={mark ?? undefined}>
@@ -251,6 +265,15 @@ const SaidOf = ({ said: { key, title, says, mark } }: { said: Said }) => (
 const riseOf = ({ name, spots }: Land): number =>
   Math.max(0, ...spots.map((s) => (name.y - s.y + s.h / 2) * 0.54 + ((s.foot ?? 0) + (s.tall ?? 0)) * 0.84))
 
+/** How far it is, and what comes first of it; from afar neither, nor of what only came last. */
+const HowFar = (is: { land: Land; stands: boolean }) =>
+  is.land.form === 'far' || is.land.last ? null : (
+    <>
+      <Count {...is} />
+      {is.land.next && <Next piece={is.land.next} />}
+    </>
+  )
+
 /** The name of what stands together, before it: a goal, a group of pieces, a month. */
 function Name({ land, on, opened, said, acts, onEnter, onOver }: NameProps) {
   const { island, form, name, beyond, lines } = land
@@ -258,7 +281,7 @@ function Name({ land, on, opened, said, acts, onEnter, onOver }: NameProps) {
   const words = (
     <>
       <span className="land-title">{island.title}</span>
-      {said ? <SaidOf said={said} /> : form !== 'far' && <Count land={land} stands={!acts} />}
+      {said ? <SaidOf said={said} /> : <HowFar land={land} stands={!acts} />}
     </>
   )
   if (on && form === 'goal') return <Heart {...{ land, place, acts }} />

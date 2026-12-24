@@ -13,6 +13,7 @@ import * as shaders from './shaders.ts'
 import type { Colour, Palette } from './solids.ts'
 import { eyeIn } from '../set/lie.ts'
 import type { Solid3 } from '../set/solid.ts'
+import { drawSky, SKY_FRAGMENT, SKY_VERTEX } from './sky.ts'
 import { targetOn, type Target } from './target.ts'
 
 export interface Frame {
@@ -95,6 +96,7 @@ function parts(gl: Gl) {
     hall,
     seat,
     shell: program(gl, SHELL_VERTEX, SHELL_FRAGMENT),
+    sky: program(gl, SKY_VERTEX, SKY_FRAGMENT),
     set: hallPainter(gl, hall, seat, square),
     hour,
     light: lightOn(gl, hour),
@@ -304,6 +306,7 @@ const overFloor = ({ there, open, rooms }: HallShown) => there < 1 || open > 0 |
 function paint(d: Drawing, target: Target | null): boolean {
   const { hall } = d.f
   if (!hall || overFloor(hall)) drawRoom(d)
+  else drawSky(d.gl, d.on.sky, d.on.square, { ...d.f, hall, evening: d.on.hour.evening })
   if (hall) drawHall(d, hall)
   else drawBack(d)
   if (hall?.swings) d.gl.clear(d.gl.DEPTH_BUFFER_BIT)

@@ -5,14 +5,14 @@
 import type { Order } from '../../app/map.ts'
 import { chartOf, LONGER, type Chart, type Land } from './map-layout.ts'
 import type { Island, Piece } from './map-model.ts'
-import { goalsOf, tabled } from './order-goals.ts'
+import { goalsOf, sheeted, stripsOf, tabled } from './order-goals.ts'
 import { knowledgeOf } from './order-knowledge.ts'
 import { clearOf } from './order-clear.ts'
-import { mapOf } from './order-map.ts'
+import { mapOf, STRAIGHT } from './order-map.ts'
 import { roundOf } from './order-round.ts'
 import { LINES, rowsOf } from './order-rows.ts'
 import { boardOf } from './order-board.ts'
-import { ledgeOf } from './order-ledge.ts'
+import { CAME_LAST, lastOf, ledgeOf, THESE } from './order-ledge.ts'
 import { shelvesOf } from './order-shelf.ts'
 import { workOf } from './order-work.ts'
 import {
@@ -118,6 +118,14 @@ function trayOf(pieces: Told, { narrow, lines }: Asked): Land {
 const byWait = (news: Told) =>
   news.toSorted((a, b) => Number(b.piece.standing === 'yours') - Number(a.piece.standing === 'yours'))
 
+/** Nothing came forward: in the hand the last that came are there; elsewhere all of it is where the map has it. */
+function nothingNew(all: readonly Island[], asked: Asked): Chart {
+  const last = asked.clear ? lastOf(all) : []
+  if (last.length === 0) return mapOf(all, asked)
+  const tray = { ...trayOf(last, { ...asked, lines: [THESE] }), last: true, island: CAME_LAST }
+  return done({ lands: [tray] }, { pose: STRAIGHT, most: 1.06, least: 0.88, holds: true })
+}
+
 function updatesOf(all: readonly Island[], asked: Asked): Chart {
   const { changed, narrow } = asked
   const news = all
@@ -127,9 +135,8 @@ function updatesOf(all: readonly Island[], asked: Asked): Chart {
       return says === undefined ? [] : [{ piece, says }]
     })
   // By the window of the room, or the same with it open and clear; all of them on the floor once there are more than fit.
-  if ((asked.room || asked.clear) && asked.open === null) return ledgeOf(byWait(news), asked)
-  // Nothing came forward: all of it is where the map has it.
-  if (news.length === 0 && asked.lines.length === 0) return mapOf(all, asked)
+  if ((asked.room || asked.clear) && !narrow && asked.open === null) return ledgeOf(byWait(news), asked, all)
+  if (news.length === 0 && asked.lines.length === 0) return nothingNew(all, asked)
   const tray = trayOf(byWait(news), asked)
   const gone = new Set(news.map((n) => n.piece.key))
   const whole = chartOf(all, LONGER)
@@ -147,33 +154,54 @@ function updatesOf(all: readonly Island[], asked: Asked): Chart {
 /** What hangs on a wall, or stands on its shelves, has already what is open before it. */
 const isUpright = ({ look }: Chart) => look?.lens !== undefined && look.holds === true
 
+/** The bar is over it there: no edge of the table is behind what that says. */
+const WHOLLY = 2.1
+/** A list, and all of it in the hand, is seen from straight over it: the table is the sheet it lies on. */
+const onSheet = (chart: Chart): Chart =>
+  chart.lands.length === 0
+    ? chart
+    : sheeted(
+        {
+          ...chart,
+          ...(chart.look && !chart.look.rolls && { look: { ...chart.look, pose: STRAIGHT }, inside: STRAIGHT }),
+          clear: true,
+        },
+        WHOLLY,
+      )
+
 /** Where everything stands in this order, with the piece that is open as its own page. */
-export function arranged(order: Order, islands: readonly Island[], asked: Asked): Chart {
+export const arranged = (order: Order, islands: readonly Island[], asked: Asked): Chart =>
+  asked.room && (asked.rows !== undefined || asked.narrow)
+    ? onSheet(setOutIn(order, islands, { ...asked, room: false, clear: true }))
+    : setOutIn(order, islands, asked)
+
+function setOutIn(order: Order, islands: readonly Island[], asked: Asked): Chart {
   const { rows, page, narrow } = asked
   const chart = rows ? rowsOf(order, islands, rows, asked) : inOrder(order, islands, asked)
   // In a list, as on a phone, what is under it goes down for it.
   const read = page && !isUpright(chart) ? withPage(chart, page, narrow || rows !== undefined) : chart
   // The map's own table keeps its size: only what is open on it takes all of it.
-  return chart.lies?.on === 'table' && !(chart.holds && !page) ? tabled(read) : read
+  return chart.lies?.on === 'table' && !chart.clear && !(chart.holds && !page) ? tabled(read) : read
 }
 
 /** On the shelves while there are any to stand there; all of them, once there are more than those hold, are on the floor. */
 function reportsOf(islands: readonly Island[], asked: Asked): Chart {
   const some = islands.some((i) => i.results.length > 0)
-  const shelved = (asked.room || asked.clear) && asked.open === null && some
+  const shelved = (asked.room || asked.clear) && !asked.narrow && asked.open === null && some
   return shelved ? shelvesOf(islands, asked) : knowledgeOf(islands, asked)
 }
 
 /** On the table of the room, in lines with it open and clear, or where the map has always had them. */
 function goalsOn(islands: readonly Island[], asked: Asked): Chart {
-  if (asked.room) return roundOf(islands, asked)
-  return asked.clear ? clearOf(islands, asked) : mapOf(islands, asked)
+  if (asked.clear) return asked.narrow ? stripsOf(islands, asked) : clearOf(islands, asked)
+  return asked.room ? roundOf(islands, asked) : mapOf(islands, asked)
 }
 
 function inOrder(order: Order, islands: readonly Island[], asked: Asked): Chart {
   if (islands.length === 0) return chartOf(islands)
   if (order === 'map') return goalsOn(islands, asked)
   if (order === 'goals') return goalsOf(islands, asked)
-  if (order === 'work') return asked.room || asked.clear ? boardOf(islands, asked) : workOf(islands, asked)
+  if (order === 'work')
+    return (asked.room || asked.clear) && !asked.narrow ? boardOf(islands, asked) : workOf(islands, asked)
   return order === 'knowledge' ? reportsOf(islands, asked) : updatesOf(islands, asked)
 }

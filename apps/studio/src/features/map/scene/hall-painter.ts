@@ -258,26 +258,33 @@ function partsOf(office: Office, roofed: boolean): readonly { of: Building; part
 /** How far from her light the paper has come, in metres, and how much light is on its edge: none once all of it is one or other. */
 const PAPERED = 8.2
 const edgeAt = (n: number) => Math.min(1, Math.max(0, n / 0.05))
-function frontOf(bare: number): [number, number] {
-  return [bare * PAPERED, edgeAt(bare) * edgeAt(1 - bare)]
+function frontOf(bare: number, reach: number): [number, number] {
+  // What is out of sight is paper too once all that is in it is.
+  const last = Math.max(0, (bare - 0.9) / 0.1)
+  return [bare * reach + (PAPERED - reach) * last * last, edgeAt(bare) * edgeAt(1 - bare)]
 }
 /** A ring goes out as far and is spent on the way. */
-const ringOf = (ring: number): [number, number] => [ring * PAPERED, ring > 0 ? edgeAt(ring) * (1 - ring) ** 1.4 : 0]
+const ringOf = (ring: number, reach: number): [number, number] => [
+  ring * reach,
+  ring > 0 ? edgeAt(ring) * (1 - ring) ** 1.4 : 0,
+]
 /** Whoever one of them passes is lifted by it a little, and whoever the hand is on, in metres. */
 const LIFTS = { high: 0.085, wide: 0.55, near: 0.045 }
-function liftOf({ bare, ring }: HallShown, { at, near }: Sat3): number {
-  const over = [frontOf(bare), ringOf(ring)].reduce((sum, [front, lit]) => {
-    const off = (front - far(at, HERS)) / LIFTS.wide
+function liftOf({ bare, ring, from, reach }: HallShown, { at, near }: Sat3): number {
+  const over = [frontOf(bare, reach), ringOf(ring, reach)].reduce((sum, [front, lit]) => {
+    const off = (front - far(at, from)) / LIFTS.wide
     return sum + lit * Math.exp(-off * off)
   }, 0)
   return LIFTS.high * Math.min(1, over) + LIFTS.near * near
 }
 
 /** What every room there is to draw has alike: her place in it, and how it is seen. */
-function dress(gl: Gl, room: Program, { soft, open, rooms, points, mist, reads, bare, ring }: HallShown) {
+function dress(gl: Gl, room: Program, shown: HallShown) {
+  const { soft, open, rooms, points, mist, reads, bare, ring, from, reach } = shown
   gl.uniform1f(room.at('u_mist'), mist)
-  gl.uniform2f(room.at('u_bare'), ...frontOf(bare))
-  gl.uniform2f(room.at('u_ring'), ...ringOf(ring))
+  gl.uniform2f(room.at('u_bare'), ...frontOf(bare, reach))
+  gl.uniform2f(room.at('u_ring'), ...ringOf(ring, reach))
+  gl.uniform3f(room.at('u_from'), from.x, from.y, from.z)
   gl.uniform3f(room.at('u_her3'), HERS.x, HERS.y, HERS.z)
   gl.uniform1f(room.at('u_table'), TABLE.z)
   gl.uniform1f(room.at('u_reads'), rooms ? 0 : reads)

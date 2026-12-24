@@ -22,12 +22,13 @@ const NAME = 0.6 * METRE
 
 const POSE: Pose = { turn: 0, up: rad(90), held: 1, leans: 0.3 }
 const LENS = 1.45
-/** What is looked at: the two shelves with the one over them, and at the foot the heads of who is before them. */
+/** What is looked at: the two shelves with the one over them, and at the foot the heads of who is before them. The section's name
+ * is over the books of the first. */
 const WHOLE: Box = {
   left: -0.5 * METRE,
-  top: -0.98 * METRE,
+  top: -1.3 * METRE,
   right: WIDE + 0.5 * METRE,
-  bottom: SHELF.rows * STEP + 0.28 * METRE,
+  bottom: SHELF.rows * STEP - 0.04 * METRE,
 }
 
 /** With nothing round them, only they are. */

@@ -10,6 +10,7 @@ import { Tip } from '@sophia/ui'
 import { useCommands } from '../../app/useCommands.ts'
 import { callCommands } from './call-commands.ts'
 import { CallSwitches, sendingOf } from './CallSwitches.tsx'
+import { joinsWhom } from './dock-words.ts'
 import { useMicOnJoin } from './mic-preference.ts'
 import { DockNote, joinTip, partGone, RejoinLeave, TextMode } from './RoomDock.tsx'
 import { LookingIndicator } from './SophiaControls.tsx'
@@ -20,6 +21,8 @@ interface Props {
   /** What Sophia is looking at, in words: the indicator stays visible from every view. */
   looking: string | null
   onOpen: () => void
+  /** Who is in it, where the page has them by name: Join says whom one joins. */
+  who?: readonly string[] | undefined
 }
 
 /**
@@ -88,7 +91,7 @@ function useNotesHeight() {
   return notes
 }
 
-export function MiniDock({ room, looking, onOpen }: Props) {
+export function MiniDock({ room, looking, onOpen, who = [] }: Props) {
   const live = room.status === 'live' || room.status === 'reconnecting'
   const note = room.mediaError ?? room.error
   const notes = useNotesHeight()
@@ -125,7 +128,7 @@ export function MiniDock({ room, looking, onOpen }: Props) {
               onClick={() => void room.join()}
             >
               <span className="pill-dot" aria-hidden />
-              {room.status === 'joining' ? 'Joining…' : room.status === 'failed' ? 'Try again' : 'Join the room'}
+              {room.status === 'joining' ? 'Joining…' : room.status === 'failed' ? 'Try again' : joinsWhom(who)}
               <Tip label={joinTip(room.textMode)} />
             </button>
           )}

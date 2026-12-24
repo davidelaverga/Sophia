@@ -974,3 +974,49 @@ describe('any section as a list', () => {
     assert.deepEqual(keysOn(list('updates', 1440, { changed: new Map() })), HAS.map.toSorted())
   })
 })
+
+// ── Office and Clear ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+describe('a section in the office and clear', () => {
+  const office = (order: Order, over: Partial<Asked> = {}) => arranged(order, PROJECT, asked({ room: true, ...over }))
+  const clear = (order: Order, over: Partial<Asked> = {}) => office(order, { clear: true, ...over })
+
+  it('has the same pieces in both, in the same place of the room', () => {
+    for (const order of ORDERS) {
+      assert.deepEqual(new Set(keysOn(clear(order))), new Set(keysOn(office(order))), order)
+      assert.equal(clear(order).lies?.on, office(order).lies?.on, order)
+      assert.ok(office(order).lies, order)
+    }
+  })
+
+  it('stays as it is where it is looked at straight on already', () => {
+    for (const order of ['work', 'knowledge', 'updates'] as const) assert.deepEqual(clear(order), office(order), order)
+  })
+
+  it('is seen from straight over the table where it lies on that', () => {
+    for (const order of ['map', 'goals'] as const) {
+      assert.equal(clear(order).look?.pose.up, Math.PI / 2, order)
+      assert.deepEqual(clashes(clear(order)), [], order)
+    }
+  })
+
+  it('lies on the table in the hand and as a list, wherever it is on a desk', () => {
+    for (const order of ORDERS)
+      for (const over of [{ narrow: true }, { rows: rowsIn(1200) }]) {
+        const [one, other] = [office(order, over), clear(order, over)]
+        assert.deepEqual(one, other, order)
+        assert.equal(one.lies?.on, 'table', order)
+        assert.ok((one.look?.pose.up ?? 0) > 1.5, order)
+      }
+  })
+
+  it('has the last that came in where nothing is new, and says which it is', () => {
+    for (const chart of [office('updates'), clear('updates', { narrow: true })]) {
+      const [land] = chart.lands
+      assert.equal(land?.last, true)
+      assert.deepEqual(keysOn(chart), ['report:r1', 'report:r2', 'report:r3', 'report:r5'])
+    }
+    const [land] = office('updates', { changed: new Map([['task:a1', 'Done']]) }).lands
+    assert.equal(land?.last, undefined)
+  })
+})

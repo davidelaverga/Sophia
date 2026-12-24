@@ -48,11 +48,12 @@ export function round(all: readonly Part[], by: number, r: number): Part | null 
   return { x: left - by, y: top - by, w: right - left + 2 * by, h: foot - top + 2 * by, r }
 }
 
-/** What is on the ledge itself: all that is in one row with the dock, or on a phone all that is over it too. What is elsewhere
+/** What is on the ledge itself: all that is in one row with the dock, or on a phone what is just over it too. What is elsewhere
  * is a part of its own. */
+const OVER = 96
 export function rowOf(dock: Part, others: readonly Part[], phone: boolean): { on: Part[]; off: Part[] } {
   const middle = dock.y + dock.h / 2
-  const inRow = (p: Part) => phone || (p.y < middle && p.y + p.h > middle)
+  const inRow = (p: Part) => (phone ? p.y + p.h > dock.y - OVER : p.y < middle && p.y + p.h > middle)
   return { on: [dock, ...others.filter(inRow)], off: others.filter((p) => !inRow(p)) }
 }
 

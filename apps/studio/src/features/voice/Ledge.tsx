@@ -7,11 +7,33 @@ import { inLedge, rooted, round, rowOf, type Part } from './ledge.ts'
 import { partOf, partsIn } from './ledge-parts.ts'
 import './ledge.css'
 
-/** What is on it, and what comes out of it. */
-const ON = ['.room-tools', '.panel-toggles']
-const OUT =
-  '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools .furnish'
-const PRESSED = '.dock :is(button, a), .panel-toggles button, .room-furnishes button'
+/** Where it is the foot of something: that, what is in the middle of it and what else is on it, what comes out of it, what of it is
+ * pressed, and by what the page's sheets know that it is there. */
+interface Foot {
+  stage: string
+  main: string
+  on: readonly string[]
+  out: string
+  pressed: string
+  mark: string
+}
+const ROOM: Foot = {
+  stage: '.room-stage',
+  main: '.dock',
+  on: ['.room-tools', '.panel-toggles'],
+  out: '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools .furnish',
+  pressed: '.dock :is(button, a), .panel-toggles button, .room-furnishes button',
+  mark: 'data-ledge',
+}
+/** Every other section of the project has the same: how it looks, the room, and the field. */
+const SECTION: Foot = {
+  stage: '.map',
+  main: '.map-as',
+  on: ['.map-room', '.map-field-box'],
+  out: '.toast[data-shown], .keys-tip, .map-offers, .map-room .dock-notes > *',
+  pressed: '.map-as > button, .map-room button',
+  mark: 'data-foot',
+}
 const PHONE = 600
 const SIZES = { around: 6, round: 32, phone: 30, apart: 28 }
 
@@ -32,13 +54,18 @@ function swellOf({ x, down }: Hand, { y }: Part): Part {
 
 type Parts = ReturnType<typeof partsIn>
 
+interface Under {
+  stage: HTMLElement
+  of: Foot
+}
+
 /** The ledge itself, and what isn't in its row; null without a dock. */
-function lay(stage: HTMLElement, parts: Parts, from: DOMRect, here: Set<unknown>): Part | null {
-  const dock = stage.querySelector('.dock')
+function lay({ stage, of }: Under, parts: Parts, from: DOMRect, here: Set<unknown>): Part | null {
+  const dock = stage.querySelector(of.main)
   const at = dock && partOf(dock, from)
   if (!at) return null
   const phone = from.width <= PHONE
-  const groups = ON.flatMap((of) => [...stage.querySelectorAll(of)]).flatMap((el) => partOf(el, from) ?? [])
+  const groups = of.on.flatMap((on) => [...stage.querySelectorAll(on)]).flatMap((el) => partOf(el, from) ?? [])
   const { on, off } = rowOf(at, groups, phone)
   const is = round(on, SIZES.around, phone ? SIZES.phone : SIZES.round) ?? at
   here.add('ledge')
@@ -52,12 +79,16 @@ function lay(stage: HTMLElement, parts: Parts, from: DOMRect, here: Set<unknown>
 }
 
 /** Everything as it is on the page now: `goo` is what melts into one, `light` what lies on that. */
-function measure(stage: HTMLElement, goo: HTMLElement, parts: Parts, glide: Parts, hand: Hand | null): Part | null {
+function measure(under: Under, goo: HTMLElement, parts: Parts, glide: Parts, hand: Hand | null): Part | null {
   const from = goo.getBoundingClientRect()
   const here = new Set<unknown>()
-  const is = lay(stage, parts, from, here)
-  if (!is) return null
-  for (const el of document.querySelectorAll(OUT)) {
+  const is = lay(under, parts, from, here)
+  if (!is) {
+    parts.keep(here, (p) => p)
+    glide.keep(here, (p) => p)
+    return null
+  }
+  for (const el of document.querySelectorAll(under.of.out)) {
     const out = partOf(el, from)
     if (!out) continue
     here.add(el)
@@ -79,9 +110,9 @@ const onIt = ({ x, y, w, h }: Part, at: { x: number; y: number }) =>
   at.y > y - 2 && at.y < y + h && at.x > x + 18 && at.x < x + w - 18
 
 /** Told whenever anything of it may be elsewhere. */
-function watch(stage: HTMLElement, goo: HTMLElement, again: () => void, atOnce: () => void): () => void {
+function watch({ stage, of }: Under, goo: HTMLElement, again: () => void, atOnce: () => void): () => void {
   const sizes = new ResizeObserver(again)
-  for (const of of ['.dock', ...ON]) for (const el of stage.querySelectorAll(of)) sizes.observe(el)
+  for (const one of [of.main, ...of.on]) for (const el of stage.querySelectorAll(one)) sizes.observe(el)
   sizes.observe(stage)
   const changes = new MutationObserver((all) => {
     // Before it is seen: what comes out isn't there for a moment without what it is written on.
@@ -98,12 +129,13 @@ function watch(stage: HTMLElement, goo: HTMLElement, again: () => void, atOnce: 
   }
 }
 
-function ledgeOn(stage: HTMLElement, goo: HTMLElement, light: HTMLElement): () => void {
+function ledgeOn(under: Under, goo: HTMLElement, light: HTMLElement): () => void {
+  const { stage, of } = under
   const [parts, glide] = [partsIn(goo), partsIn(light)]
   const now = { frame: 0, last: 0, dirty: true, hand: null as Hand | null, ledge: null as Part | null }
   const step = (at: number) => {
     now.frame = 0
-    if (now.dirty) now.ledge = measure(stage, goo, parts, glide, now.hand)
+    if (now.dirty) now.ledge = measure(under, goo, parts, glide, now.hand)
     now.dirty = false
     const seconds = now.last === 0 ? 1 / 60 : (at - now.last) / 1000
     const moves = [parts, glide].map((all) => all.step(seconds, calm())).some(Boolean)
@@ -115,7 +147,7 @@ function ledgeOn(stage: HTMLElement, goo: HTMLElement, light: HTMLElement): () =
     if (now.frame === 0) now.frame = requestAnimationFrame(step)
   }
   const atOnce = () => {
-    now.ledge = measure(stage, goo, parts, glide, now.hand)
+    now.ledge = measure(under, goo, parts, glide, now.hand)
     again()
   }
   /** What was pressed is done with: its tip isn't there again until the hand goes on. */
@@ -131,37 +163,38 @@ function ledgeOn(stage: HTMLElement, goo: HTMLElement, light: HTMLElement): () =
     const at = { x: e.clientX - left, y: e.clientY - top }
     const on = now.ledge !== null && e.pointerType === 'mouse' && onIt(now.ledge, at)
     if (!on && !now.hand) return
-    const over = e.target instanceof Element ? e.target.closest(PRESSED) : null
+    const over = e.target instanceof Element ? e.target.closest(of.pressed) : null
     now.hand = on ? { x: at.x, over, down: e.buttons > 0 } : null
     again()
   }
-  const quiet = watch(stage, goo, again, atOnce)
+  const quiet = watch(under, goo, again, atOnce)
   const ways = ['pointermove', 'pointerdown', 'pointerup'] as const
   for (const way of ways) window.addEventListener(way, move, { passive: true })
-  stage.setAttribute('data-ledge', '')
+  stage.setAttribute(of.mark, '')
   again()
   return () => {
     cancelAnimationFrame(now.frame)
     quiet()
     stage.removeAttribute('data-pressed')
     for (const way of ways) window.removeEventListener(way, move)
-    stage.removeAttribute('data-ledge')
+    stage.removeAttribute(of.mark)
     goo.replaceChildren()
     light.replaceChildren()
   }
 }
 
 /** Only on the pilot: today's room has its pieces apart. */
-export const Ledge = () => (DOCK.said ? <TheLedge /> : null)
+export const Ledge = () => (DOCK.said ? <TheLedge of={ROOM} /> : null)
+export const SectionLedge = () => <TheLedge of={SECTION} />
 
-function TheLedge() {
+function TheLedge({ of }: { of: Foot }) {
   const goo = useRef<HTMLDivElement>(null)
   const light = useRef<HTMLDivElement>(null)
   const melts = useId()
   useEffect(() => {
-    const stage = goo.current?.closest<HTMLElement>('.room-stage')
-    return stage && goo.current && light.current ? ledgeOn(stage, goo.current, light.current) : undefined
-  }, [])
+    const stage = goo.current?.closest<HTMLElement>(of.stage)
+    return stage && goo.current && light.current ? ledgeOn({ stage, of }, goo.current, light.current) : undefined
+  }, [of])
   return (
     <div className="ledge" aria-hidden>
       <svg width="0" height="0">

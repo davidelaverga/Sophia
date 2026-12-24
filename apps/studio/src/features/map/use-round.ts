@@ -8,6 +8,7 @@ import { FIGURE, sitsAt } from './set/place.ts'
 import { officeOf, roomHere, useOffices } from './set/kept-office.ts'
 import { furnitureFor } from './set/solid.ts'
 import type { Seated } from './people-view.ts'
+import { isClear, justTurned, onRoomView, pulledTo } from './room-view.ts'
 import type { See } from './scene/scene.ts'
 import { haveRoom, noRoom, useWorld } from './world/world.ts'
 
@@ -35,11 +36,27 @@ export function useRound(lies: Lies, reads: boolean): void {
     }
   }, [world, lies, reads, furnished])
   const isIn = lies !== undefined
+  useWays(isIn)
   useEffect(() => {
     if (!isIn && world) noRoom()
   }, [isIn, world])
   // It goes with the last section that has it, and not between one place in it and another.
   useEffect(() => (isIn ? () => haveRoom(WHO, null) : undefined), [isIn, world])
+}
+
+/** Office or clear (one-place-two-ways.md), as the person has it or as far as their hand has pulled it: what furnishes the room is so
+ * much of it paper. Where nobody had a room yet it is so at once. */
+export function useWays(isIn: boolean): void {
+  const world = useWorld()
+  useEffect(() => {
+    if (!isIn || !world || world === 'none') return undefined
+    const bared = (how: 'goes' | 'is') => {
+      const held = pulledTo()
+      world.scene.bares(held ?? (isClear() ? 1 : 0), held === null ? how : 'is')
+    }
+    bared(justTurned() ? 'goes' : 'is')
+    return onRoomView(() => bared('goes'))
+  }, [isIn, world])
 }
 
 /** Someone's name is under them, on their seat; before the board it is over them, and only while they are heard. */

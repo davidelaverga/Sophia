@@ -65,11 +65,19 @@ describe('the Studio’s room', () => {
     assert.equal(bareAt(2 * LATER + 1000), 0)
   })
 
-  it('is the Studio’s own way: elsewhere nothing of it is paper', () => {
+  it('is paper in every section, from where she is there and as far as one sees', () => {
     const hall = hallOn()
     hall.marks.bares(1, 0, 'is')
     hall.be({ ...room, own: false, awake: false, behind: false }, 0, false)
-    assert.equal(hall.shows(LATER, 0, LOOK)?.bare, 0)
+    const at = (x: number, y: number) => hall.shows(LATER, 0, { ...LOOK, lamp: { x, y } })
+    const [left, right] = [at(60, 80), at(1380, 80)]
+    assert.ok(left && right)
+    assert.equal(left.bare, 1)
+    // On the table, where her light is over it.
+    assert.ok(Math.abs(left.from.z - 0.74) < 0.01 && left.from.x < -1 && right.from.x > 1)
+    // The corner across from her is reached before the last of it.
+    const across = Math.hypot(right.from.x - left.from.x, right.from.y - left.from.y)
+    assert.ok(left.reach > across, `${String(left.reach)} ${String(across)}`)
   })
 
   it('has a ring of her light go out once, and be spent', () => {

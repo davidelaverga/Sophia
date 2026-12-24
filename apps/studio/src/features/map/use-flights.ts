@@ -81,9 +81,11 @@ export interface Strayed {
 }
 
 /** What the foot of the window keeps clear, for the people at the table: more where they sit there as figures. */
-const FOOT = 74
+const FOOT = 96
 const FIGURES = 124
 const HEAD = 178
+/** The app's own bar. */
+const BAR = 66
 /** Over a page and under it: on a phone the section's name gives it its place, and who is at the door is at its foot. */
 const ROUND = {
   desk: { head: 116, foot: FOOT },
@@ -109,6 +111,8 @@ interface Over {
   pose: Pose | undefined
   /** From how many times as far (map-layout.ts). */
   lens: number | undefined
+  /** It is on the table, which is in the middle: the section's name is beside it, and not over it. */
+  round: boolean
   /** It is a list, with this much of the stage. */
   list: Rows | undefined
 }
@@ -133,7 +137,7 @@ export const freeOf = (size: Size | null, figures: boolean, listed: boolean): Si
 const longer = ({ w, h }: Size, lens: number | undefined): Pick<View, 'tall'> =>
   lens === undefined ? {} : { tall: Math.max(h, w * 0.6) * lens }
 
-export function useView(size: Size | null, { panel, page, rows, flat, figures, pose, lens, list }: Over) {
+export function useView(size: Size | null, { panel, page, rows, flat, figures, pose, lens, round, list }: Over) {
   return useMemo((): View => {
     const free = { ...viewOf(size ?? FIRST, { panel, rows }), ...longer(size ?? FIRST, lens) }
     if (!pose) return { ...free, flat }
@@ -142,11 +146,11 @@ export function useView(size: Size | null, { panel, page, rows, flat, figures, p
     if (page) return { ...free, flat, pose, clear: { left: 0, top: head, right: 0, bottom: foot } }
     // What is read in a section stays clear of its name, which a phone has lower, and of what is at the window's foot.
     const [over, under] = [
-      Math.max(free.clear.top, free.w < PHONE ? HEAD : 0),
+      round ? BAR : Math.max(free.clear.top, free.w < PHONE ? HEAD : 0),
       Math.max(free.clear.bottom, free.w < PHONE ? FOOT : foot),
     ]
     return { ...free, flat, pose, clear: { ...free.clear, top: over, bottom: under } }
-  }, [size, panel, page, rows, flat, figures, pose, lens, list])
+  }, [size, panel, page, rows, flat, figures, pose, lens, round, list])
 }
 
 /** Seen whole, it stays whole: a goal that joins, or work that is read in after it, is brought into sight. */

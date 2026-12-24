@@ -247,6 +247,12 @@ export function onMapFrom({ metre, turned, at }: Lie, { x, y, z }: Place3) {
   return { x: mx, y: -my, z: mz }
 }
 
+/** Where in the room a place of the map is, on the plane the map lies on. */
+export function fromMap({ metre, turned, at }: Lie, { x, y }: { x: number; y: number }): Place3 {
+  const [rx, ry, rz] = told(turned, sum([x, -y, 0], at, -1))
+  return { x: rx / metre, y: ry / metre, z: rz / metre }
+}
+
 /** The same for the card (scene/hall-shader.ts), one column after another. */
 export const matrixOf = ({ metre, turned, at }: Lie): number[] => [
   ...turned.flatMap(([x, y, z]) => [x * metre, -y * metre, z * metre, 0]),
