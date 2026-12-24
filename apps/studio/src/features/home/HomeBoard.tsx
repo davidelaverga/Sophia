@@ -186,7 +186,7 @@ function First({ given, projects, moment: { order, lead, choose, hold }, calm, m
 }
 
 /** How long the tasks of every project are waited for: from then on the day is shown, and they come to it. */
-const DAY_WAITS = 1600
+const DAY_WAITS = 2400
 function useLate(waits: boolean): boolean {
   const [late, setLate] = useState(false)
   useEffect(() => {

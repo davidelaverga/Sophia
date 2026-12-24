@@ -8,11 +8,13 @@ import type { ReactNode } from 'react'
 import type { WorkDecisionAnswer } from '@sophia/contracts'
 import { answerKey, operationFor, sendAnswer, useAnswer } from '../../features/work/planning/answers.ts'
 import type { BoardDecision } from '../../features/work/planning/board-view.ts'
+import { useSlow } from '../../app/useSlow.ts'
 import { Tick } from '../surface/components/Tick.tsx'
 import type { Candidate } from './candidates.ts'
 import {
   answersHere,
   CHOICE_LABEL,
+  CHOICES_COMING,
   DECISION_SAID,
   decisionIdOf,
   decisionOn,
@@ -107,19 +109,20 @@ function useBoardDecision(candidate: Candidate, deps: DecisionDeps) {
   const board = useNeedBoard(projectId, deps)
   const found = board.data ? decisionOn(board.data, decisionIdOf(candidate)) : null
   const key = answerKey(found?.decision_id ?? '', found?.revision ?? 0, deps.viewerId)
-  return { found, id: found?.decision_id ?? null, key, projectId: projectId ?? '', reread: board.refetch }
+  const coming = projectId !== null && board.isPending && board.failureCount === 0
+  return { found, id: found?.decision_id ?? null, key, projectId: projectId ?? '', reread: board.refetch, coming }
 }
 
 /** That decision with its answer; no decision when it is not shown here. */
 function useDecision(candidate: Candidate, deps: DecisionDeps, now: number) {
-  const { found, id, key, projectId, reread } = useBoardDecision(candidate, deps)
+  const { found, id, key, projectId, reread, coming } = useBoardDecision(candidate, deps)
   const answer = useAnswer(key) ?? null
   const changed = useChanged(id, answer?.state === 'conflict', reread)
   const answerable = found !== null && answersHere(found, deps.viewerId, now)
   // Once an answer is out or in, or one was refused because the decision changed, what was shown stays to be read even
   // if the board no longer offers its choices here: they are then closed.
   const shown = answer !== null || changed || answerable
-  return { decision: shown ? found : null, projectId, answer, changed, answerable }
+  return { decision: shown ? found : null, projectId, answer, changed, answerable, coming }
 }
 
 interface ShownProps {
@@ -174,11 +177,22 @@ function Shown(props: ShownProps) {
   )
 }
 
+/** For as long as this its choices are waited for, before what there is without them is offered. */
+const WAITS = 2400
+/** Where its choices will be: nothing else is offered there first, to be taken away as they come. */
+const Coming = () => (
+  <div className="hb-coming" role="status" aria-label={CHOICES_COMING}>
+    <i />
+    <i />
+  </div>
+)
+
 export function DecisionChoices({ candidate, deps, now, onRecorded, otherwise = null }: Props) {
-  const { decision, projectId, answer, changed, answerable } = useDecision(candidate, deps, now)
+  const { decision, projectId, answer, changed, answerable, coming } = useDecision(candidate, deps, now)
+  const late = useSlow(coming, WAITS)
   const chose = decision?.choices.find((c) => c.key === answer?.chosen)?.label ?? ''
   useRecorded(answer?.state === 'recorded', () => onRecorded(candidate.id, chose))
-  if (!decision) return otherwise
+  if (!decision) return coming && !late && otherwise !== null ? <Coming /> : otherwise
   return (
     <Shown
       decision={decision}

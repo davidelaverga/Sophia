@@ -35,6 +35,8 @@ export function openWay(is: WayIn): () => void {
   way = is
   given = null
   return () => {
+    // A page out of sight draws no frame: what was given goes with the way in all the same.
+    given = null
     if (way === is) way = null
   }
 }

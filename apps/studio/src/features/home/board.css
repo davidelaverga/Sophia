@@ -281,6 +281,16 @@ button.hb-piece:is(:hover, :focus-visible) {
 .hb-field[aria-invalid='true'] {
   box-shadow: var(--vn-shadow-board-field-wrong);
 }
+.hb-coming {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.hb-coming i {
+  height: 46px;
+  border-radius: 16px;
+  background: var(--hb-act);
+}
 .hb-act + .hb-act {
   margin-top: 8px;
 }
@@ -544,7 +554,7 @@ button.hb-piece:is(:hover, :focus-visible) {
   letter-spacing: -0.055em;
   line-height: 48px;
 }
-.hb-next {
+.hb-today .hb-next {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 1px 10px;
@@ -612,7 +622,7 @@ button.hb-next {
 .hb-today li button:hover {
   background: var(--hb-day-wash);
 }
-button.hb-next:hover {
+.hb-today button.hb-next:hover {
   background: var(--hb-day-lit);
 }
 .hb-today li time {
@@ -834,9 +844,9 @@ button.hb-next:hover {
   pointer-events: none;
 }
 
-.hb-teach {
+.hb-lead .hb-teach {
   position: relative;
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   color: var(--hb-soft);
 }
 /* That it is from before is said where it is read. */

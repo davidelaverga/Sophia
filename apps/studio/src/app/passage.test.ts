@@ -34,8 +34,8 @@ describe('from the way in to what it leads to', () => {
     // Asked again as it is drawn: the same, and nothing is taken twice.
     assert.equal(take()?.get('lead'), rect)
     assert.deepEqual(said, ['taken'])
+    // Gone with the way in, also where no frame was drawn since.
     close()
-    frames.splice(0).forEach((f) => f())
     assert.equal(take(), null)
   })
 

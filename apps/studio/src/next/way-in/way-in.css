@@ -398,6 +398,7 @@ form > .wi-quiet {
     margin-block: clamp(56px, 13svh, 120px) auto;
   }
   .wi .vh-page[data-board] > .wi-hb.hb[data-greets] {
+    grid-template-columns: minmax(0, 1fr);
     margin-top: 0;
   }
   .wi .wi-hb[data-greets] .hb-col[data-col='waits'] {

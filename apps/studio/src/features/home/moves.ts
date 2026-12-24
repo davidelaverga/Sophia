@@ -58,6 +58,49 @@ function goes(one: HTMLElement, was: Stood, to: Stood): void {
     })
 }
 
+const GROWS = 'grows'
+/** Where it was, only it holds more now: it grows, or shrinks, from there down, and what is in it goes on being read. */
+const holdsMore = (one: HTMLElement, was: Stood | undefined, to: Stood | undefined): boolean =>
+  was !== undefined &&
+  to !== undefined &&
+  !isFirst(one) &&
+  Math.abs(was.h - to.h) >= 1 &&
+  Math.abs(was.w - to.w) + Math.abs(was.x - to.x) + Math.abs(was.y - was.h / 2 - to.y + to.h / 2) < 1
+
+const growsTo = (one: HTMLElement, was: Stood, to: Stood) =>
+  one.animate(
+    [was, to].map(({ h }) => ({ height: px(h), overflow: 'hidden' })),
+    {
+      id: GROWS,
+      duration: TAKES.grows * 0.7,
+      easing: 'cubic-bezier(0.3, 0.7, 0.1, 1)',
+    },
+  )
+
+/** Still growing as something else came: it is as high as it is seen, and goes on from there. */
+function growing(board: HTMLElement, before: Places | null): Places | null {
+  if (!before) return null
+  const is = new Map(before)
+  for (const one of piecesOf(board)) {
+    const grows = one.getAnimations().find((a) => a.id === GROWS)
+    const at = is.get(nameOf(one))
+    if (!grows || !at) continue
+    const h = one.offsetHeight
+    grows.cancel()
+    is.set(nameOf(one), { ...at, y: at.y - at.h / 2 + h / 2, h })
+  }
+  return is
+}
+
+/** What is under one that grows goes down with it by itself. */
+const goesWith = (one: HTMLElement, grown: readonly HTMLElement[]): boolean =>
+  grown.some(
+    (g) =>
+      g !== one &&
+      g.closest('.hb-col') === one.closest('.hb-col') &&
+      (g.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+  )
+
 /** Out of her light and to its place. */
 function born(one: HTMLElement, from: Stood, to: Stood, nth: number): void {
   const by = `translate(${px(from.x - to.x)}, ${px(from.y - to.y)}) scale(${String(from.w / to.w)}, ${String(from.h / to.h)})`
@@ -110,6 +153,20 @@ function placesOf(board: HTMLElement): Places {
   ])
 }
 
+/** Each from where it stood to where it stands now; what stood nowhere is given back. */
+function settles(board: HTMLElement, before: Places, is: Places): HTMLElement[] {
+  const all = piecesOf(board)
+  const stoodAt = (one: HTMLElement) => before.get(nameOf(one)) ?? (isFirst(one) ? before.get(FIRST) : undefined)
+  const grown = all.filter((one) => holdsMore(one, stoodAt(one), is.get(nameOf(one))))
+  for (const one of calm() ? [] : all) {
+    const [at, to] = [stoodAt(one), is.get(nameOf(one))]
+    if (!at || !to || to.w === 0) continue
+    if (grown.includes(one)) growsTo(one, at, to)
+    else if (!goesWith(one, grown)) goes(one, at, to)
+  }
+  return all.filter((one) => !stoodAt(one))
+}
+
 /**
  * What has the same name before and after goes from the one place to the other, and to its size there. Whatever is in it is
  * read once it is all but as large as it will be. The first time it is told where the way in left each (app/passage.ts), and
@@ -126,17 +183,10 @@ export function useMoves(ref: RefObject<HTMLElement | null>): void {
       board.closest('main')?.setAttribute('data-arrives', '')
       was.current = new Map([...from].map(([name, rect]) => [name, onBoard(board, rect)]))
     }
-    const before = was.current
-    const is = placesOf(board)
-    was.current = is
+    const before = growing(board, was.current)
+    was.current = placesOf(board)
     if (!before) return
-    const all = piecesOf(board)
-    const stoodAt = (one: HTMLElement) => before.get(nameOf(one)) ?? (isFirst(one) ? before.get(FIRST) : undefined)
-    for (const one of all) {
-      const [at, to] = [stoodAt(one), is.get(nameOf(one))]
-      if (at && to && to.w > 0 && !calm()) goes(one, at, to)
-    }
-    const came = all.filter((one) => !stoodAt(one))
+    const came = settles(board, before, was.current)
     if (board.dataset.brought !== undefined) arrive(board, came)
   })
   // The window changed and nothing on the board did: it stands where it now is.

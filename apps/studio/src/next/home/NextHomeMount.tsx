@@ -387,14 +387,17 @@ function Open(props: NextHomeMountProps) {
       footer={
         <>
           <HomeBuild {...{ identity, inCall }} />
-          <Dock
-            {...{ identity, epoch, again, inCall, typed, onWords }}
-            failed={answered === 'failed'}
-            // On the board a room is gone into by its picture.
-            entrance={board ? null : entrance}
-            onEnter={(id) => leave(() => onEnter(id))}
-            onOpenPersonal={onPersonal}
-          />
+          {/* What didn't load is said once, on the board, with its one press: there is nothing to write to until then. */}
+          {!(board && listed === 'none') && (
+            <Dock
+              {...{ identity, epoch, again, inCall, typed, onWords }}
+              failed={answered === 'failed'}
+              // On the board a room is gone into by its picture.
+              entrance={board ? null : entrance}
+              onEnter={(id) => leave(() => onEnter(id))}
+              onOpenPersonal={onPersonal}
+            />
+          )}
         </>
       }
       {...(board && { board })}
