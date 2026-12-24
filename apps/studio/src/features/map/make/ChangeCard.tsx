@@ -1,22 +1,30 @@
-// What should be otherwise at one part of something Sophia made (docs/plans/made-on-the-board.md): it is written over the room's foot, and goes
-// to her with the part it is about. It comes out of the foot as all that is asked there does (voice/Ledge.tsx).
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
+// Something is written of what Sophia makes (docs/plans/made-on-the-board.md): what should be otherwise at one part of it, or a line of what
+// is asked before it is made. It comes out of the room's foot as all that is asked there does (voice/Ledge.tsx).
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 import './made.css'
 
 interface Props {
-  part: string
+  /** What is asked of whoever writes; what is there already, and what is said for an empty field. */
+  asks: ReactNode
+  was?: string
+  hint: string
+  /** The name of the press that sends it. */
+  goes: string
   sending: boolean
   onSend: (text: string) => void
   onClose: () => void
+  /** Takes it away altogether; only what is there already can be. */
+  onDrop?: (() => void) | undefined
 }
 
-export function ChangeCard({ part, sending, onSend, onClose }: Props) {
-  const [text, setText] = useState('')
+export function ChangeCard({ asks, was = '', hint, goes, sending, onSend, onClose, onDrop }: Props) {
+  const [text, setText] = useState(was)
   const field = useRef<HTMLInputElement>(null)
-  useEffect(() => field.current?.focus({ preventScroll: true }), [part])
+  useEffect(() => field.current?.focus({ preventScroll: true }), [])
+  const said = text.trim()
   const send = (e: SyntheticEvent) => {
     e.preventDefault()
-    if (text.trim() !== '' && !sending) onSend(text.trim())
+    if (said !== '' && said !== was && !sending) onSend(said)
   }
   return (
     <form
@@ -25,22 +33,25 @@ export function ChangeCard({ part, sending, onSend, onClose }: Props) {
       onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onClose())}
     >
       <label>
-        <span>
-          What should change in <b>{part}</b>?
-        </span>
+        <span>{asks}</span>
         <input
           ref={field}
           type="text"
           value={text}
           maxLength={500}
           autoComplete="off"
-          placeholder="Say it in your own words"
+          placeholder={hint}
           onChange={(e) => setText(e.target.value)}
         />
       </label>
-      <button type="submit" className="pill primary" disabled={text.trim() === '' || sending}>
-        {sending ? 'Sending…' : 'Ask Sophia'}
+      <button type="submit" className="pill primary" disabled={said === '' || said === was || sending}>
+        {sending ? 'Sending…' : goes}
       </button>
+      {onDrop && (
+        <button type="button" className="pill" disabled={sending} onClick={onDrop}>
+          Take it out
+        </button>
+      )}
       <button type="button" className="pill" onClick={onClose}>
         Not now
       </button>

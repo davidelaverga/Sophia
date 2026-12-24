@@ -24,6 +24,7 @@ import { boardOn } from './place.ts'
 import { offer, type Pressable } from './pressing.ts'
 import { useBoardSize, useInk, type Stage } from './use-ink.ts'
 import { roomNow } from '../world/world.ts'
+import { madeOf, withMade } from '../make/lines.ts'
 import { acrossSheet } from '../make/make-ink.ts'
 import { OfMade } from '../make/OfMade.tsx'
 import { UnderHere } from '../make/Under.tsx'
@@ -163,7 +164,8 @@ function OnThePage({ head, note, news, knows, asking, came, onPress, onOver }: S
 /** How much is new, where that isn't all on the board; and whoever came for something has the rest of it from there. */
 function newsOf(all: readonly Known[], shown: readonly Known[], came: boolean): string | null {
   if (came && shown.length === all.length) return 'See what’s under way'
-  const news = all.filter((k) => k.why === 'new').length
+  // What she makes has its own line, and isn't among what came.
+  const news = all.filter((k) => k.why === 'new' && madeOf(k.key) === null).length
   return news > 0 ? `${String(news)} new since you were here` : null
 }
 
@@ -333,7 +335,8 @@ function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
   const room = useRoom(asked.length > 0, came !== null)
   // What is on its way has its line kept for it.
   const coming = flights.map((f) => f.one)
-  const lines = onBoard([...here, ...coming], knows.all, room)
+  const fits = onBoard([...here, ...coming], knows.all, room)
+  const lines = { ...fits, knows: withMade(fits.knows, knows.all) }
   const onNews = () => {
     if (came !== null && lines.knows.length === knows.all.length) rest()
     else linkTo('updates')?.click()
@@ -358,7 +361,7 @@ function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
   return (
     <>
       {made.open ? (
-        <OfMade {...{ made, onPress, onOver }} open={made.open} />
+        <OfMade {...{ made, size, onPress, onOver }} open={made.open} />
       ) : (
         <>
           <OnThePage

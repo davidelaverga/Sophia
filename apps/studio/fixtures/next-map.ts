@@ -7,6 +7,7 @@
 // `map=many` gives the person three projects more (next-map-many.ts); with `map=inside` there are people in one of their
 // rooms, and with `map=twelve` there are eight more.
 // Simulated.
+import { keptReports } from './next-make.ts'
 import { personId } from './fake-people.ts'
 import type {
   ArtifactVersion,
@@ -638,7 +639,7 @@ async function snapshotNow(passOn: () => Promise<Response>, empty: boolean): Pro
     lobby: KNOCKS ? atDoor() : [],
     discussion: namedIn(body),
     work: [...work, ...(asked ? [askedTask(asked)] : [])],
-    artifacts: [...reports, ...out],
+    artifacts: [...reports, ...out, ...keptReports()],
   })
 }
 

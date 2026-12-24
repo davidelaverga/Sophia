@@ -85,6 +85,8 @@ export interface Making {
   simulated: boolean
   /** How long the last one took, where there was one. */
   last: number | null
+  /** The report of the project's Knowledge that this version is, once someone kept it. */
+  kept: string | null
   /** Why what was pressed last didn't go. */
   trouble?: string | null
 }
@@ -101,7 +103,6 @@ export function lasting(ms: number): string {
 /** Without a word for this long, how long ago the last one came is said. */
 const SILENT = 90_000
 
-const THING: Readonly<Record<Kind, string>> = { page: 'page', report: 'report', prototype: 'prototype' }
 const WHILE: Readonly<Record<Step, string>> = {
   brief: 'before it began',
   design: 'while designing it',
@@ -134,12 +135,12 @@ const tookOf = ({ began, ended }: Making, now: number) => since(began, ended ?? 
 const keptOf = ({ version }: Making) => (version === null ? 'Your brief is kept' : `Version ${String(version)} is kept`)
 
 const SAYS: Readonly<Record<Standing, (m: Making, now: number) => Says>> = {
-  asked: (m) => ({ is: `What ${m.by} asked for`, more: null, tone: 'soft' }),
+  asked: (m) => ({ is: `What ${m.by} asked for`, more: 'Press a line to change it', tone: 'soft' }),
   waiting: (m, now) => ({ is: 'Waiting its turn', more: quietSince(m.heard, now), tone: 'hers' }),
   making: underWay,
   ready: (m, now) => {
     const took = tookOf(m, now)
-    return { is: took ? `Ready in ${took}` : 'Ready', more: versionOf(m), tone: 'good' }
+    return { is: took ? `Ready in ${took}` : 'Ready', more: whereOf(m), tone: 'good' }
   },
   failed: (m) => ({
     is: `It stopped ${WHILE[m.step]}`,
@@ -158,8 +159,13 @@ const SAYS: Readonly<Record<Standing, (m: Making, now: number) => Says>> = {
 export const saysOf = (m: Making, now: number): Says => SAYS[m.standing](m, now)
 
 const ended = (text: string): string => (/[.!?]$/u.test(text) ? text : `${text}.`)
-const versionOf = ({ version, kind }: Making): string | null =>
-  version !== null && version > 1 ? `Version ${String(version)} of the ${THING[kind]}` : null
+/** Which one it is from the second on, and whether the project keeps it. */
+function whereOf({ version, kept }: Making): string {
+  const is = kept === null ? 'not in Knowledge yet' : 'kept in Knowledge'
+  return version !== null && version > 1
+    ? `Version ${String(version)}, ${is}`
+    : `${is[0]?.toUpperCase() ?? ''}${is.slice(1)}`
+}
 
 /** How each step stands: behind it, where it is, still to come, or where it stopped. */
 export type StepIs = 'done' | 'now' | 'next' | 'broke' | 'left'
@@ -176,7 +182,7 @@ export function stepsOf({ standing, step }: Making): readonly { step: Step; is: 
 }
 
 /** What can be pressed, by its name; `why`: what it takes, said beside it before it is pressed. */
-export type Act = 'make' | 'stop' | 'again' | 'open' | 'change' | 'compare'
+export type Act = 'make' | 'stop' | 'again' | 'open' | 'change' | 'compare' | 'keep'
 export interface Press {
   act: Act
   label: string
@@ -189,10 +195,11 @@ const PRESSES: Partial<Record<Standing, (m: Making) => readonly Press[]>> = {
   asked: () => [{ act: 'make', label: 'Have Sophia make it', first: true }],
   waiting: () => STOP,
   making: () => STOP,
-  ready: ({ places, before }) => [
+  ready: ({ places, before, kept }) => [
     { act: 'open', label: 'Open it', first: true },
     ...(places ? [{ act: 'change', label: 'Ask for a change', first: false } as const] : []),
     ...(before ? [{ act: 'compare', label: 'See what changed', first: false } as const] : []),
+    ...(kept === null ? [{ act: 'keep', label: 'Keep it', first: false } as const] : []),
   ],
   failed: again,
   stopped: again,
@@ -200,8 +207,13 @@ const PRESSES: Partial<Record<Standing, (m: Making) => readonly Press[]>> = {
 /** Where nobody knows how it went there is nothing to press: it could be made, and paid for, twice. */
 export const pressesOf = (m: Making): readonly Press[] => PRESSES[m.standing]?.(m) ?? []
 /** What trying again takes, where that isn't this person's to press. */
-export const needs = ({ standing, again: takes }: Making): string | null =>
+const needs = ({ standing, again: takes }: Making): string | null =>
   (standing === 'failed' || standing === 'stopped') && takes.is === 'needs' ? `Trying again needs ${takes.what}` : null
+/** What else is said of it: why what was pressed didn't go, or how it is; and what trying again takes, with why it stopped. */
+export function moreOf(m: Making, now: number): string | null {
+  const [more, takes] = [m.trouble ?? saysOf(m, now).more, needs(m)]
+  return takes === null || more === null ? (more ?? takes) : `${ended(more)} ${takes}`
+}
 
 /** Whether anything about it goes on by itself, so that its time is said anew. */
 export const isUnderWay = ({ standing }: Pick<Making, 'standing'>): boolean =>

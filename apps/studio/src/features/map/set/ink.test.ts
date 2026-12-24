@@ -152,6 +152,16 @@ describe('what matters most', () => {
     assert.ok(rows.every((r, i) => i === 0 || r.y >= (rows[i - 1]?.y ?? 0) + (rows[i - 1]?.h ?? 0)))
   })
 
+  it('leaves no line out on the board of a small laptop', () => {
+    const small = { w: 506, h: 213 }
+    const { words, rows } = pageOf({ ...QUIET, head: '2 things wait on you', knows: knows(3) }, small, measure)
+    assert.equal(words.filter((w) => w.id.startsWith('0 text')).length, 2)
+    assert.deepEqual(
+      rows.map((r) => r.key),
+      knows(3).map((k) => k.key),
+    )
+  })
+
   it('is all there is on a board as narrow as a phone’s, in its middle', () => {
     const phone = { w: 236, h: 100 }
     const { words, rows } = pageOf({ ...QUIET, head: '2 things wait on you', knows: knows(4) }, phone, measure)

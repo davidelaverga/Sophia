@@ -11,7 +11,7 @@ import { pointing } from '../../figure/points.ts'
 import { roomNow } from '../world/world.ts'
 import { lineOf, madeOf } from './lines.ts'
 import { isUnderWay, type Making } from './making.ts'
-import { lightOn, LIST, madeOn, placeOf, RESTS, type Doing, type Shown } from './make-ink.ts'
+import { lightOn, lineOfKey, LIST, madeOn, NEW_LINE, placeOf, RESTS, type Doing, type Shown } from './make-ink.ts'
 import { openMaking, useOpenMaking } from './open.ts'
 import { useMakings, type Makings } from './use-makings.ts'
 
@@ -29,7 +29,8 @@ export interface Made {
   press: (key: string) => boolean
   /** Where on the sheet the hand is, 0…1 across, while the one before is looked at. */
   wipe: (at: number) => void
-  ask: (text: string) => void
+  /** What was written, of the part or the line it is written of; null takes the line away. */
+  ask: (text: string | null) => void
   leave: () => void
 }
 
@@ -74,19 +75,28 @@ function presses(open: Making, { send }: Makings, { set, doing }: Hand) {
     open: () => set({ ...RESTS, is: 'uses' }),
     change: () => set({ ...RESTS, is: 'picks' }),
     compare: () => set({ ...RESTS, is: 'compares' }),
+    keep: () => send({ does: 'keep', id: open.id }),
     rest: () => set(RESTS),
     [LIST]: () => (doing.is === 'rests' ? openMaking(null) : set(RESTS)),
   }
   return (key: string): boolean => {
-    const place = placeOf(key)
+    const [place, line] = [placeOf(key), lineOfKey(key)]
     if (place !== null) set({ ...RESTS, is: 'picks', place })
+    else if (line !== null) set({ ...RESTS, is: 'writes', place: line })
     else does[key]?.()
-    return place !== null || key in does
+    return place !== null || line !== null || key in does
   }
 }
 interface Hand {
   doing: Doing
   set: (doing: Doing) => void
+}
+
+/** What was written goes to what it was written of. */
+function says({ id }: Making, { is, place }: Doing, { send }: Makings, text: string | null): void {
+  if (place === null) return
+  if (is === 'writes') send({ does: 'write', id, line: place === NEW_LINE ? null : place, text })
+  else if (text !== null) send({ does: 'ask', id, place, text })
 }
 
 /** What has the board, and what is being done with it: that was of the version that was there. */
@@ -133,7 +143,7 @@ export function useMade(project: Project, over: string | null, size: Size): Made
     },
     wipe: (at) => doing.is === 'compares' && set({ ...doing, wipe: Math.min(0.98, Math.max(0.02, at)) }),
     ask: (text) => {
-      if (open && doing.place !== null) makings.send({ does: 'ask', id: open.id, place: doing.place, text })
+      if (open) says(open, doing, makings, text)
       set(RESTS)
     },
     leave: () => set(RESTS),

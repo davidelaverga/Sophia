@@ -349,8 +349,9 @@
   transition: outline-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
   pointer-events: none;
 }
-/* Under what is opened on the board there is room for her, and her name is beside her. */
-.room-stage[data-used] > .her-name {
+/* Under what is opened on the board there is room for her, and on a phone over it: her name is beside her. */
+.room-stage[data-used] > .her-name,
+.room-stage[data-made]:not([data-inked]) > .her-name {
   translate: calc(50cqw * var(--her-k, 1) + var(--her-x, 0px) - 100% - var(--lr) * 0.32 * var(--her-k, 1))
     calc(var(--ly) * var(--her-k, 1) + var(--her-y, 0px) - 50%);
 }

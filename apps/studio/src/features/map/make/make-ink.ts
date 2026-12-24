@@ -5,7 +5,7 @@
 import { lined, type Box, type Measure, type Page, type Picture, type Row, type Size, type Word } from '../set/ink.ts'
 import {
   isUnderWay,
-  needs,
+  moreOf,
   pressesOf,
   saysOf,
   STEP_WORDS,
@@ -18,10 +18,11 @@ import {
   type Tone,
 } from './making.ts'
 
-/** What the person does with it now: nothing, looking for the part to change, seeing what is otherwise, or using it. */
+/** What the person does with it now: nothing, looking for the part to change, seeing what is otherwise, using it, or writing a line
+ * of what is asked. */
 export interface Doing {
-  is: 'rests' | 'picks' | 'compares' | 'uses'
-  /** The part that was picked. */
+  is: 'rests' | 'picks' | 'compares' | 'uses' | 'writes'
+  /** The part that was picked, or the line that is written. */
   place: string | null
   /** How far across the one before is shown, 0…1. */
   wipe: number
@@ -33,6 +34,12 @@ export const LIST = 'made back'
 export const placeKey = (id: string) => `place:${id}`
 export const placeOf = (key: string | null): string | null => (key?.startsWith('place:') ? key.slice(6) : null)
 export const SHEET_KEY = 'sheet'
+/** A line of what is asked, while that is all there is; and the one that isn't there yet. */
+export const lineKey = (id: string) => `line:${id}`
+export const lineOfKey = (key: string): string | null => (key.startsWith('line:') ? key.slice(5) : null)
+export const NEW_LINE = 'new'
+/** The sheet has room for no more of them. */
+const MOST_LINES = 5
 
 /** The board it was laid out for; it is drawn as much larger or smaller. */
 const OWN = { w: 674, h: 279 }
@@ -49,6 +56,7 @@ export interface Rect {
 }
 /** On a phone the board has the thing alone, as large as it can be: what is said of it is on the page (OnPage.tsx). */
 const NARROW = 340
+export const isNarrow = ({ w }: Size) => w < NARROW
 const scaled = ({ w, h }: Size) => (w < NARROW ? (h * 0.92) / SHEET.h : Math.min(w / OWN.w, h / OWN.h))
 
 /** The sheet itself, in the board's pixels: where the live one stands once it is opened. */
@@ -58,10 +66,10 @@ export function sheetOn(size: Size): Rect {
     return { x: (size.w - SHEET.w * s) / 2, y: (size.h - SHEET.h * s) / 2, w: SHEET.w * s, h: SHEET.h * s }
   return { x: size.w - (OWN.w - SHEET.x) * s, y: SHEET.y * s, w: SHEET.w * s, h: SHEET.h * s }
 }
-/** The sheet as parts of the board, whatever that has for pixels. */
-export function sheetPart(): Rect {
-  const { x, y, w, h } = sheetOn(OWN)
-  return { x: x / OWN.w, y: y / OWN.h, w: w / OWN.w, h: h / OWN.h }
+/** The sheet as parts of the board. */
+export function sheetPart(size: Size): Rect {
+  const { x, y, w, h } = sheetOn(size)
+  return { x: x / size.w, y: y / size.h, w: w / size.w, h: h / size.h }
 }
 /** How far across the sheet a place of the board is, 0…1. */
 export function acrossSheet(x: number, size: Size): number {
@@ -120,9 +128,9 @@ function told(m: Making, now: number, on: On): Word[] {
     { x, y: title.to + 5 * s, w, size: 13.5 * s, ink: INKS[says.tone], most: 2 },
     on,
   )
-  const more = m.trouble ?? needs(m) ?? says.more
+  const more = moreOf(m, now)
   const rest = more
-    ? column('made more', more, { x, y: is.to + 3 * s, w, size: 12 * s, ink: 'soft', most: 3 }, on)
+    ? column('made more', more, { x, y: is.to + 3 * s, w, size: 12 * s, ink: 'soft', most: 4 }, on)
     : null
   return [...title.words, ...is.words, ...(rest?.words ?? [])]
 }
@@ -160,7 +168,8 @@ const lookFor = (key: string, over: string | null): Row['look'] => (key === over
 function presses(m: Making, doing: Doing, over: string | null, { s, measure }: On): { rows: Row[]; words: Word[] } {
   const size = 13.5 * s
   let x = LEFT.x * s
-  const all = doing.is === 'rests' ? pressesOf(m) : [{ act: 'rest', label: 'Done', first: true }]
+  const all =
+    doing.is === 'rests' || doing.is === 'writes' ? pressesOf(m) : [{ act: 'rest', label: 'Done', first: true }]
   const rows: Row[] = []
   const words: Word[] = []
   let y = AT.presses * s
@@ -218,8 +227,10 @@ function asked(m: Making, sheet: Rect, on: On): Word[] {
     const late = i * EACH
     if (inParts) {
       if (!place) return []
-      const { x, y: top, w } = partOn(sheet, place)
-      const small = { x: x + 8 * s, y: top + 6 * s, w: w - 14 * s, size: 10.5 * s, ink: 'ink' as const, most: 2 }
+      const { x, y: top, w, h } = partOn(sheet, place)
+      // As many lines as the part has room for.
+      const most = h > 34 * s ? 2 : 1
+      const small = { x: x + 8 * s, y: top + 6 * s, w: w - 14 * s, size: 10.5 * s, ink: 'ink' as const, most }
       return column(id, line.text, small, on).words.map((word) => ({ ...word, late }))
     }
     const { words, to } = column(
@@ -231,6 +242,43 @@ function asked(m: Making, sheet: Rect, on: On): Word[] {
     y = to + 20 * s
     return words.map((word) => ({ ...word, late }))
   })
+}
+
+/** While they can still be changed each line is pressed to change it, and one more can be said. */
+export const canWrite = (m: Making) => m.standing === 'asked'
+export const canAdd = (m: Making) => canWrite(m) && m.lines.length < MOST_LINES
+function lineRows(
+  m: Making,
+  words: readonly Word[],
+  { doing, over }: Shown,
+  sheet: Rect,
+  { s }: On,
+): Pick<Page, 'words' | 'rows'> {
+  if (!canWrite(m)) return { words: [], rows: [] }
+  const row = (id: string, top: number, h: number): Row => {
+    const [key, written] = [lineKey(id), doing.is === 'writes' && doing.place === id]
+    return {
+      key,
+      x: sheet.x + 14 * s,
+      y: top,
+      w: sheet.w - 22 * s,
+      h,
+      kind: 'line',
+      look: written ? 'over' : lookFor(key, over),
+    }
+  }
+  const rows = m.lines.flatMap((line): Row[] => {
+    const own = words.filter((w) => w.id.startsWith(`asked ${line.id} `))
+    const [first, last] = [own[0], own.at(-1)]
+    return first && last ? [row(line.id, first.y - 23 * s, last.y - first.y + 33 * s)] : []
+  })
+  if (!canAdd(m)) return { words: [], rows }
+  const y = (words.at(-1)?.y ?? sheet.y) + 41 * s
+  const ink = over === lineKey(NEW_LINE) ? 'ink' : 'soft'
+  return {
+    words: [{ id: 'asked more', text: 'Add a line', x: sheet.x + 26 * s, y, size: 14 * s, weight: 500, ink }],
+    rows: [...rows, row(NEW_LINE, y - 20 * s, 30 * s)],
+  }
 }
 
 /** Its parts, each grown round the line it answers; one that answers none is only its place. */
@@ -430,10 +478,11 @@ export function madeOn(m: Making, shown: Shown, size: Size, measure: Measure): P
   const seen = m.picture !== null && m.standing !== 'failed'
   const lines = seen ? [] : asked(m, sheet, on)
   const [left, over] = [size.w < NARROW ? NOTHING : beside(m, shown, on), overIt(m, shown, sheet, on)]
+  const more = size.w < NARROW ? NOTHING : lineRows(m, lines, shown, sheet, on)
   return {
-    words: [...left.words, ...lines, ...over.words],
+    words: [...left.words, ...lines, ...more.words, ...over.words],
     marks: [],
-    rows: [...left.rows, ...over.rows],
+    rows: [...left.rows, ...more.rows, ...over.rows],
     boxes: [...left.boxes, ...parts(m, sheet, lines, on)],
     pictures: pictures(m, shown.doing, sheet, on),
     over: over.boxes,

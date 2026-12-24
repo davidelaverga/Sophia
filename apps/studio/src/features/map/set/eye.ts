@@ -109,7 +109,9 @@ export function beforeBoard({ which, top, h, stage }: SetPlace, { part, down, lo
   const far = h / (2 * half * metre)
   // What the eye looks straight at is in the middle of the picture: the board is as much over or under that as it takes.
   const at = BOARD.z + (stage.h * down - (top + h / 2)) / metre
-  return { x: 0, y: BOARD.y - far, z: at + far * Math.tan(rad(looks)), turn: 0, down: rad(looks) }
+  // And it is over the table wherever it stands, as every eye is: from under that there is no room to be seen.
+  const most = Math.max(rad(looks), Math.atan((LOW - at) / far))
+  return { x: 0, y: BOARD.y - far, z: at + far * Math.tan(most), turn: 0, down: most }
 }
 /** Before the board the head goes with what one looks at too, a little. */
 export const glancingAtBoard = (eye: Eye, { x, y }: { x: number; y: number }): Eye => {

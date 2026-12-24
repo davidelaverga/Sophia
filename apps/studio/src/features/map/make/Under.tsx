@@ -1,6 +1,7 @@
 // Something Sophia makes goes on while one is elsewhere in the project (docs/plans/made-on-the-board.md): it comes out of the foot of every other
 // section, at which step it is and for how long, and a press goes back to it on its board. Once it is over it says so there. On a
 // phone, whose board has room for what matters most alone, it is the way to it in the room too.
+import { useCallback } from 'react'
 import { useNow } from '../../../app/use-now.ts'
 import type { Identity } from '../../../app/dev-identity.ts'
 import { shortOf } from './lines.ts'
@@ -30,13 +31,30 @@ function OneUnder({ one, onPress }: { one: Making; onPress: () => void }) {
 }
 
 /** The room's own link in the bar, pressed as the person would. */
-const toRoom = () => document.querySelector<HTMLAnchorElement>('.view-nav a[href*="/studio"]')?.click()
+export const toRoom = () => document.querySelector<HTMLAnchorElement>('.view-nav a[href*="/studio"]')?.click()
+
+/** What was kept is one of the project's reports, and a press on that goes to it on its board: it is used there as what it is. False for
+ * any other. */
+export function useKeptGo(project: { projectId: string; identity: Identity }): (key: string) => boolean {
+  const { all } = useMakings(project)
+  return useCallback(
+    (key) => {
+      const one = all.find((m) => m.kept !== null && key === `report:${m.kept}`)
+      if (one) {
+        openMaking(one.id)
+        toRoom()
+      }
+      return one !== undefined
+    },
+    [all],
+  )
+}
 
 /** Elsewhere: what goes on, or what one was at as one left the room; anything else is on the board there. */
 export function Under({ projectId, identity }: { projectId: string; identity: Identity }) {
   const { all } = useMakings({ projectId, identity })
   const left = useOpenMaking()
-  const one = all.find(isUnderWay) ?? all.find((m) => m.id === left && m.standing !== 'asked')
+  const one = all.find(isUnderWay) ?? all.find((m) => m.id === left && m.standing !== 'asked' && m.kept === null)
   if (!one) return null
   const goes = () => {
     openMaking(one.id)
@@ -47,6 +65,9 @@ export function Under({ projectId, identity }: { projectId: string; identity: Id
 
 /** In the room, where its board has no line for it (made.css). */
 export function UnderHere({ all }: { all: readonly Making[] }) {
-  const one = all.find(isUnderWay) ?? all.find((m) => m.standing !== 'replaced')
+  const one =
+    all.find(isUnderWay) ??
+    all.find((m) => m.standing !== 'replaced' && m.kept === null) ??
+    all.find((m) => m.standing !== 'replaced')
   return one ? <OneUnder one={one} onPress={() => openMaking(one.id)} /> : null
 }

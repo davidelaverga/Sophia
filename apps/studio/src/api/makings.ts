@@ -51,6 +51,7 @@ const isMaking = has({
   notes: listOf(has({ id: isText, place: isText, text: isText, who: isText, on: isNumber, done: orNull(isNumber) })),
   hands: listOf(has({ actor: isText, name: isText, place: isText })),
   lastMs: orNull(isNumber),
+  kept: orNull(isText),
 })
 
 /** As it is sent: times are written out there. */
@@ -75,6 +76,7 @@ interface Sent {
   notes: Note[]
   hands: Hand[]
   lastMs: number | null
+  kept: string | null
   simulated?: boolean
 }
 const isSent = (v: unknown): v is Sent => isMaking(v)
@@ -116,6 +118,16 @@ export const startMaking = (scope: MakingScope, id: string, key: string): Promis
   callApi(`${pathOf(scope)}/${id}/start`, { token: scope.token, key, body: {} }, taken)
 export const stopMaking = (scope: MakingScope, id: string, key: string): Promise<void> =>
   callApi(`${pathOf(scope)}/${id}/stop`, { token: scope.token, key, body: {} }, taken)
+/** This version is one of the project's reports from now on. */
+export const keepMaking = (scope: MakingScope, id: string, key: string): Promise<void> =>
+  callApi(`${pathOf(scope)}/${id}/keep`, { token: scope.token, key, body: {} }, taken)
+/** Before it is made: a line of what is asked says something else, a new one (`line` null) is there, or one is gone (`text` null). */
+export const writeLine = (
+  scope: MakingScope,
+  id: string,
+  key: string,
+  change: { line: string | null; text: string | null },
+): Promise<void> => callApi(`${pathOf(scope)}/${id}/lines`, { token: scope.token, key, body: change }, taken)
 /** Asks for a change at one part of it: a new version is made with that. */
 export const askChange = (
   scope: MakingScope,

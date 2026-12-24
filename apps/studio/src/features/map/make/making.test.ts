@@ -1,8 +1,10 @@
 // What is said of something Sophia makes (making.ts): only what the records say, in every way it can stand.
 import assert from 'node:assert/strict'
+import type { Known } from '../set/knows.ts'
+import { lineOf, withMade } from './lines.ts'
 import { describe, it } from 'node:test'
 import type { NativeTaskDetail } from '@sophia/contracts'
-import { fromDesign, lasting, needs, pressesOf, saysOf, stepsOf, type Making, type Standing } from './making.ts'
+import { fromDesign, lasting, moreOf, pressesOf, saysOf, stepsOf, type Making, type Standing } from './making.ts'
 
 const MINUTE = 60_000
 const made = (over: Partial<Making> = {}): Making => ({
@@ -27,11 +29,22 @@ const made = (over: Partial<Making> = {}): Making => ({
   opens: null,
   simulated: false,
   last: null,
+  kept: null,
   ...over,
 })
 const ALL: readonly Standing[] = ['asked', 'waiting', 'making', 'ready', 'failed', 'unknown', 'stopped', 'replaced']
 
+const offers = (m: Making) => pressesOf(m).some(({ act }) => act === 'keep')
+
 describe('what is said of something she makes', () => {
+  it('says whether the project keeps it, and offers that only while it doesn’t', () => {
+    const [ready, kept] = [made({ standing: 'ready', version: 2 }), made({ standing: 'ready', version: 2, kept: 'r' })]
+    assert.equal(saysOf(ready, 0).more, 'Version 2, not in Knowledge yet')
+    assert.equal(saysOf(kept, 0).more, 'Version 2, kept in Knowledge')
+    assert.equal(saysOf(made({ standing: 'ready', version: 1 }), 0).more, 'Not in Knowledge yet')
+    assert.deepEqual([offers(ready), offers(kept), offers(made())], [true, false, false])
+  })
+
   it('says how long it has taken, and never how much is left', () => {
     assert.equal(saysOf(made(), 80_000).is, 'Sophia is designing it, 1 min 20 s')
     assert.equal(saysOf(made({ step: 'check' }), 5 * MINUTE).is, 'Being checked before you see it, 5 min')
@@ -63,7 +76,7 @@ describe('what is said of something she makes', () => {
       again: { is: 'needs', what: 'a new spend approval from the project’s owner' },
     })
     assert.deepEqual(pressesOf(waits), [])
-    assert.equal(needs(waits), 'Trying again needs a new spend approval from the project’s owner')
+    assert.match(moreOf(waits, 0) ?? '', /is kept\. Trying again needs a new spend approval from the project’s owner$/u)
     assert.equal(pressesOf(made({ standing: 'failed', again: { is: 'free' } }))[0]?.act, 'again')
   })
 
@@ -129,5 +142,26 @@ describe('a design as the records have it today', () => {
   it('is tried again only as its owner allows', () => {
     const again = (approval: 'fresh' | 'stale' | 'closed') => of({ state: 'failed', retry: { approval } }).again.is
     assert.deepEqual([again('fresh'), again('stale'), again('closed')], ['free', 'needs', 'needs'])
+  })
+})
+
+describe('its line among what the room knows', () => {
+  const line = (key: string, says = ''): Known => ({
+    ...lineOf(made()),
+    key,
+    says,
+  })
+  const [a, b, c] = [line('a'), line('b'), line('c')]
+  const own = lineOf(made({ standing: 'asked' }))
+
+  it('is there however little room there is', () => {
+    assert.deepEqual(withMade([a, b], [a, b, c, own]), [a, own])
+    assert.deepEqual(withMade([a, own], [a, own, b]), [a, own])
+  })
+
+  it('takes nobody’s once it is kept, or with room for one alone', () => {
+    const kept = lineOf(made({ standing: 'ready', kept: 'r' }))
+    assert.deepEqual(withMade([a, b], [a, b, kept]), [a, b])
+    assert.deepEqual(withMade([a], [a, own]), [a])
   })
 })

@@ -39,7 +39,7 @@
 }
 .room-stage[data-live]:not([data-inked]) > .board-said:not([data-asking], :has([data-about])),
 .room-stage[data-live]:not([data-inked]) > .board-said:not([data-asking]) :is(h2, li:not([data-about])),
-.room-stage:not([data-inked]) > .board-said:not([data-came]) :is(li:nth-child(n + 3), ul + button),
+.room-stage:not([data-inked]) > .board-said:not([data-came], .made-said) :is(li:nth-child(n + 3), ul + button),
 .room-stage:not([data-inked]) > .board-said[data-came] li:nth-child(n + 5) {
   display: none;
 }
@@ -82,7 +82,7 @@
   cursor: pointer;
 }
 .board-said li[data-about] button {
-  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  background: color-mix(in srgb, var(--vn-color-board-hers) 11%, transparent);
 }
 .board-said button span {
   display: -webkit-box;

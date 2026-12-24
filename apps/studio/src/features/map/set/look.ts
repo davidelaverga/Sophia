@@ -58,16 +58,18 @@ let board: Board = null
 /** How much of the stage the board takes across, and how far down that its middle is. */
 const BOARDS = {
   wide: { near: { part: 0.66, down: 0.335, looks: 4.1 }, open: { part: 0.95, down: 0.46, looks: 2.6 } },
-  tall: { near: { part: 0.96, down: 0.3, looks: 5.5 }, open: { part: 1.5, down: 0.42, looks: 4 } },
+  tall: { near: { part: 1.3, down: 0.33, looks: 5.5 }, open: { part: 1.5, down: 0.42, looks: 4 } },
 }
 /** Where Sophia is: over the table; or, at work on something, beside the board. She goes there as anyone would, in sight. */
 const BESIDE: Record<SetPlace['which'], Record<'near' | 'open', Place3>> = {
   // Once it is opened it has the window to itself, and she is under it, before nothing of it.
   wide: { near: { x: 2.72, y: 4.7, z: 2.42 }, open: { x: 2.05, y: 4.9, z: 0.99 } },
-  tall: { near: { x: 1.5, y: 4.7, z: 3.62 }, open: { x: 1.1, y: 4.9, z: 3.5 } },
+  tall: { near: { x: 1.02, y: 4.7, z: 3.33 }, open: { x: 1.1, y: 4.9, z: 3.5 } },
 }
 const WALKS = 380
 let [hers, goes]: [Place3, Place3] = [HERS, HERS]
+type Hers = 'near' | 'open' | 'table'
+let herAt: Hers = 'table'
 const between3 = (a: Place3, b: Place3, by: number): Place3 => ({
   x: a.x + (b.x - a.x) * by,
   y: a.y + (b.y - a.y) * by,
@@ -195,7 +197,8 @@ export function seeBoard(next: Board): void {
   if (on) go(rest(), 'goes')
 }
 /** Sophia goes to the board, or comes back over the table. */
-export function herTo(at: 'near' | 'open' | 'table'): void {
+export function herTo(at: Hers): void {
+  herAt = at
   goes = at === 'table' ? HERS : BESIDE[on?.place.which ?? 'wide'][at]
   if (calm()) hers = goes
   roomNow()?.scene.her(hers)
@@ -416,6 +419,8 @@ export function lookFrom(el: HTMLElement, place: SetPlace, lay: Lay): void {
   const other = on?.place.which !== place.which
   on = { el, place, lay }
   if (other) take(false)
+  // Where she is by the board is another place on a phone: she may have been sent there before the stage was known.
+  if (other && herAt !== 'table') herTo(herAt)
   if (!mine) to = rest()
   if (other) is = to
   if (other && comes === 0) arrive()
@@ -442,6 +447,7 @@ export function looking(el: HTMLElement): () => void {
     glance = { x: 0, y: 0 }
     board = null
     hers = goes = HERS
+    herAt = 'table'
     roomNow()?.scene.her(HERS)
     take(false)
     el.removeAttribute('data-coming')

@@ -32,7 +32,7 @@ import { piecesOf, todosOf, type Piece, type Island } from './map-model.ts'
 import { useTasksOf } from '../home/tasks-of.ts'
 import { useForYouTold } from './use-for-you.ts'
 import { MapSide } from './map-side.tsx'
-import { Under } from './make/Under.tsx'
+import { Under, useKeptGo } from './make/Under.tsx'
 import { Here } from './Here.tsx'
 import { Holds } from './holds.tsx'
 import type { AtTable } from './order.ts'
@@ -400,18 +400,23 @@ function useKept(ordered: ReturnType<typeof useOrdered>, order: Order, where: Wh
 }
 
 /** Going to a place by a press: what was gone to takes the column, so the words that led to it are done. */
-function usePress(pressed: RefObject<boolean>, go: (to: Where) => void, forget: () => void) {
+function usePress(
+  pressed: RefObject<boolean>,
+  { go, goesTo }: { go: (to: Where) => void; goesTo: (key: string) => boolean },
+  forget: () => void,
+) {
   const latest = useRef(forget)
   useEffect(() => {
     latest.current = forget
   })
   return useCallback(
     (to: Where) => {
+      if (to.at === 'piece' && goesTo(to.key)) return
       pressed.current = true
       latest.current()
       go(to)
     },
-    [go, pressed],
+    [go, goesTo, pressed],
   )
 }
 
@@ -471,7 +476,7 @@ function useStage(props: StageProps) {
   const { islands, chart } = charted
   const at = useMemo(() => atOf(where, chart), [where, chart])
   const rows = seek.words.trim() === '' ? null : seek.choices.length
-  const press = usePress(useFollowFocus(stage, where), go, () => {
+  const press = usePress(useFollowFocus(stage, where), { go, goesTo: useKeptGo(props) }, () => {
     setPointed(null)
     setWords('')
   })

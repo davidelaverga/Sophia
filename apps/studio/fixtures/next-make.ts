@@ -144,19 +144,28 @@ interface World {
   /** When this version was ready, for who comes to look at it then. */
   shown: number | null
   lasted: number | null
+  /** What is asked, a line each; and the version that is kept. */
+  lines: { id: string; text: string }[]
+  kept: number | null
 }
 
 const iso = (at: number | null) => (at === null ? null : new Date(at).toISOString())
-const placesOf = () =>
-  PARTS.map(({ id, label, line, box: [x, y, w, h] }) => ({
+/** What nobody has asked for has no line; what is added here goes to these, one after another. */
+const FREE = ['days', 'title']
+const placesOf = ({ lines }: World) => {
+  const added = lines.filter((l) => !LINES.some((own) => own.id === l.id))
+  const lineOf = (id: string, own: string | null) =>
+    own === null ? (added[FREE.indexOf(id)]?.id ?? null) : lines.some((l) => l.id === own) ? own : null
+  return PARTS.map(({ id, label, line, box: [x, y, w, h] }) => ({
     id,
     label,
-    line,
+    line: lineOf(id, line),
     x: x / PAGE.width,
     y: y / PAGE.height,
     w: w / PAGE.width,
     h: h / PAGE.height,
   }))
+}
 
 /** Lucía comes to look at it, and asks for something; Tomás looks at the dates. Each is one of the room's own people. */
 const COMES = [
@@ -204,7 +213,7 @@ async function seen(world: World, is: string, since: number) {
   const shown = ready ? world.mask : (world.before ?? world.mask)
   const looksLike = again || (since > at.looks && is !== 'failed')
   return {
-    places: again || (since > at.parts && is !== 'waiting') ? placesOf() : null,
+    places: again || (since > at.parts && is !== 'waiting') ? placesOf(world) : null,
     picture: looksLike ? await pictureOf(shown) : null,
     before: ready && world.before !== null ? await pictureOf(world.before) : null,
     opens: ready ? `http://localhost:${window.location.port}/v1/previews/make${world.mask}/index.html` : null,
@@ -229,7 +238,7 @@ async function told(world: World, fx: ReadonlySet<string>) {
     title: 'Time-off page',
     by: 'Mara',
     simulated: true,
-    lines: LINES,
+    lines: world.lines,
     ...is,
     ...timed(world, is.standing, now),
     ...(await seen(world, is.standing, since)),
@@ -237,8 +246,45 @@ async function told(world: World, fx: ReadonlySet<string>) {
     again: fx.has('make=refused') ? { is: 'needs', what: 'a new spend approval from Ana' } : { is: 'free' },
     version: world.version || null,
     notes: world.notes,
+    kept: keptOf(world),
     hands: looks3 ? handsAt(now - (world.shown ?? now)) : [],
   }
+}
+
+/** The version that is there, where that is the one that was kept. */
+const keptOf = ({ kept, version }: World) => (kept !== null && kept === version ? KEPT : null)
+const KEPT = '00000000-0000-4000-8000-0000000014b1'
+let keeps = false
+/** What was kept, as the project's own reports have it. */
+export const keptReports = () =>
+  keeps
+    ? [
+        {
+          id: '00000000-0000-4000-8000-0000000014b2',
+          artifactId: KEPT,
+          projectId: PROJECT,
+          parentId: null,
+          sourceId: '00000000-0000-4000-8000-0000000014b3',
+          sourceHash: '0'.repeat(64),
+          state: 'stable',
+          previewId: null,
+          format: 'markdown',
+          exportEditability: 'source_editable',
+          title: 'Time-off page',
+          versionNumber: 1,
+          createdAt: new Date().toISOString(),
+          renditions: [],
+          limitations: [],
+          changeFacts: { cited: 0, added: [], dropped: [] },
+        },
+      ]
+    : []
+
+function writes(world: World, init: RequestInit | undefined): Response {
+  const [line, text] = [fieldOf(init, 'line'), fieldOf(init, 'text').trim()]
+  if (line === '') world.lines.push({ id: `more-${String(world.lines.length)}`, text })
+  else world.lines = world.lines.flatMap((l) => (l.id === line ? (text === '' ? [] : [{ id: line, text }]) : [l]))
+  return json({}, 202)
 }
 
 function begin(world: World) {
@@ -270,6 +316,8 @@ export function startMake(fx: ReadonlySet<string>) {
     notes: [],
     shown: null,
     lasted: null,
+    lines: [...LINES],
+    kept: null,
   }
   if (fx.has('make=ready')) Object.assign(world, { begun: Date.now() - FIRST.ready, tries: 1 })
   return (pathname: string, method: string, init?: RequestInit): Promise<Response> | null => {
@@ -279,6 +327,8 @@ export function startMake(fx: ReadonlySet<string>) {
     if (pathname.endsWith('/start')) begin(world)
     else if (pathname.endsWith('/stop')) world.stopped = Date.now()
     else if (pathname.endsWith('/notes')) return Promise.resolve(asks(world, init))
+    else if (pathname.endsWith('/lines')) return Promise.resolve(writes(world, init))
+    else if (pathname.endsWith('/keep')) [world.kept, keeps] = [world.version, true]
     return Promise.resolve(json({}, 202))
   }
 }

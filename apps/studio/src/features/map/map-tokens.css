@@ -86,6 +86,8 @@
   /* The foot of the room (voice/Ledge.tsx), and what it is of in an office. */
   --vn-color-ledge-office: #fbf8f3;
   /* On the board of the room: a thing that is ready; and how long her light takes over the step it is at. */
+  /* What is hers on the board. */
+  --vn-color-board-hers: #5b46c8;
   --vn-color-board-good: #23734d;
   --vn-motion-duration-made: 1700ms;
   --vn-filter-ledge: drop-shadow(0 10px 22px rgb(38 30 52 / 0.16)) drop-shadow(0 1px 2px rgb(38 30 52 / 0.1));

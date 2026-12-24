@@ -31,8 +31,8 @@
   --paper: var(--vn-color-card-lead, var(--surface-well));
   --ink: var(--vn-color-ink-primary, var(--text));
   --ink-2: var(--vn-color-ink-secondary, var(--text-2));
-  --sophia: var(--vn-color-violet-halo, var(--accent));
-  --sophia-ink: var(--vn-color-violet-text, var(--accent));
+  --sophia: var(--vn-color-violet-halo);
+  --sophia-ink: var(--vn-color-violet-text);
   --you: var(--vn-color-warm-you, var(--warm));
   --hair: color-mix(in srgb, var(--ink) 9%, transparent);
   --s: clamp(0.2, calc(var(--k, 0.3) * 1.22), 1);

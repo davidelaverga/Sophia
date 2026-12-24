@@ -85,6 +85,14 @@ describe('an eye before the board', () => {
     assert.ok(Math.abs(corner(0, 0).y / 852 - at.down) < 0.01)
   })
 
+  it('is over the table on every stage: from under it there is no room to be seen', () => {
+    for (const on of PLACES)
+      for (const part of [0.66, 0.95, 1.3, 1.5]) {
+        const eye = beforeBoard(on, { part, down: 0.3, looks: 4 })
+        assert.ok(eye.z > TABLE.z + 0.3 && eye.down > 0, JSON.stringify(eye))
+      }
+  })
+
   it('has it all but square, and whoever sits there near enough to be drawn', () => {
     const wide = (z: number) => corner(1, z).x - corner(-1, z).x
     assert.ok(Math.abs(wide(1) / wide(-1) - 1) < 0.03)

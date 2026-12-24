@@ -1,11 +1,13 @@
 // Something Sophia made, opened where it stands on the board (docs/plans/made-on-the-board.md): one has come up to the board, and it is used
 // there. It is isolated as everything she makes is: its address is on the content origin alone, and it is sandboxed with nothing
-// allowed, so nothing in it runs, reads the Studio or calls it.
+// allowed, so nothing in it runs, reads the Studio or calls it. On a phone it comes off the board and has the stage, as wide as that is: it is
+// read there, and pressed with a thumb.
 import { useState } from 'react'
 import { API_BASE } from '../../../api/base.ts'
 import { parsePreviewUrl } from '../../explore/preview-address.ts'
 import { useOnBoard } from '../set/look.ts'
-import { sheetPart } from './make-ink.ts'
+import { isNarrow, sheetPart } from './make-ink.ts'
+import type { Size } from '../set/ink.ts'
 import { matrixOf, onto } from './quad.ts'
 
 /** The page it is, whatever the room it has. */
@@ -19,11 +21,19 @@ function framed(address: string | null): string | null {
   return url && content && url.origin === content.origin && !own.includes(url.origin) ? url.href : null
 }
 
-export function OpenPage({ address, title }: { address: string | null; title: string }) {
-  const corners = useOnBoard(sheetPart())
+interface Props {
+  address: string | null
+  title: string
+  /** The board it is on, as one at their seat has it. */
+  size: Size
+}
+
+export function OpenPage({ address, title, size }: Props) {
+  const corners = useOnBoard(sheetPart(size))
   const [read, setRead] = useState(false)
   const src = framed(address)
   if (!corners || !src) return null
+  const own = isNarrow(size)
   return (
     <iframe
       className="made-open"
@@ -32,9 +42,8 @@ export function OpenPage({ address, title }: { address: string | null; title: st
       title={title}
       sandbox=""
       referrerPolicy="no-referrer"
-      width={PAGE.width}
-      height={PAGE.height}
-      style={{ transform: matrixOf(onto(corners, PAGE.width, PAGE.height)) }}
+      data-own={own || undefined}
+      {...(own ? {} : { ...PAGE, style: { transform: matrixOf(onto(corners, PAGE.width, PAGE.height)) } })}
       onLoad={() => setRead(true)}
     />
   )

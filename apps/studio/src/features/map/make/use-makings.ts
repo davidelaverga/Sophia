@@ -2,15 +2,34 @@
 // goes on, or someone is at it. A press has its own key: sent again after no reply it is the same press, and nothing is made twice.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../../api/client.ts'
-import { askChange, getMakings, startMaking, stopMaking } from '../../../api/makings.ts'
+import {
+  askChange,
+  getMakings,
+  keepMaking,
+  startMaking,
+  stopMaking,
+  writeLine,
+  type MakingScope,
+} from '../../../api/makings.ts'
 import type { Identity } from '../../../app/dev-identity.ts'
 import { MAKINGS } from '../../../app/makings.ts'
+import { snapshotKey } from '../../studio/useProjectFeed.ts'
 import { isUnderWay, type Making } from './making.ts'
 
 const PACE = { goes: 1000, rests: 5000 }
 const NOTHING: readonly Making[] = []
 
-type Sends = { does: 'start' | 'stop'; id: string } | { does: 'ask'; id: string; place: string; text: string }
+type Sends =
+  | { does: 'start' | 'stop' | 'keep'; id: string }
+  | { does: 'ask'; id: string; place: string; text: string }
+  | { does: 'write'; id: string; line: string | null; text: string | null }
+
+const PLAIN = { start: startMaking, stop: stopMaking, keep: keepMaking }
+function sent(scope: MakingScope, key: string, what: Sends): Promise<void> {
+  if (what.does === 'ask') return askChange(scope, what.id, key, { place: what.place, text: what.text })
+  if (what.does === 'write') return writeLine(scope, what.id, key, { line: what.line, text: what.text })
+  return PLAIN[what.does](scope, what.id, key)
+}
 
 export interface Makings {
   all: readonly Making[]
@@ -38,13 +57,14 @@ export function useMakings({ projectId, identity }: { projectId: string; identit
       state.data?.some((m) => isUnderWay(m) || m.standing === 'ready') ? PACE.goes : PACE.rests,
   })
   const { mutate, isPending, error } = useMutation({
-    mutationFn: ({ what, key }: { what: Sends; key: string }) =>
-      what.does === 'ask'
-        ? askChange(scope, what.id, key, { place: what.place, text: what.text })
-        : (what.does === 'start' ? startMaking : stopMaking)(scope, what.id, key),
+    mutationFn: ({ what, key }: { what: Sends; key: string }) => sent(scope, key, what),
     // The same press, once more: the key goes with it.
     retry: (times, why) => times < 1 && !(why instanceof ApiError && why.status > 0 && why.status < 500),
-    onSettled: () => client.invalidateQueries({ queryKey }),
+    onSettled: async (_done, _why, { what }) => {
+      // Kept, it is one of the project's own reports: they are read again before it is said to be there.
+      if (what.does === 'keep') await client.invalidateQueries({ queryKey: snapshotKey(projectId, identity.name) })
+      return client.invalidateQueries({ queryKey })
+    },
   })
   return {
     all: data,

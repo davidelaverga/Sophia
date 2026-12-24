@@ -25,8 +25,11 @@ const SAYS: Readonly<Record<Standing, string>> = {
   stopped: 'Stopped',
   replaced: 'A newer one is being made',
 }
-export const shortOf = ({ standing, step }: Pick<Making, 'standing' | 'step'>): string =>
-  standing === 'making' && step === 'check' ? 'Being checked' : SAYS[standing]
+const KEPT = 'Kept in Knowledge'
+export function shortOf({ standing, step, kept }: Pick<Making, 'standing' | 'step' | 'kept'>): string {
+  if (standing === 'ready' && kept !== null) return KEPT
+  return standing === 'making' && step === 'check' ? 'Being checked' : SAYS[standing]
+}
 
 export const lineOf = (m: Making): Known => ({
   key: madeKey(m.id),
@@ -38,3 +41,11 @@ export const lineOf = (m: Making): Known => ({
   artifactId: null,
   decisionId: null,
 })
+
+/** With less room than there is to say, the first of what she makes takes the last line: it is reached from the board alone. Once it is kept
+ * the project has it elsewhere, and it takes nobody's. */
+export function withMade(shown: readonly Known[], all: readonly Known[]): readonly Known[] {
+  const lives = (k: Known) => madeOf(k.key) !== null && k.says !== KEPT
+  const one = shown.some(lives) || shown.length < 2 ? undefined : all.find(lives)
+  return one ? [...shown.slice(0, -1), one] : shown
+}

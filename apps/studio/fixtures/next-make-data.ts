@@ -64,6 +64,9 @@ export { COLOURS }
 
 const CSS = `*{box-sizing:border-box}html,body{margin:0;width:1280px;height:800px;overflow:hidden;background:${COLOURS.ground};color:${COLOURS.ink};font:20px/1.4 system-ui,sans-serif}.p{position:absolute}h1{margin:0;font-size:46px;line-height:56px;font-weight:650;letter-spacing:-.02em}.under{color:${COLOURS.soft};margin-top:8px}.card{border:1.5px solid ${COLOURS.line};border-radius:22px;background:#fff;padding:24px 28px}.h{font-weight:600}.d{position:absolute;display:grid;place-items:center;width:64px;height:56px;border-radius:16px;font-size:19px;cursor:pointer}.d:hover{background:#f3f0fb}input{position:absolute;opacity:0}input:checked+.d{background:${COLOURS.accent};color:#fff;font-weight:600}.n{position:absolute;width:64px;text-align:center;color:${COLOURS.soft};font-size:15px}textarea{width:100%;height:132px;margin-top:12px;padding:14px 16px;border:1.5px solid ${COLOURS.line};border-radius:14px;resize:none;font:19px/1.4 system-ui,sans-serif;color:inherit;background:${COLOURS.ground}}textarea:focus{outline:2.5px solid ${COLOURS.accent};outline-offset:1px}.row{display:flex;align-items:center;gap:20px;height:88px;padding:0 28px}.big{font-size:27px;font-weight:650}button{width:100%;height:84px;border:0;border-radius:42px;background:${COLOURS.ink};color:#fff;font:600 24px system-ui,sans-serif;cursor:pointer}button:hover{background:${COLOURS.accent}}`
 
+/** The same for a phone: one part after another. */
+const NARROW = `@media (max-width:600px){html,body{width:auto;height:auto;overflow:auto;font-size:17px}body{display:grid;gap:14px;padding:24px 16px}.p{position:relative;inset:auto!important;width:auto!important;height:auto!important}.p[data-el-id=dates]{width:560px!important;height:480px!important;zoom:.61}h1{font-size:30px;line-height:36px}textarea{height:92px;font-size:17px}button{height:58px;font-size:18px}.row{height:64px}.big{font-size:21px}}@media (max-width:350px){.p[data-el-id=dates]{zoom:.55}}`
+
 /** The page itself: nothing in it runs, and it is used by what a page does without that. */
 export function pageHtml(mask: Mask): string {
   const says = wordsOf(mask)
@@ -88,5 +91,5 @@ export function pageHtml(mask: Mask): string {
     const at = `left:${String(x)}px;top:${String(y)}px;width:${String(w)}px;height:${String(h)}px`
     return `<div class="p" data-el-id="${id}" style="${at}">${inside[id] ?? ''}</div>`
   }).join('')
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${says.title}</title><style>${CSS}</style></head><body>${body}</body></html>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${says.title}</title><meta name="viewport" content="width=device-width"><style>${CSS}${NARROW}</style></head><body>${body}</body></html>`
 }

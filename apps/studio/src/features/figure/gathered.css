@@ -225,8 +225,9 @@
 }
 /* Come before the board (map/make/), the table is out of sight and they aren't: their name is on them. */
 .room-stage[data-made] .gathered-seat[data-table='wide'] .who {
-  translate: var(--in) calc(var(--size) * -0.3 - var(--hides));
+  translate: var(--in) calc(var(--size) * -0.37 - var(--hides));
 }
-.room-stage[data-used] .gathered-seat[data-table] .who {
+.room-stage[data-used] .gathered-seat[data-table] .who,
+.room-stage[data-made] .gathered-seat[data-table='tall'] .who {
   visibility: hidden;
 }

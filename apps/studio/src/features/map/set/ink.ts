@@ -233,26 +233,42 @@ const GOES_ON = 16
 const lookOf = (key: string, over: string | null, about = false): Row['look'] =>
   key === over ? 'over' : about ? 'about' : 'rests'
 
+/** On a low board they stand closer rather than one of them being left out. */
+const CLOSE = { from: 65, row: 26 }
+const spaced = (n: number, tall: number) =>
+  ALL.from + n * ROW + SECOND > tall - HERS ? CLOSE : { from: ALL.from, row: ROW }
+
+const goesOn = (key: string, at: { x: number; y: number }, over: string | null): Word => ({
+  id: `${key} goes on`,
+  text: '›',
+  ...at,
+  size: 15,
+  weight: 500,
+  ink: over === key ? 'ink' : 'soft',
+  from: 'end',
+})
+
 /** All the room knows, a line each across the board. */
 function listed({ knows, over }: Written, { w, h: tall }: Size, measure: Measure): Page {
   const words: Word[] = []
   const [marks, rows]: [Mark[], Row[]] = [[], []]
   // Each goes somewhere, and says so at its end.
   const [end, right] = [w - SIDE, w - SIDE - GOES_ON]
-  let next: number = ALL.from
+  const { from, row } = spaced(knows.length, tall)
+  let next = from
   let seconds = 0
   knows.forEach(({ key, text, says, why, about }, i) => {
     const top = next
     // A first line that took two leaves room for one less: none is behind her light.
-    if (seconds > 0 && top + ROW > tall - HERS) return
+    if (seconds > 0 && top + row > tall - HERS) return
     const [said = ''] = lined(says, (w - SIDE * 2) * ALL.says, 1, (t) => measure(t, 13, 500))
     const room = right - SIDE - LIST.mark - measure(said, 13, 500) - 18
     // What matters most is read whole, as far as two lines go.
     const lines = lined(text, room, i === 0 ? 2 : 1, (t) => measure(t, 15, 500))
-    const h = ROW + (lines.length - 1) * SECOND
+    const h = row + (lines.length - 1) * SECOND
     next = top + h
     seconds += lines.length - 1
-    const y = top + ROW / 2 + 5
+    const y = top + row / 2 + 5
     rows.push({
       key,
       x: SIDE - OUT,
@@ -262,7 +278,7 @@ function listed({ knows, over }: Written, { w, h: tall }: Size, measure: Measure
       kind: 'line',
       look: lookOf(key, over, about),
     })
-    marks.push({ id: `${key} mark ${why}`, x: SIDE + 7, y: top + ROW / 2, why })
+    marks.push({ id: `${key} mark ${why}`, x: SIDE + 7, y: top + row / 2, why })
     words.push(
       ...lines.map((line, nth): Word => ({
         id: `${key} text${nth === 0 ? '' : ` ${String(nth)}`}`,
@@ -283,16 +299,7 @@ function listed({ knows, over }: Written, { w, h: tall }: Size, measure: Measure
         ink: why === 'yours' ? 'you' : 'soft',
         from: 'end',
       },
-      {
-        id: `${key} goes on`,
-        text: '›',
-        x: end,
-        y,
-        size: 15,
-        weight: 500,
-        ink: over === key ? 'ink' : 'soft',
-        from: 'end',
-      },
+      goesOn(key, { x: end, y }, over),
     )
   })
   return { words, marks, rows }
@@ -438,10 +445,9 @@ const NARROW = 340
 const SHORT = 18
 
 export function pageOf(written: Written, size: Size, measure: Measure): Page {
-  if (size.w < NARROW) return short(written, size, measure)
-
   const { said, head, asked, knows, asking, over, made } = written
   if (made) return made(size, measure)
+  if (size.w < NARROW) return short(written, size, measure)
   if (asking) return decided(asking, over, size, measure)
   if (asked.length + knows.length === 0) {
     const [alone, other] = [
