@@ -75,9 +75,7 @@ export function Waiting({ given, lead, rest, most, acts, calm, onChoose }: Props
       {stale}
       {(rest.length > 0 || receipts.length > 0) && (
         <ul className="hb-lines" aria-label="Also waiting">
-          {(all ? rest : rest.slice(0, most)).map((is) => (
-            <Line key={is.id} is={is} onChoose={onChoose} />
-          ))}
+          {/* What was just done is under what comes next, where it is seen, and not after all that waits. */}
           {receipts.map(({ id, done, words }) => (
             <li key={id}>
               <p className="hb-piece hb-line hb-receipt" data-moves={id}>
@@ -88,6 +86,9 @@ export function Waiting({ given, lead, rest, most, acts, calm, onChoose }: Props
                 </span>
               </p>
             </li>
+          ))}
+          {(all ? rest : rest.slice(0, most)).map((is) => (
+            <Line key={is.id} is={is} onChoose={onChoose} />
           ))}
         </ul>
       )}
