@@ -108,6 +108,8 @@
   overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;
+}
+.now-who > .now-line:where([data-comes]) {
   animation: now-says var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
 }
 .now-line[data-is='rest'],
@@ -131,6 +133,8 @@
 /* What is shown to everyone, live. */
 .now > .now-shown {
   padding: 0 10px 0 4px;
+}
+.now > .now-shown:where(:has(> [data-comes])) {
   animation: now-comes var(--vn-motion-duration-piece) var(--vn-motion-easing-spring) backwards;
 }
 [data-folds~='shown'] .now > .now-shown {
@@ -286,6 +290,18 @@
 [data-folds~='panels'] .stage-corner .round:not([data-panel='brief']) > .dock-state,
 [data-folds~='clock'] .dock-time {
   display: none;
+}
+/* What is said to Sophia while she is in says it in fewer words, as on a phone; read aloud it is as it was. */
+[data-folds~='hers'] .dock.dock .floor .pill:not(.hear-me *) > .dock-under {
+  display: inline;
+}
+[data-folds~='hers'] .dock.dock .floor .pill:not(.hear-me *):has(> .dock-under) > .dock-word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 [data-folds~='camera'] .dock .round[aria-label='Camera']:has(> .dock-state),
 [data-folds~='mic'] .map-room .round:has(> .dock-state) {

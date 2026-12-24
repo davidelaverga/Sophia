@@ -174,6 +174,7 @@ const UPWARD = { by: 0.3, up: -0.2, down: 0.12 }
 
 /** Which way one at `from` looks at `to`, in a room `wide` across: both as they are seen. */
 export function lookAcross(from: At, to: At, wide: number): Pick<Pose, 'yaw' | 'pitch'> {
+  if (wide <= 0) return { yaw: 0, pitch: 0 }
   const [dx, dy] = [(to.x - from.x) / wide, (to.y - from.y) / wide]
   const yaw = Math.abs(dx) < 0.02 ? 0 : Math.sign(dx) * Math.min(ACROSS.most, ACROSS.least + ACROSS.by * Math.abs(dx))
   return { yaw, pitch: Math.max(UPWARD.up, Math.min(UPWARD.down, dy * UPWARD.by)) }

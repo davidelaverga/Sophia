@@ -122,6 +122,8 @@ export function sitting(box: HTMLElement, lives: Lives, how: Sitting): (() => vo
     if (now - last < PACE) return
     const [dt, still] = [Math.min(200, now - last), calm() || studio.slow()]
     last = now
+    // Out of sight nothing has a size, nor a way to look at anything: they go on when they are seen again.
+    if (box.clientWidth === 0) return
     how.before?.()
     for (const canvas of box.querySelectorAll<HTMLCanvasElement>('canvas[data-figure]')) draw(canvas, now, dt, still)
   }

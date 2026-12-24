@@ -145,4 +145,11 @@ describe('how a figure is alive', () => {
     assert.ok(lookAcross(from, { x: 1400, y: 300 }, 1400).pitch < 0)
     assert.ok(lookAcross(from, { x: 900, y: -9000 }, 1400).pitch >= -0.2)
   })
+
+  it('looks nowhere in a room that is out of sight, and is as it was when that is seen again', () => {
+    const nowhere = { x: 0, y: 0 }
+    assert.deepEqual(lookAcross(nowhere, nowhere, 0), { yaw: 0, pitch: 0 })
+    const is = after(born(0, chances(3)), { ...QUIET, ...lookAcross(nowhere, nowhere, 0) }, 300)
+    assert.ok(Object.values(is.pose).every((n: number) => Number.isFinite(n)))
+  })
 })

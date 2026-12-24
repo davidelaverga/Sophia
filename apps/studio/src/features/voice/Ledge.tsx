@@ -6,7 +6,7 @@ import { DOCK } from './dock-words.ts'
 import { firstThatFits, type Wide } from './foot-fit.ts'
 import { inLedge, rooted, round, rowOf, type Part } from './ledge.ts'
 import { partOf, partsIn } from './ledge-parts.ts'
-import { leave, take } from './ledge-stays.ts'
+import { goesOn, leave, take } from './ledge-stays.ts'
 import { fitDock } from './useDockFit.ts'
 import './ledge.css'
 
@@ -33,7 +33,7 @@ const ROOM: Foot = {
     left: '.room-tools',
     middle: '.dock',
     right: '.panel-toggles',
-    folds: ['panels', 'decorate', 'shown', 'line', 'camera', 'clock', 'tight', 'more'],
+    folds: ['panels', 'decorate', 'hers', 'shown', 'line', 'camera', 'clock', 'tight', 'more'],
   },
 }
 /** Every other section of the project has the same: how it looks, the room, and the field. */
@@ -240,9 +240,11 @@ function ledgeOn(under: Under, goo: HTMLElement, light: HTMLElement): () => void
   const ways = ['pointermove', 'pointerdown', 'pointerup'] as const
   for (const way of ways) window.addEventListener(way, move, { passive: true })
   stage.setAttribute(of.mark, '')
+  stage.toggleAttribute('data-goes-on', goesOn())
   fitted(under)
   void document.fonts.ready.then(() => fitted(under))
-  again()
+  // Before it is seen: what the last one left is over it until then.
+  atOnce()
   return () => {
     const from = goo.getBoundingClientRect()
     if (now.ledge && goo.parentElement)

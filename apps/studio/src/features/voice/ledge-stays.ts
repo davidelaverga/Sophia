@@ -32,6 +32,9 @@ export function leave(ledge: HTMLElement, at: Part): void {
   setTimeout(() => !inProject() && gone(), LOOKS)
 }
 
+/** Whether one goes from another section to this: what is on the foot was there already, and doesn't come in again. */
+export const goesOn = (): boolean => left !== null
+
 /** Where the last one was, for the next to begin from; it is there from now on, and what was left goes. */
 export function take(): Part | null {
   const at = left?.at ?? null

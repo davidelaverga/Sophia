@@ -47,6 +47,7 @@ import { CallInReach } from '../../app/call-in-reach.tsx'
 import { askedJoin, shortName } from '../voice/room-view.ts'
 import { withOwnName } from '../voice/own-name.ts'
 import { useOnline } from '../personal/online.ts'
+import { showsOf } from '../voice/dock-words.ts'
 import { lookingText } from '../voice/sophia-view.ts'
 import { useHeldCaptions } from '../voice/StageCaptions.tsx'
 import { useStageMade } from '../voice/StageMade.tsx'
@@ -93,6 +94,7 @@ import { ViewNav } from './ViewNav.tsx'
 import { useServedWork, type ServedWork } from '../work/planning/ServedWork.tsx'
 import type { Feed } from '../../projectors/projection.ts'
 import { Mark } from '../../app/Mark.tsx'
+import { atOnce } from './at-once.tsx'
 import { ProjectName } from './ProjectName.tsx'
 import { ConnectionPill } from './ConnectionPill.tsx'
 import { HandSaidLine } from '../voice/HandSaidLine.tsx'
@@ -108,21 +110,17 @@ const NextStudio =
 // The project's map (docs/plans/project-map.md): its own chunk, asked for only where the build turns it on.
 const ProjectMap =
   import.meta.env.VITE_SOPHIA_MAP === '1'
-    ? lazy(() => import('../map/ProjectMap.tsx').then((m) => ({ default: m.ProjectMap })))
+    ? atOnce(async () => (await import('../map/ProjectMap.tsx')).ProjectMap)
     : null
-
-interface Lazily<P> {
-  default: ComponentType<P>
-}
 
 // The project's one model behind every other view of it (features/map/world): the map's own flag, and its own chunk. One that
 // can't be fetched is none: the view stands on its own ground.
 const SectionStage =
   import.meta.env.VITE_SOPHIA_MAP === '1'
-    ? lazy(() =>
+    ? atOnce(() =>
         import('../map/SectionStage.tsx').then(
-          (m): Lazily<SectionStageProps> => ({ default: m.SectionStage }),
-          (): Lazily<SectionStageProps> => ({ default: () => null }),
+          (m): ComponentType<SectionStageProps> => m.SectionStage,
+          (): ComponentType<SectionStageProps> => () => null,
         ),
       )
     : null
@@ -416,7 +414,7 @@ function useBeyondTheView(
   const reads = props.background ? undefined : viewer.reads
   const tools = shown ? (props.resourcesWaiting ?? 0) : 0
   const whileAway = useTabTitle(shown, viewer.me, tools + work, reads, isInCall(room))
-  const looking = lookingText(snapshot?.room.sophia, (id) => nameIn(room, id))
+  const looking = lookingIn(room, snapshot)
   useReportCall(props.projectId, snapshot?.title, room, looking, props.onCall)
   useJoinOnOpen(room, props.joinOnOpen ?? false, props.onJoinHandled)
   return { whileAway, callEnded, waiting: { work, resources: tools } }
@@ -600,7 +598,7 @@ function headerDock(
   onOpen: () => void,
   at?: { who: readonly string[]; now: React.ReactNode },
 ) {
-  const looking = lookingText(snapshot?.room.sophia, (id) => nameIn(room, id))
+  const looking = lookingIn(room, snapshot)
   return <MiniDock {...{ room, looking, onOpen, ...at }} />
 }
 
@@ -1017,7 +1015,7 @@ function ProjectBody(props: BodyProps) {
   const captions = useHeldCaptions(room.captions)
   // And what Sophia made, once put away: it stays away past a visit to another view.
   const made = useStageMade(room.notices)
-  const looking = lookingText(snapshot?.room.sophia, (id) => nameIn(room, id))
+  const looking = lookingIn(room, snapshot)
   // For whoever joined late, the meeting so far (A13): its card goes on the stage, its sheet on the page.
   const catchUp = useCatchUp(room, { projectId, identity, me: membership?.actorId ?? '', names: useKnownNames(room) })
   const researches = canInvite(membership) ? projectId : undefined
@@ -1256,6 +1254,8 @@ const Around = (props: BodyProps & { drawn: boolean }) => (
 
 /** What stands behind every other view: the same model, from that view's side of it. A press on it opens the map there. */
 function Behind({ drawn, view, projectId, identity, room, snapshot, board, onShow }: BodyProps & { drawn: boolean }) {
+  // Whoever is on one view goes to the others: they are here by then, and nothing of the call's foot waits for them.
+  useEffect(() => ProjectMap?.fetch(), [])
   if (!SectionStage) return null
   const onMap = (hash: string) => {
     onShow('map')
@@ -1263,9 +1263,7 @@ function Behind({ drawn, view, projectId, identity, room, snapshot, board, onSho
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + hash)
   }
   return (
-    <Suspense fallback={null}>
-      <SectionStage {...{ drawn, view, projectId, identity, snapshot, board, onMap }} inCall={callOn(room, false)} />
-    </Suspense>
+    <SectionStage.Part {...{ drawn, view, projectId, identity, snapshot, board, onMap }} inCall={callOn(room, false)} />
   )
 }
 
@@ -1274,23 +1272,21 @@ function OnCanvas(props: BodyProps & Canvas & { order: Order }) {
   if (!ProjectMap) return null
   const { order, toPage, tasksAsPage, onFlat, projectId, identity, snapshot, membership, board } = props
   return (
-    <Suspense fallback={null}>
-      <ProjectMap
-        {...{ order, projectId, identity, snapshot, onFlat }}
-        key={projectId}
-        onList={order === 'map' ? undefined : toPage}
-        onTask={tasksAsPage}
-        onProjects={props.onWork}
-        room={props.room}
-        onRoom={() => props.onShow('studio')}
-        board={board}
-        boardReading={props.boardReading === true}
-        boardFailed={props.boardFailed === true}
-        retryBoard={props.retryBoard}
-        canAct={canInvite(membership)}
-        admin={membership?.role === 'admin'}
-      />
-    </Suspense>
+    <ProjectMap.Part
+      {...{ order, projectId, identity, snapshot, onFlat }}
+      key={projectId}
+      onList={order === 'map' ? undefined : toPage}
+      onTask={tasksAsPage}
+      onProjects={props.onWork}
+      room={props.room}
+      onRoom={() => props.onShow('studio')}
+      board={board}
+      boardReading={props.boardReading === true}
+      boardFailed={props.boardFailed === true}
+      retryBoard={props.retryBoard}
+      canAct={canInvite(membership)}
+      admin={membership?.role === 'admin'}
+    />
   )
 }
 
@@ -1381,6 +1377,10 @@ function Knowledge(props: Pick<BodyProps, 'projectId' | 'identity' | 'membership
     </>
   )
 }
+
+/** What Sophia is looking at in it, in words, or null. */
+const lookingIn = (room: ProjectRoom, snapshot: Snapshot | undefined) =>
+  lookingText(snapshot?.room.sophia, (id) => nameIn(room, id), showsOf(room.participants))
 
 /** A person's short name in the room ('you' for yourself), for the observation indicator. */
 function nameIn(room: ProjectRoom, identity: string): string {

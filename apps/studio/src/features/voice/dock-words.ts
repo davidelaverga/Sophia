@@ -2,8 +2,8 @@
 // floor» is: it is whom Sophia hears, and the pilot says that. Nor whether she was listening, so she says it herself, by her
 // name, as everyone at the table has theirs. Pure.
 import { WAY } from '../../app/way.ts'
-import { shortName, type Device, type FloorView } from './room-view.ts'
-import type { SophiaView } from './sophia-view.ts'
+import { shortName, type Device, type FloorView, type RoomParticipant } from './room-view.ts'
+import type { Shows, SophiaView } from './sophia-view.ts'
 
 export interface DockWords {
   /** The controls that are read more than seen have their state, or their name, beside them. */
@@ -72,6 +72,16 @@ export const PILOT: DockWords = {
 }
 
 export const DOCK: DockWords = WAY ? PILOT : TODAY
+
+/** What someone here shows now, for what is said of her looking at it; today's app says it of the leave to look alone. */
+export const showsOf = (people: readonly RoomParticipant[]): Shows | undefined =>
+  DOCK.said
+    ? ({ participantIdentity, source }) => {
+        // Out of the call nobody here knows what they show.
+        const person = people.find((p) => p.identity === participantIdentity)
+        return !person || (source === 'screen' ? person.screenOn : person.cameraOn)
+      }
+    : undefined
 
 /** Whether the floor is offered by itself: on the pilot where there is anything to do with it, and while she isn't in having her in
  * gives it too. */

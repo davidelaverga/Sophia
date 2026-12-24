@@ -37,6 +37,10 @@
 .room-stage[data-ledge] :is(.dock-wrap, .stage-corner, .room-tools) {
   z-index: 7;
 }
+/* From one section to the next it goes on: nothing that was on it already comes in again. */
+.room-stage[data-goes-on] :is(.dock, .panel-toggles, .room-tools) {
+  animation: none;
+}
 /* A tip is for whoever wonders, and not for whoever just pressed. */
 .room-stage[data-pressed] .tip {
   display: none;

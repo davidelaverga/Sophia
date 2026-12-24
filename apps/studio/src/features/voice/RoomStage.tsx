@@ -24,7 +24,7 @@ import { SophiaLight, type SophiaLightHandle } from '../light/SophiaLight.tsx'
 import { Presences } from './Presences.tsx'
 import { useReloadOffer, type WayBack } from './useReloadOffer.ts'
 import { canShareScreen, partGone, RoomDock } from './RoomDock.tsx'
-import { DOCK } from './dock-words.ts'
+import { DOCK, showsOf } from './dock-words.ts'
 import { HerName } from './HerName.tsx'
 import { Ledge } from './Ledge.tsx'
 import { Stays, useStays } from './use-stays.ts'
@@ -276,6 +276,7 @@ function observedSophia(
     myMicOn: !!me?.micOn,
     working,
     nameOf: (identity) => names.get(identity) ?? 'someone',
+    shows: showsOf(room.participants),
   })
 }
 

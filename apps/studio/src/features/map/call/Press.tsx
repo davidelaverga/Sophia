@@ -1,9 +1,9 @@
 // A press on a picture that is shared, wherever that is: on the wall of the room, or among the faces.
-import { useRef, type PointerEvent } from 'react'
+import { useRef, type MouseEvent } from 'react'
 import { FAR, partly } from './Hand.tsx'
 
 /** Where on it, as parts of its width and its height, whichever way it hangs. */
-function placeOf({ nativeEvent, currentTarget: { offsetWidth, offsetHeight } }: PointerEvent<HTMLElement>) {
+function placeOf({ nativeEvent, currentTarget: { offsetWidth, offsetHeight } }: MouseEvent<HTMLElement>) {
   const { offsetX, offsetY } = nativeEvent
   return {
     x: Math.min(1, Math.max(0, offsetX / offsetWidth)),
@@ -22,7 +22,7 @@ export function Press({
   onPress: (at: { x: number; y: number }) => void
 }) {
   const hand = useRef<HTMLSpanElement>(null)
-  const over = (e: PointerEvent<HTMLElement>) => {
+  const over = (e: MouseEvent<HTMLElement>) => {
     const { x, y } = placeOf(e)
     Object.assign(hand.current?.style ?? {}, { left: partly(x), top: partly(y) })
     hand.current?.toggleAttribute('data-left', x > FAR)
@@ -35,9 +35,8 @@ export function Press({
         className="wall-press"
         aria-label={label}
         onPointerMove={opened ? over : undefined}
-        onPointerUp={(e) => e.button === 0 && onPress(placeOf(e))}
-        // By the keyboard there is no place on it: opened, it points at the middle.
-        onKeyDown={(e) => e.key === 'Enter' && onPress({ x: 0.5, y: 0.5 })}
+        // By the keyboard, or by what reads the page aloud, there is no place on it: opened, it points at the middle.
+        onClick={(e) => onPress(e.detail === 0 ? { x: 0.5, y: 0.5 } : placeOf(e))}
       />
       {opened && (
         <span ref={hand} className="wall-point wall-hand" aria-hidden>

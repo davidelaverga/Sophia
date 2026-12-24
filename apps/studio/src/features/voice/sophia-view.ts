@@ -36,6 +36,8 @@ export interface SophiaContext {
   working: boolean
   /** Short names by identity ('you' for this person), for "Sophia sees Luis's screen". */
   nameOf: (identity: string) => string
+  /** Whether what she may look at is there to be seen; where nobody says, it is. */
+  shows?: Shows | undefined
 }
 
 /**
@@ -62,11 +64,25 @@ export interface SophiaView extends SophiaLineView {
 
 const idle = (working: boolean): LightMode => (working ? 'work' : 'rest')
 
+type Look = NonNullable<SophiaPresence['looking']>
+export type Shows = (look: Look) => boolean
+
+/** Leave to look is for the source, and it stays when that is turned off: whatever is shown there next she sees, and it says so. */
+const nextText = (who: string, source: Look['source']): string => {
+  if (source === 'camera') return `Sophia will see ${who === 'you' ? 'your' : `${who}’s`} camera when it’s on`
+  return `Sophia will see the next screen ${who === 'you' ? 'you share' : `${who} shares`}`
+}
+
 /** The observation indicator's words, from any view: what Sophia is looking at, or null. */
-export function lookingText(presence: SophiaPresence | undefined, nameOf: (identity: string) => string): string | null {
+export function lookingText(
+  presence: SophiaPresence | undefined,
+  nameOf: (identity: string) => string,
+  shows: Shows = () => true,
+): string | null {
   const look = presence?.looking
   if (!presence || !look || presence.exchange === 'none') return null
   const who = nameOf(look.participantIdentity)
+  if (!shows(look)) return nextText(who, look.source)
   return `Sophia sees ${who === 'you' ? 'your' : `${who}’s`} ${look.source === 'screen' ? 'screen' : 'camera'}`
 }
 
@@ -140,7 +156,7 @@ export function sophiaView(
   ctx: SophiaContext,
 ): SophiaView {
   const exchange = presence?.exchange ?? 'none'
-  const looking = lookingText(presence, ctx.nameOf)
+  const looking = lookingText(presence, ctx.nameOf, ctx.shows)
   if (!presence || exchange === 'none') {
     return { ...view(idle(ctx.working), '', null, away(ctx.working)), inConversation: false, exchange, looking }
   }

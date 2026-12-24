@@ -8,6 +8,7 @@ import { useForYou } from '../../../app/for-you.ts'
 import { Account } from '../../voice/figures.tsx'
 import { FaceOf } from './FaceOf.tsx'
 import type { Line } from './now.ts'
+import type { VideoFeed } from '../../voice/livekit-room.ts'
 import { shortName, type RoomParticipant } from '../../voice/room-view.ts'
 import { toldOf, useCallNow, type CallNow as Going, type News } from './use-call-now.ts'
 import type { ProjectRoom } from '../../voice/useProjectRoom.ts'
@@ -54,6 +55,24 @@ const tipOf = (line: Line, people: readonly RoomParticipant[], goes: boolean): s
   return goes ? 'Go to the room' : line.is === 'rest' ? all : line.says
 }
 
+/** What the foot said and showed last, in whatever place that was: it comes in only as it changes, and never because one goes elsewhere. */
+const last = { line: '', screen: '' }
+function useComes(what: keyof typeof last, is: string): true | undefined {
+  const [comes] = useState(() => last[what] !== is)
+  useEffect(() => {
+    last[what] = is
+  }, [what, is])
+  return comes || undefined
+}
+
+function Says({ line }: { line: Line }) {
+  return (
+    <span className="now-line" data-is={line.is} data-comes={useComes('line', line.says)}>
+      {line.says}
+    </span>
+  )
+}
+
 function Who({ now, goes }: { now: Going; goes: Goes }) {
   const { faces, more, heard, line, people } = now
   return (
@@ -64,9 +83,7 @@ function Who({ now, goes }: { now: Going; goes: Goes }) {
         ))}
         {more > 0 && <span className="now-more">{`+${String(more)}`}</span>}
       </span>
-      <span key={line.says} className="now-line" data-is={line.is}>
-        {line.says}
-      </span>
+      <Says key={line.says} line={line} />
     </Part>
   )
 }
@@ -90,17 +107,27 @@ function useGoesTo({ room }: Goes): { tip: string | null; go: (() => void) | nul
   return table && !faces ? { tip: NEXT_SAYS[looks], go: () => lookAt(NEXT[looks]) } : { tip: null, go: null }
 }
 
+function Picture({ feed }: { feed: VideoFeed }) {
+  return (
+    <span className="now-screen" data-comes={useComes('screen', feed.key)}>
+      <VideoView feed={feed} fit="cover" />
+    </span>
+  )
+}
+
 function Shown({ now, goes }: { now: Going; goes: Goes }) {
   const { screen, others } = now.screens
   const { tip, go } = useGoesTo(goes)
+  // Shared again, it comes in again.
+  useEffect(() => {
+    if (!screen) last.screen = ''
+  }, [screen])
   if (!screen) return null
   const says = presents(now.people.find((p) => p.identity === screen.identity))
   const more = others.length > 0 ? ` and ${String(others.length)} more` : ''
   return (
     <Part name="now-shown" tip={tip ?? says} onGo={go}>
-      <span className="now-screen">
-        <VideoView key={screen.key} feed={screen} fit="cover" />
-      </span>
+      <Picture key={screen.key} feed={screen} />
       <span className="now-line">{says + more}</span>
     </Part>
   )
