@@ -52,15 +52,22 @@ const weakOf = (person: RoomParticipant | undefined): string | null =>
       : `${shortName(person.name)}’s connection is weak. This may be an older picture`
 
 /** As it comes it has the board, unless one is writing on that; and another person's is another. A report is there to be read. */
+let seen: string | undefined
 function useComes(key: string | undefined, reads: boolean) {
-  const [was, setWas] = useState<string | undefined>(undefined)
   useLayoutEffect(() => {
-    if (was === key) return
-    setWas(key)
-    if (key !== undefined && was === undefined && looksNow() !== 'open')
-      lookAt(writes() ? 'aside' : reads ? 'open' : 'near')
+    if (key === seen) return
+    const first = seen === undefined
+    seen = key
     if (key === undefined) lookAt('near')
-  }, [key, was, reads])
+    else if (first) lookAt(writes() ? 'aside' : reads ? 'open' : 'near')
+  }, [key, reads])
+  // Back in the room it is where one left it, but for one that was opened: one comes back to the room.
+  useLayoutEffect(
+    () => () => {
+      if (looksNow() === 'open') lookAt('near')
+    },
+    [],
+  )
 }
 
 /** The eye before it, and Sophia beside it: opened or not, one sees whether she does. */

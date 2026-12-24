@@ -277,6 +277,8 @@ export interface Scene {
   voices: (all: readonly Voice[]) => void
   seats: (all: readonly Seated3[]) => void
   stirs: () => void
+  /** Something of the page is over all of it: it isn't drawn until that goes, and is then as it would have been. */
+  covered: (is: boolean) => void
   /** From where the Studio's room is seen, in its own metres, and whether anything lies in it; null while it isn't there. */
   room: () => { eye: Place3; laid: boolean } | null
   /** From the eye through a place of the window, in the room; and where in the window a place of the room is. */
@@ -535,6 +537,7 @@ interface Run {
   view: View | null
   way: Way | null
   frame: number
+  covered: boolean
   drawn: number
   /** When it was last looked at from elsewhere, how finely it is drawn in a move, and how finely it is now. */
   looked: number
@@ -657,7 +660,7 @@ function eachFor(run: Run, now: number): number {
 }
 
 function wake(run: Run) {
-  if (run.frame !== 0) return
+  if (run.frame !== 0 || run.covered) return
   const step = () => {
     const before = performance.now()
     // The camera has drawn this frame already; and what only lives is drawn less often.
@@ -665,7 +668,7 @@ function wake(run: Run) {
     run.often = each === EACH
     if (before - run.drawn > each) drawIt(run)
     const now = performance.now()
-    run.frame = goesOn(run, now) || lives(run, now) ? requestAnimationFrame(step) : 0
+    run.frame = !run.covered && (goesOn(run, now) || lives(run, now)) ? requestAnimationFrame(step) : 0
   }
   run.frame = requestAnimationFrame(step)
 }
@@ -755,6 +758,7 @@ function lookAt(run: Run, c: Camera, v: View, drifts: boolean) {
   run.look = c
   run.view = v
   run.looked = performance.now()
+  if (run.covered) return
   drawIt(run)
   if (run.more || run.part < 1 || lives(run, run.looked)) wake(run)
 }
@@ -817,7 +821,10 @@ const marks3 = (
 /** What the Studio's room is told (hall.ts). */
 const inRoom3 = (
   run: Run,
-): Pick<Scene, 'furnish' | 'hall' | 'voices' | 'seats' | 'stirs' | 'tells' | 'room' | 'ray' | 'where' | 'swings'> => ({
+): Pick<
+  Scene,
+  'furnish' | 'hall' | 'voices' | 'seats' | 'stirs' | 'covered' | 'tells' | 'room' | 'ray' | 'where' | 'swings'
+> => ({
   furnish: (room) => run.paint.furnish(room),
   hall: (to) => {
     run.hall.be(to, performance.now(), calm())
@@ -832,6 +839,10 @@ const inRoom3 = (
     wake(run)
   },
   stirs: () => wake(run),
+  covered: (is) => {
+    run.covered = is
+    if (!is) wake(run)
+  },
   room: () => run.eye && { eye: run.eye, laid: run.shown.solids.length > 0 },
   ray: (px) => run.seen && rayIn(run.seen.hall.lie, run.seen.look, run.seen.view, px),
   where: (place) => run.seen && seeing(run.seen.hall, run.seen.look, run.seen.view)(place),
@@ -859,6 +870,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     view: null,
     way: null,
     frame: 0,
+    covered: false,
     drawn: 0,
     looked: 0,
     met: performance.now(),

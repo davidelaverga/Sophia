@@ -343,6 +343,12 @@ export function stopScreenByHost(): void {
   hostScreenStop()
 }
 
+let hostCameraStop: () => void = () => undefined
+/** An admin turns this viewer's camera off from the room's server: it is muted there, and no press of theirs did it. */
+export function stopCameraByHost(): void {
+  hostCameraStop()
+}
+
 let browserScreenEnd: () => void = () => undefined
 /** The browser's own «Stop sharing» bar ends this viewer's share: LiveKit unpublishes it; no mute, nobody else acted. */
 export function endScreenInBrowser(): void {
@@ -365,7 +371,7 @@ export function signViewerAs(standing: RoomParticipant['standing']): void {
 }
 
 /** The viewer's identity in the call. */
-const VIEWER_ID = '00000000-0000-4000-8000-0000000000a1'
+export const VIEWER_ID = '00000000-0000-4000-8000-0000000000a1'
 
 /** How loud each voice is now, by identity (`window.fixture.voiceLevel`): 0 until a check says otherwise. */
 const levels = new Map<string, number>()
@@ -572,6 +578,12 @@ function fromTheServer(
     me.screenOn = false
     changed()
     cb.onHostStoppedScreen?.()
+  }
+  hostCameraStop = () => {
+    if (!open() || !me.cameraOn) return
+    me.cameraOn = false
+    changed()
+    cb.onHostStoppedCamera?.()
   }
   browserScreenEnd = () => {
     if (!open() || !me.screenOn) return

@@ -35,6 +35,8 @@ const STILL_ON: Record<Device, string> = {
 
 /** An admin stopped this person's screen share (A31, host-more.md): the dock says so, politely (noteRole). */
 export const HOST_STOPPED_SCREEN = 'An admin stopped your screen share.'
+/** The same of their camera, on the pilot: today it only goes off. */
+export const HOST_STOPPED_CAMERA = 'An admin turned off your camera. You can turn it on again.'
 
 /**
  * What stopped a device, and what to do about it, for the way it was going: on (the browser's reasons) or off

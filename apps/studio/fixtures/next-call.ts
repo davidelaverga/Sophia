@@ -9,6 +9,8 @@ import {
   reactBy,
   setVoiceLevel,
   stopScreenByHost,
+  stopCameraByHost,
+  VIEWER_ID,
 } from './fake-livekit.ts'
 import { personComes, personId, personLeaves, setSpeaking, turnVideo, weakens } from './fake-people.ts'
 import { cameraTakes, freeze, pictureTalks } from './fake-pictures.ts'
@@ -38,13 +40,15 @@ const call = {
   comes: personComes,
   leaves: personLeaves,
   hand: handBy,
-  /** Someone points at a place of the screen of another, or no more. */
-  points: (n: number, on: number, x: number, y: number) => pointBy(n, { on: personId(on), x, y }),
+  /** Someone points at a place of the screen of another, or of the viewer's (0); or no more. */
+  points: (n: number, on: number, x: number, y: number) =>
+    pointBy(n, { on: on === 0 ? VIEWER_ID : personId(on), x, y }),
   pointsNoMore: (n: number) => pointBy(n, null),
   /** Their connection carries little, or is well again. */
   weak: weakens,
   reacts: reactBy,
   hostStopsScreen: stopScreenByHost,
+  hostStopsCamera: stopCameraByHost,
   /** The browser asks this person for so long before it gives their camera, or the window they share. */
   browserAsks: (ms: number) => {
     browserAsks.ms = ms
