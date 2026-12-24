@@ -3,7 +3,7 @@
 // seconds, as loud as the syllables of someone who talks, with a breath between them. Simulated: no one is heard.
 import { setVoiceLevel } from './fake-livekit.ts'
 import { count, personId, setSpeaking } from './fake-people.ts'
-import { keepFigure } from '../src/features/figure/kept.ts'
+import { figureOf, keepFigure } from '../src/features/figure/kept.ts'
 import type { Look } from '../src/features/figure/look.ts'
 
 const STEP = 60
@@ -56,5 +56,7 @@ const MARA: Look = { skin: 1, hair: 'long', hairColour: 1, top: 'blazer', colour
 export function figured(): void {
   FIGURES.slice(0, count).forEach((look, i) => keepFigure(personId(i + 1), look))
   // And the one who looks, for their own Home (next-app.tsx signs in as them).
-  keepFigure('00000000-0000-4000-8000-00000000a0a1', MARA)
+  // One that was made on this page already stays: it is hers.
+  const own = '00000000-0000-4000-8000-00000000a0a1'
+  if (!figureOf(own)) keepFigure(own, MARA)
 }

@@ -20,9 +20,17 @@ const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 /** How loud someone is who has a voice now; between two words they still have it. */
 export const heardAt = (level: number) => Math.max(LEAST, level)
 
+/** Whoever has come nearer than their own seat sees them so much larger (map/set/look.ts): they are drawn finer by halves, so a way there
+ * has them drawn anew only once or twice. */
+const nearerBy = (canvas: HTMLCanvasElement): number => {
+  const larger = Number(canvas.closest<HTMLElement>('[data-table]')?.style.getPropertyValue('--go-k') ?? 1)
+  return Math.max(1, Math.ceil(larger * 2 - 0.2) / 2)
+}
+
 /** As many dots as it is shown with; true when that changed, and what was drawn is gone. */
 export function sized(canvas: HTMLCanvasElement): boolean {
-  const size = Math.min(DOTS.across, Math.round(canvas.offsetWidth * Math.min(DOTS.each, window.devicePixelRatio || 1)))
+  const each = Math.min(DOTS.each, window.devicePixelRatio || 1)
+  const size = Math.min(DOTS.across, Math.round(canvas.offsetWidth * each * nearerBy(canvas)))
   if (canvas.width === size && canvas.height === size) return false
   Object.assign(canvas, { width: size, height: size })
   return true
