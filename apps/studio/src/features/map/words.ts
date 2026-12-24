@@ -171,6 +171,36 @@ function fade(el: HTMLElement, going: Going, now: number) {
   if (is !== was.is) el.style.opacity = is === 1 ? '' : short(is)
 }
 
+/** How far something has still to go, in the map's units. */
+function leftOf(going: Going, now: number): number {
+  if (!moving(going, now)) return 0
+  const at = valueAt(going, now)
+  return Math.hypot((going.to[AT.x] ?? 0) - (at[AT.x] ?? 0), (going.to[AT.y] ?? 0) - (at[AT.y] ?? 0))
+}
+/** Where two goals' names come on each other as they go, the one with farther to go is put out until it is past the other. */
+const YIELDS = { is: 0.06, ms: 90, by: 2 }
+interface Named {
+  el: HTMLElement
+  left: number
+}
+const touches = (a: DOMRect, b: DOMRect) =>
+  Math.min(a.right, b.right) - Math.max(a.left, b.left) > YIELDS.by &&
+  Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > YIELDS.by
+function yielding(names: readonly Named[], now: number) {
+  // Where they are is read once, after all of them are written.
+  const order = names
+    .toSorted((a, b) => a.left - b.left)
+    .map(({ el, left }) => ({ el, left, at: el.getBoundingClientRect() }))
+  order.forEach(({ el, left, at }, i) => {
+    const was = lights.get(el) ?? { is: 1, at: now }
+    const under = left > 0 && order.slice(0, i).some((o) => touches(o.at, at))
+    const by = Math.min(50, now - was.at) / YIELDS.ms
+    const is = Math.min(1, Math.max(YIELDS.is, was.is + (under ? -by : by)))
+    lights.set(el, { is, at: now })
+    if (is !== was.is) el.style.opacity = is === 1 ? '' : short(is)
+  })
+}
+
 /** A piece's words go with the hand over it, and lean as it flies; what is on the floor, or in an outline there, stays. */
 function writeOn(el: HTMLElement, going: Going, { lie, k, now }: { lie: Lie; k: number; now: number }) {
   const at = valueAt(going, now)
@@ -193,11 +223,14 @@ export function wordsOn(stage: HTMLElement): Words {
     const now = performance.now()
     const lie = lieOf(last.c, last.view)
     let on = stirred(now)
+    const names: Named[] = []
     for (const el of stage.querySelectorAll<HTMLElement>('[data-placed]')) {
       const going = goingOf(el, now)
       writeOn(el, going, { lie, k, now })
       on ||= moving(going, now)
+      if (el.classList.contains('land-name')) names.push({ el, left: leftOf(going, now) })
     }
+    if (names.some((n) => n.left > 0 || (lights.get(n.el)?.is ?? 1) < 1)) yielding(names, now)
     for (const el of stage.querySelectorAll('[data-thread]')) {
       const going = goingOf(el, now)
       draw(el, valueAt(going, now), lie, last.c.k)

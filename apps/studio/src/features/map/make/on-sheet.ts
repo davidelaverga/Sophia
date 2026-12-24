@@ -22,11 +22,25 @@ export function placed({ laid }: Pick<Sheet, 'laid'>, place: Place): Rect | null
 }
 
 /** How long one line takes on its way, as a part of all of it; the last sets out in time to be there with the rest. */
-const LASTS = 0.42
+const LASTS = 0.55
 const setsOut = (nth: number, many: number) => ({
   late: many < 2 ? 0 : (nth * (1 - LASTS)) / (many - 1),
   lasts: LASTS,
 })
+
+/** Each word of a line by itself: there it may have other rows, and they are the same words. */
+function apart(rows: readonly Word[], id: string, { measure }: On): Word[] {
+  const first = rows[0] ?? { x: 0, y: 0 }
+  let nth = 0
+  return rows.flatMap((row) => {
+    let before = ''
+    return row.text.split(' ').map((text): Word => {
+      const x = row.x + (before === '' ? 0 : measure(`${before} `, row.size, row.weight))
+      before = before === '' ? text : `${before} ${text}`
+      return { ...row, id: `${id} ${String(nth++)}`, text, x, with: { x: first.x, y: first.y } }
+    })
+  })
+}
 
 const SMALL: Readonly<Record<Kind, number>> = { page: 10.5, report: 9.2, prototype: 9.6 }
 /** What was asked, a line each: large while that is all there is, and within the part that answers it once there are parts. */
@@ -46,12 +60,12 @@ export function asked(on: Sheet): Word[] {
       // As many lines as the part has room for.
       const most = Math.max(1, Math.min(4, Math.floor((at.h - 6 * s) / (size * 1.28))))
       const small = { x: at.x + 7 * s, y: at.y + 6 * s, w: at.w - 11 * s, size, ink: 'ink' as const, most }
-      return column(id, line.text, small, on).words.map((word) => ({ ...word, ...goes }))
+      return apart(column(id, line.text, small, on).words, id, on).map((word) => ({ ...word, ...goes }))
     }
     const large = { x: sheet.x + 26 * s, y, w: wide, size: 18 * s, ink: 'ink' as const, most: 2 }
     const { words, to } = column(id, line.text, large, on)
     y = to + 20 * s
-    return words.map((word) => ({ ...word, ...goes }))
+    return apart(words, id, on).map((word) => ({ ...word, ...goes }))
   })
 }
 

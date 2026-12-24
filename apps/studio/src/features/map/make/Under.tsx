@@ -10,10 +10,22 @@ import { openMaking, useOpenMaking } from './open.ts'
 import { useMakings } from './use-makings.ts'
 import './made.css'
 
-const saysOf = (m: Making, now: number): string =>
-  isUnderWay(m) && m.began !== null ? `${shortOf(m)}, ${lasting(now - m.began)}` : shortOf(m)
+const saysOf = (m: Making, now: number, more: number): string =>
+  [
+    shortOf(m),
+    isUnderWay(m) && m.began !== null ? lasting(now - m.began) : null,
+    more > 0 ? `and ${String(more)} more` : null,
+  ]
+    .filter((one) => one !== null)
+    .join(', ')
 
-function OneUnder({ one, onPress }: { one: Making; onPress: () => void }) {
+/** How many others go on beside this one, or wait to be looked at where none does. */
+const othersLeft = (all: readonly Making[], one: Making): number =>
+  all.filter((m) => m !== one && (isUnderWay(one) ? isUnderWay(m) : m.standing !== 'replaced' && m.kept === null))
+    .length
+
+/** `more`: so many others go on at the same time. */
+function OneUnder({ one, more, onPress }: { one: Making; more: number; onPress: () => void }) {
   const now = useNow(isUnderWay(one) ? 1000 : 30_000)
   return (
     <button
@@ -25,7 +37,7 @@ function OneUnder({ one, onPress }: { one: Making; onPress: () => void }) {
     >
       <span>
         <b>{one.title}</b>
-        <span role="status">{saysOf(one, now)}</span>
+        <span role="status">{saysOf(one, now, more)}</span>
       </span>
       <span className="made-under-steps" aria-hidden>
         {stepsOf(one).map(({ step, is }) => (
@@ -66,7 +78,7 @@ export function Under({ projectId, identity }: { projectId: string; identity: Id
     openMaking(one.id)
     toRoom()
   }
-  return <OneUnder one={one} onPress={goes} />
+  return <OneUnder one={one} more={othersLeft(all, one)} onPress={goes} />
 }
 
 /** In the room, where its board has no line for it (made.css). */
@@ -75,5 +87,5 @@ export function UnderHere({ all }: { all: readonly Making[] }) {
     all.find(isUnderWay) ??
     all.find((m) => m.standing !== 'replaced' && m.kept === null) ??
     all.find((m) => m.standing !== 'replaced')
-  return one ? <OneUnder one={one} onPress={() => openMaking(one.id)} /> : null
+  return one ? <OneUnder one={one} more={othersLeft(all, one)} onPress={() => openMaking(one.id)} /> : null
 }

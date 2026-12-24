@@ -192,6 +192,7 @@ function round(on: Sheet, shown: Shown, lines: readonly Word[]) {
     waits: others(shown.others, on),
   }
 }
+const written = (on: Sheet, lines: readonly Word[]): Layer => (on.doing.is === 'writes' ? lineRows(on, lines) : NOTHING)
 const ALONE = { left: NOTHING, tops: NOTHING, waits: { words: [], rows: [], marks: [] } }
 
 export function madeOn(own: Making, shown: Shown, size: Size, measure: Measure): Page {
@@ -200,7 +201,8 @@ export function madeOn(own: Making, shown: Shown, size: Size, measure: Measure):
   const was = against(m, doing)
   const at = wipes(on, was)
   const lines = isSeen(m) && m.standing !== 'failed' ? [] : asked(on)
-  const { left, tops, waits } = isNarrow(size) ? ALONE : round(on, shown, lines)
+  // On a phone the line that is written is marked on the board: that is all there is to see beside the field.
+  const { left, tops, waits } = isNarrow(size) ? { ...ALONE, left: written(on, lines) } : round(on, shown, lines)
   const [ways, read, over] = [flow(on), readings(on), doing.is === 'uses' ? NOTHING : overIt(on, at)]
   return {
     words: [left, { words: lines }, tops, ways, read, over, waits].flatMap((l) => l.words),
@@ -212,7 +214,9 @@ export function madeOn(own: Making, shown: Shown, size: Size, measure: Measure):
     strokes: ways.strokes,
     over: [...read.boxes, ...over.boxes],
     ...takesOf(m, doing),
-    ...(isBook(m) && { book: { at: on.laid.find((l) => l.open)?.nth ?? 0, spine: sheet.x + sheet.w / 2 } }),
+    // Used, it is the page that turns them (Book.tsx).
+    ...(isBook(m) &&
+      doing.is !== 'uses' && { book: { at: on.laid.find((l) => l.open)?.nth ?? 0, spine: sheet.x + sheet.w / 2 } }),
   }
 }
 const isTag = ({ key }: Row) => key.startsWith('leaf:')

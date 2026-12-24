@@ -156,6 +156,25 @@ describe('what was asked, on its way to the part that answers it', () => {
   })
 })
 
+/** The words of a line that are there to be read, one after another. */
+const readOf = (page: Page, line: string) =>
+  page.words.filter((w) => w.id.startsWith(`asked ${line} `) && (w.there ?? 1) > 0.9).map((w) => w.text)
+
+describe('a line on its way', () => {
+  it('has all of its words at every moment, whatever rows it has here and there', () => {
+    for (const kind of KINDS) {
+      const m = made(kind)
+      const was = madeOn({ ...m, leaves: null, places: null }, on(), DESK, measure)
+      const is = madeOn(m, on(), DESK, measure)
+      for (const { id } of m.lines)
+        for (const t of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
+          const read = readOf(between(was, is, t), id)
+          for (const word of readOf(is, id)) assert.ok(read.includes(word), `${kind}: «${word}» at ${String(t)}`)
+        }
+    }
+  })
+})
+
 describe('a report that is leafed through', () => {
   const m = seen(made('report'))
   const at = (n: number) => madeOn(m, on({ leaf: n }), DESK, measure)

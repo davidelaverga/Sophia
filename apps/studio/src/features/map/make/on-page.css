@@ -1,0 +1,311 @@
+/* What the board says of something Sophia makes, on the page (OnPage.tsx): there to be heard and for the keyboard; under the board on a phone;
+   and for all under what is used. */
+.made-said {
+  gap: 3px;
+}
+.made-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 10px;
+}
+.made-said :is(h2, p) {
+  margin: 0;
+  padding: 0 10px;
+}
+.board-said.made-said button {
+  width: auto;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+}
+.board-said.made-said .made-head button {
+  padding: 0;
+  background: none;
+  color: var(--text-2);
+}
+.board-said.made-said .made-first {
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+}
+.made-said small,
+.made-more {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.made-said [data-tone='hers'] {
+  color: var(--vn-color-violet-text);
+}
+.made-said [data-tone='good'] {
+  color: var(--vn-color-board-good);
+}
+.made-said [data-tone='warm'] {
+  color: var(--vn-color-board-yours);
+}
+.made-said :is(ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.made-said > .made-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  padding: 6px 10px 8px;
+}
+.made-said .made-steps [data-is] {
+  position: relative;
+  padding-top: 9px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.made-said .made-steps [data-is]::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+}
+.made-said .made-steps [data-is='done']::before {
+  background: var(--vn-color-board-hers);
+}
+.made-said .made-steps [data-is='broke']::before {
+  background: var(--vn-color-board-yours);
+}
+.made-said .made-steps [data-is='now'] {
+  color: var(--text);
+  font-weight: 600;
+}
+.made-said .made-steps [data-is='now']::before {
+  background: linear-gradient(90deg, transparent, var(--vn-color-board-hers) 50%, transparent)
+    color-mix(in srgb, var(--text) 13%, transparent);
+  background-size: 200% 100%;
+  animation: made-over var(--vn-motion-duration-made) linear infinite;
+}
+/* Until it is asked for nothing is under way. */
+.made-said[data-made='asked'] .made-steps [data-is='now']::before {
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+  animation: none;
+}
+@keyframes made-over {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+.made-said[data-doing='uses'] :is(.made-head, p, .made-steps) {
+  display: none;
+}
+.board-said.made-said .made-presses,
+.board-said.made-said .made-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 10px;
+}
+.made-said .made-parts {
+  padding: 8px 10px 0;
+}
+.made-said > ul:not(.made-parts) {
+  display: grid;
+  gap: 4px;
+  padding: 0 10px 8px;
+  font-size: 14px;
+}
+/* Looking for the part it is, on a phone the parts are what there is to press. */
+.made-said[data-doing='picks'] :is(p, .made-steps) {
+  display: none;
+}
+.board-said.made-said[data-doing='picks'] .made-first {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: inherit;
+}
+/* Used, it has the board to itself: what it is, where in it one is and the way back come out of the foot, for everyone. */
+.room-stage[data-inked] > .made-said[data-doing='uses'] {
+  top: auto;
+  bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + 14px);
+  left: 50%;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  padding: 7px 8px 7px 14px;
+  border-radius: 26px;
+  clip-path: none;
+  color: var(--text);
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.made-said[data-doing='uses'] h2 {
+  padding: 0;
+  font-size: 14px;
+}
+.made-said[data-doing='uses'] .made-presses {
+  padding: 0;
+}
+.board-said.made-said :is(.made-turns, .made-versions) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.board-said.made-said .made-turns,
+.board-said.made-said .made-versions {
+  padding: 4px 10px;
+}
+.board-said.made-said :is(.made-turns, .made-versions) button {
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+  font-size: 18px;
+}
+.board-said.made-said .made-versions button {
+  font-size: 14px;
+}
+.board-said.made-said .made-versions button[aria-pressed='true'] {
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+}
+.board-said.made-said .made-turns button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.made-at {
+  display: grid;
+  text-align: center;
+}
+.made-at > * {
+  grid-area: 1 / 1;
+}
+.made-at i {
+  visibility: hidden;
+  font-style: normal;
+}
+.made-at i::before {
+  content: attr(data-says);
+}
+/* What else she makes, a press away. */
+.board-said.made-said .made-others {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px 0;
+  font-size: 13px;
+}
+.board-said.made-said .made-others button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  border-radius: 13px;
+}
+.made-others em {
+  color: var(--text-2);
+  font-style: normal;
+}
+/* ── On a phone ──────────────────────────────────────────────────────────────────────────────────────────────────────
+   The board is over this, and is what one looks at: as little as says it is under it, in one card. */
+.room-stage:not([data-inked]) > .board-said.made-said {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+  bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 26px);
+  padding: 8px 14px 12px;
+}
+.room-stage:not([data-inked]) > .made-said > * {
+  grid-column: 1 / -1;
+  padding-inline: 0;
+}
+.room-stage:not([data-inked]) > .made-said > .made-head {
+  display: contents;
+}
+.room-stage:not([data-inked]) > .made-said > h2 {
+  grid-area: 1 / 2;
+  overflow: hidden;
+  padding: 0;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-stage:not([data-inked]) .made-head > button {
+  grid-area: 1 / 1;
+}
+.room-stage:not([data-inked]) .made-head > small {
+  grid-area: 1 / 3;
+}
+.room-stage:not([data-inked]) > .board-said.made-said .made-presses,
+.room-stage:not([data-inked]) > .board-said.made-said .made-parts {
+  padding-inline: 0;
+}
+/* Before it begins and once it is over the four steps say nothing that isn't said. */
+.room-stage:not([data-inked]) > .made-said:is([data-made='asked'], [data-made='ready']) > .made-steps,
+.room-stage:not([data-inked]) > .made-said[data-made='asked'] > .made-more {
+  display: none;
+}
+.room-stage:not([data-inked]) > .board-said.made-said > ul:not(.made-parts, .made-others) {
+  padding: 2px 0 6px;
+}
+.room-stage:not([data-inked]) > .made-said > ul:not(.made-parts, .made-others) button {
+  min-height: 36px;
+}
+/* What else she makes is one row, and goes on to the side. */
+.room-stage:not([data-inked]) > .board-said.made-said > .made-others {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin-inline: -14px;
+  padding: 6px 14px 0;
+  scrollbar-width: none;
+}
+.room-stage:not([data-inked]) .made-others :is(li, button) {
+  flex: none;
+}
+.room-stage:not([data-inked]) > .board-said.made-said .made-others button {
+  min-height: 36px;
+  border-radius: 18px;
+  white-space: nowrap;
+}
+.room-stage:not([data-inked]) .made-others em {
+  display: none;
+}
+/* While something is written the board and the field are all there is. */
+.room-stage:not([data-inked]):has(> .made-ask) > .made-said {
+  display: none;
+}
+/* Used: where in it one is at the left, and the way back at the right; a report is read by going down it. */
+.room-stage:not([data-inked]) > .board-said.made-said[data-doing='uses'] {
+  z-index: 8;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 7px 8px 7px 14px;
+}
+.room-stage:not([data-inked]) > .made-said[data-doing='uses'] > * {
+  grid-column: auto;
+}
+.room-stage:not([data-inked]) > .made-said[data-doing='uses'] > :is(h2, .made-turns) {
+  grid-area: 1 / 1;
+}
+.room-stage:not([data-inked]) > .made-said[data-doing='uses'] > .made-presses {
+  grid-area: 1 / 2;
+}
+.room-stage:not([data-inked]) > .made-said[data-doing='uses'] > .made-head,
+.room-stage:not([data-inked]) > .made-said[data-doing='uses'][data-kind='prototype'] > h2,
+.room-stage:not([data-inked]) > .made-said[data-doing='uses'][data-kind='report'] > .made-turns {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .made-said .made-steps [data-is='now']::before {
+    animation: none;
+  }
+}

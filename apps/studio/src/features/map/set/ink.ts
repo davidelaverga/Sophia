@@ -69,6 +69,8 @@ export interface Word {
   /** It sets out after the first, by this part of the way; and is there after so much more of it, else with the rest. */
   late?: number
   lasts?: number
+  /** It is one of several that go together: where the first of them stands. */
+  with?: Out
   /** Where it comes from as it is new, and not from just under its own place. */
   out?: Out
 }
@@ -511,7 +513,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const COMES = 9
 const GOES = 0.4
 
-type Placed = Pick<Word, 'id' | 'x' | 'y' | 'there' | 'late' | 'lasts' | 'out'>
+type Placed = Pick<Word, 'id' | 'x' | 'y' | 'there' | 'late' | 'lasts' | 'out' | 'with'>
 /** Its own part of the way: what sets out later is there with the rest. */
 function ownPart({ late = 0, lasts }: Placed, t: number): number {
   const part = Math.min(1, Math.max(0, (t - late) / (lasts ?? Math.max(0.4, 1 - late))))
@@ -541,23 +543,38 @@ function going<T extends Placed>(
     ...is.map((one) => {
       const [from, own] = [had.get(one.id), ownPart(one, t)]
       if (!from) {
-        // The second line of what is on its way is there once all of them have come to their places.
-        const [part, after, rises] = one.lasts !== undefined && !one.out ? [t, 0.86, 0] : [own, GOES * 0.5, COMES]
-        const comes = Math.min(1, Math.max(0, (part - after) / (1 - after)))
+        const comes = Math.min(1, Math.max(0, (own - GOES * 0.5) / (1 - GOES * 0.5)))
         const at = one.out
           ? { x: mix(one.out.x, one.x, own), y: mix(one.out.y, one.y, own) }
-          : { x: one.x, y: one.y + (1 - comes) * rises }
+          : { x: one.x, y: one.y + (1 - comes) * COMES }
         return on({ ...one, ...at, there: (one.there ?? 1) * comes }, undefined, own)
       }
-      const at = onWay(from, one, own)
+      // What goes with others is put with them (`together`).
+      const at = one.with ? {} : onWay(from, one, own)
       return on({ ...one, ...at, there: mix(from.there ?? 1, one.there ?? 1, own) }, from, own)
     }),
   ]
 }
 
 /** A word is as large as it is on its way, and a shape as wide and tall; one that grows does so out of where its words are. */
-const wordOn = (one: Word, from: Word | undefined, t: number): Word =>
-  from ? { ...one, size: mix(from.size, one.size, one.lasts === undefined ? t : Math.min(1, t * 2.5)) } : one
+function wordOn(one: Word, from: Word | undefined, t: number): Word {
+  if (!from) return one
+  if (!one.with) return { ...one, size: mix(from.size, one.size, t) }
+  return together(one, from, { is: one.with, was: from.with ?? from }, t)
+}
+/** The words of one line go together, and it is small from early on. Where it has other rows there, a word first goes down to its own and then
+ * along that: none is on another, and none is ever missing. */
+const ROWS = 0.3
+function together(one: Word, from: Word, by: { is: Out; was: Out }, t: number): Word {
+  const size = mix(from.size, one.size, Math.min(1, t * 2.5))
+  const at = onWay({ ...by.was, id: '' }, { ...by.is, id: '', lasts: 1 }, t)
+  const [down, along] = [smooth(Math.min(1, t / ROWS)), smooth(Math.min(1, Math.max(0, t / ROWS - 1)))]
+  const [x, y] = [
+    mix((from.x - by.was.x) / from.size, (one.x - by.is.x) / one.size, along),
+    mix((from.y - by.was.y) / from.size, (one.y - by.is.y) / one.size, down),
+  ]
+  return { ...one, size, x: at.x + x * size, y: at.y + y * size }
+}
 function boxOn(one: Box, from: Box | undefined, t: number): Box {
   if (from) return { ...one, w: mix(from.w, one.w, t), h: mix(from.h, one.h, t) }
   return one.grows ? { ...one, w: one.w * mix(0.3, 1, t), h: one.h * mix(0.2, 1, t) } : one

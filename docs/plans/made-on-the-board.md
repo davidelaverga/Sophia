@@ -19,7 +19,7 @@ What was asked and what Sophia makes are one thing at two moments. It is on the 
    record, so none is drawn: the time it has taken is said, and how long the last one took.
 4. **Every end has its own words.** Failed says where, why, what is kept and what trying again takes. No answer isn't a failure, and offers no
    second try: it could be made, and paid for, twice. Stopped and replaced are said as what they are.
-5. **It is used there.** Opened, one comes up to the board and it is the page itself, on the place of its picture (`OpenPage.tsx`): isolated on
+5. **It is used there.** Opened, one comes up to the board and it is the page itself, on the place of its picture (`Opened.tsx`): isolated on
    the content origin, with nothing allowed in it.
 6. **A change is asked at a part of it.** The part is pointed at, the words go with it, its number stays on it until a version has it, and her light
    goes to that part alone. «See what changed» has the one before under the hand.
@@ -28,14 +28,43 @@ What was asked and what Sophia makes are one thing at two moments. It is on the 
    it comes back to the board, where it is used as what it is.
 9. **People are at it too.** Whoever points at a part has their name on it, and their figure points once: only what their own page says they do.
 
+## Each is made, and used, as what it is
+
+The four steps are the same for all. What one sees between them, and what one does with it after, is of each kind. Nothing of it is a
+decoration: each thing that moves is something a record says, or is asked of one in request 14.
+
+| | A page | A report | A prototype |
+|---|---|---|---|
+| Its lines go to | the part that answers each | the page that answers each | the screen that answers each |
+| While she is at it | its parts, then its picture | what she reads comes in, one after another; written, each goes to the page that cites it | the way from each screen to the next is drawn, and they come up one at a time |
+| Once it is whole | it is the page | its pages are gathered into a book | its screens stand in a row, named |
+| Used | «Open it»: the page, live | «Read it»: two pages open, turned leaf by leaf | «Try it»: one screen live, the others beside it; what it presses goes on to the next |
+| The second step | Design | Write | Design |
+
+- **A leaf** is one side of a thing (`Leaf`): a page has one, a report has its pages, a prototype its screens. A part is on a leaf, so
+  pointing, asking, comparing and her light are one thing for all three (`laid.ts`, `on-sheet.ts`, `over-sheet.ts`).
+- **A leaf of paper** is drawn in strips, each a little behind the one before (`set/folding.ts`), so it bends. Opened to be read it is the
+  page's own, in perspective (`Book.tsx`).
+- **What leads from one screen to the next is the Studio's own press**, over the place where the screen has it (`Way`). So a screen needs no
+  permission to run anything, and the board knows which one the person is at.
+- **Opened, a thing has the middle of the board** and as much of the window as leaves Sophia room beside it: a report is read there, at the size
+  it would be read elsewhere. What it is, where in it one is and «Done» come out of the room's foot; the arrows and Esc do the same.
+- **Every version** is a tab on the edge of the sheet. A press has that one there as it was, with what was asked of it then, and «Compare with
+  now» sets it against the one there is, where it is otherwise and there alone.
+- **The others wait in sight**: what else she makes for the project is under the sheet, with how each stands, and a press has it there instead.
+  A list with room for one line of them says how many more there are.
+- **Someone at another page** is said under the book («Tomás is on page 4»), and a press goes there.
+
 ## Where it is
 
 - `map/make/making.ts`: how one stands and what is said of it, and the records as they are served today (`fromDesign`). Pure.
 - `map/make/make-ink.ts`: the page of the board. Pure. `set/ink.ts` has shapes and pictures on a board now, and what they go through.
 - `map/make/use-made.ts`: what is done with it; the eye before the board and Sophia beside it are `set/look.ts` (`seeBoard`, `herTo`).
 - `map/scene/hall-shader.ts` (`u_makes`): her light over the step and over the sheet. The card draws it; nothing is written again for it.
-- `OnPage.tsx`: the same words and presses on the page, for the keyboard, for a screen reader, and seen on a phone.
-- `fixtures/next-make.ts`: `fx=make`, simulated. The board says «Simulated».
+- `doing.ts`: what a person does with it, and the names of what is pressed. `laid.ts`: where each leaf is. Both pure.
+- `Opened.tsx`, `Book.tsx`: it, used. `OnPage.tsx`: the same words and presses on the page, for the keyboard, for a screen reader, and seen on a phone.
+- `fixtures/next-make.ts`: `fx=make`, a page; `fx=make,make=many`, the three of them (`next-make-page.ts`, `-report.ts`, `-flow.ts`). Simulated, and
+  the board says «Simulated».
 
 ## Decided
 
@@ -51,8 +80,9 @@ What was asked and what Sophia makes are one thing at two moments. It is on the 
 - **Two other ways it could have come up**, set aside before building them. Blurred and then sharp: there is no picture until late, so it would
   have shown an empty blur, or one of something that doesn't exist. Drawn stroke by stroke by her light: that draws a part of the way, and no record has
   one. The lines are there from the first moment, and they are the person's own.
-- Reports and prototypes: they are typed (`Kind`) and go through the same steps, and only a page was made to look at. A report is read by its pages and a
-  prototype is walked through: each needs its own way of being used on the board.
-- The Design screen stays: it has every version by its number and checksum, any two of them side by side, the comments pinned to each and which one
-  is approved. The board has the last version, and the one before it.
+- The Design screen stays. The board has every version, and any of them against the one there is; that screen also has each by its checksum, any two
+  of them side by side, comments that are only comments, and which one is approved to be built.
+- What was picked on a screen of a prototype isn't there when one comes back to it: each screen is opened anew, and nothing in it runs.
+- A report's pages are pictures with their words beside them for a screen reader. Text on them isn't selected, and a source isn't opened from there: in
+  Knowledge both are.
 - One word for all of it: «make». «Design» is only the name of a step. Nothing in today's screens was renamed: that is Luis's to approve.

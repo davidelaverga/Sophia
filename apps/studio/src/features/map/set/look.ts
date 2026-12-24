@@ -62,9 +62,10 @@ const BOARDS = {
   tall: { near: { part: 1.3, down: 0.33, looks: 5.5 }, open: { part: 1.5, down: 0.42, looks: 4 } },
 }
 /** Opened, a thing has as much of the window as leaves her room beside it, and its own name and presses under it. */
-const OPENED = { top: 66, tall: 0.7, wide: 1.6, sides: 190, looks: 1.6 }
+const OPENED = { top: 66, tall: 0.7, under: 162, wide: 1.6, sides: 190, looks: 1.6 }
 function openedOn({ stage }: SetPlace) {
-  const tall = Math.min(stage.h * OPENED.tall, (stage.w - 2 * OPENED.sides) / OPENED.wide)
+  const room = stage.h - OPENED.top - OPENED.under
+  const tall = Math.min(stage.h * OPENED.tall, room, (stage.w - 2 * OPENED.sides) / OPENED.wide)
   return {
     tall,
     part: ((tall / USED) * BOARD.w) / BOARD.h / stage.w,
@@ -77,13 +78,15 @@ const BESIDE: Record<SetPlace['which'], Record<'near' | 'open', Place3>> = {
   wide: { near: { x: 2.72, y: 4.7, z: 2.42 }, open: { x: 2.05, y: 4.9, z: 0.99 } },
   tall: { near: { x: 1.02, y: 4.7, z: 3.33 }, open: { x: 1.1, y: 4.9, z: 3.5 } },
 }
-/** So far from the window's side, and from the foot of what is opened, in the page's pixels: her name is under her. */
-const [HER_SIDE, HER_FOOT] = [98, 26]
+/** So far from the window's side, and from the foot of what is opened, in the page's pixels; and her name, under her, has room over the foot
+ * of the room. `r`: as large as her light is, in metres. */
+const AT_FOOT = { side: 98, up: 26, name: 128, r: 0.3 }
 /** Once it is opened she is at the foot of it, at its side: before nothing of it, and out of nobody's sight. */
 function besideOpened(place: SetPlace): Place3 {
   const { part, down, tall } = openedOn(place)
   const metre = (place.stage.w * part) / BOARD.w
-  const [x, y] = [place.stage.w / 2 - HER_SIDE, OPENED.top + tall - HER_FOOT - place.stage.h * down]
+  const low = Math.min(OPENED.top + tall - AT_FOOT.up, place.stage.h - AT_FOOT.name - AT_FOOT.r * metre)
+  const [x, y] = [place.stage.w / 2 - AT_FOOT.side, low - place.stage.h * down]
   return { x: x / metre, y: BESIDE.wide.open.y, z: BOARD.z - y / metre }
 }
 const WALKS = 380

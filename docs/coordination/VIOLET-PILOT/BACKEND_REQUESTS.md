@@ -205,6 +205,10 @@ read below; no API serves it, and the card shows it only where the build sets `V
   much of it was read, or why it brought nothing. When the report is out, which of them it cites.
 - **Today.** The card says «3 of 8 reads · 2 of 5 searches», read every 15 seconds. The sources are listed only once the
   report is published (`GET /api/v1/artifacts/{id}/versions/{id}/sources`).
+- **For a report**, what she reads as she reads it (`{ id, name, leaf }`; `leaf` once a page cites it). That is request 12, with
+  the page added. Its pages can come from the PDF there already is of it.
+- **For a prototype**, what leads from one screen to another (`{ id, from, to, label, x, y, w, h }`): its links, with where
+  each is on the screen. Each screen has its own address on the content origin.
 - **What the records already hold**, read in the migrations and not run: `research_reservations` keeps every search and
   read with its state, its `query` or `target_url` and when it began (0024, 0025), and members may read it;
   `source_provenance` keeps what each brought, by its reservation, with title, address and coverage (0024, 0027); the
@@ -256,11 +260,16 @@ page, the report or the prototype before whoever is in the room. The pilot's fix
 - **Today.** `NativeTaskDetail.design` has the state, the reason and whether the owner's approval allows another try, and
   the Studio maps all of that already (`map/make/making.ts`, `fromDesign`). What is missing is below.
 - **Needed.** `GET /api/v1/projects/{id}/makings`, members only: per thing, what was asked as separate lines, its
-  standing and step, `beganAt`, `endedAt` and `heardAt`, its parts (`{ id, label, x, y, w, h, line }`, as fractions of the
-  page), the address of a picture of it, and that of the version before. Then `POST …/makings/{id}/start`, `/stop` and
+  standing and step, `beganAt`, `endedAt` and `heardAt`, its leaves (`{ id, label, picture, text, opens }`: a page has one, a
+  report its pages, a prototype its screens) and how large one is, its parts (`{ id, leaf, label, x, y, w, h, line }`, as
+  fractions of the leaf), and the leaves of every version before. Then `POST …/makings/{id}/start`, `/stop` and
   `/notes` (`{ place, text }`), editors and admins, with an `Idempotency-Key`. Two more, the same way: `/lines`
   (`{ line, text }`; `line` null adds one, `text` null takes one out), only while it isn't being made, and `/keep`, after which
   the version is one of the project's reports and `kept` names it.
+- **For a report**, what she reads as she reads it (`{ id, name, leaf }`; `leaf` once a page cites it). That is request 12, with
+  the page added. Its pages can come from the PDF there already is of it.
+- **For a prototype**, what leads from one screen to another (`{ id, from, to, label, x, y, w, h }`): its links, with where
+  each is on the screen. Each screen has its own address on the content origin.
 - **What the records already hold**, read in the code and not run: the renders of a design in the making are kept with
   their hashes, and are read only by the runtime (`/v1/runtime/design/capture`). Showing one to the project's members is
   what lets them see it take shape. The parts come with request 1 (a stable id on every element).

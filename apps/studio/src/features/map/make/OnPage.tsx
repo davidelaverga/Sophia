@@ -7,6 +7,7 @@ import { canAdd, canWrite, leafKey, LIST, lineKey, NEW_LINE, placeKey, spreadOf,
 import type { Doing } from './doing.ts'
 import { choices, toldOf } from './make-ink.ts'
 import { stepsOf, stepWord, type Making, type Place, type StepIs } from './making.ts'
+import './on-page.css'
 
 interface Props {
   made: Making
@@ -38,7 +39,11 @@ function Steps({ made }: { made: Making }) {
   )
 }
 
-type Press = (key: string, words: ReactNode, is?: { first?: boolean; off?: boolean; says?: string }) => ReactNode
+type Press = (
+  key: string,
+  words: ReactNode,
+  is?: { first?: boolean; off?: boolean; says?: string; here?: boolean },
+) => ReactNode
 
 /** What was asked, each line pressed to change it, for as long as it isn't made. */
 const Asked = ({ made, press }: { made: Making; press: Press }) =>
@@ -52,13 +57,14 @@ const Asked = ({ made, press }: { made: Making; press: Press }) =>
   ) : null
 
 /** The versions there are, each a press away. */
-function Versions({ made: { past, version, standing }, press }: { made: Making; press: Press }) {
+function Versions({ made: { past, version, standing }, doing, press }: { made: Making; doing: Doing; press: Press }) {
   if (past.length === 0 || version === null || standing !== 'ready') return null
+  const at = doing.is === 'past' ? doing.version : version
   return (
     <div className="made-versions" role="group" aria-label="Versions">
       <span>Versions</span>
       {[...past.map((p) => p.version), version].map((n) => (
-        <span key={n}>{press(versionKey(n), String(n), { says: `Version ${String(n)}` })}</span>
+        <span key={n}>{press(versionKey(n), String(n), { says: `Version ${String(n)}`, here: n === at })}</span>
       ))}
     </div>
   )
@@ -67,7 +73,8 @@ function Versions({ made: { past, version, standing }, press }: { made: Making; 
 /** Where in it one is, with the way on from there and back. */
 function Turning({ made, doing, press }: { made: Making; doing: Doing; press: Press }) {
   const all = made.leaves ?? []
-  if (all.length < 2 || made.standing !== 'ready') return null
+  // At rest all of its screens are on the board, and only two of the pages of a report.
+  if (all.length < 2 || made.standing !== 'ready' || (made.kind === 'prototype' && doing.is !== 'uses')) return null
   const { back, on } = turnsTo(made, doing.leaf)
   const book = made.kind === 'report'
   const [first, last] = [spreadOf(doing.leaf) + 1, Math.min(all.length, spreadOf(doing.leaf) + 2)]
@@ -117,12 +124,13 @@ const Parts = ({ parts, press }: { parts: readonly Place[]; press: Press }) =>
 /** What is pressed there; at the keyboard it is lit on the board too. */
 const pressing =
   (onPress: Props['onPress'], onOver: Props['onOver']): Press =>
-  (key, words, { first = false, off = false, says } = {}) => (
+  (key, words, { first = false, off = false, says, here } = {}) => (
     <button
       type="button"
       className={first ? 'made-first' : undefined}
       disabled={off}
       aria-label={says}
+      aria-pressed={here}
       onClick={() => onPress(key)}
       onFocus={() => onOver(key)}
       onBlur={() => onOver(null)}
@@ -161,7 +169,7 @@ export function OnPage({ made, doing, now, others, onPress, onOver }: Props) {
           <span key={act}>{press(act, label, { first })}</span>
         ))}
       </div>
-      {doing.is !== 'picks' && doing.is !== 'uses' && <Versions {...{ made, press }} />}
+      {doing.is !== 'picks' && doing.is !== 'uses' && <Versions {...{ made, doing, press }} />}
       {doing.is === 'rests' && <Others {...{ others, press }} />}
       <Parts {...{ parts, press }} />
     </section>

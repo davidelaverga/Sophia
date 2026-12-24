@@ -140,7 +140,15 @@ const LINED: Readonly<Record<NonNullable<Box['line']>, { ink: keyof Inks; wide: 
 /** A sheet stands a little out of the board. */
 const STANDS_OUT = { blur: 18, down: 5, ink: 'rgb(38 30 52 / 0.16)' }
 
-function drawBox(on: CanvasRenderingContext2D, { x, y, w, h, r, fill, line, there = 1 }: Box, inks: Inks) {
+/** A small board is seen from as near as a large one: its lines are thinner by so much. */
+const SMALL = { w: 340, by: 0.5 }
+
+function drawBox(
+  on: CanvasRenderingContext2D,
+  { x, y, w, h, r, fill, line, there = 1 }: Box,
+  inks: Inks,
+  thin: number,
+) {
   on.save()
   on.globalAlpha = there
   on.beginPath()
@@ -155,8 +163,8 @@ function drawBox(on: CanvasRenderingContext2D, { x, y, w, h, r, fill, line, ther
   if (line) {
     const { ink, wide, dash } = LINED[line]
     on.strokeStyle = inks[ink]
-    on.lineWidth = wide
-    on.setLineDash(dash)
+    on.lineWidth = wide * thin
+    on.setLineDash(dash.map((d) => d * thin))
     on.stroke()
   }
   on.restore()
@@ -179,12 +187,17 @@ function drawPicture(on: CanvasRenderingContext2D, { of, x, y, w, h, r, there = 
 }
 
 /** From one side to the other, evenly out of the one and into the other; and at its end where it goes. */
-function drawStroke(on: CanvasRenderingContext2D, { from, to, far = 1, there = 1 }: Stroke, { mark }: Inks) {
+function drawStroke(
+  on: CanvasRenderingContext2D,
+  { from, to, far = 1, there = 1 }: Stroke,
+  { mark }: Inks,
+  thin: number,
+) {
   if (far <= 0) return
   const [bend, long] = [(to.x - from.x) * 0.55, Math.hypot(to.x - from.x, to.y - from.y) * 1.25]
   on.save()
   on.globalAlpha = there
-  Object.assign(on, { strokeStyle: mark, lineWidth: 1.7, lineCap: 'round', lineJoin: 'round' })
+  Object.assign(on, { strokeStyle: mark, lineWidth: 1.7 * thin, lineCap: 'round', lineJoin: 'round' })
   if (far < 1) on.setLineDash([long * far, long * 2])
   on.beginPath()
   on.moveTo(from.x, from.y)
@@ -193,9 +206,9 @@ function drawStroke(on: CanvasRenderingContext2D, { from, to, far = 1, there = 1
   if (far > 0.94) {
     on.setLineDash([])
     on.beginPath()
-    on.moveTo(to.x - 4.5, to.y - 4)
+    on.moveTo(to.x - 4.5 * thin, to.y - 4 * thin)
     on.lineTo(to.x, to.y)
-    on.lineTo(to.x - 4.5, to.y + 4)
+    on.lineTo(to.x - 4.5 * thin, to.y + 4 * thin)
     on.stroke()
   }
   on.restore()
@@ -208,15 +221,14 @@ const NO_LOOKS: Looks = new Map()
 function drawShapes(
   on: CanvasRenderingContext2D,
   { rows, boxes = [], pictures = [], strokes = [], over = [], fold }: Page,
-  inks: Inks,
-  looks: Looks,
+  { inks, looks, thin }: { inks: Inks; looks: Looks; thin: number },
 ) {
   for (const row of rows) drawRow(on, row, inks)
-  for (const box of boxes) drawBox(on, box, inks)
+  for (const box of boxes) drawBox(on, box, inks, thin)
   for (const picture of pictures) drawPicture(on, picture, looks)
   if (fold) drawFold(on, fold, looks)
-  for (const stroke of strokes) drawStroke(on, stroke, inks)
-  for (const box of over) drawBox(on, box, inks)
+  for (const stroke of strokes) drawStroke(on, stroke, inks, thin)
+  for (const box of over) drawBox(on, box, inks, thin)
 }
 
 export function drawn(page: Page, { w, h }: Size, fine: number, inks: Inks, looks = NO_LOOKS): HTMLCanvasElement {
@@ -226,7 +238,7 @@ export function drawn(page: Page, { w, h }: Size, fine: number, inks: Inks, look
   const on = canvas.getContext('2d')
   if (!on) return canvas
   on.scale(canvas.width / w, canvas.height / h)
-  drawShapes(on, page, inks, looks)
+  drawShapes(on, page, { inks, looks, thin: w < SMALL.w ? SMALL.by : 1 })
   for (const word of page.words.filter((one) => !one.comes)) {
     on.globalAlpha = word.there ?? 1
     on.font = fontOf(word, inks)
