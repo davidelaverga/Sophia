@@ -10,6 +10,7 @@ import { Face, hasFigure } from './Face.tsx'
 import { arrivalOrder } from '../voice/tile-view.ts'
 import type { Reaction } from '../voice/reactions.ts'
 import { GESTURE_OF } from './gestures.ts'
+import { usePointing } from './points.ts'
 import { OverHead } from './OverHead.tsx'
 import { onFace, shownOn } from './sitting.ts'
 import type { DiscussionEntry } from '@sophia/contracts'
@@ -215,11 +216,14 @@ function useDoings({
   came,
 }: Pick<Props, 'reactions' | 'notes'> & { came: ReadonlyMap<string, number> }) {
   const since = useSince(reactions)
+  const pointing = usePointing()
   return ({ identity, local }: RoomParticipant): Doings => {
     const reaction = reactions.findLast((r) => (local ? r.local : r.by === identity))
     const note = notes.find((n) => n.by === identity)
     const reacted = reaction ? (since.get(reaction.id) ?? 0) : 0
     if (note && note.since > reacted) return { reaction, note, doing: note.asks ? 'asks' : 'says', since: note.since }
+    const points = pointing.get(identity)
+    if (points && points.since > reacted) return { reaction, note, doing: 'points', since: points.since }
     const arrived = came.get(identity)
     if (!reaction && arrived !== undefined) return { reaction, note, doing: 'hello', since: arrived }
     return { reaction, note, doing: reaction && GESTURE_OF[reaction.emoji], since: reacted }

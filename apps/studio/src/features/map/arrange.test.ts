@@ -16,7 +16,7 @@ import { piecesOf, type Island, type ReportPiece, type TaskPiece } from './map-m
 import { rowsIn } from './order-rows.ts'
 import { FACING } from './page.ts'
 import { crossed, sizeAt, wayFrom, type Words } from './scene/way.ts'
-import { leanOf, sendTo, valueAt, still, type Going } from './scene/tween.ts'
+import { lagging, leanOf, sendTo, valueAt, still, type Going } from './scene/tween.ts'
 import { shelfOf, smaller } from './shelf.ts'
 import { toldOn } from './use-digest.ts'
 
@@ -1018,5 +1018,29 @@ describe('a section in the office and clear', () => {
     }
     const [land] = office('updates', { changed: new Map([['task:a1', 'Done']]) }).lands
     assert.equal(land?.last, undefined)
+  })
+})
+
+describe('names that go from a row into a column', () => {
+  const AXES = { x: 0, y: 1, z: 2 }
+  const went = (i: number) => {
+    const was = still([i * 100, 0, 0])
+    return lagging(was, sendTo(was, [0, i * 90, 0], 0, AXES, false), AXES.x, 0)
+  }
+  it('are never on one another on the way: they part one way before they meet the other', () => {
+    const all = [0, 1, 2, 3, 4].map(went)
+    for (let now = 0; now <= 1600; now += 20)
+      for (const [i, a] of all.entries())
+        for (const b of all.slice(i + 1)) {
+          const [[ax = 0, ay = 0], [bx = 0, by = 0]] = [valueAt(a, now), valueAt(b, now)]
+          assert.ok(Math.abs(ax - bx) > 60 || Math.abs(ay - by) > 30, `${String(now)} ms`)
+        }
+  })
+
+  it('are where they go at the end, and one on its way already isn’t held up', () => {
+    const one = went(3)
+    assert.deepEqual(valueAt(one, one.began + one.ms), [0, 270, 0])
+    const again = sendTo(one, [50, 50, 0], one.began + 200, AXES, false)
+    assert.equal(lagging(one, again, AXES.x, one.began + 200), again)
   })
 })

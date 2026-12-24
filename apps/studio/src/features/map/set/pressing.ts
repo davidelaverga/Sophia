@@ -9,6 +9,8 @@ export interface Pressable {
   size: Size
   onPress: (key: string) => void
   onOver: (key: string | null) => void
+  /** Told where on it the hand is, in its own pixels. */
+  onAt?: ((at: { x: number; y: number }) => void) | undefined
 }
 
 let now: Pressable | null = null
@@ -29,8 +31,9 @@ export const rowAt = (rows: readonly Row[], { x, y }: { x: number; y: number }):
 /** What of the board is there; null with nothing to press, and nothing is under the pointer any more with no way. */
 export function pressedBy(ray: Ray | null): { press: () => void } | null {
   if (!now) return null
-  const { rows, size, onPress, onOver } = now
+  const { rows, size, onPress, onOver, onAt } = now
   const at = ray && onPage(ray, size)
+  if (at) onAt?.(at)
   const row = at ? rowAt(rows, at) : undefined
   onOver(row?.key ?? null)
   return row ? { press: () => onPress(row.key) } : null

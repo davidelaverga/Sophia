@@ -41,6 +41,8 @@ export interface Written {
   asking: Asking | null
   /** What the pointer is over, or the keyboard is at. */
   over: string | null
+  /** Something Sophia makes has the board (make/make-ink.ts). */
+  made?: ((size: Size, measure: Measure) => Page) | null
 }
 
 export interface Size {
@@ -48,7 +50,7 @@ export interface Size {
   h: number
 }
 
-export type Ink = 'ink' | 'soft' | 'you' | 'on'
+export type Ink = 'ink' | 'soft' | 'you' | 'on' | 'hers' | 'good'
 /** One line of it, from its left, about its middle or to its right end, by the line it stands on. */
 export interface Word {
   /** The same from one page to the next for as long as it is the same word of the same thing. */
@@ -64,6 +66,34 @@ export interface Word {
   of?: string
   comes?: boolean
   there?: number
+  /** It sets out after the first, by this part of the way. */
+  late?: number
+}
+/** A shape on the board: filled, outlined or both; and one that grows does so from its upper left, where its words are. */
+export interface Box {
+  id: string
+  x: number
+  y: number
+  w: number
+  h: number
+  r: number
+  fill?: 'paper' | 'track' | 'hers' | 'you' | 'soft' | 'ink'
+  line?: 'thin' | 'dash' | 'hers' | 'strong' | 'you'
+  there?: number
+  late?: number
+  grows?: boolean
+}
+/** What something looks like, by its address: whole, or only as far across as `upTo`. */
+export interface Picture {
+  id: string
+  of: string
+  x: number
+  y: number
+  w: number
+  h: number
+  r: number
+  there?: number
+  upTo?: number
 }
 export interface Mark {
   id: string
@@ -79,13 +109,19 @@ export interface Row {
   y: number
   w: number
   h: number
-  kind: 'line' | 'choice'
+  kind: 'line' | 'choice' | 'first' | 'part'
   look: 'rests' | 'over' | 'chosen' | 'about'
 }
 export interface Page {
   words: readonly Word[]
   marks: readonly Mark[]
   rows: readonly Row[]
+  /** Under the words, what something looks like over that, and over all of it what is pointed at. */
+  boxes?: readonly Box[]
+  pictures?: readonly Picture[]
+  over?: readonly Box[]
+  /** How long it takes to come, where that is longer than for the rest of the board. */
+  takes?: number
 }
 
 /** How wide some words are, in pixels. */
@@ -404,7 +440,8 @@ const SHORT = 18
 export function pageOf(written: Written, size: Size, measure: Measure): Page {
   if (size.w < NARROW) return short(written, size, measure)
 
-  const { said, head, asked, knows, asking, over } = written
+  const { said, head, asked, knows, asking, over, made } = written
+  if (made) return made(size, measure)
   if (asking) return decided(asking, over, size, measure)
   if (asked.length + knows.length === 0) {
     const [alone, other] = [
@@ -431,36 +468,61 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const COMES = 9
 const GOES = 0.4
 
-type Placed = Pick<Word, 'id' | 'x' | 'y' | 'there'>
-/** What stays goes to where it is next, what is new comes a little after, and what isn't there any more goes first. */
-function going<T extends Placed>(was: readonly T[], is: readonly T[], t: number): T[] {
+type Placed = Pick<Word, 'id' | 'x' | 'y' | 'there' | 'late'>
+/** Its own part of the way: what sets out later is there with the rest. */
+const ownPart = ({ late = 0 }: Placed, t: number) => Math.min(1, Math.max(0, (t - late) / Math.max(0.4, 1 - late)))
+/** What stays goes to where it is next, what is new comes a little after, and what isn't there any more goes first. `on`: what else
+ * of one changes on the way. */
+function going<T extends Placed>(
+  was: readonly T[],
+  is: readonly T[],
+  t: number,
+  on: (one: T, from: T | undefined, t: number) => T = (one) => one,
+): T[] {
   const had = new Map(was.map((one) => [one.id, one]))
   const has = new Set(is.map((one) => one.id))
   const fades = Math.max(0, 1 - t / GOES)
-  const comes = Math.min(1, Math.max(0, (t - GOES * 0.5) / (1 - GOES * 0.5)))
   return [
     ...was.filter((one) => !has.has(one.id) && fades > 0).map((one) => ({ ...one, there: (one.there ?? 1) * fades })),
     ...is.map((one) => {
-      const from = had.get(one.id)
-      if (!from) return { ...one, y: one.y + (1 - comes) * COMES, there: comes }
-      return { ...one, x: mix(from.x, one.x, t), y: mix(from.y, one.y, t), there: mix(from.there ?? 1, 1, t) }
+      const [from, own] = [had.get(one.id), ownPart(one, t)]
+      if (!from) {
+        const comes = Math.min(1, Math.max(0, (own - GOES * 0.5) / (1 - GOES * 0.5)))
+        return on({ ...one, y: one.y + (1 - comes) * COMES, there: (one.there ?? 1) * comes }, undefined, own)
+      }
+      const at = { x: mix(from.x, one.x, own), y: mix(from.y, one.y, own) }
+      return on({ ...one, ...at, there: mix(from.there ?? 1, one.there ?? 1, own) }, from, own)
     }),
   ]
 }
 
+/** A word is as large as it is on its way, and a shape as wide and tall; one that grows does so out of where its words are. */
+const wordOn = (one: Word, from: Word | undefined, t: number): Word =>
+  from ? { ...one, size: mix(from.size, one.size, t) } : one
+function boxOn(one: Box, from: Box | undefined, t: number): Box {
+  if (from) return { ...one, w: mix(from.w, one.w, t), h: mix(from.h, one.h, t) }
+  return one.grows ? { ...one, w: one.w * mix(0.3, 1, t), h: one.h * mix(0.2, 1, t) } : one
+}
+
 /** The board on its way from one page to the next, 0…1. What is pressed is where it is going from the first. */
 export const between = (was: Page, is: Page, t: number): Page => ({
-  words: going(was.words, is.words, t),
+  words: going(was.words, is.words, t, wordOn),
   marks: going(was.marks, is.marks, t),
   rows: is.rows,
+  boxes: going(was.boxes ?? [], is.boxes ?? [], t, boxOn),
+  pictures: going(was.pictures ?? [], is.pictures ?? [], t),
+  over: is.over ?? [],
 })
 
+const placesOf = ({ words, marks, boxes = [], pictures = [] }: Page) => [...words, ...marks, ...boxes, ...pictures]
+
+const said = ({ x, y, there = 1 }: Placed) => `${String(x)} ${String(y)} ${String(there)}`
+/** What is pressed or pointed at is so at once. */
+const AT_ONCE = /^(choice|pick|press) /u
 /** Whether anything of it is elsewhere than it was: what the pointer is over isn't gone to, it is there. */
 export const moves = (was: Page, is: Page): boolean => {
-  const at = new Map([...was.words, ...was.marks].map(({ id, x, y }) => [id, `${String(x)} ${String(y)}`]))
-  const now = [...is.words, ...is.marks].filter(({ id }) => !id.startsWith('choice '))
-  return (
-    now.some(({ id, x, y }) => at.get(id) !== `${String(x)} ${String(y)}`) ||
-    was.words.length + was.marks.length !== is.words.length + is.marks.length
-  )
+  const own = (page: Page) => placesOf(page).filter(({ id }) => !AT_ONCE.test(id))
+  const [had, has] = [own(was), own(is)]
+  const at = new Map(had.map((one) => [one.id, said(one)]))
+  return has.length !== had.length || has.some((one) => at.get(one.id) !== said(one))
 }

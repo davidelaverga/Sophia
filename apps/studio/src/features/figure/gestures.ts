@@ -4,7 +4,7 @@
 import type { ReactionEmoji } from '../voice/reactions.ts'
 import type { Arms, Pose } from './alive.ts'
 
-export type Gesture = 'hello' | 'nod' | 'sway' | 'laugh' | 'leap' | 'clap' | 'start' | 'says' | 'asks'
+export type Gesture = 'hello' | 'nod' | 'sway' | 'laugh' | 'leap' | 'clap' | 'start' | 'says' | 'asks' | 'points'
 
 export const GESTURE_OF: Record<ReactionEmoji, Gesture> = {
   '👍': 'nod',
@@ -26,6 +26,7 @@ export const LASTS: Record<Gesture, number> = {
   start: 1500,
   says: 700,
   asks: 2400,
+  points: 2600,
 }
 
 /** What it adds to how one is at that moment; and how far the body goes up, in parts of its size, and how much it gives. */
@@ -123,6 +124,18 @@ const DOES: Record<Gesture, (u: number) => Moved> = {
     },
     hop: u < 0.2 ? 0.05 * Math.sin((u / 0.2) * Math.PI) : 0,
     stretch: 0.03 * swell(u) * (1 - u),
+  }),
+  /** An arm out and up, and held there: at the board, which is behind them. */
+  points: (u) => ({
+    pose: {
+      upR: 0.82 * held(u),
+      outR: 0.55 * held(u),
+      pitch: -0.08 * swell(u),
+      brow: 0.014 * swell(u),
+      smile: 0.35 * swell(u),
+    },
+    hop: 0.02 * swell(u),
+    stretch: 0,
   }),
   says: (u) => ({ pose: { brow: 0.012 * swell(u) }, hop: 0.028 * Math.sin(Math.PI * u), stretch: 0 }),
   asks: (u) => ({

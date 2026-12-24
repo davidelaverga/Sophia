@@ -32,6 +32,7 @@ import { piecesOf, todosOf, type Piece, type Island } from './map-model.ts'
 import { useTasksOf } from '../home/tasks-of.ts'
 import { useForYouTold } from './use-for-you.ts'
 import { MapSide } from './map-side.tsx'
+import { Under } from './make/Under.tsx'
 import { Here } from './Here.tsx'
 import { Holds } from './holds.tsx'
 import type { AtTable } from './order.ts'
@@ -676,6 +677,7 @@ function Stage(props: StageProps) {
         projectId={props.projectId}
         identity={props.identity}
       />
+      <Under projectId={props.projectId} identity={props.identity} />
       <Foot {...{ on, asking }} order={props.order} onList={props.onList} onAsk={props.canAct ? ask : undefined} />
       {!(list && isPageOpen) && side}
       <Around3 on={on} {...props} />
@@ -810,7 +812,7 @@ function AsWhat({ on, order, onList }: { on: OnStage } & Pick<StageProps, 'order
   // Only where there is a room here to open, or to be in again.
   const room = hasRoom(order, islands.length) && world !== 'none'
   return (
-    <div className="map-as">
+    <div className="map-as" data-own>
       {room && <ModeSwitch />}
       <button type="button" className="pill" onClick={turn}>
         {listed ? 'As a map' : 'As a list'}

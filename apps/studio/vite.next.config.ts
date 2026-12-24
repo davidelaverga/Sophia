@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { mergeConfig, type Plugin } from 'vite'
 import app from './vite.app.config.ts'
 import { studioPageAs } from './vite.fixtures.config.ts'
+import { isMask, pageHtml as madeHtml } from './fixtures/next-make-data.ts'
 import { isPageKey, PAGE_POLICY, pageHtml } from './fixtures/next-studio-data.ts'
 import { wayInPage } from './way-in-page.ts'
 
@@ -20,6 +21,9 @@ process.env.VITE_SOPHIA_NEXT = off ? '0' : '1'
 process.env.VITE_SOPHIA_TASKS = '1'
 // A research task's searches and pages as they are opened: proposed, and answered by this page's fixture only.
 process.env.VITE_SOPHIA_LIVE_SOURCES = off ? '0' : '1'
+// What Sophia makes, made on the board of the room (docs/plans/made-on-the-board.md): proposed, and answered by this page's
+// fixture only.
+process.env.VITE_SOPHIA_MAKINGS = off ? '0' : '1'
 // The project's map (docs/plans/project-map.md): a prototype, on this page only.
 process.env.VITE_SOPHIA_MAP = off ? '0' : '1'
 // The Studio loop's versions (VP-08) are framed from another origin than the Studio's, as a deployment's are: the same
@@ -34,11 +38,12 @@ const previews: Plugin = {
   configureServer: (server) => {
     server.middlewares.use((req, res, next) => {
       const key = PREVIEW.exec(new URL(req.url ?? '/', 'http://fixture').pathname)?.[1] ?? ''
-      if (req.method !== 'GET' || !isPageKey(key)) return next()
+      const made = key.startsWith('make') && isMask(key.slice(4)) ? key.slice(4) : null
+      if (req.method !== 'GET' || (made === null && !isPageKey(key))) return next()
       res.setHeader('content-type', 'text/html; charset=utf-8')
       res.setHeader('content-security-policy', PAGE_POLICY)
       res.setHeader('cache-control', 'no-store')
-      res.end(pageHtml(key, studioOrigin))
+      res.end(made === null ? pageHtml(isPageKey(key) ? key : 'b1', studioOrigin) : madeHtml(made))
     })
   },
 }

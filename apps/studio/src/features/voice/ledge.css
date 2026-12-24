@@ -8,6 +8,9 @@
   filter: var(--vn-filter-ledge);
   pointer-events: none;
 }
+.ledge-stays {
+  position: fixed;
+}
 .ledge > svg {
   position: absolute;
 }

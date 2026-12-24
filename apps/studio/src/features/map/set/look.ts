@@ -4,7 +4,19 @@
 import { useSyncExternalStore } from 'react'
 import { lampAgain } from '../world/lamp.ts'
 import { lastLook, lookOwn, roomNow } from '../world/world.ts'
-import { before, glancing, kept, leaning, nearer, sameEye, step as stepped, withThem, type How } from './eye.ts'
+import {
+  before,
+  beforeBoard,
+  glancing,
+  glancingAtBoard,
+  kept,
+  leaning,
+  nearer,
+  sameEye,
+  step as stepped,
+  withThem,
+  type How,
+} from './eye.ts'
 import {
   BOARD,
   boardOn,
@@ -17,6 +29,7 @@ import {
   sitsAt,
   type Eye,
   type Lay,
+  type Place3,
   type SetPlace,
 } from './place.ts'
 
@@ -38,6 +51,29 @@ export interface Seat3 {
 }
 let heard: { at: Seat3 | null; she: boolean } = { at: null, she: false }
 let [frame, last] = [0, 0]
+
+/** What the board has one before it for: something that is made there (make/), as all of them see it, or opened to be used. */
+export type Board = 'near' | 'open' | null
+let board: Board = null
+/** How much of the stage the board takes across, and how far down that its middle is. */
+const BOARDS = {
+  wide: { near: { part: 0.66, down: 0.335, looks: 4.1 }, open: { part: 0.95, down: 0.46, looks: 2.6 } },
+  tall: { near: { part: 0.96, down: 0.3, looks: 5.5 }, open: { part: 1.5, down: 0.42, looks: 4 } },
+}
+/** Where Sophia is: over the table; or, at work on something, beside the board. She goes there as anyone would, in sight. */
+const BESIDE: Record<SetPlace['which'], Record<'near' | 'open', Place3>> = {
+  // Once it is opened it has the window to itself, and she is under it, before nothing of it.
+  wide: { near: { x: 2.72, y: 4.7, z: 2.42 }, open: { x: 2.05, y: 4.9, z: 0.99 } },
+  tall: { near: { x: 1.5, y: 4.7, z: 3.62 }, open: { x: 1.1, y: 4.9, z: 3.5 } },
+}
+const WALKS = 380
+let [hers, goes]: [Place3, Place3] = [HERS, HERS]
+const between3 = (a: Place3, b: Place3, by: number): Place3 => ({
+  x: a.x + (b.x - a.x) * by,
+  y: a.y + (b.y - a.y) * by,
+  z: a.z + (b.z - a.z) * by,
+})
+const isAt = (a: Place3, b: Place3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.004
 const told = new Set<() => void>()
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -73,9 +109,11 @@ function show() {
   // and a second camera on its own way would only bend it.
   const flies = comes !== 0 && roomNow()?.scene.swings() === true
   lookOwn(!flies && sameEye(is, SEATED[place.which]) ? null : lookOf(place, is, lay, inWindow()), how === 'leans')
-  const [own, her] = [onSet(place, HERS), onSet(place, HERS, is)]
-  const seen = before(is, HERS)
+  const [own, her] = [onSet(place, HERS), onSet(place, hers, is)]
+  const seen = before(is, hers)
   el.toggleAttribute('data-her-away', !seen)
+  el.toggleAttribute('data-made', board !== null)
+  el.toggleAttribute('data-used', board === 'open')
   if (seen) moves(el, 'her', own, { x: her.x, y: her.y, k: her.metre / own.metre })
   const [said, readable] = [onSet(place, SAID, is), readsBoard(is)]
   el.style.setProperty('--said-x', `${said.x.toFixed(1)}px`)
@@ -132,10 +170,67 @@ function step(now: number) {
     frame = requestAnimationFrame(step)
     return
   }
-  if (on && atSeat(on)) is = stepped(is, to, Math.min(60, now - last), how)
+  const dt = Math.min(60, now - last)
+  if (on && atSeat(on)) is = stepped(is, to, dt, how)
+  hers = isAt(hers, goes) ? goes : between3(hers, goes, 1 - Math.exp(-dt / WALKS))
+  roomNow()?.scene.her(hers)
   last = now
   show()
-  frame = sameEye(is, to) ? 0 : requestAnimationFrame(step)
+  const there = sameEye(is, to) && hers === goes
+  if (there) for (const tell of told) tell()
+  frame = there ? 0 : requestAnimationFrame(step)
+}
+
+function goOn() {
+  if (frame !== 0) return
+  last = performance.now()
+  frame = requestAnimationFrame(step)
+}
+
+/** Whoever is in the room comes before its board, or goes back to their seat. */
+export function seeBoard(next: Board): void {
+  if (next === board) return
+  board = next
+  if (mine) take(false)
+  if (on) go(rest(), 'goes')
+}
+/** Sophia goes to the board, or comes back over the table. */
+export function herTo(at: 'near' | 'open' | 'table'): void {
+  goes = at === 'table' ? HERS : BESIDE[on?.place.which ?? 'wide'][at]
+  if (calm()) hers = goes
+  roomNow()?.scene.her(hers)
+  goOn()
+}
+
+export const herNow = (): Place3 => hers
+
+type Corners = readonly [Point2, Point2, Point2, Point2]
+interface Point2 {
+  x: number
+  y: number
+}
+/** Where the four corners of a part of the board are on the stage, from its upper left round; null until the eye is there. */
+function onBoard({ x, y, w, h }: Point2 & { w: number; h: number }): Corners | null {
+  if (!on || !sameEye(is, to)) return null
+  const { place } = on
+  const at = (across: number, down: number): Point2 => {
+    const seen = onSet(place, { x: (across - 0.5) * BOARD.w, y: BOARD.y, z: BOARD.z + (0.5 - down) * BOARD.h }, to)
+    return { x: seen.x, y: seen.y }
+  }
+  return [at(x, y), at(x + w, y), at(x + w, y + h), at(x, y + h)]
+}
+/** The same, told again whenever the eye has come to rest elsewhere. */
+export function useOnBoard(part: Point2 & { w: number; h: number }): Corners | null {
+  const said = useSyncExternalStore(
+    (tell) => {
+      told.add(tell)
+      return () => told.delete(tell)
+    },
+    () => JSON.stringify(onBoard(part)),
+    () => 'null',
+  )
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- written just over this
+  return JSON.parse(said) as Corners | null
 }
 
 function go(next: Eye, by: How) {
@@ -146,9 +241,7 @@ function go(next: Eye, by: How) {
     show()
     return
   }
-  if (frame !== 0) return
-  last = performance.now()
-  frame = requestAnimationFrame(step)
+  goOn()
 }
 
 function take(own: boolean) {
@@ -163,6 +256,11 @@ let glance = { x: 0, y: 0 }
 function rest(): Eye {
   if (!on) return is
   const { which } = on.place
+  if (board) {
+    const eye = beforeBoard(on.place, BOARDS[which][board])
+    // Opened it is used: what is pressed stays under the hand.
+    return calm() || board === 'open' ? eye : glancingAtBoard(eye, glance)
+  }
   if (calm()) return SEATED[which]
   return glancing(leaning(which, heard.at && sitsAt(which, heard.at.side, heard.at.seat), heard.she), glance)
 }
@@ -234,7 +332,7 @@ function onHer(el: HTMLElement, x: number, y: number): boolean {
   const box = el.querySelector('.light')?.getBoundingClientRect()
   if (!box || !on) return false
   const [her, r] = [
-    onSet(on.place, HERS, is),
+    onSet(on.place, hers, is),
     parseFloat(getComputedStyle(el).getPropertyValue('--lr')) || box.width / 2,
   ]
   const { left, top } = el.getBoundingClientRect()
@@ -342,10 +440,15 @@ export function looking(el: HTMLElement): () => void {
     near(el, null)
     frame = comes = setOut = 0
     glance = { x: 0, y: 0 }
+    board = null
+    hers = goes = HERS
+    roomNow()?.scene.her(HERS)
     take(false)
     el.removeAttribute('data-coming')
     for (const name of WRITES) el.style.removeProperty(name)
     el.removeAttribute('data-her-away')
+    el.removeAttribute('data-made')
+    el.removeAttribute('data-used')
     el.removeAttribute('data-said-away')
     on = null
     lookOwn(null)

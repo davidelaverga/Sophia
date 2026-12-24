@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { roomNow, useWorld } from '../world/world.ts'
 import { between, moves, pageOf, type Page, type Size, type Written } from './ink.ts'
-import { drawn, measureBy, type Inks } from './inking.ts'
+import { drawn, measureBy, type Inks, type Looks } from './inking.ts'
 import { useSetPlace } from './now.ts'
 import { boardOn } from './place.ts'
 
@@ -24,6 +24,11 @@ function inksOf(stage: HTMLElement): Inks {
     wash: of('--vn-color-board-wash', 'rgb(29 27 36 / 0.07)'),
     about: of('--vn-color-board-about', 'rgb(109 91 208 / 0.13)'),
     choice: of('--vn-color-board-choice', 'rgb(29 27 36 / 0.09)'),
+    hers: of('--accent', '#5b46c8'),
+    good: of('--vn-color-board-good', '#23734d'),
+    paper: of('--vn-color-board-paper', '#ffffff'),
+    edge: of('--vn-color-board-edge', 'rgb(29 27 36 / 0.16)'),
+    track: of('--vn-color-board-track', 'rgb(29 27 36 / 0.12)'),
     family: is.fontFamily,
   }
 }
@@ -45,18 +50,79 @@ function useFonts(): boolean {
   return fonts
 }
 
-/** The page of the board, and it written there for as long as this is shown; `talks`: in the call it is on a phone's too. */
-export function useInk(stage: Stage, written: Written, on: boolean, talks: boolean): { page: Page | null; size: Size } {
-  const world = useWorld()
+/** How large the board is for someone at their seat; nothing where it isn't written on. */
+export function useBoardSize(on: boolean, talks: boolean): Size {
   const place = useSetPlace()
   const board = on && place && (place.which === 'wide' || talks) ? place : null
   const { w, h } = board ? boardOn(board) : { w: 0, h: 0 }
-  const size = useMemo(() => ({ w: Math.round(w), h: Math.round(h) }), [w, h])
+  return useMemo(() => ({ w: Math.round(w), h: Math.round(h) }), [w, h])
+}
+
+/** On its way from one page to the next. */
+interface Goes {
+  was: Page
+  to: Page
+  began: number
+  takes: number
+}
+/** Null where nothing of it goes anywhere. What is said anew while it goes, as how long something has taken, doesn't begin it again. */
+function wayTo(on: Goes | null, was: Page | null, next: Page): Goes | null {
+  if (on && !moves(on.to, next)) return { ...on, to: next }
+  if (!was || calm() || !moves(was, next)) return null
+  return { was, to: next, began: performance.now(), takes: next.takes ?? TAKES }
+}
+
+/** Has it written all the way, until told to stop. */
+function along({ was, to, began, takes }: Goes, write: (is: Page, there: boolean) => void): () => void {
+  let frame = 0
+  const step = () => {
+    const t = Math.min(1, (performance.now() - began) / takes)
+    write(t === 1 ? to : between(was, to, settling(t)), t === 1)
+    if (t < 1) frame = requestAnimationFrame(step)
+  }
+  step()
+  return () => cancelAnimationFrame(frame)
+}
+
+const NONE: Looks = new Map()
+/** The pictures that are named in what it tells, as each is read; one that can't be is left out. */
+function useLooks(tells: string): Looks {
+  const [looks, setLooks] = useState<Looks>(NONE)
+  const all = [...tells.matchAll(/"(?:picture|before)":"([^"]+)"/gu)].map(([, of = '']) => of).join('\n')
+  useEffect(() => {
+    let live = true
+    for (const of of all.split('\n').filter(Boolean)) {
+      const image = new Image()
+      image.src = of
+      image
+        .decode()
+        .then(() => live && setLooks((was) => (was.has(of) ? was : new Map([...was, [of, image]]))))
+        .catch(() => undefined)
+    }
+    return () => {
+      live = false
+    }
+  }, [all])
+  return looks
+}
+
+/** The page of the board, and it written there for as long as this is shown; `talks`: in the call it is on a phone's too. */
+export function useInk(
+  stage: Stage,
+  written: Written,
+  { on, talks, tells = '' }: { on: boolean; talks: boolean; tells?: string },
+): { page: Page | null; size: Size } {
+  const world = useWorld()
+  const place = useSetPlace()
+  const size = useBoardSize(on, talks)
   const fonts = useFonts()
   const [page, setPage] = useState<Page | null>(null)
-  const said = JSON.stringify(written)
+  // What something she makes says of itself is in `tells`: the page of it is worked out when it is written.
+  const said = `${JSON.stringify(written)}${tells}`
+  const looks = useLooks(written.made ? tells : '')
   const latest = useRef(written)
   const last = useRef<{ page: Page; size: Size } | null>(null)
+  const goes = useRef<Goes | null>(null)
   useLayoutEffect(() => {
     latest.current = written
   })
@@ -73,28 +139,20 @@ export function useInk(stage: Stage, written: Written, on: boolean, talks: boole
     const fine = Math.min(FINE.by * Math.max(1, devicePixelRatio), FINE.most / size.w)
     const write = (is: Page, by: number) => {
       last.current = { page: is, size }
-      roomNow()?.scene.writes(drawn(is, size, by, inks), bar)
+      roomNow()?.scene.writes(drawn(is, size, by, inks, looks), bar)
     }
     setPage(next)
-    const was = last.current?.size === size ? last.current.page : null
-    if (!was || calm() || !moves(was, next)) {
+    const way = wayTo(goes.current, last.current?.size === size ? last.current.page : null, next)
+    goes.current = way
+    if (!way) {
       write(next, fine)
       return undefined
     }
-    const began = performance.now()
-    let frame = 0
-    const step = () => {
-      const t = Math.min(1, (performance.now() - began) / TAKES)
-      if (t === 1) {
-        write(next, fine)
-        return
-      }
-      write(between(was, next, settling(t)), fine * FINE.moving)
-      frame = requestAnimationFrame(step)
-    }
-    step()
-    return () => cancelAnimationFrame(frame)
-  }, [stage, said, size, shows])
+    return along(way, (is, there) => {
+      if (there) goes.current = null
+      write(is, there ? fine : fine * FINE.moving)
+    })
+  }, [stage, said, size, shows, looks])
   useLayoutEffect(() => {
     const el = stage.current
     el?.toggleAttribute('data-inked', shows && reads)

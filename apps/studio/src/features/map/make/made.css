@@ -1,0 +1,275 @@
+/* What Sophia makes, on the board (make/): the page itself once it is opened, and what is asked of it. */
+.made-open {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface-raised);
+  opacity: 0;
+  transform-origin: 0 0;
+  transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.made-open[data-read] {
+  opacity: 1;
+}
+.made-ask {
+  position: absolute;
+  bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + 12px);
+  left: 50%;
+  z-index: 8;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(620px, calc(100% - 28px));
+  padding: 14px 14px 12px 20px;
+  border-radius: 24px;
+  color: var(--text);
+  translate: -50% 0;
+}
+.made-ask label {
+  flex: 1;
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+}
+.made-ask b {
+  font-weight: 600;
+}
+.made-ask input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 19px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+}
+.made-ask input::placeholder {
+  color: var(--text-2);
+}
+.made-ask input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  box-shadow: none;
+}
+.made-ask .pill {
+  flex: none;
+  height: 38px;
+}
+@media (max-width: 600px) {
+  .made-ask {
+    flex-wrap: wrap;
+    bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 18px);
+  }
+  .made-ask label {
+    flex: 1 0 100%;
+  }
+  .made-ask input {
+    font-size: 16px;
+  }
+}
+/* In the room only where its board has no line for it. */
+.room-stage[data-inked] > .made-under {
+  display: none;
+}
+.room-stage > .made-under {
+  --floor-of: calc(var(--floor, 20px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 24px);
+  --ink: var(--text);
+  --ink-2: var(--text-2);
+  --sophia: var(--accent);
+}
+/* Elsewhere in the project it comes out of the foot (Under.tsx), over the room's own part of that. */
+.made-under {
+  position: absolute;
+  bottom: var(--floor-of, calc(var(--floor) + 62px));
+  left: 50%;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 10px 20px 8px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  translate: -50% 0;
+}
+.made-under > span:first-child {
+  display: grid;
+}
+.made-under b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.made-under [role='status'] {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.made-under-steps {
+  display: flex;
+  gap: 4px;
+}
+.made-under-steps i {
+  position: relative;
+  overflow: hidden;
+  width: 26px;
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+.made-under-steps [data-is='done'] {
+  background: var(--sophia);
+}
+.made-under-steps [data-is='broke'] {
+  background: var(--you);
+}
+/* The step it is at has her light going over it, as on the board: it isn't filled. */
+.made-under-steps [data-is='now']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--sophia) 50%, transparent);
+  animation: made-goes var(--vn-motion-duration-made) linear infinite;
+}
+@keyframes made-goes {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+/* On a phone the board has the thing alone, and this is on paper under it (OnPage.tsx). */
+.made-said {
+  gap: 3px;
+}
+.made-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 10px;
+}
+.made-said :is(h2, p) {
+  margin: 0;
+  padding: 0 10px;
+}
+.made-said button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+}
+.made-said .made-head button {
+  padding: 0;
+  background: none;
+  color: var(--text-2);
+}
+.made-said .made-first {
+  background: var(--vn-pill-primary);
+  color: var(--vn-color-ink-on-ink);
+}
+.made-said small,
+.made-more {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.made-said [data-tone='hers'] {
+  color: var(--vn-color-violet-text);
+}
+.made-said [data-tone='good'] {
+  color: var(--vn-color-board-good);
+}
+.made-said [data-tone='warm'] {
+  color: var(--vn-color-board-yours);
+}
+.made-said :is(ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.made-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  padding: 6px 10px 8px;
+}
+.made-steps li {
+  position: relative;
+  padding-top: 9px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.made-steps li::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+}
+.made-steps [data-is='done']::before {
+  background: var(--accent);
+}
+.made-steps [data-is='broke']::before {
+  background: var(--vn-color-board-yours);
+}
+.made-steps [data-is='now'] {
+  color: var(--text);
+  font-weight: 600;
+}
+.made-steps [data-is='now']::before {
+  background: linear-gradient(90deg, transparent, var(--accent) 50%, transparent) color-mix(in srgb, var(--text) 13%, transparent);
+  background-size: 200% 100%;
+  animation: made-over var(--vn-motion-duration-made) linear infinite;
+}
+@keyframes made-over {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+.made-presses,
+.made-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 10px;
+}
+.made-said .made-parts {
+  padding: 8px 10px 0;
+}
+.made-said > ul:not(.made-parts) {
+  display: grid;
+  gap: 4px;
+  padding: 0 10px 8px;
+  font-size: 14px;
+}
+.room-stage[data-live]:not([data-inked]) > .board-said.made-said {
+  bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 26px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .made-under-steps [data-is='now']::after,
+  .made-steps [data-is='now']::before {
+    animation: none;
+  }
+}

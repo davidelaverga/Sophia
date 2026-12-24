@@ -23,6 +23,9 @@ export interface Sight3 {
   hers: boolean
   /** They are before the board, the shelves or the window, and what there is to look at is there. */
   wall: 'board' | 'shelf' | 'ledge' | null
+  /** Something is made on the board, which is behind them: they turn to it as far as one does who still talks to the others; and
+   * where she is, who may be there. */
+  made?: { her: Place3 } | null
   /** From where the room is seen: a figure is drawn as it is from there. */
   eye: Place3
 }
@@ -70,7 +73,8 @@ function turnOf(id: string, now: number, [least, more]: readonly [number, number
 type Turn = ReturnType<typeof turnOf>
 
 /** Somewhere in what is on the table, or on the board. */
-const thingFor = ({ of }: Turn, { wall }: Sight3): Place3 => {
+const thingFor = ({ of }: Turn, { wall: before, made }: Sight3): Place3 => {
+  const wall = made ? 'board' : before
   const [across, up] = [of('across') * 2 - 1, of('up')]
   if (wall === 'shelf')
     return { x: SHELVES.x, y: SHELVES.y + across * SHELVES.wide, z: SHELVES.low + SHELVES.tall * up }
@@ -80,7 +84,7 @@ const thingFor = ({ of }: Turn, { wall }: Sight3): Place3 => {
 }
 
 const headOf = ({ at }: Sat): Place3 => ({ ...at, z: at.z + HEAD })
-const herPlace = ({ hers }: Sight3) => (hers ? HERS : HER_PLACE)
+const herPlace = ({ hers, made }: Sight3) => made?.her ?? (hers ? HERS : HER_PLACE)
 
 function otherFor(me: Sat, { of }: Turn, { all }: Sight3): Place3 | null {
   const others = all.filter((s) => s.id !== me.id)
@@ -91,7 +95,7 @@ function otherFor(me: Sat, { of }: Turn, { all }: Sight3): Place3 | null {
 /** With nobody to listen to: what is there, each other, or her light. */
 function idles(me: Sat, now: number, on: Sight3): Place3 {
   const turn = turnOf(me.id, now, STAYS.rests)
-  const [is, things] = [turn.of('what'), on.laid || on.wall ? 0.56 : 0]
+  const [is, things] = [turn.of('what'), on.laid || on.wall || on.made ? 0.56 : 0]
   if (is < things) return thingFor(turn, on)
   return (is < things + (1 - things) * 0.62 && otherFor(me, turn, on)) || herPlace(on)
 }
@@ -130,7 +134,7 @@ export function looksAt(me: Sat, now: number, on: Sight3): Look3 {
 }
 
 /** How much of the way to what is before all of them someone's body is turned: at the table their face stays in sight. */
-const FACES = { table: 0.5, wall: 1 }
+const FACES = { table: 0.5, wall: 1, made: 0.34 }
 const BEFORE = {
   table: { x: 0, y: 0, z: 0 },
   board: { x: 0, y: BOARD.y, z: 0 },
@@ -155,9 +159,10 @@ function roundTo(from: Place3, to: Place3, eye: Place3): number {
 export function turnedTo(
   me: Sat,
   { at, nods }: Look3,
-  { eye, wall }: Pick<Sight3, 'eye' | 'wall'>,
+  { eye, wall: before, made }: Pick<Sight3, 'eye' | 'wall' | 'made'>,
 ): Required<Pick<Attends, 'yaw' | 'pitch' | 'body'>> {
-  const base = roundTo(me.at, BEFORE[wall ?? 'table'], eye) * (wall ? FACES.wall : FACES.table)
+  const wall = made ? 'board' : before
+  const base = roundTo(me.at, BEFORE[wall ?? 'table'], eye) * (made ? FACES.made : wall ? FACES.wall : FACES.table)
   const off = wrapped(roundTo(me.at, at, eye) - base)
   const body = base + off * BODY
   const far = Math.hypot(at.x - me.at.x, at.y - me.at.y)

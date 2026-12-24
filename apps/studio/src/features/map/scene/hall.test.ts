@@ -77,7 +77,25 @@ describe('the Studio’s room', () => {
     assert.ok(Math.abs(left.from.z - 0.74) < 0.01 && left.from.x < -1 && right.from.x > 1)
     // The corner across from her is reached before the last of it.
     const across = Math.hypot(right.from.x - left.from.x, right.from.y - left.from.y)
-    assert.ok(left.reach > across, `${String(left.reach)} ${String(across)}`)
+    assert.ok(left.front > across, `${String(left.front)} ${String(across)}`)
+  })
+
+  it('has whoever is drawn anew as they last were, until that is drawn', () => {
+    const hall = hallOn()
+    hall.be({ ...room, awake: true, behind: false }, 0, false)
+    const as = (turn: number) => ({
+      ...who('mara'),
+      from: {} as HTMLCanvasElement,
+      is: () => ({ turn, up: 0, tall: 0 }),
+    })
+    const [first, empty, next] = [as(4), as(0), as(1)]
+    const seen = (now: number) => hall.shows(now, 0, LOOK)?.seats[0]
+    hall.seat([first], 0, false)
+    hall.seat([empty], LATER, false)
+    assert.equal(seen(LATER)?.from, first.from)
+    assert.equal(seen(LATER)?.is().turn, 4)
+    hall.seat([next], 2 * LATER, false)
+    assert.equal(seen(2 * LATER)?.from, next.from)
   })
 
   it('has a ring of her light go out once, and be spent', () => {

@@ -29,6 +29,8 @@ export interface Going {
   speed?: readonly number[] | undefined
   /** What flies: which values may go a little past their place and come back. */
   loose?: readonly number[] | undefined
+  /** The one of its values that sets out after the rest, and by how long. */
+  lags?: { i: number; by: number } | undefined
 }
 
 export const still = (to: readonly number[]): Going => ({ from: to, to, began: 0, ms: 0 })
@@ -53,14 +55,20 @@ function sprung(a: number, v: number, w: number, t: number, loose: boolean): rea
 
 export const moving = (g: Going, now: number) => g.ms > 0 && now < g.began + g.ms
 
+/** How long one of its values has been on its way, and how long it takes. */
+const timeOf = ({ began, ms, lags }: Going, i: number, now: number) => ({
+  t: now - began - (lags?.i === i ? lags.by : 0),
+  takes: ms - (lags?.by ?? 0),
+})
+
 /** One of its values now, and how fast that goes. */
-function oneAt({ from, to, began, ms, speed, loose }: Going, i: number, now: number): readonly [number, number] {
-  const place = to[i] ?? 0
-  const a = (from[i] ?? place) - place
-  const t = now - began
-  if (ms === 0 || t >= ms) return [place, 0]
+function oneAt(g: Going, i: number, now: number): readonly [number, number] {
+  const place = g.to[i] ?? 0
+  const a = (g.from[i] ?? place) - place
+  if (g.ms === 0 || now >= g.began + g.ms) return [place, 0]
+  const { t, takes } = timeOf(g, i, now)
   if (t <= 0) return [place + a, 0]
-  const [at, goes] = sprung(a, speed?.[i] ?? 0, RESTS / ms, t, loose?.includes(i) ?? false)
+  const [at, goes] = sprung(a, g.speed?.[i] ?? 0, RESTS / takes, t, g.loose?.includes(i) ?? false)
   return [place + at, goes]
 }
 
@@ -133,4 +141,12 @@ export function leanOf(g: Going, now: number, { x, y, z }: Axes): readonly [numb
   const up = within((oneAt(g, z, now)[0] - (g.to[z] ?? 0)) / LEANS.high, 0, 1)
   const of = (i: number) => within(oneAt(g, i, now)[1] * LEANS.by, -LEANS.most, LEANS.most) * up
   return [of(x), of(y)]
+}
+
+/** Names that go from a row into a column would cross on the way: one of the two ways they go is left for so much later. What was
+ * on its way already goes on as it does. */
+const LAGS = 190
+export function lagging(was: Going, sent: Going, i: number, now: number): Going {
+  if (sent === was || sent.ms === 0 || (moving(was, now) && now > was.began)) return sent
+  return { ...sent, ms: sent.ms + LAGS, lags: { i, by: LAGS } }
 }

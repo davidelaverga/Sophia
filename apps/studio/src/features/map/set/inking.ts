@@ -1,6 +1,6 @@
 // Draws a page of the board (ink.ts) as a picture, so many times as fine as the page: its words, the marks beside them, and
 // what of it is pressed.
-import type { Ink, Mark, Measure, Page, Row, Size, Word } from './ink.ts'
+import type { Box, Ink, Mark, Measure, Page, Picture, Row, Size, Word } from './ink.ts'
 
 export interface Inks extends Record<Ink, string> {
   /** Sophia's, and what is under way. */
@@ -9,8 +9,14 @@ export interface Inks extends Record<Ink, string> {
   wash: string
   about: string
   choice: string
+  /** A sheet on the board, its edge, and a step that is still to come. */
+  paper: string
+  edge: string
+  track: string
   family: string
 }
+/** What things look like, once they are read, by their address. */
+export type Looks = ReadonlyMap<string, CanvasImageSource>
 
 const fontOf = ({ size, weight }: Pick<Word, 'size' | 'weight'>, { family }: Inks) =>
   `${String(weight)} ${String(size)}px ${family}`
@@ -99,26 +105,103 @@ const MARKS: Record<Mark['why'], Draws> = {
   },
 }
 
-function drawRow(on: CanvasRenderingContext2D, { x, y, w, h, kind, look }: Row, inks: Inks) {
-  if (kind === 'line' && look === 'rests') return
-  on.fillStyle =
-    kind === 'line' ? (look === 'about' ? inks.about : inks.wash) : look === 'rests' ? inks.choice : inks.ink
+function rowInk({ kind, look }: Row, inks: Inks): string | null {
+  if (kind === 'part') return null
+  if (kind === 'first') return look === 'over' ? inks.mark : inks.ink
+  if (kind === 'choice') return look === 'rests' ? inks.choice : inks.ink
+  return look === 'rests' ? null : look === 'about' ? inks.about : inks.wash
+}
+
+function drawRow(on: CanvasRenderingContext2D, row: Row, inks: Inks) {
+  const [{ x, y, w, h, kind }, ink] = [row, rowInk(row, inks)]
+  if (ink === null) return
+  on.fillStyle = ink
   on.beginPath()
   on.roundRect(x, y + (kind === 'line' ? 1 : 0), w, h - (kind === 'line' ? 2 : 0), kind === 'line' ? 9 : 13)
   on.fill()
 }
 
-const ALIGNS = { middle: 'center', end: 'right' } as const
+const FILLED: Readonly<Record<NonNullable<Box['fill']>, keyof Inks>> = {
+  paper: 'paper',
+  track: 'track',
+  hers: 'mark',
+  you: 'you',
+  soft: 'soft',
+  ink: 'ink',
+}
+const LINED: Readonly<Record<NonNullable<Box['line']>, { ink: keyof Inks; wide: number; dash: number[] }>> = {
+  thin: { ink: 'edge', wide: 1, dash: [] },
+  dash: { ink: 'mark', wide: 1.2, dash: [4, 3] },
+  hers: { ink: 'mark', wide: 1.5, dash: [] },
+  strong: { ink: 'mark', wide: 2.2, dash: [] },
+  you: { ink: 'you', wide: 1.8, dash: [] },
+}
+/** A sheet stands a little out of the board. */
+const STANDS_OUT = { blur: 18, down: 5, ink: 'rgb(38 30 52 / 0.16)' }
 
-export function drawn({ words, marks, rows }: Page, { w, h }: Size, fine: number, inks: Inks): HTMLCanvasElement {
+function drawBox(on: CanvasRenderingContext2D, { x, y, w, h, r, fill, line, there = 1 }: Box, inks: Inks) {
+  on.save()
+  on.globalAlpha = there
+  on.beginPath()
+  on.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.min(r, w / 2, h / 2))
+  if (fill) {
+    if (fill === 'paper')
+      Object.assign(on, { shadowColor: STANDS_OUT.ink, shadowBlur: STANDS_OUT.blur, shadowOffsetY: STANDS_OUT.down })
+    on.fillStyle = inks[FILLED[fill]]
+    on.fill()
+    on.shadowColor = 'transparent'
+  }
+  if (line) {
+    const { ink, wide, dash } = LINED[line]
+    on.strokeStyle = inks[ink]
+    on.lineWidth = wide
+    on.setLineDash(dash)
+    on.stroke()
+  }
+  on.restore()
+}
+
+function drawPicture(on: CanvasRenderingContext2D, { of, x, y, w, h, r, there = 1, upTo = 1 }: Picture, looks: Looks) {
+  const looksLike = looks.get(of)
+  if (!looksLike) return
+  on.save()
+  on.beginPath()
+  on.roundRect(x, y, w, h, r)
+  on.clip()
+  on.beginPath()
+  on.rect(x, y, w * upTo, h)
+  on.clip()
+  on.globalAlpha = there
+  on.imageSmoothingQuality = 'high'
+  on.drawImage(looksLike, x, y, w, h)
+  on.restore()
+}
+
+const ALIGNS = { middle: 'center', end: 'right' } as const
+const NO_LOOKS: Looks = new Map()
+
+/** What stands on the board, one over the other: what is pressed, shapes, what things look like, and what is pointed at. */
+function drawShapes(
+  on: CanvasRenderingContext2D,
+  { rows, boxes = [], pictures = [], over = [] }: Page,
+  inks: Inks,
+  looks: Looks,
+) {
+  for (const row of rows) drawRow(on, row, inks)
+  for (const box of boxes) drawBox(on, box, inks)
+  for (const picture of pictures) drawPicture(on, picture, looks)
+  for (const box of over) drawBox(on, box, inks)
+}
+
+export function drawn(page: Page, { w, h }: Size, fine: number, inks: Inks, looks = NO_LOOKS): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(w * fine)
   canvas.height = Math.round(h * fine)
   const on = canvas.getContext('2d')
   if (!on) return canvas
   on.scale(canvas.width / w, canvas.height / h)
-  for (const row of rows) drawRow(on, row, inks)
-  for (const word of words.filter((one) => !one.comes)) {
+  drawShapes(on, page, inks, looks)
+  for (const word of page.words.filter((one) => !one.comes)) {
     on.globalAlpha = word.there ?? 1
     on.font = fontOf(word, inks)
     on.fillStyle = inks[word.ink]
@@ -127,7 +210,7 @@ export function drawn({ words, marks, rows }: Page, { w, h }: Size, fine: number
   }
   on.lineWidth = 1.6
   on.lineCap = 'round'
-  for (const { x, y, why, there } of marks) {
+  for (const { x, y, why, there } of page.marks) {
     on.globalAlpha = there ?? 1
     MARKS[why](on, x, y, inks)
   }

@@ -343,10 +343,16 @@
   white-space: nowrap;
   outline: 1.5px solid transparent;
   outline-color: transparent;
-  translate: calc(50cqw * var(--her-k, 1) + var(--her-x, 0px) - 50%)
+  /* Wherever she is, all of it is on the page. */
+  translate: min(calc(50cqw * var(--her-k, 1) + var(--her-x, 0px) - 50%), calc(100cqw - 100% - 16px))
     calc((var(--ly) + var(--lr) * 0.31) * var(--her-k, 1) + var(--her-y, 0px));
   transition: outline-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
   pointer-events: none;
+}
+/* Under what is opened on the board there is room for her, and her name is beside her. */
+.room-stage[data-used] > .her-name {
+  translate: calc(50cqw * var(--her-k, 1) + var(--her-x, 0px) - 100% - var(--lr) * 0.32 * var(--her-k, 1))
+    calc(var(--ly) * var(--her-k, 1) + var(--her-y, 0px) - 50%);
 }
 .her-name > p {
   margin: 0;
@@ -542,7 +548,7 @@
    goes with the hand. */
 :root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles),
 :root[data-next-room][data-theme]:has(:is(.room-stage[data-ledge], .map[data-foot]))
-  :is(.toast, .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-tray, .room-tools .furnish) {
+  :is(.toast, .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-tray, .room-tools .furnish, .made-ask) {
   border-color: transparent;
   background: none;
   -webkit-backdrop-filter: none;

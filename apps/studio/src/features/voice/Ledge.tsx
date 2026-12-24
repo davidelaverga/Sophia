@@ -1,10 +1,11 @@
 // The foot of the room as one surface (docs/plans/one-place-two-ways.md): the switch, the dock and the panels are on it; what is said
 // and what is asked comes out of it and goes back in; and it swells a little under the hand. It is drawn under them, by where
 // they are: nothing on it knows of it.
-import { useEffect, useId, useRef } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
 import { DOCK } from './dock-words.ts'
 import { inLedge, rooted, round, rowOf, type Part } from './ledge.ts'
 import { partOf, partsIn } from './ledge-parts.ts'
+import { leave, take } from './ledge-stays.ts'
 import './ledge.css'
 
 /** Where it is the foot of something: that, what is in the middle of it and what else is on it, what comes out of it, what of it is
@@ -21,7 +22,7 @@ const ROOM: Foot = {
   stage: '.room-stage',
   main: '.dock',
   on: ['.room-tools', '.panel-toggles'],
-  out: '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools .furnish',
+  out: '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools .furnish, .made-ask, .made-under',
   pressed: '.dock :is(button, a), .panel-toggles button, .room-furnishes button',
   mark: 'data-ledge',
 }
@@ -30,7 +31,7 @@ const SECTION: Foot = {
   stage: '.map',
   main: '.map-as',
   on: ['.map-room', '.map-field-box'],
-  out: '.toast[data-shown], .keys-tip, .map-offers, .map-room .dock-notes > *',
+  out: '.toast[data-shown], .keys-tip, .map-offers, .made-under, .map-room .dock-notes > *',
   pressed: '.map-as > button, .map-room button',
   mark: 'data-foot',
 }
@@ -69,7 +70,8 @@ function lay({ stage, of }: Under, parts: Parts, from: DOMRect, here: Set<unknow
   const { on, off } = rowOf(at, groups, phone)
   const is = round(on, SIZES.around, phone ? SIZES.phone : SIZES.round) ?? at
   here.add('ledge')
-  parts.be('ledge', is, { ...at, r: at.h / 2 })
+  const was = take()
+  parts.be('ledge', is, was ? { ...was, x: was.x - from.left, y: was.y - from.top } : { ...at, r: at.h / 2 })
   off.forEach((p, i) => {
     const id = `off ${String(i)}`
     here.add(id)
@@ -173,6 +175,9 @@ function ledgeOn(under: Under, goo: HTMLElement, light: HTMLElement): () => void
   stage.setAttribute(of.mark, '')
   again()
   return () => {
+    const from = goo.getBoundingClientRect()
+    if (now.ledge && goo.parentElement)
+      leave(goo.parentElement, { ...now.ledge, x: now.ledge.x + from.left, y: now.ledge.y + from.top })
     cancelAnimationFrame(now.frame)
     quiet()
     stage.removeAttribute('data-pressed')
@@ -191,7 +196,8 @@ function TheLedge({ of }: { of: Foot }) {
   const goo = useRef<HTMLDivElement>(null)
   const light = useRef<HTMLDivElement>(null)
   const melts = useId()
-  useEffect(() => {
+  // Before the page has taken it away: what it leaves is a copy of it, where it was.
+  useLayoutEffect(() => {
     const stage = goo.current?.closest<HTMLElement>(of.stage)
     return stage && goo.current && light.current ? ledgeOn({ stage, of }, goo.current, light.current) : undefined
   }, [of])

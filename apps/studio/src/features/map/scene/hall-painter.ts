@@ -256,36 +256,44 @@ function partsOf(office: Office, roofed: boolean): readonly { of: Building; part
 }
 
 /** How far from her light the paper has come, in metres, and how much light is on its edge: none once all of it is one or other. */
-const PAPERED = 8.2
 const edgeAt = (n: number) => Math.min(1, Math.max(0, n / 0.05))
-function frontOf(bare: number, reach: number): [number, number] {
-  // What is out of sight is paper too once all that is in it is.
-  const last = Math.max(0, (bare - 0.9) / 0.1)
-  return [bare * reach + (PAPERED - reach) * last * last, edgeAt(bare) * edgeAt(1 - bare)]
-}
+const frontOf = ({ bare, front }: HallShown): [number, number] => [front, edgeAt(bare) * edgeAt(1 - bare)]
 /** A ring goes out as far and is spent on the way. */
-const ringOf = (ring: number, reach: number): [number, number] => [
-  ring * reach,
+const ringOf = ({ ring, rings }: HallShown): [number, number] => [
+  rings,
   ring > 0 ? edgeAt(ring) * (1 - ring) ** 1.4 : 0,
 ]
 /** Whoever one of them passes is lifted by it a little, and whoever the hand is on, in metres. */
 const LIFTS = { high: 0.085, wide: 0.55, near: 0.045 }
-function liftOf({ bare, ring, from, reach }: HallShown, { at, near }: Sat3): number {
-  const over = [frontOf(bare, reach), ringOf(ring, reach)].reduce((sum, [front, lit]) => {
+function liftOf(shown: HallShown, { at, near }: Sat3): number {
+  const { from } = shown
+  const over = [frontOf(shown), ringOf(shown)].reduce((sum, [front, lit]) => {
     const off = (front - far(at, from)) / LIFTS.wide
     return sum + lit * Math.exp(-off * off)
   }, 0)
   return LIFTS.high * Math.min(1, over) + LIFTS.near * near
 }
 
-/** What every room there is to draw has alike: her place in it, and how it is seen. */
+const WHOLE = { x: 0, y: 0, w: 1, h: 1 }
+/** Where she is in it, and what of its board her light is on while she works there. */
+function dressHer(gl: Gl, room: Program, { her, works }: HallShown) {
+  gl.uniform3f(room.at('u_her3'), her.x, her.y, her.z)
+  gl.uniform1f(room.at('u_away'), Math.min(1, far(her, HERS) / 4))
+  gl.uniform1f(room.at('u_makes'), works?.gives ?? 0)
+  gl.uniform1f(room.at('u_time3'), (performance.now() / 1000) % 3600)
+  const { step, sheet } = works?.on ?? { step: WHOLE, sheet: WHOLE }
+  gl.uniform4f(room.at('u_step'), step.x, step.y, step.w, step.h)
+  gl.uniform4f(room.at('u_sheet'), sheet.x, sheet.y, sheet.w, sheet.h)
+}
+
+/** What every room there is to draw has alike, and how it is seen. */
 function dress(gl: Gl, room: Program, shown: HallShown) {
-  const { soft, open, rooms, points, mist, reads, bare, ring, from, reach } = shown
+  const { soft, open, rooms, points, mist, reads, from } = shown
+  dressHer(gl, room, shown)
   gl.uniform1f(room.at('u_mist'), mist)
-  gl.uniform2f(room.at('u_bare'), ...frontOf(bare, reach))
-  gl.uniform2f(room.at('u_ring'), ...ringOf(ring, reach))
+  gl.uniform2f(room.at('u_bare'), ...frontOf(shown))
+  gl.uniform2f(room.at('u_ring'), ...ringOf(shown))
   gl.uniform3f(room.at('u_from'), from.x, from.y, from.z)
-  gl.uniform3f(room.at('u_her3'), HERS.x, HERS.y, HERS.z)
   gl.uniform1f(room.at('u_table'), TABLE.z)
   gl.uniform1f(room.at('u_reads'), rooms ? 0 : reads)
   gl.uniform1f(room.at('u_soft'), soft)

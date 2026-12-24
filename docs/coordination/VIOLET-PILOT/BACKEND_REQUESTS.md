@@ -241,3 +241,29 @@ both; the ordinary build has no map (`VITE_SOPHIA_MAP`).
   is on; without it the read is a row in the list and nothing moves on the map.
 - **Open for the owner.** Whether a question typed here spends from the same allowance as one asked in the room, and how
   many may run at once in a project.
+
+## Made on the board of the room (24 December 2026)
+
+What Sophia makes for a project is made on the board of its room (`docs/plans/made-on-the-board.md`): what was asked is there, and becomes the
+page, the report or the prototype before whoever is in the room. The pilot's fixture page answers it, and the board says
+«Simulated»; the ordinary build has none of it (`VITE_SOPHIA_MAKINGS`).
+
+### 14. What she makes, step by step
+
+- **What the person gets.** Which step it is at, for how long, what it looks like so far, and in the end the thing itself,
+  or where it stopped, why, and what trying again takes. They ask for a change at one part of it, and see who else is
+  looking at which part.
+- **Today.** `NativeTaskDetail.design` has the state, the reason and whether the owner's approval allows another try, and
+  the Studio maps all of that already (`map/make/making.ts`, `fromDesign`). What is missing is below.
+- **Needed.** `GET /api/v1/projects/{id}/makings`, members only: per thing, what was asked as separate lines, its
+  standing and step, `beganAt`, `endedAt` and `heardAt`, its parts (`{ id, label, x, y, w, h, line }`, as fractions of the
+  page), the address of a picture of it, and that of the version before. Then `POST …/makings/{id}/start`, `/stop` and
+  `/notes` (`{ place, text }`), editors and admins, with an `Idempotency-Key`.
+- **What the records already hold**, read in the code and not run: the renders of a design in the making are kept with
+  their hashes, and are read only by the runtime (`/v1/runtime/design/capture`). Showing one to the project's members is
+  what lets them see it take shape. The parts come with request 1 (a stable id on every element).
+- **Not asked for.** A part of the way, or an estimate. No record has one, and the board never draws one.
+- **Who points at what** is the room's own to carry, as reactions and hands are: a message on the call's data channel from
+  the person's own page. Nothing is stored.
+- **Open for the owner.** Whether half-made renders may be seen by every member; whether a change asked here spends from
+  the same allowance as the first; and who may stop what somebody else began.

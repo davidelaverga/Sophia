@@ -4,7 +4,7 @@
 // took the browser three times as long. A word whose solid rises or sinks goes with it, in the same time and on the same
 // curve as scene/ takes. Outside React: the camera tells it every look, and a render that something may stand elsewhere.
 import { lieOf, type Camera, type View } from './camera.ts'
-import { leanOf, moving, sendTo, still, valueAt, type Going } from './scene/tween.ts'
+import { lagging, leanOf, moving, sendTo, still, valueAt, type Going } from './scene/tween.ts'
 import { onStrike, stirred, swellAt } from './touch.ts'
 
 /** Where in what a word says its place is. */
@@ -123,7 +123,13 @@ function saidBy(el: Element): string {
 }
 
 /** Where every word is on its way to, by what it says of its place. */
-function goings() {
+function goings(stage: HTMLElement) {
+  /** Into the lines of what is set out straight the names go down first and then across; out of them, the other way round. */
+  const sent = (el: Element, was: Going, to: readonly number[], now: number) => {
+    const goes = sendTo(was, to, now, AT, isPiece(el))
+    if (!el.classList.contains('land-name')) return goes
+    return lagging(was, goes, stage.hasAttribute('data-clear') ? AT.x : AT.y, now)
+  }
   const known = new WeakMap<Element, { said: string; going: Going }>()
   // A piece that goes to another part of the table is written anew there, and comes from where it was.
   const pieces = new Map<string, Going>()
@@ -134,7 +140,7 @@ function goings() {
     const to = said.split(' ').map(Number)
     const key = keyOf(el)
     const was = word?.going ?? (key === undefined ? undefined : pieces.get(key))
-    const going = was && !calm() ? sendTo(was, to, now, AT, isPiece(el)) : still(to)
+    const going = was && !calm() ? sent(el, was, to, now) : still(to)
     known.set(el, { said, going })
     if (key !== undefined) pieces.set(key, going)
     return going
@@ -158,7 +164,7 @@ function writeOn(el: HTMLElement, going: Going, { lie, k, now }: { lie: Lie; k: 
 }
 
 export function wordsOn(stage: HTMLElement): Words {
-  const goingOf = goings()
+  const goingOf = goings(stage)
   let last: { c: Camera; view: View } | null = null
   let k = 0
   let frame = 0

@@ -1,8 +1,8 @@
 // The person's eye in the Studio's room (eye.ts): inside its walls and over its table however it is moved, and with a way back.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { before, kept, leaning, nearer, sameEye, step, withThem } from './eye.ts'
-import { HERS, onSet, placeIn, SEATED, SEATS, sitsAt, TABLE, type Eye, type Which } from './place.ts'
+import { before, beforeBoard, kept, leaning, nearer, sameEye, step, withThem } from './eye.ts'
+import { BOARD, HERS, onSet, placeIn, SEATED, SEATS, seen, sitsAt, TABLE, type Eye, type Which } from './place.ts'
 
 const PLACES = [
   [1440, 748],
@@ -70,5 +70,28 @@ describe('the eye in the room', () => {
     let eye: Eye = { x: -2, y: 1, z: 2.4, turn: 0.8, down: 0.3 }
     for (let i = 0; i < 400; i += 1) eye = step(eye, SEATED.wide, 16, 'goes')
     assert.ok(sameEye(eye, SEATED.wide))
+  })
+})
+
+describe('an eye before the board', () => {
+  const place = placeIn({ x: 0, y: 48, w: 1440, h: 852 })
+  const at = { part: 0.66, down: 0.335, looks: 4.1 }
+  const corner = (x: number, z: number) =>
+    onSet(place, { x: (x * BOARD.w) / 2, y: BOARD.y, z: BOARD.z + (z * BOARD.h) / 2 }, beforeBoard(place, at))
+
+  it('has it as wide as was asked, and its middle where that was asked', () => {
+    const [left, right] = [corner(-1, 0), corner(1, 0)]
+    assert.ok(Math.abs((right.x - left.x) / 1440 - at.part) < 0.01)
+    assert.ok(Math.abs(corner(0, 0).y / 852 - at.down) < 0.01)
+  })
+
+  it('has it all but square, and whoever sits there near enough to be drawn', () => {
+    const wide = (z: number) => corner(1, z).x - corner(-1, z).x
+    assert.ok(Math.abs(wide(1) / wide(-1) - 1) < 0.03)
+    // What is nearer than an eighth of what an eye looks at isn't drawn whole (scene/shaders.ts).
+    const eye = beforeBoard(place, at)
+    const looksAt = (eye.z - TABLE.z) / Math.sin(eye.down)
+    const nearest = sitsAt('wide', 1, 1)
+    assert.ok(nearest && seen(eye, nearest).far > looksAt * 0.118)
   })
 })

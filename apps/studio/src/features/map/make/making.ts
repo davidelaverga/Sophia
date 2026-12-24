@@ -1,0 +1,251 @@
+// Something Sophia makes for the project (docs/plans/made-on-the-board.md), from what was asked to the thing itself: which step it
+// is at, since when, and what the person can do. Only what the records say: there is no part of the way in them, so none is said;
+// that nobody knows how it went isn't that it failed; and what it takes to try again is said before it is pressed. Pure.
+import type { NativeTask, NativeTaskDetail } from '@sophia/contracts'
+
+export type Kind = 'page' | 'report' | 'prototype'
+
+/** The four steps all of them go through. */
+export const STEPS = ['brief', 'design', 'check', 'ready'] as const
+export type Step = (typeof STEPS)[number]
+export const STEP_WORDS: Readonly<Record<Step, string>> = {
+  brief: 'Brief',
+  design: 'Design',
+  check: 'Check',
+  ready: 'Ready',
+}
+
+/** `unknown`: no answer came, and it may be under way or done. `replaced`: a newer one is made instead. */
+export type Standing = 'asked' | 'waiting' | 'making' | 'ready' | 'failed' | 'unknown' | 'stopped' | 'replaced'
+
+/** One thing that was asked of it, in the person's own words. */
+export interface Line {
+  id: string
+  text: string
+}
+/** A part of it, and where in it that is: left, top, width and height, each 0…1 of it. */
+export interface Place {
+  id: string
+  label: string
+  x: number
+  y: number
+  w: number
+  h: number
+  /** The line it answers, where it answers one. */
+  line: string | null
+}
+/** What someone asked to be otherwise, at the place they asked it of. */
+export interface Note {
+  id: string
+  place: string
+  text: string
+  who: string
+  /** The version it was asked of; and the one that has it, once one does. */
+  on: number
+  done: number | null
+}
+/** Someone who is at it now: what they point at, as their own page says. */
+export interface Hand {
+  actor: string
+  name: string
+  place: string
+}
+
+/** What trying again takes: nothing more, someone's yes, or it can't be. */
+export type Again = { is: 'free' } | { is: 'needs'; what: string } | { is: 'no' }
+
+export interface Making {
+  id: string
+  kind: Kind
+  title: string
+  /** Who wrote what is asked. */
+  by: string
+  lines: readonly Line[]
+  standing: Standing
+  /** Where it is, or was when it ended. */
+  step: Step
+  /** In milliseconds of the clock: when it began, when it ended, and when the project last heard of it. */
+  began: number | null
+  ended: number | null
+  heard: number | null
+  /** Why it failed, or who stopped it. */
+  reason: string | null
+  again: Again
+  version: number | null
+  /** Its parts, and what it looks like as far as it has come; null where nobody has told. */
+  places: readonly Place[] | null
+  picture: string | null
+  /** The same of the version before, to see what is otherwise. */
+  before: string | null
+  notes: readonly Note[]
+  hands: readonly Hand[]
+  /** Where the thing itself is opened, once it is ready. */
+  opens: string | null
+  /** It is a recorded or an invented run: that is said on it. */
+  simulated: boolean
+  /** How long the last one took, where there was one. */
+  last: number | null
+  /** Why what was pressed last didn't go. */
+  trouble?: string | null
+}
+
+/** «8 s», «1 min 20 s», «6 min», «1 h 12 min»: what a person would say, and seconds only while they matter. */
+export function lasting(ms: number): string {
+  const all = Math.max(0, Math.floor(ms / 1000))
+  const [h, min, s] = [Math.floor(all / 3600), Math.floor(all / 60) % 60, all % 60]
+  if (h > 0) return min > 0 ? `${String(h)} h ${String(min)} min` : `${String(h)} h`
+  if (min === 0) return `${String(s)} s`
+  return min < 5 && s > 0 ? `${String(min)} min ${String(s)} s` : `${String(min)} min`
+}
+
+/** Without a word for this long, how long ago the last one came is said. */
+const SILENT = 90_000
+
+const THING: Readonly<Record<Kind, string>> = { page: 'page', report: 'report', prototype: 'prototype' }
+const WHILE: Readonly<Record<Step, string>> = {
+  brief: 'before it began',
+  design: 'while designing it',
+  check: 'while it was being checked',
+  ready: 'at the end',
+}
+
+export type Tone = 'soft' | 'hers' | 'good' | 'warm'
+export interface Says {
+  /** How it stands, in one line. */
+  is: string
+  /** Under that, what else is true of it; null with nothing to add. */
+  more: string | null
+  tone: Tone
+}
+
+const since = (from: number | null, to: number): string | null => (from === null ? null : lasting(to - from))
+const quietSince = (heard: number | null, now: number): string | null =>
+  heard !== null && now - heard > SILENT ? `Last news ${lasting(now - heard)} ago` : null
+
+/** Under way: at which step, for how long, and how long the last one took, or that there has been no news. */
+function underWay({ step, began, heard, last }: Making, now: number): Says {
+  const took = since(began, now)
+  const is = step === 'check' ? 'Being checked before you see it' : 'Sophia is designing it'
+  const lasted = last === null ? null : `The last one took ${lasting(last)}`
+  return { is: took ? `${is}, ${took}` : is, more: quietSince(heard, now) ?? lasted, tone: 'hers' }
+}
+
+const tookOf = ({ began, ended }: Making, now: number) => since(began, ended ?? now)
+const keptOf = ({ version }: Making) => (version === null ? 'Your brief is kept' : `Version ${String(version)} is kept`)
+
+const SAYS: Readonly<Record<Standing, (m: Making, now: number) => Says>> = {
+  asked: (m) => ({ is: `What ${m.by} asked for`, more: null, tone: 'soft' }),
+  waiting: (m, now) => ({ is: 'Waiting its turn', more: quietSince(m.heard, now), tone: 'hers' }),
+  making: underWay,
+  ready: (m, now) => {
+    const took = tookOf(m, now)
+    return { is: took ? `Ready in ${took}` : 'Ready', more: versionOf(m), tone: 'good' }
+  },
+  failed: (m) => ({
+    is: `It stopped ${WHILE[m.step]}`,
+    more: `${ended(m.reason ?? 'No reason was given')} ${keptOf(m)}`,
+    tone: 'warm',
+  }),
+  unknown: () => ({
+    is: 'No answer yet',
+    more: 'It may still be under way. Checking, so it isn’t made twice',
+    tone: 'soft',
+  }),
+  stopped: (m) => ({ is: m.reason ?? 'It was stopped', more: keptOf(m), tone: 'soft' }),
+  replaced: () => ({ is: 'A newer one is being made instead', more: null, tone: 'soft' }),
+}
+/** What is said of it at this moment. */
+export const saysOf = (m: Making, now: number): Says => SAYS[m.standing](m, now)
+
+const ended = (text: string): string => (/[.!?]$/u.test(text) ? text : `${text}.`)
+const versionOf = ({ version, kind }: Making): string | null =>
+  version !== null && version > 1 ? `Version ${String(version)} of the ${THING[kind]}` : null
+
+/** How each step stands: behind it, where it is, still to come, or where it stopped. */
+export type StepIs = 'done' | 'now' | 'next' | 'broke' | 'left'
+const HERE: Partial<Record<Standing, StepIs>> = {
+  ready: 'done',
+  failed: 'broke',
+  stopped: 'left',
+  replaced: 'left',
+  unknown: 'left',
+}
+export function stepsOf({ standing, step }: Making): readonly { step: Step; is: StepIs }[] {
+  const at = STEPS.indexOf(step)
+  return STEPS.map((one, i) => ({ step: one, is: i < at ? 'done' : i === at ? (HERE[standing] ?? 'now') : 'next' }))
+}
+
+/** What can be pressed, by its name; `why`: what it takes, said beside it before it is pressed. */
+export type Act = 'make' | 'stop' | 'again' | 'open' | 'change' | 'compare'
+export interface Press {
+  act: Act
+  label: string
+  first: boolean
+}
+const STOP: readonly Press[] = [{ act: 'stop', label: 'Stop', first: false }]
+const again = (m: Making): readonly Press[] =>
+  m.again.is === 'free' ? [{ act: 'again', label: 'Try again', first: true }] : []
+const PRESSES: Partial<Record<Standing, (m: Making) => readonly Press[]>> = {
+  asked: () => [{ act: 'make', label: 'Have Sophia make it', first: true }],
+  waiting: () => STOP,
+  making: () => STOP,
+  ready: ({ places, before }) => [
+    { act: 'open', label: 'Open it', first: true },
+    ...(places ? [{ act: 'change', label: 'Ask for a change', first: false } as const] : []),
+    ...(before ? [{ act: 'compare', label: 'See what changed', first: false } as const] : []),
+  ],
+  failed: again,
+  stopped: again,
+}
+/** Where nobody knows how it went there is nothing to press: it could be made, and paid for, twice. */
+export const pressesOf = (m: Making): readonly Press[] => PRESSES[m.standing]?.(m) ?? []
+/** What trying again takes, where that isn't this person's to press. */
+export const needs = ({ standing, again: takes }: Making): string | null =>
+  (standing === 'failed' || standing === 'stopped') && takes.is === 'needs' ? `Trying again needs ${takes.what}` : null
+
+/** Whether anything about it goes on by itself, so that its time is said anew. */
+export const isUnderWay = ({ standing }: Pick<Making, 'standing'>): boolean =>
+  standing === 'waiting' || standing === 'making' || standing === 'unknown'
+
+// ── From the records as they are served today ───────────────────────────────────────────────────────────────────────
+
+type Design = NonNullable<NativeTaskDetail['design']>
+const CHECKED: ReadonlySet<string> = new Set([
+  'reviewing',
+  'reviewed',
+  'review_unresolved',
+  'self_review_only',
+  'published',
+])
+
+const AGAIN: Readonly<Record<NonNullable<Design['retry']>['approval'], Again>> = {
+  fresh: { is: 'free' },
+  stale: { is: 'needs', what: 'a new spend approval from the project’s owner' },
+  closed: { is: 'needs', what: 'the project’s owner to switch research on' },
+}
+
+const DESIGNS: Readonly<Record<Design['state'], Standing>> = {
+  designing: 'making',
+  reviewing: 'making',
+  published: 'ready',
+  failed: 'failed',
+  cancelled: 'stopped',
+  superseded: 'replaced',
+}
+
+/** How a design the project's records tell of stands (`NativeTaskDetail`): everything said of one above is in them. */
+export function fromDesign(
+  task: Pick<NativeTask, 'phase' | 'createdAt'>,
+  design: Design,
+): Pick<Making, 'standing' | 'step' | 'began' | 'reason' | 'again'> {
+  const checked = design.state === 'reviewing' || design.candidates.some((c) => CHECKED.has(c.state))
+  const is = task.phase === 'outcome_unknown' ? 'unknown' : DESIGNS[design.state]
+  const waits = is === 'making' && (task.phase === 'queued' || task.phase === 'dispatched')
+  return {
+    standing: waits ? 'waiting' : is,
+    step: is === 'ready' ? 'ready' : checked ? 'check' : 'design',
+    began: Date.parse(task.createdAt) || null,
+    reason: is === 'failed' ? (design.reason ?? null) : null,
+    again: design.retry ? AGAIN[design.retry.approval] : { is: 'no' },
+  }
+}

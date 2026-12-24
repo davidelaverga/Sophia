@@ -173,6 +173,12 @@ uniform vec3 u_you;
 uniform vec3 u_eye3;
 uniform vec3 u_her3;
 uniform float u_table;
+/** How far she is from over the table; and at work at the board, how much, where her light is on it, and seconds for it to go. */
+uniform float u_away;
+uniform float u_makes;
+uniform vec4 u_step;
+uniform vec4 u_sheet;
+uniform float u_time3;
 uniform vec4 u_voices[${String(VOICES)}];
 uniform vec4 u_chairs[${String(CHAIRS_AT)}];
 out vec4 colour;
@@ -263,7 +269,12 @@ void main() {
   // Turned up, the lamps light what was dark more than the wall they are at.
   float lamps = pow(night, 2.2) * 1.4 * u_gives.y;
   light += lamps / (1.0 + lamps * 0.62) * 1.12 * LAMPS;
-  light += pow(hers, 2.2) * 1.4 * her;
+  light += pow(hers, 2.2) * 1.4 * her * (1.0 - 0.72 * u_away);
+  // Beside the board she lights what is by her.
+  if (u_away > 0.0) {
+    vec3 by = v_at - u_her3;
+    light += her * hue * u_away * 0.55 / (0.32 + dot(by, by) * 1.5);
+  }
   light *= 1.0 - 0.62 * under;
   // Under the ceiling there is always some more of it: the page's own bar is read against that wall.
   light *= 1.0 + 0.5 * smoothstep(2.7, 3.5, v_at.z);
@@ -334,6 +345,19 @@ void main() {
       seen = seen * (1.0 - ink.a) + ink.rgb;
     }
   }
+  if (u_makes > 0.0 && abs(v_at.y - BOARD.x) < 0.004) {
+    // Her light goes over what she works on, again and again: along the step it is at, and across the sheet. It says that it goes
+    // on, and never how far it is.
+    vec2 on = vec2(v_at.x / BOARD.z + 0.5, 0.5 - (v_at.z - BOARD.y) / BOARD.w);
+    vec2 s = (on - u_step.xy) / u_step.zw, p = (on - u_sheet.xy) / u_sheet.zw;
+    float in_step = step(0.0, min(s.x, s.y)) * step(max(s.x, s.y), 1.0);
+    float along = fract(u_time3 * 0.62) * 1.7 - 0.35;
+    seen = mix(seen, u_sophia, u_makes * in_step * exp(-pow((s.x - along) / 0.26, 2.0)));
+    vec2 edge = smoothstep(vec2(-0.012), vec2(0.012), p) * smoothstep(vec2(1.012), vec2(0.988), p);
+    float over = fract(u_time3 * 0.23) * 1.9 - 0.45, far = p.x + (p.y - 0.5) * 0.3 - over;
+    float beam = exp(-pow(far / 0.13, 2.0)) + 0.35 * exp(-pow((far + 0.16) / 0.3, 2.0));
+    seen *= mix(vec3(1.0), mix(vec3(0.80, 0.77, 1.0), u_sophia + 0.35, 0.25), u_makes * edge.x * edge.y * min(1.0, beam) * 0.62);
+  }
   // Between one room and another there is only the light of the door.
   seen = mix(seen, mix(vec3(0.42, 0.37, 0.35), vec3(0.985, 0.975, 0.96), clamp(u_gives.x * 1.1, 0.0, 1.0)), u_mist);
   colour = vec4(clamp(seen + grain(gl_FragCoord.xy) / 160.0, 0.0, 1.0), 1.0) * u_gives.w;
@@ -361,6 +385,11 @@ void main() {
   v_in = vec3(a_unit.x * 0.5 + 0.5, down, 1.0);
   v_on = p;
   gl_Position = spot(laid(p));
+  if (u_back <= 0.0) {
+    // They are flat to the eye, and their chair is round them: of the two they are the nearer, as someone is who sits in it.
+    vec4 nearer = spot(laid(p + to * 0.2));
+    gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+  }
   if (u_back > 0.0) {
     // They are as far under it as they are over it, and are seen where the way to them goes through it.
     vec3 under = vec3(p.xy, 2.0 * u_back - p.z);

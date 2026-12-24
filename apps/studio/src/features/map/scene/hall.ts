@@ -27,6 +27,18 @@ export interface Hall {
   rooms?: Rooms3 | undefined
 }
 
+/** Two parts of the board, each by its left, top, width and height, 0…1 of it: the step she is at, and what she is at work on. */
+export interface Works {
+  step: Part4
+  sheet: Part4
+}
+interface Part4 {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 /** Someone on a seat who is heard, or has the floor. */
 export interface Voice {
   side: -1 | 1
@@ -68,9 +80,13 @@ export interface HallShown {
   bare: number
   /** How far a ring of her light has gone out over it, 0…1; 0 when there is none. */
   ring: number
-  /** Both go out from where she is in it, so far as there is something of it to see, in metres. */
+  /** Where she is in it; and what of its board her light is on while she works there, and how much. */
+  her: Place3
+  works: { on: Works; gives: number } | null
+  /** Both go out from where she is in it, and have come so far, in metres. */
   from: Place3
-  reach: number
+  front: number
+  rings: number
   /** How strong her light is. */
   hers: number
   /** Of each light on the table: where, in metres from its middle, how much, and how far its wave has gone, 0…1. */
@@ -210,6 +226,20 @@ function lying() {
 /** Who sits there: each comes up onto their seat a little after the one before, and one who leaves goes down from it. From one
  * section to the next they are given anew, and stay. */
 const SITS = { comes: 760, goes: 520, each: 70, arrive: 300, stays: 420, near: 420 }
+/** In the next section their picture is another, with nothing on it yet: until it is drawn they are as they were last seen. */
+function asSeen(who: Seated3, was: Seated3 | undefined): Seated3 {
+  if (!was || was.from === who.from) return who
+  const [last, sat] = [was.from, was.is()]
+  const drawn = () => who.is().turn > 0
+  return {
+    ...who,
+    get from() {
+      return drawn() ? who.from : last
+    },
+    is: () => (drawn() ? who.is() : sat),
+  }
+}
+
 function seating() {
   const all = new Map<string, { who: Seated3; going: Going }>()
   const nears = new Map<string, Going>()
@@ -228,12 +258,12 @@ function seating() {
       let nth = 0
       for (const [id, who] of here) {
         const was = all.get(id)
-        const from = was?.going ?? still([quick ? 1 : 0])
-        all.set(id, { who, going: headFor(from, [1], now, quick ? 0 : SITS.comes, was ? 0 : (nth += 1) * each) })
+        const [from, ms] = [was?.going ?? still([quick ? 1 : 0]), quick ? 0 : SITS.comes]
+        all.set(id, { who: asSeen(who, was?.who), going: headFor(from, [1], now, ms, was ? 0 : (nth += 1) * each) })
       }
       for (const [id, one] of all)
         if (!here.has(id))
-          all.set(id, { ...one, going: headFor(one.going, [0], now, quick ? 0 : SITS.goes, quick ? 0 : SITS.stays) })
+          all.set(id, { ...one, going: quick ? still([0]) : headFor(one.going, [0], now, SITS.goes, SITS.stays) })
     },
     goes: (now: number) =>
       [...all.values()].some(({ going }) => moving(going, now) || going.began > now) ||
@@ -339,6 +369,7 @@ const piecesAt = (part: number) => Math.min(1, Math.max(0, 1 - part * 7, (part -
  * what is written on the board comes and goes, and what furnishes it. */
 const POINTS = 240
 const RINGS = 1500
+const WORKS = 700
 function marking() {
   let [at, on, ink] = [0, still([0]), still([0])]
   let bare = { from: 0, to: 0, began: 0, ms: 0 }
@@ -348,6 +379,8 @@ function marking() {
     return bare.from + (bare.to - bare.from) * (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2)
   }
   let rang = Number.NEGATIVE_INFINITY
+  let her: Place3 = HERS_AT
+  let [works, gives]: [Works | null, Going] = [null, still([0])]
   const ringAt = (now: number) => {
     const t = (now - rang) / RINGS
     return t > 0 && t < 1 ? t : 0
@@ -366,36 +399,59 @@ function marking() {
       const from = how === 'is' ? to : bareAt(now)
       bare = { from, to, began: now, ms: TIMES.bares * Math.abs(to - from) ** 0.6 }
     },
+    /** Where she is: over the table, or on her way to the board. */
+    her: (place: Place3) => {
+      her = place
+    },
+    /** Her light is on what she works on, and goes out where it was once she doesn't. */
+    works: (next: Works | null, now: number, quick: boolean) => {
+      works = next ?? works
+      gives = headFor(gives, [next ? 1 : 0], now, quick ? 0 : WORKS)
+    },
+    lives: () => works !== null && gives.to[0] === 1,
     /** She says something without a word: a ring of her light goes out over all of it. */
     rings: (now: number) => {
       rang = now
     },
-    goes: (now: number) => moving(on, now) || moving(ink, now) || now < bare.began + bare.ms || now - rang < RINGS,
-    is: (now: number): Pick<HallShown, 'points' | 'ink' | 'bare' | 'ring'> => ({
+    goes: (now: number) =>
+      moving(on, now) || moving(ink, now) || moving(gives, now) || now < bare.began + bare.ms || now - rang < RINGS,
+    is: (now: number): Pick<HallShown, 'points' | 'ink' | 'bare' | 'ring' | 'her' | 'works'> => ({
       points: [at, whole(on, now)],
       ink: whole(ink, now),
       bare: bareAt(now),
       ring: ringAt(now),
+      her,
+      works: works && whole(gives, now) > 0 ? { on: works, gives: whole(gives, now) } : null,
     }),
   }
 }
 
-/** What goes out from her light goes all through the room from over its table; where a section has her beside its name it sets out from
- * there, over what the section lies on, and as far as the window goes. */
+/** What goes out from her light goes all through the room from over its table. Where a section has her beside its name it sets
+ * out from there, over what the section lies on, and as evenly over the window as it does over that room: what is far off is
+ * small, and would take most of the time. */
 const ALL_OF_IT = 8.2
-const PAST = { by: 1.3, least: 2.4 }
 interface Looked {
   c: Camera
   view: View
   lamp?: { x: number; y: number } | null
 }
-function goesOut(lie: Lie, own: boolean, { c, view, lamp }: Looked) {
-  if (own || !lamp) return { from: HERS_AT, reach: ALL_OF_IT }
+const apart = (a: Place3, b: Place3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+/** Past the last corner by then, so that all of it is over the edge of what goes out. */
+const PAST = 1.12
+function goesOut(
+  lie: Lie,
+  own: boolean,
+  { c, view, lamp }: Looked,
+  { bare, ring, her }: Pick<HallShown, 'bare' | 'ring' | 'her'>,
+) {
+  if (own || !lamp) return { from: her, front: bare * ALL_OF_IT, rings: ring * ALL_OF_IT }
   const under = (x: number, y: number) => fromMap(lie, onMap(c, view, { x, y }))
   const from = under(lamp.x, lamp.y)
-  const corners = [under(0, 0), under(view.w, 0), under(0, view.h), under(view.w, view.h)]
-  const most = Math.max(...corners.map((at) => Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z)))
-  return { from, reach: Math.min(ALL_OF_IT, Math.max(PAST.least, most + PAST.by)) }
+  const [x, y] = [lamp.x < view.w / 2 ? view.w : 0, lamp.y < view.h / 2 ? view.h : 0]
+  const as = (t: number) =>
+    t <= 0 ? 0 : apart(from, under(lamp.x + (x - lamp.x) * t * PAST, lamp.y + (y - lamp.y) * t * PAST))
+  // What is out of sight is paper too, once all that is in it is.
+  return { from, front: bare === 1 ? ALL_OF_IT : Math.min(ALL_OF_IT, as(bare)), rings: Math.min(ALL_OF_IT, as(ring)) }
 }
 
 /** How long it waits for whoever is next. */
@@ -515,7 +571,7 @@ export function hallOn() {
       const { left, ...seen } = passes.now(now, is)
       if (!at || seen.there <= 0.001) return null
       const lie = lies.is(now, { ...look, out: at.rooms !== undefined }) ?? at.lie
-      const outside = rooms.shows(now)
+      const [outside, is3] = [rooms.shows(now), marks.is(now)]
       return {
         ...seen,
         office: (left ?? at).office,
@@ -526,8 +582,8 @@ export function hallOn() {
         voices: voices.lights(at.which, now),
         seats: crowd.sit(now),
         rooms: outside,
-        ...marks.is(now),
-        ...goesOut(lie, at.own, look),
+        ...is3,
+        ...goesOut(lie, at.own, look, is3),
         ...(outside && { pieces: piecesAt(lies.part(now)) }),
       }
     },

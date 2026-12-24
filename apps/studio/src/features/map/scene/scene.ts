@@ -5,7 +5,7 @@ import type { Camera, View } from '../camera.ts'
 import { crowdOn, type Crowd, type Person, type Shining } from './crowd.ts'
 import { awayOf, middle, onMap, onStage, planeOf, tiltOf } from '../camera.ts'
 import type { PlaceIn, Ray } from '../set/places-in.ts'
-import { hallOn, type Hall, type HallOn, type HallShown, type Seated3, type Voice } from './hall.ts'
+import { hallOn, type Hall, type HallOn, type HallShown, type Seated3, type Voice, type Works } from './hall.ts'
 import type { Lit } from './light.ts'
 import { painter, type Frame, type Painter } from './painter.ts'
 import { LEVELS, paced, partOf, SHARP, type Sharp } from './sharp.ts'
@@ -268,6 +268,9 @@ export interface Scene {
   bares: (to: number, how: 'goes' | 'is') => void
   /** A ring of her light goes out over it; and the hand is on one of those at the table, or on nobody. */
   rings: () => void
+  /** Where she is in the room, and what of its board she is at work on. */
+  her: (at: Place3) => void
+  works: (on: Works | null) => void
   near: (id: string | null) => void
   /** How far up onto their seat someone is, 0…1. */
   sits: (id: string) => number
@@ -591,6 +594,8 @@ function lives({ met, sharp, crowd, hall, slow }: Run, now: number): boolean {
   if (calm()) return false
   if (hall.speaks()) return true
   if (slow || hall.whole(now)) return false
+  // While she works on something her light goes over it.
+  if (hall.marks.lives()) return true
   // Open and clear, it rests: that is also the way out for a machine all this is too much for.
   if (isClear() && !crowd.speaks()) return false
   return sharp.level < LEVELS.length - 1 && (now - met < LIVES.until || crowd.speaks())
@@ -773,13 +778,23 @@ function onHand(met: () => void): () => void {
 }
 
 /** What of the room is only how it looks now: how much of it is paper, what is written in it, and what is pointed at. */
-const marks3 = (run: Run): Pick<Scene, 'bares' | 'rings' | 'near' | 'sits' | 'writes' | 'points'> => ({
+const marks3 = (
+  run: Run,
+): Pick<Scene, 'bares' | 'rings' | 'her' | 'works' | 'near' | 'sits' | 'writes' | 'points'> => ({
   bares: (to, how) => {
     run.hall.marks.bares(to, performance.now(), calm() ? 'is' : how)
     wake(run)
   },
   rings: () => {
     if (!calm()) run.hall.marks.rings(performance.now())
+    wake(run)
+  },
+  her: (place) => {
+    run.hall.marks.her(place)
+    wake(run)
+  },
+  works: (on) => {
+    run.hall.marks.works(on, performance.now(), calm())
     wake(run)
   },
   sits: (id) => run.hall.people.sits(id, performance.now()),

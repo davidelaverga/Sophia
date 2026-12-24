@@ -17,13 +17,17 @@ import { useNow } from '../../../app/use-now.ts'
 import { askedSince, onBoard, ROW, type Asked } from './board.ts'
 import { useDeciding } from './deciding.ts'
 import { Flying, useLanded } from './Flying.tsx'
-import { BACK, NEWS, type Asking, type Said, type Written } from './ink.ts'
+import { BACK, NEWS, type Asking, type Page, type Said, type Written } from './ink.ts'
 import { cameLines, headOf, staysKnown, type Known, type Leads } from './knows.ts'
 import { useSetPlace } from './now.ts'
 import { boardOn } from './place.ts'
-import { offer } from './pressing.ts'
-import { useInk, type Stage } from './use-ink.ts'
+import { offer, type Pressable } from './pressing.ts'
+import { useBoardSize, useInk, type Stage } from './use-ink.ts'
 import { roomNow } from '../world/world.ts'
+import { acrossSheet } from '../make/make-ink.ts'
+import { OfMade } from '../make/OfMade.tsx'
+import { UnderHere } from '../make/Under.tsx'
+import { useMade, type Made } from '../make/use-made.ts'
 import { useKnows, type Project } from './use-knows.ts'
 import './meeting-board.css'
 
@@ -164,19 +168,20 @@ function newsOf(all: readonly Known[], shown: readonly Known[], came: boolean): 
 }
 
 /** What of it is pointed at, and what is pressed: a decision has the board until it is answered, or left. */
-function usePresses(
-  project: Project,
-  { all, board }: ReturnType<typeof useKnows>,
-  onDecided: (known: Known) => void,
-  onNews: () => void,
-) {
-  const [over, onOver] = useState<string | null>(null)
+interface Presses {
+  made: Made
+  knows: ReturnType<typeof useKnows>
+  onDecided: (known: Known) => void
+  onNews: () => void
+  onOver: (key: string | null) => void
+}
+function usePresses(project: Project, { made, knows: { all, board }, onDecided, onNews, onOver }: Presses) {
   const [open, setOpen] = useState<string | null>(null)
   const goes = useGoes()
   const close = useCallback(() => {
     setOpen(null)
     onOver(null)
-  }, [])
+  }, [onOver])
   const done = useCallback(
     (known: Known) => {
       onDecided(known)
@@ -186,12 +191,14 @@ function usePresses(
   )
   const { asking, choose } = useDeciding(project, board, open, done)
   const onPress = (key: string) => {
+    if (made.press(key)) return onOver(null)
     const known = all.find((k) => k.key === key)
     if (key === BACK) close()
     else if (key === NEWS) onNews()
     else if (asking) choose(key)
     else if (known?.decisionId) setOpen(known.decisionId)
     else if (known) goes(known)
+    return undefined
   }
   const isOpen = asking !== null
   useEffect(() => {
@@ -204,7 +211,7 @@ function usePresses(
     window.addEventListener('keydown', leave, true)
     return () => window.removeEventListener('keydown', leave, true)
   }, [isOpen, close])
-  return { over, onOver, asking, onPress }
+  return { asking, onPress }
 }
 
 interface KnowingProps {
@@ -281,42 +288,88 @@ function useOwn(decided: readonly Known[], talks: boolean): readonly Known[] {
   return useMemo(() => (text ? [...decided, staysKnown(text)] : decided), [decided, text])
 }
 
-function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
+/** What there is to say, in the order it matters: with what Sophia makes among it, a line each (make/lines.ts). */
+function useSaid(project: Project, call: Call | null, is: Said, lines: readonly Known[]) {
   const { over, since } = useCalls(call)
   const [decided, setDecided] = useState<readonly Known[]>([])
   const onDecided = useCallback((one: Known) => setDecided((was) => [...was.filter((d) => d.key !== one.key), one]), [])
-  const all = useKnows(project, since, call !== null, useOwn(decided, call !== null))
+  const made = JSON.stringify(lines)
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `made` is these lines, by what they say
+  const own = useMemo(() => [...decided, ...lines], [decided, made])
+  const all = useKnows(project, since, call !== null, useOwn(own, call !== null))
   useTold(all.all)
-  const { knows, said, head: came, rest } = useCame(project, since !== null, all, is)
-  const asked = useAsked(project, call, over)
+  return { ...useCame(project, since !== null, all, is), asked: useAsked(project, call, over), all, over, onDecided }
+}
+
+/** What is on its way has its line kept for it once the board was written with that; with no room for it there it is only counted as come. */
+function useKept(
+  flights: ReturnType<typeof useLanded>['flights'],
+  page: Page | null,
+  lines: readonly Asked[],
+  asking: boolean,
+  land: (id: string) => void,
+): ReadonlySet<string | undefined> {
+  const lost = flights.find((f) => page === null || asking || !lines.includes(f.one))?.one.id
+  useEffect(() => {
+    if (lost !== undefined) land(lost)
+  }, [lost, land])
+  return new Set(page?.words.map((w) => w.of))
+}
+
+/** What is pressed on the board is as it was written last, each time that is. */
+function useOffered(it: Pressable | null) {
+  useEffect(() => {
+    offer(it)
+    return () => offer(null)
+  })
+}
+
+function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
+  const talks = call !== null
+  const [over, onOver] = useState<string | null>(null)
+  const made = useMade(project, over, useBoardSize(on, talks))
+  const { knows, said, head: came, rest, asked, all, over: ended, onDecided } = useSaid(project, call, is, made.lines)
   const { here, flights, land } = useLanded(asked, call?.people ?? NOBODY, stage)
   const room = useRoom(asked.length > 0, came !== null)
   // What is on its way has its line kept for it.
   const coming = flights.map((f) => f.one)
   const lines = onBoard([...here, ...coming], knows.all, room)
-  const presses = usePresses(project, knows, onDecided, () => {
+  const onNews = () => {
     if (came !== null && lines.knows.length === knows.all.length) rest()
     else linkTo('updates')?.click()
-  })
-  const head = came ?? headFor(call, over, lines.asked, knows.all, said.rests ?? false)
-  const { asking } = presses
+  }
+  const { asking, onPress } = usePresses(project, { made, knows, onDecided, onNews, onOver })
+  const head = came ?? headFor(call, ended, lines.asked, knows.all, said.rests ?? false)
   const news = call ? null : newsOf(knows.all, lines.knows, came !== null && all.all.length > 0)
-  const written: Written = { said, head, news, ...lines, coming: coming.map((c) => c.id), asking, over: presses.over }
-  const { page, size } = useInk(stage, written, on, call !== null)
-  useEffect(() => {
-    if (!page) return undefined
-    offer({ rows: page.rows, size, onPress: presses.onPress, onOver: presses.onOver })
-    return () => offer(null)
-  })
-  // Its line is kept for it once the board was written with that; with no room for it there it is only counted as come.
-  const kept = new Set(page?.words.map((w) => w.of))
-  const lost = flights.find((f) => page === null || asking !== null || !lines.asked.includes(f.one))?.one.id
-  useEffect(() => {
-    if (lost !== undefined) land(lost)
-  }, [lost, land])
+  const written: Written = {
+    said,
+    head,
+    news,
+    ...lines,
+    coming: coming.map((c) => c.id),
+    asking,
+    over,
+    made: made.page,
+  }
+  const { page, size } = useInk(stage, written, { on, talks, tells: made.tells })
+  const onAt = ({ x }: { x: number }) => made.wipe(acrossSheet(x, size))
+  useOffered(page && { rows: page.rows, size, onPress, onOver, onAt })
+  const kept = useKept(flights, page, lines.asked, asking !== null, land)
   return (
     <>
-      <OnThePage {...{ ...presses, head, news }} knows={lines.knows} came={came !== null} note={came && said.note} />
+      {made.open ? (
+        <OfMade {...{ made, onPress, onOver }} open={made.open} />
+      ) : (
+        <>
+          <OnThePage
+            {...{ asking, onPress, onOver, head, news }}
+            knows={lines.knows}
+            came={came !== null}
+            note={came && said.note}
+          />
+          <UnderHere all={made.all} />
+        </>
+      )}
       {page &&
         flights
           .filter((f) => kept.has(f.one.id))
@@ -328,7 +381,11 @@ function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
 }
 
 function Quiet({ stage, said, on }: Pick<KnowingProps, 'stage' | 'said' | 'on'>) {
-  useInk(stage, { said, head: null, news: null, asked: [], knows: [], coming: [], asking: null, over: null }, on, false)
+  useInk(
+    stage,
+    { said, head: null, news: null, asked: [], knows: [], coming: [], asking: null, over: null },
+    { on, talks: false },
+  )
   return null
 }
 

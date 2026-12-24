@@ -39,6 +39,7 @@ import { lively } from './next-lively.ts'
 import { figured, talking } from './next-talk.ts'
 import { joinedListed, startKnows } from './next-knows.ts'
 import { startNew } from './next-new.ts'
+import { startMake } from './next-make.ts'
 import { startStays } from './next-stays.ts'
 import { onTheWay, opensIn, startWay } from './next-way.ts'
 
@@ -424,6 +425,7 @@ const servePersonal = startPersonal(fx)
 const serveKnows = startKnows(fx, (path) => window.fetch(path))
 const serveNew = startNew(fx, (path) => window.fetch(path))
 const serveStays = startStays(fx, (path) => window.fetch(path))
+const serveMake = startMake(fx)
 const inner = window.fetch.bind(window)
 const SEEN = /^\/api\/v1\/me\/needs\/([^/]+)\/seen$/
 
@@ -472,6 +474,7 @@ const servePilot = (
   init: RequestInit | undefined,
   passOn: () => Promise<Response>,
 ) =>
+  serveMake(pathname, method, init) ??
   serveStays(pathname, search, method, init) ??
   serveKnows(pathname, search, method, init) ??
   serveNew(pathname, method, init) ??

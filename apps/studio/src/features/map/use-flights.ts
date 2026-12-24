@@ -221,7 +221,7 @@ export function useFlights(flight: Flight): Strayed {
   const shot = inShot(work)
   const own = shot.keys.filter((k) => k !== at.spot?.piece.key)
   const lookingFor = found && found.length > 0 ? found.map((f) => f.key).join(',') : ''
-  const heading = `${order}|${placeKey(where)}|${work.phase}|${own.join(',')}|${String(seeking)}|${lookingFor}|${at.spot?.page ? String(at.spot.h) : ''}|${String(size?.w)}x${String(size?.h)}|${String(flat)}|${String(chart.look?.rolls)}`
+  const heading = `${order}|${placeKey(where)}|${work.phase}|${own.join(',')}|${String(seeking)}|${lookingFor}|${at.spot?.page ? String(at.spot.h) : ''}|${String(size?.w)}x${String(size?.h)}|${String(flat)}|${String(chart.look?.rolls)}|${String(chart.clear)}`
   const target = useTarget(flight, camera, { own, must: shot.must, lookingFor })
   const opened = useRef(false)
   useEffect(() => {

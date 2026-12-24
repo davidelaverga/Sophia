@@ -7,6 +7,7 @@ import { hasFigure } from './Face.tsx'
 import { useFigures } from './kept.ts'
 import { following, looksAt, turnedTo, type Sat, type Sight3 } from './regard.ts'
 import { heardAt, sitting, type Lives } from './sitting.ts'
+import { herNow } from '../map/set/look.ts'
 import { sitsAt } from '../map/set/place.ts'
 import { roomNow } from '../map/world/world.ts'
 
@@ -67,7 +68,8 @@ function sightIn(stage: HTMLElement, sophia: boolean, follows: Follows): Sight3 
   const one = (state: string) => stage.querySelector<HTMLElement>(`[data-actor][${state}]`)
   const does = one('data-speaking') ?? doesNow(stage) ?? one('data-hand')
   const speaks = follows(does?.dataset.actor ?? null, performance.now())
-  return { all, speaks, sophia, ...room, hers: true, wall: null }
+  const made = stage.hasAttribute('data-made') ? { her: herNow() } : null
+  return { all, speaks, sophia, ...room, hers: true, wall: null, made }
 }
 
 function attends(

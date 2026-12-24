@@ -2,7 +2,19 @@
 // goes back to its seat. It stays over the table and inside the walls, and always looks a little down. Where nobody moves
 // it, it leans a little to who speaks. Pure.
 import { rad } from '../camera.ts'
-import { FIGURE, HERS, SEATED, seen, TABLE, type Eye, type Place3, type Which } from './place.ts'
+import {
+  BOARD,
+  FIGURE,
+  HERS,
+  LENS,
+  SEATED,
+  seen,
+  TABLE,
+  type Eye,
+  type Place3,
+  type SetPlace,
+  type Which,
+} from './place.ts'
 
 /** How far round one looks from one's seat, and how far down; how low the eye is at the least, and how far from the middle
  * of the room at the most. */
@@ -81,6 +93,30 @@ export const glancing = (eye: Eye, { x, y }: { x: number; y: number }): Eye =>
     turn: eye.turn - (x * GLANCE.across) / GLANCE.on,
     down: eye.down - (y * GLANCE.up) / GLANCE.on,
   })
+
+/** Straight before the board, from so near that it takes this part of the stage across, its middle so far down that. It looks down as
+ * little as leaves whoever sits before it whole: what is much nearer than what an eye looks at isn't drawn (scene/shaders.ts), and
+ * the flatter it looks the farther off that is. */
+export interface AtBoard {
+  part: number
+  down: number
+  /** How far down it looks, in degrees. */
+  looks: number
+}
+export function beforeBoard({ which, top, h, stage }: SetPlace, { part, down, looks }: AtBoard): Eye {
+  const { half } = LENS[which]
+  const metre = (stage.w * part) / BOARD.w
+  const far = h / (2 * half * metre)
+  // What the eye looks straight at is in the middle of the picture: the board is as much over or under that as it takes.
+  const at = BOARD.z + (stage.h * down - (top + h / 2)) / metre
+  return { x: 0, y: BOARD.y - far, z: at + far * Math.tan(rad(looks)), turn: 0, down: rad(looks) }
+}
+/** Before the board the head goes with what one looks at too, a little. */
+export const glancingAtBoard = (eye: Eye, { x, y }: { x: number; y: number }): Eye => {
+  const far = BOARD.y - eye.y
+  const [dx, dz] = [x * GLANCE.across * 0.8, -y * GLANCE.up * 0.8]
+  return { ...eye, x: eye.x + dx, z: eye.z + dz, turn: -dx / far, down: eye.down + dz / far }
+}
 
 /** Whether a place is before the eye, and not behind it or in it. */
 export const before = (eye: Eye, at: Place3) => seen(eye, at).far > 0.35
