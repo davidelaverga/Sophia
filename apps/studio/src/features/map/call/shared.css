@@ -154,6 +154,10 @@
 .wall-press:hover + .wall-hand[data-at] {
   opacity: 1;
 }
+/* Who points sees that they do, and no longer how to. */
+:is(.wall, .wall-over):has(> .wall-point[data-mine]) > .wall-hand.wall-hand {
+  opacity: 0;
+}
 .wall-hand > b {
   top: 14px;
   left: 14px;

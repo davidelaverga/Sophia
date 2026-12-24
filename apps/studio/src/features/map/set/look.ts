@@ -3,7 +3,7 @@
 // that the page has in the room goes where that look has it: who sits there, with their name, and Sophia's own light.
 import { useSyncExternalStore } from 'react'
 import { lampAgain } from '../world/lamp.ts'
-import { lastLook, lookOwn, roomNow } from '../world/world.ts'
+import { lastLook, lookOwn, ownsLook, roomNow } from '../world/world.ts'
 import { USED } from '../make/laid.ts'
 import {
   before,
@@ -164,14 +164,22 @@ function showPeople({ el, place }: Looking) {
   }
 }
 
-function show() {
-  if (!on) return
-  const { el, place, lay } = on
+/** The room as this eye has it; or as the section's own camera does. */
+function drawnBy({ place, lay }: Looking): void {
   // At its seat the section's own camera has it there, and brought it there (room-stage.tsx).
   // On the way here from another place of the room it is this eye's from the first: the way there is the room's own (lie.ts),
   // and a second camera on its own way would only bend it.
   const flies = comes !== 0 && roomNow()?.scene.swings() === true
-  lookOwn(!flies && sameEye(is, SEATED[place.which]) ? null : lookOf(place, is, lay, inWindow()), how === 'leans')
+  const seated = !flies && sameEye(is, SEATED[place.which])
+  // The last of its way is drawn before it is given back: with no moves asked for, that is all of the way.
+  if (!seated || ownsLook()) lookOwn(lookOf(place, is, lay, inWindow()), how === 'leans')
+  if (seated) lookOwn(null)
+}
+
+function show() {
+  if (!on) return
+  const { el, place } = on
+  drawnBy(on)
   const [own, her] = [onSet(place, HERS), onSet(place, hers, is)]
   const seen = before(is, hers)
   el.toggleAttribute('data-her-away', !seen)

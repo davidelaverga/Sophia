@@ -76,6 +76,9 @@ export function lookBy(c: Camera, view: View): void {
   if (!own) seen(c, view)
 }
 
+/** Whether that eye has it now. */
+export const ownsLook = (): boolean => own
+
 /** The same, by the person's own eye, which has it until it says it doesn't. */
 export function lookOwn(look: { c: Camera; view: View } | null, drifts = false): void {
   own = look !== null

@@ -508,6 +508,8 @@
     content: attr(data-short);
     font-size: 13px;
   }
+  /* The picture itself is what is pressed there: who is heard has the room. */
+  .map-room .now-shown:not(.now-back) > .now-goes,
   .map-room .now-shown > .now-line,
   .map-room .now-shown ~ .now-yours > .now-words {
     display: none;
