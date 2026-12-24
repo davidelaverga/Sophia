@@ -62,6 +62,8 @@ function saysOf(piece: Piece, why: Why, fresh: ReadonlyMap<string, string>): str
   if (why === 'yours') return decisionId ? 'You decide' : 'Waits on you'
   if (why === 'moving') return doer ?? state
   if (why === 'new') return fresh.get(piece.key) ?? state
+  // Whose it is, and not who is to look at it: «Ready for review, Sophia» was read both ways.
+  if (state === 'Ready for review' && doer) return `${state}, by ${doer}`
   return [state, doer].filter(Boolean).join(', ')
 }
 

@@ -324,3 +324,197 @@
   gap: 6px 12px;
   align-items: center;
 }
+
+/* ── The room says what it is (docs/plans/room-says.md) ──────────────────────────────────────────────────────────────
+   Her name is under her light, on a card as everyone's at the table, and goes with it wherever the eye goes (map/set/look.ts). */
+.her-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  margin: 0;
+  padding: 1px 9px 2px;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  outline: 1.5px solid transparent;
+  outline-color: transparent;
+  translate: calc(50cqw * var(--her-k, 1) + var(--her-x, 0px) - 50%)
+    calc((var(--ly) + var(--lr) * 0.31) * var(--her-k, 1) + var(--her-y, 0px));
+  transition: outline-color var(--vn-motion-duration-press) var(--vn-motion-easing-settle);
+  pointer-events: none;
+}
+.her-name strong {
+  font-weight: 500;
+}
+.her-name span {
+  color: var(--text-2);
+}
+.her-name[data-hears] {
+  outline-color: color-mix(in srgb, var(--vn-color-violet-text) 45%, transparent);
+}
+.her-name[data-hears] span {
+  color: var(--vn-color-violet-text);
+}
+.room-stage[data-her-away] .her-name {
+  visibility: hidden;
+}
+/* A control's own words, beside its mark. */
+.dock-state {
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+.round:has(> .dock-state) {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  width: auto;
+  padding: 0 13px 0 10px;
+}
+.round:has(> .dock-state:first-child) {
+  padding: 0 13px;
+}
+.dock-before {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.dock-lead {
+  padding: 0 6px 0 12px;
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+/* It isn't on yet: only in the call has it the colour of what is live. */
+.dock-before .round[aria-pressed='true'] {
+  border-color: var(--line-2);
+  background: var(--vn-color-card-lead);
+  color: var(--text);
+}
+.device-open:has(> .dock-state) {
+  width: auto;
+  padding: 0 13px;
+  border-radius: var(--vn-radius-pill);
+}
+.dock-under {
+  display: none;
+}
+/* Where the dock has only its marks, those that are asked about first keep their words out of sight, as the others do. */
+@media (min-width: 600.02px) {
+  .dock[data-tight] .round:has(> .dock-state) {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .dock[data-tight] .round > .dock-state {
+    display: none;
+  }
+  /* What lets her hear someone is never a mark alone. */
+  .dock[data-tight] .floor .pill:has(.dock-icon) {
+    display: inline-flex;
+    width: auto;
+    padding: 0 13px;
+  }
+  .dock[data-tight] .floor .dock-icon {
+    display: none;
+  }
+  .dock[data-tight] .floor .dock-word {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+}
+/* On a phone there is no pointer to wait for a tip with: each has its name under its mark, and Join a row of its own. */
+@media (max-width: 600px) {
+  .room-stage[data-set='tall'][data-live] > .her-name {
+    margin-top: 24px;
+    font-size: 12px;
+  }
+  :root[data-next-room][data-theme] .dock:has(.dock-state) {
+    gap: 6px 2px;
+    padding: 5px;
+    border-radius: 24px;
+  }
+  :root[data-next-room][data-theme] .dock :is(.round:has(> .dock-state), .round[data-under], .pill:has(.dock-under)) {
+    display: grid;
+    grid-template-rows: 24px 13px;
+    gap: 0;
+    align-content: center;
+    justify-items: center;
+    width: auto;
+    min-width: 48px;
+    height: 48px;
+    padding: 0 2px;
+    border-radius: 18px;
+  }
+  .dock.dock .round > .dock-state,
+  .dock.dock .round[data-under]::after,
+  .dock.dock .dock-under {
+    padding-inline: 1px;
+    display: block;
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 13px;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .dock.dock .round[data-under]::after {
+    content: attr(data-under);
+  }
+  .dock.dock .round[data-under] > .dock-state {
+    display: none;
+  }
+  :root[data-next-room][data-theme] .dock:has(> .dock-before) {
+    gap: 6px;
+    max-width: 330px;
+    padding: 9px;
+    border-radius: 27px;
+  }
+  .dock-before {
+    display: contents;
+  }
+  .dock-lead {
+    width: 100%;
+    padding: 1px 0 0;
+    font-size: 12px;
+    line-height: 14px;
+    text-align: center;
+  }
+  .dock.dock:has(> .dock-before) > .pill.primary {
+    order: 2;
+    width: 100%;
+  }
+  .dock.dock .device-open:has(> .dock-state) {
+    width: auto;
+    height: 48px;
+    padding: 0 14px;
+    border-radius: 18px;
+    background: var(--control-quiet);
+    color: var(--text);
+  }
+}
+/* The corner's three have their names: the dock keeps clear of all of it. With less room only what isn't known by its mark. */
+.room-stage:has(> .stage-corner .dock-state) > .dock-wrap {
+  --corner-room: 268px;
+}
+@container (max-width: 1399.98px) {
+  .room-stage:has(> .stage-corner .dock-state) > .dock-wrap {
+    --corner-room: 180px;
+  }
+  .stage-corner .round:not([data-panel='brief']):has(> .dock-state) {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .stage-corner .round:not([data-panel='brief']) > .dock-state {
+    display: none;
+  }
+}

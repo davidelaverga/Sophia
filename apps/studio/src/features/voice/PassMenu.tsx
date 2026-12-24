@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { Button, Menu, MenuItem, usePopover } from '@sophia/ui'
 import { shortName, type RoomParticipant } from './room-view.ts'
+import { DOCK } from './dock-words.ts'
 import { DockWord } from './DockWord.tsx'
 
 interface Props {
@@ -31,12 +32,12 @@ export function PassMenu({ targets, busy, onPass }: Props) {
         disabled={busy}
         onClick={() => setOpen((o) => !o)}
       >
-        <DockWord icon="pass" said="Pass the floor to…">
-          Pass to…
+        <DockWord icon="pass" said={DOCK.said ? DOCK.passTo.opens : 'Pass the floor to…'} under="Hear…">
+          {DOCK.passTo.opens}
         </DockWord>
       </Button>
       {open && (
-        <Menu popover={menu} label="Pass the floor to" side="top" align="center" className="pass-list">
+        <Menu popover={menu} label={DOCK.passTo.label} side="top" align="center" className="pass-list">
           {targets.map((p) => (
             <MenuItem key={p.identity} onClick={() => pass(p.identity)}>
               {shortName(p.name)}

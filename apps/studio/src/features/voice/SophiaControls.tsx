@@ -10,12 +10,18 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { ApiError } from '../../api/client.ts'
 import { controlExchange, showSophia, startExchange, type ExchangeControl } from '../../api/exchange.ts'
 import { snapshotKey } from '../studio/useProjectFeed.ts'
-import type { RoomParticipant } from './room-view.ts'
+import { shortName, type FloorView, type RoomParticipant } from './room-view.ts'
 import type { SophiaView } from './sophia-view.ts'
+import { DOCK } from './dock-words.ts'
 import { DockWord } from './DockWord.tsx'
+
+/** On the pilot it is an ear: her light was read as a screen's brightness. */
+const HERS = DOCK.said ? ({ in: 'ear', out: 'earOff' } as const) : ({ in: 'sophia', out: 'sophiaOff' } as const)
 
 interface Props {
   view: SophiaView
+  /** Whom she would hear. */
+  floor: FloorView
   snapshot: Snapshot
   projectId: string
   identity: Identity
@@ -60,7 +66,13 @@ function showable(me: RoomParticipant | undefined): 'screen' | 'camera' | null {
 type Run = (action: () => Promise<unknown>) => Promise<void>
 
 /** Ask Sophia in: she joins the conversation and hears whoever holds the floor. */
-function AskIn({ snapshot, identity, busy, run }: { snapshot: Snapshot; identity: Identity; busy: boolean; run: Run }) {
+function AskIn({
+  snapshot,
+  identity,
+  floor,
+  busy,
+  run,
+}: Pick<Props, 'snapshot' | 'identity' | 'floor'> & { busy: boolean; run: Run }) {
   const ask = () =>
     run(() =>
       startExchange(identity.token, snapshot.room.id, crypto.randomUUID(), {
@@ -70,8 +82,13 @@ function AskIn({ snapshot, identity, busy, run }: { snapshot: Snapshot; identity
     )
   return (
     <button type="button" className="pill warm has-tip" disabled={busy} onClick={() => void ask()}>
-      <DockWord icon="sophia">Speak with Sophia</DockWord>
-      <Tip label="Sophia joins the conversation and hears whoever holds the floor" />
+      <DockWord
+        icon={HERS.in}
+        under={`Sophia, hear ${floor.holder && !floor.mine ? shortName(floor.holder.name) : 'me'}`}
+      >
+        {DOCK.ask(floor)}
+      </DockWord>
+      <Tip label={DOCK.askTip(floor)} />
     </button>
   )
 }
@@ -92,7 +109,9 @@ function ShowSophia({ exchangeId, source, identity, busy, run }: ShowProps) {
       disabled={busy}
       onClick={() => void run(() => showSophia(identity.token, exchangeId, source))}
     >
-      <DockWord icon="eye">Show Sophia your {source}</DockWord>
+      <DockWord icon="eye" under="Show her">
+        Show Sophia your {source}
+      </DockWord>
       <Tip label="She sees at most one still a second, until anyone presses Stop looking" />
     </button>
   )
@@ -115,45 +134,49 @@ function Conversation({ view, snapshot, identity, me, exchangeId, busy, run }: C
     <>
       {view.speaking && (
         <button type="button" className="pill has-tip" disabled={busy} onClick={control('stop-speaking')}>
-          <DockWord icon="speakerOff">Stop speaking</DockWord>
+          <DockWord icon="speakerOff" under="Interrupt">
+            {DOCK.quiet}
+          </DockWord>
           <Tip label="Sophia stops talking; her work carries on" />
         </button>
       )}
       {canShow && <ShowSophia exchangeId={exchangeId} source={source} identity={identity} busy={busy} run={run} />}
       {presence.looking && (
         <button type="button" className="pill" disabled={busy} onClick={control('stop-looking')}>
-          <DockWord icon="eyeOff" said="Sophia stops looking">
+          <DockWord icon="eyeOff" said="Sophia stops looking" under="Don’t look">
             Stop looking
           </DockWord>
         </button>
       )}
       {view.exchange === 'paused' && (
         <button type="button" className="pill warm" disabled={busy} onClick={control('resume')}>
-          <DockWord icon="play" said="Resume with Sophia">
+          <DockWord icon="play" said="Resume with Sophia" under="Resume">
             Resume
           </DockWord>
         </button>
       )}
       <button type="button" className="pill has-tip" disabled={busy} onClick={control('end')}>
-        <DockWord icon="sophiaOff">End</DockWord>
-        <Tip label="Sophia leaves the conversation; her work carries on" />
+        <DockWord icon={HERS.out} under="Stop Sophia">
+          {DOCK.end}
+        </DockWord>
+        <Tip label={DOCK.endTip} />
       </button>
     </>
   )
 }
 
 export function SophiaControls(props: Props) {
-  const { view, snapshot, projectId, identity, allowAudio, onAllowAudio } = props
+  const { view, floor, snapshot, projectId, identity, allowAudio, onAllowAudio } = props
   const { busy, error, run } = useControl(projectId, identity)
   const exchangeId = snapshot.room.sophia.exchangeId
   return (
     <div className="floor sophia-controls">
       {/* "Speak with Sophia" names her; once she is in, the label says whose controls these are. */}
-      {view.exchange !== 'none' && <span className="floor-label">Sophia</span>}
-      {view.exchange === 'none' && <AskIn snapshot={snapshot} identity={identity} busy={busy} run={run} />}
+      {view.exchange !== 'none' && !DOCK.said && <span className="floor-label">Sophia</span>}
+      {view.exchange === 'none' && <AskIn {...{ snapshot, identity, floor, busy, run }} />}
       {allowAudio && (
         <button type="button" className="pill warm" onClick={onAllowAudio}>
-          <DockWord icon="speaker" said="Allow Sophia’s audio">
+          <DockWord icon="speaker" said="Allow Sophia’s audio" under="Sound on">
             Allow audio
           </DockWord>
         </button>

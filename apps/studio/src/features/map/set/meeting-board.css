@@ -20,7 +20,7 @@
    talked of. */
 .room-stage:not([data-inked]) > .board-said {
   position: absolute;
-  bottom: calc(var(--floor, 20px) + 132px);
+  bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + var(--corner-h, 48px) + 28px);
   left: 50%;
   z-index: 3;
   display: grid;

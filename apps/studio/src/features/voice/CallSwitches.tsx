@@ -4,7 +4,8 @@
 // the same and do the same. What is on is never out of sight: whatever this person sends shows here with its off
 // switch, and a switch that goes away when pressed hands the focus to the microphone beside it, not to the page.
 import { Icon, Tip } from '@sophia/ui'
-import { TextMode, Toggle } from './RoomDock.tsx'
+import { TextMode } from './RoomDock.tsx'
+import { Toggle } from './DockToggle.tsx'
 import { roomKey } from './room-keys.ts'
 import type { RoomParticipant } from './room-view.ts'
 

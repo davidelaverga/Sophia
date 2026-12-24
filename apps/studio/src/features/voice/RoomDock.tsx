@@ -6,13 +6,15 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { ExchangeReceipt, Snapshot } from '@sophia/contracts'
-import { Icon, SwapLabel, Tip, type IconName } from '@sophia/ui'
+import { Icon, SwapLabel, Tip } from '@sophia/ui'
 import type { Identity } from '../../app/dev-identity.ts'
 import { transferInputFloor, type ApiError } from '../../api/client.ts'
 import { useAdmission } from '../../api/useAdmission.ts'
 import { snapshotKey } from '../studio/useProjectFeed.ts'
 import type { DeviceKind } from './device-preference.ts'
+import { BeforeJoin } from './BeforeJoin.tsx'
 import { DeviceCheck } from './DeviceCheck.tsx'
+import { DOCK, joinsWhom, offersFloor } from './dock-words.ts'
 import { DeviceMenu } from './DeviceMenu.tsx'
 import { micOnJoin, useMicOnJoin } from './mic-preference.ts'
 import { usePushToTalk } from './usePushToTalk.ts'
@@ -38,6 +40,7 @@ import type { WayBack } from './useReloadOffer.ts'
 import { facesOf, type RoomPresence } from './room-presence.ts'
 import { useRoomPresence } from './useRoomPresence.ts'
 import { DockWord } from './DockWord.tsx'
+import { Toggle } from './DockToggle.tsx'
 import { useDockFit } from './useDockFit.ts'
 import { useMedia } from '../../app/useMedia.ts'
 
@@ -149,15 +152,30 @@ export function RoomDock(props: Props) {
           {live ? (
             <LiveControls {...props} sophiaAllow={sound.sophiaAllow} />
           ) : (
-            <>
-              {!partGone(room) && <JoinButton room={room} presence={presence} onJoin={back.join} />}
-              <CheckOpener room={room} />
-              <TextMode on={room.textMode} onVoice={() => void room.setTextMode(false)} />
-              <RejoinLeave room={room} />
-            </>
+            <RestControls room={room} presence={presence} onJoin={back.join} />
           )}
         </nav>
       </div>
+    </>
+  )
+}
+
+interface JoinProps {
+  room: ProjectRoom
+  presence: RoomPresence
+  onJoin: (() => void) | null
+}
+
+/** Out of the call: what a join would turn on, where that is said, Join itself, and the check before it. */
+function RestControls({ room, presence, onJoin }: JoinProps) {
+  const gone = partGone(room)
+  return (
+    <>
+      {DOCK.said && !room.textMode && !gone && <BeforeJoin />}
+      {!gone && <JoinButton {...{ room, presence, onJoin }} />}
+      <CheckOpener room={room} />
+      <TextMode on={room.textMode} onVoice={() => void room.setTextMode(false)} />
+      <RejoinLeave room={room} />
     </>
   )
 }
@@ -274,8 +292,8 @@ function CheckOpener({ room }: { room: ProjectRoom }) {
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <Icon name="chevron" />
-        <Tip label="Check audio and video" />
+        {DOCK.said ? <span className="dock-state">See yourself first</span> : <Icon name="chevron" />}
+        <Tip label={DOCK.said ? 'See and hear yourself first' : 'Check audio and video'} />
       </button>
       {open &&
         createPortal(
@@ -305,16 +323,12 @@ function useWayBack({ back }: Props, note: string | null, live: boolean) {
   return { back, said: note ?? (offered ? RELOADED_IN_CALL : null) }
 }
 
+/** On the pilot Join says whom it joins: they are who will hear them. */
+const joinName = (presence: RoomPresence): string =>
+  joinsWhom(DOCK.said && presence.known ? presence.people.map((p) => p.name) : [])
+
 /** Join, with who is in; after a reload in the call, as the call was (`onJoin`, useReloadOffer). */
-function JoinButton({
-  room,
-  presence,
-  onJoin,
-}: {
-  room: ProjectRoom
-  presence: RoomPresence
-  onJoin: (() => void) | null
-}) {
+function JoinButton({ room, presence, onJoin }: JoinProps) {
   // Its tip says the microphone's default (joinTip): drawn again as Settings changes it (Codex P2 on #398).
   useMicOnJoin()
   const label = room.status === 'joining' ? 'joining' : room.status === 'failed' ? 'retry' : 'join'
@@ -334,7 +348,7 @@ function JoinButton({
         aria-describedby={words ? who : undefined}
         onClick={() => (onJoin ? onJoin() : void room.join())}
       >
-        {faces.length > 0 ? (
+        {faces.length > 0 && !DOCK.said ? (
           <span className="join-faces" aria-hidden>
             {faces.map((face, i) => (
               <span key={`${face.initial}-${String(i)}`} className="join-face" data-guest={face.guest || undefined}>
@@ -345,7 +359,7 @@ function JoinButton({
         ) : (
           <span className="pill-dot" aria-hidden />
         )}
-        <SwapLabel value={label} labels={{ join: 'Join the room', joining: 'Joining…', retry: 'Try again' }} />
+        <SwapLabel value={label} labels={{ join: joinName(presence), joining: 'Joining…', retry: 'Try again' }} />
         <Tip label={joinTip(room.textMode)} keys={roomKey('join')} />
       </button>
       {/* Outside the button, so its name stays «Join the room», and hidden, so it is read once, as its description. */}
@@ -355,36 +369,6 @@ function JoinButton({
         </span>
       )}
     </>
-  )
-}
-
-interface ToggleProps {
-  on: boolean
-  label: string
-  /** The shortcut, shown in the tip where it works (RoomStage binds it); none where the room's keys don't reach. */
-  keys?: string | undefined
-  icons: [IconName, IconName]
-  /** Where the tip opens: above at the foot of the screen, below in a bar at its top. */
-  side?: 'top' | 'bottom'
-  /** Where a switch beside it that goes away hands the focus (the microphone; TextMode, CallSwitches). */
-  anchor?: boolean
-  onToggle: () => void
-}
-
-/** A toggle: its name says what it controls, aria-pressed says whether it is on, the tip gives its key. */
-export function Toggle({ on, label, keys, icons, side = 'top', anchor = false, onToggle }: ToggleProps) {
-  return (
-    <button
-      type="button"
-      className="round has-tip"
-      aria-pressed={on}
-      aria-label={label}
-      data-call-anchor={anchor ? '' : undefined}
-      onClick={onToggle}
-    >
-      <Icon name={on ? icons[0] : icons[1]} />
-      <Tip label={label} side={side} {...(keys ? { keys } : {})} />
-    </button>
   )
 }
 
@@ -403,7 +387,9 @@ export function TextMode({ on, onVoice }: { on: boolean; onVoice: () => void }) 
   }
   return (
     <button type="button" className="pill has-tip" aria-pressed data-dock-key="text" onClick={toVoice}>
-      <DockWord icon="keyboard">Text mode</DockWord>
+      <DockWord icon="keyboard" under="Text mode">
+        Text mode
+      </DockWord>
       <Tip label="Sophia answers in the chat and is not heard. Press for voice" />
     </button>
   )
@@ -419,6 +405,7 @@ function MediaToggles({ room, me }: { room: ProjectRoom; me: RoomParticipant | u
         keys={roomKey('microphone')}
         icons={['mic', 'micOff']}
         anchor
+        said={DOCK.said ? DOCK.mic(!!me?.micOn) : undefined}
         onToggle={() => void room.setMicrophone(!me?.micOn)}
       />
       <DeviceMenu
@@ -433,6 +420,8 @@ function MediaToggles({ room, me }: { room: ProjectRoom; me: RoomParticipant | u
         label="Camera"
         keys={roomKey('camera')}
         icons={['camera', 'cameraOff']}
+        said={DOCK.said ? DOCK.camera(!!me?.cameraOn) : undefined}
+        under={DOCK.said ? (me?.cameraOn ? 'Cam on' : 'Cam off') : undefined}
         onToggle={() => void room.setCamera(!me?.cameraOn)}
       />
       <DeviceMenu
@@ -454,6 +443,7 @@ function ScreenToggle({ room, me }: { room: ProjectRoom; me: RoomParticipant | u
     <Toggle
       on={!!me?.screenOn}
       label={me?.screenOn ? 'Stop sharing' : 'Share your screen'}
+      under={DOCK.said ? (me?.screenOn ? 'Stop' : 'Share') : undefined}
       keys={roomKey('screen')}
       icons={['screen', 'screen']}
       onToggle={() => void room.setScreenShare(!me?.screenOn)}
@@ -525,15 +515,23 @@ function LiveControls(props: Props & { sophiaAllow: boolean }) {
         {/* Keep the call in view (call-picture-in-picture.md): only where the browser has a way. */}
         <CallPip room={room} />
       </DockMore>
-      <span className="dock-sep" aria-hidden />
-      {snapshot && me && (
-        <FloorControl floor={floor} me={me.identity} context={{ projectId, identity, snapshot }} onPassed={onPassed} />
+      {snapshot && me && offersFloor(floor, sophia.exchange) && (
+        <>
+          <span className="dock-sep" aria-hidden />
+          <FloorControl
+            floor={floor}
+            me={me.identity}
+            context={{ projectId, identity, snapshot }}
+            onPassed={onPassed}
+          />
+        </>
       )}
       {snapshot && (
         <>
           <span className="dock-sep" aria-hidden />
           <SophiaControls
             view={sophia}
+            floor={floor}
             snapshot={snapshot}
             projectId={projectId}
             identity={identity}
@@ -553,6 +551,7 @@ function LiveControls(props: Props & { sophiaAllow: boolean }) {
         onClick={() => void room.leave({ pressed: true })}
       >
         <Icon name="leave" />
+        {DOCK.said && <span className="dock-state">{DOCK.leave}</span>}
         <Tip label="Leave the room" />
       </button>
     </>
@@ -597,7 +596,8 @@ function FloorControl({ floor, me, context, onPassed }: FloorProps) {
   }
   const busy = admission.state.status === 'sending'
   const holder = floor.holder ? (floor.mine ? 'You' : shortName(floor.holder.name)) : 'Open'
-  const said = !floor.holder && floor.canTake
+  // On the pilot whom she hears is beside her own name.
+  const said = DOCK.said || (!floor.holder && floor.canTake)
   return (
     <div className="floor">
       {!said && (
@@ -630,8 +630,8 @@ function FloorAction({ floor, me, busy, onPass }: ActionProps) {
   if (floor.canTake) {
     return (
       <button type="button" className="pill warm" disabled={busy} onClick={() => onPass(me)}>
-        <DockWord icon="floor" said="Take the floor">
-          Take the floor
+        <DockWord icon={DOCK.said ? 'ear' : 'floor'} said={DOCK.take} under="Sophia, hear me">
+          {DOCK.take}
         </DockWord>
       </button>
     )
@@ -639,8 +639,13 @@ function FloorAction({ floor, me, busy, onPass }: ActionProps) {
   if (floor.passTargets.length === 1 && only) {
     return (
       <button type="button" className="pill warm" disabled={busy} onClick={() => onPass(only.identity)}>
-        <DockWord icon="pass" badge={shortName(only.name).charAt(0)} said={`Pass to ${shortName(only.name)}`}>
-          Pass to {shortName(only.name)}
+        <DockWord
+          icon="pass"
+          badge={shortName(only.name).charAt(0)}
+          said={DOCK.pass(shortName(only.name))}
+          under={`Hear ${shortName(only.name)}`}
+        >
+          {DOCK.pass(shortName(only.name))}
         </DockWord>
       </button>
     )

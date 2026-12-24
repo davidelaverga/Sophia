@@ -224,7 +224,8 @@ const headFor = (
   over: Over | null,
   asked: readonly Asked[],
   all: readonly Known[],
-): string | null => (call ? null : over && asked.length > 0 ? 'What came of it' : headOf(all))
+  rests: boolean,
+): string | null => (call && !rests ? null : !call && over && asked.length > 0 ? 'What came of it' : headOf(all))
 
 /** Of the calls this person was in here, the one that counts: the one they are in, or the last one. */
 function useCalls(call: Call | null) {
@@ -270,7 +271,7 @@ function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
     if (came !== null && lines.knows.length === knows.all.length) rest()
     else linkTo('updates')?.click()
   })
-  const head = came ?? headFor(call, over, lines.asked, knows.all)
+  const head = came ?? headFor(call, over, lines.asked, knows.all, said.rests ?? false)
   const { asking } = presses
   const news = call ? null : newsOf(knows.all, lines.knows, came !== null && all.all.length > 0)
   const written: Written = { said, head, news, ...lines, coming: coming.map((c) => c.id), asking, over: presses.over }

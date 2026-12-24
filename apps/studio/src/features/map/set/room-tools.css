@@ -1,24 +1,19 @@
-/* What is changed of the room itself (RoomTools.tsx): at the lower corner across from the panels, and dressed as they are. */
+/* What is changed of the room itself (RoomTools.tsx): at the lower corner across from the panels, as every section has its own. */
 .room-tools {
   position: absolute;
-  bottom: var(--floor, 20px);
+  bottom: calc(var(--floor, 20px) + 6px);
   left: var(--gutter, 44px);
   z-index: 6;
+  display: flex;
+  gap: 8px;
 }
-.room-tools svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.45;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.room-tools > button[aria-expanded='true'] {
+.room-tools > .pill[aria-expanded='true'] {
   background: var(--vn-pill-primary);
   color: var(--vn-color-ink-on-ink);
 }
 /* A narrow stage has its dock from side to side: there they are over it. */
-@media (max-width: 1100px) {
+@container (max-width: 1239.98px) {
   .room-tools {
-    bottom: calc(var(--floor, 20px) + 62px);
+    bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + 14px);
   }
 }

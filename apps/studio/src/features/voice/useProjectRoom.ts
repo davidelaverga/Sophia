@@ -21,6 +21,7 @@ import { switchCamera } from './camera-flip.ts'
 import type { RoomCallbacks, RoomConnection, VideoFeed } from './livekit-room.ts'
 import { rememberBackground, type BackgroundId } from './background-preference.ts'
 import { rememberDevice, type DeviceKind, type MediaDevice } from './device-preference.ts'
+import { cameraNext, setCameraNext } from './camera-next.ts'
 import { micOnJoin, rememberMic } from './mic-preference.ts'
 import type { Heard } from './reaction-channel.ts'
 import { paced, shownAfter, SHOWN_FOR_MS, type Reaction, type ReactionEmoji } from './reactions.ts'
@@ -480,12 +481,13 @@ function useJoin(
       setCall(newCall())
       setLiveSince(Date.now())
     }
-    const used = options ?? failedWith.current
+    const used = options ?? failedWith.current ?? (cameraNext() ? { camera: true } : undefined)
     const attempt: Promise<boolean> = joinConnection({ ...ports, onLive }, used, still)
       .then(async (inCall) => {
         // Only the join still current writes the next one's choices: one overtaken (a Leave, another project opened)
         // has had its end clear them (`stand`), and its late answer must not write them back.
         if (joining.current === attempt) failedWith.current = inCall ? undefined : used
+        if (inCall) setCameraNext(false)
         if (inCall && used?.camera) await startCamera()
         return inCall
       })

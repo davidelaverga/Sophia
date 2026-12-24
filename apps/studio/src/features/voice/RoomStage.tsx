@@ -24,6 +24,8 @@ import { SophiaLight, type SophiaLightHandle } from '../light/SophiaLight.tsx'
 import { Presences } from './Presences.tsx'
 import { useReloadOffer, type WayBack } from './useReloadOffer.ts'
 import { canShareScreen, partGone, RoomDock } from './RoomDock.tsx'
+import { DOCK } from './dock-words.ts'
+import { HerName } from './HerName.tsx'
 import { ROOM_KEYS } from './room-keys.ts'
 import {
   type FloorView,
@@ -425,7 +427,16 @@ function OnTheBoard(props: Props & RoomParts) {
   // The time, again every half minute: enough for "starts in 12 min".
   const now = useNow(30_000)
   const session = sessionNote(snapshot, now)
-  const said = { text: line.text, note: line.note, session, soon: soonNote(snapshot, now) }
+  // On the pilot how she is is beside her name, and the board has what the room knows in the call too.
+  const rests = DOCK.said && room.status === 'live' && (!sophia.inConversation || sophia.light !== 'rest')
+  const said = {
+    text: line.text,
+    note: line.note,
+    session,
+    soon: soonNote(snapshot, now),
+    rests,
+    bar: props.lensBar !== null,
+  }
   return (
     <>
       <SophiaLine {...{ line, session, onWork }} />
@@ -510,6 +521,7 @@ export function RoomStage(props: Props) {
             {/* Lenses shape what sits under the light; with video on the stage there is nothing for them to change. */}
             <div className="stage-top">{lensBar}</div>
             <Around {...{ stage, people, floor, account, room, snapshot }} revision={snapshot?.room.revision ?? 0} />
+            {DOCK.said && <HerName sophia={sophia} />}
             <OnTheBoard {...props} {...{ stage, people, floor, sophia, work: { running, doing } }} />
             <div className="stage-body">
               {showing}

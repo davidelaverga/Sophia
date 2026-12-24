@@ -1,0 +1,113 @@
+// What the room's controls are called (docs/plans/room-says.md): today's words, and the pilot's. Nobody who was asked knew what «the
+// floor» is: it is whom Sophia hears, and the pilot says that. Nor whether she was listening, so she says it herself, by her
+// name, as everyone at the table has theirs. Pure.
+import { WAY } from '../../app/way.ts'
+import { shortName, type FloorView } from './room-view.ts'
+import type { SophiaView } from './sophia-view.ts'
+
+export interface DockWords {
+  /** The controls that are read more than seen have their state, or their name, beside them. */
+  said: boolean
+  mic: (on: boolean) => string
+  camera: (on: boolean) => string
+  leave: string
+  /** Of the floor: to have it, and to give it to someone. */
+  take: string
+  pass: (name: string) => string
+  passTo: { opens: string; label: string }
+  /** To have her in: whom she will hear. */
+  ask: (floor: FloorView) => string
+  askTip: (floor: FloorView) => string
+  quiet: string
+  end: string
+  endTip: string
+  chat: string
+  people: string
+  brief: string
+}
+
+export const TODAY: DockWords = {
+  said: false,
+  mic: () => 'Microphone',
+  camera: () => 'Camera',
+  leave: 'Leave the room',
+  take: 'Take the floor',
+  pass: (name) => `Pass to ${name}`,
+  passTo: { opens: 'Pass to…', label: 'Pass the floor to' },
+  ask: () => 'Speak with Sophia',
+  askTip: () => 'Sophia joins the conversation and hears whoever holds the floor',
+  quiet: 'Stop speaking',
+  end: 'End',
+  endTip: 'Sophia leaves the conversation; her work carries on',
+  chat: 'Chat',
+  people: 'People',
+  brief: 'Brief',
+}
+
+/** Whom she hears once she is in: whoever has the floor, and with nobody whoever asked her (migration 0013). */
+const heard = ({ holder, mine }: FloorView): string => (holder && !mine ? shortName(holder.name) : 'you')
+
+export const PILOT: DockWords = {
+  ...TODAY,
+  said: true,
+  mic: (on) => (on ? 'Mic on' : 'Mic off'),
+  camera: (on) => (on ? 'Camera on' : 'Camera off'),
+  leave: 'Leave',
+  take: 'Let Sophia hear you',
+  pass: (name) => `Let Sophia hear ${name}`,
+  passTo: { opens: 'Let Sophia hear…', label: 'Whom Sophia hears' },
+  ask: (floor) => `Let Sophia hear ${heard(floor)}`,
+  askTip: (floor) => `Then she hears ${heard(floor)} and nobody else, and everyone hears her answers`,
+  quiet: 'Interrupt Sophia',
+  end: 'Stop Sophia for everyone',
+  endTip: 'She stops hearing anyone here. The tasks she already has go on',
+}
+
+export const DOCK: DockWords = WAY ? PILOT : TODAY
+
+/** Whether the floor is offered by itself: on the pilot where there is anything to do with it, and while she isn't in having her in
+ * gives it too. */
+export const offersFloor = (floor: FloorView, exchange: SophiaView['exchange'], pilot = WAY): boolean =>
+  !pilot ||
+  (exchange === 'none' ? floor.canTake && floor.holder !== null : floor.canTake || floor.passTargets.length > 0)
+
+export interface HerState {
+  /** Beside her name. */
+  says: string
+  /** She hears someone now. */
+  hears: boolean
+}
+
+const STARTS = 'Sophia is '
+/** Only one person's microphone ever goes to her (media-bridge, exchange-state.ts): whoever isn't that one is told so. */
+function hearsWhom(label: string, muted: boolean): HerState {
+  const who = label.replace('Sophia is listening to ', '')
+  if (who !== 'you') return { says: `hears ${who}, not you`, hears: true }
+  return muted ? { says: 'can’t hear you: your mic is off', hears: false } : { says: 'hears only you', hears: true }
+}
+
+/** What is said of her elsewhere in a sentence, beside her name: only what is observed of her (sophia-view.ts). */
+export function herState({
+  inConversation,
+  label,
+  note,
+  light,
+}: Pick<SophiaView, 'inConversation' | 'label' | 'note' | 'light'>): HerState {
+  if (!inConversation) return { says: 'not listening', hears: false }
+  if (label === 'Sophia is here' || label.startsWith('Sophia is here,'))
+    return { says: 'not listening yet', hears: false }
+  if (light === 'listen') return hearsWhom(label, note !== null)
+  if (label.startsWith('Sophia paused')) return { says: 'paused', hears: false }
+  if (label.startsWith(STARTS)) return { says: label.slice(STARTS.length), hears: false }
+  if (label.startsWith('Handing over to '))
+    return { says: `about to hear ${label.slice(16).replace('…', '')}`, hears: false }
+  return { says: label.startsWith('Reconnecting') ? 'reconnecting…' : 'can’t hear anyone now', hears: false }
+}
+
+/** «Join Lucía, Tomás and 1 more»: who is in there is whom one is about to be heard by. */
+export function joinsWhom(people: readonly string[]): string {
+  const [a, b, ...others] = people.map(shortName)
+  if (a === undefined) return 'Join the room'
+  if (b === undefined) return `Join ${a}`
+  return others.length === 0 ? `Join ${a} and ${b}` : `Join ${a}, ${b} and ${String(others.length)} more`
+}

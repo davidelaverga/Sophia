@@ -9,6 +9,10 @@ import type { Known, Why } from './knows.ts'
 
 export interface Said {
   text: string
+  /** How she is is said somewhere else: the board has what matters most in the call too. */
+  rests?: boolean
+  /** The lens bar is on the middle of the board's head. */
+  bar?: boolean
   note: string | null
   /** When the next session is; and the same in few words. */
   session: string | null
@@ -94,6 +98,8 @@ const LIST = { from: 91, words: 18, who: 16, gap: 8, between: 28, mark: 24 }
 const ALL = { from: 72, says: 0.34 }
 /** The lens bar is on the middle of the board's head: how the room is has what is beside it. */
 const BAR = 76
+/** Without it the two of them share all of the head, in parts of its width. */
+const ALONE = { head: 0.56, aside: 0.34 }
 /** How far under the line's top its letters stand, as parts of their size. */
 const STANDS = 0.96
 /** The way back from a decision, by the name its press has. */
@@ -148,9 +154,9 @@ function aloneOn({ text, note, session }: Said, { w, h }: Size, measure: Measure
 }
 
 /** What stands at the board's upper corner, beside the lens bar: what matters most, or how the room is. */
-function headed(text: string, large: boolean, { w }: Size, measure: Measure): Word[] {
+function headed(text: string, large: boolean, { w }: Size, bar: boolean, measure: Measure): Word[] {
   const size = large ? 19 : 15
-  return lined(text, w / 2 - BAR - SIDE, 2, (t) => measure(t, size, 600)).map((line, i) => ({
+  return lined(text, bar ? w / 2 - BAR - SIDE : w * ALONE.head, 2, (t) => measure(t, size, 600)).map((line, i) => ({
     id: `head ${text} ${String(i)}`,
     text: line,
     x: SIDE,
@@ -169,7 +175,8 @@ function aside({ said, news, over }: Written, { w }: Size, measure: Measure): Pi
     { text: news, key: NEWS },
   ].filter((one): one is { text: string; key: string } => one.text !== null)
   const lines = all.map(({ text, key }, i): Word => {
-    const [line = ''] = lined(text, w / 2 - BAR - SIDE, 1, (t) => measure(t, size, 500))
+    const wide = said.bar === false ? w * ALONE.aside : w / 2 - BAR - SIDE
+    const [line = ''] = lined(text, wide, 1, (t) => measure(t, size, 500))
     const ink = key === NEWS && over === NEWS ? 'ink' : 'soft'
     return { id: `${key} ${line}`, text: line, x, y: 26 + size * STANDS + i * 20, size, weight: 500, ink, from: 'end' }
   })
@@ -366,7 +373,11 @@ export function pageOf(written: Written, size: Size, measure: Measure): Page {
   const other = aside(written, size, measure)
   return {
     ...page,
-    words: [...headed(head ?? said.text, head !== null, size, measure), ...other.words, ...page.words],
+    words: [
+      ...headed(head ?? said.text, head !== null, size, said.bar !== false, measure),
+      ...other.words,
+      ...page.words,
+    ],
     rows: [...other.rows, ...page.rows],
   }
 }

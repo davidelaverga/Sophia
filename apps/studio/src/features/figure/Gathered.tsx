@@ -3,6 +3,7 @@
 // room's own way of having them (Presences.tsx). What is said of someone is the same in both.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { Icon } from '@sophia/ui'
+import { DOCK } from '../voice/dock-words.ts'
 import { Presences } from '../voice/Presences.tsx'
 import { mutedMic, presenceRole, shortName, type FloorView, type RoomParticipant } from '../voice/room-view.ts'
 import { Face, hasFigure } from './Face.tsx'
@@ -111,7 +112,8 @@ const placed = ({ x, foot, size }: Seat): CSSProperties => ({
 
 /** Their name and what sets them apart. */
 function Said({ person, holds }: { person: RoomParticipant; holds: boolean }) {
-  const line = presenceRole(person, holds)
+  // On the pilot whom she hears is said beside her own name (voice/HerName.tsx).
+  const line = presenceRole(person, holds && !DOCK.said)
   return (
     <span className="who">
       <span className="name">
