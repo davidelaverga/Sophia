@@ -201,6 +201,12 @@ export const joinedListed = (): ProjectSummary[] =>
 
 // ── Since when ──────────────────────────────────────────────────────────────────────────────────────────────────────
 const day = (is: string) => Date.parse(`2026-12-${is}T18:00:00Z`)
+/** Whoever has met once has the one project they met about. */
+function onlyLaunch(): void {
+  const one = { projectId: LAUNCH, title: 'Spring launch', role: 'admin', members: 3 }
+  sessionStorage.setItem(MADE_KEY, JSON.stringify([{ ...one, room: null, nextSession: null, releases: [] }]))
+}
+
 /** When each was last open here, once for the tab: from then on it is as they go. */
 function seeds(isAfter: boolean): void {
   const SEEDED = 'fixture.next.knows'
@@ -214,8 +220,7 @@ function seeds(isAfter: boolean): void {
   const met = { id: id('51'), projectId: LAUNCH, title: 'First meeting', startsAt: ago(1.5), endsAt: ago(0.75) }
   localStorage.setItem(`sophia.home.met.v1.${ME}`, JSON.stringify([met]))
   localStorage.setItem(`sophia.home.last.v1.${ME}`, ago(1.6))
-  const one = { projectId: LAUNCH, title: 'Spring launch', role: 'admin', members: 3 }
-  sessionStorage.setItem(MADE_KEY, JSON.stringify([{ ...one, room: null, nextSession: null, releases: [] }]))
+  onlyLaunch()
 }
 
 const OF_PROJECT = /^\/api\/v1\/projects\/([^/]+)\/([a-z]+)(.*)$/u
@@ -232,6 +237,7 @@ export function startKnows(fx: ReadonlySet<string>, read: (path: string) => Prom
   const none = fx.has('knows=none')
   const on = fx.has('knows') || isAfter || none
   if (on && !none) seeds(isAfter)
+  if (none && fx.has('new')) onlyLaunch()
   const mission = async (projectId: string) => {
     const base: unknown = await (await read(`/api/v1/projects/${OWN}/mission?names=1&roomOrigins=1&plain=1`)).json()
     const like = typeof base === 'object' && base !== null ? base : {}
