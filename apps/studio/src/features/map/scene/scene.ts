@@ -269,6 +269,8 @@ export interface Scene {
   /** A ring of her light goes out over it; and the hand is on one of those at the table, or on nobody. */
   rings: () => void
   near: (id: string | null) => void
+  /** How far up onto their seat someone is, 0…1. */
+  sits: (id: string) => number
   voices: (all: readonly Voice[]) => void
   seats: (all: readonly Seated3[]) => void
   stirs: () => void
@@ -771,7 +773,7 @@ function onHand(met: () => void): () => void {
 }
 
 /** What of the room is only how it looks now: how much of it is paper, what is written in it, and what is pointed at. */
-const marks3 = (run: Run): Pick<Scene, 'bares' | 'rings' | 'near' | 'writes' | 'points'> => ({
+const marks3 = (run: Run): Pick<Scene, 'bares' | 'rings' | 'near' | 'sits' | 'writes' | 'points'> => ({
   bares: (to, how) => {
     run.hall.marks.bares(to, performance.now(), calm() ? 'is' : how)
     wake(run)
@@ -780,8 +782,9 @@ const marks3 = (run: Run): Pick<Scene, 'bares' | 'rings' | 'near' | 'writes' | '
     if (!calm()) run.hall.marks.rings(performance.now())
     wake(run)
   },
+  sits: (id) => run.hall.people.sits(id, performance.now()),
   near: (id) => {
-    run.hall.near(id, performance.now(), calm())
+    run.hall.people.near(id, performance.now(), calm())
     wake(run)
   },
   writes: (page, bar = 0) => {

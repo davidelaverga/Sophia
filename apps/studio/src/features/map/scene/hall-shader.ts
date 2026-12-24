@@ -201,6 +201,8 @@ vec3 shown(vec3 c) {
 /** The board's face: how far off it is, its middle's height, and how wide and tall it is. */
 const vec4 BOARD = vec4(${[BOARD.y, BOARD.z, BOARD.w, BOARD.h].map((n) => n.toFixed(3)).join(', ')});
 const vec3 LAMPS = vec3(1.0, 0.86, 0.71);
+/** From this far on all of it is (hall-painter.ts). */
+const float ALL_PAPER = 8.19;
 /** What it is made of once it is paper, and how light that is by day and in the evening. */
 const vec3 PAPER = vec3(0.90, 0.895, 0.915);
 vec3 sheet() { return mix(vec3(0.905, 0.89, 0.88), vec3(0.966, 0.964, 0.974), clamp(u_gives.x * 1.15, 0.0, 1.0)); }
@@ -225,7 +227,7 @@ void main() {
   // Where a chair isn't, its shadow isn't either: the light there is that of the floor behind it; and it has one where it is.
   float gone = 0.0, under = 0.0;
   vec2 behind = vec2(0.0);
-  if (v_at.z < 0.012 && u_open == 0.0)
+  if (v_at.z < 0.012 && u_open == 0.0 && u_bare.x < ALL_PAPER)
     for (int i = 0; i < ${String(CHAIRS_AT)}; i++) {
       vec2 its = u_chairs[i].xy * ${String(CHAIR_AT)}, by = v_at.xy - its;
       float is = max(smoothstep(0.0, 0.5, u_chairs[i].z), u_chairs[i].w) * smoothstep(0.7, 0.42, length(by));
@@ -235,8 +237,12 @@ void main() {
     }
   vec2 on_wall = vec2(v_in.x, v_in.y / STRIP);
   float fine = u_fine * step(v_in.y, STRIP);
-  vec3 day = mix(texture(u_day, v_in, away).rgb, texture(u_wall_day, on_wall, away).rgb, fine);
-  vec3 is_of = mix(texture(u_made, v_in, away).rgb, texture(u_wall_made, on_wall, away).rgb, fine);
+  vec3 day = texture(u_day, v_in, away).rgb, is_of = vec3(0.0);
+  // Of paper it doesn't matter what it was made of: that isn't read, nor is the wall as fine.
+  if (u_bare.x < ALL_PAPER) {
+    day = mix(day, texture(u_wall_day, on_wall, away).rgb, fine);
+    is_of = mix(texture(u_made, v_in, away).rgb, texture(u_wall_made, on_wall, away).rgb, fine);
+  }
   float night = texture(u_night, v_in, away).g, hers = texture(u_hers, v_in, away).g;
   if (gone > 0.0) {
     vec3 near = vec3(0.0);

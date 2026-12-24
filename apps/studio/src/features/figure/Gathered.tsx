@@ -252,6 +252,25 @@ function toHer(
   }
 }
 
+/** Their name is put down before each once they are up on their seat, and drawn: nobody is named before they are seen. */
+const SEATED = 0.55
+function nameAsTheySit(list: HTMLElement): () => void {
+  let waits = [...list.querySelectorAll<HTMLElement>('.gathered-seat[data-table]:not([data-here])')]
+  let frame = 0
+  const come = () => {
+    waits = waits.filter((li) => {
+      const face = li.querySelector<HTMLCanvasElement>('canvas.face')
+      const sits = roomNow()?.scene.sits(li.dataset.actor ?? '') ?? 1
+      const here = !face || (shownOn(face).turn > 0 && sits > SEATED)
+      if (here) li.setAttribute('data-here', '')
+      return !here
+    })
+    frame = waits.length > 0 ? requestAnimationFrame(come) : 0
+  }
+  come()
+  return () => cancelAnimationFrame(frame)
+}
+
 /** The room draws whoever sits in it, from the figures here (sitting.ts), each time one of them is another. */
 function useInRoom(list: RefObject<HTMLElement | null>, set: SetPlace | null, who: string) {
   useLayoutEffect(() => {
@@ -267,21 +286,12 @@ function useInRoom(list: RefObject<HTMLElement | null>, set: SetPlace | null, wh
       return from && at ? [{ id: li.dataset.actor ?? '', from, at, size: FIGURE, is: () => shownOn(from) }] : []
     })
     roomNow()?.scene.seats(all)
-    // Their name is put down once they are there to be named.
-    let waits = [...list.current.querySelectorAll<HTMLElement>('.gathered-seat[data-table]:not([data-here])')]
-    const come = () => {
-      waits = waits.filter((li) => {
-        const face = li.querySelector<HTMLCanvasElement>('canvas.face')
-        const here = !face || shownOn(face).turn > 0
-        if (here) li.setAttribute('data-here', '')
-        return !here
-      })
+    const named = nameAsTheySit(list.current)
+    const quiet = onFace(() => roomNow()?.scene.stirs())
+    return () => {
+      named()
+      quiet()
     }
-    come()
-    return onFace(() => {
-      if (waits.length > 0) come()
-      roomNow()?.scene.stirs()
-    })
   }, [list, set, who])
   useLayoutEffect(seatedAgain)
   useEffect(() => () => roomNow()?.scene.seats([]), [])

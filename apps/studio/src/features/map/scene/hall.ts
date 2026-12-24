@@ -211,6 +211,8 @@ function seating() {
   const all = new Map<string, { who: Seated3; going: Going }>()
   const nears = new Map<string, Going>()
   return {
+    /** How far up onto their seat someone is, 0…1. */
+    sits: (id: string, now: number) => whole(all.get(id)?.going, now),
     /** The hand is on one of them, or on nobody. */
     near: (id: string | null, now: number, quick: boolean) => {
       for (const one of new Set([...nears.keys(), ...(id === null ? [] : [id])]))
@@ -470,7 +472,7 @@ export function hallOn() {
     },
     hear: voices.hear,
     seat: (all: readonly Seated3[], now: number, quick: boolean) => crowd.seat(all, now, quick),
-    near: crowd.near,
+    people: crowd,
     marks,
     /** Someone at the table is heard: their light goes on. */
     speaks: voices.speaks,
