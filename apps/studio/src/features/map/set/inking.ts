@@ -248,9 +248,13 @@ export function drawn(page: Page, { w, h }: Size, fine: number, inks: Inks, look
   }
   on.lineWidth = 1.6
   on.lineCap = 'round'
-  for (const { x, y, why, there } of page.marks) {
+  for (const { x, y, why, there, k = 1 } of page.marks) {
+    on.save()
     on.globalAlpha = there ?? 1
-    MARKS[why](on, x, y, inks)
+    on.translate(x, y)
+    on.scale(k, k)
+    MARKS[why](on, 0, 0, inks)
+    on.restore()
   }
   return canvas
 }

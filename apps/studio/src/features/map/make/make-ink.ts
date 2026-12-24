@@ -3,7 +3,7 @@
 // board to itself. In the board's own pixels. Pure.
 import type { Box, Measure, Page, Row, Size, Word } from '../set/ink.ts'
 import { column, type On } from './column.ts'
-import { against, canAdd, canWrite, LIST, lineKey, NEW_LINE, type Doing, type Shown } from './doing.ts'
+import { against, allTicked, canAdd, canWrite, LIST, lineKey, NEW_LINE, type Doing, type Shown } from './doing.ts'
 import { isBook, isNarrow, laidOn, LEFT, partOf, scaled, sheetOn, type Rect } from './laid.ts'
 import {
   isUnderWay,
@@ -17,6 +17,7 @@ import {
   type StepIs,
   type Tone,
 } from './making.ts'
+import { checks, comments } from './said-of-it.ts'
 import { asked, flow, named, papers, pictures, placed, readings, wipes, type Sheet } from './on-sheet.ts'
 import { hands, layers, NOTHING, notes, others, picks, turning, versions, wiped, type Layer } from './over-sheet.ts'
 
@@ -25,8 +26,14 @@ const TRACK = { gap: 5, h: 5, label: 11.5 }
 const INKS: Readonly<Record<Tone, Word['ink']>> = { soft: 'soft', hers: 'hers', good: 'good', warm: 'you' }
 
 /** What is said of it, or of the version before that is looked at. */
-export function toldOf(m: Making, { is, version }: Doing, now: number) {
+export function toldOf(m: Making, doing: Doing, now: number) {
+  const { is, version, ticked } = doing
   if (is === 'past' && version !== null) return pastSays(m, version)
+  if (is === 'checks') {
+    const seen = `${String(ticked.length)} of ${String(m.lines.length)} seen. Press each one you see in it`
+    const more = allTicked(m, doing) ? 'All of it. Approved, it is kept in Knowledge' : seen
+    return { is: 'Is what was asked for there?', more, tone: 'soft' } as const
+  }
   return { ...saysOf(m, now), more: moreOf(m, now) }
 }
 /** What it is and how it stands; and where that ends. */
@@ -79,9 +86,14 @@ function track(m: Making, { s }: On, down: number): Layer {
 const lookFor = (key: string, over: string | null): Row['look'] => (key === over ? 'over' : 'rests')
 
 /** What there is to press for what is done with it now. */
-export function choices(m: Making, { is }: Doing): readonly { act: string; label: string; first: boolean }[] {
+export function choices(m: Making, doing: Doing): readonly { act: string; label: string; first: boolean }[] {
+  const { is } = doing
   if (is === 'rests' || is === 'writes') return pressesOf(m)
   const [done, now] = [{ act: 'rest', label: 'Done', first: true }, `version ${String(m.version ?? 1)}`]
+  if (is === 'checks') {
+    const later = { act: 'rest', label: 'Not now', first: false }
+    return allTicked(m, doing) ? [{ act: 'approves', label: `Approve ${now}`, first: true }, later] : [later]
+  }
   if (is !== 'past') return [done]
   return [
     { act: 'against', label: `Compare with ${now}`, first: true },
@@ -93,20 +105,23 @@ function presses(m: Making, { doing, over }: Shown, { s, measure }: On, down: nu
   const size = 13.5 * s
   let [x, y] = [LEFT.x * s, AT.presses * s + down]
   return layers(
-    choices(m, doing).map(({ act, label, first }): Layer => {
-      const w = measure(label, size, 500) + 26 * s
-      if (x + w > (LEFT.x + LEFT.w) * s + 2) [x, y] = [LEFT.x * s, y + 38 * s]
-      const look = lookFor(act, over)
-      const at = { x, y, w, h: 32 * s }
-      x += w + 8 * s
-      const ink = first || look !== 'rests' ? 'on' : 'ink'
-      const middle = { x: at.x + w / 2, y: y + 20.6 * s, from: 'middle' } as const
-      return {
-        boxes: [],
-        rows: [{ key: act, ...at, kind: first ? 'first' : 'choice', look }],
-        words: [{ id: `press ${act}`, text: label, ...middle, size, weight: 500, ink }],
-      }
-    }),
+    // What changed is seen from the versions, on the sheet's own edge.
+    choices(m, doing)
+      .filter(({ act }) => act !== 'compare')
+      .map(({ act, label, first }): Layer => {
+        const w = measure(label, size, 500) + 26 * s
+        if (x + w > (LEFT.x + LEFT.w) * s + 2) [x, y] = [LEFT.x * s, y + 38 * s]
+        const look = lookFor(act, over)
+        const at = { x, y, w, h: 32 * s }
+        x += w + 8 * s
+        const ink = first || look !== 'rests' ? 'on' : 'ink'
+        const middle = { x: at.x + w / 2, y: y + 20.6 * s, from: 'middle' } as const
+        return {
+          boxes: [],
+          rows: [{ key: act, ...at, kind: first ? 'first' : 'choice', look }],
+          words: [{ id: `press ${act}`, text: label, ...middle, size, weight: 500, ink }],
+        }
+      }),
   )
 }
 
@@ -187,7 +202,7 @@ export function sheetFor(
 function overIt(on: Sheet, at: Rect | null): Layer {
   const was = against(on.m, on.doing)
   if (on.doing.is === 'compares' && was && at) return wiped(on, at, was.version)
-  return layers([picks(on), notes(on), hands(on)])
+  return layers([picks(on), notes(on), comments(on), checks(on), ...(on.doing.is === 'checks' ? [] : [hands(on)])])
 }
 
 /** What is there besides the thing itself, on a board that has room for that, while it isn't used. */
@@ -215,7 +230,7 @@ export function madeOn(own: Making, shown: Shown, size: Size, measure: Measure):
   const [ways, read, over] = [flow(on), readings(on), doing.is === 'uses' ? NOTHING : overIt(on, at)]
   return {
     words: [left, { words: lines }, calls, tops, ways, read, over, waits].flatMap((l) => l.words),
-    marks: waits.marks,
+    marks: [...waits.marks, ...(over.marks ?? [])],
     // Who is on another page is pressed before the edge that turns it, and that before what is on the page.
     rows: [...left.rows, ...over.rows.filter(isTag), ...tops.rows, ...over.rows, ...waits.rows],
     boxes: [...tops.boxes, ...left.boxes, ...papers(on, lines)],
@@ -228,7 +243,7 @@ export function madeOn(own: Making, shown: Shown, size: Size, measure: Measure):
       doing.is !== 'uses' && { book: { at: on.laid.find((l) => l.open)?.nth ?? 0, spine: sheet.x + sheet.w / 2 } }),
   }
 }
-const isTag = ({ key }: Row) => key.startsWith('leaf:')
+const isTag = ({ key }: Row) => /^(leaf|comment|tick):/u.test(key)
 
 /** Where her light is on it while she works, as parts of the board: over the step it is at, and over the whole sheet, or only the
  * part a change was asked of. Null once she doesn't. */

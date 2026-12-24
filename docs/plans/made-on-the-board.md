@@ -24,8 +24,10 @@ What was asked and what Sophia makes are one thing at two moments. It is on the 
 6. **A change is asked at a part of it.** The part is pointed at, the words go with it, its number stays on it until a version has it, and her light
    goes to that part alone. «See what changed» has the one before under the hand.
 7. **The brief is written there.** Until it is made a line is pressed to change it, one more can be said, and one can go.
-8. **Kept, it goes to Knowledge.** «Keep it» sends a copy of it from the board to «Knowledge» in the bar; it stands on the shelf there, and a press on
-   it comes back to the board, where it is used as what it is.
+8. **Approving it is going through what was asked.** «Approve it» has each line back at the part that answers it, with a ring to be ticked as it is seen there. In
+   a report a tick goes on to the page of the next. With all of them ticked it can be approved, with those lines as its criteria, and a copy of it goes
+   from the board to «Knowledge» in the bar; it stands on the shelf there, and a press on it comes back to the board, where it is used as what it is. A
+   line no part is marked for is said to be so, and is the person's to judge. Whoever may not approve it asks who may, in the chat.
 9. **People are at it too.** Whoever points at a part has their name on it, and their figure points once: only what their own page says they do.
 
 ## Each is made, and used, as what it is
@@ -75,8 +77,10 @@ decoration: each thing that moves is something a record says, or is asked of one
 - An eye before the board looks a little down (5.5°): flatter, and what is near isn't drawn. The page that is opened leans with it (`quad.ts`).
 - Once it is open Sophia stays by the board until it is closed: over the table she would be before everything.
 - One thing at a time has the board. The rest are lines of what the room knows, with how each stands.
-- However little room the board has, what she makes has a line on it: it is reached from there alone (`lines.ts`, `withMade`). Kept, it
+- However little room the board has, what she makes has a line on it: it is reached from there alone (`lines.ts`, `withMade`). Approved, it
   gives that up.
+- **To approve is to keep** (it was «Keep it» until 2026-12-24): two presses that both said «this one is good» were one too many, and two readers
+  couldn't tell what the first did.
 - On a phone the board has the thing alone, and what is said of it is under it. Opened, it is the page as wide as the phone, over the board.
 
 ## Not built
@@ -84,8 +88,9 @@ decoration: each thing that moves is something a record says, or is asked of one
 - **Two other ways it could have come up**, set aside before building them. Blurred and then sharp: there is no picture until late, so it would
   have shown an empty blur, or one of something that doesn't exist. Drawn stroke by stroke by her light: that draws a part of the way, and no record has
   one. The lines are there from the first moment, and they are the person's own.
-- The Design screen stays. The board has every version, and any of them against the one there is; that screen also has each by its checksum, any two
-  of them side by side, comments that are only comments, and which one is approved to be built.
+- The Design lens is gone from the pilot where what she makes is on the board: every version, comments, changes and the approval are there. What only it had:
+  each version by its checksum, any two of them side by side (the board has any against the one there is), and the live session about a design. It is
+  still there with `?loop`, and everywhere the makings flag is off.
 - What was picked on a screen of a prototype isn't there when one comes back to it: each screen is opened anew, and nothing in it runs.
 - A report's pages are pictures with their words beside them for a screen reader. Text on them isn't selected, and a source isn't opened from there: in
   Knowledge both are.

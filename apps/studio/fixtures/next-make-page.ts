@@ -115,4 +115,5 @@ export const PAGE_THING: Thing = {
     { n: 1, name: 'Lucía', place: 'send', from: 2600, to: 15_000 },
     { n: 2, name: 'Tomás', place: 'dates', from: 5200, to: 17_000 },
   ],
+  says: { name: 'Lucía', place: 'send', text: 'Could it say who it goes to?', at: 9000 },
 }

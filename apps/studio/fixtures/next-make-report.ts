@@ -124,4 +124,5 @@ export const REPORT: Thing = {
     { n: 1, name: 'Lucía', place: 'stop', from: 2600, to: 15_000 },
     { n: 2, name: 'Tomás', place: 'fix', from: 5200, to: 20_000 },
   ],
+  says: { name: 'Lucía', place: 'stop', text: 'How long do they try?', at: 9000 },
 }

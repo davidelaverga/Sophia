@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { between, type Measure, type Page, type Word } from '../set/ink.ts'
 import { stripsAt } from '../set/folding.ts'
-import { changedLeaf, leafKey, RESTS, turnsTo, type Doing } from './doing.ts'
+import { changedLeaf, leafKey, RESTS, tickedNext, turnsTo, type Doing } from './doing.ts'
 import { laidOn, sheetOn, type Rect } from './laid.ts'
 import { choices, madeOn } from './make-ink.ts'
 import type { Kind, Leaf, Making, Place } from './making.ts'
@@ -70,6 +70,8 @@ const made = (kind: Kind, over: Partial<Making> = {}): Making => ({
   hands: [],
   simulated: false,
   last: null,
+  approved: null,
+  may: { approve: true },
   kept: null,
   ...over,
 })
@@ -268,7 +270,13 @@ describe('what is said at its left', () => {
     { standing: 'making', reads: Array.from({ length: 12 }, (_, i) => ({ id: String(i), name: 'Notes', leaf: null })) },
     { standing: 'making', step: 'check' },
     { standing: 'ready', step: 'ready', version: 2, past: [{ version: 1, leaves: [] }] },
-    { standing: 'ready', step: 'ready', version: 2, past: [{ version: 1, leaves: [] }], kept: 'k' },
+    {
+      standing: 'ready',
+      step: 'ready',
+      version: 2,
+      past: [{ version: 1, leaves: [] }],
+      may: { approve: false, who: 'Alexandra' },
+    },
     { standing: 'failed', reason: 'It ran out of time', again: needs },
     { standing: 'failed', reason: 'It ran out of time' },
     { standing: 'unknown' },
@@ -305,6 +313,34 @@ describe('what is said at its left', () => {
       assert.equal(rows.length, acts.length)
       for (const row of rows) assert.ok(isIn(row, board), `${kind}: ${row.key}`)
     }
+  })
+})
+
+describe('approving it', () => {
+  const m = seen(made('report'))
+  const checks = (ticked: readonly string[], at: number) =>
+    madeOn(m, on({ is: 'checks', ticked, leaf: at }), DESK, measure)
+
+  it('has each line at the page that answers it, and goes on to the next as one is ticked', () => {
+    const first: Doing = { ...RESTS, is: 'checks', leaf: 1 }
+    const then = tickedNext(m, first, 'one')
+    assert.deepEqual([then.ticked, then.leaf], [['one'], 2])
+    assert.ok(checks([], 1).rows.some((r) => r.key === 'tick:one'))
+    assert.ok(!checks([], 1).rows.some((r) => r.key === 'tick:three'))
+    assert.deepEqual(tickedNext(m, then, 'one').ticked, [], 'pressed again it isn’t ticked')
+  })
+
+  it('can’t be approved before all of what was asked was seen', () => {
+    const acts = (ticked: readonly string[]) => choices(m, { ...RESTS, is: 'checks', ticked }).map((c) => c.act)
+    assert.deepEqual(acts(['one', 'two']), ['rest'])
+    assert.deepEqual(acts(['one', 'two', 'three']), ['approves', 'rest'])
+  })
+
+  it('says of a line that no part is marked for it, and has it be ticked too', () => {
+    const lost = { ...m, places: m.places?.filter((p) => p.line !== 'two') ?? null }
+    const { words, rows } = madeOn(lost, on({ is: 'checks', leaf: 1 }), DESK, measure)
+    assert.ok(words.some((w) => w.id === 'pick tick two' && /no part/u.test(w.text)))
+    assert.ok(rows.some((r) => r.key === 'tick:two'))
   })
 })
 

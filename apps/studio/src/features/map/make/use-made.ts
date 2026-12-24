@@ -12,13 +12,18 @@ import { roomNow } from '../world/world.ts'
 import { offerToRoom } from '../../conversation/words-offered.ts'
 import {
   against,
+  allTicked,
   changedLeaf,
+  commentOf,
   leafOf,
+  leafOfLine,
   lineOfKey,
   LIST,
   NEW_LINE,
   placeOf,
   RESTS,
+  tickedNext,
+  tickOf,
   versionOf,
   type Doing,
   type Shown,
@@ -49,7 +54,7 @@ export interface Made {
   /** To another leaf of it. */
   turn: (leaf: number) => void
   /** What was written, of the part or the line it is written of; null takes the line away. */
-  ask: (text: string | null) => void
+  ask: (text: string | null, kind?: 'change' | 'comment') => void
   leave: () => void
 }
 
@@ -97,6 +102,13 @@ function askInRoom(words: string | null): void {
   document.querySelector<HTMLElement>('.panel-toggles [data-panel="chat"][aria-pressed="false"]')?.click()
 }
 
+/** Approved is the version one is looking at, for what one saw in it; and nothing before all of that was seen. */
+function approve(open: Making, doing: Doing, send: Makings['send']): boolean {
+  if (open.version === null || !allTicked(open, doing)) return false
+  send({ does: 'approve', id: open.id, version: open.version, criteria: open.lines.map((l) => l.text) })
+  return true
+}
+
 /** What a press on it does; false where it was none of its own. */
 function presses(open: Making, { send }: Makings, { set, doing }: Hand) {
   /** Whatever is done with it next, one is still at the same leaf of it. */
@@ -111,20 +123,24 @@ function presses(open: Making, { send }: Makings, { set, doing }: Hand) {
     change: () => next({ is: 'picks' }),
     compare: () => compares(null),
     against: () => compares(doing.version),
-    keep: () => send({ does: 'keep', id: open.id }),
+    approve: () => next({ is: 'checks', leaf: (open.lines[0] && leafOfLine(open, open.lines[0].id)) ?? doing.leaf }),
+    approves: () => approve(open, doing, send) && next({}),
     tell: () => askInRoom(askFor(open)),
     rest: () => next({}),
     [LIST]: () => (doing.is === 'rests' ? openMaking(null) : next({})),
   }
   return (key: string): boolean => {
     const [place, line, leaf, version] = [placeOf(key), lineOfKey(key), leafOf(key), versionOf(key)]
+    const [tick, said] = [tickOf(key), open.notes.find((n) => n.id === commentOf(key))]
     if (place !== null) next({ is: 'picks', place })
     else if (line !== null) next({ is: 'writes', place: line })
     else if (leaf !== null) set({ ...doing, leaf, place: null })
     else if (version !== null) next(version === open.version ? {} : { is: 'past', version })
+    else if (tick !== null) set(tickedNext(open, doing, tick))
+    else if (said) next({ is: 'picks', place: said.place, comment: said.id })
     else does[key]?.()
     pressed = performance.now()
-    return key in does || [place, line, leaf, version].some((one) => one !== null)
+    return key in does || said !== undefined || [place, line, leaf, version, tick].some((one) => one !== null)
   }
 }
 interface Hand {
@@ -132,11 +148,16 @@ interface Hand {
   set: (doing: Doing) => void
 }
 
+interface Said {
+  text: string | null
+  kind: 'change' | 'comment'
+}
 /** What was written goes to what it was written of. */
-function says({ id }: Making, { is, place }: Doing, { send }: Makings, text: string | null): void {
+function says({ id }: Making, { is, place }: Doing, { send }: Makings, said: Said): void {
+  const { text, kind } = said
   if (place === null) return
   if (is === 'writes') send({ does: 'write', id, line: place === NEW_LINE ? null : place, text })
-  else if (text !== null) send({ does: 'ask', id, place, text })
+  else if (text !== null) send({ does: 'ask', id, place, text, kind })
 }
 
 const NONE: { id: string | null; version: number | null } = { id: null, version: null }
@@ -200,8 +221,8 @@ export function useMade(project: Project, over: string | null, size: Size): Made
       if (at !== null) set({ ...doing, wipe: Math.min(0.98, Math.max(0.02, at)) })
     },
     turn: (leaf) => set({ ...doing, leaf }),
-    ask: (text) => {
-      if (open) says(open, doing, makings, text)
+    ask: (text, kind = 'change') => {
+      if (open) says(open, doing, makings, { text, kind })
       set({ ...RESTS, leaf: doing.leaf })
     },
     leave: () => set({ ...RESTS, leaf: doing.leaf }),

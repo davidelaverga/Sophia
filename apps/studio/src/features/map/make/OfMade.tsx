@@ -7,7 +7,7 @@ import { ChangeCard } from './ChangeCard.tsx'
 import { turnsTo } from './doing.ts'
 import { GoesToKnowledge } from './GoesToKnowledge.tsx'
 import { laidOn, partOf, sheetOn } from './laid.ts'
-import { isUnderWay, type Making } from './making.ts'
+import { isUnderWay, type Making, type Place } from './making.ts'
 import { OnPage } from './OnPage.tsx'
 import { Opened } from './Opened.tsx'
 import type { Made } from './use-made.ts'
@@ -20,41 +20,55 @@ interface Props {
   onOver: (key: string | null) => void
 }
 
-/** What is written now: a line of what is asked, or a change at the part that was picked. */
-function Writes({ made: { doing, sending, ask, leave }, open }: Pick<Props, 'made' | 'open'>) {
-  if (doing.is === 'writes') {
-    const line = open.lines.find((l) => l.id === doing.place)
-    return (
-      <ChangeCard
-        key={doing.place}
-        asks={line ? 'What Sophia should make' : 'What else should it have?'}
-        was={line?.text ?? ''}
-        hint="Say it in your own words"
-        goes={line ? 'Change it' : 'Add it'}
-        onDrop={line && open.lines.length > 1 ? () => ask(null) : undefined}
-        {...{ sending }}
-        onSend={ask}
-        onClose={leave}
-      />
-    )
-  }
-  const part = open.places?.find((p) => p.id === doing.place)
-  if (!part) return null
-  const asks = (
-    <>
-      What should change in <b>{part.label}</b>?
-    </>
-  )
+const HINT = 'Say it in your own words'
+type Writing = Pick<Props, 'made' | 'open'>
+/** A line of what is asked, before it is made. */
+function WritesLine({ made: { doing, sending, ask, leave }, open }: Writing) {
+  const line = open.lines.find((l) => l.id === doing.place)
   return (
     <ChangeCard
-      key={part.id}
-      {...{ asks, sending }}
-      hint="Say it in your own words"
-      goes="Ask Sophia"
-      onSend={ask}
+      key={doing.place}
+      asks={line ? 'What Sophia should make' : 'What else should it have?'}
+      was={line?.text ?? ''}
+      hint={HINT}
+      goes={line ? 'Change it' : 'Add it'}
+      onDrop={line && open.lines.length > 1 ? () => ask(null) : undefined}
+      {...{ sending }}
+      onSend={(text) => ask(text)}
       onClose={leave}
     />
   )
+}
+/** Of the part that was picked: that it should be otherwise, or only that. Someone's comment can be asked of her as it is, or in other
+ * words. */
+function WritesOf({ made: { doing, sending, ask, leave }, open, part }: Writing & { part: Place }) {
+  const said = open.notes.find((n) => n.id === doing.comment)
+  const comments = { goes: 'Only comment', onSend: (text: string) => ask(text, 'comment') }
+  return (
+    <ChangeCard
+      key={`${part.id} ${said?.id ?? ''}`}
+      asks={
+        <>
+          {said ? `${said.who} said this of ` : 'What about '}
+          <b>{part.label}</b>
+          {!said && '?'}
+        </>
+      }
+      {...(said ? { starts: said.text } : { also: comments })}
+      hint={HINT}
+      goes="Ask Sophia to change it"
+      {...{ sending }}
+      onSend={(text) => ask(text)}
+      onClose={leave}
+    />
+  )
+}
+/** What is written now. */
+function Writes(writing: Writing) {
+  const { doing } = writing.made
+  if (doing.is === 'writes') return <WritesLine {...writing} />
+  const part = writing.open.places?.find((p) => p.id === doing.place)
+  return part ? <WritesOf {...writing} part={part} /> : null
 }
 
 /** By the keyboard: Esc goes back to where the board says all of it, and the arrows go through what is used. */

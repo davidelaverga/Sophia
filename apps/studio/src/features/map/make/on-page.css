@@ -115,7 +115,7 @@
 .made-said .made-parts {
   padding: 8px 10px 0;
 }
-.made-said > ul:not(.made-parts) {
+.made-said > ul:not(.made-parts, .made-ticks, .made-comments) {
   display: grid;
   gap: 4px;
   padding: 0 10px 8px;
@@ -198,6 +198,30 @@
 .made-at i::before {
   content: attr(data-says);
 }
+/* What was asked, ticked as it is seen in it. */
+.board-said.made-said .made-ticks,
+.board-said.made-said .made-comments {
+  display: grid;
+  gap: 4px;
+  padding: 6px 10px 0;
+}
+.board-said.made-said :is(.made-ticks, .made-comments) button {
+  justify-content: flex-start;
+  width: 100%;
+  border-radius: 13px;
+}
+.made-ticks button::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 1.6px solid var(--text-2);
+  border-radius: 50%;
+}
+.made-ticks button[aria-pressed='true']::before {
+  border: 6px solid var(--vn-color-board-hers);
+}
 /* What else she makes, a press away. */
 .board-said.made-said .made-others {
   display: grid;
@@ -254,14 +278,23 @@
 .room-stage:not([data-inked]) > .made-said[data-made='asked'] > .made-more {
   display: none;
 }
-.room-stage:not([data-inked]) > .board-said.made-said > ul:not(.made-parts, .made-others) {
+.room-stage:not([data-inked]) > .board-said.made-said > ul:not(.made-parts, .made-others, .made-ticks, .made-comments) {
   padding: 2px 0 6px;
 }
-.room-stage:not([data-inked]) > .made-said > ul:not(.made-parts, .made-others) button {
+.room-stage:not([data-inked]) > .made-said > ul:not(.made-parts, .made-others, .made-ticks, .made-comments) button {
   min-height: 36px;
 }
-/* What else she makes is one row, and goes on to the side. */
-.room-stage:not([data-inked]) > .board-said.made-said > .made-others {
+.room-stage:not([data-inked]) > .board-said.made-said > .made-ticks {
+  padding: 4px 0 0;
+}
+.room-stage:not([data-inked]) > .board-said.made-said .made-presses button {
+  padding: 0 12px;
+}
+.room-stage:not([data-inked]) > .made-said[data-doing='checks'] > .made-steps {
+  display: none;
+}
+/* What else she makes is one row, and goes on to the side; and so is what was said of this one. */
+.room-stage:not([data-inked]) > .board-said.made-said > :is(.made-others, .made-comments) {
   display: flex;
   gap: 6px;
   overflow-x: auto;
@@ -269,10 +302,11 @@
   padding: 6px 14px 0;
   scrollbar-width: none;
 }
-.room-stage:not([data-inked]) .made-others :is(li, button) {
+.room-stage:not([data-inked]) :is(.made-others, .made-comments) :is(li, button) {
   flex: none;
 }
-.room-stage:not([data-inked]) > .board-said.made-said .made-others button {
+.room-stage:not([data-inked]) > .board-said.made-said :is(.made-others, .made-comments) button {
+  width: auto;
   min-height: 36px;
   border-radius: 18px;
   white-space: nowrap;

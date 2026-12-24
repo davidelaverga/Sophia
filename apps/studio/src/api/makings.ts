@@ -66,9 +66,21 @@ const isMaking = has({
   ways: listOf(has({ id: isText, from: isText, to: isText, label: isText, ...PART })),
   reads: listOf(has({ id: isText, name: isText, leaf: orNull(isText) })),
   past: listOf(has({ version: isNumber, leaves: isLeaves })),
-  notes: listOf(has({ id: isText, place: isText, text: isText, who: isText, on: isNumber, done: orNull(isNumber) })),
+  notes: listOf(
+    has({
+      id: isText,
+      kind: oneOf('change', 'comment'),
+      place: isText,
+      text: isText,
+      who: isText,
+      on: isNumber,
+      done: orNull(isNumber),
+    }),
+  ),
   hands: listOf(has({ actor: isText, name: isText, place: isText })),
   lastMs: orNull(isNumber),
+  approved: orNull(has({ version: isNumber, by: isText })),
+  may: (v) => isObject(v) && (v.approve === true || (v.approve === false && orNull(isText)(v.who))),
   kept: orNull(isText),
 })
 
@@ -96,6 +108,8 @@ interface Sent {
   notes: Note[]
   hands: Hand[]
   lastMs: number | null
+  approved: Making['approved']
+  may: Making['may']
   kept: string | null
   simulated?: boolean
 }
@@ -138,9 +152,13 @@ export const startMaking = (scope: MakingScope, id: string, key: string): Promis
   callApi(`${pathOf(scope)}/${id}/start`, { token: scope.token, key, body: {} }, taken)
 export const stopMaking = (scope: MakingScope, id: string, key: string): Promise<void> =>
   callApi(`${pathOf(scope)}/${id}/stop`, { token: scope.token, key, body: {} }, taken)
-/** This version is one of the project's reports from now on. */
-export const keepMaking = (scope: MakingScope, id: string, key: string): Promise<void> =>
-  callApi(`${pathOf(scope)}/${id}/keep`, { token: scope.token, key, body: {} }, taken)
+/** Approves that version, for what of what was asked is in it: it is one of the project's reports from now on. */
+export const approveMaking = (
+  scope: MakingScope,
+  id: string,
+  key: string,
+  what: { version: number; criteria: readonly string[] },
+): Promise<void> => callApi(`${pathOf(scope)}/${id}/approve`, { token: scope.token, key, body: what }, taken)
 /** Before it is made: a line of what is asked says something else, a new one (`line` null) is there, or one is gone (`text` null). */
 export const writeLine = (
   scope: MakingScope,
@@ -148,10 +166,10 @@ export const writeLine = (
   key: string,
   change: { line: string | null; text: string | null },
 ): Promise<void> => callApi(`${pathOf(scope)}/${id}/lines`, { token: scope.token, key, body: change }, taken)
-/** Asks for a change at one part of it: a new version is made with that. */
+/** Says something of one part of it. A `change` is asked for: a new version is made with that. */
 export const askChange = (
   scope: MakingScope,
   id: string,
   key: string,
-  change: { place: string; text: string },
+  change: { place: string; text: string; kind: 'change' | 'comment' },
 ): Promise<void> => callApi(`${pathOf(scope)}/${id}/notes`, { token: scope.token, key, body: change }, taken)

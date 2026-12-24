@@ -71,9 +71,10 @@ export interface Past {
   version: number
   leaves: readonly Leaf[]
 }
-/** What someone asked to be otherwise, at the place they asked it of. */
+/** What someone said of it, at the place they said it of: that it should be otherwise, or only that. */
 export interface Note {
   id: string
+  kind: 'change' | 'comment'
   place: string
   text: string
   who: string
@@ -123,7 +124,10 @@ export interface Making {
   simulated: boolean
   /** How long the last one took, where there was one. */
   last: number | null
-  /** The report of the project's Knowledge that this version is, once someone kept it. */
+  /** The version that was approved, by whom; and whether this person may, or who does. */
+  approved: { version: number; by: string } | null
+  may: { approve: true } | { approve: false; who: string | null }
+  /** The report of the project's Knowledge that the version there is is, once it was approved. */
   kept: string | null
   /** Why what was pressed last didn't go. */
   trouble?: string | null
@@ -220,10 +224,13 @@ const SAYS: Readonly<Record<Standing, (m: Making, now: number) => Says>> = {
 export const saysOf = (m: Making, now: number): Says => SAYS[m.standing](m, now)
 
 const ended = (text: string): string => (/[.!?]$/u.test(text) ? text : `${text}.`)
-/** Which one it is from the second on, and whether the project keeps it. */
-function whereOf({ version, kept }: Making): string {
+/** Which one it is from the second on, and whether somebody approved it: that is what the project keeps. */
+function whereOf({ version, approved, may }: Making): string {
+  if (approved && approved.version === version) return `Approved by ${approved.by}. It is in Knowledge`
+  if (approved) return `Version ${String(approved.version)} is the approved one, and is in Knowledge`
   const it = version !== null && version > 1 ? `Version ${String(version)}` : 'It'
-  return kept === null ? `${it} is only on this board. Keep it to find it in Knowledge` : `${it} is kept in Knowledge`
+  const how = may.approve ? 'Approve it to keep it in Knowledge' : `${may.who ?? 'Its owner'} can approve it`
+  return `${it} is only on this board. ${how}`
 }
 
 /** How each step stands: behind it, where it is, still to come, or where it stopped. */
@@ -241,7 +248,7 @@ export function stepsOf({ standing, step }: Making): readonly { step: Step; is: 
 }
 
 /** What can be pressed, by its name; `why`: what it takes, said beside it before it is pressed. */
-export type Act = 'make' | 'stop' | 'again' | 'open' | 'change' | 'compare' | 'keep' | 'tell'
+export type Act = 'make' | 'stop' | 'again' | 'open' | 'change' | 'compare' | 'approve' | 'tell'
 export interface Press {
   act: Act
   label: string
@@ -254,22 +261,32 @@ const again = ({ again: takes }: Making): readonly Press[] => {
   if (takes.is === 'no') return []
   return [{ act: 'tell', label: takes.who ? `Ask ${takes.who} in the chat` : 'Ask in the chat', first: true }]
 }
+const called = (who: string | null | undefined) => (who ? `${who}, ` : '')
 /** What is put in the chat's field for that: they read it, and send it or not. */
-export const askFor = ({ title, again: takes }: Making): string | null =>
-  takes.is === 'needs'
-    ? `${takes.who ? `${takes.who}, ` : ''}“${title}” stopped, and trying again needs ${takes.what}. Can you help?`
+export function askFor({ title, standing, may, again: takes }: Making): string | null {
+  if (standing === 'ready')
+    return may.approve ? null : `${called(may.who)}“${title}” is ready on the board. Can you approve it?`
+  return takes.is === 'needs'
+    ? `${called(takes.who)}“${title}” stopped, and trying again needs ${takes.what}. Can you help?`
     : null
+}
+/** Whoever may approves the version there is; who may not asks whoever does. */
+function approves({ approved, version, may }: Making): readonly Press[] {
+  if (approved?.version === version) return []
+  if (may.approve) return [{ act: 'approve', label: 'Approve it', first: false }]
+  return may.who ? [{ act: 'tell', label: `Ask ${may.who} to approve it`, first: false }] : []
+}
 /** Each is used as what it is. */
 const OPENS: Readonly<Record<Kind, string>> = { page: 'Open it', report: 'Read it', prototype: 'Try it' }
 const PRESSES: Partial<Record<Standing, (m: Making) => readonly Press[]>> = {
   asked: () => [{ act: 'make', label: 'Have Sophia make it', first: true }],
   waiting: () => STOP,
   making: () => STOP,
-  ready: ({ kind, places, past, kept }) => [
-    { act: 'open', label: OPENS[kind], first: true },
-    ...(places ? [{ act: 'change', label: 'Ask for a change', first: false } as const] : []),
-    ...(past.length > 0 ? [{ act: 'compare', label: 'See what changed', first: false } as const] : []),
-    ...(kept === null ? [{ act: 'keep', label: 'Keep it', first: false } as const] : []),
+  ready: (m) => [
+    { act: 'open', label: OPENS[m.kind], first: true },
+    ...(m.places ? [{ act: 'change', label: 'Comment or change', first: false } as const] : []),
+    ...approves(m),
+    ...(m.past.length > 0 ? [{ act: 'compare', label: 'See what changed', first: false } as const] : []),
   ],
   failed: again,
   stopped: again,

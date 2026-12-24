@@ -41,23 +41,34 @@ const made = (over: Partial<Making> = {}): Making => ({
   hands: [],
   simulated: false,
   last: null,
+  approved: null,
+  may: { approve: true },
   kept: null,
   ...over,
 })
 const ALL: readonly Standing[] = ['asked', 'waiting', 'making', 'ready', 'failed', 'unknown', 'stopped', 'replaced']
 
-const offers = (m: Making) => pressesOf(m).some(({ act }) => act === 'keep')
+const offers = (m: Making) => pressesOf(m).map(({ act }) => act)
 
 describe('what is said of something she makes', () => {
-  it('says whether the project keeps it, and offers that only while it doesn’t', () => {
-    const [ready, kept] = [made({ standing: 'ready', version: 2 }), made({ standing: 'ready', version: 2, kept: 'r' })]
-    assert.equal(saysOf(ready, 0).more, 'Version 2 is only on this board. Keep it to find it in Knowledge')
-    assert.equal(saysOf(kept, 0).more, 'Version 2 is kept in Knowledge')
-    assert.equal(
-      saysOf(made({ standing: 'ready', version: 1 }), 0).more,
-      'It is only on this board. Keep it to find it in Knowledge',
+  it('says who approved it or who can, and offers that only while nobody has', () => {
+    const ready = made({ standing: 'ready', version: 2 })
+    const done = made({ standing: 'ready', version: 2, approved: { version: 2, by: 'Mara' }, kept: 'r' })
+    const older = made({ standing: 'ready', version: 3, approved: { version: 2, by: 'Mara' } })
+    const theirs = made({ standing: 'ready', version: 1, may: { approve: false, who: 'Ana' } })
+    assert.deepEqual(
+      [ready, done, older, theirs].map((m) => saysOf(m, 0).more),
+      [
+        'Version 2 is only on this board. Approve it to keep it in Knowledge',
+        'Approved by Mara. It is in Knowledge',
+        'Version 2 is the approved one, and is in Knowledge',
+        'It is only on this board. Ana can approve it',
+      ],
     )
-    assert.deepEqual([offers(ready), offers(kept), offers(made())], [true, false, false])
+    assert.ok(offers(ready).includes('approve') && offers(older).includes('approve'))
+    assert.ok(!offers(done).includes('approve') && !offers(made()).includes('approve'))
+    assert.ok(offers(theirs).includes('tell') && !offers(theirs).includes('approve'))
+    assert.match(askFor(theirs) ?? '', /^Ana, “Time-off page” is ready on the board\. Can you approve it\?$/u)
   })
 
   it('says how long it has taken, and never how much is left', () => {
@@ -181,7 +192,7 @@ describe('its line among what the room knows', () => {
   })
 
   it('takes nobody’s once it is kept, or with room for one alone', () => {
-    const kept = lineOf(made({ standing: 'ready', kept: 'r' }))
+    const kept = lineOf(made({ standing: 'ready', kept: 'r', approved: { version: 1, by: 'Mara' }, version: 1 }))
     assert.deepEqual(withMade([a, b], [a, b, kept]), [a, b])
     assert.deepEqual(withMade([a], [a, own]), [a])
   })

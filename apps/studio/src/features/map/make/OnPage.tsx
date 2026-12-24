@@ -3,6 +3,7 @@
 // it one is and the way back are under it, seen by all.
 import type { ReactNode } from 'react'
 import type { Known } from '../set/knows.ts'
+import { commentKey, tickKey } from './doing.ts'
 import { canAdd, canWrite, leafKey, LIST, lineKey, NEW_LINE, placeKey, spreadOf, turnsTo, versionKey } from './doing.ts'
 import type { Doing } from './doing.ts'
 import { choices, toldOf } from './make-ink.ts'
@@ -112,6 +113,35 @@ const Others = ({ others, press }: { others: readonly Known[]; press: Press }) =
     </ul>
   ) : null
 
+/** What was asked, a line each, to be ticked by whoever approves it. */
+const Ticks = ({ made, doing, press }: { made: Making; doing: Doing; press: Press }) =>
+  doing.is === 'checks' ? (
+    <ul className="made-ticks" aria-label="What was asked for">
+      {made.lines.map(({ id, text }) => (
+        <li key={id}>{press(tickKey(id), text, { here: doing.ticked.includes(id) })}</li>
+      ))}
+    </ul>
+  ) : null
+
+/** What people said of it, and only that: a press has the part it is of there, with their words. */
+function Comments({ made, press }: { made: Making; press: Press }) {
+  const all = made.notes.filter((n) => n.kind === 'comment' && n.on === made.version)
+  return all.length > 0 ? (
+    <ul className="made-comments" aria-label="Comments">
+      {all.map(({ id, who, text }) => (
+        <li key={id}>
+          {press(
+            commentKey(id),
+            <>
+              <b>{who}</b> {text}
+            </>,
+          )}
+        </li>
+      ))}
+    </ul>
+  ) : null
+}
+
 const Parts = ({ parts, press }: { parts: readonly Place[]; press: Press }) =>
   parts.length > 0 ? (
     <ul className="made-parts" aria-label="Which part">
@@ -142,7 +172,7 @@ const pressing =
 /** What it is; on a phone, what there is to pick, while one does; and used, an invented one is called that there too. */
 const Title = ({ made, doing }: { made: Making; doing: Doing }) => (
   <h2>
-    {doing.is === 'picks' && made.standing === 'ready' ? 'Which part should change?' : made.title}
+    {doing.is === 'picks' && made.standing === 'ready' ? 'Which part is it about?' : made.title}
     {doing.is === 'uses' && made.simulated && <small> Simulated</small>}
   </h2>
 )
@@ -171,7 +201,7 @@ export function OnPage({ made, doing, now, others, onPress, onOver }: Props) {
       {says.more && <p className="made-more">{says.more}</p>}
       <Steps made={made} />
       <Asked {...{ made, press }} />
-      {doing.is !== 'picks' && <Turning {...{ made, doing, press }} />}
+      {doing.is !== 'picks' && doing.is !== 'checks' && <Turning {...{ made, doing, press }} />}
       <div className="made-presses" role="group" aria-label="What you can do">
         {choices(made, doing).map(({ act, label, first }) => (
           <span key={act}>{press(act, label, { first })}</span>
@@ -179,6 +209,8 @@ export function OnPage({ made, doing, now, others, onPress, onOver }: Props) {
       </div>
       {doing.is !== 'picks' && doing.is !== 'uses' && <Versions {...{ made, doing, press }} />}
       {doing.is === 'rests' && <Others {...{ others, press }} />}
+      {doing.is === 'rests' && <Comments {...{ made, press }} />}
+      <Ticks {...{ made, doing, press }} />
       <Parts {...{ parts, press }} />
     </section>
   )

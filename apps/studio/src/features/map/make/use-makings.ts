@@ -5,7 +5,7 @@ import { ApiError } from '../../../api/client.ts'
 import {
   askChange,
   getMakings,
-  keepMaking,
+  approveMaking,
   startMaking,
   stopMaking,
   writeLine,
@@ -23,13 +23,17 @@ const isFresh = ({ standing, ended }: Making) => standing === 'ready' && ended !
 const NOTHING: readonly Making[] = []
 
 type Sends =
-  | { does: 'start' | 'stop' | 'keep'; id: string }
-  | { does: 'ask'; id: string; place: string; text: string }
+  | { does: 'start' | 'stop'; id: string }
+  | { does: 'approve'; id: string; version: number; criteria: readonly string[] }
+  | { does: 'ask'; id: string; place: string; text: string; kind: 'change' | 'comment' }
   | { does: 'write'; id: string; line: string | null; text: string | null }
 
-const PLAIN = { start: startMaking, stop: stopMaking, keep: keepMaking }
+const PLAIN = { start: startMaking, stop: stopMaking }
 function sent(scope: MakingScope, key: string, what: Sends): Promise<void> {
-  if (what.does === 'ask') return askChange(scope, what.id, key, { place: what.place, text: what.text })
+  if (what.does === 'ask')
+    return askChange(scope, what.id, key, { place: what.place, text: what.text, kind: what.kind })
+  if (what.does === 'approve')
+    return approveMaking(scope, what.id, key, { version: what.version, criteria: what.criteria })
   if (what.does === 'write') return writeLine(scope, what.id, key, { line: what.line, text: what.text })
   return PLAIN[what.does](scope, what.id, key)
 }
@@ -63,8 +67,8 @@ export function useMakings({ projectId, identity }: { projectId: string; identit
     // The same press, once more: the key goes with it.
     retry: (times, why) => times < 1 && !(why instanceof ApiError && why.status > 0 && why.status < 500),
     onSettled: async (_done, _why, { what }) => {
-      // Kept, it is one of the project's own reports: they are read again before it is said to be there.
-      if (what.does === 'keep') await client.invalidateQueries({ queryKey: snapshotKey(projectId, identity.name) })
+      // Approved, it is one of the project's own reports: they are read again before it is said to be there.
+      if (what.does === 'approve') await client.invalidateQueries({ queryKey: snapshotKey(projectId, identity.name) })
       return client.invalidateQueries({ queryKey })
     },
   })

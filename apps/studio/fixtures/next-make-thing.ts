@@ -49,6 +49,8 @@ export interface Thing {
   opens: (leaf: string, mask: Mask) => string | null
   /** Who comes to look at it, at which part, and when. */
   comes: readonly { n: number; name: string; place: string; from: number; to: number }[]
+  /** And what one of them says of it, once they have looked. */
+  says: { name: string; place: string; text: string; at: number }
 }
 
 export const isOther = (parts: readonly Pick<Part, 'id'>[], mask: Mask, id: string) =>

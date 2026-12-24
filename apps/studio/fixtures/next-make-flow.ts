@@ -114,4 +114,5 @@ export const FLOW: Thing = {
     { n: 1, name: 'Lucía', place: 'see', from: 2600, to: 15_000 },
     { n: 2, name: 'Tomás', place: 'people', from: 5200, to: 17_000 },
   ],
+  says: { name: 'Tomás', place: 'people', text: 'I have them all in a spreadsheet', at: 12_000 },
 }

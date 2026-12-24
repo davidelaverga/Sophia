@@ -7,16 +7,22 @@ import { leafKey, placeKey, placeOf, SHEET_KEY, spreadOf, turnsTo, versionKey } 
 import { isBook, round, type Rect } from './laid.ts'
 import { placed, type Sheet } from './on-sheet.ts'
 
-export type Layer = Pick<Page, 'words' | 'rows'> & { boxes: readonly Box[] }
+export type Layer = Pick<Page, 'words' | 'rows'> & { boxes: readonly Box[]; marks?: Page['marks'] }
 export const NOTHING: Layer = { words: [], rows: [], boxes: [] }
 export const layers = (all: readonly Layer[]): Layer => ({
   words: all.flatMap((l) => l.words),
   rows: all.flatMap((l) => l.rows),
   boxes: all.flatMap((l) => l.boxes),
+  marks: all.flatMap((l) => l.marks ?? []),
 })
 
 const lookFor = (key: string, over: string | null): Row['look'] => (key === over ? 'over' : 'rests')
-const about = ({ x, y, w, h }: Rect, by: number): Rect => ({ x: x - by, y: y - by, w: w + by * 2, h: h + by * 2 })
+export const about = ({ x, y, w, h }: Rect, by: number): Rect => ({
+  x: x - by,
+  y: y - by,
+  w: w + by * 2,
+  h: h + by * 2,
+})
 
 /** A small tag on the upper edge of a part. */
 const tagAt = ({ x, y }: Rect, wide: number, s: number) => ({
@@ -30,7 +36,7 @@ const tagAt = ({ x, y }: Rect, wide: number, s: number) => ({
 /** Each part, once there is something to say of it: pointed at it is outlined, and picked it stays so. */
 export function picks(on: Sheet): Layer {
   const { m, doing, over, s, measure } = on
-  if (m.standing !== 'ready' || !m.places || ['compares', 'uses', 'past'].includes(doing.is)) return NOTHING
+  if (m.standing !== 'ready' || !m.places || ['compares', 'uses', 'past', 'checks'].includes(doing.is)) return NOTHING
   const pointed = placeOf(over)
   const all = m.places.flatMap((p) => {
     const at = placed(on, p)
@@ -62,7 +68,7 @@ export function notes(on: Sheet): Layer {
   const past = doing.is === 'past'
   return layers(
     m.notes
-      .filter((n) => (past ? n.on === doing.version : n.done === null))
+      .filter((n) => n.kind === 'change' && (past ? n.on === doing.version : n.done === null))
       .map((note): Layer => {
         const place = m.places?.find((p) => p.id === note.place)
         const at = place && placed(on, place)
@@ -249,5 +255,19 @@ export function versions(on: Sheet): Layer {
       rows: [{ key, ...is, kind: 'part', look: 'rests' }],
     }
   })
-  return layers([{ words: [label], rows: [], boxes: [] }, ...tabs])
+  return layers([{ words: [label], rows: [], boxes: [] }, ...tabs, whatChanged(on, label)])
+}
+/** Before them, the way to see what is otherwise than in the one before. */
+function whatChanged({ m, doing, over, s, measure }: Sheet, { x: to, y, size, text }: Word): Layer {
+  if (m.past.length === 0 || !['rests', 'picks'].includes(doing.is)) return NOTHING
+  const words = 'See what changed'
+  const [x, wide] = [to - measure(text, size, 500) - 16 * s, measure(words, size, 500)]
+  const ink = over === 'compare' ? 'hers' : 'ink'
+  return {
+    boxes: [],
+    words: [{ id: 'tab compare', text: words, x, y, size, weight: 500, ink, from: 'end' }],
+    rows: [
+      { key: 'compare', x: x - wide - 6 * s, y: y - 12 * s, w: wide + 12 * s, h: 17 * s, kind: 'part', look: 'rests' },
+    ],
+  }
 }

@@ -12,6 +12,7 @@ import type { Snapshot } from '@sophia/contracts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { ExploreResultAddress } from '../../app/route.ts'
 import { WAY } from '../../app/way.ts'
+import { MAKINGS } from '../../app/makings.ts'
 import { VISION } from '../../app/vision.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useCommands } from '../../app/useCommands.ts'
@@ -332,9 +333,10 @@ const PANEL_KEY = { chat: 'c', people: 'p', brief: 'b' } as const
 /** The lenses this Studio offers; one is no choice, so then no bar, no palette row and no key (prod-honesty.md). */
 const LENSES_SHOWN = lensesShown(VISION)
 const CHOOSES = LENSES_SHOWN.length > 1
-/** On the pilot the other one is a design that is open here (VP-08): with none it only said so, and there is only the room. */
+/** On the pilot the other one is a design that is open here (VP-08): with none it only said so, and there is only the room. Where what she makes is
+ * on the board of that (map/make/) it is seen, asked to be otherwise and approved there. */
 const choosesHere = (design: ExploreResultAddress | null | undefined): boolean =>
-  CHOOSES && (!WAY || VISION || !!design || new URLSearchParams(window.location.search).has('loop'))
+  CHOOSES && (!WAY || VISION || (!!design && !MAKINGS) || new URLSearchParams(window.location.search).has('loop'))
 
 /** The room's own keys, as commands: a lens by its number, Chat and the brief by their letters, said by their state. */
 function useShellKeys(setLens: (lens: Lens) => void, panel: RoomPanel, chooses: boolean) {

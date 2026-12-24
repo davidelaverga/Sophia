@@ -2,7 +2,7 @@
 // and with `make=many` a report and a prototype too. SIMULATED: the routes are proposed and served by no API yet
 // (BACKEND_REQUESTS.md, request 14), and nothing is generated. Each goes through its steps by the clock from when it is begun.
 // `make=fails`: the first time it runs out of time. `make=refused`: and trying again needs the owner. `make=unknown`: no answer
-// comes for a while. `make=ready`: all are ready as the page opens.
+// comes for a while. `make=ready`: all are ready as the page opens. `make=theirs`: Ana approves them, and not this person.
 import { PROJECT } from './data.ts'
 import { personId } from './fake-people.ts'
 import { FLOW } from './next-make-flow.ts'
@@ -25,6 +25,7 @@ const fieldOf = (init: RequestInit | undefined, name: string): string => {
 
 interface Note {
   id: string
+  kind: 'change' | 'comment'
   place: string
   text: string
   who: string
@@ -44,9 +45,9 @@ interface World {
   /** When this version was ready, for who comes to look at it then. */
   shown: number | null
   lasted: number | null
-  /** What is asked, a line each; and the version that is kept. */
+  /** What is asked, a line each; and the version that was approved. */
   lines: { id: string; text: string }[]
-  kept: number | null
+  approved: number | null
 }
 
 const iso = (at: number | null) => (at === null ? null : new Date(at).toISOString())
@@ -103,7 +104,7 @@ function settle(world: World, now: number) {
   world.version += 1
   world.shown = now
   world.lasted = now - world.begun
-  for (const note of world.notes) note.done ??= world.version
+  for (const note of world.notes) if (note.kind === 'change') note.done ??= world.version
 }
 
 const REASONS: Record<string, string> = { failed: 'It ran out of time', stopped: 'You stopped it' }
@@ -148,6 +149,14 @@ async function seen(world: World, is: string, since: number) {
   }
 }
 
+/** Someone who looked at it says something of it, once, and it is there from then on. */
+function hears(world: World, now: number) {
+  const { name, place, text, at } = world.of.says
+  if (world.version !== 1 || world.shown === null || now - world.shown < at) return
+  if (world.notes.some((n) => n.who === name)) return
+  world.notes.push({ id: crypto.randomUUID(), kind: 'comment', place, text, who: name, on: 1, done: null })
+}
+
 /** When it began and ended, and how long the last one took. */
 function timed(world: World, is: string, now: number) {
   const fails = (world.begun ?? 0) + world.of.first.fails
@@ -159,6 +168,7 @@ async function told(world: World, fx: ReadonlySet<string>) {
   const now = Date.now()
   const is = standing(world, now, fx)
   if (is.standing === 'ready') settle(world, now)
+  hears(world, now)
   const since = world.begun === null ? 0 : (world.stopped ?? now) - world.begun
   const looked = world.version === 1 && world.shown !== null && is.standing === 'ready'
   const { of } = world
@@ -176,13 +186,20 @@ async function told(world: World, fx: ReadonlySet<string>) {
     again: fx.has('make=refused') ? { is: 'needs', what: 'a new spend approval', who: 'Ana' } : { is: 'free' },
     version: world.version || null,
     notes: world.notes,
-    kept: keptOf(world),
+    ...approvalOf(world, fx),
     hands: looked ? handsAt(of, now - (world.shown ?? now)) : [],
   }
 }
 
-/** The version that is there, where that is the one that was kept. */
-const keptOf = ({ kept, version, of }: World) => (kept !== null && kept === version ? keptId(of, 'b') : null)
+/** Which version was approved, and who may. */
+const approvalOf = (world: World, fx: ReadonlySet<string>) => ({
+  approved: world.approved === null ? null : { version: world.approved, by: 'Mara' },
+  may: fx.has('make=theirs') ? { approve: false, who: 'Ana' } : { approve: true },
+  kept: keptOf(world),
+})
+/** The version that is there, where that is the one that was approved. */
+const keptOf = ({ approved, version, of }: World) =>
+  approved !== null && approved === version ? keptId(of, 'b') : null
 const keptId = ({ id }: Thing, part: string) => id.replace(/14a(\d)$/u, `14${part}$1`)
 const keeps = new Set<Thing>()
 /** What was kept, as the project's own reports have it. */
@@ -223,7 +240,9 @@ function begin(world: World) {
 function asks(world: World, init: RequestInit | undefined): Response {
   const [place, text] = [fieldOf(init, 'place'), fieldOf(init, 'text').trim()]
   if (!world.of.parts.some((p) => p.id === place) || text === '') return json({ code: 'invalid_request' }, 400)
-  world.notes.push({ id: crypto.randomUUID(), place, text, who: 'Mara', on: world.version, done: null })
+  const kind = fieldOf(init, 'kind') === 'comment' ? 'comment' : 'change'
+  world.notes.push({ id: crypto.randomUUID(), kind, place, text, who: 'Mara', on: world.version, done: null })
+  if (kind === 'comment') return json({}, 202)
   world.past.push(world.mask)
   world.mask = changed(world.of.parts, world.mask, place)
   begin(world)
@@ -242,7 +261,7 @@ const worldOf = (of: Thing, fx: ReadonlySet<string>): World => ({
   shown: null,
   lasted: null,
   lines: [...of.lines],
-  kept: null,
+  approved: null,
 })
 
 /** What is pressed of one of them. */
@@ -251,8 +270,10 @@ function pressed(world: World, does: string, init: RequestInit | undefined): Res
   if (does === 'lines') return writes(world, init)
   if (does === 'start') begin(world)
   if (does === 'stop') world.stopped = Date.now()
-  if (does === 'keep') {
-    world.kept = world.version
+  if (does === 'approve') {
+    // Only the version one was looking at: another may have come meanwhile.
+    if (fieldOf(init, 'version') !== String(world.version)) return json({ code: 'version_conflict' }, 409)
+    world.approved = world.version
     keeps.add(world.of)
   }
   return json({}, 202)

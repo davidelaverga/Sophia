@@ -264,6 +264,69 @@ page, the report or the prototype before whoever is in the room. The pilot's fix
   report its pages, a prototype its screens) and how large one is, its parts (`{ id, leaf, label, x, y, w, h, line }`, as
   fractions of the leaf), and the leaves of every version before. Then `POST …/makings/{id}/start`, `/stop` and
   `/notes` (`{ place, text }`), editors and admins, with an `Idempotency-Key`. Two more, the same way: `/lines`
+  (`{ line, text }`; `line` null adds one, `text` null takes one out), only while it isn't being made, and `/approve`
+  (`{ version, criteria }`), refused with `version_conflict` when another version is there by then; after it the version is one of
+  the project's reports, `approved` says which and by whom, and `kept` names the report. `may` says whether this person can
+  approve, or who does. `/notes` takes a `kind`: a `change` makes a version, a `comment` only stays.
+- **For a report**, what she reads as she reads it (`{ id, name, leaf }`; `leaf` once a page cites it). That is request 12, with
+  the page added. Its pages can come from the PDF there already is of it.
+- **For a prototype**, what leads from one screen to another (`{ id, from, to, label, x, y, w, h }`): its links, with where
+  each is on the screen. Each screen has its own address on the content origin.
+- **What the records already hold**, read in the migrations and not run: `research_reservations` keeps every search and
+  read with its state, its `query` or `target_url` and when it began (0024, 0025), and members may read it;
+  `source_provenance` keeps what each brought, by its reservation, with title, address and coverage (0024, 0027); the
+  source is written for the whole project and eligible from the start (`put_text_source`, 0012). No migration seems
+  needed.
+- **Needed.** `GET /api/v1/projects/{id}/native-tasks/{id}/steps`, members only, in the order they began:
+  `{ steps: [{ id, kind: 'search' | 'read', state: 'under_way' | 'done' | 'failed', query, url, sourceId, title,
+  coverage, results, originHttpStatus, startedAt }], thinking }`. `thinking` is true while a model call is reserved and
+  no search or read is. Any shape with these facts will do.
+- **How often it is read.** Every 2 seconds while the task runs and the tab is in sight, every 8 after a failure, and
+  once more when it ends; for a task that ended before, only when the person asks. An event in the project's stream when
+  a step begins or ends would take the place of the polling.
+- **Open for the owner.** Whether a search's own words are shown to every member (they are the agent's, drawn from the
+  question every member can already read). A withdrawn source must leave this list as it leaves the report's.
+
+## Asking from the project's map (21 December 2026)
+
+The Studio can draw a project as a map (`docs/plans/project-map.md`). Everything on it is read from what the API serves
+today, except the question asked there and her reading of the project's own records. The pilot's fixture page answers
+both; the ordinary build has no map (`VITE_SOPHIA_MAP`).
+
+### 13. A question that begins a research
+
+- **What the person gets.** They write a question over the map and press Enter. Her research appears where its report
+  will stand, reads the project's own reports in their places, then pages around it, and turns into the report.
+- **Today.** A person's question reaches Sophia in a conversation or in the room, and she decides whether to research.
+  No route begins one from a question alone.
+- **Needed.** `POST /api/v1/projects/{id}/research`, editors and admins, with an `Idempotency-Key`:
+  `{ question, goalId: string | null }` → `{ taskId }`. The task then arrives in the snapshot as any other research, with
+  its `goalId` when it was asked inside a goal. The same key again answers with the same task: the map sends it again
+  after no reply, and says in words why when it is refused.
+- **And in request 12's steps.** When what she reads is a record of the project, `sourceId` and `title` from the moment
+  the read begins, and `sourceId` the same one the report's version carries. That is what tells the map which piece she
+  is on; without it the read is a row in the list and nothing moves on the map.
+- **Open for the owner.** Whether a question typed here spends from the same allowance as one asked in the room, and how
+  many may run at once in a project.
+
+## Made on the board of the room (24 December 2026)
+
+What Sophia makes for a project is made on the board of its room (`docs/plans/made-on-the-board.md`): what was asked is there, and becomes the
+page, the report or the prototype before whoever is in the room. The pilot's fixture page answers it, and the board says
+«Simulated»; the ordinary build has none of it (`VITE_SOPHIA_MAKINGS`).
+
+### 14. What she makes, step by step
+
+- **What the person gets.** Which step it is at, for how long, what it looks like so far, and in the end the thing itself,
+  or where it stopped, why, and what trying again takes. They ask for a change at one part of it, and see who else is
+  looking at which part.
+- **Today.** `NativeTaskDetail.design` has the state, the reason and whether the owner's approval allows another try, and
+  the Studio maps all of that already (`map/make/making.ts`, `fromDesign`). What is missing is below.
+- **Needed.** `GET /api/v1/projects/{id}/makings`, members only: per thing, what was asked as separate lines, its
+  standing and step, `beganAt`, `endedAt` and `heardAt`, its leaves (`{ id, label, picture, text, opens }`: a page has one, a
+  report its pages, a prototype its screens) and how large one is, its parts (`{ id, leaf, label, x, y, w, h, line }`, as
+  fractions of the leaf), and the leaves of every version before. Then `POST …/makings/{id}/start`, `/stop` and
+  `/notes` (`{ place, text }`), editors and admins, with an `Idempotency-Key`. Two more, the same way: `/lines`
   (`{ line, text }`; `line` null adds one, `text` null takes one out), only while it isn't being made, and `/keep`, after which
   the version is one of the project's reports and `kept` names it.
 - **For a report**, what she reads as she reads it (`{ id, name, leaf }`; `leaf` once a page cites it). That is request 12, with

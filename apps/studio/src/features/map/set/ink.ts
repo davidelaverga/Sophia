@@ -135,6 +135,8 @@ export interface Mark {
   x: number
   y: number
   why: Why
+  /** So many times as large as the others are; one, where it doesn't say. */
+  k?: number
   there?: number
 }
 /** What of it is pressed: a line, or a choice. */

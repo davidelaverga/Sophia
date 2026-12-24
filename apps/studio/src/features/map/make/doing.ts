@@ -3,11 +3,11 @@
 import type { Known } from '../set/knows.ts'
 import type { Making } from './making.ts'
 
-/** Nothing; looking for the part to change; seeing what is otherwise; looking at a version before; using it; or writing a line of what is
- * asked. */
+/** Nothing; looking for the part to say something of; seeing what is otherwise; looking at a version before; using it; writing a line of what
+ * is asked; or going through what was asked, to approve it. */
 export interface Doing {
-  is: 'rests' | 'picks' | 'compares' | 'past' | 'uses' | 'writes'
-  /** The part that was picked, or the line that is written. */
+  is: 'rests' | 'picks' | 'compares' | 'past' | 'uses' | 'writes' | 'checks'
+  /** The part that was picked, or the line that is written; and the comment that was, where it was one. */
   place: string | null
   /** How far across the one before is shown, 0…1. */
   wipe: number
@@ -15,8 +15,11 @@ export interface Doing {
   leaf: number
   /** The version before that is looked at, or compared with. */
   version: number | null
+  /** What was asked that this person has seen in it, by its line. */
+  ticked: readonly string[]
+  comment: string | null
 }
-export const RESTS: Doing = { is: 'rests', place: null, wipe: 0.5, leaf: 0, version: null }
+export const RESTS: Doing = { is: 'rests', place: null, wipe: 0.5, leaf: 0, version: null, ticked: [], comment: null }
 
 export interface Shown {
   now: number
@@ -32,6 +35,12 @@ const after = (name: string) => ({
   of: (key: string | null): string | null => (key?.startsWith(`${name}:`) ? key.slice(name.length + 1) : null),
 })
 const [places, lines, leaves, versions] = [after('place'), after('line'), after('leaf'), after('version')]
+const [ticks, comments] = [after('tick'), after('comment')]
+/** Whether a line of what was asked is in it, as this person sees it; and what someone said of a part. */
+export const tickKey = ticks.key
+export const tickOf = ticks.of
+export const commentKey = comments.key
+export const commentOf = comments.of
 export const placeKey = places.key
 export const placeOf = places.of
 /** A line of what is asked, while that is all there is; and the one that isn't there yet. */
@@ -64,6 +73,20 @@ export function turnsTo({ kind, leaves: all }: Making, leaf: number): { back: nu
   const [by, at, many] = [kind === 'report' ? 2 : 1, kind === 'report' ? spreadOf(leaf) : leaf, all?.length ?? 0]
   return { back: at - by >= 0 ? at - by : null, on: at + by < many ? at + by : null }
 }
+/** Which leaf has the part that answers a line; null where nothing of it does. */
+export function leafOfLine({ places: all, leaves: own }: Making, line: string): number | null {
+  const at = own?.findIndex((l) => l.id === all?.find((p) => p.line === line)?.leaf) ?? -1
+  return at < 0 ? null : at
+}
+/** Once a line was seen the next that wasn't is there to be looked at. */
+export function tickedNext(m: Making, doing: Doing, line: string): Doing {
+  const had = doing.ticked.includes(line)
+  const ticked = had ? doing.ticked.filter((l) => l !== line) : [...doing.ticked, line]
+  const next = had ? undefined : m.lines.find((l) => !ticked.includes(l.id))
+  return { ...doing, ticked, leaf: (next && leafOfLine(m, next.id)) ?? doing.leaf }
+}
+export const allTicked = ({ lines: all }: Making, { ticked }: Pick<Doing, 'ticked'>) =>
+  all.every((l) => ticked.includes(l.id))
 /** The leaf where something is otherwise than in that version, the first of them. */
 export function changedLeaf(m: Making, { version }: Pick<Doing, 'version'>): number | null {
   const was = m.past.find((p) => p.version === version) ?? m.past.at(-1)

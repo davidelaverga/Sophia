@@ -24,7 +24,7 @@ const SAYS: Readonly<Record<Exclude<Standing, 'making'>, string>> = {
   stopped: 'Stopped',
   replaced: 'A newer one is being made',
 }
-const KEPT = 'Kept in Knowledge'
+const KEPT = 'Approved'
 export function shortOf(m: Pick<Making, 'kind' | 'standing' | 'step' | 'kept' | 'leaves'>): string {
   if (m.standing === 'ready' && m.kept !== null) return KEPT
   return m.standing === 'making' ? atWhat(m) : SAYS[m.standing]
