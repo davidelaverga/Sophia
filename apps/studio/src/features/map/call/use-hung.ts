@@ -92,9 +92,10 @@ export function useHung(box: Box, { stage, feed, at, over, onGone, main, opened 
     return () => is.stop()
   }, [box, stage, identity, first, name, acts])
   useLayoutEffect(() => {
-    const is = hung.current
+    // Once it is over it goes back from where it hung.
+    const is = over ? null : hung.current
     is?.goes({ x, y, w, h }, { w: WIDE, h: WIDE / shape })
-  }, [x, y, w, h, shape])
+  }, [x, y, w, h, shape, over])
   useLayoutEffect(() => {
     const is = hung.current
     is?.leaves(over)
