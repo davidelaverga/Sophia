@@ -397,6 +397,9 @@ export function TextMode({ on, onVoice }: { on: boolean; onVoice: () => void }) 
   )
 }
 
+/** On the pilot the microphone shows the voice that goes through it. */
+const heardAs = (me: RoomParticipant | undefined) => (DOCK.said && me?.speaking ? me.identity : undefined)
+
 function MediaToggles({ room, me }: { room: ProjectRoom; me: RoomParticipant | undefined }) {
   const mirror = useMirror()
   return (
@@ -408,6 +411,7 @@ function MediaToggles({ room, me }: { room: ProjectRoom; me: RoomParticipant | u
         icons={['mic', 'micOff']}
         anchor
         said={DOCK.said ? DOCK.mic(!!me?.micOn) : undefined}
+        voice={heardAs(me)}
         onToggle={() => void room.setMicrophone(!me?.micOn)}
       />
       <DeviceMenu

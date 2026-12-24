@@ -1,6 +1,7 @@
 // Puts the Studio in its room (docs/plans/studio-room.md): reads it, gives it to the world, and says where on the page it is as
 // the stage changes. Until it is read, and wherever there is no world to draw, the Studio is as it was.
 import { useEffect, useRef } from 'react'
+import { isClear, onRoomView, pulledTo } from '../room-view.ts'
 import { haveRoom, roomNow, useWorld } from '../world/world.ts'
 import { lookFrom, looking } from './look.ts'
 import { onTable } from './lie.ts'
@@ -41,6 +42,32 @@ function say(el: Element, place: SetPlace | null): void {
   el.style.setProperty('--set-under', `${(underTable(place) + AIR).toFixed(1)}px`)
 }
 
+/** Office or clear, as the person has it, or as far as their hand has pulled it (room-view.ts). */
+function bared(el: Element, how: 'goes' | 'is'): void {
+  const [held, clear] = [pulledTo(), isClear()]
+  el.toggleAttribute('data-clear', clear)
+  roomNow()?.scene.bares(held ?? (clear ? 1 : 0), held === null ? how : 'is')
+}
+
+/** Come in by its picture, which is of the office, one is in that office for a moment: then it is as they have it. */
+const LANDS = 120
+function asSaid(el: Element): () => void {
+  let lands: ReturnType<typeof setInterval> | undefined
+  if (cameBy()) {
+    roomNow()?.scene.bares(0, 'is')
+    lands = setInterval(() => {
+      if (cameBy()) return
+      clearInterval(lands)
+      bared(el, 'goes')
+    }, LANDS)
+  } else bared(el, 'is')
+  const stop = onRoomView(() => bared(el, 'goes'))
+  return () => {
+    clearInterval(lands)
+    stop()
+  }
+}
+
 interface Follows {
   /** What is on the table is another model, and lies otherwise on it: the room stays. */
   again: () => void
@@ -75,6 +102,7 @@ function follow(el: Element, box: () => Box): Follows {
   }
   look()
   const still = el instanceof HTMLElement ? looking(el) : null
+  const views = asSaid(el)
   const sizes = new ResizeObserver(look)
   sizes.observe(el)
   sizes.observe(document.body)
@@ -85,6 +113,8 @@ function follow(el: Element, box: () => Box): Follows {
     sizes.disconnect()
     states.disconnect()
     still?.()
+    views()
+    el.removeAttribute('data-clear')
     setSet(null)
     say(el, null)
     haveRoom(STAGE, null)

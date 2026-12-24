@@ -29,7 +29,7 @@ function inksOf(stage: HTMLElement): Inks {
 }
 
 /** So much finer than the page: it is read from nearer too, and never quite straight on. On its way it is seen, and not read. */
-const FINE = { by: 2.4, most: 2600, moving: 0.6 }
+const FINE = { by: 2.4, most: 2600, moving: 0.8 }
 const TAKES = 460
 const settling = (t: number) => 1 - (1 - t) ** 3.2
 

@@ -267,7 +267,21 @@ function useInRoom(list: RefObject<HTMLElement | null>, set: SetPlace | null, wh
       return from && at ? [{ id: li.dataset.actor ?? '', from, at, size: FIGURE, is: () => shownOn(from) }] : []
     })
     roomNow()?.scene.seats(all)
-    return onFace(() => roomNow()?.scene.stirs())
+    // Their name is put down once they are there to be named.
+    let waits = [...list.current.querySelectorAll<HTMLElement>('.gathered-seat[data-table]:not([data-here])')]
+    const come = () => {
+      waits = waits.filter((li) => {
+        const face = li.querySelector<HTMLCanvasElement>('canvas.face')
+        const here = !face || shownOn(face).turn > 0
+        if (here) li.setAttribute('data-here', '')
+        return !here
+      })
+    }
+    come()
+    return onFace(() => {
+      if (waits.length > 0) come()
+      roomNow()?.scene.stirs()
+    })
   }, [list, set, who])
   useLayoutEffect(seatedAgain)
   useEffect(() => () => roomNow()?.scene.seats([]), [])

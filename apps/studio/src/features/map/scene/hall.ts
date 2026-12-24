@@ -64,6 +64,10 @@ export interface HallShown {
   reads: number
   /** How far its walls are open, and what is in it gone down, 0…1. */
   open: number
+  /** How much of what furnishes it is paper, 0…1: from her light outwards (hall-shader.ts). */
+  bare: number
+  /** How far a ring of her light has gone out over it, 0…1; 0 when there is none. */
+  ring: number
   /** How strong her light is. */
   hers: number
   /** Of each light on the table: where, in metres from its middle, how much, and how far its wave has gone, 0…1. */
@@ -79,9 +83,10 @@ export interface HallShown {
   rooms: RoomsShown | null
 }
 
-/** How much of them has come up, 0…1. */
+/** How much of them has come up, and how much of the hand is on them, 0…1. */
 export interface Sat3 extends Seated3 {
   there: number
+  near: number
 }
 
 /** As many lights as the table has at once. */
@@ -97,6 +102,7 @@ const TIMES = {
   swings: 1250,
   ink: 360,
   clears: 900,
+  bares: 1900,
 }
 /** From one of the rooms into another: this one goes, and then that one is there, seen from a step behind one's seat. */
 const THROUGH = { goes: 240, comes: 620, behind: 0.9 }
@@ -200,10 +206,16 @@ function lying() {
 
 /** Who sits there: each comes up onto their seat a little after the one before, and one who leaves goes down from it. From one
  * section to the next they are given anew, and stay. */
-const SITS = { comes: 760, goes: 520, each: 70, arrive: 300, stays: 420 }
+const SITS = { comes: 760, goes: 520, each: 70, arrive: 300, stays: 420, near: 420 }
 function seating() {
   const all = new Map<string, { who: Seated3; going: Going }>()
+  const nears = new Map<string, Going>()
   return {
+    /** The hand is on one of them, or on nobody. */
+    near: (id: string | null, now: number, quick: boolean) => {
+      for (const one of new Set([...nears.keys(), ...(id === null ? [] : [id])]))
+        nears.set(one, headFor(nears.get(one) ?? still([0]), [one === id ? 1 : 0], now, quick ? 0 : SITS.near))
+    },
     seat: (next: readonly Seated3[], now: number, quick: boolean) => {
       const here = new Map(next.map((s) => [s.id, s]))
       // Into a room with nobody at the table they come one by one, and are seen to.
@@ -218,11 +230,17 @@ function seating() {
         if (!here.has(id))
           all.set(id, { ...one, going: headFor(one.going, [0], now, quick ? 0 : SITS.goes, quick ? 0 : SITS.stays) })
     },
-    goes: (now: number) => [...all.values()].some(({ going }) => moving(going, now) || going.began > now),
+    goes: (now: number) =>
+      [...all.values()].some(({ going }) => moving(going, now) || going.began > now) ||
+      [...nears.values()].some((one) => moving(one, now)),
     sit: (now: number): Sat3[] => {
       for (const [id, { going }] of all)
         if (going.to[0] === 0 && !moving(going, now) && going.began <= now) all.delete(id)
-      return [...all.values()].map(({ who, going }) => ({ ...who, there: whole(going, now) }))
+      return [...all.values()].map(({ who, going }) => ({
+        ...who,
+        there: whole(going, now),
+        near: whole(nears.get(who.id), now),
+      }))
     },
   }
 }
@@ -310,10 +328,22 @@ function lightsOf(
 const piecesAt = (part: number) => Math.min(1, Math.max(0, 1 - part * 7, (part - 0.62) / 0.3))
 
 /** What is on it for the person: the light goes to what is pointed at, and stays on the last of it while it goes out; and
- * what is written on the board comes and goes. */
+ * what is written on the board comes and goes, and what furnishes it. */
 const POINTS = 240
+const RINGS = 1500
 function marking() {
   let [at, on, ink] = [0, still([0]), still([0])]
+  let bare = { from: 0, to: 0, began: 0, ms: 0 }
+  /** It sets out and arrives softly, whichever way it goes: one watches it come. */
+  const bareAt = (now: number) => {
+    const t = bare.ms === 0 ? 1 : Math.min(1, Math.max(0, (now - bare.began) / bare.ms))
+    return bare.from + (bare.to - bare.from) * (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2)
+  }
+  let rang = Number.NEGATIVE_INFINITY
+  const ringAt = (now: number) => {
+    const t = (now - rang) / RINGS
+    return t > 0 && t < 1 ? t : 0
+  }
   return {
     points: (place: PlaceIn | null, now: number, quick: boolean) => {
       if (place) at = PLACES.indexOf(place) + 1
@@ -322,8 +352,23 @@ function marking() {
     writes: (is: boolean, now: number, quick: boolean) => {
       ink = headFor(ink, [is ? 1 : 0], now, quick ? 0 : TIMES.ink)
     },
-    goes: (now: number) => moving(on, now) || moving(ink, now),
-    is: (now: number): Pick<HallShown, 'points' | 'ink'> => ({ points: [at, whole(on, now)], ink: whole(ink, now) }),
+    /** Office or clear: it goes there by itself, or is as far as a hand has it. */
+    bares: (to: number, now: number, how: 'goes' | 'is') => {
+      if (how === 'goes' && bare.to === to) return
+      const from = how === 'is' ? to : bareAt(now)
+      bare = { from, to, began: now, ms: TIMES.bares * Math.abs(to - from) ** 0.6 }
+    },
+    /** She says something without a word: a ring of her light goes out over all of it. */
+    rings: (now: number) => {
+      rang = now
+    },
+    goes: (now: number) => moving(on, now) || moving(ink, now) || now < bare.began + bare.ms || now - rang < RINGS,
+    is: (now: number, own: boolean): Pick<HallShown, 'points' | 'ink' | 'bare' | 'ring'> => ({
+      points: [at, whole(on, now)],
+      ink: whole(ink, now),
+      bare: own ? bareAt(now) : 0,
+      ring: ringAt(now),
+    }),
   }
 }
 
@@ -425,6 +470,7 @@ export function hallOn() {
     },
     hear: voices.hear,
     seat: (all: readonly Seated3[], now: number, quick: boolean) => crowd.seat(all, now, quick),
+    near: crowd.near,
     marks,
     /** Someone at the table is heard: their light goes on. */
     speaks: voices.speaks,
@@ -457,7 +503,7 @@ export function hallOn() {
         voices: voices.lights(which, now),
         seats: crowd.sit(now),
         rooms: outside,
-        ...marks.is(now),
+        ...marks.is(now, own),
         // In the Studio the table is clear: the map's own pieces are on it where they have their words.
         pieces: outside ? piecesAt(lies.part(now)) : 1 - whole(clears, now),
       }

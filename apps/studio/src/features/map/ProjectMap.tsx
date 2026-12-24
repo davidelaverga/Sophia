@@ -38,10 +38,11 @@ import { ACROSS } from './order-round.ts'
 import { SHELVED } from './order-shelf.ts'
 import { People } from './people.tsx'
 import { asFigure, seatsOf, type Seated } from './people-view.ts'
-import { turnRoom, useClear, useTurning } from './room-view.ts'
+import { useClear, useTurning } from './room-view.ts'
 import { useIn } from './set/now-in.ts'
 import { RoomPlaces } from './set/RoomPlaces.tsx'
 import { threadsOf, useLit } from './threads.ts'
+import { ModeSwitch } from './set/ModeSwitch.tsx'
 import { useWorld } from './world/world.ts'
 import { MapTop, NAMES, type TasksRead } from './map-top.tsx'
 import { lightTelling, overOf, underPages } from './scene/asked.ts'
@@ -771,20 +772,15 @@ function Lands({ on, acting }: { on: OnStage; acting: Acting }) {
 function AsWhat({ on, order, onList }: { on: OnStage } & Pick<StageProps, 'order' | 'onList'>) {
   const { list, turn, islands } = on
   const listed = list !== undefined
-  const clear = useClear()
-  const [phone, world] = [useMedia(PHONE), useWorld()]
+  const world = useWorld()
   // Only where there is a room here to open, or to be in again.
-  const room = hasRoom(order, islands.length) && !phone && world !== 'none'
+  const room = hasRoom(order, islands.length) && world !== 'none'
   return (
     <div className="map-as">
+      {room && !listed && <ModeSwitch />}
       <button type="button" className="pill" onClick={turn}>
         {listed ? 'As a map' : 'As a list'}
       </button>
-      {room && !listed && (
-        <button type="button" className="pill" onClick={turnRoom}>
-          {clear ? 'Room view' : 'Plain view'}
-        </button>
-      )}
       {listed && onList && (
         <button type="button" className="map-as-all" onClick={onList}>
           Full view

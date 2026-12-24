@@ -83,6 +83,9 @@
   --vn-motion-duration-map-drift: 1000ms;
   --vn-motion-duration-map-flow: 800ms;
   --vn-motion-duration-map-turn: 1500ms;
+  /* The foot of the room (voice/Ledge.tsx), and what it is of in an office. */
+  --vn-color-ledge-office: #fbf8f3;
+  --vn-filter-ledge: drop-shadow(0 10px 22px rgb(38 30 52 / 0.16)) drop-shadow(0 1px 2px rgb(38 30 52 / 0.1));
 }
 
 /* What is written on the room itself, on no slab: the second ink and the warm one, darker as the room is in the evening. */

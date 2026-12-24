@@ -1,0 +1,177 @@
+// The foot of the room as one surface (docs/plans/one-place-two-ways.md): the switch, the dock and the panels are on it; what is said
+// and what is asked comes out of it and goes back in; and it swells a little under the hand. It is drawn under them, by where
+// they are: nothing on it knows of it.
+import { useEffect, useId, useRef } from 'react'
+import { DOCK } from './dock-words.ts'
+import { inLedge, rooted, round, rowOf, type Part } from './ledge.ts'
+import { partOf, partsIn } from './ledge-parts.ts'
+import './ledge.css'
+
+/** What is on it, and what comes out of it. */
+const ON = ['.room-tools', '.panel-toggles']
+const OUT =
+  '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools .furnish'
+const PRESSED = '.dock :is(button, a), .panel-toggles button, .room-furnishes button'
+const PHONE = 600
+const SIZES = { around: 6, round: 32, phone: 30, apart: 28 }
+
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Where the hand is on it, in its own pixels, and what it is over. */
+interface Hand {
+  x: number
+  over: Element | null
+  down: boolean
+}
+/** It swells so much under it, and less while that presses. */
+const SWELLS = { rests: { r: 21, up: 5 }, down: { r: 17, up: -3 } }
+function swellOf({ x, down }: Hand, { y }: Part): Part {
+  const { r, up } = down ? SWELLS.down : SWELLS.rests
+  return { x: x - r * 1.5, y: y - up, w: r * 3, h: r * 2, r }
+}
+
+type Parts = ReturnType<typeof partsIn>
+
+/** The ledge itself, and what isn't in its row; null without a dock. */
+function lay(stage: HTMLElement, parts: Parts, from: DOMRect, here: Set<unknown>): Part | null {
+  const dock = stage.querySelector('.dock')
+  const at = dock && partOf(dock, from)
+  if (!at) return null
+  const phone = from.width <= PHONE
+  const groups = ON.flatMap((of) => [...stage.querySelectorAll(of)]).flatMap((el) => partOf(el, from) ?? [])
+  const { on, off } = rowOf(at, groups, phone)
+  const is = round(on, SIZES.around, phone ? SIZES.phone : SIZES.round) ?? at
+  here.add('ledge')
+  parts.be('ledge', is, { ...at, r: at.h / 2 })
+  off.forEach((p, i) => {
+    const id = `off ${String(i)}`
+    here.add(id)
+    parts.be(id, round([p], SIZES.around, SIZES.apart) ?? p, inLedge(p, is))
+  })
+  return is
+}
+
+/** Everything as it is on the page now: `goo` is what melts into one, `light` what lies on that. */
+function measure(stage: HTMLElement, goo: HTMLElement, parts: Parts, glide: Parts, hand: Hand | null): Part | null {
+  const from = goo.getBoundingClientRect()
+  const here = new Set<unknown>()
+  const is = lay(stage, parts, from, here)
+  if (!is) return null
+  for (const el of document.querySelectorAll(OUT)) {
+    const out = partOf(el, from)
+    if (!out) continue
+    here.add(el)
+    parts.be(el, rooted(out, is), inLedge(out, is))
+  }
+  if (hand) {
+    here.add('hand')
+    const swell = swellOf(hand, is)
+    parts.be('hand', swell, { ...swell, y: is.y + is.h / 4 })
+  }
+  parts.keep(here, (p) => inLedge(p, is))
+  const over = hand?.over ? partOf(hand.over, from) : null
+  if (over) glide.be('over', over, over, 'ledge-over')
+  glide.keep(new Set(over ? ['over'] : []), (p) => p)
+  return is
+}
+
+const onIt = ({ x, y, w, h }: Part, at: { x: number; y: number }) =>
+  at.y > y - 2 && at.y < y + h && at.x > x + 18 && at.x < x + w - 18
+
+/** Told whenever anything of it may be elsewhere. */
+function watch(stage: HTMLElement, goo: HTMLElement, again: () => void, atOnce: () => void): () => void {
+  const sizes = new ResizeObserver(again)
+  for (const of of ['.dock', ...ON]) for (const el of stage.querySelectorAll(of)) sizes.observe(el)
+  sizes.observe(stage)
+  const changes = new MutationObserver((all) => {
+    // Before it is seen: what comes out isn't there for a moment without what it is written on.
+    if (all.some(({ target }) => !goo.parentElement?.contains(target))) atOnce()
+  })
+  const attributeFilter = ['data-shown', 'data-tight', 'data-fold', 'data-corner-up', 'data-open', 'hidden']
+  changes.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter })
+  const ends = ['animationend', 'transitionend'] as const
+  for (const end of ends) document.addEventListener(end, again)
+  return () => {
+    sizes.disconnect()
+    changes.disconnect()
+    for (const end of ends) document.removeEventListener(end, again)
+  }
+}
+
+function ledgeOn(stage: HTMLElement, goo: HTMLElement, light: HTMLElement): () => void {
+  const [parts, glide] = [partsIn(goo), partsIn(light)]
+  const now = { frame: 0, last: 0, dirty: true, hand: null as Hand | null, ledge: null as Part | null }
+  const step = (at: number) => {
+    now.frame = 0
+    if (now.dirty) now.ledge = measure(stage, goo, parts, glide, now.hand)
+    now.dirty = false
+    const seconds = now.last === 0 ? 1 / 60 : (at - now.last) / 1000
+    const moves = [parts, glide].map((all) => all.step(seconds, calm())).some(Boolean)
+    now.last = moves ? at : 0
+    if (moves) now.frame = requestAnimationFrame(step)
+  }
+  const again = () => {
+    now.dirty = true
+    if (now.frame === 0) now.frame = requestAnimationFrame(step)
+  }
+  const atOnce = () => {
+    now.ledge = measure(stage, goo, parts, glide, now.hand)
+    again()
+  }
+  /** What was pressed is done with: its tip isn't there again until the hand goes on. */
+  let pressed: { x: number; y: number } | null = null
+  const still = (e: PointerEvent) => {
+    if (e.type === 'pointerdown') pressed = { x: e.clientX, y: e.clientY }
+    else if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 14) pressed = null
+    stage.toggleAttribute('data-pressed', pressed !== null)
+  }
+  const move = (e: PointerEvent) => {
+    still(e)
+    const { left, top } = goo.getBoundingClientRect()
+    const at = { x: e.clientX - left, y: e.clientY - top }
+    const on = now.ledge !== null && e.pointerType === 'mouse' && onIt(now.ledge, at)
+    if (!on && !now.hand) return
+    const over = e.target instanceof Element ? e.target.closest(PRESSED) : null
+    now.hand = on ? { x: at.x, over, down: e.buttons > 0 } : null
+    again()
+  }
+  const quiet = watch(stage, goo, again, atOnce)
+  const ways = ['pointermove', 'pointerdown', 'pointerup'] as const
+  for (const way of ways) window.addEventListener(way, move, { passive: true })
+  stage.setAttribute('data-ledge', '')
+  again()
+  return () => {
+    cancelAnimationFrame(now.frame)
+    quiet()
+    stage.removeAttribute('data-pressed')
+    for (const way of ways) window.removeEventListener(way, move)
+    stage.removeAttribute('data-ledge')
+    goo.replaceChildren()
+    light.replaceChildren()
+  }
+}
+
+/** Only on the pilot: today's room has its pieces apart. */
+export const Ledge = () => (DOCK.said ? <TheLedge /> : null)
+
+function TheLedge() {
+  const goo = useRef<HTMLDivElement>(null)
+  const light = useRef<HTMLDivElement>(null)
+  const melts = useId()
+  useEffect(() => {
+    const stage = goo.current?.closest<HTMLElement>('.room-stage')
+    return stage && goo.current && light.current ? ledgeOn(stage, goo.current, light.current) : undefined
+  }, [])
+  return (
+    <div className="ledge" aria-hidden>
+      <svg width="0" height="0">
+        <filter id={melts} x="-2%" y="-10%" width="104%" height="120%" colorInterpolationFilters="sRGB">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="7" />
+          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -11" />
+        </filter>
+      </svg>
+      <div ref={goo} className="ledge-goo" style={{ filter: `url(#${melts})` }} />
+      <div ref={light} className="ledge-light" />
+    </div>
+  )
+}

@@ -1,6 +1,6 @@
 // The one model behind every view of a project but the map (docs/plans/project-map.md, room-stage.tsx). It is read once, from
 // where Home and the map read it, so going from one view to the next is going round the same thing.
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Snapshot } from '@sophia/contracts'
 import { readBoard } from '../../api/work.ts'
@@ -11,7 +11,7 @@ import { boardKey, projectBoard } from '../work/planning/project-board.ts'
 import type { ReadBoard } from '../work/planning/ServedWork.tsx'
 import { BARE, DEEP, LONG, LONGER, type Chart, type Setting } from './map-layout.ts'
 import { Lamp, RoomStage } from './room-stage.tsx'
-import { useClear } from './room-view.ts'
+import { inMeeting } from './room-view.ts'
 import { useChart } from './use-chart.ts'
 import { useForYouTold } from './use-for-you.ts'
 import { useIn } from './set/now-in.ts'
@@ -66,9 +66,7 @@ function useModel({ section, snapshot, board, inCall, projectId, identity }: Sta
   useForYouTold(projectId, identity, islands)
   // Where the room is drawn round it what the project is lies on its table, and the people sit at that (set/).
   const roomed = useSetPlace() !== null
-  // With the room open and clear the Studio is her light and who is there, and nothing else.
-  const clear = useClear()
-  return section === 'studio' && (inCall || clear) && !roomed ? BARE : chart
+  return section === 'studio' && inCall && !roomed ? BARE : chart
 }
 
 function Stage(props: StageProps) {
@@ -78,6 +76,11 @@ function Stage(props: StageProps) {
 }
 
 export function SectionStage({ drawn, view, snapshot, ...rest }: SectionStageProps) {
+  // In the call it is an office wherever in the project one goes, unless the person has it clear (room-view.ts).
+  useEffect(() => {
+    inMeeting(rest.inCall)
+    return () => inMeeting(false)
+  }, [rest.inCall])
   if (drawn || view === 'map') return null
   return (
     <div className="ws" data-section={view} aria-hidden>

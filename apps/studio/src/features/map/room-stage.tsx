@@ -16,7 +16,6 @@ import { hashOf } from './use-where.ts'
 import { pointedBy, standsIn, type Section } from './world/sections.ts'
 import { layFor, lookOf, SEATED } from './set/place.ts'
 import { useSet } from './set/use-set.ts'
-import { useClear } from './room-view.ts'
 import { useLampOf } from './world/lamp.ts'
 import { POSES, TALL } from './world/poses.ts'
 import './map-tokens.css'
@@ -256,8 +255,8 @@ function useTable(section: Section, chart: Chart, size: View | null): Look | nul
   // The model leaves the table once there are people: it goes as large as it lay there.
   const [box, setBox] = useState(chart.box)
   if (chart.lands.length > 0 && chart.box !== box) setBox(chart.box)
-  const clear = useClear()
-  const place = useSet(section === 'studio' && !clear, box)
+  // Clear or not it is the same room (one-place-two-ways.md): only what furnishes it goes.
+  const place = useSet(section === 'studio', box)
   const [w, h] = [size?.w ?? 0, size?.h ?? 0]
   return useMemo(
     () => (place && w > 0 ? lookOf(place, SEATED[place.which], layFor(box), { w, h }) : null),

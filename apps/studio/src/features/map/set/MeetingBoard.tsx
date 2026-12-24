@@ -2,7 +2,7 @@
 // whoever came; while people talk, what was asked is beside that, and what they talk of comes first; and after it, what came of
 // it. A line of it goes to what it is about, and a decision is answered on the board itself. It is written there as ink
 // (ink.ts), and the page has the same words and the same presses for whoever has no pointer, or no board.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DiscussionEntry } from '@sophia/contracts'
 import { cameFor, comesFor, headOf as cameHead, noteOf } from '../../../app/came.ts'
 import { useDocumentViewer } from '../../artifacts/DocumentViewer.tsx'
@@ -23,6 +23,7 @@ import { useSetPlace } from './now.ts'
 import { boardOn } from './place.ts'
 import { offer } from './pressing.ts'
 import { useInk, type Stage } from './use-ink.ts'
+import { roomNow } from '../world/world.ts'
 import { useKnows, type Project } from './use-knows.ts'
 import './meeting-board.css'
 
@@ -32,9 +33,9 @@ interface Call {
   since: number
 }
 
-/** What of the board's height is over her light and the heads before it, less what is over the lines (ink.ts); and
+/** So much of the board's foot is behind her light and the heads before it, and so much is over the lines (ink.ts); and
  * as if it had two of them where all of it is on the page. */
-const FREE = { of: 0.86, asked: 84, all: 66, page: 66 + 2 * ROW }
+const FREE = { hers: 40, asked: 84, all: 66, page: 66 + 2 * ROW }
 
 const NOBODY: readonly RoomParticipant[] = []
 const nameIn =
@@ -217,7 +218,7 @@ interface KnowingProps {
 /** What there is room for down the board, in its pixels. */
 function useRoom(asks: boolean, came: boolean): number {
   const place = useSetPlace()
-  const tall = place?.which === 'wide' ? boardOn(place).h * FREE.of : FREE.page + (came ? 2 * ROW : 0)
+  const tall = place?.which === 'wide' ? boardOn(place).h - FREE.hers : FREE.page + (came ? 2 * ROW : 0)
   return tall - (asks ? FREE.asked : FREE.all)
 }
 
@@ -262,6 +263,17 @@ function useCame(
   return { knows, head, said: { text: head, note: came && noteOf(came, people), session: null, soon: null }, rest }
 }
 
+/** Something came of what is said here: a ring of her light goes out from her as it is written. */
+function useTold(all: readonly Known[]) {
+  const noted = useStaysHere()?.noted.length ?? 0
+  const done = all.filter((k) => k.why === 'done').length
+  const was = useRef({ done, noted })
+  useEffect(() => {
+    if (done > was.current.done || noted > was.current.noted) roomNow()?.scene.rings()
+    was.current = { done, noted }
+  }, [done, noted])
+}
+
 /** What was decided here, and what Sophia noted from this person in the call or in the one that is over. */
 function useOwn(decided: readonly Known[], talks: boolean): readonly Known[] {
   const stays = useStaysHere()
@@ -274,6 +286,7 @@ function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
   const [decided, setDecided] = useState<readonly Known[]>([])
   const onDecided = useCallback((one: Known) => setDecided((was) => [...was.filter((d) => d.key !== one.key), one]), [])
   const all = useKnows(project, since, call !== null, useOwn(decided, call !== null))
+  useTold(all.all)
   const { knows, said, head: came, rest } = useCame(project, since !== null, all, is)
   const asked = useAsked(project, call, over)
   const { here, flights, land } = useLanded(asked, call?.people ?? NOBODY, stage)

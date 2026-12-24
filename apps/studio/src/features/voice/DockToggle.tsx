@@ -16,10 +16,23 @@ interface ToggleProps {
   said?: string | undefined
   /** Its name in a word, under its mark on a phone, where no tip is ever seen (room-look.css). */
   under?: string | undefined
+  /** Whose voice goes through it now: it swells with that (useVoiceMeters.ts). */
+  voice?: string | undefined
 }
 
 /** A toggle: its name says what it controls, aria-pressed says whether it is on, the tip gives its key. */
-export function Toggle({ on, label, keys, icons, side = 'top', anchor = false, onToggle, said, under }: ToggleProps) {
+export function Toggle({
+  on,
+  label,
+  keys,
+  icons,
+  side = 'top',
+  anchor = false,
+  onToggle,
+  said,
+  under,
+  voice,
+}: ToggleProps) {
   return (
     <button
       type="button"
@@ -28,6 +41,8 @@ export function Toggle({ on, label, keys, icons, side = 'top', anchor = false, o
       aria-label={label}
       data-call-anchor={anchor ? '' : undefined}
       data-under={under}
+      data-actor={voice}
+      data-speaking={voice === undefined ? undefined : ''}
       onClick={onToggle}
     >
       <Icon name={on ? icons[0] : icons[1]} />

@@ -536,3 +536,105 @@
     display: none;
   }
 }
+
+/* ── The foot of the room is one surface (docs/plans/one-place-two-ways.md) ──────────────────────────────────────────
+   What stands on it (voice/Ledge.tsx) has none of its own: a press is told by its words, by what is lit, and by the light that
+   goes with the hand. */
+:root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles),
+:root[data-next-room][data-theme]:has(.room-stage[data-ledge])
+  :is(.toast, .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-tray, .room-tools .furnish) {
+  border-color: transparent;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+:root[data-next-room][data-theme] .room-stage[data-ledge] .dock,
+:root[data-next-room][data-theme] .room-stage[data-ledge] .panel-toggles {
+  padding-inline: 0;
+  border: 0;
+}
+:root[data-next-room][data-theme]
+  .room-stage[data-ledge]
+  :is(
+    .dock .round:not([aria-pressed='true'], .leave),
+    .dock .device-open,
+    .panel-toggles .round:not([aria-pressed='true'], [aria-expanded='true']),
+    .room-furnishes > .pill:not([aria-expanded='true'])
+  ) {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+/* A press gives way under the hand, and comes back past its place. */
+:root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles, .room-tools) :is(.pill, .round) {
+  transition:
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-spring),
+    color var(--vn-motion-duration-press) var(--vn-motion-easing-settle),
+    background-color var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+:root[data-next-room][data-theme]
+  .room-stage[data-ledge]
+  :is(.dock, .panel-toggles, .room-tools)
+  :is(.pill, .round):active:not(:disabled) {
+  scale: 0.93;
+}
+:root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles) :is(.round, .pill) svg {
+  transition: scale var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+:root[data-next-room][data-theme] .room-stage[data-ledge] :is(.dock, .panel-toggles) :is(.round, .pill):hover svg {
+  scale: 1.14;
+}
+/* It says one thing at a time. */
+:root:has(.toast[data-shown]):has(.room-stage[data-ledge]) .keys-tip,
+:root:has(.room-stage[data-ledge][data-live]) .keys-tip {
+  display: none;
+}
+/* On a phone the ledge is two rows: what comes out of the dock comes out over both. */
+@media (max-width: 600px) {
+  .room-stage[data-ledge] :is(.hear-me > .stays-card, .dock .menu, .dock-tray) {
+    bottom: calc(100% + var(--corner-h, 48px) + 22px);
+  }
+}
+/* The microphone swells with the voice that goes through it. */
+.dock .round[data-speaking] {
+  position: relative;
+  isolation: isolate;
+}
+.dock .round[data-speaking]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--vn-color-violet-text) 34%, transparent);
+  scale: calc(1 + var(--level, 0) * 0.16) calc(1 + var(--level, 0) * 0.62);
+}
+/* Whom the hand is on comes up to it a little (map/set/look.ts), and their card with them. */
+.gathered-seat[data-table] .name {
+  transition:
+    outline-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    translate var(--vn-motion-duration-piece) var(--vn-motion-easing-spring),
+    scale var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+.gathered-seat[data-near] .name {
+  scale: 1.1;
+  translate: 0 -3px;
+}
+.her-name {
+  transition: scale var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+/* Nobody is named before they are seen. */
+.gathered-seat[data-table]:not([data-here]) .who {
+  visibility: hidden;
+}
+.gathered-seat[data-table]:not([data-here]) .name {
+  animation: none;
+}
+/* In an office it is a little of its own light. */
+.ledge-goo > div {
+  transition: background-color var(--vn-motion-duration-piece) var(--vn-motion-easing-settle);
+}
+.room-stage[data-set]:not([data-clear]) .ledge-goo > div {
+  background: var(--vn-color-ledge-office);
+}

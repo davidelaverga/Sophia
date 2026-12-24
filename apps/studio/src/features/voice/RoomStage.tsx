@@ -26,6 +26,7 @@ import { useReloadOffer, type WayBack } from './useReloadOffer.ts'
 import { canShareScreen, partGone, RoomDock } from './RoomDock.tsx'
 import { DOCK } from './dock-words.ts'
 import { HerName } from './HerName.tsx'
+import { Ledge } from './Ledge.tsx'
 import { Stays, useStays } from './use-stays.ts'
 import { ROOM_KEYS } from './room-keys.ts'
 import {
@@ -549,6 +550,7 @@ export function RoomStage(props: Props) {
             back={back}
           />
           {corner && <div className="stage-corner">{corner}</div>}
+          <Ledge />
         </section>
       </Stays.Provider>
     </Account.Provider>

@@ -5,7 +5,33 @@
   left: var(--gutter, 44px);
   z-index: 6;
   display: flex;
-  gap: 8px;
+  align-items: center;
+}
+/* What is only an office's comes out from beside the switch. */
+.room-furnishes {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns var(--vn-motion-duration-piece) var(--vn-motion-easing-settle),
+    opacity var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+.room-furnishes[data-out] {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+.room-furnishes > .pill {
+  min-width: 0;
+  margin-left: 0;
+  padding-inline: 0;
+  overflow: hidden;
+  transition:
+    margin var(--vn-motion-duration-piece) var(--vn-motion-easing-settle),
+    padding var(--vn-motion-duration-piece) var(--vn-motion-easing-settle);
+}
+.room-furnishes[data-out] > .pill {
+  margin-left: 4px;
+  padding-inline: 13px;
 }
 .room-tools > .pill[aria-expanded='true'] {
   background: var(--vn-pill-primary);

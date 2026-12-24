@@ -2,13 +2,11 @@
 // furnished, whether it is there at all or only what one looks at, and in the call that it is kept in a small window. By their names:
 // nobody knew them by their marks (docs/plans/room-says.md).
 import { useState, type ReactNode } from 'react'
-import { useMedia } from '../../../app/useMedia.ts'
-import { turnRoom, useClear } from '../room-view.ts'
+import { useClear } from '../room-view.ts'
 import { useWorld } from '../world/world.ts'
 import { Furnish } from './Furnish.tsx'
+import { ModeSwitch } from './ModeSwitch.tsx'
 import './room-tools.css'
-
-const PHONE = '(max-width: 760px)'
 
 interface Props {
   /** Whose office it is; null where there is none to furnish. */
@@ -20,28 +18,26 @@ interface Props {
 }
 
 export function RoomTools({ room, onJoin, children }: Props) {
-  const [clear, phone, world] = [useClear(), useMedia(PHONE), useWorld()]
+  const [clear, world] = [useClear(), useWorld()]
   const [open, setOpen] = useState(false)
   if (!world || world === 'none') return null
+  // There is only something to decorate while it is an office: it comes out from beside that, and goes back in.
   const furnishes = room !== null && !clear
-  if (phone && !furnishes) return null
   return (
     <div className="room-tools">
-      {furnishes && (
-        <button
-          type="button"
-          className="pill"
-          aria-expanded={open}
-          data-furnishes
-          onClick={() => setOpen((was) => !was)}
-        >
-          Your office
-        </button>
-      )}
-      {!phone && (
-        <button type="button" className="pill" onClick={turnRoom}>
-          {clear ? 'Room view' : 'Plain view'}
-        </button>
+      <ModeSwitch />
+      {room !== null && (
+        <span className="room-furnishes" data-out={furnishes || undefined} inert={!furnishes}>
+          <button
+            type="button"
+            className="pill"
+            aria-expanded={open && furnishes}
+            data-furnishes
+            onClick={() => setOpen((was) => !was)}
+          >
+            Decorate
+          </button>
+        </span>
       )}
       {children}
       {furnishes && open && <Furnish {...{ room, onJoin }} onClose={() => setOpen(false)} />}

@@ -215,9 +215,42 @@ function whoAt(el: HTMLElement, x: number, y: number): Seat3 | null {
   return li ? seatOf(li.dataset) : null
 }
 
+/** Whom the hand is on: they come up a little to it, with their name (figure/gathered.css). */
+let nearTo: Element | null = null
+function near(el: HTMLElement, at: Seat3 | null): void {
+  const li = at
+    ? el.querySelector(`.gathered-seat[data-side="${String(at.side)}"][data-seat="${String(at.seat)}"]`)
+    : null
+  if (li === nearTo) return
+  nearTo?.removeAttribute('data-near')
+  li?.setAttribute('data-near', '')
+  nearTo = li
+  roomNow()?.scene.near(li?.getAttribute('data-actor') ?? null)
+}
+
+/** Her orb, as so much of the box her light is in (app/theme.css). */
+const ORB = 0.29
+function onHer(el: HTMLElement, x: number, y: number): boolean {
+  const box = el.querySelector('.light')?.getBoundingClientRect()
+  if (!box || !on) return false
+  const [her, r] = [
+    onSet(on.place, HERS, is),
+    parseFloat(getComputedStyle(el).getPropertyValue('--lr')) || box.width / 2,
+  ]
+  const { left, top } = el.getBoundingClientRect()
+  return Math.hypot(x - left - her.x, y - top - her.y) < r * ORB
+}
+
 /** Whether a hand is on the room itself, and on nobody in it. */
 export const onRoom = ({ target, clientX, clientY }: PointerEvent): boolean =>
-  isRoom(target) && on !== null && !whoAt(on.el, clientX, clientY)
+  isRoom(target) && on !== null && !whoAt(on.el, clientX, clientY) && !onHer(on.el, clientX, clientY)
+
+/** A press on someone goes to them; and she answers one as light does: a ring of it goes out over the room. */
+function press(el: HTMLElement, x: number, y: number): void {
+  const who = whoAt(el, x, y)
+  if (who) goTo(who)
+  else if (onHer(el, x, y)) roomNow()?.scene.rings()
+}
 
 function byHand(el: HTMLElement): () => void {
   let held: { id: number; x: number; y: number; from: Eye; far: boolean } | null = null
@@ -226,7 +259,9 @@ function byHand(el: HTMLElement): () => void {
       held = { id: e.pointerId, x: e.clientX, y: e.clientY, from: to, far: false }
   }
   const look = (e: PointerEvent) => {
-    if (!on || mine || held || comes !== 0 || e.pointerType !== 'mouse') return
+    if (!on || held || comes !== 0 || e.pointerType !== 'mouse') return
+    near(el, isRoom(e.target) ? whoAt(el, e.clientX, e.clientY) : null)
+    if (mine) return
     const { left, top, width, height } = el.getBoundingClientRect()
     glance = { x: ((e.clientX - left) / width) * 2 - 1, y: ((e.clientY - top) / height) * 2 - 1 }
     go(rest(), 'leans')
@@ -246,10 +281,10 @@ function byHand(el: HTMLElement): () => void {
   }
   const up = (e: PointerEvent) => {
     if (held?.id !== e.pointerId) return
-    const who = held.far || e.type !== 'pointerup' ? null : whoAt(el, e.clientX, e.clientY)
+    const pressed = !held.far && e.type === 'pointerup'
     held = null
     el.removeAttribute('data-turning')
-    if (who) goTo(who)
+    if (pressed) press(el, e.clientX, e.clientY)
   }
   const wheel = (e: WheelEvent) => {
     if (!on || !isRoom(e.target) || !el.hasAttribute('data-live')) return
@@ -304,6 +339,7 @@ export function looking(el: HTMLElement): () => void {
     cancelAnimationFrame(frame)
     cancelAnimationFrame(comes)
     clearTimeout(quiet)
+    near(el, null)
     frame = comes = setOut = 0
     glance = { x: 0, y: 0 }
     take(false)

@@ -47,6 +47,40 @@ describe('the Studio’s room', () => {
     )
   })
 
+  it('turns to paper and back softly, and is as far as a hand has it', () => {
+    const hall = hallOn()
+    hall.be({ ...room, awake: true, behind: false }, 0, false)
+    const bareAt = (now: number) => hall.shows(now, 0, LOOK)?.bare ?? -1
+    assert.equal(bareAt(LATER), 0)
+    hall.marks.bares(1, LATER, 'goes')
+    const [soon, half, there] = [bareAt(LATER + 100), bareAt(LATER + 950), bareAt(2 * LATER)]
+    assert.ok(soon > 0 && soon < 0.05 && Math.abs(half - 0.5) < 0.02, `${String(soon)} ${String(half)}`)
+    assert.equal(there, 1)
+    // Taken by a hand on its way it is where that is, and goes back from there in less time than from the end.
+    hall.marks.bares(0.3, 2 * LATER, 'is')
+    assert.equal(bareAt(2 * LATER), 0.3)
+    assert.equal(hall.goes(2 * LATER + 1), false)
+    hall.marks.bares(0, 2 * LATER, 'goes')
+    assert.ok(hall.goes(2 * LATER + 200))
+    assert.equal(bareAt(2 * LATER + 1000), 0)
+  })
+
+  it('is the Studio’s own way: elsewhere nothing of it is paper', () => {
+    const hall = hallOn()
+    hall.marks.bares(1, 0, 'is')
+    hall.be({ ...room, own: false, awake: false, behind: false }, 0, false)
+    assert.equal(hall.shows(LATER, 0, LOOK)?.bare, 0)
+  })
+
+  it('has a ring of her light go out once, and be spent', () => {
+    const hall = hallOn()
+    hall.be({ ...room, awake: true, behind: false }, 0, false)
+    hall.marks.rings(LATER)
+    assert.ok((hall.shows(LATER + 700, 0, LOOK)?.ring ?? 0) > 0.4)
+    assert.equal(hall.shows(LATER + 2000, 0, LOOK)?.ring, 0)
+    assert.equal(hall.goes(2 * LATER), false)
+  })
+
   it('goes as it came, and is still drawn on its way', () => {
     const hall = hallOn()
     hall.be({ ...room, awake: true, behind: false }, 0, false)

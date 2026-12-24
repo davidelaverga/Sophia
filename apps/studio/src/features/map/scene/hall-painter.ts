@@ -6,7 +6,7 @@ import { beside, matrixOf, type Lie } from '../set/lie.ts'
 import { CHAIR_WAYS, HERS, SEATED, TABLE, type Place3 } from '../set/place.ts'
 import type { Part, Solid3 } from '../set/solid.ts'
 import type { Program } from './gl.ts'
-import { VOICES, type HallShown, type Seated3 } from './hall.ts'
+import { VOICES, type HallShown, type Sat3, type Seated3 } from './hall.ts'
 import { CHAIRS_AT } from './hall-shader.ts'
 import { shellOn } from './shell.ts'
 
@@ -255,9 +255,29 @@ function partsOf(office: Office, roofed: boolean): readonly { of: Building; part
   ]
 }
 
+/** How far from her light the paper has come, in metres, and how much light is on its edge: none once all of it is one or other. */
+const PAPERED = 8.2
+const edgeAt = (n: number) => Math.min(1, Math.max(0, n / 0.05))
+function frontOf(bare: number): [number, number] {
+  return [bare * PAPERED, edgeAt(bare) * edgeAt(1 - bare)]
+}
+/** A ring goes out as far and is spent on the way. */
+const ringOf = (ring: number): [number, number] => [ring * PAPERED, ring > 0 ? edgeAt(ring) * (1 - ring) ** 1.4 : 0]
+/** Whoever one of them passes is lifted by it a little, and whoever the hand is on, in metres. */
+const LIFTS = { high: 0.085, wide: 0.55, near: 0.045 }
+function liftOf({ bare, ring }: HallShown, { at, near }: Sat3): number {
+  const over = [frontOf(bare), ringOf(ring)].reduce((sum, [front, lit]) => {
+    const off = (front - far(at, HERS)) / LIFTS.wide
+    return sum + lit * Math.exp(-off * off)
+  }, 0)
+  return LIFTS.high * Math.min(1, over) + LIFTS.near * near
+}
+
 /** What every room there is to draw has alike: her place in it, and how it is seen. */
-function dress(gl: Gl, room: Program, { soft, open, rooms, points, mist, reads }: HallShown) {
+function dress(gl: Gl, room: Program, { soft, open, rooms, points, mist, reads, bare, ring }: HallShown) {
   gl.uniform1f(room.at('u_mist'), mist)
+  gl.uniform2f(room.at('u_bare'), ...frontOf(bare))
+  gl.uniform2f(room.at('u_ring'), ...ringOf(ring))
   gl.uniform3f(room.at('u_her3'), HERS.x, HERS.y, HERS.z)
   gl.uniform1f(room.at('u_table'), TABLE.z)
   gl.uniform1f(room.at('u_reads'), rooms ? 0 : reads)
@@ -289,7 +309,7 @@ function seatsOn(gl: Gl, seat: Program, square: (given: readonly number[]) => vo
         seat.at('u_who'),
         who.size * (1 - tall * 0.6),
         who.size * (1 + tall),
-        who.size * (up - (1 - who.there) * DOWN),
+        who.size * (up - (1 - who.there) * DOWN) + liftOf(shown, who),
       )
       gl.uniform1f(seat.at('u_there'), shown.there * Math.min(1, who.there * 2.5))
       square([0, 0, 0, 0])

@@ -264,6 +264,11 @@ export interface Scene {
    * heard, and who sits there; and that a face of theirs is another. */
   furnish: (room: Solid3) => void
   hall: (to: Hall | null | 'gone' | 'opens') => void
+  /** How much of it is paper, 0…1: it goes there, or is as far as a hand has it. */
+  bares: (to: number, how: 'goes' | 'is') => void
+  /** A ring of her light goes out over it; and the hand is on one of those at the table, or on nobody. */
+  rings: () => void
+  near: (id: string | null) => void
   voices: (all: readonly Voice[]) => void
   seats: (all: readonly Seated3[]) => void
   stirs: () => void
@@ -765,24 +770,36 @@ function onHand(met: () => void): () => void {
   }
 }
 
+/** What of the room is only how it looks now: how much of it is paper, what is written in it, and what is pointed at. */
+const marks3 = (run: Run): Pick<Scene, 'bares' | 'rings' | 'near' | 'writes' | 'points'> => ({
+  bares: (to, how) => {
+    run.hall.marks.bares(to, performance.now(), calm() ? 'is' : how)
+    wake(run)
+  },
+  rings: () => {
+    if (!calm()) run.hall.marks.rings(performance.now())
+    wake(run)
+  },
+  near: (id) => {
+    run.hall.near(id, performance.now(), calm())
+    wake(run)
+  },
+  writes: (page, bar = 0) => {
+    if (page) run.paint.writes(page, bar)
+    run.hall.marks.writes(page !== null, performance.now(), calm())
+    run.moved = true
+    wake(run)
+  },
+  points: (place) => {
+    run.hall.marks.points(place, performance.now(), calm())
+    wake(run)
+  },
+})
+
 /** What the Studio's room is told (hall.ts). */
 const inRoom3 = (
   run: Run,
-): Pick<
-  Scene,
-  | 'furnish'
-  | 'hall'
-  | 'voices'
-  | 'seats'
-  | 'stirs'
-  | 'tells'
-  | 'room'
-  | 'ray'
-  | 'where'
-  | 'swings'
-  | 'writes'
-  | 'points'
-> => ({
+): Pick<Scene, 'furnish' | 'hall' | 'voices' | 'seats' | 'stirs' | 'tells' | 'room' | 'ray' | 'where' | 'swings'> => ({
   furnish: (room) => run.paint.furnish(room),
   hall: (to) => {
     run.hall.be(to, performance.now(), calm())
@@ -801,16 +818,6 @@ const inRoom3 = (
   ray: (px) => run.seen && rayIn(run.seen.hall.lie, run.seen.look, run.seen.view, px),
   where: (place) => run.seen && seeing(run.seen.hall, run.seen.look, run.seen.view)(place),
   swings: () => run.swings,
-  writes: (page, bar = 0) => {
-    if (page) run.paint.writes(page, bar)
-    run.hall.marks.writes(page !== null, performance.now(), calm())
-    run.moved = true
-    wake(run)
-  },
-  points: (place) => {
-    run.hall.marks.points(place, performance.now(), calm())
-    wake(run)
-  },
   tells: (whom) => {
     run.tell = whom
     wake(run)
@@ -864,6 +871,7 @@ export function sceneOn(canvas: HTMLCanvasElement, palette: Palette): Scene | nu
     },
     heard: () => wake(run),
     ...inRoom3(run),
+    ...marks3(run),
     stop: () => {
       quiet()
       alone()

@@ -152,6 +152,10 @@ uniform float u_reads;
 uniform float u_cut;
 /** How much of it is lost in the light one goes through, from one room into another. */
 uniform float u_mist;
+/** How far from her light what furnishes it is paper, in metres; and how much light is on the edge of that. */
+uniform vec2 u_bare;
+/** A ring of her light on its way out over it: how far it is, and how much of it is left. */
+uniform vec2 u_ring;
 /** What of it is pointed at (set/places-in.ts), and how much. */
 uniform vec2 u_points;
 /** What is written on the board, and how much of it is there. */
@@ -197,6 +201,9 @@ vec3 shown(vec3 c) {
 /** The board's face: how far off it is, its middle's height, and how wide and tall it is. */
 const vec4 BOARD = vec4(${[BOARD.y, BOARD.z, BOARD.w, BOARD.h].map((n) => n.toFixed(3)).join(', ')});
 const vec3 LAMPS = vec3(1.0, 0.86, 0.71);
+/** What it is made of once it is paper, and how light that is by day and in the evening. */
+const vec3 PAPER = vec3(0.90, 0.895, 0.915);
+vec3 sheet() { return mix(vec3(0.905, 0.89, 0.88), vec3(0.966, 0.964, 0.974), clamp(u_gives.x * 1.15, 0.0, 1.0)); }
 /** So much of the pictures of a room is its wall (tools/room-set/solid.py). */
 const float STRIP = 250.0 / 2048.0;
 /** The board gives as much light as paper does: by day, and in the evening. */
@@ -252,7 +259,11 @@ void main() {
   light *= 1.0 - 0.62 * under;
   // Under the ceiling there is always some more of it: the page's own bar is read against that wall.
   light *= 1.0 + 0.5 * smoothstep(2.7, 3.5, v_at.z);
-  vec3 c = lin(is_of) * light * mix(vec3(1.0), u_tint.rgb, tinted());
+  // From her light outwards what furnishes it turns to paper: it isn't a ring, as nothing that spreads is.
+  float off = length(v_at - u_her3) + 0.2 * sin(v_at.x * 2.3 + v_at.z * 2.9) * sin(v_at.y * 1.9 - v_at.z * 1.3);
+  float papered = u_bare.x > 0.0 ? smoothstep(0.0, 0.62, u_bare.x - off) : 0.0;
+  float front = u_bare.y * exp(-pow((u_bare.x - off - 0.12) / 0.2, 2.0));
+  vec3 c = mix(lin(is_of) * mix(vec3(1.0), u_tint.rgb, tinted()), PAPER, papered) * light;
   // What stood on the floor leaves no shadow there as it goes down.
   if (v_at.z < 0.012 && u_open > 0.0) c = mix(c, vec3(0.80, 0.79, 0.85) * (0.72 + 0.28 * u_gives.x), smoothstep(0.3, 0.75, u_open));
   if (abs(v_at.z - u_table) < 0.004 && dot(v_at.xy, v_at.xy) < 3.3) {
@@ -285,18 +296,27 @@ void main() {
     }
     c += (1.0 - u_soft) * lit * (0.25 + c) * mix(vec3(1.0), lin(u_you) / lin(u_you).r, 0.8) * 1.9;
   }
+  c += u_ring.y * exp(-pow((u_ring.x - off) / 0.24, 2.0)) * mix(vec3(1.0), hue, 0.55) * (0.1 + 0.7 * c);
+  // The light of it is a day's, with a little of hers.
+  c += front * mix(vec3(1.0, 0.97, 0.92), hue, 0.3) * (0.34 + 1.1 * c);
   // The light goes to it: it is a little brighter, and all else a little less.
   c *= 1.0 + u_points.y * mix(-0.2, 0.2, pointed());
   vec3 seen = shown(c);
   // A little more between what is lit and what isn't, and the corners a little less: one looks at the middle.
-  seen = mix(seen, seen * seen * (3.0 - 2.0 * seen), 0.24 * (1.0 - u_reads));
+  seen = mix(seen, seen * seen * (3.0 - 2.0 * seen), 0.24 * (1.0 - u_reads) * (1.0 - papered));
   vec2 corner = (gl_FragCoord.xy / u_px / u_size - vec2(0.5, 0.54)) * vec2(1.0, 0.92);
-  seen *= 1.0 - 0.2 * (1.0 - u_cut) * (1.0 - u_reads) * smoothstep(0.3, 0.78, length(corner));
+  seen *= 1.0 - 0.2 * (1.0 - papered) * (1.0 - u_cut) * (1.0 - u_reads) * smoothstep(0.3, 0.78, length(corner));
+  // Of paper there is less to see the farther off it is: the walls are only light, and the table is what one is at.
+  float table = step(0.5, v_at.z) * step(v_at.z, u_table + 0.01) * step(length(v_at.xy), 1.86);
+  // A chair is told from whoever sits on it, whatever they wear.
+  float chair = step(0.1, v_at.z) * step(v_at.z, 1.25) * step(1.9, length(v_at.xy)) * step(length(v_at.xy), 3.1);
+  seen = mix(seen, sheet(), papered * mix(mix(0.84, 0.3, table), 0.5, chair) * (1.0 - front));
+  seen *= 1.0 - 0.05 * papered * chair;
   // Where one reads, the table and the floor are as light as what is written on them needs, whatever they are made of.
   float low = 1.0 - smoothstep(0.9, 1.3, v_at.z);
   seen = mix(seen, vec3(0.945, 0.925, 0.9) * (0.86 + 0.14 * clamp(u_gives.x * 1.2, 0.0, 1.0)), u_reads * (0.12 + 0.31 * low));
   if (abs(v_at.y - BOARD.x) < 0.004 && abs(v_at.x) < BOARD.z * 0.5 && abs(v_at.z - BOARD.y) < BOARD.w * 0.5)
-    seen = mix(seen, vec3(0.985, 0.978, 0.968) * paper(), 0.72);
+    seen = mix(seen, mix(vec3(0.985, 0.978, 0.968) * paper(), min(sheet() + 0.035, 1.0), papered), mix(0.72, 0.86, papered));
   if (u_ink > 0.0 && abs(v_at.y - BOARD.x) < 0.004) {
     // Ink on the board's face: it is where the board is, and behind whatever is before that.
     vec2 on = vec2(v_at.x / BOARD.z + 0.5, 0.5 - (v_at.z - BOARD.y) / BOARD.w);

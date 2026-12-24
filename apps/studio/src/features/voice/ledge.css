@@ -1,0 +1,40 @@
+/* The foot of the room (Ledge.tsx): one surface under all that is pressed there, and what comes out of it. */
+.ledge {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 6;
+  height: min(560px, 100%);
+  overflow: clip;
+  filter: var(--vn-filter-ledge);
+  pointer-events: none;
+}
+.ledge > svg {
+  position: absolute;
+}
+.ledge-goo,
+.ledge-light {
+  position: absolute;
+  inset: 0;
+}
+.ledge-goo > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--surface-raised);
+  will-change: transform, width, height;
+}
+.ledge-over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  animation: arrive var(--motion-base) var(--ease) both;
+}
+/* What is on it has no surface of its own. */
+.room-stage[data-ledge] :is(.dock-wrap, .stage-corner, .room-tools) {
+  z-index: 7;
+}
+/* A tip is for whoever wonders, and not for whoever just pressed. */
+.room-stage[data-pressed] .tip {
+  display: none;
+}
