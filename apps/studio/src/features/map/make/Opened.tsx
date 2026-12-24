@@ -62,13 +62,14 @@ interface Inside {
   kind: Kind
   children: ReactNode
 }
-/** On the board: over the place it has there, leaning as that does. */
+/** On the board: over the place it has there, leaning as that does. It is read on the way there, and seen once the eye has come. */
 function OnBoard({ at, size, own, kind, children }: { at: Rect; size: Size; own: Size } & Inside) {
-  const corners = useOnBoard(partOf(at, size))
-  if (!corners) return null
+  const seen = useOnBoard(partOf(at, size))
+  if (!seen) return null
+  const { corners, there } = seen
   const style: CSSProperties = { width: own.w, height: own.h, transform: matrixOf(onto(corners, own.w, own.h)) }
   return (
-    <div className="made-open" data-kind={kind} style={style}>
+    <div className="made-open" data-kind={kind} data-coming={!there || undefined} style={style}>
       {children}
     </div>
   )

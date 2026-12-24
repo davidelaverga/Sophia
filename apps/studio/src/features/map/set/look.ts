@@ -197,6 +197,7 @@ function step(now: number) {
   }
   const dt = Math.min(60, now - last)
   if (on && atSeat(on)) is = stepped(is, to, dt, how)
+  comesNear()
   hers = isAt(hers, goes) ? goes : between3(hers, goes, 1 - Math.exp(-dt / WALKS))
   roomNow()?.scene.her(hers)
   last = now
@@ -236,9 +237,9 @@ interface Point2 {
   x: number
   y: number
 }
-/** Where the four corners of a part of the board are on the stage, from its upper left round; null until the eye is there. */
+/** Where the four corners of a part of the board are on the stage once the eye is where it goes to, from its upper left round. */
 function onBoard({ x, y, w, h }: Point2 & { w: number; h: number }): Corners | null {
-  if (!on || !sameEye(is, to)) return null
+  if (!on) return null
   const { place } = on
   const at = (across: number, down: number): Point2 => {
     const seen = onSet(place, { x: (across - 0.5) * BOARD.w, y: BOARD.y, z: BOARD.z + (0.5 - down) * BOARD.h }, to)
@@ -256,18 +257,31 @@ export function boardBox({ x, y, w, h }: Point2 & { w: number; h: number }): DOM
   const { x: left, y: top } = place.stage
   return new DOMRect(left + corner.x, top + corner.y, end.x - corner.x, end.y - corner.y)
 }
-/** The same, told again whenever the eye has come to rest elsewhere. */
-export function useOnBoard(part: Point2 & { w: number; h: number }): Corners | null {
+/** So near to where it goes that what is laid over the board there is where one sees it, but for less than a pixel or two. */
+const NEARLY = { far: 0.012, turn: 0.002 }
+const isNearly = () =>
+  Math.hypot(is.x - to.x, is.y - to.y, is.z - to.z) < NEARLY.far &&
+  Math.abs(is.turn - to.turn) + Math.abs(is.down - to.down) < NEARLY.turn
+let nearly = false
+/** Told as the eye comes to where it goes, and as it sets out from there. */
+function comesNear() {
+  if (nearly === isNearly()) return
+  nearly = !nearly
+  for (const tell of told) tell()
+}
+/** The same, with whether the eye is there: what is laid over it can be made ready on the way. */
+export function useOnBoard(part: Point2 & { w: number; h: number }): { corners: Corners; there: boolean } | null {
   const said = useSyncExternalStore(
     (tell) => {
       told.add(tell)
       return () => told.delete(tell)
     },
-    () => JSON.stringify(onBoard(part)),
+    () => JSON.stringify({ corners: onBoard(part), there: isNearly() }),
     () => 'null',
   )
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- written just over this
-  return JSON.parse(said) as Corners | null
+  const at = JSON.parse(said) as { corners: Corners | null; there: boolean } | null
+  return at?.corners ? { corners: at.corners, there: at.there } : null
 }
 
 function go(next: Eye, by: How) {
@@ -277,6 +291,7 @@ function go(next: Eye, by: How) {
   if (calm()) is = to
   if (sameEye(is, to)) {
     show()
+    comesNear()
     return
   }
   goOn()

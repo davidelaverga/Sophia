@@ -5,6 +5,11 @@
   left: 0;
   z-index: 2;
   transform-origin: 0 0;
+  transition: opacity var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.made-open[data-coming] {
+  opacity: 0;
+  pointer-events: none;
 }
 /* It is there once it can be read, and once the board has brought its picture there. */
 .made-live {

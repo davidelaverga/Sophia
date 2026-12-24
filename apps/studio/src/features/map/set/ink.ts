@@ -583,9 +583,11 @@ function boxOn(one: Box, from: Box | undefined, t: number): Box {
 const pictureOn = (one: Picture, from: Picture | undefined, t: number): Picture =>
   from ? { ...one, w: mix(from.w, one.w, t), h: mix(from.h, one.h, t) } : one
 
+const betweenOf = (a: Out, b: Out, t: number): Out => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t) })
 const strokesOn = (was: readonly Stroke[], is: readonly Stroke[], t: number): Stroke[] =>
   is.map((one) => {
-    if (was.some((w) => w.id === one.id)) return one
+    const had = was.find((w) => w.id === one.id)
+    if (had) return { ...one, from: betweenOf(had.from, one.from, t), to: betweenOf(had.to, one.to, t) }
     const { late = 0 } = one
     return { ...one, far: Math.min(1, Math.max(0, (t - late) / Math.max(0.3, 1 - late))) }
   })
