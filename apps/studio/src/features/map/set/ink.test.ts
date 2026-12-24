@@ -95,9 +95,11 @@ describe('what is written on the board', () => {
 
 const yOf = (page: Page, id: string) => page.words.find((w) => w.id === id)?.y ?? 0
 
+/** With room for each of three lines, whichever is first and takes two. */
+const ROOMY = { w: 505, h: 260 }
 describe('the board from one page to the next', () => {
-  const one = pageOf({ ...QUIET, knows: knows(3) }, SIZE, measure)
-  const other = pageOf({ ...QUIET, knows: knows(3).toReversed() }, SIZE, measure)
+  const one = pageOf({ ...QUIET, knows: knows(3) }, ROOMY, measure)
+  const other = pageOf({ ...QUIET, knows: knows(3).toReversed() }, ROOMY, measure)
 
   it('takes a line that stays to its new place', () => {
     const half = yOf(between(one, other, 0.5), '0 text')
@@ -109,14 +111,14 @@ describe('the board from one page to the next', () => {
   })
 
   it('has what goes gone before what comes is there', () => {
-    const quiet = pageOf(QUIET, SIZE, measure)
+    const quiet = pageOf(QUIET, ROOMY, measure)
     const early = between(one, quiet, 0.1).words
     assert.ok(early.some((w) => w.id === '0 text' && (w.there ?? 1) < 1))
     assert.ok(!between(one, quiet, 0.6).words.some((w) => w.id === '0 text'))
   })
 
   it('doesn’t go anywhere for what is only pointed at', () => {
-    assert.equal(moves(one, pageOf({ ...QUIET, knows: knows(3), over: '1' }, SIZE, measure)), false)
+    assert.equal(moves(one, pageOf({ ...QUIET, knows: knows(3), over: '1' }, ROOMY, measure)), false)
     assert.equal(moves(one, other), true)
   })
 })
@@ -136,6 +138,29 @@ describe('what of the board is pressed', () => {
 
   it('is nothing for an eye that looks away from it', () => {
     assert.equal(onPage({ from: [0, 0, 2], way: [0, -1, 0] }, SIZE), null)
+  })
+})
+
+describe('what matters most', () => {
+  it('is read whole in two lines, and none of the rest is behind her light for it', () => {
+    const large = { w: 720, h: 246 }
+    const { words, rows } = pageOf({ ...QUIET, head: '5 things wait on you', knows: knows(5) }, large, measure)
+    const first = words.filter((w) => w.id.startsWith('0 text')).map((w) => w.text)
+    assert.equal(first.length, 2)
+    assert.equal(first.join(' '), knows(1)[0]?.text)
+    assert.ok(rows.length >= 3 && rows.length < 5, String(rows.length))
+    assert.ok(rows.every((r, i) => i === 0 || r.y >= (rows[i - 1]?.y ?? 0) + (rows[i - 1]?.h ?? 0)))
+  })
+
+  it('is all there is on a board as narrow as a phone’s, in its middle', () => {
+    const phone = { w: 236, h: 100 }
+    const { words, rows } = pageOf({ ...QUIET, head: '2 things wait on you', knows: knows(4) }, phone, measure)
+    assert.deepEqual(
+      words.map((w) => w.text),
+      ['2 things wait on you'],
+    )
+    assert.equal(words[0]?.x, 118)
+    assert.deepEqual(rows, [])
   })
 })
 

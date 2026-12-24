@@ -189,35 +189,54 @@ function aside({ said, news, over }: Written, { w }: Size, measure: Measure): Pi
 }
 
 const OUT = 12
+/** From one line of it to the next; and so much of the board's foot is behind her light and the heads before it. */
+const SECOND = 19
+const HERS = 46
 /** Room for the mark at the end of a line that is pressed. */
 const GOES_ON = 16
 const lookOf = (key: string, over: string | null, about = false): Row['look'] =>
   key === over ? 'over' : about ? 'about' : 'rests'
 
 /** All the room knows, a line each across the board. */
-function listed({ knows, over }: Written, { w }: Size, measure: Measure): Page {
+function listed({ knows, over }: Written, { w, h: tall }: Size, measure: Measure): Page {
   const words: Word[] = []
   const [marks, rows]: [Mark[], Row[]] = [[], []]
   // Each goes somewhere, and says so at its end.
   const [end, right] = [w - SIDE, w - SIDE - GOES_ON]
+  let next: number = ALL.from
+  let seconds = 0
   knows.forEach(({ key, text, says, why, about }, i) => {
-    const top = ALL.from + i * ROW
+    const top = next
+    // A first line that took two leaves room for one less: none is behind her light.
+    if (seconds > 0 && top + ROW > tall - HERS) return
     const [said = ''] = lined(says, (w - SIDE * 2) * ALL.says, 1, (t) => measure(t, 13, 500))
     const room = right - SIDE - LIST.mark - measure(said, 13, 500) - 18
-    const [line = ''] = lined(text, room, 1, (t) => measure(t, 15, 500))
+    // What matters most is read whole, as far as two lines go.
+    const lines = lined(text, room, i === 0 ? 2 : 1, (t) => measure(t, 15, 500))
+    const h = ROW + (lines.length - 1) * SECOND
+    next = top + h
+    seconds += lines.length - 1
     const y = top + ROW / 2 + 5
     rows.push({
       key,
       x: SIDE - OUT,
       y: top,
       w: end - SIDE + OUT * 2,
-      h: ROW,
+      h,
       kind: 'line',
       look: lookOf(key, over, about),
     })
     marks.push({ id: `${key} mark ${why}`, x: SIDE + 7, y: top + ROW / 2, why })
     words.push(
-      { id: `${key} text`, text: line, x: SIDE + LIST.mark, y, size: 15, weight: 500, ink: 'ink' },
+      ...lines.map((line, nth): Word => ({
+        id: `${key} text${nth === 0 ? '' : ` ${String(nth)}`}`,
+        text: line,
+        x: SIDE + LIST.mark,
+        y: y + nth * SECOND,
+        size: 15,
+        weight: 500,
+        ink: 'ink',
+      })),
       {
         id: `${key} says ${said}`,
         text: said,
@@ -359,7 +378,32 @@ function decided(asking: Asking, over: string | null, { w, h }: Size, measure: M
 }
 
 /** Where all of it goes. */
+/** On a phone there is only room for what matters most, as large as it is read from there. */
+function short({ head, said }: Written, { w, h }: Size, measure: Measure): Page {
+  const lines = lined(head ?? said.text, w - SIDE, 2, (t) => measure(t, SHORT, 600))
+  const from = h / 2 - ((lines.length - 1) * SHORT * 1.25) / 2 + SHORT * 0.36
+  return {
+    words: lines.map((text, i) => ({
+      id: `short ${text} ${String(i)}`,
+      text,
+      x: w / 2,
+      y: from + i * SHORT * 1.25,
+      size: SHORT,
+      weight: 600,
+      ink: 'ink',
+      from: 'middle',
+    })),
+    marks: [],
+    rows: [],
+  }
+}
+/** A board this narrow has room for no more; and so large is what is on it. */
+const NARROW = 340
+const SHORT = 18
+
 export function pageOf(written: Written, size: Size, measure: Measure): Page {
+  if (size.w < NARROW) return short(written, size, measure)
+
   const { said, head, asked, knows, asking, over } = written
   if (asking) return decided(asking, over, size, measure)
   if (asked.length + knows.length === 0) {

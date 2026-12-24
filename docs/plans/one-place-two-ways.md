@@ -37,7 +37,18 @@ between the two as before.
 - Someone is named once they are seen, and a tip isn't shown again to who has just pressed.
 - «Your office» is «Decorate», and is there only while there is an office.
 
+- Come in from Home by its picture, which is of the office, one is in that office and it turns to paper from there (`use-set.ts`).
+- What matters most is read whole on the board, in two lines if it takes them; and on a phone's board in the call it is all there is.
+- The switch says that only one's own view changes, and «Decorate» that only one sees it: both are kept on the device alone.
+
+## Tried on who doesn't know
+
+Two readers, models playing one, with four pictures: both named the two ways and which one each picture was in, sure five of five, and
+where they are changed. Both would leave Clear on to work. What both stumbled on was put right after: the empty board and the names
+away from their people on a phone, the decision cut short, and «nothing around it», which wasn't true. That wasn't read again.
+
 ## Left
 
+- Before joining, the chairs are empty though Join says who is in there.
+
 - The other sections: their change still breaks as the Studio's did, and Updates and Goals are still bare or leaning when clear.
-- The board says nothing on a phone in a call.

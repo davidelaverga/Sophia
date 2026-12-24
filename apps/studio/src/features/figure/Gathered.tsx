@@ -101,7 +101,7 @@ function behind({ size, table }: Seat, set: SetPlace | null): CSSProperties {
 }
 const UNDER_FOOT = 36
 const NAMED_IN = 0.3
-const BESIDE_HER = -0.12
+const BESIDE_HER = -0.34
 
 const placed = ({ x, foot, size }: Seat): CSSProperties => ({
   ['--x' as string]: `${x.toFixed(1)}px`,

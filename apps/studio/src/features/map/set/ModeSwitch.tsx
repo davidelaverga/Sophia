@@ -7,8 +7,8 @@ import { goClear, onRoomView, pulledTo, pullRoom, turnRoom, useClear } from '../
 import './mode-switch.css'
 
 const WAYS = [
-  { clear: false, name: 'Office', is: 'The room you meet in' },
-  { clear: true, name: 'Clear', is: 'The same, with nothing around it' },
+  { clear: false, name: 'Office', is: 'With walls and furniture. Only your view changes' },
+  { clear: true, name: 'Clear', is: 'The same room, without the decor. Only your view changes' },
 ] as const
 
 /** A hand that moved less than this pressed; and how far on it is thrown by how fast it was let go, in milliseconds. */

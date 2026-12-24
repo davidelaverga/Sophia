@@ -302,7 +302,7 @@ function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
   const { asking } = presses
   const news = call ? null : newsOf(knows.all, lines.knows, came !== null && all.all.length > 0)
   const written: Written = { said, head, news, ...lines, coming: coming.map((c) => c.id), asking, over: presses.over }
-  const { page, size } = useInk(stage, written, on)
+  const { page, size } = useInk(stage, written, on, call !== null)
   useEffect(() => {
     if (!page) return undefined
     offer({ rows: page.rows, size, onPress: presses.onPress, onOver: presses.onOver })
@@ -328,7 +328,7 @@ function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
 }
 
 function Quiet({ stage, said, on }: Pick<KnowingProps, 'stage' | 'said' | 'on'>) {
-  useInk(stage, { said, head: null, news: null, asked: [], knows: [], coming: [], asking: null, over: null }, on)
+  useInk(stage, { said, head: null, news: null, asked: [], knows: [], coming: [], asking: null, over: null }, on, false)
   return null
 }
 

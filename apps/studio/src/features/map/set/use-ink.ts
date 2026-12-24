@@ -45,12 +45,12 @@ function useFonts(): boolean {
   return fonts
 }
 
-/** The page of the board, and it written there for as long as this is shown. */
-export function useInk(stage: Stage, written: Written, on: boolean): { page: Page | null; size: Size } {
+/** The page of the board, and it written there for as long as this is shown; `talks`: in the call it is on a phone's too. */
+export function useInk(stage: Stage, written: Written, on: boolean, talks: boolean): { page: Page | null; size: Size } {
   const world = useWorld()
   const place = useSetPlace()
-  const wide = on && place?.which === 'wide' ? place : null
-  const { w, h } = wide ? boardOn(wide) : { w: 0, h: 0 }
+  const board = on && place && (place.which === 'wide' || talks) ? place : null
+  const { w, h } = board ? boardOn(board) : { w: 0, h: 0 }
   const size = useMemo(() => ({ w: Math.round(w), h: Math.round(h) }), [w, h])
   const fonts = useFonts()
   const [page, setPage] = useState<Page | null>(null)
@@ -61,6 +61,8 @@ export function useInk(stage: Stage, written: Written, on: boolean): { page: Pag
     latest.current = written
   })
   const shows = size.w > 0 && fonts && world !== null && world !== 'none'
+  // On a phone it only says what matters most: what is pressed is the page's.
+  const reads = place?.which === 'wide'
   useLayoutEffect(() => {
     const el = stage.current
     const measuring = document.createElement('canvas').getContext('2d')
@@ -95,12 +97,12 @@ export function useInk(stage: Stage, written: Written, on: boolean): { page: Pag
   }, [stage, said, size, shows])
   useLayoutEffect(() => {
     const el = stage.current
-    el?.toggleAttribute('data-inked', shows)
+    el?.toggleAttribute('data-inked', shows && reads)
     return () => {
       last.current = null
       el?.removeAttribute('data-inked')
       roomNow()?.scene.writes(null)
     }
-  }, [stage, shows])
-  return { page: shows ? page : null, size }
+  }, [stage, shows, reads])
+  return { page: shows && reads ? page : null, size }
 }

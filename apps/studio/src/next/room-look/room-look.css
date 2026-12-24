@@ -592,6 +592,13 @@
 }
 /* On a phone the ledge is two rows: what comes out of the dock comes out over both. */
 @media (max-width: 600px) {
+  .ways > button {
+    padding: 0 12px;
+  }
+  .room-furnishes[data-out] > .pill {
+    margin-left: 0;
+    padding-inline: 10px;
+  }
   .room-stage[data-ledge] :is(.hear-me > .stays-card, .dock .menu, .dock-tray) {
     bottom: calc(100% + var(--corner-h, 48px) + 22px);
   }

@@ -95,6 +95,10 @@
 .gathered-seat[data-table][data-hand] .name {
   outline-color: rgb(var(--warm-rgb) / 0.75);
 }
+/* From there one sees over the table: their name is right under them, and not at the edge before them. */
+.gathered-seat[data-table='tall'] .who {
+  translate: var(--in) calc(-17px - var(--hides));
+}
 /* From higher there is no room for more than a name; the table's light, and her line, say who is heard. */
 .gathered-seat[data-table='tall'] .role {
   position: absolute;
