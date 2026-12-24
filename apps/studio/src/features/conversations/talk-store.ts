@@ -576,6 +576,13 @@ export const withEntry = <T>(was: Readonly<Record<string, T>>, key: string, valu
   [key]: value,
 })
 
+/** Keep the confirmed Team default with this draft as soon as it has words. */
+export function withConversationDraft(k: Kept, id: string, text: string, teamDefault: boolean): Kept {
+  const next = { ...k, drafts: withEntry(k.drafts, id, text) }
+  if (!teamDefault || !text.trim() || k.drafts[id]?.trim() || k.asks[id] !== undefined || k.holds[id]) return next
+  return { ...next, asks: withEntry(k.asks, id, false) }
+}
+
 /** Selecting a version puts aside the current words and restores only that version's draft. */
 export function withStartArtifact(k: Kept, version: string | null): Kept {
   const current = k.startArtifact.versionId

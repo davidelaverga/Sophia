@@ -48,6 +48,7 @@ import {
   START,
   awaiting,
   useKept,
+  withConversationDraft,
   withDraftMentions,
   withStartArtifact,
   withEntry,
@@ -854,7 +855,7 @@ function Open(props: {
       mayRecoverFinch={props.mayRecoverFinch}
       moderate={props.moderate}
       notice={props.notice}
-      {...talk.of(c.id, props.finchScope)}
+      {...talk.of(c.id, { finch: props.finchScope, current: passageAccessVerified })}
       arrived={start.arrived === c.id}
       onArrived={start.clearArrived}
       onBack={panes.back}
@@ -963,13 +964,14 @@ function useInAddress(
  */
 function useTalk(projectId: string, identity: Identity) {
   const { kept, change, latest } = useKept(projectId, accountOf(identity))
-  const of = (id: string, finchScope?: boolean) => ({
+  const of = (id: string, scope?: { finch: boolean; current: boolean }) => ({
     /** Erased since (its reply, or a whole list without it): an answer that comes late keeps nothing of it. */
     gone: () => latest().erased[id] === true,
     draft: kept.drafts[id] ?? '',
-    askSophia: kept.asks[id] ?? (!finchScope && !(simulatedWork(identity) && ADDRESSED_CONVERSATION_INPUTS)),
+    askSophia: kept.asks[id] ?? (!scope?.finch && !(simulatedWork(identity) && ADDRESSED_CONVERSATION_INPUTS)),
     onAskSophia: (on: boolean) => change((k) => ({ ...k, asks: withEntry(k.asks, id, on) })),
-    onDraft: (text: string) => change((k) => ({ ...k, drafts: withEntry(k.drafts, id, text) })),
+    onDraft: (text: string) =>
+      change((k) => withConversationDraft(k, id, text, scope?.finch === true && scope.current)),
     /** Clears a draft only if it still holds what was sent: words written since stay. */
     onClearIf: (text: string) =>
       change((k) => ((k.drafts[id] ?? '').trim() === text.trim() ? { ...k, drafts: withEntry(k.drafts, id, '') } : k)),
