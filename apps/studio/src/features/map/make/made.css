@@ -16,8 +16,8 @@
 }
 /* On its way to Knowledge, which answers as it comes in. */
 .made-goes {
-  position: absolute;
-  z-index: 40;
+  position: fixed;
+  z-index: 60;
   pointer-events: none;
 }
 .made-goes img {

@@ -222,6 +222,16 @@ function onBoard({ x, y, w, h }: Point2 & { w: number; h: number }): Corners | n
   }
   return [at(x, y), at(x + w, y), at(x + w, y + h), at(x, y + h)]
 }
+/** The box round a part of the board in the window, as it is seen this moment, at rest or on the way. */
+export function boardBox({ x, y, w, h }: Point2 & { w: number; h: number }): DOMRect | null {
+  if (!on) return null
+  const { place } = on
+  const at = (across: number, down: number) =>
+    onSet(place, { x: (across - 0.5) * BOARD.w, y: BOARD.y, z: BOARD.z + (0.5 - down) * BOARD.h }, is)
+  const [corner, end] = [at(x, y), at(x + w, y + h)]
+  const { x: left, y: top } = place.stage
+  return new DOMRect(left + corner.x, top + corner.y, end.x - corner.x, end.y - corner.y)
+}
 /** The same, told again whenever the eye has come to rest elsewhere. */
 export function useOnBoard(part: Point2 & { w: number; h: number }): Corners | null {
   const said = useSyncExternalStore(
