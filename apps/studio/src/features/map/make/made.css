@@ -101,8 +101,9 @@
 :root:has(.toast[data-shown]) .made-under {
   display: none;
 }
-/* In the room only where its board has no line for it. */
-.room-stage[data-inked] > .made-under {
+/* In the room only where its board has no line for it, and in the call: before that the list on the page has one. */
+.room-stage[data-inked] > .made-under,
+.room-stage:not([data-live]) > .made-under {
   display: none;
 }
 .room-stage > .made-under {
@@ -267,6 +268,11 @@
     color-mix(in srgb, var(--text) 13%, transparent);
   background-size: 200% 100%;
   animation: made-over var(--vn-motion-duration-made) linear infinite;
+}
+/* Until it is asked for nothing is under way. */
+.made-said[data-made='asked'] .made-steps [data-is='now']::before {
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+  animation: none;
 }
 @keyframes made-over {
   from {

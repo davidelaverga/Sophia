@@ -517,6 +517,7 @@ export interface Lit {
   step: Rect
   sheet: Rect
 }
+const NOWHERE: Rect = { x: -2, y: -2, w: 0.01, h: 0.01 }
 export function lightOn(m: Making, size: Size): Lit | null {
   if (!isUnderWay(m) || m.standing === 'unknown') return null
   const s = scaled(size)
@@ -526,5 +527,7 @@ export function lightOn(m: Making, size: Size): Lit | null {
   const asks = m.notes.filter((n) => n.done === null)
   const only = asks.length > 0 && m.step === 'design' ? m.places?.find((p) => p.id === asks[0]?.place) : undefined
   const part = ({ x, y, w, h }: Rect): Rect => ({ x: x / size.w, y: y / size.h, w: w / size.w, h: h / size.h })
-  return { step: part(stepBox(i, s)), sheet: part(only ? partOn(sheet, only) : sheet) }
+  // On a phone the steps are on the page under it, with a light of their own.
+  const step = isNarrow(size) ? NOWHERE : part(stepBox(i, s))
+  return { step, sheet: part(only ? partOn(sheet, only) : sheet) }
 }
