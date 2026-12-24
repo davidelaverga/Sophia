@@ -376,12 +376,15 @@ const Over = ({
 const atTable = ({ table }: Seat, set: SetPlace | null) =>
   table && set ? { 'data-table': set.which, 'data-side': table.side, 'data-seat': table.seat } : {}
 
+/** They are there as their figure, and not as the picture of their camera. */
+const isFigured = (figure: string, camera: Camera | undefined) =>
+  hasFigure(figure) && camera !== 'live' && camera !== 'stopped'
+
 function Seated(props: SeatedProps) {
   const { person, seat, set, holds, revision, figure, doings, at: from, over, feed, camera, onCamera } = props
   const { note, doing, since } = doings
   const { identity } = person
   const onIs = useCallback((is: Camera | null) => onCamera(identity, is), [identity, onCamera])
-  const filmed = camera === 'live' || camera === 'stopped'
   const at = from && { ...from, up: from.up + (over ? seat.size * EMOJI : 0) }
   return (
     <li
@@ -405,7 +408,7 @@ function Seated(props: SeatedProps) {
           {feed && <SeatCamera {...{ feed, onIs }} />}
         </span>
       </span>
-      {seat.table && <Over {...{ person, seat, doings, at, over }} figured={hasFigure(figure) && !filmed} />}
+      {seat.table && <Over {...{ person, seat, doings, at, over }} figured={isFigured(figure, camera)} />}
       <Said {...{ person, holds }} coming={camera === 'comes'} />
       {seat.table && <Goes {...{ person, seat }} />}
     </li>

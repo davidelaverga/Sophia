@@ -82,3 +82,7 @@ video is never made smaller to save the room: LiveKit's adaptive stream asks for
 
 Nothing new is stored and no permission changes. Two packets go on the call's data channel, from members only, as a hand does: BACKEND_REQUESTS.md,
 request 15.
+
+## Copy
+
+Approved by Luis, 2026-12-24: every word named in this note, with those of «Pointing», «Leave for her to look» and «How each state is told».
