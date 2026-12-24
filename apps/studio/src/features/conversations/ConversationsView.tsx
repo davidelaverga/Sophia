@@ -48,6 +48,7 @@ import {
   START,
   awaiting,
   useKept,
+  withConversationDraft,
   withDraftMentions,
   withStartArtifact,
   withEntry,
@@ -963,13 +964,13 @@ function useInAddress(
  */
 function useTalk(projectId: string, identity: Identity) {
   const { kept, change, latest } = useKept(projectId, accountOf(identity))
-  const of = (id: string, finchScope?: boolean) => ({
+  const of = (id: string, finchTeamDefault = false) => ({
     /** Erased since (its reply, or a whole list without it): an answer that comes late keeps nothing of it. */
     gone: () => latest().erased[id] === true,
     draft: kept.drafts[id] ?? '',
-    askSophia: kept.asks[id] ?? (!finchScope && !(simulatedWork(identity) && ADDRESSED_CONVERSATION_INPUTS)),
+    askSophia: kept.asks[id] ?? (!finchTeamDefault && !(simulatedWork(identity) && ADDRESSED_CONVERSATION_INPUTS)),
     onAskSophia: (on: boolean) => change((k) => ({ ...k, asks: withEntry(k.asks, id, on) })),
-    onDraft: (text: string) => change((k) => ({ ...k, drafts: withEntry(k.drafts, id, text) })),
+    onDraft: (text: string) => change((k) => withConversationDraft(k, id, text, finchTeamDefault)),
     /** Clears a draft only if it still holds what was sent: words written since stay. */
     onClearIf: (text: string) =>
       change((k) => ((k.drafts[id] ?? '').trim() === text.trim() ? { ...k, drafts: withEntry(k.drafts, id, '') } : k)),
