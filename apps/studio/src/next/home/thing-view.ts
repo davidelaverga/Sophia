@@ -56,7 +56,9 @@ export function askedOf(detail: string): { does: string | null; runs: string } {
 
 /** A person's initials, from the words that begin with their name; null when they don't begin with one. */
 export function initialsOf(candidate: Pick<Candidate, 'sentence'>): string | null {
-  const words = candidate.sentence
+  const { sentence } = candidate
+  // Where the sentence says which part is their name, that is it.
+  const words = (sentence.filter((part) => part.strong).length > 0 ? sentence.filter((part) => part.strong) : sentence)
     .map((part) => part.text)
     .join('')
     .trim()

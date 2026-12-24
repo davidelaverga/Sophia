@@ -6,7 +6,7 @@ import { rad, type Pose } from './camera.ts'
 import type { Box, Chart, Land, Spot } from './map-layout.ts'
 import type { Island } from './map-model.ts'
 import { groupOn, type Asked } from './order.ts'
-import { groupsOf, has, whoOf, YOURS } from './order-work.ts'
+import { COMPLETE, groupsOf, has, whoOf, YOURS } from './order-work.ts'
 import { onBoard } from './set/lie.ts'
 import { BOARD } from './set/place.ts'
 
@@ -40,6 +40,8 @@ const WHOLE: Box = { left: -FRAME, top: -FRAME, right: WIDE + FRAME, bottom: HIG
 
 const downIn = (h: number, deep: number) => Math.max(1, Math.floor((deep + CARD.gap) / (h + CARD.gap)))
 
+const DONE = 2
+
 interface Column {
   island: Island
   w: number
@@ -51,8 +53,9 @@ interface Column {
 
 function columnAt({ island, w, h, cols, open }: Column, x: number): Land {
   const pieces = [...island.tasks, ...island.results]
-  const fits = downIn(h, DEEP) * cols
-  const some = pieces.slice(0, pieces.length > fits ? downIn(h, DEEP - MORE) * cols : fits)
+  // What is done is out of the way: the last of it, and how much more there is.
+  const most = island.id === COMPLETE && !open ? DONE : downIn(h, DEEP) * cols
+  const some = pieces.slice(0, pieces.length > most ? Math.min(most, downIn(h, DEEP - MORE) * cols) : most)
   const wide = (w - (cols - 1) * APART) / cols
   const top = IN.top + NAME
   const spots = some.map((piece, i): Spot => ({

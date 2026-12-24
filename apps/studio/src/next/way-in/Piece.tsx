@@ -177,7 +177,10 @@ function Around({ shown, known, show, back, onSee }: AroundProps) {
     <>
       {shown !== 'ways' && !known && (
         <>
-          <p className="wi-is">{SCENE.is}</p>
+          <p className="wi-is">
+            {SCENE.is}
+            <span>{SCENE.who}</span>
+          </p>
           <div className="wi-shows">
             {shown === 'address' && <See {...{ back, onSee }} />}
             <Scene beat={show.beat} />

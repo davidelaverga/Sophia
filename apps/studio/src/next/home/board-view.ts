@@ -12,12 +12,16 @@ export function askedOf({ sentence }: Pick<Candidate, 'sentence'>): string {
   return (quoted ?? all).trim()
 }
 
+/** Of what Sophia wrote, that it is hers is said too. */
+const wordsOf = (candidate: Candidate): string =>
+  candidate.kind === 'reply' ? candidate.sentence.map(({ text }) => text).join('') : askedOf(candidate)
+
 export const waitsOf = (candidate: Candidate, isNew: boolean): Waits => {
   const { id, scope, state, kind, ref, signals } = candidate
   return {
     id,
     hers: kind === 'reply',
-    words: askedOf(candidate),
+    words: wordsOf(candidate),
     where: scope.kind === 'private' ? PRIVATE : scope.title,
     about: ref.projectId,
     until: signals.expiresAt,
@@ -28,6 +32,6 @@ export const waitsOf = (candidate: Candidate, isNew: boolean): Waits => {
 
 export const receiptOf = (candidate: Candidate, done: string): Receipt => ({
   id: candidate.id,
-  words: askedOf(candidate),
+  words: wordsOf(candidate),
   done: done.replace(/\.$/u, ''),
 })

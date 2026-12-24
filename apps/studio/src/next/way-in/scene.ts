@@ -24,17 +24,19 @@ export const LAST = BEATS.length - 1
 
 export const SCENE = {
   is: 'Where your team and Sophia think together.',
+  /** Nobody who read the first had known whether she is a person. */
+  who: 'Sophia is an AI for your team’s meetings, tasks and reports.',
   see: 'See how Sophia works',
   title: 'How Sophia works',
   how: 'This is an example, not a real team.',
   back: 'Back to sign in',
-  again: 'Play from the start',
+  again: 'Play it again',
   meets: 'A team meets',
   asks: 'Someone asks Sophia to look into something',
   writes: 'Sophia writes a report',
   going: 'Under way',
   read: 'Everyone in the project can read it',
-  decided: 'What they decide stays in the project',
+  decided: 'What they decide is saved in the project',
 } as const
 
 /** All of it in order, for whoever has it read to them. */

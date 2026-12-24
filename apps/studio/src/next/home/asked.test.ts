@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { MissionContext, PendingInvitation } from '@sophia/contracts'
 import type { Waits } from '../../features/home/given.ts'
-import { among, expiresIn, invitationOf, proposedIn, shortened } from './asked.ts'
+import { among, acceptWithin, invitationOf, proposedIn, shortened } from './asked.ts'
 
 const NOW = Date.parse('2026-12-23T12:00:00Z')
 const HOUR = 3_600_000
@@ -41,7 +41,7 @@ describe('an invitation that waits', () => {
   it('says who asks one in, to what, and for how long', () => {
     const { words, state, until, about } = invitationOf(invitation(), NOW)
     assert.equal(words, 'Noor invited you to “Brand refresh”')
-    assert.equal(state?.words, 'Expires in 6 days')
+    assert.equal(state?.words, 'Accept within 6 days')
     assert.equal(until, at(6 * 24 + 5))
     // The project isn't one of theirs yet.
     assert.equal(about, null)
@@ -50,14 +50,14 @@ describe('an invitation that waits', () => {
 
   it('never says more time than there is', () => {
     assert.deepEqual(
-      [50, 47, 24, 23.9, 1, 0.5].map((h) => expiresIn(at(h), NOW)),
+      [50, 47, 24, 23.9, 1, 0.5].map((h) => acceptWithin(at(h), NOW)),
       [
-        'Expires in 2 days',
-        'Expires tomorrow',
-        'Expires tomorrow',
-        'Expires in 23 h',
-        'Expires in 1 h',
-        'Expires within the hour',
+        'Accept within 2 days',
+        'Accept by tomorrow',
+        'Accept by tomorrow',
+        'Accept within 23 h',
+        'Accept within 1 h',
+        'Accept within the hour',
       ],
     )
   })

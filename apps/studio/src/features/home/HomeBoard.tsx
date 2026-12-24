@@ -232,7 +232,7 @@ function useHas(
   few: boolean,
 ): { has: Record<Piece, Has>; day: boolean } {
   const space = useSpace(identity)
-  const said = (space.is?.turns.length ?? 0) > 0
+  const said = space.is?.turns.some((t) => t.author === 'person') === true
   const late = useLate(listed === 'here')
   const day = late || read
   const has: Record<Piece, Has> = {
@@ -242,8 +242,8 @@ function useHas(
     live: listed === 'here' && !live ? 'none' : listed,
     // The day it is today is known from the beginning, and what is on it goes under that.
     today: few ? (listed === 'coming' ? 'coming' : 'none') : 'here',
-    // Whoever is beginning has one thing to do: their own space comes after it, unless they are in it already.
-    space: of(space.read, said || given.start === null),
+    // Where nothing was said there is nothing to go on from: one writes to her at the foot of the page.
+    space: of(space.read, said),
     notes: of(space.read, (space.is?.notes.length ?? 0) > 0),
   }
   return { has, day: listed === 'here' && day }
@@ -259,6 +259,17 @@ const isFew = ({ listed, fresh, projects }: HomeBoardProps): boolean =>
 
 /** The day, without the meeting that comes first already. */
 const restOf = (day: Day, lead: Waits | undefined): Day => (lead?.meets ? { ...day, meets: day.meets.slice(1) } : day)
+
+interface AtRestProps extends Pick<HomeBoardProps, 'given' | 'projects' | 'onTask'> {
+  day: Day
+  empty: ProjectSummary | undefined
+  onEnter: (projectId: string, from: HTMLElement) => void
+}
+/** What comes first with nothing waiting. */
+const AtRest = ({ given, ...rest }: AtRestProps) => {
+  const { start, after = null, undo, begun, onAsk, onBrief } = given
+  return <Calm {...rest} {...{ start, after, undo, begun, onAsk, onBrief }} />
+}
 
 export function HomeBoard(props: HomeBoardProps) {
   const { given, identity, projects, typed, onEnter, onTask, onPersonal } = props
@@ -284,24 +295,22 @@ export function HomeBoard(props: HomeBoardProps) {
   const her = useHer(board, shape, [columns.join(), lead?.id, order.length].join(' '))
   const busy = given.coming !== null
   useEffect(() => does(busy ? 'think' : 'rest'), [busy])
-  const calm = (
-    <Calm
-      {...{ day, projects, empty, onTask }}
-      start={given.start}
-      after={given.after ?? null}
-      begun={given.begun}
-      onAsk={given.onAsk}
-      onEnter={enter}
-    />
-  )
+  const calm = <AtRest {...{ given, day, projects, empty, onTask }} onEnter={enter} />
   const pieces: Readonly<Record<Piece, ReactNode>> = {
-    you: <You {...{ identity, now }} onOffice={room ? (from) => enter(room.projectId, from) : null} />,
+    you: <You {...{ identity, now }} />,
     space: <Space {...{ identity, onPersonal }} />,
     waits: <First {...{ given, projects, moment, onAct, calm }} most={LINES[shape]} onEnter={enter} />,
     today: <Today {...{ now, onTask, known }} begun={given.begun} day={restOf(day, lead)} onEnter={enter} />,
     notes: <Notes {...{ identity, onPersonal }} />,
     live: live && <Live project={live} onEnter={enter} />,
-    projects: <Projects {...{ projects, shelved, now, changed }} begun={given.begun} onEnter={enter} />,
+    projects: (
+      <Projects
+        {...{ projects, shelved, now, changed }}
+        live={live?.projectId ?? null}
+        begun={given.begun}
+        onEnter={enter}
+      />
+    ),
   }
   return (
     <div ref={board} className="hb" data-shape={shape} data-few={few || undefined}>

@@ -38,6 +38,7 @@ function quoting(lead: string, quote: string, tail = ''): Parts {
 }
 
 export const NOTHING = 'Something is waiting for you.'
+const LETS = ['Let ', ' into the call?'] as const
 
 /** The sentence for a need: a fixed template per kind over its typed fields. */
 export function sentenceFor(need: NeedFacts): Parts {
@@ -54,9 +55,15 @@ export function sentenceFor(need: NeedFacts): Parts {
         { text: cutText(need.detail?.trim() || 'You were mentioned', SENTENCE_MAX - 1), strong: true },
         { text: '.' },
       ]
+    // The service gives a guest's name alone, and the first words of what Sophia wrote.
     case 'guest':
+      return [
+        { text: LETS[0] },
+        { text: cutText(title, SENTENCE_MAX - LETS.join('').length), strong: true },
+        { text: LETS[1] },
+      ]
     case 'reply':
-      return [{ text: cutText(title, SENTENCE_MAX) }]
+      return quoting('Sophia replied: ', title)
     default:
       return quoting('Something is waiting: ', title)
   }

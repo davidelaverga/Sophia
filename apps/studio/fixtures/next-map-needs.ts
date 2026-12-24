@@ -55,7 +55,10 @@ const refOf = (n: Need): Need => {
 
 export const needsOnMap = (needs: readonly Need[]): Need[] =>
   needs.flatMap((n) => {
-    if (n['kind'] === 'guest') return [{ ...n, title: `${waitingAtTheDoor.displayName} is in the lobby` }]
+    // As the service gives them: a guest's name alone, and the first words of what she wrote.
+    if (n['kind'] === 'guest') return [{ ...n, title: waitingAtTheDoor.displayName }]
+    if (n['kind'] === 'reply')
+      return [{ ...n, title: 'The launch date depends on two answers: yours, and the printer’s.' }]
     if (n['kind'] === 'decision' && decides) {
       const ref = { ...refOf(n), id: DECISION, within: decides.id }
       return done ? [] : [{ ...n, id: `decision:${DECISION}`, title: askedNow().question, ref }]

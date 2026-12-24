@@ -16,7 +16,7 @@ import { rememberWelcome } from '../../features/access/welcome.ts'
 import { useBriefs } from '../../features/home/briefs.ts'
 import type { Waits } from '../../features/home/given.ts'
 import { missionKey } from '../../features/mission/mission-view.ts'
-import { ASKED, invitationOf, proposedIn, type Proposed } from './asked.ts'
+import { ASKED, invitationOf, meansOf, proposedIn, type Proposed } from './asked.ts'
 import { BEGIN } from './begin.ts'
 
 export interface Asked {
@@ -52,7 +52,7 @@ function Join({ invitation, identity, settle }: JoinProps) {
       settle(ASKED.joined)
       void client.invalidateQueries({ queryKey: ['projects', identity.name] })
     } catch (error: unknown) {
-      setWrong(error instanceof Error ? error.message : BEGIN.unknown)
+      setWrong(error instanceof Error ? error.message : ASKED.unsure)
       setBusy(false)
     } finally {
       void client.invalidateQueries({ queryKey: pendingKey(identity.name) })
@@ -86,10 +86,12 @@ function Decides({ is: { projectId, proposal, may }, token, settle, onRead }: De
     if (await send(proposal.revision)) settle(ASKED.accepted)
     void client.invalidateQueries({ queryKey: missionKey(projectId) })
   }
-  const said = status === 'unknown' ? BEGIN.unknown : status === 'rejected' ? state.error.message : ''
+  const said = status === 'unknown' ? ASKED.unsure : status === 'rejected' ? state.error.message : ''
   return (
     <>
-      <p className="hb-teach">{may === 'accept' ? ASKED.means : may === 'stale' ? ASKED.stale : ASKED.reads}</p>
+      <p className="hb-teach">
+        {may === 'accept' ? meansOf(proposal.kind) : may === 'stale' ? ASKED.stale : ASKED.reads}
+      </p>
       {may === 'accept' && (
         <button
           type="button"

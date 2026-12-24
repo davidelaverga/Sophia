@@ -117,6 +117,9 @@ export interface NextHomeProps {
   /** What waits on them and is none of the service's needs, and what there is to do after a meeting. */
   asked?: readonly Asked[]
   after?: ReactNode
+  undo?: Given['undo']
+  /** To a project's brief. */
+  onBrief?: (projectId: string) => void
   onAsk?: () => void
   /** The Room entrance and the composer, docked at the foot of the page. */
   footer?: ReactNode
@@ -419,12 +422,14 @@ interface OnBoardProps extends Pick<CardsProps, 'props' | 'needs' | 'now' | 'hom
 }
 
 /** What the mount gives the board, whole. */
-const givenBy = ({ asked, start, after, begun, onAsk }: NextHomeProps) => ({
+const givenBy = ({ asked, start, after, undo, begun, onAsk, onBrief }: NextHomeProps) => ({
   asked: asked ?? NO_ASKED,
   start: start ?? null,
   after: after ?? null,
+  undo: undo ?? null,
   begun: begun ?? false,
   onAsk: onAsk ?? nothing,
+  onBrief: onBrief ?? nothing,
 })
 
 /** All of it on the board: that the last read failed is said there, and what came is marked on what it is. */

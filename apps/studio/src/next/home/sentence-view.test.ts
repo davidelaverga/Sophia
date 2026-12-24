@@ -13,8 +13,8 @@ describe('the sentence of each kind', () => {
     assert.equal(said['decision'], 'A decision is waiting: “Ship the retry with the hotfix?”')
     assert.equal(said['permission'], 'Permission is asked: “Claude Code asks to run the export tests”')
     assert.equal(said['mention'], 'Ines mentioned you.')
-    assert.equal(said['guest'], 'Mara Quinn is in the lobby')
-    assert.equal(said['reply'], 'Sophia replied about the launch date')
+    assert.equal(said['guest'], 'Let Mara Quinn into the call?')
+    assert.equal(said['reply'], 'Sophia replied: “The launch date depends on two answers”')
   })
 
   it('says only who for a mention, with the name strong, and keeps the words for the quote tile', () => {

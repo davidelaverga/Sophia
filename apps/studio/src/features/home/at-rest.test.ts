@@ -32,7 +32,7 @@ describe('what Home says first with nothing waiting', () => {
     assert.equal(calmOf(day(), [project]).kind, 'rest')
     // Its room is where one begins with a project that has nothing in it.
     assert.equal(calmOf(day(), [project], project).kind, 'fresh')
-    assert.equal(tellsFor(project), 'Tell Sophia what “Spring launch” is for')
+    assert.equal(tellsFor(project), 'Say what “Spring launch” is for')
   })
 
   it('says what of it is theirs to do, and when', () => {

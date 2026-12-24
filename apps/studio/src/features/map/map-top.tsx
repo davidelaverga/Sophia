@@ -27,6 +27,8 @@ interface TopProps {
   whole: (() => void) | null
   tasks: TasksRead
   changes: Changes
+  /** What waits on the person is on the table before them already. */
+  inFront: boolean
   /** What Updates has: how much is new, and up to where the project has it. */
   news: { count: number; sequence: string | null }
   projectId: string
@@ -49,7 +51,7 @@ export const NAMES: Readonly<Record<Order, string>> = {
 const inOf = ({ land, spot }: At, order: Order) =>
   land && (land.enters || !land.form || (spot && order === 'knowledge')) ? land : null
 
-export function MapTop({ order, at, islands, press, whole, tasks, changes, news, ...who }: TopProps) {
+export function MapTop({ order, at, islands, press, whole, tasks, changes, news, inFront, ...who }: TopProps) {
   const land = inOf(at, order)
   useLampOf('.map-lamp')
   return (
@@ -57,7 +59,7 @@ export function MapTop({ order, at, islands, press, whole, tasks, changes, news,
       <span className="map-lamp" />
       <Path {...{ order, land, whole, press }} open={at.spot !== null} />
       {/* The other sections have what waits on them in front of them already, or are about something else. */}
-      {order === 'map' && <Yours yours={yoursOn(islands)} at={at.spot?.piece.key ?? null} press={press} />}
+      {order === 'map' && !inFront && <Yours yours={yoursOn(islands)} at={at.spot?.piece.key ?? null} press={press} />}
       <TasksSaid {...tasks} />
       {order === 'map' && !land && !whole && <Changed {...changes} />}
       {order === 'updates' && !land && <News {...news} {...who} onSeen={changes.seen} />}

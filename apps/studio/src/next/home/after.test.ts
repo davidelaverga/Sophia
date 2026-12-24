@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ProjectSummary } from '@sophia/contracts'
-import { keepMet, leftBy, leftWords, meetsKept, metLast, readMet, type Met } from './after.ts'
+import { keepMet, leftBy, leftWords, meetsKept, metLast, readMet, readWords, type Met } from './after.ts'
 
 const NOW = Date.parse('2026-12-23T12:00:00Z')
 const at = (minutes: number) => new Date(NOW + minutes * 60_000).toISOString()
@@ -75,10 +75,12 @@ describe('the meeting one goes on from', () => {
 
   it('says what is in the brief, and what was only written where it is', () => {
     const left = { notes: 3, decisions: 1, messages: 5 }
-    assert.equal(leftWords('First meeting', left), '“First meeting” left 3 notes and 1 decision in the brief')
+    assert.equal(leftWords('First meeting', left), '“First meeting” is over: 3 notes and 1 decision are saved.')
+    assert.equal(readWords(left), 'Read the notes and the decision')
+    assert.equal(readWords({ ...left, notes: 1, decisions: 0 }), 'Read the note')
     assert.equal(
       leftWords('First meeting', { notes: 0, decisions: 0, messages: 1 }),
-      '“First meeting” left 1 message in the room',
+      '“First meeting” is over: 1 message is in the chat.',
     )
   })
 })

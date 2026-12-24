@@ -6,31 +6,41 @@ import type { Waits } from '../../features/home/given.ts'
 import { inviterName } from '../../features/access/pending-invitations.ts'
 import { pendingFocus, PROPOSAL_KIND } from '../../features/mission/mission-view.ts'
 import { shortName } from '../../features/voice/room-view.ts'
-import { PRIVATE } from './board-view.ts'
 
 export const ASKED = {
-  join: 'Join this project',
-  joining: 'Joining…',
+  // «Join» was read as going into a call.
+  join: 'Accept the invitation',
+  joining: 'Accepting it…',
   joined: 'Joined',
-  editor: 'You join as an editor: you can change its work and invite others.',
-  viewer: 'You join as a viewer: you can see its work, but not change it.',
-  accept: 'Accept it',
+  // As the service has it: only an admin adds members (0010).
+  editor: 'You’ll be an editor: you can change what’s in the project. Only its admins can add people to it.',
+  viewer: 'You’ll be a viewer: you can see what’s in the project, but not change it.',
+  accept: 'Accept it for everyone',
+  unsure: 'We couldn’t confirm it was accepted. Try again: it’s safe.',
   accepting: 'Accepting it…',
   accepted: 'Accepted',
-  read: 'Read it in the brief',
-  means: 'Once accepted it is part of the project’s brief, for everyone in it.',
-  reads: 'Its sources have to be checked first, in the project’s brief.',
-  stale: 'The brief changed since this was proposed. Read both before you decide.',
+  read: 'Read more in the brief',
+  reads: 'You can accept this proposal in the brief, where you see what it’s based on.',
+  stale: 'The brief changed after this was proposed. Read the brief as it is now before you decide.',
 } as const
+
+/** What it is from then on, by what was proposed; and what every one of them has in common. */
+const BECOMES: Readonly<Record<MissionDecision['kind'], string>> = {
+  mission: 'It becomes the project’s brief: what the project is for.',
+  constraint: 'It becomes a limit for everyone who works on the project.',
+  lesson: 'It is kept with what the team has learned.',
+}
+export const meansOf = (kind: MissionDecision['kind']): string =>
+  `${BECOMES[kind]} Everyone in the project sees it right away, and it can be changed later.`
 
 const DAY = 86_400_000
 const HOUR = 3_600_000
-/** «Expires in 6 days», «Expires in 3 h». */
-export function expiresIn(at: string, now: number): string {
+/** «Accept within 6 days»: that it «expires» was read as being let in for that long. */
+export function acceptWithin(at: string, now: number): string {
   const left = Date.parse(at) - now
-  if (left >= 2 * DAY) return `Expires in ${String(Math.floor(left / DAY))} days`
-  if (left >= DAY) return 'Expires tomorrow'
-  return left >= HOUR ? `Expires in ${String(Math.floor(left / HOUR))} h` : 'Expires within the hour'
+  if (left >= 2 * DAY) return `Accept within ${String(Math.floor(left / DAY))} days`
+  if (left >= DAY) return 'Accept by tomorrow'
+  return left >= HOUR ? `Accept within ${String(Math.floor(left / HOUR))} h` : 'Accept within the hour'
 }
 
 export const invitationOf = (is: PendingInvitation, now: number): Waits => ({
@@ -39,9 +49,9 @@ export const invitationOf = (is: PendingInvitation, now: number): Waits => ({
   words: is.inviter
     ? `${inviterName(is.inviter)} invited you to “${is.projectTitle}”`
     : `You’re invited to “${is.projectTitle}”`,
-  where: PRIVATE,
+  where: 'Invitation',
   about: null,
-  state: { tone: 'wait', words: expiresIn(is.expiresAt, now) },
+  state: { tone: 'wait', words: acceptWithin(is.expiresAt, now) },
   until: is.expiresAt,
   isNew: false,
 })
@@ -62,7 +72,7 @@ export type May = 'accept' | 'stale' | 'sources'
 export interface Proposed {
   waits: Waits
   projectId: string
-  proposal: Pick<MissionDecision, 'id' | 'revision'>
+  proposal: Pick<MissionDecision, 'id' | 'revision' | 'kind'>
   may: May
 }
 
@@ -82,7 +92,7 @@ export function proposedIn(
   if (!brief || !focus) return null
   const { proposal, alternatives } = focus
   const by = proposal.proposedBy === me ? 'you' : proposal.proposedByName ? shortName(proposal.proposedByName) : null
-  const who = by === null ? 'Waits for a yes' : `Proposed by ${by}`
+  const who = by === null ? 'Not accepted yet' : `Proposed by ${by}`
   return {
     projectId,
     proposal,

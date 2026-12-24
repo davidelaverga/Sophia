@@ -13,6 +13,7 @@ import { BARE, DEEP, LONG, LONGER, type Chart, type Setting } from './map-layout
 import { Lamp, RoomStage } from './room-stage.tsx'
 import { useClear } from './room-view.ts'
 import { useChart } from './use-chart.ts'
+import { useForYouTold } from './use-for-you.ts'
 import { useIn } from './set/now-in.ts'
 import { useSetPlace } from './set/now.ts'
 import { useSetAhead } from './set/use-set.ts'
@@ -61,7 +62,8 @@ function useModel({ section, snapshot, board, inCall, projectId, identity }: Sta
     () => data && { goals: data.goals, viewerId: tokenSubject(token), now: new Date(dataUpdatedAt) },
     [data, dataUpdatedAt, token],
   )
-  const { chart } = useChart(snapshot, board ?? own, SETTINGS[section] ?? LONG)
+  const { chart, islands } = useChart(snapshot, board ?? own, SETTINGS[section] ?? LONG)
+  useForYouTold(projectId, identity, islands)
   // Where the room is drawn round it what the project is lies on its table, and the people sit at that (set/).
   const roomed = useSetPlace() !== null
   // With the room open and clear the Studio is her light and who is there, and nothing else.

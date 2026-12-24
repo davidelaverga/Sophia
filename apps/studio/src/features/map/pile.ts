@@ -13,7 +13,7 @@ export interface Card {
 /** How far each one under it shows, and how many do: more than that are only counted. */
 const SHOWS = { x: 5, y: 7, most: 3 }
 
-/** `says`: what is said of the one on top; how many more there are goes before it. */
+/** `says`: what is said of the one on top, or '' where nothing is; how many more there are goes before it. */
 export function pileOf(
   pieces: readonly Piece[],
   at: { x: number; y: number },
@@ -27,6 +27,6 @@ export function pileOf(
     const on = { piece, x: at.x + deep * SHOWS.x, y: at.y + deep * SHOWS.y, w, h, foot, tall }
     if (i > 0) return { ...on, piled: true }
     const said = [under > 0 ? `${String(under)} more under it` : null, says].filter(Boolean).join(' · ')
-    return { ...on, ...(said !== '' && { says: said }) }
+    return { ...on, ...((said !== '' || says === '') && { says: said }) }
   })
 }

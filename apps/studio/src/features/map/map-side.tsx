@@ -13,7 +13,7 @@ import { useMembership } from '../access/useAccess.ts'
 import { hostOf, sourceTitle } from '../artifacts/report-view.ts'
 import { nativeTaskDetailKey, useOwnedTaskDetail } from '../artifacts/task-detail.ts'
 import { taskChanged } from '../artifacts/task-cache.ts'
-import { mayFinish } from '../artifacts/task-view.ts'
+import { mayAssign, mayFinish } from '../artifacts/task-view.ts'
 import { useDocumentViewer } from '../artifacts/viewer-context.ts'
 import { WorkCard } from '../artifacts/WorkCard.tsx'
 import { useProjectGo } from '../studio/project-go.tsx'
@@ -163,7 +163,11 @@ function TaskSide({ piece, island, projectId, board, inTasks, onTask }: SideProp
 type Shown = Pick<ProjectTask, 'taskId' | 'revision'>
 /** What became of saying it is done; nothing while it goes. */
 const saidOf = (state: AdmissionState<Shown, ProjectTask>): string =>
-  state.status === 'unknown' ? 'Not confirmed. Try again.' : state.status === 'rejected' ? state.error.message : ''
+  state.status === 'unknown'
+    ? 'We couldn’t confirm it was saved. Try again: it’s safe.'
+    : state.status === 'rejected'
+      ? state.error.message
+      : ''
 
 /** One that people gave each other: whose it is, and that it is done is said here, as it was shown. */
 function TodoSide({
@@ -195,7 +199,7 @@ function TodoSide({
         {piece.note}
       </p>
       <dl>
-        <Fact label="For">{piece.doer ?? 'Nobody yet'}</Fact>
+        <Fact label="Assigned to">{piece.doer ?? 'Nobody yet'}</Fact>
       </dl>
       <div className="map-side-todo">
         {me && mayFinish(todo, me.actorId, me.role, true) && (
@@ -203,8 +207,11 @@ function TodoSide({
             {sending ? 'Marking it as done…' : 'Mark as done'}
           </button>
         )}
-        <InTasks todo id={taskId} request={false} {...{ inTasks, onTask }} />
+        {me && mayAssign(me.role) && piece.standing !== 'done' && (
+          <InTasks todo id={taskId} request={false} says="Assign it to someone else" {...{ inTasks, onTask }} />
+        )}
       </div>
+      {piece.standing !== 'done' && <p className="map-side-means">Everyone in the project will see it’s done.</p>}
       <p className="map-side-said" role="status">
         {saidOf(state)}
       </p>
@@ -224,9 +231,10 @@ function InTasks({
   id,
   request,
   todo = false,
+  says,
   inTasks,
   onTask,
-}: { id: string; request: boolean; todo?: boolean } & Pick<SideProps, 'inTasks' | 'onTask'>) {
+}: { id: string; request: boolean; todo?: boolean; says?: string } & Pick<SideProps, 'inTasks' | 'onTask'>) {
   const go = useProjectGo()
   if (!go) return null
   return (
@@ -238,7 +246,7 @@ function InTasks({
         go(todo ? { view: 'work', todoId: id } : { view: 'work', taskId: id })
       }}
     >
-      {`${request ? 'Review it' : 'Open'} in ${inTasks ? 'the full view' : 'Tasks'}`}
+      {says ?? `${request ? 'Review it' : 'Open'} in ${inTasks ? 'the full view' : 'Tasks'}`}
     </button>
   )
 }

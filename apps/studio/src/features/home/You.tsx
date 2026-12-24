@@ -1,5 +1,5 @@
-// Who the person is, on their Home: the figure they made, alive, and from here what of theirs they can change: it, and the
-// office they meet in. Whoever hasn't made one is asked to, and has their light until then.
+// Who the person is, on their Home: the figure they made, alive, and from here they change it. Whoever hasn't made one is asked to,
+// and has their light until then. The office is changed where it is: in the room (map/set/Furnish.tsx).
 import { lazy, Suspense, useState } from 'react'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -12,11 +12,9 @@ const FigureSheet = lazy(() => import('../figure/FigureSheet.tsx').then((m) => (
 interface Props {
   identity: Identity
   now: Date
-  /** To where the office is furnished; null with no room to furnish. */
-  onOffice: ((from: HTMLElement) => void) | null
 }
 
-export function You({ identity, now, onOffice }: Props) {
+export function You({ identity, now }: Props) {
   useFigures()
   const [makes, setMakes] = useState(false)
   const account = accountOf(identity)
@@ -26,11 +24,6 @@ export function You({ identity, now, onOffice }: Props) {
         <button type="button" onClick={() => setMakes(true)}>
           {figureOf(account) ? 'Edit figure' : 'Make your figure'}
         </button>
-        {onOffice && (
-          <button type="button" onClick={(e) => onOffice(e.currentTarget)}>
-            Edit office
-          </button>
-        )}
       </p>
       {makes && (
         <Suspense fallback={null}>

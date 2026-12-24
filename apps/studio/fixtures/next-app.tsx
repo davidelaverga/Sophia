@@ -360,7 +360,7 @@ function onTheBoard<T extends { needs: Record<string, unknown>[] }>(answer: T): 
   if (fx.has('map')) return { ...answer, needs: needsOnMap(answer.needs) }
   const needs = answer.needs.map((n) => {
     const ref = n['ref']
-    if (n['kind'] === 'guest' && demo) return { ...n, title: `${waitingAtTheDoor.displayName} is in the lobby` }
+    if (n['kind'] === 'guest' && demo) return { ...n, title: waitingAtTheDoor.displayName }
     if (n['kind'] !== 'permission' || typeof ref !== 'object' || ref === null) return n
     return { ...n, ref: { ...ref, within: 'work-1' } }
   })

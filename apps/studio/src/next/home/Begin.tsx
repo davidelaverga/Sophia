@@ -8,7 +8,7 @@ import { createProject } from '../../api/client.ts'
 import { useAdmission, type AdmissionState } from '../../api/useAdmission.ts'
 import { addressProblem, plausibleEmail } from '../../app/mail-home.ts'
 import { useNow } from '../../app/use-now.ts'
-import { BEGIN, invited, isReady, slotsFrom, welcomes, type Begin, type Kept } from './begin.ts'
+import { BEGIN, invited, isReady, slotsFrom, unsentTo, welcomes, type Begin, type Kept } from './begin.ts'
 
 /** As long as a project's name can be (features/personal/name-limit.ts). */
 const MOST = 180
@@ -21,10 +21,12 @@ interface Props {
   onCreated: (project: { projectId: string; title: string }) => void
   /** To what comes after it; null, there is nothing more to begin with. */
   onStep: (step: Kept['step'] | null) => void
+  /** A meeting was called: from then on it can be called off. */
+  onMade: (session: RoomSession) => void
 }
 
-const saidOf = (state: AdmissionState<unknown, unknown>): string =>
-  state.status === 'unknown' ? BEGIN.unknown : state.status === 'rejected' ? state.error.message : ''
+const saidOf = (state: AdmissionState<unknown, unknown>, unsure: string): string =>
+  state.status === 'unknown' ? unsure : state.status === 'rejected' ? state.error.message : ''
 
 interface AsksProps {
   where: string
@@ -48,6 +50,8 @@ interface WritesProps {
   most?: number
   state: AdmissionState<unknown, unknown>
   words: { go: string; going: string }
+  /** What is said with no reply. */
+  unsure: string
   /** Whether it is well written, and why it isn't. */
   problem: (value: string) => string | null
   onSend: (value: string) => Promise<boolean>
@@ -78,7 +82,7 @@ function Press({ sending, again, ready, words, done }: PressProps) {
 
 /** One field and its press; once it has gone the field is there for another. */
 function Writes(props: WritesProps) {
-  const { label, placeholder, type = 'text', most, state, words, problem, onSend, done, children } = props
+  const { label, placeholder, type = 'text', most, state, words, unsure, problem, onSend, done, children } = props
   const [value, setValue] = useState('')
   const [wrong, setWrong] = useState<string | null>(null)
   const field = useRef<HTMLInputElement>(null)
@@ -120,7 +124,7 @@ function Writes(props: WritesProps) {
       />
       <Press {...{ sending, again, words }} ready={problem(value.trim()) === null} done={value === '' ? done : null} />
       <p className="hb-said-of" role="status">
-        {wrong ?? saidOf(state)}
+        {wrong ?? saidOf(state, unsure)}
       </p>
       {children}
     </form>
@@ -143,6 +147,7 @@ function Project({ token, name, onCreated }: Pick<Props, 'token' | 'name' | 'onC
         placeholder={field}
         most={MOST}
         {...{ state, words }}
+        unsure={BEGIN.unsure.project}
         problem={(is) => (is === '' ? 'Write its name first.' : null)}
         onSend={async (is) => {
           const made = await send(is)
@@ -155,11 +160,11 @@ function Project({ token, name, onCreated }: Pick<Props, 'token' | 'name' | 'onC
 }
 
 /** It was made, but no email took it there: the link does. */
-function Unsent({ url }: { url: string }) {
+function Unsent({ email, url }: { email: string; url: string }) {
   const [copied, setCopied] = useState(false)
   return (
     <p className="hb-said-of">
-      {BEGIN.people.unsent}{' '}
+      {unsentTo(email)}{' '}
       <button
         type="button"
         className="hb-later"
@@ -185,10 +190,11 @@ function People({ token, begin, onStep }: Pick<Props, 'token' | 'onStep'> & { be
           {invited(email ?? '')}
         </p>
       ))}
-      {last && last.emailStatus !== 'sent' && <Unsent key={last.id} url={last.url} />}
+      {last && last.emailStatus !== 'sent' && <Unsent key={last.id} email={last.email ?? ''} url={last.url} />}
       <Writes
         type="email"
         {...{ label, state, words }}
+        unsure={BEGIN.unsure.people}
         placeholder={field}
         problem={(is) => (plausibleEmail(is) ? null : addressProblem(is))}
         onSend={async (email) => {
@@ -211,7 +217,7 @@ interface MeetsProps {
   projectId: string
   where: string
   words: Readonly<Record<'title' | 'more' | 'session' | 'later', string>>
-  onMade: () => void
+  onMade: (session: RoomSession) => void
   onLater: () => void
   /** What else there is to press before that. */
   read?: { words: string; onPress: () => void }
@@ -239,14 +245,14 @@ export function Meets({ token, projectId, where, words, onMade, onLater, read }:
             onClick={() => {
               if (out) return
               setChosen(label)
-              void send(at).then((made) => made && onMade())
+              void send(at).then((made) => made && onMade(made))
             }}
           >
             {out && chosen === label ? BEGIN.meets.going : label}
           </button>
         ))}
         <p className="hb-said-of" role="status">
-          {saidOf(state)}
+          {saidOf(state, BEGIN.unsure.meets)}
         </p>
         <p className="hb-laters">
           {read && <Later words={read.words} onPress={read.onPress} />}
@@ -268,7 +274,10 @@ export function BeginStep(props: Props) {
       projectId={begin.projectId}
       where={isReady(begin.title)}
       words={BEGIN.meets}
-      onMade={() => props.onStep(null)}
+      onMade={(session) => {
+        props.onMade(session)
+        props.onStep(null)
+      }}
       onLater={() => props.onStep(null)}
     />
   )

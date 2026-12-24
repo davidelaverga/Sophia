@@ -36,7 +36,7 @@ All of it is in a piece Home had already, comes as it matters and goes once it d
    Lucía» where someone else made it. A press opens it on the board of Tasks, which has everyone's now, and there it is marked as done.
    It leaves both. With more than fit, the rest come where they are asked for.
 2. **Invitations** (`next/home/asked.ts`, `Asked.tsx`): among what waits, after whoever is waiting right now and before what is only to
-   be read. It says who, to what, as what and until when; accepted there, the project comes to the list and a receipt stays. The API has
+   be read. It says who, to what, as what and until when (its words are in [less-said](less-said.md)); accepted there, the project comes to the list and a receipt stays. The API has
    no way to turn one down, so none is offered.
 3. **What changed** (`features/home/changed.ts`, `last-open.ts`): under the project's name. One change says what it is, more are counted
    by kind; what one did oneself is no news. It counts from when the project was last open on this device, kept as one leaves it, so it

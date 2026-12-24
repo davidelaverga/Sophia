@@ -50,7 +50,7 @@ describe('what changed in a project since it was last open', () => {
     }
     assert.equal(
       said({ snapshot, brief: { decided: [decided('l', SINCE)] } }),
-      '1 decision, 2 new reports, 3 new messages',
+      'Since your last visit: 1 decision, 2 reports, 3 messages',
     )
   })
 

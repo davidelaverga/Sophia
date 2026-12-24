@@ -101,6 +101,16 @@ const answersOf = (made: Made, fx: ReadonlySet<string>, read: (path: string) => 
   },
 })
 
+/** A meeting that was called on this page is called off. */
+function calledOff(made: Made, pathname: string): Promise<Response> | null {
+  const [, id] = /^\/api\/v1\/sessions\/([^/]+)\/cancel$/u.exec(pathname) ?? []
+  if (!id) return null
+  const session = made.all().find((p) => p.nextSession?.id === id)?.nextSession
+  made.keep(made.all().map((p) => (p.nextSession?.id === id ? { ...p, nextSession: null } : p)))
+  const answer = session ? json(session) : json({ code: 'not_found', message: 'No such meeting', retry: 'never' }, 404)
+  return after(TAKES).then(() => answer)
+}
+
 /** One key makes one, however often it is asked. */
 function creates(made: Made, loses: boolean) {
   const keys = new Map<string, string>()
@@ -135,6 +145,8 @@ export function startNew(fx: ReadonlySet<string>, read: (path: string) => Promis
     if (method === 'POST' && pathname === '/api/v1/projects') return create(init)
     const all = method === 'GET' ? reads[pathname] : undefined
     if (all) return after(120).then(() => json(all()))
+    const off = method === 'POST' && calledOff(made, pathname)
+    if (off) return off
     const [, id, what] = /^\/api\/v1\/projects\/([^/]+)\/([a-z]+)$/u.exec(pathname) ?? []
     const project = made.all().find((p) => p.projectId === id)
     const answer = of[`${method} ${what ?? ''}`]

@@ -57,7 +57,10 @@ function Acts({ candidate, candidates, handlers, onSettled }: ActsProps) {
   )
 }
 
-interface Props extends Pick<Given, 'notice' | 'coming' | 'stale' | 'since' | 'start' | 'after' | 'begun' | 'onAsk'> {
+interface Props extends Pick<
+  Given,
+  'notice' | 'coming' | 'stale' | 'since' | 'start' | 'after' | 'undo' | 'begun' | 'onAsk' | 'onBrief'
+> {
   /** What waits on them and is none of the service's needs (Asked.tsx). */
   asked: readonly Asked[]
   /** In the order they are to be seen in. */
@@ -72,7 +75,7 @@ interface Props extends Pick<Given, 'notice' | 'coming' | 'stale' | 'since' | 's
 
 export function BoardOf(props: Props) {
   const { candidates, asked, fresh, handlers, decisions, now, leave, board } = props
-  const { notice, coming, stale, since, start, after, begun, onAsk } = props
+  const { notice, coming, stale, since, start, after, undo, begun, onAsk, onBrief } = props
   const [kept, setKept] = useState<readonly Receipt[]>([])
   const keeps = useCallback((is: Receipt) => setKept((was) => [is, ...was.filter((r) => r.id !== is.id)]), [])
   const settle = useCallback(
@@ -120,5 +123,5 @@ export function BoardOf(props: Props) {
       </>
     )
   }
-  return board({ notice, coming, stale, since, start, after, begun, onAsk, waits, receipts, acts })
+  return board({ notice, coming, stale, since, start, after, undo, begun, onAsk, onBrief, waits, receipts, acts })
 }

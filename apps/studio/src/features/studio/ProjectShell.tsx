@@ -15,6 +15,7 @@ import { NEXT } from '../../app/next.ts'
 import { WORK_PLACE } from '../../app/place-names.ts'
 import { useCommands, useOffered } from '../../app/useCommands.ts'
 import { ATTENTION } from '../../app/attention.ts'
+import { useForYou } from '../../app/for-you.ts'
 import { CONVERSATIONS, KNOWLEDGE_WORK, VISION } from '../../app/vision.ts'
 import { SEARCHABLE } from '../../api/search.ts'
 import { hintBefore } from '../conversation/message-before.ts'
@@ -404,13 +405,15 @@ function useBeyondTheView(
   const callEnded = useLeaveBehindClosedDoor(blocked, room, props.projectId)
   const shown = props.background ? undefined : snapshot
   const decisions = useDecisionsWaiting(shown, viewer.plans, props.projectId)
+  // As the board of Tasks counts it, where that is what draws the project.
+  const work = useForYou(props.projectId) ?? decisions
   const reads = props.background ? undefined : viewer.reads
   const tools = shown ? (props.resourcesWaiting ?? 0) : 0
-  const whileAway = useTabTitle(shown, viewer.me, tools + decisions, reads, isInCall(room))
+  const whileAway = useTabTitle(shown, viewer.me, tools + work, reads, isInCall(room))
   const looking = lookingText(snapshot?.room.sophia, (id) => nameIn(room, id))
   useReportCall(props.projectId, snapshot?.title, room, looking, props.onCall)
   useJoinOnOpen(room, props.joinOnOpen ?? false, props.onJoinHandled)
-  return { whileAway, callEnded, waiting: { work: decisions, resources: tools } }
+  return { whileAway, callEnded, waiting: { work, resources: tools } }
 }
 
 /** Other words people type for each view (docs/plans/palette-also.md): «what changed» is Updates, «sophia» Conversations. */

@@ -24,30 +24,25 @@ export function useSpace(identity: Identity): { is: PersonalSpace | undefined; r
   return { is: data, read: data !== undefined || failureCount > 0 }
 }
 
+/** Their own words, by which they know it again: what she answered says nothing out of its place. */
 export function Space({ identity, onPersonal }: Props) {
-  const last = useSpace(identity).is?.turns.findLast((t) => t.author === 'sophia')
+  const last = useSpace(identity).is?.turns.findLast((t) => t.author === 'person')
+  if (!last) return null
   return (
     <button type="button" className="hb-piece hb-space" data-moves="space" data-about="" onClick={onPersonal}>
       <Mark size={26} />
-      <span className="hb-said">{last ? lastOf(last.text) : 'Write to Sophia about anything'}</span>
-      <span className="hb-only">Only you and Sophia see this</span>
+      <span className="hb-only">Your conversation with Sophia</span>
+      <span className="hb-said">{`“${last.text.trim()}”`}</span>
     </button>
   )
 }
-
-/** The end of what she said last: that is where one goes on from. */
-const lastOf = (text: string): string =>
-  text
-    .trim()
-    .split(/(?<=[.?!])\s+/u)
-    .slice(-2)
-    .join(' ')
 
 export function Notes({ identity, onPersonal }: Props) {
   const notes = useSpace(identity).is?.notes ?? []
   if (notes.length === 0) return null
   return (
-    <button type="button" className="hb-piece hb-notes" data-moves="notes" onClick={onPersonal} aria-label="Your notes">
+    <button type="button" className="hb-piece hb-notes" data-moves="notes" onClick={onPersonal}>
+      <strong>Your notes</strong>
       {notes.slice(0, 3).map(({ id, text }) => (
         <span key={id} data-about="">
           {text}

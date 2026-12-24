@@ -2,14 +2,14 @@
 // one meets next, called with a press as the first one was (Begin.tsx).
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import type { ProjectSummary } from '@sophia/contracts'
+import type { ProjectSummary, RoomSession } from '@sophia/contracts'
 import { getSnapshot } from '../../api/client.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useNow } from '../../app/use-now.ts'
 import { useBriefs } from '../../features/home/briefs.ts'
 import { snapshotKey } from '../../features/studio/useProjectFeed.ts'
-import { AFTER, keepMet, leftBy, leftWords, meetsKept, metLast, readMet, type Left } from './after.ts'
+import { AFTER, keepMet, leftBy, leftWords, meetsKept, metLast, readMet, readWords, type Left } from './after.ts'
 import { Meets } from './Begin.tsx'
 
 const NONE: readonly ProjectSummary[] = []
@@ -44,7 +44,7 @@ interface AfterProps {
   last: NonNullable<ReturnType<typeof metLast>>
   left: Left
   onBrief: (projectId: string) => void
-  onMade: () => void
+  onMade: (session: RoomSession) => void
   /** It is gone on from, or not now. */
   onOver: () => void
 }
@@ -55,13 +55,13 @@ function After({ token, last: { met, project }, left, onBrief, onMade, onOver }:
     <Meets
       {...{ token, projectId }}
       where={title}
-      words={{ ...AFTER, title: `${leftWords(met.title, left)}. ${AFTER.title}` }}
-      onMade={() => {
+      words={{ ...AFTER, title: `${leftWords(met.title, left)} ${AFTER.title}` }}
+      onMade={(session) => {
         onOver()
-        onMade()
+        onMade(session)
       }}
       onLater={onOver}
-      {...(kept && { read: { words: AFTER.read, onPress: () => onBrief(projectId) } })}
+      {...(kept && { read: { words: readWords(left), onPress: () => onBrief(projectId) } })}
     />
   )
 }

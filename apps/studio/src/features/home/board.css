@@ -751,6 +751,12 @@ button.hb-next {
   background: var(--hb-note);
   color: var(--hb-note-ink);
 }
+.hb-notes strong {
+  padding: 9px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+  opacity: 0.72;
+}
 .hb-notes span {
   padding: 11px 0;
   border-bottom: 1px solid var(--hb-note-line);

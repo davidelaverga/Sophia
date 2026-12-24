@@ -31,6 +31,10 @@ const underOf = ({ piece, says, h }: Spot) =>
 
 const lies = ({ piece, w, h }: Spot) => piece.kind === 'task' || w > h
 
+/** What is said under its name; nothing where all of it is seen already. */
+const Under = ({ spot }: { spot: Spot }) =>
+  underOf(spot) === '' ? null : <span className="piece-note">{underOf(spot)}</span>
+
 function PieceFace({ spot }: { spot: Spot }) {
   const { piece } = spot
   if (lies(spot)) {
@@ -39,7 +43,7 @@ function PieceFace({ spot }: { spot: Spot }) {
         <span className="piece-mark" data-standing={piece.standing} />
         <span className="piece-words">
           <span className="piece-title">{piece.title}</span>
-          <span className="piece-note">{underOf(spot)}</span>
+          <Under spot={spot} />
         </span>
       </>
     )
@@ -56,7 +60,7 @@ function PieceFace({ spot }: { spot: Spot }) {
           <i />
         </span>
       ) : (
-        <span className="piece-note">{underOf(spot)}</span>
+        <Under spot={spot} />
       )}
     </>
   )

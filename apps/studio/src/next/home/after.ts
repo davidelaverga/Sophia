@@ -97,18 +97,25 @@ export function leftBy(
 }
 
 const some = (n: number, one: string, more: string) => (n === 0 ? [] : [n === 1 ? `1 ${one}` : `${String(n)} ${more}`])
-/** «“First meeting” left 3 notes and 1 decision in the brief». What was written is still in the room. */
+/** «“First meeting” is over: 3 notes and 1 decision are saved.» What was only written is still in the project's chat. */
 export function leftWords(title: string, { notes, decisions, messages }: Left): string {
   const kept = [...some(notes, 'note', 'notes'), ...some(decisions, 'decision', 'decisions')]
-  return kept.length > 0
-    ? `“${title}” left ${kept.join(' and ')} in the brief`
-    : `“${title}” left ${some(messages, 'message', 'messages').join('')} in the room`
+  const many = notes + decisions
+  const over = `“${title}” is over:`
+  if (many > 0) return `${over} ${kept.join(' and ')} ${many === 1 ? 'is' : 'are'} saved.`
+  return `${over} ${some(messages, 'message', 'messages').join('')} ${messages === 1 ? 'is' : 'are'} in the chat.`
+}
+
+/** What is read, by what there is of it. */
+export const readWords = ({ notes, decisions }: Left): string => {
+  const [note, decision] = [notes === 1 ? 'note' : 'notes', decisions === 1 ? 'decision' : 'decisions']
+  if (notes > 0 && decisions > 0) return `Read the ${note} and the ${decision}`
+  return `Read the ${notes > 0 ? note : decision}`
 }
 
 export const AFTER = {
-  title: 'When do you meet next?',
-  more: 'It goes on your day, and on the day of everyone in the project.',
+  title: 'When is the next one?',
+  more: 'Press a time to schedule it. Everyone in the project sees it on their Home. No email is sent, and you can cancel it afterwards.',
   session: 'Team meeting',
-  later: 'Not now',
-  read: 'Read them in the brief',
+  later: 'Skip for now',
 } as const

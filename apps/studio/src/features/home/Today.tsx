@@ -60,7 +60,7 @@ function Tasks({ mine, onTask }: { mine: readonly Mine[] } & Pick<Props, 'onTask
       </ul>
       {more > 0 && (
         <button type="button" className="hb-more" onClick={() => setAll(true)}>
-          {`Show ${String(more)} more`}
+          {`Show ${String(more)} more ${more === 1 ? 'task' : 'tasks'}`}
         </button>
       )}
     </>

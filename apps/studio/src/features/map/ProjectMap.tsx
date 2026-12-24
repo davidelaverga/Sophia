@@ -29,6 +29,7 @@ import { useFollowFocus, useMapKeys } from './map-keys.ts'
 import type { Chart, Land, Spot } from './map-layout.ts'
 import { piecesOf, todosOf, type Piece, type Island } from './map-model.ts'
 import { useTasksOf } from '../home/tasks-of.ts'
+import { useForYouTold } from './use-for-you.ts'
 import { MapSide } from './map-side.tsx'
 import { Holds } from './holds.tsx'
 import type { AtTable } from './order.ts'
@@ -337,6 +338,7 @@ function useOrdered(props: StageProps, { where, busy, pages, list, seats: who }:
     const todos = order === 'work' ? todosOf(given, tokenSubject(identity.token)) : null
     return todos ? [...planned, todos] : planned
   }, [planned, given, order, identity.token])
+  useForYouTold(projectId, identity, planned)
   const tasks = tasksRead(props)
   const narrow = useMedia(PHONE)
   const [year] = useState(() => new Date().getFullYear())
@@ -593,6 +595,18 @@ function useFlat({ flat }: OnStage['model'], onFlat: () => void) {
   }, [flat, onFlat])
 }
 
+const actingOf = ({ projectId, identity, canAct, admin, board }: StageProps) => ({
+  projectId,
+  identity,
+  canAct,
+  admin,
+  board,
+})
+
+/** What waits on the person lies before them (order-round.ts), and needs no other word. */
+const isBefore = ({ chart, at, list }: OnStage) =>
+  !at.land && list === undefined && chart.holds?.some(({ id }) => id === 'you') === true
+
 function Stage(props: StageProps) {
   const on = useStage(props)
   const { stage, chart, spots, at, work, press, openPiece, list } = on
@@ -606,8 +620,7 @@ function Stage(props: StageProps) {
     taken()
     openPiece(arrived.piece)
   }, [arrived, taken, openPiece])
-  const { projectId, identity, canAct, admin, board } = props
-  const acting = { projectId, identity, canAct, admin, board }
+  const acting = actingOf(props)
   const isPageOpen = at.spot?.page === true
   // In a list its page goes with the rows.
   const side = <Side on={on} {...props} />
@@ -640,6 +653,7 @@ function Stage(props: StageProps) {
         {...{ at, press }}
         order={props.order}
         islands={on.islands}
+        inFront={isBefore(on)}
         whole={on.whole}
         tasks={on.tasks}
         changes={on.changes}

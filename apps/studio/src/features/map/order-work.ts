@@ -98,7 +98,7 @@ function heapOf(island: Island, { x, y }: Point, narrow: boolean): Land {
 }
 
 export const YOURS = 'group:yours'
-const HEAPED = 'group:complete'
+export const COMPLETE = 'group:complete'
 
 /** The work of every goal, by who it waits for. */
 export function groupsOf(all: readonly Island[]) {
@@ -124,7 +124,7 @@ export const has = (island: Island) => countOf(island) > 0
 
 /** One group after another from a corner on: to the right on a desk, and down on a phone. */
 function oneByOne(groups: readonly Island[], { open, narrow }: Asked): Land[] {
-  const most = Math.max(0, ...groups.filter((g) => g.id !== HEAPED || g.id === open).map(downOf))
+  const most = Math.max(0, ...groups.filter((g) => g.id !== COMPLETE || g.id === open).map(downOf))
   const size = narrow ? IN_HAND : { task: most < DEEP.from ? TASK : { ...TASK, row: DEEP.row }, call: CALL }
   const lands: Land[] = []
   let at = 0
@@ -134,7 +134,7 @@ function oneByOne(groups: readonly Island[], { open, narrow }: Asked): Land[] {
     const from = at + (lands.length > 0 ? apart : 0)
     const corner = narrow ? { x: 0, y: from } : { x: from, y: 0 }
     const land =
-      island.id === HEAPED && !isOpen
+      island.id === COMPLETE && !isOpen
         ? heapOf(island, corner, narrow)
         : zoneOf(island, corner, island.id === YOURS ? size.call : size.task, { narrow, opens: isOpen })
     lands.push(land)

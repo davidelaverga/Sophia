@@ -84,7 +84,7 @@ export function slotsFrom(now: Date, timeZone: string, title: string, most = 3):
 export const BEGIN = {
   project: {
     title: 'What are you working on?',
-    more: 'Each project is a room where your team and Sophia think together.',
+    more: 'A project keeps your team’s meetings, tasks and reports in one place.',
     field: 'Name it, for example “Spring launch”',
     go: 'Create this project',
     going: 'Creating it…',
@@ -92,27 +92,32 @@ export const BEGIN = {
   people: {
     title: 'Who works on it with you?',
     another: 'Anyone else?',
-    more: 'They’ll get an email with a link to join the project.',
+    more: 'They get an email right away, with a link to join the project.',
     field: 'teammate@company.com',
     label: 'Their email',
     go: 'Email them an invitation',
     going: 'Sending the invitation…',
     alone: 'I’m on my own for now',
-    all: 'That’s everyone',
-    unsent: 'The email didn’t go out. Copy the link and send it yourself.',
+    all: 'No one else',
     copy: 'Copy the link',
     copied: 'Link copied',
   },
   meets: {
-    title: 'When do you first meet?',
-    more: 'It goes on your day, and on the day of everyone who joins.',
+    title: 'When is your first meeting?',
+    more: 'Press a time to schedule it. Everyone in the project sees it on their Home. No email is sent, and you can cancel it afterwards.',
     session: 'First meeting',
-    going: 'Putting it on your day…',
-    later: 'Not yet',
+    going: 'Scheduling it…',
+    later: 'Skip for now',
   },
-  unknown: 'No reply yet, so it may have gone through. Try again: it won’t be done twice.',
+  /** With no reply: what isn't known, and that asking again is safe. */
+  unsure: {
+    project: 'We couldn’t confirm your project was created. Try again: it won’t make a duplicate.',
+    people: 'We couldn’t confirm the invitation was sent. Try again: it won’t be sent twice.',
+    meets: 'We couldn’t confirm the meeting was scheduled. Try again: it won’t make a duplicate.',
+  },
   again: 'Try again',
 } as const
 export const welcomes = (name: string) => `Welcome, ${name}`
 export const isReady = (title: string) => `“${title}” is ready`
 export const invited = (email: string) => `Invited ${email}`
+export const unsentTo = (email: string) => `The email to ${email} wasn’t sent. Copy the link and send it yourself.`

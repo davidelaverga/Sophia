@@ -250,7 +250,7 @@ function todoPiece(todo: ProjectTask, viewer: string | null): TaskPiece {
   const { taskId: id, text: title, owner, ownerName, by, byName, doneAt } = todo
   const mine = viewer !== null && owner === viewer
   const standing: Standing = doneAt !== null ? 'done' : mine ? 'yours' : 'planned'
-  const giver = by !== viewer && byName ? `Added by ${shortName(byName)}` : 'Yours to do'
+  const giver = by !== viewer && byName ? `Added by ${shortName(byName)}` : 'Added by you'
   const state = doneAt === null ? 'Open' : 'Done'
   const plain = { by: null, asks: null, decisionId: null, waits: null, said: null }
   const doer = mine ? 'You' : ownerName ? shortName(ownerName) : null
@@ -275,7 +275,7 @@ export function todosOf(tasks: readonly ProjectTask[], viewer: string | null): I
   return {
     id: 'todos',
     goal: null,
-    title: 'From the team',
+    title: 'Task',
     outcome: null,
     done,
     total: pieces.length,

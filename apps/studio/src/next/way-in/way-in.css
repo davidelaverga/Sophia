@@ -369,6 +369,13 @@ form > .wi-quiet {
   animation: wi-comes var(--vn-motion-duration-board-comes) var(--vn-motion-easing-settle) backwards;
   animation-delay: 240ms;
 }
+.wi .wi-is span {
+  display: block;
+  margin-top: 2px;
+  color: var(--hb-soft);
+  font-size: 15px;
+  font-weight: 400;
+}
 /* The press and what it shows have one place: neither moves the other. */
 .wi-shows {
   display: grid;

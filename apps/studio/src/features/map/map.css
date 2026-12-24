@@ -1829,6 +1829,11 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   flex-wrap: wrap;
   gap: 8px;
 }
+.map-side-means {
+  margin: 10px 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
 .map-side-said:empty {
   display: none;
 }

@@ -18,12 +18,15 @@ export interface Change {
   words: string
 }
 
+/** Before what is counted: «New» was read as what there is to do. */
+export const SINCE = 'Since your last visit: '
+
 /** How many of a kind, one and more. */
 const COUNTED: Readonly<Record<Kind, readonly [one: string, more: string]>> = {
   decision: ['1 decision', 'decisions'],
-  report: ['1 new report', 'new reports'],
+  report: ['1 report', 'reports'],
   done: ['1 task done', 'tasks done'],
-  message: ['1 new message', 'new messages'],
+  message: ['1 message', 'messages'],
 }
 const KINDS: readonly Kind[] = ['decision', 'report', 'done', 'message']
 
@@ -46,7 +49,7 @@ export function changedSince(last: number, me: string | null, { snapshot, brief,
     ...done.map((t): Change => ({ kind: 'done', words: `Done: “${t.text}”` })),
     ...messages.map((m): Change => ({
       kind: 'message',
-      words: m.authorName ? `New message from ${shortName(m.authorName)}` : COUNTED.message[0],
+      words: m.authorName ? `New message from ${shortName(m.authorName)}` : 'New message',
     })),
   ]
 }
@@ -56,9 +59,10 @@ export function changedWords(changes: readonly Change[]): string | null {
   const [only, ...others] = changes
   if (!only) return null
   if (others.length === 0) return only.words
-  return KINDS.flatMap((kind) => {
+  const counts = KINDS.flatMap((kind) => {
     const n = changes.filter((c) => c.kind === kind).length
     const [one, more] = COUNTED[kind]
     return n === 0 ? [] : [n === 1 ? one : `${String(n)} ${more}`]
-  }).join(', ')
+  })
+  return `${SINCE}${counts.join(', ')}`
 }

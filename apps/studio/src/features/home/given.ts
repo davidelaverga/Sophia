@@ -41,8 +41,12 @@ export interface Given {
   start: ReactNode
   /** What there is to do after a meeting that is over, whole; null with none. */
   after?: ReactNode
+  /** The way back from the meeting that was just called here, by its record. */
+  undo?: { id: string; act: ReactNode } | null | undefined
   /** They began just now: each piece that comes says what it is for. */
   begun: boolean
+  /** To a project's brief. */
+  onBrief: (projectId: string) => void
   /** To where one writes to Sophia. */
   onAsk: () => void
   waits: readonly Waits[]

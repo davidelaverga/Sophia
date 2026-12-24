@@ -5,7 +5,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
-import type { ProjectSummary } from '@sophia/contracts'
+import type { ProjectSummary, RoomSession } from '@sophia/contracts'
 import type { NeedAt } from '../../api/needs.ts'
 import { decideLobbyEntry } from '../../api/access.ts'
 import { listNeeds, markNeedSeen } from '../../api/needs.ts'
@@ -45,6 +45,7 @@ import { moveFor } from './navigation.ts'
 import { useAfter } from './AfterMeeting.tsx'
 import { useAsked } from './Asked.tsx'
 import { BeginStep } from './Begin.tsx'
+import { CancelIt } from './CancelIt.tsx'
 import { useBegin } from './use-begin.ts'
 import { neverHere } from './last-here.ts'
 import { NextHome, Say } from './NextHome.tsx'
@@ -357,11 +358,18 @@ const boardOf = (props: BoardProps) =>
     : undefined
 
 /** For whoever is beginning: what there is to do now, and whether this device has had them on their Home before. */
-function useFirst(identity: Identity, projects: readonly ProjectSummary[], listed: boolean) {
+function useFirst(
+  identity: Identity,
+  projects: readonly ProjectSummary[],
+  listed: boolean,
+  onMade: (session: RoomSession) => void,
+) {
   const account = accountOf(identity)
   const { begin, begun, ...on } = useBegin(account, identity.name, projects, listed)
   const [fresh] = useState(() => neverHere(account))
-  const start = begin && <BeginStep {...{ begin, ...on }} token={identity.token} name={shortName(identity.name)} />
+  const start = begin && (
+    <BeginStep {...{ begin, onMade, ...on }} token={identity.token} name={shortName(identity.name)} />
+  )
   return { start, begun, fresh }
 }
 
@@ -373,6 +381,7 @@ function useMore(
   openAt: NextHomeMountProps['openAt'],
 ) {
   const client = useQueryClient()
+  const [made, setMade] = useState<RoomSession | null>(null)
   const onBrief = useCallback(
     (id: string) =>
       leave(() => {
@@ -381,10 +390,18 @@ function useMore(
       }),
     [openAt],
   )
-  const onMade = () => void client.invalidateQueries({ queryKey: ['projects', identity.name] })
+  const onMade = (session: RoomSession) => {
+    setMade(session)
+    void client.invalidateQueries({ queryKey: ['projects', identity.name] })
+  }
   const { asked, read } = useAsked(identity, projects, onBrief)
   const { after, read: known } = useAfter(identity, projects, listed, { onBrief, onMade })
-  return { given: { asked, after }, read: read && known }
+  const undo = made && {
+    id: made.id,
+    act: <CancelIt session={made} token={identity.token} viewer={identity.name} onCancelled={() => setMade(null)} />,
+  }
+  const { fresh, ...first } = useFirst(identity, projects, listed, onMade)
+  return { given: { asked, after, undo, onBrief, ...first }, fresh, read: read && known }
 }
 
 /** A task by its own address: a plan's, or one that people gave each other. */
@@ -403,11 +420,10 @@ function Open(props: NextHomeMountProps) {
   const onEnter = useCallback((id: string) => onOpenProject(id, false), [onOpenProject])
   const onTask = useCallback((task: Mine) => leave(() => openAt(task.of, 'work', addressOf(task))), [openAt])
   const listed = LISTED[answered]
-  const { fresh, ...first } = useFirst(identity, list, listed === 'here')
   const more = useMore(identity, list, listed === 'here', openAt)
   // That nothing waits is said only once all there may be was asked for.
   const opens = state.kind === 'ready' && state.needs.length === 0 && !more.read ? LOADING : state
-  const board = boardOf({ identity, projects: list, listed, fresh, typed, onEnter, onTask, onPersonal })
+  const board = boardOf({ identity, projects: list, listed, fresh: more.fresh, typed, onEnter, onTask, onPersonal })
   const inCall = call !== null
   return (
     <NextHome
@@ -419,7 +435,6 @@ function Open(props: NextHomeMountProps) {
       onReread={reading.reread}
       teaches={NEEDS_SHOWN}
       found={found}
-      {...first}
       {...more.given}
       onAsk={toComposer}
       projects={list}
@@ -428,7 +443,7 @@ function Open(props: NextHomeMountProps) {
       onStopWaiting={reading.stop}
       top={
         <>
-          <Places {...{ onGo, account, inCall, onLock }} />
+          <Places {...{ onGo, account, inCall }} onLock={ONE_ROOM ? null : onLock} />
           {call && <CallRow call={call} />}
         </>
       }

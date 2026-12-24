@@ -34,7 +34,7 @@ describe('how Sophia works, for whoever asks to see it', () => {
     for (const said of words) {
       const names = [...said.matchAll(/(?<=\s)\p{Lu}\p{L}+/gu)].map(([name]) => name)
       assert.deepEqual(
-        [...new Set(names)].filter((name) => name !== 'Sophia'),
+        [...new Set(names)].filter((name) => name !== 'Sophia' && name !== 'AI'),
         [],
         said,
       )

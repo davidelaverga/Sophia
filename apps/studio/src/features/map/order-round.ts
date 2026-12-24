@@ -92,7 +92,8 @@ function laid(has: readonly Out[], who: Pick<Hold, 'id' | 'name' | 'seated'>, wh
     has.map((o) => o.piece),
     where,
     CARD,
-    has[0]?.goal,
+    // Whose it is stands beside it, its light says it is under way, and its goal comes forward as it is pointed at.
+    has[0]?.piece.standing === 'waiting' ? has[0].piece.state : '',
   ).map((s) => ({ ...s, away: true as const }))
   // Between them and what they have; hers is before it, for others have theirs behind it.
   const side = who.id === 'sophia' ? CARD.h / 2 + LABEL * METRE : -CARD.h / 2 - SAID * METRE

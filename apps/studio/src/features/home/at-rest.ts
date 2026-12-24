@@ -16,10 +16,10 @@ export function calmOf({ mine, meets, today }: Day, projects: readonly ProjectSu
   const [task, next] = [mine[0], meets[0]]
   if (task) return { kind: 'task', task, project: projects.find((p) => p.projectId === task.of)?.title ?? '' }
   if (next) return { kind: 'meets', meets: next, today }
-  return empty ? { kind: 'fresh', project: empty } : { kind: 'rest' }
+  return empty && empty.role !== 'viewer' ? { kind: 'fresh', project: empty } : { kind: 'rest' }
 }
 
-export const tellsFor = ({ title }: Pick<ProjectSummary, 'title'>): string => `Tell Sophia what “${title}” is for`
+export const tellsFor = ({ title }: Pick<ProjectSummary, 'title'>): string => `Say what “${title}” is for`
 export const NOTHING = 'Nothing is waiting for your answer'
 /** «Continue “Try it on five customers”» for what they had begun; «Start» for what they hadn't. */
 export const continues = ({ title, moving }: Mine): string => `${moving ? 'Continue' : 'Start'} “${title}”`
