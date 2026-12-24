@@ -90,7 +90,13 @@
   --vn-color-board-hers: #5b46c8;
   --vn-color-board-good: #23734d;
   --vn-motion-duration-made: 1700ms;
+  /* A leaf of a report that is read goes over: how long, how, and what it loses of the light as it stands up. */
   --vn-motion-duration-turns: 780ms;
+  --vn-motion-easing-turns: cubic-bezier(0.45, 0.05, 0.4, 1);
+  --vn-shadow-made-turned: brightness(0.86);
+  --vn-shadow-made-leaf: 0 6px 26px rgb(38 30 52 / 0.16);
+  --vn-color-made-spine: rgb(38 30 52 / 0.1);
+  --vn-color-made-way: rgb(255 255 255 / 0.12);
   --vn-filter-ledge: drop-shadow(0 10px 22px rgb(38 30 52 / 0.16)) drop-shadow(0 1px 2px rgb(38 30 52 / 0.1));
 }
 

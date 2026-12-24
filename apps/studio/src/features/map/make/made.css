@@ -44,7 +44,7 @@
   cursor: pointer;
 }
 .made-way:hover {
-  background: rgb(255 255 255 / 0.12);
+  background: var(--vn-color-made-way);
 }
 .made-way:focus-visible {
   outline: 3px solid var(--vn-color-board-hers);

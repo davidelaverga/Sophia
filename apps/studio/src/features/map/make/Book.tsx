@@ -14,6 +14,8 @@ interface Props {
   turn: (leaf: number) => void
 }
 
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
 /** Which pages are to be seen as one leaf goes over the spine, `from` those that were open: what stays as it goes, what it uncovers, and the
  * two sides of it. */
 function seenAs(open: number, from: number | null) {
@@ -26,7 +28,8 @@ function seenAs(open: number, from: number | null) {
 export function Book({ leaves, at, turn }: Props) {
   const open = spreadOf(at)
   const [is, setIs] = useState<{ open: number; from: number | null }>({ open, from: null })
-  if (is.open !== open) setIs({ open, from: is.open })
+  // Whoever asked for less motion has the next pages there at once.
+  if (is.open !== open) setIs({ open, from: calm() ? null : is.open })
   const { from } = is
   const { left, right, front, back, on } = seenAs(open, from)
   return (
