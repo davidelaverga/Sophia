@@ -1,7 +1,7 @@
 // The first piece with nothing waiting (at-rest.ts): it still says what comes next, and has one thing to press for it.
 import type { ReactNode } from 'react'
 import type { ProjectSummary } from '@sophia/contracts'
-import type { Day } from '../map/day.ts'
+import type { Day, Mine } from '../map/day.ts'
 import { calmOf, continues, meetsNext, NOTHING, tellsFor } from './at-rest.ts'
 
 interface Props {
@@ -9,8 +9,9 @@ interface Props {
   projects: readonly ProjectSummary[]
   empty: ProjectSummary | undefined
   start: ReactNode
+  after: ReactNode
   begun: boolean
-  onTask: (projectId: string, taskId: string) => void
+  onTask: (task: Mine) => void
   onEnter: (projectId: string, from: HTMLElement) => void
   onAsk: () => void
 }
@@ -38,18 +39,20 @@ const Says = ({ where, begun, words, act, onAct }: SaysProps) => (
   </>
 )
 
-export function Calm({ day, projects, empty, start, begun, onTask, onEnter, onAsk }: Props) {
+export function Calm({ day, projects, empty, start, after, begun, onTask, onEnter, onAsk }: Props) {
   // Whoever is beginning goes on from where they are, before anything else.
   if (start) return start
+  // And whoever has just met, from that.
+  if (after) return after
   const is = calmOf(day, projects, empty)
   if (is.kind === 'task')
     return (
       <Says
         begun={begun}
-        where={is.project}
+        where={is.task.given?.by ? `${is.project}, added by ${is.task.given.by}` : is.project}
         words={continues(is.task)}
         act="Open this task"
-        onAct={() => onTask(is.task.of, is.task.id)}
+        onAct={() => onTask(is.task)}
       />
     )
   if (is.kind === 'meets')

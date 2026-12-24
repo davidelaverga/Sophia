@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Snapshot } from '@sophia/contracts'
 import { readBoard } from '../../api/work.ts'
-import { tokenSubject } from '../../app/auth-callback.ts'
+import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import type { View as ProjectView } from '../../app/route.ts'
 import { boardKey, projectBoard } from '../work/planning/project-board.ts'
@@ -71,7 +71,7 @@ function useModel({ section, snapshot, board, inCall, projectId, identity }: Sta
 
 function Stage(props: StageProps) {
   useSetAhead(props.section !== 'studio')
-  useIn(props.projectId)
+  useIn(props.projectId, accountOf(props.identity))
   return <RoomStage section={props.section} chart={useModel(props)} open={props.onMap} />
 }
 

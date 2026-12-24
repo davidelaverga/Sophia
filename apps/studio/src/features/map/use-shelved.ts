@@ -42,7 +42,7 @@ export function useShelved(
         const islands =
           snapshot && board?.data ? islandsOf(snapshot, board.data.goals, tokenSubject(token), board.at) : []
         const read = (snapshots[i]?.settled ?? false) && (board?.settled ?? false)
-        return { id: projectId, title, islands, read }
+        return { id: projectId, title, islands, read, snapshot }
       }),
     [projects, snapshots, goals, token],
   )

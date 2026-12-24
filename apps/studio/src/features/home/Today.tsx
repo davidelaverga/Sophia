@@ -1,6 +1,7 @@
 // The person's day (../map/day.ts): what is next and in how long, what else there is today, and what they have under way. A
 // meeting is pressed to see to its room, and a task to open it where it is.
-import { inWords, type Day, type Meets } from '../map/day.ts'
+import { useState } from 'react'
+import { inWords, type Day, type Meets, type Mine } from '../map/day.ts'
 import { TaskMark } from './Marks.tsx'
 
 const DAY = new Intl.DateTimeFormat('en-US', { weekday: 'long' })
@@ -15,7 +16,7 @@ interface Props {
   begun: boolean
   now: Date
   onEnter: (projectId: string, from: HTMLElement) => void
-  onTask: (projectId: string, taskId: string) => void
+  onTask: (task: Mine) => void
 }
 
 interface NextProps extends Pick<Props, 'onEnter' | 'now'> {
@@ -35,6 +36,36 @@ const Next = ({ meets: { title, project, projectId, at, on }, now, today, onEnte
     <em>{project}</em>
   </button>
 )
+
+/** Theirs, whoever gave them; as many as there is room for, and the rest where they are asked for. */
+function Tasks({ mine, onTask }: { mine: readonly Mine[] } & Pick<Props, 'onTask'>) {
+  const [all, setAll] = useState(false)
+  const shown = all ? mine : mine.slice(0, MOST.mine)
+  const more = mine.length - shown.length
+  return (
+    <>
+      <h2>Your tasks</h2>
+      <ul>
+        {shown.map((task) => (
+          <li key={task.id}>
+            <button type="button" data-about={task.of} onClick={() => onTask(task)}>
+              <TaskMark moving={task.moving} />
+              <span>
+                {task.title}
+                {task.given?.by && <em>{`Added by ${task.given.by}`}</em>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {more > 0 && (
+        <button type="button" className="hb-more" onClick={() => setAll(true)}>
+          {`Show ${String(more)} more`}
+        </button>
+      )}
+    </>
+  )
+}
 
 export function Today({ day: { meets, today, mine }, known, begun, now, onEnter, onTask }: Props) {
   const [next, ...later] = known ? meets : []
@@ -64,21 +95,7 @@ export function Today({ day: { meets, today, mine }, known, begun, now, onEnter,
           ))}
         </ul>
       )}
-      {known && mine.length > 0 && (
-        <>
-          <h2>Your tasks</h2>
-          <ul>
-            {mine.slice(0, MOST.mine).map(({ id, of, title, moving }) => (
-              <li key={id}>
-                <button type="button" data-about={of} onClick={() => onTask(of, id)}>
-                  <TaskMark moving={moving} />
-                  <span>{title}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      {known && mine.length > 0 && <Tasks {...{ mine, onTask }} />}
     </section>
   )
 }

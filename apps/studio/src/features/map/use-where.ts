@@ -2,7 +2,7 @@
 // of it, one goal, or one piece. A press adds an entry; a move by hand only corrects the one there is.
 import { useCallback, useEffect, useState } from 'react'
 import { useOnBackForward } from '../../app/useOnBackForward.ts'
-import { DECISION, GOAL, linkedId, linkHash, TASK } from '../resources/link.ts'
+import { DECISION, GOAL, linkedId, linkHash, TASK, TODO } from '../resources/link.ts'
 import { ADDRESS_NAMED } from '../resources/useAddressed.ts'
 
 export type Where = { at: 'all' } | { at: 'island'; id: string } | { at: 'piece'; key: string }
@@ -18,6 +18,8 @@ export function whereIn(hash: string): Where {
   // As the lists name them, so a link to a task or to a decision opens it here too.
   const task = linkedId(hash, TASK)
   if (task) return { at: 'piece', key: `task:${task}` }
+  const todo = linkedId(hash, TODO)
+  if (todo) return { at: 'piece', key: `todo:${todo}` }
   const decision = linkedId(hash, DECISION)
   if (decision) return { at: 'piece', key: `${DECIDES}${decision}` }
   const id = linkedId(hash, GOAL)

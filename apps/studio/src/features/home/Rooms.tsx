@@ -37,6 +37,9 @@ const saysOf = ({ room, nextSession, members }: ProjectSummary, now: Date): stri
       ? soonWords(nextSession.startsAt, now)
       : `${String(members)} ${members === 1 ? 'member' : 'members'}`
 
+/** A count stays with what it counts, where the line is broken. */
+const whole = (words: string) => (/^\d/u.test(words) ? words.replace(/(?<!,) /gu, '\u00a0') : words)
+
 interface ProjectsProps {
   projects: readonly ProjectSummary[]
   /** Their goals, once they are read. */
@@ -44,6 +47,8 @@ interface ProjectsProps {
   now: Date
   /** Whoever is beginning is told what each one is. */
   begun: boolean
+  /** What changed in each since they last had it open, by its place in the list; null where nothing did. */
+  changed: readonly (string | null)[]
   onEnter: Enter
 }
 
@@ -52,7 +57,7 @@ function farOf({ islands }: Pick<Shelved, 'islands'>): number {
   return total > 0 ? done / total : 0
 }
 
-export function Projects({ projects, shelved, now, begun, onEnter }: ProjectsProps) {
+export function Projects({ projects, shelved, now, begun, changed, onEnter }: ProjectsProps) {
   if (projects.length === 0) return null
   return (
     <section className="hb-piece hb-projects" data-moves="projects" aria-label="Your projects">
@@ -68,6 +73,7 @@ export function Projects({ projects, shelved, now, begun, onEnter }: ProjectsPro
               <Far is={farOf(shelved[i] ?? { islands: [] })} />
               <strong>{project.title}</strong>
               <span>{saysOf(project, now)}</span>
+              {changed[i] && <em>{whole(changed[i])}</em>}
             </button>
           </li>
         ))}

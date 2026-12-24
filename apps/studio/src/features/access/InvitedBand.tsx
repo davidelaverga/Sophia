@@ -2,25 +2,13 @@
 // and Work: who invited them to what, as what, and Accept, which does what accepting by the link does (the welcome
 // remembered, the project opened). Nothing shows when nothing waits.
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import type { PendingInvitation } from '@sophia/contracts'
-import { acceptPendingInvitation, listPendingInvitations } from '../../api/access.ts'
+import { acceptPendingInvitation } from '../../api/access.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { invitedLine, inviterName } from './pending-invitations.ts'
+import { pendingKey, usePendingInvitations } from './pending-read.ts'
 import { rememberWelcome } from './welcome.ts'
-
-/** Read as Work's project list is: now and then, so an invitation sent while the person is in the app appears. */
-const EVERY_MS = 20_000
-
-const pendingKey = (name: string) => ['invitations', 'pending', name] as const
-
-export function usePendingInvitations(identity: Identity) {
-  return useQuery({
-    queryKey: pendingKey(identity.name),
-    queryFn: ({ signal }) => listPendingInvitations(identity.token, signal),
-    refetchInterval: EVERY_MS,
-  })
-}
 
 function Row({
   invitation,

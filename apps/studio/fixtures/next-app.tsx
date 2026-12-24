@@ -36,6 +36,7 @@ import { firstGoal } from './work-data.ts'
 import { needsOnMap } from './next-map-needs.ts'
 import { lively } from './next-lively.ts'
 import { figured, talking } from './next-talk.ts'
+import { joinedListed, startKnows } from './next-knows.ts'
 import { startNew } from './next-new.ts'
 import { onTheWay, opensIn, startWay } from './next-way.ts'
 
@@ -418,6 +419,7 @@ if (demo) startTour()
 const serveResearch = startResearch(fx)
 const serveMap = startMap(fx)
 const servePersonal = startPersonal(fx)
+const serveKnows = startKnows(fx, (path) => window.fetch(path))
 const serveNew = startNew(fx, (path) => window.fetch(path))
 const inner = window.fetch.bind(window)
 const SEEN = /^\/api\/v1\/me\/needs\/([^/]+)\/seen$/
@@ -447,7 +449,10 @@ async function namedAsTheCards(answer: Response): Promise<Response> {
       ? { ...p, title: PROJECT_NAME, ...(fx.has('map=many') && ownRoom()) }
       : p,
   )
-  return json({ ...body, projects: fx.has('map=many') ? [...projects, ...othersListed(fx)] : projects }, answer.status)
+  return json(
+    { ...body, projects: fx.has('map=many') ? [...projects, ...othersListed(fx), ...joinedListed()] : projects },
+    answer.status,
+  )
 }
 
 /** Who is in the page's own project now (`map=here`), or when it meets next: with `map=soon`, in eight minutes. */
@@ -464,6 +469,7 @@ const servePilot = (
   init: RequestInit | undefined,
   passOn: () => Promise<Response>,
 ) =>
+  serveKnows(pathname, search, method, init) ??
   serveNew(pathname, method, init) ??
   serveMap(pathname, method, init, passOn) ??
   servePersonal(pathname, method) ??

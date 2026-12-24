@@ -118,8 +118,8 @@ export function tallyProblems(was: ProblemTally, problems: readonly { code: stri
   return problems.length === 0 ? was : { times: was.times + 1, codes }
 }
 
-/** "3 things need you", for the live region. */
-export const countWords = (view: HomeView): string => needsLabel(listOf(view).length)
+/** "3 things need you", for the live region. `more`: what waits and is none of these (asked.ts). */
+export const countWords = (view: HomeView, more = 0): string => needsLabel(listOf(view).length + more)
 
 export const droppedWords = (count: number): string =>
   count === 1

@@ -7,6 +7,8 @@ import type { ReactNode } from 'react'
 import type { Given, Receipt } from '../../features/home/HomeBoard.tsx'
 import type { ActionHandlers } from '../surface/perform.ts'
 import { useCardActions } from '../surface/use-card-actions.ts'
+import type { Asked } from './Asked.tsx'
+import { among } from './asked.ts'
 import { receiptOf, waitsOf } from './board-view.ts'
 import type { Candidate } from './candidates.ts'
 import { DecisionChoices } from './DecisionChoices.tsx'
@@ -55,7 +57,9 @@ function Acts({ candidate, candidates, handlers, onSettled }: ActsProps) {
   )
 }
 
-interface Props extends Pick<Given, 'notice' | 'coming' | 'stale' | 'since' | 'start' | 'begun' | 'onAsk' | 'onList'> {
+interface Props extends Pick<Given, 'notice' | 'coming' | 'stale' | 'since' | 'start' | 'after' | 'begun' | 'onAsk'> {
+  /** What waits on them and is none of the service's needs (Asked.tsx). */
+  asked: readonly Asked[]
   /** In the order they are to be seen in. */
   candidates: readonly Candidate[]
   fresh: ReadonlySet<string>
@@ -67,23 +71,32 @@ interface Props extends Pick<Given, 'notice' | 'coming' | 'stale' | 'since' | 's
 }
 
 export function BoardOf(props: Props) {
-  const { candidates, fresh, handlers, decisions, now, leave, board } = props
-  const { notice, coming, stale, since, start, begun, onAsk, onList } = props
+  const { candidates, asked, fresh, handlers, decisions, now, leave, board } = props
+  const { notice, coming, stale, since, start, after, begun, onAsk } = props
   const [kept, setKept] = useState<readonly Receipt[]>([])
+  const keeps = useCallback((is: Receipt) => setKept((was) => [is, ...was.filter((r) => r.id !== is.id)]), [])
   const settle = useCallback(
     (candidate: Candidate, done: string) => {
-      setKept((was) => [receiptOf(candidate, done), ...was.filter((r) => r.id !== candidate.id)])
+      keeps(receiptOf(candidate, done))
       leave(candidate.id)
     },
-    [leave],
+    [keeps, leave],
   )
+  // What was settled here is gone from then on, whatever the next read has.
+  const open = useMemo(() => asked.filter(({ waits: w }) => !kept.some((r) => r.id === w.id)), [asked, kept])
   // Who is meeting has its own piece there: it waits on nobody.
   const waits = useMemo(
-    () => candidates.filter((c) => c.kind !== 'room-live').map((c) => waitsOf(c, fresh.has(c.id))),
-    [candidates, fresh],
+    () =>
+      among(
+        candidates.filter((c) => c.kind !== 'room-live').map((c) => waitsOf(c, fresh.has(c.id))),
+        open.map(({ waits: w }) => w),
+      ),
+    [candidates, fresh, open],
   )
   const receipts = kept.filter((r) => !candidates.some((c) => c.id === r.id))
   const acts = (id: string) => {
+    const other = open.find(({ waits: w }) => w.id === id)
+    if (other) return other.acts((done) => keeps({ id, words: other.waits.words, done }))
     const candidate = candidates.find((c) => c.id === id)
     if (!candidate) return null
     const own = (
@@ -107,5 +120,5 @@ export function BoardOf(props: Props) {
       </>
     )
   }
-  return board({ notice, coming, stale, since, start, begun, onAsk, waits, receipts, acts, onList })
+  return board({ notice, coming, stale, since, start, after, begun, onAsk, waits, receipts, acts })
 }

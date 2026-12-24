@@ -206,17 +206,28 @@ function People({ token, begin, onStep }: Pick<Props, 'token' | 'onStep'> & { be
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
-function Meets({ token, begin, onStep }: Pick<Props, 'token' | 'onStep'> & { begin: Kept }) {
+interface MeetsProps {
+  token: string
+  projectId: string
+  where: string
+  words: Readonly<Record<'title' | 'more' | 'session' | 'later', string>>
+  onMade: () => void
+  onLater: () => void
+  /** What else there is to press before that. */
+  read?: { words: string; onPress: () => void }
+}
+/** When they meet: three times people meet at, a press each; it is on everyone's day at once. */
+export function Meets({ token, projectId, where, words, onMade, onLater, read }: MeetsProps) {
   const { state, send } = useAdmission<SessionCreate, RoomSession>((key, body) =>
-    scheduleSession(token, begin.projectId, key, body),
+    scheduleSession(token, projectId, key, body),
   )
   const minute = useNow(60_000)
-  const { title, more, session, going, later } = BEGIN.meets
+  const { title, more, session, later } = words
   const slots = slotsFrom(new Date(minute), zone(), session)
   const [chosen, setChosen] = useState<string | null>(null)
   const out = state.status === 'sending'
   return (
-    <Asks where={isReady(begin.title)} {...{ title, more }}>
+    <Asks {...{ where, title, more }}>
       <div className="hb-acts hb-slots" role="group" aria-label={title}>
         {slots.map(({ label, session: at }) => (
           <button
@@ -228,16 +239,19 @@ function Meets({ token, begin, onStep }: Pick<Props, 'token' | 'onStep'> & { beg
             onClick={() => {
               if (out) return
               setChosen(label)
-              void send(at).then((made) => made && onStep(null))
+              void send(at).then((made) => made && onMade())
             }}
           >
-            {out && chosen === label ? going : label}
+            {out && chosen === label ? BEGIN.meets.going : label}
           </button>
         ))}
         <p className="hb-said-of" role="status">
           {saidOf(state)}
         </p>
-        <Later words={later} onPress={() => onStep(null)} />
+        <p className="hb-laters">
+          {read && <Later words={read.words} onPress={read.onPress} />}
+          <Later words={later} onPress={onLater} />
+        </p>
       </div>
     </Asks>
   )
@@ -249,6 +263,13 @@ export function BeginStep(props: Props) {
   return begin.step === 'people' ? (
     <People key={begin.projectId} {...props} begin={begin} />
   ) : (
-    <Meets {...props} begin={begin} />
+    <Meets
+      token={props.token}
+      projectId={begin.projectId}
+      where={isReady(begin.title)}
+      words={BEGIN.meets}
+      onMade={() => props.onStep(null)}
+      onLater={() => props.onStep(null)}
+    />
   )
 }

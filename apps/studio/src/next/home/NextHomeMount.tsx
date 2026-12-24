@@ -2,7 +2,7 @@
 // person's token, the real projects list, the composer on the private send path and the room entrance. SignedIn mounts
 // this, lazily, in place of Places' home when the flag and the person's preference are on (app/next.ts). It adapts
 // SignedIn's own functions to NextHome; it decides nothing about a press itself.
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
 import type { ProjectSummary } from '@sophia/contracts'
@@ -20,6 +20,7 @@ import { useOnline } from '../../features/personal/online.ts'
 import { leaveNext } from '../../app/next.ts'
 import type { Place, View } from '../../app/route.ts'
 import type { Given, HomeBoardProps } from '../../features/home/HomeBoard.tsx'
+import type { Mine } from '../../features/map/day.ts'
 import { HomeBuild } from '../build/HomeBuild.tsx'
 import { Composer, ComposerHeld } from './Composer.tsx'
 import { HOME_NAME } from './home-view.ts'
@@ -41,6 +42,8 @@ import {
 import { combineReads } from './needs-read.ts'
 import type { ProjectsRead } from './needs-read.ts'
 import { moveFor } from './navigation.ts'
+import { useAfter } from './AfterMeeting.tsx'
+import { useAsked } from './Asked.tsx'
 import { BeginStep } from './Begin.tsx'
 import { useBegin } from './use-begin.ts'
 import { neverHere } from './last-here.ts'
@@ -48,7 +51,7 @@ import { NextHome, Say } from './NextHome.tsx'
 import { RoomEntrance } from './RoomEntrance.tsx'
 import { entranceFor, leadProjectId } from './room-entrance-view.ts'
 import type { Entrance } from './room-entrance-view.ts'
-import { CARRY_NOTE, carryDraft, showChat, wouldCarry } from '../room-entry/carry-draft.ts'
+import { CARRY_NOTE, carryDraft, showBrief, showChat, wouldCarry } from '../room-entry/carry-draft.ts'
 import { cardOf, leave, travel } from './travel.ts'
 import { answerDecision, readBoard } from '../../api/work.ts'
 import { tokenSubject } from '../../app/auth-callback.ts'
@@ -340,6 +343,7 @@ type BoardProps = Omit<HomeBoardProps, 'given'>
 
 const LISTED = { pending: 'coming', answered: 'here', failed: 'none' } as const
 
+const LOADING = { kind: 'loading' } as const
 const toComposer = () => document.querySelector<HTMLElement>('.vh-footer [data-typing-sink]')?.focus()
 
 /** Home as a board, where the build has one. */
@@ -361,6 +365,31 @@ function useFirst(identity: Identity, projects: readonly ProjectSummary[], liste
   return { start, begun, fresh }
 }
 
+/** What the projects' own records have for the person and the service's needs don't (asked.ts, after.ts). */
+function useMore(
+  identity: Identity,
+  projects: readonly ProjectSummary[],
+  listed: boolean,
+  openAt: NextHomeMountProps['openAt'],
+) {
+  const client = useQueryClient()
+  const onBrief = useCallback(
+    (id: string) =>
+      leave(() => {
+        openAt(id, 'studio', {})
+        showBrief()
+      }),
+    [openAt],
+  )
+  const onMade = () => void client.invalidateQueries({ queryKey: ['projects', identity.name] })
+  const { asked, read } = useAsked(identity, projects, onBrief)
+  const { after, read: known } = useAfter(identity, projects, listed, { onBrief, onMade })
+  return { given: { asked, after }, read: read && known }
+}
+
+/** A task by its own address: a plan's, or one that people gave each other. */
+const addressOf = ({ id, given }: Mine): NeedAt => (given ? { todoId: id } : { taskId: id })
+
 function Open(props: NextHomeMountProps) {
   const { identity, openAt, onOpenProject, onSignIn, call, account, onLock, onGo: goes } = props
   const onGo = useCallback((place: Place) => leave(() => goes(place)), [goes])
@@ -372,14 +401,18 @@ function Open(props: NextHomeMountProps) {
   const onPersonal = useCallback(() => onGo('personal'), [onGo])
   // The room comes as its own picture: the page changes under that.
   const onEnter = useCallback((id: string) => onOpenProject(id, false), [onOpenProject])
-  const onTask = useCallback((id: string, taskId: string) => leave(() => openAt(id, 'work', { taskId })), [openAt])
+  const onTask = useCallback((task: Mine) => leave(() => openAt(task.of, 'work', addressOf(task))), [openAt])
   const listed = LISTED[answered]
   const { fresh, ...first } = useFirst(identity, list, listed === 'here')
+  const more = useMore(identity, list, listed === 'here', openAt)
+  // That nothing waits is said only once all there may be was asked for.
+  const opens = state.kind === 'ready' && state.needs.length === 0 && !more.read ? LOADING : state
   const board = boardOf({ identity, projects: list, listed, fresh, typed, onEnter, onTask, onPersonal })
   const inCall = call !== null
   return (
     <NextHome
-      {...{ state, decisions, navigate, markSeen, letIn, onSignIn }}
+      {...{ decisions, navigate, markSeen, letIn, onSignIn }}
+      state={opens}
       account={accountOf(identity)}
       refreshFailed={reading.refreshFailed}
       rereading={reading.rereading}
@@ -387,6 +420,7 @@ function Open(props: NextHomeMountProps) {
       teaches={NEEDS_SHOWN}
       found={found}
       {...first}
+      {...more.given}
       onAsk={toComposer}
       projects={list}
       source="live"

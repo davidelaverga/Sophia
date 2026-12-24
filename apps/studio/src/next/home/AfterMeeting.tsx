@@ -1,0 +1,86 @@
+// After a meeting that is over (after.ts), in Home's first piece with nothing waiting: what it left, where that is read, and when
+// one meets next, called with a press as the first one was (Begin.tsx).
+import { useEffect, useState, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import type { ProjectSummary } from '@sophia/contracts'
+import { getSnapshot } from '../../api/client.ts'
+import { accountOf } from '../../app/auth-callback.ts'
+import type { Identity } from '../../app/dev-identity.ts'
+import { useNow } from '../../app/use-now.ts'
+import { useBriefs } from '../../features/home/briefs.ts'
+import { snapshotKey } from '../../features/studio/useProjectFeed.ts'
+import { AFTER, keepMet, leftBy, leftWords, meetsKept, metLast, readMet, type Left } from './after.ts'
+import { Meets } from './Begin.tsx'
+
+const NONE: readonly ProjectSummary[] = []
+
+/** This device keeps when each project meets, for once it has. */
+function useMet(account: string, projects: readonly ProjectSummary[], listed: boolean, now: number) {
+  const [met, setMet] = useState(() => readMet(account))
+  const kept = listed ? meetsKept(met, projects, now) : met
+  if (JSON.stringify(kept) !== JSON.stringify(met)) setMet(kept)
+  useEffect(() => keepMet(account, met), [account, met])
+  const forget = (id: string) => setMet((was) => was.filter((m) => m.id !== id))
+  return { met, forget }
+}
+
+/** The records of the project one met in, and whether they were read: with no such project there is nothing to read. */
+function useLeft(identity: Identity, last: ReturnType<typeof metLast>): { left: Left | null; read: boolean } {
+  const id = last?.project.projectId ?? ''
+  const { data: snapshot, failureCount } = useQuery({
+    queryKey: snapshotKey(id, identity.name),
+    queryFn: ({ signal }) => getSnapshot(identity.token, id, signal),
+    staleTime: 60_000,
+    enabled: last !== null,
+  })
+  const [brief] = useBriefs(last ? [last.project] : NONE, identity)
+  if (!last) return { left: null, read: true }
+  const read = brief?.read === true && (snapshot !== undefined || failureCount > 0)
+  return { left: read ? leftBy(last.met, brief.is, snapshot) : null, read }
+}
+
+interface AfterProps {
+  token: string
+  last: NonNullable<ReturnType<typeof metLast>>
+  left: Left
+  onBrief: (projectId: string) => void
+  onMade: () => void
+  /** It is gone on from, or not now. */
+  onOver: () => void
+}
+function After({ token, last: { met, project }, left, onBrief, onMade, onOver }: AfterProps) {
+  const { projectId, title } = project
+  const kept = left.notes + left.decisions > 0
+  return (
+    <Meets
+      {...{ token, projectId }}
+      where={title}
+      words={{ ...AFTER, title: `${leftWords(met.title, left)}. ${AFTER.title}` }}
+      onMade={() => {
+        onOver()
+        onMade()
+      }}
+      onLater={onOver}
+      {...(kept && { read: { words: AFTER.read, onPress: () => onBrief(projectId) } })}
+    />
+  )
+}
+
+/** What there is after the last meeting; null where there is nothing to say of one, once that is known (`read`). */
+export function useAfter(
+  identity: Identity,
+  projects: readonly ProjectSummary[],
+  listed: boolean,
+  goes: Pick<AfterProps, 'onBrief' | 'onMade'>,
+): { after: ReactNode; read: boolean } {
+  const now = useNow(60_000)
+  const { met, forget } = useMet(accountOf(identity), projects, listed, now)
+  const last = listed ? metLast(met, projects, now) : null
+  const { left, read } = useLeft(identity, last)
+  if (!last || !left) return { after: null, read }
+  const { id } = last.met
+  return {
+    after: <After key={id} token={identity.token} {...{ last, left }} {...goes} onOver={() => forget(id)} />,
+    read,
+  }
+}

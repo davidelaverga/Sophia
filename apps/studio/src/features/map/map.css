@@ -1824,6 +1824,14 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   color: var(--you);
   font-weight: 600;
 }
+.map-side-todo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.map-side-said:empty {
+  display: none;
+}
 .map-side-ask {
   margin: 0;
   padding: 12px 14px;

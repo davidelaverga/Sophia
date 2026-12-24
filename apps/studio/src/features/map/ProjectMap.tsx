@@ -9,7 +9,7 @@ import type { Snapshot } from '@sophia/contracts'
 import { useFigures } from '../figure/kept.ts'
 import { figureStudio } from '../figure/studio.ts'
 import type { Identity } from '../../app/dev-identity.ts'
-import { accountOf } from '../../app/auth-callback.ts'
+import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
 import { useCommands } from '../../app/useCommands.ts'
 import { useMedia } from '../../app/useMedia.ts'
 import type { ProjectRoom } from '../voice/useProjectRoom.ts'
@@ -27,7 +27,8 @@ import { newOf, type Change } from './map-changes.ts'
 import { MapField } from './map-field.tsx'
 import { useFollowFocus, useMapKeys } from './map-keys.ts'
 import type { Chart, Land, Spot } from './map-layout.ts'
-import { piecesOf, type Piece, type Island } from './map-model.ts'
+import { piecesOf, todosOf, type Piece, type Island } from './map-model.ts'
+import { useTasksOf } from '../home/tasks-of.ts'
 import { MapSide } from './map-side.tsx'
 import { Holds } from './holds.tsx'
 import type { AtTable } from './order.ts'
@@ -90,7 +91,7 @@ export interface ProjectMapProps {
 }
 
 export function ProjectMap({ snapshot, ...rest }: ProjectMapProps) {
-  useIn(rest.projectId)
+  useIn(rest.projectId, accountOf(rest.identity))
   if (!snapshot)
     return (
       <section className="map" data-waiting>
@@ -329,14 +330,20 @@ function useRoomy(order: Order, goals: number, plain: boolean) {
 
 function useOrdered(props: StageProps, { where, busy, pages, list, seats: who }: Ordering) {
   const { order, snapshot, board, projectId, identity } = props
-  const { islands, records } = useChart(snapshot, board)
+  const { islands: planned, records } = useChart(snapshot, board)
+  // Tasks has all there is to do, what people gave each other too; elsewhere it is by goals, and those are of none.
+  const given = useTasksOf(projectId, identity, order === 'work')
+  const islands = useMemo(() => {
+    const todos = order === 'work' ? todosOf(given, tokenSubject(identity.token)) : null
+    return todos ? [...planned, todos] : planned
+  }, [planned, given, order, identity.token])
   const tasks = tasksRead(props)
   const narrow = useMedia(PHONE)
   const [year] = useState(() => new Date().getFullYear())
   const open = order === 'map' ? { pages } : {}
   const seats = useMemo(() => seatedAt(who), [who])
-  const mapped = useRoomy('map', islands.length, narrow || list !== undefined)
-  const map = useOrder('map', islands, where, {
+  const mapped = useRoomy('map', planned.length, narrow || list !== undefined)
+  const map = useOrder('map', planned, where, {
     narrow,
     changed: NOTHING_NEW,
     lines: NO_LINES,

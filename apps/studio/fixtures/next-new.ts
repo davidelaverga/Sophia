@@ -4,7 +4,8 @@
 import { needsAnswer } from './fixture-api.ts'
 import type { Invitation, PersonalSpace, ProjectSummary, RoomSession } from '@sophia/contracts'
 
-const KEY = 'fixture.next.new'
+export const MADE_KEY = 'fixture.next.new'
+const KEY = MADE_KEY
 const LIKE = '00000000-0000-4000-8000-0000000000aa'
 const TAKES = 380
 
@@ -44,7 +45,7 @@ function making() {
 type Made = ReturnType<typeof making>
 type Answers = Record<string, (project: ProjectSummary, init?: RequestInit) => Promise<Response> | Response>
 
-const board = (projectId: string) =>
+export const emptyBoard = (projectId: string) =>
   json({
     schema_version: 'sophia.work.board.v1',
     project_id: projectId,
@@ -77,14 +78,17 @@ const sessionOf = (init?: RequestInit): RoomSession => ({
   timeZone: fieldOf(init, 'timeZone'),
 })
 
+/** A project with nothing in it yet. */
+export async function emptySnapshot(read: (path: string) => Promise<Response>, projectId: string, title: string) {
+  const body: unknown = await (await read(`/api/v1/projects/${LIKE}/snapshot`)).json()
+  const like = typeof body === 'object' && body !== null ? body : {}
+  return json({ ...like, projectId, title, goals: [], work: [], artifacts: [], lobby: [], sessions: [] })
+}
+
 /** What is asked of one of them. */
 const answersOf = (made: Made, fx: ReadonlySet<string>, read: (path: string) => Promise<Response>): Answers => ({
-  'GET snapshot': async ({ projectId, title }) => {
-    const body: unknown = await (await read(`/api/v1/projects/${LIKE}/snapshot`)).json()
-    const like = typeof body === 'object' && body !== null ? body : {}
-    return json({ ...like, projectId, title, goals: [], work: [], artifacts: [], lobby: [], sessions: [] })
-  },
-  'GET plans': ({ projectId }) => board(projectId),
+  'GET snapshot': ({ projectId, title }) => emptySnapshot(read, projectId, title),
+  'GET plans': ({ projectId }) => emptyBoard(projectId),
   'POST invitations': async (_, init) => {
     await after(TAKES)
     return json(invitation(fieldOf(init, 'email'), !fx.has('new=unsent')))

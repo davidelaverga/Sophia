@@ -3,6 +3,7 @@
 // taking it. Pure.
 import { rad } from './camera.ts'
 import { boxOf, chartOf, union, type Box, type Chart, type Land, type Point } from './map-layout.ts'
+import type { Snapshot } from '@sophia/contracts'
 import type { Island } from './map-model.ts'
 import { along } from './order.ts'
 
@@ -13,6 +14,8 @@ export interface Shelved {
   islands: readonly Island[]
   /** They were read, or couldn't be. */
   read?: boolean
+  /** The project's own records, once they are read. */
+  snapshot?: Snapshot | undefined
 }
 
 /** With more than these a list finds one sooner than a table does. */

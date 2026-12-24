@@ -6,17 +6,21 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import type { ReactNode, RefObject } from 'react'
 import type { ProjectSummary } from '@sophia/contracts'
 import type { Identity } from '../../app/dev-identity.ts'
-import { tokenSubject } from '../../app/auth-callback.ts'
+import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
 import { useMedia } from '../../app/useMedia.ts'
 import { does, leftAt } from '../../app/passage.ts'
 import { useNow } from '../../app/use-now.ts'
 import { SophiaLight } from '../light/SophiaLight.tsx'
-import { dayOf, type Day } from '../map/day.ts'
+import { dayOf, type Day, type Mine } from '../map/day.ts'
 import { furnishNext } from '../map/set/Furnish.tsx'
 import { seatOf } from '../map/set/seat.ts'
 import type { Shelved } from '../map/shelf.ts'
 import { useShelved } from '../map/use-shelved.ts'
+import { useBriefs } from './briefs.ts'
+import { changedSince, changedWords } from './changed.ts'
 import type { Given, Waits } from './given.ts'
+import { lastOpen } from './last-open.ts'
+import { useTasksIn } from './tasks-of.ts'
 import { Calm } from './Calm.tsx'
 import { Meeting } from './Meeting.tsx'
 import { columnsOf, meetsAs, ranked, standing, type Has, type Piece, type Shape } from './moment.ts'
@@ -45,7 +49,7 @@ export interface HomeBoardProps {
   /** Into a project's room. */
   onEnter: (projectId: string) => void
   /** To one of the person's tasks, where it is. */
-  onTask: (projectId: string, taskId: string) => void
+  onTask: (task: Mine) => void
   onPersonal: () => void
 }
 
@@ -62,18 +66,36 @@ const NONE: readonly never[] = []
 function useDay(projects: readonly ProjectSummary[], identity: Identity) {
   const minute = useNow(30_000)
   const now = useMemo(() => new Date(minute), [minute])
-  const shelved = useShelved(projects.length > 0 ? projects : NONE, identity)
+  const all = projects.length > 0 ? projects : NONE
+  const [shelved, given] = [useShelved(all, identity), useTasksIn(all, identity)]
   const day = useMemo(
     () =>
       dayOf(
-        projects,
-        shelved.flatMap((s) => s.islands),
+        { projects, islands: shelved.flatMap((s) => s.islands), tasks: given.map(({ tasks }) => tasks) },
         tokenSubject(identity.token),
         now,
       ),
-    [projects, shelved, identity.token, now],
+    [projects, shelved, given, identity.token, now],
   )
-  return { now, day, shelved }
+  const read = shelved.every((s) => s.read) && given.every((g) => g.read)
+  return { now, day, shelved, given, read }
+}
+
+/** What changed in each project since they last had it open on this device; nothing is said of one they never had. */
+function useChanged(
+  { projects, identity }: Pick<HomeBoardProps, 'projects' | 'identity'>,
+  { shelved, given }: Pick<ReturnType<typeof useDay>, 'shelved' | 'given'>,
+): readonly (string | null)[] {
+  const [last] = useState(() => lastOpen(accountOf(identity)))
+  const briefs = useBriefs(projects.length > 0 ? projects : NONE, identity)
+  return useMemo(() => {
+    const me = tokenSubject(identity.token)
+    return projects.map(({ projectId }, i) => {
+      const was = last[projectId]
+      const records = { snapshot: shelved[i]?.snapshot, brief: briefs[i]?.is, tasks: given[i]?.tasks ?? NONE }
+      return was === undefined ? null : changedWords(changedSince(was, me, records))
+    })
+  }, [projects, shelved, given, briefs, last, identity.token])
 }
 
 const parentOf = ({ offsetParent }: HTMLElement) => (offsetParent instanceof HTMLElement ? offsetParent : null)
@@ -205,14 +227,14 @@ const of = (known: boolean, is = true): Has => (known ? (is ? 'here' : 'none') :
 /** What there is of each piece so far. */
 function useHas(
   { given, listed, identity }: HomeBoardProps,
-  shelved: readonly { read?: boolean }[],
+  read: boolean,
   live: boolean,
   few: boolean,
 ): { has: Record<Piece, Has>; day: boolean } {
   const space = useSpace(identity)
   const said = (space.is?.turns.length ?? 0) > 0
   const late = useLate(listed === 'here')
-  const day = late || shelved.every(({ read }) => read)
+  const day = late || read
   const has: Record<Piece, Has> = {
     you: 'here',
     waits: of(given.coming !== 'first'),
@@ -242,14 +264,16 @@ export function HomeBoard(props: HomeBoardProps) {
   const { given, identity, projects, typed, onEnter, onTask, onPersonal } = props
   const board = useRef<HTMLDivElement>(null)
   const shape = useShape()
-  const { now, day, shelved } = useDay(projects, identity)
+  const read = useDay(projects, identity)
+  const { now, day, shelved } = read
+  const changed = useChanged(props, read)
   const moment = useMoment(given, day, now, typed)
   const { order, lead, topics } = moment
   const enter = useEnter(onEnter)
   const room = roomOf(projects)
   const live = liveOf(room, lead)
   const few = isFew(props)
-  const { has, day: known } = useHas(props, shelved, live !== null, few)
+  const { has, day: known } = useHas(props, read.read, live !== null, few)
   const empty = emptyOf(projects, shelved)
   const all = columnsOf(shape, given.notice === null && order.length === 0)
   const columns = standing(all, has)
@@ -264,6 +288,7 @@ export function HomeBoard(props: HomeBoardProps) {
     <Calm
       {...{ day, projects, empty, onTask }}
       start={given.start}
+      after={given.after ?? null}
       begun={given.begun}
       onAsk={given.onAsk}
       onEnter={enter}
@@ -276,7 +301,7 @@ export function HomeBoard(props: HomeBoardProps) {
     today: <Today {...{ now, onTask, known }} begun={given.begun} day={restOf(day, lead)} onEnter={enter} />,
     notes: <Notes {...{ identity, onPersonal }} />,
     live: live && <Live project={live} onEnter={enter} />,
-    projects: <Projects {...{ projects, shelved, now }} begun={given.begun} onEnter={enter} />,
+    projects: <Projects {...{ projects, shelved, now, changed }} begun={given.begun} onEnter={enter} />,
   }
   return (
     <div ref={board} className="hb" data-shape={shape} data-few={few || undefined}>

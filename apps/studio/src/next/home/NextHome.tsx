@@ -15,6 +15,7 @@ import { specsFor } from './build-spec.ts'
 import { cardAfter, movesCard } from './card-keys.ts'
 import type { Candidate } from './candidates.ts'
 import type { Given } from '../../features/home/HomeBoard.tsx'
+import { AskedList, type Asked } from './Asked.tsx'
 import { BoardOf } from './BoardOf.tsx'
 import { DecisionChoices } from './DecisionChoices.tsx'
 import { PermissionDetail } from './PermissionDetail.tsx'
@@ -113,6 +114,9 @@ export interface NextHomeProps {
   start?: ReactNode
   /** They began on this page: each piece says what it is for. */
   begun?: boolean
+  /** What waits on them and is none of the service's needs, and what there is to do after a meeting. */
+  asked?: readonly Asked[]
+  after?: ReactNode
   onAsk?: () => void
   /** The Room entrance and the composer, docked at the foot of the page. */
   footer?: ReactNode
@@ -412,11 +416,19 @@ function Changed({ props, arrived, moved }: { props: NextHomeProps; arrived: num
 interface OnBoardProps extends Pick<CardsProps, 'props' | 'needs' | 'now' | 'home' | 'fresh' | 'news'> {
   board: (given: Given) => ReactNode
   before: Before | null
-  onList: () => void
 }
 
+/** What the mount gives the board, whole. */
+const givenBy = ({ asked, start, after, begun, onAsk }: NextHomeProps) => ({
+  asked: asked ?? NO_ASKED,
+  start: start ?? null,
+  after: after ?? null,
+  begun: begun ?? false,
+  onAsk: onAsk ?? nothing,
+})
+
 /** All of it on the board: that the last read failed is said there, and what came is marked on what it is. */
-function OnBoard({ props, needs, now, home, fresh, news, board, before, onList }: OnBoardProps) {
+function OnBoard({ props, needs, now, home, fresh, news, board, before }: OnBoardProps) {
   const candidates = listOf(home.view)
   const last = useLastHere(props.account)
   const online = useOnline()
@@ -428,7 +440,8 @@ function OnBoard({ props, needs, now, home, fresh, news, board, before, onList }
   const offline = !online && <p className="hb-stale">{offlineWords(clock(new Date(read.at)))}</p>
   return (
     <BoardOf
-      {...{ candidates, fresh, now, board, onList }}
+      {...{ candidates, fresh, now, board }}
+      {...givenBy(props)}
       notice={before?.notice ?? null}
       coming={before?.coming ?? null}
       handlers={home.handlers}
@@ -436,22 +449,19 @@ function OnBoard({ props, needs, now, home, fresh, news, board, before, onList }
       leave={home.leave}
       stale={before ? null : offline || (props.refreshFailed ? news : null)}
       since={sinceWords(came, last, now)}
-      start={props.start}
-      begun={props.begun ?? false}
-      onAsk={props.onAsk ?? nothing}
     />
   )
 }
 
 /** All of it as a plain list, and back; and how much there is, for a screen reader. */
-function Head({ view, plain, onPlain }: { view: HomeView; plain: boolean; onPlain: () => void }) {
+function Head({ view, more, plain, onPlain }: { view: HomeView; more: number; plain: boolean; onPlain: () => void }) {
   return (
     <>
       <button type="button" className="vh-toggle" aria-pressed={plain} onClick={onPlain}>
         {plain ? CARD_VIEW : LIST_VIEW}
       </button>
       <p className="vh-live" role="status" aria-live="polite">
-        {countWords(view)}
+        {countWords(view, more)}
         {view.fresh.length > 0 && ` ${newWords(view.fresh.length)}`}
       </p>
     </>
@@ -461,9 +471,11 @@ function Head({ view, plain, onPlain }: { view: HomeView; plain: boolean; onPlai
 function Ready({ props, needs, now, onSay, before = null }: ReadyProps) {
   const home = useHome(props, needs, now, before === null)
   const { view, handlers, letGo, front } = home
+  const { asked } = givenBy(props)
+  const more = asked.length
   const { tally, onProblem } = useProblems()
   const [plain, setPlain] = useState(false)
-  const empty = front.length === 0 && view.waiting.length === 0
+  const empty = front.length + view.waiting.length + more === 0
   const fresh = useMemo(() => new Set(view.fresh), [view.fresh])
   const moved = useMoved(front, view.waiting)
   const { held, going, hold, undo } = useHeld(home.onLetGo)
@@ -474,19 +486,15 @@ function Ready({ props, needs, now, onSay, before = null }: ReadyProps) {
   useLayoutEffect(() => onSay(says), [onSay, says])
   return (
     <>
-      {before === null && <Head {...{ view, plain }} onPlain={() => setPlain((on) => !on)} />}
+      {before === null && <Head {...{ view, plain, more }} onPlain={() => setPlain((on) => !on)} />}
       {plain && !empty ? (
         <>
           {news}
+          <AskedList asked={asked} />
           <WaitingList label={HOME_LABEL} candidates={listOf(view)} {...rows} open />
         </>
       ) : props.board ? (
-        <OnBoard
-          {...{ props, needs, now, home, before }}
-          {...beside}
-          board={props.board}
-          onList={() => setPlain(true)}
-        />
+        <OnBoard {...{ props, needs, now, home, before }} {...beside} board={props.board} />
       ) : (
         <>
           {empty && news}
@@ -527,6 +535,7 @@ const Notice = (props: Omit<NextHomeProps, 'state'> & { state: Exclude<ReadState
 )
 const nothing = () => undefined
 const NONE: Needs = []
+const NO_ASKED: readonly Asked[] = []
 
 const COMING: Partial<Record<ReadState['kind'], Given['coming']>> = { loading: 'first', slow: 'late' }
 

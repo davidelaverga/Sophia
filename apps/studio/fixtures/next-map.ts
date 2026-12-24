@@ -698,10 +698,17 @@ async function read(pathname: string, passOn: () => Promise<Response>, fx: Reado
   return answer ?? (await researchRead(pathname)) ?? passOn()
 }
 
+/** What is proposed and decided in the page's own project is no other's. */
+async function ownBrief(projectId: string, answer: Response): Promise<Response> {
+  const body: unknown = await answer.json()
+  return json({ ...(typeof body === 'object' ? body : {}), projectId, pending: [], decided: [] })
+}
+
 /** Another project of the person's: its own goals and what came of them, and all else as this one has it. */
 async function otherRead({ projectId, title, from, goals }: OtherProject, pathname: string): Promise<Response> {
   if (pathname.endsWith('/plans')) return board(goals, from, projectId)
   const answer = await window.fetch(pathname.replace(projectId, PROJECT))
+  if (pathname.endsWith('/mission') && answer.ok) return ownBrief(projectId, answer)
   const body: unknown = pathname.endsWith('/snapshot') && answer.ok ? await answer.json() : null
   if (typeof body !== 'object' || body === null) return answer
   const reports = goals.flatMap((g) => g.reports)
@@ -711,6 +718,7 @@ async function otherRead({ projectId, title, from, goals }: OtherProject, pathna
     title,
     goals: goals.map((g, i) => ({ ...goalRecord(g, from + i), projectId })),
     work: reports.map(workOf),
+    discussion: [],
     artifacts: (await Promise.all(reports.map(versionOf))).map((v) => ({ ...v, projectId })),
   })
 }

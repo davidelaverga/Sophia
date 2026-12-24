@@ -1,6 +1,6 @@
 // What waits on the person (given.ts): the first in full, answered where it stands; the others a line each, and a line that is
 // pressed grows into the first. What was settled here stays as its receipt.
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Given, Waits } from './given.ts'
 import { Done } from './Marks.tsx'
 
@@ -9,7 +9,7 @@ interface Props {
   lead: Waits | undefined
   /** The others, in the order of the moment. */
   rest: readonly Waits[]
-  /** As many lines as there is room for under the first; the rest are in the list. */
+  /** As many lines as there is room for under the first; the rest come under them once they are asked for. */
   most: number
   /** What there is to press for the first. */
   acts: ReactNode
@@ -65,8 +65,9 @@ const Instead = ({ children, name }: { children: ReactNode; name: string }) => (
 )
 
 export function Waiting({ given, lead, rest, most, acts, calm, onChoose }: Props) {
-  const { notice, stale, since, receipts, onList } = given
-  const more = rest.length - most
+  const { notice, stale, since, receipts } = given
+  const [all, setAll] = useState(false)
+  const more = all ? 0 : rest.length - most
   if (notice) return <Instead name="notice">{notice}</Instead>
   return (
     <>
@@ -74,7 +75,7 @@ export function Waiting({ given, lead, rest, most, acts, calm, onChoose }: Props
       {stale}
       {(rest.length > 0 || receipts.length > 0) && (
         <ul className="hb-lines" aria-label="Also waiting">
-          {rest.slice(0, most).map((is) => (
+          {(all ? rest : rest.slice(0, most)).map((is) => (
             <Line key={is.id} is={is} onChoose={onChoose} />
           ))}
           {receipts.map(({ id, done, words }) => (
@@ -91,8 +92,8 @@ export function Waiting({ given, lead, rest, most, acts, calm, onChoose }: Props
         </ul>
       )}
       {more > 0 && (
-        <button type="button" className="hb-more" onClick={onList}>
-          {`See ${String(more)} more`}
+        <button type="button" className="hb-more" onClick={() => setAll(true)}>
+          {`Show ${String(more)} more`}
         </button>
       )}
     </>

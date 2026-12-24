@@ -39,6 +39,8 @@ export interface Given {
   stale: ReactNode
   /** What there is to do for whoever is beginning, whole; null for whoever isn't. */
   start: ReactNode
+  /** What there is to do after a meeting that is over, whole; null with none. */
+  after?: ReactNode
   /** They began just now: each piece that comes says what it is for. */
   begun: boolean
   /** To where one writes to Sophia. */
@@ -47,6 +49,4 @@ export interface Given {
   receipts: readonly Receipt[]
   /** What there is to press for one of them. */
   acts: (id: string) => ReactNode
-  /** All of it, as a list. */
-  onList: () => void
 }

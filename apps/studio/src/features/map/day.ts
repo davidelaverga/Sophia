@@ -4,6 +4,7 @@
 import type { ProjectSummary } from '@sophia/contracts'
 import { clock, dayLabel } from '../../app/time-words.ts'
 import { shortName } from '../voice/room-view.ts'
+import type { ProjectTask } from '../../api/vision.ts'
 import type { Island } from './map-model.ts'
 
 export interface Meets {
@@ -28,6 +29,8 @@ export interface Mine {
   of: string
   title: string
   moving: boolean
+  /** One that people gave each other (A39), and who made it where that is someone else. */
+  given?: { by: string | null }
 }
 export interface Day {
   /** Today's; or with none left today, the next one there is. */
@@ -68,15 +71,36 @@ function meetsOf(projects: readonly ProjectSummary[], now: Date): Pick<Day, 'mee
   }
 }
 
+/** What people gave this person to do and isn't done, the last first. */
+function givenTo(me: string | null, projects: readonly ProjectSummary[], tasks: Tasks): Mine[] {
+  const own = projects.flatMap(({ projectId }, i) =>
+    (tasks[i] ?? []).flatMap((t) => (me !== null && t.owner === me && t.doneAt === null ? [{ of: projectId, t }] : [])),
+  )
+  return own
+    .toSorted((a, b) => b.t.at.localeCompare(a.t.at))
+    .map(({ of, t }) => ({
+      id: t.taskId,
+      of,
+      title: t.text,
+      moving: false,
+      given: { by: t.by !== me && t.byName ? shortName(t.byName) : null },
+    }))
+}
+/** Each project's own, by its place in the list. */
+type Tasks = readonly (readonly ProjectTask[])[]
+
 export function dayOf(
-  projects: readonly ProjectSummary[],
-  islands: readonly Island[],
+  { projects, islands, tasks = [] }: { projects: readonly ProjectSummary[]; islands: readonly Island[]; tasks?: Tasks },
   me: string | null,
   now: Date,
 ): Day {
   // Work of no goal has no project it is opened in.
-  const tasks = islands.flatMap((i) => (i.goal ? i.tasks.map((t) => ({ ...t, of: i.goal?.projectId ?? '' })) : []))
-  const mine = tasks.filter((t) => me !== null && t.by?.kind === 'person' && t.by.id === me)
+  const planned = islands.flatMap((i) => (i.goal ? i.tasks.map((t) => ({ ...t, of: i.goal?.projectId ?? '' })) : []))
+  const own = planned.filter((t) => me !== null && t.by?.kind === 'person' && t.by.id === me)
+  const mineIn = (is: 'moving' | 'planned') =>
+    own
+      .filter((t) => t.standing === is)
+      .map(({ key, of, title }): Mine => ({ id: idOf(key), of, title, moving: is === 'moving' }))
   return {
     ...meetsOf(projects, now),
     within: projects.flatMap((p) =>
@@ -84,9 +108,7 @@ export function dayOf(
         ? [{ projectId: p.projectId, project: p.title, people: p.room.people.map(shortName) }]
         : [],
     ),
-    mine: [...mine.filter((t) => t.standing === 'moving'), ...mine.filter((t) => t.standing === 'planned')].map(
-      ({ key, of, title, standing }) => ({ id: idOf(key), of, title, moving: standing === 'moving' }),
-    ),
+    mine: [...mineIn('moving'), ...givenTo(me, projects, tasks), ...mineIn('planned')],
   }
 }
 

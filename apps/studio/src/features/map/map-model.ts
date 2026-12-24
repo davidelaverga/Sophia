@@ -2,6 +2,8 @@
 // by relations the records carry (a task's goal, a report's task), never by likeness. The reports no goal's work
 // made stand together. Pure: the snapshot and the board as served, read into pieces.
 import type { ArtifactVersion, Goal, NativeTask, Snapshot } from '@sophia/contracts'
+import type { ProjectTask } from '../../api/vision.ts'
+import { shortName } from '../voice/room-view.ts'
 import type { BoardDecision, GoalView, ItemView, Lifecycle, PlanItem } from '../work/planning/board-view.ts'
 import { goalReports } from '../work/goal-reports.ts'
 
@@ -39,6 +41,8 @@ export interface TaskPiece extends Placed {
   /** What it waits on when that isn't the viewer. */
   waits: string | null
   said: string | null
+  /** One that people gave each other (A39), and no part of a plan. */
+  todo?: ProjectTask
 }
 
 export interface ReportPiece extends Placed {
@@ -238,6 +242,46 @@ export function islandsOf(
   if (loose.length === 0) return goals
   const own = { id: LOOSE, goal: null, title: 'Outside any goal', outcome: null, done: 0, total: 0 }
   return [...goals, { ...own, tasks: [], results: loose }]
+}
+
+/** What people gave each other to do: the viewer's own is for them; whose the others are is said, and that they are open is all the
+ * service knows of them. */
+function todoPiece(todo: ProjectTask, viewer: string | null): TaskPiece {
+  const { taskId: id, text: title, owner, ownerName, by, byName, doneAt } = todo
+  const mine = viewer !== null && owner === viewer
+  const standing: Standing = doneAt !== null ? 'done' : mine ? 'yours' : 'planned'
+  const giver = by !== viewer && byName ? `Added by ${shortName(byName)}` : 'Yours to do'
+  const state = doneAt === null ? 'Open' : 'Done'
+  const plain = { by: null, asks: null, decisionId: null, waits: null, said: null }
+  const doer = mine ? 'You' : ownerName ? shortName(ownerName) : null
+  return {
+    kind: 'task',
+    key: `todo:${id}`,
+    id,
+    title,
+    standing,
+    state,
+    note: standing === 'yours' ? giver : state,
+    doer,
+    ...plain,
+    todo,
+  }
+}
+/** They are of no goal; null with none. */
+export function todosOf(tasks: readonly ProjectTask[], viewer: string | null): Island | null {
+  if (tasks.length === 0) return null
+  const pieces = tasks.map((t) => todoPiece(t, viewer))
+  const done = pieces.filter((p) => p.standing === 'done').length
+  return {
+    id: 'todos',
+    goal: null,
+    title: 'From the team',
+    outcome: null,
+    done,
+    total: pieces.length,
+    tasks: pieces,
+    results: [],
+  }
 }
 
 export const piecesOf = (island: Island): readonly Piece[] => [...island.tasks, ...island.results]

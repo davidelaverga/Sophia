@@ -16,6 +16,8 @@ process.env.VITE_SUPABASE_URL = `http://127.0.0.1:${String(port)}/synthetic-auth
 process.env.VITE_SOPHIA_VISION = '0'
 process.env.VITE_SOPHIA_ATTENTION = '1'
 process.env.VITE_SOPHIA_NEXT = off ? '0' : '1'
+// The tasks people give each other (A39), as they are served.
+process.env.VITE_SOPHIA_TASKS = '1'
 // A research task's searches and pages as they are opened: proposed, and answered by this page's fixture only.
 process.env.VITE_SOPHIA_LIVE_SOURCES = off ? '0' : '1'
 // The project's map (docs/plans/project-map.md): a prototype, on this page only.

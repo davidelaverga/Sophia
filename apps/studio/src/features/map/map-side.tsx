@@ -2,11 +2,18 @@
 // a report with the way into it. It is written on the piece itself, which grows for it (page.ts). The research Sophia is
 // doing is read beside the map, which moves over to make room, until it is the report.
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Icon, Tip } from '@sophia/ui'
 import type { NativeTask, ReportSource } from '@sophia/contracts'
+import { finishTask } from '../../api/tasks.ts'
+import { useAdmission, type AdmissionState } from '../../api/useAdmission.ts'
+import type { ProjectTask } from '../../api/vision.ts'
 import type { Identity } from '../../app/dev-identity.ts'
+import { useMembership } from '../access/useAccess.ts'
 import { hostOf, sourceTitle } from '../artifacts/report-view.ts'
 import { nativeTaskDetailKey, useOwnedTaskDetail } from '../artifacts/task-detail.ts'
+import { taskChanged } from '../artifacts/task-cache.ts'
+import { mayFinish } from '../artifacts/task-view.ts'
 import { useDocumentViewer } from '../artifacts/viewer-context.ts'
 import { WorkCard } from '../artifacts/WorkCard.tsx'
 import { useProjectGo } from '../studio/project-go.tsx'
@@ -106,7 +113,8 @@ function SideBody(props: SideProps) {
         <WorkCard task={at} projectId={projectId} identity={identity} canAct={canAct} />
       </ul>
     )
-  if (piece.kind === 'task') return <TaskSide {...props} piece={piece} />
+  if (piece.kind === 'task')
+    return piece.todo ? <TodoSide {...props} piece={piece} todo={piece.todo} /> : <TaskSide {...props} piece={piece} />
   return piece.kind === 'report' ? <ReportSide {...props} piece={piece} /> : null
 }
 
@@ -152,6 +160,58 @@ function TaskSide({ piece, island, projectId, board, inTasks, onTask }: SideProp
   )
 }
 
+type Shown = Pick<ProjectTask, 'taskId' | 'revision'>
+/** What became of saying it is done; nothing while it goes. */
+const saidOf = (state: AdmissionState<Shown, ProjectTask>): string =>
+  state.status === 'unknown' ? 'Not confirmed. Try again.' : state.status === 'rejected' ? state.error.message : ''
+
+/** One that people gave each other: whose it is, and that it is done is said here, as it was shown. */
+function TodoSide({
+  piece,
+  todo,
+  projectId,
+  identity,
+  inTasks,
+  onTask,
+}: SideProps & { piece: TaskPiece; todo: ProjectTask }) {
+  const client = useQueryClient()
+  const { data: me } = useMembership(projectId, identity.name, identity.token)
+  const { state, send } = useAdmission<Shown, ProjectTask>((key, shown) =>
+    finishTask(identity.token, projectId, shown, key),
+  )
+  const sending = state.status === 'sending'
+  const { taskId, revision } = todo
+  const finish = async () => {
+    if (sending) return
+    const done = await send(revision === undefined ? { taskId } : { taskId, revision })
+    if (done) taskChanged(client, done, { projectId, viewer: identity.name })
+    // It may have changed meanwhile: it is read again as it is now.
+    else void client.invalidateQueries({ queryKey: ['vision', 'tasks', 'given', projectId] })
+  }
+  return (
+    <>
+      <p className="map-side-standing" data-standing={piece.standing}>
+        <span className="piece-mark" data-standing={piece.standing} />
+        {piece.note}
+      </p>
+      <dl>
+        <Fact label="For">{piece.doer ?? 'Nobody yet'}</Fact>
+      </dl>
+      <div className="map-side-todo">
+        {me && mayFinish(todo, me.actorId, me.role, true) && (
+          <button type="button" className="pill primary" aria-busy={sending || undefined} onClick={() => void finish()}>
+            {sending ? 'Marking it as done…' : 'Mark as done'}
+          </button>
+        )}
+        <InTasks todo id={taskId} request={false} {...{ inTasks, onTask }} />
+      </div>
+      <p className="map-side-said" role="status">
+        {saidOf(state)}
+      </p>
+    </>
+  )
+}
+
 const TaskFacts = ({ piece }: { piece: TaskPiece }) => (
   <dl>
     {piece.asks && piece.doer && <Fact label="With">{piece.doer}</Fact>}
@@ -163,9 +223,10 @@ const TaskFacts = ({ piece }: { piece: TaskPiece }) => (
 function InTasks({
   id,
   request,
+  todo = false,
   inTasks,
   onTask,
-}: { id: string; request: boolean } & Pick<SideProps, 'inTasks' | 'onTask'>) {
+}: { id: string; request: boolean; todo?: boolean } & Pick<SideProps, 'inTasks' | 'onTask'>) {
   const go = useProjectGo()
   if (!go) return null
   return (
@@ -174,7 +235,7 @@ function InTasks({
       className={request ? 'pill primary' : 'pill'}
       onClick={() => {
         onTask()
-        go({ view: 'work', taskId: id })
+        go(todo ? { view: 'work', todoId: id } : { view: 'work', taskId: id })
       }}
     >
       {`${request ? 'Review it' : 'Open'} in ${inTasks ? 'the full view' : 'Tasks'}`}

@@ -8,7 +8,7 @@ import type { SourcedB1Research } from '../explore/sourced-b1-input.ts'
 import type { View } from '../../app/route.ts'
 import { CONVERSATIONS } from '../../app/vision.ts'
 import { ADDRESS_NAMED } from '../resources/useAddressed.ts'
-import { GOAL, showInAddress, TASK } from '../resources/link.ts'
+import { GOAL, showInAddress, TASK, TODO } from '../resources/link.ts'
 
 export type Arrival =
   | { view: 'conversations'; conversationId: string; passage?: SelectedWorkPassage }
@@ -16,7 +16,8 @@ export type Arrival =
   | { view: 'conversations'; ask: string }
   | { view: 'updates'; meetingId: string }
   | { view: 'studio'; brief: true; research?: SourcedB1Research }
-  | { view: 'work'; taskId?: string | undefined }
+  /** `todoId`: one that people gave each other (A39), named by its own address. */
+  | { view: 'work'; taskId?: string | undefined; todoId?: string | undefined }
   /** A goal's sheet in Goals, named in the address (report-origin.md). */
   | { view: 'goals'; goalId: string }
 
@@ -68,6 +69,7 @@ export function ProjectGoProvider({
       // A task or a goal is named in the address after the view's own push (which carries no fragment): the board or
       // Goals opens it (useOpenTask, useOpenGoal), as a link followed does.
       if (to.view === 'work' && to.taskId !== undefined) showInAddress(to.taskId, TASK)
+      if (to.view === 'work' && to.todoId !== undefined) showInAddress(to.todoId, TODO)
       if (to.view === 'goals') {
         showInAddress(to.goalId, GOAL)
         window.dispatchEvent(new Event(ADDRESS_NAMED))
