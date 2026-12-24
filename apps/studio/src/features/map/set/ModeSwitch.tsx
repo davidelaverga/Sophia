@@ -110,7 +110,7 @@ export function ModeSwitch() {
           }}
         >
           {one.name}
-          <Tip label={one.is} keys="V" />
+          <Tip label={one.is} keys="V" align="start" />
         </button>
       ))}
     </div>
