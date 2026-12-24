@@ -28,6 +28,7 @@ import { paced, shownAfter, SHOWN_FOR_MS, type Reaction, type ReactionEmoji } fr
 import type { Level } from './people-volume.ts'
 import { gatherRaises } from './hand-said.ts'
 import { HOST_STOPPED_SCREEN, mediaMessage, type Device, type DockStatus, type RoomParticipant } from './room-view.ts'
+import type { Point } from './point-signal.ts'
 import type { SophiaSignal } from './sophia-view.ts'
 
 export type { VideoFeed } from './livekit-room.ts'
@@ -69,6 +70,8 @@ export interface ProjectRoom {
   call: number
   /** Why a microphone, camera or screen did not start, in words a person can act on. */
   mediaError: string | null
+  /** The browser is asking this person for it now: which window to share, or whether the camera may be on. */
+  asking: Device | null
   participants: RoomParticipant[]
   feeds: VideoFeed[]
   /** Sophia's participant as this browser observes it; null when she is not in the room. */
@@ -128,6 +131,9 @@ export interface ProjectRoom {
    * it back there; out of a call there is no hand.
    */
   setHand: (raised: boolean) => void
+  /** Where each person points on a shared screen, by identity (point-signal.ts); and this person, there or no more. */
+  points: ReadonlyMap<string, Point>
+  point: (at: Point | null) => void
   /** How loud each other person is here alone, by identity, full when not listed (people-volume.md). */
   volumes: ReadonlyMap<string, Level>
   setVolume: (identity: string, level: Level) => void
@@ -144,11 +150,12 @@ export interface ProjectRoom {
 
 interface People {
   participants: RoomParticipant[]
+  points: ReadonlyMap<string, Point>
   feeds: VideoFeed[]
   sophia: SophiaSignal | null
   audioBlocked: boolean
 }
-const NOBODY: People = { participants: [], feeds: [], sophia: null, audioBlocked: false }
+const NOBODY: People = { participants: [], feeds: [], points: new Map(), sophia: null, audioBlocked: false }
 
 /** How this person gets a room token: as a member of the project, or as a guest the lobby admitted. */
 export type IssueToken = () => Promise<RoomToken>
@@ -284,6 +291,7 @@ function useHostStoppedNote(setNote: Dispatch<SetStateAction<string | null>>) {
 
 function useDevices(connection: { current: RoomConnection | null }, refresh: () => void) {
   const [mediaError, setMediaError] = useState<string | null>(null)
+  const [asking, setAsking] = useState<Device | null>(null)
   /** The microphone choices made, counted as each is asked (before its first wait). */
   const choices = useRef(0)
   /** One device in call `c` turned on or off; the note says why it failed, for the way it was going. */
@@ -291,7 +299,8 @@ function useDevices(connection: { current: RoomConnection | null }, refresh: () 
     if (!c) return 'took'
     if (connection.current !== c) return 'gone'
     try {
-      await SWITCH[device](c, on)
+      if (on) setAsking(device)
+      await SWITCH[device](c, on).finally(() => setAsking(null))
     } catch (err: unknown) {
       if (connection.current !== c) return 'gone'
       setMediaError(mediaMessage(err, device, on))
@@ -305,6 +314,7 @@ function useDevices(connection: { current: RoomConnection | null }, refresh: () 
   const media = (device: Device, on: boolean) => change(connection.current, device, on)
   return {
     mediaError,
+    asking,
     clearNote: () => setMediaError(null),
     hostStoppedScreen: useHostStoppedNote(setMediaError),
     /** The microphone a join turns on, in that join's call: false when text mode began meanwhile and it stayed on. */
@@ -704,6 +714,7 @@ function useLeave(
 const relaysOf = (calls: CallFence<RoomConnection>) => ({
   setFollowing: (versionId: string | null) => calls.current?.setFollowing(versionId) ?? Promise.resolve(),
   setHand: (raised: boolean) => void calls.current?.setHand(raised).catch(() => undefined),
+  point: (at: Point | null) => calls.current?.setPoint(at),
   voiceLevel: (identity: string) => calls.current?.voiceLevel(identity) ?? 0,
   sophiaLevel: () => calls.current?.sophiaLevel() ?? 0,
 })
@@ -843,7 +854,15 @@ function outOfCallFor(room: {
 
 /** Who the call shows now: its people, feeds, Sophia and whether audio waits for a press; nobody out of a call. */
 const peopleOf = (c: RoomConnection | null): People =>
-  c ? { participants: c.participants(), feeds: c.feeds(), sophia: c.sophia(), audioBlocked: c.audioBlocked() } : NOBODY
+  c
+    ? {
+        participants: c.participants(),
+        feeds: c.feeds(),
+        points: c.points(),
+        sophia: c.sophia(),
+        audioBlocked: c.audioBlocked(),
+      }
+    : NOBODY
 
 /**
  * Null `issue` while nobody may join yet (the project has not loaded): Join waits. `calls` is the call, and which join

@@ -1,7 +1,7 @@
 // The people in the room, gathered around Sophia's light (docs/plans/table-figures.md): each as the figure they made, or as
 // the light with their initial the room always had. Where nobody has one, or they don't all fit (gather.ts), it is the
 // room's own way of having them (Presences.tsx). What is said of someone is the same in both.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { Icon } from '@sophia/ui'
 import { DOCK } from '../voice/dock-words.ts'
 import { Presences } from '../voice/Presences.tsx'
@@ -14,6 +14,10 @@ import { usePointing } from './points.ts'
 import { OverHead } from './OverHead.tsx'
 import { onFace, shownOn } from './sitting.ts'
 import type { DiscussionEntry } from '@sophia/contracts'
+import { SeatCamera, type Camera } from '../map/call/SeatCamera.tsx'
+import { SeatsMore } from '../map/call/SeatsMore.tsx'
+import { useSeated } from '../map/call/use-seated.ts'
+import type { VideoFeed } from '../voice/livekit-room.ts'
 import { placesOf, readFor, useNotes, type Head, type Note } from './said.ts'
 import { goTo, leanTo, seatedAgain, sitBack, useAway } from '../map/set/look.ts'
 import { roomNow } from '../map/world/world.ts'
@@ -36,6 +40,8 @@ interface Props {
   reactions: readonly Reaction[]
   /** What was just written in the room (said.ts). */
   notes: readonly Note[]
+  /** The cameras that are on: each is seen where whose it is sits. */
+  feeds: readonly VideoFeed[]
 }
 
 /** Between them and what is over and under them. */
@@ -256,6 +262,9 @@ function toHer(
   }
 }
 
+/** Whoever is seen by their camera isn't drawn as their figure as well. */
+const isFilmed = ({ dataset }: HTMLElement) => dataset.camera === 'live' || dataset.camera === 'stopped'
+
 /** Their name is put down before each once they are up on their seat, and drawn: nobody is named before they are seen. */
 const SEATED = 0.55
 function nameAsTheySit(list: HTMLElement): () => void {
@@ -265,7 +274,7 @@ function nameAsTheySit(list: HTMLElement): () => void {
     waits = waits.filter((li) => {
       const face = li.querySelector<HTMLCanvasElement>('canvas.face')
       const sits = roomNow()?.scene.sits(li.dataset.actor ?? '') ?? 1
-      const here = !face || (shownOn(face).turn > 0 && sits > SEATED)
+      const here = !face || isFilmed(li) || (shownOn(face).turn > 0 && sits > SEATED)
       if (here) li.setAttribute('data-here', '')
       return !here
     })
@@ -286,7 +295,7 @@ function useInRoom(list: RefObject<HTMLElement | null>, set: SetPlace | null, wh
     const all = [...list.current.querySelectorAll<HTMLElement>('.gathered-seat[data-table]')].flatMap((li) => {
       const from = li.querySelector<HTMLCanvasElement>('canvas.face')
       const side = li.dataset.side === '-1' ? -1 : 1
-      const at = sitsAt(set.which, side, Number(li.dataset.seat))
+      const at = isFilmed(li) ? null : sitsAt(set.which, side, Number(li.dataset.seat))
       return from && at ? [{ id: li.dataset.actor ?? '', from, at, size: FIGURE, is: () => shownOn(from) }] : []
     })
     roomNow()?.scene.seats(all)
@@ -321,6 +330,10 @@ interface SeatedProps {
   at: { up: number; aside: number } | undefined
   /** There is something over their head already: `at` is from over that. */
   over: boolean
+  /** Their camera, where it is on; and how that is, told as it is another. */
+  feed: VideoFeed | undefined
+  camera: Camera | undefined
+  onCamera: (identity: string, is: Camera | null) => void
 }
 
 /** By the keyboard, one goes to someone as by a press on them (map/set/look.ts). */
@@ -357,8 +370,12 @@ const Over = ({
 const atTable = ({ table }: Seat, set: SetPlace | null) =>
   table && set ? { 'data-table': set.which, 'data-side': table.side, 'data-seat': table.seat } : {}
 
-function Seated({ person, seat, set, holds, revision, figure, doings, at: from, over }: SeatedProps) {
+function Seated(props: SeatedProps) {
+  const { person, seat, set, holds, revision, figure, doings, at: from, over, feed, camera, onCamera } = props
   const { note, doing, since } = doings
+  const { identity } = person
+  const onIs = useCallback((is: Camera | null) => onCamera(identity, is), [identity, onCamera])
+  const filmed = camera === 'live' || camera === 'stopped'
   const at = from && { ...from, up: from.up + (over ? seat.size * EMOJI : 0) }
   return (
     <li
@@ -367,6 +384,7 @@ function Seated({ person, seat, set, holds, revision, figure, doings, at: from, 
       data-floor={holds || undefined}
       data-speaking={person.speaking || undefined}
       data-hand={person.handRaised || undefined}
+      data-camera={camera}
       {...atTable(seat, set)}
       data-doing={doing}
       data-since={doing && since}
@@ -378,9 +396,10 @@ function Seated({ person, seat, set, holds, revision, figure, doings, at: from, 
           <Face id={figure}>
             <span className="orbit">{shortName(person.name).charAt(0)}</span>
           </Face>
+          {feed && <SeatCamera {...{ feed, onIs }} />}
         </span>
       </span>
-      {seat.table && <Over {...{ person, seat, doings, at, over }} figured={hasFigure(figure)} />}
+      {seat.table && <Over {...{ person, seat, doings, at, over }} figured={hasFigure(figure) && !filmed} />}
       <Said {...{ person, holds }} />
       {seat.table && <Goes {...{ person, seat }} />}
     </li>
@@ -390,43 +409,71 @@ function Seated({ person, seat, set, holds, revision, figure, doings, at: from, 
 const isAtTable = (seats: ReadonlyMap<string, Seat> | null) =>
   seats !== null && [...seats.values()].some((s) => s.table)
 
-function Gathered({ stage, people, floor, revision, figure, level, sophiaSpeaks, reactions, notes }: Props) {
-  useFigures()
-  const room = useFree(stage)
-  const sides = useSides(people)
-  const set = useSetPlace()
-  const drawn = room !== null && people.some((p) => hasFigure(figure(p)))
+/** How each camera that is on is, as its seat says it. */
+function useCameras() {
+  const [cameras, setCameras] = useState<ReadonlyMap<string, Camera>>(() => new Map())
+  const onCamera = useCallback((identity: string, is: Camera | null) => {
+    setCameras((was) => {
+      if ((was.get(identity) ?? null) === is) return was
+      const next = new Map(was)
+      if (is) next.set(identity, is)
+      else next.delete(identity)
+      return next
+    })
+  }, [])
+  return { cameras, onCamera }
+}
+
+/** Where each is: at the table of the room, or as they are gathered without one; null where they don't fit as figures. */
+function useSeats({ stage, people, figure }: Pick<Props, 'stage' | 'people' | 'figure'>) {
+  const [room, set] = [useFree(stage), useSetPlace()]
+  // The table has so many seats: whoever is heard has one, and never this person's.
+  const { here, more } = useSeated(people, set !== null)
+  const sides = useSides(here)
+  const drawn = room !== null && here.some((p) => hasFigure(figure(p)))
   const seats = drawn ? ((set && seated(sides, set, room)) ?? gather(sides, room)) : null
-  useVoices(people, seats, { floor, level, sophiaSpeaks })
+  return { room, set, here, more, sides, seats }
+}
+
+function Gathered(props: Props) {
+  const { people, floor, revision, figure, level, sophiaSpeaks, reactions, notes, feeds } = props
+  useFigures()
+  const { room, set, here, more, sides, seats } = useSeats(props)
+  useVoices(here, seats, { floor, level, sophiaSpeaks })
   const settled = useSettled(seats !== null)
-  const doings = useDoings({ reactions, notes, came: useCame(people, settled) })
+  const doings = useDoings({ reactions, notes, came: useCame(here, settled) })
   const list = useRef<HTMLUListElement>(null)
   const inRoom = isAtTable(seats)
-  useInRoom(list, inRoom ? set : null, told(sides))
+  const { cameras, onCamera } = useCameras()
+  useInRoom(list, inRoom ? set : null, `${told(sides)} ${[...cameras].flat().join(' ')}`)
   if (!seats) return <Presences {...{ people, floor, revision }} />
-  const reacts = new Set(people.filter((p) => doings(p).reaction ?? p.handRaised).map((p) => p.identity))
+  const reacts = new Set(here.filter((p) => doings(p).reaction ?? p.handRaised).map((p) => p.identity))
   const places = placesOf(headsOf(seats, reacts), notes, room?.width ?? 0)
+  const cameraOf = (id: string) => feeds.find((f) => f.identity === id && f.source === 'camera')
   return (
     <>
       {inRoom && <SitBack />}
       <ul ref={list} className="gathered" aria-label="In the room" data-settled={settled || undefined}>
-        {people.map((person) => {
+        {here.map((person) => {
           const seat = seats.get(person.identity)
           return (
             seat && (
               <Seated
                 key={person.identity}
-                {...{ person, seat, set, revision }}
+                {...{ person, seat, set, revision, onCamera }}
                 holds={floor.holder?.identity === person.identity}
                 figure={figure(person)}
                 doings={doings(person)}
                 at={places.get(person.identity)}
                 over={reacts.has(person.identity)}
+                feed={inRoom ? cameraOf(person.identity) : undefined}
+                camera={cameras.get(person.identity)}
               />
             )
           )
         })}
       </ul>
+      {inRoom && <SeatsMore more={more} />}
     </>
   )
 }

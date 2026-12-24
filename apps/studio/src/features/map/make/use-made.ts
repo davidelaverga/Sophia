@@ -42,6 +42,8 @@ export interface Made {
   /** The same for each but the one that has the board. */
   others: readonly Known[]
   open: Making | null
+  /** The same while something else has the board (map/call): it waits under that. */
+  under: Making | null
   doing: Doing
   sending: boolean
   /** The page of the board it is, and all that this says, in one word: written again when that is another. */
@@ -195,9 +197,10 @@ function acrossIt(open: Making, doing: Doing, size: Size, x: number): number | n
   return at && (x - at.x) / at.w
 }
 
-export function useMade(project: Project, over: string | null, size: Size): Made {
+export function useMade(project: Project, over: string | null, size: Size, waits: boolean): Made {
   const makings = useMakings(project)
-  const { open, doing, set } = useOpen(makings.all)
+  const { open: under, doing, set } = useOpen(makings.all)
+  const open = waits ? null : under
   const now = useNow(open && isUnderWay(open) ? 1000 : 30_000)
   useThere(open, doing, size)
   const others = makings.all.filter((m) => m.id !== open?.id).map(lineOf)
@@ -207,6 +210,7 @@ export function useMade(project: Project, over: string | null, size: Size): Made
     lines: makings.all.map(lineOf),
     others,
     open,
+    under,
     doing,
     sending: makings.sending,
     ...pageOfIt(open, makings.trouble, { now, doing, over, others }),

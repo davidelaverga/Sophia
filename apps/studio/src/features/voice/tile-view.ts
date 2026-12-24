@@ -12,8 +12,36 @@ export const GALLERY_TILES = 8
  * The tiles people get: the strip's or the gallery's, less the one «Your tile is hidden» holds where your tile was
  * (room-basics.md), so hiding your tile never adds one (Codex P2 on #380).
  */
-export const peopleTiles = (strip: boolean, selfHidden: boolean) =>
-  (strip ? STRIP_TILES : GALLERY_TILES) - (selfHidden ? 1 : 0)
+export const peopleTiles = (strip: boolean, selfHidden: boolean, gallery = GALLERY_TILES) =>
+  (strip ? STRIP_TILES : gallery) - (selfHidden ? 1 : 0)
+
+/** A tile's shape, and what is between two. */
+const TILE = { shape: 1.6, gap: 10 }
+/** As many across and down as leave `count` of them largest in so much room. */
+export function gridFor(
+  count: number,
+  { w, h }: { w: number; h: number },
+): { cols: number; rows: number; wide: number } {
+  let best = { cols: 1, rows: Math.max(1, count), wide: 0 }
+  for (let cols = 1; cols <= Math.max(1, count); cols += 1) {
+    const rows = Math.ceil(count / cols)
+    const across = (w - (cols - 1) * TILE.gap) / cols
+    const down = ((h - (rows - 1) * TILE.gap) / rows) * TILE.shape
+    const wide = Math.min(across, down)
+    if (wide > best.wide + 0.5) best = { cols, rows, wide }
+  }
+  return best
+}
+/** As small as a face is still seen in it; and the most there are, for every camera is one more to be drawn. */
+const LEAST = { wide: 168, phone: 150 }
+export const MOST_FACES = 24
+/** How many people have a tile where there is so much room, with one kept for Sophia's. */
+export function facesIn(room: { w: number; h: number }, most = MOST_FACES): number {
+  const least = room.w <= 600 ? LEAST.phone : LEAST.wide
+  let count = GALLERY_TILES + 1
+  while (count <= most && gridFor(count + 1, room).wide >= least) count += 1
+  return count - 1
+}
 
 interface Person {
   identity: string

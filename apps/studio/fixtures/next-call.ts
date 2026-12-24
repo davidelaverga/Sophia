@@ -1,8 +1,16 @@
 // What goes on in the call of the pilot's fixture page, done from outside it (`window.call`): someone shares a window or turns a camera on,
 // theirs freezes, they come and go, ask for the one who looks, or point at what is shown; and `fx=call=…` for what is so as it opens.
 // Simulated: nobody is there, and nothing reaches a server.
-import { deliverCaption, handBy, reactBy, setVoiceLevel, stopScreenByHost } from './fake-livekit.ts'
-import { personComes, personId, personLeaves, setSpeaking, turnVideo } from './fake-people.ts'
+import {
+  browserAsks,
+  deliverCaption,
+  handBy,
+  pointBy,
+  reactBy,
+  setVoiceLevel,
+  stopScreenByHost,
+} from './fake-livekit.ts'
+import { personComes, personId, personLeaves, setSpeaking, turnVideo, weakens } from './fake-people.ts'
 import { cameraTakes, freeze, pictureTalks } from './fake-pictures.ts'
 import { loud } from './next-talk.ts'
 import type { Written } from './next-lively.ts'
@@ -30,8 +38,17 @@ const call = {
   comes: personComes,
   leaves: personLeaves,
   hand: handBy,
+  /** Someone points at a place of the screen of another, or no more. */
+  points: (n: number, on: number, x: number, y: number) => pointBy(n, { on: personId(on), x, y }),
+  pointsNoMore: (n: number) => pointBy(n, null),
+  /** Their connection carries little, or is well again. */
+  weak: weakens,
   reacts: reactBy,
   hostStopsScreen: stopScreenByHost,
+  /** The browser asks this person for so long before it gives their camera, or the window they share. */
+  browserAsks: (ms: number) => {
+    browserAsks.ms = ms
+  },
   /** Their words, said aloud, as the bridge writes them down while Sophia hears someone. */
   asks: (n: number, text: string) => {
     said += 1

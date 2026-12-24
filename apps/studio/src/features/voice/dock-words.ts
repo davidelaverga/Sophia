@@ -2,7 +2,7 @@
 // floor» is: it is whom Sophia hears, and the pilot says that. Nor whether she was listening, so she says it herself, by her
 // name, as everyone at the table has theirs. Pure.
 import { WAY } from '../../app/way.ts'
-import { shortName, type FloorView } from './room-view.ts'
+import { shortName, type Device, type FloorView } from './room-view.ts'
 import type { SophiaView } from './sophia-view.ts'
 
 export interface DockWords {
@@ -24,6 +24,8 @@ export interface DockWords {
   chat: string
   people: string
   brief: string
+  /** What the browser is asking for now, and what comes of it; null where nothing is said of that. */
+  asks: Readonly<Record<Device, string | null>>
 }
 
 export const TODAY: DockWords = {
@@ -42,6 +44,7 @@ export const TODAY: DockWords = {
   chat: 'Chat',
   people: 'People',
   brief: 'Brief',
+  asks: { microphone: null, camera: null, screen: null },
 }
 
 /** Whom she hears once she is in: whoever has the floor, and with nobody whoever asked her (migration 0013). */
@@ -61,6 +64,11 @@ export const PILOT: DockWords = {
   quiet: 'Interrupt Sophia',
   end: 'Stop Sophia for everyone',
   endTip: 'She stops hearing anyone here. The tasks she already has go on',
+  asks: {
+    microphone: null,
+    camera: 'Your browser is asking for your camera. Allow it, and the others see you',
+    screen: 'Choose what to share. The others see only that',
+  },
 }
 
 export const DOCK: DockWords = WAY ? PILOT : TODAY

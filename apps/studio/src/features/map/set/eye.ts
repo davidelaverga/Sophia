@@ -102,8 +102,10 @@ export interface AtBoard {
   down: number
   /** How far down it looks, in degrees. */
   looks: number
+  /** How far across the board from its middle it stands, in metres. */
+  across?: number
 }
-export function beforeBoard({ which, top, h, stage }: SetPlace, { part, down, looks }: AtBoard): Eye {
+export function beforeBoard({ which, top, h, stage }: SetPlace, { part, down, looks, across = 0 }: AtBoard): Eye {
   const { half } = LENS[which]
   const metre = (stage.w * part) / BOARD.w
   const far = h / (2 * half * metre)
@@ -111,7 +113,7 @@ export function beforeBoard({ which, top, h, stage }: SetPlace, { part, down, lo
   const at = BOARD.z + (stage.h * down - (top + h / 2)) / metre
   // And it is over the table wherever it stands, as every eye is: from under that there is no room to be seen.
   const most = Math.max(rad(looks), Math.atan((LOW - at) / far))
-  return { x: 0, y: BOARD.y - far, z: at + far * Math.tan(most), turn: 0, down: most }
+  return { x: across, y: BOARD.y - far, z: at + far * Math.tan(most), turn: 0, down: most }
 }
 /** Before the board the head goes with what one looks at too, a little. */
 export const glancingAtBoard = (eye: Eye, { x, y }: { x: number; y: number }): Eye => {

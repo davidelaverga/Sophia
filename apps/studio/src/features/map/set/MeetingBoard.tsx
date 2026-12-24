@@ -2,7 +2,7 @@
 // whoever came; while people talk, what was asked is beside that, and what they talk of comes first; and after it, what came of
 // it. A line of it goes to what it is about, and a decision is answered on the board itself. It is written there as ink
 // (ink.ts), and the page has the same words and the same presses for whoever has no pointer, or no board.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import type { DiscussionEntry } from '@sophia/contracts'
 import { cameFor, comesFor, headOf as cameHead, noteOf } from '../../../app/came.ts'
 import { useDocumentViewer } from '../../artifacts/DocumentViewer.tsx'
@@ -24,7 +24,11 @@ import { boardOn } from './place.ts'
 import { offer, type Pressable } from './pressing.ts'
 import { useBoardSize, useInk, type Stage } from './use-ink.ts'
 import { roomNow } from '../world/world.ts'
-import { madeOf, withMade } from '../make/lines.ts'
+import { lineOf, madeOf, withMade } from '../make/lines.ts'
+import { OfShown } from '../call/OfShown.tsx'
+import { Shared } from '../call/Shared.tsx'
+import type { Under } from '../call/shown.ts'
+import { useShown, type Shares, type Shown } from '../call/use-shown.ts'
 import { OfMade } from '../make/OfMade.tsx'
 import { UnderHere } from '../make/Under.tsx'
 import { useMade, type Made } from '../make/use-made.ts'
@@ -219,6 +223,8 @@ interface KnowingProps {
   stage: Stage
   said: Said
   on: boolean
+  /** What is shared with everyone, which has the board while it is looked at there. */
+  shown: Shown
   project: Project
   call: Call | null
 }
@@ -325,12 +331,21 @@ function useOffered(it: Pressable | null) {
   })
 }
 
-function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
-  const talks = call !== null
+/** What the board had, in a line, while what is shared has it. */
+function underOf(open: Made['open'], head: string | null, said: Said, all: readonly Known[] = []): Under {
+  if (open) {
+    const line = lineOf(open)
+    return { text: line.text, says: line.says, why: line.why }
+  }
+  return { text: head ?? said.text, says: null, why: all[0]?.why ?? 'rest' }
+}
+
+function Knowing({ stage, said: is, on, project, call, shown }: KnowingProps) {
+  const [talks, people] = [call !== null, call?.people ?? NOBODY]
   const [over, onOver] = useState<string | null>(null)
-  const made = useMade(project, over, useBoardSize(on, talks))
+  const made = useMade(project, over, useBoardSize(on, talks), shown.has)
   const { knows, said, head: came, rest, asked, all, over: ended, onDecided } = useSaid(project, call, is, made.lines)
-  const { here, flights, land } = useLanded(asked, call?.people ?? NOBODY, stage)
+  const { here, flights, land } = useLanded(asked, people, stage)
   const room = useRoom(asked.length > 0, came !== null)
   // What is on its way has its line kept for it.
   const coming = flights.map((f) => f.one)
@@ -343,6 +358,7 @@ function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
   const { asking, onPress } = usePresses(project, { made, knows, onDecided, onNews, onOver })
   const head = came ?? headFor(call, ended, lines.asked, knows.all, said.rests ?? false)
   const news = call ? null : newsOf(knows.all, lines.knows, came !== null && all.all.length > 0)
+  const under = underOf(made.under, head, said, knows.all)
   const written: Written = {
     said,
     head,
@@ -351,44 +367,77 @@ function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
     coming: coming.map((c) => c.id),
     asking,
     over,
-    made: made.page,
+    made: shown.page(under, over) ?? made.page,
   }
-  const { page, size } = useInk(stage, written, { on, talks, tells: made.tells })
+  const { page, size } = useInk(stage, written, { on, talks, tells: made.tells + shown.tells })
   const onAt = ({ x }: { x: number }) => made.wipe(x)
-  useOffered(page && { rows: page.rows, size, onPress, onOver, onAt })
+  const pressed = (key: string) => void (shown.press(key) || onPress(key))
+  useOffered(page && { rows: page.rows, size, onPress: pressed, onOver, onAt })
   const kept = useKept(flights, page, lines.asked, asking !== null, land)
   return (
     <>
-      {made.open ? (
-        <OfMade {...{ made, size, onPress, onOver }} open={made.open} />
+      {shown.has ? (
+        <OfShown {...{ shown, under, onOver }} people={people} />
       ) : (
-        <>
+        <OfBoard {...{ made, size }}>
           <OnThePage
             {...{ asking, onPress, onOver, head, news }}
             knows={lines.knows}
             came={came !== null}
             note={came && said.note}
           />
-          <UnderHere all={made.all} />
-        </>
+        </OfBoard>
       )}
-      {page &&
-        flights
-          .filter((f) => kept.has(f.one.id))
-          .map((flight) => (
-            <Flying key={flight.one.id} {...{ flight, page, size }} onLand={() => land(flight.one.id)} />
-          ))}
+      <OnTheirWay {...{ page, size, land }} flights={flights.filter((f) => kept.has(f.one.id))} />
     </>
   )
 }
 
-function Quiet({ stage, said, on }: Pick<KnowingProps, 'stage' | 'said' | 'on'>) {
-  useInk(
-    stage,
-    { said, head: null, news: null, asked: [], knows: [], coming: [], asking: null, over: null },
-    { on, talks: false },
+interface OnTheirWayProps extends Pick<ReturnType<typeof useLanded>, 'flights' | 'land'> {
+  page: Page | null
+  size: ReturnType<typeof useBoardSize>
+}
+const OnTheirWay = ({ page, size, flights, land }: OnTheirWayProps) =>
+  page &&
+  flights.map((flight) => <Flying key={flight.one.id} {...{ flight, page, size }} onLand={() => land(flight.one.id)} />)
+
+/** The page's own of what has the board: something she makes, or the lines, with what is made under them. */
+function OfBoard({
+  made,
+  size,
+  children,
+}: {
+  made: Made
+  size: ReturnType<typeof useBoardSize>
+  children: ReactElement<SaidProps>
+}) {
+  const { onPress, onOver } = children.props
+  if (made.open) return <OfMade {...{ made, size, onPress, onOver }} open={made.open} />
+  return (
+    <>
+      {children}
+      <UnderHere all={made.all} />
+    </>
   )
-  return null
+}
+
+function Quiet({
+  stage,
+  said,
+  on,
+  shown,
+  people,
+}: Pick<KnowingProps, 'stage' | 'said' | 'on' | 'shown'> & { people: readonly RoomParticipant[] }) {
+  const [over, onOver] = useState<string | null>(null)
+  const under = underOf(null, null, said)
+  const written = { said, head: null, news: null, asked: [], knows: [], coming: [], asking: null, over }
+  const { page, size } = useInk(
+    stage,
+    { ...written, made: shown.page(under, over) },
+    { on, talks: shown.has, tells: shown.tells },
+  )
+  useOffered(shown.has && page ? { rows: page.rows, size, onPress: shown.press, onOver } : null)
+  return shown.has ? <OfShown {...{ shown, under, onOver, people }} /> : null
 }
 
 interface Props {
@@ -399,12 +448,20 @@ interface Props {
   /** The project, as this person can read it; null for a guest, and until it is here. */
   project: Project | null
   call: Call | null
+  shares: Shares
 }
 
-export function MeetingBoard({ stage, said, pressed, project, call }: Props) {
-  return project ? (
-    <Knowing {...{ stage, said, project, call }} on={!pressed} />
-  ) : (
-    <Quiet {...{ stage, said }} on={!pressed} />
+export function MeetingBoard({ stage, said, pressed, project, call, shares }: Props) {
+  const size = useBoardSize(true, true)
+  const shown = useShown(shares, size)
+  return (
+    <>
+      {project ? (
+        <Knowing {...{ stage, said, project, call, shown }} on={!pressed} />
+      ) : (
+        <Quiet {...{ stage, said, shown }} people={shares.people} on={!pressed} />
+      )}
+      <Shared {...{ stage, shares, shown, size }} />
+    </>
   )
 }

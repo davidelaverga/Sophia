@@ -2,7 +2,17 @@
 // keeps a tile of her own: it is transparent, and her light shines in it from behind. A report shown to everyone takes
 // the shared screen's place (PresentedReport, docs/plans/room-present.md). Past a few people the tiles stop, and «+N»
 // opens everyone in the call (tile-view.ts, docs/plans/room-tiles-overflow.md).
-import { useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import {
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { Icon, Tip } from '@sophia/ui'
 import { FLOOR } from './floor-words.ts'
@@ -20,7 +30,8 @@ import {
   type StageMode,
 } from './room-view.ts'
 import { choose, useScreens } from './screens.ts'
-import { arrivalOrder, peopleTiles, tilesFor } from './tile-view.ts'
+import { arrivalOrder, facesIn, gridFor, peopleTiles, tilesFor } from './tile-view.ts'
+import { DOCK } from './dock-words.ts'
 import { hasTopLayer } from './camera-flip.ts'
 import { InPlace } from './figures.tsx'
 import { TileMenu } from './TileMenu.tsx'
@@ -329,6 +340,31 @@ function Tiles(props: {
   )
 }
 
+/** On the pilot there are as many as the stage has room for, laid as large as they can be; else as today (theme.css). */
+function useRoomFor(on: boolean) {
+  const list = useRef<HTMLUListElement>(null)
+  const [room, setRoom] = useState({ w: 0, h: 0 })
+  useLayoutEffect(() => {
+    const el = list.current
+    if (!on || !el) return undefined
+    const read = () => setRoom({ w: el.clientWidth, h: el.clientHeight })
+    read()
+    const sizes = new ResizeObserver(read)
+    sizes.observe(el)
+    return () => sizes.disconnect()
+  }, [on])
+  const known = on && room.w > 0
+  return {
+    list,
+    most: known ? facesIn(room) : undefined,
+    lay: (count: number): CSSProperties | undefined => {
+      if (!known) return undefined
+      const { cols, rows } = gridFor(count, room)
+      return { ['--cols' as string]: cols, ['--rows' as string]: rows }
+    },
+  }
+}
+
 export function VideoStage({ mode, people: everyoneHere, feeds, floor, shown, flip }: Props) {
   const { tiled: people, ...self } = useSelfHidden(everyoneHere)
   const { screen, others } = useScreens(feeds)
@@ -342,11 +378,13 @@ export function VideoStage({ mode, people: everyoneHere, feeds, floor, shown, fl
     pinned: pinned?.identity,
   }
   const strip = present || pinned !== undefined
+  const { list, most, lay } = useRoomFor(DOCK.said && !strip)
   const { kept, more, count } = useKeptTiles(
     people.filter((p) => p !== pinned),
     stage,
     strip,
     self.hidden,
+    most,
   )
   const everyone = useEveryone(everyoneHere, floor, { kept, flip })
   const tiles = (
@@ -363,7 +401,7 @@ export function VideoStage({ mode, people: everyoneHere, feeds, floor, shown, fl
   )
   if (!strip) {
     return (
-      <ul className="gallery" data-count={count} aria-label="In the room">
+      <ul ref={list} className="gallery" data-count={count} style={lay(count)} aria-label="In the room">
         {tiles}
         {everyone.sheet}
       </ul>
@@ -442,6 +480,7 @@ function useKeptTiles(
   stage: { floor: FloorView; showing: string | null; arrived: readonly string[]; pinned: string | undefined },
   present: boolean,
   selfHidden: boolean,
+  most?: number,
 ) {
   const spokeAt = useSpokeAt(people)
   const order = {
@@ -451,7 +490,7 @@ function useKeptTiles(
     arrived: stage.arrived,
     pinned: stage.pinned ?? null,
   }
-  const { shown: kept, more } = tilesFor(people, order, peopleTiles(present, selfHidden))
+  const { shown: kept, more } = tilesFor(people, order, peopleTiles(present, selfHidden, most))
   return { kept, more, count: kept.length + 1 + (selfHidden ? 1 : 0) + (more.length > 0 ? 1 : 0) }
 }
 

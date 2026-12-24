@@ -93,6 +93,16 @@
   /* A leaf of a report that is read goes over: how long, how, and what it loses of the light as it stands up. */
   --vn-motion-duration-turns: 780ms;
   --vn-motion-easing-turns: cubic-bezier(0.45, 0.05, 0.4, 1);
+  /* A camera in its seat (call/seat-camera.css). */
+  --vn-shadow-seat: 0 10px 22px -8px rgb(38 30 52 / 0.5);
+  /* The ground the faces are on, and a tile's own shadow there (call/faces.css). */
+  --vn-faces-ground: linear-gradient(180deg, #f3f0ec, #e9e6ee);
+  --vn-shadow-seat-soft: 0 8px 24px -14px rgb(38 30 52 / 0.3);
+  /* What is shared, on the wall (call/shared.css); and Sophia's light on it, from her side. */
+  --vn-shadow-wall: 0 14px 44px -14px rgb(38 30 52 / 0.42), 0 0 0 1px rgb(38 30 52 / 0.1);
+  --vn-shadow-wall-whole: 0 0 0 200vmax #17151f;
+  --vn-shadow-wall-seen: inset 0 0 0 7px rgb(109 91 208 / 0.72), 0 0 70px 6px rgb(109 91 208 / 0.42);
+  --vn-shadow-wall-lit: radial-gradient(120% 90% at 104% 46%, rgb(139 118 240 / 0.34), transparent 46%);
   --vn-shadow-made-turned: brightness(0.86);
   --vn-shadow-made-leaf: 0 6px 26px rgb(38 30 52 / 0.16);
   --vn-color-made-spine: rgb(38 30 52 / 0.1);

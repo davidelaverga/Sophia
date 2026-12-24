@@ -164,6 +164,14 @@ const ASKED: Record<VideoFeed['source'], (n: number) => boolean> = {
 }
 const isOn = (n: number, source: VideoFeed['source']) => turned.get(`${personId(n)}:${source}`) ?? ASKED[source](n)
 
+const weak = new Set<number>()
+/** The `n`th other person's connection carries little from now on, as LiveKit's quality says it. */
+export function weakens(n: number, on = true): void {
+  if (on) weak.add(n)
+  else weak.delete(n)
+  changed()
+}
+
 function person(name: string, i: number): RoomParticipant {
   return {
     identity: personId(i + 1),
@@ -172,6 +180,7 @@ function person(name: string, i: number): RoomParticipant {
     micOn: !muted.has(personId(i + 1)),
     cameraOn: isOn(i + 1, 'camera') && !cameraOff.has(personId(i + 1)),
     screenOn: isOn(i + 1, 'screen') && !screenOff.has(personId(i + 1)),
+    ...(weak.has(i + 1) ? { weak: true } : {}),
     local: false,
     // `guest=1`: the last of the others came in as a guest.
     standing: query.has('guest') && i === count - 1 ? 'guest' : 'editor',

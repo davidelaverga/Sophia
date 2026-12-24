@@ -1,15 +1,26 @@
-// Office or Clear, both by their names and the one it is marked (docs/plans/one-place-two-ways.md). It is pressed, or pulled: the
-// room is then as far between the two as the hand has it, and goes on to the nearer one when it lets go.
-import { useRef, useSyncExternalStore, type CSSProperties, type PointerEvent } from 'react'
+// How the room looks, by its names and the one it is marked (docs/plans/one-place-two-ways.md): Office or Clear, and in the call also Faces, where whoever is
+// in it is as large as there is room for (docs/plans/call-thread.md). It is pressed, or pulled: between the first two the room is as far
+// as the hand has it; and it goes on to the nearest once that lets go.
+import {
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react'
 import { Tip } from '@sophia/ui'
 import { useCommands } from '../../../app/useCommands.ts'
-import { goClear, onRoomView, pulledTo, pullRoom, turnRoom, useClear } from '../room-view.ts'
+import { seeFaces, seesFaces, useFaces } from '../../voice/table.ts'
+import { goClear, isClear, onRoomView, pulledTo, pullRoom, turnRoom, useClear } from '../room-view.ts'
 import './mode-switch.css'
 
 const WAYS = [
-  { clear: false, name: 'Office', is: 'With walls and furniture. Only your view changes' },
-  { clear: true, name: 'Clear', is: 'The same room, without the decor. Only your view changes' },
+  { name: 'Office', is: 'With walls and furniture. Only your view changes', keys: 'V' },
+  { name: 'Clear', is: 'The same room, without the decor. Only your view changes', keys: 'V' },
+  { name: 'Faces', is: 'Everyone’s face, large. Only your view changes', keys: undefined },
 ] as const
+const FACES = 2
 
 /** A hand that moved less than this pressed; and how far on it is thrown by how fast it was let go, in milliseconds. */
 const PRESS = 4
@@ -25,50 +36,57 @@ interface Hand {
   speed: number
 }
 
-const within = (n: number) => Math.min(1, Math.max(0, n))
+/** To one of them, by its place. */
+function goTo(way: number): void {
+  seeFaces(way === FACES)
+  if (way !== FACES) goClear(way === 1)
+}
+/** Which of them it is, with as many as there are. */
+const nowAt = (stops: number): number => (stops > FACES && seesFaces() ? FACES : isClear() ? 1 : 0)
 
-/** How far the mark goes from the one to the other, in pixels. */
-const way = (el: HTMLElement) => el.clientWidth / 2
+/** How far the mark goes from one to the next, in pixels. */
+const way = (el: HTMLElement, stops: number) => el.clientWidth / stops
 
-function usePull() {
+function usePull(stops: number) {
   const hand = useRef<Hand | null>(null)
+  const [held, setHeld] = useState<number | null>(null)
   /** The press that ends a pull is none. */
   const pulled = useRef(false)
+  const within = (n: number) => Math.min(stops - 1, Math.max(0, n))
   const down = (e: PointerEvent<HTMLElement>) => {
     pulled.current = false
     if (e.button !== 0) return
     const [x, at] = [e.clientX, performance.now()]
-    const mark = e.currentTarget.style.getPropertyValue('--clear')
-    hand.current = { id: e.pointerId, x, from: Number(mark), far: false, was: { x, at }, speed: 0 }
+    hand.current = { id: e.pointerId, x, from: nowAt(stops), far: false, was: { x, at }, speed: 0 }
   }
   const move = (e: PointerEvent<HTMLElement>) => {
-    const held = hand.current
-    if (held?.id !== e.pointerId) return
-    const off = e.clientX - held.x
-    if (!held.far && Math.abs(off) < PRESS) return
-    if (!held.far) e.currentTarget.setPointerCapture(e.pointerId)
-    held.far = pulled.current = true
+    const is = hand.current
+    if (is?.id !== e.pointerId) return
+    const off = e.clientX - is.x
+    if (!is.far && Math.abs(off) < PRESS) return
+    if (!is.far) e.currentTarget.setPointerCapture(e.pointerId)
+    is.far = pulled.current = true
     const now = performance.now()
-    held.speed = (e.clientX - held.was.x) / Math.max(1, now - held.was.at)
-    held.was = { x: e.clientX, at: now }
-    pullRoom(within(held.from + off / way(e.currentTarget)))
+    is.speed = (e.clientX - is.was.x) / Math.max(1, now - is.was.at)
+    is.was = { x: e.clientX, at: now }
+    const to = within(is.from + off / way(e.currentTarget, stops))
+    setHeld(to)
+    // Of the faces there is nothing between: the room is seen to clear on the way there.
+    if (!seesFaces()) pullRoom(Math.min(1, to))
   }
   const up = (e: PointerEvent<HTMLElement>) => {
-    const held = hand.current
+    const is = hand.current
     hand.current = null
-    const at = pulledTo()
-    if (!held?.far || at === null) return
-    const clear = at + (held.speed * THROWN) / way(e.currentTarget) > 0.5
-    goClear(clear)
+    if (!is?.far || held === null) return
+    goTo(Math.round(within(held + (is.speed * THROWN) / way(e.currentTarget, stops))))
     pullRoom(null)
+    setHeld(null)
   }
-  return { pulled, on: { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up } }
+  return { held, pulled, on: { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up } }
 }
 
-export function ModeSwitch() {
-  const clear = useClear()
-  const held = useSyncExternalStore(onRoomView, pulledTo, () => null)
-  const { pulled, on } = usePull()
+/** The same by their words, for the palette, and the one key. */
+function useWays(at: number, clear: boolean, faces: boolean) {
   useCommands([
     {
       id: 'room-way',
@@ -76,10 +94,35 @@ export function ModeSwitch() {
       group: 'room',
       also: ['office', 'clear', 'view', 'background'],
       key: 'v',
-      run: turnRoom,
+      run: () => (at === FACES ? seeFaces(false) : turnRoom()),
+    },
+    {
+      id: 'room-faces',
+      words: at === FACES ? 'Back to the table' : 'See everyone’s face',
+      group: 'room',
+      also: ['faces', 'gallery', 'grid', 'video', 'table'],
+      run: faces ? () => seeFaces(at !== FACES) : undefined,
     },
   ])
-  const is: CSSProperties = { ['--clear' as string]: held ?? (clear ? 1 : 0) }
+}
+
+/** `faces`: whoever is in the call is here to be seen. */
+export function ModeSwitch({ faces = false }: { faces?: boolean }) {
+  const [clear, seen] = [useClear(), useFaces()]
+  const stops = faces ? WAYS.length : 2
+  const at = faces && seen ? FACES : clear ? 1 : 0
+  const room = useSyncExternalStore(onRoomView, pulledTo, () => null)
+  const { held, pulled, on } = usePull(stops)
+  useWays(at, clear, faces)
+  const is: CSSProperties = { ['--at' as string]: held ?? room ?? at, ['--stops' as string]: stops }
+  const key = (e: KeyboardEvent<HTMLElement>) => {
+    const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]
+    if (by === undefined) return
+    e.preventDefault()
+    const to = (at + by + stops) % stops
+    goTo(to)
+    e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]')[to]?.focus()
+  }
   return (
     <div
       className="ways"
@@ -90,27 +133,21 @@ export function ModeSwitch() {
       {...on}
     >
       <span className="ways-mark" aria-hidden />
-      {WAYS.map((one) => (
+      {WAYS.slice(0, stops).map((one, i) => (
         <button
           key={one.name}
           type="button"
           role="radio"
           className="has-tip"
-          aria-checked={one.clear === clear}
-          tabIndex={one.clear === clear ? 0 : -1}
+          aria-checked={i === at}
+          tabIndex={i === at ? 0 : -1}
           onClick={() => {
-            if (!pulled.current) goClear(one.clear)
+            if (!pulled.current) goTo(i)
           }}
-          onKeyDown={(e) => {
-            if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
-            e.preventDefault()
-            turnRoom()
-            const other = e.currentTarget.parentElement?.querySelector<HTMLElement>('[aria-checked="false"]')
-            other?.focus()
-          }}
+          onKeyDown={key}
         >
           {one.name}
-          <Tip label={one.is} keys="V" align="start" />
+          <Tip label={one.is} {...(one.keys ? { keys: one.keys } : {})} align="start" />
         </button>
       ))}
     </div>

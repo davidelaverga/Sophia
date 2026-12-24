@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { Snapshot } from '@sophia/contracts'
 import type { VideoFeed } from '../../voice/livekit-room.ts'
-import { callsFor, facesNow, lineOf, type Calls, type Line, type Moment } from './now.ts'
+import { callsFor, facesNow, lineOf, momentOf, type Calls, type Line, type Moment } from './now.ts'
 import type { RoomParticipant } from '../../voice/room-view.ts'
 import { useScreens, type Screens } from '../../voice/screens.ts'
 import { arrivalOrder } from '../../voice/tile-view.ts'
 import type { ProjectRoom } from '../../voice/useProjectRoom.ts'
+import { useSpoke } from './use-spoke.ts'
 
 /** Between one who speaks and the next there is a moment; and for how long it is told who came. */
 const HUSH = 1600
@@ -20,12 +21,7 @@ function useHeard(people: readonly RoomParticipant[]) {
     .map((p) => p.identity)
     .join(' ')
   const [held, setHeld] = useState(now)
-  const [spoke, setSpoke] = useState(() => ({ now: '', turn: 0, at: new Map<string, number>() }))
-  if (spoke.now !== now) {
-    const [turn, at] = [spoke.turn + 1, new Map(spoke.at)]
-    for (const id of now.split(' ').filter(Boolean)) at.set(id, turn)
-    setSpoke({ now, turn, at })
-  }
+  const spokeAt = useSpoke(people)
   useEffect(() => {
     if (now !== '') {
       setHeld(now)
@@ -34,23 +30,17 @@ function useHeard(people: readonly RoomParticipant[]) {
     const timer = setTimeout(() => setHeld(''), HUSH)
     return () => clearTimeout(timer)
   }, [now])
-  return { heard: (now || held).split(' ').filter(Boolean), spokeAt: spoke.at }
+  return { heard: (now || held).split(' ').filter(Boolean), spokeAt }
 }
 
-const idsOf = (all: readonly RoomParticipant[]) => all.map((p) => p.identity).join(' ')
-
-/** Who came or went just now: whoever was here when this began isn't told to come. */
+/** What was a moment ago: whoever was here when this began isn't told to come. */
 function useMoment(people: readonly RoomParticipant[]): Moment | null {
   const [before, setBefore] = useState(people)
   const [moment, setMoment] = useState<Moment | null>(null)
-  if (idsOf(before) !== idsOf(people)) {
-    const came = people.find((p) => !p.local && !before.some((b) => b.identity === p.identity))
-    const left = before.find((p) => !p.local && !people.some((b) => b.identity === p.identity))
-    // One joins, or leaves, the whole room at once: nobody came.
-    const same = before.some((p) => p.local) && people.some((p) => p.local)
-    const who = came ?? left
+  if (before !== people) {
+    const next = momentOf(before, people)
     setBefore(people)
-    if (same && who) setMoment({ is: came ? 'came' : 'left', id: who.identity, name: who.name })
+    if (next) setMoment(next)
   }
   useEffect(() => {
     if (!moment) return undefined

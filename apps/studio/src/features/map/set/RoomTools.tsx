@@ -3,6 +3,7 @@
 // nobody knew them by their marks (docs/plans/room-says.md).
 import { useState, type ReactNode } from 'react'
 import { Icon, Tip } from '@sophia/ui'
+import { useFaces } from '../../voice/table.ts'
 import { useClear } from '../room-view.ts'
 import { useWorld } from '../world/world.ts'
 import { Furnish } from './Furnish.tsx'
@@ -14,19 +15,22 @@ interface Props {
   room: string | null
   /** Into the call, from the office. */
   onJoin: (() => void) | null
+  /** In the call: whoever is in it can be seen as faces. */
+  faces: boolean
   /** What else there is of it, in the call. */
   children?: ReactNode
 }
 
-export function RoomTools({ room, onJoin, children }: Props) {
+export function RoomTools({ room, onJoin, faces, children }: Props) {
   const [clear, world] = [useClear(), useWorld()]
+  const seen = useFaces() && faces
   const [open, setOpen] = useState(false)
   if (!world || world === 'none') return null
   // There is only something to decorate while it is an office: it comes out from beside that, and goes back in.
-  const furnishes = room !== null && !clear
+  const furnishes = room !== null && !clear && !seen
   return (
     <div className="room-tools">
-      <ModeSwitch />
+      <ModeSwitch faces={faces} />
       {room !== null && (
         <span
           className="room-furnishes"

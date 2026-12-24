@@ -140,6 +140,7 @@ export function RoomDock(props: Props) {
         <LookingIndicator text={props.sophia.looking} />
         {/* What stopped a device, or why this person is out of the call: a failed join, or a call that ended. */}
         <DockNote note={said} className="dock-note" />
+        <Asking for={room.asking} />
         <SoundBlocked shown={sound.notice} room={room} />
         {/* Speech on a muted microphone (muted-speech.md): said while it is still off. */}
         {live && room.mutedHint && !micOn && (
@@ -163,6 +164,26 @@ export function RoomDock(props: Props) {
       </div>
     </>
   )
+}
+
+/** What the browser is asking this person for: once it is seen to take a moment. */
+const TAKES = 350
+function Asking({ for: device }: { for: ProjectRoom['asking'] }) {
+  const [late, setLate] = useState<ProjectRoom['asking']>(null)
+  useEffect(() => {
+    if (!device) {
+      setLate(null)
+      return undefined
+    }
+    const timer = setTimeout(() => setLate(device), TAKES)
+    return () => clearTimeout(timer)
+  }, [device])
+  const says = late && DOCK.asks[late]
+  return says ? (
+    <p className="dock-note" role="status">
+      {says}
+    </p>
+  ) : null
 }
 
 interface JoinProps {

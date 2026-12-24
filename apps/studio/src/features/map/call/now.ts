@@ -5,11 +5,36 @@ import type { DiscussionEntry } from '@sophia/contracts'
 import { captionText, type CaptionTurn } from '../../conversation/captions.ts'
 import { shortName, type RoomParticipant } from '../../voice/room-view.ts'
 
-/** Someone came or went a moment ago. */
+/** Someone came or went a moment ago, or stopped sharing their screen. */
 export interface Moment {
-  is: 'came' | 'left'
+  is: 'came' | 'left' | 'stopped'
   id: string
   name: string
+}
+
+const tell = (is: Moment['is'], p: RoomParticipant | undefined): Moment | null =>
+  p ? { is, id: p.identity, name: p.name } : null
+
+/** What there is to tell between one moment and the next. One joins, or leaves, the whole room at once: nobody came. */
+export function momentOf(before: readonly RoomParticipant[], now: readonly RoomParticipant[]): Moment | null {
+  if (![before, now].every((all) => all.some((p) => p.local))) return null
+  const was = new Map(before.map((p) => [p.identity, p]))
+  const is = new Set(now.map((p) => p.identity))
+  const theirs = now.filter((p) => !p.local)
+  return (
+    tell(
+      'stopped',
+      theirs.find((p) => !p.screenOn && was.get(p.identity)?.screenOn),
+    ) ??
+    tell(
+      'came',
+      theirs.find((p) => !was.has(p.identity)),
+    ) ??
+    tell(
+      'left',
+      before.find((p) => !p.local && !is.has(p.identity)),
+    )
+  )
 }
 
 export interface Line {
@@ -18,6 +43,8 @@ export interface Line {
 }
 
 const others = <P extends { local: boolean }>(people: readonly P[]) => people.toSorted((a, b) => +a.local - +b.local)
+
+const DID = { came: 'came in', left: 'left', stopped: 'stopped sharing' } as const
 
 /** `heard`: who is, or was until just now; `she`: Sophia is. */
 export function lineOf(
@@ -35,7 +62,7 @@ export function lineOf(
   if (second) return { is: 'voice', says: `${String(speak.length)} are speaking` }
   const [asks, alsoAsks] = people.filter((p) => p.handRaised && !p.local)
   if (asks) return { is: 'hand', says: `${shortName(asks.name)}${alsoAsks ? ' and more have' : ' has'} a hand up` }
-  if (moment) return { is: 'moment', says: `${shortName(moment.name)} ${moment.is === 'came' ? 'came in' : 'left'}` }
+  if (moment) return { is: 'moment', says: `${shortName(moment.name)} ${DID[moment.is]}` }
   return { is: 'rest', says: people.length > 1 ? `${String(people.length)} in the room` : 'Only you here' }
 }
 

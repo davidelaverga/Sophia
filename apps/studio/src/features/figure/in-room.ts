@@ -2,6 +2,8 @@
 export { Face, StillFace } from './Face.tsx'
 export { InTheRoom } from './Gathered.tsx'
 export { CallNow } from '../map/call/CallNow.tsx'
+export { FacesWay } from '../map/call/FacesWay.tsx'
+export { PointsOver } from '../map/call/PointsOver.tsx'
 export { MeetingBoard } from '../map/set/MeetingBoard.tsx'
 export { onRoom } from '../map/set/look.ts'
 export { RoomPlaces } from '../map/set/RoomPlaces.tsx'

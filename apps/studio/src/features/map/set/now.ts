@@ -1,6 +1,7 @@
 // Whether the Studio stands in its set now, and where that is on the stage: who sits there reads it (figure/Gathered.tsx),
 // and use-set.ts says it. Null while it is on its way, and wherever the room can't be drawn: people are then as they were.
 import { useSyncExternalStore } from 'react'
+import { haveTable } from '../../voice/table.ts'
 import type { SetPlace } from './place.ts'
 
 let now: SetPlace | null = null
@@ -17,6 +18,7 @@ const same = (a: SetPlace | null, b: SetPlace | null) =>
 export function setSet(next: SetPlace | null): void {
   if (same(now, next)) return
   now = next
+  haveTable(next !== null)
   for (const tell of told) tell()
 }
 

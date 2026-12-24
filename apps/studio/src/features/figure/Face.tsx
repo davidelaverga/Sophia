@@ -1,8 +1,9 @@
 // Someone where the room shows them without a picture of theirs (docs/plans/table-figures.md): the figure they made, drawn by
 // whoever has the box they are in (sitting.ts); or, without one, what the room shows of anyone (`children`).
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { AT_REST } from './alive.ts'
 import { figureOf, useFigures } from './kept.ts'
+import { TOP_COLOURS } from './look.ts'
 import { sized } from './sitting.ts'
 import { figureStudio } from './studio.ts'
 
@@ -11,8 +12,10 @@ export const hasFigure = (id: string): boolean => figureOf(id) !== null && figur
 
 export function Face({ id, children }: { id: string; children: ReactNode }) {
   useFigures()
-  if (!hasFigure(id)) return children
-  return <canvas className="face" data-figure={id} aria-hidden />
+  const look = figureOf(id)
+  if (!look || !hasFigure(id)) return children
+  const wears: CSSProperties = { ['--wears' as string]: TOP_COLOURS[look.colour] }
+  return <canvas className="face" data-figure={id} style={wears} aria-hidden />
 }
 
 /** The same in a small window of its own, where nothing is drawn but once: it sits still. */

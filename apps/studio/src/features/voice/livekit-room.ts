@@ -9,6 +9,7 @@
 // Under a voice qualification grant, which the room token names to its principal alone (A45), the page also tells
 // itself its own microphone and Sophia's playback (voice-qualification.ts); without one, nothing of it is attached.
 import {
+  ConnectionQuality,
   ConnectionState,
   DefaultReconnectPolicy,
   DisconnectReason,
@@ -46,6 +47,7 @@ import { micWhileConnected } from './mic-while-connected.ts'
 import { hearsMuted, hearWhileMuted, mutedWatch } from './muted-speech.ts'
 import { chosenDevices, deviceName, type DeviceKind, type MediaDevice } from './device-preference.ts'
 import { followingSignal } from './following-signal.ts'
+import { POINT_TOPIC, pointSignal, type Point } from './point-signal.ts'
 import { HAND_TOPIC, handSignal, type Publish } from './hand-signal.ts'
 import { VISION } from '../../app/vision.ts'
 import { standingOf, type RoomParticipant } from './room-view.ts'
@@ -113,6 +115,9 @@ export interface RoomConnection {
   sendReaction: (emoji: ReactionEmoji) => Promise<void>
   /** Raise or lower this person's hand, said to everyone in the call (raise-hand.md). */
   setHand: (raised: boolean) => Promise<void>
+  /** Where each person points on a shared screen, by identity (point-signal.ts); and this person, there or no more. */
+  points: () => ReadonlyMap<string, Point>
+  setPoint: (point: Point | null) => void
   /** How loud a person is in this browser alone, their voice and their screen's sound (people-volume.md). */
   setVolume: (identity: string, level: Level) => void
   /** Others' cameras come to this browser, or not (incoming-video.md); a screen shared always comes. */
@@ -154,6 +159,10 @@ export interface RoomCallbacks {
   onEnded: (why: CallEnd, selfLeft?: boolean) => void
 }
 
+/** Their connection carries little, or nothing for a moment, as the server measures it. */
+const isWeak = ({ connectionQuality: is }: Participant) =>
+  is === ConnectionQuality.Poor || is === ConnectionQuality.Lost
+
 const toView = (p: Participant, local: boolean): RoomParticipant => ({
   identity: p.identity,
   // No name is no name: the views say the one word for it (person-name.ts), never an id.
@@ -164,6 +173,7 @@ const toView = (p: Participant, local: boolean): RoomParticipant => ({
   screenOn: p.isScreenShareEnabled,
   local,
   standing: standingOf(p.metadata),
+  ...(isWeak(p) ? { weak: true } : {}),
   ...(p.joinedAt ? { joinedAt: p.joinedAt.getTime() } : {}),
 })
 
@@ -279,6 +289,7 @@ const CHANGES = [
   RoomEvent.TrackUnsubscribed,
   RoomEvent.ParticipantAttributesChanged,
   RoomEvent.AudioPlaybackStatusChanged,
+  RoomEvent.ConnectionQualityChanged,
 ] as const
 
 /**
@@ -329,6 +340,13 @@ function peopleSignals(room: Room, cb: Pick<RoomCallbacks, 'onChange' | 'onHandR
     if (p) cb.onHandRaised?.(toView(p, false).name)
   }
   const hands = handSignal(room, handPublish(room), onChange, { onRaised })
+  const { localParticipant: me } = room
+  const pointing = pointSignal(
+    room,
+    () => me.identity,
+    (data) => me.publishData(data, { reliable: true, topic: POINT_TOPIC }),
+    onChange,
+  )
   const other = (p: Participant) => ({
     ...toView(p, false),
     following: following.of(p.identity),
@@ -341,6 +359,8 @@ function peopleSignals(room: Room, cb: Pick<RoomCallbacks, 'onChange' | 'onHandR
     ],
     setFollowing: (versionId: string | null) => Promise.resolve(following.set(versionId)),
     setHand: hands.set,
+    points: pointing.all,
+    setPoint: pointing.set,
   }
 }
 

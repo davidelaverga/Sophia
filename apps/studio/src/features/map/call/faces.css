@@ -1,0 +1,110 @@
+/* The call as faces (voice/VideoStage.tsx, on the pilot): on paper, with nothing of the room behind it, and each as large as there is room for. */
+:root[data-world] .vw canvas {
+  transition: opacity var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
+}
+:root:has(.room-stage[data-faces]) .vw canvas {
+  opacity: 0;
+}
+:root:has(.room-stage[data-faces]) .vw {
+  background: var(--vn-faces-ground);
+}
+.room-stage[data-faces] :is(.gallery, .present) {
+  top: 56px;
+  bottom: calc(var(--floor) + var(--dock-h, 48px) + 22px);
+}
+.room-stage[data-faces] .gallery {
+  gap: 10px;
+}
+.room-stage[data-faces] .gallery .tile {
+  width: min(
+    calc((100cqw - (var(--cols) - 1) * 10px) / var(--cols)),
+    calc((100cqh - (var(--rows) - 1) * 10px) / var(--rows) * 1.6)
+  );
+}
+.room-stage[data-faces] .present {
+  gap: 12px;
+}
+.room-stage[data-faces] .tile {
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface-raised);
+  outline: 3px solid transparent;
+  outline-offset: -3px;
+  box-shadow: var(--vn-shadow-seat-soft);
+  transition: outline-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+/* What someone wears is behind them too, lighter: two without a camera aren't told apart by their names alone. */
+.room-stage[data-faces] .tile > .face {
+  background: color-mix(in srgb, var(--wears) 30%, var(--surface-raised));
+  outline: 100vmax solid color-mix(in srgb, var(--wears) 30%, var(--surface-raised));
+}
+.room-stage[data-faces] .tile[data-speaking] {
+  outline-color: var(--vn-color-violet-text);
+  box-shadow: var(--vn-shadow-seat-soft);
+}
+.room-stage[data-faces] .tile[data-hand] {
+  outline-color: var(--vn-color-warm-you, var(--warm));
+}
+.room-stage[data-faces] .tile > * {
+  z-index: 0;
+}
+.room-stage[data-faces] .tile > :is(.tile-name, .tile-pin, .tile-hand) {
+  z-index: 1;
+}
+.room-stage[data-faces] .tile-name {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--surface-raised);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--text);
+  font-size: 13px;
+  --text: var(--vn-color-ink-primary);
+  --text-2: var(--vn-color-ink-secondary);
+}
+.room-stage[data-faces] .sophia-tile {
+  background: color-mix(in srgb, var(--vn-color-violet-text) 9%, var(--surface-raised));
+}
+.room-stage[data-faces] .screen-main {
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface-raised);
+  box-shadow: var(--vn-shadow-map-panel);
+}
+.room-stage[data-faces] .screen-main > .video {
+  background: none;
+}
+/* What is seen of someone on their way back to their seat. */
+.faces-ghost {
+  position: fixed;
+  z-index: 8;
+  overflow: hidden;
+  border-radius: 20px;
+  pointer-events: none;
+}
+.faces-ghost > canvas {
+  position: absolute;
+  bottom: -19%;
+  left: 50%;
+  height: 134%;
+  aspect-ratio: 1;
+  translate: -50% 0;
+}
+.faces-ghost[data-film] > canvas {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  translate: none;
+}
+@media (max-width: 600px) {
+  .room-stage[data-faces] :is(.gallery, .present) {
+    top: 52px;
+    bottom: calc(var(--floor) + var(--dock-h, 48px) + 62px);
+  }
+  .room-stage[data-faces] .tile-name {
+    height: 22px;
+    font-size: 12px;
+  }
+}

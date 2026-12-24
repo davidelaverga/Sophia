@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { DiscussionEntry } from '@sophia/contracts'
-import { callsFor, facesNow, lineOf, names } from './now.ts'
+import { callsFor, facesNow, lineOf, momentOf, names } from './now.ts'
 import type { RoomParticipant } from '../../voice/room-view.ts'
 
 const person = (identity: string, more: Partial<RoomParticipant> = {}): RoomParticipant => ({
@@ -36,6 +36,27 @@ describe('what the foot says of the call', () => {
   })
   it('does not tell this person of their own hand', () => {
     assert.equal(lineOf([{ ...MARA, handRaised: true }, person('marco')], [], false, null).says, '2 in the room')
+  })
+})
+
+describe('what was a moment ago', () => {
+  const shares = ALL.map((p) => (p.identity === 'marco' ? { ...p, screenOn: true } : p))
+  it('tells who came, who left and who stopped sharing', () => {
+    assert.equal(momentOf(ALL.slice(0, 2), ALL.slice(0, 3))?.is, 'came')
+    assert.equal(momentOf(ALL, ALL.slice(0, 3))?.id, 'ana.ruiz')
+    assert.deepEqual(momentOf(shares, ALL), { is: 'stopped', id: 'marco', name: 'marco' })
+    assert.equal(
+      momentOf(
+        shares,
+        shares.filter((p) => p.identity !== 'marco'),
+      )?.is,
+      'left',
+    )
+  })
+  it('tells nothing of what is so already, nor of a whole room that is joined or left', () => {
+    assert.equal(momentOf(ALL, shares), null)
+    assert.equal(momentOf([], ALL), null)
+    assert.equal(momentOf(ALL, []), null)
   })
 })
 

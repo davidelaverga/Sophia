@@ -74,6 +74,8 @@ export interface RoomParticipant {
   following?: string | null
   /** When they joined the call (ms), as LiveKit says; absent when it doesn't. */
   joinedAt?: number
+  /** Their connection carries little now: what they send may come late or stop (livekit-room.ts); absent: it is well. */
+  weak?: boolean
   /** Their hand is raised (raise-hand.md, hand-signal.ts); absent: lowered. */
   handRaised?: boolean
 }

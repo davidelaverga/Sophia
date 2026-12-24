@@ -5,13 +5,16 @@ import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Snapshot } from '@sophia/contracts'
 import { Tip } from '@sophia/ui'
 import { useForYou } from '../../../app/for-you.ts'
-import { Account, InPlace } from '../../voice/figures.tsx'
+import { Account } from '../../voice/figures.tsx'
+import { FaceOf } from './FaceOf.tsx'
 import type { Line } from './now.ts'
 import { shortName, type RoomParticipant } from '../../voice/room-view.ts'
 import { toldOf, useCallNow, type CallNow as Going, type News } from './use-call-now.ts'
 import type { ProjectRoom } from '../../voice/useProjectRoom.ts'
 import { useVoiceMeters } from '../../voice/useVoiceMeters.ts'
 import { VideoView } from '../../voice/VideoStage.tsx'
+import { useFaces, useTable } from '../../voice/table.ts'
+import { lookAt, useLooks } from './looks.ts'
 import './call-now.css'
 
 export interface Goes {
@@ -46,22 +49,6 @@ function Part({
   )
 }
 
-function FaceOf({ person, heard }: { person: RoomParticipant; heard: boolean }) {
-  return (
-    <span
-      className="now-face"
-      data-actor={person.identity}
-      data-speaking={person.speaking || undefined}
-      data-heard={heard || undefined}
-      data-hand={person.handRaised || undefined}
-    >
-      <InPlace person={person} still>
-        <span aria-hidden>{shortName(person.name).charAt(0)}</span>
-      </InPlace>
-    </span>
-  )
-}
-
 const tipOf = (line: Line, people: readonly RoomParticipant[], goes: boolean): string => {
   const all = people.map((p) => (p.local ? 'you' : shortName(p.name))).join(', ')
   return goes ? 'Go to the room' : line.is === 'rest' ? all : line.says
@@ -87,13 +74,30 @@ function Who({ now, goes }: { now: Going; goes: Goes }) {
 export const presents = (person: RoomParticipant | undefined): string =>
   person?.local ? 'You’re presenting' : person ? `${shortName(person.name)} is presenting` : 'A screen is shared'
 
+/** In the room its picture at the foot has it on the board, opens it, and goes back from that; from anywhere else it goes to it. */
+const NEXT = { aside: 'near', near: 'open', open: 'near' } as const
+const NEXT_SAYS = { aside: 'See it on the board', near: 'Open it', open: 'Back to the room' } as const
+function useGoesTo({ room }: Goes): { tip: string | null; go: (() => void) | null } {
+  const [looks, table, faces] = [useLooks(), useTable(), useFaces()]
+  if (room)
+    return {
+      tip: 'See it in the room',
+      go: () => {
+        lookAt('near')
+        room()
+      },
+    }
+  return table && !faces ? { tip: NEXT_SAYS[looks], go: () => lookAt(NEXT[looks]) } : { tip: null, go: null }
+}
+
 function Shown({ now, goes }: { now: Going; goes: Goes }) {
   const { screen, others } = now.screens
+  const { tip, go } = useGoesTo(goes)
   if (!screen) return null
   const says = presents(now.people.find((p) => p.identity === screen.identity))
   const more = others.length > 0 ? ` and ${String(others.length)} more` : ''
   return (
-    <Part name="now-shown" tip={goes.room ? 'See it in the room' : says} onGo={goes.room}>
+    <Part name="now-shown" tip={tip ?? says} onGo={go}>
       <span className="now-screen">
         <VideoView key={screen.key} feed={screen} fit="cover" />
       </span>

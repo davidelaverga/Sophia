@@ -251,6 +251,16 @@
   }
 }
 
+/* What the call says of itself comes out of the foot too. */
+.room-stage.room-stage[data-ledge] > .dock-wrap > .dock-note {
+  border-color: transparent;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--text);
+  font-size: 13px;
+}
+
 /* ── The foot on one line (foot-fit.ts): where its middle stands, and what gives way ─────────────────────────────── */
 @media (min-width: 600.02px) {
   .room-stage.room-stage[data-ledge] > .dock-wrap {

@@ -164,7 +164,7 @@ export function PlaceStage(props: PlaceStageProps) {
     return (
       <>
         <Shelf {...props} />
-        <RoomTools room={null} onJoin={null} />
+        <RoomTools room={null} onJoin={null} faces={false} />
       </>
     )
   return (

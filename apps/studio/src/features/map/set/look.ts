@@ -16,6 +16,7 @@ import {
   sameEye,
   step as stepped,
   withThem,
+  type AtBoard,
   type How,
 } from './eye.ts'
 import {
@@ -56,9 +57,17 @@ let [frame, last] = [0, 0]
 /** What the board has one before it for: something that is made there (make/), as all of them see it, or opened to be used. */
 export type Board = 'near' | 'open' | null
 let board: Board = null
+/** Two of them ask for it: what is shared with everyone goes before what is made, which has it again once that ends. */
+export type Asks = 'shown' | 'made'
+const FIRST = ['shown', 'made'] as const
+const boards: Record<Asks, Board> = { shown: null, made: null }
+const hers3: Record<Asks, Hers> = { shown: 'table', made: 'table' }
+const whoAsks = (): Asks | undefined => FIRST.find((who) => boards[who] !== null)
+/** Where on the board what is shared stands, in parts of it: opened, the eye is before the middle of that. */
+let shows: { x: number; y: number; w: number; h: number } | null = null
 /** How much of the stage the board takes across, and how far down that its middle is. */
 const BOARDS = {
-  wide: { near: { part: 0.66, down: 0.335, looks: 4.1 } },
+  wide: { near: { part: 0.66, down: 0.335, looks: 4.1 }, shown: { part: 0.69, down: 0.335, looks: 4.1 } },
   tall: { near: { part: 1.3, down: 0.33, looks: 5.5 }, open: { part: 1.5, down: 0.42, looks: 4 } },
 }
 /** Opened, a thing has as much of the window as leaves her room beside it, and its own name and presses under it. */
@@ -73,9 +82,27 @@ function openedOn({ stage }: SetPlace) {
     looks: OPENED.looks,
   }
 }
+/** A screen that is shared has all there is but the bar over it and the foot under it, and as much at each side as leaves Sophia
+ * there. */
+const SCREEN = { top: 62, under: 104, sides: 118, looks: 1.6, her: 0.5, up: 56 }
+function screenOpened({ stage, which }: SetPlace, { x, w, h }: NonNullable<typeof shows>) {
+  const [wide, high] = [w * BOARD.w, h * BOARD.h]
+  const sides = which === 'tall' ? 12 : SCREEN.sides
+  const metre = Math.min((stage.h - SCREEN.top - SCREEN.under) / high, (stage.w - 2 * sides) / wide)
+  const tall = metre * high
+  const middle = which === 'tall' ? stage.h * 0.4 : SCREEN.top + (stage.h - SCREEN.top - SCREEN.under) / 2
+  return {
+    tall,
+    top: middle - tall / 2,
+    part: (metre * BOARD.w) / stage.w,
+    down: middle / stage.h,
+    looks: SCREEN.looks,
+    across: (x + w / 2 - 0.5) * BOARD.w,
+  }
+}
 /** Where Sophia is: over the table; or, at work on something, beside the board. She goes there as anyone would, in sight. */
 const BESIDE: Record<SetPlace['which'], Record<'near' | 'open', Place3>> = {
-  wide: { near: { x: 2.72, y: 4.7, z: 2.42 }, open: { x: 2.05, y: 4.9, z: 0.99 } },
+  wide: { near: { x: 2.8, y: 4.7, z: 2.42 }, open: { x: 2.05, y: 4.9, z: 0.99 } },
   tall: { near: { x: 1.02, y: 4.7, z: 3.33 }, open: { x: 1.1, y: 4.9, z: 3.5 } },
 }
 /** So far from the window's side, and from the foot of what is opened, in the page's pixels; and her name, under her, has room over the foot
@@ -83,11 +110,15 @@ const BESIDE: Record<SetPlace['which'], Record<'near' | 'open', Place3>> = {
 const AT_FOOT = { side: 98, up: 26, name: 128, r: 0.3 }
 /** Once it is opened she is at the foot of it, at its side: before nothing of it, and out of nobody's sight. */
 function besideOpened(place: SetPlace): Place3 {
-  const { part, down, tall } = openedOn(place)
+  const screen = whoAsks() === 'shown' && shows ? screenOpened(place, shows) : null
+  const { part, down, tall, top, across } = screen ?? { ...openedOn(place), top: OPENED.top, across: 0 }
   const metre = (place.stage.w * part) / BOARD.w
-  const low = Math.min(OPENED.top + tall - AT_FOOT.up, place.stage.h - AT_FOOT.name - AT_FOOT.r * metre)
-  const [x, y] = [place.stage.w / 2 - AT_FOOT.side, low - place.stage.h * down]
-  return { x: x / metre, y: BESIDE.wide.open.y, z: BOARD.z - y / metre }
+  // Beside a screen her name is under that, and before nothing of it.
+  const low = screen
+    ? top + tall - SCREEN.up
+    : Math.min(top + tall - AT_FOOT.up, place.stage.h - AT_FOOT.name - AT_FOOT.r * metre)
+  const [x, y] = [place.stage.w / 2 - (screen ? SCREEN.sides / 2 : AT_FOOT.side), low - place.stage.h * down]
+  return { x: across + x / metre, y: BESIDE.wide.open.y, z: BOARD.z - y / metre }
 }
 const WALKS = 380
 let [hers, goes]: [Place3, Place3] = [HERS, HERS]
@@ -139,7 +170,10 @@ function show() {
   el.toggleAttribute('data-her-away', !seen)
   el.toggleAttribute('data-made', board !== null)
   el.toggleAttribute('data-used', board === 'open')
-  if (seen) moves(el, 'her', own, { x: her.x, y: her.y, k: her.metre / own.metre })
+  // Beside a screen that is opened she is no larger than there is room for at its side.
+  const large = her.metre / own.metre
+  const k = board === 'open' && whoAsks() === 'shown' ? Math.min(large, SCREEN.her) : large
+  if (seen) moves(el, 'her', own, { x: her.x, y: her.y, k })
   const [said, readable] = [onSet(place, SAID, is), readsBoard(is)]
   el.style.setProperty('--said-x', `${said.x.toFixed(1)}px`)
   el.style.setProperty('--said-y', `${said.y.toFixed(1)}px`)
@@ -150,6 +184,15 @@ function show() {
   el.style.setProperty('--bar-y', `${Math.max(0, boardOn(place).y - ON_HEAD).toFixed(1)}px`)
   showPeople(on)
   lampAgain()
+  for (const tell of seenBy) tell()
+}
+/** Told each time the eye has the room another way: what the page lays on its wall goes with that (map/call/OnTheWall.tsx). */
+const seenBy = new Set<() => void>()
+export function onSeen(tell: () => void): () => void {
+  seenBy.add(tell)
+  return () => {
+    seenBy.delete(tell)
+  }
 }
 /** So far from where the page has the bar to where it is on the board's edge. */
 const ON_HEAD = 2
@@ -214,14 +257,24 @@ function goOn() {
 }
 
 /** Whoever is in the room comes before its board, or goes back to their seat. */
-export function seeBoard(next: Board): void {
-  if (next === board) return
-  board = next
+export function seeBoard(next: Board, who: Asks = 'made', at: typeof shows = null): void {
+  const was = `${whoAsks() ?? ''} ${String(board)} ${JSON.stringify(shows)}`
+  boards[who] = next
+  if (who === 'shown') shows = at
+  const first = whoAsks()
+  board = first ? boards[first] : null
+  if (was === `${first ?? ''} ${String(board)} ${JSON.stringify(shows)}`) return
   if (mine) take(false)
   if (on) go(rest(), 'goes')
+  sheGoes()
 }
 /** Sophia goes to the board, or comes back over the table. */
-export function herTo(at: Hers): void {
+export function herTo(at: Hers, who: Asks = 'made'): void {
+  hers3[who] = at
+  sheGoes()
+}
+function sheGoes(): void {
+  const at = hers3[whoAsks() ?? 'made']
   herAt = at
   const which = on?.place.which ?? 'wide'
   goes = at === 'table' ? HERS : on && which === 'wide' && at === 'open' ? besideOpened(on.place) : BESIDE[which][at]
@@ -232,17 +285,18 @@ export function herTo(at: Hers): void {
 
 export const herNow = (): Place3 => hers
 
-type Corners = readonly [Point2, Point2, Point2, Point2]
+export type Corners = readonly [Point2, Point2, Point2, Point2]
 interface Point2 {
   x: number
   y: number
 }
 /** Where the four corners of a part of the board are on the stage once the eye is where it goes to, from its upper left round. */
-function onBoard({ x, y, w, h }: Point2 & { w: number; h: number }): Corners | null {
+export const cornersNow = (part: Point2 & { w: number; h: number }): Corners | null => onBoard(part, is)
+function onBoard({ x, y, w, h }: Point2 & { w: number; h: number }, eye = to): Corners | null {
   if (!on) return null
   const { place } = on
   const at = (across: number, down: number): Point2 => {
-    const seen = onSet(place, { x: (across - 0.5) * BOARD.w, y: BOARD.y, z: BOARD.z + (0.5 - down) * BOARD.h }, to)
+    const seen = onSet(place, { x: (across - 0.5) * BOARD.w, y: BOARD.y, z: BOARD.z + (0.5 - down) * BOARD.h }, eye)
     return { x: seen.x, y: seen.y }
   }
   return [at(x, y), at(x + w, y), at(x + w, y + h), at(x, y + h)]
@@ -304,6 +358,14 @@ function take(own: boolean) {
   for (const tell of told) tell()
 }
 
+/** What the eye goes before the board for, as it is asked for now. */
+function before3(place: SetPlace, one: NonNullable<Board>): AtBoard {
+  const [screen, opened, { which }] = [whoAsks() === 'shown', one === 'open', place]
+  if (screen && opened && shows) return screenOpened(place, shows)
+  if (which === 'tall') return BOARDS.tall[one]
+  return opened ? openedOn(place) : screen ? BOARDS.wide.shown : BOARDS.wide.near
+}
+
 /** Where the pointer is on the stage, from its middle, -1…1: the head goes a little with it. */
 let glance = { x: 0, y: 0 }
 function rest(): Eye {
@@ -311,8 +373,7 @@ function rest(): Eye {
   const { which } = on.place
   if (board) {
     const opened = board === 'open'
-    const from = which === 'tall' ? BOARDS.tall[board] : opened ? openedOn(on.place) : BOARDS.wide.near
-    const eye = beforeBoard(on.place, from)
+    const eye = beforeBoard(on.place, before3(on.place, board))
     // Opened it is used: what is pressed stays under the hand.
     return calm() || opened ? eye : glancingAtBoard(eye, glance)
   }
@@ -472,7 +533,7 @@ export function lookFrom(el: HTMLElement, place: SetPlace, lay: Lay): void {
   on = { el, place, lay }
   if (other) take(false)
   // Where she is by the board is another place on a phone: she may have been sent there before the stage was known.
-  if ((other || herAt === 'open') && herAt !== 'table') herTo(herAt)
+  if ((other || herAt === 'open') && herAt !== 'table') sheGoes()
   if (!mine) to = rest()
   if (other) is = to
   if (other && comes === 0) arrive()
@@ -497,7 +558,8 @@ export function looking(el: HTMLElement): () => void {
     near(el, null)
     frame = comes = setOut = 0
     glance = { x: 0, y: 0 }
-    board = null
+    board = boards.shown = boards.made = shows = null
+    hers3.shown = hers3.made = 'table'
     hers = goes = HERS
     herAt = 'table'
     roomNow()?.scene.her(HERS)
