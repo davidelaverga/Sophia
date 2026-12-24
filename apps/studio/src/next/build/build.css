@@ -1,0 +1,329 @@
+/* Approval and the Build report (VP-09): a card in the column beside the design, the two views it brings forward in
+   that column, and the Build-stage card on Home. Every value is a --vn- token. */
+
+/* While a view is forward, the column is that view alone: the design stays in its frame beside it. */
+[data-next] .vt-side:has(> .vb-focus) > :not(.vb-focus) {
+  display: none;
+}
+
+[data-next] .vb-approved {
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+}
+[data-next] :is(.vb-card, .vb-focus) .vn-pill {
+  align-self: flex-start;
+}
+[data-next] :is(.vb-card, .vb-focus) .vn-pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+[data-next] .vb-note {
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  color: var(--vn-color-ink-secondary);
+}
+/* What a press came to, said in one standing place so it is announced when it changes. */
+[data-next] .vb-says {
+  display: grid;
+  gap: 10px;
+}
+[data-next] .vb-says:empty {
+  display: none;
+}
+[data-next] .vb-card:focus {
+  outline: none;
+}
+[data-next] .vb-card:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+[data-next] .vb-held {
+  padding: 10px 12px;
+  border: 1px dashed var(--vn-color-state-wait);
+  border-radius: var(--vn-radius-tile);
+  background: var(--vn-color-card-tile);
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+
+/* Where the Build is, in one line with its sign. */
+[data-next] .vb-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  font-size: var(--vn-type-sentence-size);
+  line-height: var(--vn-type-sentence-line);
+}
+[data-next] .vb-sign {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-card-tile);
+  color: var(--vn-color-ink-secondary);
+}
+/* Violet is for what is live: a Build that is out. */
+[data-next] .vb-sign[data-stage='building'] {
+  background: var(--vn-color-mark-violet);
+  color: var(--vn-color-violet-text);
+}
+[data-next] .vb-sign[data-stage='checked'] {
+  color: var(--vn-color-state-ok);
+}
+[data-next] .vb-sign[data-stage='unconfirmed'] {
+  color: var(--vn-color-state-wait);
+}
+[data-next] .vb-sign[data-stage='check-failed'] {
+  color: var(--vn-color-state-stop);
+}
+
+/* A view brought forward. */
+[data-next] .vb-focus {
+  gap: 16px;
+  padding: 22px;
+  background: var(--vn-color-card-lead);
+  box-shadow: var(--vn-shadow-card-lead);
+}
+[data-next] .vb-focus:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+[data-next] .vb-focus-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+[data-next] .vb-title {
+  margin: 0;
+  font-family: var(--vn-type-focus-title-family);
+  font-size: var(--vn-type-focus-title-size);
+  line-height: var(--vn-type-focus-title-line);
+  font-weight: var(--vn-type-focus-title-weight);
+}
+[data-next] .vb-tag {
+  padding: 2px 8px;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-mark-work);
+  color: var(--vn-color-ink-secondary);
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vb-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+[data-next] .vb-facts > div {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+[data-next] .vb-facts dt {
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vb-facts dd {
+  margin: 0;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  overflow-wrap: anywhere;
+}
+[data-next] .vb-sum {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--vn-font-weight-emphasis);
+  letter-spacing: 0.02em;
+}
+[data-next] .vb-facts dd[data-check='passed'] {
+  color: var(--vn-color-state-ok);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vb-facts dd:is([data-check='failed'], [data-check='blocked'], [data-check='authority_withdrawn']) {
+  color: var(--vn-color-state-stop);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vb-part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--vn-color-card-hairline);
+}
+[data-next] .vb-part-head {
+  margin: 0;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vb-details {
+  padding-top: 10px;
+  border-top: 1px solid var(--vn-color-card-hairline);
+}
+[data-next] .vb-details summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--vn-size-touch-min);
+  font-size: var(--vn-type-meta-size);
+  color: var(--vn-color-ink-secondary);
+  cursor: pointer;
+}
+[data-next] .vb-details summary:focus-visible {
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 2px;
+}
+
+/* The Build-stage card on Home: one slim card over the Room entrance, the width of the composer. It is a pill-weight
+   card: the sign, where the Build is in a line, and the way to its report. */
+[data-next] .vb-home {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto 12px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--vn-color-card-hairline);
+  border-radius: var(--vn-radius-card);
+  background: var(--vn-color-card-surface);
+  box-shadow: var(--vn-shadow-card);
+  text-align: left;
+}
+[data-next] .vb-home-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+[data-next] .vb-home-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+[data-next] .vb-home-kind {
+  font-size: var(--vn-type-label-size);
+  line-height: var(--vn-type-label-line);
+  font-weight: var(--vn-font-weight-emphasis);
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vb-home-line {
+  margin: 0;
+  font-size: var(--vn-type-meta-size);
+  line-height: var(--vn-type-meta-line);
+}
+[data-next] .vb-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 4px;
+}
+[data-next] .vb-dots > span {
+  display: inline-flex;
+}
+[data-next] .vb-dot {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--vn-color-ink-secondary);
+  border-radius: var(--vn-radius-pill);
+}
+[data-next] .vb-dots [data-state='done'] .vb-dot {
+  border-color: var(--vn-color-state-ok);
+  background: var(--vn-color-state-ok);
+}
+[data-next] .vb-dots [data-state='now'] .vb-dot {
+  border-color: var(--vn-color-violet-text);
+  outline: 2px solid var(--vn-color-violet-halo);
+  outline-offset: 1px;
+}
+[data-next] .vb-dots [data-state='unknown'] .vb-dot {
+  border-style: dashed;
+  border-color: var(--vn-color-state-wait);
+}
+[data-next] .vb-home-open {
+  text-decoration: none;
+  white-space: nowrap;
+}
+[data-next] .vb-home > .vb-note {
+  max-width: 180px;
+}
+@media (max-width: 760px) {
+  [data-next] .vb-home {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  [data-next] .vb-home > :is(.vb-home-open, .vb-note) {
+    grid-column: 1 / -1;
+    justify-self: start;
+    max-width: none;
+  }
+  [data-next] .vb-facts > div {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+}
+
+/* Who builds it: the resource with its mark, what its subscription has left as a small meter, where it runs. */
+[data-next] .vb-card > .vw-who {
+  padding-top: 12px;
+}
+[data-next] .vw-who .vb-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+[data-next] .vw-with {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-next] .vw-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-card-tile);
+  color: var(--vn-color-ink-secondary);
+}
+[data-next] .vw-mark img {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+[data-next] .vw-meter {
+  display: block;
+  width: 100%;
+  max-width: 180px;
+  height: 6px;
+  margin: 4px 0 6px;
+  border-radius: var(--vn-radius-pill);
+  background: var(--vn-color-mark-work);
+  overflow: hidden;
+}
+[data-next] .vw-meter > span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  background: var(--vn-color-state-ok);
+}
+[data-next] [data-who-quota='low'] .vw-meter > span {
+  background: var(--vn-color-state-wait);
+}
+[data-next] [data-who-quota='out'] .vw-meter > span {
+  background: var(--vn-color-state-stop);
+}
+[data-next] :is([data-who-quota='low'], [data-who-quota='out']) {
+  font-weight: var(--vn-font-weight-emphasis);
+}
+[data-next] .vw-who .vb-facts > div {
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+}

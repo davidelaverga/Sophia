@@ -8,11 +8,14 @@ import { describe, it } from 'node:test'
 
 const STUDIO = new URL('../../', import.meta.url)
 
+/** The Violet pilot's sheets (src/next/) speak their own tokens, held to this same rule by src/next/theme/guards.test.ts. */
+const PILOT = 'src/next/'
 /** Every sheet the app paints with (src/). The opening's (public/entry.css) paints before the theme has loaded. */
 function sheets(): { name: string; css: string }[] {
   return readdirSync(new URL('src/', STUDIO), { recursive: true, encoding: 'utf8' })
     .filter((path) => path.endsWith('.css'))
     .map((path) => `src/${path.replaceAll('\\', '/')}`)
+    .filter((name) => !name.startsWith(PILOT))
     .map((name) => ({ name, css: readFileSync(new URL(name, STUDIO), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }))
 }
 

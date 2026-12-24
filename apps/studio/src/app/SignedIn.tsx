@@ -2,11 +2,11 @@
 // them together. Its own chunk: a sign-in page never downloads it; App loads it once a session is there.
 import { withoutResources } from '../api/needs.ts'
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { callEnded, NOTICE } from '../features/personal/notice-view.ts'
 import { Places, type Opening } from '../features/personal/Places.tsx'
 import type { InCall } from '../features/personal/PlacesBar.tsx'
-import { OPEN, shownLock } from '../features/personal/lock.ts'
+import { OPEN, lockedBy, shownLock, type Lock } from '../features/personal/lock.ts'
 import { browserScreens } from '../features/personal/screen-shared.ts'
 import { useLock, useScreenShared, useUnlockOnReturn } from '../features/personal/useLock.ts'
 import { useCallSeen } from '../features/personal/useSinceNews.ts'
@@ -19,6 +19,7 @@ import { OpeningPrepares } from './opening-prepares.ts'
 import type { Identity } from './dev-identity.ts'
 import { joinStands, shownView, type Place } from './route.ts'
 import { ATTENTION } from './attention.ts'
+import { NEXT } from './next.ts'
 import { NATIVE_RESOURCES } from './native-resources.ts'
 import { ProjectResources } from '../features/resources/ProjectResources.tsx'
 import { CONVERSATIONS, VISION } from './vision.ts'
@@ -28,6 +29,72 @@ import { Toast, useToast, type ShowToast } from './Toast.tsx'
 import type { useProjectRoute } from './useProjectRoute.ts'
 import { useMyProfile } from './useMyProfile.ts'
 import { ownName } from './person-name.ts'
+
+// The Violet pilot's Home (docs/missions/2026-12-16-violet-pilot, VP-06): its own chunk, asked for only where the build
+// makes it available (the build's own constant, so without the flag the bundler drops the import and the chunk).
+const NextHomeMount =
+  import.meta.env.VITE_SOPHIA_NEXT === '1'
+    ? lazy(() => import('../next/home/NextHomeMount.tsx').then((m) => ({ default: m.NextHomeMount })))
+    : null
+// The pilot's look for today's room (VP-07, the Violet field): worn while a project is on screen, by the same rule. A
+// look that cannot be fetched is no look: the room stays as it is rather than the Studio failing to open.
+const RoomLook =
+  import.meta.env.VITE_SOPHIA_NEXT === '1'
+    ? lazy(() => import('../next/room-look/RoomLook.tsx').catch(() => ({ default: () => null })))
+    : null
+// Its own key: without one this boundary would take the place of the pilot Home's, and while the look's chunk loads
+// React would keep that Home hidden, alive, and show it again on Back with the words it held before they were carried.
+const roomLook = RoomLook && NEXT && (
+  <Suspense key="room-look" fallback={null}>
+    <RoomLook />
+  </Suspense>
+)
+
+/** Whether the pilot's Home is the home on screen: built in, chosen by this person (app/next.ts), and the place is home. */
+const onPilot = (place: Place) => NextHomeMount !== null && NEXT && place === 'home'
+
+/**
+ * What shows when no project is open: Places (the children), or the pilot's Home in its place where `onPilot`. Nothing
+ * while a project is open, as before, but the pilot's look for the room where the pilot is on (it draws nothing itself).
+ * The pilot's top row carries today's account menu, as it is over a project (a sheet it asks for opens at home), and
+ * Places stays up while a sheet asked for from here may still be open: it is Places' own.
+ */
+function HomeOrPilot(props: {
+  children: ReactNode
+  project: string | null
+  identity: Identity
+  routing: ReturnType<typeof useProjectRoute>
+  openProject: (projectId: string, join: boolean) => void
+  call: ProjectCall | null
+  lock: Lock
+  setLock: ReturnType<typeof useLock>[1]
+  out: { signOut: () => void }
+  actions: Parameters<typeof AccountMenu>[0]['actions']
+  sheets: { opening: Opening | null }
+}) {
+  const { project, identity, routing, openProject, call, lock, setLock, out, actions, sheets } = props
+  const [held, setHeld] = useState(false)
+  const keep = project === null && routing.route.place === 'home' && (sheets.opening !== null || held)
+  if (keep !== held) setHeld(keep)
+  if (project) return roomLook || null
+  if (!NextHomeMount || !onPilot(routing.route.place) || keep) return props.children
+  return (
+    <Suspense fallback={null}>
+      <NextHomeMount
+        identity={identity}
+        openAt={routing.openAt}
+        onOpenProject={openProject}
+        onGo={routing.goTo}
+        onSignIn={out.signOut}
+        call={call ? { title: call.title, onReturn: () => routing.open(call.projectId) } : null}
+        locked={lock.locked}
+        hiddenBy={lockedBy(lock)}
+        account={<AccountMenu identity={identity} where="project" actions={actions} />}
+        onLock={() => setLock({ locked: true, by: 'you' })}
+      />
+    </Suspense>
+  )
+}
 
 interface SignedInProps {
   identity: Identity
@@ -357,7 +424,7 @@ function SignedIn(props: SignedInProps) {
         onSignOut={out.signOut}
         showRoleNotice={toast.show}
       />
-      {!project && (
+      <HomeOrPilot {...{ project, identity, routing, openProject, call, lock, setLock, out, actions, sheets }}>
         <Places
           place={route.place}
           identity={identity}
@@ -379,7 +446,7 @@ function SignedIn(props: SignedInProps) {
           onSignOut={out.signOut}
           onSignOutEverywhere={out.signOutEverywhere}
         />
-      )}
+      </HomeOrPilot>
       <Toast notice={toast.notice} onHide={toast.hide} />
     </>
   )

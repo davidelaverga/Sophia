@@ -1,0 +1,180 @@
+// The import rules of the Violet pilot (03_ARCHITECTURE section 4), in the style of the Studio's own
+// features/conversations/browser-imports.test.ts: what src/next may reach, and that nothing outside reaches it but the
+// mount points. zod and @json-render/* are held by surface/boundary.test.ts.
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, normalize, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, it } from 'node:test'
+import { importsOf } from './surface/boundary.test.ts'
+
+const SRC = fileURLToPath(new URL('../', import.meta.url))
+const NEXT = join(SRC, 'next')
+
+const filesUnder = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    return entry.isDirectory() ? filesUnder(path) : [path]
+  })
+
+const isCode = (path: string) => /\.(ts|tsx)$/.test(path)
+const isTest = (path: string) => /\.test\.tsx?$/.test(path)
+const isStory = (path: string) => path.endsWith('.stories.tsx')
+const under = (path: string) => relative(SRC, path).replaceAll('\\', '/')
+
+/**
+ * Feature modules the pilot may import: the ones the binding map names (docs/coordination/VIOLET-PILOT/BINDING_MAP.md),
+ * and `personal/once.ts`, `personal/write-words.ts` and `personal/characters.ts`, the private send's own idempotency, failure words and count, which the
+ * map does not list yet (VP-06 attempt 2 asks for them to be added). Pure modules and hooks only: no presentation
+ * component but the ones section 4 lets the pilot embed whole, and no feature stylesheet.
+ */
+const FEATURES = new Set([
+  'features/personal/draft.ts',
+  'features/personal/once.ts',
+  'features/personal/write-words.ts',
+  'features/personal/characters.ts',
+  'features/personal/needs-you.ts',
+  // The one gate today's Home uses to serve needs (NEEDS_SHOWN), so the pilot reads needs exactly where Home does.
+  'features/personal/useNeeds.ts',
+  'features/personal/dictation.ts',
+  'features/studio/project-door.ts',
+  'features/studio/useProjectFeed.ts',
+  'features/studio/feed-loop.ts',
+  'features/conversation/room-draft.ts',
+  'features/conversation/useRoomChatSend.ts',
+  'features/conversation/useTypedDelivery.ts',
+  'features/conversation/pending-message.ts',
+  'features/light/SophiaLight.tsx',
+  'features/light/engine.ts',
+  'features/explore/useNativeInteractive.ts',
+  'features/explore/fixed-preview-frame.ts',
+  'features/explore/preview-address.ts',
+  'features/explore/preview-frame-proof.ts',
+  'features/explore/useManagedPreviewFeedback.ts',
+  'features/explore/preview-feedback-tab.ts',
+  'features/explore/native-approval-intent.ts',
+])
+
+/** Section 4: the Studio's own layers the pilot may read, besides features (above) and its own folder. */
+const OTHER_LAYERS = ['api/', 'projectors/', 'app/']
+/** The app files that may be embedded whole. */
+const EMBED = new Set(['app/Mark.tsx', 'app/Toast.tsx', 'app/Sheet.tsx'])
+
+/** Where a relative import from `from` lands, as a path under src without its leading dots. */
+const resolved = (from: string, spec: string) => under(normalize(join(from, '..', spec)))
+
+const pilotSources = () =>
+  filesUnder(NEXT)
+    .filter((p) => isCode(p) && !isTest(p) && !isStory(p))
+    .map((path) => ({ path, imports: importsOf(readFileSync(path, 'utf8')) }))
+
+describe('what the pilot imports (03 section 4)', () => {
+  it('finds the pilot’s sources', () => {
+    const all = pilotSources()
+    assert.ok(all.length > 20)
+    assert.ok(all.some((s) => under(s.path) === 'next/home/NextHomeMount.tsx'))
+  })
+
+  it('reaches only api, projectors, app, the packages it may use, its own folder and the listed feature modules', () => {
+    const outside: string[] = []
+    for (const source of pilotSources()) {
+      for (const spec of source.imports) {
+        if (!spec.startsWith('.')) continue // packages: the dependency list is the lockfile's
+        const target = resolved(source.path, spec)
+        const ok =
+          target.startsWith('next/') || OTHER_LAYERS.some((layer) => target.startsWith(layer)) || FEATURES.has(target)
+        if (!ok) outside.push(`${under(source.path)} -> ${target}`)
+      }
+    }
+    assert.deepEqual(outside, [])
+  })
+
+  it('imports no feature stylesheet and no presentation component of the Studio, but the ones it may embed whole', () => {
+    const own: string[] = []
+    for (const source of pilotSources()) {
+      for (const spec of source.imports) {
+        if (!spec.startsWith('.')) continue
+        const target = resolved(source.path, spec)
+        if (target.startsWith('features/') && target.endsWith('.css')) own.push(`${under(source.path)} -> ${target}`)
+        if (target.startsWith('app/') && target.endsWith('.tsx') && !EMBED.has(target))
+          own.push(`${under(source.path)} -> ${target}`)
+        if (target.startsWith('features/') && target.endsWith('.tsx') && !FEATURES.has(target))
+          own.push(`${under(source.path)} -> ${target}`)
+      }
+    }
+    assert.deepEqual(own, [])
+  })
+
+  it('never reaches a fixture, and names no one of the team', () => {
+    const own: string[] = []
+    for (const source of pilotSources()) {
+      const text = readFileSync(source.path, 'utf8')
+      if (source.imports.some((spec) => spec.includes('/fixtures/')))
+        own.push(`${under(source.path)} imports a fixture`)
+      if (/\b(Luis|Davide)\b/.test(text)) own.push(`${under(source.path)} names a person`)
+    }
+    assert.deepEqual(own, [])
+  })
+})
+
+describe('what reaches the pilot', () => {
+  const MOUNT_POINTS = new Set(['app/SignedIn.tsx', 'features/studio/ProjectShell.tsx'])
+
+  it('is nothing outside src/next but the mount points’ own lazy imports', () => {
+    const reaching: string[] = []
+    for (const path of filesUnder(SRC)) {
+      if (!isCode(path) || isTest(path) || path.startsWith(`${NEXT}/`) || path.startsWith(`${NEXT}\\`)) continue
+      const from = under(path)
+      for (const spec of importsOf(readFileSync(path, 'utf8'))) {
+        if (!spec.startsWith('.')) continue
+        if (resolved(path, spec).startsWith('next/') && !MOUNT_POINTS.has(from)) reaching.push(`${from} -> ${spec}`)
+      }
+    }
+    assert.deepEqual(reaching, [])
+  })
+
+  it('is reached from SignedIn only by a dynamic import, never a static one', () => {
+    const text = readFileSync(join(SRC, 'app/SignedIn.tsx'), 'utf8')
+    const staticOnes = [...text.matchAll(/^\s*(?:import|export)\b[^;]*?\bfrom\s*['"]([^'"]+)['"]/gm)].map(
+      (m) => m[1] ?? '',
+    )
+    assert.deepEqual(
+      staticOnes.filter((spec) => spec.includes('/next/')),
+      [],
+    )
+    assert.match(text, /import\('\.\.\/next\/home\/NextHomeMount\.tsx'\)/)
+  })
+
+  it('has the pilot’s chunk guarded by the build’s own constant, so a build without the flag drops it', () => {
+    const text = readFileSync(join(SRC, 'app/SignedIn.tsx'), 'utf8')
+    assert.match(text, /import\.meta\.env\.VITE_SOPHIA_NEXT === '1'\s*\?\s*lazy\(/)
+    // Every chunk of the pilot it asks for, not only the first: as many guards as imports, each import inside one.
+    const guarded =
+      text.match(/import\.meta\.env\.VITE_SOPHIA_NEXT === '1'\s*\?\s*lazy\(\(\) => import\('\.\.\/next\//g) ?? []
+    const asked = text.match(/import\('\.\.\/next\//g) ?? []
+    assert.ok(asked.length >= 2)
+    assert.equal(guarded.length, asked.length)
+  })
+
+  it('is reached from ProjectShell the same way: no static import, and its one chunk behind the build’s constant', () => {
+    const text = readFileSync(join(SRC, 'features/studio/ProjectShell.tsx'), 'utf8')
+    const staticOnes = [...text.matchAll(/^\s*(?:import|export)\b[^;]*?\bfrom\s*['"]([^'"]+)['"]/gm)].map(
+      (m) => m[1] ?? '',
+    )
+    assert.deepEqual(
+      staticOnes.filter((spec) => spec.includes('/next/')),
+      [],
+    )
+    const guarded =
+      text.match(/import\.meta\.env\.VITE_SOPHIA_NEXT === '1'\s*\?\s*lazy\(\(\) => import\('\.\.\/\.\.\/next\//g) ?? []
+    const asked = text.match(/import\('\.\.\/\.\.\/next\//g) ?? []
+    assert.equal(asked.length, 1)
+    assert.equal(guarded.length, 1)
+    assert.match(text, /import\('\.\.\/\.\.\/next\/studio\/NextStudioMount\.tsx'\)/)
+    // Drawn only where this person has the pilot on, and only by the shell the address names.
+    assert.match(text, /if \(!NextStudio \|\| !NEXT \|\| background \|\| !routed\) return null/)
+    // Told of a call as the shell itself means one: on its way in, live, reconnecting or rejoining, here or in
+    // another project's room. The loop holds back what would end a call (its page load) on this word alone.
+    assert.match(text, /inCall=\{callOn\(room, false\) \|\| room\.rejoining \|\| !!elsewhere\}/)
+  })
+})
