@@ -28,8 +28,8 @@ describe('the words around the pilot’s Home', () => {
     assert.equal(LEAVE_CALL_FIRST, 'Leave the call to go back to today’s Home')
   })
 
-  it('says Lock now as the places do', () => {
-    assert.equal(LOCK_NOW, 'Lock now')
+  it('says what it locks', () => {
+    assert.equal(LOCK_NOW, 'Lock Personal')
   })
 
   it('reads needs only where today’s Home serves them and the padlock is open', () => {

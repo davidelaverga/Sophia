@@ -41,10 +41,15 @@ export function useShelved(
         const [snapshot, board] = [snapshots[i]?.data, goals[i]]
         const islands =
           snapshot && board?.data ? islandsOf(snapshot, board.data.goals, tokenSubject(token), board.at) : []
-        return { id: projectId, title, islands }
+        const read = (snapshots[i]?.settled ?? false) && (board?.settled ?? false)
+        return { id: projectId, title, islands, read }
       }),
     [projects, snapshots, goals, token],
   )
 }
-const listed = <T>(all: readonly { data: T | undefined; dataUpdatedAt: number }[]) =>
-  all.map(({ data, dataUpdatedAt: at }) => ({ data, at }))
+const listed = <T>(all: readonly { data: T | undefined; dataUpdatedAt: number; failureCount: number }[]) =>
+  all.map(({ data, dataUpdatedAt: at, failureCount }) => ({
+    data,
+    at,
+    settled: data !== undefined || failureCount > 0,
+  }))

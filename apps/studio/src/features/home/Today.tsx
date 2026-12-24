@@ -38,7 +38,7 @@ export function Today({ day: { meets, today, mine }, now, onEnter, onTask }: Pro
           {MONTH.format(now)}
         </span>
       </p>
-      {next ? <Next meets={next} {...{ now, today, onEnter }} /> : <p className="hb-next">Nothing planned</p>}
+      {next ? <Next meets={next} {...{ now, today, onEnter }} /> : <p className="hb-next">No meetings planned</p>}
       {later.length > 0 && (
         <ul className="hb-later">
           {later.slice(0, MOST.meets).map(({ id, at, title, projectId }) => (

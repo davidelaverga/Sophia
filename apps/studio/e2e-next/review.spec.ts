@@ -102,10 +102,12 @@ test.describe('the account menu on the pilot Home (C)', () => {
     await expect.poll(() => tokenKept(page)).toBe(false)
   })
 
-  test('Lock now shows the locked notice, and no needs request is made while it is locked', async ({ context }) => {
+  test('Lock Personal shows the locked notice, and no needs request is made while it is locked', async ({
+    context,
+  }) => {
     const page = await open(context)
     await page.clock.install()
-    await home(page).getByRole('button', { name: 'Lock now' }).click()
+    await home(page).getByRole('button', { name: 'Lock Personal' }).click()
     await expect(home(page).locator('[data-notice="locked"]')).toBeVisible()
     await expect(cards(page)).toHaveCount(0)
     const before = (await listed(page)).requests.filter((r) => r.url.includes('/me/needs')).length

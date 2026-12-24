@@ -91,8 +91,8 @@ button.hb-piece:is(:hover, :focus-visible) {
   outline: 2px solid var(--hb-hers);
   outline-offset: 3px;
 }
-/* Each comes in by itself, from the middle out. */
-:is(.hb-col > :not(.hb-waits), .hb-waits > *) {
+/* Come to from the way in, each comes out of her light (moves.ts). Come back to, each by itself, from the middle out. */
+.hb:not([data-brought], .wi-hb) :is(.hb-col > :not(.hb-waits), .hb-waits > *) {
   animation: hb-comes var(--vn-motion-duration-board-comes) var(--vn-motion-easing-board-comes) backwards;
   animation-delay: calc(var(--nth, 0) * 70ms);
 }
@@ -161,6 +161,49 @@ button.hb-piece:is(:hover, :focus-visible) {
   color: var(--hb-yours);
   font-weight: 500;
 }
+/* What came since the last time, before what it begins with. */
+.hb-lead .hb-since {
+  position: relative;
+  margin: 0 0 16px;
+  padding-left: 16px;
+  color: var(--hb-ink);
+  font-weight: 500;
+  text-wrap: balance;
+}
+.hb-stale {
+  margin: 0;
+  padding: 0 6px;
+  color: var(--hb-soft);
+}
+/* What is being read is said where what comes of it will be. */
+.hb-opening {
+  min-height: 128px;
+  animation: hb-said var(--vn-motion-duration-enter) backwards;
+  /* What is here sooner than this is never said to be on its way. */
+  animation-delay: 300ms;
+}
+/* It was being said already, on the way in. */
+:root[data-said] .hb-opening {
+  animation-delay: 0ms;
+}
+@keyframes hb-said {
+  from {
+    opacity: 0;
+  }
+}
+.hb-opening .hb-where:empty::before {
+  content: '';
+  height: 20px;
+}
+.hb-opening h2 {
+  animation: hb-says var(--vn-motion-duration-board-steps) var(--vn-motion-easing-settle) backwards;
+}
+@keyframes hb-says {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
 .hb-where strong[data-tone='stop'] {
   color: var(--hb-stop);
 }
@@ -206,6 +249,37 @@ button.hb-piece:is(:hover, :focus-visible) {
 .hb .hb-acts .vd-choice.vd-choice[data-chosen] {
   background: var(--hb-ink);
   color: var(--hb-on-ink);
+}
+.hb-field {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 52px;
+  margin: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 16px;
+  outline: 0;
+  background: var(--hb-paper);
+  color: var(--hb-ink);
+  font: inherit;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  box-shadow: var(--vn-shadow-board-field);
+  transition: box-shadow var(--vn-motion-duration-press);
+}
+.hb-acts .hb-field {
+  margin: 0 0 8px;
+}
+.hb-field::placeholder {
+  color: var(--hb-soft);
+  opacity: 1;
+}
+.hb-field:focus {
+  box-shadow: var(--vn-shadow-board-field-on);
+}
+.hb-field[aria-invalid='true'] {
+  box-shadow: var(--vn-shadow-board-field-wrong);
 }
 .hb-act + .hb-act {
   margin-top: 8px;
@@ -418,11 +492,11 @@ button.hb-piece:is(:hover, :focus-visible) {
   padding: 18px 20px;
   border-radius: 24px;
 }
-.hb-orb {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--hb-orb);
+.hb-space .umbral-you {
+  fill: var(--vn-color-logo-you);
+}
+.hb-space .umbral-sophia {
+  fill: var(--vn-color-logo-sophia);
 }
 .hb-said {
   display: -webkit-box;
@@ -730,6 +804,27 @@ button.hb-next:hover {
   --ls: 1 !important;
 }
 
+/* While something is read she goes over it: up, and round, and back. */
+.hb-her[data-busy] .light {
+  animation-name: gc-drift, gc-breathe, hb-reads;
+  animation-duration:
+    var(--vn-motion-duration-orb-drift), var(--vn-motion-duration-orb-breathe), var(--vn-motion-duration-board-reads);
+  animation-timing-function: linear, var(--vn-motion-easing-orb-breathe), var(--vn-motion-easing-orb-breathe);
+  animation-iteration-count: infinite;
+  animation-direction: normal, alternate, normal;
+}
+@keyframes hb-reads {
+  25% {
+    transform: translate(4px, -5px);
+  }
+  50% {
+    transform: translate(9px, 0);
+  }
+  75% {
+    transform: translate(4px, 4px);
+  }
+}
+
 /* A room's picture on its way to being the room (moves.ts). */
 .hb-goes-in {
   position: fixed;
@@ -891,6 +986,10 @@ button.hb-next:hover {
   grid-column: 2;
   align-self: start;
 }
+/* Who is meeting is said beside it. */
+.hb[data-shape='narrow'] .hb-go span {
+  display: none;
+}
 .hb[data-shape='narrow'] .hb-go {
   grid-row: 1 / 3;
   grid-column: 3;
@@ -919,7 +1018,9 @@ button.hb-next:hover {
   .hb-col > *,
   .hb-waits > *,
   .hb-faces i,
-  .hb-mark circle + circle {
+  .hb-mark circle + circle,
+  .hb-opening h2,
+  .hb-her[data-busy] .light {
     animation: none;
   }
   .hb [data-about],

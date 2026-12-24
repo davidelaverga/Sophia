@@ -22,7 +22,7 @@ export function Meeting({ project, open, onEnter, onChoose }: Props) {
       {people.length > 0 && (
         <p className="hb-there">
           <Faces of={people} />
-          {`${peopleWords(people)} ${people.length > 1 ? 'are' : 'is'} there`}
+          {`${peopleWords(people)} ${people.length > 1 ? 'are' : 'is'} in the room`}
         </p>
       )}
       <button
@@ -31,11 +31,11 @@ export function Meeting({ project, open, onEnter, onChoose }: Props) {
         data-primary
         onClick={(e) => onEnter(project.projectId, e.currentTarget.closest<HTMLElement>('.hb-lead') ?? e.currentTarget)}
       >
-        Join
+        Join the meeting
       </button>
       {open.length > 0 && (
         <>
-          <h3>Before you go in</h3>
+          <h3>Answer before you join</h3>
           {open.map(({ id, words }) => (
             <button key={id} type="button" className="hb-before" data-moves={id} onClick={() => onChoose(id)}>
               {words}

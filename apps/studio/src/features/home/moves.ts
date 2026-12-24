@@ -1,26 +1,56 @@
 // How Home's pieces move (docs/plans/home-board.md): each comes in by itself, what is chosen grows out of where it was, and a
 // room is come into by its picture. All on the page's own animations: nothing runs while nothing moves.
 import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { gives, herAt, take, type At } from '../../app/passage.ts'
 
-const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Goes a little past where it stops, and comes back. */
-const SPRING =
+export const SPRING =
   'linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1)'
-const TAKES = { grows: 720, room: 640, stays: 1700, fades: 260 }
+const TAKES = { grows: 720, born: 860, room: 640, stays: 1700, fades: 260 }
+/** Between one that comes and the next. */
+const APART = 80
 
-/** As large, but for a line more or less. */
-const alike = (a: DOMRect, b: DOMRect) => Math.abs(a.width - b.width) < 2 && Math.abs(a.height / b.height - 1) < 0.35
-
-type Rects = ReadonlyMap<string, DOMRect>
 const MOVES = '[data-moves]'
+const isFirst = (one: HTMLElement) => one.classList.contains('hb-lead')
+const nameOf = (one: HTMLElement) => one.dataset.moves ?? ''
+/** Whatever comes first is one piece, by whatever name: what it holds changes, and it goes on from where it stands. */
+const FIRST = 'lead'
 
-function goes(one: HTMLElement, from: DOMRect, to: DOMRect, larger: number): void {
-  if (Math.abs(from.x - to.x) < 1 && Math.abs(from.y - to.y) < 1) return
-  const by = `translate(${String((from.x - to.x) / larger)}px, ${String((from.y - to.y) / larger)}px) scale(${String(from.width / to.width)}, ${String(from.height / to.height)})`
-  one.animate([{ transform: by }, { transform: 'none' }], { duration: TAKES.grows, easing: SPRING })
-  // What is as large as it was only goes there: it is read all the way.
-  if (alike(from, to)) return
+/** By its middle, on the board itself. */
+export interface Stood {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+type Places = ReadonlyMap<string, Stood>
+
+/** Where it will be, and not where it is on its way there. */
+function stands(one: HTMLElement, board: HTMLElement): Stood {
+  const [w, h] = [one.offsetWidth, one.offsetHeight]
+  let [x, y] = [w / 2, h / 2]
+  for (let up: Element | null = one; up instanceof HTMLElement && up !== board; up = up.offsetParent)
+    [x, y] = [x + up.offsetLeft, y + up.offsetTop]
+  return { x, y, w, h }
+}
+
+const ownMoves = (one: HTMLElement) => one.getAnimations().filter((a) => a.id === MOVES)
+const moved = (one: Element, frames: Keyframe[], timing: KeyframeAnimationOptions) =>
+  one.animate(frames, { ...timing, id: MOVES })
+
+/** From where it is now, on its way or not, to where it stands. */
+function goes(one: HTMLElement, was: Stood, to: Stood): void {
+  if (Math.abs(was.x - to.x) + Math.abs(was.y - to.y) + Math.abs(was.w - to.w) + Math.abs(was.h - to.h) < 0.5) return
+  const { m41, m42, a, d } = new DOMMatrix(getComputedStyle(one).transform)
+  for (const old of ownMoves(one)) old.cancel()
+  const [x, y] = [was.x + m41 - to.x, was.y + m42 - to.y]
+  const [wide, high] = [(was.w * a) / to.w, (was.h * d) / to.h]
+  const by = `translate(${px(x)}, ${px(y)}) scale(${String(wide)}, ${String(high)})`
+  moved(one, [{ transform: by }, { transform: 'none' }], { duration: TAKES.grows, easing: SPRING })
+  // What is about as large as it was only goes there: it is read all the way.
+  if (Math.abs(was.w - to.w) < 2 && Math.abs(was.h / to.h - 1) < 0.35) return
   for (const inside of one.children)
     inside.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], {
       duration: TAKES.grows * 0.7,
@@ -28,28 +58,95 @@ function goes(one: HTMLElement, from: DOMRect, to: DOMRect, larger: number): voi
     })
 }
 
+/** Out of her light and to its place. */
+function born(one: HTMLElement, from: Stood, to: Stood, nth: number): void {
+  const by = `translate(${px(from.x - to.x)}, ${px(from.y - to.y)}) scale(${String(from.w / to.w)}, ${String(from.h / to.h)})`
+  const timing = { duration: TAKES.born, delay: nth * APART, fill: 'backwards' as const }
+  moved(one, [{ transform: by, opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: 'none' }], {
+    ...timing,
+    easing: SPRING,
+  })
+  for (const inside of one.children)
+    inside.animate([{ opacity: 0 }, { opacity: 0, offset: 0.24 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }], timing)
+}
+
+/** A place of the page, on the board. */
+function onBoard(board: HTMLElement, { x, y, width, height }: Pick<DOMRect, 'x' | 'y' | 'width' | 'height'>): Stood {
+  const [at, larger] = [board.getBoundingClientRect(), board.currentCSSZoom]
+  return {
+    x: (x + width / 2 - at.x) / larger,
+    y: (y + height / 2 - at.y) / larger,
+    w: width / larger,
+    h: height / larger,
+  }
+}
+
+/** Where her light is: on her way here, or beside what comes first. */
+function lightOf(board: HTMLElement, at: At | null): Stood {
+  if (at) return onBoard(board, { x: at.x - at.size / 2, y: at.y - at.size / 2, width: at.size, height: at.size })
+  const { x, y, width } = (board.querySelector('.hb-her') ?? board).getBoundingClientRect()
+  return onBoard(board, { x, y, width, height: width })
+}
+
+/** What is there now that wasn't, each out of her light, one after another. */
+export function arrive(board: HTMLElement, came = piecesOf(board), her = herAt()): void {
+  // What is in a piece comes with it.
+  const each = came.filter((one) => one.offsetWidth > 0 && !came.some((other) => other !== one && other.contains(one)))
+  if (each.length === 0) return
+  gives()
+  const from = lightOf(board, her)
+  for (const [nth, one] of each.entries())
+    if (calm()) one.animate([{ opacity: 0 }, { opacity: 1 }], { duration: TAKES.fades })
+    else born(one, from, stands(one, board), nth)
+}
+
+const piecesOf = (board: HTMLElement) => [...board.querySelectorAll<HTMLElement>(MOVES)]
+function placesOf(board: HTMLElement): Places {
+  const all = piecesOf(board).map((one) => ({ one, at: stands(one, board) }))
+  const first = all.find(({ one }) => isFirst(one))
+  return new Map([
+    ...all.map(({ one, at }) => [nameOf(one), at] as const),
+    ...(first ? [[FIRST, first.at] as const] : []),
+  ])
+}
+
 /**
  * What has the same name before and after goes from the one place to the other, and to its size there. Whatever is in it is
- * read once it is all but as large as it will be.
+ * read once it is all but as large as it will be. The first time it is told where the way in left each (app/passage.ts), and
+ * from then on what wasn't there comes out of her light.
  */
-export function useMoves(board: RefObject<HTMLElement | null>, when: unknown): void {
-  const was = useRef<Rects>(new Map())
-  const last = useRef(when)
+export function useMoves(ref: RefObject<HTMLElement | null>): void {
+  const was = useRef<Places | null>(null)
   useLayoutEffect(() => {
-    const el = board.current
-    if (!el) return
-    const all = [...el.querySelectorAll<HTMLElement>(MOVES)]
-    const is = new Map(all.map((one) => [one.dataset.moves ?? '', one.getBoundingClientRect()]))
-    // What is measured is as large as the board is shown; what moves it is not.
-    const larger = el.currentCSSZoom
-    if (last.current !== when && !calm())
-      for (const one of all) {
-        const [from, to] = [was.current.get(one.dataset.moves ?? ''), is.get(one.dataset.moves ?? '')]
-        if (from && to) goes(one, from, to, larger)
-      }
-    last.current = when
+    const board = ref.current
+    if (!board) return
+    const from = was.current ? null : take()
+    if (from) {
+      board.dataset.brought = ''
+      board.closest('main')?.setAttribute('data-arrives', '')
+      was.current = new Map([...from].map(([name, rect]) => [name, onBoard(board, rect)]))
+    }
+    const before = was.current
+    const is = placesOf(board)
     was.current = is
+    if (!before) return
+    const all = piecesOf(board)
+    const stoodAt = (one: HTMLElement) => before.get(nameOf(one)) ?? (isFirst(one) ? before.get(FIRST) : undefined)
+    for (const one of all) {
+      const [at, to] = [stoodAt(one), is.get(nameOf(one))]
+      if (at && to && to.w > 0 && !calm()) goes(one, at, to)
+    }
+    const came = all.filter((one) => !stoodAt(one))
+    if (board.dataset.brought !== undefined) arrive(board, came)
   })
+  // The window changed and nothing on the board did: it stands where it now is.
+  useLayoutEffect(() => {
+    const board = ref.current
+    if (!board) return undefined
+    const sizes = new ResizeObserver(() => (was.current = placesOf(board)))
+    sizes.observe(board)
+    return () => sizes.disconnect()
+  }, [ref])
 }
 
 /** The room is drawn under its picture, from where that was taken: from there one walks in (map/scene/hall.ts). */

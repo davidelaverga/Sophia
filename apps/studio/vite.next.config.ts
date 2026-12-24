@@ -3,6 +3,7 @@ import { mergeConfig, type Plugin } from 'vite'
 import app from './vite.app.config.ts'
 import { studioPageAs } from './vite.fixtures.config.ts'
 import { isPageKey, PAGE_POLICY, pageHtml } from './fixtures/next-studio-data.ts'
+import { wayInPage } from './way-in-page.ts'
 
 // The Violet pilot's Home inside the signed-in Studio (VP-06, e2e-next/): the app's fixture page (fixtures/app.tsx) behind
 // fixtures/next-app.tsx, which answers what the pilot reads and writes (the needs, the seen mark, the private send), built
@@ -40,6 +41,13 @@ const previews: Plugin = {
   },
 }
 
+const HOUR = `{
+  const fx = new URLSearchParams(location.search).get('fx') ?? sessionStorage.getItem('fixture.next.fx') ?? ''
+  const at = /map=at-(\\d+)/.exec(fx)?.[1]
+  if (at) Object.defineProperty(Date.prototype, 'getHours', { value: () => Number(at), configurable: true })
+  if (new URLSearchParams(location.search).get('demo') === '1') localStorage.setItem('sophia.next', 'on')
+}`
+
 /** An address of the app's own (no file's), opened or reloaded, is its page, as the deployment's rewrite makes it. */
 const addresses: Plugin = {
   name: 'sophia-fixture-next-addresses',
@@ -57,9 +65,25 @@ const addresses: Plugin = {
 
 // The app's page, with the pilot's fixture in front of it. It answers before the app's own copy of this page does.
 const page: Plugin = { ...studioPageAs('/app.html', '/next-app.tsx', true), enforce: 'pre' }
+// The hour the page is asked for (`map=at-19`), before the page's own script reads it.
+const hour: Plugin = {
+  name: 'sophia-fixture-next-hour',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: (html) =>
+      html.replace('<script src="/entry.js">', '<script src="/way-hour.js"></script>\n    <script src="/entry.js">'),
+  },
+  configureServer: (server) => {
+    server.middlewares.use((req, res, next) => {
+      if (new URL(req.url ?? '/', 'http://fixture').pathname !== '/way-hour.js') return next()
+      res.setHeader('content-type', 'text/javascript')
+      res.end(HOUR)
+    })
+  },
+}
 
 export default mergeConfig(app, {
-  plugins: [previews, addresses, page],
+  plugins: [previews, addresses, hour, page, wayInPage()],
   server: { port, warmup: { clientFiles: [fileURLToPath(new URL('./src/app/SignedIn.tsx', import.meta.url))] } },
   cacheDir: fileURLToPath(new URL(`./node_modules/.vite-next${off ? '-off' : ''}`, import.meta.url)),
   optimizeDeps: { entries: ['**/*.html', 'next-app.tsx'] },

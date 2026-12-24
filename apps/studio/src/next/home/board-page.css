@@ -5,16 +5,49 @@
   position: relative;
   z-index: 1;
   color: var(--vn-color-ink-primary);
-  background: var(--hb-sky);
+  /* As far down as the window is, and from there on as it ends: the way in stands on the same (next/way-in). */
+  background: var(--hb-sky) top / 100% 100vh no-repeat var(--hb-ground);
 }
 [data-next] .vh-page[data-board] {
   max-width: 1360px;
   min-height: inherit;
   padding-bottom: 104px;
 }
+/* In the middle as a board of the usual height is, whatever is on it so far: nothing that comes moves what is there. */
 [data-next] .vh-page[data-board] > .hb {
-  margin-block: auto;
+  --hb-larger: 1;
+  margin-block: calc(max(0px, (100svh - 170px) / 2 / var(--hb-larger) - 288px)) auto;
   padding-block: 16px 20px;
+}
+[data-next] .vh-page[data-board] > .hb[data-shape='half'] {
+  margin-top: calc(max(0px, (100svh - 170px) / 2 - 400px));
+}
+/* From the way in the bar and where one writes come once Home has it. */
+[data-arrives] :is(.vp-places, .vp-account) {
+  animation: vh-bar var(--vn-motion-duration-board-goes) var(--vn-motion-easing-settle) backwards;
+  animation-delay: 240ms;
+}
+[data-arrives] .vh-page[data-board] .vh-footer > * {
+  animation: vh-foot var(--vn-motion-duration-board-goes) var(--vn-motion-easing-settle) backwards;
+  animation-delay: 320ms;
+}
+@keyframes vh-bar {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes vh-foot {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-arrives] :is(.vp-places, .vp-account),
+  [data-arrives] .vh-page[data-board] .vh-footer > * {
+    animation: none;
+  }
 }
 [data-next] .vh-page[data-board] .vh-footer {
   position: fixed;
@@ -79,5 +112,13 @@
 @media (min-width: 1700px) and (min-height: 860px) {
   [data-next] .vh-page[data-board] {
     max-width: 1640px;
+  }
+  [data-next] .vh-page[data-board] > .hb {
+    --hb-larger: 1.25;
+  }
+}
+@media (min-width: 1100px) and (max-height: 740px) {
+  [data-next] .vh-page[data-board] > .hb {
+    --hb-larger: 0.88;
   }
 }

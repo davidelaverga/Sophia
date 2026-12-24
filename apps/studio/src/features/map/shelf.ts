@@ -11,6 +11,8 @@ export interface Shelved {
   title: string
   /** Its goals, once they are read: until then its ground is there with its name. */
   islands: readonly Island[]
+  /** They were read, or couldn't be. */
+  read?: boolean
 }
 
 /** With more than these a list finds one sooner than a table does. */

@@ -13,10 +13,12 @@ interface Props {
   most: number
   /** What there is to press for the first. */
   acts: ReactNode
+  /** What there is with none. */
+  calm: ReactNode
   onChoose: (id: string) => void
 }
 
-const Lead = ({ is, acts }: { is: Waits; acts: ReactNode }) => (
+const Lead = ({ is, acts, since }: { is: Waits; acts: ReactNode; since: string | null }) => (
   <section
     className="hb-piece hb-lead"
     tabIndex={-1}
@@ -26,6 +28,7 @@ const Lead = ({ is, acts }: { is: Waits; acts: ReactNode }) => (
     aria-label="First"
   >
     <div className="hb-lead-in">
+      {since !== null && <p className="hb-since">{since}</p>}
       <p className="hb-where">
         {is.where}
         {is.state && <strong data-tone={is.state.tone}>{is.state.words}</strong>}
@@ -61,20 +64,13 @@ const Instead = ({ children, name }: { children: ReactNode; name: string }) => (
   </section>
 )
 
-export function Waiting({ given, lead, rest, most, acts, onChoose }: Props) {
-  const { notice, stale, clear, teach, receipts, onList } = given
+export function Waiting({ given, lead, rest, most, acts, calm, onChoose }: Props) {
+  const { notice, stale, since, receipts, onList } = given
   const more = rest.length - most
   if (notice) return <Instead name="notice">{notice}</Instead>
   return (
     <>
-      {lead ? (
-        <Lead key={lead.id} is={lead} acts={acts} />
-      ) : (
-        <Instead name="clear">
-          <h2>{clear}</h2>
-          {teach && <p className="hb-teach">{teach}</p>}
-        </Instead>
-      )}
+      {lead ? <Lead key={lead.id} is={lead} {...{ acts, since }} /> : <Instead name="clear">{calm}</Instead>}
       {stale}
       {(rest.length > 0 || receipts.length > 0) && (
         <ul className="hb-lines" aria-label="Also waiting">
@@ -96,7 +92,7 @@ export function Waiting({ given, lead, rest, most, acts, onChoose }: Props) {
       )}
       {more > 0 && (
         <button type="button" className="hb-more" onClick={onList}>
-          {`${String(more)} more`}
+          {`See ${String(more)} more`}
         </button>
       )}
     </>

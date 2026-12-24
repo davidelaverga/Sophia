@@ -45,14 +45,15 @@ export type Piece = 'you' | 'space' | 'waits' | 'today' | 'notes' | 'live' | 'pr
 export type Shape = 'wide' | 'half' | 'narrow'
 
 type Columns = readonly (readonly Piece[])[]
-/** The columns, and what is in each. With one column it is the order of what a person can do something about. */
+/** The columns, and what is in each. With one column it is the order of what a person can do something about, and what comes
+ * first is over whatever may come later, so it is never moved. */
 const COLUMNS: Readonly<Record<Shape, Columns>> = {
   wide: [['you', 'space'], ['waits'], ['today', 'notes'], ['live', 'projects']],
   half: [
     ['waits', 'projects', 'space', 'notes'],
     ['you', 'live', 'today'],
   ],
-  narrow: [['you', 'live', 'waits', 'today', 'projects', 'space', 'notes']],
+  narrow: [['you', 'waits', 'live', 'today', 'projects', 'space', 'notes']],
 }
 /** With nothing waiting, what is in the middle is what one was talking about with Sophia. */
 const CALM: Readonly<Record<Shape, Columns>> = {
@@ -61,6 +62,24 @@ const CALM: Readonly<Record<Shape, Columns>> = {
     ['waits', 'space', 'projects', 'notes'],
     ['you', 'live', 'today'],
   ],
-  narrow: [['you', 'live', 'waits', 'space', 'today', 'projects', 'notes']],
+  narrow: [['you', 'waits', 'live', 'space', 'today', 'projects', 'notes']],
 }
 export const columnsOf = (shape: Shape, calm: boolean): Columns => (calm ? CALM : COLUMNS)[shape]
+
+/** How it is with a piece: there is what it says, there is nothing for it to say, or it is still being read. */
+export type Has = 'here' | 'none' | 'coming'
+
+/**
+ * What of each column stands already, so that nothing which does is moved by what comes after it: a piece waits for the ones over
+ * it. The first stands from the beginning: it says what is being read.
+ */
+export function standing(columns: Columns, has: Readonly<Record<Piece, Has>>): Columns {
+  return columns.map((column) => {
+    const stands: Piece[] = []
+    for (const piece of column) {
+      if (piece === 'waits' || has[piece] === 'here') stands.push(piece)
+      if (has[piece] === 'coming') break
+    }
+    return stands
+  })
+}

@@ -60,12 +60,25 @@ const FEATURES = new Set([
   'features/work/planning/project-board.ts',
   // The project's model under Home's cards (docs/plans/project-map.md): its own chunk, and only with VITE_SOPHIA_MAP.
   'features/home/HomeBoard.tsx',
+  // The way in ends on that board, so it stands with its own pieces and moves as they do (docs/plans/one-moment.md).
+  'features/home/Person.tsx',
+  'features/home/moves.ts',
+  'features/figure/studio.ts',
+  'features/voice/room-view.ts',
+  'features/personal/online.ts',
 ])
 
 /** Section 4: the Studio's own layers the pilot may read, besides features (above) and its own folder. */
 const OTHER_LAYERS = ['api/', 'projectors/', 'app/']
 /** The app files that may be embedded whole. */
-const EMBED = new Set(['app/Mark.tsx', 'app/Toast.tsx', 'app/Sheet.tsx'])
+const EMBED = new Set([
+  'app/Mark.tsx',
+  'app/Toast.tsx',
+  'app/Sheet.tsx',
+  // The way in asks of Auth what the Studio's own sign-in does, by the same presses.
+  'app/ProviderButtons.tsx',
+  'app/PasskeySignIn.tsx',
+])
 
 /** Where a relative import from `from` lands, as a path under src without its leading dots. */
 const resolved = (from: string, spec: string) => under(normalize(join(from, '..', spec)))
@@ -163,7 +176,7 @@ describe('what reaches the pilot', () => {
     assert.equal(guarded.length, asked.length)
   })
 
-  it('is reached from the app’s root for its look alone: no static import, one chunk, behind the build’s constant', () => {
+  it('is reached from the app’s root for its look and its way in: no static import, a chunk each, behind the build’s constant', () => {
     const text = readFileSync(join(SRC, 'app/App.tsx'), 'utf8')
     const staticOnes = [...text.matchAll(/^\s*(?:import|export)\b[^;]*?\bfrom\s*['"]([^'"]+)['"]/gm)].map(
       (m) => m[1] ?? '',
@@ -173,11 +186,13 @@ describe('what reaches the pilot', () => {
       [],
     )
     const guarded =
-      text.match(/import\.meta\.env\.VITE_SOPHIA_NEXT === '1'\s*\?\s*lazy\(\(\) => import\('\.\.\/next\//g) ?? []
+      text.match(
+        /import\.meta\.env\.VITE_SOPHIA_NEXT === '1'\s*\?\s*lazy(?:<[^(]+>)?\(\(\) =>\s*import\('\.\.\/next\//g,
+      ) ?? []
     const asked = text.match(/import\('\.\.\/next\/[^']+'\)/g) ?? []
-    // The sign-in page downloads the look and nothing else of the pilot.
-    assert.deepEqual(asked, ["import('../next/room-look/RoomLook.tsx')"])
-    assert.equal(guarded.length, 1)
+    // The sign-in page downloads the look and the way in, and nothing else of the pilot.
+    assert.deepEqual(asked, ["import('../next/room-look/RoomLook.tsx')", "import('../next/way-in/WayIn.tsx')"])
+    assert.equal(guarded.length, asked.length)
   })
 
   it('is reached from ProjectShell the same way: no static import, and its one chunk behind the build’s constant', () => {

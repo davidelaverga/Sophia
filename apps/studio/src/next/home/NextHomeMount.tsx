@@ -3,7 +3,7 @@
 // this, lazily, in place of Places' home when the flag and the person's preference are on (app/next.ts). It adapts
 // SignedIn's own functions to NextHome; it decides nothing about a press itself.
 import { useQuery } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
 import type { NeedAt } from '../../api/needs.ts'
 import { decideLobbyEntry } from '../../api/access.ts'
@@ -13,6 +13,8 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import { NEEDS_SHOWN } from '../../features/personal/useNeeds.ts'
 import { Mark } from '../../app/Mark.tsx'
+import { Lands } from '../../app/passage.ts'
+import { useOnline } from '../../features/personal/online.ts'
 import { leaveNext } from '../../app/next.ts'
 import type { Place, View } from '../../app/route.ts'
 import type { Given, HomeBoardProps } from '../../features/home/HomeBoard.tsx'
@@ -37,6 +39,7 @@ import {
 import { combineReads } from './needs-read.ts'
 import type { ProjectsRead } from './needs-read.ts'
 import { moveFor } from './navigation.ts'
+import { FirstProject } from './FirstProject.tsx'
 import { NextHome, Say } from './NextHome.tsx'
 import { RoomEntrance } from './RoomEntrance.tsx'
 import { entranceFor, leadProjectId } from './room-entrance-view.ts'
@@ -55,7 +58,7 @@ import './dock.css'
 const ONE_ROOM = import.meta.env.VITE_SOPHIA_MAP === '1'
 // Home as a board of pieces (docs/plans/home-board.md): its own chunk, asked for only where the build turns the map on. One
 // that can't be fetched is no board: Home is whole without it, as cards.
-const NO_BOARD: { default: ComponentType<HomeBoardProps> } = { default: () => null }
+const NO_BOARD: { default: ComponentType<HomeBoardProps> } = { default: Lands }
 const HomeBoard =
   import.meta.env.VITE_SOPHIA_MAP === '1'
     ? lazy(() =>
@@ -87,7 +90,7 @@ export interface NextHomeMountProps {
   locked: boolean
   /** Today's account menu, as SignedIn draws it over a project: sign out, your data, privacy and the rest. */
   account: ReactNode
-  /** Shuts the personal padlock (the places' "Lock now"). */
+  /** Shuts the personal padlock (the places' own «Lock now»). */
   onLock: () => void
 }
 
@@ -151,6 +154,7 @@ function Locked({ onGo, account, call }: { onGo: (place: Place) => void; account
           <Places onGo={onGo} account={account} inCall={call !== null} onLock={null} />
         </div>
         {ONE_ROOM && <Say words={null} />}
+        <Lands />
         <section className="vh-notice" data-notice="locked" role="status">
           <h1 className="vh-notice-title">{LOCKED_TITLE}</h1>
           <p>{LOCKED_BODY}</p>
@@ -208,7 +212,20 @@ function useReads(identity: Identity, locked: boolean) {
     if (answered === 'failed') void refetch()
     retry()
   }, [answered, refetch, retry])
-  return { reading, state, list, entrance, epoch: projects.data?.personalEpoch, failed: answered === 'failed', again }
+  useBack(state.kind === 'ready' ? reading.reread : again)
+  const found = answered === 'answered' ? list.length : null
+  const epoch = projects.data?.personalEpoch
+  return { reading, state, list, entrance, epoch, answered, found, again }
+}
+
+/** As the connection comes back it is read again, with nothing to press. */
+function useBack(again: () => void) {
+  const online = useOnline()
+  const was = useRef(online)
+  useEffect(() => {
+    if (online && !was.current) again()
+    was.current = online
+  }, [online, again])
 }
 
 function CallRow({ call }: { call: Call }) {
@@ -317,6 +334,10 @@ function useNavigate(goes: (place: Place) => void, openAt: NextHomeMountProps['o
 
 type BoardProps = Omit<HomeBoardProps, 'given'>
 
+const LISTED = { pending: 'coming', answered: 'here', failed: 'none' } as const
+
+const toComposer = () => document.querySelector<HTMLElement>('.vh-footer [data-typing-sink]')?.focus()
+
 /** Home as a board, where the build has one. */
 const boardOf = (props: BoardProps) =>
   HomeBoard
@@ -330,7 +351,7 @@ const boardOf = (props: BoardProps) =>
 function Open(props: NextHomeMountProps) {
   const { identity, openAt, onOpenProject, onSignIn, call, account, onLock, onGo: goes } = props
   const onGo = useCallback((place: Place) => leave(() => goes(place)), [goes])
-  const { reading, state, list, entrance, epoch, failed, again } = useReads(identity, props.locked)
+  const { reading, state, list, entrance, epoch, answered, found, again } = useReads(identity, props.locked)
   const navigate = useNavigate(goes, openAt)
   const { markSeen, letIn } = useAnswers(identity.token)
   const decisions = useDecisions(identity)
@@ -339,7 +360,8 @@ function Open(props: NextHomeMountProps) {
   // The room comes as its own picture: the page changes under that.
   const onEnter = useCallback((id: string) => onOpenProject(id, false), [onOpenProject])
   const onTask = useCallback((id: string, taskId: string) => leave(() => openAt(id, 'work', { taskId })), [openAt])
-  const board = boardOf({ identity, projects: list, typed, onEnter, onTask, onPersonal })
+  const listed = LISTED[answered]
+  const board = boardOf({ identity, projects: list, listed, typed, onEnter, onTask, onPersonal })
   const inCall = call !== null
   return (
     <NextHome
@@ -349,6 +371,9 @@ function Open(props: NextHomeMountProps) {
       rereading={reading.rereading}
       onReread={reading.reread}
       teaches={NEEDS_SHOWN}
+      found={found}
+      start={<FirstProject token={identity.token} onCreated={onEnter} />}
+      onAsk={toComposer}
       projects={list}
       source="live"
       onRetry={again}
@@ -363,7 +388,8 @@ function Open(props: NextHomeMountProps) {
         <>
           <HomeBuild {...{ identity, inCall }} />
           <Dock
-            {...{ identity, epoch, failed, again, inCall, typed, onWords }}
+            {...{ identity, epoch, again, inCall, typed, onWords }}
+            failed={answered === 'failed'}
             // On the board a room is gone into by its picture.
             entrance={board ? null : entrance}
             onEnter={(id) => leave(() => onEnter(id))}

@@ -31,11 +31,16 @@ export interface Receipt {
 export interface Given {
   /** What is said in the place of what waits, while that isn't here or can't be read. */
   notice: ReactNode
+  /** It is being read: the rest of the board comes as it is known, and once it is late, without it. */
+  coming: 'first' | 'late' | null
+  /** What came while the person was away, in words; null when nothing did, or they weren't. */
+  since: string | null
   /** That what is here is from before, and the way to read it again. */
   stale: ReactNode
-  /** What is said once nothing waits, and to whoever may not know it what would. */
-  clear: string
-  teach: string | null
+  /** To make the first project; null where there is nobody to ask it of. */
+  start: ReactNode
+  /** To where one writes to Sophia. */
+  onAsk: () => void
   waits: readonly Waits[]
   receipts: readonly Receipt[]
   /** What there is to press for one of them. */

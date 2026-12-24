@@ -23,17 +23,19 @@ export function Live({ project, onEnter }: { project: ProjectSummary; onEnter: E
       <Faces of={people} />
       <strong>{`${peopleWords(people)} ${people.length > 1 ? 'are' : 'is'} meeting`}</strong>
       <span>{title}</span>
-      <span className="hb-go">Join</span>
+      <span className="hb-go">
+        Join<span> the meeting</span>
+      </span>
     </button>
   )
 }
 
 const saysOf = ({ room, nextSession, members }: ProjectSummary, now: Date): string =>
   room && room.people.length > 0
-    ? `${String(room.people.length)} in now`
+    ? `${String(room.people.length)} in the room`
     : nextSession
       ? soonWords(nextSession.startsAt, now)
-      : `${String(members)} people`
+      : `${String(members)} ${members === 1 ? 'member' : 'members'}`
 
 interface ProjectsProps {
   projects: readonly ProjectSummary[]

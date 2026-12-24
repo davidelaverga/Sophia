@@ -195,12 +195,12 @@ test.describe('the flag', () => {
 const OK = 'Hello Sophia, a private note'
 
 test.describe('the composer', () => {
-  test('is a pill named Message Sophia, private to you; Send waits for words; Enter sends, Shift+Enter adds a line', async ({
+  test('is a pill named Message Sophia, seen by the two of them only; Send waits for words; Enter sends, Shift+Enter adds a line', async ({
     context,
   }) => {
     const page = await open(context)
     const send = home(page).getByRole('button', { name: 'Send', exact: true })
-    await expect(home(page).getByText('private to you').last()).toBeVisible()
+    await expect(home(page).getByText('Only you and Sophia see this').last()).toBeVisible()
     await expect(send).toBeDisabled()
     await field(page).fill('   ')
     await expect(send).toBeDisabled()
@@ -275,7 +275,7 @@ test.describe('the composer, when a send does not go', () => {
     await page.reload()
     await expect(home(page)).toBeVisible()
     await expect(field(page)).toHaveValue(OK)
-    await expect(home(page).getByText('private to you').last()).toBeVisible()
+    await expect(home(page).getByText('Only you and Sophia see this').last()).toBeVisible()
     expect((await listed(page)).sent).toEqual([])
   })
 })

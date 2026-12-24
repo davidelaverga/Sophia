@@ -25,6 +25,7 @@ import { AccountMenu } from './AccountMenu.tsx'
 import { PersonalLocked, forgetPersonalReads } from './account-cache.ts'
 import { accountOf } from './auth-callback.ts'
 import { oneCall } from './one-call.ts'
+import { Lands } from './passage.ts'
 import { OpeningPrepares } from './opening-prepares.ts'
 import type { Identity } from './dev-identity.ts'
 import { joinStands, shownView, type Place } from './route.ts'
@@ -124,11 +125,19 @@ function HomeOrPilot(props: {
   // The look is worn at every place while the pilot is on, not only over a project: Places, Personal and every sheet
   // stand on the same ground as the pilot's Home. One fragment in every branch, so the look is never taken off and put
   // on again between two places (that would show the Studio's own appearance for a frame).
-  if (project) return <>{roomLook}</>
+  // The way in ends at any of them but the pilot's Home, which takes it from where it stands (passage.ts).
+  if (project)
+    return (
+      <>
+        {roomLook}
+        <Lands />
+      </>
+    )
   if (!NextHomeMount || !onPilot(routing.route.place) || keep) {
     return (
       <>
         {roomLook}
+        <Lands />
         {props.children}
       </>
     )

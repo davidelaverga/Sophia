@@ -2,11 +2,13 @@
 // a few pieces on a quiet ground, each of its own kind, with what it is about in it. Who they are, what waits on them (and is
 // answered here), their day, who is meeting right now, their projects, and their own space with Sophia. Her
 // light is by what matters now, and the moment says what that is (moment.ts). The office is only where one meets: none of it is here.
-import { Fragment, useCallback, useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { ProjectSummary } from '@sophia/contracts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { tokenSubject } from '../../app/auth-callback.ts'
 import { useMedia } from '../../app/useMedia.ts'
+import { does, leftAt } from '../../app/passage.ts'
 import { useNow } from '../../app/use-now.ts'
 import { SophiaLight } from '../light/SophiaLight.tsx'
 import { dayOf, type Day } from '../map/day.ts'
@@ -14,11 +16,12 @@ import { furnishNext } from '../map/set/Furnish.tsx'
 import { seatOf } from '../map/set/seat.ts'
 import { useShelved } from '../map/use-shelved.ts'
 import type { Given, Waits } from './given.ts'
+import { Calm } from './Calm.tsx'
 import { Meeting } from './Meeting.tsx'
-import { columnsOf, meetsAs, ranked, type Piece, type Shape } from './moment.ts'
+import { columnsOf, meetsAs, ranked, standing, type Has, type Piece, type Shape } from './moment.ts'
 import { goIn, useDepth, useMoves } from './moves.ts'
 import { Live, Projects } from './Rooms.tsx'
-import { Notes, Space } from './Space.tsx'
+import { Notes, Space, useSpace } from './Space.tsx'
 import { Today } from './Today.tsx'
 import { useAbout } from './use-about.ts'
 import { useLead } from './use-lead.ts'
@@ -32,6 +35,8 @@ export interface HomeBoardProps {
   given: Given
   identity: Identity
   projects: readonly ProjectSummary[]
+  /** Whether they were read: with none, there is nothing to say of them, nor of the day. */
+  listed: Has
   /** What is written to Sophia so far: what it is about comes to the front. */
   typed: string
   /** Into a project's room. */
@@ -90,6 +95,14 @@ function useHer(board: RefObject<HTMLElement | null>, shape: Shape, when: unknow
     sizes.observe(el)
     return () => sizes.disconnect()
   }, [board, shape, when])
+  // As Home goes she is where she was: whatever comes next has her from there.
+  useLayoutEffect(() => {
+    const light = her.current
+    return () => {
+      const { x, y, width } = light?.getBoundingClientRect() ?? { x: 0, y: 0, width: 0 }
+      if (width > 0) leftAt({ x: x + width / 2, y: y + width / 2, size: width })
+    }
+  }, [])
   return her
 }
 
@@ -141,6 +154,8 @@ function liveOf(room: ProjectSummary | undefined, lead: Waits | undefined): Proj
 
 interface FirstProps extends Pick<HomeBoardProps, 'given' | 'projects'> {
   moment: ReturnType<typeof useMoment>
+  /** What there is with nothing waiting. */
+  calm: ReactNode
   /** As many lines as there is room for. */
   most: number
   onEnter: (projectId: string, from: HTMLElement) => void
@@ -148,7 +163,7 @@ interface FirstProps extends Pick<HomeBoardProps, 'given' | 'projects'> {
 }
 
 /** What comes first, and the rest under it. What of a meeting's own project waits is in it, to be settled before. */
-function First({ given, projects, moment: { order, lead, choose, hold }, most, onEnter, onAct }: FirstProps) {
+function First({ given, projects, moment: { order, lead, choose, hold }, calm, most, onEnter, onAct }: FirstProps) {
   const meeting = lead?.meets ? lead : null
   const open = meeting ? order.filter((w) => w !== lead && w.about === meeting.about).slice(0, BEFORE) : []
   const acts = meeting ? (
@@ -159,7 +174,7 @@ function First({ given, projects, moment: { order, lead, choose, hold }, most, o
   return (
     <div className="hb-waits" {...hold} onClickCapture={onAct}>
       <Waiting
-        {...{ given, lead, acts, most }}
+        {...{ given, lead, acts, most, calm }}
         rest={order.filter((w) => w !== lead && !open.includes(w))}
         onChoose={choose}
       />
@@ -170,10 +185,45 @@ function First({ given, projects, moment: { order, lead, choose, hold }, most, o
   )
 }
 
+/** How long the tasks of every project are waited for: from then on the day is shown, and they come to it. */
+const DAY_WAITS = 1600
+function useLate(waits: boolean): boolean {
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    if (!waits) return undefined
+    const timer = setTimeout(() => setLate(true), DAY_WAITS)
+    return () => clearTimeout(timer)
+  }, [waits])
+  return late
+}
+
+const of = (known: boolean, is = true): Has => (known ? (is ? 'here' : 'none') : 'coming')
+
+/** What there is of each piece so far. */
+function useHas(
+  { given, listed, identity }: HomeBoardProps,
+  shelved: readonly { read?: boolean }[],
+  live: boolean,
+): Record<Piece, Has> {
+  const space = useSpace(identity)
+  const late = useLate(listed === 'here')
+  const day = late || shelved.every(({ read }) => read)
+  return {
+    you: 'here',
+    waits: of(given.coming !== 'first'),
+    projects: listed,
+    live: listed === 'here' && !live ? 'none' : listed,
+    today: listed === 'here' ? of(day) : listed,
+    space: of(space.read),
+    notes: of(space.read, (space.is?.notes.length ?? 0) > 0),
+  }
+}
+
 /** The day, without the meeting that comes first already. */
 const restOf = (day: Day, lead: Waits | undefined): Day => (lead?.meets ? { ...day, meets: day.meets.slice(1) } : day)
 
-export function HomeBoard({ given, identity, projects, typed, onEnter, onTask, onPersonal }: HomeBoardProps) {
+export function HomeBoard(props: HomeBoardProps) {
+  const { given, identity, projects, typed, onEnter, onTask, onPersonal } = props
   const board = useRef<HTMLDivElement>(null)
   const shape = useShape()
   const { now, day, shelved } = useDay(projects, identity)
@@ -182,16 +232,21 @@ export function HomeBoard({ given, identity, projects, typed, onEnter, onTask, o
   const enter = useEnter(onEnter)
   const room = roomOf(projects)
   const live = liveOf(room, lead)
-  const stands = [shape, lead?.id, order.length, given.receipts.length, live !== null].join(' ')
-  useMoves(board, stands)
+  const has = useHas(props, shelved, live !== null)
+  const all = columnsOf(shape, given.notice === null && order.length === 0)
+  const columns = standing(all, has)
+  useMoves(board)
   useDepth(board)
   useAbout(board, topics, projects)
   const onAct = useFollows(board, lead?.id)
-  const her = useHer(board, shape, stands)
+  const her = useHer(board, shape, [columns.join(), lead?.id, order.length].join(' '))
+  const busy = given.coming !== null
+  useEffect(() => does(busy ? 'think' : 'rest'), [busy])
+  const calm = <Calm {...{ day, identity, projects, onTask }} start={given.start} onAsk={given.onAsk} onEnter={enter} />
   const pieces: Readonly<Record<Piece, ReactNode>> = {
     you: <You {...{ identity, now }} onOffice={room ? (from) => enter(room.projectId, from) : null} />,
     space: <Space {...{ identity, onPersonal }} />,
-    waits: <First {...{ given, projects, moment, onAct }} most={LINES[shape]} onEnter={enter} />,
+    waits: <First {...{ given, projects, moment, onAct, calm }} most={LINES[shape]} onEnter={enter} />,
     today: <Today {...{ now, onTask }} day={restOf(day, lead)} onEnter={enter} />,
     notes: <Notes {...{ identity, onPersonal }} />,
     live: live && <Live project={live} onEnter={enter} />,
@@ -199,15 +254,15 @@ export function HomeBoard({ given, identity, projects, typed, onEnter, onTask, o
   }
   return (
     <div ref={board} className="hb" data-shape={shape}>
-      {columnsOf(shape, given.notice === null && order.length === 0).map((column) => (
-        <div key={column.join()} className="hb-col" data-col={column[0]}>
+      {columns.map((column, i) => (
+        <div key={i} className="hb-col" data-col={all[i]?.[0]}>
           {column.map((piece) => (
             <Fragment key={piece}>{pieces[piece]}</Fragment>
           ))}
         </div>
       ))}
-      <div ref={her} className="hb-her vn-light" aria-hidden>
-        <SophiaLight mode="rest" target={null} attention={null} working={false} onPaper />
+      <div ref={her} className="hb-her vn-light" data-busy={given.coming ?? undefined} aria-hidden>
+        <SophiaLight mode={busy ? 'think' : 'rest'} target={null} attention={null} working={false} onPaper />
       </div>
     </div>
   )

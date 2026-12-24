@@ -15,7 +15,7 @@ export const inCallWords = (title: string): string => `In a call · ${title}`
 export const BACK_TO_ROOM = 'Back to the room'
 
 /** The padlock, shut from the pilot's top row (the same words the places' chip uses). */
-export const LOCK_NOW = 'Lock now'
+export const LOCK_NOW = 'Lock Personal'
 export const ACCOUNT_NAME = 'Account'
 
 /** While a call is live, going back to today's Home would end it (the page reloads): so it is not offered, and says why. */

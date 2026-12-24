@@ -21,6 +21,12 @@ import { PermissionDetail } from './PermissionDetail.tsx'
 import { keepLetGo, letGoKey, phase, readLetGo, storeIn } from './expired.ts'
 import type { LetGoStore } from './expired.ts'
 import { HomeNotice } from './HomeNotice.tsx'
+import { Opening } from './Opening.tsx'
+import { offlineWords } from './opening-view.ts'
+import { sinceWords } from './last-here.ts'
+import { useLastHere } from './use-last-here.ts'
+import { clock } from '../../app/time-words.ts'
+import { useOnline } from '../../features/personal/online.ts'
 import { News } from './News.tsx'
 import { newsOf, steppedBack } from './news-view.ts'
 import {
@@ -63,7 +69,7 @@ import type { Spot } from './scatter.ts'
 import { thingOf } from './Thing.tsx'
 import { timesLeft } from './time-left.ts'
 import { WaitingList } from './WaitingList.tsx'
-import { toCandidates } from './to-candidates.ts'
+import { idOf, toCandidates } from './to-candidates.ts'
 import type { Source } from './to-candidates.ts'
 import '../theme/violet.css'
 import '../theme/field.css'
@@ -101,6 +107,11 @@ export interface NextHomeProps {
   top?: ReactNode
   /** Home as a board of pieces (features/home/HomeBoard.tsx), what waits among them; without it, as cards. */
   board?: (given: Given) => ReactNode
+  /** How many projects there are, once that is known: the board says so while the rest is read. */
+  found?: number | null
+  /** On the board with nothing at all yet: to make the first project; and to where one writes to Sophia. */
+  start?: ReactNode
+  onAsk?: () => void
   /** The Room entrance and the composer, docked at the foot of the page. */
   footer?: ReactNode
 }
@@ -138,7 +149,7 @@ function useLeft() {
 }
 
 /** Everything Ready shows, worked out from the read: the view, the handlers, and what "let it go" has kept. */
-function useHome(props: NextHomeProps, needs: Needs, now: number) {
+function useHome(props: NextHomeProps, needs: Needs, now: number, read: boolean) {
   const store = useMemo(() => props.letGoStore ?? browserStore(props.account), [props.letGoStore, props.account])
   const { left, leave } = useLeft()
   const [letGo, setLetGo] = useState<ReadonlySet<string>>(() => readLetGo(store))
@@ -151,10 +162,11 @@ function useHome(props: NextHomeProps, needs: Needs, now: number) {
   const [track, setTrack] = useState<Track | null>(null)
   const { projects } = props
   const advanced = useMemo(
-    () => advance(track, [needs, projects], { candidates: shown, dropped: built.dropped, now, letGo }),
-    [track, needs, projects, shown, built.dropped, now, letGo],
+    () => advance(read ? track : null, [needs, projects], { candidates: shown, dropped: built.dropped, now, letGo }),
+    [read, track, needs, projects, shown, built.dropped, now, letGo],
   )
-  if (advanced.track !== track) setTrack(advanced.track)
+  // Until something is read there is nothing it left.
+  if (read && advanced.track !== track) setTrack(advanced.track)
   const view = advanced.view
   const { navigate, markSeen, letIn } = props
   const handlers = useMemo(
@@ -340,11 +352,14 @@ interface ReadyProps {
   now: number
   /** Told what Home says beside her light. */
   onSay: (words: string) => void
+  /** On the board, until they are read: what is said in their place. It is the same board from then on. */
+  before?: Before | null
 }
+type Before = Pick<Given, 'notice' | 'coming'>
 
 type Home = ReturnType<typeof useHome>
 
-interface CardsProps extends Omit<ReadyProps, 'onSay'> {
+interface CardsProps extends Omit<ReadyProps, 'onSay' | 'before'> {
   home: Home
   fresh: ReadonlySet<string>
   rows: Omit<ComponentProps<typeof WaitingList>, 'label' | 'candidates'>
@@ -392,26 +407,56 @@ function Changed({ props, arrived, moved }: { props: NextHomeProps; arrived: num
   return <News items={newsOf({ refreshFailed, rereading, arrived, moved })} onReread={onReread} />
 }
 
-interface OnBoardProps extends Pick<CardsProps, 'props' | 'now' | 'home' | 'fresh' | 'news'> {
+interface OnBoardProps extends Pick<CardsProps, 'props' | 'needs' | 'now' | 'home' | 'fresh' | 'news'> {
   board: (given: Given) => ReactNode
+  before: Before | null
   onList: () => void
 }
 
 /** All of it on the board: that the last read failed is said there, and what came is marked on what it is. */
-const OnBoard = ({ props, now, home, fresh, news, board, onList }: OnBoardProps) => (
-  <BoardOf
-    candidates={listOf(home.view)}
-    {...{ fresh, now, board, onList }}
-    handlers={home.handlers}
-    decisions={props.decisions}
-    leave={home.leave}
-    stale={props.refreshFailed ? news : null}
-    teach={props.teaches ? EMPTY_TEACH : null}
-  />
-)
+function OnBoard({ props, needs, now, home, fresh, news, board, before, onList }: OnBoardProps) {
+  const candidates = listOf(home.view)
+  const last = useLastHere(props.account)
+  const online = useOnline()
+  // As it was read, and not as long ago as the clock goes.
+  const [read, setRead] = useState({ needs, at: now })
+  if (read.needs !== needs) setRead({ needs, at: now })
+  const waits = new Set(candidates.map(({ id }) => id))
+  const came = needs.filter((need) => waits.has(idOf(need))).map(({ at }) => at)
+  const offline = !online && <p className="hb-stale">{offlineWords(clock(new Date(read.at)))}</p>
+  return (
+    <BoardOf
+      {...{ candidates, fresh, now, board, onList }}
+      notice={before?.notice ?? null}
+      coming={before?.coming ?? null}
+      handlers={home.handlers}
+      decisions={props.decisions}
+      leave={home.leave}
+      stale={before ? null : offline || (props.refreshFailed ? news : null)}
+      since={sinceWords(came, last, now)}
+      start={props.start}
+      onAsk={props.onAsk ?? nothing}
+    />
+  )
+}
 
-function Ready({ props, needs, now, onSay }: ReadyProps) {
-  const home = useHome(props, needs, now)
+/** All of it as a plain list, and back; and how much there is, for a screen reader. */
+function Head({ view, plain, onPlain }: { view: HomeView; plain: boolean; onPlain: () => void }) {
+  return (
+    <>
+      <button type="button" className="vh-toggle" aria-pressed={plain} onClick={onPlain}>
+        {plain ? CARD_VIEW : LIST_VIEW}
+      </button>
+      <p className="vh-live" role="status" aria-live="polite">
+        {countWords(view)}
+        {view.fresh.length > 0 && ` ${newWords(view.fresh.length)}`}
+      </p>
+    </>
+  )
+}
+
+function Ready({ props, needs, now, onSay, before = null }: ReadyProps) {
+  const home = useHome(props, needs, now, before === null)
   const { view, handlers, letGo, front } = home
   const { tally, onProblem } = useProblems()
   const [plain, setPlain] = useState(false)
@@ -426,20 +471,19 @@ function Ready({ props, needs, now, onSay }: ReadyProps) {
   useLayoutEffect(() => onSay(says), [onSay, says])
   return (
     <>
-      <button type="button" className="vh-toggle" aria-pressed={plain} onClick={() => setPlain((on) => !on)}>
-        {plain ? CARD_VIEW : LIST_VIEW}
-      </button>
-      <p className="vh-live" role="status" aria-live="polite">
-        {countWords(view)}
-        {view.fresh.length > 0 && ` ${newWords(view.fresh.length)}`}
-      </p>
+      {before === null && <Head {...{ view, plain }} onPlain={() => setPlain((on) => !on)} />}
       {plain && !empty ? (
         <>
           {news}
           <WaitingList label={HOME_LABEL} candidates={listOf(view)} {...rows} open />
         </>
       ) : props.board ? (
-        <OnBoard {...{ props, now, home }} {...beside} board={props.board} onList={() => setPlain(true)} />
+        <OnBoard
+          {...{ props, needs, now, home, before }}
+          {...beside}
+          board={props.board}
+          onList={() => setPlain(true)}
+        />
       ) : (
         <>
           {empty && news}
@@ -478,23 +522,31 @@ const sayOf = (state: ReadState, said: string): string | null =>
 const Notice = (props: Omit<NextHomeProps, 'state'> & { state: Exclude<ReadState, { kind: 'ready' }> }) => (
   <HomeNotice state={props.state} onRetry={props.onRetry} onStop={props.onStopWaiting} onSignIn={props.onSignIn} />
 )
-const NOTHING: Given = {
-  notice: null,
-  stale: null,
-  clear: '',
-  teach: null,
-  waits: [],
-  receipts: [],
-  acts: () => null,
-  onList: () => undefined,
+const nothing = () => undefined
+const NONE: Needs = []
+
+const COMING: Partial<Record<ReadState['kind'], Given['coming']>> = { loading: 'first', slow: 'late' }
+
+/** What the board says until what waits is read; null once it is. */
+const beforeOf = (props: NextHomeProps, shown: ReadState): Before | null =>
+  shown.kind === 'ready'
+    ? null
+    : {
+        notice: <Opening {...props} state={shown} found={props.found ?? null} />,
+        coming: COMING[shown.kind] ?? null,
+      }
+
+/** The read, late once it is. */
+function useLate(state: ReadState): ReadState {
+  const slow = useSlow(state.kind === 'loading')
+  return state.kind === 'loading' && slow ? { kind: 'slow' } : state
 }
 
 export function NextHome(props: NextHomeProps) {
-  const { state } = props
-  const slow = useSlow(state.kind === 'loading')
-  const shown: ReadState = state.kind === 'loading' && slow ? { kind: 'slow' } : state
+  const shown = useLate(props.state)
   const [said, onSay] = useState('')
-  const evening = isEvening(new Date(useNow(60_000)))
+  const minute = useNow(60_000)
+  const evening = isEvening(new Date(minute))
   return (
     <main
       data-next
@@ -516,16 +568,17 @@ export function NextHome(props: NextHomeProps) {
             {SOURCE_NOTE[props.source]}
           </p>
         )}
-        {shown.kind === 'ready' ? (
-          <Ready props={props} needs={shown.needs} now={shown.now} onSay={onSay} />
+        {props.board ? (
+          <Ready
+            {...{ props, onSay }}
+            needs={shown.kind === 'ready' ? shown.needs : NONE}
+            now={shown.kind === 'ready' ? shown.now : minute}
+            before={beforeOf(props, shown)}
+          />
+        ) : shown.kind === 'ready' ? (
+          <Ready {...{ props, onSay }} needs={shown.needs} now={shown.now} />
         ) : (
-          <>
-            {props.board ? (
-              props.board({ ...NOTHING, notice: <Notice {...props} state={shown} /> })
-            ) : (
-              <Notice {...props} state={shown} />
-            )}
-          </>
+          <Notice {...props} state={shown} />
         )}
         {props.footer && (
           <div className="vh-footer" data-slot="footer">

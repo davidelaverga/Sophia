@@ -36,6 +36,7 @@ import { firstGoal } from './work-data.ts'
 import { needsOnMap } from './next-map-needs.ts'
 import { lively } from './next-lively.ts'
 import { figured, talking } from './next-talk.ts'
+import { onTheWay, opensIn, startWay } from './next-way.ts'
 
 arriving()
 
@@ -155,13 +156,11 @@ const tokenPart = (value: object) =>
  * in any browser to be looked at (the browser checks seed the same storage themselves, e2e-next/support.ts). Synthetic,
  * as everything here: an unsigned session only this page's synthetic Auth service ever sees.
  */
-function seedDemo(): boolean {
-  if (new URLSearchParams(window.location.search).get('demo') === '1') sessionStorage.setItem(DEMO_KEY, '1')
-  if (sessionStorage.getItem(DEMO_KEY) !== '1') return false
-  const person = { id: '00000000-0000-4000-8000-00000000a0a1', email: 'mara@sophia.test' }
+/** What the Auth service gives whoever signs in. */
+function sessionOf(person: { id: string; email: string }) {
   const exp = Math.floor(Date.now() / 1000) + 24 * 3600
   const claims = { sub: person.id, email: person.email, role: 'authenticated', aud: 'authenticated', exp }
-  const session = {
+  return {
     access_token: `${tokenPart({ alg: 'none', typ: 'JWT' })}.${tokenPart({ ...claims, is_anonymous: false })}.synthetic`,
     refresh_token: `synthetic-refresh-${person.id}`,
     token_type: 'bearer',
@@ -178,8 +177,15 @@ function seedDemo(): boolean {
       created_at: '2026-10-01T00:00:00Z',
     },
   }
-  localStorage.setItem('sb-127-auth-token', JSON.stringify(session))
+}
+
+function seedDemo(): boolean {
+  if (new URLSearchParams(window.location.search).get('demo') === '1') sessionStorage.setItem(DEMO_KEY, '1')
+  if (sessionStorage.getItem(DEMO_KEY) !== '1') return false
+  const person = { id: '00000000-0000-4000-8000-00000000a0a1', email: 'mara@sophia.test' }
   localStorage.setItem('sophia.next', 'on')
+  if (onTheWay()) startWay(person, sessionOf)
+  else localStorage.setItem('sb-127-auth-token', JSON.stringify(sessionOf(person)))
   return true
 }
 
@@ -387,6 +393,10 @@ async function takeMessage(init: RequestInit | undefined, headers: Headers): Pro
 }
 
 const demo = seedDemo()
+// `fx=back`: they were last on their Home yesterday afternoon.
+if (fx.has('back')) {
+  localStorage.setItem(`sophia.home.last.v1.${PERSON}`, new Date(Date.now() - 20 * 3_600_000).toISOString())
+}
 // What this page answers itself is read before the app starts: a first read that went by it stayed on screen.
 const [{ serveStudio }, { serveBuild }, { startResearch }, { startMap }, { startPersonal }] = await Promise.all([
   import('./next-studio.ts'),
@@ -492,5 +502,7 @@ window.fetch = (input, init) => {
     sessionStorage.setItem(WRITTEN_KEY, JSON.stringify(log.written))
   }
   const passOn = () => inner(input, init)
+  const late = fx.has('opens') && method === 'GET' ? opensIn(at.pathname) : 0
+  if (late > 0) return after(late).then(() => serve(at.pathname, method, init, passOn, at.search) ?? passOn())
   return serve(at.pathname, method, init, passOn, at.search) ?? passOn()
 }

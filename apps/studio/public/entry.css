@@ -477,3 +477,38 @@ html[data-entering] #entry {
     transform: scaleX(0.16);
   }
 }
+
+/* The Violet pilot's way in (docs/plans/one-moment.md): Home's ground from the first frame, by day or in the evening, and on it the
+   seed of her light, which grows into her once the app is here (src/next/way-in/her.ts has it at this same place and size). Held
+   over the app's own grounds until then. */
+html[data-way],
+html[data-way] body {
+  background: linear-gradient(#f4f5f7, #e9ebef) fixed !important;
+}
+html[data-way='evening'],
+html[data-way='evening'] body {
+  background: linear-gradient(#1b1d22, #26241f) fixed !important;
+}
+html[data-way] body::before {
+  content: '';
+  position: fixed;
+  top: 40vh;
+  left: 50vw;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff 0 9%, #cdc1ff 26%, #7f69e6 62%, #5a45c4);
+  animation: way-seed 1.6s ease-in-out infinite alternate;
+}
+@keyframes way-seed {
+  from {
+    opacity: 0.55;
+    transform: scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-way] body::before {
+    animation: none;
+  }
+}

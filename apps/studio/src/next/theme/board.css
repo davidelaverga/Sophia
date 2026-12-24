@@ -18,7 +18,13 @@
   --hb-receipt: rgb(255 255 255 / 0.62);
   /* Sophia's corner of what comes first, and her own in their space. */
   --hb-corner: radial-gradient(circle at 6px 6px, rgb(125 104 236 / 0.24), transparent 190px);
-  --hb-orb: radial-gradient(circle at 34% 28%, #ffffff 0 9%, #cdc1ff 26%, #7f69e6 62%, #5a45c4);
+  --hb-corner-large: radial-gradient(circle at 18px 14px, rgb(125 104 236 / 0.27), transparent 250px);
+  /* What one writes in, and what slides. */
+  --hb-knob: #ffffff;
+  --vn-shadow-board-field: inset 0 0 0 1.5px rgb(30 28 44 / 0.15);
+  --vn-shadow-board-field-on: inset 0 0 0 2px #6d5bd0, 0 0 0 4px rgb(109 91 208 / 0.14);
+  --vn-shadow-board-field-wrong: inset 0 0 0 2px #b0325b;
+  --vn-shadow-board-knob: 0 1px 3px rgb(30 28 44 / 0.28);
   /* What a tool asks to run. */
   --hb-run: #1c1a22;
   --hb-run-ink: #f4f1fb;
@@ -58,6 +64,7 @@
   --vn-motion-duration-board-steps: 420ms;
   --vn-motion-duration-board-fills: 1100ms;
   --vn-motion-duration-board-talks: 3400ms;
+  --vn-motion-duration-board-reads: 1700ms;
   /* A little past where it stops, and back. */
   --vn-motion-easing-board-steps: cubic-bezier(0.3, 1.4, 0.4, 1);
   --vn-motion-easing-board-comes: linear(
@@ -117,6 +124,8 @@
   --hb-live-ring: #76cfa5;
   --hb-live-words: #8edab4;
   --hb-track: #47484f;
+  --hb-knob: #f4f1ec;
+  --vn-shadow-board-field: inset 0 0 0 1.5px rgb(255 255 255 / 0.2);
   --vn-shadow-board: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 16px 36px -14px rgb(10 9 14 / 0.5);
   --vn-shadow-board-up: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 26px 50px -14px rgb(10 9 14 / 0.62);
   /* The page's own bar, and where one writes. */
