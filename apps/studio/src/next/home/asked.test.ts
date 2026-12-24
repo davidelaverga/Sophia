@@ -31,7 +31,9 @@ const proposal = (more: object = {}) => ({
 const brief = (more: object = {}): MissionContext =>
   ({
     pending: [proposal()],
-    entries: [{ id: 'n1' }],
+    entries: [{ id: 'n1', text: 'They asked for less' }],
+    history: [],
+    mission: { statement: 'Say all of it' },
     capabilities: { decide: { available: true, reason: null } },
     ...more,
   }) as unknown as MissionContext
@@ -87,6 +89,15 @@ describe('what is proposed for a brief', () => {
     assert.equal(stale?.may, 'stale')
     const room = brief({ entries: [{ id: 'n1', roomOrigin: { contributionId: 'c1' } }] })
     assert.equal(proposedIn(PROJECT, room, 'me')?.may, 'sources')
+  })
+
+  it('says what it takes the place of and what it is based on, so it is answered there', () => {
+    const facts = (more: object) => proposedIn(PROJECT, brief({ pending: [proposal(more)] }), 'me')?.facts
+    const rests = 'Rests on a note: “They asked for less”'
+    assert.deepEqual(facts({}), ['It replaces: “Say all of it”', rests])
+    assert.deepEqual(facts({ stale: true }), ['The brief says now: “Say all of it”', rests])
+    // A limit is beside the brief, and takes the place of nothing.
+    assert.deepEqual(facts({ kind: 'constraint', supportingEntryIds: [] }), [])
   })
 
   it('has the newest, and says there are others', () => {

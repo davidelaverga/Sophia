@@ -5,7 +5,7 @@ import { Tip } from '@sophia/ui'
 import { useMedia } from '../../../app/useMedia.ts'
 import { turnRoom, useClear } from '../room-view.ts'
 import { useWorld } from '../world/world.ts'
-import { Furnish, takeAsked } from './Furnish.tsx'
+import { Furnish } from './Furnish.tsx'
 import './room-tools.css'
 
 const PHONE = '(max-width: 760px)'
@@ -32,13 +32,13 @@ interface Props {
 
 export function RoomTools({ room, onJoin }: Props) {
   const [clear, phone, world] = [useClear(), useMedia(PHONE), useWorld()]
-  const [open, setOpen] = useState(takeAsked)
+  const [open, setOpen] = useState(false)
   if (!world || world === 'none') return null
   const furnishes = room !== null && !clear
   if (phone && !furnishes) return null
   const turns = clear
     ? ({ words: 'Room view', mark: 'room' } as const)
-    : ({ words: 'Clear view', mark: 'clear' } as const)
+    : ({ words: 'Plain view', mark: 'clear' } as const)
   return (
     <div className="panel-toggles room-tools">
       {furnishes && (

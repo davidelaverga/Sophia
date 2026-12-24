@@ -8,8 +8,10 @@ import type { NativeTask, ReportSource } from '@sophia/contracts'
 import { finishTask } from '../../api/tasks.ts'
 import { useAdmission, type AdmissionState } from '../../api/useAdmission.ts'
 import type { ProjectTask } from '../../api/vision.ts'
+import { cameFor } from '../../app/came.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { useMembership } from '../access/useAccess.ts'
+import { isFinished } from '../home/finished.ts'
 import { hostOf, sourceTitle } from '../artifacts/report-view.ts'
 import { nativeTaskDetailKey, useOwnedTaskDetail } from '../artifacts/task-detail.ts'
 import { taskChanged } from '../artifacts/task-cache.ts'
@@ -160,6 +162,15 @@ function TaskSide({ piece, island, projectId, board, inTasks, onTask }: SideProp
   )
 }
 
+/** As their Home has it, where they see it done. */
+const mineOf = (of: string, { taskId, text, revision = 0 }: ProjectTask) => ({
+  id: taskId,
+  of,
+  title: text,
+  moving: false,
+  given: { by: null, revision },
+})
+
 type Shown = Pick<ProjectTask, 'taskId' | 'revision'>
 /** What became of saying it is done; nothing while it goes. */
 const saidOf = (state: AdmissionState<Shown, ProjectTask>): string =>
@@ -188,7 +199,10 @@ function TodoSide({
   const finish = async () => {
     if (sending) return
     const done = await send(revision === undefined ? { taskId } : { taskId, revision })
-    if (done) taskChanged(client, done, { projectId, viewer: identity.name })
+    if (done) {
+      taskChanged(client, done, { projectId, viewer: identity.name })
+      if (cameFor(projectId)?.todoId === taskId) isFinished({ task: mineOf(projectId, todo), at: 0, undoes: false })
+    }
     // It may have changed meanwhile: it is read again as it is now.
     else void client.invalidateQueries({ queryKey: ['vision', 'tasks', 'given', projectId] })
   }

@@ -39,7 +39,8 @@
 }
 .room-stage[data-live]:not([data-inked]) > .board-said:not([data-asking], :has([data-about])),
 .room-stage[data-live]:not([data-inked]) > .board-said:not([data-asking]) :is(h2, li:not([data-about])),
-.room-stage:not([data-inked]) > .board-said :is(li:nth-child(n + 3), ul + button) {
+.room-stage:not([data-inked]) > .board-said:not([data-came]) :is(li:nth-child(n + 3), ul + button),
+.room-stage:not([data-inked]) > .board-said[data-came] li:nth-child(n + 5) {
   display: none;
 }
 .room-stage[data-live]:not([data-inked]):has(> .board-said:not([data-asking], :has([data-about]))) > .sophia-line {

@@ -2,6 +2,7 @@
 // them, what is held up, what is new since they were here, and what is under way; and before all of it whatever is being
 // talked of. Only what the records say, each with the way to it. Pure; MeetingBoard.tsx has it on the board.
 import { aboutIt, topicsOf } from '../../../app/about.ts'
+import type { Came, CameLine, Opens } from '../../../app/came.ts'
 import type { Stood } from '../map-changes.ts'
 import type { Island, Piece, TaskPiece } from '../map-model.ts'
 import type { Doing } from './board.ts'
@@ -21,6 +22,8 @@ export interface Known {
   artifactId: string | null
   /** It is answered here. */
   decisionId: string | null
+  /** What someone came for, and where that is opened. */
+  opens?: Opens
 }
 
 const ORDER: readonly Why[] = ['yours', 'held', 'done', 'new', 'moving', 'rest']
@@ -108,6 +111,21 @@ export function knownIn(islands: readonly Island[], { doing, fresh, said, decide
     (a, b) => Number(b.about) - Number(a.about) || ORDER.indexOf(a.why) - ORDER.indexOf(b.why),
   )
 }
+
+const lineOf = ({ key, text, says, opens }: CameLine): Known => ({
+  key: `came:${key}`,
+  text,
+  says,
+  why: 'new',
+  about: false,
+  taskId: null,
+  artifactId: opens.is === 'report' ? opens.artifactId : null,
+  decisionId: null,
+  opens,
+})
+
+/** What someone came for has the board by itself: under its head nothing else would be true. */
+export const cameLines = ({ lines }: Came): Known[] => lines.map(lineOf)
 
 const SAID: Partial<Record<Why, readonly [one: string, more: string]>> = {
   yours: ['One thing waits on you', 'things wait on you'],

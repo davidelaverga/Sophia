@@ -20,6 +20,7 @@ import { CONVERSATIONS, KNOWLEDGE_WORK, VISION } from '../../app/vision.ts'
 import { SEARCHABLE } from '../../api/search.ts'
 import { hintBefore } from '../conversation/message-before.ts'
 import { ProjectGoProvider, useArrival } from './project-go.tsx'
+import { TaskDone } from './DoneHere.tsx'
 import { SLOW_NOTE, useSlow } from '../../app/useSlow.ts'
 import { LobbyPanel } from '../access/LobbyPanel.tsx'
 import { INVITE_TABS } from '../access/access-view.ts'
@@ -733,7 +734,7 @@ export function ProjectShell(props: Props) {
         ) : (
           <CameWhileAway.Provider value={whileAway}>
             <ProjectBody
-              {...{ view, projectId, identity, room, membership, onShow, onWork }}
+              {...{ view, projectId, identity, room, membership, onShow, onWork, onLeave }}
               elsewhere={props.elsewhere ?? null}
               snapshot={snapshot.data}
               pulse={<WorkPulse feed={feed} connection={connection} />}
@@ -855,8 +856,9 @@ interface BodyProps {
   snapshot: Snapshot | undefined
   pulse: React.ReactNode
   onShow: (view: View) => void
-  /** Out of the project, to where all of them are. */
+  /** Out of the project, to where all of them are; and to the person's Home. */
   onWork: () => void
+  onLeave: () => void
   onOpenProject?: ((at: InStudio) => void) | undefined
   exploreResult?: ExploreResultAddress | null | undefined
   onOpenExploreResult?: ((address: ExploreResultAddress) => void) | undefined
@@ -902,6 +904,7 @@ function ProjectDoor({
         canDecide={canInvite(membership)}
         projectTitle={snapshot?.title}
       />
+      <TaskDone projectId={projectId} />
     </>
   )
 }
@@ -984,9 +987,10 @@ function ProjectBody(props: BodyProps) {
   const looking = lookingText(snapshot?.room.sophia, (id) => nameIn(room, id))
   // For whoever joined late, the meeting so far (A13): its card goes on the stage, its sheet on the page.
   const catchUp = useCatchUp(room, { projectId, identity, me: membership?.actorId ?? '', names: useKnownNames(room) })
+  const researches = canInvite(membership) ? projectId : undefined
   // Around the viewer too: a report's source goes to the conversation or meeting it came from (project-go.tsx).
   const withViewer = (body: React.ReactNode) => (
-    <ProjectGoProvider onShow={onShow} researchProjectId={canInvite(membership) ? projectId : undefined}>
+    <ProjectGoProvider {...{ onShow }} onHome={props.onLeave} researchProjectId={researches}>
       <WithViewer {...props} panel={panel} looking={looking}>
         {body}
         <ProjectSheets {...props} panel={panel} catchUp={catchUp.sheet} />

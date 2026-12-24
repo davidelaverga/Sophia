@@ -72,7 +72,7 @@ describe('the sentence of each kind', () => {
 
   it('says the deadline in today’s words, and a guest’s wait', () => {
     const states = Object.fromEntries(built().map((c) => [c.kind, c.state]))
-    assert.deepEqual(states['decision'], { tone: 'stop', words: 'Expires in 20 min' })
+    assert.deepEqual(states['decision'], { tone: 'stop', words: 'Answer within 20 min' })
     assert.deepEqual(states['guest'], { tone: 'wait', words: 'Waiting 3 min' })
     assert.equal(states['reply'], null)
   })

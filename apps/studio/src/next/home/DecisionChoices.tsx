@@ -33,6 +33,9 @@ interface Props {
   now: number
   /** Told once the service has recorded the choice, so the card can say so and go. */
   onRecorded: (candidateId: string, choice: string) => void
+  /** What comes of an answer, said before one is given; and the way to what it is about. */
+  means?: string
+  about?: ReactNode
   /** What there is in its place while it isn't read, and where it can't be answered here. */
   otherwise?: ReactNode
 }
@@ -128,6 +131,7 @@ function useDecision(candidate: Candidate, deps: DecisionDeps, now: number) {
 interface ShownProps {
   decision: BoardDecision
   answer: Answered
+  means: string | undefined
   /** The decision's whole question, when the card's sentence does not carry it (questionBeside). */
   question: string | null
   /** An answer to an earlier revision of it was refused because it had changed. */
@@ -160,14 +164,21 @@ function Choices({ decision, answer, answerable, pressed, onChoose }: ShownProps
   )
 }
 
+const Before = ({ question, means }: Pick<ShownProps, 'question' | 'means'>) => (
+  <>
+    {question && <p className="vd-question">{question}</p>}
+    {means && <p className="hb-teach">{means}</p>}
+  </>
+)
+
 /** The question when the card does not say it whole, the choices and, under them, what the answer came to. */
 function Shown(props: ShownProps) {
-  const { decision, answer, question, changed } = props
+  const { decision, answer, question, changed, means } = props
   const state = answer?.state ?? (changed ? 'conflict' : null)
   const pressed = answer !== null && state !== null && standsChosen(state) ? answer.chosen : null
   return (
     <div className="vd" data-decision={decision.decision_id} data-revision={decision.revision}>
-      {question && <p className="vd-question">{question}</p>}
+      <Before question={question} means={state === null ? means : undefined} />
       <Choices {...props} pressed={pressed} />
       <p className="vs-result vd-said" role="status" aria-live="polite" data-phase={state ? phaseOf(state) : 'idle'}>
         {state === 'recorded' && <Tick />}
@@ -187,20 +198,24 @@ const Coming = () => (
   </div>
 )
 
-export function DecisionChoices({ candidate, deps, now, onRecorded, otherwise = null }: Props) {
+export function DecisionChoices({ candidate, deps, now, onRecorded, means, about, otherwise = null }: Props) {
   const { decision, projectId, answer, changed, answerable, coming } = useDecision(candidate, deps, now)
   const late = useSlow(coming, WAITS)
   const chose = decision?.choices.find((c) => c.key === answer?.chosen)?.label ?? ''
   useRecorded(answer?.state === 'recorded', () => onRecorded(candidate.id, chose))
   if (!decision) return coming && !late && otherwise !== null ? <Coming /> : otherwise
   return (
-    <Shown
-      decision={decision}
-      answer={answer}
-      question={questionBeside(decision, candidate)}
-      changed={changed}
-      answerable={answerable}
-      onChoose={(choice) => send(decision, projectId, answer, choice, deps)}
-    />
+    <>
+      <Shown
+        decision={decision}
+        answer={answer}
+        {...{ means }}
+        question={questionBeside(decision, candidate)}
+        changed={changed}
+        answerable={answerable}
+        onChoose={(choice) => send(decision, projectId, answer, choice, deps)}
+      />
+      {answer === null && about}
+    </>
   )
 }

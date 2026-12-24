@@ -79,6 +79,7 @@ import { useSeenBefore, welcomes } from './home-seen.ts'
 import { FirstRun, FirstRunHeld, useFirstRun } from './FirstRun.tsx'
 import { WorkSpace } from './WorkSpace.tsx'
 import { useArchivedWork } from '../studio/Archive.tsx'
+import { takeNotesAsked } from '../../app/came.ts'
 import { personalFailure } from './write-words.ts'
 import { useNow } from '../../app/use-now.ts'
 import './personal.css'
@@ -163,7 +164,7 @@ interface Unlock {
 function useLayers() {
   const [chip, setChip] = useState(false)
   const [earlier, setEarlier] = useState(false)
-  const [notes, setNotes] = useState(false)
+  const [notes, setNotes] = useState(takeNotesAsked)
   const [data, setData] = useState(false)
   const [privacy, setPrivacy] = useState(false)
   const [unlock, setUnlock] = useState<Unlock | null>(null)

@@ -29,8 +29,8 @@ export interface Mine {
   of: string
   title: string
   moving: boolean
-  /** One that people gave each other (A39), and who made it where that is someone else. */
-  given?: { by: string | null }
+  /** One that people gave each other (A39): who made it where that is someone else, and as which revision it was read. */
+  given?: { by: string | null; revision: number }
 }
 export interface Day {
   /** Today's; or with none left today, the next one there is. */
@@ -83,7 +83,7 @@ function givenTo(me: string | null, projects: readonly ProjectSummary[], tasks: 
       of,
       title: t.text,
       moving: false,
-      given: { by: t.by !== me && t.byName ? shortName(t.byName) : null },
+      given: { by: t.by !== me && t.byName ? shortName(t.byName) : null, revision: t.revision ?? 0 },
     }))
 }
 /** Each project's own, by its place in the list. */

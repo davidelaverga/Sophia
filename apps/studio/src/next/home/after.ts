@@ -2,6 +2,7 @@
 // meets next and forgets it once it is over, so Home keeps what it had there. It is told only where the project's own records have
 // something of that time: a meeting nobody came to left nothing, and nothing is said of it. New words, to be approved.
 import type { MissionContext, ProjectSummary, RoomSession, Snapshot } from '@sophia/contracts'
+import { shortName } from '../../features/voice/room-view.ts'
 
 const KEY = 'sophia.home.met.v1.'
 const MINUTE = 60_000
@@ -75,8 +76,9 @@ export function metLast(
 }
 
 export interface Left {
-  notes: number
-  decisions: number
+  /** What was noted, in its own words, and what was decided and by whom. */
+  notes: readonly string[]
+  decisions: readonly { text: string; by: string | null }[]
   messages: number
 }
 
@@ -89,18 +91,22 @@ export function leftBy(
   const [from, to] = [Date.parse(startsAt) - AROUND.before, Date.parse(endsAt) + AROUND.after]
   const then = (at: string | null) => at !== null && Date.parse(at) >= from && Date.parse(at) <= to
   const left = {
-    notes: (brief?.entries ?? []).filter((e) => e.state === 'current' && then(e.recordedAt)).length,
-    decisions: (brief?.decided ?? []).filter((d) => d.state === 'accepted' && then(d.decidedAt)).length,
+    notes: (brief?.entries ?? []).flatMap((e) =>
+      e.state === 'current' && e.text !== null && then(e.recordedAt) ? [e.text] : [],
+    ),
+    decisions: (brief?.decided ?? [])
+      .filter((d) => d.state === 'accepted' && then(d.decidedAt))
+      .map((d) => ({ text: d.statement, by: d.decidedByName ? shortName(d.decidedByName) : null })),
     messages: (snapshot?.discussion ?? []).filter((m) => then(m.createdAt)).length,
   }
-  return left.notes + left.decisions + left.messages > 0 ? left : null
+  return left.notes.length + left.decisions.length + left.messages > 0 ? left : null
 }
 
 const some = (n: number, one: string, more: string) => (n === 0 ? [] : [n === 1 ? `1 ${one}` : `${String(n)} ${more}`])
 /** «“First meeting” is over: 3 notes and 1 decision are saved.» What was only written is still in the project's chat. */
 export function leftWords(title: string, { notes, decisions, messages }: Left): string {
-  const kept = [...some(notes, 'note', 'notes'), ...some(decisions, 'decision', 'decisions')]
-  const many = notes + decisions
+  const kept = [...some(notes.length, 'note', 'notes'), ...some(decisions.length, 'decision', 'decisions')]
+  const many = notes.length + decisions.length
   const over = `“${title}” is over:`
   if (many > 0) return `${over} ${kept.join(' and ')} ${many === 1 ? 'is' : 'are'} saved.`
   return `${over} ${some(messages, 'message', 'messages').join('')} ${messages === 1 ? 'is' : 'are'} in the chat.`
@@ -108,9 +114,30 @@ export function leftWords(title: string, { notes, decisions, messages }: Left): 
 
 /** What is read, by what there is of it. */
 export const readWords = ({ notes, decisions }: Left): string => {
-  const [note, decision] = [notes === 1 ? 'note' : 'notes', decisions === 1 ? 'decision' : 'decisions']
-  if (notes > 0 && decisions > 0) return `Read the ${note} and the ${decision}`
-  return `Read the ${notes > 0 ? note : decision}`
+  const [note, decision] = [notes.length === 1 ? 'note' : 'notes', decisions.length === 1 ? 'decision' : 'decisions']
+  if (notes.length > 0 && decisions.length > 0) return `Read the ${note} and the ${decision}`
+  return `Read the ${notes.length > 0 ? note : decision}`
+}
+
+/** As many of them as are read there; the rest are in the brief. */
+const MOST = 6
+export interface Group {
+  /** Whose decision it is, or that these are notes: said once. */
+  says: string
+  lines: readonly string[]
+}
+/** All of it, what was decided first. */
+export function groupsOf({ notes, decisions }: Left): { groups: readonly Group[]; more: number } {
+  const all = [
+    ...decisions.map(({ text, by }) => ({ text, says: by ? `Decided by ${by}` : 'Decided' })),
+    ...notes.map((text) => ({ text, says: notes.length === 1 ? 'Note' : 'Notes' })),
+  ]
+  const shown = all.slice(0, MOST)
+  const heads = [...new Set(shown.map((one) => one.says))]
+  return {
+    groups: heads.map((says) => ({ says, lines: shown.filter((one) => one.says === says).map((one) => one.text) })),
+    more: all.length - shown.length,
+  }
 }
 
 export const AFTER = {

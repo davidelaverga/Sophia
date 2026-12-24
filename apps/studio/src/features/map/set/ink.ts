@@ -28,8 +28,8 @@ export interface Written {
   said: Said
   /** What matters most, before all the room knows; null while one talks: how the room is is said there. */
   head: string | null
-  /** Of what is new, how many: said at the other corner, where more of it is than there is room for. */
-  news: number
+  /** What there is besides, said at the other corner and gone to from there: how much is new, or the rest of it. */
+  news: string | null
   asked: readonly Asked[]
   knows: readonly Known[]
   /** The questions that are still on their way: their lines are kept for them, with nothing in them. */
@@ -166,7 +166,7 @@ function aside({ said, news, over }: Written, { w }: Size, measure: Measure): Pi
   const [x, size] = [w - SIDE, 13]
   const all = [
     { text: said.soon, key: 'soon' },
-    { text: news > 0 ? `${String(news)} new since you were here` : null, key: NEWS },
+    { text: news, key: NEWS },
   ].filter((one): one is { text: string; key: string } => one.text !== null)
   const lines = all.map(({ text, key }, i): Word => {
     const [line = ''] = lined(text, w / 2 - BAR - SIDE, 1, (t) => measure(t, size, 500))
@@ -182,6 +182,8 @@ function aside({ said, news, over }: Written, { w }: Size, measure: Measure): Pi
 }
 
 const OUT = 12
+/** Room for the mark at the end of a line that is pressed. */
+const GOES_ON = 16
 const lookOf = (key: string, over: string | null, about = false): Row['look'] =>
   key === over ? 'over' : about ? 'about' : 'rests'
 
@@ -189,7 +191,8 @@ const lookOf = (key: string, over: string | null, about = false): Row['look'] =>
 function listed({ knows, over }: Written, { w }: Size, measure: Measure): Page {
   const words: Word[] = []
   const [marks, rows]: [Mark[], Row[]] = [[], []]
-  const right = w - SIDE
+  // Each goes somewhere, and says so at its end.
+  const [end, right] = [w - SIDE, w - SIDE - GOES_ON]
   knows.forEach(({ key, text, says, why, about }, i) => {
     const top = ALL.from + i * ROW
     const [said = ''] = lined(says, (w - SIDE * 2) * ALL.says, 1, (t) => measure(t, 13, 500))
@@ -200,7 +203,7 @@ function listed({ knows, over }: Written, { w }: Size, measure: Measure): Page {
       key,
       x: SIDE - OUT,
       y: top,
-      w: right - SIDE + OUT * 2,
+      w: end - SIDE + OUT * 2,
       h: ROW,
       kind: 'line',
       look: lookOf(key, over, about),
@@ -216,6 +219,16 @@ function listed({ knows, over }: Written, { w }: Size, measure: Measure): Page {
         size: 13,
         weight: 500,
         ink: why === 'yours' ? 'you' : 'soft',
+        from: 'end',
+      },
+      {
+        id: `${key} goes on`,
+        text: '›',
+        x: end,
+        y,
+        size: 15,
+        weight: 500,
+        ink: over === key ? 'ink' : 'soft',
         from: 'end',
       },
     )
@@ -342,7 +355,13 @@ function decided(asking: Asking, over: string | null, { w, h }: Size, measure: M
 export function pageOf(written: Written, size: Size, measure: Measure): Page {
   const { said, head, asked, knows, asking, over } = written
   if (asking) return decided(asking, over, size, measure)
-  if (asked.length + knows.length === 0) return aloneOn(said, size, measure)
+  if (asked.length + knows.length === 0) {
+    const [alone, other] = [
+      aloneOn(said, size, measure),
+      aside({ ...written, said: { ...said, soon: null } }, size, measure),
+    ]
+    return { ...alone, words: [...alone.words, ...other.words], rows: other.rows }
+  }
   const page = asked.length > 0 ? talked(written, size, measure) : listed(written, size, measure)
   const other = aside(written, size, measure)
   return {

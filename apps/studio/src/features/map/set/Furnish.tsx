@@ -127,14 +127,3 @@ export function Furnish({ room, onClose, onJoin }: FurnishProps) {
     </section>
   )
 }
-
-/** Asked for from outside the room: it is open as one comes in. */
-let asked = false
-export const furnishNext = (): void => {
-  asked = true
-}
-export function takeAsked(): boolean {
-  const was = asked
-  asked = false
-  return was
-}

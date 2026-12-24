@@ -15,14 +15,17 @@ import { pendingKey, usePendingInvitations } from '../../features/access/pending
 import { rememberWelcome } from '../../features/access/welcome.ts'
 import { useBriefs } from '../../features/home/briefs.ts'
 import type { Waits } from '../../features/home/given.ts'
+import { Done } from '../../features/home/Marks.tsx'
 import { missionKey } from '../../features/mission/mission-view.ts'
 import { ASKED, invitationOf, meansOf, proposedIn, type Proposed } from './asked.ts'
 import { BEGIN } from './begin.ts'
 
+type Settle = (done: string, then: () => void) => void
+
 export interface Asked {
   waits: Waits
-  /** What there is to press for it; told what was done, it leaves its receipt. */
-  acts: (settle: (done: string) => void) => ReactNode
+  /** What there is to press for it; told what was done, it leaves its receipt, and then reads again what that changed. */
+  acts: (settle: Settle) => ReactNode
 }
 
 const Said = ({ words }: { words: string }) => (
@@ -31,15 +34,24 @@ const Said = ({ words }: { words: string }) => (
   </p>
 )
 
+/** What came of it, where it was pressed. */
+const Came = ({ words }: { words: string }) => (
+  <p className="hb-came" role="status">
+    <Done />
+    {words}
+  </p>
+)
+
 interface JoinProps {
   invitation: PendingInvitation
   identity: Identity
-  settle: (done: string) => void
+  settle: Settle
 }
 function Join({ invitation, identity, settle }: JoinProps) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [wrong, setWrong] = useState('')
+  const [done, setDone] = useState(false)
   const join = async () => {
     if (busy) return
     setBusy(true)
@@ -49,15 +61,18 @@ function Join({ invitation, identity, settle }: JoinProps) {
       const { inviter, role } = invitation
       // As the link does (JoinFlow): the project says who brought them, once.
       rememberWelcome({ projectId, inviter: inviter ? inviterName(inviter) : null, role, at: Date.now() })
-      settle(ASKED.joined)
-      void client.invalidateQueries({ queryKey: ['projects', identity.name] })
+      setDone(true)
+      settle(ASKED.joined, () => {
+        void client.invalidateQueries({ queryKey: ['projects', identity.name] })
+        void client.invalidateQueries({ queryKey: pendingKey(identity.name) })
+      })
     } catch (error: unknown) {
       setWrong(error instanceof Error ? error.message : ASKED.unsure)
       setBusy(false)
-    } finally {
       void client.invalidateQueries({ queryKey: pendingKey(identity.name) })
     }
   }
+  if (done) return <Came words={ASKED.joinedSays} />
   return (
     <>
       <p className="hb-teach">{ASKED[invitation.role]}</p>
@@ -72,41 +87,74 @@ function Join({ invitation, identity, settle }: JoinProps) {
 interface DecidesProps {
   is: Proposed
   token: string
-  settle: (done: string) => void
+  settle: Settle
   onRead: () => void
 }
-function Decides({ is: { projectId, proposal, may }, token, settle, onRead }: DecidesProps) {
+type Answer = 'accept' | 'reject'
+const ANSWERS = {
+  accept: { going: ASKED.accepting, done: ASKED.accepted, came: ASKED.acceptedSays, unsure: ASKED.unsure },
+  reject: { going: ASKED.refusing, done: ASKED.refused, came: ASKED.refusedSays, unsure: ASKED.unsureOf },
+} as const
+
+/** Sent once, whatever comes of it: with no reply only the same answer is asked for again. */
+function useAnswer({ is: { projectId, proposal }, token, settle }: DecidesProps) {
   const client = useQueryClient()
-  const { state, send } = useAdmission<number, MissionReceipt>((key, expectedRevision) =>
-    decideMissionChange(token, projectId, proposal.id, key, { decision: 'accept', expectedRevision }),
+  const { state, send } = useAdmission<Answer, MissionReceipt>((key, decision) =>
+    decideMissionChange(token, projectId, proposal.id, key, { decision, expectedRevision: proposal.revision }),
   )
-  const { status } = state
-  const accept = async () => {
-    if (status === 'sending') return
-    if (await send(proposal.revision)) settle(ASKED.accepted)
-    void client.invalidateQueries({ queryKey: missionKey(projectId) })
+  const answer = async (is: Answer) => {
+    if (state.status === 'sending') return
+    const again = () => void client.invalidateQueries({ queryKey: missionKey(projectId) })
+    if (await send(is)) settle(ANSWERS[is].done, again)
+    else again()
   }
-  const said = status === 'unknown' ? ASKED.unsure : status === 'rejected' ? state.error.message : ''
+  return { state, answer }
+}
+
+function Decides(props: DecidesProps) {
+  const { proposal, may, facts, refuse } = props.is
+  const { state, answer } = useAnswer(props)
+  const { status } = state
+  const out = status === 'sending' || status === 'unknown' ? state.args : null
+  const said = status === 'unknown' ? ANSWERS[state.args].unsure : status === 'rejected' ? state.error.message : ''
+  if (status === 'done') return <Came words={ANSWERS[state.args].came} />
+  const all: readonly Answer[] = may === 'accept' ? ['accept', 'reject'] : may === 'stale' ? ['reject'] : []
   return (
     <>
       <p className="hb-teach">
         {may === 'accept' ? meansOf(proposal.kind) : may === 'stale' ? ASKED.stale : ASKED.reads}
       </p>
-      {may === 'accept' && (
-        <button
-          type="button"
-          className="hb-act"
-          data-primary
-          aria-busy={status === 'sending' || undefined}
-          onClick={() => void accept()}
-        >
-          {status === 'sending' ? ASKED.accepting : status === 'unknown' ? BEGIN.again : ASKED.accept}
-        </button>
-      )}
-      <button type="button" className="hb-act" data-primary={may !== 'accept' || undefined} onClick={onRead}>
+      {facts.map((fact) => (
+        <p key={fact} className="hb-fact">
+          {fact}
+        </p>
+      ))}
+      <div className="hb-answers">
+        {all
+          .filter((is) => status !== 'unknown' || is === out)
+          .map((is) => (
+            <button
+              key={is}
+              type="button"
+              className="hb-act"
+              data-primary={is === 'accept' || undefined}
+              aria-busy={(status === 'sending' && is === out) || undefined}
+              onClick={() => void answer(is)}
+            >
+              {is !== out
+                ? is === 'accept'
+                  ? ASKED.accept
+                  : refuse
+                : status === 'sending'
+                  ? ANSWERS[is].going
+                  : BEGIN.again}
+            </button>
+          ))}
+      </div>
+      <Said words={said} />
+      <button type="button" className={all.length > 0 ? 'hb-later' : 'hb-act'} onClick={props.onRead}>
         {ASKED.read}
       </button>
-      <Said words={said} />
     </>
   )
 }
@@ -120,7 +168,14 @@ export function AskedList({ asked }: { asked: readonly Asked[] }) {
       {asked.map(({ waits: { id, words, where }, acts }) => (
         <li key={id}>
           <p>{`${words}. ${where}.`}</p>
-          {done[id] === undefined ? acts((is) => setDone((was) => ({ ...was, [id]: is }))) : <p>{done[id]}</p>}
+          {done[id] === undefined ? (
+            acts((is, then) => {
+              setDone((was) => ({ ...was, [id]: is }))
+              then()
+            })
+          ) : (
+            <p>{done[id]}</p>
+          )}
         </li>
       ))}
     </ul>

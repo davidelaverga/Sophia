@@ -311,6 +311,67 @@ button.hb-piece:is(:hover, :focus-visible) {
   color: var(--hb-ink);
   text-decoration: underline;
 }
+/* What a meeting left, read where one is: each in full, under what it is. */
+.hb-left {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  margin: 16px 0;
+  outline: none;
+}
+.hb-left h3 {
+  margin: 0;
+  color: var(--hb-soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+.hb-left p {
+  margin: 3px 0 0;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+.hb-left p + p {
+  margin-top: 8px;
+}
+/* What came of a press, read where it was pressed. */
+.hb-came {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 46px;
+  margin: 0;
+  color: var(--hb-ink);
+  font-weight: 500;
+  animation: hb-says var(--vn-motion-duration-board-steps) var(--vn-motion-easing-settle) backwards;
+}
+.hb-came .hb-done circle {
+  fill: var(--hb-live-ring);
+}
+/* What there is to know before one answers. */
+.hb-lead .hb-fact {
+  position: relative;
+  margin: -6px 0 14px;
+  color: var(--hb-ink);
+}
+.hb-lead .hb-acts > .hb-teach + .hb-fact {
+  margin-top: 0;
+}
+.hb-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.hb-answers .hb-act + .hb-act {
+  margin-top: 0;
+}
+textarea.hb-field {
+  height: auto;
+  min-height: 76px;
+  padding-block: 13px;
+  line-height: 21px;
+  resize: none;
+  field-sizing: content;
+}
 /* Who was asked in: it was done, and it stays said. */
 .hb-lead .hb-invited {
   position: relative;
@@ -673,6 +734,69 @@ button.hb-piece:is(:hover, :focus-visible) {
 .hb-today .hb-later {
   margin: 6px 0 0;
   padding: 0 4px;
+  color: var(--hb-day-ink);
+}
+.hb-today li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+}
+.hb-today li .hb-task {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The ring has a hold of its own beside the words, with nothing between them. */
+.hb-today li .hb-tick {
+  flex: none;
+  width: auto;
+  padding-right: 5px;
+}
+.hb-today li .hb-tick + .hb-task {
+  padding-left: 6px;
+}
+.hb-ticks path {
+  stroke: var(--hb-day-soft);
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke-dashoffset var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+.hb-tick:is(:hover, :focus-visible) .hb-ticks {
+  stroke: var(--hb-day-ink);
+}
+.hb-tick:is(:hover, :focus-visible) .hb-ticks path {
+  stroke-dashoffset: 0;
+}
+.hb-ticks[data-done] {
+  fill: var(--hb-day-done);
+  stroke: var(--hb-day-done);
+}
+.hb-ticks[data-done] path {
+  fill: none;
+  stroke: var(--hb-day-on-done);
+  stroke-dashoffset: 0;
+}
+.hb-today li[data-done] .hb-task span {
+  color: var(--hb-day-soft);
+  text-decoration: line-through;
+}
+.hb-today .hb-undo {
+  flex: 1 0 calc(100% - 47px);
+  box-sizing: border-box;
+  max-width: calc(100% - 47px);
+  margin: -3px 0 5px 37px;
+  color: var(--hb-day-soft);
+  font-size: 13px;
+  line-height: 17px;
+}
+.hb-today .hb-undo button {
+  display: inline;
+  width: auto;
+  margin-left: 8px;
+  padding: 0;
+  color: var(--hb-day-ink);
+  text-decoration: underline;
 }
 .hb-today li button {
   display: flex;
@@ -1131,6 +1255,11 @@ button.hb-next {
 }
 .hb[data-shape='narrow'] .hb-today .hb-mark {
   margin-top: 0;
+}
+/* As wide as a finger, and the words where they were. */
+.hb[data-shape='narrow'] .hb-today li .hb-tick {
+  margin: 0 -8px 0 -5px;
+  padding: 5px 13px 5px 15px;
 }
 .hb[data-shape='narrow'] .hb-more {
   min-height: 44px;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ProjectSummary } from '@sophia/contracts'
 import type { Day } from '../map/day.ts'
-import { calmOf, continues, meetsNext, tellsFor } from './at-rest.ts'
+import { calmOf, continues, meetsNext } from './at-rest.ts'
 import { columnsOf, standing, type Has, type Piece } from './moment.ts'
 
 const project = { projectId: 'p1', title: 'Spring launch' } as ProjectSummary
@@ -32,7 +32,6 @@ describe('what Home says first with nothing waiting', () => {
     assert.equal(calmOf(day(), [project]).kind, 'rest')
     // Its room is where one begins with a project that has nothing in it.
     assert.equal(calmOf(day(), [project], project).kind, 'fresh')
-    assert.equal(tellsFor(project), 'Say what “Spring launch” is for')
   })
 
   it('says what of it is theirs to do, and when', () => {

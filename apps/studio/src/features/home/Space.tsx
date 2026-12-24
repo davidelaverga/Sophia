@@ -37,11 +37,11 @@ export function Space({ identity, onPersonal }: Props) {
   )
 }
 
-export function Notes({ identity, onPersonal }: Props) {
+export function Notes({ identity, onNotes }: { identity: Identity; onNotes: () => void }) {
   const notes = useSpace(identity).is?.notes ?? []
   if (notes.length === 0) return null
   return (
-    <button type="button" className="hb-piece hb-notes" data-moves="notes" onClick={onPersonal}>
+    <button type="button" className="hb-piece hb-notes" data-moves="notes" onClick={onNotes}>
       <strong>Your notes</strong>
       {notes.slice(0, 3).map(({ id, text }) => (
         <span key={id} data-about="">

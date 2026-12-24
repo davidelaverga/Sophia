@@ -15,16 +15,15 @@ import {
 import { useAdmission } from '../../api/useAdmission.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { authorLabel } from '../conversation/conversation-view.ts'
+import { WORDS } from './brief-words.ts'
 import {
   ENTRY_KIND,
-  EPISTEMIC,
   historyText,
   isEntryKind,
   missionKey,
   noteActions,
   omittedLine,
   recentNotes,
-  wording,
   forgetControls,
   forgetReach,
   forgetRefusal,
@@ -53,8 +52,8 @@ export function NewestNotes(props: Props) {
         const entries = recent.filter((entry) => entry.kind === kind)
         if (entries.length === 0) return null
         return (
-          <section key={kind} aria-label={ENTRY_KIND[kind]}>
-            <h3>{ENTRY_KIND[kind]}</h3>
+          <section key={kind} aria-label={WORDS.notes[kind]}>
+            <h3>{WORDS.notes[kind]}</h3>
             <ol className="mission-notes">
               {entries.map((entry) => (
                 <Note key={entry.id} entry={entry} {...props} />
@@ -161,12 +160,7 @@ function noteText(entry: MissionEntry, support: RoomSupportState) {
 
 function NoteWording({ entry, me, names }: Pick<Props, 'me' | 'names'> & { entry: MissionEntry }) {
   if (entry.roomOrigin) return <RoomOrigin entry={entry} me={me} names={names} />
-  return (
-    <>
-      {EPISTEMIC[entry.epistemic]} · {wording(entry)} ·{' '}
-      {authorLabel(entry.actorId, me, names, entry.authorName ?? null)}
-    </>
-  )
+  return <>{WORDS.noted(entry, authorLabel(entry.actorId, me, names, entry.authorName ?? null))}</>
 }
 
 function RoomOrigin({ entry, me, names }: Pick<Props, 'me' | 'names'> & { entry: MissionEntry }) {
@@ -351,7 +345,7 @@ export function AddNote({ projectId, identity }: Omit<Props, 'ctx' | 'me' | 'nam
           if (isEntryKind(e.target.value)) setKind(e.target.value)
         }}
       >
-        {Object.entries(ENTRY_KIND).map(([value, label]) => (
+        {Object.entries(WORDS.kinds).map(([value, label]) => (
           <option key={value} value={value}>
             {label}
           </option>
@@ -365,7 +359,7 @@ export function AddNote({ projectId, identity }: Omit<Props, 'ctx' | 'me' | 'nam
         rows={1}
         maxLength={2000}
         value={text}
-        placeholder="A note in your own words (optional)"
+        placeholder={WORDS.field}
         onChange={(e) => setText(e.target.value)}
       />
       <button type="button" className="pill" disabled={!text.trim() || !controls.canSubmit} onClick={() => void save()}>

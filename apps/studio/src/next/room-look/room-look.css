@@ -241,3 +241,86 @@
     color: var(--vn-color-violet-text);
   }
 }
+/* The Brief as whoever comes from their Home finds it (features/mission/brief-words.ts): what is proposed is a sheet of its own, right
+   under what it would take the place of, and what one came to do says when it is done. */
+:root[data-next-room][data-theme='light'] .mission[data-first] {
+  gap: 12px;
+  padding-top: 20px;
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] > h3,
+:root[data-next-room][data-theme='light'] .mission[data-first] .brief-sections h3 {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] .brief-sections h3 {
+  margin: 10px 0 8px;
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] .mission-direction {
+  margin: -6px 0 0;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 24px;
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] .mission-purpose {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+:root[data-next-room][data-theme='light'] :is(.mission[data-first] .mission-pending, .side-panel .done-here) {
+  gap: 8px;
+  margin: 4px 0;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--r-3);
+  background: var(--vn-color-card-lead);
+  box-shadow: var(--vn-shadow-card);
+}
+:root[data-next-room][data-theme='light'] .mission[data-first] .mission-pending > p:first-of-type {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 21px;
+}
+.done-here {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+.done-here p {
+  margin: 0;
+}
+/* Over a section it stands at the corner, clear of what is on the board. */
+.shell > .done-here {
+  position: fixed;
+  bottom: calc(var(--floor, 20px) + 66px);
+  left: 43px;
+  z-index: 4;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 10px 10px 10px 20px;
+  border-radius: 26px;
+  background: var(--surface-raised);
+  box-shadow: var(--vn-shadow-card);
+}
+/* The tips have that corner until something was done. */
+
+:root:has(.shell > .done-here) .keys-tip {
+  display: none;
+}
+/* The project's tasks start where the rest of the panel does. */
+:root[data-next-room][data-theme='light'] .side-panel-body > .project-tasks {
+  padding: 0 var(--panel-pad) var(--panel-pad);
+}
+/* With the notes open the words go aside for them; the title stays by her light. */
+:root[data-next-room] .places .c3-space.you .c3-head {
+  transform: none;
+}
+:root[data-next-room] .side-panel .task-owner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+}

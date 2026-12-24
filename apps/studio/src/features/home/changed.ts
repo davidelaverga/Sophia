@@ -3,6 +3,7 @@
 // records and their own dates. Pure. New words, to be approved.
 import type { MissionContext, Snapshot } from '@sophia/contracts'
 import type { ProjectTask } from '../../api/vision.ts'
+import { SINCE as SINCE_THEN, type CameLine } from '../../app/came.ts'
 import { shortName } from '../voice/room-view.ts'
 
 export interface Records {
@@ -16,10 +17,12 @@ export interface Change {
   kind: Kind
   /** What it is, said by itself. */
   words: string
+  /** The same on the board of its project's room, for whoever comes for it. */
+  line: CameLine
 }
 
 /** Before what is counted: «New» was read as what there is to do. */
-export const SINCE = 'Since your last visit: '
+export const SINCE = `${SINCE_THEN}: `
 
 /** How many of a kind, one and more. */
 const COUNTED: Readonly<Record<Kind, readonly [one: string, more: string]>> = {
@@ -41,16 +44,29 @@ export function changedSince(last: number, me: string | null, { snapshot, brief,
   const done = tasks.filter((t) => after(t.doneAt, last) && t.doneBy !== me)
   const messages = (snapshot?.discussion ?? []).filter((m) => after(m.createdAt, last) && m.actorId !== me)
   return [
-    ...decided.map((d): Change => ({ kind: 'decision', words: `Decided: “${d.statement}”` })),
-    ...reports.map((v): Change => {
-      const title = `“${v.title?.trim() || 'Untitled report'}”`
-      return { kind: 'report', words: (v.versionNumber ?? 1) > 1 ? `New version of ${title}` : `New report: ${title}` }
+    ...decided.map((d): Change => {
+      const says = d.decidedByName ? `Decided by ${shortName(d.decidedByName)}` : 'Decided'
+      const line: CameLine = { key: d.id, text: d.statement, says, opens: { is: 'brief' } }
+      return { kind: 'decision', words: `Decided: “${d.statement}”`, line }
     }),
-    ...done.map((t): Change => ({ kind: 'done', words: `Done: “${t.text}”` })),
-    ...messages.map((m): Change => ({
-      kind: 'message',
-      words: m.authorName ? `New message from ${shortName(m.authorName)}` : 'New message',
-    })),
+    ...reports.map((v): Change => {
+      const [text, again] = [v.title?.trim() || 'Untitled report', (v.versionNumber ?? 1) > 1]
+      const opens = { is: 'report', artifactId: v.artifactId } as const
+      return {
+        kind: 'report',
+        words: again ? `New version of “${text}”` : `New report: “${text}”`,
+        line: { key: v.artifactId, text, says: again ? 'New version' : 'New report', opens },
+      }
+    }),
+    ...done.map((t): Change => {
+      const line: CameLine = { key: t.taskId, text: t.text, says: 'Done', opens: { is: 'task', todoId: t.taskId } }
+      return { kind: 'done', words: `Done: “${t.text}”`, line }
+    }),
+    ...messages.map((m): Change => {
+      const says = m.authorName ? `Message from ${shortName(m.authorName)}` : 'Message'
+      const line: CameLine = { key: m.id, text: m.text, says, opens: { is: 'message', messageId: m.id } }
+      return { kind: 'message', words: `New ${says.charAt(0).toLowerCase()}${says.slice(1)}`, line }
+    }),
   ]
 }
 
@@ -65,4 +81,13 @@ export function changedWords(changes: readonly Change[]): string | null {
     return n === 0 ? [] : [n === 1 ? one : `${String(n)} ${more}`]
   })
   return `${SINCE}${counts.join(', ')}`
+}
+
+/** All of it on the board of the room; what was written there is one line, from the first of it. */
+export function linesOf(changes: readonly Change[]): CameLine[] {
+  const wrote = changes.filter((c) => c.kind === 'message').map((c) => c.line)
+  const [first] = wrote
+  if (!first || wrote.length === 1) return changes.map((c) => c.line)
+  const all: CameLine = { ...first, text: `${String(wrote.length)} new messages`, says: 'In the chat' }
+  return [...changes.filter((c) => c.kind !== 'message').map((c) => c.line), all]
 }

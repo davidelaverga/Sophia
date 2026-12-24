@@ -782,7 +782,7 @@ function AsWhat({ on, order, onList }: { on: OnStage } & Pick<StageProps, 'order
       </button>
       {room && !listed && (
         <button type="button" className="pill" onClick={turnRoom}>
-          {clear ? 'Room view' : 'Clear view'}
+          {clear ? 'Room view' : 'Plain view'}
         </button>
       )}
       {listed && onList && (

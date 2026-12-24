@@ -4,6 +4,9 @@ import type { Receipt, Waits } from '../../features/home/HomeBoard.tsx'
 import type { Candidate } from './candidates.ts'
 
 export const PRIVATE = 'Only you see this'
+/** New words, to be approved. */
+export const ANSWERED = 'Everyone in the project will see your answer, and it can’t be changed afterwards.'
+export const ITS_TASK = 'See the task it’s about'
 
 /** What is asked, without who asks for it: a decision's question, what a tool would run. */
 export function askedOf({ sentence }: Pick<Candidate, 'sentence'>): string {

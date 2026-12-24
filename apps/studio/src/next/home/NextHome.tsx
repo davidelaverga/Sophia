@@ -16,7 +16,7 @@ import { cardAfter, movesCard } from './card-keys.ts'
 import type { Candidate } from './candidates.ts'
 import type { Given } from '../../features/home/HomeBoard.tsx'
 import { AskedList, type Asked } from './Asked.tsx'
-import { BoardOf } from './BoardOf.tsx'
+import { BoardOf, type Writes } from './BoardOf.tsx'
 import { DecisionChoices } from './DecisionChoices.tsx'
 import { PermissionDetail } from './PermissionDetail.tsx'
 import { keepLetGo, letGoKey, phase, readLetGo, storeIn } from './expired.ts'
@@ -118,8 +118,8 @@ export interface NextHomeProps {
   asked?: readonly Asked[]
   after?: ReactNode
   undo?: Given['undo']
-  /** To a project's brief. */
-  onBrief?: (projectId: string) => void
+  /** To say what a project is for, whole; `onSaid` once it is. */
+  writes?: Writes
   onAsk?: () => void
   /** The Room entrance and the composer, docked at the foot of the page. */
   footer?: ReactNode
@@ -422,14 +422,14 @@ interface OnBoardProps extends Pick<CardsProps, 'props' | 'needs' | 'now' | 'hom
 }
 
 /** What the mount gives the board, whole. */
-const givenBy = ({ asked, start, after, undo, begun, onAsk, onBrief }: NextHomeProps) => ({
+const givenBy = ({ asked, start, after, undo, begun, onAsk, writes }: NextHomeProps) => ({
   asked: asked ?? NO_ASKED,
   start: start ?? null,
   after: after ?? null,
   undo: undo ?? null,
   begun: begun ?? false,
   onAsk: onAsk ?? nothing,
-  onBrief: onBrief ?? nothing,
+  writes: writes ?? (() => null),
 })
 
 /** All of it on the board: that the last read failed is said there, and what came is marked on what it is. */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ProjectSummary } from '@sophia/contracts'
-import { keepMet, leftBy, leftWords, meetsKept, metLast, readMet, readWords, type Met } from './after.ts'
+import { keepMet, leftBy, leftWords, groupsOf, meetsKept, metLast, readMet, readWords, type Met } from './after.ts'
 
 const NOW = Date.parse('2026-12-23T12:00:00Z')
 const at = (minutes: number) => new Date(NOW + minutes * 60_000).toISOString()
@@ -53,7 +53,11 @@ describe('what this device keeps of when one meets', () => {
   })
 })
 
-const entry = (minutes: number, state = 'current') => ({ state, recordedAt: at(minutes) })
+const entry = (minutes: number, state = 'current') => ({
+  state,
+  recordedAt: at(minutes),
+  text: `At ${String(minutes)}`,
+})
 const brief = (entries: object[]) => ({ entries, decided: [] }) as unknown as NonNullable<Parameters<typeof leftBy>[1]>
 
 describe('the meeting one goes on from', () => {
@@ -70,17 +74,35 @@ describe('the meeting one goes on from', () => {
     const one = met('s1', -90)
     assert.equal(leftBy(one, undefined, undefined), null)
     assert.equal(leftBy(one, brief([entry(-600), entry(-80, 'withdrawn')]), undefined), null)
-    assert.deepEqual(leftBy(one, brief([entry(-80), entry(-30)]), undefined), { notes: 2, decisions: 0, messages: 0 })
+    assert.deepEqual(leftBy(one, brief([entry(-80), entry(-30)]), undefined), {
+      notes: ['At -80', 'At -30'],
+      decisions: [],
+      messages: 0,
+    })
   })
 
   it('says what is in the brief, and what was only written where it is', () => {
-    const left = { notes: 3, decisions: 1, messages: 5 }
+    const left = { notes: ['a', 'b', 'c'], decisions: [{ text: 'One page', by: 'Tomás' }], messages: 5 }
     assert.equal(leftWords('First meeting', left), '“First meeting” is over: 3 notes and 1 decision are saved.')
     assert.equal(readWords(left), 'Read the notes and the decision')
-    assert.equal(readWords({ ...left, notes: 1, decisions: 0 }), 'Read the note')
+    assert.equal(readWords({ ...left, notes: ['a'], decisions: [] }), 'Read the note')
     assert.equal(
-      leftWords('First meeting', { notes: 0, decisions: 0, messages: 1 }),
+      leftWords('First meeting', { notes: [], decisions: [], messages: 1 }),
       '“First meeting” is over: 1 message is in the chat.',
     )
+  })
+
+  it('is read there, what was decided first, and what there is no room for in the brief', () => {
+    const decisions = [{ text: 'One page', by: 'Tomás' }]
+    assert.deepEqual(groupsOf({ notes: ['a', 'b'], decisions, messages: 0 }), {
+      groups: [
+        { says: 'Decided by Tomás', lines: ['One page'] },
+        { says: 'Notes', lines: ['a', 'b'] },
+      ],
+      more: 0,
+    })
+    const notes = ['a', 'b', 'c', 'd', 'e', 'f']
+    const { groups, more } = groupsOf({ notes, decisions, messages: 0 })
+    assert.deepEqual([groups.flatMap((g) => g.lines).length, more], [6, 1])
   })
 })

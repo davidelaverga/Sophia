@@ -25,19 +25,22 @@ interface Props {
   onMade: (session: RoomSession) => void
 }
 
-const saidOf = (state: AdmissionState<unknown, unknown>, unsure: string): string =>
+export const saidOf = (state: AdmissionState<unknown, unknown>, unsure: string): string =>
   state.status === 'unknown' ? unsure : state.status === 'rejected' ? state.error.message : ''
 
 interface AsksProps {
   where: string
   title: string
+  /** What there is to read before what is asked. */
+  before?: ReactNode
   more: string
   children: ReactNode
 }
-const Asks = ({ where, title, more, children }: AsksProps) => (
+const Asks = ({ where, title, before, more, children }: AsksProps) => (
   <div className="hb-begins">
     <p className="hb-where">{where}</p>
     <h2>{title}</h2>
+    {before}
     <p className="hb-teach">{more}</p>
     {children}
   </div>
@@ -66,7 +69,7 @@ interface PressProps extends Pick<WritesProps, 'words' | 'done'> {
   ready: boolean
 }
 /** The one press there is: to send what is written, or with nothing written and something sent, to go on. */
-function Press({ sending, again, ready, words, done }: PressProps) {
+export function Press({ sending, again, ready, words, done }: PressProps) {
   if (done)
     return (
       <button type="button" className="hb-act" data-primary onClick={done.onPress}>
@@ -219,8 +222,8 @@ interface MeetsProps {
   words: Readonly<Record<'title' | 'more' | 'session' | 'later', string>>
   onMade: (session: RoomSession) => void
   onLater: () => void
-  /** What else there is to press before that. */
-  read?: { words: string; onPress: () => void }
+  /** What there is to read before that, and the press that opens it here. */
+  read?: { words: string; is: ReactNode }
 }
 /** When they meet: three times people meet at, a press each; it is on everyone's day at once. */
 export function Meets({ token, projectId, where, words, onMade, onLater, read }: MeetsProps) {
@@ -231,9 +234,10 @@ export function Meets({ token, projectId, where, words, onMade, onLater, read }:
   const { title, more, session, later } = words
   const slots = slotsFrom(new Date(minute), zone(), session)
   const [chosen, setChosen] = useState<string | null>(null)
+  const [reads, setReads] = useState(false)
   const out = state.status === 'sending'
   return (
-    <Asks {...{ where, title, more }}>
+    <Asks {...{ where, title, more }} before={reads && read?.is}>
       <div className="hb-acts hb-slots" role="group" aria-label={title}>
         {slots.map(({ label, session: at }) => (
           <button
@@ -255,7 +259,7 @@ export function Meets({ token, projectId, where, words, onMade, onLater, read }:
           {saidOf(state, BEGIN.unsure.meets)}
         </p>
         <p className="hb-laters">
-          {read && <Later words={read.words} onPress={read.onPress} />}
+          {read && !reads && <Later words={read.words} onPress={() => setReads(true)} />}
           <Later words={later} onPress={onLater} />
         </p>
       </div>

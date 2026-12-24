@@ -100,6 +100,9 @@ function heapOf(island: Island, { x, y }: Point, narrow: boolean): Land {
 export const YOURS = 'group:yours'
 export const COMPLETE = 'group:complete'
 
+/** When it was finished, of what says so: the last of it is seen first. */
+const doneAt = ({ todo }: TaskPiece): number => Date.parse(todo?.doneAt ?? '') || 0
+
 /** The work of every goal, by who it waits for. */
 export function groupsOf(all: readonly Island[]) {
   const tasks = all.flatMap((i) => i.tasks)
@@ -109,7 +112,11 @@ export function groupsOf(all: readonly Island[]) {
     yours: group('yours', 'For you', of('yours')),
     active: group('active', 'Active', of('moving', 'waiting'), making),
     next: group('next', 'Up next', of('planned')),
-    complete: group('complete', 'Complete', of('done')),
+    complete: group(
+      'complete',
+      'Complete',
+      of('done').toSorted((a, b) => doneAt(b) - doneAt(a)),
+    ),
     closed: group('closed', 'Closed', of('stopped')),
   }
 }

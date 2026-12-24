@@ -117,6 +117,17 @@ export const BEGIN = {
   },
   again: 'Try again',
 } as const
+/** What a project is for, once there is one and nobody said it. */
+export const SAYS_FOR = {
+  title: (title: string) => `Say what “${title}” is for`,
+  more: 'Everyone in the project reads it, and so does Sophia. You can change it later.',
+  field: 'For example: a new home page that brings us 50 trials a month',
+  go: 'Save it for everyone',
+  going: 'Saving it…',
+  unsure: 'We couldn’t confirm it was saved. Try again: it won’t make a duplicate.',
+  /** Beside its words, once it is. */
+  done: 'Saved in the brief',
+} as const
 export const welcomes = (name: string) => `Welcome, ${name}`
 export const isReady = (title: string) => `“${title}” is ready`
 export const invited = (email: string) => `Invited ${email}`

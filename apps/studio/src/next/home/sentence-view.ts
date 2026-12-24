@@ -70,16 +70,19 @@ export function sentenceFor(need: NeedFacts): Parts {
 }
 
 /** Where a need's expiry stands, in the words of today's Home ("expires in 20 min", "expired"). */
-function expiryState(at: number, now: number): NonNullable<Candidate['state']> {
+function expiryState(at: number, now: number, kind: NeedFacts['kind']): NonNullable<Candidate['state']> {
   const left = at - now
   if (left <= 0) return { tone: 'stop', words: 'Expired' }
-  return { tone: left <= HOUR ? 'stop' : 'wait', words: `Expires ${untilWords(at, now)}` }
+  const tone = left <= HOUR ? 'stop' : 'wait'
+  // What is asked of them says so, and in how long: with no answer by then nothing is chosen.
+  if (kind === 'decision') return { tone, words: `Answer ${untilWords(at, now).replace(/^in (?!a )/u, 'within ')}` }
+  return { tone, words: `Expires ${untilWords(at, now)}` }
 }
 
 /** The state beside the scope: the deadline when there is one, a guest's wait, else that it waits on the person. */
 export function stateFor(need: NeedFacts, now: number): Candidate['state'] {
   const at = need.expiresAt === null ? Number.NaN : Date.parse(need.expiresAt)
-  if (!Number.isNaN(at)) return expiryState(at, now)
+  if (!Number.isNaN(at)) return expiryState(at, now, need.kind)
   if (need.kind === 'guest') {
     const waited = guestWaited(need.at, now)
     if (waited !== null) return { tone: 'wait', words: waited }

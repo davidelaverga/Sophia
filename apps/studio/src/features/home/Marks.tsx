@@ -6,6 +6,14 @@ export const TaskMark = ({ moving }: { moving: boolean }) => (
   </svg>
 )
 
+/** One's own to tick: under the pointer it shows what the press does. */
+export const Ticks = ({ done }: { done: boolean }) => (
+  <svg className="hb-mark hb-ticks" viewBox="0 0 16 16" data-done={done || undefined} aria-hidden>
+    <circle cx="8" cy="8" r="6.2" pathLength={100} />
+    <path d="M5 8.2 7.1 10.3 11 6" pathLength={100} />
+  </svg>
+)
+
 /** It was done. */
 export const Done = () => (
   <svg className="hb-done" viewBox="0 0 16 16" aria-hidden>

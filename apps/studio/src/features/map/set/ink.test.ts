@@ -10,7 +10,16 @@ import { onPage, rowAt } from './pressing.ts'
 const measure: Measure = (text, size) => text.length * size * 0.5
 const SIZE = { w: 505, h: 208 }
 const SAID = { text: 'The floor is open', note: null, session: null, soon: null }
-const QUIET: Written = { said: SAID, head: null, news: 0, asked: [], knows: [], coming: [], asking: null, over: null }
+const QUIET: Written = {
+  said: SAID,
+  head: null,
+  news: null,
+  asked: [],
+  knows: [],
+  coming: [],
+  asking: null,
+  over: null,
+}
 const knows = (n: number): Known[] =>
   Array.from({ length: n }, (_, i) => ({
     key: String(i),
@@ -54,7 +63,12 @@ describe('what is written on the board', () => {
     isWhole(QUIET)
     isWhole({ ...QUIET, said: { ...SAID, note: 'Working on 1 task in the background', session: 'Weekly, 10:00' } })
     isWhole({ ...QUIET, head: '2 things wait on you', knows: knows(3) })
-    isWhole({ ...QUIET, said: { ...SAID, soon: 'Weekly review starts in 37 min' }, news: 12, knows: knows(3) })
+    isWhole({
+      ...QUIET,
+      said: { ...SAID, soon: 'Weekly review starts in 37 min' },
+      news: '12 new since you were here',
+      knows: knows(3),
+    })
     isWhole({ ...QUIET, asking: ASKING })
     isWhole({
       ...QUIET,

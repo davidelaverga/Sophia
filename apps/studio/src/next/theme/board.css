@@ -46,6 +46,8 @@
   --hb-day-lit: rgb(255 255 255 / 0.18);
   --hb-day-ring: #6c6878;
   --hb-day-moves: #a994ff;
+  --hb-day-done: #76cfa5;
+  --hb-day-on-done: #14241c;
   --hb-note: #fff6dc;
   --hb-note-ink: #17161c;
   --hb-note-line: rgb(120 90 20 / 0.14);

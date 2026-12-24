@@ -1,6 +1,6 @@
 // After a meeting that is over (after.ts), in Home's first piece with nothing waiting: what it left, where that is read, and when
 // one meets next, called with a press as the first one was (Begin.tsx).
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { ProjectSummary, RoomSession } from '@sophia/contracts'
 import { getSnapshot } from '../../api/client.ts'
@@ -9,7 +9,18 @@ import type { Identity } from '../../app/dev-identity.ts'
 import { useNow } from '../../app/use-now.ts'
 import { useBriefs } from '../../features/home/briefs.ts'
 import { snapshotKey } from '../../features/studio/useProjectFeed.ts'
-import { AFTER, keepMet, leftBy, leftWords, meetsKept, metLast, readMet, readWords, type Left } from './after.ts'
+import {
+  AFTER,
+  keepMet,
+  leftBy,
+  leftWords,
+  groupsOf,
+  meetsKept,
+  metLast,
+  readMet,
+  readWords,
+  type Left,
+} from './after.ts'
 import { Meets } from './Begin.tsx'
 
 const NONE: readonly ProjectSummary[] = []
@@ -39,6 +50,32 @@ function useLeft(identity: Identity, last: ReturnType<typeof metLast>): { left: 
   return { left: read ? leftBy(last.met, brief.is, snapshot) : null, read }
 }
 
+/** What the meeting left, read where one is. It was asked for with a press that is gone: whoever reads by ear goes on from it. */
+function Reads({ left, onBrief }: { left: Left; onBrief: () => void }) {
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => list.current?.focus({ preventScroll: true }), [])
+  const { groups, more } = groupsOf(left)
+  return (
+    <>
+      <div ref={list} className="hb-left" tabIndex={-1} role="group" aria-label="What the meeting left">
+        {groups.map(({ says, lines }) => (
+          <section key={says} aria-label={says}>
+            <h3>{says}</h3>
+            {lines.map((text, i) => (
+              <p key={i}>{text}</p>
+            ))}
+          </section>
+        ))}
+      </div>
+      {more > 0 && (
+        <button type="button" className="hb-later" onClick={onBrief}>
+          {`Read ${String(more)} more in the brief`}
+        </button>
+      )}
+    </>
+  )
+}
+
 interface AfterProps {
   token: string
   last: NonNullable<ReturnType<typeof metLast>>
@@ -50,7 +87,7 @@ interface AfterProps {
 }
 function After({ token, last: { met, project }, left, onBrief, onMade, onOver }: AfterProps) {
   const { projectId, title } = project
-  const kept = left.notes + left.decisions > 0
+  const kept = left.notes.length + left.decisions.length > 0
   return (
     <Meets
       {...{ token, projectId }}
@@ -61,7 +98,7 @@ function After({ token, last: { met, project }, left, onBrief, onMade, onOver }:
         onMade(session)
       }}
       onLater={onOver}
-      {...(kept && { read: { words: readWords(left), onPress: () => onBrief(projectId) } })}
+      {...(kept && { read: { words: readWords(left), is: <Reads left={left} onBrief={() => onBrief(projectId)} /> } })}
     />
   )
 }

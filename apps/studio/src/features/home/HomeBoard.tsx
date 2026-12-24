@@ -2,22 +2,22 @@
 // a few pieces on a quiet ground, each of its own kind, with what it is about in it. Who they are, what waits on them (and is
 // answered here), their day, who is meeting right now, their projects, and their own space with Sophia. Her
 // light is by what matters now, and the moment says what that is (moment.ts). The office is only where one meets: none of it is here.
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import type { ProjectSummary } from '@sophia/contracts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { accountOf, tokenSubject } from '../../app/auth-callback.ts'
 import { useMedia } from '../../app/useMedia.ts'
 import { does, leftAt } from '../../app/passage.ts'
+import { comesFor, type Came } from '../../app/came.ts'
 import { useNow } from '../../app/use-now.ts'
 import { SophiaLight } from '../light/SophiaLight.tsx'
 import { dayOf, type Day, type Mine } from '../map/day.ts'
-import { furnishNext } from '../map/set/Furnish.tsx'
 import { seatOf } from '../map/set/seat.ts'
 import type { Shelved } from '../map/shelf.ts'
 import { useShelved } from '../map/use-shelved.ts'
 import { useBriefs } from './briefs.ts'
-import { changedSince, changedWords } from './changed.ts'
+import { changedSince, changedWords, linesOf, type Change } from './changed.ts'
 import type { Given, Waits } from './given.ts'
 import { lastOpen } from './last-open.ts'
 import { useTasksIn } from './tasks-of.ts'
@@ -46,11 +46,13 @@ export interface HomeBoardProps {
   fresh: boolean
   /** What is written to Sophia so far: what it is about comes to the front. */
   typed: string
-  /** Into a project's room. */
-  onEnter: (projectId: string) => void
+  /** Into a project's room; `joins`: into its call too. */
+  onEnter: (projectId: string, joins: boolean) => void
   /** To one of the person's tasks, where it is. */
   onTask: (task: Mine) => void
   onPersonal: () => void
+  /** To their own notes there. */
+  onNotes: () => void
 }
 
 /** Where people are now, else where one meets next, else the first. */
@@ -85,17 +87,18 @@ function useDay(projects: readonly ProjectSummary[], identity: Identity) {
 function useChanged(
   { projects, identity }: Pick<HomeBoardProps, 'projects' | 'identity'>,
   { shelved, given }: Pick<ReturnType<typeof useDay>, 'shelved' | 'given'>,
-): readonly (string | null)[] {
+): { changed: readonly (readonly Change[])[]; briefs: ReturnType<typeof useBriefs> } {
   const [last] = useState(() => lastOpen(accountOf(identity)))
   const briefs = useBriefs(projects.length > 0 ? projects : NONE, identity)
-  return useMemo(() => {
+  const changed = useMemo(() => {
     const me = tokenSubject(identity.token)
     return projects.map(({ projectId }, i) => {
       const was = last[projectId]
       const records = { snapshot: shelved[i]?.snapshot, brief: briefs[i]?.is, tasks: given[i]?.tasks ?? NONE }
-      return was === undefined ? null : changedWords(changedSince(was, me, records))
+      return was === undefined ? NONE : changedSince(was, me, records)
     })
   }, [projects, shelved, given, briefs, last, identity.token])
+  return { changed, briefs }
 }
 
 const parentOf = ({ offsetParent }: HTMLElement) => (offsetParent instanceof HTMLElement ? offsetParent : null)
@@ -148,15 +151,38 @@ function useMoment(given: Given, day: Day, now: Date, typed: string) {
   return { order, ...useLead(order, typed) }
 }
 
-/** One sees to the room as one wants it, and joins from there. */
-function useEnter(onEnter: (projectId: string) => void) {
-  return useCallback(
-    (projectId: string, from: HTMLElement) => {
-      furnishNext()
-      goIn(from, seatOf(projectId), () => onEnter(projectId))
-    },
-    [onEnter],
+/** What someone goes into a project for: what changed in it, when one meets there, or the call that is on. */
+type For = 'changed' | 'meets' | 'joins'
+function whyOf(why: For, project: ProjectSummary | undefined, changes: readonly Change[]): Came | null {
+  if (!project || why === 'joins') return null
+  const { projectId, nextSession } = project
+  if (why === 'changed') return { projectId, lines: linesOf(changes) }
+  return (
+    nextSession && {
+      projectId,
+      lines: [],
+      meets: { title: nextSession.title, from: nextSession.startsAt, to: nextSession.endsAt },
+    }
   )
+}
+
+/** Into a room by its picture, and the room is told what for. */
+function useEnter(
+  { projects, onEnter, onTask }: Pick<HomeBoardProps, 'projects' | 'onEnter' | 'onTask'>,
+  changed: readonly (readonly Change[])[],
+) {
+  // Whoever is here came for nothing yet.
+  useEffect(() => comesFor(null), [])
+  const into = (why: For) => (projectId: string, from: HTMLElement) => {
+    const at = projects.findIndex((p) => p.projectId === projectId)
+    comesFor(whyOf(why, projects[at], changed[at] ?? NONE))
+    goIn(from, seatOf(projectId), () => onEnter(projectId, why === 'joins'))
+  }
+  const toTask = (task: Mine) => {
+    comesFor(task.given ? { projectId: task.of, lines: [], todoId: task.id } : null)
+    onTask(task)
+  }
+  return { into, toTask }
 }
 
 /** What was pressed is gone once another comes first: who pressed it, and not by hand, goes on from the one that came. */
@@ -249,9 +275,15 @@ function useHas(
   return { has, day: listed === 'here' && day }
 }
 
-/** Their only project, with nothing in it yet, once that is known. */
-const emptyOf = (projects: readonly ProjectSummary[], [only, ...others]: readonly Shelved[]) =>
-  only?.read && only.islands.length === 0 && others.length === 0 ? projects[0] : undefined
+/** Their only project, with nothing in it yet and nobody having said what it is for, once that is known. */
+const emptyOf = (
+  projects: readonly ProjectSummary[],
+  [only, ...others]: readonly Shelved[],
+  [brief]: ReturnType<typeof useBriefs>,
+) =>
+  only?.read && only.islands.length === 0 && others.length === 0 && brief?.is?.mission === null
+    ? projects[0]
+    : undefined
 
 /** There is only them and what comes first: with nothing made yet, or while that is thought likely. */
 const isFew = ({ listed, fresh, projects }: HomeBoardProps): boolean =>
@@ -267,25 +299,24 @@ interface AtRestProps extends Pick<HomeBoardProps, 'given' | 'projects' | 'onTas
 }
 /** What comes first with nothing waiting. */
 const AtRest = ({ given, ...rest }: AtRestProps) => {
-  const { start, after = null, undo, begun, onAsk, onBrief } = given
-  return <Calm {...rest} {...{ start, after, undo, begun, onAsk, onBrief }} />
+  const { start, after = null, undo, begun, onAsk, writes } = given
+  return <Calm {...rest} {...{ start, after, undo, begun, onAsk, writes }} />
 }
 
 export function HomeBoard(props: HomeBoardProps) {
-  const { given, identity, projects, typed, onEnter, onTask, onPersonal } = props
+  const { given, identity, projects, typed, onPersonal, onNotes } = props
   const board = useRef<HTMLDivElement>(null)
   const shape = useShape()
   const read = useDay(projects, identity)
   const { now, day, shelved } = read
-  const changed = useChanged(props, read)
+  const { changed, briefs } = useChanged(props, read)
   const moment = useMoment(given, day, now, typed)
   const { order, lead, topics } = moment
-  const enter = useEnter(onEnter)
+  const { into, toTask } = useEnter(props, changed)
   const room = roomOf(projects)
   const live = liveOf(room, lead)
   const few = isFew(props)
   const { has, day: known } = useHas(props, read.read, live !== null, few)
-  const empty = emptyOf(projects, shelved)
   const all = columnsOf(shape, given.notice === null && order.length === 0)
   const columns = standing(all, has)
   useMoves(board)
@@ -295,20 +326,22 @@ export function HomeBoard(props: HomeBoardProps) {
   const her = useHer(board, shape, [columns.join(), lead?.id, order.length].join(' '))
   const busy = given.coming !== null
   useEffect(() => does(busy ? 'think' : 'rest'), [busy])
-  const calm = <AtRest {...{ given, day, projects, empty, onTask }} onEnter={enter} />
+  const meets = { onTask: toTask, onEnter: into('meets') }
+  const calm = <AtRest {...{ given, day, projects, ...meets }} empty={emptyOf(projects, shelved, briefs)} />
   const pieces: Readonly<Record<Piece, ReactNode>> = {
     you: <You {...{ identity, now }} />,
     space: <Space {...{ identity, onPersonal }} />,
-    waits: <First {...{ given, projects, moment, onAct, calm }} most={LINES[shape]} onEnter={enter} />,
-    today: <Today {...{ now, onTask, known }} begun={given.begun} day={restOf(day, lead)} onEnter={enter} />,
-    notes: <Notes {...{ identity, onPersonal }} />,
-    live: live && <Live project={live} onEnter={enter} />,
+    waits: <First {...{ given, projects, moment, onAct, calm }} most={LINES[shape]} onEnter={into('joins')} />,
+    today: <Today {...{ identity, now, known, ...meets }} begun={given.begun} day={restOf(day, lead)} />,
+    notes: <Notes {...{ identity, onNotes }} />,
+    live: live && <Live project={live} onEnter={into('joins')} />,
     projects: (
       <Projects
-        {...{ projects, shelved, now, changed }}
+        {...{ projects, shelved, now }}
+        changed={changed.map(changedWords)}
         live={live?.projectId ?? null}
         begun={given.begun}
-        onEnter={enter}
+        onEnter={into('changed')}
       />
     ),
   }

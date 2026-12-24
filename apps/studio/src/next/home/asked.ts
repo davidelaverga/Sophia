@@ -4,7 +4,7 @@
 import type { MissionContext, MissionDecision, PendingInvitation, ProjectSummary } from '@sophia/contracts'
 import type { Waits } from '../../features/home/given.ts'
 import { inviterName } from '../../features/access/pending-invitations.ts'
-import { pendingFocus, PROPOSAL_KIND } from '../../features/mission/mission-view.ts'
+import { citesLine, pendingFocus, PROPOSAL_KIND } from '../../features/mission/mission-view.ts'
 import { shortName } from '../../features/voice/room-view.ts'
 
 export const ASKED = {
@@ -12,16 +12,22 @@ export const ASKED = {
   join: 'Accept the invitation',
   joining: 'Accepting it…',
   joined: 'Joined',
+  joinedSays: 'Joined. It’s among your projects now.',
   // As the service has it: only an admin adds members (0010).
   editor: 'You’ll be an editor: you can change what’s in the project. Only its admins can add people to it.',
   viewer: 'You’ll be a viewer: you can see what’s in the project, but not change it.',
   accept: 'Accept it for everyone',
   unsure: 'We couldn’t confirm it was accepted. Try again: it’s safe.',
+  unsureOf: 'We couldn’t confirm your answer was saved. Try again: it’s safe.',
   accepting: 'Accepting it…',
   accepted: 'Accepted',
-  read: 'Read more in the brief',
+  acceptedSays: 'Accepted. Everyone in the project sees it.',
+  refusing: 'Sending your answer…',
+  refused: 'Not accepted',
+  refusedSays: 'Not accepted. Nothing in the brief changed.',
+  read: 'See the brief',
   reads: 'You can accept this proposal in the brief, where you see what it’s based on.',
-  stale: 'The brief changed after this was proposed. Read the brief as it is now before you decide.',
+  stale: 'The brief changed after this was proposed, so it can’t be accepted any more.',
 } as const
 
 /** What it is from then on, by what was proposed; and what every one of them has in common. */
@@ -32,6 +38,10 @@ const BECOMES: Readonly<Record<MissionDecision['kind'], string>> = {
 }
 export const meansOf = (kind: MissionDecision['kind']): string =>
   `${BECOMES[kind]} Everyone in the project sees it right away, and it can be changed later.`
+
+/** The other answer, by what comes of it. `instead`: there is something it would take the place of. */
+export const refusesOf = (kind: MissionDecision['kind'], instead: boolean): string =>
+  kind !== 'mission' ? 'Don’t add it' : instead ? 'Keep the current one' : 'Don’t accept it'
 
 const DAY = 86_400_000
 const HOUR = 3_600_000
@@ -74,12 +84,23 @@ export interface Proposed {
   projectId: string
   proposal: Pick<MissionDecision, 'id' | 'revision' | 'kind'>
   may: May
+  /** The press that doesn't take it. */
+  refuse: string
+  /** What there is to know before one answers: what it takes the place of, and what it is based on. */
+  facts: readonly string[]
 }
 
 const mayOf = (brief: Pick<MissionContext, 'entries'>, is: MissionDecision): May => {
   if (is.stale) return 'stale'
   const cites = brief.entries.some((e) => e.roomOrigin !== undefined && is.supportingEntryIds.includes(e.id))
   return cites ? 'sources' : 'accept'
+}
+
+/** With both at hand it is answered where it is shown. */
+function factsOf(brief: MissionContext, is: MissionDecision): string[] {
+  const now = is.kind === 'mission' ? brief.mission?.statement : undefined
+  const rests = citesLine(brief, is)
+  return [...(now ? [`${is.stale ? 'The brief says now' : 'It replaces'}: “${now}”`] : []), ...(rests ? [rests] : [])]
 }
 
 /** The newest proposal of a project's brief, for whoever may decide it; null with none. */
@@ -97,6 +118,8 @@ export function proposedIn(
     projectId,
     proposal,
     may: mayOf(brief, proposal),
+    refuse: refusesOf(proposal.kind, brief.mission !== null),
+    facts: factsOf(brief, proposal),
     waits: {
       id: `proposal:${proposal.id}`,
       hers: false,

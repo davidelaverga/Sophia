@@ -1,6 +1,7 @@
 // What Home's board is given by the page it stands on (next/home): what waits on the person, already in words, and what there is
 // to press for each. The board never knows how any of it is answered.
 import type { ReactNode } from 'react'
+import type { ProjectSummary } from '@sophia/contracts'
 
 export interface Waits {
   id: string
@@ -45,8 +46,8 @@ export interface Given {
   undo?: { id: string; act: ReactNode } | null | undefined
   /** They began just now: each piece that comes says what it is for. */
   begun: boolean
-  /** To a project's brief. */
-  onBrief: (projectId: string) => void
+  /** To say what a project is for, whole: nobody has yet. */
+  writes: (project: ProjectSummary) => ReactNode
   /** To where one writes to Sophia. */
   onAsk: () => void
   waits: readonly Waits[]

@@ -1,7 +1,8 @@
 // What Home says that the records already had (docs/plans/what-sophia-knows.md), on the pilot's page (`fx=knows`): tasks people gave
 // each other, an invitation, a proposal for a brief, and what changed in each project since it was last open here. `knows=after`:
 // someone whose first meeting ended three quarters of an hour ago, with what it left in the brief. `knows=refuse`: neither the
-// invitation nor the proposal can be accepted. Simulated: nothing leaves the page.
+// invitation nor the proposal can be accepted. `knows=unsaid`: their only project has nothing in it, nor what it is for.
+// Simulated: nothing leaves the page.
 import type {
   MissionContext,
   MissionDecision,
@@ -149,6 +150,12 @@ const accepted = { state: 'accepted', decidedBy: PEOPLE.tomas, decidedByName: 'T
 let taken = false
 const PROPOSED = decision(1, 'Every team that tries it for a week can say in one sentence what changed for them.', {})
 
+/** What it is for once that was accepted. */
+const NOW_FOR = { statement: PROPOSED.statement, purpose: null }
+const missionIn = (brief: object): object => {
+  const is: unknown = Reflect.get(brief, 'mission')
+  return typeof is === 'object' && is !== null ? is : {}
+}
 const briefOf = (projectId: string): Partial<MissionContext> => {
   if (projectId === LAUNCH)
     return taken
@@ -162,6 +169,11 @@ const briefOf = (projectId: string): Partial<MissionContext> => {
       ],
     }
   return { pending: [], decided: [] }
+}
+/** Of a project nobody said the purpose of, and once it was said here. */
+const saidFor = (): Partial<MissionContext> => {
+  const nothing = { pending: [], decided: [], entries: [], constraints: [] }
+  return taken ? { ...nothing, readState: 'present' } : { ...nothing, readState: 'empty', mission: null }
 }
 const AFTER: Partial<MissionContext> = {
   pending: [],
@@ -235,14 +247,17 @@ export function startKnows(fx: ReadonlySet<string>, read: (path: string) => Prom
   const [isAfter, refuses] = [fx.has('knows=after'), fx.has('knows=refuse')]
   // `knows=none`: the same page with nothing of all this in it.
   const none = fx.has('knows=none')
-  const on = fx.has('knows') || isAfter || none
-  if (on && !none) seeds(isAfter)
-  if (none && fx.has('new')) onlyLaunch()
+  const unsaid = fx.has('knows=unsaid')
+  const on = fx.has('knows') || isAfter || none || unsaid
+  if (on && !none && !unsaid) seeds(isAfter)
+  if (unsaid || (none && fx.has('new'))) onlyLaunch()
   const mission = async (projectId: string) => {
     const base: unknown = await (await read(`/api/v1/projects/${OWN}/mission?names=1&roomOrigins=1&plain=1`)).json()
     const like = typeof base === 'object' && base !== null ? base : {}
+    if (unsaid) return json({ ...like, projectId, ...saidFor() })
     const own = none ? { pending: [], decided: [], entries: [] } : isAfter ? AFTER : briefOf(projectId)
-    return json({ ...like, projectId, readState: 'present', ...own })
+    const aim = taken && projectId === LAUNCH ? { mission: { ...missionIn(like), ...NOW_FOR } } : {}
+    return json({ ...like, projectId, readState: 'present', ...own, ...aim })
   }
   const accepts = async (path: string) => {
     await after(600)
@@ -252,7 +267,7 @@ export function startKnows(fx: ReadonlySet<string>, read: (path: string) => Prom
       sessionStorage.setItem('fixture.next.joined', '1')
       return json({ projectId: BRAND })
     }
-    taken = true
+    taken = path.includes('/decision')
     const nothing = { entryId: null, sourceId: null, sha256: null, affected: [], cursor: '1' }
     const revisions = { decisionRevision: 2, ledgerRevision: 2, missionRevision: 2, eligibilityRevision: 1 }
     const what = { status: 'committed', operation: 'decide', decision: 'accepted' }
@@ -261,7 +276,7 @@ export function startKnows(fx: ReadonlySet<string>, read: (path: string) => Prom
   /** What is read of a project here, or done to one of its tasks. */
   const projectAnswer = (pathname: string, search: string, method: string, init?: RequestInit) => {
     const [, projectId = '', what = '', rest = ''] = OF_PROJECT.exec(pathname) ?? []
-    if (what === 'tasks' && !isAfter && !none) {
+    if (what === 'tasks' && !isAfter && !none && !unsaid) {
       const answer = tasksAnswer(projectId, rest, method, init)
       return answer && after(120).then(() => answer)
     }
@@ -277,11 +292,11 @@ export function startKnows(fx: ReadonlySet<string>, read: (path: string) => Prom
     return what === 'plans' ? Promise.resolve(emptyBoard(BRAND)) : null
   }
   const isAccepted = (path: string) =>
-    path === `/api/v1/invitations/${INVITED.id}/accept` || path.includes('/proposals/')
+    path === `/api/v1/invitations/${INVITED.id}/accept` || path.includes('/mission/proposals')
   return (pathname: string, search: string, method: string, init?: RequestInit): Promise<Response> | null => {
     if (!on) return null
     if (method === 'GET' && pathname === '/api/v1/me/invitations')
-      return Promise.resolve(json({ invitations: joined || isAfter || none ? [] : [INVITED] }))
+      return Promise.resolve(json({ invitations: joined || isAfter || none || unsaid ? [] : [INVITED] }))
     if (method === 'POST' && isAccepted(pathname)) return accepts(pathname)
     return projectAnswer(pathname, search, method, init)
   }

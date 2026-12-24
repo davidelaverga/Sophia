@@ -9,6 +9,7 @@ import type { MissionContext, MissionEntry, MissionFrame, MissionReceipt } from 
 import { Tag, Tip } from '@sophia/ui'
 import { decideMissionChange, proposeMissionChange, setNoteConsent, setNotePolicy } from '../../api/mission.ts'
 import { accountOf } from '../../app/auth-callback.ts'
+import { settles } from '../../app/came.ts'
 import { useAdmission } from '../../api/useAdmission.ts'
 import { useStudioBrief } from './useStudioBrief.ts'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -20,7 +21,6 @@ import {
   decidedBy,
   direction,
   missionKey,
-  notesLine,
   OUTCOME,
   pendingFocus,
   PROPOSAL_KIND,
@@ -28,7 +28,9 @@ import {
   writeControls,
   type RoomSupportState,
 } from './mission-view.ts'
+import { WORDS } from './brief-words.ts'
 import { AddNote, MoreNotes, NewestNotes } from './MissionNotes.tsx'
+import { DoneHere } from '../studio/DoneHere.tsx'
 
 interface Props {
   projectId: string
@@ -54,8 +56,8 @@ function Agreed({ agreed }: { agreed: MissionContext['constraints'] }) {
   return (
     <div className="brief-sections" role="group" aria-label="Agreed constraints and lessons">
       {kinds.map((kind) => (
-        <section key={kind} aria-label={AGREED_KIND[kind]}>
-          <h3>{AGREED_KIND[kind]}</h3>
+        <section key={kind} aria-label={WORDS.agreed[kind]}>
+          <h3>{WORDS.agreed[kind]}</h3>
           <ul className="mission-agreed">
             {agreed
               .filter((d) => d.kind === kind)
@@ -126,6 +128,24 @@ function ProjectMissionPanel(props: Props) {
   return <BriefContents key={brief.generation} {...props} brief={brief} context={brief.ctx} />
 }
 
+const Lede = () => (WORDS.first === null ? <p className="mission-lede muted">{BRIEF_LEDE}</p> : <h3>{WORDS.first}</h3>)
+
+/** On the pilot what is proposed is right under what it would take the place of. */
+function InTurn({ agreed, pending }: { agreed: MissionContext['constraints']; pending: ReactNode }) {
+  const all = agreed.length > 0 && <Agreed agreed={agreed} />
+  return WORDS.first === null ? (
+    <>
+      {all}
+      {pending}
+    </>
+  ) : (
+    <>
+      {pending}
+      {all}
+    </>
+  )
+}
+
 function BriefContents({
   projectId,
   identity,
@@ -152,8 +172,8 @@ function BriefContents({
   const ctx = liveRoomNotes(frozen, context)
   const parts = { ctx, projectId, identity, me, names, onEditing: editing, exploreNote, roomSupport: brief.status }
   return (
-    <section className="mission">
-      <p className="mission-lede muted">{BRIEF_LEDE}</p>
+    <section className="mission" data-first={WORDS.first !== null || undefined}>
+      <Lede />
       <DirectionLine ctx={ctx} />
       <BriefStatus brief={brief} ctx={ctx} />
       {nativeDesign?.(brief.placeholder || brief.failed || frozen ? null : context.mission)}
@@ -163,8 +183,7 @@ function BriefContents({
           The brief changed. Your edit is kept; review the latest version after saving or cancelling.
         </p>
       )}
-      {ctx.constraints.length > 0 && <Agreed agreed={ctx.constraints} />}
-      <PendingDecision {...parts} />
+      <InTurn agreed={ctx.constraints} pending={<PendingDecision {...parts} />} />
       <NewestNotes {...parts} />
       {ctx.capabilities.recordNote.available && <AddNote {...parts} />}
       <NoteConsent ctx={ctx} projectId={projectId} identity={identity} />
@@ -345,7 +364,7 @@ function EditDirection(props: DirectionProps) {
   if (!open)
     return (
       <button type="button" className="text-button" onClick={begin}>
-        {ctx.mission ? 'Edit brief' : 'Add brief'}
+        {ctx.mission ? WORDS.edit : WORDS.add}
       </button>
     )
   const notes = ctx.entries.filter((entry) => entry.roomOrigin?.state === 'current')
@@ -449,8 +468,28 @@ interface Choice {
   decision: 'accept' | 'reject'
 }
 
+/** As their Home had it, and what they answered. */
+const answeredOn = ({ id, kind, statement }: MissionContext['pending'][number], decision: Choice['decision']) => ({
+  id: `proposal:${id}`,
+  words: `${PROPOSAL_KIND[kind]}: “${statement}”`,
+  done: decision === 'accept' ? 'Accepted' : 'Not accepted',
+})
+
 /** The newest pending proposal, who proposed it, and the member's own Accept or Reject when they may decide. */
-function PendingDecision({ ctx, projectId, identity, me, names, roomSupport }: PartProps) {
+function PendingDecision(props: PartProps) {
+  const [answered, setAnswered] = useState<Choice['decision'] | null>(null)
+  const focus = pendingFocus(props.ctx)
+  if (focus) return <Proposal {...props} {...focus} onAnswered={setAnswered} />
+  return answered && WORDS.first !== null ? (
+    <DoneHere projectId={props.projectId} says={WORDS.answered[answered]} />
+  ) : null
+}
+
+type Focus = NonNullable<ReturnType<typeof pendingFocus>>
+type Answered = (decision: Choice['decision']) => void
+
+/** Its answer goes with one key: after no reply only Try again (the same key) is offered, as a fresh Accept could decide twice. */
+function useAnswer({ projectId, identity }: PartProps, proposal: Focus['proposal'], onAnswered: Answered) {
   const queryClient = useQueryClient()
   const decide = useAdmission<Choice, MissionReceipt>(async (key, c) => {
     try {
@@ -462,15 +501,19 @@ function PendingDecision({ ctx, projectId, identity, me, names, roomSupport }: P
       void queryClient.invalidateQueries({ queryKey: missionKey(projectId) })
     }
   })
-  const focus = pendingFocus(ctx)
-  if (!focus) return null
-  const { proposal, alternatives } = focus
+  const choose = async (decision: Choice['decision']) => {
+    if (!(await decide.submit({ proposalId: proposal.id, revision: proposal.revision, decision }))) return
+    onAnswered(decision)
+    settles(answeredOn(proposal, decision))
+  }
+  return { decide, choose, controls: writeControls(decide.state.status) }
+}
+
+function Proposal(props: PartProps & Focus & { onAnswered: Answered }) {
+  const { ctx, me, names, roomSupport, proposal, alternatives, onAnswered } = props
+  const { decide, choose, controls } = useAnswer(props, proposal, onAnswered)
   const canAccept = canAcceptProposal(ctx, proposal, roomSupport)
   const cites = citesLine(ctx, proposal)
-  // After no reply only Try again (the same key) is offered: a fresh Accept could decide twice.
-  const controls = writeControls(decide.state.status)
-  const choose = (decision: Choice['decision']) =>
-    void decide.submit({ proposalId: proposal.id, revision: proposal.revision, decision })
   return (
     <div className="mission-pending">
       <span className="eyebrow">{PROPOSAL_KIND[proposal.kind]}</span>
@@ -487,12 +530,12 @@ function PendingDecision({ ctx, projectId, identity, me, names, roomSupport }: P
             type="button"
             className="pill primary"
             disabled={!controls.canSubmit || !canAccept}
-            onClick={() => choose('accept')}
+            onClick={() => void choose('accept')}
           >
-            Accept
+            {WORDS.accept}
           </button>
-          <button type="button" className="pill" disabled={!controls.canSubmit} onClick={() => choose('reject')}>
-            Reject
+          <button type="button" className="pill" disabled={!controls.canSubmit} onClick={() => void choose('reject')}>
+            {WORDS.reject(proposal.kind, ctx.mission !== null)}
           </button>
         </div>
       )}
@@ -557,7 +600,7 @@ function usePolicyWrite(projectId: string) {
  */
 function NoteConsent({ ctx, projectId, identity }: PolicyProps) {
   const { change, error } = usePolicyWrite(projectId)
-  const line = notesLine(ctx.notePolicy)
+  const line = WORDS.policy(ctx.notePolicy)
   const off = ctx.notePolicy.capture === 'off'
   const accepted = ctx.notePolicy.consent === 'accepted'
   const choose = () => change(() => setNoteConsent(identity.token, projectId, accepted ? 'declined' : 'accepted'))
@@ -567,7 +610,7 @@ function NoteConsent({ ctx, projectId, identity }: PolicyProps) {
     )
   return (
     <div className="mission-policy">
-      <Tag tone={line.tone}>Notes</Tag>
+      {WORDS.tag !== null && <Tag tone={line.tone}>{WORDS.tag}</Tag>}
       <span>{line.text}</span>
       {!off && (
         <button

@@ -2,13 +2,17 @@
 // meeting is pressed to see to its room, and a task to open it where it is.
 import { useState } from 'react'
 import { inWords, type Day, type Meets, type Mine } from '../map/day.ts'
-import { TaskMark } from './Marks.tsx'
+import type { Identity } from '../../app/dev-identity.ts'
+import { useFinished, withFinished, type Shown } from './finished.ts'
+import { TaskMark, Ticks } from './Marks.tsx'
+import { useFinish, type Finishes } from './use-finish.ts'
 
 const DAY = new Intl.DateTimeFormat('en-US', { weekday: 'long' })
 const MONTH = new Intl.DateTimeFormat('en-US', { month: 'long' })
 const MOST = { meets: 3, mine: 4 }
 
 interface Props {
+  identity: Identity
   day: Day
   /** What is on it is known. */
   known: boolean
@@ -37,25 +41,82 @@ const Next = ({ meets: { title, project, projectId, at, on }, now, today, onEnte
   </button>
 )
 
+interface RowProps extends Shown {
+  at: number
+  finishes: Finishes
+  onTask: (task: Mine) => void
+}
+
+/** One that people gave each other is finished by its ring, and taken back by it for as long as nobody was told. */
+function Tick({ task, done, at, finishes: { finish, undo } }: Omit<RowProps, 'onTask'>) {
+  const told = done !== null && !done.undoes
+  return (
+    <button
+      type="button"
+      className="hb-tick"
+      aria-label={`Mark “${task.title}” as done`}
+      aria-pressed={done !== null}
+      aria-disabled={told || undefined}
+      onClick={() => {
+        if (done === null) finish(task, at)
+        else if (!told) undo(task.id)
+      }}
+    >
+      <Ticks done={done !== null} />
+    </button>
+  )
+}
+
+/** Under it once it is finished: that it is, and the way back while there is one. */
+const Finished = ({ undoes, onUndo }: { undoes: boolean; onUndo: () => void }) => (
+  <p className="hb-undo" role="status">
+    {undoes ? 'Done' : 'Done. Everyone in the project sees it.'}
+    {undoes && (
+      <button type="button" onClick={onUndo}>
+        Undo
+      </button>
+    )}
+  </p>
+)
+
+/** Under it until then: who gave it, or that it couldn't be finished. */
+function underOf({ id, given }: Mine, failed: string | null): string | null {
+  if (failed === id) return 'It wasn’t saved. Mark it again.'
+  return given?.by ? `Added by ${given.by}` : null
+}
+
+function Row({ onTask, ...is }: RowProps) {
+  const { task, done, finishes } = is
+  const under = done ? null : underOf(task, finishes.failed)
+  return (
+    <li data-done={done !== null || undefined}>
+      {task.given && <Tick {...is} />}
+      <button type="button" className="hb-task" data-about={task.of} onClick={() => onTask(task)}>
+        {!task.given && <TaskMark moving={task.moving} />}
+        <span>
+          {task.title}
+          {under && <em>{under}</em>}
+        </span>
+      </button>
+      {done && <Finished undoes={done.undoes} onUndo={() => finishes.undo(task.id)} />}
+    </li>
+  )
+}
+
 /** Theirs, whoever gave them; as many as there is room for, and the rest where they are asked for. */
-function Tasks({ mine, onTask }: { mine: readonly Mine[] } & Pick<Props, 'onTask'>) {
+function Tasks({ mine, identity, onTask }: { mine: readonly Mine[] } & Pick<Props, 'onTask' | 'identity'>) {
   const [all, setAll] = useState(false)
-  const shown = all ? mine : mine.slice(0, MOST.mine)
-  const more = mine.length - shown.length
+  const finishes = useFinish(identity)
+  const tasks = withFinished(mine, useFinished())
+  const shown = all ? tasks : tasks.slice(0, MOST.mine)
+  const more = tasks.length - shown.length
+  if (tasks.length === 0) return null
   return (
     <>
       <h2>Your tasks</h2>
       <ul>
-        {shown.map((task) => (
-          <li key={task.id}>
-            <button type="button" data-about={task.of} onClick={() => onTask(task)}>
-              <TaskMark moving={task.moving} />
-              <span>
-                {task.title}
-                {task.given?.by && <em>{`Added by ${task.given.by}`}</em>}
-              </span>
-            </button>
-          </li>
+        {shown.map((one, i) => (
+          <Row key={one.task.id} {...one} at={i} {...{ finishes, onTask }} />
         ))}
       </ul>
       {more > 0 && (
@@ -67,7 +128,7 @@ function Tasks({ mine, onTask }: { mine: readonly Mine[] } & Pick<Props, 'onTask
   )
 }
 
-export function Today({ day: { meets, today, mine }, known, begun, now, onEnter, onTask }: Props) {
+export function Today({ day: { meets, today, mine }, identity, known, begun, now, onEnter, onTask }: Props) {
   const [next, ...later] = known ? meets : []
   return (
     <section className="hb-piece hb-today" data-moves="today" aria-label="Today">
@@ -95,7 +156,7 @@ export function Today({ day: { meets, today, mine }, known, begun, now, onEnter,
           ))}
         </ul>
       )}
-      {known && mine.length > 0 && <Tasks {...{ mine, onTask }} />}
+      {known && <Tasks {...{ mine, identity, onTask }} />}
     </section>
   )
 }

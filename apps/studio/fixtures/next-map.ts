@@ -38,6 +38,7 @@ import {
   type ReportMade,
   type TaskMade,
 } from './next-map-data.ts'
+import { waitingAtTheDoor } from './report-data.ts'
 import { DECISION, answered, askedNow, reworded } from './next-map-needs.ts'
 import { OTHERS, type OtherProject } from './next-map-many.ts'
 import { remember, type Stood } from '../src/features/map/map-changes.ts'
@@ -613,6 +614,16 @@ async function takeQuestion(body: string, fx: ReadonlySet<string>): Promise<Resp
 
 // ── Every request it answers ────────────────────────────────────────────────────────────────────────────────────────
 
+const listIn = (body: object, key: string): readonly object[] => {
+  const list: unknown = Reflect.get(body, key)
+  return Array.isArray(list) ? list.filter((one): one is object => typeof one === 'object' && one !== null) : []
+}
+/** Who is at the door is there while they are among what waits on Home (`fx=knows`); and a message says whose it is. */
+const KNOCKS = location.search.includes('knows')
+const isAnswered = () => (sessionStorage.getItem('fixture.next.seen') ?? '').includes('guest:')
+const atDoor = () => (isAnswered() ? [] : [waitingAtTheDoor])
+const namedIn = (body: object) => listIn(body, 'discussion').map((m) => ({ ...m, authorName: 'Marco Ruiz' }))
+
 async function snapshotNow(passOn: () => Promise<Response>, empty: boolean): Promise<Response> {
   const answer = await passOn()
   const body: unknown = answer.ok ? await answer.clone().json() : null
@@ -624,7 +635,8 @@ async function snapshotNow(passOn: () => Promise<Response>, empty: boolean): Pro
   return json({
     ...body,
     goals,
-    lobby: [],
+    lobby: KNOCKS ? atDoor() : [],
+    discussion: namedIn(body),
     work: [...work, ...(asked ? [askedTask(asked)] : [])],
     artifacts: [...reports, ...out],
   })
@@ -719,6 +731,7 @@ async function otherRead({ projectId, title, from, goals }: OtherProject, pathna
     goals: goals.map((g, i) => ({ ...goalRecord(g, from + i), projectId })),
     work: reports.map(workOf),
     discussion: [],
+    lobby: [],
     artifacts: (await Promise.all(reports.map(versionOf))).map((v) => ({ ...v, projectId })),
   })
 }

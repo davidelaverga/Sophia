@@ -23,6 +23,7 @@ export type Arrival =
 
 interface Go {
   go: (to: Arrival) => void
+  goHome: () => void
   arrival: Arrival | null
   arrived: () => void
   research: SourcedB1Research | null
@@ -34,6 +35,8 @@ const ProjectGo = createContext<Go | null>(null)
 
 /** Goes to a view with something open in it; null outside a project's shell. */
 export const useProjectGo = (): ((to: Arrival) => void) | null => useContext(ProjectGo)?.go ?? null
+/** Out of the project, to the person's Home; null outside its shell. */
+export const useGoHome = (): (() => void) | null => useContext(ProjectGo)?.goHome ?? null
 export const useProjectResearchHandoff = () => useContext(ProjectGo)
 
 /**
@@ -49,10 +52,12 @@ export function useAskSophia(): ((question: string) => void) | null {
 
 export function ProjectGoProvider({
   onShow,
+  onHome,
   researchProjectId,
   children,
 }: {
   onShow: (view: View) => void
+  onHome: () => void
   researchProjectId?: string | undefined
   children: ReactNode
 }) {
@@ -80,8 +85,8 @@ export function ProjectGoProvider({
   const arrived = useCallback(() => setArrival(null), [])
   const clearResearch = useCallback(() => setResearch(null), [])
   const value = useMemo(
-    () => ({ go, arrival, arrived, research, clearResearch, researchProjectId }),
-    [go, arrival, arrived, research, clearResearch, researchProjectId],
+    () => ({ go, goHome: onHome, arrival, arrived, research, clearResearch, researchProjectId }),
+    [go, onHome, arrival, arrived, research, clearResearch, researchProjectId],
   )
   return <ProjectGo.Provider value={value}>{children}</ProjectGo.Provider>
 }

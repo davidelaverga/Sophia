@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { changedSince, changedWords, type Records } from './changed.ts'
+import { changedSince, changedWords, linesOf, type Records } from './changed.ts'
 import { lastOpen, openNow } from './last-open.ts'
 
 const LAST = Date.parse('2026-12-20T10:00:00Z')
@@ -51,6 +51,25 @@ describe('what changed in a project since it was last open', () => {
     assert.equal(
       said({ snapshot, brief: { decided: [decided('l', SINCE)] } }),
       'Since your last visit: 1 decision, 2 reports, 3 messages',
+    )
+  })
+
+  it('is on the board of its room by its own name, whose it is, and what it opens', () => {
+    const snapshot = {
+      artifacts: [{ ...report('Prices', SINCE), artifactId: 'a1' }],
+      discussion: [
+        { ...message('l', SINCE, 'Lucía Ortega'), id: 'm1', text: 'Here?' },
+        { ...message('t', SINCE), id: 'm2', text: 'Yes' },
+      ],
+    }
+    const lines = linesOf(changedSince(LAST, 'me', records({ snapshot })))
+    assert.deepEqual(
+      lines.map(({ text, says, opens }) => [text, says, opens]),
+      [
+        ['Prices', 'New report', { is: 'report', artifactId: 'a1' }],
+        // What was written is one line, and the chat is opened on the first of it.
+        ['2 new messages', 'In the chat', { is: 'message', messageId: 'm1' }],
+      ],
     )
   })
 

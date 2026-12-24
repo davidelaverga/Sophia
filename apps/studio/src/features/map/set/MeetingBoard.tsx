@@ -4,13 +4,19 @@
 // (ink.ts), and the page has the same words and the same presses for whoever has no pointer, or no board.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { DiscussionEntry } from '@sophia/contracts'
+import { cameFor, comesFor, headOf as cameHead, noteOf, type Opens } from '../../../app/came.ts'
+import { useDocumentViewer } from '../../artifacts/DocumentViewer.tsx'
+import { MESSAGE, showInAddress } from '../../resources/link.ts'
+import { ADDRESS_NAMED } from '../../resources/useAddressed.ts'
 import { useProjectGo } from '../../studio/project-go.tsx'
 import { shortName, type RoomParticipant } from '../../voice/room-view.ts'
+import { useRoomPresence } from '../../voice/useRoomPresence.ts'
+import { useNow } from '../../../app/use-now.ts'
 import { askedSince, onBoard, ROW, type Asked } from './board.ts'
 import { useDeciding } from './deciding.ts'
 import { Flying, useLanded } from './Flying.tsx'
 import { BACK, NEWS, type Asking, type Said, type Written } from './ink.ts'
-import { headOf, type Known } from './knows.ts'
+import { cameLines, headOf, type Known } from './knows.ts'
 import { useSetPlace } from './now.ts'
 import { boardOn } from './place.ts'
 import { offer } from './pressing.ts'
@@ -65,18 +71,36 @@ function useAsked({ snapshot }: Project, call: Call | null, over: Over | null): 
 }
 
 const linkTo = (view: string) => document.querySelector<HTMLAnchorElement>(`.view-nav a[href*="/${view}"]`)
+/** What someone came for is opened itself: a report over the room, a message and the brief beside it, a task on its board. */
+function useOpens(): (is: Opens) => void {
+  const [go, viewer] = [useProjectGo(), useDocumentViewer()]
+  return (is) => {
+    if (is.is === 'report') viewer?.open({ artifactId: is.artifactId })
+    else if (is.is === 'task') go?.({ view: 'work', todoId: is.todoId })
+    else if (is.is === 'brief') go?.({ view: 'studio', brief: true })
+    else {
+      showInAddress(is.messageId, MESSAGE)
+      window.dispatchEvent(new Event(ADDRESS_NAMED))
+    }
+  }
+}
 /** A line goes to what it is about; the links of the bar go wherever this has no address of its own. */
 function useGoes(): (known: Known) => void {
-  const go = useProjectGo()
-  return ({ taskId }) => {
-    if (go && taskId !== null) go({ view: 'work', taskId })
+  const [go, viewer, opens] = [useProjectGo(), useDocumentViewer(), useOpens()]
+  return ({ taskId, artifactId, opens: is }) => {
+    if (is) opens(is)
+    else if (viewer && artifactId !== null) viewer.open({ artifactId })
+    else if (go && taskId !== null) go({ view: 'work', taskId })
     else linkTo(taskId ? 'work' : 'knowledge')?.click()
   }
 }
 
 interface SaidProps {
   head: string | null
-  news: number
+  note: string | null
+  news: string | null
+  /** It is what brought them from their Home. */
+  came: boolean
   knows: readonly Known[]
   asking: Asking | null
   onPress: (key: string) => void
@@ -84,8 +108,8 @@ interface SaidProps {
 }
 
 /** The same, on the page: seen where the board isn't, and else there for the keyboard and to be heard. */
-function OnThePage({ head, news, knows, asking, onPress, onOver }: SaidProps) {
-  if (knows.length === 0 && !asking) return null
+function OnThePage({ head, note, news, knows, asking, came, onPress, onOver }: SaidProps) {
+  if (knows.length === 0 && !head && !asking) return null
   const press = (key: string, words: string, says: string | null) => (
     <button type="button" onClick={() => onPress(key)} onFocus={() => onOver(key)} onBlur={() => onOver(null)}>
       <span>{words}</span>
@@ -93,7 +117,12 @@ function OnThePage({ head, news, knows, asking, onPress, onOver }: SaidProps) {
     </button>
   )
   return (
-    <section className="board-said" aria-label="On the board" data-asking={asking !== null || undefined}>
+    <section
+      className="board-said"
+      aria-label="On the board"
+      data-asking={asking !== null || undefined}
+      data-came={came || undefined}
+    >
       {asking ? (
         <>
           {press(BACK, 'Back', null)}
@@ -108,6 +137,7 @@ function OnThePage({ head, news, knows, asking, onPress, onOver }: SaidProps) {
       ) : (
         <>
           {head && <h2>{head}</h2>}
+          {note && <p>{note}</p>}
           <ul>
             {knows.map(({ key, text, says, why, about }) => (
               <li key={key} data-why={why} data-about={about || undefined}>
@@ -115,15 +145,27 @@ function OnThePage({ head, news, knows, asking, onPress, onOver }: SaidProps) {
               </li>
             ))}
           </ul>
-          {news > 0 && press(NEWS, `${String(news)} new since you were here`, null)}
+          {news !== null && press(NEWS, news, null)}
         </>
       )}
     </section>
   )
 }
 
+/** How much is new, where that isn't all on the board; and whoever came for something has the rest of it from there. */
+function newsOf(all: readonly Known[], shown: readonly Known[], came: boolean): string | null {
+  if (came && shown.length === all.length) return 'See what’s under way'
+  const news = all.filter((k) => k.why === 'new').length
+  return news > 0 ? `${String(news)} new since you were here` : null
+}
+
 /** What of it is pointed at, and what is pressed: a decision has the board until it is answered, or left. */
-function usePresses(project: Project, { all, board }: ReturnType<typeof useKnows>, onDecided: (known: Known) => void) {
+function usePresses(
+  project: Project,
+  { all, board }: ReturnType<typeof useKnows>,
+  onDecided: (known: Known) => void,
+  onNews: () => void,
+) {
   const [over, onOver] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const goes = useGoes()
@@ -142,7 +184,7 @@ function usePresses(project: Project, { all, board }: ReturnType<typeof useKnows
   const onPress = (key: string) => {
     const known = all.find((k) => k.key === key)
     if (key === BACK) close()
-    else if (key === NEWS) linkTo('updates')?.click()
+    else if (key === NEWS) onNews()
     else if (asking) choose(key)
     else if (known?.decisionId) setOpen(known.decisionId)
     else if (known) goes(known)
@@ -170,9 +212,9 @@ interface KnowingProps {
 }
 
 /** What there is room for down the board, in its pixels. */
-function useRoom(asks: boolean): number {
+function useRoom(asks: boolean, came: boolean): number {
   const place = useSetPlace()
-  const tall = place?.which === 'wide' ? boardOn(place).h * FREE.of : FREE.page
+  const tall = place?.which === 'wide' ? boardOn(place).h * FREE.of : FREE.page + (came ? 2 * ROW : 0)
   return tall - (asks ? FREE.asked : FREE.all)
 }
 
@@ -190,21 +232,47 @@ function useCalls(call: Call | null) {
   return { over, since: (call ?? over)?.since ?? null }
 }
 
-function Knowing({ stage, said, on, project, call }: KnowingProps) {
+/** What brought them from their Home has the board until they ask for the rest, or are in a call. */
+function useCame(
+  { projectId, identity }: Project,
+  calls: boolean,
+  { all, board }: ReturnType<typeof useKnows>,
+  said: Said,
+) {
+  const now = useNow(30_000)
+  const [came, setCame] = useState(() => cameFor(projectId))
+  const head = came && !calls ? cameHead(came, now) : null
+  const there = useRoomPresence(projectId, identity, came?.meets !== undefined && !calls)
+  const knows = useMemo(() => ({ all: came && head !== null ? cameLines(came) : all, board }), [came, head, all, board])
+  const rest = () => {
+    comesFor(null)
+    setCame(null)
+  }
+  if (head === null) return { knows, head, said, rest }
+  // Said first it isn't said again beside it; and with nothing else to say it has the board.
+  const people = there.known ? there.people.map((p) => shortName(p.name)) : null
+  return { knows, head, said: { text: head, note: came && noteOf(came, people), session: null, soon: null }, rest }
+}
+
+function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
   const { over, since } = useCalls(call)
   const [decided, setDecided] = useState<readonly Known[]>([])
   const onDecided = useCallback((one: Known) => setDecided((was) => [...was.filter((d) => d.key !== one.key), one]), [])
-  const knows = useKnows(project, since, call !== null, decided)
+  const all = useKnows(project, since, call !== null, decided)
+  const { knows, said, head: came, rest } = useCame(project, since !== null, all, is)
   const asked = useAsked(project, call, over)
   const { here, flights, land } = useLanded(asked, call?.people ?? NOBODY, stage)
-  const room = useRoom(asked.length > 0)
-  const presses = usePresses(project, knows, onDecided)
+  const room = useRoom(asked.length > 0, came !== null)
   // What is on its way has its line kept for it.
   const coming = flights.map((f) => f.one)
   const lines = onBoard([...here, ...coming], knows.all, room)
-  const head = headFor(call, over, lines.asked, knows.all)
+  const presses = usePresses(project, knows, onDecided, () => {
+    if (came !== null && lines.knows.length === knows.all.length) rest()
+    else linkTo('updates')?.click()
+  })
+  const head = came ?? headFor(call, over, lines.asked, knows.all)
   const { asking } = presses
-  const news = call ? 0 : knows.all.filter((k) => k.why === 'new').length
+  const news = call ? null : newsOf(knows.all, lines.knows, came !== null && all.all.length > 0)
   const written: Written = { said, head, news, ...lines, coming: coming.map((c) => c.id), asking, over: presses.over }
   const { page, size } = useInk(stage, written, on)
   useEffect(() => {
@@ -220,7 +288,7 @@ function Knowing({ stage, said, on, project, call }: KnowingProps) {
   }, [lost, land])
   return (
     <>
-      <OnThePage {...{ ...presses, head, news }} knows={lines.knows} />
+      <OnThePage {...{ ...presses, head, news }} knows={lines.knows} came={came !== null} note={came && said.note} />
       {page &&
         flights
           .filter((f) => kept.has(f.one.id))
@@ -232,7 +300,7 @@ function Knowing({ stage, said, on, project, call }: KnowingProps) {
 }
 
 function Quiet({ stage, said, on }: Pick<KnowingProps, 'stage' | 'said' | 'on'>) {
-  useInk(stage, { said, head: null, news: 0, asked: [], knows: [], coming: [], asking: null, over: null }, on)
+  useInk(stage, { said, head: null, news: null, asked: [], knows: [], coming: [], asking: null, over: null }, on)
   return null
 }
 

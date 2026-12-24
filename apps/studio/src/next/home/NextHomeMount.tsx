@@ -45,13 +45,16 @@ import { moveFor } from './navigation.ts'
 import { useAfter } from './AfterMeeting.tsx'
 import { useAsked } from './Asked.tsx'
 import { BeginStep } from './Begin.tsx'
+import type { Writes } from './BoardOf.tsx'
 import { CancelIt } from './CancelIt.tsx'
+import { SaysFor } from './SaysFor.tsx'
 import { useBegin } from './use-begin.ts'
 import { neverHere } from './last-here.ts'
 import { NextHome, Say } from './NextHome.tsx'
 import { RoomEntrance } from './RoomEntrance.tsx'
 import { entranceFor, leadProjectId } from './room-entrance-view.ts'
 import type { Entrance } from './room-entrance-view.ts'
+import { asksForNotes, comesFor } from '../../app/came.ts'
 import { CARRY_NOTE, carryDraft, showBrief, showChat, wouldCarry } from '../room-entry/carry-draft.ts'
 import { cardOf, leave, travel } from './travel.ts'
 import { answerDecision, readBoard } from '../../api/work.ts'
@@ -385,6 +388,7 @@ function useMore(
   const onBrief = useCallback(
     (id: string) =>
       leave(() => {
+        comesFor({ projectId: id, lines: [] })
         openAt(id, 'studio', {})
         showBrief()
       }),
@@ -401,29 +405,42 @@ function useMore(
     act: <CancelIt session={made} token={identity.token} viewer={identity.name} onCancelled={() => setMade(null)} />,
   }
   const { fresh, ...first } = useFirst(identity, projects, listed, onMade)
-  return { given: { asked, after, undo, onBrief, ...first }, fresh, read: read && known }
+  const writes: Writes = (project, onSaid) => (
+    <SaysFor key={project.projectId} token={identity.token} {...{ project, onSaid }} />
+  )
+  return { given: { asked, after, undo, writes, ...first }, fresh, read: read && known }
 }
 
 /** A task by its own address: a plan's, or one that people gave each other. */
 const addressOf = ({ id, given }: Mine): NeedAt => (given ? { todoId: id } : { taskId: id })
 
-function Open(props: NextHomeMountProps) {
-  const { identity, openAt, onOpenProject, onSignIn, call, account, onLock, onGo: goes } = props
+/** The ways out of Home: each piece goes with what was pressed (moves.ts), and says what for (app/came.ts). */
+function useWays({ openAt, onOpenProject, onGo: goes }: NextHomeMountProps) {
   const onGo = useCallback((place: Place) => leave(() => goes(place)), [goes])
+  const onPersonal = useCallback(() => onGo('personal'), [onGo])
+  const onNotes = useCallback(() => {
+    asksForNotes()
+    onGo('personal')
+  }, [onGo])
+  // The room comes as its own picture: the page changes under that.
+  const onEnter = useCallback((id: string, joins = false) => onOpenProject(id, joins), [onOpenProject])
+  const onTask = useCallback((task: Mine) => leave(() => openAt(task.of, 'work', addressOf(task))), [openAt])
+  return { onGo, onPersonal, onNotes, onEnter, onTask }
+}
+
+function Open(props: NextHomeMountProps) {
+  const { identity, openAt, onSignIn, call, account, onLock, onGo: goes } = props
+  const { onGo, ...ways } = useWays(props)
   const { reading, state, list, entrance, epoch, answered, found, again } = useReads(identity, props.locked)
   const navigate = useNavigate(goes, openAt)
   const { markSeen, letIn } = useAnswers(identity.token)
   const decisions = useDecisions(identity)
   const [typed, onWords] = useState('')
-  const onPersonal = useCallback(() => onGo('personal'), [onGo])
-  // The room comes as its own picture: the page changes under that.
-  const onEnter = useCallback((id: string) => onOpenProject(id, false), [onOpenProject])
-  const onTask = useCallback((task: Mine) => leave(() => openAt(task.of, 'work', addressOf(task))), [openAt])
   const listed = LISTED[answered]
   const more = useMore(identity, list, listed === 'here', openAt)
   // That nothing waits is said only once all there may be was asked for.
   const opens = state.kind === 'ready' && state.needs.length === 0 && !more.read ? LOADING : state
-  const board = boardOf({ identity, projects: list, listed, fresh: more.fresh, typed, onEnter, onTask, onPersonal })
+  const board = boardOf({ identity, projects: list, listed, fresh: more.fresh, typed, ...ways })
   const inCall = call !== null
   return (
     <NextHome
@@ -457,8 +474,8 @@ function Open(props: NextHomeMountProps) {
               failed={answered === 'failed'}
               // On the board a room is gone into by its picture.
               entrance={board ? null : entrance}
-              onEnter={(id) => leave(() => onEnter(id))}
-              onOpenPersonal={onPersonal}
+              onEnter={(id) => leave(() => ways.onEnter(id))}
+              onOpenPersonal={ways.onPersonal}
             />
           )}
         </>

@@ -80,6 +80,8 @@ uniform float u_seats;
 out vec3 v_at;
 out vec2 v_in;
 out float v_wall;
+/** What hangs over the table is cut by the page's own edge: it is over the bar there, and isn't drawn. */
+out float v_cut;
 // The wall is in seven parts, with the board, the shelves and the windows each whole on one: from where round to where.
 const float ENDS[8] = float[](63.0, 117.0, 150.0, 207.0, 258.0, 313.0, 368.0, 423.0);
 const float ROUND = 5.02, FOOT = 5.7;
@@ -119,6 +121,8 @@ void main() {
   v_at = tucked((a_at * 2.0 - 1.0) * float(${String(REACH)}));
   v_in = a_in;
   v_wall = 0.0;
+  vec4 hangs = spot(laid(vec3(0.0, 0.0, 3.0)));
+  v_cut = step(0.86, hangs.y / hangs.w);
   gl_Position = spot(laid(u_open > 0.0 ? opened(v_at) : v_at));
 }`
 
@@ -126,6 +130,7 @@ export const HALL_FRAGMENT = `${HEAD}${CUT}
 in vec3 v_at;
 in vec2 v_in;
 in float v_wall;
+in float v_cut;
 uniform sampler2D u_made;
 uniform sampler2D u_day;
 uniform sampler2D u_night;
@@ -206,7 +211,7 @@ void main() {
     if (v_at.z > topAt(v_at.y, u_cut) || dot(v_at.xy, v_at.xy) > 36.0) discard;
   }
   // Nor is what hangs over the table before what lies on it.
-  if (u_eye3.z > 2.3 && v_at.z > 2.35 && dot(v_at.xy, v_at.xy) < 9.0 && v_at.z < u_eye3.z + 1.6) discard;
+  if ((u_eye3.z > 2.3 || v_cut > 0.5) && v_at.z > 2.35 && dot(v_at.xy, v_at.xy) < 9.0 && v_at.z < u_eye3.z + 1.6) discard;
   float away = u_soft * 2.6;
   vec3 hue = lin(u_sophia) / max(max(lin(u_sophia).r, lin(u_sophia).g), lin(u_sophia).b);
   vec3 her = mix(vec3(1.0), hue, 0.3 + 0.35 * u_gives.z) * u_gives.z;
