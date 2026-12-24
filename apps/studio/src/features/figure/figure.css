@@ -238,6 +238,7 @@
   color: inherit;
   font: inherit;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 .fit-acts .fit-save,
@@ -252,7 +253,7 @@
   text-align: center;
 }
 /* Where it is wide, what it comes to is at the sides of the parts, on one line. */
-@media (min-width: 1000px) {
+@media (min-width: 1120px) {
   .fit-foot {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
@@ -268,6 +269,18 @@
   .fit-acts {
     grid-column: 3;
     justify-self: end;
+  }
+}
+@media (min-width: 1120px) and (max-width: 1360px) {
+  .fit-parts {
+    width: 400px;
+  }
+  .fit-acts button {
+    padding-inline: 15px;
+  }
+  .fit-acts .fit-save,
+  .fit-acts .fit-save:hover {
+    padding-inline: 22px;
   }
 }
 @media (max-width: 560px) {

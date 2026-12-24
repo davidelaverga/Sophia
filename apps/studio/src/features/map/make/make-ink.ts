@@ -215,7 +215,8 @@ function wayBack(over: string | null, { s }: On): { word: Word; row: Row } {
   }
 }
 
-const EACH = 0.09
+/** One sets out so long after the one before: where their ways cross they aren't on each other. */
+const EACH = 0.15
 /** What was asked, a line each: large while that is all there is, and within the part that answers it once there are parts. */
 function asked(m: Making, sheet: Rect, on: On): Word[] {
   const { s } = on

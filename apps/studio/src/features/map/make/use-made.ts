@@ -66,12 +66,16 @@ function useThere(open: Making | null, used: boolean, size: Size) {
   )
 }
 
+/** «Stop» comes to be where the press that began it was: the second half of a double press isn't meant for it. */
+const TWICE = 700
+let pressed = 0
+
 /** What a press on it does; false where it was none of its own. */
 function presses(open: Making, { send }: Makings, { set, doing }: Hand) {
-  const does: Partial<Record<string, () => void>> = {
+  const does: Partial<Record<string, () => unknown>> = {
     make: () => send({ does: 'start', id: open.id }),
     again: () => send({ does: 'start', id: open.id }),
-    stop: () => send({ does: 'stop', id: open.id }),
+    stop: () => performance.now() - pressed > TWICE && send({ does: 'stop', id: open.id }),
     open: () => set({ ...RESTS, is: 'uses' }),
     change: () => set({ ...RESTS, is: 'picks' }),
     compare: () => set({ ...RESTS, is: 'compares' }),
@@ -84,6 +88,7 @@ function presses(open: Making, { send }: Makings, { set, doing }: Hand) {
     if (place !== null) set({ ...RESTS, is: 'picks', place })
     else if (line !== null) set({ ...RESTS, is: 'writes', place: line })
     else does[key]?.()
+    pressed = performance.now()
     return place !== null || line !== null || key in does
   }
 }

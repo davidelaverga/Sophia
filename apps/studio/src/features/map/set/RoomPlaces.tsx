@@ -62,7 +62,8 @@ function usePlaceUnder({ stage, isRoom, busy }: Props) {
       // A line of the board is before the board itself.
       const line = pressedBy(free ? (roomNow()?.scene.ray({ x: e.clientX, y: e.clientY }) ?? null) : null)
       el.toggleAttribute('data-line-on', line !== null)
-      const next = free && !line ? under(e) : null
+      // What has the board is before the room: until it is left there is nowhere else to go by it.
+      const next = free && !line && !el.hasAttribute('data-made') ? under(e) : null
       setOn((was) => (was?.place === next?.place ? was : next))
       return line ? line.press : next ? () => linkTo(next.place)?.click() : null
     }

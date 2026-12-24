@@ -258,7 +258,9 @@ page, the report or the prototype before whoever is in the room. The pilot's fix
 - **Needed.** `GET /api/v1/projects/{id}/makings`, members only: per thing, what was asked as separate lines, its
   standing and step, `beganAt`, `endedAt` and `heardAt`, its parts (`{ id, label, x, y, w, h, line }`, as fractions of the
   page), the address of a picture of it, and that of the version before. Then `POST …/makings/{id}/start`, `/stop` and
-  `/notes` (`{ place, text }`), editors and admins, with an `Idempotency-Key`.
+  `/notes` (`{ place, text }`), editors and admins, with an `Idempotency-Key`. Two more, the same way: `/lines`
+  (`{ line, text }`; `line` null adds one, `text` null takes one out), only while it isn't being made, and `/keep`, after which
+  the version is one of the project's reports and `kept` names it.
 - **What the records already hold**, read in the code and not run: the renders of a design in the making are kept with
   their hashes, and are read only by the runtime (`/v1/runtime/design/capture`). Showing one to the project's members is
   what lets them see it take shape. The parts come with request 1 (a stable id on every element).

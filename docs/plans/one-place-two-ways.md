@@ -51,4 +51,7 @@ away from their people on a phone, the decision cut short, and «nothing around 
 
 - Before joining, the chairs are empty though Join says who is in there.
 
-- The other sections: their change still breaks as the Studio's did, and Updates and Goals are still bare or leaning when clear.
+## Done since
+
+- Map, Goals, Tasks, Knowledge and Updates are the same room in both ways: one lie, one camera, one order. Clear takes the decor and lays
+  what is there straight; the wave goes out from where her lamp is, and follows the hand on the switch.

@@ -154,11 +154,29 @@ function uncover(el: HTMLElement, going: Going, now: number) {
   el.style.clipPath = moving(going, now) ? `inset(${short(off(SIZE.h))}px ${short(off(SIZE.w))}px round 13px)` : ''
 }
 
+/** A piece that crosses the table has its words put out as it leaves and written as it lands: from one pile, or into another, all of
+ * them would be on each other. One that goes no farther than this, in the map's units, is read all the way. */
+const FADES = { far: 240, until: 0.36, out: 110, in: 220 }
+const lights = new WeakMap<HTMLElement, { is: number; at: number }>()
+function fade(el: HTMLElement, going: Going, now: number) {
+  const way = Math.hypot(
+    (going.to[AT.x] ?? 0) - (going.from[AT.x] ?? 0),
+    (going.to[AT.y] ?? 0) - (going.from[AT.y] ?? 0),
+  )
+  const crosses = moving(going, now) && way > FADES.far && now < going.began + going.ms * FADES.until
+  const was = lights.get(el) ?? { is: 1, at: now }
+  const dt = Math.min(50, now - was.at)
+  const is = Math.min(1, Math.max(0, was.is + (crosses ? -dt / FADES.out : dt / FADES.in)))
+  lights.set(el, { is, at: now })
+  if (is !== was.is) el.style.opacity = is === 1 ? '' : short(is)
+}
+
 /** A piece's words go with the hand over it, and lean as it flies; what is on the floor, or in an outline there, stays. */
 function writeOn(el: HTMLElement, going: Going, { lie, k, now }: { lie: Lie; k: number; now: number }) {
   const at = valueAt(going, now)
   if (el.dataset.rides !== undefined) uncover(el, going, now)
   if (!isPiece(el)) return write(el, at, { lie, k })
+  fade(el, going, now)
   const swell = swellAt(pointOf(at), Number.parseFloat(el.style.width) || 0, now)
   return write(el, risen(at, swell), { lie, k, lean: leanOf(going, now, AT) })
 }

@@ -23,7 +23,10 @@ What was asked and what Sophia makes are one thing at two moments. It is on the 
    the content origin, with nothing allowed in it.
 6. **A change is asked at a part of it.** The part is pointed at, the words go with it, its number stays on it until a version has it, and her light
    goes to that part alone. «See what changed» has the one before under the hand.
-7. **People are at it too.** Whoever points at a part has their name on it, and their figure points once: only what their own page says they do.
+7. **The brief is written there.** Until it is made a line is pressed to change it, one more can be said, and one can go.
+8. **Kept, it goes to Knowledge.** «Keep it» sends a copy of it from the board to «Knowledge» in the bar; it stands on the shelf there, and a press on
+   it comes back to the board, where it is used as what it is.
+9. **People are at it too.** Whoever points at a part has their name on it, and their figure points once: only what their own page says they do.
 
 ## Where it is
 
@@ -39,3 +42,17 @@ What was asked and what Sophia makes are one thing at two moments. It is on the 
 - An eye before the board looks a little down (5.5°): flatter, and what is near isn't drawn. The page that is opened leans with it (`quad.ts`).
 - Once it is open Sophia stays by the board until it is closed: over the table she would be before everything.
 - One thing at a time has the board. The rest are lines of what the room knows, with how each stands.
+- However little room the board has, what she makes has a line on it: it is reached from there alone (`lines.ts`, `withMade`). Kept, it
+  gives that up.
+- On a phone the board has the thing alone, and what is said of it is under it. Opened, it is the page as wide as the phone, over the board.
+
+## Not built
+
+- **Two other ways it could have come up**, set aside before building them. Blurred and then sharp: there is no picture until late, so it would
+  have shown an empty blur, or one of something that doesn't exist. Drawn stroke by stroke by her light: that draws a part of the way, and no record has
+  one. The lines are there from the first moment, and they are the person's own.
+- Reports and prototypes: they are typed (`Kind`) and go through the same steps, and only a page was made to look at. A report is read by its pages and a
+  prototype is walked through: each needs its own way of being used on the board.
+- The Design screen stays: it has every version by its number and checksum, any two of them side by side, the comments pinned to each and which one
+  is approved. The board has the last version, and the one before it.
+- One word for all of it: «make». «Design» is only the name of a step. Nothing in today's screens was renamed: that is Luis's to approve.

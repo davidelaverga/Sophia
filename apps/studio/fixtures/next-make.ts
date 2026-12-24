@@ -190,7 +190,7 @@ function standing(world: World, now: number, fx: ReadonlySet<string>) {
   if (world.stopped !== null) return { standing: 'stopped', step }
   const ends = endsFirst(world, since, fx)
   if (ends) return { standing: ends, step: 'design' }
-  if (since > at.ready) return { standing: 'ready', step: 'ready' }
+  if (world.shown !== null || since > at.ready) return { standing: 'ready', step: 'ready' }
   return since < at.begins ? { standing: 'waiting', step: 'design' } : { standing: 'making', step }
 }
 const timesOf = (world: World) => (world.version > 0 && world.shown === null ? AGAIN : FIRST)

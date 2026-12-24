@@ -60,16 +60,18 @@ function goes(one: HTMLElement, was: Stood, to: Stood): void {
 
 const GROWS = 'grows'
 /** Where it was, only it holds more now: it grows, or shrinks, from there down, and what is in it goes on being read. */
-const holdsMore = (one: HTMLElement, was: Stood | undefined, to: Stood | undefined): boolean =>
+const holdsMore = (was: Stood | undefined, to: Stood | undefined): boolean =>
   was !== undefined &&
   to !== undefined &&
-  !isFirst(one) &&
   Math.abs(was.h - to.h) >= 1 &&
   Math.abs(was.w - to.w) + Math.abs(was.x - to.x) + Math.abs(was.y - was.h / 2 - to.y + to.h / 2) < 1
 
+/** Her light is over the corner of what comes first: only its foot is cut off there. */
+const cutOf = (one: HTMLElement): Keyframe =>
+  isFirst(one) ? { clipPath: 'inset(-120px -120px 0 -120px)' } : { overflow: 'hidden' }
 const growsTo = (one: HTMLElement, was: Stood, to: Stood) =>
   one.animate(
-    [was, to].map(({ h }) => ({ height: px(h), overflow: 'hidden' })),
+    [was, to].map(({ h }) => ({ height: px(h), ...cutOf(one) })),
     {
       id: GROWS,
       duration: TAKES.grows * 0.7,
@@ -177,7 +179,7 @@ function placesOf(board: HTMLElement): Places {
 function settles(board: HTMLElement, before: Places, is: Places): HTMLElement[] {
   const all = piecesOf(board)
   const stoodAt = (one: HTMLElement) => before.get(nameOf(one)) ?? (isFirst(one) ? before.get(FIRST) : undefined)
-  const grown = all.filter((one) => holdsMore(one, stoodAt(one), is.get(nameOf(one))))
+  const grown = all.filter((one) => holdsMore(stoodAt(one), is.get(nameOf(one))))
   for (const one of calm() ? [] : all) {
     const [at, to] = [stoodAt(one), is.get(nameOf(one))]
     if (!at || !to || to.w === 0) continue
