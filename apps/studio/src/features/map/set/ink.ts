@@ -617,9 +617,9 @@ const overOn = (was: readonly Box[], is: readonly Box[], t: number): Box[] => {
 /** What is said over the thing itself is said once it lies still. */
 const OVER_IT = /^(hand|note|pick|was|is) /u
 
-/** A press is there at once, and what it says with it: it is never one without its words, nor these without it. */
+/** A press and a tag are there at once, and what they say with them: never one without its words, nor these without it. */
 const PRESSED = /^(press|choice) /u
-const isRead = ({ id }: Word) => !PRESSED.test(id)
+const isRead = ({ id }: Word) => !PRESSED.test(id) && !OVER_IT.test(id)
 
 /** The board on its way from one page to the next, 0…1. What is pressed is where it is going from the first. */
 export function between(was: Page, is: Page, t: number): Page {

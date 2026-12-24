@@ -188,6 +188,18 @@ describe('what is pressed, from one moment of it to the next', () => {
   })
 })
 
+describe('a tag over it', () => {
+  it('has its words from the first', () => {
+    const hands = [{ actor: 'lucia', name: 'Lucía', place: 'a' }]
+    const [was, is] = [seen(made('page')), { ...seen(made('page')), hands }].map((m) => madeOn(m, on(), DESK, measure))
+    assert.ok(was && is)
+    // Something else goes meanwhile, so the board is on its way.
+    const { words, over = [] } = between(was, { ...is, boxes: [] }, 0.05)
+    assert.ok(over.some((b) => b.id === 'hand lucia'))
+    assert.equal(words.find((w) => w.id === 'hand lucia')?.there ?? 1, 1)
+  })
+})
+
 describe('a report that is leafed through', () => {
   const m = seen(made('report'))
   const at = (n: number) => madeOn(m, on({ leaf: n }), DESK, measure)
