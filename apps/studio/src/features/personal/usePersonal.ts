@@ -3,18 +3,20 @@
 // is recent (once.ts); any other refusal is the caller's to say. Nothing is fetched while the personal space is locked.
 import { stillSignedIn } from '../../app/signed-in.ts'
 import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
-import type { PersonalReceipt, ProjectList } from '@sophia/contracts'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import type { PersonalForgetPreview, PersonalReceipt, ProjectList } from '@sophia/contracts'
 import {
   carryPersonalNote,
   decidePersonalSuggestion,
   erasePersonalSpace,
   forgetPersonalNote,
+  forgetPersonalWords,
   getEarlierPersonalTurns,
   getPersonalTurns,
   controlledPinned,
   isControlled,
   pinControlled,
+  previewPersonalForget,
   protocolKey,
   keepPersonalNote,
   listProjects,
@@ -35,17 +37,32 @@ import {
 import { ApiError } from '../../api/client.ts'
 import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
-import { backOnSpaceRead, withEarlierPage, type ReadBackState, type Sending } from './conversation-view.ts'
+import {
+  backOnSpaceRead,
+  wentSince,
+  withEarlierPage,
+  type Listed,
+  type ReadBackState,
+  type Sending,
+} from './conversation-view.ts'
 import { forgetDraft } from './draft.ts'
 import { epochNow, erasedElsewhere } from './epoch.ts'
+import { forgetNote, forgottenKey } from './forget-write.ts'
 import { once } from './once.ts'
 import { pollEvery } from './polling.ts'
 import { useSharedRead } from './shared-read.ts'
-import { readsAgain, refusedAsErased, refusedAsUnavailable, type ReplyAvailabilityResult } from './write-words.ts'
+import {
+  movedOn,
+  readsAgain,
+  refusedAsErased,
+  refusedAsUnavailable,
+  type ReplyAvailabilityResult,
+} from './write-words.ts'
 
 /** How often a client waiting for Sophia asks. */
 
 const NO_TURNS: readonly ShownTurn[] = []
+const NOTHING_LISTED: Listed = { turns: NO_TURNS, notes: [] }
 
 /** This device's time zone, for the space's `days`: the browser's own, when it names one. */
 function zoneHere(): string | null {
@@ -171,11 +188,59 @@ function controlledBack(read: ControlledRead): { older: readonly ShownTurn[]; mo
   }
 }
 
-/** What was read back, as shown: a controlled read's own windows, else this page's, in the space's epoch. */
-function shownBack(space: SpaceRead | undefined, back: ReadBackState | null) {
+/**
+ * What was read back, as shown: a controlled read's own windows, else this page's, in the space's epoch, without what
+ * this page forgot since (forget-write.ts).
+ */
+function shownBack(space: SpaceRead | undefined, back: ReadBackState | null, gone: ReadonlySet<string> | undefined) {
   if (space && isControlled(space)) return controlledBack(space)
   const current = back && space && back.epoch === space.epoch ? back : null
-  return { older: current?.turns ?? NO_TURNS, more: current ? current.more : (space?.earlier ?? false) }
+  const turns = current?.turns ?? NO_TURNS
+  return {
+    older: gone ? turns.filter((t) => !gone.has(t.id)) : turns,
+    more: current ? current.more : (space?.earlier ?? false),
+  }
+}
+
+/** The pages read back, read again: from the turns the space lists now, as far back as `to`. */
+async function earlierAgain(token: string, space: SpaceRead, to: number, signal: AbortSignal) {
+  let state: ReadBackState | null = null
+  for (let before = space.turns[0]?.seq; before !== undefined && before > to; before = state.turns[0]?.seq) {
+    const page = await getEarlierPersonalTurns(token, before, signal)
+    state = withEarlierPage(state, space.epoch, page)
+    if (!page.earlier || page.turns.length === 0) break
+  }
+  return state
+}
+
+/**
+ * What was read back takes what earlierAgain reads, or goes if it can't be read; stopped (a lock), it is left alone. A
+ * page on its way was asked for before the space changed, so it stops.
+ */
+function readBackAgain(
+  token: string,
+  space: SpaceRead,
+  back: ReadBackState | null,
+  reading: RefObject<AbortController | null>,
+  setBack: (back: ReadBackState | null) => void,
+): void {
+  reading.current?.abort()
+  const to = back?.turns[0]?.seq
+  if (to === undefined) return
+  const stop = new AbortController()
+  reading.current = stop
+  void earlierAgain(token, space, to, stop.signal)
+    .catch(() => null)
+    .then((again) => {
+      if (stop.signal.aborted) return
+      letGoOf(reading, stop)
+      setBack(again)
+    })
+}
+
+/** The read is over: the next one may start, unless another has already taken its place. */
+function letGoOf(reading: RefObject<AbortController | null>, stop: AbortController) {
+  if (reading.current === stop) reading.current = null
 }
 
 /**
@@ -216,29 +281,37 @@ async function readControlledBack(client: QueryClient, identity: Identity, read:
  * A long conversation read back a page at a time, before the newest turns the space lists: what was read so far
  * (oldest first), whether more exist, and the next page. What leaves the window as new turns come stays
  * (backOnSpaceRead), and a page joins what was read back by the time it arrives (withEarlierPage); an erasure (a new
- * epoch) lets it go, and so does a lock. A controlled space keeps what it read back in its own read (readControlledBack),
- * read again with it each round.
+ * epoch) lets it go, and so does a lock. A note or a turn gone from the space, here or on another device, may have
+ * taken turns read back with it (wentSince): they are read again, and let go if they can't be. A controlled space keeps
+ * what it read back in its own read (readControlledBack), read again with it each round.
  */
 export function useReadBack(identity: Identity, space: SpaceRead | undefined) {
   const client = useQueryClient()
   const [back, setBack] = useState<ReadBackState | null>(null)
   // The page on its way, stopped when the padlock shuts.
   const reading = useRef<AbortController | null>(null)
-  const listed = useRef<readonly ShownTurn[]>(NO_TURNS)
+  const listed = useRef<Listed>(NOTHING_LISTED)
+  const held = useRef<ReadBackState | null>(null)
   // The epoch of the space shown now, null while it is locked: a page that arrives for another is let go.
   const shown = useRef<number | null>(null)
   // The page on its way stops when this goes too: the account left, or a project opened over the places.
   useEffect(() => () => reading.current?.abort(), [])
   useEffect(() => {
     const before = listed.current
-    listed.current = space?.turns ?? NO_TURNS
+    listed.current = space ?? NOTHING_LISTED
     shown.current = space?.epoch ?? null
     // Locked (or not read yet): nothing is read back, and nothing read back is kept.
     if (!space) reading.current?.abort()
-    if (space && !isControlled(space)) setBack((now) => backOnSpaceRead(now, before, space))
-    else setBack(null)
-  }, [space])
-  const { older, more } = shownBack(space, back)
+    if (!space || isControlled(space)) setBack(null)
+    else if (wentSince(before, space)) {
+      setBack((now) => backOnSpaceRead(now, NO_TURNS, space))
+      readBackAgain(identity.token, space, held.current, reading, setBack)
+    } else setBack((now) => backOnSpaceRead(now, before.turns, space))
+  }, [space, identity.token])
+  useEffect(() => {
+    held.current = back
+  }, [back])
+  const { older, more } = shownBack(space, back, client.getQueryData(forgottenKey(identity.name)))
   const legacyBack = async (epoch: number, from: number, signal: AbortSignal) => {
     if (controlledPinned(client, identity.name)) return
     try {
@@ -263,7 +336,7 @@ export function useReadBack(identity: Identity, space: SpaceRead | undefined) {
     } catch (err: unknown) {
       if (!stop.signal.aborted) throw err // stopped by the padlock: nothing to say
     } finally {
-      reading.current = null
+      letGoOf(reading, stop)
     }
   }
   const shared = useSharedRead(read)
@@ -464,7 +537,7 @@ export function usePersonalWrites(identity: Identity, locked: boolean) {
           ...(suggestionId ? { suggestionId } : {}),
         }),
       ),
-    forget: (noteId: string) => run((k, at) => forgetPersonalNote(token, k, at, noteId)),
+    ...forgetting(client, identity, run),
     carry: (noteId: string, projectId: string) =>
       run((k, at) => carryPersonalNote(token, k, at, noteId, projectId), true),
     /** `key`: the take-back's own, when it is asked again after no answer came back (it may have come back). */
@@ -496,5 +569,29 @@ async function eraseSpace(client: QueryClient, identity: Identity, forgot: () =>
     throw err
   }
 }
+
+/**
+ * The two ways a note goes. The Kept notice's Undo (`undoKeep`) takes the note back and leaves its message. Forget, from
+ * the notes, is for good: what would go is asked for first (`previewForget`), then exactly that goes (`forgetWords`,
+ * forget-write.ts). The draft stays: nothing in it was sent.
+ */
+const forgetting = (client: QueryClient, identity: Identity, run: ReturnType<typeof useRun>) => ({
+  undoKeep: (noteId: string) => run((k, at) => forgetPersonalNote(identity.token, k, at, noteId)),
+  /** Asked as the person presses Forget; kept nowhere but where it is shown. A note gone meanwhile leaves the notes. */
+  previewForget: async (noteId: string, signal: AbortSignal): Promise<PersonalForgetPreview> => {
+    try {
+      return await previewPersonalForget(identity.token, noteId, signal)
+    } catch (err: unknown) {
+      if (!signal.aborted && movedOn(err)) await readAfterRefusal(client, identity.name, err, false)
+      throw err
+    }
+  },
+  forgetWords: ({ noteId, reach, messages }: PersonalForgetPreview) => {
+    const at = epochRead(client, identity.name)
+    return forgetNote(client, identity.name, { noteId, gone: new Set(messages.map((m) => m.id)) }, (k) =>
+      forgetPersonalWords(identity.token, k, at, noteId, reach),
+    )
+  },
+})
 
 export type PersonalWrites = ReturnType<typeof usePersonalWrites>

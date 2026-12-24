@@ -47,8 +47,12 @@ declare global {
       releaseSend?: () => void
       carried: string[]
       takenBack: string[]
-      /** Each note forgotten, by id (personal-forget-note.md). */
+      /** Each note forgotten for good, by id (personal-forget-words.md). */
       forgotten: string[]
+      /** Each keep undone, by the note's id: its message stays. */
+      undone: string[]
+      /** The last toast's Undo, as pressed. */
+      undo?: () => void
       /** What the toast said, in order. */
       toasts: string[]
       /** The account leaves (signing out): Personal goes from the page, as App's leaveSession takes it. */
@@ -67,8 +71,9 @@ const pressed: string[] = []
 const carried: string[] = []
 const takenBack: string[] = []
 const forgotten: string[] = []
+const undone: string[] = []
 const toasts: string[] = []
-window.personalFixture = { sent, pressed, carried, takenBack, forgotten, toasts }
+window.personalFixture = { sent, pressed, carried, takenBack, forgotten, undone, toasts }
 /** `carryFails=N`: the Nth carry fails, once (a package stops there); `carryLost=N`: it lands, its reply lost. */
 let carries = 0
 /** The fixture's account, signed in until `signOut` (the writes' `here`). */
@@ -527,6 +532,44 @@ function answered(s: Space, text: string, hers: PersonalTurn): Space {
   return { ...s, revision: s.revision + 1, turns: [...turns, { ...hers, text: words }] }
 }
 
+/** The messages the first note came from: what it goes with (personal-forget-words.md). Any other goes alone. */
+const NOTE_1_FROM = ['The numbers. I’m not sure they hold.', 'Then start there, with one number you trust.']
+/** `forgetWriting=1`: Sophia is writing at the first check; `forgetCheckFails=1`: that check gets no answer. */
+let checks = 0
+
+/** Forgetting a note as the API does it: what goes is shown first, and goes with it; undoing a keep takes no message. */
+function forgetWritesFor(
+  space: Space,
+  setSpace: (update: (s: Space) => Space) => void,
+): Pick<PersonalWrites, 'undoKeep' | 'previewForget' | 'forgetWords'> {
+  const goes = (id: string, t: PersonalTurn) => id === 'note-1' && NOTE_1_FROM.some((words) => t.text.startsWith(words))
+  return {
+    undoKeep: (id) => {
+      undone.push(id)
+      setSpace((s) => ({ ...s, notes: s.notes.filter((n) => n.id !== id) }))
+      return Promise.resolve(receipt('forget_note'))
+    },
+    previewForget: (id) => {
+      checks += 1
+      if (checks === 1 && query.has('forgetCheckFails')) return Promise.reject(new TypeError('Failed to fetch'))
+      const messages = space.turns
+        .filter((t) => goes(id, t))
+        .map((t) => ({ id: t.id, kind: 'message' as const, author: t.author, text: t.text, createdAt: t.createdAt }))
+      const writing = checks === 1 && query.has('forgetWriting')
+      return Promise.resolve({ noteId: id, reach: 'a'.repeat(64), writing, unseen: 0, messages })
+    },
+    forgetWords: ({ noteId: id }) => {
+      forgotten.push(id)
+      setSpace((s) => ({
+        ...s,
+        notes: s.notes.filter((n) => n.id !== id),
+        turns: s.turns.filter((t) => !goes(id, t)),
+      }))
+      return Promise.resolve()
+    },
+  }
+}
+
 /** The space and its writes, as the API would keep them: a message is listed at once and answered 900 ms later. */
 /** A message on its way: until `releaseSend` (`holdSend=1`), else 1.5 s (`slow=1`) or 0.3 s. */
 function onItsWay(): Promise<void> {
@@ -589,11 +632,7 @@ function useSimulated() {
         ? new Promise((done) => window.setTimeout(() => done(kept), 1500))
         : Promise.resolve(kept)
     },
-    forget: (id) => {
-      forgotten.push(id)
-      setSpace((s) => ({ ...s, notes: s.notes.filter((n) => n.id !== id) }))
-      return Promise.resolve(receipt('forget_note'))
-    },
+    ...forgetWritesFor(space, setSpace),
     ...carryWritesFor(setSpace),
     erase: () => Promise.resolve(receipt('erase')),
   }
@@ -719,7 +758,10 @@ function Personal() {
           notes={{ open: notes, set: setNotes }}
           earlier={{ open: earlier, set: setEarlier }}
           edge={{ badge: 0, pulse: 0 }}
-          toast={(text) => void toasts.push(text)}
+          toast={(text, undo) => {
+            toasts.push(text)
+            if (window.personalFixture && undo) window.personalFixture.undo = undo
+          }}
           onCarried={() => undefined}
           onCross={() => undefined}
           onStartProject={() => undefined}

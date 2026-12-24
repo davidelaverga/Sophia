@@ -15,6 +15,7 @@ import type {
   PersonalControlledTurnPage,
   PersonalEarlierTurns,
   PersonalExport,
+  PersonalForgetPreview,
   PersonalNoteRequest,
   PersonalReceipt,
   PersonalSpace,
@@ -29,6 +30,7 @@ import {
   parsePersonalControlledTurnPage,
   parsePersonalEarlierTurns,
   parsePersonalExport,
+  parsePersonalForgetPreview,
   parsePersonalReceipt,
   parsePersonalSpace,
   parsePersonalTurnPage,
@@ -478,8 +480,21 @@ export const decidePersonalSuggestion = (
 export const keepPersonalNote = (token: string, key: string, epoch: number, note: PersonalNoteRequest) =>
   write(token, '/api/v1/personal/notes', key, epoch, note)
 
+/** The undo of keeping a note: its message stays in the conversation, and a suggestion it kept is offered again. */
 export const forgetPersonalNote = (token: string, key: string, epoch: number, noteId: string) =>
   write(token, `/api/v1/personal/notes/${noteId}/forget`, key, epoch)
+
+/** Everything that goes with a note when it is forgotten, to be shown before it is (A115). */
+export const previewPersonalForget = (
+  token: string,
+  noteId: string,
+  signal?: AbortSignal,
+): Promise<PersonalForgetPreview> =>
+  read(token, `/api/v1/personal/notes/${noteId}/forget-words`, parsePersonalForgetPreview, signal)
+
+/** Forget a note and exactly what its preview listed (`reach`): refused (409) if anything else would go. */
+export const forgetPersonalWords = (token: string, key: string, epoch: number, noteId: string, reach: string) =>
+  write(token, `/api/v1/personal/notes/${noteId}/forget-words`, key, epoch, { reach })
 
 export const carryPersonalNote = (token: string, key: string, epoch: number, noteId: string, projectId: string) =>
   write(token, `/api/v1/personal/notes/${noteId}/carry`, key, epoch, { projectId })

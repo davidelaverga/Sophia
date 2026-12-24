@@ -9,6 +9,7 @@ import type pg from 'pg'
 import type {
   PersonalCarryRequest,
   PersonalErasureRequest,
+  PersonalForgetRequest,
   PersonalMessage,
   PersonalNoteRequest,
   PersonalReceipt,
@@ -24,9 +25,11 @@ import {
   erasePersonalSpace,
   fencePersonalWrite,
   forgetPersonalNote,
+  forgetPersonalWords,
   keepPersonalNote,
   nameActor,
   personalAnswerControlled,
+  previewPersonalForget,
   readPersonalEpoch,
   readPersonalExport,
   readPersonalSpace,
@@ -397,6 +400,32 @@ function noteRoutes(app: FastifyInstance, { pool }: Deps): void {
   )
 }
 
+/**
+ * Forgetting a note with its words in the conversation (A115, 0211): what would go, read by the rule the write uses,
+ * then the write, which names that list and is refused if another would go. The route above stays the undo of a keep.
+ */
+function forgetRoutes(app: FastifyInstance, { pool }: Deps): void {
+  app.get<{ Params: { noteId: string } }>(
+    '/api/v1/personal/notes/:noteId/forget-words',
+    { schema: { params: idParams('noteId'), response: { 200: { $ref: 'PersonalForgetPreview#' } } } },
+    async (req, reply) => {
+      reply.header('Cache-Control', 'no-store')
+      return withActor(pool, req.actorId, 'read', (c) => previewPersonalForget(c, req.params.noteId))
+    },
+  )
+
+  app.post<{ Params: { noteId: string }; Headers: Fenced; Body: PersonalForgetRequest }>(
+    '/api/v1/personal/notes/:noteId/forget-words',
+    { schema: writeSchema(idParams('noteId'), 'PersonalForgetRequest') },
+    async (req, reply) => {
+      const receipt = await fenced(pool, req.actorId, req.headers, (c) =>
+        forgetPersonalWords(c, req.headers['idempotency-key'], req.params.noteId, req.body.reach),
+      )
+      return reply.status(202).send(receipt)
+    },
+  )
+}
+
 function crossingRoutes(app: FastifyInstance, { pool, companion }: Deps): void {
   // A carried note is attributed to the person's display name (0062), never to their address, an id or request input;
   // the project's readers show their current one.
@@ -454,5 +483,6 @@ export function personalRoutes(app: FastifyInstance, deps: Deps): void {
   savedAnswerRoute(app, deps)
   replyAvailabilityRoute(app, deps)
   noteRoutes(app, deps)
+  forgetRoutes(app, deps)
   crossingRoutes(app, deps)
 }

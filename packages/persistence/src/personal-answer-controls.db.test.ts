@@ -12,6 +12,9 @@ import {
   beginCompanionCall,
   beginPersonalGreeting,
   claimPersonalReply,
+  forgetPersonalWords,
+  keepPersonalNote,
+  previewPersonalForget,
   readCompanionContext,
   readPersonalControlledExport,
   readPersonalControlledTurns,
@@ -281,6 +284,93 @@ describe('A3 context and owner reads of a withdrawn input', () => {
         'ALTER FUNCTION sophia.personal_answer_controls_protocol_absent() RENAME TO personal_answer_controls_protocol',
       )
     }
+  })
+})
+
+describe('forgetting a note kept from a controlled input (0211)', () => {
+  it('takes the original, its replacement and every answer to either, withheld ones too, and only those', async () => {
+    const p = await person()
+    const x = await automatic(p, 'My blood group is AB negative')
+    const claimed = await claim(p, x.turnId)
+    const call = await reserve(p, x.turnId, claimed)
+    assert.equal(call.outcome, 'reserved')
+    assert.equal(
+      await withActor(w.api, p.id, 'write', (c) =>
+        beginPersonalAnswerLaunch(c, call.callId, claimed, call.executionDigest),
+      ),
+      'granted',
+    )
+    const replaced = await withActor(w.api, p.id, 'write', (c) =>
+      controlPersonalAnswerInput(
+        c,
+        {
+          key: randomUUID(),
+          inputId: x.inputId,
+          action: 'replace',
+          expectedRevision: 0,
+          epoch: 0,
+          text: 'AB, I think',
+        },
+        { profile: p.profile, admission: true },
+      ),
+    )
+    const y = replaced.receipt.replacement
+    assert.ok(y)
+    // The original's answer lands late: kept withheld.
+    await withActor(w.api, p.id, 'write', (c) =>
+      settlePersonalCompanionAnswer(
+        c,
+        call.callId,
+        { micros: 5, counts: COUNTS },
+        { text: 'AB negative is rare.', suggestion: null },
+      ),
+    )
+    await owner('DELETE FROM sophia.personal_companion_calls WHERE call_id=$1', [call.callId])
+    await owner(`UPDATE sophia.personal_turns SET reply='failed' WHERE owner_id=$1 AND reply='pending'`, [p.id])
+    const other = await automatic(p, 'And the weather?')
+    await answered(p, other.turnId, 'Sunny.')
+    const held = async (words: string) =>
+      (
+        await owner<{ n: number }>(
+          `SELECT ((SELECT count(*) FROM sophia.personal_turns WHERE owner_id=$1 AND strpos(body,$2)>0)
+             + (SELECT count(*) FROM sophia.personal_withheld_results WHERE owner_id=$1 AND strpos(body,$2)>0))::integer AS n`,
+          [p.id, words],
+        )
+      )[0]?.n
+    assert.equal(await held('AB'), 3, 'the message, its replacement and the withheld answer')
+
+    const note = await withActor(w.api, p.id, 'write', (c) =>
+      keepPersonalNote(c, randomUUID(), { text: 'Blood group AB negative', fromTurnId: x.turnId }),
+    )
+    const noteId = note.noteId ?? ''
+    const shown = await withActor(w.api, p.id, 'read', (c) => previewPersonalForget(c, noteId))
+    assert.deepEqual(
+      shown.messages.map((m) => [m.kind, m.text]),
+      [
+        ['message', 'My blood group is AB negative'],
+        ['aside', 'AB negative is rare.'],
+        ['message', 'AB, I think'],
+      ],
+    )
+    await withActor(w.api, p.id, 'write', (c) => forgetPersonalWords(c, randomUUID(), noteId, shown.reach))
+    assert.equal(await held('AB'), 0)
+    // The rest of the controlled conversation reads whole, with the one input left.
+    const page = await withActor(w.api, p.id, 'read', (c) => readPersonalControlledTurns(c, {}))
+    assert.deepEqual(
+      page.turns.map((t) => t.text),
+      ['And the weather?', 'Sunny.'],
+    )
+    const exported = await withActor(w.api, p.id, 'read', (c) => readPersonalControlledExport(c, 0))
+    assert.deepEqual(
+      exported.inputs.map((i) => i.inputId),
+      [other.inputId],
+    )
+    // What it cost stays on the payer's account: it holds no words.
+    const spent = await owner<{ n: number }>(
+      'SELECT count(*)::integer AS n FROM sophia.personal_companion_usage WHERE owner_id=$1',
+      [p.id],
+    )
+    assert.equal(spent[0]?.n, 2)
   })
 })
 

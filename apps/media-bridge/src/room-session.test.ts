@@ -6076,6 +6076,12 @@ describe('room session: audio that stops the session is recorded as received onl
   })
 })
 
+/**
+ * How late a busy machine may note a request, after the bridge began to wait for its answer: the peer sees the
+ * connection some time after the bridge's own timer started, so a wait cut at its bound looks that much shorter here.
+ */
+const NOTED_LATE_MS = 100
+
 /** What a local peer saw of one request: when it came, when the bridge closed its socket (or null), and its body. */
 interface Seen {
   at: number
@@ -6151,7 +6157,10 @@ describe('room session: the quiesce acknowledgement, holder events and announcem
   const cut = () => new Promise((resolve) => setTimeout(resolve, BOUND + 300))
   /** The first request was cut at its bound: its socket closed within it, with slack. */
   const cutAtBound = (s: Seen | undefined) =>
-    s !== undefined && s.closedAt !== null && s.closedAt - s.at >= BOUND - 20 && s.closedAt - s.at < BOUND + 1000
+    s !== undefined &&
+    s.closedAt !== null &&
+    s.closedAt - s.at >= BOUND - NOTED_LATE_MS &&
+    s.closedAt - s.at < BOUND + 1000
 
   for (const shape of ['silent', 'drip'] as const) {
     it(`holder (${shape} peer): the event is cut at its bound, its socket closed, and sent again, the same event, after HOLDER_RETRY_MS`, async () => {
@@ -6289,7 +6298,7 @@ describe('room session: the quiesce acknowledgement, holder events and announcem
       await until('the left event sent', () => p.seen.length === 1)
       await until('cut at its bound', () => p.seen[0]?.closedAt !== null, 5000)
       const ms = (p.seen[0]?.closedAt ?? 0) - (p.seen[0]?.at ?? 0)
-      assert.ok(ms >= POST_ATTEMPT_MS - 20 && ms < POST_ATTEMPT_MS + 1000, `cut after ${String(ms)} ms`)
+      assert.ok(ms >= POST_ATTEMPT_MS - NOTED_LATE_MS && ms < POST_ATTEMPT_MS + 1000, `cut after ${String(ms)} ms`)
       await session.close()
     } finally {
       await p.close()
@@ -6302,7 +6311,7 @@ describe('room session: a tool call attempt is bounded by its transport ceiling 
   const NOTE = { kind: 'observation', epistemic: 'reported', text: 'A note' }
   /** Each attempt was cut at its bound: its socket closed within it, with slack for timers and the loop. */
   const cutAtBound = (s: Seen) =>
-    s.closedAt !== null && s.closedAt - s.at >= BOUND - 20 && s.closedAt - s.at < BOUND + 1000
+    s.closedAt !== null && s.closedAt - s.at >= BOUND - NOTED_LATE_MS && s.closedAt - s.at < BOUND + 1000
   /** The `tool.failed` lines: each attempt, and why. */
   const failed = () => logs.filter(([event]) => event === 'tool.failed').map(([, d]) => [d.attempt, d.error])
 
@@ -6482,7 +6491,7 @@ describe('room session: a tool call attempt is bounded by its transport ceiling 
       await until('sent', () => p.seen.length === 1)
       await until('cut at its ceiling', () => p.seen[0]?.closedAt !== null, 25_000)
       const ms = (p.seen[0]?.closedAt ?? 0) - (p.seen[0]?.at ?? 0)
-      assert.ok(ms >= TOOL_ATTEMPT_MS - 20 && ms < TOOL_ATTEMPT_MS + 1000, `cut after ${String(ms)} ms`)
+      assert.ok(ms >= TOOL_ATTEMPT_MS - NOTED_LATE_MS && ms < TOOL_ATTEMPT_MS + 1000, `cut after ${String(ms)} ms`)
       await session.close()
     } finally {
       await p.close()
@@ -6564,7 +6573,7 @@ describe('room session: presence reports are numbered by their process and bound
         // Cut: its socket closed by the bridge at the bound (the peer never closes it), its failure handled then.
         await until('the report’s socket closed', () => (p.seen[0]?.closedAt ?? null) !== null, POST_ATTEMPT_MS + 3000)
         const ms = (p.seen[0]?.closedAt ?? 0) - (p.seen[0]?.at ?? 0)
-        assert.ok(ms >= POST_ATTEMPT_MS - 20 && ms < POST_ATTEMPT_MS + 1000, `cut after ${String(ms)} ms`)
+        assert.ok(ms >= POST_ATTEMPT_MS - NOTED_LATE_MS && ms < POST_ATTEMPT_MS + 1000, `cut after ${String(ms)} ms`)
         session.tick()
         await until('a new report', () => p.seen.length === 2)
         const [cutSeq, nextSeq] = seqsOf(p.bodies())

@@ -111,7 +111,7 @@ export type PersonalNoteRequest = { "text": string; "fromTurnId"?: string; "sugg
 export type PersonalCarryRequest = { "projectId": string; };
 export type PersonalErasureRequest = { "confirm": "delete"; };
 export type PersonalResumeRequest = { "name"?: string; };
-export type PersonalReceipt = { "operation": "send_turn" | "retry_turn" | "decide_suggestion" | "keep_note" | "forget_note" | "carry_note" | "take_back" | "erase" | "resume"; "revision": number; "turnId": string | null; "seq": number | null; "suggestionId": string | null; "noteId": string | null; "releaseId": string | null; "projectId": string | null; "erased": { "turns": number; "notes": number; "suggestions": number; } | null; };
+export type PersonalReceipt = { "operation": "send_turn" | "retry_turn" | "decide_suggestion" | "keep_note" | "forget_note" | "carry_note" | "take_back" | "erase" | "resume" | "forget_words"; "revision": number; "turnId": string | null; "seq": number | null; "suggestionId": string | null; "noteId": string | null; "releaseId": string | null; "projectId": string | null; "erased": { "turns": number; "notes": number; "suggestions": number; } | null; };
 export type ProjectRelease = { "id": string; "text": string; "ownerName": string; "mine": boolean; "createdAt": string; };
 export type ProjectSummary = { "projectId": string; "title": string; "role": "admin" | "editor" | "viewer"; "members": number; "room": { "people": ReadonlyArray<string>; "sophia": boolean; "attendees"?: ReadonlyArray<{ "name": string; "guest": boolean; }>; } | null; "nextSession": RoomSession | null; "releases": ReadonlyArray<ProjectRelease>; };
 export type ProjectList = { "projects": ReadonlyArray<ProjectSummary>; "personalEpoch": number; };
@@ -567,6 +567,9 @@ export type SourcedExploreEligibility = { "eligible": boolean; };
 export type ManagedExploreFixedPreviewPermit = { "url": string; "expiresAt": string; "versionId": string; "manifestSha256": string; "entrySha256": string; "capability": string; };
 export type ManagedExploreFixedFeedbackPreviewPermit = { "url": string; "expiresAt": string; "versionId": string; "manifestSha256": string; "entrySha256": string; "viewId": string; "capability": string; };
 export type CreativeFlowPilotScope = { "actorId": string; "projectId": string; "conversationId": string; };
+export type PersonalForgetMessage = { "id": string; "kind": "message" | "suggestion" | "aside"; "author": "person" | "sophia"; "text": string; "createdAt": string; };
+export type PersonalForgetPreview = { "noteId": string; "reach": string; "writing": boolean; "messages": ReadonlyArray<PersonalForgetMessage>; "unseen": number; };
+export type PersonalForgetRequest = { "reach": string; };
 export interface Operations {
   "createProject": { method: "POST"; path: "/api/v1/projects"; request: ProjectCreate; response: ProjectCreated; };
   "listProjects": { method: "GET"; path: "/api/v1/projects"; request: undefined; response: ProjectList; };
@@ -877,4 +880,6 @@ export interface Operations {
   "readSourcedExploreEligibility": { method: "POST"; path: "/api/v1/projects/{projectId}/native-interactive-runs/sourced-eligibility"; request: SourcedExploreEligibilityRequest; response: SourcedExploreEligibility; };
   "readCreativeFlowPilot": { method: "GET"; path: "/api/v1/projects/{projectId}/creative-flow-pilot"; request: undefined; response: CreativeFlowPilotScope; };
   "recoverFinchConversationMessage": { method: "POST"; path: "/api/v1/conversations/{conversationId}/messages/receipt"; request: ConversationSend; response: ConversationMessageSent; };
+  "previewPersonalForget": { method: "GET"; path: "/api/v1/personal/notes/{noteId}/forget-words"; request: undefined; response: PersonalForgetPreview; };
+  "forgetPersonalWords": { method: "POST"; path: "/api/v1/personal/notes/{noteId}/forget-words"; request: PersonalForgetRequest; response: PersonalReceipt; };
 }

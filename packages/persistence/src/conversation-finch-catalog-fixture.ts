@@ -109,6 +109,21 @@ const addedFunctions = [
   ],
 ] as const
 
+// What 0211 (forgetting a private note with its words) adds after 0210, by its authority. It replaces nothing, so once
+// each is checked it is set aside and everything else is still compared with 0208, 0209 and 0210 exactly.
+const addedBy0211 = [
+  ['sophia.forget_personal_words(text,uuid,text)', 'v', true],
+  ['sophia.personal_forget_copies(uuid,uuid[])', 's', false],
+  ['sophia.personal_forget_reach(uuid)', 's', false],
+  ['sophia.personal_forgettable(uuid)', 's', false],
+  ['sophia.personal_note_phrases(text)', 'i', false],
+  ['sophia.personal_plain(text)', 'i', false],
+  ['sophia.personal_reach_digest(uuid,uuid[])', 's', false],
+  ['sophia.personal_sophia_writing()', 's', false],
+  ['sophia.personal_text_says(text[],text)', 'i', false],
+  ['sophia.preview_personal_forget(uuid)', 's', true],
+] as const
+
 // Full 0210 fingerprints were measured on PG16.16 and PG17.6.
 const solChangedFunctions = [
   [
@@ -271,5 +286,22 @@ export async function assertFinchRoutines(prior: Awaited<ReturnType<typeof sophi
       acl: [`${owner}=X/${owner}`, ...(api ? [`sophia_api=X/${owner}`] : [])],
     })
   }
-  assert.deepEqual(await sophiaRoutines(current), expected)
+  const now = await sophiaRoutines(current)
+  for (const [signature, volatility, api] of addedBy0211) {
+    assert.equal(expected.has(signature), false, `${signature} must be new in 0211`)
+    const added = now.get(signature)
+    assert.ok(added, `${signature} must exist after 0211`)
+    assert.deepEqual(
+      { owner: added.owner, volatility: added.volatility, config: added.config, acl: added.acl },
+      {
+        owner,
+        volatility,
+        config: [signature.includes('personal_plain') ? 'search_path=pg_catalog' : 'search_path=pg_catalog, sophia'],
+        acl: [`${owner}=X/${owner}`, ...(api ? [`sophia_api=X/${owner}`] : [])],
+      },
+      signature,
+    )
+    now.delete(signature)
+  }
+  assert.deepEqual(now, expected)
 }

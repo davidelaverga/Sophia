@@ -3,13 +3,14 @@
 // so before it happens. A note can be written straight in, and from six of them Find narrows them by their words
 // (personal-notes-write-find.md).
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import type { PersonalNote, ProjectSummary } from '@sophia/contracts'
+import type { PersonalForgetPreview, PersonalNote, ProjectSummary } from '@sophia/contracts'
 import { ConfirmButton, EmptyState, Field, Icon, Search, Segmented, Tip } from '@sophia/ui'
 import { saveBlob } from '../artifacts/download.ts'
 import { dayOf } from '../../app/time-words.ts'
 import { notesFile, notesFileName, orderNotes, type NotesOrder } from './notes-export.ts'
 import type { Memory as Remembered } from './extras.ts'
 import { focusSoon } from './focus.ts'
+import { confirmable, forgetWords, type ForgetReach, type ForgetWords } from './forget-view.ts'
 import { Memory } from './Memory.tsx'
 import { FIND_FROM, findNotes, membersLabel, nextShown } from './places-view.ts'
 import type { Read } from './ReadNotes.tsx'
@@ -24,8 +25,10 @@ interface Props {
   projectsRead: Read
   onClose: () => void
   onCarry: (note: PersonalNote, project: ProjectSummary) => void
-  /** Forget a note for good; resolves once it is gone (personal-forget-note.md). */
-  onForget: (noteId: string) => Promise<boolean>
+  /** What would go with a note, asked as Forget is pressed (personal-forget-words.md); `signal` calls it off. */
+  onAskForget: (noteId: string, signal: AbortSignal) => Promise<PersonalForgetPreview>
+  /** Forget a note, and exactly what was shown to go with it, for good; resolves to whether it went. */
+  onForget: (shown: PersonalForgetPreview) => Promise<boolean>
   /** Keep a note written straight in; resolves to whether it was kept. */
   onWrite: (text: string) => Promise<boolean>
   /** Whether a note's carry is on its way: it stays crossed, out of reach, until it settles (back if it failed). */
@@ -180,24 +183,59 @@ function useCarry(panel: RefObject<HTMLElement | null>, onCarry: Props['onCarry'
 /**
  * A note forgotten: once it is gone the focus goes on to the next note's Carry (the one before it when it was the
  * last), or to the notes when none is left, never dropped to the page. Next in the order chosen at the press, among
- * the notes shown once it is gone (`nextShown`): one note fewer may take Find away.
+ * the notes shown once it is gone (`nextShown`): one note fewer may take Find away. A focus that went elsewhere
+ * meanwhile (the person writes to Sophia, or another note) stays there. `going`: the notes on their way out, said beside each.
  */
 function useForget(
   panel: React.RefObject<HTMLElement | null>,
   ordered: readonly PersonalNote[],
   onForget: Props['onForget'],
 ) {
-  return async (noteId: string) => {
+  const [going, setGoing] = useState<ReadonlySet<string>>(new Set())
+  const forget = async (shown: PersonalForgetPreview) => {
+    const { noteId } = shown
     const around = ordered.map((n) => n.id)
-    if (!(await onForget(noteId))) return
+    setGoing((now) => new Set([...now, noteId]))
+    const went = await onForget(shown)
+    setGoing((now) => new Set([...now].filter((id) => id !== noteId)))
+    if (!went) return
     requestAnimationFrame(() => {
+      const at = document.activeElement
+      const own = at?.closest('.c2-t')?.querySelector(`[data-carry="${noteId}"]`)
+      if (at && at !== document.body && at !== panel.current && !own) return
       const carries = [...(panel.current?.querySelectorAll<HTMLElement>('[data-carry]') ?? [])]
-      const shown = carries.map((c) => c.dataset.carry ?? '')
-      const next = nextShown(around, noteId, shown)
+      const next = nextShown(
+        around,
+        noteId,
+        carries.map((c) => c.dataset.carry ?? ''),
+      )
       ;(carries.find((c) => c.dataset.carry === next) ?? panel.current)?.focus({ preventScroll: true })
     })
   }
+  return { forget, going }
 }
+
+/** A note's words with their day under them, Carry and Forget beside them (Codex P2 on #394). */
+function NoteWords({ note }: { note: PersonalNote }) {
+  return (
+    <div className="c2-words">
+      <p>
+        {note.text}
+        {note.keptBy === 'sophia' && <span className="by">from Sophia</span>}
+      </p>
+      {/* Its day, after the words, not in them: Find and the notes read the words alone. */}
+      <time className="c2-day" dateTime={note.createdAt}>
+        {dayOf(note.createdAt, Date.now())}
+      </time>
+    </div>
+  )
+}
+
+const plain = (text: string) => text.trim().toLowerCase()
+
+/** Whether another note says the same: it stays when this one is forgotten, so the confirmation says so. */
+const hasTwin = (notes: readonly PersonalNote[], note: PersonalNote): boolean =>
+  notes.some((n) => n.id !== note.id && plain(n.text) === plain(note.text))
 
 export function NotesPanel(props: Props) {
   const { notes, projects, projectsRead, onClose, onCarry, onStartProject } = props
@@ -206,7 +244,7 @@ export function NotesPanel(props: Props) {
   const crossed = (id: string) => crossing === id || props.carrying(id)
   const find = useFind(notes)
   // The next note is the next one shown once it is gone, in the order chosen (Codex P2s on #394 and #431).
-  const forget = useForget(panel, find.ordered, props.onForget)
+  const { forget, going } = useForget(panel, find.ordered, props.onForget)
   // The package, open: it replaces the notes' own Carry, so one writer carries at a time; while a step of it runs
   // (carrying, taking back), the notes stay open, so what it says stays in sight.
   const [packing, setPacking] = useState(false)
@@ -229,22 +267,17 @@ export function NotesPanel(props: Props) {
       {!packing &&
         find.shown.map((note) => (
           <div key={note.id} className={`c2-t${crossed(note.id) ? ' crossing' : ''}`} inert={crossed(note.id)}>
-            {/* The words with their day under them, then Carry and Forget beside them (Codex P2 on #394). */}
-            <div className="c2-words">
-              <p>
-                {note.text}
-                {note.keptBy === 'sophia' && <span className="by">from Sophia</span>}
-              </p>
-              {/* Its day, after the words, not in them: Find and the notes read the words alone. */}
-              <time className="c2-day" dateTime={note.createdAt}>
-                {dayOf(note.createdAt, Date.now())}
-              </time>
-            </div>
+            <NoteWords note={note} />
             <NoteActs
-              noteId={note.id}
+              {...{ noteId: note.id, going: going.has(note.id), twin: hasTwin(find.ordered, note) }}
               open={carrying === note.id}
               onCarry={() => setCarrying(carrying === note.id ? null : note.id)}
-              onForget={() => void forget(note.id)}
+              onAskForget={(id, signal) => {
+                // The list of projects goes with Carry, which waits for the answer.
+                if (carrying === id) setCarrying(null)
+                return props.onAskForget(id, signal)
+              }}
+              onForget={(shown) => void forget(shown)}
             />
             {carrying === note.id && (
               <CarryTo
@@ -350,26 +383,118 @@ function FindNotes(props: { typed: string; onTyped: (typed: string) => void; fou
   )
 }
 
-/** A note's acts: Carry, and Forget, which asks first since its words go for good (personal-forget-note.md). */
-function NoteActs(props: { noteId: string; open: boolean; onCarry: () => void; onForget: () => void }) {
+/** The confirmation's safe answer, first after what it says: Keep it. */
+const keepIt = (inside: HTMLElement | null) =>
+  inside?.closest('.confirm')?.querySelector<HTMLElement>('.confirm-note ~ button')
+
+/** «Check again»: it goes while it checks, so the focus moves to the safe answer beside it, never to the page. */
+function CheckAgain({ onCheck }: { onCheck: () => void }) {
   return (
-    <span className="c2-acts">
+    <button
+      type="button"
+      className="text-button"
+      onClick={(e) => {
+        keepIt(e.currentTarget)?.focus()
+        onCheck()
+      }}
+    >
+      Check again
+    </button>
+  )
+}
+
+/**
+ * The confirmation's words: everything that goes, whole, read before the buttons that follow it. The list is not
+ * announced as it comes (it can be long; its count is said above it): it is read by going to it, by keyboard too. It
+ * comes once the buttons are there and pushes them down, so they are brought back in sight, unless the focus moved on.
+ */
+function ForgetNote({ words, onCheck }: { words: ForgetWords; onCheck: () => void }) {
+  const { says, messages, closing, again } = words
+  const own = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const keep = keepIt(own.current)
+    if (keep && keep === document.activeElement) keep.scrollIntoView({ block: 'nearest' })
+  }, [messages.length])
+  return (
+    <span ref={own} className="forget-reach">
+      <span className="forget-item">
+        {says} {again && <CheckAgain onCheck={onCheck} />}
+      </span>
+      {messages.length > 0 && (
+        // It scrolls, so the keyboard reaches it.
+        <span className="forget-list" role="list" aria-label="What goes with it" aria-live="off" tabIndex={0}>
+          {messages.map((m) => (
+            <span key={m.id} className="forget-item c3-forget-message" role="listitem">
+              <b>{m.who}</b>
+              {m.text}
+            </span>
+          ))}
+        </span>
+      )}
+      {closing && <span className="forget-item">{closing}</span>}
+    </span>
+  )
+}
+
+interface ForgetProps {
+  noteId: string
+  /** On its way out: said on the button, which waits. */
+  going: boolean
+  twin: boolean
+  onAskForget: Props['onAskForget']
+  onForget: (shown: PersonalForgetPreview) => void
+}
+
+/**
+ * Forget: its words go for good, from the notes and from the conversation, so it shows first what goes. The list is
+ * what goes at that moment and the write carries it, so the server refuses if anything else would go.
+ */
+function Forget({ noteId, going, twin, onAskForget, onForget }: ForgetProps) {
+  const [reach, setReach] = useState<ForgetReach>({ status: 'checking' })
+  // One check at a time: asked again, or gone (the notes closed, the padlock shut), the one before is called off.
+  const checking = useRef<AbortController | null>(null)
+  useEffect(() => () => checking.current?.abort(), [])
+  const ask = () => {
+    checking.current?.abort()
+    const stop = new AbortController()
+    checking.current = stop
+    const known = (next: ForgetReach) => !stop.signal.aborted && setReach(next)
+    setReach({ status: 'checking' })
+    void onAskForget(noteId, stop.signal).then(
+      (preview) => known({ status: 'ready', preview }),
+      () => known({ status: 'failed' }),
+    )
+  }
+  const sure = confirmable(reach)
+  return (
+    <ConfirmButton
+      label={going ? 'Forgetting…' : 'Forget'}
+      disabled={going}
+      warning={<ForgetNote words={forgetWords(reach, twin)} onCheck={ask} />}
+      confirm="Forget it"
+      keep="Keep it"
+      onAsk={ask}
+      confirmDisabled={sure === null}
+      onConfirm={() => sure !== null && onForget(sure)}
+    />
+  )
+}
+
+/** A note's acts: Carry, and Forget (personal-forget-words.md). */
+function NoteActs({ open, onCarry, ...forget }: ForgetProps & { open: boolean; onCarry: () => void }) {
+  return (
+    <span className="c2-acts" aria-busy={forget.going || undefined}>
       <button
         className="ghost"
         type="button"
-        data-carry={props.noteId}
-        aria-expanded={props.open}
-        onClick={props.onCarry}
+        data-carry={forget.noteId}
+        aria-expanded={open}
+        aria-disabled={forget.going || undefined}
+        onClick={() => !forget.going && onCarry()}
       >
         Carry
       </button>
-      <ConfirmButton
-        label="Forget"
-        warning="Her copy of this note is erased."
-        confirm="Forget it"
-        keep="Keep it"
-        onConfirm={props.onForget}
-      />
+      <Forget {...forget} />
     </span>
   )
 }

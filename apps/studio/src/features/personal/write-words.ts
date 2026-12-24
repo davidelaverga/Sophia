@@ -45,7 +45,22 @@ export function replyRetryNotice(err: unknown, recover: boolean): ReplyRetryNoti
 export const readsAgain = (err: unknown): boolean =>
   movedOn(err) || (err instanceof ApiError && err.code === 'outcome_unknown')
 
+/** Why a note wasn't forgotten, or that nobody can say yet: each true as it is read (forget-write.ts). */
+const NOT_FORGOTTEN = {
+  unknown: 'No answer came back, so it may or may not be forgotten. Once you’re connected, your notes show how it is.',
+  'still-here': 'That didn’t go through, and the note is still here: nothing was forgotten. Try again.',
+  changed: 'What goes with it changed, so nothing was forgotten. Press Forget to see it again.',
+  'already-gone': 'That note was already gone.',
+} as const
+
+export class ForgetRefused extends Error {
+  constructor(why: keyof typeof NOT_FORGOTTEN) {
+    super(NOT_FORGOTTEN[why])
+  }
+}
+
 export function personalFailure(err: unknown): string {
+  if (err instanceof ForgetRefused) return err.message
   if (!(err instanceof ApiError)) return 'That didn’t go through. Try again.'
   if (err.code === 'request_erased') return 'Your personal space was erased. This is how it is now.'
   if (movedOn(err)) return 'That changed a moment ago. This is how it is now.'

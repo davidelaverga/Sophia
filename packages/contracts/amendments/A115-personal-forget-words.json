@@ -1,0 +1,292 @@
+{
+  "id": "A115",
+  "goal": "PS-01",
+  "title": "Forgetting a private note forgets its words in the conversation too",
+  "why": [
+    "A note's Forget was the undo of keeping it: the note went, while the message it came from and Sophia's answer stayed and were read before each answer.",
+    "Forgetting now has an operation of its own. It deletes the note, the messages it came from or that repeat it, and the rest of those exchanges. forgetPersonalNote is unchanged and stays the undo.",
+    "The person sees every message that goes before confirming, and the write names that list by its digest, so nothing goes that they were not shown."
+  ],
+  "patch": [
+    {
+      "op": "add",
+      "path": "/components/schemas/PersonalForgetMessage",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["message", "suggestion", "aside"],
+            "description": "A message of the conversation, a note Sophia suggested under one and not yet kept, or an answer of hers kept aside."
+          },
+          "author": {
+            "type": "string",
+            "enum": ["person", "sophia"]
+          },
+          "text": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["id", "kind", "author", "text", "createdAt"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/PersonalForgetPreview",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "noteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reach": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "What stands for this exact list: the forgetting names it, and is refused if another list would go."
+          },
+          "writing": {
+            "type": "boolean",
+            "description": "Sophia is answering or welcoming now, so the forgetting would be refused until she is done."
+          },
+          "messages": {
+            "type": "array",
+            "description": "Everything else that goes, whole, in the conversation's order: never cut short.",
+            "items": {
+              "$ref": "#/components/schemas/PersonalForgetMessage"
+            }
+          },
+          "unseen": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many answers that never reached the person go too. Only the count is said."
+          }
+        },
+        "required": ["noteId", "reach", "writing", "unseen", "messages"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/PersonalForgetRequest",
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reach": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": ["reach"]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/components/schemas/PersonalReceipt/properties/operation/enum/-",
+      "value": "forget_words"
+    },
+    {
+      "op": "add",
+      "path": "/paths/~1api~1v1~1personal~1notes~1{noteId}~1forget-words",
+      "value": {
+        "get": {
+          "operationId": "previewPersonalForget",
+          "summary": "The messages that forgetting this note would delete from the person's own conversation: the ones it came from, the ones that repeat its words, and the rest of those exchanges. Reads only.",
+          "tags": ["personal"],
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "noteId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PersonalForgetPreview"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthenticated"
+            },
+            "403": {
+              "description": "Not permitted: a guest",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Stale state: the note is carried to a project, so it is taken back first",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Not a note of this person's, or the request fails the declared schema",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Dependent service unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "x-sophia-implementation": "contract_only",
+          "x-sophia-release-goal": "PS-01"
+        },
+        "post": {
+          "operationId": "forgetPersonalWords",
+          "summary": "Delete a kept note and exactly the messages its preview listed, for good. Nothing is offered again as a suggestion. The receipt counts what went.",
+          "tags": ["personal"],
+          "security": [
+            {
+              "supabaseBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "noteId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            },
+            {
+              "name": "x-sophia-personal-epoch",
+              "in": "header",
+              "required": true,
+              "description": "The epoch of the space the write is made against (PersonalSpace.epoch, or ProjectList.personalEpoch). A write made against another epoch, so one issued before an erasure however late it arrives, is refused (409 request_erased) and writes nothing.",
+              "schema": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,14})$"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalForgetRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "202": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PersonalReceipt"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthenticated"
+            },
+            "403": {
+              "description": "Not permitted: a guest",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Stale state, and nothing is forgotten: something else would go now than the preview listed, Sophia is writing, the note is carried, or an idempotency mismatch",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Not a note of this person's, or the request fails the declared schema",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Dependent service unavailable; a write's outcome is reconciled with the same Idempotency-Key",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "x-sophia-implementation": "contract_only",
+          "x-sophia-release-goal": "PS-01"
+        }
+      }
+    }
+  ]
+}
