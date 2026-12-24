@@ -2,6 +2,7 @@
 import type { VideoFeed } from '../../voice/livekit-room.ts'
 import type { RoomParticipant } from '../../voice/room-view.ts'
 import { presents } from './CallNow.tsx'
+import { SEES, SEES_NOT } from './shown.ts'
 import { seesIt, type Shares } from './use-shown.ts'
 
 interface Props extends Pick<Shares, 'people' | 'looking'> {
@@ -13,7 +14,7 @@ export function ScreenSays({ feed, people, looking }: Props) {
   return (
     <>
       {presents(person)}
-      <em>{seesIt(looking, feed) ? 'Sophia sees it too' : 'Sophia can’t see it'}</em>
+      <em>{seesIt(looking, feed) ? SEES : SEES_NOT}</em>
     </>
   )
 }

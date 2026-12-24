@@ -24,7 +24,7 @@ import { SophiaLight, type SophiaLightHandle } from '../light/SophiaLight.tsx'
 import { Presences } from './Presences.tsx'
 import { useReloadOffer, type WayBack } from './useReloadOffer.ts'
 import { canShareScreen, partGone, RoomDock } from './RoomDock.tsx'
-import { DOCK, showsOf } from './dock-words.ts'
+import { DOCK } from './dock-words.ts'
 import { HerName } from './HerName.tsx'
 import { Ledge } from './Ledge.tsx'
 import { Stays, useStays } from './use-stays.ts'
@@ -38,13 +38,13 @@ import {
   type RoomLine,
   roomLine,
   runningWork,
-  shortName,
   stageMode,
   type StageMode,
   soleWorkingTask,
 } from './room-view.ts'
 import { useFaces, useTable } from './table.ts'
-import { lightSound, sophiaView, type SophiaView } from './sophia-view.ts'
+import { observedSophia } from './observed-sophia.ts'
+import { lightSound, type SophiaView } from './sophia-view.ts'
 import { anchorOf, measureStage, sameGeometry, type StageGeometry } from './stage-geometry.ts'
 import type { ProjectRoom } from './useProjectRoom.ts'
 
@@ -256,28 +256,6 @@ function useRoomKeys(room: ProjectRoom, back: WayBack) {
   // Its part gone after a deploy, only the note's Reload is offered: no key or palette joins (stale-part-call.md).
   const joins = room.ready && (room.status === 'idle' || room.status === 'failed') && !partGone(room)
   useCommands(roomCommands(room, me, speaks, joins ? (back.join ?? (() => void room.join())) : null))
-}
-
-/** Sophia as observed (sophia-view.ts): the light's mode and her line come from this, never from `live`. */
-function observedSophia(
-  room: ProjectRoom,
-  snapshot: Snapshot | undefined,
-  floor: FloorView,
-  working: boolean,
-): SophiaView {
-  const me = room.participants.find((p) => p.local)
-  const names = new Map(room.participants.map((p) => [p.identity, p.local ? 'you' : shortName(p.name)]))
-  return sophiaView(snapshot?.room.sophia, room.sophia, {
-    inCall: room.status === 'live' || room.status === 'reconnecting',
-    reconnecting: room.status === 'reconnecting',
-    audioBlocked: room.audioBlocked,
-    holderName: floor.holder ? shortName(floor.holder.name) : null,
-    holderIsMe: floor.mine,
-    myMicOn: !!me?.micOn,
-    working,
-    nameOf: (identity) => names.get(identity) ?? 'someone',
-    shows: showsOf(room.participants),
-  })
 }
 
 const conversationMode = (room: ProjectRoom) => (room.textMode ? 'text' : 'voice')

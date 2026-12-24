@@ -141,7 +141,11 @@ export function OnTheWall(props: WallProps) {
       </figure>
       {!over && !main && (
         <span ref={beside.name} className="wall-name">
-          <b>{besideSays(props)}</b>
+          {/* The picture over it is what the keyboard has. */}
+          <button type="button" tabIndex={-1} onClick={() => props.onPress({ x: 0.5, y: 0.5 })}>
+            {besideSays(props)}
+            <span>See it</span>
+          </button>
         </span>
       )}
       {!over && opened && <Acts {...{ box, acts: props.acts }} at={beside.acts} />}

@@ -41,6 +41,7 @@ import { CarriedIn } from '../artifacts/CarriedIn.tsx'
 import { sendingOf } from '../voice/CallSwitches.tsx'
 import { useFigureParts } from '../voice/figures.tsx'
 import { MiniDock, RoomSwitches } from '../voice/MiniDock.tsx'
+import { StopLooking } from '../voice/SophiaControls.tsx'
 import { useSlot } from '../voice/pill-slot.ts'
 import { CallPill, CallPillSwitches, type InCall } from '../voice/CallPill.tsx'
 import { CallInReach } from '../../app/call-in-reach.tsx'
@@ -596,7 +597,7 @@ function headerDock(
   room: ProjectRoom,
   snapshot: Snapshot | undefined,
   onOpen: () => void,
-  at?: { who: readonly string[]; now: React.ReactNode },
+  at?: { who: readonly string[]; now: React.ReactNode; stop: React.ReactNode },
 ) {
   const looking = lookingIn(room, snapshot)
   return <MiniDock {...{ room, looking, onOpen, ...at }} />
@@ -671,7 +672,8 @@ function useDockPlace(
   // At the section's own foot what goes on in the call is told, as the room's has it.
   const goes = { room: open, yours: view === 'work' ? null : () => onShow('work') }
   const now = parts && <parts.CallNow {...{ room, snapshot, projectId, goes }} account={accountOf(identity)} />
-  const dock = shown ? headerDock(room, snapshot, open, foot ? { who: foot.who, now } : undefined) : null
+  const stop = snapshot && <StopLooking {...{ snapshot, projectId, identity }} />
+  const dock = shown ? headerDock(room, snapshot, open, foot ? { who: foot.who, now, stop } : undefined) : null
   // The section has its own place for it, where the Studio has its dock.
   if (foot && dock) return { inHeader: null, floating: createPortal(dock, foot.el), afloat: null }
   return wide ? { inHeader: dock, floating: null, afloat: null } : { inHeader: null, floating: dock, afloat: null }

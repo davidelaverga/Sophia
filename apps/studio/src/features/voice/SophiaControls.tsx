@@ -3,7 +3,7 @@
 // is running carries on whatever is pressed here. The server decides (a guest in the room refuses Resume);
 // a refusal is said in its own words.
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Snapshot } from '@sophia/contracts'
 import { Tip } from '@sophia/ui'
 import type { Identity } from '../../app/dev-identity.ts'
@@ -124,6 +124,18 @@ interface ConversationProps extends Props {
   run: Run
 }
 
+/** Today what stops her looking is among the controls; on the pilot it is beside what says that she looks (StopLooking). */
+function TodaysStop({ on, busy, onStop }: { on: boolean; busy: boolean; onStop: () => void }) {
+  if (!on || DOCK.said) return null
+  return (
+    <button type="button" className="pill" disabled={busy} onClick={onStop}>
+      <DockWord icon="eyeOff" said="Sophia stops looking" under="Don’t look">
+        Stop looking
+      </DockWord>
+    </button>
+  )
+}
+
 /** While she is in the conversation: Stop speaking, Show Sophia this, Stop looking, Resume, End. */
 function Conversation({ view, snapshot, identity, me, exchangeId, busy, run }: ConversationProps) {
   const presence = snapshot.room.sophia
@@ -142,13 +154,7 @@ function Conversation({ view, snapshot, identity, me, exchangeId, busy, run }: C
         </button>
       )}
       {canShow && <ShowSophia exchangeId={exchangeId} source={source} identity={identity} busy={busy} run={run} />}
-      {presence.looking && (
-        <button type="button" className="pill" disabled={busy} onClick={control('stop-looking')}>
-          <DockWord icon="eyeOff" said="Sophia stops looking" under="Don’t look">
-            Stop looking
-          </DockWord>
-        </button>
-      )}
+      <TodaysStop on={presence.looking !== null} busy={busy} onStop={control('stop-looking')} />
       {view.exchange === 'paused' && (
         <button type="button" className="pill warm" disabled={busy} onClick={control('resume')}>
           <DockWord icon="play" said="Resume with Sophia" under="Resume">
@@ -196,12 +202,34 @@ export function SophiaControls(props: Props) {
 
 /** The observation indicator: visible in the dock and the mini dock while Sophia is looking at anything. */
 /** `quiet`: a copy for the eye where the announced one is covered (the panel's head over the dock). */
-export function LookingIndicator({ text, quiet = false }: { text: string | null; quiet?: boolean }) {
+export function LookingIndicator({
+  text,
+  quiet = false,
+  children,
+}: {
+  text: string | null
+  quiet?: boolean
+  children?: ReactNode
+}) {
   if (!text) return null
   return (
     <span className="sophia-looking" role={quiet ? undefined : 'status'} aria-hidden={quiet || undefined}>
       <span className="sophia-looking-dot" aria-hidden />
       {text}
+      {children}
     </span>
+  )
+}
+
+/** On the pilot the way to stop it is beside what says that she looks, and nowhere else. */
+export function StopLooking({ snapshot, projectId, identity }: Pick<Props, 'snapshot' | 'projectId' | 'identity'>) {
+  const { busy, error, run } = useControl(projectId, identity)
+  const { exchangeId, looking } = snapshot.room.sophia
+  if (!DOCK.said || !exchangeId || !looking) return null
+  const stop = () => void run(() => controlExchange(identity.token, exchangeId, 'stop-looking'))
+  return (
+    <button type="button" className="looking-stop" disabled={busy} title={error ?? undefined} onClick={stop}>
+      {error ? 'Try again' : 'Stop looking'}
+    </button>
   )
 }

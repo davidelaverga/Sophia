@@ -93,7 +93,7 @@
   outline-offset: calc(3px * var(--k));
 }
 
-/* Who points where: a ring there, and their name beside it. */
+/* Who points where: the tip of an arrow is there, and their name under it, off what they point at. */
 .wall-point {
   position: absolute;
   z-index: 1;
@@ -103,28 +103,27 @@
   pointer-events: none;
   animation: wall-points var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
 }
-.wall-point::before {
-  content: '';
+.wall-point > svg {
   position: absolute;
-  top: -13px;
-  left: -13px;
-  box-sizing: border-box;
-  width: 26px;
-  height: 26px;
-  border: 3px solid var(--vn-color-board-yours);
-  border-radius: 50%;
+  top: -2px;
+  left: -2px;
+  overflow: visible;
+  fill: var(--vn-color-board-yours);
+  stroke: var(--vn-color-board-on);
+  stroke-linejoin: round;
+  stroke-width: 2px;
 }
 .wall-point > b {
   position: absolute;
-  top: -13px;
-  left: 20px;
+  top: 17px;
+  left: 12px;
   padding: 0 10px;
   border-radius: 999px;
   background: var(--vn-color-board-yours);
   color: var(--vn-color-board-on);
   font-size: 12.5px;
   font-weight: 600;
-  line-height: 26px;
+  line-height: 24px;
   white-space: nowrap;
 }
 /* On its way nothing is said on it. */
@@ -132,11 +131,11 @@
   opacity: 0;
 }
 .wall-point[data-left] > b {
-  right: 20px;
+  right: 0;
   left: auto;
 }
-.wall-point[data-mine]::before {
-  border-color: var(--vn-color-board-hers);
+.wall-point[data-mine] > svg {
+  fill: var(--vn-color-board-hers);
 }
 .wall-point[data-mine] > b {
   background: var(--vn-color-board-hers);
@@ -154,9 +153,6 @@
 }
 .wall-press:hover + .wall-hand[data-at] {
   opacity: 1;
-}
-.wall-hand::before {
-  display: none;
 }
 .wall-hand > b {
   top: 14px;
@@ -201,19 +197,26 @@
   width: 0;
   height: 0;
 }
-.wall-name > b {
+.wall-name > button {
   position: absolute;
   top: 7px;
   left: 0;
   padding: 0 9px;
+  border: 0;
   border-radius: 8px;
   background: var(--surface-raised);
   color: var(--text);
+  font: inherit;
   font-size: 12px;
   font-weight: 500;
   line-height: 24px;
   white-space: nowrap;
+  cursor: pointer;
   translate: -50% 0;
+}
+.wall-name > button > span {
+  margin-left: 7px;
+  color: var(--vn-color-violet-text);
 }
 .wall-acts > span {
   position: absolute;

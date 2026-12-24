@@ -4,6 +4,7 @@ import type { Order } from '../../app/map.ts'
 import { useId } from 'react'
 import { Icon, Tip } from '@sophia/ui'
 import type { Identity } from '../../app/dev-identity.ts'
+import { haveHead } from './foot.ts'
 import { changesWords } from './map-changes.ts'
 import type { Land } from './map-layout.ts'
 import { yoursOn, type Island, type TaskPiece } from './map-model.ts'
@@ -60,6 +61,7 @@ export function MapTop({ order, at, islands, press, whole, tasks, changes, news,
     <div className="map-top" data-own>
       <span className="map-lamp" />
       <Path {...{ order, land, whole, press }} open={at.spot !== null} />
+      <span className="map-her" ref={haveHead} />
       {/* The other sections have what waits on them in front of them already, or are about something else. */}
       {order === 'map' && !inFront && <Yours yours={yoursOn(islands)} at={at.spot?.piece.key ?? null} press={press} />}
       <TasksSaid {...tasks} />

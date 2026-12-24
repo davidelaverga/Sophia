@@ -32,7 +32,12 @@ export function PassMenu({ targets, busy, onPass }: Props) {
         disabled={busy}
         onClick={() => setOpen((o) => !o)}
       >
-        <DockWord icon="pass" said={DOCK.said ? DOCK.passTo.opens : 'Pass the floor to…'} under="Hear…">
+        <DockWord
+          icon="pass"
+          said={DOCK.said ? DOCK.passTo.opens : 'Pass the floor to…'}
+          under="Hear…"
+          short={DOCK.passTo.short}
+        >
           {DOCK.passTo.opens}
         </DockWord>
       </Button>

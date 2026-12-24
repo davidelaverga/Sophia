@@ -118,7 +118,7 @@ const placed = ({ x, foot, size }: Seat): CSSProperties => ({
 })
 
 /** Their name and what sets them apart. */
-function Said({ person, holds }: { person: RoomParticipant; holds: boolean }) {
+function Said({ person, holds, coming }: { person: RoomParticipant; holds: boolean; coming: boolean }) {
   // On the pilot whom she hears is said beside her own name (voice/HerName.tsx).
   const line = presenceRole(person, holds && !DOCK.said)
   return (
@@ -130,6 +130,12 @@ function Said({ person, holds }: { person: RoomParticipant; holds: boolean }) {
           <span className="muted-mic">
             <Icon name="micOff" size={12} />
             <span className="sr-only">muted</span>
+          </span>
+        )}
+        {coming && (
+          <span className="gathered-coming">
+            <Icon name="camera" size={14} />
+            <span className="sr-only">camera coming on</span>
           </span>
         )}
       </span>
@@ -400,7 +406,7 @@ function Seated(props: SeatedProps) {
         </span>
       </span>
       {seat.table && <Over {...{ person, seat, doings, at, over }} figured={hasFigure(figure) && !filmed} />}
-      <Said {...{ person, holds }} />
+      <Said {...{ person, holds }} coming={camera === 'comes'} />
       {seat.table && <Goes {...{ person, seat }} />}
     </li>
   )

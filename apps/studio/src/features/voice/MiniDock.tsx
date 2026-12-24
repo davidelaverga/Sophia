@@ -20,6 +20,8 @@ interface Props {
   room: ProjectRoom
   /** What Sophia is looking at, in words: the indicator stays visible from every view. */
   looking: string | null
+  /** The way to stop that, where this person can (StopLooking). */
+  stop?: React.ReactNode
   onOpen: () => void
   /** Who is in it, where the page has them by name: Join says whom one joins. */
   who?: readonly string[] | undefined
@@ -94,7 +96,7 @@ function useNotesHeight() {
   return notes
 }
 
-export function MiniDock({ room, looking, onOpen, who = [], now }: Props) {
+export function MiniDock({ room, looking, stop, onOpen, who = [], now }: Props) {
   const live = room.status === 'live' || room.status === 'reconnecting'
   const note = room.mediaError ?? room.error
   const notes = useNotesHeight()
@@ -105,7 +107,7 @@ export function MiniDock({ room, looking, onOpen, who = [], now }: Props) {
       {/* What the dock says, stacked by its own height: a note (a join or device error) first, her looking under it. */}
       <div className="dock-notes" ref={notes}>
         <DockNote note={note} className="dock-note mini-note" />
-        <LookingIndicator text={looking} />
+        <LookingIndicator text={looking}>{stop}</LookingIndicator>
       </div>
       {live ? (
         <>

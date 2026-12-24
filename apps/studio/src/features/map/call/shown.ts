@@ -87,7 +87,9 @@ export interface Showing {
 }
 
 export const KEYS = { open: 'shown open', stop: 'shown stop', keep: 'shown keep', under: 'shown under' } as const
-const PRIVATE = 'Everyone here sees that window, and nothing else of yours'
+/** Whether Sophia sees what is shared: said wherever that is told. */
+export const [SEES, SEES_NOT] = ['Sophia sees it too', 'Sophia can’t see it'] as const
+const PRIVATE = 'Everyone here sees what you picked, and nothing else of yours'
 
 interface Layer {
   words: Word[]
@@ -173,7 +175,7 @@ export function shownOn(
     y = said.to + 4 * s
   }
   if (mine) say('shown private', PRIVATE, 'soft', 3)
-  say(`shown hers ${String(sees)}`, sees ? 'Sophia sees it too' : 'Sophia can’t see it', sees ? 'hers' : 'soft', 2)
+  say(`shown hers ${String(sees)}`, sees ? SEES : SEES_NOT, sees ? 'hers' : 'soft', 2)
   if (weak !== null) say('shown weak', weak, 'you', 3)
   const at = { y: y + 8 * s, first: true, over }
   const next = { ...at, y: at.y + 40 * s, first: false }

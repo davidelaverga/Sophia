@@ -49,12 +49,18 @@
   scale: calc(1 / var(--go-k, 1));
   transform-origin: 50% 100%;
 }
-/* That one is coming is told where they sit, before there is anything of it. */
-.gathered-seat[data-camera='comes'] .name::after {
-  content: 'camera coming on';
+/* That one is coming is told by their name, before there is anything of it: a mark, for beside them there is somebody else's. */
+.gathered-coming {
+  display: inline-flex;
   margin-left: 6px;
-  color: var(--text-2);
-  font-weight: 400;
+  color: var(--vn-color-violet-text);
+  vertical-align: -2px;
+  animation: gathered-coming var(--vn-motion-duration-map-breath) var(--vn-motion-easing-settle) infinite alternate;
+}
+@keyframes gathered-coming {
+  to {
+    opacity: 0.35;
+  }
 }
 /* Come before the board their name is on them, and by their camera at the foot of that: it is before nobody's face. */
 .room-stage.room-stage[data-made]
@@ -95,5 +101,8 @@
 @media (prefers-reduced-motion: reduce) {
   .seat-camera {
     transition: none;
+  }
+  .gathered-coming {
+    animation: none;
   }
 }

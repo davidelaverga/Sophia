@@ -90,8 +90,8 @@ const beforeShown = ({ stage: { w } }: SetPlace): AtBoard => {
   return { part: Math.min(most, Math.max(least, (0.5 - room / w) / ends)), down, looks }
 }
 /** A screen that is shared has all there is but the bar over it and the foot under it, and as much at each side as leaves Sophia
- * there. */
-const SCREEN = { top: 62, under: 104, sides: 118, looks: 1.6, her: 0.5, up: 56 }
+ * there, whole: `in` from the side of the window, and with her name between the picture and the foot. */
+const SCREEN = { top: 62, under: 104, sides: 118, looks: 1.6, her: 0.5, up: { of: 0.063, more: 11 }, in: 95 }
 function screenOpened({ stage, which }: SetPlace, { x, w, h }: NonNullable<typeof shows>) {
   const [wide, high] = [w * BOARD.w, h * BOARD.h]
   const sides = which === 'tall' ? 12 : SCREEN.sides
@@ -122,9 +122,9 @@ function besideOpened(place: SetPlace): Place3 {
   const metre = (place.stage.w * part) / BOARD.w
   // Beside a screen her name is under that, and before nothing of it.
   const low = screen
-    ? top + tall - SCREEN.up
+    ? top + tall - (tall * SCREEN.up.of + SCREEN.up.more)
     : Math.min(top + tall - AT_FOOT.up, place.stage.h - AT_FOOT.name - AT_FOOT.r * metre)
-  const [x, y] = [place.stage.w / 2 - (screen ? SCREEN.sides / 2 : AT_FOOT.side), low - place.stage.h * down]
+  const [x, y] = [place.stage.w / 2 - (screen ? SCREEN.in : AT_FOOT.side), low - place.stage.h * down]
   return { x: across + x / metre, y: BESIDE.wide.open.y, z: BOARD.z - y / metre }
 }
 const WALKS = 380

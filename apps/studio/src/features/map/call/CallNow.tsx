@@ -15,7 +15,10 @@ import type { ProjectRoom } from '../../voice/useProjectRoom.ts'
 import { useVoiceMeters } from '../../voice/useVoiceMeters.ts'
 import { VideoView } from '../../voice/VideoStage.tsx'
 import { useFaces, useTable } from '../../voice/table.ts'
+import { HerHere } from './HerHere.tsx'
 import { lookAt, useLooks } from './looks.ts'
+import { SEES, SEES_NOT } from './shown.ts'
+import { seesIt } from './use-shown.ts'
 import './call-now.css'
 
 export interface Goes {
@@ -133,6 +136,26 @@ function Shown({ now, goes }: { now: Going; goes: Goes }) {
   )
 }
 
+/** Come before the board, where nobody is in sight: who is heard, and whose it is that is opened over the words beside it. */
+function Out({ now, seen }: { now: Going; seen: string }) {
+  const [looks, faces] = [useLooks(), useFaces()]
+  const { line, people, screens } = now
+  const { screen } = screens
+  const opened = screen && looks === 'open' && !faces
+  const says = line.is !== 'rest' && line.says
+  if (!opened && !says) return null
+  return (
+    <span className="now-out" aria-hidden>
+      {says && <span className="now-out-line">{says}</span>}
+      {opened && (
+        <span className="now-out-shown">
+          {presents(people.find((p) => p.identity === screen.identity))} <em>{seen}</em>
+        </span>
+      )}
+    </span>
+  )
+}
+
 /** For so long it is told what has come up, unless one is about to press it. */
 const TELLS = 9000
 
@@ -150,11 +173,11 @@ function useTurn(): boolean {
   return turn
 }
 
-function Told(props: { news: News; now: Going; onGo: () => void }) {
+function Told(props: { news: News; now: Going; seen: string; onGo: () => void }) {
   return useTurn() ? <Tells {...props} /> : null
 }
 
-function Tells({ news, now, onGo }: { news: News; now: Going; onGo: () => void }) {
+function Tells({ news, now, seen, onGo }: { news: News; now: Going; seen: string; onGo: () => void }) {
   const [held, setHeld] = useState(false)
   useEffect(() => {
     if (held) return undefined
@@ -187,7 +210,7 @@ function Tells({ news, now, onGo }: { news: News; now: Going; onGo: () => void }
       )}
       <p>
         <strong>{news.is === 'shares' ? presents(person) : `${name} asks for you`}</strong>
-        {news.is === 'calls' && <span>{news.calls.text}</span>}
+        <span>{news.is === 'calls' ? news.calls.text : seen}</span>
       </p>
       <span className="now-news-acts">
         <button type="button" className="pill primary" onClick={goes}>
@@ -223,9 +246,12 @@ function Now({ room, snapshot, projectId, goes }: Props) {
   const box = useRef<HTMLDivElement>(null)
   useVoiceMeters(box, now.people, room.voiceLevel)
   const yours = useForYou(projectId) ?? 0
+  const looking = snapshot?.room.sophia.looking
+  const seen = seesIt(looking, now.news?.is === 'shares' ? now.news.screen : now.screens.screen) ? SEES : SEES_NOT
   return (
     <div ref={box} className="now" role="group" aria-label="The call">
-      {now.news && goes.room && <Told key={now.news.key} news={now.news} now={now} onGo={goes.room} />}
+      {now.news && goes.room && <Told key={now.news.key} news={now.news} {...{ now, seen }} onGo={goes.room} />}
+      {goes.room ? <HerHere {...{ room, snapshot }} /> : <Out {...{ now, seen }} />}
       <Who {...{ now, goes }} />
       <Shown {...{ now, goes }} />
       {yours > 0 && (

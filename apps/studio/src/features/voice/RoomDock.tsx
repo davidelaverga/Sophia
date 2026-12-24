@@ -32,7 +32,7 @@ import { CallPip } from './CallPip.tsx'
 import { Reactions } from './Reactions.tsx'
 import { roomKey } from './room-keys.ts'
 import { shortName, type FloorView, type RoomParticipant } from './room-view.ts'
-import { LookingIndicator, SophiaControls } from './SophiaControls.tsx'
+import { LookingIndicator, SophiaControls, StopLooking } from './SophiaControls.tsx'
 import type { SophiaView } from './sophia-view.ts'
 import { SOUND_BLOCKED, soundView } from './sound-view.ts'
 import type { ProjectRoom } from './useProjectRoom.ts'
@@ -137,7 +137,11 @@ export function RoomDock(props: Props) {
       {/* Beside the dock, not in it: the dock's measured height (--dock-h) is the dock's alone. */}
       <Reactions shown={room.reactions} />
       <div ref={wrap} className="dock-wrap">
-        <LookingIndicator text={props.sophia.looking} />
+        <LookingIndicator text={props.sophia.looking}>
+          {props.snapshot && (
+            <StopLooking snapshot={props.snapshot} projectId={props.projectId} identity={props.identity} />
+          )}
+        </LookingIndicator>
         {/* What stopped a device, or why this person is out of the call: a failed join, or a call that ended. */}
         <DockNote note={said} className="dock-note" />
         <Asking for={room.asking} />

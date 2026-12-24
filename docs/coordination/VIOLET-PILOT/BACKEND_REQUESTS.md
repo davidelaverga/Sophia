@@ -358,3 +358,11 @@ runs over what the room has today, but for one new packet between the people in 
 - **Open for the owner.** Whether a third topic is wanted, or one for all that is said between the pages; and whether a guest, whose token has no data
   grant, should be able to point.
 - **Not asked for.** What is on the screen. The packet says where, never what.
+
+### 16. Whether her leave to look ends with the screen
+
+- **What the person gets.** They stop sharing and know that Sophia sees nothing more of theirs until they say so again.
+- **Today.** `look` keeps an identity and a source (0013), and only `stop_looking`, or the end of the exchange, takes them away. The bridge subscribes to whatever
+  that person publishes next from that source (`rtc.ts`, `watch`). So another window shared later is seen without another press. On the pilot the foot says
+  so: «Sophia will see the next screen you share», with Stop looking beside it. Today's app goes on saying «Sophia sees your screen».
+- **Open for the owner.** Whether it should end when the source is unpublished. Nothing of it was changed here.

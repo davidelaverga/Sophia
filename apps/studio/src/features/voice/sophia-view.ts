@@ -70,19 +70,21 @@ export type Shows = (look: Look) => boolean
 /** Leave to look is for the source, and it stays when that is turned off: whatever is shown there next she sees, and it says so. */
 const nextText = (who: string, source: Look['source']): string => {
   if (source === 'camera') return `Sophia will see ${who === 'you' ? 'your' : `${who}’s`} camera when it’s on`
-  return `Sophia will see the next screen ${who === 'you' ? 'you share' : `${who} shares`}`
+  return `Sophia will see what ${who === 'you' ? 'you share' : `${who} shares`} next`
 }
 
 /** The observation indicator's words, from any view: what Sophia is looking at, or null. */
 export function lookingText(
   presence: SophiaPresence | undefined,
   nameOf: (identity: string) => string,
-  shows: Shows = () => true,
+  shows?: Shows,
 ): string | null {
   const look = presence?.looking
   if (!presence || !look || presence.exchange === 'none') return null
   const who = nameOf(look.participantIdentity)
-  if (!shows(look)) return nextText(who, look.source)
+  if (shows && !shows(look)) return nextText(who, look.source)
+  // It may be a window, a tab or all of the screen: it is said as whoever shares it is told of it.
+  if (shows && look.source === 'screen') return `Sophia sees what ${who === 'you' ? 'you share' : `${who} shares`}`
   return `Sophia sees ${who === 'you' ? 'your' : `${who}’s`} ${look.source === 'screen' ? 'screen' : 'camera'}`
 }
 

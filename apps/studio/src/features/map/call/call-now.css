@@ -255,8 +255,83 @@
   }
 }
 
+/* Come before the board, or among the faces, not everyone is in sight: who is heard comes out of the foot where that has no room to say it; and what is opened covers
+   the words beside it, so whose it is is told there too. */
+.now-out {
+  position: absolute;
+  bottom: calc(100% + 16px);
+  left: 20px;
+  display: none;
+  gap: 18px;
+  align-items: center;
+  height: 24px;
+  padding: 0 14px;
+  border-radius: 14px;
+  font-weight: 500;
+}
+.room-stage:is([data-made], [data-faces])[data-folds~='line'] .now-out:has(> .now-out-line),
+.room-stage[data-made] .now-out:has(> .now-out-shown) {
+  display: flex;
+}
+.room-stage:not([data-folds~='line']) .now-out-line {
+  display: none;
+}
+.now-out em {
+  margin-left: 6px;
+  color: var(--text-2);
+  font-style: normal;
+  font-weight: 400;
+}
+/* Where how the room looks is over the line of the foot, beside that. */
+.room-stage[data-up] .now-out {
+  left: 214px;
+}
+/* What is said to this person goes first. */
+:is(.dock-wrap:has(> p.dock-note), .room-stage:has(.ways-said)) .now-out.now-out {
+  display: none;
+}
+.looking-stop {
+  height: 26px;
+  margin: -4px -4px -4px 4px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+.looking-stop:hover {
+  background: color-mix(in srgb, var(--text) 15%, transparent);
+}
+
+/* In every other section her light is at the head of it, and beside it is said whether she hears anyone, as in the room. */
+.her-here {
+  margin: 0;
+  padding: 1px 9px 2px;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.her-here span {
+  color: var(--text-2);
+  font-weight: 400;
+}
+.her-here[data-hears] span {
+  color: var(--vn-color-violet-text);
+}
+
 /* What the call says of itself comes out of the foot too. */
-.room-stage.room-stage[data-ledge] > .dock-wrap > :is(.dock-note, .sophia-looking) {
+:is(
+  .room-stage.room-stage[data-ledge] > .dock-wrap > :is(.dock-note, .sophia-looking),
+  .map[data-foot] .map-room .sophia-looking
+) {
   border-color: transparent;
   background: none;
   -webkit-backdrop-filter: none;
@@ -291,17 +366,28 @@
 [data-folds~='clock'] .dock-time {
   display: none;
 }
-/* What is said to Sophia while she is in says it in fewer words, as on a phone; read aloud it is as it was. */
-[data-folds~='hers'] .dock.dock .floor .pill:not(.hear-me *) > .dock-under {
+/* What is said to her while she is in has fewer words; read aloud it is as it was. */
+.dock-short {
+  display: none;
+}
+[data-folds~='hers'] .dock-short {
   display: inline;
 }
-[data-folds~='hers'] .dock.dock .floor .pill:not(.hear-me *):has(> .dock-under) > .dock-word {
+[data-folds~='hers'] .dock.dock .floor .pill:has(> .dock-short) > .dock-word {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+[data-folds~='yours'] :is(.now-words, .stage-corner .round > .dock-state) {
+  display: none;
+}
+[data-folds~='yours'] .stage-corner .round:has(> .dock-state) {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
 }
 [data-folds~='camera'] .dock .round[aria-label='Camera']:has(> .dock-state),
 [data-folds~='mic'] .map-room .round:has(> .dock-state) {

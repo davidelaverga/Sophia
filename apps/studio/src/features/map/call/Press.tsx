@@ -40,7 +40,7 @@ export function Press({
       />
       {opened && (
         <span ref={hand} className="wall-point wall-hand" aria-hidden>
-          <b>Press to point here</b>
+          <b>Press to point here for everyone</b>
         </span>
       )}
     </>

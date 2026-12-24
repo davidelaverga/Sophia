@@ -26,14 +26,14 @@ const ROOM: Foot = {
   stage: '.room-stage',
   main: '.dock',
   on: ['.room-tools', '.panel-toggles'],
-  out: '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools :is(.furnish, .ways-said), .now-news, .dock-wrap > :is(.dock-note, .sophia-looking), .made-ask, .made-under, .made-said[data-doing="uses"]',
+  out: '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools :is(.furnish, .ways-said), .now-news, .now-out, .dock-wrap > :is(.dock-note, .sophia-looking), .made-ask, .made-under, .made-said[data-doing="uses"]',
   pressed: '.dock :is(button, a), .panel-toggles button, .room-furnishes button',
   mark: 'data-ledge',
   line: {
     left: '.room-tools',
     middle: '.dock',
     right: '.panel-toggles',
-    folds: ['panels', 'decorate', 'hers', 'shown', 'line', 'camera', 'clock', 'tight', 'more'],
+    folds: ['panels', 'decorate', 'hers', 'shown', 'line', 'camera', 'clock', 'yours', 'tight', 'more'],
   },
 }
 /** Every other section of the project has the same: how it looks, the room, and the field. */
@@ -44,7 +44,7 @@ const SECTION: Foot = {
   out: '.toast[data-shown], .keys-tip, .now-news, .map-offers, .made-under, .map-room .dock-notes > *',
   pressed: '.map-as > button, .map-room button',
   mark: 'data-foot',
-  line: { left: '.map-as', middle: '.map-room', right: '.map-field-box', folds: ['shown', 'field', 'mic', 'line'] },
+  line: { left: '.map-as', middle: '.map-room', right: '.map-field-box', folds: ['field', 'shown', 'mic', 'line'] },
 }
 const PHONE = 600
 const SIZES = { around: 6, round: 32, phone: 30, apart: 28 }

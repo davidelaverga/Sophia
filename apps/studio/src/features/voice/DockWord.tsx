@@ -12,10 +12,12 @@ interface Props {
   said?: string
   /** Its name in a word, under the icon on a phone, where no tip is ever seen: on the pilot (room-look.css). */
   under?: string
+  /** The same in fewer words, where the foot has no room for all of them (foot-fit.ts). */
+  short?: string | undefined
   children: ReactNode
 }
 
-export function DockWord({ icon, badge, said, under, children }: Props) {
+export function DockWord({ icon, badge, said, under, short, children }: Props) {
   return (
     <>
       <span className="dock-icon" aria-hidden>
@@ -25,6 +27,11 @@ export function DockWord({ icon, badge, said, under, children }: Props) {
       {under && DOCK.said && (
         <span className="dock-under" aria-hidden>
           {under}
+        </span>
+      )}
+      {short && (
+        <span className="dock-short" aria-hidden>
+          {short}
         </span>
       )}
       <span className="dock-word">{children}</span>

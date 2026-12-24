@@ -18,6 +18,9 @@ lost the screen without a word.
 - **One thing is said at a time** (`now.ts`): who is heard; else who asks for a turn; else who came, left or stopped sharing; else how many there are.
 - **It has a place of one size.** What comes and goes in it does so at its far end, so neither the microphone nor Leave moves under a hand
   because someone else spoke.
+- **It is there in every frame of the way.** A section's chunk is here before one goes to it, and is drawn at once (`studio/at-once.tsx`): as a Suspense
+  its foot was empty for a third of a second the first time. What the foot had already doesn't come in again (`data-goes-on`, and `last` in
+  `CallNow.tsx`): only what changed does.
 - **On one line at every width** (`foot-fit.ts`): what is said twice gives way first, a step at a time, and the first step that fits is taken before
   anything is drawn. On a phone it is two lines.
 - **What comes up while one is elsewhere** comes out of the foot, once: somebody begins to share, or asks for this person. That somebody asks
@@ -36,6 +39,8 @@ lost the screen without a word.
 - **Pointing** (`voice/point-signal.ts`): opened, a press on it points there for everyone, by their name, for nine seconds. It is a place on the picture
   and never what is there. Whoever shares sees it in the small window over their own (`PointsOver.tsx`).
 - **Sophia is beside it, and her light is on it only while she sees it.** The board says which.
+- **Leave for her to look outlives the screen** it was given for: it is for a person and a source, and nothing takes it back when they stop. So with
+  nothing shown the foot says that she will see the next one, and how to take it back (`lookingText`). Whether it should end by itself is the owner's.
 - **On a phone** the board has it alone, with whoever is in the call in a row under it; opened it turns a quarter and has the whole window.
 - **A report shown to everyone** hangs there too.
 

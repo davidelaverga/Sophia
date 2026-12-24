@@ -9,6 +9,7 @@ export interface Foot {
 }
 
 let foot: Foot | null = null
+let head: HTMLElement | null = null
 const told = new Set<() => void>()
 
 export function haveFoot(next: Foot | null): void {
@@ -27,5 +28,17 @@ export const useFoot = (): Foot | null =>
   useSyncExternalStore(
     listen,
     () => foot,
+    () => null,
+  )
+
+/** At the head of a section, beside her light, is told whether she hears anyone (call/HerHere.tsx): a ref for where. */
+export function haveHead(next: HTMLElement | null): void {
+  head = next
+  for (const tell of told) tell()
+}
+export const useHead = (): HTMLElement | null =>
+  useSyncExternalStore(
+    listen,
+    () => head,
     () => null,
   )

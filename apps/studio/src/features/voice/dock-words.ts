@@ -14,7 +14,7 @@ export interface DockWords {
   /** Of the floor: to have it, and to give it to someone. */
   take: string
   pass: (name: string) => string
-  passTo: { opens: string; label: string }
+  passTo: { opens: string; label: string; short?: string }
   /** To have her in: whom she will hear. */
   ask: (floor: FloorView) => string
   askTip: (floor: FloorView) => string
@@ -58,7 +58,7 @@ export const PILOT: DockWords = {
   leave: 'Leave',
   take: 'Let Sophia hear you',
   pass: (name) => `Let Sophia hear ${name}`,
-  passTo: { opens: 'Let her hear someone else…', label: 'Whom Sophia hears' },
+  passTo: { opens: 'Let her hear someone else…', label: 'Whom Sophia hears', short: 'Who she hears' },
   ask: (floor) => `Let Sophia hear ${heard(floor)}`,
   askTip: (floor) => `Of everyone here she’ll hear only ${heard(floor)}. Everyone hears her answers`,
   quiet: 'Interrupt Sophia',
