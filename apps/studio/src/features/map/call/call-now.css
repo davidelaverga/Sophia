@@ -293,7 +293,7 @@
   left: 214px;
 }
 /* What is said to this person goes first. */
-:is(.dock-wrap:has(> p.dock-note), .room-stage:has(.ways-said)) .now-out.now-out {
+:is(.dock-wrap:has(> p.dock-note), .room-stage:has(.ways-said)) .now-out.now-out.now-out.now-out {
   display: none;
 }
 .looking-stop {
@@ -406,6 +406,10 @@
 [data-folds~='mic'] .map-room .round > .dock-state {
   display: none;
 }
+/* All of it, and not what is seen of it alone: it would lie over what is pressed beside it. */
+[data-folds~='field'] .map-field:not(:focus-within, [data-open]) {
+  width: 44px;
+}
 [data-folds~='field'] .map-field:not(:focus-within, [data-open]) .map-field-box {
   width: 44px;
   overflow: hidden;
@@ -496,6 +500,8 @@
     min-width: 0;
   }
   .now-back > .now-goes {
+    display: flex;
+    align-items: center;
     font-size: 0;
   }
   .now-back > .now-goes::before {

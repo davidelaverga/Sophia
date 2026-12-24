@@ -23,6 +23,7 @@ lost the screen without a word.
   `CallNow.tsx`): only what changed does.
 - **Who speaks is said where they can't be seen**: before the board, and among the faces, it comes out of the foot (`Out` in `CallNow.tsx`) where that has no
   room for it on its line; and with a window opened, whose that is and whether Sophia sees it, for the board's own words are under it.
+- **The way back is always in the same place**: from any section, after who is heard, it is «See it» beside whose screen is shown, or «Back to the room».
 - **Whether she hears anyone is said in every section** (`HerHere.tsx`), beside her light at the head of it, as under her light in the room.
 - **On one line at every width** (`foot-fit.ts`): what is said twice gives way first, a step at a time, and the first step that fits is taken before
   anything is drawn. On a phone it is two lines.
@@ -39,7 +40,7 @@ lost the screen without a word.
 - **What the board had waits under it**, in a line that goes on being true, and has the board again when the screen ends (`Asks`, `set/look.ts`). What
   is being written isn't taken from under a hand: then the screen goes beside the board.
 - **Two at once**: one has the board and the other hangs beside it; a press changes them.
-- **Pointing** (`voice/point-signal.ts`): opened, a press on it points there for everyone, with an arrow whose tip is the place and their name off it, for nine seconds. It is a place on the picture
+- **Pointing** (`voice/point-signal.ts`): opened, a press on it points there for everyone, with an arrow whose tip is the place and whose it is off it, for nine seconds. It is a place on the picture
   and never what is there. Whoever shares sees it in the small window over their own (`PointsOver.tsx`).
 - **Sophia is beside it, and her light is on it only while she sees it.** The board says which.
 - **Leave for her to look outlives the screen** it was given for: it is for a person and a source, and nothing takes it back when they stop. So with
