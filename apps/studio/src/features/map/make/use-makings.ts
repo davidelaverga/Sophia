@@ -17,6 +17,9 @@ import { snapshotKey } from '../../studio/useProjectFeed.ts'
 import { isUnderWay, type Making } from './making.ts'
 
 const PACE = { goes: 1000, rests: 5000 }
+/** For so long after it is ready somebody comes to look at it. */
+const FRESH = 30_000
+const isFresh = ({ standing, ended }: Making) => standing === 'ready' && ended !== null && Date.now() - ended < FRESH
 const NOTHING: readonly Making[] = []
 
 type Sends =
@@ -53,8 +56,7 @@ export function useMakings({ projectId, identity }: { projectId: string; identit
     queryFn: ({ signal }) => getMakings(scope, signal),
     enabled: MAKINGS,
     retry: false,
-    refetchInterval: ({ state }) =>
-      state.data?.some((m) => isUnderWay(m) || m.standing === 'ready') ? PACE.goes : PACE.rests,
+    refetchInterval: ({ state }) => (state.data?.some((m) => isUnderWay(m) || isFresh(m)) ? PACE.goes : PACE.rests),
   })
   const { mutate, isPending, error } = useMutation({
     mutationFn: ({ what, key }: { what: Sends; key: string }) => sent(scope, key, what),

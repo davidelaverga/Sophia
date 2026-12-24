@@ -280,7 +280,8 @@ void main() {
   light *= 1.0 + 0.5 * smoothstep(2.7, 3.5, v_at.z);
   // From her light outwards what furnishes it turns to paper: it isn't a ring, as nothing that spreads is.
   float off = length(v_at - u_from) + 0.2 * sin(v_at.x * 2.3 + v_at.z * 2.9) * sin(v_at.y * 1.9 - v_at.z * 1.3);
-  float papered = u_bare.x > 0.0 ? smoothstep(0.0, 0.62, u_bare.x - off) : 0.0;
+  // Once all of it is, that is so however far off her light is: on the way from one place to another it can be behind the eye.
+  float papered = u_bare.x >= ALL_PAPER ? 1.0 : u_bare.x > 0.0 ? smoothstep(0.0, 0.62, u_bare.x - off) : 0.0;
   float front = u_bare.y * exp(-pow((u_bare.x - off - 0.12) / 0.2, 2.0));
   vec3 c = mix(lin(is_of) * mix(vec3(1.0), u_tint.rgb, tinted()), PAPER, papered) * light;
   // What stood on the floor leaves no shadow there as it goes down.
