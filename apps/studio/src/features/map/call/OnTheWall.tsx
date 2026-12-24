@@ -1,13 +1,14 @@
 // What is shown to everyone, on the wall of the room (docs/plans/call-thread.md): a screen comes from the seat of whoever shares it, in sight of
 // everyone, and goes back there once they stop. It is the call's own video, laid on the wall by hang.ts; over it who points where, and,
 // once it is opened, where this person's own hand would. A report that is shown hangs there as one does, and opened it is read.
-import { useEffect, useRef, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { Icon, Tip } from '@sophia/ui'
 import type { VideoFeed } from '../../voice/livekit-room.ts'
 import { shortName, type RoomParticipant } from '../../voice/room-view.ts'
 import { VideoView } from '../../voice/VideoStage.tsx'
 import type { Rect } from '../make/laid.ts'
-import { FAR, Hand, partly } from './Hand.tsx'
+import { Hand } from './Hand.tsx'
+import { Press } from './Press.tsx'
 import type { Pointed } from './shown.ts'
 import { useHung, useLast, usePicture, WIDE } from './use-hung.ts'
 
@@ -34,43 +35,6 @@ export interface WallProps {
   onPress: (at: { x: number; y: number }) => void
   onShape: (shape: number) => void
   acts: { also: readonly { id: string; label: string }[]; onAlso: (id: string) => void; onBack: () => void }
-}
-
-/** Where on it, as parts of its width and its height, whichever way it hangs. */
-function placeOf({ nativeEvent, currentTarget: { offsetWidth, offsetHeight } }: PointerEvent<HTMLElement>) {
-  const { offsetX, offsetY } = nativeEvent
-  return {
-    x: Math.min(1, Math.max(0, offsetX / offsetWidth)),
-    y: Math.min(1, Math.max(0, offsetY / offsetHeight)),
-  }
-}
-
-/** A press on it: opened, it points there; and the hand says so while it is over it. */
-function Press({ label, opened, onPress }: { label: string; opened: boolean; onPress: WallProps['onPress'] }) {
-  const hand = useRef<HTMLSpanElement>(null)
-  const over = (e: PointerEvent<HTMLElement>) => {
-    const { x, y } = placeOf(e)
-    Object.assign(hand.current?.style ?? {}, { left: partly(x), top: partly(y) })
-    hand.current?.toggleAttribute('data-left', x > FAR)
-  }
-  return (
-    <>
-      <button
-        type="button"
-        className="wall-press"
-        aria-label={label}
-        onPointerMove={opened ? over : undefined}
-        onPointerUp={(e) => e.button === 0 && onPress(placeOf(e))}
-        // By the keyboard there is no place on it: opened, it points at the middle.
-        onKeyDown={(e) => e.key === 'Enter' && onPress({ x: 0.5, y: 0.5 })}
-      />
-      {opened && (
-        <span ref={hand} className="wall-point wall-hand" aria-hidden>
-          <b>Press to point here</b>
-        </span>
-      )}
-    </>
-  )
 }
 
 const whose = (person: RoomParticipant | undefined) =>

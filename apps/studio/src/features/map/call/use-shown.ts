@@ -97,7 +97,7 @@ function saidOf(person: RoomParticipant | undefined, sees: boolean, looks: Looks
   }
 }
 /** Sophia is shown that screen, by whoever shares it, and no other. */
-const seesIt = (looking: Shares['looking'], screen: VideoFeed | undefined): boolean =>
+export const seesIt = (looking: Shares['looking'], screen: VideoFeed | undefined): boolean =>
   looking?.source === 'screen' && looking.participantIdentity === screen?.identity
 
 const pressing =

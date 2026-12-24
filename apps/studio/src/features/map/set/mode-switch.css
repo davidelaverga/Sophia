@@ -20,7 +20,7 @@
   border-radius: 999px;
   background: var(--surface-raised);
   box-shadow: var(--vn-shadow-card-far);
-  translate: calc(var(--at) * 100%) 0;
+  translate: calc(var(--to) * 100%) 0;
   transition:
     translate var(--vn-motion-duration-piece) var(--vn-motion-easing-spring),
     scale var(--vn-motion-duration-focus) var(--vn-motion-easing-spring);

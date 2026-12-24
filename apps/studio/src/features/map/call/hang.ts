@@ -55,6 +55,14 @@ export interface Hangs {
   stop: () => void
 }
 
+/** The page has it there; what is written on it is as large as on the page, however far off that is. */
+function lays(el: HTMLElement, at: Corners, { w, h }: Hanging['own'], come: number): void {
+  el.style.transform = matrixOf(onto(at, w, h))
+  el.toggleAttribute('data-flying', come < 1)
+  el.style.opacity = String(Math.min(1, come * 5))
+  el.style.setProperty('--k', String(w / Math.max(1, Math.hypot(at[1].x - at[0].x, at[1].y - at[0].y))))
+}
+
 export function hangs(el: HTMLElement, first: Rect, { own: sized, seat, gone, tells }: Hanging): Hangs {
   let own = sized
   let is = resting(part(first))
@@ -68,10 +76,7 @@ export function hangs(el: HTMLElement, first: Rect, { own: sized, seat, gone, te
     home = seat() ?? home
     const hung = come >= 1 || !home ? wall : between(cornersOf(home), wall, come, LIFT)
     const at = turned === 0 ? hung : between(hung, turnedIn(el, own), turned, 0)
-    el.style.transform = matrixOf(onto(at, own.w, own.h))
-    el.style.opacity = String(Math.min(1, come * 5))
-    // What is written on it is as large as on the page, however far off the wall is.
-    el.style.setProperty('--k', String(own.w / Math.max(1, Math.hypot(at[1].x - at[0].x, at[1].y - at[0].y))))
+    lays(el, at, own, come)
     tells(at, turned > 0.5)
   }
   const step = (now: number) => {

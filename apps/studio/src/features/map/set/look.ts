@@ -67,7 +67,7 @@ const whoAsks = (): Asks | undefined => FIRST.find((who) => boards[who] !== null
 let shows: { x: number; y: number; w: number; h: number } | null = null
 /** How much of the stage the board takes across, and how far down that its middle is. */
 const BOARDS = {
-  wide: { near: { part: 0.66, down: 0.335, looks: 4.1 }, shown: { part: 0.69, down: 0.335, looks: 4.1 } },
+  wide: { near: { part: 0.66, down: 0.335, looks: 4.1 } },
   tall: { near: { part: 1.3, down: 0.33, looks: 5.5 }, open: { part: 1.5, down: 0.42, looks: 4 } },
 }
 /** Opened, a thing has as much of the window as leaves her room beside it, and its own name and presses under it. */
@@ -81,6 +81,13 @@ function openedOn({ stage }: SetPlace) {
     down: (OPENED.top + tall / 2) / stage.h,
     looks: OPENED.looks,
   }
+}
+/** Before what is shared one is nearer, as far as Sophia's name has its own place at the right of the picture: so much of the page is hers,
+ * and the picture ends so far from the middle of the board, in parts of that. */
+const SHOWN = { most: 0.69, least: 0.5, hers: 242, ends: 0.482, down: 0.335, looks: 4.1 }
+const beforeShown = ({ stage: { w } }: SetPlace): AtBoard => {
+  const { most, least, hers: room, ends, down, looks } = SHOWN
+  return { part: Math.min(most, Math.max(least, (0.5 - room / w) / ends)), down, looks }
 }
 /** A screen that is shared has all there is but the bar over it and the foot under it, and as much at each side as leaves Sophia
  * there. */
@@ -363,7 +370,7 @@ function before3(place: SetPlace, one: NonNullable<Board>): AtBoard {
   const [screen, opened, { which }] = [whoAsks() === 'shown', one === 'open', place]
   if (screen && opened && shows) return screenOpened(place, shows)
   if (which === 'tall') return BOARDS.tall[one]
-  return opened ? openedOn(place) : screen ? BOARDS.wide.shown : BOARDS.wide.near
+  return opened ? openedOn(place) : screen ? beforeShown(place) : BOARDS.wide.near
 }
 
 /** Where the pointer is on the stage, from its middle, -1…1: the head goes a little with it. */

@@ -341,3 +341,20 @@ page, the report or the prototype before whoever is in the room. The pilot's fix
   the person's own page. Nothing is stored.
 - **Open for the owner.** Whether half-made renders may be seen by every member; whether a change asked here spends from
   the same allowance as the first; and who may stop what somebody else began.
+
+## The call, wherever one goes (24 December 2026)
+
+What goes on in the call is said at the foot of every place, and what is shared goes to the board of the room (`docs/plans/call-thread.md`). It
+runs over what the room has today, but for one new packet between the people in the call.
+
+### 15. Pointing at a shared screen
+
+- **What the person gets.** They press a place of a screen someone shares, and everyone sees their name there for nine seconds. Whoever shares sees it
+  in the small window over their own.
+- **Today.** Reactions (`sophia.reaction.v1`) and hands (`sophia.hand.v1`) go the same way, from one page to the rest.
+- **Needed.** Nothing from the API. A third topic, `sophia.point.v1`, reliable, from a member's page to everyone in the call: `{ on, x, y }`, where `on` is the
+  identity of whoever shares and `x`, `y` are parts of the picture from 0 to 1; or `null` for no more. It is said at most every 120 ms, kept by the sender the
+  SFU authenticated, and heard only from a member. The code of it is `apps/studio/src/features/voice/point-signal.ts`, with its tests. Nothing is stored.
+- **Open for the owner.** Whether a third topic is wanted, or one for all that is said between the pages; and whether a guest, whose token has no data
+  grant, should be able to point.
+- **Not asked for.** What is on the screen. The packet says where, never what.

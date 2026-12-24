@@ -207,11 +207,22 @@ function AlsoSharing(props: {
 }
 
 /** A shared screen, on the stage, with full screen; and the others shared, a press away. */
-function SharedScreen({ feed, caption, also }: { feed: VideoFeed; caption: string; also: React.ReactNode }) {
+function SharedScreen({
+  feed,
+  caption,
+  also,
+  over,
+}: {
+  feed: VideoFeed
+  caption: ReactNode
+  also: ReactNode
+  over: ReactNode
+}) {
   const figure = useRef<HTMLElement>(null)
   return (
     <figure ref={figure} className="screen-main">
       <VideoView feed={feed} fit="contain" />
+      {over}
       <figcaption>
         {caption}
         {also}
@@ -290,6 +301,8 @@ interface Props {
   shown?: ReactNode
   /** Your camera's switch, on a phone with two (camera-flip.md): on your own tile. */
   flip?: (() => void) | null
+  /** On the pilot, what is said of a shared screen, and what is over it: who points at what (map/call). */
+  ofScreen?: ((feed: VideoFeed) => { caption: ReactNode; over: ReactNode }) | undefined
 }
 
 /**
@@ -365,18 +378,15 @@ function useRoomFor(on: boolean) {
   }
 }
 
-export function VideoStage({ mode, people: everyoneHere, feeds, floor, shown, flip }: Props) {
+export function VideoStage(props: Props) {
+  const { mode, people: everyoneHere, feeds, floor, shown, flip } = props
   const { tiled: people, ...self } = useSelfHidden(everyoneHere)
   const { screen, others } = useScreens(feeds)
   const cameraOf = (identity: string) => feeds.find((f) => f.identity === identity && f.source === 'camera')
   const present = mode === 'present' && (screen !== undefined || shown !== undefined)
   const [pinned, setPinned] = usePin(people, present)
-  const stage = {
-    floor,
-    showing: screen?.identity ?? null,
-    arrived: arrivalOrder(everyoneHere),
-    pinned: pinned?.identity,
-  }
+  const showing = screen?.identity ?? null
+  const stage = { floor, showing, arrived: arrivalOrder(everyoneHere), pinned: pinned?.identity }
   const strip = present || pinned !== undefined
   const { list, most, lay } = useRoomFor(DOCK.said && !strip)
   const { kept, more, count } = useKeptTiles(
@@ -415,6 +425,7 @@ export function VideoStage({ mode, people: everyoneHere, feeds, floor, shown, fl
         onUnpin={() => setPinned(null)}
         screen={screen}
         people={everyoneHere}
+        ofScreen={props.ofScreen}
         shown={shown}
         also={<AlsoSharing others={others} people={everyoneHere} onShow={choose} />}
       />
@@ -456,12 +467,14 @@ function StageMain(props: {
   people: readonly RoomParticipant[]
   shown: ReactNode
   also: ReactNode
+  ofScreen: Props['ofScreen']
 }) {
   const { pinned, screen } = props
   if (pinned) return <Spotlight person={pinned} camera={props.cameraOf(pinned.identity)} onUnpin={props.onUnpin} />
   if (!screen) return props.shown
   const presenter = props.people.find((p) => p.identity === screen.identity)
-  return <SharedScreen feed={screen} caption={screenCaption(presenter)} also={props.also} />
+  const { caption, over } = props.ofScreen?.(screen) ?? { caption: screenCaption(presenter), over: null }
+  return <SharedScreen feed={screen} {...{ caption, over }} also={props.also} />
 }
 
 /** Whom this viewer pinned, while they are here and no screen or report takes the stage; this viewer's alone. */

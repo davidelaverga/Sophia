@@ -34,10 +34,16 @@ export function beforeFaces(tell: () => void): () => void {
   }
 }
 
+/** When it was last another. */
+let turned = Number.NEGATIVE_INFINITY
+const JUST = 1200
+export const justFaces = (): boolean => performance.now() - turned < JUST
+
 export const seesFaces = (): boolean => (faces ??= stored())
 export function seeFaces(is: boolean): void {
   if (is === seesFaces()) return
   for (const tell of before) tell()
+  turned = performance.now()
   faces = is
   try {
     if (is) localStorage.setItem(KEY, '1')

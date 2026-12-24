@@ -26,7 +26,7 @@ const ROOM: Foot = {
   stage: '.room-stage',
   main: '.dock',
   on: ['.room-tools', '.panel-toggles'],
-  out: '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools .furnish, .now-news, .dock-wrap > .dock-note, .made-ask, .made-under, .made-said[data-doing="uses"]',
+  out: '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools :is(.furnish, .ways-said), .now-news, .dock-wrap > :is(.dock-note, .sophia-looking), .made-ask, .made-under, .made-said[data-doing="uses"]',
   pressed: '.dock :is(button, a), .panel-toggles button, .room-furnishes button',
   mark: 'data-ledge',
   line: {
@@ -171,9 +171,19 @@ function watch(under: Under, goo: HTMLElement, again: () => void, atOnce: () => 
     fitted(under)
     again()
   })
-  for (const one of [of.main, ...of.on]) for (const el of stage.querySelectorAll(one)) sizes.observe(el)
+  // Whatever comes to be on it later is a part of it from then on: it is fitted again as that comes.
+  const parts = new WeakSet()
+  const find = () => {
+    for (const el of stage.querySelectorAll([of.main, ...of.on].join())) {
+      if (parts.has(el)) continue
+      parts.add(el)
+      sizes.observe(el)
+    }
+  }
+  find()
   sizes.observe(stage)
   const changes = new MutationObserver((all) => {
+    if (all.some((one) => one.addedNodes.length > 0)) find()
     // Before it is seen: what comes out isn't there for a moment without what it is written on.
     if (all.some(({ target }) => !goo.parentElement?.contains(target))) atOnce()
   })

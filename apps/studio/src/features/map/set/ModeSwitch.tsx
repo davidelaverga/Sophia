@@ -114,7 +114,7 @@ export function ModeSwitch({ faces = false }: { faces?: boolean }) {
   const room = useSyncExternalStore(onRoomView, pulledTo, () => null)
   const { held, pulled, on } = usePull(stops)
   useWays(at, clear, faces)
-  const is: CSSProperties = { ['--at' as string]: held ?? room ?? at, ['--stops' as string]: stops }
+  const is: CSSProperties = { ['--to' as string]: held ?? room ?? at, ['--stops' as string]: stops }
   const key = (e: KeyboardEvent<HTMLElement>) => {
     const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]
     if (by === undefined) return

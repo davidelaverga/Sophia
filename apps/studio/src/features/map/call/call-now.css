@@ -252,7 +252,7 @@
 }
 
 /* What the call says of itself comes out of the foot too. */
-.room-stage.room-stage[data-ledge] > .dock-wrap > .dock-note {
+.room-stage.room-stage[data-ledge] > .dock-wrap > :is(.dock-note, .sophia-looking) {
   border-color: transparent;
   background: none;
   -webkit-backdrop-filter: none;

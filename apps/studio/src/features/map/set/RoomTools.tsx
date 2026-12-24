@@ -1,9 +1,9 @@
 // What a person changes of the room itself, at its lower corner, across from the panels (docs/plans/studio-room.md): how it is
 // furnished, whether it is there at all or only what one looks at, and in the call that it is kept in a small window. By their names:
 // nobody knew them by their marks (docs/plans/room-says.md).
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Icon, Tip } from '@sophia/ui'
-import { useFaces } from '../../voice/table.ts'
+import { justFaces, useFaces } from '../../voice/table.ts'
 import { useClear } from '../room-view.ts'
 import { useWorld } from '../world/world.ts'
 import { Furnish } from './Furnish.tsx'
@@ -21,6 +21,23 @@ interface Props {
   children?: ReactNode
 }
 
+/** Whoever goes to the faces is told that nobody else did: for so long. */
+const SAYS = 4200
+function OnlyYours({ seen }: { seen: boolean }) {
+  // The foot is drawn anew with the faces: it is told as they come, and not of those that were there already.
+  const [says, setSays] = useState(() => seen && justFaces())
+  useEffect(() => {
+    if (!says) return undefined
+    const timer = setTimeout(() => setSays(false), SAYS)
+    return () => clearTimeout(timer)
+  }, [says])
+  return says ? (
+    <p className="ways-said" role="status">
+      Only you see it this way. The others choose theirs
+    </p>
+  ) : null
+}
+
 export function RoomTools({ room, onJoin, faces, children }: Props) {
   const [clear, world] = [useClear(), useWorld()]
   const seen = useFaces() && faces
@@ -31,6 +48,7 @@ export function RoomTools({ room, onJoin, faces, children }: Props) {
   return (
     <div className="room-tools">
       <ModeSwitch faces={faces} />
+      <OnlyYours seen={seen} />
       {room !== null && (
         <span
           className="room-furnishes"

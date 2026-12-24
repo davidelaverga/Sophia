@@ -24,9 +24,17 @@ export function StillFace({ id, children }: { id: string; children: ReactNode })
   const place = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     const [canvas, look] = [place.current, figureOf(id)]
-    if (!canvas || !look) return
-    sized(canvas)
-    figureStudio()?.draw(canvas, look, AT_REST)
+    if (!canvas || !look) return undefined
+    const draw = () => {
+      if (canvas.offsetWidth === 0) return
+      sized(canvas)
+      figureStudio()?.draw(canvas, look, AT_REST)
+    }
+    draw()
+    // Out of sight it has no size: it is drawn as it comes to be seen, and again where it is seen larger.
+    const sizes = new ResizeObserver(draw)
+    sizes.observe(canvas)
+    return () => sizes.disconnect()
   }, [id, made])
   if (!hasFigure(id)) return children
   return <canvas ref={place} className="face" aria-hidden />

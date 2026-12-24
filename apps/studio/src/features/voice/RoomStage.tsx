@@ -49,7 +49,9 @@ import { anchorOf, measureStage, sameGeometry, type StageGeometry } from './stag
 import type { ProjectRoom } from './useProjectRoom.ts'
 
 type Participant = ProjectRoom['participants'][number]
+type Looking = Snapshot['room']['sophia']['looking'] | undefined
 import { useWorkWords } from './useWorkWords.ts'
+import type { VideoFeed } from './livekit-room.ts'
 import { VideoStage } from './VideoStage.tsx'
 import { useCameraFlip } from './camera-flip.ts'
 import { Account, figureIn, useFigureParts } from './figures.tsx'
@@ -305,14 +307,31 @@ function conversationLine(
 function OnVideo({
   showing,
   room,
+  faces,
+  looking,
   ...stage
-}: Omit<ComponentProps<typeof VideoStage>, 'feeds' | 'flip'> & { showing: ReactNode; room: ProjectRoom }) {
+}: Omit<ComponentProps<typeof VideoStage>, 'feeds' | 'flip' | 'ofScreen'> & {
+  showing: ReactNode
+  room: ProjectRoom
+  faces: boolean
+  looking: Looking
+}) {
+  const parts = useFigureParts()
+  const ofScreen =
+    faces && parts
+      ? (feed: VideoFeed) => ({
+          caption: <parts.ScreenSays {...{ feed, looking }} people={room.participants} />,
+          over: (
+            <parts.PointsOver on={feed.identity} people={room.participants} points={room.points} onPoint={room.point} />
+          ),
+        })
+      : undefined
   const reconnecting = room.status === 'reconnecting'
   // On a phone, your own tile switches cameras (camera-flip.md): the dock's device menus aren't there.
   const flip = useCameraFlip(room, !!room.participants.find((p) => p.local)?.cameraOn)
   return (
     <>
-      <VideoStage {...stage} feeds={room.feeds} flip={flip} />
+      <VideoStage {...stage} feeds={room.feeds} flip={flip} ofScreen={ofScreen} />
       {(showing || reconnecting) && (
         <div className="stage-over-video">
           {reconnecting && (
@@ -577,7 +596,11 @@ export function RoomStage(props: Props) {
             <AtTheTable {...props} {...{ stage, people, floor, sophia, account, work: { running, doing } }} />
           ) : (
             <>
-              <OnVideo mode={mode} people={people} room={room} floor={floor} shown={presented} showing={showing} />
+              <OnVideo
+                {...{ mode, people, room, floor, showing, faces }}
+                shown={presented}
+                looking={snapshot?.room.sophia.looking}
+              />
               <FacesTools faces={faces} projectId={projectId} />
             </>
           )}

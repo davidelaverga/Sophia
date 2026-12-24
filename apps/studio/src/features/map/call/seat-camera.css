@@ -5,7 +5,7 @@
   left: 50%;
   display: block;
   box-sizing: border-box;
-  width: calc(var(--size) * 0.72);
+  width: calc(var(--size) * 0.56);
   aspect-ratio: 4 / 5;
   overflow: hidden;
   border-radius: calc(var(--size) * 0.12);
@@ -55,6 +55,12 @@
   margin-left: 6px;
   color: var(--text-2);
   font-weight: 400;
+}
+/* Come before the board their name is on them, and by their camera at the foot of that: it is before nobody's face. */
+.room-stage.room-stage[data-made]
+  .gathered-seat[data-table='wide']:is([data-camera='live'], [data-camera='stopped'])
+  .who {
+  translate: var(--in) calc(var(--size) * -0.13 - var(--hides));
 }
 /* Whoever has no seat, by the edge of the table before one. */
 .seats-more {

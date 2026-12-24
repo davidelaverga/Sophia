@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Point } from '../../voice/point-signal.ts'
 import type { RoomParticipant } from '../../voice/room-view.ts'
 import { Hand } from './Hand.tsx'
+import { Press } from './Press.tsx'
 import { pointsOn, shapeOf } from './shown.ts'
 import './shared.css'
 
@@ -12,9 +13,11 @@ interface Props {
   on: string
   people: readonly RoomParticipant[]
   points: ReadonlyMap<string, Point>
+  /** This person points there: where the picture is large enough to be pressed at a place of it. */
+  onPoint?: (at: Point) => void
 }
 
-export function PointsOver({ on, people, points }: Props) {
+export function PointsOver({ on, people, points, onPoint }: Props) {
   const place = useRef<HTMLSpanElement>(null)
   const [shape, setShape] = useState(16 / 9)
   // The picture stands whole in its window, with bands beside it where that has another shape.
@@ -28,6 +31,7 @@ export function PointsOver({ on, people, points }: Props) {
   }, [on])
   return (
     <span ref={place} className="wall-over" style={{ aspectRatio: String(shape) }}>
+      {onPoint && <Press label="Point at this screen" opened onPress={(at) => onPoint({ on, ...at })} />}
       {pointsOn(points, people, on).map((p) => (
         <Hand key={p.who + String(p.mine)} {...p} />
       ))}

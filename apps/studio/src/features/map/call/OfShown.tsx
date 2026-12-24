@@ -35,7 +35,7 @@ export function OfShown({ shown, under, onOver, people }: Props) {
   const key = mine ? KEYS.stop : KEYS.open
   const focus = (is: string) => ({ onFocus: () => onOver(is), onBlur: () => onOver(null) })
   return (
-    <section className="board-said shown-said" aria-label="On the board">
+    <section className="shown-said" aria-label="On the board">
       <h2>
         {person ? (mine ? 'You’re presenting' : `${shortName(person.name)} is presenting`) : 'A screen is shared'}
       </h2>

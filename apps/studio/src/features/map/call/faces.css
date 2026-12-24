@@ -28,22 +28,33 @@
   border: 0;
   border-radius: 20px;
   background: var(--surface-raised);
-  outline: 3px solid transparent;
-  outline-offset: -3px;
   box-shadow: var(--vn-shadow-seat-soft);
-  transition: outline-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
+}
+/* Who is heard, or asks for a turn, is told by an edge that is over their picture. */
+.room-stage[data-faces] .tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 3px solid transparent;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle);
 }
 /* What someone wears is behind them too, lighter: two without a camera aren't told apart by their names alone. */
 .room-stage[data-faces] .tile > .face {
-  background: color-mix(in srgb, var(--wears) 30%, var(--surface-raised));
-  outline: 100vmax solid color-mix(in srgb, var(--wears) 30%, var(--surface-raised));
+  --behind: color-mix(in srgb, var(--wears) 38%, color-mix(in srgb, var(--text) 11%, var(--surface-raised)));
+  background: var(--behind);
+  outline: 100vmax solid var(--behind);
 }
 .room-stage[data-faces] .tile[data-speaking] {
-  outline-color: var(--vn-color-violet-text);
   box-shadow: var(--vn-shadow-seat-soft);
 }
-.room-stage[data-faces] .tile[data-hand] {
-  outline-color: var(--vn-color-warm-you, var(--warm));
+.room-stage[data-faces] .tile[data-speaking]::after {
+  border-color: var(--vn-color-violet-text);
+}
+.room-stage[data-faces] .tile[data-hand]::after {
+  border-color: var(--vn-color-warm-you, var(--warm));
 }
 .room-stage[data-faces] .tile > * {
   z-index: 0;
@@ -66,6 +77,13 @@
 .room-stage[data-faces] .sophia-tile {
   background: color-mix(in srgb, var(--vn-color-violet-text) 9%, var(--surface-raised));
 }
+/* Her light is over her own tile, which is only where she is. */
+.room-stage.room-stage[data-faces] > .light {
+  z-index: 3;
+  scale: none;
+  translate: none;
+  pointer-events: none;
+}
 .room-stage[data-faces] .screen-main {
   border: 0;
   border-radius: 20px;
@@ -73,7 +91,41 @@
   box-shadow: var(--vn-shadow-map-panel);
 }
 .room-stage[data-faces] .screen-main > .video {
+  border-radius: inherit;
   background: none;
+}
+/* Who shows it is over it, and before nothing of it. */
+@media (min-width: 600.02px) {
+  .room-stage[data-faces] .screen-main {
+    overflow: visible;
+  }
+  .room-stage.room-stage[data-faces] .screen-main figcaption {
+    bottom: calc(100% + 9px);
+    left: 0;
+    padding-inline: 4px;
+    background: none;
+    box-shadow: none;
+  }
+}
+.room-stage[data-faces] .screen-main figcaption {
+  gap: 6px 14px;
+  min-height: 28px;
+  padding: 2px 12px;
+  border-radius: 9px;
+  background: var(--surface-raised);
+  box-shadow: var(--vn-shadow-map-bar);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--vn-color-ink-primary);
+  font-size: 13px;
+  font-weight: 500;
+  --text: var(--vn-color-ink-primary);
+  --text-2: var(--vn-color-ink-secondary);
+}
+.room-stage[data-faces] .screen-main figcaption em {
+  color: var(--vn-color-ink-secondary);
+  font-style: normal;
+  font-weight: 400;
 }
 /* What is seen of someone on their way back to their seat. */
 .faces-ghost {
@@ -98,10 +150,36 @@
   object-fit: cover;
   translate: none;
 }
+.room-stage[data-faces] .tile-pin {
+  width: 32px;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: var(--surface-raised);
+}
+.room-stage[data-faces] > .her-name {
+  width: max-content;
+  white-space: nowrap;
+}
 @media (max-width: 600px) {
   .room-stage[data-faces] :is(.gallery, .present) {
-    top: 52px;
-    bottom: calc(var(--floor) + var(--dock-h, 48px) + 62px);
+    top: 70px;
+    bottom: calc(var(--floor) + var(--dock-h, 48px) + var(--corner-h, 48px) + 30px);
+  }
+  /* A shared screen is over the faces, as tall as it is, and they have the rest. */
+  .room-stage[data-faces] .present {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .room-stage[data-faces] .screen-main {
+    aspect-ratio: 16 / 10.6;
+  }
+  .room-stage[data-faces] .screen-main > .video {
+    object-position: 50% 0;
+  }
+  .room-stage[data-faces] .tile-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: auto;
   }
   .room-stage[data-faces] .tile-name {
     height: 22px;

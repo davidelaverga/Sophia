@@ -51,3 +51,29 @@
 [data-folds~='decorate'] .room-furnishes > .pill > span:not(.tip) {
   display: none;
 }
+/* What is said of the way that was just chosen: out of the foot, over the switch. */
+.ways-said {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 0;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 44px));
+  margin: 0;
+  padding: 9px 15px;
+  border-radius: 18px;
+  color: var(--text);
+  font-size: 13px;
+}
+/* On a phone, in the call, there are three of them, and the panels beside those. */
+@media (max-width: 600px) {
+  .room-stage[data-live] .room-furnishes[data-out] > .pill {
+    width: 28px;
+    padding-inline: 7px;
+  }
+  .room-stage[data-live] .room-furnishes > .pill > svg {
+    display: block;
+  }
+  .room-stage[data-live] .room-furnishes > .pill > span:not(.tip) {
+    display: none;
+  }
+}
