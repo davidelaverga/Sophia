@@ -14,6 +14,7 @@ import { shortName, type FloorView, type RoomParticipant } from './room-view.ts'
 import type { SophiaView } from './sophia-view.ts'
 import { DOCK } from './dock-words.ts'
 import { DockWord } from './DockWord.tsx'
+import { HearMe } from './HearMe.tsx'
 
 /** On the pilot it is an ear: her light was read as a screen's brightness. */
 const HERS = DOCK.said ? ({ in: 'ear', out: 'earOff' } as const) : ({ in: 'sophia', out: 'sophiaOff' } as const)
@@ -81,7 +82,7 @@ function AskIn({
       }),
     )
   return (
-    <button type="button" className="pill warm has-tip" disabled={busy} onClick={() => void ask()}>
+    <HearMe me={floor.mine || !floor.holder} busy={busy} className="pill warm has-tip" onGo={() => void ask()}>
       <DockWord
         icon={HERS.in}
         under={`Sophia, hear ${floor.holder && !floor.mine ? shortName(floor.holder.name) : 'me'}`}
@@ -89,7 +90,7 @@ function AskIn({
         {DOCK.ask(floor)}
       </DockWord>
       <Tip label={DOCK.askTip(floor)} />
-    </button>
+    </HearMe>
   )
 }
 

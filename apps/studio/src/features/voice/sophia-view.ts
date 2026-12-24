@@ -10,6 +10,7 @@
 // the holder's audio is admitted, and speaks only when her sound is reaching this person.
 import type { SophiaPresence } from '@sophia/contracts'
 import type { LightMode } from '../light/engine.ts'
+import { FLOOR } from './floor-words.ts'
 import type { SophiaLineView } from './room-view.ts'
 
 /** What this browser reads from the `sophia` participant in the room; null when she is not in it. */
@@ -128,7 +129,7 @@ function inputView(signal: SophiaSignal, ctx: SophiaContext): Base {
   }
   if (signal.input === 'settling') return view('think', `Handing over to ${holder}…`)
   if (signal.input === 'paused') return view(idle(ctx.working), 'Sophia is paused', null, 'paused')
-  if (!ctx.holderName) return view(idle(ctx.working), 'Sophia is here', 'Take the floor to talk with her')
+  if (!ctx.holderName) return view(idle(ctx.working), 'Sophia is here', FLOOR.toTalk)
   return view(idle(ctx.working), 'Sophia is here, not listening yet')
 }
 

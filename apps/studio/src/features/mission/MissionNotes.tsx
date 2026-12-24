@@ -262,7 +262,7 @@ function ReachNote({ reach, onCheck, roomNote }: { reach: Reach; onCheck: () => 
       <span className="forget-item">
         {roomNote
           ? 'This removes the saved note and any decisions listed here. The original Room message stays.'
-          : 'Forgetting erases, for everyone:'}
+          : WORDS.forget.goes}
       </span>
       <span className="forget-list">
         {reach.items.map((item) => (
@@ -281,7 +281,8 @@ function ReachNote({ reach, onCheck, roomNote }: { reach: Reach; onCheck: () => 
   )
 }
 
-function Forget({ entry, projectId, identity }: WriteProps) {
+/** Forget a note, once what goes with it was shown: in the brief, and where the room says what Sophia noted (voice/Stays.tsx). */
+export function Forget({ entry, projectId, identity }: WriteProps) {
   const write = useMissionWrite<MissionWithdrawalRequest>(projectId, (key, request) =>
     withdrawMissionEntry(identity.token, projectId, entry.id, key, request),
   )
@@ -300,9 +301,9 @@ function Forget({ entry, projectId, identity }: WriteProps) {
   return (
     <>
       <ConfirmButton
-        label={entry.roomOrigin ? 'Remove note' : 'Forget'}
+        label={entry.roomOrigin ? 'Remove note' : WORDS.forget.press}
         warning={<ReachNote roomNote={!!entry.roomOrigin} reach={reach} onCheck={ask} />}
-        confirm={entry.roomOrigin ? 'Remove from Brief' : 'Forget it'}
+        confirm={entry.roomOrigin ? 'Remove from Brief' : WORDS.forget.sure}
         keep="Keep it"
         className="text-button"
         disabled={!controls.canSubmit}

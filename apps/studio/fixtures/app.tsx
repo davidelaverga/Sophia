@@ -27,8 +27,8 @@ import { begin } from '../src/app/entry.ts'
 import '../src/app/theme.css'
 import { conversations, conversationMission, messagesOf } from './conversation-data.ts'
 import { attentionAnswer } from './attention-data.ts'
-import type { RoomAsked } from './data.ts'
-import { personId, sophiaAsked } from './fake-people.ts'
+import { membership, type RoomAsked } from './data.ts'
+import { personId, setSophia, sophiaAsked } from './fake-people.ts'
 import type { Written } from './next-lively.ts'
 import { dropStream, installFixtureApi, MENTIONED_IN, publish, unexpected } from './fixture-api.ts'
 import { SOPHIAS_DESCRIPTION, TITLE } from './report-data.ts'
@@ -177,6 +177,22 @@ function demoFloor() {
   return { room, onFloor: (to: string) => void (room.holder = to) }
 }
 
+/** `fx=stays`: she is asked in and ended from the page, as her bridge answers it (next-stays.ts has the notes). */
+function demoStays(project: Parameters<typeof installFixtureApi>[0]): void {
+  if (!(sessionStorage.getItem('fixture.next.fx') ?? '').split(',').includes('stays')) return
+  project.onExchange = (action) => {
+    project.exchange = action !== 'end'
+    setSophia(project.exchange ? 'listening' : null)
+    if (action === 'start' && project.room) project.room.holder ??= membership.actorId
+    dispatchEvent(new CustomEvent('fixture.exchange', { detail: action }))
+  }
+  // Whoever has her passes her to the viewer, who pressed nothing.
+  addEventListener('fixture.passes', () => {
+    if (project.room) project.room.holder = membership.actorId
+    publish(project)
+  })
+}
+
 /**
  * `projects=two`: the fixture serves one project, so the second's reads are answered as the first's, its snapshot under
  * its own id and title. Under the page's own fetch, so what the page asked names the second project.
@@ -293,6 +309,7 @@ if (pilot || sessionStorage.getItem(WORK_KEY) === 'lost') {
     missionPlus: conversationMission(),
     ...(sessionStorage.getItem('fixture.next.demo') === '1' && demoFloor()),
   }
+  demoStays(project)
   installFixtureApi(project)
   // A page in front of this one says its part of the project moved (next-research.ts): the open streams hear of it.
   addEventListener('fixture.publish', () => publish(project))

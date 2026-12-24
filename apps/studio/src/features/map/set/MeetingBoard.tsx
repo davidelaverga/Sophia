@@ -4,19 +4,21 @@
 // (ink.ts), and the page has the same words and the same presses for whoever has no pointer, or no board.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { DiscussionEntry } from '@sophia/contracts'
-import { cameFor, comesFor, headOf as cameHead, noteOf, type Opens } from '../../../app/came.ts'
+import { cameFor, comesFor, headOf as cameHead, noteOf } from '../../../app/came.ts'
 import { useDocumentViewer } from '../../artifacts/DocumentViewer.tsx'
 import { MESSAGE, showInAddress } from '../../resources/link.ts'
 import { ADDRESS_NAMED } from '../../resources/useAddressed.ts'
 import { useProjectGo } from '../../studio/project-go.tsx'
 import { shortName, type RoomParticipant } from '../../voice/room-view.ts'
+import { staysLine } from '../../voice/stays.ts'
+import { useStaysHere } from '../../voice/use-stays.ts'
 import { useRoomPresence } from '../../voice/useRoomPresence.ts'
 import { useNow } from '../../../app/use-now.ts'
 import { askedSince, onBoard, ROW, type Asked } from './board.ts'
 import { useDeciding } from './deciding.ts'
 import { Flying, useLanded } from './Flying.tsx'
 import { BACK, NEWS, type Asking, type Said, type Written } from './ink.ts'
-import { cameLines, headOf, type Known } from './knows.ts'
+import { cameLines, headOf, staysKnown, type Known, type Leads } from './knows.ts'
 import { useSetPlace } from './now.ts'
 import { boardOn } from './place.ts'
 import { offer } from './pressing.ts'
@@ -72,10 +74,11 @@ function useAsked({ snapshot }: Project, call: Call | null, over: Over | null): 
 
 const linkTo = (view: string) => document.querySelector<HTMLAnchorElement>(`.view-nav a[href*="/${view}"]`)
 /** What someone came for is opened itself: a report over the room, a message and the brief beside it, a task on its board. */
-function useOpens(): (is: Opens) => void {
-  const [go, viewer] = [useProjectGo(), useDocumentViewer()]
+function useOpens(): (is: Leads) => void {
+  const [go, viewer, stays] = [useProjectGo(), useDocumentViewer(), useStaysHere()]
   return (is) => {
-    if (is.is === 'report') viewer?.open({ artifactId: is.artifactId })
+    if (is.is === 'stays') stays?.setOpen(true)
+    else if (is.is === 'report') viewer?.open({ artifactId: is.artifactId })
     else if (is.is === 'task') go?.({ view: 'work', todoId: is.todoId })
     else if (is.is === 'brief') go?.({ view: 'studio', brief: true })
     else {
@@ -225,7 +228,11 @@ const headFor = (
   asked: readonly Asked[],
   all: readonly Known[],
   rests: boolean,
-): string | null => (call && !rests ? null : !call && over && asked.length > 0 ? 'What came of it' : headOf(all))
+): string | null => {
+  if (call && !rests) return null
+  const left = asked.length > 0 || all.some((k) => k.why === 'kept')
+  return !call && over && left ? 'After the call' : headOf(all)
+}
 
 /** Of the calls this person was in here, the one that counts: the one they are in, or the last one. */
 function useCalls(call: Call | null) {
@@ -255,11 +262,18 @@ function useCame(
   return { knows, head, said: { text: head, note: came && noteOf(came, people), session: null, soon: null }, rest }
 }
 
+/** What was decided here, and what Sophia noted from this person in the call or in the one that is over. */
+function useOwn(decided: readonly Known[], talks: boolean): readonly Known[] {
+  const stays = useStaysHere()
+  const text = stays && staysLine(stays.noted.length, stays.heard, talks)
+  return useMemo(() => (text ? [...decided, staysKnown(text)] : decided), [decided, text])
+}
+
 function Knowing({ stage, said: is, on, project, call }: KnowingProps) {
   const { over, since } = useCalls(call)
   const [decided, setDecided] = useState<readonly Known[]>([])
   const onDecided = useCallback((one: Known) => setDecided((was) => [...was.filter((d) => d.key !== one.key), one]), [])
-  const all = useKnows(project, since, call !== null, decided)
+  const all = useKnows(project, since, call !== null, useOwn(decided, call !== null))
   const { knows, said, head: came, rest } = useCame(project, since !== null, all, is)
   const asked = useAsked(project, call, over)
   const { here, flights, land } = useLanded(asked, call?.people ?? NOBODY, stage)

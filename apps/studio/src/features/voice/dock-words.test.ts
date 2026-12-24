@@ -28,7 +28,7 @@ describe('what the room’s controls are called', () => {
     )
     assert.equal(PILOT.ask(marco), 'Let Sophia hear Marco')
     assert.equal(PILOT.pass('Marco'), PILOT.ask(marco))
-    assert.equal(PILOT.askTip(marco), 'Then she hears Marco and nobody else, and everyone hears her answers')
+    assert.equal(PILOT.askTip(marco), 'Of everyone here she’ll hear only Marco. Everyone hears her answers')
   })
 
   it('on the pilot doesn’t offer the floor by itself while she isn’t in, but for one that somebody left with it', () => {

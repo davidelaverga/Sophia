@@ -5,6 +5,7 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon, Tip } from '@sophia/ui'
+import { FLOOR } from './floor-words.ts'
 import type { VideoFeed } from './livekit-room.ts'
 import { Sheet } from '../../app/Sheet.tsx'
 import { ShortcutScope } from '../../app/shortcuts.ts'
@@ -241,7 +242,7 @@ function PersonTile({ person, camera, holds, onPin, onHide, onFlip }: TileProps)
         <span className="tile-who">{shortName(person.name)}</span>
         {person.local && <TileMark mark="you" />}
         {person.standing === 'guest' && <TileMark mark="guest" />}
-        {holds && <TileMark mark="floor" />}
+        {holds && FLOOR.tile && <TileMark mark={FLOOR.tile} />}
         {/* A raised hand (raise-hand.md): on a phone's strip its hand alone, the words for a screen reader. */}
         {person.handRaised && (
           <span className="tile-hand">

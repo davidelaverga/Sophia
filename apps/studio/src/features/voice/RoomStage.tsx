@@ -26,6 +26,7 @@ import { useReloadOffer, type WayBack } from './useReloadOffer.ts'
 import { canShareScreen, partGone, RoomDock } from './RoomDock.tsx'
 import { DOCK } from './dock-words.ts'
 import { HerName } from './HerName.tsx'
+import { Stays, useStays } from './use-stays.ts'
 import { ROOM_KEYS } from './room-keys.ts'
 import {
   type FloorView,
@@ -458,6 +459,7 @@ function OnTheBoard(props: Props & RoomParts) {
 const joins = (room: ProjectRoom) =>
   room.ready && (room.status === 'idle' || room.status === 'failed') && !partGone(room)
 
+const calledSince = (room: ProjectRoom) => (inCall(room) ? room.liveSince : null)
 const inCall = ({ status, liveSince }: ProjectRoom) =>
   (status === 'live' || status === 'reconnecting') && liveSince !== null
 
@@ -503,48 +505,52 @@ export function RoomStage(props: Props) {
   // A reload in the call: the way back, for Join, J and the palette alike (call-way-back.md).
   const back = useReloadOffer(projectId, identity, room)
   useRoomKeys(room, back)
+  const stays = useStays({ projectId, identity, snapshot, floor, since: calledSince(room) })
   // A guest has no account, nor a figure of their own.
   const account = identity.role === 'guest' ? '' : accountOf(identity)
   return (
     <Account.Provider value={account}>
-      <section
-        ref={stage}
-        className="room-stage"
-        data-mode={mode}
-        data-conversation-mode={conversationMode(room)}
-        data-live={live || undefined}
-        aria-label="Project room"
-      >
-        <StageLight {...{ light, room, sophia, geometry }} working={running > 0} holder={floor.holder} />
-        {mode === 'light' ? (
-          <>
-            {/* Lenses shape what sits under the light; with video on the stage there is nothing for them to change. */}
-            <div className="stage-top">{lensBar}</div>
-            <Around {...{ stage, people, floor, account, room, snapshot }} revision={snapshot?.room.revision ?? 0} />
-            {DOCK.said && <HerName sophia={sophia} />}
-            <OnTheBoard {...props} {...{ stage, people, floor, sophia, work: { running, doing } }} />
-            <div className="stage-body">
-              {showing}
-              {lensBody}
-            </div>
-          </>
-        ) : (
-          <OnVideo mode={mode} people={people} room={room} floor={floor} shown={presented} showing={showing} />
-        )}
-        <Figures {...{ stage, room, people, geometry, account }} />
-        {captions}
-        <RoomDock
-          room={room}
-          floor={floor}
-          projectId={projectId}
-          identity={identity}
-          snapshot={snapshot}
-          sophia={sophia}
-          onPassed={passed}
-          back={back}
-        />
-        {corner && <div className="stage-corner">{corner}</div>}
-      </section>
+      <Stays.Provider value={stays}>
+        <section
+          ref={stage}
+          className="room-stage"
+          data-mode={mode}
+          data-conversation-mode={conversationMode(room)}
+          data-live={live || undefined}
+          aria-label="Project room"
+        >
+          <StageLight {...{ light, room, sophia, geometry }} working={running > 0} holder={floor.holder} />
+          {mode === 'light' ? (
+            <>
+              {/* Lenses shape what sits under the light; with video on the stage there is nothing for them to change. */}
+              <div className="stage-top">{lensBar}</div>
+              <Around {...{ stage, people, floor, account, room, snapshot }} revision={snapshot?.room.revision ?? 0} />
+              <OnTheBoard {...props} {...{ stage, people, floor, sophia, work: { running, doing } }} />
+              <div className="stage-body">
+                {showing}
+                {lensBody}
+              </div>
+            </>
+          ) : (
+            <OnVideo mode={mode} people={people} room={room} floor={floor} shown={presented} showing={showing} />
+          )}
+          {/* With video there is no table: her name is over the dock while they are in the call. */}
+          <HerName {...{ sophia, floor, room }} atTable={mode === 'light'} />
+          <Figures {...{ stage, room, people, geometry, account }} />
+          {captions}
+          <RoomDock
+            room={room}
+            floor={floor}
+            projectId={projectId}
+            identity={identity}
+            snapshot={snapshot}
+            sophia={sophia}
+            onPassed={passed}
+            back={back}
+          />
+          {corner && <div className="stage-corner">{corner}</div>}
+        </section>
+      </Stays.Provider>
     </Account.Provider>
   )
 }

@@ -20,6 +20,8 @@ export interface BriefWords {
   field: string
   /** Under a note: how it came to be, and from whom. */
   noted: (entry: Pick<MissionEntry, 'textKind' | 'epistemic'>, who: string) => string
+  /** To forget a note: the press, its answer, and what is said over the list of what goes with it. */
+  forget: { press: string; sure: string; goes: string }
   /** Whether Sophia takes notes: null where the line itself says of what. */
   tag: string | null
   policy: (policy: MissionNotePolicy) => Line
@@ -37,6 +39,7 @@ export const TODAY: BriefWords = {
   kinds: ENTRY_KIND,
   field: 'A note in your own words (optional)',
   noted: (entry, who) => `${EPISTEMIC[entry.epistemic]} · ${wording(entry)} · ${who}`,
+  forget: { press: 'Forget', sure: 'Forget it', goes: 'Forgetting erases, for everyone:' },
   tag: 'Notes',
   policy: notesLine,
 }
@@ -68,6 +71,7 @@ export const PILOT: BriefWords = {
     const said = textKind === 'sophia_paraphrase' ? `Sophia noted it from what ${whose} said` : `${who} wrote it`
     return epistemic === 'inferred' ? `${said}, as a guess` : said
   },
+  forget: { press: 'Erase', sure: 'Erase it', goes: 'This erases, for everyone:' },
   tag: null,
   policy: (policy) => ({ ...notesLine(policy), text: POLICY[policy.capture === 'off' ? 'off' : policy.consent] }),
 }

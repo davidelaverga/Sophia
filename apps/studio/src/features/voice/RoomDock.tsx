@@ -40,6 +40,8 @@ import type { WayBack } from './useReloadOffer.ts'
 import { facesOf, type RoomPresence } from './room-presence.ts'
 import { useRoomPresence } from './useRoomPresence.ts'
 import { DockWord } from './DockWord.tsx'
+import { FLOOR } from './floor-words.ts'
+import { HearMe } from './HearMe.tsx'
 import { Toggle } from './DockToggle.tsx'
 import { useDockFit } from './useDockFit.ts'
 import { useMedia } from '../../app/useMedia.ts'
@@ -568,8 +570,8 @@ interface FloorProps {
 
 /** A refused floor change in words: the database's "Stale room revision" means someone moved it first. */
 function floorRefusal(error: ApiError): string {
-  if (error.code === 'stale_revision') return 'The floor changed meanwhile. Try again.'
-  if (error.code === 'invalid_state') return 'Someone else has the floor now.'
+  if (error.code === 'stale_revision') return FLOOR.changed
+  if (error.code === 'invalid_state') return FLOOR.taken
   return error.message
 }
 
@@ -629,11 +631,11 @@ function FloorAction({ floor, me, busy, onPass }: ActionProps) {
   const [only] = floor.passTargets
   if (floor.canTake) {
     return (
-      <button type="button" className="pill warm" disabled={busy} onClick={() => onPass(me)}>
+      <HearMe me busy={busy} onGo={() => onPass(me)}>
         <DockWord icon={DOCK.said ? 'ear' : 'floor'} said={DOCK.take} under="Sophia, hear me">
           {DOCK.take}
         </DockWord>
-      </button>
+      </HearMe>
     )
   }
   if (floor.passTargets.length === 1 && only) {

@@ -7,7 +7,10 @@ import type { Stood } from '../map-changes.ts'
 import type { Island, Piece, TaskPiece } from '../map-model.ts'
 import type { Doing } from './board.ts'
 
-export type Why = 'yours' | 'held' | 'done' | 'new' | 'moving' | 'rest'
+export type Why = 'yours' | 'kept' | 'held' | 'done' | 'new' | 'moving' | 'rest'
+
+/** Where a line goes: to what someone came for, or to what stays of what they said to Sophia (voice/Stays.tsx). */
+export type Leads = Opens | { is: 'stays' }
 
 export interface Known {
   key: string
@@ -23,10 +26,10 @@ export interface Known {
   /** It is answered here. */
   decisionId: string | null
   /** What someone came for, and where that is opened. */
-  opens?: Opens
+  opens?: Leads
 }
 
-const ORDER: readonly Why[] = ['yours', 'held', 'done', 'new', 'moving', 'rest']
+const ORDER: readonly Why[] = ['yours', 'kept', 'held', 'done', 'new', 'moving', 'rest']
 
 /** What is otherwise than when this person last looked, by its key; nothing where that isn't known. */
 export function newSince(stood: Stood | null, islands: readonly Island[]): ReadonlyMap<string, string> {
@@ -86,7 +89,7 @@ export interface Told {
   fresh: ReadonlyMap<string, string>
   /** What was said a moment ago, the last first. */
   said: readonly string[]
-  /** What was decided here, by this person. */
+  /** What was decided here, by this person, and what Sophia noted from them. */
   decided: readonly Known[]
 }
 
@@ -113,6 +116,19 @@ export function knownIn(islands: readonly Island[], { doing, fresh, said, decide
     (a, b) => Number(b.about) - Number(a.about) || ORDER.indexOf(a.why) - ORDER.indexOf(b.why),
   )
 }
+
+/** What she noted from what this person said, or that she noted nothing. */
+export const staysKnown = (text: string): Known => ({
+  key: 'stays',
+  text,
+  says: 'See what she keeps',
+  why: 'kept',
+  about: false,
+  taskId: null,
+  artifactId: null,
+  decisionId: null,
+  opens: { is: 'stays' },
+})
 
 const lineOf = ({ key, text, says, opens }: CameLine): Known => ({
   key: `came:${key}`,

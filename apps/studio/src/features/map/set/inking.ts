@@ -53,6 +53,20 @@ const MARKS: Record<Mark['why'], Draws> = {
     on.lineTo(x + 1.9, y + 2.4)
     on.stroke()
   },
+  /** A line written down. */
+  kept: (on, x, y, { mark }) => {
+    on.strokeStyle = mark
+    on.beginPath()
+    for (const [at, to] of [
+      [-3.4, 5],
+      [0.2, 5],
+      [3.8, 1.4],
+    ] as const) {
+      on.moveTo(x - 5, y + at)
+      on.lineTo(x + to, y + at)
+    }
+    on.stroke()
+  },
   new: (on, x, y, { mark }) => {
     on.fillStyle = mark
     disc(on, x, y, 4)

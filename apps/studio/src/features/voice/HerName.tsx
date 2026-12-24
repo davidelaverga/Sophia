@@ -1,14 +1,38 @@
 // Sophia's name under her light, as everyone at the table has theirs, and whether she hears anyone (docs/plans/room-says.md). It is the
-// one thing nobody who was asked could tell: her light is lit all the same.
-import { herState } from './dock-words.ts'
+// one thing nobody who was asked could tell: her light is lit all the same. Beside it, what stays of it (what-stays.md).
+import { DOCK, herState } from './dock-words.ts'
+import { PassedToMe } from './PassedToMe.tsx'
+import type { FloorView } from './room-view.ts'
 import type { SophiaView } from './sophia-view.ts'
+import type { ProjectRoom } from './useProjectRoom.ts'
+import { WhatStays } from './Stays.tsx'
+import { useStaysHere } from './use-stays.ts'
 
-export function HerName({ sophia }: { sophia: SophiaView }) {
+interface Props {
+  sophia: SophiaView
+  floor: FloorView
+  room: Pick<ProjectRoom, 'status' | 'setMicrophone'>
+  /** She is at the table; with video on the stage she is named only to whoever is in the call. */
+  atTable: boolean
+}
+
+export function HerName({ sophia, floor, room, atTable }: Props) {
   const { says, hears } = herState(sophia)
+  const stays = useStaysHere()
+  const live = room.status === 'live' || room.status === 'reconnecting'
+  if (!DOCK.said || !(atTable || live)) return null
   return (
-    <p className="her-name" data-hears={hears || undefined} role="status">
-      <strong>Sophia</strong>
-      <span>{`\u00a0· ${says}`}</span>
-    </p>
+    <div className="her-name" data-hears={hears || undefined}>
+      <p role="status">
+        <strong>Sophia</strong>
+        <span>{`\u00a0· ${says}`}</span>
+      </p>
+      {stays && <WhatStays stays={stays} />}
+      <PassedToMe
+        {...{ floor, heard: hears }}
+        open={live && sophia.exchange === 'open'}
+        onMute={() => void room.setMicrophone(false)}
+      />
+    </div>
   )
 }

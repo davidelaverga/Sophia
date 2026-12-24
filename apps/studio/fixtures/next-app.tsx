@@ -24,6 +24,7 @@
 //   lively      once the call is on, the others react, write, ask Sophia and raise a hand, one after another
 //               (next-lively.ts)
 //   floor       the first of the others holds the floor as the page opens (app.tsx)
+//   stays       Sophia is asked in from the page, and notes what one said if they let her (next-stays.ts; `stays=off`, `stays=refuse`)
 // `window.nextFixture` lists what was asked: the needs reads, the marks seen, and each private message with its key,
 // its epoch and its body; `delivered` holds the keys the service has taken, once each. `mode` can be set mid-test.
 import { INSIDE, othersListed, sessionIn } from './next-map-many.ts'
@@ -38,6 +39,7 @@ import { lively } from './next-lively.ts'
 import { figured, talking } from './next-talk.ts'
 import { joinedListed, startKnows } from './next-knows.ts'
 import { startNew } from './next-new.ts'
+import { startStays } from './next-stays.ts'
 import { onTheWay, opensIn, startWay } from './next-way.ts'
 
 arriving()
@@ -421,6 +423,7 @@ const serveMap = startMap(fx)
 const servePersonal = startPersonal(fx)
 const serveKnows = startKnows(fx, (path) => window.fetch(path))
 const serveNew = startNew(fx, (path) => window.fetch(path))
+const serveStays = startStays(fx, (path) => window.fetch(path))
 const inner = window.fetch.bind(window)
 const SEEN = /^\/api\/v1\/me\/needs\/([^/]+)\/seen$/
 
@@ -469,6 +472,7 @@ const servePilot = (
   init: RequestInit | undefined,
   passOn: () => Promise<Response>,
 ) =>
+  serveStays(pathname, search, method, init) ??
   serveKnows(pathname, search, method, init) ??
   serveNew(pathname, method, init) ??
   serveMap(pathname, method, init, passOn) ??

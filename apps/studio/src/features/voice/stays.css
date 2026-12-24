@@ -1,0 +1,175 @@
+/* What stays of what one says to Sophia (docs/plans/what-stays.md): opened from beside her name, and asked before she first hears
+   someone. On the paper everything that is read in the room is on. */
+/* Its card is under all of her name, and not under this part of it. */
+.stays {
+  display: inline-flex;
+}
+.hear-me {
+  position: relative;
+  display: inline-flex;
+}
+.stays-open {
+  min-height: 24px;
+  margin: -1px -9px -2px 9px;
+  padding: 0 10px;
+  border: 0;
+  border-left: 1px solid var(--line-2);
+  border-radius: 0 6px 6px 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.stays-open:hover,
+.stays-open[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.stays-card {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  z-index: 30;
+  display: grid;
+  gap: 13px;
+  box-sizing: border-box;
+  width: min(352px, calc(100cqw - 24px));
+  max-height: calc(var(--stays-tall, 60dvh));
+  padding: 16px 20px 18px;
+  overflow-y: auto;
+  border-radius: 20px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  white-space: normal;
+  translate: -50% 0;
+  cursor: default;
+  pointer-events: auto;
+  animation: arrive var(--motion-base) var(--ease) both;
+}
+.hear-me > .stays-card {
+  top: auto;
+  bottom: calc(100% + 16px);
+}
+.hear-me > [aria-expanded='true'] > .tip {
+  display: none;
+}
+.stays-card h2 {
+  margin: 0;
+  color: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 21px;
+}
+.stays-card p {
+  margin: -8px 0 0;
+  color: var(--text-2);
+}
+.stays-card section {
+  display: grid;
+  gap: 2px;
+}
+.stays-card section header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+/* Once there are any notes they are what one came to see. */
+.stays-card[data-noted] > :is(h2, section:nth-of-type(2)) {
+  order: -1;
+}
+.stays-card strong {
+  font-weight: 500;
+}
+.stays-card small {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.stays-card ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.stays-card li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.stays-card li > .confirm {
+  grid-column: 1 / -1;
+}
+.stays-switch,
+.stays-answers button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.stays-switch[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--vn-color-violet-text);
+  color: var(--surface-raised);
+}
+.stays-answers {
+  display: grid;
+  gap: 8px;
+}
+.stays-answers button {
+  min-height: 44px;
+  padding: 0 8px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.stays-answers button:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+/* As much of it as has no room between her name and the dock goes up over her name (Stays.tsx). */
+/* What is said without having been asked for is before what one opened. */
+.her-name > .stays-card {
+  z-index: 31;
+}
+.stays > .stays-card {
+  margin-top: calc(-1 * var(--stays-up, 0px));
+}
+/* What is asked is over her name, and on a phone in the middle, whatever opened it. */
+.dock-wrap:has(.stays-card) {
+  z-index: 13;
+}
+@media (max-width: 600px) {
+  .hear-me {
+    position: static;
+  }
+  /* A notice that is on its way goes over it, and never over an answer. */
+  :root:has(.room-stage .stays-card[role]) .toast {
+    top: 100px;
+    bottom: auto;
+  }
+  .stays-open {
+    min-height: 32px;
+  }
+  .stays-switch {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stays-card {
+    animation: none;
+  }
+}

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { NativeTask, Snapshot } from '@sophia/contracts'
 import { UNNAMED } from '../../app/person-name.ts'
 import { BackgroundUnavailable } from './camera-background.ts'
+import { FLOOR, type Holds } from './floor-words.ts'
 
 export type DockStatus = 'idle' | 'joining' | 'live' | 'reconnecting' | 'failed'
 
@@ -165,7 +166,7 @@ export function handRaisedLine(names: readonly string[]): string {
 export function presenceRole(person: RoomParticipant, holds: boolean): string | null {
   // A raised hand asks the room for a turn: said before anything else (raise-hand.md).
   if (person.handRaised) return 'Hand raised'
-  if (holds) return 'has the floor'
+  if (holds && FLOOR.has) return FLOOR.has
   if (person.standing === 'guest') return person.speaking ? 'guest · speaking' : 'guest'
   if (person.speaking) return 'speaking'
   if (person.standing === 'viewer') return 'listening'
@@ -226,12 +227,11 @@ export interface SophiaLineView {
   note: string | null
 }
 
-function floorLine(floor: FloorView): string {
-  if (!floor.holder) return 'The floor is open'
-  if (floor.mine) return 'You have the floor'
-  const name = shortName(floor.holder.name)
-  return floor.holder.present ? `${name} has the floor` : `${name} has the floor but isn’t here`
-}
+const holdsIn = ({ holder, mine }: FloorView): Holds => ({
+  name: holder && shortName(holder.name),
+  mine,
+  present: holder?.present ?? false,
+})
 
 /** The phases of a native task that is still work in progress (Work's card polls in these too). */
 export const WORKING_PHASES: ReadonlySet<NativeTask['phase']> = new Set([
@@ -296,8 +296,8 @@ export const RECONNECTING = 'Reconnecting…'
 function lineOf(status: DockStatus, floor: FloorView, work: string | null, sophia: SophiaLineView | null): RoomLine {
   if (status === 'joining') return { text: 'Joining the room…', note: null }
   if (status === 'reconnecting') return { text: RECONNECTING, note: work }
-  if (sophia?.inConversation) return { text: sophia.label, note: sophia.note ?? work ?? floorLine(floor) }
-  if (status === 'live') return { text: floorLine(floor), note: work }
+  if (sophia?.inConversation) return { text: sophia.label, note: sophia.note ?? work ?? FLOOR.note(holdsIn(floor)) }
+  if (status === 'live') return { text: FLOOR.line(holdsIn(floor)), note: work }
   return { text: 'The room is ready', note: work ?? VOICE_NOTE }
 }
 
