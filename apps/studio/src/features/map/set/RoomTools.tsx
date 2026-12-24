@@ -2,7 +2,7 @@
 // furnished, whether it is there at all or only what one looks at, and in the call that it is kept in a small window. By their names:
 // nobody knew them by their marks (docs/plans/room-says.md).
 import { useState, type ReactNode } from 'react'
-import { Tip } from '@sophia/ui'
+import { Icon, Tip } from '@sophia/ui'
 import { useClear } from '../room-view.ts'
 import { useWorld } from '../world/world.ts'
 import { Furnish } from './Furnish.tsx'
@@ -28,15 +28,23 @@ export function RoomTools({ room, onJoin, children }: Props) {
     <div className="room-tools">
       <ModeSwitch />
       {room !== null && (
-        <span className="room-furnishes" data-out={furnishes || undefined} inert={!furnishes}>
+        <span
+          className="room-furnishes"
+          data-out={furnishes || undefined}
+          data-grows={furnishes ? '' : 'no'}
+          inert={!furnishes}
+        >
           <button
             type="button"
             className="pill has-tip"
             aria-expanded={open && furnishes}
+            aria-label="Decorate"
             data-furnishes
             onClick={() => setOpen((was) => !was)}
           >
-            Decorate
+            <span>Decorate</span>
+            {/* Beside the switch it is of, as each device has its own: where there is no room for the word. */}
+            <Icon name="chevron" size={14} />
             <Tip label="The walls, the table and the chairs. Only you see it" />
           </button>
         </span>

@@ -3,7 +3,7 @@
 // and leave. Nothing here changes project work. Its height (a note, a second row on a phone) is the room's
 // --dock-h, so the words and the video above always clear it.
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { ExchangeReceipt, Snapshot } from '@sophia/contracts'
 import { Icon, SwapLabel, Tip } from '@sophia/ui'
@@ -23,6 +23,7 @@ import { callClock, callClockWords } from './call-clock.ts'
 import { noteRole, RELOADED_IN_CALL } from './call-end.ts'
 import { STALE_PART } from './part-gone.ts'
 import { StalePart } from './StalePart.tsx'
+import { ShortcutScope } from '../../app/shortcuts.ts'
 import { useNow } from '../../app/use-now.ts'
 import { useFocusKept } from '../../app/useFocusKept.ts'
 import { PassMenu } from './PassMenu.tsx'
@@ -40,10 +41,12 @@ import type { WayBack } from './useReloadOffer.ts'
 import { facesOf, type RoomPresence } from './room-presence.ts'
 import { useRoomPresence } from './useRoomPresence.ts'
 import { DockWord } from './DockWord.tsx'
+import { useFigureParts } from './figures.tsx'
 import { FLOOR } from './floor-words.ts'
 import { HearMe } from './HearMe.tsx'
 import { Toggle } from './DockToggle.tsx'
 import { useDockFit } from './useDockFit.ts'
+import { useProjectGo } from '../studio/project-go.tsx'
 import { useMedia } from '../../app/useMedia.ts'
 
 interface Props {
@@ -506,12 +509,23 @@ function CallClock({ since }: { since: number | null }) {
   )
 }
 
+/** What goes on in the call, the same as at the foot of every other section (features/map/call): on the pilot. */
+function GoesOn(is: Pick<Props, 'room' | 'snapshot' | 'projectId'>) {
+  const [parts, go] = [useFigureParts(), useProjectGo()]
+  // Kept out of sight for its call the room is seen by nobody: that is told where the person is (CallPill.tsx).
+  const seen = useContext(ShortcutScope)
+  return parts && DOCK.said && seen ? (
+    <parts.CallNow {...is} goes={{ room: null, yours: go && (() => go({ view: 'work' })) }} />
+  ) : null
+}
+
 /** `sophiaAllow`: her own Allow audio, where the dock's line about the call's sound doesn't offer it (sound-view.ts). */
 function LiveControls(props: Props & { sophiaAllow: boolean }) {
   const { room, floor, projectId, identity, snapshot, sophia, onPassed, sophiaAllow } = props
   const me = room.participants.find((p) => p.local)
   return (
     <>
+      <GoesOn {...{ room, snapshot, projectId }} />
       <MediaToggles room={room} me={me} />
       {/* In the row while it fits; behind More controls where even its icons don't (dock-fold.md). */}
       <DockMore>

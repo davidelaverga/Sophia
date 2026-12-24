@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from 'react'
 import { fitBeside, wraps, type DockFit } from './dock-fit.ts'
+import { DOCK } from './dock-words.ts'
 
 /** A control as laid out: a group that lays its controls in the row itself (`display: contents`) stands for them. */
 const laidOut = (element: Element): Element[] =>
@@ -27,7 +28,7 @@ const clockLength = (dock: HTMLElement) => dock.querySelector('.dock-time')?.tex
  * the corner up where it doesn't (`data-corner-up` on the stage, corner-stays-low.md): in one go, before anything
  * paints, so the dock is never seen on two rows it didn't need.
  */
-function fit(dock: HTMLElement, stage: HTMLElement) {
+export function fitDock(dock: HTMLElement, stage: HTMLElement) {
   const lay = ({ layout, cornerUp }: DockFit) => {
     dock.toggleAttribute('data-tight', layout !== 'words')
     dock.toggleAttribute('data-fold', layout === 'folded')
@@ -44,9 +45,11 @@ function fit(dock: HTMLElement, stage: HTMLElement) {
 /**
  * The dock keeps one row (docs/plans/visual-fit.md, dock-fold.md): checked when its controls change and when the
  * stage around it does (a panel opened beside it, a window resized). Its height, read after, stays --dock-h.
+ * On the pilot the whole foot is fitted as one (Ledge.tsx).
  */
-export function useDockFit(ref: RefObject<HTMLDivElement | null>) {
+export function useDockFit(ref: RefObject<HTMLDivElement | null>, on = !DOCK.said) {
   useEffect(() => {
+    if (!on) return undefined
     const dock = ref.current?.querySelector<HTMLElement>('.dock')
     const stage = ref.current?.closest<HTMLElement>('.room-stage')
     if (!dock || !stage) return undefined
@@ -55,7 +58,7 @@ export function useDockFit(ref: RefObject<HTMLDivElement | null>) {
     const again = () => {
       if (!live) return
       clock = clockLength(dock)
-      fit(dock, stage)
+      fitDock(dock, stage)
     }
     again()
     // Its own attribute is not watched: setting it is not a change of controls. Nor is each tick of the call's clock,
@@ -76,5 +79,5 @@ export function useDockFit(ref: RefObject<HTMLDivElement | null>) {
       dock.removeAttribute('data-fold')
       stage.removeAttribute('data-corner-up')
     }
-  }, [ref])
+  }, [ref, on])
 }

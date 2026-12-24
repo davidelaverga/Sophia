@@ -8,6 +8,7 @@ import { CommandsHost } from '../../app/CommandsHost.tsx'
 import type { Identity } from '../../app/dev-identity.ts'
 import type { Place } from '../../app/route.ts'
 import { CallPill, CallPillSwitches, type InCall } from '../voice/CallPill.tsx'
+import { DOCK } from '../voice/dock-words.ts'
 import { LOCK_TIP, WHO_SEES } from './places-view.ts'
 import { Mark } from '../../app/Mark.tsx'
 import { WORK_PLACE } from '../../app/place-names.ts'
@@ -147,7 +148,8 @@ function PlacesHeader(props: Props) {
       </button>
       <Switch place={place} locked={locked} newInWork={newInWork} go={actions.go} />
       <div className="topbar-end">
-        {call && <CallPill call={call} />}
+        {/* On the pilot it is at the foot of the page (SignedIn.tsx). */}
+        {call && !DOCK.said && <CallPill call={call} />}
         <PrivacyChip place={place} chip={chip} onLock={actions.lockNow} onPrivacy={actions.privacy} />
         {/* A sheet the account menu opens covers the room pill: the call's switches go with it (Codex P1 on #367). */}
         <CallInReach.Provider value={call && <CallPillSwitches call={call} />}>

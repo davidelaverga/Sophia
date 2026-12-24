@@ -3,9 +3,11 @@
 // they are: nothing on it knows of it.
 import { useId, useLayoutEffect, useRef } from 'react'
 import { DOCK } from './dock-words.ts'
+import { firstThatFits, type Wide } from './foot-fit.ts'
 import { inLedge, rooted, round, rowOf, type Part } from './ledge.ts'
 import { partOf, partsIn } from './ledge-parts.ts'
 import { leave, take } from './ledge-stays.ts'
+import { fitDock } from './useDockFit.ts'
 import './ledge.css'
 
 /** Where it is the foot of something: that, what is in the middle of it and what else is on it, what comes out of it, what of it is
@@ -17,26 +19,76 @@ interface Foot {
   out: string
   pressed: string
   mark: string
+  /** On one line: what is at its left, in its middle and at its right, and what gives way where they don't fit, first to last. */
+  line: { left: string; middle: string; right: string; folds: readonly string[] }
 }
 const ROOM: Foot = {
   stage: '.room-stage',
   main: '.dock',
   on: ['.room-tools', '.panel-toggles'],
-  out: '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools .furnish, .made-ask, .made-under, .made-said[data-doing="uses"]',
+  out: '.toast[data-shown], .keys-tip, .hear-me > .stays-card, .dock .menu, .dock-more[data-open] .dock-tray, .room-tools .furnish, .now-news, .made-ask, .made-under, .made-said[data-doing="uses"]',
   pressed: '.dock :is(button, a), .panel-toggles button, .room-furnishes button',
   mark: 'data-ledge',
+  line: {
+    left: '.room-tools',
+    middle: '.dock',
+    right: '.panel-toggles',
+    folds: ['panels', 'decorate', 'shown', 'line', 'camera', 'clock', 'tight', 'more'],
+  },
 }
 /** Every other section of the project has the same: how it looks, the room, and the field. */
 const SECTION: Foot = {
   stage: '.map',
   main: '.map-as',
-  on: ['.map-room', '.map-field-box'],
-  out: '.toast[data-shown], .keys-tip, .map-offers, .made-under, .map-room .dock-notes > *',
+  on: ['.map-room', '.map-room .now', '.map-field-box'],
+  out: '.toast[data-shown], .keys-tip, .now-news, .map-offers, .made-under, .map-room .dock-notes > *',
   pressed: '.map-as > button, .map-room button',
   mark: 'data-foot',
+  line: { left: '.map-as', middle: '.map-room', right: '.map-field-box', folds: ['shown', 'field', 'mic', 'line'] },
 }
 const PHONE = 600
 const SIZES = { around: 6, round: 32, phone: 30, apart: 28 }
+
+/** As wide as it is once what grows in it has grown. */
+function wideOf(stage: HTMLElement, name: string): number {
+  const el = stage.querySelector<HTMLElement>(name)
+  if (!el) return 0
+  const grows = [...el.querySelectorAll<HTMLElement>('[data-grows]')]
+  return grows.reduce(
+    (w, one) => w - one.offsetWidth + (one.dataset.grows === '' ? one.scrollWidth : 0),
+    el.offsetWidth,
+  )
+}
+const GAP = 18
+/** So laid, how wide each part is. `up`: what is at its left is over the line, and no part of it. */
+function readAs({ stage, of: { line } }: Under, main: HTMLElement, step: number, up: boolean): Wide {
+  const folds = line.folds.slice(0, step)
+  stage.dataset.folds = folds.join(' ')
+  stage.toggleAttribute('data-up', up)
+  main.toggleAttribute('data-tight', folds.includes('tight'))
+  main.toggleAttribute('data-fold', folds.includes('more'))
+  const side = stage.querySelector<HTMLElement>(line.left)?.offsetLeft ?? 24
+  const [middle, right] = [wideOf(stage, line.middle), wideOf(stage, line.right)]
+  return { stage: stage.clientWidth, side, gap: GAP, left: up ? 0 : wideOf(stage, line.left), middle, right }
+}
+/** All of it on one line (foot-fit.ts), told to the page's sheets by what has given way and how far its middle goes. On a phone it is
+ * more than one, and the dock has its own (useDockFit.ts). */
+function fitted(under: Under): void {
+  const { stage, of } = under
+  const main = stage.querySelector<HTMLElement>(of.line.middle)
+  if (!main) return
+  if (stage.clientWidth <= PHONE) {
+    delete stage.dataset.folds
+    stage.removeAttribute('data-up')
+    stage.style.removeProperty('--foot-shift')
+    if (of === ROOM) fitDock(main, stage)
+    return
+  }
+  const steps = of.line.folds.length
+  const low = firstThatFits(steps, (step) => readAs(under, main, step, false))
+  const is = low ?? firstThatFits(steps, (step) => readAs(under, main, step, true))
+  stage.style.setProperty('--foot-shift', `${(is?.shift ?? 0).toFixed(1)}px`)
+}
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -112,8 +164,13 @@ const onIt = ({ x, y, w, h }: Part, at: { x: number; y: number }) =>
   at.y > y - 2 && at.y < y + h && at.x > x + 18 && at.x < x + w - 18
 
 /** Told whenever anything of it may be elsewhere. */
-function watch({ stage, of }: Under, goo: HTMLElement, again: () => void, atOnce: () => void): () => void {
-  const sizes = new ResizeObserver(again)
+function watch(under: Under, goo: HTMLElement, again: () => void, atOnce: () => void): () => void {
+  const { stage, of } = under
+  // Before anything of it is drawn: it is never seen on two lines, nor over what is beside it.
+  const sizes = new ResizeObserver(() => {
+    fitted(under)
+    again()
+  })
   for (const one of [of.main, ...of.on]) for (const el of stage.querySelectorAll(one)) sizes.observe(el)
   sizes.observe(stage)
   const changes = new MutationObserver((all) => {
@@ -173,6 +230,8 @@ function ledgeOn(under: Under, goo: HTMLElement, light: HTMLElement): () => void
   const ways = ['pointermove', 'pointerdown', 'pointerup'] as const
   for (const way of ways) window.addEventListener(way, move, { passive: true })
   stage.setAttribute(of.mark, '')
+  fitted(under)
+  void document.fonts.ready.then(() => fitted(under))
   again()
   return () => {
     const from = goo.getBoundingClientRect()

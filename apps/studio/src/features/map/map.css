@@ -1175,7 +1175,7 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   padding-left: 15px;
   color: var(--ink);
 }
-/* The room, in the middle of the foot (Here.tsx): the shell's small dock, and who of the call isn't seen here. */
+/* The room, in the middle of the foot (Here.tsx): the shell's small dock, with what goes on in the call. */
 .map-room {
   position: absolute;
   z-index: 8;
@@ -1208,44 +1208,6 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   background: var(--vn-pill-primary);
   color: var(--vn-color-ink-on-ink);
 }
-.map-here {
-  order: -1;
-  display: flex;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.map-here > li {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin-left: -5px;
-  border-radius: 50%;
-  outline: 2px solid var(--surface-raised);
-  background: color-mix(in srgb, var(--text) 9%, var(--surface-raised));
-  color: var(--text);
-  font-size: 12px;
-  /* As near as one is told by their face. */
-  --near: 2.1;
-  font-weight: 600;
-  transition:
-    outline-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
-    translate var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
-}
-.map-here .face {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-}
-.map-here > li[data-speaking] {
-  z-index: 1;
-  outline-color: var(--you);
-}
-.map-here > li[data-hand] {
-  translate: 0 -7px;
-}
 /* The field at the right of the foot: over it what its words offer, and over that the piece that is open. Nothing of it lies over
    the model, which moves aside for it. */
 .map-field {
@@ -1259,18 +1221,20 @@ button.land-name:is(:hover, :focus-visible) .land-title,
   width: 268px;
   max-height: calc(100% - var(--topbar) - 40px);
   cursor: default;
-  transition: width var(--vn-motion-duration-map-settle) var(--vn-motion-easing-settle);
 }
 .map-field:focus-within,
 .map-field[data-open],
 .map[data-at='piece']:not([data-page]) .map-field {
   width: 384px;
 }
+/* On the foot it is as wide whatever is over it: nothing beside it moves. */
 .map-field-box {
   display: flex;
   align-items: center;
+  align-self: flex-end;
   flex: none;
   gap: 10px;
+  width: 268px;
   height: 36px;
   padding: 0 4px 0 14px;
   border-radius: 18px;

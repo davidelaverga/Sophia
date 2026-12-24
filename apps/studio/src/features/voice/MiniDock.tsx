@@ -5,7 +5,7 @@
 // Whatever this person is sending is shown here with its off switch (CallSwitches): a camera or a shared screen is
 // never on out of sight just because the view changed. Its keys come with it, as its switches here allow: the
 // microphone both ways, the camera and the screen only off, Leave in the palette (docs/plans/call-keys-anywhere.md).
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Tip } from '@sophia/ui'
 import { useCommands } from '../../app/useCommands.ts'
 import { callCommands } from './call-commands.ts'
@@ -23,6 +23,8 @@ interface Props {
   onOpen: () => void
   /** Who is in it, where the page has them by name: Join says whom one joins. */
   who?: readonly string[] | undefined
+  /** What goes on in it (CallNow.tsx), at a section's own foot: in place of how many are there. */
+  now?: ReactNode
 }
 
 /**
@@ -34,10 +36,12 @@ export function RoomSwitches({
   room,
   side = 'top',
   keys = false,
+  said = false,
 }: {
   room: ProjectRoom
   side?: 'top' | 'bottom'
   keys?: boolean
+  said?: boolean
 }) {
   const me = room.participants.find((p) => p.local)
   const leave = () => {
@@ -59,8 +63,7 @@ export function RoomSwitches({
       sending={sending}
       controls={controls}
       textMode={{ on: room.textMode, onVoice: () => void room.setTextMode(false) }}
-      keys={keys}
-      side={side}
+      {...{ keys, side, said }}
     />
   )
 }
@@ -91,7 +94,7 @@ function useNotesHeight() {
   return notes
 }
 
-export function MiniDock({ room, looking, onOpen, who = [] }: Props) {
+export function MiniDock({ room, looking, onOpen, who = [], now }: Props) {
   const live = room.status === 'live' || room.status === 'reconnecting'
   const note = room.mediaError ?? room.error
   const notes = useNotesHeight()
@@ -106,12 +109,14 @@ export function MiniDock({ room, looking, onOpen, who = [] }: Props) {
       </div>
       {live ? (
         <>
-          <button type="button" className="pill has-tip" data-dock-key="room" onClick={onOpen}>
-            <span className="pill-dot" data-live aria-hidden />
-            In the room · {room.participants.length}
-            <Tip label="Open the room" />
-          </button>
-          <RoomSwitches room={room} keys />
+          {now ?? (
+            <button type="button" className="pill has-tip" data-dock-key="room" onClick={onOpen}>
+              <span className="pill-dot" data-live aria-hidden />
+              In the room · {room.participants.length}
+              <Tip label="Open the room" />
+            </button>
+          )}
+          <RoomSwitches room={room} keys said={now !== undefined} />
         </>
       ) : (
         <>

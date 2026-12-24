@@ -384,6 +384,10 @@ const viewer = (): RoomParticipant => ({
 let said: string | null = null
 /** Others' cameras come to this page, or not (incoming-video.md): as the connection records it. */
 let incoming = true
+const mine = (me: RoomParticipant) => [
+  ...(me.cameraOn ? [ownFeed(me.identity)] : []),
+  ...(me.screenOn ? [ownFeed(me.identity, 'screen')] : []),
+]
 const theirs = () => feeds().filter((f) => incoming || f.source !== 'camera')
 
 /** What the page says it follows, as the room's connection records it: only a change is sent. */
@@ -638,7 +642,7 @@ export function connectRoom(_url: string, _token: string, cb: RoomCallbacks, gra
     audioBlocked: soundBlocked,
     ...voices,
     startAudio,
-    feeds: () => (me.cameraOn ? [ownFeed(me.identity), ...theirs()] : theirs()),
+    feeds: () => [...mine(me), ...theirs()],
     setMicrophone: device('microphone', 'micOn'),
     setCamera: device('camera', 'cameraOn'),
     setScreenShare: device('screen', 'screenOn'),

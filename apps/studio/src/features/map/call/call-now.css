@@ -1,0 +1,462 @@
+/* The call at the foot of every place (CallNow.tsx). It has a place of one size there, and what comes and goes in it does so at its far
+   end: neither the microphone nor Leave moves under a hand because someone else spoke. */
+.now {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: none;
+  min-width: 422px;
+  height: 36px;
+  margin-right: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+[data-folds~='shown'] .now {
+  min-width: 332px;
+}
+[data-folds~='line'] .now {
+  min-width: 196px;
+}
+.now > :is(.now-who, .now-shown, .now-yours) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.now > [data-goes] {
+  cursor: pointer;
+  transition:
+    scale var(--vn-motion-duration-focus) var(--vn-motion-easing-spring),
+    background-color var(--vn-motion-duration-focus) var(--vn-motion-easing-settle);
+}
+.now > [data-goes]:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.now > [data-goes]:active {
+  scale: 0.95;
+}
+
+/* Who is in it. Whoever is heard comes up a little, lit, and goes on for as long as they are. */
+.now-faces {
+  display: flex;
+  align-items: center;
+}
+.now-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: -6px;
+  border-radius: 50%;
+  outline: 2px solid var(--now-under, var(--surface-raised));
+  background: color-mix(in srgb, var(--text) 9%, var(--surface-raised));
+  font-size: 11px;
+  font-weight: 600;
+  transition:
+    outline-color var(--vn-motion-duration-enter) var(--vn-motion-easing-settle),
+    translate var(--vn-motion-duration-piece) var(--vn-motion-easing-spring),
+    scale var(--vn-motion-duration-piece) var(--vn-motion-easing-spring);
+}
+.now-face:first-child {
+  margin-left: 0;
+}
+/* As near as someone is told by their face: their head, and not all of them. */
+.now-face {
+  overflow: hidden;
+}
+.now-face .face {
+  position: absolute;
+  top: -10%;
+  left: -40%;
+  width: 180%;
+  height: 180%;
+}
+.now-face[data-heard] {
+  z-index: 1;
+  scale: 1.12;
+  outline-color: var(--vn-color-violet-text);
+}
+.now-face[data-speaking] {
+  scale: calc(1.12 + var(--level, 0) * 0.16);
+}
+.now-face[data-hand] {
+  translate: 0 -5px;
+  outline-color: var(--vn-color-warm-you, var(--warm));
+}
+.now-more {
+  margin-left: 5px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+/* The words have a place of one size too. */
+.now-who > .now-line {
+  width: 128px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  animation: now-says var(--vn-motion-duration-enter) var(--vn-motion-easing-settle) backwards;
+}
+.now-line[data-is='rest'],
+.now-line[data-is='moment'] {
+  color: var(--text-2);
+}
+.now-line[data-is='hand'] {
+  color: var(--vn-color-warm-you, var(--warm));
+}
+@keyframes now-says {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+[data-folds~='line'] .now-who > .now-line,
+[data-folds~='shown'] .now-shown > .now-line {
+  display: none;
+}
+
+/* What is shown to everyone, live. */
+.now > .now-shown {
+  padding: 0 10px 0 4px;
+  animation: now-comes var(--vn-motion-duration-piece) var(--vn-motion-easing-spring) backwards;
+}
+[data-folds~='shown'] .now > .now-shown {
+  padding: 0 4px;
+}
+.now-screen {
+  position: relative;
+  display: block;
+  width: 46px;
+  height: 27px;
+  overflow: hidden;
+  border-radius: 7px;
+  outline: 1.5px solid var(--vn-color-violet-text);
+  outline-offset: 1.5px;
+  background: color-mix(in srgb, var(--text) 9%, var(--surface-raised));
+}
+.now-screen > .video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@keyframes now-comes {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+/* What waits on this person. */
+.now > .now-yours {
+  gap: 0.35em;
+  color: var(--vn-color-warm-you, var(--warm));
+}
+.now-dot {
+  margin-right: 0.15em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Its own microphone and Leave are as the room's dock has them. */
+.map-room .mini-dock .round:has(> .dock-state) {
+  width: auto;
+}
+[data-folds~='mic'] .map-room .mini-dock .round:has(> .dock-state) {
+  width: 36px;
+}
+
+/* What has come up while one is somewhere else: it comes out of the foot, over where it goes on. */
+.now-news {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 16px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 48px));
+  padding: 10px 14px 10px 10px;
+  border-radius: 24px;
+  text-align: left;
+  white-space: normal;
+}
+.now-news-screen {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 176px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 9%, var(--surface-raised));
+}
+.now-news-screen > .video {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.now-news > .now-face {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  font-size: 17px;
+}
+.now-news > p {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.now-news > p strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.now-news > p span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.now-news-acts {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .now-face,
+  .now > [data-goes],
+  .now > .now-shown,
+  .now-who > .now-line {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ── The foot on one line (foot-fit.ts): where its middle stands, and what gives way ─────────────────────────────── */
+@media (min-width: 600.02px) {
+  .room-stage.room-stage[data-ledge] > .dock-wrap {
+    left: 50%;
+    max-width: none;
+    translate: var(--foot-shift, 0) 0;
+  }
+  .room-stage[data-ledge] .dock {
+    flex-wrap: nowrap;
+  }
+  .room-stage[data-ledge][data-up] > .room-tools {
+    bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + 14px);
+  }
+  .map[data-foot] > .map-room {
+    translate: calc(-50% + var(--foot-shift, 0px)) 0;
+  }
+}
+[data-folds~='panels'] .stage-corner .round:not([data-panel='brief']):has(> .dock-state) {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+[data-folds~='panels'] .stage-corner .round:not([data-panel='brief']) > .dock-state,
+[data-folds~='clock'] .dock-time {
+  display: none;
+}
+[data-folds~='camera'] .dock .round[aria-label='Camera']:has(> .dock-state),
+[data-folds~='mic'] .map-room .round:has(> .dock-state) {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+[data-folds~='camera'] .dock .round[aria-label='Camera'] > .dock-state,
+[data-folds~='mic'] .map-room .round > .dock-state {
+  display: none;
+}
+[data-folds~='field'] .map-field:not(:focus-within, [data-open]) .map-field-box {
+  width: 44px;
+  overflow: hidden;
+}
+[data-folds~='field'] .map-field:not(:focus-within, [data-open]) .map-field-box > :not(svg) {
+  opacity: 0;
+}
+/* What the foot says of what just happened goes before a tip, and never over it. */
+:root:has(.now-news) .keys-tip {
+  display: none;
+}
+
+/* Out of its project the call has a foot of its own, wherever one is (voice/CallPill.tsx): the same things, and whose room it is. */
+.call-foot {
+  position: fixed;
+  z-index: 40;
+  bottom: var(--floor);
+  left: 50%;
+  translate: -50% 0;
+}
+.call-foot > .room-pill {
+  gap: 4px;
+  height: 48px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--surface-raised);
+  box-shadow: var(--vn-shadow-map-menu);
+}
+.call-foot .live {
+  display: none;
+}
+.call-foot .room-pill > .t {
+  align-self: center;
+  max-width: 220px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.call-foot .room-pill > .t:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.call-foot .room-pill .round {
+  height: 36px;
+  min-width: 36px;
+  border-radius: 999px;
+}
+.call-foot .room-pill .round:has(> .dock-state) {
+  width: auto;
+}
+.call-foot .now {
+  min-width: 0;
+}
+.call-foot .now > .now-yours {
+  display: none;
+}
+.call-foot .now-news {
+  border-radius: 24px;
+  background: var(--surface-raised);
+  box-shadow: var(--vn-shadow-map-menu);
+}
+.call-foot > .room-pill-notes {
+  top: auto;
+  right: 0;
+  bottom: calc(100% + 10px);
+}
+
+/* On a phone it has a line of its own over the presses, all across, and the field is at hand beside them. */
+@media (max-width: 600px) {
+  .map-room .now {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    justify-content: flex-start;
+    gap: 2px;
+    width: calc(100vw - 28px);
+    min-width: 0;
+    margin: 0;
+  }
+  .map-room .now > .now-who {
+    flex: 1;
+    min-width: 0;
+  }
+  .map-room .now-who > .now-line {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+  .map-room .now-shown > .now-line,
+  .map-room .now-shown ~ .now-yours > .now-words {
+    display: none;
+  }
+  .map:has(.mini-dock[data-live]) .map-field:not(:focus-within, [data-open]) {
+    right: 102px;
+    bottom: calc(var(--floor) + 4px);
+    width: auto;
+  }
+  .map:has(.mini-dock[data-live]) .map-field:not(:focus-within, [data-open]) .map-field-box {
+    width: 44px;
+    overflow: hidden;
+  }
+  .map:has(.mini-dock[data-live]) .map-field:not(:focus-within, [data-open]) .map-field-box > :not(svg) {
+    opacity: 0;
+  }
+  .map-room .mini-dock .round:has(> .dock-state) {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .map-room .mini-dock .round > .dock-state {
+    display: none;
+  }
+  .call-foot {
+    right: 14px;
+    left: 14px;
+    translate: none;
+  }
+  .call-foot > .room-pill {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    height: auto;
+    padding: 6px;
+  }
+  .call-foot .room-pill-now {
+    order: -1;
+    width: 100%;
+  }
+  .call-foot .room-pill > .t {
+    flex: 1;
+    max-width: none;
+  }
+  .call-foot .now-who {
+    flex: 1;
+    min-width: 0;
+  }
+  .call-foot .now {
+    margin: 0;
+  }
+  .call-foot .now-shown > .now-line {
+    display: none;
+  }
+  .now-news {
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    width: calc(100vw - 28px);
+    max-width: none;
+    bottom: calc(100% + 12px);
+  }
+  .now-news > p {
+    flex: 1;
+  }
+  .now-news-screen {
+    width: 132px;
+  }
+  .now-news-acts {
+    width: 100%;
+  }
+  .now-news-acts > .pill {
+    flex: 1;
+    justify-content: center;
+    height: 42px;
+  }
+  .room-stage[data-ledge] > .room-tools {
+    bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + 14px);
+  }
+  /* In the room itself who is heard, what is shown and what waits are all in sight (docs/plans/call-thread.md). */
+  .dock > .now {
+    display: none;
+  }
+}

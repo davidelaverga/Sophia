@@ -37,9 +37,17 @@
   background: var(--vn-pill-primary);
   color: var(--vn-color-ink-on-ink);
 }
-/* A narrow stage has its dock from side to side: there they are over it. */
-@container (max-width: 1239.98px) {
-  .room-tools {
-    bottom: calc(var(--floor, 20px) + var(--dock-h, 48px) + 14px);
-  }
+.room-furnishes > .pill > svg {
+  display: none;
+}
+[data-folds~='decorate'] .room-furnishes[data-out] > .pill {
+  width: 24px;
+  margin-left: 2px;
+  padding-inline: 5px;
+}
+[data-folds~='decorate'] .room-furnishes > .pill > svg {
+  display: block;
+}
+[data-folds~='decorate'] .room-furnishes > .pill > span:not(.tip) {
+  display: none;
 }

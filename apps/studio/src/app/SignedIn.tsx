@@ -16,7 +16,9 @@ import {
 } from 'react'
 import { callEnded, NOTICE } from '../features/personal/notice-view.ts'
 import { Places, type Opening } from '../features/personal/Places.tsx'
+import { WAY } from './way.ts'
 import type { InCall } from '../features/personal/PlacesBar.tsx'
+import { CallFoot } from '../features/voice/CallPill.tsx'
 import { OPEN } from '../features/personal/lock.ts'
 import { useLock, useUnlockOnReturn } from '../features/personal/useLock.ts'
 import { useCallSeen } from '../features/personal/useSinceNews.ts'
@@ -69,6 +71,11 @@ const fetchWorld =
         }
       }
     : null
+
+// Home while Personal is locked says only that: nothing of the project one comes from stays on the model behind it.
+const Cleared = fetchWorld
+  ? lazy(() => import('../features/map/world/Cleared.tsx').catch(() => ({ default: () => null })))
+  : null
 
 /** Drawn as soon as it is here. Not a Suspense: React holds what one reveals for 300 ms, and the words wait for this. */
 function Room() {
@@ -133,12 +140,15 @@ function HomeOrPilot(props: {
         <Lands />
       </>
     )
+  const { call } = props
+  const foot = call && WAY && <CallFoot call={inCall(call, () => routing.open(call.projectId))} />
   if (!NextHomeMount || !onPilot(routing.route.place) || keep) {
     return (
       <>
         {roomLook}
         <Lands />
         {props.children}
+        {foot}
       </>
     )
   }
@@ -146,6 +156,7 @@ function HomeOrPilot(props: {
     <>
       {roomLook}
       <PilotHome {...props} />
+      {foot}
     </>
   )
 }
@@ -156,6 +167,7 @@ function PilotHome(props: Parameters<typeof HomeOrPilot>[0]) {
   if (!NextHomeMount) return null
   return (
     <Suspense key="pilot-home" fallback={null}>
+      {lock.locked && Cleared && <Cleared />}
       <NextHomeMount
         identity={identity}
         openAt={routing.openAt}

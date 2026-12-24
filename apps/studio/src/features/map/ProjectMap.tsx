@@ -790,19 +790,14 @@ function Lands({ on, acting }: { on: OnStage; acting: Acting }) {
 
 /** The foot of the section: how it looks, the room in the middle, and the field; one surface under all three. */
 function Foot({ on, order, onList, asking, onAsk }: Pick<StageProps, 'order' | 'onList'> & FieldProps) {
-  const { table, chart, at, islands, list } = on
+  const { table, chart, islands, list } = on
   const narrow = useMedia(PHONE)
-  // What is set out straight on the table has nobody at it in sight.
-  const seen = chart.lies && !(chart.lies.on === 'table' && (chart.clear || at.land))
   const inCall = table.seats.some((s) => s.voice !== null)
   return (
     <>
       <SectionLedge />
       {(chart.lands.length > 0 || list || islands.length > 0) && <AsWhat {...{ on, order, onList }} />}
-      <Here
-        who={inCall || narrow ? NOBODY : table.seats.map((s) => s.name)}
-        unseen={inCall ? table.seats.filter((s) => !(seen && isThere(s))) : []}
-      />
+      <Here who={inCall || narrow ? NOBODY : table.seats.map((s) => s.name)} />
       <Field {...{ on, asking, onAsk }} />
     </>
   )

@@ -19,6 +19,7 @@ import {
   type RoomParticipant,
   type StageMode,
 } from './room-view.ts'
+import { choose, useScreens } from './screens.ts'
 import { arrivalOrder, peopleTiles, tilesFor } from './tile-view.ts'
 import { hasTopLayer } from './camera-flip.ts'
 import { InPlace } from './figures.tsx'
@@ -281,23 +282,6 @@ interface Props {
 }
 
 /**
- * The screens shared and the one on the stage (two-screens.md): the newest, as this browser saw them begin, unless this
- * viewer chose another that still shares.
- */
-function useScreenChoice(feeds: readonly VideoFeed[]) {
-  const screens = feeds.filter((f) => f.source === 'screen')
-  const ids = screens.map((s) => s.identity)
-  const [seen, setSeen] = useState<readonly string[]>([])
-  const order = [...seen.filter((id) => ids.includes(id)), ...ids.filter((id) => !seen.includes(id))]
-  // Stamped in the render that sees the change, as the tiles' order is (useSpokeAt).
-  if (order.join(' ') !== seen.join(' ')) setSeen(order)
-  const [chosen, choose] = useState<string | null>(null)
-  const shownId = chosen !== null && ids.includes(chosen) ? chosen : order.at(-1)
-  const screen = screens.find((s) => s.identity === shownId)
-  return { screen, others: screens.filter((s) => s !== screen), choose }
-}
-
-/**
  * Your tile hidden from your own gallery, for this call (room-basics.md): the people with a tile, and the presses that
  * hide it and bring it back. Hidden, the focus waits on «Show», where the press was.
  */
@@ -347,7 +331,7 @@ function Tiles(props: {
 
 export function VideoStage({ mode, people: everyoneHere, feeds, floor, shown, flip }: Props) {
   const { tiled: people, ...self } = useSelfHidden(everyoneHere)
-  const { screen, others, choose } = useScreenChoice(feeds)
+  const { screen, others } = useScreens(feeds)
   const cameraOf = (identity: string) => feeds.find((f) => f.identity === identity && f.source === 'camera')
   const present = mode === 'present' && (screen !== undefined || shown !== undefined)
   const [pinned, setPinned] = usePin(people, present)

@@ -4,6 +4,7 @@
 // the same and do the same. What is on is never out of sight: whatever this person sends shows here with its off
 // switch, and a switch that goes away when pressed hands the focus to the microphone beside it, not to the page.
 import { Icon, Tip } from '@sophia/ui'
+import { DOCK } from './dock-words.ts'
 import { TextMode } from './RoomDock.tsx'
 import { Toggle } from './DockToggle.tsx'
 import { roomKey } from './room-keys.ts'
@@ -39,6 +40,8 @@ interface Props {
   keys: boolean
   /** Where the tips open: above at the foot of the screen, below in a bar. */
   side?: 'top' | 'bottom'
+  /** In words beside their marks, as the room's own dock has them (dock-words.ts). */
+  said?: boolean
 }
 
 /** After a switch that goes away when pressed: the focus goes to the microphone beside it. */
@@ -48,7 +51,7 @@ function toMicrophone() {
   requestAnimationFrame(() => group?.querySelector<HTMLElement>('[data-call-anchor]')?.focus({ preventScroll: true }))
 }
 
-export function CallSwitches({ sending, controls, textMode, keys, side = 'top' }: Props) {
+export function CallSwitches({ sending, controls, textMode, keys, side = 'top', said = false }: Props) {
   const key = (action: 'microphone' | 'camera' | 'screen') => (keys ? roomKey(action) : undefined)
   return (
     <>
@@ -59,6 +62,7 @@ export function CallSwitches({ sending, controls, textMode, keys, side = 'top' }
         icons={['mic', 'micOff']}
         side={side}
         anchor
+        said={said ? DOCK.mic(sending.microphone) : undefined}
         onToggle={() => controls.setMicrophone(!sending.microphone)}
       />
       <TextMode on={textMode.on} onVoice={textMode.onVoice} />
@@ -97,6 +101,7 @@ export function CallSwitches({ sending, controls, textMode, keys, side = 'top' }
           onClick={controls.leave}
         >
           <Icon name="leave" />
+          {said && <span className="dock-state">{DOCK.leave}</span>}
           <Tip label="Leave the room" side={side} align="end" />
         </button>
       )}

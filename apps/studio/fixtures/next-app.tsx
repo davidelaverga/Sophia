@@ -35,6 +35,7 @@ import { PROJECT_NAME } from './demo.ts'
 import { waitingAtTheDoor } from './report-data.ts'
 import { firstGoal } from './work-data.ts'
 import { needsOnMap } from './next-map-needs.ts'
+import { startCall } from './next-call.ts'
 import { lively } from './next-lively.ts'
 import { figured, talking } from './next-talk.ts'
 import { joinedListed, startKnows } from './next-knows.ts'
@@ -83,6 +84,7 @@ const SEEN_KEY = 'fixture.next.seen'
 const given = new URLSearchParams(window.location.search).get('fx')
 if (given !== null) sessionStorage.setItem(KEY, given)
 const fx = new Set((sessionStorage.getItem(KEY) ?? '').split(',').filter(Boolean))
+startCall()
 if (fx.has('talk')) talking()
 if (fx.has('figures')) figured()
 if (fx.has('lively')) lively()

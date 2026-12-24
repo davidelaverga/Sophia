@@ -6,6 +6,7 @@ import type { VideoFeed } from '../src/features/voice/livekit-room.ts'
 import type { RoomParticipant } from '../src/features/voice/room-view.ts'
 import type { SophiaSignal } from '../src/features/voice/sophia-view.ts'
 import { DEMO } from './demo.ts'
+import { picture } from './fake-pictures.ts'
 
 const query = new URLSearchParams(window.location.search)
 
@@ -22,6 +23,15 @@ const NAMES = [
   'Julia',
   'Pablo',
   'Elena',
+  'Hugo',
+  'Rosa',
+  'Leo',
+  'Carla',
+  'Omar',
+  'Vera',
+  'Bruno',
+  'Alma',
+  'Félix',
 ] as const
 
 /** The `n`th other person's actor id (1-based), as the API signs one into a token. */
@@ -48,7 +58,7 @@ const asked = query.get('sophia')
 const video = query.get('video')
 /** Who shows their screen (`video=screen`): the `screenBy`th other person, the first unless the page says. */
 const screenBy = Math.max(1, Number(query.get('screenBy')) || 1)
-/** How many others are in the room (`people`, at most twelve); in the demo, its team (Marco and Lucía) unless asked. */
+/** How many others are in the room (`people`, at most twenty-one); in the demo, its team (Marco and Lucía) unless asked. */
 export const count = Math.min(NAMES.length, Math.max(0, Number(query.get('people') ?? (DEMO ? 2 : 0)) || 0))
 
 /** The `n` the page named, if it is one of the others (1…count), or the viewer too (0) when `viewer` allows it. */
@@ -131,6 +141,15 @@ export function unmutes(n: number): void {
   changed()
 }
 
+/** Whose camera or screen the page turned on or off since it opened (`window.call`, next-call.ts), before what its address asked. */
+const turned = new Map<string, boolean>()
+export function turnVideo(n: number, source: 'camera' | 'screen', on: boolean): void {
+  turned.set(`${personId(n)}:${source}`, on)
+  // Turned on again it is another picture, as a track published anew is.
+  if (!on) kept.delete(`${personId(n)}:${source}`)
+  changed()
+}
+
 /** The others in the room, as LiveKit lists remote participants. */
 export function others(): RoomParticipant[] {
   return here()
@@ -138,17 +157,21 @@ export function others(): RoomParticipant[] {
     .filter((p) => !removed.has(p.identity))
 }
 
+/** `video=some`: the first of them alone has a camera on; `video=screens`: the first two share at once (two-screens.md). */
+const ASKED: Record<VideoFeed['source'], (n: number) => boolean> = {
+  camera: (n) => video === 'camera' || (video === 'some' && n === 1),
+  screen: (n) => (video === 'screen' && n === screenBy) || (video === 'screens' && n <= 2),
+}
+const isOn = (n: number, source: VideoFeed['source']) => turned.get(`${personId(n)}:${source}`) ?? ASKED[source](n)
+
 function person(name: string, i: number): RoomParticipant {
   return {
     identity: personId(i + 1),
     name,
     speaking: now.speaking.includes(i + 1),
     micOn: !muted.has(personId(i + 1)),
-    // `video=some`: the first of them alone has a camera on.
-    cameraOn: (video === 'camera' || (video === 'some' && i === 0)) && !cameraOff.has(personId(i + 1)),
-    // `video=screens`: the first two share at once (two-screens.md).
-    screenOn:
-      ((video === 'screen' && i === screenBy - 1) || (video === 'screens' && i < 2)) && !screenOff.has(personId(i + 1)),
+    cameraOn: isOn(i + 1, 'camera') && !cameraOff.has(personId(i + 1)),
+    screenOn: isOn(i + 1, 'screen') && !screenOff.has(personId(i + 1)),
     local: false,
     // `guest=1`: the last of the others came in as a guest.
     standing: query.has('guest') && i === count - 1 ? 'guest' : 'editor',
@@ -206,58 +229,6 @@ export function setSpeaking(who: number | readonly number[] | null): void {
   changed()
 }
 
-/** A synthetic picture for a feed: the person's initial on a quiet field, redrawn so the stream keeps frames. */
-function stream(label: string, wide: boolean): MediaStream {
-  const canvas = document.createElement('canvas')
-  canvas.width = wide ? 640 : 320
-  canvas.height = wide ? 360 : 200
-  const g = canvas.getContext('2d')
-  const draw = () => {
-    if (!g) return
-    g.fillStyle = wide ? '#e9e7f2' : '#1b1924'
-    g.fillRect(0, 0, canvas.width, canvas.height)
-    g.fillStyle = wide ? '#17151f' : '#f1dcc7'
-    g.font = `600 ${wide ? 28 : 56}px system-ui, sans-serif`
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    if (wide && DEMO) {
-      drawChart(g, canvas.width, canvas.height)
-      return
-    }
-    g.fillText(wide ? `${label}’s screen (synthetic)` : label.charAt(0), canvas.width / 2, canvas.height / 2)
-  }
-  draw()
-  // Kept for the page's life: one per person and source (at most thirteen), as `kept` holds them.
-  window.setInterval(draw, 500)
-  return canvas.captureStream(2)
-}
-
-/** The demo's shared screen: the pilot's weekly active teams, as Marco shows them (invented numbers). */
-function drawChart(g: CanvasRenderingContext2D, width: number, height: number): void {
-  const weeks = [14, 14, 12, 12]
-  g.textAlign = 'left'
-  g.font = '600 22px system-ui, sans-serif'
-  g.fillText('Onboarding pilot · active teams by week', 40, 48)
-  g.font = '15px system-ui, sans-serif'
-  g.fillStyle = '#5b5866'
-  g.fillText('14 teams · two regions · Sep 1–28', 40, 76)
-  const base = height - 56
-  const bar = 70
-  weeks.forEach((n, i) => {
-    const x = 70 + i * 140
-    const h = (n / 14) * (base - 120)
-    g.fillStyle = i < 2 ? '#8d79e8' : '#b9a8ff'
-    g.fillRect(x, base - h, bar, h)
-    g.fillStyle = '#17151f'
-    g.font = '600 18px system-ui, sans-serif'
-    g.textAlign = 'center'
-    g.fillText(String(n), x + bar / 2, base - h - 14)
-    g.font = '14px system-ui, sans-serif'
-    g.fillStyle = '#5b5866'
-    g.fillText(`Week ${String(i + 1)}`, x + bar / 2, base + 24)
-  })
-}
-
 /** One feed per person and source, kept: the stage attaches each once, as it does a LiveKit track. */
 const kept = new Map<string, VideoFeed>()
 
@@ -265,7 +236,7 @@ function feed(n: number, source: 'camera' | 'screen'): VideoFeed {
   const key = `${personId(n)}:${source}`
   const known = kept.get(key)
   if (known) return known
-  const media = stream(NAMES[n - 1] ?? '', source === 'screen')
+  const media = picture(key, NAMES[n - 1] ?? '', source, n)
   const made: VideoFeed = {
     key,
     identity: personId(n),
@@ -282,16 +253,16 @@ function feed(n: number, source: 'camera' | 'screen'): VideoFeed {
   return made
 }
 
-/** The viewer's own camera, once they turn it on: local, as LiveKit's own track is (room-basics.md). */
-export function ownFeed(identity: string): VideoFeed {
-  const key = `${identity}:camera`
+/** The viewer's own camera or screen, once they turn it on: local, as LiveKit's own track is (room-basics.md). */
+export function ownFeed(identity: string, source: VideoFeed['source'] = 'camera'): VideoFeed {
+  const key = `${identity}:${source}`
   const known = kept.get(key)
   if (known) return known
-  const media = stream('You', false)
+  const media = picture(key, 'You', source, 0)
   const made: VideoFeed = {
     key,
     identity,
-    source: 'camera',
+    source,
     local: true,
     attach: (el) => {
       el.srcObject = media

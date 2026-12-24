@@ -173,7 +173,7 @@ function Locked({ onGo, account, call }: { onGo: (place: Place) => void; account
             {OPEN_PERSONAL_TO_UNLOCK}
           </button>
         </section>
-        {call && (
+        {call && !ONE_ROOM && (
           <div className="vh-footer">
             <CallRow call={call} />
           </div>
@@ -461,7 +461,8 @@ function Open(props: NextHomeMountProps) {
       top={
         <>
           <Places {...{ onGo, account, inCall }} onLock={ONE_ROOM ? null : onLock} />
-          {call && <CallRow call={call} />}
+          {/* In the one room the call has its own foot, wherever one goes (voice/CallPill.tsx). */}
+          {call && !ONE_ROOM && <CallRow call={call} />}
         </>
       }
       footer={

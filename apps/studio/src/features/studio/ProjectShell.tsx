@@ -7,6 +7,7 @@ import { taskPeople } from '../artifacts/task-view.ts'
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import type { Membership, Snapshot } from '@sophia/contracts'
 import { Icon, SwapLabel, Tip } from '@sophia/ui'
+import { accountOf } from '../../app/auth-callback.ts'
 import type { Identity } from '../../app/dev-identity.ts'
 import { projectTitle, useDocumentTitle } from '../../app/document-title.ts'
 import { exploreResultPath, routePath, type ExploreResultAddress, type View, viewsShown } from '../../app/route.ts'
@@ -38,7 +39,9 @@ import type { InStudio } from '../../app/in-place.ts'
 import { KnowledgeReports } from '../artifacts/KnowledgeReports.tsx'
 import { CarriedIn } from '../artifacts/CarriedIn.tsx'
 import { sendingOf } from '../voice/CallSwitches.tsx'
+import { useFigureParts } from '../voice/figures.tsx'
 import { MiniDock, RoomSwitches } from '../voice/MiniDock.tsx'
+import { useSlot } from '../voice/pill-slot.ts'
 import { CallPill, CallPillSwitches, type InCall } from '../voice/CallPill.tsx'
 import { CallInReach } from '../../app/call-in-reach.tsx'
 import { askedJoin, shortName } from '../voice/room-view.ts'
@@ -591,9 +594,14 @@ function doorOf(snapshot: ReturnType<typeof useProjectFeed>['snapshot']) {
 }
 
 /** The room from this view, for the header's end cluster (docs/plans/dock-header.md): Sophia's «looking» stays visible from every view. */
-function headerDock(room: ProjectRoom, snapshot: Snapshot | undefined, onOpen: () => void, who?: readonly string[]) {
+function headerDock(
+  room: ProjectRoom,
+  snapshot: Snapshot | undefined,
+  onOpen: () => void,
+  at?: { who: readonly string[]; now: React.ReactNode },
+) {
   const looking = lookingText(snapshot?.room.sophia, (id) => nameIn(room, id))
-  return <MiniDock {...{ room, looking, onOpen, who }} />
+  return <MiniDock {...{ room, looking, onOpen, ...at }} />
 }
 
 /** What names a dock control across its move: its key (the words of a pill change with the room's state), else its label. */
@@ -647,14 +655,13 @@ function useDockFocus(wide: boolean) {
  * door replace (Codex P1 on #632).
  */
 function useDockPlace(
+  { projectId, identity, view, onShow, elsewhere }: Props,
   room: ProjectRoom,
   snapshot: Snapshot | undefined,
-  onShow: (view: View) => void,
   shown: boolean,
-  elsewhere: InCall | null | undefined,
 ) {
   const wide = useMedia(WIDE)
-  const foot = useFoot()
+  const [foot, parts] = [useFoot(), useFigureParts()]
   useDockFocus(wide && !foot)
   if (elsewhere) {
     const pill = <CallPill call={elsewhere} />
@@ -662,10 +669,29 @@ function useDockPlace(
       ? { inHeader: pill, floating: null, afloat: null }
       : { inHeader: null, floating: null, afloat: <div className="call-afloat">{pill}</div> }
   }
-  const dock = shown ? headerDock(room, snapshot, () => onShow('studio'), foot?.who) : null
+  const open = () => onShow('studio')
+  // At the section's own foot what goes on in the call is told, as the room's has it.
+  const goes = { room: open, yours: view === 'work' ? null : () => onShow('work') }
+  const now = parts && <parts.CallNow {...{ room, snapshot, projectId, goes }} account={accountOf(identity)} />
+  const dock = shown ? headerDock(room, snapshot, open, foot ? { who: foot.who, now } : undefined) : null
   // The section has its own place for it, where the Studio has its dock.
   if (foot && dock) return { inHeader: null, floating: createPortal(dock, foot.el), afloat: null }
   return wide ? { inHeader: dock, floating: null, afloat: null } : { inHeader: null, floating: dock, afloat: null }
+}
+
+/** Kept out of sight for its call, what goes on in it is told where the call shows then: in its pill. */
+function NowInPill({
+  on,
+  ...is
+}: {
+  on: boolean
+  room: ProjectRoom
+  snapshot: Snapshot | undefined
+  projectId: string
+}) {
+  const [slot, parts] = [useSlot(), useFigureParts()]
+  if (!on || !isInCall(is.room)) return null
+  return slot && parts && createPortal(<parts.CallNow {...is} goes={{ room: slot.open, yours: null }} />, slot.el)
 }
 
 /** The header's title: the project's name once read, and for an admin the press that opens its menu. */
@@ -708,7 +734,7 @@ export function ProjectShell(props: Props) {
   const { snapshot, feed, connection, checkedAt, room, membership } = useProject(props)
   const { inviting, setInviting, searching, setSearching, invite, search } = useShellSheets(props)
   const { loaded, blocked, shown } = doorOf(snapshot)
-  const dockAt = useDockPlace(room, snapshot.data, onShow, dockShown(view, blocked), props.elsewhere)
+  const dockAt = useDockPlace(props, room, snapshot.data, dockShown(view, blocked))
   const work = useTasksWork(props, feed, membership, blocked, searching)
   const viewer = { me: membership?.actorId ?? null, plans: work.plans, reads: snapshot }
   const { whileAway, callEnded, waiting } = useBeyondTheView(props, snapshot.data, room, blocked, viewer)
@@ -758,6 +784,7 @@ export function ProjectShell(props: Props) {
           </CameWhileAway.Provider>
         )}
         {dockAt.afloat}
+        <NowInPill {...{ room, projectId }} on={!!props.background} snapshot={snapshot.data} />
       </div>
     </CallKeptInReach>
   )
